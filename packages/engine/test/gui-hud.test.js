@@ -41,6 +41,7 @@ import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { BitOp } from "../src/core/globals.js";
 import { updateTimers } from "../src/core/Interface.js";
 import { Point, Region } from "../src/core/Region.js";
+import { setSelectionChangeHandler } from "../src/GUIScripts/GUICommonWindows.js";
 import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
 
 test("TextArea appends, autoscrolls to the bottom and trims history past 100 lines", () => {
@@ -138,7 +139,13 @@ for (const [edition, install, env, packs] of [
 		let target = null;
 		const swaps = [];
 		const drops = [];
-		let selectAlls = 0;
+		// GUICommon.SelectAllOnPress = GemRB.GameSelectPC(0, 1) → Game.selectActor(null, true).
+		const selectAlls = [];
+		const realSelectActor = eng.game.selectActor.bind(eng.game);
+		eng.game.selectActor = (actor, select, mode) => {
+			selectAlls.push([actor, select]);
+			return realSelectActor(actor, select, mode);
+		};
 		const svc = {
 			gs: eng.guiScript,
 			game: eng.game,
@@ -182,7 +189,7 @@ for (const [edition, install, env, packs] of [
 			// read these names
 			gameSwapPCs: (from, to) => swaps.push([from, to]),
 			onDropItemToPC: (pcID) => drops.push(pcID),
-			selectAll: () => selectAlls++,
+
 			setVar: () => {},
 			setGUIFlags: (value, mode) => eng.game.setControlStatus(value, mode),
 			getGUIFlags: () => eng.game.controlStatus,
@@ -203,8 +210,17 @@ for (const [edition, install, env, packs] of [
 		eng.guiHooks.runKeymapFunction = (moduleName, functionName) => {
 			const row = `${moduleName}.${functionName}`;
 			// MenuWindow rows run the ported GUIScript functions (as the host does).
-			if (row === "MenuWindow.AIPress") return Boolean(aiPress(1, svc));
-			if (row === "MenuWindow.RestPress") return restPress(svc) ?? true;
+			// A hook that RAN the row must report it handled (return true): a falsy
+			// result means "unhandled" and boot falls through to the engine dispatch,
+			// which would run the row a second time (r1632).
+			if (row === "MenuWindow.AIPress") {
+				aiPress(1, svc);
+				return true;
+			}
+			if (row === "MenuWindow.RestPress") {
+				restPress(svc);
+				return true;
+			}
 			const action = keymapActions[row];
 			if (!action) return false;
 			svc.invoke(action);
@@ -253,7 +269,7 @@ for (const [edition, install, env, packs] of [
 		ai.performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & 1, 0);
 		portraits.getControl(7).performAction(ControlAction.Click);
-		assert.equal(selectAlls, 1);
+		assert.deepEqual(selectAlls.at(-1), [null, true], "GameSelectPC(0, 1)");
 		assert.equal(portraits.getControl(7).tooltip, eng.getString(10485));
 
 		// GUICommonWindows.py:302–313 ButtonDragDestHandler: a portrait-to-portrait
@@ -343,6 +359,42 @@ for (const [edition, install, env, packs] of [
 		assert.equal(p2.clipping, 0, "dead portrait gets the full grey overlay (:40–42)");
 		assert.equal(p2.overlayAnim.begin.r, 64, "grey overlay colour is 64,64,64 (:41)");
 
+		// Portrait HP text (control 99 + pcID). Upstream creates that label for
+		// IWD1/IWD2 only (PortraitWindow.py:210–215, :77–81); the EE family prints
+		// the same hp/maxhp law, so the port creates it for EE too (port addition).
+		const hpLabel = portraits.getControl(99 + p1.value);
+		if (svc.isEE) {
+			assert.ok(hpLabel, "BG2:EE portrait carries the hp/max label");
+			assert.equal(hpLabel.text, "28/56", "hp/max text (:80)");
+			assert.equal(hpLabel.textColor.g, 255, "28/56 is the yellow band (:52)");
+			assert.equal(hpLabel.textColor.r, 255);
+			assert.equal(hpLabel.font, svc.getFont("NORMAL"), "EE has no NUMFONT row");
+			assert.ok(hpLabel.frame.h >= 10, "the frame is one font line tall");
+		} else {
+			assert.equal(hpLabel, null, "classic BG2 keeps the IWD-only label law");
+		}
+
+		// The AI control keeps the authored art on the EE family: upstream's
+		// `SetSprites('GUIBTACT', 0, 46..49)` is the classic GUI-bug fix and the EE
+		// packs author the icon themselves (port addition, see bindPortraitWindow).
+		const guibtact = eng.cache.peekBamFactory("GUIBTACT");
+		const paneRec = chu.windows.find((w) => w.windowId === 1);
+		const authoredAi = chu.controls
+			.slice(paneRec.firstControlIndex, paneRec.firstControlIndex + paneRec.controlCount)
+			.find((c) => c.controlId === 6 && c.image && c.type === 0);
+		if (guibtact && authoredAi) {
+			const classicIcon = guibtact.getFrame(46, 0);
+			const authoredIcon = eng.cache
+				.peekBamFactory(authoredAi.image)
+				.getFrame(authoredAi.frameUnpressed, authoredAi.cycle);
+			if (svc.isEE) {
+				assert.equal(ai.buttonImages?.[0], authoredIcon, "EE keeps GUILS10 cycle 10");
+				assert.notEqual(ai.buttonImages?.[0], classicIcon, "no GUIBTACT override on EE");
+			} else {
+				assert.equal(ai.buttonImages?.[0], classicIcon, "classic keeps the GUIBTACT fix");
+			}
+		}
+
 		// Restore the empty-party view for the assertions below.
 		svc.game = eng.game;
 		svc.getPartySize = () => eng.game.getPartySize(false);
@@ -398,16 +450,43 @@ for (const [edition, install, env, packs] of [
 			[2, true, SELECT_REPLACE],
 		]);
 
-		// selection and target borders, damage and death overlays
+		// selection and target borders, damage and death overlays.
+		// EnablePortrait (:386–391): without a SelectionChangeHandler the frame
+		// follows GemRB.GameIsPCSelected, i.e. EVERY selected PC carries it.
 		single = pc1;
 		target = pc2;
+		svc.gameSelectPC(1, true);
+		svc.gameSelectPC(2, true);
 		portraitBinding.refresh();
 		assert.equal(b0.portrait.selected, true);
+		assert.equal(
+			portraits.getControl(1).portrait.selected,
+			true,
+			"a second selected PC is marked too",
+		);
 		assert.equal(portraits.getControl(1).portrait.target, true);
 		// selection/target now ride engine Button borders (SetupButtonBorders)
 		assert.equal(b0.borders[0].enabled, true);
 		assert.equal(b0.borders[1].enabled, false);
+		assert.equal(
+			portraits.getControl(1).borders[0].enabled,
+			true,
+			"the green frame is per PC, not per single selection",
+		);
 		assert.equal(portraits.getControl(1).borders[1].enabled, true);
+		assert.equal(portraits.getControl(2).borders[0].enabled, false, "unselected PCs stay unmarked");
+		// A top window's handler narrows the frame to the single selection (:387).
+		setSelectionChangeHandler(() => {}, svc);
+		portraitBinding.refresh();
+		assert.equal(b0.borders[0].enabled, true, "the single selection keeps the frame");
+		assert.equal(
+			portraits.getControl(1).borders[0].enabled,
+			false,
+			"no frame while a top window owns the selection",
+		);
+		setSelectionChangeHandler(null, svc);
+		svc.gameSelectPC(2, false);
+		portraitBinding.refresh();
 		pc1.damage(3, 0, null, 0, 0, 0);
 		portraitBinding.refresh();
 		assert.equal(b0.portrait.hp, hp - 3);
@@ -534,6 +613,9 @@ for (const [edition, install, env, packs] of [
 		assert.equal(eng.getGameCursor("gui").sprite, cursors.getFrame(0, 0));
 		assert.equal(eng.getGameCursor("gui", true).sprite, cursors.getFrame(0, 1));
 		assert.equal(Boolean(win.getControl(63)?.supportsAction(ControlAction.Click)), eng.isEE);
+		// ActionsWindow.py:1322–1325 gives the loot toggle OnPress only — no
+		// tooltip — so the port carries no invented "Quick loot" literal (rule 13).
+		if (eng.isEE) assert.equal(win.getControl(63).tooltip, "");
 		for (const [state, frame] of [
 			[ButtonState.UNPRESSED, 4],
 			[ButtonState.PRESSED, 5],
@@ -618,7 +700,8 @@ for (const [edition, install, env, packs] of [
 		const thievingIdx = trow.indexOf(1);
 		assert.ok(thievingIdx >= 0);
 		const thieving = win.getControl(thievingIdx);
-		assert.match(thieving.tooltip, new RegExp(`^F${thievingIdx + 1} .*Thieving`));
+		const tooltipRef = eng.gameData.loadTable("guibtact").queryFieldAsStrRef(1, 4);
+		assert.equal(thieving.tooltip, eng.getString(tooltipRef).trim());
 		assert.ok(binding.pressButton(thievingIdx));
 		// ActionsWindow.py:1514–1517 — ACT_THIEVING has no SELECTED arm; the pick mode
 		// is shown via the cursor, not the button state

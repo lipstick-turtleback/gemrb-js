@@ -22,6 +22,7 @@ export class ViewScriptingRef extends ScriptingRef {
 	constructor(view, id, group) {
 		super(view, id);
 		this._group = group;
+		this.scope = view.manager ?? view.window?.manager;
 	}
 
 	/** ScriptingGroup (ScriptEngine.h:34) — the group this alias was registered under. */
@@ -70,15 +71,15 @@ export function getGuiDictionary() {
 
 /** GUIScriptInterface::GetWindow (core/GUI/GUIScriptInterface.cpp:39–43) — only
  * WindowScriptingRefs resolve (the C++ dynamic_cast filter). */
-export function getWindow(id = 0, group = "") {
-	const ref = ScriptEngine.getScriptingRef(group, id);
+export function getWindow(id = 0, group = "", manager) {
+	const ref = ScriptEngine.getScriptingRef(group, id, manager);
 	return ref instanceof WindowScriptingRef ? ref.getObject() : null;
 }
 
 /** GemRB.GetView (plugins/GUIScript/GUIScript.cpp:1129–1159) with a string alias
  * — any view alias in the group with that id; the id defaults to 0. */
-export function getScriptingView(group, id = 0) {
-	return ScriptEngine.getScriptingRef(group, id)?.getObject() ?? null;
+export function getScriptingView(group, id = 0, manager) {
+	return ScriptEngine.getScriptingRef(group, id, manager)?.getObject() ?? null;
 }
 
 /** GUIScriptInterface::GetViews (core/GUI/GUIScriptInterface.cpp:45–57) — every
@@ -100,7 +101,8 @@ export function getViews(group) {
  * — alias a view into a group; Overwrite=true evicts the incumbent first. */
 export function viewAddAlias(view, group, controlId = 0, overwrite = false) {
 	if (overwrite) {
-		const existing = ScriptEngine.getScriptingRef(group, controlId);
+		const scope = view.manager ?? view.window?.manager;
+		const existing = ScriptEngine.getScriptingRef(group, controlId, scope);
 		if (existing) {
 			existing.getObject().removeScriptingRef(existing);
 		}
@@ -149,7 +151,7 @@ export function getControlRef(id, win) {
 			key = modifiedCtrlIdForWin(id, winref);
 		}
 	}
-	return ScriptEngine.getScriptingRef(group, key);
+	return ScriptEngine.getScriptingRef(group, key, win?.firstScriptingRef()?.scope);
 }
 
 /** GetControl (GUIScriptInterface.cpp:38–42). */

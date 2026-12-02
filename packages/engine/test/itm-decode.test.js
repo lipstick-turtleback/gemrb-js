@@ -423,7 +423,7 @@ test("parseItm decodes the equipping feature block (ITMImporter.cpp:245–252)",
 		opcode: 2,
 		target: 1,
 		power: 0,
-		parameter1: -3,
+		parameter1: 0xfffffffd, // ieDword: -3 stays unsigned in the record (r1650 W10-OPC-6)
 		parameter2: 0xdeadbeef,
 		timingMode: 2,
 		resistance: 1,
@@ -434,7 +434,7 @@ test("parseItm decodes the equipping feature block (ITMImporter.cpp:245–252)",
 		diceThrown: 0,
 		diceSides: 0,
 		savingThrowType: 0,
-		savingThrowBonus: -2,
+		savingThrowBonus: 0xfffffffe, // ieDword (Effect.h:113)
 		isVariable: 0,
 		isSaveForHalfDamage: 0,
 	});

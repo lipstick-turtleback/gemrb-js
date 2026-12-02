@@ -65,8 +65,11 @@ export class CachedFilesystem {
 				const root = await this.rootProvider();
 				const top = await root.getDirectoryHandle("grb-cache", { create: true });
 				return await top.getDirectoryHandle(this.namespace, { create: true });
-			} catch {
-				return null; // private mode / unsupported: behave as a plain pass-through
+			} catch (err) {
+				// private mode / unsupported: behave as a plain pass-through, but say why
+				// (rule 12 — a silently disabled cache looks like a slow cache).
+				this.log("debug", `cache directory unavailable, pass-through only: ${err?.message ?? err}`);
+				return null;
 			}
 		})();
 		return this._dir;
@@ -79,7 +82,9 @@ export class CachedFilesystem {
 		try {
 			const handle = await dir.getFileHandle(key);
 			return await handle.getFile();
-		} catch {
+		} catch (err) {
+			// r1690 W10-PLG-20 (rule 12): a lookup miss is still a failure and says so
+			this.log("debug", `cache entry ${key} unreadable: ${err?.message ?? err}`);
 			return null;
 		}
 	}
@@ -101,8 +106,9 @@ export class CachedFilesystem {
 			if (handle.kind !== "file" || name.endsWith(".part") || name === IMPORT_MANIFEST) continue;
 			try {
 				this.syncIndex.set(name, await handle.getFile());
-			} catch {
-				// unreadable entry: treat as a miss
+			} catch (err) {
+				// unreadable entry: treat as a miss, but name it (rule 12)
+				this.log("debug", `cache entry ${name} unreadable: ${err?.message ?? err}`);
 			}
 		}
 	}
@@ -122,7 +128,10 @@ export class CachedFilesystem {
 				.then((src) => this.#store(key, src))
 				.then(() => this.#indexStored(key))
 				.catch((err) =>
-					this.log("warning", `cache-filesystem: background store of ${relPosix} failed: ${err?.message ?? err}`),
+					this.log(
+						"warning",
+						`cache-filesystem: background store of ${relPosix} failed: ${err?.message ?? err}`,
+					),
 				)
 				.finally(() => this.inflight.delete(key));
 			this.inflight.set(key, task);
@@ -183,7 +192,8 @@ export class CachedFilesystem {
 					try {
 						await this.#store(key, await this.inner.open(f.path));
 						await this.#indexStored(key);
-					} catch {
+					} catch (err) {
+						this.log("debug", `cache store ${key} failed: ${err?.message ?? err}`);
 						// unreadable source file: reported as skipped below
 					}
 				}
@@ -237,7 +247,10 @@ export class CachedFilesystem {
 		if (file.size <= this.maxFileBytes && !this.inflight.has(key)) {
 			const task = this.#store(key, file)
 				.catch((err) =>
-					this.log("warning", `cache-filesystem: background store of ${relPosix} failed: ${err?.message ?? err}`),
+					this.log(
+						"warning",
+						`cache-filesystem: background store of ${relPosix} failed: ${err?.message ?? err}`,
+					),
 				)
 				.finally(() => this.inflight.delete(key));
 			this.inflight.set(key, task);
@@ -269,7 +282,8 @@ export class CachedFilesystem {
 			const root = await this.rootProvider();
 			const top = await root.getDirectoryHandle("grb-cache", { create: true });
 			await top.removeEntry(this.namespace, { recursive: true });
-		} catch {
+		} catch (err) {
+			this.log("debug", `cache clear ${this.namespace} failed: ${err?.message ?? err}`);
 			// nothing cached
 		}
 		this._dir = null;
@@ -297,19 +311,34 @@ export class CachedFilesystem {
 			}
 			await writable.close();
 		} catch (err) {
-			await writable.abort?.().catch((abortErr) =>
-				this.log("warning", `cache-filesystem: abort of ${partName} failed: ${abortErr?.message ?? abortErr}`),
-			);
-			await dir.removeEntry(partName).catch((rmErr) =>
-				this.log("warning", `cache-filesystem: removing partial ${partName} failed: ${rmErr?.message ?? rmErr}`),
-			);
+			await writable
+				.abort?.()
+				.catch((abortErr) =>
+					this.log(
+						"warning",
+						`cache-filesystem: abort of ${partName} failed: ${abortErr?.message ?? abortErr}`,
+					),
+				);
+			await dir
+				.removeEntry(partName)
+				.catch((rmErr) =>
+					this.log(
+						"warning",
+						`cache-filesystem: removing partial ${partName} failed: ${rmErr?.message ?? rmErr}`,
+					),
+				);
 			throw err;
 		}
 		const written = await part.getFile();
 		if (written.size !== file.size) {
-			await dir.removeEntry(partName).catch((rmErr) =>
-				this.log("warning", `cache-filesystem: removing short partial ${partName} failed: ${rmErr?.message ?? rmErr}`),
-			);
+			await dir
+				.removeEntry(partName)
+				.catch((rmErr) =>
+					this.log(
+						"warning",
+						`cache-filesystem: removing short partial ${partName} failed: ${rmErr?.message ?? rmErr}`,
+					),
+				);
 			return;
 		}
 		if (typeof part.move === "function") {
@@ -319,9 +348,14 @@ export class CachedFilesystem {
 			const w = await final.createWritable();
 			await w.write(written);
 			await w.close();
-			await dir.removeEntry(partName).catch((rmErr) =>
-				this.log("warning", `cache-filesystem: removing promoted partial ${partName} failed: ${rmErr?.message ?? rmErr}`),
-			);
+			await dir
+				.removeEntry(partName)
+				.catch((rmErr) =>
+					this.log(
+						"warning",
+						`cache-filesystem: removing promoted partial ${partName} failed: ${rmErr?.message ?? rmErr}`,
+					),
+				);
 		}
 		this.stats.storedFiles++;
 		this.stats.storedBytes += file.size;
@@ -368,14 +402,21 @@ export class ImportedFilesystem {
 		this.files = new Map();
 	}
 
-	/** Every completed import in browser storage: [{ namespace, label, date, files, bytes }]. */
-	static async list(root = () => navigator.storage.getDirectory()) {
+	/**
+	 * Every completed import in browser storage: [{ namespace, label, date, files, bytes }].
+	 * r1690 W10-PLG-20: a census failure reports through the caller's hook (rule 12) — a
+	 * static has no instance `log`, so it takes one.
+	 * @param {() => Promise<FileSystemDirectoryHandle>} [root]
+	 * @param {{log?: (level: string, msg: string, data?: object) => void}} [options]
+	 */
+	static async list(root = () => navigator.storage.getDirectory(), options = {}) {
+		const log = options.log ?? (() => {});
 		const out = [];
 		try {
 			const top = await (await root()).getDirectoryHandle("grb-cache", { create: true });
 			for await (const [ns, handle] of top.entries()) {
 				if (handle.kind !== "directory") continue;
-				const m = await readManifest(handle);
+				const m = await readManifest(handle, (msg) => log("debug", msg));
 				if (!m) continue;
 				const files = m.entries.filter((e) => !e.dir);
 				out.push({
@@ -386,7 +427,8 @@ export class ImportedFilesystem {
 					bytes: files.reduce((n, f) => n + f.size, 0),
 				});
 			}
-		} catch {
+		} catch (err) {
+			log("debug", `cache census read failed: ${err?.message ?? err}`);
 			// storage unavailable
 		}
 		return out;
@@ -396,7 +438,7 @@ export class ImportedFilesystem {
 		if (this.tree) return;
 		const top = await (await this.rootProvider()).getDirectoryHandle("grb-cache", { create: true });
 		const dir = await top.getDirectoryHandle(this.namespace);
-		const m = await readManifest(dir);
+		const m = await readManifest(dir, (msg) => this.log("debug", msg));
 		if (!m) throw new Error(`No imported game in browser storage (${this.namespace})`);
 		const root = { name: "", dir: true, children: new Map() };
 		for (const e of m.entries) {
@@ -484,12 +526,14 @@ export class ImportedFilesystem {
 	}
 }
 
-async function readManifest(dir) {
+async function readManifest(dir, log = () => {}) {
 	try {
 		const file = await (await dir.getFileHandle(IMPORT_MANIFEST)).getFile();
 		const m = JSON.parse(new TextDecoder().decode(await file.arrayBuffer()));
 		return Array.isArray(m?.entries) ? m : null;
-	} catch {
+	} catch (err) {
+		// the manifest is optional; a broken one is a miss, not a crash (rule 12)
+		log(`import manifest unreadable: ${err?.message ?? err}`);
 		return null;
 	}
 }

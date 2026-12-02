@@ -26,7 +26,7 @@ const INVALID_OFFSET = 0xffffffff;
 
 /** Save-local talk table. TlkOverride.cpp:19–285. */
 export class TlkOverride {
-	// TODO(unverified): ClaimFreeSegment, ReleaseSegment, GetAuxHdr and GetAuxTlk remain file-stream seams; compact snapshots own allocation and boot supplies bytes (TlkOverride.cpp:163–203,287–337).
+	// TODO(unverified): ClaimFreeSegment, ReleaseSegment and GetAuxHdr remain file-stream seams; compact snapshots own allocation and boot supplies bytes (TlkOverride.cpp:163–203,287–309). The GetAuxTlk size validation IS ported (see `init`).
 	// TODO(unverified): Init keeps the existing BinaryFormatError contract instead of upstream false on malformed TOH/TOT (TlkOverride.cpp:19–48).
 	constructor(toh, tot, { encoding = "windows-1252", combined = false } = {}) {
 		this.init(toh, tot, { encoding, combined });
@@ -74,6 +74,20 @@ export class TlkOverride {
 			throw new BinaryFormatError("TOH entries are outside the file", { file: "default.toh" });
 		if (!this.combined && count && !tot)
 			throw new BinaryFormatError("TOH entries require a TOT file", { file: "default.tot" });
+
+		// GetAuxTlk (TlkOverride.cpp:310–337): a TOT whose size is not a whole number of
+		// segment records is defective — upstream logs, forgets the count, rewrites the TOH
+		// header with AuxCount 0 and starts a fresh empty file. r1690 W10-PLG-15: the port
+		// accepted a truncated .tot (the reader's `visited` set kept it from looping, but the
+		// half-read segments were served as strings).
+		if (!this.combined && count && tot && tot.length % SEGMENT_RECORD_SIZE !== 0) {
+			Log(LogLevel.ERROR, "TLKImporter", "Defective default.tot detected. Discarding.");
+			this.auxCount = 0;
+			this.entries.clear();
+			this.data = null;
+			this.stringsStart = start;
+			return true;
+		}
 
 		this.data = this.combined ? toh : tot;
 		header.seek(start, GEM_STREAM_START);

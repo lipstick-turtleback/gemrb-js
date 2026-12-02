@@ -14,6 +14,7 @@ import {
 	Point,
 	FindPathRequestPriority as Priority,
 } from "../src/index.js";
+import { fillSearchMap, makeTileProps, readSearchMap } from "./helpers/tileprops.js";
 
 const pixel = (x, y = 1) => new Point(x * 16 + 8, y * 12 + 6);
 
@@ -21,7 +22,7 @@ function setup(mode = "queued") {
 	const scheduler = new PathFinderScheduler({ mode });
 	const game = new Game({ pathFinderScheduler: scheduler });
 	const map = new AreaMap("area", null, {
-		searchMap: { width: 20, height: 3, flags: new Uint8Array(60).fill(F.PASSABLE) },
+		tileProps: makeTileProps({ width: 20, height: 3, flags: new Uint8Array(60).fill(F.PASSABLE) }),
 		stepTime: 566,
 		randomFlip: () => false,
 	});
@@ -104,13 +105,13 @@ test("dispatch snapshots terrain and request coordinates without touching live s
 	const id = scheduler.requestPath(makeRequest(map, actor, dest, Priority.Normal));
 	dest.x = 2;
 	scheduler.sync(game.maps);
-	// TileProps.searchMap is unpacked from the packed buffer on each read, so
-	// rewriting the live terrain goes through the setter (TileProps.cpp pack/unpack).
-	map.tileProps.searchMap = new Uint8Array(60).fill(F.SIDEWALL);
+	// Live terrain rewrite paints the packed SEARCH_MAP channel cell by cell
+	// (SetTileProp, TileProps.cpp:42–67) — there is no decoded-grid setter.
+	fillSearchMap(map.tileProps, F.SIDEWALL);
 	scheduler.sync(game.maps);
 	const path = scheduler.takeCalculatedPath(id); // PathFinderScheduler.cpp:151–160
 	assert.deepEqual(path.at(-1).point, pixel(10));
-	assert.ok(map.tileProps.searchMap.every((flag) => flag === F.SIDEWALL));
+	assert.ok(readSearchMap(map.tileProps).every((flag) => flag === F.SIDEWALL));
 	assert.deepEqual(
 		scheduler.takeCalculatedPath(id),
 		[],

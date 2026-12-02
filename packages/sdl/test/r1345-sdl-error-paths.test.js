@@ -101,3 +101,56 @@ test("r1345: SDL_ConvertPixels refuses unsupported pairs with a logged error", (
 	assert.match(SDL.SDL_GetError(), /SDL_ConvertPixels/);
 	assert.ok(logged.some((m) => /SDL_ConvertPixels/.test(m)));
 });
+
+test("SDL_CaptureMouse: unsupported without a host hook, refusal sets the error, success is 0", () => {
+	const logs = [];
+	let sdl = createSDL({ log: (m) => logs.push(m) });
+	assert.equal(sdl.SDL_CaptureMouse(1), -1);
+	assert.match(sdl.SDL_GetError(), /SDL_CaptureMouse is not supported/);
+	const seen = [];
+	sdl = createSDL({
+		log: (m) => logs.push(m),
+		captureMouse: (on) => {
+			seen.push(on);
+			return on;
+		},
+	});
+	assert.equal(sdl.SDL_CaptureMouse(1), 0);
+	assert.equal(sdl.SDL_CaptureMouse(0), -1);
+	assert.match(sdl.SDL_GetError(), /refused the mouse capture/);
+	assert.deepEqual(seen, [true, false]);
+	assert.ok(logs.some((m) => /refused the mouse capture/.test(m)));
+});
+
+test("SDL_ShowCursor: QUERY reports, toggles return the new state, the host sees changes only", () => {
+	const seen = [];
+	const sdl = createSDL({ showCursor: (on) => seen.push(on) });
+	assert.equal(sdl.SDL_ShowCursor(sdl.SDL_QUERY), sdl.SDL_ENABLE);
+	assert.equal(sdl.SDL_ShowCursor(sdl.SDL_DISABLE), sdl.SDL_DISABLE);
+	assert.equal(sdl.SDL_ShowCursor(sdl.SDL_DISABLE), sdl.SDL_DISABLE);
+	assert.equal(sdl.SDL_ShowCursor(sdl.SDL_ENABLE), sdl.SDL_ENABLE);
+	assert.deepEqual(seen, [false, true]);
+});
+
+test("SDL_SetWindowTitle reaches the host; clipboard mirror and SDL_SetClipboardText", () => {
+	const titles = [];
+	const sdl = createSDL({ setWindowTitle: (t) => titles.push(t) });
+	sdl.SDL_InitSubSystem(sdl.SDL_INIT_VIDEO);
+	const win = sdl.SDL_CreateWindow("a", 0, 0, 4, 4, 0);
+	sdl.SDL_SetWindowTitle(win, "GemRB");
+	assert.deepEqual(titles, ["a", "GemRB"], "SDL_CreateWindow applies its title too");
+	assert.equal(sdl.SDL_HasClipboardText(), 0);
+	sdl.setClipboardMirror("abc");
+	assert.equal(sdl.SDL_HasClipboardText(), 1);
+	assert.equal(sdl.SDL_GetClipboardText(), "abc");
+	assert.equal(sdl.SDL_SetClipboardText(null), 0);
+	assert.equal(sdl.SDL_HasClipboardText(), 0);
+});
+
+test("SDL_SetHint(name, null) leaves the hint unset", () => {
+	const sdl = createSDL({});
+	sdl.SDL_SetHint(sdl.SDL_HINT_RENDER_SCALE_QUALITY, "1");
+	assert.equal(sdl.SDL_GetHint(sdl.SDL_HINT_RENDER_SCALE_QUALITY), "1");
+	sdl.SDL_SetHint(sdl.SDL_HINT_RENDER_SCALE_QUALITY, undefined);
+	assert.equal(sdl.SDL_GetHint(sdl.SDL_HINT_RENDER_SCALE_QUALITY), null);
+});

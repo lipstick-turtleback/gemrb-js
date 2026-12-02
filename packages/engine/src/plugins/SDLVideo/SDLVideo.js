@@ -334,7 +334,7 @@ export class SDLVideoDriver extends Video {
 		// FIXME: technically event.key.keysym.mod should be the mod,
 		// but for the mod keys themselves this is 0 and therefore not what GemRB expects
 		const modstate = GetModState(SDL.SDL_GetModState());
-		let sym = event.key?.keysym?.sym ?? 0;
+		let sym = event.key.keysym.sym; // union read on every event, as upstream (:152)
 		let key;
 		let e;
 		let btn;

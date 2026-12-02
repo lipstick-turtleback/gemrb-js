@@ -11,6 +11,8 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError, GEM_ERROR, GEM_OK } from "./../../core/errors.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { GEM_CURRENT_POS, GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import {
 	CacheFileStream,
@@ -126,11 +128,19 @@ export class BifArchive {
 				file: reader.filename,
 			});
 		}
+		// Port addition (no upstream bound — ReadBIF only reads the counts,
+		// BIFImporter.cpp:159–188): a corrupt count must not drive an unbounded
+		// entry loop (rule 21), so cap against the stream length. r1684 W10-PLG-11:
+		// this compared `reader.length`, which no stream defines (DataStream tracks
+		// `size`), so the guard was always false and never fired.
 		if (
-			fileEntryCount > reader.length / BIF_FILE_ENTRY_SIZE ||
-			tileEntryCount > reader.length / BIF_TILE_ENTRY_SIZE
+			fileEntryCount > reader.size / BIF_FILE_ENTRY_SIZE ||
+			tileEntryCount > reader.size / BIF_TILE_ENTRY_SIZE
 		) {
-			throw new BinaryFormatError("Entry counts exceed file size", { file: reader.filename });
+			throw new BinaryFormatError(
+				`Entry counts exceed file size (${fileEntryCount} files, ${tileEntryCount} tiles, ${reader.size} bytes)`,
+				{ file: reader.filename },
+			);
 		}
 		// Ported from ReadBIF(): the entry tables are located at the header's
 		// foffset field (in real archives usually 20, right after the header);
@@ -225,18 +235,47 @@ async function inflateSingleChunk(body, compression) {
  * @param {import("../resources/contracts.js").CompressionService} compression
  * @returns {Promise<Uint8Array>}
  */
-async function inflateMultiChunk(body, compression) {
+/**
+ * @param {BinaryReader} body
+ * @param {import("../resources/contracts.js").CompressionService} compression
+ * Exported for the r1684 W10-PLG-12 headless pin (loop progress bounds).
+ */
+export async function inflateMultiChunk(body, compression) {
 	const totalSize = body.readDword();
 	const chunks = [];
 	let done = 0;
 	while (done < totalSize) {
 		const declen = body.readDword();
 		const complen = body.readDword();
+		// r1684 W10-PLG-12 (rule 21): state the loop's progress argument. Upstream's
+		// loop shape is the same (BIFImporter.cpp:23–61) but a truncated chunk header
+		// reads as StreamError, and a zero-length chunk satisfies `chunk.length ===
+		// declen` while `done` never advances — either one spins forever without the
+		// guards below.
+		if (
+			declen === StreamError ||
+			complen === StreamError ||
+			!Number.isInteger(declen) ||
+			!Number.isInteger(complen) ||
+			declen < 0 ||
+			complen < 0
+		) {
+			throw new BinaryFormatError(
+				`Truncated chunk header after ${done}/${totalSize} inflated bytes (declen ${declen}, complen ${complen})`,
+				{ file: body.filename },
+			);
+		}
 		const data = body.read(complen);
 		const chunk = await compression.inflate(data);
 		if (chunk.length !== declen) {
 			throw new BinaryFormatError(
 				`Inflated chunk size ${chunk.length} does not match declared ${declen}`,
+				{ file: body.filename },
+			);
+		}
+		if (chunk.length === 0) {
+			throw new BinaryFormatError(
+				`Empty chunk after ${done}/${totalSize} inflated bytes — no progress possible`,
 				{ file: body.filename },
 			);
 		}
@@ -334,12 +373,37 @@ export class BIFImporter {
 		const comp = new ZLibManager();
 		const unCompBifSize = compressed.readDword();
 		const out = new CacheFileStream(path);
+		out.reserve(unCompBifSize); // port addition: in-memory CachePath sizing (FileCache.js)
 		let finalsize = 0;
 		while (finalsize < unCompBifSize) {
 			compressed.readDword(); // declen
 			const complen = compressed.readDword();
+			// r1684 W10-PLG-12 (rule 21): upstream's loop (BIFImporter.cpp:41–56) relies on
+			// each chunk growing the output; a truncated header or a chunk that inflates to
+			// nothing would spin forever, so refuse both and say why (rule 12).
+			if (complen === StreamError || !Number.isInteger(complen) || complen < 0) {
+				Log(
+					LogLevel.ERROR,
+					"BIFImporter",
+					"DecompressBIFC: truncated chunk header after {} of {} bytes",
+					finalsize,
+					unCompBifSize,
+				);
+				return null;
+			}
 			if (comp.decompress(out, compressed, complen) !== GEM_OK) return null;
+			const previous = finalsize;
 			finalsize = out.getPos();
+			if (finalsize <= previous) {
+				Log(
+					LogLevel.ERROR,
+					"BIFImporter",
+					"DecompressBIFC: chunk inflating to 0 bytes at {} of {} — no progress possible",
+					previous,
+					unCompBifSize,
+				);
+				return null;
+			}
 		}
 		out.close();
 		return openCacheFile(path);

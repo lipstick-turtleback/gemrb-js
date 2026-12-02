@@ -7,47 +7,41 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>GemRB.js</title>
 		<link rel="stylesheet" href="./style.css" />
-		<link rel="stylesheet" href="./ui/gameui.css" />
 	</head>
 	<body>
-		<header>
-			<h1>GemRB<span>.js</span></h1>
-			<div id="status" role="status">Choose a game folder to start.</div>
+		<header id="topbar">
+			<div class="brand"><h1>GemRB<span>.js</span></h1></div>
+			<div id="status" role="status" aria-live="polite">Choose a game folder to start.</div>
 			<div class="toolbar">
+				<label class="field" title="Area — reloads with a debug party in the chosen area">
+					<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
+					<span class="field-label">Area</span>
+					<select id="areas" disabled><option>—</option></select>
+				</label>
 				<div class="tb-group">
-					<label class="areapick" title="Area — reloads with a debug party in the chosen area"><span>Area</span><select id="areas" disabled><option>—</option></select></label>
-					<label class="areapick" title="Map zoom (GameControl::SetScalePercent; GemRB clamps the view scale to 25–160%)"><span>Zoom</span><select id="zoom" disabled>
-						<option value="100">100%</option>
-						<option value="150">150%</option>
-						<option value="200">200%</option>
-					</select></label>
-					<label class="areapick" title="GLSL post-processing shader over the rendered game canvas (libretro-style shaders, cheapest first; works with the default SDL driver and ?video=canvas, not Pixi; remembered across reloads)"><span>Shader</span><select id="shader"><option value="off">Off</option></select></label>
-					<label class="areapick" title="Music volume — GUIOPT 'Volume Music' dictionary entry (GUIOPT.py:286–338); the engine re-applies it live on every MusicLoop tick (MusicLoop.cpp:96)"><span>Music</span><select id="vol-music">
-						<option value="0">0%</option>
-						<option value="25">25%</option>
-						<option value="50">50%</option>
-						<option value="75">75%</option>
-						<option value="100" selected>100%</option>
-					</select></label>
-					<label class="areapick" title="Sound-effects volume — GUIOPT 'Volume SFX' dictionary entry (GUIOPT.py:286–338); AudioSettings applies it to each newly played sound (AudioSettings.cpp:181–198)"><span>SFX</span><select id="vol-sfx">
-						<option value="0">0%</option>
-						<option value="25">25%</option>
-						<option value="50">50%</option>
-						<option value="75">75%</option>
-						<option value="100" selected>100%</option>
-					</select></label>
+					<button id="random-hero" type="button" hidden title="Skip character creation: start a new campaign with a random hero (?hero=random)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg><span class="lbl">Hero</span></button>
+					<button id="pick" type="button" class="primary" title="Open your game folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span class="lbl">Open</span></button>
+					<button id="play-imported" type="button" class="primary" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7Z"/></svg><span class="lbl">Play</span></button>
+					<button id="load-game" type="button" disabled title="Load game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Load</span></button>
+					<button id="save-game" type="button" disabled title="Save game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><span class="lbl">Save</span></button>
+					<button id="import-game" type="button" hidden title="Copy every game file (except movies/music) into browser storage once; later sessions start without the folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="lbl">Copy</span></button>
 				</div>
-				<div class="tb-sep" aria-hidden="true"></div>
-				<div class="tb-group">
-					<button id="random-hero" type="button" hidden title="Skip character creation: start a new campaign with a random hero (?hero=random)">Hero</button>
-					<button id="pick" type="button" class="primary" title="Open your game folder">Open</button>
-					<button id="play-imported" type="button" class="primary" hidden>▶ Play</button>
-					<button id="load-game" type="button" disabled title="Load game">Load</button>
-					<button id="save-game" type="button" disabled title="Save game">Save</button>
-					<button id="import-game" type="button" hidden title="Copy every game file (except movies/music) into browser storage once; later sessions start without the folder">Copy</button>
+				<div class="menu">
+					<button id="settings-toggle" type="button" class="icon-btn" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu" title="View &amp; sound"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lbl">View</span></button>
+					<div id="settings-menu" class="popover" role="dialog" aria-label="View and sound settings" hidden>
+						<h3>View</h3>
+						<label class="row" title="Map zoom (GameControl::SetScalePercent; GemRB clamps the view scale to 25–160%)"><span>Zoom</span><select id="zoom" disabled>
+							<option value="100">100%</option>
+							<option value="150">150%</option>
+							<option value="200">200%</option>
+						</select></label>
+						<label class="row" title="GLSL post-processing shader over the rendered game canvas (libretro-style shaders, cheapest first; works with the default SDL driver and ?video=canvas, not Pixi; remembered across reloads)"><span>Shader</span><select id="shader"><option value="off">Off</option></select></label>
+						<h3>Sound</h3>
+						<label class="row" title="Music volume — GUIOPT 'Volume Music' dictionary entry (GUIOPT.py:286–338); the engine re-applies it live on every MusicLoop tick (MusicLoop.cpp:96)"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="100"><output for="vol-music">100%</output></label>
+						<label class="row" title="Sound-effects volume — GUIOPT 'Volume SFX' dictionary entry (GUIOPT.py:286–338); AudioSettings applies it to each newly played sound (AudioSettings.cpp:181–198)"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="100"><output for="vol-sfx">100%</output></label>
+					</div>
 				</div>
-				<div class="tb-sep" aria-hidden="true"></div>
-				<button id="debug-toggle" type="button" aria-expanded="false" aria-controls="debug-drawer" title="Debug tools (`)">Debug</button>
+				<button id="debug-toggle" type="button" class="icon-btn" aria-expanded="false" aria-controls="debug-drawer" title="Debug tools (`)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0Z"/><path d="M12 10v10M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg><span class="lbl">Debug</span><kbd>`</kbd></button>
 			</div>
 		</header>
 		<main id="stage" aria-label="Game viewport">
@@ -60,59 +54,71 @@
 					<p class="muted">The campaign starts with a provisional fighter.<br>Use Debug tools for a test party or another area.</p>
 				</div>
 			</div>
-			<div id="combatlog" role="log" aria-label="Game log"></div>
-			<div id="worldinfo" aria-live="polite"></div>
-						<aside id="debug-drawer" aria-label="Debug tools" hidden>
-				<div class="dd-tabs" role="tablist">
-					<button type="button" role="tab" data-dtab="world">World</button>
-					<button type="button" role="tab" data-dtab="lab">Lab</button>
-					<button type="button" role="tab" data-dtab="log">Log</button>
-					<button type="button" class="dd-close" id="debug-close" aria-label="Close debug tools">×</button>
+			<aside id="debug-drawer" aria-label="Debug tools" hidden>
+				<div class="dd-head">
+					<strong>Debug</strong>
+					<div class="dd-tabs" role="tablist">
+						<button type="button" role="tab" data-dtab="world">World</button>
+						<button type="button" role="tab" data-dtab="lab">Lab</button>
+						<button type="button" role="tab" data-dtab="log">Log</button>
+					</div>
+					<button type="button" class="dd-close" id="debug-close" aria-label="Close debug tools" title="Close (`)">×</button>
 				</div>
 				<section class="dd-pane" data-dpane="world" role="tabpanel">
-					<h3>Party</h3>
-					<div class="dd-row">
-						<button id="debug-party" type="button" disabled>Create debug party</button>
-						<button id="campaign" type="button" hidden>Start new campaign</button>
+					<div class="dd-card">
+						<h3>Party</h3>
+						<div class="dd-row">
+							<button id="debug-party" type="button" disabled>Create debug party</button>
+							<button id="campaign" type="button" hidden>Start new campaign</button>
+						</div>
 					</div>
-					<h3>Overlays</h3>
-					<label class="dd-check" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight"> Highlight objects</label>
-					<label class="dd-check" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><input type="checkbox" id="highlight-creatures"> Highlight creatures</label>
-					<label class="dd-check"><input type="checkbox" id="debug-geometry"> GUI debug geometry</label>
+					<div class="dd-card">
+						<h3>Overlays</h3>
+						<label class="dd-check" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight"> Highlight objects</label>
+						<label class="dd-check" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><input type="checkbox" id="highlight-creatures"> Highlight creatures</label>
+						<label class="dd-check"><input type="checkbox" id="debug-geometry"> GUI debug geometry</label>
+					</div>
 				</section>
 				<section class="dd-pane" data-dpane="lab" role="tabpanel" hidden>
-					<h3>Script action <small>on the selected actor</small></h3>
-					<select id="lab-preset" aria-label="Lab presets"></select>
-					<input id="lab-action" spellcheck="false" placeholder='ForceSpellRES("SPWI112",Myself)' aria-label="Script action">
-					<div class="dd-row">
-						<button id="lab-run" type="button" class="dd-primary">Run</button>
-						<button id="lab-stop" type="button" title="Clear the actor's action queue">Clear queue</button>
+					<div class="dd-card">
+						<h3>Script action <small>on the selected actor</small></h3>
+						<select id="lab-preset" aria-label="Lab presets"></select>
+						<input id="lab-action" spellcheck="false" placeholder='ForceSpellRES("SPWI112",Myself)' aria-label="Script action">
+						<div class="dd-row">
+							<button id="lab-run" type="button" class="dd-primary">Run</button>
+							<button id="lab-stop" type="button" title="Clear the actor's action queue">Clear queue</button>
+						</div>
 					</div>
-					<h3>Door / container</h3>
-					<select id="lab-object" aria-label="Door or container in this area"></select>
-					<div class="dd-grid" id="lab-scenarios">
-						<button id="lab-use" type="button" title="Click it as the selected actor">Use</button>
-						<button id="lab-lock" type="button" title="Lock it (difficulty 60)">Lock</button>
-						<button id="lab-unlock" type="button">Unlock</button>
-						<button id="lab-pick" type="button" title="PickLock on it">Pick lock</button>
-						<button id="lab-trap" type="button" title="Arm a trap (detect 30 / remove 40)">Trap</button>
-						<button id="lab-detect" type="button" title="Mark the trap as detected">Detect</button>
-						<button id="lab-disarm" type="button" title="RemoveTraps on it">Disarm</button>
+					<div class="dd-card">
+						<h3>Door / container</h3>
+						<select id="lab-object" aria-label="Door or container in this area"></select>
+						<div class="dd-grid" id="lab-scenarios">
+							<button id="lab-use" type="button" title="Click it as the selected actor">Use</button>
+							<button id="lab-lock" type="button" title="Lock it (difficulty 60)">Lock</button>
+							<button id="lab-unlock" type="button">Unlock</button>
+							<button id="lab-pick" type="button" title="PickLock on it">Pick lock</button>
+							<button id="lab-trap" type="button" title="Arm a trap (detect 30 / remove 40)">Trap</button>
+							<button id="lab-detect" type="button" title="Mark the trap as detected">Detect</button>
+							<button id="lab-disarm" type="button" title="RemoveTraps on it">Disarm</button>
+						</div>
 					</div>
-					<h3>Store &amp; dialog</h3>
-					<div class="dd-row">
-						<input id="lab-store" list="lab-stores" placeholder="store resref" aria-label="Store resref">
-						<datalist id="lab-stores"></datalist>
-						<button id="lab-open-store" type="button">Open store</button>
+					<div class="dd-card">
+						<h3>Store &amp; dialog</h3>
+						<div class="dd-row">
+							<input id="lab-store" list="lab-stores" placeholder="store resref" aria-label="Store resref">
+							<datalist id="lab-stores"></datalist>
+							<button id="lab-open-store" type="button">Open store</button>
+						</div>
+						<button id="lab-talk" type="button" title="Start dialog with the nearest NPC that has one">Talk to nearest NPC</button>
 					</div>
-					<button id="lab-talk" type="button" title="Start dialog with the nearest NPC that has one">Talk to nearest NPC</button>
 				</section>
 				<section class="dd-pane" data-dpane="log" role="tabpanel" hidden>
-					<h3>Dev-console log levels <small>also <code>__grbLog.help()</code></small></h3>
-					<div class="log-filter" id="log-filter-rows"></div>
+					<div class="dd-card">
+						<h3>Dev-console log levels <small>also <code>__grbLog.help()</code></small></h3>
+						<div class="log-filter" id="log-filter-rows"></div>
+					</div>
 				</section>
 			</aside>
-			<div id="gameui"></div>
 		</main>
 		<script type="module" src="./dist/main.js"></script>
 	</body>

@@ -3,8 +3,12 @@
 
 import { AnimationFlags } from "../core/Animation.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
-import { ControlAction, INVALID_VALUE } from "../core/GUI/Control.js";
-import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import {
+	getGuiDictionary,
+	getScriptingView,
+	viewAddAlias,
+} from "../core/GUI/GUIScriptInterface.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import { TextEdit, TextEditFlags } from "../core/GUI/TextEdit.js";
 import {
@@ -13,7 +17,7 @@ import {
 	IE_FONT_ALIGN_TOP,
 } from "../core/GUI/TextSystem/Font.js";
 import { ViewFlags } from "../core/GUI/View.js";
-import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
+import { ModalShadow, WindowAction, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -21,6 +25,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { StoreActionFlags as F, StoreType } from "../core/Store.js";
+import { ITEM_BAG, ITEM_PC, ITEM_STORE } from "../core/StoreSession.js";
 import { DS } from "../includes/defsounds.js";
 import { IE } from "../includes/ie_stats.js";
 import {
@@ -41,11 +46,26 @@ function view(name, svc) {
 	return getScriptingView(name, 0) ?? svc?.getView?.(name, 0) ?? null;
 }
 
-/** SetupScrollBar's SetVarAssoc (GUISTORE.py:104–105): the bar value is the
- * top-index GUI variable, seeded to 0 while the GUI dictionary is unbound. */
-function setupScrollBar(bar, count) {
-	bar.setValueRange(0, Math.max(0, count));
-	if (bar.value === INVALID_VALUE) bar.setValue(0);
+/**
+ * SetupScrollBar (GUISTORE.py:104–109): `SetVarAssoc(VarName, GetVar(VarName) or 0,
+ * 0, max(0, Count))`. The dictionary binding is the law, not a convenience — the
+ * caller's redraw reads the top index back through the variable, and CloseBag
+ * resets it to 0, so an unbound bar left every identify/heal/rumour/steal column
+ * stuck on its first row (`r1710` bug: `bar.value` moved, the variable did not).
+ */
+function setupScrollBar(bar, count, varName = "TopIndex", svc = null) {
+	if (!bar) return null;
+	const max = Math.max(0, count);
+	// GetVar(VarName) or 0: the engine's GUI dictionary first (that is the map
+	// Control::SetValue writes into), the service seam as the fallback.
+	const dictionary = getGuiDictionary();
+	const current = Number(
+		dictionary?.has?.(varName) ? dictionary.get(varName) : (svc?.getVar?.(varName) ?? 0),
+	);
+	const initial = Number.isFinite(current) ? current : 0;
+	bar.setValueRange(0, max);
+	bar.bindDictVariable(varName, initial, [0, max]);
+	return bar;
 }
 
 function press(win, id, text, action) {
@@ -57,7 +77,16 @@ function press(win, id, text, action) {
 
 /** InfoWindow (GUISTORE.py:1521–1582), the BG2/BG2:EE controls. */
 function infoWindow(svc, entry, item) {
-	const win = svc.loadWindow(12);
+	const win = svc.loadWindow?.(12, "GUISTORE", storeWindowPlacement(svc));
+	if (!win) {
+		Log(
+			LogLevel.ERROR,
+			"GUISTORE",
+			"InfoWindow: GUISTORE:12 is unavailable for '{}'",
+			entry.ItemResRef,
+		);
+		return;
+	}
 	const identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED);
 	win.getControl(0x10000000).setText(svc.getString(item.getItemName(identified)));
 	win.getControl(0x10000007).setText("");
@@ -82,7 +111,11 @@ function infoWindow(svc, entry, item) {
 
 /** OpenItemAmountWindow (GUISTORE.py:1300–1385). */
 function openItemAmountWindow(svc, entry, amount, select) {
-	const win = svc.loadWindow(16);
+	const win = svc.loadWindow?.(16, "GUISTORE", storeWindowPlacement(svc));
+	if (!win) {
+		Log(LogLevel.ERROR, "GUISTORE", "OpenItemAmountWindow: GUISTORE:16 is unavailable");
+		return;
+	}
 	const icon = win.getControl(0);
 	icon.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
 	setItemIcon(svc.gs, icon, entry.ItemResRef);
@@ -163,7 +196,11 @@ function bindStoreFooter(footer, svc, close, active = "buy") {
 
 /** ErrorWindow (GUISTORE.py:1996–2010). */
 function showStoreError(svc, message) {
-	const dialog = svc.loadWindow(10);
+	const dialog = svc.loadWindow?.(10, "GUISTORE", storeWindowPlacement(svc));
+	if (!dialog) {
+		Log(LogLevel.ERROR, "GUISTORE", "ErrorWindow: GUISTORE:10 is unavailable ({})", message);
+		return;
+	}
 	dialog.getControl(3).setText(message);
 	const done = press(dialog, 0, svc.getString(11973), () => dialog.close());
 	dialog.displayModal(ModalShadow.Gray);
@@ -272,8 +309,8 @@ export function bindStoreStealWindow(win, footer, svc) {
 		slots = backpackSlots.filter(Boolean); // GetSlots(SLOT_INVENTORY) defaults to occupied slots.
 		hasRoom = slots.length < backpackSlots.length;
 		if (!store.items.includes(selected)) selected = null;
-		setupScrollBar(bars[0], store.items.length - rows);
-		setupScrollBar(bars[1], slots.length - rows);
+		setupScrollBar(bars[0], store.items.length - rows, "LeftTopIndex", svc);
+		setupScrollBar(bars[1], slots.length - rows, "RightTopIndex", svc);
 		backpack.setState(hasRoom ? ButtonState.LOCKED : ButtonState.PRESSED);
 		setEncumbranceLabels(win, 0x10000043, 0x10000044, pc, svc.getFont);
 		redraw();
@@ -295,9 +332,12 @@ export function bindStoreStealWindow(win, footer, svc) {
 	refresh();
 	for (const bar of bars) bar.setAction(ControlAction.ValueChange, redraw);
 	return {
+		/** UpdateStoreStealWindow (GUISTORE.py:609–629) — the focus handler
+		 * (GUICommonWindows.py:190–192 `window.OnFocus(selectionHandler)`): re-read
+		 * the shopper's backpack, re-range the bars and redraw. Upstream keeps the
+		 * marked store row and the scroll positions (the selection lives in the
+		 * engine's SHOP_SELECT bits, not in the GUI), so neither is reset here. */
 		selectPC() {
-			selected = null;
-			for (const bar of bars) bar.setValue(0);
 			refresh();
 		},
 	};
@@ -319,6 +359,11 @@ function setupBorders(btn, svc) {
 	btn.setBorder(2, disabled, false, true);
 }
 
+// GUISTORE.py:401–405 (`SetText (24892)`) and :1266 (`SetText (37452)`): the inactive and
+// active labels of the close-container button.
+const BAG_CLOSE_HINT = 24892;
+const BAG_CLOSE = 37452;
+
 export function bindStoreShoppingWindow(win, footer, svc) {
 	const { session, getString } = svc;
 	const bag = session.store.isBag();
@@ -330,6 +375,54 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	const prices = [win.getControl(0x1000002b), win.getControl(0x1000002c)];
 	const backpack = win.getControl(44);
 	const number = svc.getFont("NUMBER");
+
+	// GUISTORE.py:1136–1183 — the shop owns the second store while its bag is open.
+	let rightStore = null;
+	const inventory = svc.inventoryMode ?? bag;
+
+	function releaseRightStore() {
+		if (!rightStore) return;
+		svc.gameData.saveStore(rightStore); // GUIScript.cpp:6705–6710
+		rightStore = null;
+	}
+
+	function resetShoppingSelection() {
+		for (const name of ["RightIndex", "RightTopIndex", "Index", "TopIndex"]) svc.setVar?.(name, 0);
+		selected[0].clear();
+		selected[1].clear();
+	}
+
+	function closeBag() {
+		if (rightStore) {
+			resetShoppingSelection();
+			releaseRightStore();
+			refresh();
+		} else if (bag) {
+			resetShoppingSelection();
+			closeStoreWindow(svc, win);
+		}
+	}
+
+	function openBag(entry) {
+		if (inventory || rightStore) return;
+		const store = svc.gameData?.getStore(entry.ItemResRef); // GUIScript.cpp:6677–6690
+		if (!store) {
+			Log(LogLevel.ERROR, "GUISTORE", "OpenBag: store '{}' is unavailable", entry.ItemResRef);
+			return;
+		}
+		resetShoppingSelection();
+		rightStore = store;
+		refresh();
+	}
+
+	/**
+	 * ITM_F_CONTAINER (GUIDefines.py:377 = ITMActions::CAN_STUFF), as `GemRB.GetItem` builds
+	 * it: a SLOT_BAG item type whose `.sto` exists (GUIScript.cpp:9199–9204).
+	 */
+	function isContainer(item) {
+		if (!item || !svc.gs.itemTypes.checkItemType(item, SLOT.BAG)) return false;
+		return svc.storeExists ? Boolean(svc.storeExists(item.Name)) : false;
+	}
 
 	// GUISTORE.py binds the footer radio bar in OpenStoreWindow (:239–257), after
 	// the store bar exists; a loader without it binds later (deviation noted).
@@ -343,8 +436,16 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	}
 	createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP);
 	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
-	win.getControl(50).setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
-	win.getControl(50).setState(ButtonState.LOCKED);
+	// GUISTORE.py:401–405 — the close-container button starts DISABLED, carries text 24892 and
+	// presses CloseBag; RedrawStoreShoppingWindow flips it while a container is open
+	// (:1264–1272). The port set NO_IMAGE|LOCKED once here and never touched it again, so the
+	// button stayed invisible and dead for the whole session.
+	const closeBagButton = win.getControl(50);
+	if (closeBagButton) {
+		closeBagButton.setState(ButtonState.DISABLED);
+		closeBagButton.setText(getString(BAG_CLOSE_HINT));
+		closeBagButton.setAction(ControlAction.Click, () => closeBag());
+	}
 	if (bag) {
 		win.getControl(0x0fffffff).setText(getString(51881));
 		win.getControl(0x1000002f).setText("");
@@ -357,7 +458,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	// BuySum: price × Purchased per selected stock row; SellSum: each selected item's quote
 	const total = (side) =>
 		getSelection(side).reduce(
-			(sum, row) => sum + (side ? row.quote : row.price * selected[side].get(row.entry)),
+			(sum, row) => sum + (side ? row.quote : row.price) * selected[side].get(row.entry),
 			0,
 		);
 	// len(GemRB.GetSlots(pc, SLOT_INVENTORY, -1)) — empty backpack slots (:1238)
@@ -391,7 +492,25 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			return;
 		}
 		let failure;
-		if (side === 0) {
+		if (rightStore) {
+			const source = side ? rightStore : session.store;
+			const destination = side ? session.store : rightStore;
+			for (const { entry, price, quote } of chosen.toReversed()) {
+				const amount = selected[side].get(entry);
+				const result = session.transferBetweenStores(
+					source,
+					destination,
+					entry,
+					amount,
+					side ? F.Sell : F.Buy,
+				);
+				// GUISTORE.py:1075–1081, 1113–1133: Buy charges on success.
+				// Sell credits the precomputed quote, even when a transfer fails.
+				if (side || result.ok) session.game.addGold((side ? quote : -price) * amount);
+				if (!result.ok) failure ??= result.reason;
+			}
+			if (side) svc.playDefaultSound?.(DS.DS_SOLD);
+		} else if (side === 0) {
 			// ToBackpackPressed/BuyPressed fill from the bottom, since removals shift stock.
 			for (const { entry, index } of chosen.toReversed()) {
 				const result = session.buy(pc, index, selected[0].get(entry));
@@ -419,27 +538,36 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			// RedrawStoreShoppingWindow (GUISTORE.py:1231–1257): BuySum/SellSum drive the buttons;
 			// buying also needs a free backpack slot per selected entry. From the inventory
 			// (bags) every selected item counts 1 and the price labels stay empty.
-			const sum = bag ? selected[side].size : total(side);
-			const enabled = side ? sum > 0 : sum > 0 && selected[0].size <= freeSlots();
+			const sum = inventory ? selected[side].size : total(side);
+			const enabled = sum > 0 && (side === 1 || selected[0].size <= freeSlots());
 			actions[side].setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
-			prices[side].setText(bag ? "" : String(sum));
+			prices[side].setText(inventory ? "" : String(sum));
+			const top = topIndex(side);
 			for (let i = 0; i < rows; i++) {
 				const button = win.getControl((side ? 13 : 5) + i);
 				const label = win.getControl((side ? 0x1000001e : 0x10000012) + i);
-				const row = lists[side][bars[side].value + i];
+				const row = lists[side][top + i];
 				// SetupItems (GUISTORE.py:1644–1646): every overlay starts off
 				button.enableBorder(0, false);
 				button.enableBorder(1, false);
 				button.enableBorder(2, false);
 				const item = setItemIcon(svc.gs, button, row?.entry.ItemResRef);
 				const entry = item && row.entry;
+				const canOpenBag =
+					side === 1 &&
+					entry &&
+					!inventory &&
+					!rightStore &&
+					session.store.Type !== StoreType.Temple &&
+					isContainer(session.sv.getItem(entry.ItemResRef));
 				label.setVisible(Boolean(entry));
 				if (entry) {
 					const pc = svc.getPC();
 					// :1667–1668 — not usable by this PC
 					if (!svc.gs.itemTypes.canUseItemType(SLOT.ANY, item, pc)) button.enableBorder(1, true);
 					// :1701–1702 — the right (PC) side greys what the store will not take
-					if (side && !row.allowed && !selected[side].has(entry)) button.enableBorder(2, true);
+					if (side && !row.allowed && !canOpenBag && !selected[side].has(entry))
+						button.enableBorder(2, true);
 					// :1705–1707 — SHOP_ID: unidentified (Store::AcceptableItemType, Store.cpp:97–99)
 					if (!(entry.Flags & IE_INV_ITEM.IDENTIFIED)) button.enableBorder(0, true);
 				}
@@ -449,16 +577,29 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 						? ButtonState.DISABLED
 						: selected[side].has(entry)
 							? ButtonState.SELECTED
-							: row.allowed
+							: row.allowed || canOpenBag
 								? ButtonState.UNPRESSED
-								: ButtonState.LOCKED,
+								: // GUISTORE.py:1658,1687–1689 — `state` starts DISABLED and only
+									// SHOP_SELECT / SHOP_STEAL / SHOP_BUY promote it; LOCKED is not
+									// blocked by Button::OnPress, so an ineligible row was clickable.
+									ButtonState.DISABLED,
 				);
-				if (!entry) continue;
+				if (!entry) {
+					button.setTooltip("");
+					for (const action of [
+						ControlAction.Click,
+						ControlAction.RightClick,
+						ControlAction.DoubleClick,
+					])
+						button.setAction(action, null);
+					continue;
+				}
 				const name = getString(item.getItemName(Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED)));
 				svc.gs.setToken("ITEMNAME", name);
 				svc.gs.setToken("ITEMCOST", row.price);
-				const count = !side && entry.InfiniteSupply !== -1 ? ` (${entry.AmountInStock})` : "";
-				label.setText(getString(bag ? 28337 : 10162) + count);
+				const count =
+					(!side || rightStore) && entry.InfiniteSupply !== -1 ? ` (${entry.AmountInStock})` : "";
+				label.setText(getString(inventory ? 28337 : 10162) + count);
 				button.setTooltip(name);
 				button.setAction(ControlAction.Click, () => {
 					if (row.allowed) {
@@ -467,19 +608,40 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					redraw();
 				});
 				button.setAction(ControlAction.RightClick, () => infoWindow(svc, entry, item));
-				if (!side && row.allowed) {
+				if (row.allowed && (!side || rightStore)) {
 					button.setAction(ControlAction.DoubleClick, () => {
-						openItemAmountWindow(svc, entry, selected[0].get(entry) ?? 1, (amount) => {
-							if (amount) selected[0].set(entry, amount);
-							else selected[0].delete(entry);
+						openItemAmountWindow(svc, entry, selected[side].get(entry) ?? 1, (amount) => {
+							if (amount) selected[side].set(entry, amount);
+							else selected[side].delete(entry);
 							redraw();
 						});
 					});
+				} else if (canOpenBag) {
+					button.setAction(ControlAction.DoubleClick, () => openBag(entry));
 				} else {
 					button.setAction(ControlAction.DoubleClick, null);
 				}
 			}
 		}
+		// GUISTORE.py:1264–1272 — the close-container button is live and labelled exactly
+		// while a container is open (NO_IMAGE is *cleared*), and dead otherwise.
+		if (closeBagButton) {
+			if (bag || rightStore) {
+				closeBagButton.setText(getString(BAG_CLOSE));
+				closeBagButton.setState(ButtonState.UNPRESSED); // IE_GUI_BUTTON_ENABLED
+				closeBagButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+			} else {
+				closeBagButton.setText(null); // SetText (None) → no label
+				closeBagButton.setState(ButtonState.LOCKED);
+				closeBagButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+			}
+		}
+	}
+
+	/** RedrawStoreShoppingWindow reads `LeftTopIndex`/`RightTopIndex` (:1187–1188,1232). */
+	function topIndex(side) {
+		const named = Number(svc.getVar?.(side ? "RightTopIndex" : "LeftTopIndex") ?? 0);
+		return Number.isFinite(named) ? named : (bars[side].value ?? 0);
 	}
 
 	function refresh() {
@@ -488,29 +650,51 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		lists[0] = session.store.items.map((entry, index) => ({
 			entry,
 			index,
-			allowed: stockAvailable(entry),
-			price: session.purchasePrice(entry),
+			allowed: rightStore
+				? Boolean(session.isValidStoreItem(pc, entry, ITEM_STORE, rightStore) & F.Buy)
+				: stockAvailable(entry),
+			// GUISTORE.py:1664 — `Price = max(1, GetRealPrice(pc, "buy", …))`: a stock
+			// row never shows or totals 0 gold.
+			price: Math.max(1, session.purchasePrice(entry)),
 		}));
-		lists[1] = slots
-			.filter(([, entry]) => entry)
-			.map(([index, entry]) => ({
-				entry,
-				index,
-				allowed:
-					session.store.Type !== StoreType.Temple &&
-					Boolean(session.actionsFor(pc, entry) & F.Sell) &&
-					// GUISTORE.py:1691–1693 — Price = 1 in bag/inventory mode, else the
-					// real price; the row is enabled only when `Price > 0`
-					(session.store.isBag() ? 1 : session.salePrice(entry)) > 0,
-				price: session.salePrice(entry),
-				quote: session.saleQuote(pc, entry),
-			}));
+		lists[1] = rightStore
+			? rightStore.items.map((entry, index) => {
+					const flags = session.isValidStoreItem(pc, entry, ITEM_BAG, rightStore);
+					const price = session.salePrice(entry, pc);
+					return {
+						entry,
+						index,
+						allowed: Boolean(flags & F.Sell) && price > 0,
+						price: Math.max(1, price),
+						quote: flags & F.ID ? 1 : price,
+					};
+				})
+			: slots
+					.filter(([, entry]) => entry)
+					.map(([index, entry]) => ({
+						entry,
+						index,
+						allowed:
+							session.store.Type !== StoreType.Temple &&
+							Boolean(session.isValidStoreItem(pc, entry, ITEM_PC) & F.Sell) &&
+							// GUISTORE.py:1691–1693 — Price = 1 in bag/inventory mode, else the
+							// real price; the row is enabled only when `Price > 0`
+							(session.store.isBag() ? 1 : session.salePrice(entry)) > 0,
+						// GUISTORE.py:1676 — the sell column floors the real price at 1 as well.
+						price: Math.max(1, session.salePrice(entry)),
+						quote: session.saleQuote(pc, entry),
+					}));
 		for (const side of [0, 1]) {
 			for (const entry of selected[side].keys()) {
 				if (!lists[side].some((row) => row.allowed && row.entry === entry))
 					selected[side].delete(entry);
 			}
-			setupScrollBar(bars[side], lists[side].length - rows);
+			setupScrollBar(
+				bars[side],
+				lists[side].length - rows,
+				side ? "RightTopIndex" : "LeftTopIndex",
+				svc,
+			);
 		}
 		backpack.setState(slots.every(([, entry]) => entry) ? ButtonState.PRESSED : ButtonState.LOCKED);
 		setEncumbranceLabels(win, 0x10000043, 0x10000044, pc, svc.getFont);
@@ -524,12 +708,15 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			const button = win.getControl((side ? 13 : 5) + i);
 			button.font = number;
 			button.setFlags(
-				ButtonFlags.ALIGN_RIGHT |
-					ButtonFlags.ALIGN_BOTTOM |
-					ButtonFlags.PICTURE |
-					ButtonFlags.CHECKBOX,
+				ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.PICTURE,
 				BitOp.OR,
 			);
+			// SetVarAssoc("LBTN"+i, "LeftIndex", i) / ("RBTN"+i, "RightIndex", i)
+			// (GUISTORE.py:346,355): the row index OpenBag reads back through the
+			// variable. Without it every double press opened row 0's container.
+			// CHECKBOX is not in upstream's flag set and would have turned the
+			// binding into an XOR of the shared index variable.
+			button.bindDictVariable(side ? "RightIndex" : "LeftIndex", i);
 			if (side) setSprites(svc.gs, button, "GUIBTBUT", 0, 0, 1, 2, 5);
 		}
 		// GUISTORE.py:446–455 — SetupScrollBar(…, LBTN0/RBTN0) spans the wheel over
@@ -538,11 +725,20 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	}
 	refresh();
 	return {
+		releaseRightStore,
+		/** UpdateStoreShoppingWindow (GUISTORE.py:435–465) — the focus handler
+		 * (GUICommonWindows.py:190–192 `window.OnFocus(selectionHandler)`), so it
+		 * runs on **every press**: a press focuses the window before the release
+		 * (Window.cpp:395–398). Upstream only re-ranges the two bars and redraws —
+		 * the marked rows live in the engine's SHOP_SELECT bits, which a focus
+		 * does not touch. Wiping the port's `selected` maps here therefore ate the
+		 * row the player had just marked, and `redraw` disabled BUY/SELL again
+		 * before the release could fire their click (release over a disabled
+		 * target is absorbed, Window.cpp:585–588) — i.e. the store never sold or
+		 * bought anything. Keep the maps; `refresh()` still prunes rows that are
+		 * no longer in stock/eligible (RedrawStoreShoppingWindow only counts
+		 * SHOP_SELECT rows of valid items, GUISTORE.py:1188–1230). */
 		selectPC() {
-			for (const side of [0, 1]) {
-				selected[side].clear();
-				bars[side].setValue(0);
-			}
 			refresh();
 		},
 	};
@@ -602,6 +798,13 @@ export function openStoreShoppingWindow(svc, button = null) {
 		false,
 		storeWindowPlacement(svc),
 	)(button);
+	if (window) {
+		const onClose = window.eventHandlers.get(WindowAction.Closed);
+		window.setEventHandler(WindowAction.Closed, () => {
+			bound.releaseRightStore();
+			onClose?.();
+		});
+	}
 	return window;
 }
 
@@ -640,13 +843,11 @@ function storeButtons(store) {
 	return out;
 }
 
-/** IsValidStoreItem for ITEM_PC (GUIScript.cpp:7208–7258): the selected-item
- * flag report is upstream's hack (:7240–7243). */
+/** IsValidStoreItem for ITEM_PC (GUIScript.cpp:7245–7285) — the SELECTED flag report is
+ * inside the engine law now, not duplicated here (w10 GS-4). */
 function eligible(pc, item, session) {
 	if (!item) return 0;
-	let ret = session.actionsFor(pc, item);
-	if (item.Flags & IE_INV_ITEM.SELECTED) ret |= F.Select;
-	return ret;
+	return session.isValidStoreItem(pc, item, ITEM_PC);
 }
 
 /** UpdateStoreCommon (GUISTORE.py:969–988) for the identify window ids. */
@@ -791,7 +992,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 
 	function update() {
 		slots = svc.getBackpack();
-		setupScrollBar(bar, slots.length - rows);
+		setupScrollBar(bar, slots.length - rows, "TopIndex", svc);
 		bar.setValueRange(0, Math.max(0, slots.length - rows));
 		redraw();
 	}
@@ -880,8 +1081,9 @@ export function bindStoreHealWindow(win, footer, svc) {
 		const top = Number(svc.getVar?.("TopIndex") ?? 0);
 		const index = Number(svc.getVar?.("Index") ?? 0) + top;
 		// Upstream hardcodes "- 4" (:735); ItemButtonCount is the real row count.
-		const count = store.CuresCount - rows;
-		bar.setValueRange(0, Math.max(0, count));
+		// InitStoreHealWindow's SetupScrollBar (…, "TopIndex", …) (:743) binds the
+		// variable; the port re-runs it per redraw because the cure count is live.
+		setupScrollBar(bar, store.CuresCount - rows, "TopIndex", svc);
 
 		for (const [i, row] of rowButtons.entries()) {
 			const cure = store.getCure(top + i);
@@ -977,7 +1179,6 @@ export function bindStoreHealWindow(win, footer, svc) {
 		dialog.displayModal(ModalShadow.Gray);
 	}
 
-	bar.setAction(ControlAction.ValueChange, update);
 	update();
 	return { selectPC: update };
 }
@@ -1140,14 +1341,17 @@ export function bindStoreRumourWindow(win, footer, svc) {
 		quality.setState(ButtonState.LOCKED);
 	}
 	bar?.setVisible(true); // "falsely linked to a TextArea" (:833–835)
-	setupScrollBar(bar, session.store.drinks.length - 5); // upstream scroll law (:842)
+	setupScrollBar(bar, session.store.drinks.length - 5, "TopIndex", svc); // upstream scroll law (:842)
 
 	// Control 5 is BOTH the scrollbar and drink row 5 in the EE CHU (the same
 	// "falsely linked" quirk upstream lives with), so rows must exist before the
 	// scroll wiring can fire.
 	const rowButtons = Array.from({ length: rows + 1 }, (_, i) => {
 		const button = win.getControl(i);
-		button.setValue(i);
+		// UpdateStoreRumourWindow's `SetVarAssoc("Index", i)` (:851) — for row 5 this
+		// *re-binds* the scrollbar control away from "TopIndex", exactly as upstream
+		// does for its "falsely linked" control 5.
+		button.bindDictVariable("Index", i);
 		button.setAction(ControlAction.Click, () => gulpDrink(svc, i));
 		return button;
 	});
@@ -1187,7 +1391,9 @@ export function bindStoreRumourWindow(win, footer, svc) {
 			Log(LogLevel.WARNING, "GUISTORE", "GulpDrink: no selected PC");
 			return;
 		}
-		const intox = pc.getStat(IE.IE_INTOXICATION) ?? 0;
+		// GUISTORE.py:1910 — GetPlayerStat(pc, IE_INTOXICATION, 1) reads the BASE stat
+		// (GUIScript.cpp:6122–6135); :1923 SetPlayerStat writes the base stat too (F3).
+		const intox = pc.getBase?.(IE.IE_INTOXICATION) ?? pc.getStat(IE.IE_INTOXICATION) ?? 0;
 		if (intox > 80) {
 			// Too drunk (:1913–1916): the drink is refused, no gold is spent.
 			if (textarea) {
@@ -1258,37 +1464,30 @@ export function bindStoreRentWindow(win, footer, svc) {
 	const rentLbl = win.getControl(0x1000000d);
 	if (footer) bindStoreFooter(footer, svc, () => win.close(), "rooms");
 
-	// First priced room seeds RentIndex (:907–913); -1 disables the Rent button.
-	let rentIndex = -1;
-	for (let i = 0; i < 4; i++) {
-		if ((session.store.RoomPrices[i] ?? 0) >= 0) {
-			rentIndex = i;
-			break;
-		}
-	}
-	svc.setVar?.("RentIndex", rentIndex);
+	// GUISTORE.py:907–935 and GUIScript.cpp:7134–7145. Skip unavailable tiers
+	// when seeding RentIndex, so the first selected room can actually be rented.
+	const roomPrices = roomNamesBG2.map((_, tier) => session.getRoomPrice(tier));
+	const firstRoom = roomPrices.findIndex((price) => price !== null && price >= 0);
 
-	for (let i = 0; i < 4; i++) {
-		const ok = session.store.RoomPrices[i];
+	for (let i = 0; i < roomPrices.length; i++) {
 		const icon = win.getControl(i);
-		icon.setAction(ControlAction.Click, () => update());
 		const radio = win.getControl(i + 4);
 		radio.setText(getString(roomNamesBG2[i]));
-		radio.setAction(ControlAction.Click, () => {
-			svc.setVar?.("RentIndex", i);
-			update();
-		});
 		radio.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
-		if (!ok) {
-			// Upstream DISABLED here ("disabled room icons are selected, not
-			// disabled", :922) — the engine port keeps the same state law.
-			icon.setState(ButtonState.DISABLED);
-			radio.setState(ButtonState.DISABLED);
-		} else {
-			radio.setValue(i);
+		for (const button of [icon, radio]) {
+			if (roomPrices[i] === null || roomPrices[i] < 0) {
+				button.setState(ButtonState.DISABLED);
+				continue;
+			}
+			button.bindDictVariable("RentIndex", i);
+			button.setAction(ControlAction.Click, () => {
+				svc.setVar?.("RentIndex", i);
+				update();
+			});
 		}
 	}
 
+	svc.setVar?.("RentIndex", firstRoom < 0 ? null : firstRoom);
 	rentBtn.setText(getString(14293));
 	rentBtn.setAction(ControlAction.Click, () => rentRoom(svc));
 
@@ -1299,9 +1498,10 @@ export function bindStoreRentWindow(win, footer, svc) {
 			win.getControl(0x10000008).setText(getString(session.store.StoreName).toUpperCase());
 		win.getControl(0x10000009).setText(String(svc.game?.partyGold ?? 0));
 		const index = svc.getVar?.("RentIndex");
-		if (index !== null && index !== undefined && index >= 0) {
+		const price = session.getRoomPrice(index);
+		if (price !== null && price >= 0) {
 			rentTA?.setText(getString(roomDescBG2[index]));
-			rentLbl.setText(String(session.store.RoomPrices[index] ?? 0));
+			rentLbl.setText(String(price));
 			rentBtn.setState(ButtonState.ENABLED);
 		} else {
 			rentLbl.setText("0");
@@ -1311,7 +1511,17 @@ export function bindStoreRentWindow(win, footer, svc) {
 
 	async function rentRoom(svcInner) {
 		const index = svcInner.getVar?.("RentIndex");
-		const price = index >= 0 ? (session.store.RoomPrices[index] ?? 0) : 0;
+		const price = session.getRoomPrice(index);
+		if (price === null || price < 0) {
+			Log(
+				LogLevel.WARNING,
+				"GUISTORE",
+				"RentRoom: room {} is unavailable at {}",
+				index,
+				session.store.Name,
+			);
+			return;
+		}
 		const gold = svcInner.game?.partyGold ?? 0;
 		if (gold < price) {
 			showStoreError(svcInner, getString(11051)); // roomtoocostly
@@ -1324,26 +1534,38 @@ export function bindStoreRentWindow(win, footer, svc) {
 			Log(LogLevel.WARNING, "GUISTORE", "RentRoom: GUISTORE:11 rent confirm window missing");
 			return;
 		}
-		press(confirm, 0, getString(17199), () => rentConfirm(svcInner, confirm));
+		press(confirm, 0, getString(17199), () => rentConfirm(svcInner, confirm, index));
 		press(confirm, 1, getString(13727), () => confirm.close());
 		confirm.getControl(3)?.setText(getString(15358));
 		confirm.displayModal(ModalShadow.Gray);
 	}
 
-	async function rentConfirm(svcInner, confirm) {
-		const index = svcInner.getVar?.("RentIndex");
-		const price = index >= 0 ? (session.store.RoomPrices[index] ?? 0) : 0;
-		svcInner.game?.addGold?.(-price);
+	async function rentConfirm(svcInner, confirm, index) {
+		confirm.getControl(0).setDisabled(true);
+		const result = session.rentRoom(index);
+		if (!result.ok) {
+			Log(
+				LogLevel.WARNING,
+				"GUISTORE",
+				"RentConfirm: room {} at {} refused ({})",
+				index,
+				session.store.Name,
+				result.reason,
+			);
+			confirm.close();
+			if (result.reason === "gold") showStoreError(svcInner, getString(11051));
+			return;
+		}
 		const restTable = svcInner.gameData?.loadTable?.("restheal", true) ?? null;
 		const healFor = Number(restTable?.queryField(String(index ?? 0), "0") ?? 0);
 		if (!svcInner.restParty) {
 			Log(LogLevel.WARNING, "GUISTORE", "RentConfirm: no restParty seam on svc");
 		}
-		const result = svcInner.restParty?.(18, 1, healFor);
-		const info =
-			result instanceof Promise
-				? await result
-				: (result ?? { Error: true, ErrorMsg: -1, Cutscene: false });
+		const info = (await svcInner.restParty?.(18, 1, healFor)) ?? {
+			Error: true,
+			ErrorMsg: -1,
+			Cutscene: false,
+		};
 		confirm.close();
 		if (info.Error) {
 			showStoreError(svcInner, getString(info.ErrorMsg ?? -1));
@@ -1410,6 +1632,10 @@ export function openStoreStealWindow(svc, button = null) {
  * routes buy/identify/steal/cures/donate/drinks/rooms to their ported windows and
  * logs (rule 12) only for an unknown tab. */
 export function openStoreWindow(svc) {
+	if (storeWindow && view("WIN_STORE", svc) === storeWindow) {
+		Log(LogLevel.DEBUG, "GUISTORE", "OpenStoreWindow: a store is already open");
+		return storeWindow;
+	}
 	const store = svc.session?.store ?? null;
 	if (!store) {
 		Log(LogLevel.ERROR, "GUISTORE", "OpenStoreWindow: no store session on svc");
@@ -1418,7 +1644,7 @@ export function openStoreWindow(svc) {
 	storeSvc = svc;
 	// The first StoreButtons action is the store's own service (temple: cures).
 	storeTab = svc.tab ?? storeButtons(store)[0]?.tab ?? "buy";
-	const inventory = view("WIN_INV", svc) ?? null;
+	const inventory = svc.inventoryMode ?? Boolean(view("WIN_INV", svc));
 
 	// ChangeStoreView (GUISTORE.py:172–180): focus the top window, live portraits.
 	const changeView = (fn) => {
@@ -1494,18 +1720,16 @@ export function openStoreWindow(svc) {
 }
 
 /** CloseStoreWindow (GUISTORE.py:112–137). */
-export function closeStoreWindow(svc) {
+export function closeStoreWindow(svc, top = view("WIN_TOP", svc)) {
+	const inventory = svc.inventoryMode ?? Boolean(view("WIN_INV", svc));
 	if (storeWindow) {
 		storeWindow.close();
 		storeWindow = null;
 	}
+	top?.close?.();
 	svc.leaveStore?.(svc.storeRef ?? "");
 	view("OPTWIN", svc)?.setDisabled(false);
 	view("PORTWIN", svc)?.setDisabled(false);
-	if (view("WIN_INV", svc)) svc.reopenInventory?.();
-	else {
-		svc.gamePause?.(0, 3);
-		const top = view("WIN_TOP", svc);
-		top?.close?.();
-	}
+	if (inventory) svc.reopenInventory?.();
+	else svc.gamePause?.(0, 3);
 }

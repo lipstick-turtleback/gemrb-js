@@ -125,6 +125,7 @@ import {
 	TriggerEntry,
 } from "./Scriptable.js";
 
+export const ISCLASSES = 13; // Actor.h:195 — the 2ed class slots (13)
 export const MAX_STATS = 256; // Actor.h:41
 export const MAX_LEVEL = 128; // Actor.h:42
 export const MAX_FEATV = 4294967295; // Actor.cpp:54 (1<<32 - 1)
@@ -623,6 +624,17 @@ export const damageBlendFlags = new Array(DAMAGE_LEVELS).fill(false);
 export const damageGradients = [
 	19, 19, 19, 19, 19, 19, 19, -1, -1, -1, 71, 71, 71, -1, -1, -1, -1, -1, -1,
 ];
+
+/** InitActorTables clamp mutation (Actor.cpp:1772–1781): maximum_values[ability] =
+ * GetMaximumAbility(), and the AC cap is 20 with ReverseToHit, 199 for iwd2.
+ * Applied once per game at boot (upstream mutates the global table in
+ * InitActorTables, which runs once per process). */
+export function applyMaximumValues({ maximumAbility, reverseToHit }) {
+	for (const stat of [IE.IE_STR, IE.IE_INT, IE.IE_DEX, IE.IE_CON, IE.IE_CHR, IE.IE_WIS]) {
+		MAXIMUM_VALUES[stat] = maximumAbility;
+	}
+	MAXIMUM_VALUES[IE.IE_ARMORCLASS] = reverseToHit ? 20 : 199;
+}
 
 /** damage.2da pass of InitActorTables (Actor.cpp:1785–1803): MAIN/SPARKS/GRADIENT/BLEND per row. */
 export function applyDamageTable(tm) {
@@ -1366,7 +1378,9 @@ export class Actor extends Movable {
 		this.StrRefs = new Array(100).fill(0);
 		this.anims = null;
 		this.timeStartStep = 0;
-		this.previousStates = "";
+		// Actor::previousStates (Actor.cpp:2884–2887) — the PCStats->States snapshot the
+		// refresh diff compares against; default-constructed States are all invalid.
+		this.previousStates = Array.from({ length: MAX_PORTRAIT_ICONS }, () => new PCState());
 		this.weapSlotCount = 4;
 		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: -1 };
 		// Actor.cpp:6716 — `static const int BaseAttackBonusDecrement = 5;` (iwd2:
@@ -1407,9 +1421,6 @@ export class Actor extends Movable {
 		};
 		// post_change_functions (Actor.cpp:1525–1526) is a static table upstream.
 		this.registerDefaultPCFs();
-		// Portrait-icon presentation state (PCStats-gated; full PCStats is later).
-		this.hasPCStats = services.hasPCStats ?? false;
-		this.portraitStates = new Set();
 	}
 
 	/** Schedule (Actor.cpp:8266–8274). */
@@ -1491,9 +1502,20 @@ export class Actor extends Movable {
 			const detox =
 				rate > 0 ? Math.trunc((hours * game.time.hour_sec) / Math.min(100, rate)) : hours * 25;
 			this.newBase(IE.IE_INTOXICATION, -detox, MOD_TYPE.ADDITIVE);
-			inventory?.chargeAllItems(hours * 10);
-			// RestoreSpellLevel(..., -1) passes ~0 to FindUnchargedSpell, excluding every book.
-			// Actor.cpp:9290–9308, Spellbook.cpp:815–835.
+			// Actor.cpp:9319–9333 — partial rest restores hours*10 spell levels:
+			// RestoreSpellLevel(level, -1) → default typemask ~0. NOTE: FindUnchargedSpell
+			// treats SET bits as EXCLUSIONS (Spellbook.cpp:813 "bitfield disabling type"),
+			// so ~0 excludes EVERY book and the recharge is a verbatim upstream no-op —
+			// the loop still walks levels 1..15 with remaining unchanged. Ported as-is
+			// per rule 1 (w7 V4; the wave-7 report's "recharges" premise was misread).
+			let remaining = hours * 10;
+			inventory?.chargeAllItems(remaining);
+			let level = 1;
+			while (remaining > 0 && level < 16) {
+				const memorizedSpell = this.restoreSpellLevel(level, -1);
+				remaining -= memorizedSpell;
+				if (memorizedSpell === 0) level += 1;
+			}
 		} else {
 			this.Timers.lastRested = this.Timers.lastFatigueCheck = game.gameTime;
 			this.setBase(IE.IE_FATIGUE, 0);
@@ -1951,7 +1973,11 @@ export class Actor extends Movable {
 		if (this.Modified[IE.IE_STATE_ID] & s.stateInvisible) {
 			const opcode = queue ? queue.svc().resolveEffect("ForceVisible") : 0xffffffff;
 			const newfx = queue?.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_PERMANENT);
-			if (newfx) queue.applyEffect(this, newfx);
+			// Actor.cpp:10924–10926 goes through core->ApplyEffect, i.e. the immunity/bounce
+			// gauntlet (Interface.cpp:3679–3718). The port applied straight into the actor's
+			// queue, so a protected creature's invisibility was cured regardless of its
+			// immunities (w9-SCRIPTABLE-7).
+			if (newfx) this.#applyThroughCore(newfx);
 			// not sure, but better than nothing
 			if (!(this.Modified[IE.IE_STATE_ID] & s.stateInvisible)) {
 				this.addTrigger(new TriggerEntry(TRIGGER.becamevisible));
@@ -1980,7 +2006,22 @@ export class Actor extends Movable {
 		const queue = this.fxqueue;
 		const opcode = queue ? queue.svc().resolveEffect("Cure:Sanctuary") : 0xffffffff;
 		const newfx = queue?.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_PERMANENT);
-		if (newfx) queue.applyEffect(this, newfx);
+		// core->ApplyEffect again (Actor.cpp:10955) — immunity first, then the queue.
+		if (newfx) this.#applyThroughCore(newfx);
+	}
+
+	/** core->ApplyEffect(fx, this, this) — the Interface-level gauntlet
+	 * (Interface.cpp:3679–3718). A harness without the seam keeps the old in-queue
+	 * application, but says so (rule 12) instead of hiding the immunity bypass. */
+	#applyThroughCore(newfx) {
+		const core = this.svc().applyEffect;
+		if (typeof core === "function") return core(newfx, this, this);
+		Log(
+			LogLevel.DEBUG,
+			"Actor",
+			"ApplyEffect: no core apply service; applying into the queue without the immunity check",
+		);
+		return this.fxqueue?.applyEffect(this, newfx) ?? 0;
 	}
 
 	/**
@@ -2115,7 +2156,7 @@ export class Actor extends Movable {
 		return empty ? "" : "None";
 	}
 
-	/** GetNumberOfAttacks (Actor.cpp:2650–2677) — base APR + dual-wield/haste. */
+	/** GetNumberOfAttacks (Actor.cpp:6689–6714) — base APR + dual-wield/haste. */
 	getNumberOfAttacks() {
 		let base = 0;
 		let bonus = 0;
@@ -2176,7 +2217,7 @@ export class Actor extends Movable {
 		return bonus;
 	}
 
-	/** GetTHAbilityBonus (Actor.cpp:2403–2452) — strength/dexterity to-hit. */
+	/** GetTHAbilityBonus (Actor.cpp:7162–7210) — strength/dexterity to-hit. */
 	getTHAbilityBonus(flags) {
 		let dexbonus = 0;
 		let strbonus = 0;
@@ -2222,7 +2263,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** GetToHit (Actor.cpp:2454–2527) — the full to-hit roll for an attack. */
+	/** GetToHit (Actor.cpp:7070–7150) — the full to-hit roll for an attack. */
 	getToHit(flags, target = null) {
 		let generic = 0;
 		let attacknum = this.attackcount ?? 0;
@@ -2239,7 +2280,7 @@ export class Actor extends Movable {
 		}
 		this.getTHAbilityBonus(flags);
 		// armor unproficiency penalty.
-		const pen = this.getArmorSkillPenalty?.(1) ?? { armor: 0, shield: 0 };
+		const pen = this.getArmorSkillPenaltyParts?.(1) ?? { armor: 0, shield: 0 };
 		this.ToHit.SetArmorBonus(-pen.armor);
 		this.ToHit.SetShieldBonus(-pen.shield);
 		switch (flags & WEAPON_STYLEMASK) {
@@ -2256,8 +2297,9 @@ export class Actor extends Movable {
 				break;
 		}
 		if (target) {
-			// +4 when meleeing a ranged target.
-			const twflags = target.weaponInfo?.[target.usedLeftHand ?? 0]?.wflags ?? 0;
+			// +4 when meleeing a ranged target; the hand index is the *attacker's*
+			// (upstream quirk: `target->weaponInfo[usedLeftHand]`, Actor.cpp:7113).
+			const twflags = target.weaponInfo?.[this.usedLeftHand ? 1 : 0]?.wflags ?? 0;
 			if ((flags & WEAPON_STYLEMASK) !== WEAPON_RANGED && twflags & WEAPON_RANGED) generic += 4;
 			// melee vs. unarmed.
 			generic += (target.meleePenalty?.() ?? 0) - (this.meleePenalty?.() ?? 0);
@@ -2323,8 +2365,19 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetArmorSkillPenalty (Actor.cpp:2562–2607) — armor/shield check penalty. */
+	/**
+	 * GetArmorSkillPenalty(profcheck) (Actor.cpp:11371–11379) — the 1-arg overload, which
+	 * returns the summed penalty int. The parts form is getArmorSkillPenaltyParts
+	 * (Actor.cpp:11382–…, `int& armor, int& shield`): upstream has two signatures and a
+	 * caller that mixed them up silently got an object where it wanted a number
+	 * (wave-7 F19, split r1641).
+	 */
 	getArmorSkillPenalty(profcheck = 1) {
+		return this.getArmorSkillPenaltyParts(profcheck).total;
+	}
+
+	/** GetArmorSkillPenalty(profcheck, armor, shield) (Actor.cpp:11382–) — the ref form. */
+	getArmorSkillPenaltyParts(profcheck = 1) {
 		const result = { armor: 0, shield: 0, total: 0 };
 		if (!this.third) return result;
 		const s = this.services;
@@ -2608,15 +2661,15 @@ export class Actor extends Movable {
 		return (this.spellStates[pos] & bit) !== 0;
 	}
 
-	/** AddPortraitIcon (Actor.cpp) — PCStats-gated presentation bitset. */
+	/** AddPortraitIcon (Actor.cpp:2604–2613) — `PCStats->EnableState(UnderType(icon))`.
+	 * Only actors with a PCStatsStruct (PCs, party members, controlled creatures) carry
+	 * portrait icons; a creature without one has nothing to show them on. */
 	addPortraitIcon(icon) {
-		if (!this.hasPCStats) return;
-		this.portraitStates.add(icon);
+		this.PCStats?.enableState(icon);
 	}
-	/** DisablePortraitIcon (Actor.cpp). */
+	/** DisablePortraitIcon (Actor.cpp:2615–2623). */
 	disablePortraitIcon(icon) {
-		if (!this.hasPCStats) return;
-		this.portraitStates.delete(icon);
+		this.PCStats?.disableState(icon);
 	}
 
 	/** GetAbilityBonus (Actor.cpp:10382–10390) — the AD&D ability modifier. */
@@ -2843,20 +2896,38 @@ export class Actor extends Movable {
 	 */
 	svc() {
 		const base = super.svc();
+		// `self` so the svc() getters below can read the actor: inside an object
+		// literal `this` is the literal, not the Actor.
+		const self = this;
 		const out = memoSvc(this, "_svcActor", base, () => ({
 			...base,
-			third: false,
-			iwd2fx: false,
-			pstflags: false,
+			// Globals latches (Interface.h:695–700). They were hard-coded false while
+			// `this.third`/`this.pst_flags` already hold the truth, so every 3ed/IWD2/PST
+			// branch inside EffectQueue's save/resist pipeline ran the 2ed law (rule 15,
+			// w9-SCRIPTABLE-6). `iwd2fx` is the IWD2 special-feature latch upstream keys off
+			// HasFeature(GFFlags::ENHANCED_EFFECTS), EffectQueue.cpp:68.
+			third: this.third,
+			iwd2fx: this.services.hasFeature?.(GFFlags.ENHANCED_EFFECTS) ?? false,
+			pstflags: this.pst_flags,
 			// CFGCache.stateInvisible (Actor.cpp:111,1666–1670)
 			stateInvisible: this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE,
 			damageInfo: () => null, // Map<damageBits, DamageInfoStruct>
 			resolveEffect: () => -1,
+			// CFGCache.gameDifficulty — upstream reads it directly at every difficulty
+			// branch (Actor.cpp:4291 CanGetChunked, :5803 check-on-death disintegration,
+			// :6425 LearnSpell, :8175 AddExperience). The three port sites already read
+			// `svc().gameDifficulty`, but the key was missing from this literal, so each
+			// fell back to the `?? 3` default and the configured level never mattered
+			// (w10-SCR-1). A getter, not a snapshot: UpdateActorConfig (Actor.cpp:1623)
+			// rewrites CFGCache after the cached svc layer was built.
+			get gameDifficulty() {
+				return CFGCache.gameDifficulty;
+			},
 			difficultyDamageMod: CFGCache.difficultyDamageMod, // CFGCache (UpdateActorConfig)
 			difficultySaveMod: CFGCache.difficultySaveMod,
 			difficultyLuckMod: CFGCache.difficultyLuckMod,
 			noExtraDifficultyDmg: !!CFGCache.noExtraDifficultyDmg,
-			IMM_GUARDIAN: 0, // IMM_GUARDIAN (EffectQueue.h) — PST only
+			IMM_GUARDIAN: 0x80000000, // EffectQueue.h:77 (PST Guardian Mantle)
 			// --- RefreshEffects seams (Actor.cpp:2740–2888) ---
 			// presentation (host view, rule 5): locked palette + overlay VVCs
 			setLockedPalette: null, // (name) → apply fullstone/fullwhite
@@ -2865,23 +2936,63 @@ export class Actor extends Movable {
 			gameActorByGlobalID: () => null, // game->GetActorByGlobalID
 			getGlobal: () => 0, // game->GetGlobal (PST APPEARANCE)
 			gameTime: this.services.game?.gameTime ?? 0, // delayed-HP hack + ValidTarget schedule
-			realTime: 0, // game->RealTime (chargen CON-bonus window)
-			ticks: 0, // game->Ticks (Immobile step reset)
-			getPaladinLevel: () => 0,
-			getBarbarianLevel: () => 0,
-			getWisdomAC: () => 0,
-			getDexterityAC: () => 0,
+			// Game::RealTime / Game::Ticks (Game.h:254, Scriptable.h:278 — Game derives from
+			// Scriptable, so its own update tick is Ticks). Both were frozen at 0, which kept
+			// the "fresh out of chargen" guard permanently true: every delayed-HP refresh
+			// re-added the CON bonus to a PC's HP (Actor.cpp:2837–2840) and the immobile
+			// step reset always read tick 0 (:2886). Refreshed below like gameTime
+			// (w9-SCRIPTABLE-5).
+			realTime: this.services.game?.realTime ?? 0, // chargen CON-bonus window
+			ticks: this.services.game?.Ticks ?? 0, // Immobile step reset
+			// Actor.cpp:2740–2888's refresh asks the *actor* for its class levels; the seams
+			// exist so a harness can substitute the law. They were `() => 0`, so
+			// `if (s.getPaladinLevel(this))` was permanently false and a paladin's
+			// lay-on-hands pool / a barbarian's movement bonus never applied (W10-SCR-3).
+			getPaladinLevel: (actor) => actor.getPaladinLevel(),
+			getBarbarianLevel: (actor) => actor.getBarbarianLevel(),
 			hasPlayerClass: () => false,
-			refreshPCStats: null,
-			updateAnimationID: null,
+			// The 3ed save path asks for these three (Actor.cpp:3300–3341) and the seam
+			// carried none of them, so every IWD2 poison/fortitude bonus read `undefined`
+			// (W10-SCR-4). Same rule as the rest: the default IS the actor's own law.
+			hasFeat: (actor, feat) => actor.hasFeat(feat),
+			// GetDefense (Actor.cpp:7246–7263) and GetToHit (Actor.cpp:7075–7086) ask the
+			// actor for these four and the seam carried *no* default, so
+			// `s.isDualWielding?.(this)` was always falsy: the single-weapon ACBase /
+			// sword-and-shield ACMissile bonuses, the dual-wield to-hit branch and IWD2's
+			// off-hand +2 APR never ran. Same rule as the rest — the default IS the law.
+			isDualWielding: (actor) => actor.isDualWielding(),
+			getWeapon: (actor, leftOrRight) => actor.getWeapon(leftOrRight),
+			// `inventory.GetUsedWeapon(true, slot) == nullptr` (:7251) — the shield hand.
+			usedWeaponPresent: (actor) => Boolean(actor.inventory?.getUsedWeapon?.(true)?.item),
+			getStars: (actor, proficiency) => actor.getStars(proficiency),
+			getSubRace: (actor) => actor.getSubRace(),
+			getMonkLevel: (actor) => actor.getMonkLevel(),
+			// Actor.cpp:2808–2825 calls the actor's own law; the seams exist so a harness
+			// can substitute it, and their defaults must BE that law (w9-SCRIPTABLE-3:
+			// they were null, so a sex-change effect kept the old avatar and a
+			// Mislead/Project Image re-link never happened).
+			refreshPCStats: (actor) => actor.refreshPCStats?.(),
+			updateAnimationID: (actor, derived) => actor.updateAnimationID?.(derived),
 			addBonusSpells: (actor) => actor.applyBonusSpells(),
 			immobile: (actor, game) => actor.immobile(game),
-			checkPuppet: null,
+			checkPuppet: (actor, puppet, type) => actor.checkPuppet?.(puppet, type),
 			// --- ValidTarget seams (Actor.cpp:6245) — game/animation law ---
 			schedule: (actor, time, checkHide, timeStruct) => actor.schedule(time, checkHide, timeStruct),
-			isInvisibleTo: () => false, // Actor::IsInvisibleTo(checker)
+			// Actor::IsInvisibleTo(checker, flags) — the actor's own law
+			// (Actor.cpp:11482–11512). The seam exists so a harness can substitute the law;
+			// its default must be the real method (w9-SCRIPTABLE-1: it was `() => false`,
+			// which made invisibility/sanctuary/stealth mechanically inert everywhere).
+			// A non-actor Scriptable (a door, an item) has no visibility state, so the
+			// missing method reads as "not invisible" — upstream's own answer for those.
+			isInvisibleTo: (actor, checker, flags = 5) =>
+				typeof actor?.isInvisibleTo === "function" ? !!actor.isInvisibleTo(checker, flags) : false,
 			isInMovingStance: (actor) => actor.isInMovingStance(), // Movable.h
-			circleSize: 1, // anims->GetCircleSize(); 0 = bats/birds
+			// anims->GetCircleSize() (CharAnimations.cpp:235–239); 0 = bats/birds.
+			// r1650 W10-SCR-2: a hard-coded 1 made ValidTarget's TALK guard
+			// ("can't talk to bats and birds", Actor.cpp:6245) dead code forever.
+			get circleSize() {
+				return self.getAnims?.()?.getCircleSize?.() ?? 1;
+			},
 			combatCounter: this.services.game?.combatCounter ?? 0,
 			...this.services,
 		}));
@@ -2895,6 +3006,8 @@ export class Actor extends Movable {
 		if (!("difficultyLuckMod" in sv)) out.difficultyLuckMod = CFGCache.difficultyLuckMod;
 		if (!("noExtraDifficultyDmg" in sv)) out.noExtraDifficultyDmg = !!CFGCache.noExtraDifficultyDmg;
 		if (!("gameTime" in sv)) out.gameTime = sv.game?.gameTime ?? 0;
+		if (!("realTime" in sv)) out.realTime = sv.game?.realTime ?? 0;
+		if (!("ticks" in sv)) out.ticks = sv.game?.Ticks ?? 0;
 		if (!("combatCounter" in sv)) out.combatCounter = sv.game?.combatCounter ?? 0;
 		return out;
 	}
@@ -2968,9 +3081,11 @@ export class Actor extends Movable {
 
 	/**
 	 * GetSavingThrow (Actor.cpp:3279–3400) — true if the save was made.
-	 * 2ed (BG2): the stat is the DC the roll+boni must reach; 3ed: roll+save+mod
-	 * vs 10+spellLevel+saveBonus. The deep iwd2/3ed limbs (trap saves, aura of
-	 * courage, feats, race bonuses) use injected services.
+	 * 2ed (BG2): the stat is the DC the roll+bonus must reach; 3ed: roll+save+mod
+	 * vs 10+spellLevel+saveBonus. The iwd2/3ed limbs are upstream's own law
+	 * (trap reflex via trapsave.2da, aura of courage via an area scan, the animal
+	 * taming DC from the caster's IE_ANIMALS); the remaining feats/race bonuses ride
+	 * the existing svc seams.
 	 */
 	getSavingThrow(type, modifier, fx) {
 		this.InternalFlags |= IF.USEDSAVE;
@@ -3017,22 +3132,41 @@ export class Actor extends Movable {
 		// vs poison (fortitude) hardcoded bonuses
 		if (stat === IE.IE_SAVEFORTITUDE && fx && fx.Opcode === 25) {
 			if (this.BaseStats[IE.IE_RACE] === 4) ret += 2; // DWARF
-			if (s.hasFeat?.(this, "SnakeBlood")) ret += 2;
-			if (s.hasFeat?.(this, "ResistPoison")) ret += 4;
+			// Actor.cpp:3329–3330 — HasFeat(Feat::…) indexes the IE_FEATS stats; the port
+			// passed feat *names*, so it always tested bit 0 instead (w11-SCRIPTABLE-3).
+			if (s.hasFeat?.(this, Feat.SnakeBlood)) ret += 2;
+			if (s.hasFeat?.(this, Feat.ResistPoison)) ret += 4;
 		}
-		// trap reflex saves
+		// trap reflex saves — loop over all classes and add TRAPSAVE.2DA's values
+		// (Actor.cpp:3335–3341). The port had an optional `getTrapReflexBonus` service
+		// that boot never provided, so an IWD2 reflex save against a trap always used
+		// bonus 0 (w9-SCRIPTABLE-4).
 		const caster = fx && s.getScriptableByGlobalID ? s.getScriptableByGlobalID(fx.CasterID) : null;
 		if (stat === IE.IE_SAVEREFLEX && caster && caster.Type !== ScriptableType.ST_ACTOR) {
-			ret += s.getTrapReflexBonus ? s.getTrapReflexBonus(this) : 0;
+			const gameData = this.services.gameData;
+			for (let cls = 0; cls < ISCLASSES; cls++) {
+				const level = this.getClassLevel(cls);
+				if (!level) continue;
+				ret += gameData?.getTrapSaveBonus?.(level, (this.services.classesiwd2 ?? [])[cls]) ?? 0;
+			}
 		}
 		// will save: aura of courage, race, subrace
 		if (stat === IE.IE_SAVEWILL) {
-			if (
-				this.Modified[IE.IE_EA] < IE.EA_GOODCUTOFF &&
-				!resRefEquals(fx?.SourceRef, "SPWI420") &&
-				s.getAuraOfCourageBonus
-			) {
-				ret += s.getAuraOfCourageBonus(this);
+			if (this.Modified[IE.IE_EA] < IE.EA_GOODCUTOFF && !resRefEquals(fx?.SourceRef, "SPWI420")) {
+				// an ally paladin of at least level 2 within 10 ft, unsilenced, gives +4
+				// (Actor.cpp:3344–3357) — the same area scan ConcentrationCheck uses.
+				const neighbours =
+					this.getCurrentArea()?.getAllActorsInRadius?.(
+						this.Pos,
+						GA.NO_LOS | GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_ENEMY | GA.NO_NEUTRAL | GA.NO_SELF,
+						10,
+					) ?? [];
+				for (const ally of neighbours) {
+					if (ally.getPaladinLevel?.() >= 2 && !ally.checkSilenced?.()) {
+						ret += 4;
+						break;
+					}
+				}
 			}
 			if (fx && fx.Opcode === 24 && this.BaseStats[IE.IE_RACE] === 5) ret += 2; // HALFLING vs fear
 			if (s.getSubRace && s.getSubRace(this) === 0x20001) ret += 2; // DROW
@@ -3049,9 +3183,12 @@ export class Actor extends Movable {
 		if (s.getMonkLevel && s.getMonkLevel(this) >= 3 && fx && fx.PrimaryType === 4) ret += 2;
 		if (this.getMageLevel() && fx && (1 << (fx.PrimaryType + 5)) & this.BaseStats[IE.IE_KIT])
 			ret += 2;
-		// animal taming
+		// animal taming last — "must roll a Will Save of 5 + player's total skill or
+		// higher to save" (Actor.cpp:3386–3392): the DC adds the CASTER's IE_ANIMALS.
 		if (fx && !resRefEquals(fx.SourceRef, "SPIN108") && fx.Opcode === 5) {
-			saveDC = 5 + (s.getAnimalTamingDC ? s.getAnimalTamingDC(this, fx) : 0);
+			saveDC = 5;
+			const tamer = s.gameActorByGlobalID?.(fx.CasterID) ?? null;
+			if (tamer) saveDC += tamer.getSkill?.(IE.IE_ANIMALS) ?? 0;
 		}
 		ret = adjustSaveVsSchool(ret, fx ? fx.PrimaryType : 0, sfx);
 		// Actor.cpp:3396–3402 — 3ed always shows the roll: ROLL22 on success, ROLL23 on fail
@@ -3561,10 +3698,13 @@ export class Actor extends Movable {
 			}
 		}
 
-		// 7. AC wisdom / dexterity bonuses (recomputed: stats or gear may change)
+		// 7. AC wisdom / dexterity bonuses (recomputed: stats or gear may change).
+		// Actor.cpp:2803–2806 calls the actor's OWN GetWisdomAC/GetDexterityAC —
+		// the svc seams defaulted to () => 0 and zeroed the bonus on every refresh
+		// (w7 V3); the real methods are getWisdomAC/getDexterityAC above.
 		if (this.AC) {
-			this.AC.SetWisdomBonus(s.getWisdomAC(this));
-			this.AC.SetDexterityBonus(s.getDexterityAC(this));
+			this.AC.SetWisdomBonus(this.getWisdomAC());
+			this.AC.SetDexterityBonus(this.getDexterityAC());
 		}
 
 		// 8. player-class stat recalc + animation id bump on a sex change
@@ -3605,12 +3745,10 @@ export class Actor extends Movable {
 		// 13. bonus spellbooks, iwd2 barbarian speed, portrait diff, Immobile
 		if (s.addBonusSpells) s.addBonusSpells(this);
 		if (s.third && s.getBarbarianLevel(this)) this.Modified[IE.IE_MOVEMENTRATE] += 1;
-		if (s.onPortraitRefresh && this.hasPCStats) {
-			const states = this.portraitKey();
-			if (states !== this.previousStates) {
-				s.onPortraitRefresh(this);
-				this.previousStates = states;
-			}
+		// check if any new portrait icon was removed or added (Actor.cpp:2883–2887)
+		if (this.PCStats && this.#portraitStatesChanged()) {
+			s.setEventFlag?.(EventFlags.PORTRAIT);
+			this.previousStates = this.PCStats.States.map((state) => Object.assign(new PCState(), state));
 		}
 		if (s.immobile(this)) this.timeStartStep = s.ticks;
 	}
@@ -3626,9 +3764,15 @@ export class Actor extends Movable {
 		this.refreshEffects(first, prev);
 	}
 
-	/** Stable key over the portrait-icon set (the PCStats->States bitset twin). */
-	portraitKey() {
-		return [...this.portraitStates].sort((a, b) => a - b).join(",");
+	/** `PCStats->States != previousStates` (Actor.cpp:2884) — elementwise State==. */
+	#portraitStatesChanged() {
+		const states = this.PCStats.States;
+		const prev = this.previousStates;
+		if (states.length !== prev.length) return true;
+		for (let i = 0; i < states.length; i++) {
+			if (!states[i].equals(prev[i])) return true;
+		}
+		return false;
 	}
 
 	/**
@@ -3658,7 +3802,9 @@ export class Actor extends Movable {
 		let resisted = 0;
 		// attacker damage bonus vs this type (SPECIFIC_DMG_BONUS — iwd)
 		if (s.hasFeature?.(GFFlags.SPECIFIC_DMG_BONUS) && attacker?.fxqueue) {
-			const bonusRef = s.resolveEffect?.({ name: "DamageBonusModifier", opcode: -1 });
+			// Actor.cpp:229,7832 — the specific-bonus stat is the `DamageBonusModifier2`
+			// reference (plain "DamageBonusModifier" is the TouchAttack malus at :228,9663).
+			const bonusRef = s.resolveEffect?.({ name: "DamageBonusModifier2", opcode: -1 });
 			const bonus = bonusRef >= 0 ? attacker.fxqueue.bonusForParam2(bonusRef, info.iwdModType) : 0;
 			if (bonus) {
 				// Actor.cpp:7833–7835 — int*int wraps signed, then /100.0 trunc cast
@@ -3744,7 +3890,7 @@ export class Actor extends Movable {
 			return false;
 		if (!this.InParty) return true;
 		// PCs never chunk on Easy/Normal/Core (Difficulty::Normal = 2, Actor.h:101–109)
-		if ((s.gameDifficulty ?? 3) <= 2 /* Difficulty::Normal */) return false;
+		if (s.gameDifficulty <= Difficulty.Normal) return false;
 		return true;
 	}
 
@@ -3819,8 +3965,13 @@ export class Actor extends Movable {
 		// slayer-form cutscene
 		if (damage <= 0 && !s.inCutSceneMode?.()) {
 			if (attacker && attacker.InParty) {
+				// Actor.cpp:7808 — the *attacker* complains that its weapon did nothing;
+				// the autopause target is the defender (`this`, :7811).
 				if (s.hasFeedback?.(FT.COMBAT))
-					this.displayStringOrVerbalConstant(HCStrings.WeaponIneffective, Verbal.WeaponIneffective);
+					attacker.displayStringOrVerbalConstant?.(
+						HCStrings.WeaponIneffective,
+						Verbal.WeaponIneffective,
+					);
 				s.autopause?.(AUTOPAUSE.UNUSABLE, this);
 			}
 		}
@@ -4485,11 +4636,6 @@ export class Actor extends Movable {
 		this.area?.clearSearchMapFor?.(this);
 		// JUSTDIED will be removed after the first script check
 		this.InternalFlags |= IF.REALLYDIED | IF.JUSTDIED;
-		// Actor.cpp:5748–5749 — 3ed plot-critical death ends the game
-		if (this.third && this.BaseStats[IE.IE_MC_FLAGS] & IE.MC_PLOT_CRITICAL) {
-			const gui = interfaceGetGuiScriptEngine(); // core->GetGUIScriptEngine()
-			gui?.runFunction?.("GUIWORLD", "DeathWindowPlot", false);
-		}
 		this.InternalFlags &= ~IF.IDLE; // remove IDLE so the actor gets a chance to die properly
 		// core->GetDictionary().Get("Gore", 0) (Actor.cpp:5664)
 		const gore = interfaceGetDictionary().get("Gore") ?? 0;
@@ -4558,6 +4704,12 @@ export class Actor extends Movable {
 			// area->locals[varname] = value - 1 (Actor.cpp:5741). This wrote a plain property onto
 			// the ieVarsMap, so the ToB challenge counters never went down
 			if (value > 0 && this.area?.locals) this.area.locals.set(varname, value - 1);
+		}
+		// Actor.cpp:5746–5749 — a plot-critical creature has died (iwd2); the check sits at the
+		// tail of Die(), after the EXTRACOUNT bookkeeping and before ImmediateEvent (wave-7 F9).
+		if (this.third && this.BaseStats[IE.IE_MC_FLAGS] & IE.MC_PLOT_CRITICAL) {
+			const gui = interfaceGetGuiScriptEngine(); // core->GetGUIScriptEngine()
+			gui?.runFunction?.("GUIWORLD", "DeathWindowPlot", false);
 		}
 		// ensure that the scripts of the actor will run as soon as possible
 		this.immediateEvent();
@@ -5132,7 +5284,7 @@ export class Actor extends Movable {
 			// disintegration destroys normal items if difficulty level is high enough
 			// Difficulty::Core = 3 (Actor.h:101–109: Default/Easy/Normal/Core/Hard/…);
 			// default gameDifficulty = Difficulty::Core (Actor.cpp:103)
-			if (disintegrated && (this.svc().gameDifficulty ?? 3) > 3 /* Difficulty::Core */) {
+			if (disintegrated && this.svc().gameDifficulty > Difficulty.Core) {
 				// Inventory.h:80 — DESTRUCTIBLE is 0x20; 0x40 (until r1325) was EQUIPPED
 				this.inventory.destroyItem?.("", IE_INV_ITEM.DESTRUCTIBLE, ~0);
 			}
@@ -5295,11 +5447,13 @@ export class Actor extends Movable {
 				case 1:
 					return roll - 1 < spellLevel + damage;
 				case 2:
-					return plainRoll - 1 + Math.floor(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + 15;
+					// int(Modified[IE_CON]) / 2 (Actor.cpp:4172) — C++ truncates toward zero
+					return plainRoll - 1 + Math.trunc(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + 15;
 				case 3:
 					return roll - 1 < spellLevel + 15;
 				case 4:
-					return plainRoll - 1 + Math.floor(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + damage;
+					// int(Modified[IE_CON]) / 2 (Actor.cpp:4178)
+					return plainRoll - 1 + Math.trunc(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + damage;
 				default:
 					return true;
 			}
@@ -5372,7 +5526,7 @@ export class Actor extends Movable {
 						return HCStrings.CantUseItem;
 					}
 					// classes checked out, but we're kitted; ignore kits from "unusable" classes
-					for (let j = 0; j < 13 /* ISCLASSES */; j++) {
+					for (let j = 0; j < ISCLASSES; j++) {
 						if (this.Modified[iwd2LevelStats[j]] === 0) continue;
 						const cls = (this.services.classesiwd2 ?? [])[j];
 						if ((1 << (cls - 1)) & ~itemvalue) continue;
@@ -5544,7 +5698,7 @@ export class Actor extends Movable {
 				this.BaseStats[IE.IE_INT] += 10;
 				this.BaseStats[IE.IE_WIS] += 10;
 				this.BaseStats[IE.IE_CHR] += 10;
-				for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+				for (let i = 0; i < ISCLASSES; i++) {
 					const level = this.getClassLevel(i);
 					if (!level) continue;
 					this.BaseStats[iwd2LevelStats[i]] += 12;
@@ -5576,7 +5730,7 @@ export class Actor extends Movable {
 		pcf_level(this, 0, 0);
 		// barbarian immunity to backstab was hardcoded
 		if (this.getBarbarianLevel()) this.BaseStats[IE.IE_DISABLEBACKSTAB] = 1;
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			const cls = (this.services.classesiwd2 ?? [])[i];
 			if (cls >= classcount) continue;
 			const tl = (this.services.turnLevelOffset ?? [])[cls] ?? 0;
@@ -5632,7 +5786,7 @@ export class Actor extends Movable {
 			backstabdamagemultiplier = Math.floor((level + 1) / 2);
 		}
 		let turnundeadlevel = 0;
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			const cls = (this.services.classesiwd2 ?? [])[i];
 			if (cls >= classcount) continue;
 			const tl = (this.services.turnLevelOffset ?? [])[cls] ?? 0;
@@ -5675,7 +5829,8 @@ export class Actor extends Movable {
 		if (damage === 0 && resisted === 0) return;
 		// skip in dialogs to avoid Saradush spam in non-pausing ones
 		if (this.services.gameControl?.inDialog?.()) return;
-		const damager = hitter?.type === 0 /* ST_ACTOR */ ? hitter : null;
+		// Scriptable::As<Actor>: only an actor can be a damager (Scriptable.h `Type`).
+		const damager = hitter?.Type === ScriptableType.ST_ACTOR ? hitter : null;
 		let detailed = false;
 		let type_name = "unknown";
 		if (this.services.hasStringReference?.(HCStrings.DamageDetail1)) {
@@ -6019,7 +6174,7 @@ export class Actor extends Movable {
 		const classesiwd2 = this.services.classesiwd2 ?? [];
 		const mcwasflags = mcWasFlags; // Actor.cpp:127 static
 		let oldclass = 0;
-		for (let isClass = 0; isClass < 13 /* ISCLASSES */; isClass++) {
+		for (let isClass = 0; isClass < ISCLASSES; isClass++) {
 			oldclass = classesiwd2[isClass];
 			if (mcwas === mcwasflags[isClass]) break;
 		}
@@ -6135,7 +6290,7 @@ export class Actor extends Movable {
 	/** GetBookMask (Actor.cpp:11293–11303) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getBookMask() {
 		let bookmask = 0;
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			if (this.Modified[iwd2LevelStats[i]] > 0 && booksiwd2[i] >= 0) {
 				bookmask |= 1 << booksiwd2[i];
 			}
@@ -6150,7 +6305,7 @@ export class Actor extends Movable {
 
 	/** GetClassLevel (Actor.cpp:10743–10780) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getClassLevel(isClass) {
-		if (isClass >= 13 /* ISCLASSES */) return 0;
+		if (isClass >= ISCLASSES) return 0;
 		// return iwd2 value if appropriate
 		if (this.creVersion === CREVersion.V2_2) return this.BaseStats[iwd2LevelStats[isClass]];
 		// only works with PC's
@@ -6189,7 +6344,7 @@ export class Actor extends Movable {
 	getClassMask() {
 		const classesiwd2 = this.services.classesiwd2 ?? [];
 		let classmask = 0;
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			if (this.Modified[iwd2LevelStats[i]] > 0) {
 				classmask |= 1 << (classesiwd2[i] - 1);
 			}
@@ -6474,7 +6629,7 @@ export class Actor extends Movable {
 		if (this.creVersion === CREVersion.V2_2) {
 			// iwd2
 			const classesiwd2 = this.services.classesiwd2 ?? [];
-			for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+			for (let i = 0; i < ISCLASSES; i++) {
 				if (cid === classesiwd2[i]) return this.getClassLevel(i);
 			}
 			return 0;
@@ -7486,7 +7641,7 @@ export class Actor extends Movable {
 	listLevels() {
 		if (!this.third) return [];
 		const levels = [];
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			const level = this.getClassLevel(i);
 			if (level) levels.push(level);
 		}
@@ -8725,7 +8880,7 @@ export class Actor extends Movable {
 		if (!this.getThiefLevel() && !this.getBardLevel()) return false;
 		// go through each class and check again
 		let levelSum = this.BaseStats[IE.IE_CLASSLEVELSUM];
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			if (!levelSum) break;
 			const level = this.getClassLevel(i);
 			if (!level) continue;
@@ -8909,7 +9064,12 @@ export class Actor extends Movable {
 		}
 		if (row === -1) {
 			const anim = anims.getAnimation?.(IE_ANI.WALK, 0 /* S */);
-			if (anim) this.setBase(IE.IE_MOVEMENTRATE, anim[0]?.getFrameCount?.() ?? 9);
+			// Actor.cpp:424–427 — `SetBase(IE_MOVEMENTRATE, anim->at(0)->GetFrameCount())`.
+			// A walk animation whose first part cannot be read has no frame count upstream
+			// either (it would deref null), so the port names it instead of inventing the
+			// magic 9 the movement rate used to get silently (rule 12, wave-7 F10).
+			const walkFrames = anim?.[0]?.getFrameCount?.();
+			if (typeof walkFrames === "number") this.setBase(IE.IE_MOVEMENTRATE, walkFrames);
 			// Actor.cpp:427 — upstream's {:#x} hex format, pre-rendered
 			else
 				Log(
@@ -8933,7 +9093,7 @@ export class Actor extends Movable {
 			this.ToHit.SetBase(this.BaseStats[IE.IE_TOHIT]);
 			return 0;
 		}
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			const level = this.getClassLevel(i);
 			if (!level) continue;
 			// silly monks, always wanting to be special
@@ -9526,9 +9686,9 @@ export class Actor extends Movable {
 		if (this.third && continuation) return this.tryToHideIWD2();
 		let roll = 0;
 		if (this.third) {
-			roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0).total);
+			roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0));
 		} else {
-			roll = this.luckyRoll(1, 100, this.getArmorSkillPenalty(0).total);
+			roll = this.luckyRoll(1, 100, this.getArmorSkillPenalty(0));
 			if (roll === 1) {
 				// critical failure
 				hideFailed(this);
@@ -9598,7 +9758,7 @@ export class Actor extends Movable {
 				Math.trunc(this.getVisualRange() / 2),
 				this,
 			) ?? [];
-		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0).total);
+		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0));
 		let targetDC = 0;
 		// visibility check, you can try hiding while enemies are nearby
 		let skill = this.getSkill(IE.IE_HIDEINSHADOWS);

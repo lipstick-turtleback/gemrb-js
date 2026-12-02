@@ -19,7 +19,7 @@ import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.
 import { FT, GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
-import { GFFlags, setBits } from "./globals.js";
+import { GFFlags, setBits, TIMEOFDAY, timeOfDay } from "./globals.js";
 import {
 	EventFlags,
 	getAudioPlayback,
@@ -287,10 +287,18 @@ export class Game extends Scriptable {
 		return findRosterActor(this.npcs, selector);
 	}
 
-	/** GetPC (Game.cpp:222–237). A dead actor consumes its array slot too. */
+	/**
+	 * GetPC (Game.cpp:222–239). `onlyAlive` still indexes the **array**: upstream's
+	 * loop decrements `slot` on every element, dead or alive (`--slot;` is outside the
+	 * IsAlive test), so the slot means "position in PCs" and a dead PC *does* consume
+	 * it — a dead occupant makes the call return nullptr instead of shifting to the
+	 * next living PC. (The 2026-12-02 sweep claimed the opposite; re-checked against
+	 * Game.cpp:229–236 and disproven — see found-issues W11-TS-P0-2.)
+	 */
 	getPC(slot, onlyAlive = false) {
+		if (!(slot >= 0) || slot >= this.pcs.length) return null;
 		const actor = this.pcs[slot];
-		return actor && (!onlyAlive || isAlive(actor)) ? actor : null;
+		return !onlyAlive || isAlive(actor) ? actor : null;
 	}
 
 	/** GetPartySize (Game.cpp:510–523), GetNPC (Game.cpp:981–987). */
@@ -732,8 +740,14 @@ export class Game extends Scriptable {
 		const map = this.getCurrentArea() ?? leader?.getCurrentArea();
 		let left = 0;
 		if (checks & RestChecks.Area) {
+			// Game.cpp:1857–1859 — TIMEOFDAY_DAY (int0Parameter = 0) through the shared band law.
 			const hour = this.time.getHour(this.gameTime);
-			left = map.checkRestInterruptsAndPassTime(leader.Pos, hours, hour >= 7 && hour < 21, this);
+			left = map.checkRestInterruptsAndPassTime(
+				leader.Pos,
+				hours,
+				timeOfDay(hour, TIMEOFDAY.DAY) === 1,
+				this,
+			);
 		} else {
 			this.advanceTime(hours * this.time.hour_size);
 		}
@@ -1239,7 +1253,10 @@ export class Game extends Scriptable {
 			(map.AreaType & (outdoorDayNight | AREA_TYPE.EXTENDED_NIGHT)) === outdoorDayNight ||
 			pstDayNight
 		) {
-			const daynight = this.svc().getHour?.(this.gameTime) ?? 0;
+			// Game.cpp:2209 — `core->Time.GetHour(GameTime)`; the services bag never carried
+			// a getHour, so `?? 0` pinned the hour to 0 and every outdoor/daynight area
+			// rendered the NIGHT tint at all hours (dusk unreachable, daytime never null).
+			const daynight = this.time?.getHour?.(this.gameTime) ?? 0;
 			if (daynight < 2 || daynight > 22) return NIGHT_TINT;
 			if (daynight > 20 || daynight < 4) return DUSK_TINT;
 		}
@@ -1409,13 +1426,13 @@ export class Game extends Scriptable {
 	isBeastKnown(index) {
 		// Game.h:386–392 — the parameter is unsigned int; a negative index
 		// wraps huge and fails the bound check.
-		if ((index >>> 0) >= BESTIARY_SIZE) return false;
+		if (index >>> 0 >= BESTIARY_SIZE) return false;
 		return this.beasts[index] !== 0;
 	}
 
 	/** SetBeastKnown (Game.h:393–399) — mark a bestiary entry known. */
 	setBeastKnown(index) {
-		if ((index >>> 0) >= BESTIARY_SIZE) return;
+		if (index >>> 0 >= BESTIARY_SIZE) return;
 		this.beasts[index] = 1;
 	}
 
@@ -1423,7 +1440,7 @@ export class Game extends Scriptable {
 	getFormation() {
 		// Game.h:400–406 — WhichFormation is ieWord (unsigned); a negative
 		// index becomes 65535 and fails the > 4 check.
-		if ((this.whichFormation >>> 0) > 4) return 0;
+		if (this.whichFormation >>> 0 > 4) return 0;
 		return this.formations[this.whichFormation];
 	}
 

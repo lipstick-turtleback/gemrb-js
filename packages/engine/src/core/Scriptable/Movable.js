@@ -445,7 +445,18 @@ export class Movable extends Selectable {
 	/** RandomWalk (Movable.cpp:855–928) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	randomWalk(canStop, run, runtime) {
 		const area = this.getCurrentArea();
-		if (!area || this.hasMovementInProgress()) return;
+		// rule-12 hardening: upstream dereferences the area unconditionally (UB);
+		// log instead of returning silently (audit-missing-scriptable F2).
+		if (!area) {
+			Log(
+				LogLevel.ERROR,
+				"Movable",
+				"randomWalk: {} has no current area",
+				this.scriptName ?? this.getGlobalID(),
+			);
+			return;
+		}
+		if (this.hasMovementInProgress()) return;
 		const { defaultTicksPerSec, rand: actorRand } = this.svc();
 		const rand = runtime.rand ?? actorRand;
 		if (canStop) {
@@ -594,7 +605,8 @@ export class Movable extends Selectable {
 		this.setStanceDirect(this.InternalFlags & IF.RUNNING ? IE_ANI.RUN : IE_ANI.WALK);
 		this.setPos(new Point(x, y));
 		this.oldPos = this.Pos;
-		if (blocks)
+		// Movable.cpp:535 — `if (actor && blocksSearch)`: only real actors paint the map
+		if (blocks && this.Type === ScriptableType.ST_ACTOR)
 			area.tileProps?.paintSearchMap(
 				this.SMPos,
 				this.circleSize,
@@ -763,6 +775,14 @@ export class Movable extends Selectable {
 	/** MoveTo (Movable.cpp:931–941). */
 	moveTo(point) {
 		const area = this.getCurrentArea();
+		// rule-12 hardening: upstream dereferences the area unconditionally (audit F2)
+		if (!area)
+			Log(
+				LogLevel.ERROR,
+				"Movable",
+				"moveTo: {} has no current area",
+				this.scriptName ?? this.getGlobalID(),
+			);
 		area?.clearSearchMapFor(this);
 		this.setPos(point);
 		this.oldPos = this.Pos;

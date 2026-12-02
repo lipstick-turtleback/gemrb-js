@@ -17,7 +17,11 @@
 // Deviations: C++ size_t hash arithmetic is 64-bit; JS bitwise ops are 32-bit,
 // so cstrHash keeps a uint32 (it only feeds hash bucketing, never behavior).
 // std::tolower in the C locale is ASCII A-Z lowering. The FixedSizeString
-// template parameters <LEN, CMP> become constructor arguments (size, cmp).
+// template parameters <LEN, CMP> become constructor arguments (size, cmp), and
+// `explicit operator bool` becomes toBool() — JS has no conversion operator.
+// FixedSizeString::Format rides the port's canonical fmt-lite (Strings/Format.js).
+
+import { formatToN } from "./Format.js";
 
 /** C-locale ASCII tolower (CString.h:31–34). */
 function asciiToLower(c) {
@@ -98,6 +102,9 @@ export function cstrEqCI(lhs, rhs) {
 /** FixedSizeString (CString.h:66–308) — a null-padded fixed-width string.
  * @param value initial string @param size LEN @param cmp compare function */
 export class FixedSizeString {
+	/** static constexpr size_type npos = size_type(-1) (CString.h:115). */
+	static npos = -1;
+
 	constructor(value = "", size, cmp = strncmp) {
 		this.size = size; // static Size (CString.h:90)
 		this.cmp = cmp;
@@ -149,6 +156,17 @@ export class FixedSizeString {
 		return this;
 	}
 
+	/** Format (CString.h:156–165) — fmt::format_to_n into the fixed buffer.
+	 * Upstream writes at most LEN+1 chars, sets str[LEN]='\0' and returns false
+	 * when the rendering was longer than LEN; assign() gives the same observable
+	 * buffer (LEN chars, null-padded).
+	 * @returns {boolean} false when the formatted text did not fit */
+	format(fmt, ...args) {
+		const { text, ok } = formatToN(fmt, this.size, ...args);
+		this.assign(text);
+		return ok;
+	}
+
 	/** Append (CString.h:168–172) — copy s after the current length. */
 	append(s) {
 		const len = this.length;
@@ -185,6 +203,44 @@ export class FixedSizeString {
 		const s = sv instanceof FixedSizeString ? sv.cStr() : String(sv);
 		if (s.length > this.size) return false;
 		return this.cmp(this.buf, s, s.length) === 0;
+	}
+
+	/** IsEmpty (CString.h:236–240) — str[0] == '\0'. */
+	isEmpty() {
+		return this.buf.charCodeAt(0) === 0;
+	}
+
+	/** explicit operator bool (CString.h:242–245) — the buffer's first byte is
+	 * not the terminator. Upstream's conversion operator has no JS spelling. */
+	toBool() {
+		return this.buf.charCodeAt(0) !== 0;
+	}
+
+	/** explicit operator std::string (CString.h:247–250) — only the bytes before
+	 * the terminator; toString() is the same value for JS callers. */
+	toStdString() {
+		return this.cStr();
+	}
+
+	/** begin (CString.h:252–255) — index of the first character. */
+	begin() {
+		return 0;
+	}
+
+	/** end (CString.h:257–259) — index one past the last character (length()). */
+	end() {
+		return this.length;
+	}
+
+	/** bufend (CString.h:261–263) — index one past the buffer (Size). */
+	bufend() {
+		return this.size;
+	}
+
+	/** Iterator protocol standing in for the const_iterator pair: yields the
+	 * characters of the null-terminated view, like `begin()..end()`. */
+	*[Symbol.iterator]() {
+		for (let i = 0; i < this.length; i++) yield this.buf[i];
 	}
 
 	/** IsASCII (CString.h:300–303) — no high-bit (signed char < 0) bytes. */

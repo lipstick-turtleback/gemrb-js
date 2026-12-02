@@ -724,3 +724,57 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   save/restore pair.
 - **Probe corollary:** a test probe that reads engine state inside a callback must snapshot values
   too — a live reference asserts the _post-restore_ state, not what the blit saw.
+
+## Lesson 43 — a failing assertion can itself be the OOM: inspect engine graphs never, compare scalars (r1694)
+
+- **Symptom:** one test file died at the 4 GB guard ceiling after ~60 s with a heap of _live_
+  data (`Ineffective mark-compacts`) and no assertion message at all. Instrumenting every
+  suspect loop (`dispatchKey`, `keyPress`, `performAction`, `setText`, `redrawControls`,
+  `MemoryStream`, `loadCommonTables`) found none: the runaway was
+  `assert.equal(manager.modalWindow(), null, …)` — node:test's failure path `util.inspect`s the
+  _actual_ value, and the actual was a live `Window`, whose graph reaches the manager, the
+  interface and every loaded table/font cache. >2 GiB and a minute inside the assertion.
+- **Rule:** in engine-tree assertions compare **scalars or ids**, never object graphs:
+  `assert.ok(x === null, "…")`, `assert.equal(win.windowId, 3)`, `assert.equal(typeof h, "function")`.
+  When a suite hangs or OOMs with no message, suspect the assertion's inspect before the code.
+- **Companion (hotkey slots):** `Button::SetHotKey` (Button.cpp:690–711) begins with
+  `UnregisterHotKey()`, so a button holds **one** hotkey: a script that calls `MakeDefault()`
+  then `MakeEscape()` (LevelUp.py:76–79) ends with ESC only, and ESC then runs the button
+  _instead of_ `Window::OnKeyPress`'s `Close()` — grep every `MakeDefault`/`MakeEscape` pair and
+  check which key survives, plus `Control::OnKeyPress`'s RETURN path (Control.cpp:326–333) for
+  the focused control. Also: a fixture that returns a raw flag mask
+  (`isValidStoreItem: () => 1`) can accidentally disable every row it feeds
+  (`1 & F.Sell == 0`), so the pin then depends on a disabled control being pressable.
+
+## Lesson 44 — C++ default arguments live on the base declaration; library statics outlive a JS boot (r1698)
+
+- **Default arguments are bound by the static type of the call.** `MusicLoop` calls
+  `audio->CreateStreamable(config)` with one argument. The `minQueueSize = STREAM_QUEUE_MIN_SIZE`
+  default is declared on `AudioBackend` (AudioBackend.h:85–87), not on `SDLAudioBackend`. A JS
+  override that leaves the default out gets `undefined`, and `new Uint8Array(NaN)` built a
+  0-byte music ring without complaint. **Rule:** when porting an override, copy every default
+  from the base declaration onto the JS method signature, and grep the callers for calls that
+  rely on it.
+- **Process-wide C++ statics are per-boot in JS.** `ChannelManager`'s `initialized` and channel
+  map exist once per GemRB process. A JS process that boots the engine twice (tests, host
+  reloads) inherits them, and the second boot's sounds went to the first SDL instance.
+  **Rule:** every ported `static` that binds a library or device gets a teardown path, and boot
+  runs the destructor chain `~Interface` would run before it installs a new driver.
+- **A pin can encode the bug.** The `tm_isdst` pin was computed with the same inverted formula as
+  the code, so it passed for months. **Rule:** derive expected values for time and locale fields
+  from the C definition (`localtime`), not from the implementation under test.
+
+## Lesson 45 — a host's partial config is not GemRB's populated CoreSettings (r1699)
+
+- **Missing keys are not zero.** `bootEngine`'s `config` is an override object, while
+  upstream's `config` is a fully defaulted `CoreSettings` (InterfaceConfig.h). Reading a
+  field with `?? 0` therefore invents a value upstream cannot have, and the arithmetic that
+  consumes it degenerates: a 0×0 screen size made the audio mute distance 0, so
+  `Mix_SetPosition(distance 255)` scaled every spatial sound to silence while music and the
+  non-spatial presets kept playing (r1699).
+- **Resolve config fields through three sources, in order:** the host's config, then the
+  platform seam that realizes the value (the display's `screenSize`, the mounted path, the
+  clock), then the `CoreSettings` default. Never a bare `?? 0`.
+- **Follow the value into its math.** Before trusting a new `config.X ??` read, grep the
+  consumers: a zero there usually means "mute", "nothing found" or a divide-by-zero, not
+  "unset" — and the failure is silent, which is why rule 12 logs never fired for it.

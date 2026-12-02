@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { updateTimers } from "../src/core/Interface.js";
 import { createLogger, mainLogger, routeGemRBLog } from "../src/core/Logging/MainLogger.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { SaveGameIterator } from "../src/core/SaveGameIterator.js";
@@ -248,10 +249,13 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 		getPortrait: () => null,
 	}));
 	let chosen;
+	let quitCalled = 0;
 	let modal;
 	const services = {
 		saves,
 		getString: String,
+		// GUILOAD.py:113 — AbandonGame quits the running campaign first.
+		quitGame: () => quitCalled++,
 		loadConfirmation() {
 			modal = windows.createWindow(4, new Region(0, 0, 50, 50));
 			button(modal, 0);
@@ -293,7 +297,13 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 	assert.equal(chosen, undefined);
 	root.getControl(28).performAction(ControlAction.Click);
 	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
-	assert.equal(chosen, saves[2]);
+	// AbandonGame (GUILOAD.py:112–114): QuitGame now, LoadGamePress on the next timer tick
+	// (GemRB.SetTimer(lambda: LoadGamePress(btn), 0, 0)) — the campaign must not be torn down
+	// while the confirmation's dispatch is still on the stack.
+	assert.equal(quitCalled, 1, "GemRB.QuitGame");
+	assert.equal(chosen, undefined, "the load waits for the timer");
+	updateTimers(Date.now() + 1);
+	assert.equal(chosen, saves[2], "the deferred LoadGamePress ran");
 	modal.close();
 
 	bindLoadWindow(root, { ...services, saves: [] });
@@ -524,8 +534,8 @@ test("BG2:EE stock GUILOAD opens on the HUD with the slot-row law", {
 
 	const window = openLoadWindow(svc);
 	assert.equal(window?.windowId, 0, "authored GUILOAD screen");
-	assert.equal(window.getControl(34)?.text, eng.getString(13727), "cancel label");
-	assert.equal(window.getControl(26)?.text, eng.getString(15590), "load label");
+	assert.equal(window.getControl(34)?.text, eng.getString(13727).toUpperCase(), "cancel label");
+	assert.equal(window.getControl(26)?.text, eng.getString(15590).toUpperCase(), "load label");
 	// With no slots the load row stays disabled and clicking it opens no dialog.
 	assert.equal(window.getControl(26)?.state, ButtonState.DISABLED);
 	window.getControl(26).performAction(ControlAction.Click);

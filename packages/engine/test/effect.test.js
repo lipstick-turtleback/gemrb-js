@@ -82,16 +82,20 @@ test("equals skips unknown2, compares points, branches on IsVariable (Effect.cpp
 	b.Parameter1 = 0;
 	b.Pos = new Point(1, 1);
 	assert.ok(!a.equals(b), "point comparison");
-	// union branch: with IsVariable, resources are ignored
+	// Effect.cpp:128–131 — the `else` binds to the INNER if: a differing variable name
+	// is unequal, but a matching one still compares the four resource fields
+	// (r1686 W10-FXA-19 — this case used to pin the port's early-return reading).
 	const v1 = new Effect();
 	v1.IsVariable = 1;
 	v1.VariableName = "V";
 	v1.Resource = "A";
 	const v2 = v1.clone();
 	v2.Resource = "B";
-	assert.ok(v1.equals(v2), "resources irrelevant when IsVariable");
+	assert.ok(!v1.equals(v2), "same variable name, different resource → unequal");
+	v2.Resource = "A";
+	assert.ok(v1.equals(v2), "same variable name and resource → equal");
 	v2.VariableName = "W";
-	assert.ok(!v1.equals(v2));
+	assert.ok(!v1.equals(v2), "a differing variable name short-circuits");
 	assert.ok(a.equals(a), "identity");
 });
 

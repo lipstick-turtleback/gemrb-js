@@ -211,8 +211,7 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 	}
 
 	const btnCount = getGuiSpellButtonCount(svc);
-	let i = 0;
-	for (i = 0; i < knownCnt; i++) {
+	for (let i = 0; i < knownCnt; i++) {
 		const bookButton = win?.getControl(27 + i);
 		if (!bookButton) continue;
 		const ks = knownSpells[i][0];
@@ -226,8 +225,8 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 		bookButton.setAction(ControlAction.RightClick, () => openPriestSpellInfoWindow(spell, svc));
 		setViewTooltip(gs, bookButton, spell?.SpellName);
 	}
-	if (knownCnt === 0) i = -1;
-	for (; i < btnCount; i++) {
+	// GUIPR.py:141–163: clear every slot after the last known spell.
+	for (let i = knownCnt; i < btnCount; i++) {
 		const bookButton = win?.getControl(27 + i);
 		if (!bookButton) continue;
 		bookButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);

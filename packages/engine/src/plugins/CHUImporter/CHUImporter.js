@@ -23,10 +23,7 @@
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { GUIFactory } from "../../core/GUI/GUIFactory.js";
-import {
-	registerScriptableControl,
-	registerScriptableWindow,
-} from "../../core/GUI/GUIScriptInterface.js";
+import { registerScriptableControl } from "../../core/GUI/GUIScriptInterface.js";
 import { Label, LabelFlags } from "../../core/GUI/Label.js";
 import { Progressbar } from "../../core/GUI/Progressbar.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
@@ -65,6 +62,18 @@ export const CHU_CONTROL = Object.freeze({
 	SCROLLBAR: 7,
 });
 
+// Common header and per-type fields read by CHUImporter.cpp:41–373.
+const CONTROL_PREFIX_SIZE = 14;
+const CONTROL_RECORD_SIZE = {
+	[CHU_CONTROL.BUTTON]: 32,
+	[CHU_CONTROL.PROGRESSBAR]: 50,
+	[CHU_CONTROL.SLIDER]: 44,
+	[CHU_CONTROL.TEXTEDIT]: 106,
+	[CHU_CONTROL.TEXTAREA]: 46,
+	[CHU_CONTROL.LABEL]: 36,
+	[CHU_CONTROL.SCROLLBAR]: 40,
+};
+
 /** Read n bytes as NUL-terminated ASCII (no rtrim) — the parser's readAscii. */
 function readAscii(s, n) {
 	const b = s.read(n);
@@ -79,13 +88,34 @@ function readAscii(s, n) {
 /** ReadResRef, upper-cased for the inspection contract (see header deviation). */
 const readResRef = (s) => s.readResRef().toUpperCase();
 
+/**
+ * ReadPoint with rule-12 context (w9-UI-8). `DataStream.readPoint` answers `null` on a
+ * short stream (DataStream.cpp:78–84), and the port then dereferenced it — a
+ * contextless `TypeError` naming neither the file nor the offset. A truncated record
+ * now logs the owner/offset and yields a zero origin, so the import still reports
+ * what it could not read.
+ * @param {{ readPoint: () => any, tell?: () => number }} s
+ * @param {string} what the record being read ("window", "control", …)
+ * @returns {{x: number, y: number}}
+ */
+function readPointRecord(s, what) {
+	const pt = s.readPoint();
+	if (pt) return pt;
+	Log(
+		LogLevel.ERROR,
+		"CHUImporter",
+		`ReadPoint past end of stream: ${what} at offset ${s.tell?.() ?? "?"}`,
+	);
+	return { x: 0, y: 0 };
+}
+
 /** Common 14-byte control prefix (IESDP "Common fields"; CHUImporter GetControl). */
 function readControlCommon(s) {
 	return {
 		controlId: s.readDword(),
 		// ReadRegion origin is a ReadPoint — ieWordSigned (DataStream.cpp:76–84, CHUImporter.cpp:405)
 		...(() => {
-			const pt = s.readPoint();
+			const pt = readPointRecord(s, "control origin");
 			return { x: pt.x, y: pt.y };
 		})(),
 		width: s.readWord(),
@@ -122,11 +152,11 @@ function readControlBody(s, type) {
 				cycle: s.readWord(), // 0x28
 				// knob/cap origins are ReadPoints — ieWordSigned (CHUImporter.cpp:225–230)
 				...(() => {
-					const pt = s.readPoint();
+					const pt = readPointRecord(s, "progressbar knob");
 					return { knobX: pt.x, knobY: pt.y };
 				})(), // 0x2a
 				...(() => {
-					const pt = s.readPoint();
+					const pt = readPointRecord(s, "progressbar cap");
 					return { capX: pt.x, capY: pt.y };
 				})(), // 0x2e
 			};
@@ -152,11 +182,11 @@ function readControlBody(s, type) {
 				carotFrame: s.readWord(), // 0x30
 				// carot pos and caret offset are ReadPoints — ieWordSigned (:227–230)
 				...(() => {
-					const pt = s.readPoint();
+					const pt = readPointRecord(s, "textedit carot");
 					return { carotX: pt.x, carotY: pt.y };
 				})(), // 0x32
 				...(() => {
-					const pt = s.readPoint();
+					const pt = readPointRecord(s, "textedit caret offset");
 					return { caretOffsetX: pt.x, caretOffsetY: pt.y };
 				})(), // 0x36
 				font: readResRef(s), // 0x3a
@@ -229,9 +259,14 @@ export function parseChu(input, name = "<memory>") {
 			version,
 		});
 	}
-	const windowCount = s.readDword(); // 0x08
+	const windowCountRaw = s.readDword(); // 0x08
 	const controlsOffset = s.readDword(); // 0x0c
 	const windowsOffset = s.readDword(); // 0x10
+	const invalid = (message, offset) => {
+		const error = new BinaryFormatError(message, { file: name, offset });
+		Log(LogLevel.ERROR, "CHUImporter", "{}", error.message);
+		throw error;
+	};
 
 	// Panel record size and the optional window-name prefix. IESDP's chu_v1 table documents
 	// the 28-byte record only, and GemRB hardcodes it (`WEOffset + 0x1c * c`,
@@ -243,13 +278,24 @@ export function parseChu(input, name = "<memory>") {
 	// Read the same way: the number comes from the file itself, no game branch. Deviation
 	// from GemRB is recorded in docs/engine/decisions.md (round 1511) — for every 28-byte
 	// pack, which is all of BG2:EE's gameplay packs, this is byte-identical to it.
-	const panelSpan = Math.abs(controlsOffset - windowsOffset);
-	const derived = windowCount > 0 ? Math.round(panelSpan / windowCount) : CHU_WINDOW_SIZE;
-	const panelSize = derived >= 36 ? 36 : CHU_WINDOW_SIZE;
+	if (windowCountRaw === 0) return { name, signature, version, windows: [], controls: [] };
+	if (windowsOffset < CHU_HEADER_SIZE || windowsOffset > bytes.length)
+		invalid("Invalid CHU window table", windowsOffset);
+	if (controlsOffset < CHU_HEADER_SIZE || controlsOffset > bytes.length)
+		invalid("Invalid CHU control table", controlsOffset);
+	const panelSpan = controlsOffset - windowsOffset;
+	const panelSize = panelSpan === windowCountRaw * 36 ? 36 : CHU_WINDOW_SIZE;
 	const namePrefix = panelSize === 36 ? 8 : 0;
+	// rule 21: the window count is a raw dword (up to 2^32-1) and upstream loops it
+	// unchecked (CHUImporter.cpp:36–39) — a corrupt pack would spin for 2^32 iterations
+	// and grow the windows array until the process died. A record needs panelSize bytes,
+	// so the file itself is the bound.
+	const windowsEnd = windowsOffset + windowCountRaw * panelSize;
+	if (windowsEnd > bytes.length || (controlsOffset >= windowsOffset && controlsOffset < windowsEnd))
+		invalid("CHU window table is truncated or overlaps the control table", windowsOffset);
 
 	const windows = [];
-	for (let i = 0; i < windowCount; i++) {
+	for (let i = 0; i < windowCountRaw; i++) {
 		s.seek(windowsOffset + i * panelSize, GEM_STREAM_START);
 		let windowName = "";
 		if (namePrefix) {
@@ -265,7 +311,7 @@ export function parseChu(input, name = "<memory>") {
 			unknown2: s.readWord(),
 			// window record origin is a ReadPoint too (CHUImporter.cpp:134–135)
 			...(() => {
-				const pt = s.readPoint();
+				const pt = readPointRecord(s, "window origin");
 				return { x: pt.x, y: pt.y };
 			})(),
 			width: s.readWord(),
@@ -284,26 +330,38 @@ export function parseChu(input, name = "<memory>") {
 	for (const w of windows) {
 		controlCount = Math.max(controlCount, w.firstControlIndex + w.controlCount);
 	}
+	// rule 21: same bound for the control table — each entry is an 8-byte (offset,
+	// length) pair, so the file length caps the count (upstream reads it unchecked,
+	// CHUImporter.cpp:389–400).
+	const controlsEnd = controlsOffset + controlCount * 8;
+	if (controlsEnd > bytes.length || (controlsOffset < windowsOffset && controlsEnd > windowsOffset))
+		invalid("CHU control table is truncated or overlaps the window table", controlsOffset);
 	const controls = [];
 	for (let i = 0; i < controlCount; i++) {
 		s.seek(controlsOffset + i * 8, GEM_STREAM_START);
 		const co = s.readDword(); // control record offset
-		s.readDword(); // record length (not consumed)
+		const length = s.readDword();
+		const end = co + length;
+		if (
+			co < CHU_HEADER_SIZE ||
+			length < CONTROL_PREFIX_SIZE ||
+			end > bytes.length ||
+			(co < windowsEnd && end > windowsOffset) ||
+			(co < controlsEnd && end > controlsOffset)
+		)
+			invalid(`Invalid CHU control ${i} record bounds (${length} bytes)`, co);
 		s.seek(co, GEM_STREAM_START);
 		const common = readControlCommon(s);
+		if (length < (CONTROL_RECORD_SIZE[common.type] ?? CONTROL_PREFIX_SIZE))
+			invalid(`Truncated CHU control ${common.controlId} of type ${common.type}`, co);
 		controls.push({ ...common, ...readControlBody(s, common.type) });
 	}
 
 	return { name, signature, version, windows, controls };
 }
 
-/** GetButton (CHUImporter.cpp:41–116). Returns null when the control's button
- * BAM cannot be loaded: upstream ERROR-logs and skips the control
- * (CHUImporter.cpp:88–93), and the caller's `if (ctrl)` gate (CHUImporter.cpp:463)
- * drops it.
- * @returns {import("../../core/GUI/Button.js").Button|null}
- */
-function getButton(c, frame, noImage, services) {
+/** GetButton (CHUImporter.cpp:41–116). Missing art leaves a scriptable button. */
+function getButton(c, frame, noImage, services, location) {
 	const button = new Button(frame);
 	// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24): CHU carries a font
 	// only for TEXTEDIT (CHUImporter.cpp:250) and TEXTAREA (:278), so the engine's
@@ -337,7 +395,7 @@ function getButton(c, frame, noImage, services) {
 		// logs on failure — the image-less button is still returned, added and
 		// registered (IWD2 carries fake BAM ResRefs for some buttons; their scripts
 		// must still resolve GetControl(id)).
-		Log(LogLevel.ERROR, "CHUImporter", "Cannot Load Button Images, skipping control");
+		Log(LogLevel.ERROR, "CHUImporter", "{}: missing BAM '{}'; retaining button", location, c.image);
 		return button;
 	}
 	const cycle = c.cycle;
@@ -464,40 +522,47 @@ function getLinkedControl(window, id, type) {
  * @param {object} [services]
  * @returns {import("../../core/GUI/Window.js").Window|null}
  */
-export function createWindowFromChu(chu, windowIndex, services = {}) {
+export function createWindowFromChu(chu, windowIndex, services = {}, importer = null) {
 	const w = chu?.windows?.[windowIndex];
-	if (!w) return null;
-	const mgr = services.windowManager ?? new WindowManager();
+	if (!w) {
+		Log(LogLevel.ERROR, "CHUImporter", "{}: missing window index {}", chu?.name, windowIndex);
+		return null;
+	}
+	const factory = importer ?? new GUIFactory();
+	if (!importer) {
+		factory.winPack = chu.name;
+		factory.setWindowManager(services.windowManager ?? new WindowManager());
+	}
 	const scrollbarTemplate = services.scrollbarTemplate ?? null;
-	const win = mgr.createWindow(
+	const win = factory.createWindow(
 		w.windowId,
 		new Region(w.x, w.y, w.width, w.height),
 		scrollbarTemplate,
 	);
-	// GUIFactory::CreateWindow (core/GUI/GUIFactory.cpp:14–21) gives every CHU
-	// window the (chuPack, windowId) scripting alias, and logs at DEBUG when the
-	// alias could not be registered.
-	if (!registerScriptableWindow(win, chu.name, w.windowId)) {
-		Log(
-			LogLevel.DEBUG,
-			"GUIFactory",
-			"Unable to register window {} from CHU {}",
-			w.windowId,
-			chu.name,
-		);
-	}
+	if (!win) return null;
 	// CHUImporter.cpp:412–420 — attach the MOS through the window's background.
 	if (w.backgroundFlag === 1 && w.backgroundMos) {
 		win.setBackground(services.getBackgroundSprite?.(w.backgroundMos) ?? null);
 	}
 	for (let i = 0; i < w.controlCount; i++) {
 		const c = chu.controls[w.firstControlIndex + i];
-		if (!c) continue;
+		if (!c) {
+			Log(
+				LogLevel.ERROR,
+				"CHUImporter",
+				"{} window {}: missing control slot {}",
+				chu.name,
+				w.windowId,
+				i,
+			);
+			continue;
+		}
+		const location = `${chu.name} window ${w.windowId} control ${c.controlId}`;
 		const frame = new Region(c.x, c.y, c.width, c.height);
 		let ctrl = null;
 		let linked = null;
 		if (c.type === CHU_CONTROL.BUTTON) {
-			ctrl = getButton(c, frame, !w.width, services);
+			ctrl = getButton(c, frame, !w.width, services, location);
 		} else if (c.type === CHU_CONTROL.LABEL) {
 			const font = services.getFont?.(c.font) ?? null;
 			const text = services.getString?.(c.textStrRef) ?? "";
@@ -541,6 +606,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 					c.cursor,
 				);
 			}
+			// CHUImporter.cpp:245 passes curCycle first to the frame-first API.
 			const cursor = cursorAnim?.getFrame(c.carotCycle ?? 0, c.carotFrame ?? 0) ?? null;
 			ctrl.setCursor(cursor ?? null);
 			// CHUImporter.cpp:252–255 wires all three background slots
@@ -574,7 +640,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 		} else {
 			// CHUImporter.cpp:461–462 — upstream's switch default: an unsupported
 			// IE_GUI_* type is reported, and no control is created for it.
-			Log(LogLevel.ERROR, "CHUImporter", "Control Not Supported");
+			Log(LogLevel.ERROR, "CHUImporter", "{}: control type {} is unsupported", location, c.type);
 		}
 		if (ctrl) {
 			// CHUImporter.cpp:359–372 — a linked scrollbar leaves ctrl null in
@@ -609,6 +675,7 @@ export class CHUImporter extends GUIFactory {
 		super();
 		this.services = services;
 		this.chu = null;
+		if (services.windowManager) this.setWindowManager(services.windowManager);
 	}
 
 	/** LoadWindowPack (CHUImporter.cpp:479–495) — read the pack CHU through the
@@ -652,9 +719,6 @@ export class CHUImporter extends GUIFactory {
 		}
 		const index = this.chu.windows.findIndex((w) => w.windowId === wid);
 		if (index < 0) return null;
-		return createWindowFromChu(this.chu, index, {
-			...this.services,
-			windowManager: this.winmgr ?? this.services.windowManager,
-		});
+		return createWindowFromChu(this.chu, index, this.services, this);
 	}
 }

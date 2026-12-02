@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/ItemMgr.cpp core/ItemMgr.h
 // Purpose: ItemMgr implementation for core engine behavior.
-// Readiness: 100% (verified)
+// Readiness: moved to core/ResourceMgr.js
 // Priority: wave 1; target packages/engine/src/core/ResourceMgr.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

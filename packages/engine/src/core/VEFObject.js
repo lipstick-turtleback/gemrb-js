@@ -65,7 +65,19 @@ export class VEFObject {
 			this.SingleObject = true;
 			this.ResName = sca.ResName;
 			const entry = new ScheduleEntry();
-			entry.start = this.game.gameTime;
+			// VEFObject.cpp:29–32 — the schedule starts at the game clock. r1686
+			// W10-FXA-15: `this.game` defaults to null, so a bare `new VEFObject(sca)`
+			// threw an unlogged TypeError; report the missing seam and start at 0.
+			if (this.game) {
+				entry.start = this.game.gameTime;
+			} else {
+				Log(
+					LogLevel.WARNING,
+					"VEFObject",
+					"no game service: the single-object schedule starts at time 0 (VEFObject.cpp:31)",
+				);
+				entry.start = 0;
+			}
 			entry.length = sca.Duration === 0xffffffff ? 0xffffffff : (sca.Duration + entry.start) >>> 0; // VEFObject.cpp:32, length is ieDword
 			entry.offset = new Point(0, 0);
 			entry.type = VEFTypes.VVC;

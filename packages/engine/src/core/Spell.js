@@ -20,8 +20,10 @@
 // not songs. Upstream bug, GemRB is the oracle — kept and pinned.
 
 import { IE } from "../includes/ie_stats.js";
+import { SFXChannel } from "./Audio/AudioSettings.js";
 import { feet2Pixels, ScriptableType } from "./Core.js";
 import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
+import { makeDefaultEffectQueue } from "./EffectQueueFactory.js";
 import { angleFromPoints } from "./Geometry.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
@@ -209,7 +211,7 @@ export class Spell {
 	}
 
 	/**
-	 * Copy-ctor stand-in (Spell.cpp:1346 `Spell spl(*splBase)`) — the cast
+	 * Copy-ctor stand-in (Scriptable.cpp:1348–1349 `Spell spl(*splBase)`) — the cast
 	 * pipeline mutates the copy (wild surge target/projectile mods), never
 	 * the cached base. Scalars copy by value; headers and features deep-copy.
 	 */
@@ -235,7 +237,7 @@ export class Spell {
 		return this.ext_headers[idx];
 	}
 
-	/** GetHeaderIndexFromLevel (Spell.cpp:66–79) — wanted level → block index. */
+	/** GetHeaderIndexFromLevel (Spell.cpp:62–75) — wanted level → block index. */
 	getHeaderIndexFromLevel(level) {
 		if (level < 0 || this.ext_headers.length === 0) return -1;
 		if (this.Flags & SPL_FLAGS.SIMPLIFIED_DURATION) return level;
@@ -246,7 +248,7 @@ export class Spell {
 	}
 
 	/**
-	 * GetCastingDistance (Spell.cpp:288–313) — min(header Range, visual range);
+	 * GetCastingDistance (Spell.cpp:330–355) — min(header Range, visual range);
 	 * TARGET_DEAD → 0x7fffffff; level floored at 1; no actor → level 0 → 1.
 	 * `sender` = { GetVisualRange(), Type, GetCasterLevel(spellType) }.
 	 */
@@ -261,14 +263,25 @@ export class Spell {
 		if (level < 1) level = 1;
 		const idx = this.getHeaderIndexFromLevel(level);
 		const seh = this.getExtHeader(idx);
-		if (!seh) return 0;
+		if (!seh) {
+			// Spell.cpp:344–348 logs "Cannot retrieve spell header!!! required header: …,
+			// maximum: …" on this path; the port was silent (r1686 W10-FXA-8, rule 12).
+			Log(
+				LogLevel.ERROR,
+				"Spell",
+				"Cannot retrieve spell header!!! required header: {}, maximum: {}",
+				idx,
+				this.ext_headers.length,
+			);
+			return 0;
+		}
 		if (seh.Target === 3) return 0x7fffffff; // TARGET_DEAD
 		return Math.min(seh.Range, limit);
 	}
 
-	/** ContainsDamageOpcode (Spell.cpp:315–328) — simplified breaks after header 0. */
+	/** ContainsDamageOpcode (Spell.cpp:357–371) — simplified breaks after header 0. */
 	containsDamageOpcode(services = {}) {
-		const damageOpcode = services.damageOpcode ?? 12; // bg2 Damage = 0xc
+		const damageOpcode = effectRef(services, "damageOpcode"); // Spell.cpp:239
 		for (const header of this.ext_headers) {
 			for (const fx of header.features) {
 				if (fx.Opcode === damageOpcode) return true;
@@ -278,7 +291,7 @@ export class Spell {
 		return false;
 	}
 
-	/** ContainsTamingOpcode (Spell.cpp:330–341) — ignores casting_features. */
+	/** ContainsTamingOpcode (Spell.cpp:373–381) — ignores casting_features. */
 	containsTamingOpcode(services = {}) {
 		const isTaming = services.isTamingOpcode ?? ((op) => TAMING_OPCODES.has(op));
 		for (const header of this.ext_headers) {
@@ -290,7 +303,7 @@ export class Spell {
 	}
 
 	/**
-	 * GetEffectBlock (Spell.cpp:188–280) — the casting/header feature block.
+	 * GetEffectBlock (Spell.cpp:189–289) — the casting/header feature block.
 	 * block_index -1 → casting features (count = CastingFeatureCount); else the
 	 * header's features (simplified duration → header 0). Stamps CasterLevel,
 	 * InventorySlot 0xffff (spell vs item discriminator), SourceFlags = Flags
@@ -303,7 +316,7 @@ export class Spell {
 	 */
 	getEffectBlock(self, pos, block_index, level, pro = 0, services = {}) {
 		const {
-			damageOpcode = 12,
+			damageOpcode = effectRef(services, "damageOpcode"),
 			pstflags = false,
 			spellfocus = [],
 			spldurat = () => null,
@@ -396,15 +409,18 @@ export class Spell {
 	}
 
 	/**
-	 * AddCastingGlow (Spell.cpp:81–137) — the casting sound resource naming
+	 * AddCastingGlow (Spell.cpp:77–187) — the casting sound resource naming
 	 * (BG2 CHA_ vs BG1 CAS_) + the CastingGlow effect (op 140, ABSOLUTE).
-	 * `services`: { hasFeature, playDirectional, gameTime, createEffect }.
+	 * `services`: { hasFeature, playDirectional, gameTime, createEffect }. The
+	 * directional call is `PlayDirectional(Resource, SFXChannel::Casting, Pos,
+	 * Orientation)` (Spell.cpp:126–127) — channel included, so the seam has the
+	 * audio player's signature and the casting sound is not silently dropped.
 	 * `fxqueue` carries getOwner() → the caster actor.
 	 */
 	addCastingGlow(fxqueue, duration, gender, services = {}) {
 		const {
 			hasFeature = () => true,
-			playDirectional = () => 0,
+			playDirectional = () => null,
 			gameTime = 0,
 			createEffect = fxCreateEffect,
 		} = services;
@@ -444,11 +460,16 @@ export class Spell {
 			const caster = fxqueue.getOwner();
 			if (caster) {
 				const orient = caster.GetOrientation?.() ?? caster.getOrientation();
-				caster.castingSound = playDirectional(resource, caster.Pos, orient);
+				caster.castingSound = playDirectional(resource, SFXChannel.Casting, caster.Pos, orient);
 			}
 		}
-		// CastingGlow = op 140 (bg2/effects.ids), ABSOLUTE timing
-		const fx = createEffect(140, 0, this.CastingGraphics, FX_DURATION.ABSOLUTE);
+		// CastingGlow (Spell.cpp:129 — effects.ids `fx_casting_glow_ref`), ABSOLUTE timing
+		const fx = createEffect(
+			effectRef(services, "CastingGlow"),
+			0,
+			this.CastingGraphics,
+			FX_DURATION.ABSOLUTE,
+		);
 		fx.Duration = (gameTime + duration) >>> 0; // Spell.cpp:130 ieDword wrap
 		fx.InventorySlot = 0xffff;
 		fx.Projectile = 0;
@@ -456,7 +477,7 @@ export class Spell {
 	}
 
 	/**
-	 * GetProjectile (Spell.cpp:282–286 + the scorcher hardcode) — services:
+	 * GetProjectile (Spell.cpp:291–328 + the scorcher hardcode) — services:
 	 * { getProjectileByIndex, hasFeature, createEffect }. The iwd scorcher
 	 * (ProjectileAnimation 108, PEF_LINE) gets a 3d6 damage payload if missing.
 	 */
@@ -493,8 +514,9 @@ export class Spell {
 		}
 		if (seh.ProjectileAnimation === 108 && pro.Extension && pro.ExtFlags & PEF_LINE) {
 			const fxqueue = pro.GetEffects?.() ?? pro.getEffects();
-			if (!fxqueue.hasEffect(12)) {
-				const fx = createEffect(12, 0, 0x80000, FX_DURATION.INSTANT_PERMANENT);
+			const damageOpcode = effectRef(services, "damageOpcode"); // Spell.cpp:307–312 dmgRef
+			if (!fxqueue.hasEffect(damageOpcode)) {
+				const fx = createEffect(damageOpcode, 0, 0x80000, FX_DURATION.INSTANT_PERMANENT);
 				fx.DiceThrown = 3;
 				fx.DiceSides = 6;
 				fx.SavingThrowType = hasFeature(GFFlags.RULES_3ED) ? 8 : 1;
@@ -512,7 +534,7 @@ export class Spell {
 /** PEF_LINE (Projectile.h:80) — solid line source→target (agannazar's scorcher). */
 export const PEF_LINE = 16384;
 
-// AdjustPSTDurations (Spell.cpp:139–166) — spldurat.2da override.
+// AdjustPSTDurations (Spell.cpp:137–161) — spldurat.2da override.
 function adjustPSTDurations(spl, fx, ignoreFx, spldurat) {
 	if (fx.TimingMode !== 0 && fx.TimingMode !== 3) return;
 	if (fx.Opcode === 195) return; // fx_tint_screen excluded (spwi308)
@@ -528,7 +550,7 @@ function adjustPSTDurations(spl, fx, ignoreFx, spldurat) {
 	}
 }
 
-// AddSpellFocusBonus (Spell.cpp:168–186) — splfocus.2da stat → save bonus.
+// AddSpellFocusBonus (Spell.cpp:163–182) — splfocus.2da stat → save bonus.
 function addSpellFocusBonus(fx, caster, spellfocus) {
 	if (fx.PrimaryType >= spellfocus.length) return;
 	const { stat, val1, val2 } = spellfocus[fx.PrimaryType];
@@ -545,17 +567,59 @@ function addSpellFocusBonus(fx, caster, spellfocus) {
 	}
 }
 
-function defaultQueue() {
-	return {
-		effects: [],
-		addEffect(fx) {
-			this.effects.push(fx);
-		},
-		getEffectsCount() {
-			return this.effects.length;
-		},
-		hasEffect(op) {
-			return this.effects.some((fx) => fx.Opcode === op);
-		},
-	};
+/**
+ * Spell.cpp:189 — `EffectQueue Spell::GetEffectBlock(...)` returns a real queue **by
+ * value**. r1686 W10-FXA-10: the port returned a plain object with no `setOwner`, no
+ * `checkImmunity` and no `addAllEffects`, so the self-target queue handed to
+ * `applyEffectQueue` silently degraded whenever a caller omitted `makeQueue`.
+ */
+export function defaultQueue() {
+	const queue = makeDefaultEffectQueue();
+	if (!queue) {
+		// EffectQueue.js registers the factory when it loads; reaching this means the
+		// module graph never loaded it, which upstream cannot happen (Spell.cpp:189
+		// always returns a real queue). Loud, never a silent stand-in (rule 12).
+		Log(
+			LogLevel.ERROR,
+			"Spell",
+			"no EffectQueue factory registered — GetEffectBlock cannot build its queue",
+		);
+		throw new Error("Spell.defaultQueue: EffectQueue factory not registered");
+	}
+	return queue;
+}
+
+/**
+ * The effect opcodes upstream resolves through `SpellTables` off the running game's
+ * `effects.ids` (`Spell.cpp:129` CastingGlow, `:239` damageOpcode, `:307–312` dmgRef).
+ * The values below are BG2/BG2:EE (`data/unhardcoded/bg2*.js`: Damage 0xc,
+ * CastingGlow 0x8c); a game whose table differs (IWD2/PST) injects
+ * `services.effectRef(name)`. r1686 W10-FXA-9: the constants were hard-coded with no
+ * seam and no report, so shared engine code carried a BG2 row silently (rule 15).
+ */
+const EFFECT_REF_DEFAULTS = { damageOpcode: 12, CastingGlow: 140 };
+// The upstream EffectRef names: Spell.cpp:41,310 `{ "Damage", -1 }`, :128 `{ "CastingGlow", -1 }`.
+const EFFECT_REF_NAMES = { damageOpcode: "Damage", CastingGlow: "CastingGlow" };
+const effectRefReported = new Set();
+function effectRef(services, name) {
+	const supplied = services.effectRef?.(name);
+	if (supplied !== undefined) return supplied;
+	// EffectQueue::ResolveEffect(ref) — the same resolver every other EffectRef in the port
+	// uses (actor/fx services carry it). r1697: Spell never consulted it, so every live cast
+	// fell to the BG2 constant below with a warning.
+	const resolved = services.resolveEffect?.(EFFECT_REF_NAMES[name]);
+	if (typeof resolved === "number" && resolved >= 0) return resolved;
+	if (!effectRefReported.has(name)) {
+		effectRefReported.add(name);
+		Log(
+			LogLevel.WARNING,
+			"Spell",
+			"effects.ids ref {} ({}) not resolvable (services.effectRef/resolveEffect gave {}) — using the BG2 value {}",
+			name,
+			EFFECT_REF_NAMES[name],
+			resolved,
+			EFFECT_REF_DEFAULTS[name],
+		);
+	}
+	return EFFECT_REF_DEFAULTS[name];
 }

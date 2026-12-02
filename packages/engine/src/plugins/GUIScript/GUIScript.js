@@ -60,7 +60,7 @@ import { RAND } from "../../core/RNG.js";
 import { UI_FAKE, UI_NOAURA, UI_SILENT } from "../../core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
-
+import { resolveSpellNameFromNumber } from "../../core/Spell.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
 import { DirectoryIterator } from "../../core/System/VFS.js";
@@ -162,6 +162,63 @@ export function tableGetValue(table, row, col, type = -1, getString = null) {
 export const EXTRASETTINGS = 0x1000;
 
 /**
+ * StatIsASkill (GUIScript.cpp:186–198) — the IWD2/3ED stat ids that are skills:
+ * traps/lore/stealth/lockpicking/pickpocket, the 8 skill block, and
+ * hide-in-shadows/tracking.
+ */
+function StatIsASkill(statID) {
+	if (statID >= IE.IE_LORE && statID <= IE.IE_PICKPOCKET) return true;
+	if (statID >= IE.IE_ALCHEMY && statID <= IE.IE_MAGICDEVICE) return true;
+	return statID === IE.IE_HIDEINSHADOWS || statID === IE.IE_TRACKING;
+}
+
+/**
+ * GetCreatureStat (GUIScript.cpp:201–221) — the read half of the stat pair:
+ * EXTRASETTINGS ids read PCStats->ExtraSettings, `mod` reads the modified stat
+ * (RULES_3ED skills through GetSkill), otherwise the base stat.
+ */
+export function getCreatureStat(actor, statID, mod, hasFeature = null) {
+	if (!actor) {
+		Log(LogLevel.ERROR, "GUIScript", "GetCreatureStat: no actor for stat {}", statID);
+		return 0;
+	}
+	if (statID & EXTRASETTINGS) {
+		const ps = actor.PCStats;
+		if (!ps) {
+			// Port addition (rule 12): upstream raises "Creature does not have the
+			// PCStats struct!" and returns 0.
+			Log(
+				LogLevel.ERROR,
+				"GUIScript",
+				"GetCreatureStat: {} has no PCStats",
+				actor.scriptName ?? "",
+			);
+			return 0;
+		}
+		return ps.ExtraSettings[statID & 15];
+	}
+	if (mod) {
+		if (hasFeature?.(GFFlags.RULES_3ED) && StatIsASkill(statID)) {
+			return actor.getSkill?.(statID) ?? 0;
+		}
+		return actor.getStat(statID);
+	}
+	return actor.getBase(statID);
+}
+
+/**
+ * GemRB.GetPlayerStat (GUIScript.cpp:6118–6147) — GetCreatureStat plus the two
+ * conversions the binding performs: a value above INT32_MAX is reported as its
+ * signed form (wild mages' stats), and a hidden HP total reads "?".
+ */
+export function getPlayerStat(actor, statID, base = 0, hasFeature = null) {
+	const value = getCreatureStat(actor, statID, !base, hasFeature);
+	if (value > 0x80000000) return value | 0;
+	if (statID === IE.IE_HITPOINTS && !actor?.hasVisibleHP?.()) return "?";
+	return value;
+}
+
+/**
  * SetCreatureStat (GUIScript.cpp:223–256) — the GemRB.SetPlayerStat body:
  * natural AC and base THAC0 go to their combat-info owners, EXTRASETTINGS ids
  * write PCStats->ExtraSettings, PST's fighter level resets the voodoo visual
@@ -213,8 +270,19 @@ export function setCreatureStat(actor, statID, statValue, pcf = true, hasFeature
 	return 1;
 }
 
-/** GemRB.ApplyEffect (GUIScript.cpp:11790–11825), with the script defaults. */
-export function applyNamedEffect(actor, name, param1, param2, resource = "") {
+/** GemRB.ApplyEffect (GUIScript.cpp:11790–11825), with the script defaults.
+ * resref2/resref3/source map to Resource2/Resource3/SourceRef (:11815–11818) —
+ * needed by the contingency/sequencer commit (GUIMG.ContingencyOk). */
+export function applyNamedEffect(
+	actor,
+	name,
+	param1,
+	param2,
+	resource = "",
+	resref2 = "",
+	resref3 = "",
+	source = "",
+) {
 	const effect = actor.fxqueue?.createEffect(
 		{ name, opcode: -1 },
 		param1,
@@ -227,7 +295,85 @@ export function applyNamedEffect(actor, name, param1, param2, resource = "") {
 	}
 	effect.Parameter3 = 1;
 	effect.Resource = resource;
+	effect.Resource2 = resref2;
+	effect.Resource3 = resref3;
+	effect.SourceRef = source;
 	actor.services.applyEffect(effect, actor, actor);
+	return true;
+}
+
+/** GemRB.GetEffects (GUIScript.cpp:11932–11990) — the matching effects as dicts:
+ * Param1/Param2, Resource1–3, and Spell1Icon–3 (the spells' SpellbookIcon). */
+export function getEffects(gs, globalID, name) {
+	const game = gs.getGame();
+	if (!game) return scriptError("GetEffects", "No game loaded");
+	const actor = globalID > 1000 ? game.getActorByGlobalID(globalID) : game.findPC(globalID);
+	if (!actor) return scriptError("GetEffects", "Actor not found", String(globalID));
+	if (!actor.fxqueue)
+		return scriptError("GetEffects", "Actor has no effect queue", String(globalID));
+	const opcode = actor.fxqueue.resolveEffect({ name, opcode: -1 });
+	if (opcode < 0) {
+		Log(LogLevel.WARNING, "GUIScript", "GetEffects: unknown effect {}", name);
+		return [];
+	}
+	const iconOf = (ref) => gs.gameData?.getSpell(ref, true)?.SpellbookIcon ?? "";
+	const out = [];
+	for (const fx of actor.fxqueue.effects) {
+		if (fx.Opcode >>> 0 !== opcode >>> 0) continue;
+		out.push({
+			Param1: fx.Parameter1,
+			Param2: fx.Parameter2,
+			Resource1: fx.Resource ?? "",
+			Resource2: fx.Resource2 ?? "",
+			Resource3: fx.Resource3 ?? "",
+			Spell1Icon: iconOf(fx.Resource),
+			Spell2Icon: iconOf(fx.Resource2),
+			Spell3Icon: iconOf(fx.Resource3),
+		});
+	}
+	return out;
+}
+
+/** GemRB.DispelEffect (GUIScript.cpp:8547–8560) — RemoveAllEffectsWithParam. */
+export function dispelEffect(gs, globalID, name, param2) {
+	const game = gs.getGame();
+	if (!game) return scriptError("DispelEffect", "No game loaded");
+	const actor = globalID > 1000 ? game.getActorByGlobalID(globalID) : game.findPC(globalID);
+	if (!actor) return scriptError("DispelEffect", "Actor not found", String(globalID));
+	if (!actor.fxqueue) return false;
+	actor.fxqueue.removeAllEffectsWithParam({ name, opcode: -1 }, param2);
+	return true;
+}
+
+/** GemRB.GetSpellCastOn (GUIScript.cpp:12334–12347) — objects.LastSpellOnMe resolved
+ * to a resref (0xffffffff → ""). */
+export function getSpellCastOn(gs, globalID) {
+	const game = gs.getGame();
+	if (!game) return scriptError("GetSpellCastOn", "No game loaded");
+	const actor = globalID > 1000 ? game.getActorByGlobalID(globalID) : game.findPC(globalID);
+	if (!actor) return scriptError("GetSpellCastOn", "Actor not found", String(globalID));
+	const id = actor.objects?.LastSpellOnMe ?? 0xffffffff;
+	if (id === 0xffffffff || id === -1) return "";
+	return resolveSpellNameFromNumber(id) ?? "";
+}
+
+/** Control_SetFont (GUIScript.cpp:2552–2572) — resolve the resref through the font
+ * cache and dispatch on ControlType: Button/Label get SetFont(font), TextArea gets
+ * SetFont(font, which). Never stores the raw resref string (Button.font is a Font). */
+export function controlSetFont(gs, control, fontResref, which = 0) {
+	if (!control) return scriptError("SetFont", "no control");
+	const font = gs?.getFont?.(fontResref) ?? gs?.cache?.peekBamFont?.(fontResref) ?? null;
+	if (!font) {
+		Log(LogLevel.ERROR, "GUIScript", "SetFont: font {} not found", fontResref);
+		return false;
+	}
+	if (control.ControlType === ControlType.BUTTON) control.setFont?.(font);
+	else if (control.ControlType === ControlType.LABEL) control.setFont?.(font);
+	else if (control.ControlType === ControlType.TEXTAREA) control.setFont?.(font, which);
+	else {
+		Log(LogLevel.ERROR, "GUIScript", "SetFont: unsupported control type {}", control.ControlType);
+		return false;
+	}
 	return true;
 }
 
@@ -266,6 +412,31 @@ export function getQuickWeapon(actor, index) {
 	const slot = actor.getQuickSlot(index);
 	const inventory = actor.inventory;
 	return { slot, item: inventory.isSlotEmpty(slot) ? null : inventory.getSlotItem(slot) };
+}
+
+/** GemRB.SetupQuickSlot (GUIScript.cpp:10850–10870) — assign an action-bar action
+ * id to a quick-slot button (0–11); -1 reverts the bar to class defaults.
+ * Upstream notes this is only used in IWD2; ported for the configure-bar row (G2). */
+export function setupQuickSlot(gs, actor, qslotID, actionIdx) {
+	if (!actor.PCStats) {
+		Log(
+			LogLevel.ERROR,
+			"GUIScript",
+			"SetupQuickSlot: {} has no custom action bar",
+			actor.getName?.() ?? actor.getGlobalID?.(),
+		);
+		return false;
+	}
+	if (qslotID === -1) {
+		actor.initButtons(actor.getActiveClass(), true);
+		return true;
+	}
+	if (qslotID < 0 || qslotID > 11) {
+		Log(LogLevel.ERROR, "GUIScript", "SetupQuickSlot: quick slot ID {} outside 0-11", qslotID);
+		return false;
+	}
+	actor.PCStats.QSlots[qslotID] = actor.gemrb2IWD2Qslot(actionIdx, qslotID);
+	return true;
 }
 
 /** GemRB.SetEquippedQuickSlot (GUIScript.cpp:10939–10984). */
@@ -1183,7 +1354,13 @@ export function setItemIcon(
 		Log(LogLevel.WARNING, "GUIScript", "SetItemIcon: icon type {} not ported", which);
 	}
 	if (setpicture) btn.setPicture(picture);
-	if (tooltip) btn.setTooltip(item.getItemName(tooltip === 2));
+	if (tooltip) {
+		// GUIScript.cpp:6578 — resolve the item name strref before setting the tooltip.
+		setViewTooltip(gs, btn, item.getItemName(tooltip === 2));
+		// GUIScript.cpp:6579 — SetHotKey(GEM_FUNCTIONX(Function), 0, true), only
+		// with a tooltip (w8 V3).
+		btn.setHotKey?.(0x8f + functionKey, 0, true);
+	}
 	return item;
 }
 
@@ -1218,14 +1395,15 @@ export function setPlt(gs, button, ref, colors, type) {
 		sprites = pic ? [pic] : [];
 	} else {
 		// BAM fallback (GUIScript.cpp:3474–3479): GetPaperdollImage logs a missing factory
+		// once (CharAnimations.cpp:2991–2993) — the port keeps that single site (w9 MG-4).
 		const factory = gs.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true);
-		if (!factory) Log(LogLevel.WARNING, "GetPaperdollImage", "BAM/PLT not found for ref: {}", ref); // CharAnimations.cpp:2993
 		sprites = getPaperdollImages(
 			factory,
 			colors[0] === -1 ? null : colors,
 			type,
 			gs.getPalette16,
 			gs.getTranslucentShadows(),
+			ref,
 		);
 		if (!sprites.length)
 			Log(LogLevel.ERROR, "Button_SetPLT", "Paperdoll picture is null ({})", ref); // GUIScript.cpp:3477
@@ -1262,15 +1440,21 @@ export function readActionButtons(gs) {
 
 /** Button_SetActionIcon (GUIScript.cpp:10508–10560) — image, tooltip and the
  * Click/RightClick handlers from the guibtact row. `handlers` maps
- * `${event}Pressed` / `${event}RightPressed` (the Python dict lookup).
- * Hotkeys (GEM_FUNCTIONX) stay with the host keymap: Control has no registry. */
+ * `${event}Pressed` / `${event}RightPressed` (the Python dict lookup). */
 export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 	if (!btn) return scriptError("SetActionIcon", "no button");
 	const rows = readActionButtons(gs);
 	if (!rows || index >= rows.length)
 		return scriptError("SetActionIcon", `bad action index ${index}`);
-	// preserve the button's place for the quickslot handlers
-	btn.value = functionKey - 1;
+	// GUIScript.cpp:10515–10521 — BindDictVariable runs first: with SettingButtons
+	// unset the quickslot slot is Function-1; while customizing, the button's
+	// current place moves to SecondLevelActionButton (w8 V3).
+	const settingButtons = gs.getVar?.("SettingButtons") ?? 0;
+	if (settingButtons === 0) btn.bindDictVariable?.("QuickSlotButton", functionKey - 1);
+	else btn.bindDictVariable?.("SecondLevelActionButton", btn.value ?? btn.getValue?.() ?? 0);
+	// No explicit SetValue here: BindDictVariable already does SetValue(val)
+	// (Control.cpp:188), and in the customizing branch upstream keeps the
+	// button's original value — overwriting it would diverge (w8 V3).
 	if (index < 0) {
 		btn.setImage(ButtonImage.None, null);
 		btn.setAction(ControlAction.Click, null);
@@ -1304,6 +1488,9 @@ export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 		if (typeof gs.getString === "function") btn.setTooltip(gs.getString(row.tooltip));
 		else scriptError("SetActionIcon", "gs.getString missing for tooltip StrRef");
 	}
+	// SetHotKey (GUIScript.cpp:10563) — GEM_FUNCTIONX(Function) = 0x8F + Function
+	// (EventMgr.h:48–49), a global EventMgr binding (w8 V3: was never installed).
+	btn.setHotKey?.(0x8f + functionKey, 0, true);
 	return null;
 }
 
@@ -1616,10 +1803,12 @@ export function setSpellIcon(gs, btn, spellResRef, type, tooltip = 0, functionKe
 		btn.setPicture(af.getFrame(0, 0));
 	}
 	// SetViewTooltipFromRef (GUIScript.cpp:1399–1405, called at :6438): resolve
-	// the spell-name StrRef to text.
+	// the spell-name StrRef to text. The hotkey rides along only with a tooltip
+	// (:6439 SetHotKey(GEM_FUNCTIONX(Function), 0, true) — w8 V3).
 	if (tooltip) {
 		if (typeof gs.getString === "function") btn.setTooltip(gs.getString(spell.SpellName));
 		else scriptError("SetSpellIcon", "gs.getString missing for tooltip StrRef");
+		btn.setHotKey?.(0x8f + functionKey, 0, true);
 	}
 	return null;
 }

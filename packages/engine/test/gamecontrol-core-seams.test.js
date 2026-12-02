@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { ControllerButton, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
@@ -84,8 +84,10 @@ test("controller Y/X run the GUIINV/GUIMA toggles through the GUI script engine"
 	try {
 		const gc = Object.create(GameControl.prototype);
 		gc.services = {};
-		assert.equal(gc.onControllerButtonDown({ button: "Y" }), true);
-		assert.equal(gc.onControllerButtonDown({ button: "X" }), true);
+		// ce.button is the numeric ControllerButton (EventMgr.h:73–89); the old pin used
+		// the strings "Y"/"X", which the switch could never match (GameControl.cpp:2491–2504).
+		assert.equal(gc.onControllerButtonDown({ button: ControllerButton.Y }), true);
+		assert.equal(gc.onControllerButtonDown({ button: ControllerButton.X }), true);
 		assert.deepEqual(
 			calls.map(([m, f]) => `${m}.${f}`),
 			["GUIINV.ToggleInventoryWindow", "GUIMA.ToggleMapWindow"],

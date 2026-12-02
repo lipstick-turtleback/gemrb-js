@@ -9,6 +9,7 @@
 	},
 	"dependencies": {
 		"@grb/engine": "*",
-		"@grb/platform-node": "*"
+		"@grb/platform-node": "*",
+		"@grb/sdl": "*"
 	}
 }

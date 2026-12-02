@@ -14,8 +14,11 @@
 //
 // Deviations: gamedata (GetFactoryResourceAs / GetPalette), the global time
 // struct (Schedule) and the VideoDriver (Draw) are injected via options. The
-// flags/animFlags C++ union becomes a single `flags` field (same bits). The
-// ERROR Log calls are presentation (omitted).
+// flags/animFlags C++ union becomes a single `flags` field (same bits). The two
+// upstream ERROR logs ARE present and cited (`initAnimation`: "Cannot load
+// animation" AreaAnimation.cpp:55 → :114, "Will not load empty animation" :61 →
+// :119). They are rule-12 diagnostics, not presentation — do not delete them
+// (corrected r1640, wave-7 W7-13).
 
 import { AnimationFlags } from "./Animation.js";
 import { bg2TimeStruct, schedule } from "./Core.js";

@@ -296,7 +296,7 @@ test("SDL_SendMouseWheel accumulates fractional deltas into whole steps", () => 
 		got.map((w) => w.y),
 		[0, 0, 0, 1],
 	);
-	assert.equal(got[3].preciseY, 0.3);
+	assert.equal(got[3].preciseY, Math.fround(0.3)); // SDL_MouseWheelEvent.preciseY is a C float
 	// a direction flip drops the opposite-sign remainder (SDL_mouse.c)
 	got.length = 0;
 	SDL.sendMouseWheel(0, -0.5);
@@ -323,4 +323,44 @@ test("the event queue is bounded at SDL_MAX_QUEUED_EVENTS; the refusal is report
 	assert.equal(errors.filter((m) => m.includes("Event queue is full")).length, 1);
 	assert.ok(SDL.SDL_PollEvent({}));
 	assert.equal(SDL.SDL_PushEvent({ type: SDL.SDL_MOUSEMOTION }), 1);
+});
+
+test("SDL_HINT_RENDER_SCALE_QUALITY picks the texture scale mode at creation (SDL_GetScaleMode)", () => {
+	const { SDL, r, read } = setup(4, 1);
+	const black_white = new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]); // ABGR8888 bytes R,G,B,A
+	const make = () => {
+		const t = SDL.SDL_CreateTexture(r, SDL.SDL_PIXELFORMAT_ABGR8888, 0, 2, 1);
+		SDL.SDL_UpdateTexture(t, null, black_white, 8);
+		SDL.SDL_SetTextureBlendMode(t, SDL.SDL_BLENDMODE_NONE);
+		return t;
+	};
+	const nearest = make();
+	assert.equal(nearest.scaleMode, SDL.SDL_ScaleModeNearest, "unset hint = nearest");
+	SDL.SDL_RenderCopy(r, nearest, null, { x: 0, y: 0, w: 4, h: 1 });
+	assert.deepEqual(
+		[0, 1, 2, 3].map((x) => read(x, 0)[0]),
+		[0, 0, 255, 255],
+	);
+	SDL.SDL_SetHint(SDL.SDL_HINT_RENDER_SCALE_QUALITY, "linear");
+	const linear = make();
+	assert.equal(linear.scaleMode, SDL.SDL_ScaleModeLinear);
+	SDL.SDL_RenderCopy(r, linear, null, { x: 0, y: 0, w: 4, h: 1 });
+	const row = [0, 1, 2, 3].map((x) => read(x, 0)[0]);
+	assert.equal(row[0], 0);
+	assert.equal(row[3], 255);
+	assert.ok(row[1] > 0 && row[1] < 255 && row[2] > row[1], `blended inner texels ${row}`);
+	assert.equal(SDL.SDL_SetTextureScaleMode(linear, SDL.SDL_ScaleModeNearest), 0);
+	assert.equal(SDL.SDL_GetTextureScaleMode(linear).scaleMode, SDL.SDL_ScaleModeNearest);
+	assert.equal(SDL.SDL_SetTextureScaleMode(linear, 7), -1);
+});
+
+test("SDL_RenderGeometryRaw honours byte strides of interleaved arrays", () => {
+	const { SDL, r, read } = setup(4, 4);
+	// x, y, pad per vertex (12-byte stride) and RGBA + 4 pad bytes (8-byte stride)
+	const xy = new Float32Array([0, 0, 9, 4, 0, 9, 0, 4, 9]);
+	const color = new Uint8Array(24);
+	for (let i = 0; i < 3; i++) color.set([255, 0, 0, 255], i * 8);
+	assert.equal(SDL.SDL_RenderGeometryRaw(r, null, xy, 12, color, 8, null, 0, 3, null, 0, 0), 0);
+	assert.deepEqual(read(0, 0), [255, 0, 0, 255]);
+	assert.equal(SDL.SDL_RenderGeometryRaw(r, null, xy, 6, color, 8, null, 0, 3, null, 0, 0), -1);
 });

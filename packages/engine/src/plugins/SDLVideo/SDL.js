@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: plugins/SDLVideo/SDLVideo.cpp — the SDL2 library binding of the video plugin.
 // The SDL2 library binding of the SDLVideo plugin. Upstream links libSDL2 and calls its
 // global functions; this port receives the same API as one injected namespace object
 // (the platform's SDL implementation, e.g. @grb/sdl) and calls `SDL.SDL_*` verbatim.

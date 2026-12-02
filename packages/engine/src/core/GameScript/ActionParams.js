@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GameScript/Actions.cpp
+// Purpose: Action parameter decoding for authored BCS actions.
+// Readiness: 100% (ported)
+// Priority: wave 4
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Upstream Action/Trigger store the string parameter three ways in a union
 // (GameScript.h:155–163,196–204): string0Parameter / variable0Parameter /
 // resref0Parameter are the SAME field. The port's records carry

@@ -16,11 +16,57 @@ import {
 } from "./PathFinderRequest.js";
 import { calculateQueuedPath } from "./PathFinderWorker.js";
 import { Point } from "./Region.js";
-import { buildTraversabilitySnapshot } from "./TraversabilityCache.js";
+import { OwningTileProps } from "./TileProps.js";
 
 const expirationFrames = 60; // PathFinderScheduler.h:245
 
+/**
+ * The worker's traversability grid (PathFinderScheduler.cpp:987–993): a **copy** of the map's
+ * `TraversabilityCache::Data_t`. `TraversabilityCache::Update` (TraversabilityCache.cpp:141–260) is
+ * the one builder of that token grid — `ClearOldPosition`/`MarkNewPosition` keep it current — and
+ * upstream's scheduler only ever copies it into an immutable per-request snapshot. The port used to
+ * re-derive the same grid here with a second walker, which drifted from the cache exactly as two
+ * hand-written copies of one law do: it omitted the spare "dumpster" cell the cache appends
+ * (:322–332), used `getSizeCategory?.() ?? circleSize` where the cache uses `getSizeCategory()`
+ * unconditionally, and re-called `validTarget` itself. One builder, one copy.
+ */
+function traversabilityGridOf(map, size) {
+	const data = map.traversabilityCache?.getData?.() ?? null;
+	const cells = size.w * size.h;
+	if (data && data.length === cells + 1) return data.slice(); // +1 dumpster cell (:322–332)
+	// The cache sizes itself lazily: a map whose only actors appeared this very frame (or a map
+	// with none at all) still holds the empty buffer, which really does mean "no marks". Say so
+	// rather than silently substituting a grid the cache never built (rule 12).
+	Log(
+		LogLevel.DEBUG,
+		"PathFinderScheduler",
+		"traversability cache not sized yet for {}:{} — publishing an empty grid ({})",
+		size.w,
+		size.h,
+		data ? data.length : "no cache",
+	);
+	return new Uint8Array(cells);
+}
+
 /** Immediate, queued and worker modes (PathFinderScheduler.cpp:181–276,341–468). */
+/**
+ * The terrain half of a snapshot (PathFinderScheduler.cpp:657):
+ * `tilePropsSnapshot[mapID] = make_shared<const OwningTileProps>(CopyFrom(map->tileProps))`.
+ * Upstream hands a thread that shared copy; a worker message has to carry bytes, so the
+ * packed copy is flattened to `{width, height, props}` — one representation on both sides of
+ * the boundary, rebuilt worker-side through `OwningTileProps::MakeEmpty`.
+ * @param {import("./TileProps.js").TileProps} tileProps
+ */
+function packedTerrain(tileProps) {
+	const copy = OwningTileProps.copyFrom(tileProps);
+	const props = copy.getPropPtr();
+	return {
+		width: copy.size.w,
+		height: copy.size.h,
+		props: props ? props.slice() : new Uint32Array(0),
+	};
+}
+
 export class PathFinderScheduler {
 	#ids = new FindPathRequestIds();
 	#frame = 0;
@@ -174,6 +220,19 @@ export class PathFinderScheduler {
 						const path = calculateQueuedPath(snapshot, payload, request.map.pathFinderOptions());
 						request.pathfindingFlags = payload.pathfindingFlags;
 						this.#found.set(id, { path, request });
+					} else {
+						// Same case as the worker path below (PathFinderScheduler.cpp:975–981):
+						// the map went away before the request ran, so upstream cancels it via
+						// workerCancelledQueue. The zero-worker pass is a port seam (upstream
+						// always has workers), and it must not drop the request silently
+						// (w10 WORLD-17, rule 12).
+						Log(
+							LogLevel.WARNING,
+							"PathFinder",
+							"Path request {} dropped: map {} went away before dispatch",
+							id,
+							request.map?.getScriptName?.() ?? "?",
+						);
 					}
 				}
 				queue.clear();
@@ -188,7 +247,14 @@ export class PathFinderScheduler {
 		}
 
 		if (this.#incoming.size) {
-			this.#captureSnapshots(maps);
+			// PathFinderScheduler.cpp:470–482 (step 0) — the scheduler drives the caches itself,
+			// once per request-bearing frame, and remembers which maps actually changed so the
+			// snapshots below can skip the expensive re-copy (4.1).
+			const wasTravUpdated = maps.map((map) => {
+				if (!map?.updateTraversabilityCache) return false;
+				return Boolean(map.updateTraversabilityCache());
+			});
+			this.#captureSnapshots(maps, wasTravUpdated);
 			for (const [id, entry] of this.#incoming) {
 				entry.frame = this.#frame;
 				this.#scheduled[entry.request.priority].set(id, entry);
@@ -199,20 +265,36 @@ export class PathFinderScheduler {
 		for (const slot of this.#workers) this.#dispatchNext(slot);
 	}
 
-	/** Update snapshot handles at frame boundaries (PathFinderScheduler.cpp:640–689). */
-	#captureSnapshots(maps) {
-		this.#snapshots.clear();
-		for (const map of maps) {
-			const tileProps = map.tileProps;
+	/**
+	 * Update the snapshot handles at frame boundaries (PathFinderScheduler.cpp:640–689).
+	 *
+	 * The three halves of step 4 are not the same law, and collapsing them is what the port did:
+	 * - 4.1 traversability: re-copied **only** for maps whose cache changed this frame. Upstream
+	 *   bumps the snapshot version instead of copying, so a request that claims the map later
+	 *   re-takes the data once for everyone; here the copy is taken now, gated the same way.
+	 * - 4.2 terrain + actors: rebuilt for **every** map on any frame a request arrived — that is
+	 *   the expensive half upstream too, and it is deliberate: a worker must see the map and the
+	 *   world as they are at dispatch time, not as they were when the cache last changed.
+	 * - 4.3 maps that no longer exist lose their snapshot.
+	 * @param {object[]} maps every live map
+	 * @param {boolean[]} wasTravUpdated per-map "the traversability cache changed this frame"
+	 */
+	#captureSnapshots(maps, wasTravUpdated = []) {
+		const live = new Set(maps);
+		for (const map of this.#snapshots.keys()) if (!live.has(map)) this.#snapshots.delete(map);
+		for (const [index, map] of maps.entries()) {
+			const tileProps = map?.tileProps;
 			if (!tileProps) continue;
+			const previous = this.#snapshots.get(map);
 			this.#snapshots.set(map, {
 				version: ++this.#snapshotVersion,
-				terrain: {
-					width: tileProps.size.w,
-					height: tileProps.size.h,
-					flags: tileProps.searchMap.slice(),
-				},
-				traversability: buildTraversabilitySnapshot(map.actors, tileProps.size, map.game),
+				terrain: packedTerrain(tileProps),
+				// 4.1 — an unchanged cache keeps its published copy (and its version), so a busy
+				// frame costs nothing here; a changed one (or a new map) re-takes the data.
+				traversability:
+					previous && !wasTravUpdated[index]
+						? previous.traversability
+						: traversabilityGridOf(map, tileProps.size),
 				actors: map.actors.map((actor) => ({
 					identity: actor.getGlobalID(),
 					pos: { x: actor.Pos.x, y: actor.Pos.y },
@@ -249,6 +331,19 @@ export class PathFinderScheduler {
 				if (entry.taken) continue;
 				const snapshot = this.#snapshots.get(entry.request.map);
 				if (!snapshot) {
+					// PathFinderScheduler.cpp:975–981 — "the map went away between the request
+					// being made and it being picked up": upstream pushes the id onto
+					// workerCancelledQueue, which the sync pass then unwinds. Nothing of this
+					// request ever ran here, so deleting the entry is that cancel — but it is
+					// logged, because the requester's isPathCalculated never becomes true
+					// (w10 WORLD-17, rule 12).
+					Log(
+						LogLevel.WARNING,
+						"PathFinder",
+						"Path request {} dropped: map {} went away before dispatch",
+						id,
+						entry.request.map?.getScriptName?.() ?? "?",
+					);
 					queue.delete(id);
 					continue;
 				}

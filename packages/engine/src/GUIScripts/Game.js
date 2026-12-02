@@ -22,6 +22,7 @@ import {
 	isDualSwap,
 } from "./GUICommon.js";
 import { getNextLevelExp } from "./LUCommon.js";
+import { onLoad as onLoadMessageWindow } from "./MessageWindow.js";
 import { hasSpell, learnSpellCopies } from "./Spellbook.js";
 
 const DREAM_GLOBALS = [
@@ -41,11 +42,15 @@ const INNATES = [
 	["SPIN105", "SPIN203"],
 ];
 
-/** EnterGame (Game.py:20–24). The host mounts MessageWindow during game entry. */
+/** EnterGame (Game.py:20–24) — party size, protagonist mode, then MessageWindow.OnLoad. */
 export function enterGame(svc) {
 	if (!isBG2OrEE(svc)) return;
 	svc.game.setPartySize(maxPartySize(svc));
 	svc.game.setProtagonistMode(ProtagonistMode.Yes);
+	// Game.py:24 — the message pane must exist before the first MainLoop tick. The port's
+	// OnLoad loads GUIW window 12 through the facade, or binds the pane the host mounted
+	// (w9-GUISC-10; the CHU-GUI milestone still owns window construction there).
+	onLoadMessageWindow(svc);
 }
 
 /** FixInnates (Game.py:104–125). */

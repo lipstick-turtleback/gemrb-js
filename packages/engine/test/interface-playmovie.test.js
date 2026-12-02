@@ -97,6 +97,23 @@ test("a missing movie player fails with -1 (:2140–2143)", () => {
 	assert.equal(playMovie("MVE01", seams), -1);
 });
 
+test("asynchronous playback holds the modal until completion and rolls back on failure", async () => {
+	resetDictionaries();
+	let complete;
+	const waiting = new Promise((resolve) => {
+		complete = resolve;
+	});
+	const { seams, wm, played } = baseSeams({ player: { play: () => waiting } });
+	const status = playMovie("ASYNC", seams);
+	assert.equal(wm.windows[0].closed, false);
+	assert.equal(getDictionary().has("ASYNC"), false);
+	complete(false);
+	assert.equal(await status, -1);
+	assert.equal(wm.windows[0].closed, true);
+	assert.equal(getDictionary().has("ASYNC"), false);
+	assert.deepEqual(played.slice(-2), ["music-start", "ambient-on"]);
+});
+
 test("subtitle dictionary switches enable the player (:2145–2149)", () => {
 	resetDictionaries();
 	getDictionary().set("Display Subtitles", 1);

@@ -2,17 +2,19 @@
 // GemRB port metadata (generated)
 // Upstream: core/CharAnimations.cpp core/CharAnimations.h
 // Purpose: CharAnimations implementation for core engine behavior.
-// Readiness: 97% (partial) / 100% (verified)
+// Readiness: 100% (verified)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of the palette-modification slice of GemRB
-// core/CharAnimations.cpp (round 392, wave 6 — partial). The full
-// CharAnimations class (creature animation selection) is a later wave; this
-// file currently carries the pure palette helpers ScriptedAnimation needs:
-// applyMod (CharAnimations.cpp:2774–2853) and SetupGlobalRGBModification
-// (CharAnimations.cpp:2910–2925).
+// Faithful 1:1 port of GemRB core/CharAnimations.cpp + core/CharAnimations.h:
+// the whole CharAnimations class — avatar/armor-table selection (GetAnimType,
+// GetAvatarTable), stance suffix builders (AddNFSuffix/AddPSTSuffix/…),
+// GetAnimation/GetAnimResRef, the part-palette setup (GetPartPalette,
+// SetupColors) — plus the file-scope helpers ScriptedAnimation needs: applyMod
+// (CharAnimations.cpp:2774–2853), SetupGlobalRGBModification (:2910–2925) and
+// GetPaperdollImage (:2989–3029). No animation-selection law is left for a later
+// wave (w10 SCR-7: the old header claimed the class was still missing).
 
 import { SClassID } from "../includes/SClassID.js";
 import { AnimationFlags } from "./Animation.js";
@@ -31,19 +33,52 @@ import { Palette, RGBModifier } from "./Palette.js";
 import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 
-/** GetPaperdollImage (CharAnimations.cpp:2989–3029): two distinct frames of cycle zero. */
-export function getPaperdollImages(factory, colors, type, getPalette16, translucentShadows) {
-	const first = factory?.getFrame(0, 0);
-	if (!first) return [];
+/** GetPaperdollImage (CharAnimations.cpp:2989–3029): two distinct frames of cycle zero.
+ * `resref` is the requested doll reference, needed only for the missing-factory
+ * WARNING — upstream logs it there and nowhere else (CharAnimations.cpp:2991–2993),
+ * so this is the single owning site of that line (w9 MG-4). */
+export function getPaperdollImages(
+	factory,
+	colors,
+	type,
+	getPalette16,
+	translucentShadows,
+	resref = "",
+) {
+	// CharAnimations.cpp:2991–2994 — the *factory* miss is the one event upstream
+	// logs here (w10 SCR-10: a loaded BAM with an empty cycle must not report a
+	// resource-not-found line that names the wrong cause).
+	if (!factory) {
+		Log(LogLevel.WARNING, "GetPaperdollImage", "BAM/PLT not found for ref: {}", resref);
+		return [];
+	}
+	// CharAnimations.cpp:2997–2999 — `if (af->GetFrameCount() < 2) return nullptr;`
+	// Upstream is silent here; the caller reports the null picture (GUIScript.cpp:3477).
+	if (factory.getFrameCount() < 2) return [];
+	// CharAnimations.cpp:3001–3013 — first = first frame of cycle 0, second = the
+	// first frame that differs from it (mod paperdolls can be unsorted).
+	let first;
 	let second;
-	for (let i = 1; i < factory.getCycleSize(0); i++) {
+	for (let i = 0; i < factory.getCycleSize(0); i++) {
 		const frame = factory.getFrame(i, 0);
-		if (frame && frame !== first) {
+		if (!first) {
+			first = frame;
+		} else if (!second && frame && frame !== first) {
 			second = frame;
 			break;
 		}
 	}
-	if (!second) return [];
+	// CharAnimations.cpp:3013 (`assert(first && second)`) — upstream aborts; the port
+	// logs the failed invariant instead of crashing (port addition, rule 12).
+	if (!first || !second) {
+		Log(
+			LogLevel.ERROR,
+			"GetPaperdollImage",
+			"Cycle 0 has fewer than two frames (assert(first && second)) for ref: {}",
+			resref,
+		);
+		return [];
+	}
 	const sprites = [first.copy(), second.copy()];
 	sprites[1].Frame.y -= 80;
 	if (colors && first.getPalette() && getPalette16(0)) {
@@ -403,6 +438,8 @@ export class AvatarStruct {
 		this.BloodColor = 0;
 		this.Flags = 0;
 		this.Bestiary = -1;
+		this.WalkScale = 0; // CharAnimations.h:132 — 1000 / walkscale from resdata.ini
+		this.RunScale = 0; // CharAnimations.h:133 — 1000 / runscale
 		this.WalkSound = "";
 		this.WalkSoundCount = 0;
 		this.StanceOverride = Array.from({ length: MAX_ANIMS }, (_, i) => i); // identity (CharAnimations.cpp:81)
@@ -419,9 +456,55 @@ const NO_ROW = 0xffffffff; // AvatarsRowNum == ~0u sentinel
 const newAnimTable = () =>
 	Array.from({ length: MAX_ANIMS }, () => new Array(MAX_ORIENT).fill(null));
 
-// NINE_FRAMES_PALETTE (CharAnimations.cpp:459): dragons pick a palette per stance.
-const NINE_STANCE_PREFIX = "3255442254133341444";
-const ninePalette = (stance) => NINE_STANCE_PREFIX.charCodeAt(stance) - 49;
+// StanceCyclePrefix tables (CharAnimations.cpp:455–457) — the ONE home of each
+// table in the port (w10 SCR-6: the 19-entry stance table used to be written three
+// times in this file, so the palette copy could drift from the suffix copy).
+export const StancePrefix = [
+	"3",
+	"2",
+	"5",
+	"5",
+	"4",
+	"4",
+	"2",
+	"2",
+	"5",
+	"4",
+	"1",
+	"3",
+	"3",
+	"3",
+	"4",
+	"1",
+	"4",
+	"4",
+	"4",
+];
+export const CyclePrefix = [
+	"0",
+	"0",
+	"1",
+	"1",
+	"1",
+	"1",
+	"0",
+	"0",
+	"1",
+	"1",
+	"0",
+	"0",
+	"0",
+	"0",
+	"1",
+	"1",
+	"1",
+	"1",
+	"1",
+];
+export const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0, 0, 0];
+
+// NINE_FRAMES_PALETTE (CharAnimations.cpp:460): dragons pick a palette per stance.
+const ninePalette = (stance) => StancePrefix[stance].charCodeAt(0) - 49;
 
 /** CharAnimations (CharAnimations.h:148–305) — the avatar accessor slice. The
  * animation loading / palette setup / drawing are later stages (host raster). */
@@ -439,12 +522,13 @@ export class CharAnimations {
 		this.nextStanceID = 0;
 		this.paletteLocked = false; // CharAnimations.h — distinct from the lockPalette method
 		this.GlobalColorMod = { locked: false, type: RGBModifier.NONE, speed: 0 }; // CharAnimations.h
-		this.ColorMods = Array.from({ length: PaletteType.MAX * 8 }, () => ({
-			phase: 0,
+		// CharAnimations.cpp:619–622 — initial phase = 5*i ("less even" pulse)
+		this.ColorMods = Array.from({ length: PaletteType.MAX * 8 }, (_, i) => ({
+			phase: 5 * i,
 			type: RGBModifier.NONE,
 			speed: 0,
 		}));
-		this.change = new Array(PaletteType.MAX).fill(false);
+		this.change = new Array(PaletteType.MAX).fill(true); // :615–617 — all-true (w9 A4)
 		this.Colors = null;
 		this.autoSwitchOnEnd = false;
 		this.lastFrameOnly = false;
@@ -535,7 +619,8 @@ export class CharAnimations {
 		let w = wt;
 		if (this.getAnimType() === AnimCode.TWENTYTWO) {
 			const test = this.ResRefBase + SlashPrefix[w];
-			if (!this.services.exists?.(test)) w = 0;
+			// Exists(test, IE_BAM_CLASS_ID, true) — BAM-only, silent (CharAnimations.cpp:391–394, w9 A5)
+			if (!this.services.exists?.(test, SClassID.IE_BAM_CLASS_ID, true)) w = 0;
 		}
 		if (w !== this.WeaponType) {
 			this.WeaponType = w;
@@ -899,7 +984,7 @@ export class CharAnimations {
 				else pair();
 				break;
 			default:
-				throw new Error("CharAnimations: Unknown animation type");
+				error("CharAnimations", "Unknown animation type");
 		}
 		this.previousStanceID = this.stanceID;
 		return this.Anims[S][o];
@@ -1026,9 +1111,7 @@ export class CharAnimations {
 				c += 27;
 				break;
 			default:
-				throw new Error(
-					`CharAnimations: Four frames 2 Animation: unhandled stance: ${dest} ${stance}`,
-				); // upstream error() — was silent (r1332)
+				error("CharAnimations", `Four frames 2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		// change the placeholder 0 to a part number
 		const idx = d.length - 2;
@@ -1085,9 +1168,7 @@ export class CharAnimations {
 				c += 64;
 				break;
 			default:
-				throw new Error(
-					`CharAnimations: Four frames Animation: unhandled stance: ${dest} ${stance}`,
-				); // upstream error() — was silent (r1332)
+				error("CharAnimations", `Four frames Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		d += String.fromCharCode(part + 49); // '1'
 		return { dest: d, cycle: c };
@@ -1134,7 +1215,7 @@ export class CharAnimations {
 				c = 32 + offset + h;
 				break;
 			default:
-				throw new Error(`CharAnimations: HL Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `HL Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		let d = dest + (offset ? "hg1" : "lg1");
 		if (orient > 9) d += "e";
@@ -1177,7 +1258,7 @@ export class CharAnimations {
 				c = 32 + o;
 				break;
 			default:
-				throw new Error(`CharAnimations: LR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `LR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		d += o >= 4 ? "g1e" : "g1";
 		return { dest: d, cycle: c };
@@ -1236,7 +1317,7 @@ export class CharAnimations {
 				c = 24 + h;
 				break;
 			default:
-				throw new Error(`CharAnimations: LR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `LR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
@@ -1305,7 +1386,7 @@ export class CharAnimations {
 				c = 40 + h;
 				break;
 			default:
-				throw new Error(`CharAnimations: LR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `LR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) {
 			d += "e";
@@ -1374,7 +1455,7 @@ export class CharAnimations {
 				c = 40 + h;
 				break;
 			default:
-				throw new Error(`CharAnimations: LRSuffix2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `LRSuffix2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) {
 			d += "e";
@@ -1472,7 +1553,7 @@ export class CharAnimations {
 				c = o;
 				break;
 			default:
-				throw new Error(`CharAnimations: MHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `MHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (o >= 5) {
 			d += "e";
@@ -1539,7 +1620,7 @@ export class CharAnimations {
 				c = h;
 				break;
 			default:
-				throw new Error(`CharAnimations: MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
@@ -1597,7 +1678,7 @@ export class CharAnimations {
 				d += "wk";
 				break;
 			default:
-				throw new Error(`CharAnimations: MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (!mirror && orient > 9) d += "e";
 		return { dest: d, cycle: c };
@@ -1605,49 +1686,7 @@ export class CharAnimations {
 
 	/** AddNFSuffix (CharAnimations.cpp:1766–1777) — verified r1332 (dragon 9-frame). Returns {dest, cycle}. */
 	addNFSuffix(dest, stance, cycle, orient, part) {
-		const StancePrefix = [
-			"3",
-			"2",
-			"5",
-			"5",
-			"4",
-			"4",
-			"2",
-			"2",
-			"5",
-			"4",
-			"1",
-			"3",
-			"3",
-			"3",
-			"4",
-			"1",
-			"4",
-			"4",
-			"4",
-		];
-		const CyclePrefix = [
-			"0",
-			"0",
-			"1",
-			"1",
-			"1",
-			"1",
-			"0",
-			"0",
-			"1",
-			"1",
-			"0",
-			"0",
-			"0",
-			"0",
-			"1",
-			"1",
-			"1",
-			"1",
-			"1",
-		];
-		const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0, 0, 0];
+		// StancePrefix / CyclePrefix / CycleOffset: module tables (CharAnimations.cpp:455–457).
 		let c = SixteenToNine[orient];
 		let prefix = `${dest}${StancePrefix[stance]}${(part + 1) % 100}${CyclePrefix[stance]}${c}`;
 		if (prefix.length > 8) prefix = prefix.slice(0, 8);
@@ -1788,7 +1827,7 @@ export class CharAnimations {
 				c = 64 + orient;
 				break;
 			default:
-				throw new Error(`CharAnimations: Six Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `Six Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
@@ -1939,7 +1978,7 @@ export class CharAnimations {
 				c = 8 + h;
 				break;
 			default:
-				throw new Error(`CharAnimations: Two-piece Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `Two-piece Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
@@ -2006,7 +2045,7 @@ export class CharAnimations {
 				d += "g22";
 				break;
 			default:
-				throw new Error(`CharAnimations: VHR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `VHR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		return { dest: d, cycle: c };
 	}
@@ -2067,7 +2106,7 @@ export class CharAnimations {
 				d += "g11";
 				break;
 			default:
-				throw new Error(`CharAnimations: VHR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `VHR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		return { dest: d, cycle: c };
 	}
@@ -2163,7 +2202,7 @@ export class CharAnimations {
 				ed.Suffix = "g1";
 				break;
 			default:
-				throw new Error(`CharAnimations: VHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `VHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		ed.Cycle = c;
 		return { dest: d, cycle: c, equipData: ed };
@@ -2274,9 +2313,7 @@ export class CharAnimations {
 				d = this.AvatarTable[this.AvatarsRowNum]?.Prefixes[part] ?? "";
 				break;
 			default:
-				throw new Error(
-					`CharAnimations: Unknown animation type in avatars.2da row: ${this.AvatarsRowNum}`,
-				); // upstream error() — was silent (r1332)
+				error("CharAnimations", `Unknown animation type in avatars.2da row: ${this.AvatarsRowNum}`); // upstream error() — was silent (r1332)
 		}
 		return { dest: d, cycle: c, equipData: ed };
 	}
@@ -2302,7 +2339,7 @@ export class CharAnimations {
 			case AnimCode.TWENTYTWO:
 				return this.getMHREquipmentRef(dest, cycle, equipRef, offhand, equip);
 			default:
-				throw new Error(`CharAnimations: Unsupported animation type for equipment animation.`); // upstream error() — was silent (r1332)
+				error("CharAnimations", `Unsupported animation type for equipment animation.`); // upstream error() — was silent (r1332)
 		}
 	}
 
@@ -2328,27 +2365,6 @@ export class CharAnimations {
 		const actorPartCount = this.getActorPartCount?.() ?? 0;
 		let type = PaletteType.MAIN;
 		const animType = this.getAnimType();
-		const StancePrefix = [
-			"3",
-			"2",
-			"5",
-			"5",
-			"4",
-			"4",
-			"2",
-			"2",
-			"5",
-			"4",
-			"1",
-			"3",
-			"3",
-			"3",
-			"4",
-			"1",
-			"4",
-			"4",
-			"4",
-		];
 		if (animType === AnimCode.NINE_FRAMES) {
 			// these animations use several palettes
 			type = StancePrefix[this.stanceID].charCodeAt(0) - 49; // NINE_FRAMES_PALETTE
@@ -2412,7 +2428,12 @@ export class CharAnimations {
 		if (!animation) return null;
 		newparts[0] = animation;
 		if (!this.shadowPalette) {
-			this.shadowPalette = animation.getFrame?.(0)?.getPalette?.() ?? null;
+			// CharAnimations.cpp:1204 — `shadowPalette = MakeHolder<Palette>(*animation->
+			// GetFrame(0)->GetPalette())`, a **copy**. Storing the live frame palette meant any
+			// later SetColor on that frame (colour mods, TranslucentShadowColor, lock-palette
+			// effects) silently recoloured every shadow of the avatar (r1694f).
+			const framePalette = animation.getFrame?.(0)?.getPalette?.() ?? null;
+			this.shadowPalette = framePalette?.copy?.() ?? framePalette;
 		}
 		switch (newStanceID) {
 			case Stance.DAMAGE:
@@ -2575,48 +2596,3 @@ export class CharAnimations {
 		this.ModPartPalettes[PaletteType.WEAPON] = null;
 	}
 }
-
-// Stance/Cycle prefix tables (CharAnimations.cpp:455–457).
-export const StancePrefix = [
-	"3",
-	"2",
-	"5",
-	"5",
-	"4",
-	"4",
-	"2",
-	"2",
-	"5",
-	"4",
-	"1",
-	"3",
-	"3",
-	"3",
-	"4",
-	"1",
-	"4",
-	"4",
-	"4",
-];
-export const CyclePrefix = [
-	"0",
-	"0",
-	"1",
-	"1",
-	"1",
-	"1",
-	"0",
-	"0",
-	"1",
-	"1",
-	"0",
-	"0",
-	"0",
-	"0",
-	"1",
-	"1",
-	"1",
-	"1",
-	"1",
-];
-export const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0, 0, 0];

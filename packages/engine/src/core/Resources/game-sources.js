@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: core/Interface.cpp:328–401 (the search path) + core/ResourceManager.cpp:166
+// (lazy reads) — the game-installation mount and byte facade the boot path builds.
 /**
  * Opens a game installation the way GemRB's Interface::Interface does: binds the host
  * filesystem + zlib codec (the platform seam), builds GameData's ResourceManager search path
@@ -8,20 +11,24 @@
  * The facade keeps the `getBytes/getText` names existing callers use; `*Sync` are the real
  * reads and the async forms only wrap them for hosts that still `await`.
  *
- * Deviation (kept from the previous pipeline): the vendored unhardcoded sets are mounted as bg2ee,
- * then bg2, then shared (lowest priority) whatever the GameType; the detected type only selects
- * which game type's gemrb.ini supplies the feature flags (boot.js loadGemRBINI).
+ * Both vendored GemRB sets follow the detected GameType exactly as upstream's search path does:
+ * `override/<GameType>` + `override/shared` above the game files (Interface.cpp:347–360) and
+ * `unhardcoded/<GameType>` + `unhardcoded/shared` below them (Interface.cpp:388–399). r1693
+ * (W10-SVC-27) removed the old deviation that mounted bg2ee, bg2 AND shared unhardcoded sets for
+ * every install, which fed BG2's tables (`clastext.2da`, `k_m_*.2da`, `lightb.pro`, …) to a
+ * non-BG2 game through the lowest-priority source.
  */
 
+import { OVERRIDE_BG2, OVERRIDE_BG2EE, OVERRIDE_SHARED } from "../../data/override/index.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "../../data/unhardcoded/index.js";
-import { StaticDirectoryImporter } from "../../plugins/DirectoryImporter/DirectoryImporter.js";
+import { keyMapKey } from "../../plugins/KEYImporter/KEYImporter.js";
 import { setPvrzPageSource } from "../../plugins/PVRZImporter/PVRZImporter.js";
 import { setZLibCodec } from "../../plugins/ZLibManager/ZLibManager.js";
-import { initializeSearchPath } from "../Interface.js";
+import { initializeSearchPath, mountUnhardcoded } from "../Interface.js";
 import { CoreSettings } from "../InterfaceConfig.js";
 import { LOG_LEVEL, logTo, mainLogger, parseLogLevel } from "../Logging/MainLogger.js";
 import { ResourceManager } from "../ResourceManager.js";
@@ -107,6 +114,24 @@ export function detectGameType(filesystem, config = {}) {
 }
 
 /**
+ * GemRB's own `override/<gameType>/` sets, vendored (scripts/vendor-override.mjs). Upstream
+ * ships these for every game type; the port vendors the types it targets and maps them here.
+ */
+const OVERRIDE_BY_TYPE = Object.freeze({
+	bg2ee: OVERRIDE_BG2EE,
+	bg2: OVERRIDE_BG2,
+});
+
+/**
+ * GemRB's vendored `unhardcoded/<gameType>/` sets, mirroring OVERRIDE_BY_TYPE: a mount only
+ * ever receives its own game type's tables plus the shared set (Interface.cpp:388–399).
+ */
+const UNHARDCODED_BY_TYPE = Object.freeze({
+	bg2ee: UNHARDCODED_BG2EE,
+	bg2: UNHARDCODED_BG2,
+});
+
+/**
  * @param {import("./contracts.js").GameFilesystem} filesystem host filesystem rooted at the game dir
  * @param {import("./contracts.js").GameConfig} config
  * @param {{ compression?: import("./contracts.js").CompressionService, logger?: ReturnType<typeof import("../Logging/MainLogger.js").createLogger> }} [services]
@@ -136,25 +161,34 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	const log = (level, owner, msg) =>
 		logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, msg);
 	const rm = new ResourceManager({ log });
-	// the mount order below is the pre-existing deviation (bg2ee, bg2, shared) whatever the type
-	const keyed = initializeSearchPath(
-		rm,
-		{ ...settings, GameType: "bg2ee" },
-		{ unhardcoded: UNHARDCODED_BG2EE, log },
-	);
-	rm.addSource(
-		"unhardcoded/bg2",
-		"bg2 GemRB Unhardcoded data",
-		() => new StaticDirectoryImporter(UNHARDCODED_BG2),
-	);
-	rm.addSource(
-		"unhardcoded/shared",
-		"shared GemRB Unhardcoded data",
-		() => new StaticDirectoryImporter(UNHARDCODED_SHARED),
-	);
+	// GemRB mounts GemRBOverridePath/override/<GameType> and override/shared ABOVE the game
+	// files (Interface.cpp:347–360), which is how `override/bg2ee/itemtype.2da` reaches
+	// InitItemTypes instead of BG2:EE's own sound-oriented itemtype.2da.
+	// BELOW the game files it mounts unhardcoded/<GameType> and unhardcoded/shared
+	// (Interface.cpp:388–399) — "most of the old gemrb override files" that a mod should be
+	// able to shadow. Both sets follow the DETECTED type (rule 15): a non-BG2 install must not
+	// receive BG2's tables through the lowest-priority source (r1693, W10-SVC-27).
+	const keyed = initializeSearchPath(rm, settings, {
+		gemrbOverride: OVERRIDE_BY_TYPE[settings.GameType] ?? null,
+		sharedOverride: OVERRIDE_SHARED,
+		unhardcoded: UNHARDCODED_BY_TYPE[settings.GameType] ?? null,
+		sharedUnhardcoded: UNHARDCODED_SHARED,
+		log,
+	});
 
 	const keySource = rm.searchPath.find((s) => s.getDescription() === "chitin.key") ?? null;
 	const key = keySource ? keyIndexView(keySource) : null;
+	if (!keyed) {
+		// Upstream throws on a missing chitin.key (Interface.cpp:381–386), so the unhardcoded
+		// mounts that follow it always ran there. The port keeps going on a bare filesystem
+		// (harness boots), and `initializeSearchPath` returns BEFORE those mounts — so a keyless
+		// boot would lose every engine table (`itemtype.2da` → ItemTypeTable). Re-mount the same
+		// type-gated sets here, in the same lowest-priority position (r1693 W10-SVC-27).
+		mountUnhardcoded(rm, settings.GameType, {
+			unhardcoded: UNHARDCODED_BY_TYPE[settings.GameType] ?? null,
+			sharedUnhardcoded: UNHARDCODED_SHARED,
+		});
+	}
 	if (!keyed) {
 		logger.warning(
 			"Sources",
@@ -191,16 +225,21 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 
 /**
  * Read-only index view of the opened chitin.key for tools and the host's area picker:
- * `resources` (RESREF:TYPE → {resRef,type,locator}), `bifs` ({name, locator, resolvedPath}),
- * `resourceCount`, `has`, `lookup`. Reads still go through the ResourceManager.
+ * `resources` (KEYImporter's canonical `RESREF\0type` key → {resRef,type,locator}),
+ * `bifs` ({name, locator, resolvedPath}), `resourceCount`, `keyOf`, `has`, `lookup`.
+ * Reads still go through the ResourceManager.
+ * Exported for tests (r1693 W10-SVC-28) — the key format is the thing under test.
  * @param {import("../../plugins/KEYImporter/KEYImporter.js").KEYImporter} keySource
  */
-function keyIndexView(keySource) {
+export function keyIndexView(keySource) {
 	const resources = new Map();
 	for (const [mapKey, locator] of keySource.resources) {
+		// One canonical index key — KEYImporter's keyMapKey (r1693 W10-SVC-28). This view used to
+		// re-key the same entries as `RESREF:type`, so a has()/lookup() built from the other pair
+		// silently answered false for every query.
 		const [resRef, type] = mapKey.split("\u0000");
 		const t = Number(type);
-		resources.set(`${resRef.toUpperCase()}:${t}`, {
+		resources.set(keyMapKey(resRef, t), {
 			resRef: resRef.toUpperCase(),
 			type: t,
 			locator,
@@ -216,7 +255,9 @@ function keyIndexView(keySource) {
 		get resourceCount() {
 			return resources.size;
 		},
-		has: (resRef, type) => resources.has(`${String(resRef).toUpperCase()}:${type}`),
-		lookup: (resRef, type) => resources.get(`${String(resRef).toUpperCase()}:${type}`),
+		/** The key format `resources` is indexed by — reuse it, never rebuild one. */
+		keyOf: keyMapKey,
+		has: (resRef, type) => resources.has(keyMapKey(resRef, type)),
+		lookup: (resRef, type) => resources.get(keyMapKey(resRef, type)),
 	};
 }

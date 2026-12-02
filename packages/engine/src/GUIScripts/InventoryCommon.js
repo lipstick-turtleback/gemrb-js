@@ -42,6 +42,7 @@ import {
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isBG2OrEE, isIWD2, isPST } from "./GameCheck.js";
 import { getClassRowName } from "./GUICommon.js";
+import { topWindowClosed } from "./GUICommonWindows.js";
 import { cannotLearnSlotSpell, hasSorcererBook, learnFromScroll } from "./Spellbook.js";
 
 /** GUIEnhancements bits (GUIDefines.py:323–331). */
@@ -154,13 +155,54 @@ function clearMsgSys(svc) {
 }
 
 /** InventoryClosed (InventoryCommon.py:32–43): never leave an item on the cursor. */
-export function inventoryClosed(svc) {
+export function inventoryClosed(svc, win = null) {
+	// InventoryCommon.py:32–43 — LeaveContainer() first (GemRB.LeaveContainer →
+	// Interface::CloseCurrentContainer, Interface.cpp:3482–3492), then the cursor
+	// item is pushed back into the inventory (or dropped on the ground when it does
+	// not fit), and finally TopWindowClosed runs — so the window's own close law
+	// stays in one place.
+	svc.gs.closeCurrentContainer?.();
+	if (isDraggingItem(svc.gs)) {
+		const pc = svc.getPC();
+		// store the item in the inventory before window is closed
+		dropDraggedItem(svc.gs, pc, -3);
+		// dropping on ground if cannot store in inventory
+		if (isDraggingItem(svc.gs)) dropDraggedItem(svc.gs, pc, -2);
+	}
+	if (win) topWindowClosed(win, svc);
+}
+
+/**
+ * MouseEnterSlot (InventoryCommon.py:214–228) — while an item is on the cursor the
+ * hovered slot re-runs UpdateSlot and then reports whether the dragged item would fit:
+ * SELECTED when it does, ENABLED (a plain hover) when it does not.
+ */
+export function mouseEnterSlot(svc, button) {
 	if (!isDraggingItem(svc.gs)) return;
 	const pc = svc.getPC();
-	// store the item in the inventory before window is closed
-	dropDraggedItem(svc.gs, pc, -3);
-	// dropping on ground if cannot store in inventory
-	if (isDraggingItem(svc.gs)) dropDraggedItem(svc.gs, pc, -2);
+	const drag = getSlotItem(svc.gs, null, 0);
+	const slotType = updateSlot(svc, pc, button.value - 1);
+	if (!drag || !slotType) return;
+	const item = svc.gs.gameData.getItem(drag.ItemResRef, true);
+	const usable = item ? svc.gs.itemTypes.canUseItemType(slotType.Type, item) : 0;
+	button.setState(usable ? ButtonState.SELECTED : ButtonState.ENABLED);
+}
+
+/** MouseLeaveSlot (InventoryCommon.py:230–235) — drop the drag highlight again. */
+export function mouseLeaveSlot(svc, button) {
+	const pc = svc.getPC();
+	if (!pc) return;
+	updateSlot(svc, pc, button.value - 1);
+}
+
+/** MouseEnterGround (InventoryCommon.py:237–240) — the pile is always a valid target. */
+export function mouseEnterGround(svc, button) {
+	if (isDraggingItem(svc.gs)) button.setState(ButtonState.SELECTED);
+}
+
+/** MouseLeaveGround (InventoryCommon.py:242–245). */
+export function mouseLeaveGround(svc, button) {
+	if (isDraggingItem(svc.gs)) button.setState(ButtonState.FAKEPRESSED);
 }
 
 /** OnDropItemToPC (InventoryCommon.py:161–171), also used by the host portrait rail. */
@@ -281,36 +323,47 @@ function putItemInBag(svc, pc, slot, bagItem) {
 	const nativeSlot = gs.getGame().slotTable.querySlot(slot);
 	const stored = pc.inventory.removeItem(nativeSlot);
 	stored.Flags &= ~IE_INV_ITEM.SELECTED;
-	bag.addItem(stored, {
-		getItem: (ref) => gs.gameData.getItem(ref, true),
-		hasFeature: gs.hasFeature,
-	});
+	// GUIScript.cpp:7580–7594 ChangeStoreItem pc→bag Sell branch: the vanish rule —
+	// expired / non-resellable items leave the inventory but never enter the bag (F2).
+	if (!stored.Expired && stored.Flags & IE_INV_ITEM.RESELLABLE) {
+		bag.addItem(stored, {
+			getItem: (ref) => gs.gameData.getItem(ref, true),
+			hasFeature: gs.hasFeature,
+		});
+	}
 	dropDraggedItem(gs, pc, slot); // return the bag itself to the slot
 	gs.gameData.saveStore(bag);
 	return true;
 }
 
-/** The right- and shift-click handlers shared by equipment and ground slots. */
-export function bindItemSlotActions(svc, button, slot, location) {
+/**
+ * The right- and shift-click handlers shared by equipment and ground slots.
+ * `slot` is the 0-based slot index (inventory) or the ground index, and `hasItem`
+ * is "this slot holds an item" — upstream binds the press/right/shift handlers only
+ * for an occupied slot (`if slot_item:` InventoryCommon.py:806–813) while the
+ * drop destination is bound always (InventoryCommon.py:804–805). Slot 0 (helmet)
+ * used to lose every handler because the old guard was a truthiness test.
+ */
+export function bindItemSlotActions(svc, button, slot, location, hasItem = slot != null) {
 	const ground = location === "ground";
 	const move = ground ? onDragItemGround : onDragItem;
 	const pick = () => move(svc, button);
 	button.setAction(ControlAction.DragDropDest, pick);
-	button.setAction(ControlAction.DragDropCreate, slot ? pick : null);
-	button.setAction(ControlAction.Click, slot ? pick : null);
+	button.setAction(ControlAction.DragDropCreate, hasItem ? pick : null);
+	button.setAction(ControlAction.Click, hasItem ? pick : null);
 	button.setAction(
 		ControlAction.RightClick,
-		slot ? () => openItemInfoWindow(svc, button, ground) : null,
+		hasItem ? () => openItemInfoWindow(svc, button, ground) : null,
 	);
 	button.setAction(
 		ControlAction.ShiftClick,
-		slot ? () => openItemAmountWindow(svc, button, ground) : null,
+		hasItem ? () => openItemAmountWindow(svc, button, ground) : null,
 	);
 	if (ground) {
 		// GUIINV.py:219 — Button.OnDoublePress(OpenGroundItemAmountWindow)
 		button.setAction(ControlAction.DoubleClick, () => openItemAmountWindow(svc, button, true));
 	}
-	if (slot && !ground) {
+	if (hasItem && !ground) {
 		// "characters should auto-identify any item they receive" (:795–804);
 		// TryAutoIdentification gets the 1-based slot (slot+1, InventoryCommon.py:800)
 		const pc = svc.getPC();
@@ -593,7 +646,7 @@ function dialogItemWindow(svc, pc, dialogRef) {
 }
 
 /** AbilitiesItemWindow (InventoryCommon.py:1032–1071), SetupQuickItemSlot (GUIScript.cpp:10899–10919). */
-function openAbilitiesWindow(svc, pc, entry, headers, slot) {
+export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	// InventoryCommon.py:1037 — the item amount (stack) window lives in the GUIINV pack.
 	const window = svc.loadWindow(6, "GUIINV");
 	let selected = Math.max(0, Math.min(headers.length - 1, entry.Header));
@@ -621,9 +674,11 @@ function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	}
 	window.getControl(8)?.setText(svc.getString(11322));
 	bindDialogButton(window, 7, svc.getString(11973), () => {
-		pc.inventory.setEquipped(pc.inventory.getEquipped(), selected);
+		// DoneAbilitiesItemWindow (InventoryCommon.py:1032–1035) writes ONE thing:
+		// GemRB.SetupQuickItemSlot(pc, 0, slot, Ability) — the picked header into the
+		// quick-item slot. It never touches Inventory::EquippedHeader, so the extra
+		// setEquipped/cacheAllWeaponInfo pair the port ran is gone (W10-GUISA-6).
 		pc.setupQuickSlot(0, slot, selected);
-		pc.inventory.cacheAllWeaponInfo();
 		window.close();
 		svc.refresh();
 	});
@@ -737,7 +792,12 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 	// auto-identify mundane items; the actual identification will happen on transfer
 	if (!identified && item.LoreToID === 0) identified = true;
 	const unknownName = !identified || (item.ItemNameIdentified | 0) === -1; // signed in GetItem
-	button.setTooltip(item.getItemName(!unknownName));
+	// InventoryCommon.py:1120–1124 — `Button.SetTooltip(item["ItemName"])` /
+	// `(item["ItemNameIdentified"])`. The Python binding resolves an integer
+	// through core->GetString (GUIScript.cpp:1431–1447), so the strref must go
+	// through setViewTooltip, not View.setTooltip's String() (r1648 W10-GUISA-1:
+	// every occupied slot showed a StrRef number instead of the item name).
+	setViewTooltip(svc.gs, button, item.getItemName(!unknownName));
 	button.enableBorder(0, unknownName);
 
 	const usable = svc.gs.itemTypes.canUseItemType(SLOT.ALL, item, pc, false, equipped);
@@ -771,7 +831,9 @@ export function updateSlot(svc, pc, slot) {
 	const button = window.getControl(controlId);
 	// It is important to check for a control - some games use CID 0 for slots with no control
 	if (!button) return slotType;
-	bindItemSlotActions(svc, button, slot, "inventory"); // numeric slot (UpdateInventorySlot(pc, Button, Slot, ...) — GUIINV.py:221)
+	// numeric slot (UpdateInventorySlot(pc, Button, Slot, ...) — GUIINV.py:221); the press
+	// handlers exist only for an occupied slot (InventoryCommon.py:806–813).
+	bindItemSlotActions(svc, button, slot, "inventory", Boolean(slotItem));
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 	// TryAutoIdentification (GE_TRY_IDENTIFY_ON_TRANSFER) is a GemRB GUI enhancement, off by default
 	updateInventorySlot(

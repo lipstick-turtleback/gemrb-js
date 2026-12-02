@@ -41,7 +41,7 @@ import { LogLevel } from "../Logging/Logger.js";
 import { error, log, logData } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
 import { memoSvc } from "../ServiceCache.js";
-import { getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
+import { defaultQueue, getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
 import { explode } from "../Strings/String.js";
 import { OverHeadText } from "./OverHeadText.js";
 import { Favourite } from "./PCStatStruct.js";
@@ -271,6 +271,9 @@ export function resetGlobalActorCounter() {
 }
 
 /** Scriptable (Scriptable.h:240–420). */
+/** Rule-21 bound for ProcessActions' unbounded upstream loop (w10 SCR-8). */
+const MAX_ACTIONS_PER_TICK = 1000;
+
 export class Scriptable {
 	constructor(type, services = {}) {
 		this.services = services;
@@ -854,11 +857,30 @@ export class Scriptable {
 		this.clearActions(flags);
 	}
 
-	/** ProcessActions (Scriptable.cpp:506–554). One invocation advances one tick. */
+	/** ProcessActions (Scriptable.cpp:506–554). One invocation advances one tick.
+	 *
+	 * Upstream loops until an action waits, blocks, fades or moves; it has no iteration
+	 * bound because its action list only shrinks. The port runs data-driven BCS actions,
+	 * so an action that re-queues itself (or a `Continue()` chain that never waits) would
+	 * spin the area update forever — a frozen host tab, exactly the rule-21 failure class.
+	 * The loop therefore stops after MAX_ACTIONS_PER_TICK actions and logs it (port
+	 * addition, w10 SCR-8; a real script runs a handful of actions per tick, so 1000 is
+	 * far above any authored content). */
 	processActions(runtime = this.services.scriptRuntime) {
 		if (this.WaitCounter && --this.WaitCounter) return;
 		let lastAction = -1;
+		let executed = 0;
 		while (true) {
+			if (++executed > MAX_ACTIONS_PER_TICK) {
+				log(
+					LogLevel.ERROR,
+					"Scriptable",
+					"ProcessActions ran {} actions in one tick — action at {} re-queues forever?",
+					executed,
+					lastAction,
+				);
+				break;
+			}
 			this.CurrentActionInterruptible = true;
 			if (this.CurrentAction) {
 				this.CurrentActionTicks = (this.CurrentActionTicks + 1) >>> 0; // Scriptable.cpp:523 — ieDword wrap
@@ -924,6 +946,10 @@ export class Scriptable {
 		if (this.Type !== ScriptableType.ST_ACTOR || this.AuraCooldown === 0) return false;
 		if (this.getStat(IE.IE_AURACLEANSING)) {
 			this.AuraCooldown = 0;
+			// Scriptable.cpp:1634–1637 — feedback message on aura cleansing
+			const { hasFeedback, displaymsg } = this.svc();
+			if (hasFeedback?.(FT.STATES))
+				displaymsg?.displayConstantStringName?.(HCStrings.AuraCleansed, GUIColors.WHITE, this);
 			return false;
 		}
 		return true;
@@ -1155,21 +1181,15 @@ export class Scriptable {
 					glowQueue.addAllEffects(actor, new Point());
 				}
 			}
-			// actual cfb (getEffectBlock builds its own queues via makeQueue;
-			// without a real factory the plain fallback carries no setOwner,
-			// so application is skipped — same degradation as the glow)
+			// actual cfb (getEffectBlock builds its own queues via makeQueue — a real
+			// EffectQueue always, see the comment at makeQueue)
 			const fxqueue = spl.getEffectBlock(this, this.Pos, -1, casterLevel, 0, {
 				...this.services,
-				makeQueue: () =>
-					makeEffectQueue() ?? {
-						effects: [],
-						addEffect(fx) {
-							this.effects.push(fx);
-						},
-						getEffectsCount() {
-							return this.effects.length;
-						},
-					},
+				// A real EffectQueue either way: the injected factory, else Spell's own
+				// default (Spell.cpp:189 returns the queue by value). r1686 W10-FXA-10:
+				// this inline plain-object fallback had no setOwner/checkImmunity, so the
+				// casting block silently degraded whenever the factory was absent.
+				makeQueue: () => makeEffectQueue() ?? defaultQueue(),
 			});
 			if (typeof fxqueue.setOwner === "function") {
 				fxqueue.setOwner(actor);

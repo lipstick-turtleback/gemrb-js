@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/ACMReader/ACMReader.cpp plugins/ACMReader/ACMReader.h
+// Upstream: plugins/ACMReader/ACMReader.cpp plugins/ACMReader/ACMReader.h plugins/ACMReader/decoder.cpp (+2 in file index)
 // Purpose: ACMReader implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified) / 100% (ported)
 // Priority: wave 1
@@ -11,6 +11,8 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError } from "./../../core/errors.js";
+import { LogLevel } from "./../../core/Logging/Logger.js";
+import { log as Log } from "./../../core/Logging/Logging.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
@@ -88,6 +90,9 @@ function sparseValue(bits, radius) {
 	return value < radius ? value - radius : value - radius + 1;
 }
 
+/** The `return0` fillers (unpacker.cpp:46–51) — see #unpackNextBlock. */
+const END_BLOCK_MODES = new Set([1, 2, 25, 28, 30, 31]);
+
 function unpackBand(bits, block, bands, rows, band, mode, amplitude, name) {
 	if (mode === 0) {
 		for (let row = 0; row < rows; row++) block[row * bands + band] = 0;
@@ -159,48 +164,185 @@ function synthesize(block, bands, rows, history) {
 }
 
 /**
- * Decode native Interplay ACM or the WAVC-wrapped form used by BG2 sound
- * resources (ACMReader.cpp:11–92). The sample count includes all channels.
- * @param {{ name?: string, bytes: Uint8Array }} resource
+ * ACMReader::Import's signature test (ACMReader.cpp:18–27) — the container sniff
+ * every SoundMgr reader does before touching the payload: a "WAVC" RIFF wrapper
+ * (whose ACM header starts at offset 28) or a bare native ACM stream (the IP_ACM
+ * dword at offset 0). Anything else is another reader's file — on BG2:EE most
+ * .wav/.acm resources are Ogg bytes (OGGReader.cpp:161–166).
+ * @param {Uint8Array} bytes
  */
-export function decodeAcm({ name = "ACM", bytes }) {
-	const reader = new MemoryStream(name, bytes);
-	if (__readText(reader, 4) === "WAVC") reader.seek(WAVC_HEADER_SIZE, GEM_STREAM_START);
-	else reader.seek(0, GEM_STREAM_START);
-	if (reader.readDword() !== ACM_SIGNATURE) {
-		throw new BinaryFormatError("Invalid ACM signature", { file: name });
-	}
-	const sampleCount = reader.readDword();
-	const channels = reader.readWord();
-	const sampleRate = reader.readWord();
-	const geometry = reader.readWord();
-	const levels = geometry & 15;
-	const rows = geometry >>> 4;
-	const bands = 1 << levels;
-	const blockSize = rows * bands;
-	const blockCount = Math.ceil(sampleCount / blockSize);
-	// Every block starts with a 20-bit quantizer and one 5-bit code per band.
+export function isAcmSound(bytes) {
+	if (!bytes || bytes.length < 4) return false;
 	if (
-		!rows ||
-		!sampleRate ||
-		!channels ||
-		sampleCount % channels ||
-		blockCount * (20 + 5 * bands) > (reader.size - reader.Pos + 1) * 8
+		bytes[0] === 0x57 && // W
+		bytes[1] === 0x41 && // A
+		bytes[2] === 0x56 && // V
+		bytes[3] === 0x43 // C
 	) {
-		throw new BinaryFormatError("Invalid ACM stream geometry", { file: name });
+		return true;
 	}
-	const samples = new Int16Array(sampleCount);
-	if (!sampleCount) return { samples, channels, sampleRate };
-	const block = new Int32Array(blockSize);
-	const history = new Map();
-	for (let stride = bands >> 1; stride; stride >>= 1) {
-		history.set(
-			stride,
-			stride === bands >> 1 ? new Int16Array(stride * 2) : new Int32Array(stride * 2),
-		);
+	return (
+		bytes[0] === (ACM_SIGNATURE & 0xff) &&
+		bytes[1] === ((ACM_SIGNATURE >>> 8) & 0xff) &&
+		bytes[2] === ((ACM_SIGNATURE >>> 16) & 0xff) &&
+		bytes[3] === ((ACM_SIGNATURE >>> 24) & 0xff)
+	);
+}
+
+/**
+ * ACMReader (ACMReader.cpp:13–132 / ACMReader.h:21–70) — the ACM SoundMgr.
+ *
+ * Upstream never materialises a whole sound: the reader keeps the encoded stream, one decoded
+ * block (`block`), a cursor into it (`values`) and the number of samples still unread
+ * (`samples_left`), and hands out bounded chunks through `read_samples`. The port's earlier free
+ * `decodeAcm` allocated the entire sample array up front (and the web adapter a second Float32
+ * copy), which rule 21 cannot allow: a corrupt header sized the allocation, not the real sound.
+ */
+export class AcmReader {
+	/**
+	 * Import (ACMReader.cpp:13–60). Throws BinaryFormatError where upstream's Import returns
+	 * false, because a caller that gets a reader expects a usable one.
+	 * @param {{ name?: string, bytes: Uint8Array }} resource
+	 */
+	constructor({ name = "ACM", bytes } = {}) {
+		this.name = name;
+		const reader = new MemoryStream(name, bytes);
+		// :19–28 — a WAVC RIFF wrapper puts the ACM header at offset 28; a bare IP_ACM stream
+		// starts at 0; anything else belongs to another reader.
+		if (__readText(reader, 4) === "WAVC") reader.seek(WAVC_HEADER_SIZE, GEM_STREAM_START);
+		else reader.seek(0, GEM_STREAM_START);
+		if (reader.readDword() !== ACM_SIGNATURE) {
+			throw new BinaryFormatError("Invalid ACM signature", { file: name });
+		}
+		const sampleCount = reader.readDword(); // hdr.samples
+		const channels = reader.readWord();
+		const sampleRate = reader.readWord();
+		const geometry = reader.readWord();
+		const levels = geometry & 15;
+		const rows = geometry >>> 4; // subblocks
+		const bands = 1 << levels;
+		const blockSize = rows * bands;
+
+		this.samples = sampleCount; // ACMReader.h:22 (`samples` in SoundMgr)
+		this.samplesLeft = sampleCount; // :44 samples_left = samples
+		this.channels = channels;
+		this.sampleRate = sampleRate;
+		this.levels = levels;
+		this.subblocks = rows;
+		this.blockSize = blockSize;
+		this.samplesReady = 0;
+		this.valueIndex = 0;
+		this.block = null;
+		this.reader = reader;
+		this.bitReader = null;
+		this.history = new Map();
+
+		const blockCount = Math.ceil(sampleCount / blockSize);
+		// Every block starts with a 20-bit quantizer and one 5-bit code per band.
+		if (
+			!rows ||
+			!sampleRate ||
+			!channels ||
+			sampleCount % channels ||
+			blockCount * (20 + 5 * bands) > (reader.size - reader.Pos + 1) * 8
+		) {
+			throw new BinaryFormatError("Invalid ACM stream geometry", { file: name });
+		}
+		// :52–57 — one decoded block, not the whole sound; the size comes from the header
+		// geometry (rows × bands), so a corrupt sample count cannot inflate it.
+		this.block = new Int32Array(blockSize);
+		this.bitReader = new BitReader(reader);
+		for (let stride = bands >> 1; stride; stride >>= 1) {
+			this.history.set(
+				stride,
+				stride === bands >> 1 ? new Int16Array(stride * 2) : new Int32Array(stride * 2),
+			);
+		}
 	}
-	const bits = new BitReader(reader);
-	for (let start = 0; start < sampleCount; start += blockSize) {
+
+	/** GetLengthMs (SoundMgr.h:29–35) — ((samples / channels) * 1000) / sampleRate. */
+	getLengthMs() {
+		if (!this.channels || !this.sampleRate) return 0;
+		return ((this.samples / this.channels) * 1000) / this.sampleRate;
+	}
+
+	getChannels() {
+		return this.channels;
+	}
+
+	getSampleRate() {
+		return this.sampleRate;
+	}
+
+	/** Total sample count across all channels (SoundMgr::samples). */
+	getSampleCount() {
+		return this.samples;
+	}
+
+	/** make_new_samples (ACMReader.cpp:63–76) — unpack + inverse-transform the next block. */
+	makeNewSamples() {
+		if (!this.#unpackNextBlock()) return 0;
+		this.valueIndex = 0;
+		// :70–71 — samples_ready = min(block_size, samples_left), then samples_left -= it.
+		this.samplesReady = Math.min(this.blockSize, this.samplesLeft);
+		this.samplesLeft -= this.samplesReady;
+		return 1;
+	}
+
+	/**
+	 * read_samples (ACMReader.cpp:78–100) — copy up to `count` samples into `buffer` and return
+	 * how many were written. `buffer` may be a subarray; only `count` entries are touched.
+	 * @param {Int16Array} buffer
+	 * @param {number} count
+	 * @returns {number}
+	 */
+	readSamples(buffer, count) {
+		let res = 0;
+		while (res < count) {
+			if (this.samplesReady === 0) {
+				if (this.samplesLeft === 0) break;
+				if (!this.makeNewSamples()) break;
+			}
+			buffer[res] = this.block[this.valueIndex++] >> this.levels; // (short)(*values >> levels)
+			res += 1;
+			this.samplesReady--;
+		}
+		return res;
+	}
+
+	/**
+	 * ReadSamplesIntoChannels (ACMReader.cpp:102–132) — split an interleaved stream into two
+	 * planar channel buffers in CHANNEL_SPLIT_SAMPLE_SIZE frames at a time. Upstream reads the
+	 * frames into a `char*` scratch buffer; the port takes the two channel buffers directly and
+	 * keeps only the scratch sample block.
+	 * @param {Int16Array} channel1
+	 * @param {Int16Array} channel2
+	 * @param {number} numSamples frames to copy
+	 * @returns {number} total frames copied
+	 */
+	readSamplesIntoChannels(channel1, channel2, numSamples) {
+		const scratch = new Int16Array(CHANNEL_SPLIT_SAMPLE_SIZE * 2);
+		let samplesRead = Math.floor(this.readSamples(scratch, CHANNEL_SPLIT_SAMPLE_SIZE * 2) / 2);
+		let totalSamples = samplesRead;
+		let z = 0;
+		do {
+			for (let i = 0; i < samplesRead; i++) {
+				channel1[z] = scratch[i * 2];
+				channel2[z] = scratch[i * 2 + 1];
+				z += 1;
+			}
+			samplesRead = Math.floor(this.readSamples(scratch, CHANNEL_SPLIT_SAMPLE_SIZE * 2) / 2);
+			totalSamples += samplesRead;
+		} while (samplesRead > 0 && totalSamples <= numSamples);
+		return totalSamples;
+	}
+
+	/** The unpack half of make_new_samples: read one block's quantizer + band codes and ring. */
+	#unpackNextBlock() {
+		if (this.samplesLeft <= 0) return 0;
+		const bits = this.bitReader;
+		const bands = 1 << this.levels;
+		const name = this.name;
 		const bound = 1 << bits.read(4);
 		const step = bits.read(16);
 		const amplitude = (value) => {
@@ -210,11 +352,75 @@ export function decodeAcm({ name = "ACM", bytes }) {
 			return ((value * step) << 16) >> 16; // unpacker.cpp:113–123, signed short
 		};
 		for (let band = 0; band < bands; band++) {
-			unpackBand(bits, block, bands, rows, band, bits.read(5), amplitude, name);
+			// unpacker.cpp:46–51 — the FillerProc table maps modes 1, 2, 25, 28, 30 and 31
+			// to `return0`, i.e. get_one_block fails (:128–130) and the reader stops with
+			// the samples it already decoded (ACMReader.cpp:66–68, 81–86). They are a
+			// graceful end-of-stream, not a corrupt block: the port threw and lost the
+			// whole sound.
+			const mode = bits.read(5) & 0x1f;
+			if (END_BLOCK_MODES.has(mode)) return 0;
+			unpackBand(bits, this.block, bands, this.subblocks, band, mode, amplitude, name);
 		}
-		synthesize(block, bands, rows, history);
-		const count = Math.min(blockSize, sampleCount - start);
-		for (let i = 0; i < count; i++) samples[start + i] = block[i] >> levels;
+		synthesize(this.block, bands, this.subblocks, this.history);
+		return 1;
 	}
-	return { samples, channels, sampleRate };
+}
+
+/** ACMReader.cpp:104 — the channel-split scratch size (frames per read). */
+export const CHANNEL_SPLIT_SAMPLE_SIZE = 2048;
+
+/**
+ * Whole-buffer decode cap (rule 21): 2^24 samples = 32 MiB of int16. Anything larger is a
+ * caller that should stream through `AcmReader` instead of materialising the sound.
+ */
+export const ACM_WHOLE_DECODE_SAMPLES = 2 ** 24;
+
+/**
+ * Decode native Interplay ACM or the WAVC-wrapped form into one array — the convenience the
+ * hosts and fixtures use. Streaming is `AcmReader`; this drains it in bounded reads, so the only
+ * allocation is the result buffer, and it refuses counts past ACM_WHOLE_DECODE_SAMPLES.
+ * @param {{ name?: string, bytes: Uint8Array, maxSamples?: number }} resource
+ * @returns {{ samples: Int16Array, channels: number, sampleRate: number }}
+ */
+export function decodeAcm({ name = "ACM", bytes, maxSamples = ACM_WHOLE_DECODE_SAMPLES }) {
+	const reader = new AcmReader({ name, bytes });
+	const total = reader.getSampleCount();
+	if (total > maxSamples) {
+		// rule 12 + rule 21: name the refusal and the streaming alternative.
+		Log(
+			LogLevel.ERROR,
+			"ACMReader",
+			"{}: {} samples exceed the {} whole-buffer cap — stream it through AcmReader",
+			name,
+			total,
+			maxSamples,
+		);
+		throw new BinaryFormatError(
+			`ACM sample count ${total} beyond the ${maxSamples} whole-buffer cap`,
+			{ file: name },
+		);
+	}
+	const samples = new Int16Array(total);
+	let read = 0;
+	while (read < total) {
+		const n = reader.readSamples(samples.subarray(read), total - read);
+		if (n === 0) break;
+		read += n;
+	}
+	if (read < total) {
+		Log(
+			LogLevel.WARNING,
+			"ACMReader",
+			"{}: stream ended after {} of {} samples",
+			name,
+			read,
+			total,
+		);
+		return {
+			samples: samples.subarray(0, read),
+			channels: reader.channels,
+			sampleRate: reader.sampleRate,
+		};
+	}
+	return { samples, channels: reader.channels, sampleRate: reader.sampleRate };
 }

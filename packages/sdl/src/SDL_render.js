@@ -40,6 +40,23 @@ export const SDL_TEXTUREACCESS_STATIC = 0;
 export const SDL_TEXTUREACCESS_STREAMING = 1;
 export const SDL_TEXTUREACCESS_TARGET = 2;
 
+// SDL_ScaleMode (SDL 2.0.12)
+export const SDL_ScaleModeNearest = 0;
+export const SDL_ScaleModeLinear = 1;
+export const SDL_ScaleModeBest = 2;
+
+/**
+ * SDL_GetScaleMode (SDL_render.c): SDL_HINT_RENDER_SCALE_QUALITY at texture creation —
+ * unset/"0"/"nearest" → nearest, "1"/"linear" → linear, "2"/"best" → best (sampled
+ * linearly by the GL renderers).
+ */
+export function scaleModeFromHint(hint) {
+	if (hint == null || hint === "0" || /^nearest$/i.test(hint)) return SDL_ScaleModeNearest;
+	if (hint === "1" || /^linear$/i.test(hint)) return SDL_ScaleModeLinear;
+	if (hint === "2" || /^best$/i.test(hint)) return SDL_ScaleModeBest;
+	return SDL_ScaleModeNearest; // SDL_atoi of an unknown string is 0
+}
+
 export const SDL_FLIP_NONE = 0x0;
 export const SDL_FLIP_HORIZONTAL = 0x1;
 export const SDL_FLIP_VERTICAL = 0x2;
@@ -144,7 +161,13 @@ export class SDL_Texture {
 		this.g = 255;
 		this.b = 255;
 		this.a = 255;
-		this.handle = renderer.backend.createTexture(w, h, access === SDL_TEXTUREACCESS_TARGET);
+		this.scaleMode = scaleModeFromHint(renderer.window?.getHint?.("SDL_RENDER_SCALE_QUALITY"));
+		this.handle = renderer.backend.createTexture(
+			w,
+			h,
+			access === SDL_TEXTUREACCESS_TARGET,
+			this.scaleMode,
+		);
 		this.destroyed = false;
 	}
 }
@@ -322,6 +345,22 @@ export function SDL_SetTextureBlendMode(texture, mode) {
 
 /** SDL_GetTextureBlendMode → {ret, blendMode} */
 export const SDL_GetTextureBlendMode = (texture) => ({ ret: 0, blendMode: texture.blendMode });
+
+/** SDL_SetTextureScaleMode (SDL 2.0.12) */
+export function SDL_SetTextureScaleMode(texture, scaleMode) {
+	if (!texture) return SDL_SetError("Invalid texture");
+	if (scaleMode < SDL_ScaleModeNearest || scaleMode > SDL_ScaleModeBest)
+		return SDL_SetError(`Invalid scale mode ${scaleMode}`);
+	texture.scaleMode = scaleMode;
+	texture.renderer.backend.setScaleMode?.(texture.handle, scaleMode);
+	return 0;
+}
+
+/** SDL_GetTextureScaleMode → {ret, scaleMode} */
+export const SDL_GetTextureScaleMode = (texture) =>
+	texture
+		? { ret: 0, scaleMode: texture.scaleMode }
+		: { ret: SDL_SetError("Invalid texture"), scaleMode: 0 };
 
 /** SDL_SetTextureAlphaMod */
 export function SDL_SetTextureAlphaMod(texture, alpha) {
@@ -616,9 +655,9 @@ export function SDL_RenderGeometryRaw(
 	renderer,
 	texture,
 	xy,
-	_xyStride,
+	xyStride,
 	color,
-	_colorStride,
+	colorStride,
 	_uv,
 	_uvStride,
 	numVertices,
@@ -628,6 +667,12 @@ export function SDL_RenderGeometryRaw(
 ) {
 	if (!renderer) return SDL_SetError("Invalid renderer");
 	if (texture) return SDL_Unsupported("SDL_RenderGeometryRaw with a texture");
+	// strides are in bytes, as in C: floats for xy, bytes for a packed RGBA colour array
+	const xyStep = xyStride ? xyStride / 4 : 2;
+	const packedColor = !(color?.length && typeof color[0] === "object");
+	const colorStep = packedColor && colorStride ? colorStride : 4;
+	if (!Number.isInteger(xyStep) || xyStep < 2 || colorStep < 4)
+		return SDL_SetError(`SDL_RenderGeometryRaw: bad stride xy=${xyStride} color=${colorStride}`);
 	const order = indices && numIndices ? Array.from(indices).slice(0, numIndices) : null;
 	const count = order ? order.length : numVertices;
 	const pos = new Float32Array(count * 2);
@@ -635,13 +680,12 @@ export function SDL_RenderGeometryRaw(
 	const v = renderer.view;
 	for (let i = 0; i < count; i++) {
 		const k = order ? order[i] : i;
-		pos[i * 2] = v.viewport.x + xy[k * 2] * v.scale.x;
-		pos[i * 2 + 1] = v.viewport.y + xy[k * 2 + 1] * v.scale.y;
+		pos[i * 2] = v.viewport.x + xy[k * xyStep] * v.scale.x;
+		pos[i * 2 + 1] = v.viewport.y + xy[k * xyStep + 1] * v.scale.y;
 		const c = color[k];
+		const o = k * colorStep;
 		col.set(
-			typeof c === "object"
-				? [c.r, c.g, c.b, c.a]
-				: [color[k * 4], color[k * 4 + 1], color[k * 4 + 2], color[k * 4 + 3]],
+			packedColor ? [color[o], color[o + 1], color[o + 2], color[o + 3]] : [c.r, c.g, c.b, c.a],
 			i * 4,
 		);
 	}

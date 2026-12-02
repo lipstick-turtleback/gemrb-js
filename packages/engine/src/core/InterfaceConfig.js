@@ -7,14 +7,17 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of the data shapes in GemRB core/InterfaceConfig.h
-// (round 408, wave 8 — partial). CoreSettings holds the engine configuration
-// (paths, video/audio, input, gameplay knobs) with the upstream defaults;
-// CoreInitializationException signals a fatal config error.
+// Faithful 1:1 port of GemRB core/InterfaceConfig.h + core/InterfaceConfig.cpp
+// (round 408, wave 8; loaders completed later). CoreSettings holds the engine
+// configuration (paths, video/audio, input, gameplay knobs) with the upstream
+// defaults; CoreInitializationException signals a fatal config error.
 //
-// Stage: the CoreSettings data shape + exception are ported. The loaders
-// (LoadFromArgs/LoadFromDictionary/LoadFromCFG) and SanityCheck are in
-// InterfaceConfig.cpp — stage 2.
+// Ported surface: the CoreSettings data shape + exception, plus the whole
+// InterfaceConfig.cpp loader surface — loadFromDictionary / loadFromStream /
+// loadFromCFG / loadFromArgs (LoadFromArgs/LoadFromDictionary/LoadFromCFG) and
+// sanityCheck (SanityCheck), see :118–333. Nothing of InterfaceConfig.cpp is
+// left unported. (r1680 W10-UIC-12: this header still called the loaders
+// "stage 2" long after they landed.)
 //
 // Deviations: variables_t / InterfaceConfig are StringMap aliases (the C++
 // template aliases collapse). CaseSensitive defaults to the non-WIN32 value

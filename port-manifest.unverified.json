@@ -145,7 +145,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/table-2da.js",
+			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/ACMReader.h": {
@@ -154,7 +154,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.cpp": {
@@ -163,7 +163,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.h": {
@@ -172,7 +172,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/decoder.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/general.h": {
@@ -181,7 +181,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.cpp": {
@@ -190,7 +190,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.h": {
@@ -199,7 +199,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/unpacker.js",
 			"portPercent": 100
 		},
 		"plugins/AREImporter/AREImporter.h": {
@@ -208,7 +208,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/are.js",
+			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js",
 			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMFontManager.cpp": {
@@ -250,7 +250,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/bmp.js",
+			"target": "packages/engine/src/plugins/BMPImporter/BMPImporter.js",
 			"portPercent": 100
 		},
 		"plugins/CHUImporter/CHUImporter.h": {
@@ -268,7 +268,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/cre.js",
+			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
 			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.h": {
@@ -277,7 +277,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/effect.js",
+			"target": "packages/engine/src/plugins/EFFImporter/EFFImporter.js",
 			"portPercent": 100
 		},
 		"plugins/GAMImporter/GAMImporter.h": {
@@ -286,7 +286,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/gam.js",
+			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
 			"portPercent": 100
 		},
 		"plugins/IDSImporter/IDSImporter.h": {
@@ -295,7 +295,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/ids.js",
+			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js",
 			"portPercent": 100
 		},
 		"plugins/INIImporter/INIImporter.h": {
@@ -305,11 +305,9 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 482,
-			"target": "packages/core/src/formats/ini.js",
-			"tests": [
-				"packages/core/test/ini.test.js"
-			],
-			"notes": "INI config parser (KeyValueGroup + IniFile) ported to packages/core; empty-section quirk kept",
+			"target": "packages/engine/src/plugins/INIImporter/INIImporter.js",
+			"tests": [],
+			"notes": "INI config parser (KeyValueGroup + IniFile) ported to packages/core; empty-section quirk kept · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/ITMImporter/ITMImporter.h": {
@@ -318,7 +316,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/itm.js",
+			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js",
 			"portPercent": 100
 		},
 		"plugins/MOSImporter/MOSImporter.h": {
@@ -331,13 +329,43 @@
 			"notes": "MOS versions and block records represented by Mos and its V2 stream reader.",
 			"portPercent": 100
 		},
+		"plugins/OGGReader/OGGReader.cpp": {
+			"loc": 167,
+			"functions": 3,
+			"kind": "port",
+			"wave": 0,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/OGGReader/OGGReader.js",
+			"tests": [
+				"packages/engine/test/r1630-sound-format.test.js",
+				"packages/engine/test/r1698-sdl-audio.test.js"
+			],
+			"round": 1698,
+			"notes": "r1630 header (Import: 'oggs' strnicmp, ov_info channels/rate, ov_pcm_total = last set granule, samples = frames*channels); r1698 read_samples / ReadSamplesIntoChannels over the libvorbisfile shim plugins/OGGReader/vorbisfile.js (synchronous pure-JS stb_vorbis, @modplayjs/stb-vorbis BSD-3). Registered for ogg AND wav/acm upstream (:161–166): BG2:EE sounds and music are Ogg inside .wav/.acm.",
+			"portPercent": 100
+		},
+		"plugins/OGGReader/OGGReader.h": {
+			"loc": 47,
+			"functions": 0,
+			"kind": "port",
+			"wave": 0,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/OGGReader/OGGReader.js",
+			"tests": [
+				"packages/engine/test/r1630-sound-format.test.js",
+				"packages/engine/test/r1698-sdl-audio.test.js"
+			],
+			"round": 1698,
+			"notes": "r1630 header (Import: 'oggs' strnicmp, ov_info channels/rate, ov_pcm_total = last set granule, samples = frames*channels); r1698 read_samples / ReadSamplesIntoChannels over the libvorbisfile shim plugins/OGGReader/vorbisfile.js (synchronous pure-JS stb_vorbis, @modplayjs/stb-vorbis BSD-3). Registered for ogg AND wav/acm upstream (:161–166): BG2:EE sounds and music are Ogg inside .wav/.acm.",
+			"portPercent": 100
+		},
 		"plugins/PLTImporter/PLTImporter.h": {
 			"loc": 30,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/paperdoll.js",
+			"target": "packages/engine/src/plugins/PLTImporter/PLTImporter.js",
 			"portPercent": 100
 		},
 		"plugins/PNGImporter/PNGImporter.h": {
@@ -346,7 +374,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/png.js",
+			"target": "packages/engine/src/plugins/PNGImporter/PNGImporter.js",
 			"portPercent": 100
 		},
 		"plugins/PVRZImporter/PVRZImporter.h": {
@@ -356,11 +384,9 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 483,
-			"target": "packages/core/src/formats/pvrz.js",
-			"tests": [
-				"packages/core/test/pvrz.test.js"
-			],
-			"notes": "PVRv3 header + DXT1/DXT5 block decode to ARGB32 ported to packages/core; zlib DecompressStream injected; block pixel-mask kept",
+			"target": "packages/engine/src/plugins/PVRZImporter/PVRZImporter.js",
+			"tests": [],
+			"notes": "PVRv3 header + DXT1/DXT5 block decode to ARGB32 ported to packages/core; zlib DecompressStream injected; block pixel-mask kept · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/SAVImporter/SAVImporter.h": {
@@ -369,7 +395,82 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/sav.js",
+			"target": "packages/engine/src/plugins/SAVImporter/SAVImporter.js",
+			"portPercent": 100
+		},
+		"plugins/SDLAudio/ChannelManager.cpp": {
+			"loc": 68,
+			"functions": 4,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"notes": "r1698: literal port (Mix_AllocateChannels/ReserveChannels/ChannelFinished, emplace-never-overwrites channel map).",
+			"target": "packages/engine/src/plugins/SDLAudio/ChannelManager.js",
+			"round": 1698,
+			"tests": [
+				"packages/engine/test/r1698-sdl-audio.test.js",
+				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/SDLAudio/ChannelManager.h": {
+			"loc": 40,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/SDLAudio/ChannelManager.js",
+			"round": 1698,
+			"notes": "r1698: static-only class ported with ChannelManager.cpp.",
+			"tests": [
+				"packages/engine/test/r1698-sdl-audio.test.js",
+				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/SDLAudio/RingBuffer.h": {
+			"loc": 133,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"notes": "r1698: literal port of the two-runner byte ring (mutexes dropped: one JS thread).",
+			"target": "packages/engine/src/plugins/SDLAudio/RingBuffer.js",
+			"round": 1698,
+			"tests": [
+				"packages/engine/test/r1698-sdl-audio.test.js",
+				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/SDLAudio/SDLAudio.cpp": {
+			"loc": 438,
+			"functions": 30,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"notes": "r1698: literal port of SDLAudioBackend / SDLSoundSourceHandle / SDLSoundBufferHandle / SDLSoundStreamSourceHandle against @grb/sdl's SDL_mixer (rule 23); replaces the r1625 boot stand-in createHostAudioBackend (deleted). Host limits: Feed parks the unfilled rest instead of blocking in SDL_Delay (resumed from MusicLoop.tick); no destructors (Stop/Mix_FreeChunk on last Holder). Audit: docs/engine/audit-platform-shims-2026-12-02.md.",
+			"tests": [
+				"packages/engine/test/r1698-sdl-audio.test.js",
+				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"
+			],
+			"target": "packages/engine/src/plugins/SDLAudio/SDLAudio.js",
+			"round": 1698,
+			"portPercent": 100
+		},
+		"plugins/SDLAudio/SDLAudio.h": {
+			"loc": 133,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/SDLAudio/SDLAudio.js",
+			"round": 1698,
+			"notes": "r1698: class shapes ported with SDLAudio.cpp (statics audioRate/audioFormat/audioChannels, MixCallbackState).",
+			"tests": [
+				"packages/engine/test/r1698-sdl-audio.test.js",
+				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/SPLImporter/SPLImporter.h": {
@@ -378,7 +479,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/spl.js",
+			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
 			"portPercent": 100
 		},
 		"plugins/STOImporter/STOImporter.h": {
@@ -387,7 +488,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/sto.js",
+			"target": "packages/engine/src/plugins/STOImporter/STOImporter.js",
 			"portPercent": 100
 		},
 		"plugins/TISImporter/TISImporter.h": {
@@ -396,7 +497,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/tis.js",
+			"target": "packages/engine/src/plugins/TISImporter/TISImporter.js",
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TLKImporter.h": {
@@ -405,7 +506,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/tlk.js",
+			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
 			"portPercent": 100
 		},
 		"plugins/WAVReader/WAVReader.h": {
@@ -415,11 +516,9 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 482,
-			"target": "packages/core/src/formats/wav.js",
-			"tests": [
-				"packages/core/test/wav.test.js"
-			],
-			"notes": "WAV RIFF header parser ported to packages/core; PCM sample reading is a host audio seam",
+			"target": "packages/engine/src/plugins/WAVReader/WAVReader.js",
+			"tests": [],
+			"notes": "WAV RIFF header parser ported to packages/core; PCM sample reading is a host audio seam · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/WEDImporter/WEDImporter.h": {
@@ -428,7 +527,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/wed.js",
+			"target": "packages/engine/src/plugins/WEDImporter/WEDImporter.js",
 			"portPercent": 100
 		},
 		"plugins/WMPImporter/WMPImporter.h": {
@@ -437,7 +536,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/wmp.js",
+			"target": "packages/engine/src/plugins/WMPImporter/WMPImporter.js",
 			"portPercent": 100
 		}
 	},
@@ -917,17 +1016,6 @@
 			],
 			"discEvidence": "empirical art-layout pin: AR0602/DOOR01 tile (54,19) anim[0] = open doorway (baked floor), anim[1] = closed door — BG2's typical DoorClosed=1 doors bake the OPEN run into the floor and paint the closed-door art while shut, exactly as GemRB bakes its background from anim[0] and blits anim[tileIndex] over it; demo-wide census 31 of 831 doors authored DOOR_OPEN (AR2900: 5 of 6); AR0602 locked-door census (DOOR12/DOOR0601/CELL01–03 0x62, DOOR03 0x42, DOOR06 0x62) feeds the red-outline color law",
 			"notes": "specs/doors.md §14 (new art-swap law — do not re-dig WEDImporter/TISImporter/Tile.h for doors) + §3/§5 (boot law corrected). Deviation: the secondary composites over our baked primary tile where GemRB blits over the MOS floor (pixel-identical law, no live tile store). Non-bug documented: open doors block their swing-arc openImpeded cells — faithful UpdateDoor paint (Door.cpp:65–101, §2), flood-fill-proven passable through AR0602/DOOR01 in both states. Color law is stated host convenience (rule 1): GemRB draws no colored interactable outlines, feedback is tooltip/cursor (§11/interaction.js); outlines are rule-5 debug overlays. drawDoors' first cut had the variant condition inverted; the tile-pair export caught it. r1471: dropped a test reference that no longer exists (packages/sim/test/doors.test.js)."
-		},
-		{
-			"source": "no upstream equivalent — GemRB has no area picker (it loads whatever the game asks for and the importer throws, Map.cpp LoadMap); the census law is composeAreaView's own throw chain (world/area.js). Audit P10, documented host convenience",
-			"target": "packages/engine/src/core/Video/AreaCensus.js (keyAreaNames KEY-membership census + loadableAreas byte-resolvable floor probe: ARE → wedResRef||name WED → overlay-0 tileset TIS, classifying missing archive vs runtime gap) + _archive_/web-ui/main.js boot awaits loadableAreas for the #areas dropdown",
-			"status": "ported",
-			"tests": [
-				"packages/engine/test/areas-loadable.test.js",
-				"packages/engine/test/areas-loadable-real-disc.test.js"
-			],
-			"discEvidence": "BG2 demo: KEY names 358 ARE rows; the byte probe resolves 8 floors (AR0601–AR0607 + cave AR0714), 350 missing-archive, 0 runtime gaps — the census is logged at every boot. The old picker advertised 248 by KEY membership because KeySource.has is a pure TOC lookup",
-			"notes": "Deviation (rule 1): filtering a picker is web-host UX, not engine behavior; anything bypassing the picker still gets the load-time composeAreaView throw, which remains the law. An index-only scheduler.exists() (TOC-only) was prototyped and removed — it reproduces exactly the P10 false-positive class."
 		},
 		{
 			"source": "Actions.cpp:2908–2922 TakePartyGold (gold = min(PartyGold, int0) under the UNSIGNED compare — int0 = -1 takes all; Game::AddGold(−gold); a non-InParty ACTOR Sender receives the gold into its own IE_GOLD — the \"fixes PST limlim shop\" limb) + Game.cpp:1414–1425 AddGold (`if (!add) return` silent-zero limb; PartyGold clamped ≥ 0; grew → DisplayConstantStringValue(GotGold, GOLD, +delta) else (LostGold, GOLD, −delta)) + Actions.cpp:4826–4854 TakeItemListPartyNum (gemrb extension: S:2DA/I:count, count is SIGNED so int0 = 0 harvests everything; per row walk j = GetPartySize−1 down, MoveItemCore(tar, Sender, row0, 0, IE_INV_ITEM_UNSTEALABLE), on GotItem j++ re-consults the SAME member and count--; `if (count == 1)` CreateItem(QueryDefault())) + GSUtils.cpp:646–730 MoveItemCore shared law (source/target ST_ACTOR|ST_CONTAINER else Invalid; RemoveItem resref scan Inventory.cpp:557–581 + stack split :530–553; item.Flags |= setflag; InParty flags lost/gained → DisplayMsgCentered LostItem/GotItem FT_ANY :685–690/:726–729 — DisplayMessage.cpp:391–400; invalid destination DESTROYS the stack yet returns GotItem, the lost-not-gained quirk :699–703) + DisplayMessage.cpp:274–280 DisplayConstantStringValue = fmt::format(DisplayFormatValue (:26) → \"text: value\") + strrefs.h:38/39/42/43 GotGold 16 / LostGold 17 / GotItem 20 / LostItem 21 + Actions.cpp:4792–4806 TakeItemList (O:Target/S:ResRef — null or non-actor operand bails before LoadTable; per row MoveItemCore(target, Sender, row0, 0, UNSTEALABLE), no count, no QueryDefault grant, returns ignored; no chitin ACTION.ids row) + :4808–4824 TakeItemListParty (S:ResRef, demo 220 — per row GetPC(j,false) top-down, exactly ONE MoveItemCore per member (no j++ re-consult, no count): a member's second separate stack survives the row) + Actions.cpp:2884–2897 GivePartyGold (gold = (ieDword)int0 UNSIGNED; when Sender is an Actor clamp to their own gold and debit them — Base write, \"will get saved, not adjusted\"; NO InParty gate) + :2864–2877 GivePartyGoldGlobal (same, amount = CheckVariable) + :2879–2882 CreatePartyGold (AddGold(int0) raw SIGNED; dispatched under chitin name GiveGoldForce — GameScript.cpp:596/720 \"this is the same\") + :2899–2906 DestroyPartyGold (chitin name DestroyGold: gold > int0 is a SIGNED compare, so int0 = -1 mints one gold) + GameScript.cpp:596/720 dispatch alias + ie_stats.h:267 IE_GOLD 45 (GetStat clamped-read + SetBase write behind the sender debit)",

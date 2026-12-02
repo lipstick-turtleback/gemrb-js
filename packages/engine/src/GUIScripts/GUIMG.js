@@ -4,12 +4,11 @@
 // known-spell buttons), the spell-info window, and the unmemorize / remove
 // confirmations.
 //
-// Ported: ToggleSpellWindow (:36–47), InitMageWindow (:49–141), UpdateMageWindow
-// (:143–233), MageSelectionChanged (:235–253), the level buttons (:255–281), the
-// spell-info window (:283–312) and the memorize/unmemorize/remove paths
-// (:314–418). Pending, not stubbed (rule 13): the BG2:EE contingencies button
-// (:61–78) and the contingency / sequencer /
-// spell-list-exclusion half (:420–839).
+// Ported: ToggleSpellWindow (:36–47), InitMageWindow (:49–141 incl. the EE
+// contingencies button :61–78), UpdateMageWindow (:143–233), MageSelectionChanged
+// (:235–253), the level buttons (:255–281), the spell-info window (:283–312), the
+// memorize/unmemorize/remove paths (:314–418), and the sequencer/contingency half
+// (:420–839) — r1627 (w6-guimg G1).
 //
 // Deviations, all recorded here and in docs/engine/decisions.md (r1062):
 //  - Python's import-time `FlashResRef` and the module-level game checks become
@@ -29,30 +28,44 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
-import { IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
+import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD, LS_MEMO } from "../core/Spellbook.js";
+import { IE } from "../includes/ie_stats.js";
 import {
+	applyNamedEffect,
+	controlSetFont,
+	controlSetVarAssoc,
+	countEffects,
+	dispelEffect,
+	getEffects,
 	getKnownSpell,
 	getKnownSpellsCount,
 	getMemorizableSpellsCount,
 	getMemorizedSpell,
 	getMemorizedSpellsCount,
+	getSpellCastOn,
 	memorizeSpell,
 	removeSpell,
 	setAnimation,
+	setBAM,
+	setCreatureStat,
 	setSpellIcon,
 	setSprites,
 	setViewTooltip,
+	tableGetValue,
+	textAreaSetOptions,
 	unmemorizeSpell,
 } from "../plugins/GUIScript/GUIScript.js";
+import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isBG2, isBG2EE, isBG2OrEE, isBGEE } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import {
 	adjustWindowVisibility,
 	cantUseSpellbookWindow,
+	getClassRowName,
 	getGuiSpellButtonCount,
 } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
-import { hasSorcererBook } from "./Spellbook.js";
+import { getMemorizedSpells, hasSorcererBook } from "./Spellbook.js";
 
 // GUIMG.py:21–32 — module state, exactly like the Python globals.
 let mageWindow = null;
@@ -110,9 +123,30 @@ export function initMageWindow(window, svc) {
 	button?.setAction(ControlAction.Click, () => mageNextLevelPress(svc));
 	button?.setHotKey(GEM_KEY.RIGHT, 0, true);
 
-	// The EE contingencies button (:61–78) is pending: it reads
-	// GemRB.CountEffects ("CastSpellOnCondition" + "Sequencer:Store") and opens
-	// the sequencer windows ported nowhere yet (GUIMG.py:442–839).
+	// contingencies button (:61–78) — control 55 classic / 59 on EE
+	let contButton = window.getControl(55);
+	if (isAnyEE(svc)) contButton = window.getControl(59);
+	if (contButton) {
+		contButton.setAction(ControlAction.Click, () => openContingenciesWindow(svc));
+		const pc = svc.game?.getSelectedPCSingle?.();
+		const gid = pc?.getGlobalID?.() ?? 0;
+		const n =
+			pc && typeof gs.getGame === "function"
+				? (countEffects(gs, gid, "CastSpellOnCondition", -1, -1) ?? 0) +
+					(countEffects(gs, gid, "Sequencer:Store", -1, -1) ?? 0)
+				: 0;
+		if (n === 0) {
+			if (isAnyEE(svc)) contButton.setVisible(false);
+			else {
+				contButton.setState(ButtonState.DISABLED);
+				contButton.setText(null);
+			}
+		} else {
+			contButton.setState(ButtonState.UNPRESSED);
+			setTextRef(contButton, 34586, svc);
+			if (isAnyEE(svc)) contButton.setVisible(true);
+		}
+	}
 
 	// spell-level radio buttons (:80–93)
 	spellLevelOffset = isBG2(svc) ? 56 : isAnyEE(svc) ? 61 : null;
@@ -269,22 +303,25 @@ export function updateMageWindow(win = mageWindow, svc) {
 	}
 
 	const btnCount = getGuiSpellButtonCount(svc);
-	let i = 0;
-	for (i = 0; i < knownCnt; i++) {
+	for (let i = 0; i < knownCnt; i++) {
 		const bookButton = win?.getControl(27 + i);
 		if (!bookButton) continue;
 		const ks = knownSpells[i][0];
 		bookButton.setValue(knownSpells[i][1]); // the book index, for RemoveSpell
 		if (ks) setSpellIcon(gs, bookButton, ks.SpellResRef, 0);
 		bookButton.setAction(ControlAction.Click, () => onMageMemorizeSpell(bookButton, svc));
-		const spell = gs.gameData.getSpell(ks?.SpellResRef ?? "", true);
-		// spell['CurrentIndex'] = i (:218) — the position on this page
-		spell.CurrentIndex = i;
+		const cached = gs.gameData.getSpell(ks?.SpellResRef ?? "", true);
+		// spell['CurrentIndex'] = i (:218) — the position on this page. GemRB.GetSpell
+		// returns a fresh dict per call (GUIScript.cpp:8349–8375): never annotate the
+		// shared SpellCache entry (rule 5; w8 V4, same class as w7 V5). w8 V4 also had a
+		// TypeError when ks was null (getSpell("") → null → spell.CurrentIndex): the
+		// copy is null-safe now.
+		const spell = cached ? { ...cached, CurrentIndex: i } : null;
 		bookButton.setAction(ControlAction.RightClick, () => openMageSpellInfoWindow(spell, null, svc));
 		setViewTooltip(gs, bookButton, spell?.SpellName);
 	}
-	if (knownCnt === 0) i = -1;
-	for (; i < btnCount; i++) {
+	// GUIMG.py:212–226: clear every slot after the last known spell.
+	for (let i = knownCnt; i < btnCount; i++) {
 		const bookButton = win?.getControl(27 + i);
 		if (!bookButton) continue;
 		bookButton.setFlags(ButtonFlags.PICTURE, BitOp.NAND);
@@ -405,7 +442,7 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 		} else {
 			button.setAction(ControlAction.Click, () =>
-				openMageSpellRemoveWindow(win, spell.CurrentIndex, svc),
+				openMageSpellRemoveWindow(win, spell?.CurrentIndex, svc),
 			);
 			setTextRef(button, 63668, svc);
 		}
@@ -546,4 +583,457 @@ export function onMageRemoveSpell(spellIndex, svc) {
 	const pc = svc.game?.getSelectedPCSingle?.();
 	removeSpell(gs, pc, SPELL_TYPE, mageSpellLevel, spellIndex);
 	updateMageWindow(mageWindow, svc);
+}
+
+// ---------------------------------------------------------------------------
+// Sequencer / contingency half (GUIMG.py:420–839) — ported r1627 (w6-guimg G1).
+// Opened via EF_SEQUENCER: Interface.cpp:763–767 runs GUIMG.OpenSequencerWindow
+// after fxCreateContingency/fxCreateSpellSequencer set P0/P1/P2.
+
+let contCond = null; // LoadCondition (:420–440) — contcond.2da rows [name, desc]
+let contTarg = null; // conttarg.2da rows
+let exclusions = null; // LoadExclusions (:735–750) — per spell level, lowercased
+
+// Editor module state (Python globals :430–437)
+let otherWindow = null;
+let contingencyTextArea = null;
+let typeButton = null;
+let okButton = null;
+let seqPc = null;
+let seqLevel = 1;
+let seqMaxLevel = 1;
+let seqTarget = 0;
+let seqCount = 0;
+let spell1 = "";
+let spell2 = "";
+let spell3 = "";
+let seqSource = "";
+let spellList = {}; // BuildSpellList (:598–640) result: resref -> MemoCount
+
+/** LoadCondition (GUIMG.py:420–440) — contcond/conttarg rows as [name, desc]. */
+function loadCondition(svc) {
+	const gd = svc.gameData ?? svc.gs?.gameData;
+	const read = (name) => {
+		const t = gd?.loadTable?.(name, true);
+		if (!t) {
+			Log(LogLevel.WARNING, "GUIMG", "LoadCondition: table {} unavailable", name);
+			return [];
+		}
+		const n = t.getRowCount();
+		const out = [];
+		for (let i = 0; i < n; i++) out.push([tableGetValue(t, i, 0), tableGetValue(t, i, 1)]);
+		return out;
+	};
+	contCond = read("contcond");
+	contTarg = read("conttarg");
+}
+
+/** LoadExclusions (GUIMG.py:735–750) — contingx columns are spell levels; each
+ * column lists excluded resrefs (lowercased) until the "*" terminator. */
+function loadExclusions(svc) {
+	const t = (svc.gameData ?? svc.gs?.gameData)?.loadTable?.("contingx", true);
+	exclusions = [];
+	if (!t) {
+		Log(LogLevel.WARNING, "GUIMG", "LoadExclusions: contingx unavailable");
+		return;
+	}
+	const cols = t.getColumnCount?.() ?? 0;
+	const rows = t.getRowCount();
+	for (let c = 0; c < cols; c++) {
+		exclusions.push([]);
+		for (let r = 0; r < rows; r++) {
+			const spell = String(tableGetValue(t, r, c, -1, svc.getString) ?? "");
+			if (spell[0] === "*") break;
+			exclusions[c].push(spell.toLowerCase());
+		}
+	}
+}
+
+/** OpenSequencerWindow (GUIMG.py:442–545) — the contingency/sequencer editor
+ * (window 6), opened by EF_SEQUENCER with dict vars P0/P1/P2. */
+export function openSequencerWindow(svc) {
+	if (!contCond) loadCondition(svc);
+	seqLevel = 1;
+	spell1 = "";
+	spell2 = "";
+	spell3 = "";
+	const gs = svc.gs;
+	const p0 = Number(svc.getVar?.("P0") ?? 0);
+	seqPc = svc.game?.findPC?.(p0) ?? null;
+	const className = getClassRowName(seqPc ?? p0, -1);
+	seqMaxLevel = Number(svc.getVar?.("P1") ?? 1);
+	const p2 = Number(svc.getVar?.("P2") ?? 0) >>> 0;
+	seqSource = getSpellCastOn(gs, p0) ?? "";
+	seqTarget = p2 >> 16;
+	seqCount = p2 & 255;
+	if (seqCount > 3) seqCount = 3;
+
+	otherWindow = svc.loadWindow(6, "GUIMG");
+	if (!otherWindow) {
+		Log(LogLevel.ERROR, "GUIMG", "OpenSequencerWindow: the GUIMG pack is unavailable");
+		return;
+	}
+	const win = otherWindow;
+	const title = win.getControl(0x0fffffff);
+	contingencyTextArea = win.getControl(25);
+	const condSelect = win.getControl(4);
+	const condLabel = win.getControl(0x10000000);
+	const targSelect = win.getControl(6);
+	const targLabel = win.getControl(0x10000001);
+	typeButton = win.getControl(8);
+
+	// no cleric spells available (:485–488)
+	const classSkills = getCommonTables()?.ClassSkills;
+	if (
+		classSkills?.queryField(className, "DRUIDSPELL") === "*" &&
+		classSkills?.queryField(className, "CLERICSPELL") === "*"
+	)
+		typeButton?.setState(ButtonState.DISABLED);
+
+	if (seqTarget === 2) {
+		// sequencer: no condition/target selectors
+		condSelect?.setVisible(false);
+		condLabel?.setVisible(false);
+		targSelect?.setVisible(false);
+		targLabel?.setVisible(false);
+	} else {
+		condSelect?.setAction(ControlAction.Select, () => contingencyHelpCondition(svc));
+		textAreaSetOptions(
+			gs,
+			condSelect,
+			contCond.map((e) => e[0]),
+		);
+		controlSetVarAssoc(gs, condSelect, "ContCond", 0);
+
+		targSelect?.setAction(ControlAction.Select, () => contingencyHelpTarget(svc));
+		if (seqTarget) {
+			// target 1 = caster only: a single fixed option
+			textAreaSetOptions(gs, targSelect, contTarg.length ? [contTarg[0][0]] : []);
+			controlSetVarAssoc(gs, targSelect, "ContTarg", 1);
+		} else {
+			textAreaSetOptions(
+				gs,
+				targSelect,
+				contTarg.map((e) => e[0]),
+			);
+			controlSetVarAssoc(gs, targSelect, "ContTarg", 0);
+		}
+	}
+
+	svc.setVar?.("SpellType", 0);
+	controlSetVarAssoc(gs, typeButton, "SpellType", 0);
+	typeButton?.setFlags(ButtonFlags.CHECKBOX, BitOp.OR);
+	typeButton?.setAction(ControlAction.Click, () => contTypePressed(svc));
+
+	win.getControl(9)?.setAction(ControlAction.Click, () => levelIncrease(svc));
+	win.getControl(10)?.setAction(ControlAction.Click, () => levelDecrease(svc));
+
+	okButton = win.getControl(27);
+	setTextRef(okButton, 11973, svc);
+	okButton?.setHotKey(GEM_KEY.RETURN, 0, true); // MakeDefault
+	okButton?.setState(ButtonState.DISABLED);
+
+	const cancelButton = win.getControl(29);
+	setTextRef(cancelButton, 13727, svc);
+	cancelButton?.setHotKey(GEM_KEY.ESCAPE, 0, true); // MakeEscape
+
+	okButton?.setAction(ControlAction.Click, () => contingencyOk(svc));
+	cancelButton?.setAction(ControlAction.Click, () => contingencyCancel(svc));
+	contTypePressed(svc);
+	win.displayModal(ModalShadow.Gray);
+
+	// :536–545 — set after ShowModal, because core fires selection-change too often
+	if (seqTarget === 2) {
+		if (seqCount < 3) {
+			setTextRef(title, 55374, svc);
+			setTextRef(contingencyTextArea, 60420, svc);
+		} else {
+			setTextRef(title, 55375, svc);
+			setTextRef(contingencyTextArea, 55372, svc);
+		}
+	} else {
+		setTextRef(title, seqCount < 3 ? 11941 : 55376, svc);
+		setTextRef(contingencyTextArea, 55373, svc);
+	}
+}
+
+/** UpdateSpellList (GUIMG.py:547–596) — repage window 6's spell buttons 11–21. */
+function updateSpellList(svc) {
+	const win = otherWindow;
+	if (!win) return;
+	const gs = svc.gs;
+	const type = Number(svc.getVar?.("SpellType") ?? 0) ? IE_SPELL_TYPE_PRIEST : IE_SPELL_TYPE_WIZARD;
+	const label = win.getControl(0x1000001d);
+	svc.setToken?.("LEVEL", String(seqLevel));
+	setTextRef(label, 12137, svc);
+
+	buildSpellList(svc, type, seqLevel - 1);
+	const names = Object.keys(spellList).sort();
+	const cnt = names.length;
+	let j = 0;
+	for (let i = 11; i < 22; i++) {
+		const button = win.getControl(i);
+		if (!button) continue;
+		controlSetFont(gs, button, "NUMBER");
+		button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
+		if (j < cnt) {
+			setSpellIcon(gs, button, names[j], 1);
+			button.setText(String(spellList[names[j]]));
+			controlSetVarAssoc(gs, button, "PickedSpell", j);
+			button.setAction(ControlAction.Click, () => contingencyHelpSpell(svc));
+			button.setState(ButtonState.UNPRESSED); // IE_GUI_BUTTON_ENABLED
+		} else {
+			setSpellIcon(gs, button, "", 1);
+			button.setText("");
+			button.setState(ButtonState.DISABLED);
+		}
+		j++;
+	}
+
+	const slot22 = win.getControl(22);
+	if (slot22) {
+		setSpellIcon(gs, slot22, spell1, 1);
+		slot22.setAction(ControlAction.Click, () => deleteSpell1(svc));
+	}
+	const slot23 = win.getControl(23);
+	if (slot23) {
+		setSpellIcon(gs, slot23, spell2, 1);
+		slot23.setAction(ControlAction.Click, () => deleteSpell2(svc));
+	}
+	const slot24 = win.getControl(24);
+	if (slot24) {
+		setSpellIcon(gs, slot24, spell3, 1);
+		slot24.setAction(ControlAction.Click, () => deleteSpell3(svc));
+	}
+
+	okButton?.setState(spell1 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+}
+
+/** BuildSpellList (GUIMG.py:598–640) — the pickable memorized spells of the chosen
+ * type at `level` (0-based), minus the picked Spell1–3 and the contingx exclusions. */
+function buildSpellList(svc, type, level) {
+	if (!exclusions) loadExclusions(svc);
+	spellList = {};
+	const memoed = getMemorizedSpells(seqPc, type, level, svc);
+	const sorcererBook = hasSorcererBook(seqPc) > 0;
+	const names = memoed.map((s) => s.SpellResRef);
+	if (sorcererBook) {
+		// sorcerer-style: the picked spells decrement every entry's count globally
+		let dec = 0;
+		for (const selected of [spell1, spell2, spell3]) if (names.includes(selected)) dec++;
+		if (dec > 0) for (const ms of memoed) ms.MemoCount -= dec;
+	} else {
+		for (const s of memoed)
+			for (const selected of [spell1, spell2, spell3])
+				if (s.SpellResRef === selected) s.MemoCount -= 1;
+	}
+	for (const s of memoed) {
+		if (s.MemoCount < 1) continue;
+		if ((exclusions?.[level] ?? []).includes(s.SpellResRef)) continue;
+		spellList[s.SpellResRef] = s.MemoCount;
+	}
+}
+
+/** ContTypePressed (GUIMG.py:642–655) — toggle the mage/priest pick list. */
+function contTypePressed(svc) {
+	const label = otherWindow?.getControl(0x10000002);
+	const st = Number(svc.getVar?.("SpellType") ?? 0);
+	if (st) {
+		setTextRef(label, 54352, svc);
+		setTextRef(typeButton, 18039, svc);
+	} else {
+		setTextRef(label, 21836, svc);
+		setTextRef(typeButton, 7204, svc);
+	}
+	updateSpellList(svc);
+}
+
+/** ContingencyOk (GUIMG.py:657–669) — commit: store the sequencer or the
+ * condition-triggered spells, then learn the "d" innate. */
+export function contingencyOk(svc) {
+	const gs = svc.gs;
+	if (seqTarget === 2)
+		applyNamedEffect(seqPc, "Sequencer:Store", 0, 0, spell1, spell2, spell3, seqSource);
+	else
+		applyNamedEffect(
+			seqPc,
+			"CastSpellOnCondition",
+			Number(svc.getVar?.("ContTarg") ?? 0),
+			Number(svc.getVar?.("ContCond") ?? 0),
+			spell1,
+			spell2,
+			spell3,
+			seqSource,
+		);
+	// LearnSpell(pc, Source+"d", LS_MEMO) — returns 0 on success (GUIScript.cpp:8509–8520)
+	const res = seqPc?.learnSpell?.(`${seqSource}d`, LS_MEMO, -1, -1);
+	if (res)
+		Log(
+			LogLevel.ERROR,
+			"GUIMG",
+			"ContingencyOk: failed to learn sequencer/contingency ({})",
+			seqSource,
+		);
+	otherWindow?.close();
+}
+
+/** ContingencyCancel (GUIMG.py:671–676). */
+export function contingencyCancel(svc) {
+	setCreatureStat(seqPc, IE.IE_IDENTIFYMODE, 0);
+	otherWindow?.close();
+}
+
+/** ContingencyHelpSpell (GUIMG.py:678–696) — pick the pressed list entry into the
+ * first free Spell1–3 slot allowed by Count. */
+function contingencyHelpSpell(svc) {
+	const names = Object.keys(spellList).sort();
+	const i = Number(svc.getVar?.("PickedSpell") ?? 0);
+	const spell = names[i];
+	if (!spell) return;
+	if (spell1 === "" && seqCount > 0) spell1 = spell;
+	else if (spell2 === "" && seqCount > 1) spell2 = spell;
+	else if (spell3 === "" && seqCount > 2) spell3 = spell;
+	const spl = (svc.gameData ?? svc.gs?.gameData)?.getSpell?.(spell, true);
+	setTextRef(contingencyTextArea, spl?.SpellDesc ?? 0, svc);
+	updateSpellList(svc);
+}
+
+/** DeleteSpell1/2/3 (GUIMG.py:698–723) — shift the picked spells down. */
+function deleteSpell1(svc) {
+	spell1 = spell2;
+	spell2 = spell3;
+	spell3 = "";
+	contingencyTextArea?.setText("");
+	updateSpellList(svc);
+}
+function deleteSpell2(svc) {
+	spell2 = spell3;
+	spell3 = "";
+	contingencyTextArea?.setText("");
+	updateSpellList(svc);
+}
+function deleteSpell3(svc) {
+	spell3 = "";
+	contingencyTextArea?.setText("");
+	updateSpellList(svc);
+}
+
+/** ContingencyHelpCondition / ContingencyHelpTarget (GUIMG.py:725–733). */
+function contingencyHelpCondition(svc) {
+	const i = Number(svc.getVar?.("ContCond") ?? 0);
+	setTextRef(contingencyTextArea, contCond?.[i]?.[1] ?? 0, svc);
+}
+function contingencyHelpTarget(svc) {
+	const i = Number(svc.getVar?.("ContTarg") ?? 0);
+	setTextRef(contingencyTextArea, contTarg?.[i]?.[1] ?? 0, svc);
+}
+
+/** LevelIncrease / LevelDecrease (GUIMG.py:752–766) — clamp to [1, MaxLevel]. */
+function levelIncrease(svc) {
+	if (seqLevel < seqMaxLevel) seqLevel++;
+	updateSpellList(svc);
+}
+function levelDecrease(svc) {
+	if (seqLevel > 1) seqLevel--;
+	updateSpellList(svc);
+}
+
+/** OpenContingenciesWindow (GUIMG.py:768–839) — the list of stored contingencies
+ * and sequencers (window 7), each row with a hand button that dispels it. The
+ * upstream quirk at :818 (sequencer rows also dispel CastSpellOnCondition —
+ * "can take out too many") is preserved verbatim. */
+export function openContingenciesWindow(svc) {
+	const gs = svc.gs;
+	otherWindow = svc.loadWindow(7, "GUIMG");
+	if (!otherWindow) {
+		Log(LogLevel.ERROR, "GUIMG", "OpenContingenciesWindow: the GUIMG pack is unavailable");
+		return;
+	}
+	const win = otherWindow;
+	const ok = win.getControl(2);
+	setTextRef(ok, 11973, svc);
+	ok?.setAction(ControlAction.Click, () => win.close());
+	ok?.setHotKey(GEM_KEY.RETURN, 0, true); // MakeDefault
+
+	const pc = svc.game?.getSelectedPCSingle?.();
+	if (!pc) return;
+	const gid = pc.getGlobalID();
+	const contingencies = getEffects(gs, gid, "CastSpellOnCondition") ?? [];
+	const sequencers = getEffects(gs, gid, "Sequencer:Store") ?? [];
+	const targets = [30992, 30990, 30994, "Anyone"];
+	const conditions = [
+		"Was hit",
+		30973,
+		30975,
+		30982,
+		30984,
+		30986,
+		30988,
+		"Attacked",
+		"Near 4'",
+		"Near 10'",
+		"Every round",
+		"Took damage",
+		"Killed",
+		"Time of day",
+		"In personal space",
+		"State",
+		"I died",
+		"Someone died",
+		"Got turned",
+		"HP <",
+		"HP% <",
+		"Spell state",
+	];
+	for (let cidx = 0; cidx < 5; cidx++) {
+		const rowID1 = win.getControl(0x10000000 + 31 + cidx);
+		const rowID2 = win.getControl(0x10000000 + 37 + cidx);
+		const rowID3 = win.getControl(0x10000000 + 43 + cidx);
+		const spellBtn1 = win.getControl(25 + cidx);
+		const spellBtn2 = win.getControl(31 + cidx);
+		const spellBtn3 = win.getControl(37 + cidx);
+		const handBtn = win.getControl(43 + cidx);
+		for (const b of [spellBtn1, spellBtn2, spellBtn3]) {
+			b?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+			b?.setState(ButtonState.LOCKED);
+		}
+		if (cidx < contingencies.length) {
+			const cont = contingencies[cidx];
+			setTextRef(rowID1, String(cidx + 1), svc);
+			setTextRef(rowID2, conditions[cont.Param2] ?? "", svc);
+			setTextRef(rowID3, targets[cont.Param1] ?? "", svc);
+			setBAM(gs, spellBtn1, `${cont.Spell1Icon}`.slice(0, -1) + "b", 0, 0);
+			if (cont.Resource2 !== "")
+				setBAM(gs, spellBtn2, `${cont.Spell2Icon}`.slice(0, -1) + "b", 0, 0);
+			if (cont.Resource3 !== "")
+				setBAM(gs, spellBtn3, `${cont.Spell3Icon}`.slice(0, -1) + "b", 0, 0);
+			// warning: can take out too many (:818 quirk, preserved)
+			handBtn?.setAction(ControlAction.Click, () =>
+				dispelEffect(gs, gid, "CastSpellOnCondition", cont.Param2),
+			);
+		} else if (cidx < contingencies.length + sequencers.length) {
+			const cont = sequencers[cidx - contingencies.length];
+			setTextRef(rowID1, String(cidx + 1), svc);
+			setTextRef(rowID2, 25951, svc);
+			setTextRef(rowID3, null, svc);
+			setBAM(gs, spellBtn1, `${cont.Spell1Icon}`.slice(0, -1) + "b", 0, 0);
+			if (cont.Resource2 !== "")
+				setBAM(gs, spellBtn2, `${cont.Spell2Icon}`.slice(0, -1) + "b", 0, 0);
+			if (cont.Resource3 !== "")
+				setBAM(gs, spellBtn3, `${cont.Spell3Icon}`.slice(0, -1) + "b", 0, 0);
+			// warning: can take out too many (:818 quirk, preserved)
+			handBtn?.setAction(ControlAction.Click, () =>
+				dispelEffect(gs, gid, "CastSpellOnCondition", cont.Param2),
+			);
+		} else {
+			setTextRef(rowID1, null, svc);
+			setTextRef(rowID2, null, svc);
+			setTextRef(rowID3, null, svc);
+			for (const b of [spellBtn1, spellBtn2, spellBtn3]) {
+				b?.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				b?.setState(ButtonState.DISABLED);
+			}
+			handBtn?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+		}
+	}
 }

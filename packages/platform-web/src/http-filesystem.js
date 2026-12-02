@@ -99,6 +99,11 @@ export class HttpFilesystem {
 		return `${this.base}/${clean}`;
 	}
 
+	/** Let the browser stream a standalone media file without caching the bytes here. */
+	mediaUrl(relPosix) {
+		return this.#url(relPosix);
+	}
+
 	#key(relPosix) {
 		return relPosix.toLowerCase();
 	}
@@ -158,8 +163,10 @@ export class HttpFilesystem {
 						async close() {},
 					};
 				}
-			} catch {
-				// fall back to whole-file mode
+			} catch (err) {
+				// fall back to whole-file mode — a range request refused is a real
+				// degradation (every read loads the file), so name it (rule 12).
+				this.log?.("debug", `range request refused, whole-file mode: ${err?.message ?? err}`);
 			}
 		}
 		const data = await this.#bytes(relPosix);
@@ -185,14 +192,24 @@ export class HttpFilesystem {
 		if (cached) return cached;
 		const qs = `?long=1${dirRel ? `&dir=${encodeURIComponent(dirRel)}` : ""}`;
 		let entries = [];
+		let ok = false;
 		try {
 			const res = xhrSync(`${this.base}/-/ls${qs}`, null, false);
-			if (res.status === 200) entries = JSON.parse(res.text);
-		} catch {
+			if (res.status === 200) {
+				entries = JSON.parse(res.text);
+				ok = true;
+			} else
+				this.log?.("warning", `directory listing ${dirRel || "."} returned HTTP ${res.status}`);
+		} catch (err) {
+			// An empty listing makes every file in this directory look missing — a real
+			// failure, not a lookup miss (rule 12).
+			this.log?.("warning", `directory listing ${dirRel || "."} failed: ${err?.message ?? err}`);
 			entries = [];
 		}
 		const map = new Map(entries.map((e) => [e.name.toLowerCase(), e]));
-		this.syncListings.set(key, map);
+		// Only a successful listing is cached: a failed one (a transient HTTP or network
+		// error) would otherwise hide the directory for the rest of the session.
+		if (ok) this.syncListings.set(key, map);
 		return map;
 	}
 
@@ -258,7 +275,9 @@ export class HttpFilesystem {
 			const res = await fetch(`${this.base}/-/ls${qs}`);
 			if (!res.ok) return [];
 			return await res.json();
-		} catch {
+		} catch (err) {
+			// r1690 W10-PLG-20 (rule 12): a failed listing is an empty one, and it says so
+			this.log?.("warning", `directory listing ${relPosix || "."} failed: ${err?.message ?? err}`);
 			return [];
 		}
 	}

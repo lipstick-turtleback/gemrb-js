@@ -272,7 +272,9 @@ test("vampreg and blun17 carry equipping feature blocks (ITMImporter.cpp:245–2
 		ring.equippingEffects.every((f) => f.timingMode === 2),
 		"equipping records all carry timing 2",
 	);
-	assert.equal(ring.equippingEffects[9].resource, "SPPR704");
+	// ReadResRef keeps the file's own case (ReadRTrimString, no uppercasing —
+	// DataStream.cpp:107–145 / IB-7); the demo stores "SpPr704".
+	assert.equal(ring.equippingEffects[9].resource, "SpPr704");
 	assert.equal(ring.equippingEffects[10].opcode, 206);
 	assert.equal(ring.equippingEffects[10].duration, 100);
 	// blun17.ITM — the +2 hammer's equipping block is three op-7 records,

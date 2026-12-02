@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Objects.cpp core/GameScript/Triggers.cpp
-// Purpose: Actions implementation for game script evaluation and dispatch.
+// Purpose: Shared BCS object, target and parameter helpers for the action/trigger links.
 // Readiness: 100% (ported)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
@@ -12,6 +12,8 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType } from "../Core.js";
 import { GFFlags, setBits } from "../globals.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log } from "../Logging/Logging.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
 import { setMarkedSpell } from "./GSUtils.js";
 import { getMyTarget, xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";
@@ -25,11 +27,30 @@ import {
 } from "./ScriptFlags.js";
 import { idAlignment, idAllegiance, idClass, idClassMask } from "./StatTriggerLinks.js";
 
-// Actions.cpp:1076–1122. The count lives in CurrentActionState.
+// Actions.cpp:1076–1122 (Wait/WaitSync/SmallWait). The count lives in
+// CurrentActionState; a zero count releases the action and a non-zero one keeps it
+// pending. A negative count (Wait(-1)) never reaches zero, so upstream simply blocks
+// that action forever — the `assert(CurrentActionState >= 0)` after the release branch
+// is inert in release builds. The port used to throw a RangeError out of the script
+// tick (killing the frame, no log); it keeps upstream's blocking behaviour and logs the
+// first negative tick instead (w10 GS-2 — port addition, rule 12).
 function wait(sender, ticks) {
+	const starting = !sender.CurrentActionState;
 	sender.CurrentActionState = sender.CurrentActionState ? sender.CurrentActionState - 1 : ticks;
-	if (!sender.CurrentActionState) sender.releaseCurrentAction();
-	if (sender.CurrentActionState < 0) throw new RangeError("Negative script wait");
+	if (!sender.CurrentActionState) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	// Logged once, when the wait starts with a negative duration — not on every one of the
+	// endless following ticks this action will sit through.
+	if (starting && sender.CurrentActionState < 0) {
+		log(
+			LogLevel.WARNING,
+			"GameScript",
+			"Negative wait ({} ticks) — the action never completes (Actions.cpp:1090 assert)",
+			ticks,
+		);
+	}
 }
 
 export const noAction = () => {}; // Actions.cpp:98–101
@@ -105,16 +126,19 @@ export const triggerLinks = [
 		},
 		TF_MERGESTRINGS,
 	],
-	// GlobalBAndGlobalExact (Triggers.cpp:579–589): value2's bits are all set
-	// in value1. — verified, unit-tested.
+	// GlobalBAndGlobalExact (Triggers.cpp:579–589): value2's bits are all set in value1.
+	// The variables are ieDword, so the comparison is unsigned — bit 31 has to match
+	// (`(v1 & v2) >>> 0 === v2 >>> 0`); the shadowed second copy in VariableLinks.js did
+	// it that way and this canonical one used a signed compare (w10 GS-11 merged the two
+	// copies and kept the unsigned law). — verified, unit-tested.
 	[
 		"globalbandglobalexact",
 		(sender, trigger, runtime) => {
-			const value1 = runtime.variables.checkVariable(sender, trigger.string0Parameter);
+			const value1 = runtime.variables.checkVariable(sender, trigger.string0Parameter, "");
 			if (value1 === null) return 0;
-			const value2 = runtime.variables.checkVariable(sender, trigger.string1Parameter);
+			const value2 = runtime.variables.checkVariable(sender, trigger.string1Parameter, "");
 			if (value2 === null) return 0;
-			return (value1 & value2) === value2 ? 1 : 0;
+			return (value1 & value2) >>> 0 === value2 >>> 0 ? 1 : 0;
 		},
 		TF_MERGESTRINGS,
 	],

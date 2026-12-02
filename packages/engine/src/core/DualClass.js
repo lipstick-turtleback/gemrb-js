@@ -4,9 +4,14 @@
 // class's level 1 and new class abilities granted. The proficiency/spell/skill selection screens of the original
 // GUI are not part of this port: the new class starts without picks, and kits are not considered.
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUICommon.py (CanDualClass) + GUIScripts/DualClass.py
+// (DCMainDonePress) — the dual-class eligibility rules and the class switch.
 
 import { IE } from "../includes/ie_stats.js";
-import { raceRowName } from "./CharGen.js";
+import { raceRowName, resolveClassAbilities } from "./CharGen.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
+import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
 const LEVEL_STATS = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
 
@@ -42,10 +47,18 @@ export function canDualClass(actor, gameData, tables) {
 	if (r < 0 && kitIndex > 0) r = dual?.getRowIndex(row) ?? -1; // wildmage-style fallback
 	if (r < 0) return { can: false, reason: "starting-class" };
 	const matches = [];
-	for (let c = 0; c < dual.getColumnCount(); c++)
-		if (dual.queryFieldSigned(r, c) === 1) matches.push(dual.getColumnName(c));
-	if (!matches.length) return { can: false, reason: "no-choices" };
-	if (matches.length === 1 && matches[0] === row) return { can: false, reason: "same-class" };
+	let sum = 0; // GUICommon.py:574–581 — Sum of the whole row, not just the 1s
+	for (let c = 0; c < dual.getColumnCount(); c++) {
+		const value = dual.queryFieldSigned(r, c);
+		sum += value;
+		if (value === 1) matches.push(dual.getColumnName(c));
+	}
+	if (sum === 0) return { can: false, reason: "no-choices" }; // GUICommon.py:583–586
+	// GUICommon.py:589–591 — the only choice being the base class is a refusal only for an
+	// UNKITTED character: a kit's dual may legitimately target its own base class, so the
+	// `KitIndex == 0` conjunct belongs to the test (r1648 W10-ITEM-4).
+	if (sum === 1 && matches.includes(row) && kitIndex === 0)
+		return { can: false, reason: "same-class" };
 	// alignment must be allowed by at least one candidate class
 	const aligns = gameData.loadTable("aligns", true);
 	const alignTable = gameData.loadTable("alignmnt", true);
@@ -56,14 +69,17 @@ export function canDualClass(actor, gameData, tables) {
 	const allowed = matches.filter((m) => alignTable?.queryFieldSigned(m, colName) > 0);
 	if (!allowed.length) return { can: false, reason: "alignment" };
 	// current class' minimums, then at least one candidate's minimums
-	// GUICommon.py:583–597 — minimums are checked against the MODIFIED stat
-	// (GetPlayerStat(..., 1)), and the abdcscrq row is the kit title with the
-	// base-class fallback, same as the dualclas row above.
+	// GUICommon.py:604–608/616–622 — `GemRB.GetPlayerStat(actor, stat, 1)`, and the Base
+	// argument is inverted at the binding (GUIScript.cpp:6132
+	// `GetCreatureStat(actor, StatID, !BaseStat)`), so the minimums are compared against
+	// the BASE stat: an equipped/effect-boosted or drained ability must not change
+	// dual-class eligibility (r1648 W10-ITEM-3). The abdcscrq/abdcdsrq rows are the kit
+	// title with the base-class fallback, same as the dualclas row above.
 	const meets = (table, name) => {
 		const i = table?.getRowIndex(name) ?? -1;
 		if (i < 0) return true;
 		for (let s = 0; s < 6; s++)
-			if (actor.getStat(statOf(table.getColumnName(s))) < table.queryFieldSigned(i, s))
+			if (actor.getBase(statOf(table.getColumnName(s))) < table.queryFieldSigned(i, s))
 				return false;
 		return true;
 	};
@@ -76,7 +92,10 @@ export function canDualClass(actor, gameData, tables) {
 	const choices = allowed.filter((m) => meets(target, m));
 	if (!choices.length) return { can: false, reason: "new-stats" };
 	// GUICommon.py:635 — "must be at least level 2": the gate is == 1 (base stat)
-	if (actor.getBase(IE.IE_LEVEL) === 1) return { can: false, reason: "level-1" };
+	// GUICommon.py:638–641 — "must be at least level 2": `GemRB.GetPlayerStat(actor,
+	// IE_LEVEL)` with NO base flag is the MODIFIED stat (GUIScript.cpp:6127–6132), not
+	// the base one. r1687 W10-ITEM-11: the port read the base level.
+	if (actor.getStat(IE.IE_LEVEL) === 1) return { can: false, reason: "level-1" };
 	return { can: true, choices };
 }
 
@@ -88,10 +107,49 @@ function findAlignRow(aligns, alignment) {
 }
 
 /**
+ * The old class's casting, removed (DualClass.py:167–172): every memorizable wizard count
+ * zeroed unless the new class brought its own mage spells, then
+ * `Spellbook.RemoveKnownSpells(pc, IE_SPELL_TYPE_PRIEST, 1, 7, 1)` — priest spells forgotten
+ * and their slots zeroed, levels 1–7.
+ *
+ * r1689 W10-ITEM-7: this law lived only in the window flow, so a core-only caller produced a
+ * dual-classed character that still cast its old class's spells.
+ */
+function removeOldClassCasting(actor, { newMageSpells = false } = {}) {
+	const book = actor.spellbook;
+	if (!book) {
+		Log(
+			LogLevel.ERROR,
+			"DualClass",
+			"cannot remove the old class's casting: the actor has no spellbook",
+		);
+		return;
+	}
+	if (!newMageSpells) {
+		for (let level = 0; level < 9; level++)
+			book.setMemorizableSpellsCount(0, IE_SPELL_TYPE_WIZARD, level);
+	}
+	// Spellbook.RemoveKnownSpells(pc, IE_SPELL_TYPE_PRIEST, 1, 7, 1): first/last are 1-based
+	for (let level = 0; level < 7; level++) {
+		for (
+			let index = book.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, level) - 1;
+			index >= 0;
+			index--
+		) {
+			book.removeKnownSpell(book.getKnownSpell(IE_SPELL_TYPE_PRIEST, level, index));
+		}
+		book.setMemorizableSpellsCount(0, IE_SPELL_TYPE_PRIEST, level);
+	}
+}
+
+/**
  * DCMainDonePress's numeric core.
+ * @param {object} [opts]
+ * @param {boolean} [opts.newMageSpells] the dual flow's "new class casts mage spells" pick
+ *   (DualClass.py `NewMageSpells`) — false strips the old wizard slots
  * @returns {{ok: boolean, reason?: string, classRow?: string}}
  */
-export function dualClass(actor, gameData, tables, newClassName) {
+export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 	const check = canDualClass(actor, gameData, tables);
 	if (!check.can) return { ok: false, reason: check.reason };
 	if (!check.choices.includes(newClassName)) return { ok: false, reason: "bad-choice" };
@@ -110,8 +168,15 @@ export function dualClass(actor, gameData, tables, newClassName) {
 	if (!comboId) return { ok: false, reason: "no-combo" };
 	// remove the old class abilities
 	actor.applyKit(true);
-	// The old wizard casting is zeroed by the GUI flow (DualClass.py:530–534), which
-	// knows whether the new class brings its own spell slots (NewMageSpells).
+	// DualClass.py:167–172 — and the old class's casting (r1689 W10-ITEM-7)
+	removeOldClassCasting(actor, opts);
+	// DualClass.py:180–185 — apply the NEW class's abilities: up to 10/'ap'/'GA_' rows of
+	// `ClassSkills[ClassName].ABILITIES` (clskills.2da), column 0 only (AddClassAbilities'
+	// default level = levelDiff = 1, GUICommon.py:159–185). Nothing else grants them: the
+	// PCF that fires on the class write applies the multiclass combo row's CLAB, not this
+	// class's (r1648 W10-ITEM-5). The core twin is CharGen.resolveClassAbilities (core/ may
+	// not import GUIScripts/, so GUICommon.AddClassAbilities cannot be called here).
+	resolveClassAbilities(actor, gameData, tables, [{ name: newClassName, level: 1, diff: 1 }]);
 	// mark the dual class, then move the levels into the dual layout (order matters, see DCMainDonePress)
 	const was = classes.queryFieldSigned(oldName, "MC_WAS_ID");
 	actor.setBase(IE.IE_MC_FLAGS, actor.getBase(IE.IE_MC_FLAGS) | was);
@@ -126,9 +191,12 @@ export function dualClass(actor, gameData, tables, newClassName) {
 	if (oldIdx === 1) actor.setBaseNoPCF(IE.IE_LEVEL2, oldLevel);
 	actor.setBase(LEVEL_STATS[newIdx], 1);
 	actor.setBase(IE.IE_XP, 0);
-	// new THAC0 and saves are the new class's level 1 values
+	// DualClass.py:228–229 — `ThacoTable.GetValue(NewClassId - 1, 0, GTV_INT)`: the row is the
+	// *zero-based* class id (ClassText's CLASSID is 1-based) and the column is 0. The port
+	// looked the row up by class NAME and read column "1", so every dual-classed character kept
+	// the old class's THAC0 (or read an unrelated cell of a table whose rows are numbers).
 	const thac0 = gameData.loadTable("thac0", true);
-	actor.ToHit.SetBase(thac0.queryFieldSigned(newClassName, "1"));
+	actor.ToHit.SetBase(thac0.queryFieldSigned(newClassId - 1, 0));
 	const saveName = classes.queryField(newClassName, "SAVE");
 	const saves = saveName ? gameData.loadTable(saveName, true) : null;
 	const stats = [

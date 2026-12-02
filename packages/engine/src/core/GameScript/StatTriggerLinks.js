@@ -27,10 +27,11 @@ import {
 import { DebugMode, inDebugMode } from "../Debug.js";
 import { IMM } from "../EffectQueue.js";
 import { EventMgr } from "../GUI/EventMgr.js"; // Triggers.cpp:4314 — TouchInputEnabled static
-import { GFFlags } from "../globals.js";
+import { GFFlags, timeOfDay } from "../globals.js";
 import { getDeathVarFormat as interfaceGetDeathVarFormat } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
+import { defaultRuntimeLog } from "../Logging/Logging.js";
 import { getOrient } from "../Orientation.js";
 import { GemPolygon } from "../Polygon.js";
 import { Point, SearchmapPoint } from "../Region.js";
@@ -491,7 +492,7 @@ function deadVarFormat(sender, trigger, runtime) {
 		? `${trigger.string0Parameter}_DEAD` // Triggers.cpp:1820
 		: interfaceGetDeathVarFormat().replace("{}", trigger.string0Parameter); // :1822
 	if (name.length > IE_VARIABLE_SIZE) {
-		runtime.log?.(
+		(runtime.log ?? defaultRuntimeLog)(
 			"error",
 			`Scriptname ${trigger.string0Parameter} (sender: ${sender?.getScriptName?.() ?? ""}) is too long for generating death globals!`,
 		); // Triggers.cpp:1828
@@ -827,17 +828,8 @@ export const statTriggerLinks = [
 		"timeofday",
 		(sender, trigger, runtime) => {
 			const hour = runtime.timeStruct.getHour(gameTime(sender, runtime));
-			const p = trigger.int0Parameter;
-			// TIMEOFDAY_DAY 0 (7–21), DUSK 1 (21), NIGHT 2 (22–6), MORNING 3 (6)
-			if (
-				(p === 0 && hour >= 7 && hour < 21) ||
-				(p === 1 && hour === 21) ||
-				(p === 2 && (hour >= 22 || hour < 6)) ||
-				(p === 3 && hour === 6)
-			) {
-				return 1;
-			}
-			return 0;
+			// Triggers.cpp:3965–3979 — the shared band law (globals.js timeOfDay).
+			return timeOfDay(hour, trigger.int0Parameter);
 		},
 		0,
 	],
@@ -1551,7 +1543,7 @@ export const statTriggerLinks = [
 			if (!tar) {
 				// Triggers.cpp:2639–2644: the ERROR is gated on trigger-debug mode upstream
 				if (inDebugMode(DebugMode.TRIGGERS))
-					runtime.log?.(
+					(runtime.log ?? defaultRuntimeLog)(
 						"error",
 						`Couldn't find door/container: ${trigger.objectParameter?.objectName ?? "<NULL>"}`,
 					);
@@ -1561,7 +1553,10 @@ export const statTriggerLinks = [
 				return !tar.isOpen() === !trigger.int0Parameter ? 1 : 0;
 			if (tar.Type === ScriptableType.ST_CONTAINER)
 				return !tar.isLocked() === !trigger.int0Parameter ? 1 : 0;
-			runtime.log?.("error", `OpenState: Not a door/container: ${tar.getScriptName?.() ?? ""}`); // Triggers.cpp:2659
+			(runtime.log ?? defaultRuntimeLog)(
+				"error",
+				`OpenState: Not a door/container: ${tar.getScriptName?.() ?? ""}`,
+			); // Triggers.cpp:2659
 			return 0;
 		},
 		0,
@@ -1572,14 +1567,17 @@ export const statTriggerLinks = [
 		(sender, trigger, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
 			if (!tar) {
-				runtime.log?.(
+				(runtime.log ?? defaultRuntimeLog)(
 					"error",
 					`Couldn't find door/container 2: ${trigger.objectParameter?.objectName ?? "<NULL>"}`,
 				); // Triggers.cpp:2667
 				return 0;
 			}
 			if (typeof tar.isLocked === "function") return tar.isLocked() ? 1 : 0;
-			runtime.log?.("error", `IsLocked: Not a door/container: ${tar.getScriptName?.() ?? ""}`); // Triggers.cpp:2676
+			(runtime.log ?? defaultRuntimeLog)(
+				"error",
+				`IsLocked: Not a door/container: ${tar.getScriptName?.() ?? ""}`,
+			); // Triggers.cpp:2676
 			return 0;
 		},
 		0,
@@ -1732,20 +1730,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// StateCheck / NotStateCheck (Triggers.cpp:2566–2610) — IE_STATE_ID, marks statecheck.
-	[
-		"statecheck",
-		(sender, trigger, runtime) => {
-			const actor = resolveActor(sender, trigger, runtime);
-			if (!actor) return 0;
-			if (actor.getStat(IE.IE_STATE_ID) & trigger.int0Parameter) {
-				sender.setLastTrigger(TRIGGER.statecheck, actor.getGlobalID());
-				return 1;
-			}
-			return 0;
-		},
-		0,
-	],
+	// NotStateCheck (Triggers.cpp:2596–2610) — IE_STATE_ID, marks statecheck like
+	// StateCheck does (the statecheck row itself is registered above; w10 GS-11 removed
+	// this shadowed copy).
 	[
 		"notstatecheck",
 		(sender, trigger, runtime) => {
@@ -1985,18 +1972,33 @@ export const statTriggerLinks = [
 		(s, t, r) => ((r.matching.game?.getTotalPartyLevel(false) ?? 0) >= t.int0Parameter ? 1 : 0),
 		0,
 	],
-	// CheckPartyAverageLevel (Triggers.cpp:3844–3873) — upstream bug kept: the
-	// switch returns 1 for EQUALS/LESS_THAN/GREATER_THAN whether or not the
-	// comparison matches (both paths return 1); only other modes return 0.
+	// CheckPartyAverageLevel (Triggers.cpp:3844–3873): the average level of the
+	// non-PC party (GetTotalPartyLevel(false) / GetPartySize(false)) compared with
+	// int0Parameter under DiffMode int1Parameter. Upstream's switch falls through to a
+	// final `return 1`, so the comparison is inert — kept verbatim, but the port now
+	// computes the average instead of answering "always true" (w10 GS-3: if the oracle
+	// ever fixes the fall-through, the port already answers correctly).
 	[
 		"checkpartyaveragelevel",
 		(s, t, r) => {
-			const mode = t.int1Parameter;
-			return mode === DiffMode.EQUALS ||
-				mode === DiffMode.LESS_THAN ||
-				mode === DiffMode.GREATER_THAN
-				? 1
-				: 0;
+			const game = r.matching.game;
+			const count = game?.getPartySize?.(false) ?? 0;
+			let level = game?.getTotalPartyLevel?.(false) ?? 0;
+			if (count) level = Math.trunc(level / count); // C++ int division truncates
+			switch (t.int1Parameter) {
+				case DiffMode.EQUALS:
+					if (level === t.int0Parameter) return 1;
+					break;
+				case DiffMode.LESS_THAN:
+					if (level < t.int0Parameter) return 1;
+					break;
+				case DiffMode.GREATER_THAN:
+					if (level > t.int0Parameter) return 1;
+					break;
+				default:
+					return 0;
+			}
+			return 1; // Triggers.cpp:3872 — upstream's fall-through (the bug, kept)
 		},
 		0,
 	],
@@ -2166,25 +2168,6 @@ export const statTriggerLinks = [
 			scr.objects.LastTargetPos.invalidate();
 			scr.objects.LastSpellTarget = tar.getGlobalID();
 			return 1;
-		},
-		0,
-	],
-	// ForceMarkedSpell / IsMarkedSpell (Triggers.cpp:2351–2370).
-	[
-		"forcemarkedspell",
-		(sender, trigger) => {
-			const scr = asActor(sender);
-			if (!scr) return 0;
-			scr.objects.LastMarkedSpell = trigger.int0Parameter;
-			return 1;
-		},
-		0,
-	],
-	[
-		"ismarkedspell",
-		(sender, trigger) => {
-			const scr = asActor(sender);
-			return scr && scr.objects.LastMarkedSpell === trigger.int0Parameter ? 1 : 0;
 		},
 		0,
 	],
@@ -2607,15 +2590,6 @@ export const statTriggerLinks = [
 	["numtimesinteractedobjectgt", timesInteractedWithObject((count, value) => count > value), 0],
 	// NumTimesInteractedObjectLT (Triggers.cpp:1478–1491) — verified, unit-tested.
 	["numtimesinteractedobjectlt", timesInteractedWithObject((count, value) => count < value), 0],
-	// SetMarkedSpell (Triggers.cpp:2343–2349) — verified, unit-tested.
-	[
-		"setmarkedspell",
-		(sender, trigger) => {
-			setMarkedSpell(sender, trigger.int0Parameter);
-			return 1;
-		},
-		0,
-	],
 	// OwnsFloaterMessage (Triggers.cpp:3057–3064) — verified, unit-tested.
 	[
 		"ownsfloatermessage",
@@ -2790,7 +2764,7 @@ export const statTriggerLinks = [
 					if (stat > value) return 1;
 					break;
 				default:
-					runtime.log?.(
+					(runtime.log ?? defaultRuntimeLog)(
 						"error",
 						`RandomStatCheck: unknown int parameter 1 passed: ${trigger.int1Parameter}, ignoring!`,
 					);
@@ -2893,7 +2867,7 @@ export const statTriggerLinks = [
 	[
 		"cutscenebroken",
 		(sender, trigger, runtime) => {
-			runtime.log?.("error", "CutSceneBroken has not been implemented yet!");
+			(runtime.log ?? defaultRuntimeLog)("error", "CutSceneBroken has not been implemented yet!");
 			return 0;
 		},
 		0,
@@ -2907,7 +2881,7 @@ export const statTriggerLinks = [
 			const target = resolveActor(sender, trigger, runtime);
 			const actor = asActor(sender);
 			if (!target || !actor) return 0;
-			runtime.log?.("error", `${label} has not been implemented yet!`);
+			(runtime.log ?? defaultRuntimeLog)("error", `${label} has not been implemented yet!`);
 			return 0;
 		},
 		0,

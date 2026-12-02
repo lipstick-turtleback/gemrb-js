@@ -248,7 +248,7 @@ test("r1460 BG2:EE reparents the extras button into control 12 with the wide cap
 	assert.equal(extra.superView, anchor);
 	assert.equal(extra.frame.x, returnFrame.x - anchor.frame.x);
 	assert.equal(extra.frame.y, returnFrame.y - 50 - anchor.frame.y);
-	assert.equal(extra.text, "GemRB   options");
+	assert.equal(extra.text, "GEMRB   OPTIONS");
 	assert.ok(extra.flags & 0x8, "CAPS (Button.h:33)");
 });
 
@@ -264,7 +264,7 @@ test("r1460 classic BG2 keeps the button in place with the narrow caption (GUIOP
 		1,
 		optionsSvc(pack, "bg2"),
 	);
-	assert.equal(extra.text, "GemRB options");
+	assert.equal(extra.text, "GEMRB OPTIONS");
 	assert.notEqual(extra.superView, window.getControl(12));
 	assert.equal(extra.frame.y, window.getControl(11).frame.y - 40);
 });
@@ -323,9 +323,11 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 		const box = window.getControl(id);
 		assert.ok(box, `row ${id} exists`);
 		assert.equal(box.state, ButtonState.UNPRESSED, `row ${id} starts unchecked`);
+		box.doToggle(); // Button.cpp:501–505, before the click callback.
 		box.performAction(ControlAction.Click);
 		assert.equal(vars.get("GUIEnhancements"), bits[index], `row ${id} owns its bit`);
 		assert.equal(box.state, ButtonState.SELECTED, `row ${id} shows the new state`);
+		box.doToggle(); // Button.cpp:501–505, before the click callback.
 		box.performAction(ControlAction.Click);
 		assert.equal(vars.get("GUIEnhancements"), 0, `row ${id} clears it again`);
 	}
@@ -380,7 +382,7 @@ test("r1460 the hidden-options window builds one row per ini key at the authored
 	assert.deepEqual(
 		labels.map((l) => l.text),
 		// the "Spacer" row is a plain gap (GUIOPTExtra.py:181–184 clears its text)
-		["Maximum Frame Rate", "Cheats", null, "Zoom Lock"],
+		["Maximum Frame Rate", "Cheats", "", "Zoom Lock"],
 	);
 	// rows start at 150 and step 25
 	assert.equal(labels[0].frame.y, 150);

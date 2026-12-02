@@ -1,0 +1,13 @@
+// GemRB port: core/Interface.cpp:347–360 (override/<GameType> + override/shared above the game files)
+/**
+ * Vendored GemRB override/<gameType>/ engine data (see sibling files for
+ * provenance; scripts/vendor-override.mjs regenerates them). Mounted by
+ * createGameSources() ABOVE the game files, exactly like upstream
+ * (Interface.cpp:347–360).
+ *
+ * @module data/override
+ */
+
+export { OVERRIDE_BG2 } from "./bg2.js";
+export { OVERRIDE_BG2EE } from "./bg2ee.js";
+export { OVERRIDE_SHARED } from "./shared.js";

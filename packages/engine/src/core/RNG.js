@@ -17,12 +17,17 @@
 // boundary (and the canonical-double division, which is exact).
 //
 // Deviations (documented, AGENTS rule 1):
-// - The time-hash seeding constructor (RNG.cpp:19–35) is replaced by explicit
-//   seeding: the engine must be deterministic (injected-RNG law). The default
-//   seed is std::mt19937_64's own default 5489, not a timestamp.
-// - The thread_local singleton (RNG.cpp:40–44) becomes a module instance with
-//   an explicit seedInstance() for tests/hosts; RAND/RandomPoint/RandomFlip
-//   keep their upstream free-function shape against it.
+// - The time-hash seeding constructor is RNG.cpp:19–35 verbatim (below): the
+//   default `RNG` hashes the current time(NULL) like upstream, so two live
+//   sessions do not share one stream. r1650 W10-FXA-5: the constructor used to
+//   fall back to std::mt19937_64's default 5489, and *nothing* in the boot ever
+//   called seedInstance, so every live session played the same dice.
+// - Determinism is preserved through seedInstance(seed), which tests and hosts
+//   inject; RAND/RandomPoint/RandomFlip keep their upstream free-function shape
+//   against that instance (the thread_local singleton, RNG.cpp:40–44).
+
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 const N = 312;
 const M = 156;
@@ -87,6 +92,21 @@ export class MT19937_64 {
 }
 
 /**
+ * The time-hash seed of RNG.cpp:19–35: `seed = seed * 257 + byte` over the bytes
+ * of `time(NULL)`, in uint32 arithmetic — the multiply wraps mod 2^32, which is
+ * exactly what Math.imul gives.
+ */
+export function timeSeed(now = Date.now()) {
+	// time_t is a signed 64-bit second count on the reference platforms
+	const seconds = BigInt(Math.trunc(now / 1000));
+	const bytes = new Uint8Array(8);
+	new DataView(bytes.buffer).setBigInt64(0, seconds, true); // little-endian host
+	let seed = 0;
+	for (const byte of bytes) seed = (Math.imul(seed, 257) + byte) >>> 0;
+	return seed;
+}
+
+/**
  * std::uniform_int_distribution (libstdc++ bits/uniform_int_dist.h) for an
  * int32 [a,b] over mt19937_64: downscale with rejection.
  *   uerange = b-a+1; scaling = (2^64-1)/uerange; past = uerange*scaling;
@@ -118,12 +138,13 @@ function uniformInt(engine, a, b) {
  */
 export class RNG {
 	constructor(seed) {
-		this.engine = new MT19937_64(seed === undefined ? 5489n : BigInt(seed));
+		this.engine = new MT19937_64(seed === undefined ? timeSeed() : BigInt(seed));
 	}
 
 	/** rand<NUM_T=int32_t> (RNG.h:36–60); default max = INT32_MAX-1. */
 	rand(min = 0, max = 0x7ffffffe) {
 		let signum = 1;
+		let lo = min;
 		let hi = max;
 		if (min === max) {
 			// "For complete fairness and equal timing, this should be a roll,
@@ -134,9 +155,22 @@ export class RNG {
 			signum = -1;
 			hi = -max;
 		} else if (min > max) {
-			throw new RangeError("RNG.rand: min > max (upstream assert, RNG.h:50)");
+			// RNG.h:49–52 — `assert(false)` "makes no sense, but also gives unexpected
+			// results", then a release build still constructs the distribution with the
+			// inverted bounds (undefined behaviour upstream). r1686 W10-FXA-7: the port
+			// threw a RangeError out of RAND, aborting the caller's whole update (and
+			// with no log, rule 12). It now reports the inversion and rolls the bounds
+			// in order — one draw, like upstream, with a defined result.
+			Log(
+				LogLevel.ERROR,
+				"RNG",
+				"rand({}, {}): min > max (upstream assert, RNG.h:50) — rolling the bounds in order",
+				min,
+				max,
+			);
+			[lo, hi] = [hi, lo]; // a local, not the parameter (biome noParameterAssign)
 		}
-		return signum * uniformInt(this.engine, min, hi);
+		return signum * uniformInt(this.engine, lo, hi);
 	}
 
 	/**

@@ -12,6 +12,13 @@ import {
 } from "../src/core/Audio/Ambient.js";
 import { AmbientMgr } from "../src/core/Audio/AmbientMgr.js";
 import { setAudioDriver, setAudioSettings } from "../src/core/Interface.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import { Point } from "../src/core/Region.js";
 import { seedInstance } from "../src/core/RNG.js";
 
@@ -230,5 +237,62 @@ test("ambient volume multiplies the captured gain (:260, :338–343)", () => {
 	assert.ok(
 		sources[0].volume >= (80 * 55) / 100 && sources[0].volume <= (80 * 65) / 100,
 		`volume ${sources[0].volume}`,
+	);
+});
+
+/** Collect the engine's log lines while `fn` runs. */
+function captureLogs(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		return { lines, result: fn() };
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
+
+test("W10-PLG-17: a missing game.time seam names the reason every ambient is disabled", () => {
+	// Upstream always has a GameTime, so SCHEDULE_MASK (:184) is never 0; without the
+	// DI seam the mask stays 0 and `appearance & 0` disables every ambient at :204.
+	// `mgrStub` falls back to a full game on a nullish `game`, so pass a stub with no
+	// `time` seam (that is the shape the DI wiring omits).
+	const { mgr } = mgrStub({ game: { gameTime: 0 } });
+	mgr.setAmbients([mainAmbient()]);
+	const { lines } = captureLogs(() => mgr.tick(1000));
+	assert.match(
+		lines.join("\n"),
+		/no game\.time\.getHour seam — SCHEDULE_MASK is 0/,
+		"the missing seam is named",
+	);
+});
+
+test("W10-PLG-18: the ambient log-dedupe cache is bounded (rule 21)", () => {
+	// Every message interpolates an ambient name, so an unbounded Set grows with the
+	// area. Past the 64-message cap the cache flushes, which is observable: the reset
+	// is announced and an earlier message can be reported again.
+	const { mgr } = mgrStub();
+	const ambients = [];
+	for (let i = 0; i < 70; i++) {
+		const a = new Ambient();
+		a.name = `EMPTY${i}`; // no sounds → the ":199–202" logOnce line
+		a.flags = IE_AMBI_ENABLED;
+		ambients.push(a);
+	}
+	mgr.setAmbients(ambients);
+	const first = captureLogs(() => mgr.tick(1000));
+	assert.match(first.lines.join("\n"), /log-dedupe cache reached its 64-message cap/);
+	const second = captureLogs(() => mgr.tick(2000));
+	assert.match(
+		second.lines.join("\n"),
+		/ambient "EMPTY0" has no sounds/,
+		"after the flush an earlier message can be logged again instead of being retained forever",
 	);
 });

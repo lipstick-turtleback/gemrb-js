@@ -22,6 +22,7 @@ import {
 } from "../src/index.js";
 import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 const tile = (x, y) => new SearchmapPoint(x, y);
 const pixel = (x, y) => tile(x, y).toNavmapOrigin();
@@ -29,7 +30,11 @@ const pixel = (x, y) => tile(x, y).toNavmapOrigin();
 function mapWithFog(services = {}) {
 	const hasFeature = services.hasFeature ?? ((flag) => flag === GFFlags.SMALL_FOG);
 	return new AreaMap("area", new TileMap({ XCellCount: 16, YCellCount: 12 }), {
-		searchMap: { width: 64, height: 64, flags: new Uint8Array(4096).fill(F.PASSABLE) },
+		tileProps: makeTileProps({
+			width: 64,
+			height: 64,
+			flags: new Uint8Array(4096).fill(F.PASSABLE),
+		}),
 		hasFeature,
 		// Map.cpp:3036 reads the global gamedata->Visibility
 		gameData: new GameData({ hasFeature }),
@@ -278,7 +283,7 @@ test("original BG2 AR0601 fog uses the authored WED size and ARE bitmap", {
 	const map = new AreaMap("AR0601", new TileMap({ XCellCount: w, YCellCount: h }), {
 		area,
 		areaEntities,
-		searchMap: parseSearchmap({ name: "AR0601SR.bmp", bytes: searchBytes }),
+		tileProps: makeTileProps(parseSearchmap({ name: "AR0601SR.bmp", bytes: searchBytes })),
 		hasFeature: () => false,
 		gameData: new GameData({ hasFeature: () => false }),
 	});

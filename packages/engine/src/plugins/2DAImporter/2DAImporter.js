@@ -127,41 +127,48 @@ export class Table2da {
 	}
 
 	/**
+	 * The *named* overload of GemRB `QueryField` (`2DAImporter.cpp:107–118`):
+	 * `GetRowIndex(name)` + `GetColumnIndex(name)` resolve to the numeric query,
+	 * so an unknown row/column name reads as the default (`npos` → out of range).
+	 *
+	 * r1684 W10-PLG-10: this used to fold an *empty* cell into the default, which
+	 * `QueryField` never does — only a lone `"*"` (`:110–112`) or an out-of-range
+	 * index does. It also treated a cell that merely equalled the default token as
+	 * missing, so a table with default `"0"` lost every literal `"0"` in
+	 * `getFieldInt`. Both deviations are gone; the named form is now the same
+	 * query as `queryField(rowIndex(name), columnIndex(name))`.
 	 * @param {string} rowName
 	 * @param {string} column
-	 * @returns {string} default value when row/column/value is missing, the
-	 *                  cell is empty, or the cell is the wildcard `"*"` —
-	 *                  GemRB `QueryField` maps a lone `*` to the default
-	 *                  (`2DAImporter.cpp:110–112`)
+	 * @returns {string}
 	 */
 	getField(rowName, column) {
-		const row = this.getRow(rowName);
-		if (!row) return this.defaultValue;
-		const idx = this.columns.indexOf(column.toUpperCase());
-		if (idx === -1) return this.defaultValue;
-		const cell = row[idx];
-		return cell === undefined || cell === "" || cell === "*" ? this.defaultValue : cell;
+		return this.queryField(this.rowIndex(rowName), this.columnIndex(column));
 	}
 
 	/**
-	 * GemRB QueryFieldSigned: parse base-10, default marker/unparseable → fallback.
+	 * Port-side typed convenience over `getField`: base-10 parse; an absent /
+	 * `"*"` cell or an unparseable token → `fallback` (the `valid_signednumber`
+	 * failure path of `FindTableValue`, `2DAImporter.cpp:166`).
 	 * @param {string} rowName
 	 * @param {string} column
 	 * @param {number} [fallback=0]
 	 */
 	getFieldInt(rowName, column, fallback = 0) {
-		const raw = this.getField(rowName, column).trim();
-		if (raw === "" || raw === this.defaultValue) return fallback;
-		const v = Number.parseInt(raw, 10);
+		const cell = this.rowValues[this.rowIndex(rowName)]?.[this.columnIndex(column)];
+		if (cell === undefined || cell === "*") return fallback;
+		const v = Number.parseInt(cell.trim(), 10);
 		return Number.isNaN(v) ? fallback : v;
 	}
 
-	/** @returns {number} -1 when not found */
+	/**
+	 * GemRB `FindTableValue(colName, stringVal, 0)` (`2DAImporter.cpp:176–183`):
+	 * same query as `findTableValue(column, value, 0)` — a forward scan from row 0
+	 * over the *resolved* field, `-1` (`npos`) when the column is unknown or
+	 * nothing matches.
+	 * @returns {number}
+	 */
 	findRowByColumn(column, value) {
-		const idx = this.columns.indexOf(column.toUpperCase());
-		if (idx === -1) return -1;
-		const needle = String(value).toUpperCase();
-		return this.rowValues.findIndex((row) => row[idx]?.toUpperCase() === needle);
+		return this.findTableValue(column, value, 0);
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -217,7 +224,10 @@ export class Table2da {
 	 * @param {string} name
 	 */
 	columnIndex(name) {
-		return this.columns.indexOf(name.toUpperCase());
+		// GetColumnIndex (:131–140) compares with StringCompKey: case-insensitive, over
+		// the authored spellings.
+		const needle = String(name).toUpperCase();
+		return this.columns.findIndex((column) => column.toUpperCase() === needle);
 	}
 
 	/**
@@ -297,18 +307,22 @@ export function parse2da(text, name = "<memory>") {
 
 	// :38–43 — NextLine tests the RAW first char for '#' / '/' comments.
 	const nextLine = () => {
-		let l;
-		while ((l = readLine()) !== null) {
+		for (;;) {
+			const l = readLine();
+			if (l === null) return null;
 			if (l[0] !== "#" && l[0] !== "/") return l;
 		}
-		return null;
 	};
 
-	let line = nextLine() ?? "";
+	const line = nextLine() ?? "";
 	// :44–46 — column names: leading whitespace skipped, Explode on ' '.
 	let end = 0;
 	while (end < line.length && WS_CHAR(line[end])) end++;
-	const columns = end >= line.length ? [] : explodeSpace(line.slice(end)).map((c) => c.toUpperCase());
+	// 2DAImporter.cpp:44–46 — colNames keeps the AUTHORED spelling; only the lookups
+	// compare case-insensitively (StringCompKey, :123–124/:131–140). r1684 W10-PLG-8:
+	// the port upper-cased at parse time, so GetColumnName reported a spelling the file
+	// never had.
+	const columns = end >= line.length ? [] : explodeSpace(line.slice(end));
 
 	/** @type {Map<string, string[]>} */
 	const rows = new Map();
@@ -335,7 +349,11 @@ export function parse2da(text, name = "<memory>") {
 		// lookup is case-insensitive, :123–124 StringCompKey), so GetRowName
 		// reports the file's own case; the named map stays keyed uppercased.
 		orderedRows.push([rowName, values]);
-		rows.set(rowName.toUpperCase(), values); // last-wins for named lookups
+		// GetRowIndex (:120–129) scans FORWARD, so a repeated row name resolves to its
+		// first occurrence; the named map must agree (r1684 W10-PLG-9 — it was last-wins,
+		// so getRow(name) and rowIndex(name) could point at different rows).
+		const key = rowName.toUpperCase();
+		if (!rows.has(key)) rows.set(key, values);
 	}
 	return new Table2da(name, version, defaultValue, columns, rows, orderedRows);
 }

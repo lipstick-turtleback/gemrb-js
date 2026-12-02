@@ -9,9 +9,11 @@
 
 // Faithful 1:1 port of GemRB core/DialogMgr.h (round 378, wave 8).
 //
-// Abstract loader for Dialog objects (the DLG importer fulfills it). Both
-// methods are pure virtual upstream; the JS contract throws until a concrete
-// importer overrides them, matching the ResourceMgr loader pattern.
+// Abstract loader for Dialog objects. Both methods are pure virtual upstream; the JS
+// contract throws, matching the ResourceMgr loader pattern. The concrete implementation
+// is the DLG importer: `importDialog` (GetDialog) and `getCondition`
+// (DLGImporter.cpp:131–145) — the latter feeds STOImporter's conditional stock
+// (w10 GS-9: the contract used to have no implementor in the tree at all).
 
 import { ImporterBase } from "./ResourceMgr.js";
 

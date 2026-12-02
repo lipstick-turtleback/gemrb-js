@@ -17,7 +17,8 @@
 //
 // DI (rule 14): core->GetGame() via services.game(), audio driver / settings /
 // spatial monitor via the canonical Interface.js stores, gamedata SoundMgr via
-// services.loadSoundResource. Silent upstream returns are logged (rule 12).
+// services.loadSoundResource. Silent upstream returns are logged ONCE per kind
+// (rule 12 port additions, r1626 EA-D2) — per-frame steady-state paths must not spam.
 
 import { distance } from "../Core.js";
 import { getAudioDrv, getAudioSettings, getAudioSpatialMonitor } from "../Interface.js";
@@ -25,6 +26,28 @@ import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { RAND } from "../RNG.js";
 import { IE_AMBI_ENABLED, IE_AMBI_LOOPING, IE_AMBI_MAIN, IE_AMBI_RANDOM } from "./Ambient.js";
+
+// r1626 EA-D2: rule-12 logs for upstream-silent steady-state returns, once per kind.
+// r1684 W10-PLG-18 (rule 21): the messages interpolate ambient names and sound
+// indices, so a large area or a long session would grow this Set without bound.
+// The cache is capped and flushed at the cap — the trade is a few repeated DEBUG
+// lines after the flush, never unbounded retention.
+const LOGGED_ONCE_CAP = 64;
+const loggedOnce = new Set();
+function logOnce(owner, msg) {
+	if (loggedOnce.has(msg)) return;
+	if (loggedOnce.size >= LOGGED_ONCE_CAP) {
+		loggedOnce.clear();
+		Log(
+			LogLevel.DEBUG,
+			owner,
+			`ambient log-dedupe cache reached its ${LOGGED_ONCE_CAP}-message cap; reset (port addition, rule 21)`,
+		);
+	}
+	loggedOnce.add(msg);
+	Log(LogLevel.DEBUG, owner, msg);
+}
+
 import { AudioBufferCache } from "./BufferCache.js";
 
 const TICK_MAX = Number.MAX_SAFE_INTEGER; // std::numeric_limits<tick_t>::max (:201)
@@ -46,7 +69,10 @@ export class AmbientSource {
 	/** Tick (AmbientMgr.cpp:197–287). */
 	tick(ticks, listener, timeslice) {
 		// out of sounds: do nothing (:199–202)
-		if (this.ambient.sounds.length === 0) return TICK_MAX;
+		if (this.ambient.sounds.length === 0) {
+			logOnce("AmbientMgr", `ambient "${this.ambient.getName()}" has no sounds (:199–202)`);
+			return TICK_MAX;
+		}
 
 		if (
 			!(this.ambient.getFlags() & IE_AMBI_ENABLED) ||
@@ -54,6 +80,10 @@ export class AmbientSource {
 		) {
 			// disabled (:204–211)
 			if (this.source && !this.source.hasFinishedPlaying()) this.source.stop(); // :207–208
+			logOnce(
+				"AmbientMgr",
+				`ambient "${this.ambient.getName()}" disabled/out of appearance slice (:204–211)`,
+			);
 			return TICK_MAX;
 		}
 
@@ -65,7 +95,7 @@ export class AmbientSource {
 		}
 
 		if (this.lastticks + this.nextdelay > ticks) {
-			return this.lastticks + this.nextdelay - ticks; // :222–224 keep waiting
+			return this.lastticks + this.nextdelay - ticks; // :222–224 keep waiting (steady state, logged once by kind below)
 		}
 
 		this.lastticks = ticks; // :226
@@ -85,10 +115,17 @@ export class AmbientSource {
 		if (!(this.ambient.getFlags() & IE_AMBI_MAIN) && !this.isHeard(listener)) {
 			// out of range (:241–247)
 			if (this.source && !this.source.hasFinishedPlaying()) this.source.stop(); // :243–244
+			logOnce(
+				"AmbientMgr",
+				`ambient "${this.ambient.getName()}" out of range of the listener (:241–247)`,
+			);
 			return this.nextdelay;
 		}
 
-		if (this.source && !this.source.hasFinishedPlaying()) return this.nextdelay; // :249–251
+		if (this.source && !this.source.hasFinishedPlaying()) {
+			// :249–251 — still playing; steady state, no log per frame
+			return this.nextdelay;
+		}
 
 		const settings = getAudioSettings(); // :253
 		const volume = settings?.getAmbientVolume?.() ?? 100; // :254
@@ -153,7 +190,13 @@ export class AmbientSource {
 	/** Enqueue — plays the selected sound, returns its length (:312–323). */
 	enqueue(config) {
 		const cacheEntry = this.getBuffer(this.ambient.sounds[this.nextref], config); // :315
-		if (!cacheEntry?.handle) return -1; // :316–318
+		if (!cacheEntry?.handle) {
+			logOnce(
+				"AmbientMgr",
+				`enqueue: no buffer for ambient "${this.ambient.getName()}" sound ${this.nextref} (:316–318)`,
+			);
+			return -1; // :316–318
+		}
 		this.source.enqueue(cacheEntry.handle); // :320
 		return cacheEntry.length; // :322
 	}
@@ -293,7 +336,10 @@ export class AmbientMgr {
 	/** Tick (AmbientMgr.cpp:171–193) — boot's frame loop drives it (deviation). */
 	tick(ticks) {
 		let delay = 60000; // :173 wait one minute if all sources are off
-		if (!this.active) return delay; // :175–177
+		if (!this.active) {
+			logOnce("AmbientMgr", "tick: manager inactive — waiting one minute (:175–177)");
+			return delay; // :175–177
+		}
 
 		const listener = getAudioDrv()?.getListenerPosition?.() ?? { x: 0, y: 0, z: 0 }; // :179
 
@@ -303,6 +349,15 @@ export class AmbientMgr {
 			// SCHEDULE_MASK(game->GameTime) (:184, globals.h:150 — half-hour offset)
 			const hour = game.time.getHour((game.gameTime - Math.trunc(game.time.hour_size / 2)) >>> 0);
 			timeslice = 1 << hour;
+		} else {
+			// r1684 W10-PLG-17 (rule 12): upstream always has a GameTime, so the mask
+			// (:184) is never 0. Without the DI seam it stays 0, and `appearance & 0`
+			// disables every ambient at :204 — say so instead of leaving only the
+			// generic per-ambient "disabled" line as the clue.
+			logOnce(
+				"AmbientMgr",
+				"tick: no game.time.getHour seam — SCHEDULE_MASK is 0, so every ambient's appearance slice disables it (:184, :204)",
+			);
 		}
 
 		for (const source of this.ambientSources) {

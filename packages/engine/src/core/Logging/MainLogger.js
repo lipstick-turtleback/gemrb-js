@@ -47,11 +47,15 @@
 
 import { DebugMode, getDebugModes, setDebugMode } from "../Debug.js";
 import { BitOp } from "../globals.js";
+import { diagnosticSnapshot, fmtArity, fmtFormat, safeStringify } from "../Strings/Format.js";
 import { LogLevel, LogWriter } from "./Logger.js";
 import { addLogWriter, toggleLogging } from "./Logging.js";
 
 /** GemRB LogLevel — Logger.h:27–36 (reused from the faithful Logger port). */
 export const LOG_LEVEL = LogLevel;
+const MAX_LOG_TEXT = 8192;
+const MAX_LOG_HISTORY = 5000;
+const MAX_ONCE_KEYS = 4096;
 
 const LEVEL_NAMES = Object.keys(LOG_LEVEL).filter((k) => k !== "count");
 const NAME_BY_LEVEL = new Map(LEVEL_NAMES.map((n) => [LOG_LEVEL[n], n.toLowerCase()]));
@@ -77,32 +81,27 @@ export function parseLogLevel(input, fallback = LOG_LEVEL.WARNING) {
 	return fallback;
 }
 
-/** fmt::format-lite: replace `{}` placeholders in order; extra args get
- * appended so a miscounted format string still says something useful
- * (GemRB would assert in debug builds; we degrade visibly instead). */
+/** fmt::format-lite: the canonical placeholder engine lives in
+ * core/Strings/Format.js (rule 4, r1693); this wrapper keeps the logger's
+ * additive contract — extra arguments are appended, never dropped, so a
+ * miscounted format string still says something useful (GemRB would assert in
+ * debug builds; we degrade visibly instead). */
 export function logFormat(fmt, ...args) {
-	let i = 0;
-	let text = String(fmt).replace(/\{\}/g, () => {
-		if (i >= args.length) return "{}";
-		const v = args[i++];
-		return typeof v === "object" && v !== null ? safeStringify(v) : String(v);
-	});
-	if (i < args.length)
-		text +=
-			" " +
-			args
-				.slice(i)
-				.map((v) => (typeof v === "object" && v !== null ? safeStringify(v) : String(v)))
-				.join(" ");
-	return text;
-}
-
-function safeStringify(v) {
-	try {
-		return JSON.stringify(v);
-	} catch {
-		return "[unserializable]";
-	}
+	const format = String(fmt).slice(0, MAX_LOG_TEXT);
+	const values = args
+		.slice(0, 64)
+		.map((value) => (typeof value === "string" ? value.slice(0, 1024) : value));
+	const used = fmtArity(format);
+	const text = fmtFormat(format, ...values);
+	if (used >= values.length || text.length >= MAX_LOG_TEXT) return text.slice(0, MAX_LOG_TEXT);
+	return (
+		text +
+		" " +
+		values
+			.slice(used)
+			.map((v) => (typeof v === "object" && v !== null ? safeStringify(v) : String(v)))
+			.join(" ")
+	).slice(0, MAX_LOG_TEXT);
 }
 
 /**
@@ -356,6 +355,9 @@ export function createLogger({
 	now = Date.now,
 	history = 500,
 } = {}) {
+	const historyLimit = Number.isFinite(history)
+		? Math.min(MAX_LOG_HISTORY, Math.trunc(history))
+		: 500;
 	const envValue = (env ?? globalThis.process?.env)?.GRB_LOG_LEVEL;
 	/** @type {Map<string, number>} category → threshold override (LOG_OFF = muted) */
 	const categoryLevels = new Map();
@@ -443,7 +445,10 @@ export function createLogger({
 		 * passes. Returns whether the line was emitted.
 		 * @param {{ level: number, owner: string, message: string, data?: object, category?: string }} e
 		 */
-		emit({ level, owner, message, data, category }) {
+		emit({ level, owner, message, data, category, stripCategory = false }) {
+			owner = typeof owner === "string" ? owner.slice(0, 256) : "Engine";
+			message =
+				typeof message === "string" ? message.slice(0, MAX_LOG_TEXT) : logFormat("{}", message);
 			const cat = categoryOf(owner, level, category);
 			if (!passes(level, cat)) return false;
 			const time = now();
@@ -458,10 +463,14 @@ export function createLogger({
 				message,
 				text: `${timestamp(time)} ${levelName}   [${cat}:${owner}] ${message}`,
 			};
-			if (data !== undefined) entry.data = data;
-			if (history > 0) {
+			if (data !== undefined) {
+				entry.data = diagnosticSnapshot(data);
+				if (stripCategory && entry.data && typeof entry.data === "object")
+					delete entry.data.category;
+			}
+			if (historyLimit > 0) {
 				recent.push(entry);
-				if (recent.length > history) recent.shift();
+				if (recent.length > historyLimit) recent.shift();
 			}
 			logger.sink(entry);
 			for (const fn of listeners) fn(entry);
@@ -477,16 +486,19 @@ export function createLogger({
 		},
 		/** Log with a structured payload: `event(level, owner, data, fmt, ...args)`. */
 		event(level, owner, data, fmt, ...args) {
-			const cat = categoryOf(owner, level, data?.category);
+			const tag =
+				data && typeof data === "object"
+					? Object.getOwnPropertyDescriptor(data, "category")?.value
+					: undefined;
+			const cat = categoryOf(owner, level, tag);
 			if (!passes(level, cat)) return false;
-			const payload = data && "category" in data ? { ...data } : data;
-			if (payload && "category" in payload) delete payload.category;
 			return logger.emit({
 				level,
 				owner,
 				message: logFormat(fmt, ...args),
-				data: payload,
+				data,
 				category: cat,
+				stripCategory: true,
 			});
 		},
 		/** String-level seam (`"WARNING"`, `"warning"`, 2…) used by ported runtime.log(level, msg) sites. */
@@ -508,8 +520,14 @@ export function createLogger({
 		 * verbose mode repeats real events but not the same notice. Returns
 		 * whether the key was newly consumed (the line itself may still be
 		 * filtered by the severity threshold). */
-		once(key, level, owner, fmt, ...args) {
+		once(rawKey, level, owner, fmt, ...args) {
+			let key = rawKey;
+			if (typeof key === "string") key = key.slice(0, 512);
+			else if (key !== null && (typeof key === "object" || typeof key === "function"))
+				key = logFormat("{}", key).slice(0, 512);
 			if (logger._onceKeys.has(key)) return false;
+			if (logger._onceKeys.size >= MAX_ONCE_KEYS)
+				logger._onceKeys.delete(logger._onceKeys.values().next().value);
 			logger._onceKeys.add(key);
 			logger.log(level, owner, fmt, ...args);
 			return true;

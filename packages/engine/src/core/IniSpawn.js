@@ -7,15 +7,15 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of the data structures in GemRB core/IniSpawn.h
-// (round 400, wave 5 — stage 1). INI-driven area spawning: CritterEntry holds
-// one spawnable creature's resources, IDS qualifiers, script overrides and
-// spawn-point selection; SpawnEntry groups critters with a respawn interval;
-// VariableSpec is a name/value condition pair.
+// Faithful 1:1 port of GemRB core/IniSpawn.h + IniSpawn.cpp. INI-driven area spawning:
+// CritterEntry holds one spawnable creature's resources, IDS qualifiers, script overrides and
+// spawn-point selection; SpawnEntry groups critters with a respawn interval; VariableSpec is a
+// name/value condition pair.
 //
-// Stage 1 covers the data shapes. The IniSpawn class methods (ReadCreature,
-// SpawnCreature, InitialSpawn, CheckSpawn, ...) are stage 2 (they need the
-// Map/DataFileMgr/Actor services).
+// The class is complete, not staged: `readCreature` (:422, ReadCreature IniSpawn.cpp:132–190),
+// `spawnGroup` (:578), `spawnCreature` (:591), `initialSpawn` (:598), `exitSpawn` (:616) and
+// `checkSpawn` (:621) all run against the injected Map/Actor/DataFileMgr services. (The old
+// "stage 2/4, needs the DataFileMgr" header outlived the port — W10-WORLD-14.)
 
 import { IE } from "../includes/ie_stats.js";
 import { bg2TimeStruct, schedule } from "./Core.js";
@@ -190,7 +190,6 @@ export function varHasContext(str) {
 	return str.length > 9 && str[6] === ":" && str[7] === ":";
 }
 
-
 /** Explode(s, ',') (String.h:122–156) — splits on ',', skips leading
  * whitespace per token, keeps empty tokens (consecutive/trailing delimiters). */
 function explodeCsv(s) {
@@ -235,26 +234,76 @@ export function parsePointDef(pointString) {
 	};
 }
 
-/** IniSpawn (IniSpawn.h:77–120) — stages 2–3 add getDiffMode and
- * selectSpawnPoint; the INI-read / spawn pipeline (ReadCreature/SpawnCreature/
- * InitialSpawn/CheckSpawn) is stage 4 (needs the DataFileMgr/Actor services). */
+/** IniSpawn (IniSpawn.h:77–120) — the whole class: the INI read (ReadCreature), the spawn
+ * pipeline (SpawnCreature/SpawnGroup/InitialSpawn/CheckSpawn/ExitSpawn), GetDiffMode and
+ * SelectSpawnPoint, all over the injected services. */
 export class IniSpawn {
 	constructor(owner = null, defaultArea = "", services = {}) {
 		this.map = owner;
 		this.services = services;
 		this.game = services.game ?? null;
 		this.timeStruct = services.timeStruct ?? bg2TimeStruct();
-		this.NamelessSpawnArea = defaultArea;
+		// IniSpawn.cpp:48 — "Detail Level" from the dictionary, default 0
+		this.detail_level = services.getDictionary?.()?.Get?.("Detail Level", 0) ?? 0;
 		this.NamelessVar = [];
 		this.Locals = [];
 		this.NamelessSpawnPoint = new Point(0, 0);
 		this.PartySpawnPoint = new Point(0, 0);
-		this.PartySpawnArea = "";
-		this.NamelessState = 35;
 		this.enterspawn = new SpawnEntry();
 		this.exitspawn = new SpawnEntry();
 		this.eventspawns = [];
-		this.detail_level = 2;
+		// IniSpawn.cpp:52–120 — the INI load; services.openIni is the DataFileMgr
+		// seam (GetIniFile: `<defaultArea>.ini`), null when the area has no INI.
+		const inifile = services.openIni?.(defaultArea) ?? null;
+		if (!inifile) {
+			this.NamelessSpawnArea = defaultArea;
+			this.NamelessState = 36;
+			this.PartySpawnArea = "";
+			return;
+		}
+		this.NamelessSpawnArea =
+			inifile.getKeyAsString("nameless", "destare", defaultArea) || defaultArea;
+		const np = parsePointDef(inifile.getKeyAsString("nameless", "point", "[0.0]"));
+		// IniSpawn.cpp:64–67 — only a parse *failure* resets the point; a successfully read
+		// `[0.0]` (or any zero component) is the real value. The invented `x && y` test
+		// threw away a parsed `[1280.0]`.
+		if (np) this.NamelessSpawnPoint = np.point;
+		else this.NamelessSpawnPoint = new Point(0, 0); // sscanf != 2 → reset()
+		this.PartySpawnArea =
+			inifile.getKeyAsString("nameless", "partyarea", defaultArea) || defaultArea;
+		const pp = parsePointDef(inifile.getKeyAsString("nameless", "partypoint", "[0.0]"));
+		if (pp)
+			this.PartySpawnPoint = pp.point; // IniSpawn.cpp:69–72
+		else this.PartySpawnPoint = this.NamelessSpawnPoint; // sscanf != 2 → NamelessSpawnPoint
+		// :75 — animstat.ids state, default 36 (getting up)
+		this.NamelessState = inifile.getKeyAsInt("nameless", "state", 36);
+		const namelessVarGroup = inifile.find("namelessvar");
+		if (namelessVarGroup) {
+			for (const key of namelessVarGroup.kvMap.keys()) {
+				this.NamelessVar.push(new VariableSpec(key, namelessVarGroup.getAsInt(key, 0)));
+			}
+		}
+		const localsGroup = inifile.find("locals");
+		if (localsGroup) {
+			for (const key of localsGroup.kvMap.keys()) {
+				this.Locals.push(new VariableSpec(key, localsGroup.getAsInt(key, 0)));
+			}
+		}
+		const enter = inifile.getKeyAsString("spawn_main", "enter");
+		if (enter) this.readSpawnEntry(inifile, enter, this.enterspawn);
+		const exit = inifile.getKeyAsString("spawn_main", "exit");
+		if (exit) this.readSpawnEntry(inifile, exit, this.exitspawn);
+		const events = inifile.getKeyAsString("spawn_main", "events");
+		if (events) {
+			const list = explodeCsv(events);
+			for (const ev of list) {
+				const entry = new SpawnEntry();
+				this.readSpawnEntry(inifile, ev, entry);
+				this.eventspawns.push(entry);
+			}
+		}
+		// :119 — InitialSpawn() at the end of the constructor
+		if (services.callInitialSpawn) this.initialSpawn();
 	}
 
 	/** GetDiffMode (IniSpawn.cpp:123). */

@@ -9,6 +9,7 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import {
+	BESTIARY_SIZE,
 	JP_SELECT,
 	MAZE_DATA_SIZE,
 	MAZE_DATA_SIZE_HARDCODED,
@@ -16,6 +17,7 @@ import {
 	MAZE_ENTRY_SIZE,
 } from "../../core/Game.js";
 import { GFFlags } from "../../core/globals.js";
+import { getBeastsIni } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { clampToOrientation } from "../../core/Orientation.js";
@@ -204,6 +206,8 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 			for (let i = 0; i < FAMILIAR_COUNT; i++) game.setFamiliar(table.queryField(i, 0), i);
 		} else Log(LogLevel.DEBUG, "GAMImporter", "Cannot load familiar defaults: table unavailable");
 	}
+	// GAMImporter.cpp:281–288 — load the bestiary into Game.beasts
+	if (gam.beasts) game.beasts = gam.beasts;
 	// GAMImporter.cpp:290–301 — saved and planar locations follow the familiar data.
 	const locations = (entries = []) => entries.map(({ area, pos }) => ({ area, ...pos }));
 	game.savedpositions = locations(gam.savedLocations);
@@ -237,9 +241,13 @@ export function resolveSavedGameArea(gam, { loadTable, getDictionary }) {
 
 export function importSavedGame(game, gam, party, npcs, currentArea) {
 	importGame(game, gam, party, npcs);
-	// GAMImporter.cpp:158–182: the saved area's party member overrides STARTARE.
+	// GAMImporter.cpp:158–182: the saved area's party member overrides STARTARE, and
+	// AnotherArea follows CurrentArea only in that case — never for PST (SL-3).
 	game.currentArea = currentArea;
-	game.anotherArea = currentArea;
+	if (game.version !== GAMVersion.PST) {
+		const viewed = gam.party.find((record) => record.partyOrder === gam.npcAreaViewed);
+		if (viewed) game.anotherArea = currentArea;
+	}
 	game.npcAreaViewed = gam.npcAreaViewed;
 }
 
@@ -267,8 +275,11 @@ export function exportGame(game, services) {
 		for (let i = 0; i < 4; i++) quick.u16(stats.QuickWeaponSlots[i]);
 		for (let i = 0; i < 4; i++) quick.u16(stats.QuickWeaponHeaders[i]);
 		for (let i = 0; i < 3; i++) quick.resRef(stats.QuickSpells[i] ?? "");
-		for (let i = 0; i < 3; i++) quick.u16(stats.QuickItemSlots[i]);
-		for (let i = 0; i < 3; i++) quick.u16(stats.QuickItemHeaders[i]);
+		// quick items (GAMImporter.cpp:936–953): PST/GemRB write all MAX_QSLOTS slots
+		// and headers, every other version only three (SL-1).
+		const itemSlots = game.version === GAMVersion.PST || game.version === GAMVersion.GemRB ? 5 : 3;
+		for (let i = 0; i < itemSlots; i++) quick.u16(stats.QuickItemSlots[i]);
+		for (let i = 0; i < itemSlots; i++) quick.u16(stats.QuickItemHeaders[i]);
 		const data = new ByteWriter();
 		data.u32(stats.BestKilledName);
 		for (const key of [
@@ -880,6 +891,25 @@ export function parseGam(
 						return { resRefs, padding: r.read(FAMILIAR_PADDING_SIZE) };
 					},
 				);
+	// GAMImporter.cpp:262–288 — the bestiary (known-creatures flags) is read from the
+	// familiar block itself, not from wherever the previous record ended:
+	//   * PST seeks FamiliarsOffset in its own branch (:262–263) and reads the bestiary
+	//     there (:284–286 — no familiar resrefs are read at all, PutFamiliars writes the
+	//     beasts at the offset, :1164–1170);
+	//   * every other version seeks FamiliarsOffset, reads the nine familiar resrefs and
+	//     then reads the bestiary straight after them (:266–279, :284–286). FIXME kept:
+	//     that is `familiars + 72` while PutFamiliars puts the FamiliarsOffset2 dword
+	//     first (:1179), so upstream's own read path is four bytes early — reproduced
+	//     verbatim rather than corrected.
+	let beasts = null;
+	if (getBeastsIni() && familiarOffset) {
+		reader.seek(
+			gamVersion === GAMVersion.PST ? familiarOffset : familiarOffset + FAMILIAR_COUNT * 8,
+			GEM_STREAM_START,
+		);
+		const raw = reader.read(BESTIARY_SIZE);
+		beasts = raw instanceof Uint8Array ? Array.from(raw) : null;
+	}
 	const readLocation = (r) => ({ area: r.readResRef(), pos: point(r) });
 	return {
 		version: signature,
@@ -910,6 +940,7 @@ export function parseGam(
 		globals,
 		journal,
 		familiar: familiar ?? null,
+		beasts,
 		savedLocations: readTable(
 			reader,
 			savedOffset,
@@ -1108,6 +1139,7 @@ export function serializeGam(game) {
 		globals = new Map(),
 		journal = [],
 		familiar = null,
+		beasts = null,
 		savedLocations = [],
 		planeLocations = [],
 		kaputz = new Map(),
@@ -1132,7 +1164,7 @@ export function serializeGam(game) {
 	const journalOffset = cursor;
 	cursor += journal.length * JOURNAL_SIZE;
 	const familiarOffset = cursor;
-	cursor += FAMILIAR_SIZE;
+	cursor += FAMILIAR_SIZE + (getBeastsIni() ? BESTIARY_SIZE : 0); // :1164–1182 beasts live inside the familiar block
 	const savedOffset = pst ? 0 : cursor; // PST zeroes SavedLoc (:120–123)
 	if (!pst) cursor += savedLocations.length * LOCATION_SIZE;
 	const planeOffset = planeLocations.length && !pst ? cursor : 0;
@@ -1210,10 +1242,19 @@ export function serializeGam(game) {
 			.u8(entry.section)
 			.u8(entry.group);
 	}
-	for (let i = 0; i < FAMILIAR_COUNT; i++) w.resRef(familiar?.resRefs[i] ?? "");
-	// GAMImporter.cpp:1186–1200, FamiliarsOffset2: PST leaves it zero (:651–661).
-	w.u32(pst ? 0 : savedOffset);
-	writeOpaque(w, familiar?.padding, FAMILIAR_PADDING_SIZE);
+	// GAMImporter.cpp:1164–1182 — PST with BeastsINI writes the bestiary at the
+	// familiar offset and nothing else; otherwise 9 familiar resrefs +
+	// FamiliarsOffset2, then the bestiary, then fill to 324 bytes.
+	const beastsLen = getBeastsIni() ? BESTIARY_SIZE : 0;
+	if (pst && beastsLen) {
+		w.bytes(beasts ?? new Array(BESTIARY_SIZE).fill(0));
+	} else {
+		for (let i = 0; i < FAMILIAR_COUNT; i++) w.resRef(familiar?.resRefs[i] ?? "");
+		w.u32(pst ? 0 : savedOffset);
+		if (beastsLen) w.bytes(beasts ?? new Array(BESTIARY_SIZE).fill(0));
+		const rem = FAMILIAR_PADDING_SIZE - beastsLen;
+		writeOpaque(w, familiar?.padding?.slice(0, rem) ?? null, rem);
+	}
 	for (const location of savedLocations) writePoint(w.resRef(location.area), location.pos);
 	for (const location of planeLocations) writePoint(w.resRef(location.area), location.pos);
 	return w.build();

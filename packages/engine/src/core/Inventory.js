@@ -6,13 +6,16 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of GemRB core/Inventory.h — RECORD LAYER (round 315, wave 1).
+// Faithful 1:1 port of GemRB core/Inventory.h + core/Inventory.cpp (round 315,
+// wave 1; the class itself landed in the wave-1 slices).
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// This file currently carries the inventory vocabularies + CREItem (the
-// item-instance record). The full Inventory class (Inventory.cpp, 2236 LOC)
-// lands in subsequent wave-1 slices; the ledger tracks Inventory.h partial
-// until then. CREItem ↔ STOItem conversions are the Store bridge.
+// This file carries the inventory vocabularies, CREItem (the item-instance record),
+// the full Inventory class (Inventory.cpp: every upstream member, including the
+// slot/equip paths, AddSlotEffects and the container (bag) law) and the
+// CREItem ↔ STOItem conversions that are the Store bridge.
+// (r1687 W10-ITEM-18: the header still described the record layer only, as if the
+// class were unported.)
 
 // --- AddSlotItem return values (Inventory.h:27–30) ---
 export const ASI = Object.freeze({ FAILED: 0, PARTIAL: 1, SUCCESS: 2, SWAPPED: 3 });
@@ -446,9 +449,15 @@ export class Inventory {
 		this.EquippedHeader = header;
 	}
 
-	/** SetSlotCount (Inventory.cpp:222–231) — first-time only. */
+	/**
+	 * SetSlotCount (Inventory.cpp:222–231) — first-time only: upstream's
+	 * `error("Core", "Inventory size changed???")` is `[[noreturn]]`
+	 * (Logging.h:39–43), so a second call never reaches the assignment and no slot is
+	 * ever discarded. r1687 W10-ITEM-17: the port logged a non-fatal ERROR and then
+	 * overwrote `Slots`, silently dropping every item.
+	 */
 	setSlotCount(size) {
-		if (this.Slots.length !== 0) Log(LogLevel.ERROR, "Core", "Inventory size changed???");
+		if (this.Slots.length !== 0) error("Core", "Inventory size changed???");
 		this.Slots = new Array(size).fill(null);
 	}
 
@@ -1832,7 +1841,12 @@ export class Inventory {
 	getUsedWeapon(leftorright) {
 		let slot;
 		let ret;
-		if (SLOT_MAGIC !== -1) {
+		// Port addition (rule 21): SLOT_MAGIC is a module-level value that the last loaded
+		// slottype.2da sets, while `Slots` belongs to this inventory instance. Two engines
+		// (or a harness with a hand-built inventory) in one process can disagree, and
+		// GetSlotItem would then hit InvalidSlot — upstream cannot, because both come from
+		// one table. Ask only for a slot this inventory actually has.
+		if (SLOT_MAGIC !== -1 && SLOT_MAGIC < this.getSlotCount()) {
 			slot = SLOT_MAGIC;
 			ret = this.getSlotItem(slot);
 			if (ret && ret.ItemResRef !== "") return { item: ret, slot };
@@ -1840,6 +1854,7 @@ export class Inventory {
 		if (leftorright) {
 			// no shield slot → nothing in the right hand; never return the fist
 			slot = this.getShieldSlot();
+			if (slot >= this.getSlotCount()) return { item: null, slot: -1 }; // port guard, see above
 			if (slot >= 0) {
 				ret = this.getSlotItem(slot);
 				return { item: ret ?? null, slot };

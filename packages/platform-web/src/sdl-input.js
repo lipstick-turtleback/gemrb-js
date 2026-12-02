@@ -10,12 +10,24 @@
 // - a pressed button captures the mouse (SDL_HINT_MOUSE_AUTO_CAPTURE): motion and the
 //   release keep arriving outside the window, with coordinates outside the window;
 // - keysym.sym is the layout's unshifted key, keysym.scancode the physical key;
-// - SDL_TEXTINPUT follows a printable SDL_KEYDOWN while text input is active, and a
-//   host paste event becomes one SDL_TEXTINPUT (SDL_SendKeyboardText) while active;
+// - SDL_TEXTINPUT follows a printable SDL_KEYDOWN while text input is active;
+// - the clipboard: a browser reveals clipboard text only in the paste event that FOLLOWS
+//   the Ctrl+V keydown, while GemRB reads SDL_GetClipboardText ON that keydown
+//   (SDL20Video.cpp:1015–1027). So the Ctrl+V keydown is held until its paste event has
+//   filled @grb/sdl's clipboard mirror (or the task ends without one), then delivered:
+//   the driver's own paste branch runs, as on desktop SDL. Host deviation (macOS):
+//   GemRB only tests KMOD_CTRL, but a Mac browser fires paste for Cmd+V, never for
+//   Ctrl+V — so there Cmd+V is delivered as that same Ctrl+V keydown (GUI bits → LCTRL)
+//   and nothing else is remapped (decisions.md 2026-12-02);
 // - focus loss releases held keys (SDL_ResetKeyboard sends their SDL_KEYUP);
 // - wheel deltas are scaled like SDL's web backend and accumulated into whole steps by
 //   SDL_SendMouseWheel (a trackpad's many small deltas no longer each scroll a notch);
-// - only DOM buttons 0–2 exist (Emscripten_HandleMouseButton ignores the others).
+// - only DOM buttons 0–2 exist (Emscripten_HandleMouseButton ignores the others);
+// - touch is SDL touch (Emscripten_HandleTouch): device 1, finger = pointer id, x/y
+//   normalized to the canvas, pressure 1. @grb/sdl's SDL_SendTouch then emulates the
+//   first finger as a mouse with which = SDL_TOUCH_MOUSEID (GemRB drops those and reads
+//   the fingers, SDL20Video.cpp:986). The browser's own compatibility mouse events for a
+//   touch are cancelled, as the Emscripten backend cancels them.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /** DOM `KeyboardEvent.code` → SDL_Scancode (USB HID usage). */
@@ -124,7 +136,8 @@ export function wheelSteps(ev) {
  * Feed `SDL` from host input on `canvas`.
  * @param {Record<string, any>} SDL a createSDL() instance
  * @param {HTMLCanvasElement} canvas the SDL window's canvas
- * @param {{ signal?: AbortSignal, log?: (m: string) => void }} [opts]
+ * @param {{ signal?: AbortSignal, log?: (m: string) => void, macPaste?: boolean }} [opts]
+ *   macPaste: deliver Cmd+V as Ctrl+V (default: detected from the host platform)
  * @returns {{ stop: () => void }}
  */
 export function createSDLInput(SDL, canvas, opts = {}) {
@@ -137,6 +150,20 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 	const S = SDL.SDL_SCANCODE;
 	let buttons = 0; // SDL_BUTTON mask held (auto capture)
 	const held = new Map(); // scancode -> sym of keys down (reset on blur)
+	let heldPaste = null; // the Ctrl+V SDL_KEYDOWN waiting for its paste event
+	let heldPasteTimer = 0;
+	const releasePaste = () => {
+		clearTimeout(heldPasteTimer);
+		const ev = heldPaste;
+		heldPaste = null;
+		if (!ev) return;
+		// the driver reads SDL_GetModState when it handles the key (SDL20Video.cpp:1015)
+		SDL.setModState(ev.key.keysym.mod);
+		SDL.SDL_PushEvent(ev);
+	};
+	const nav = globalThis.navigator;
+	const macPaste =
+		opts.macPaste ?? /mac/i.test(nav?.userAgentData?.platform ?? nav?.platform ?? "");
 
 	const modsOf = (ev) =>
 		(ev.shiftKey ? SDL.KMOD_LSHIFT : 0) |
@@ -163,6 +190,26 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 	on(canvas, "pointerleave", () =>
 		SDL.SDL_PushEvent({ type: SDL.SDL_WINDOWEVENT, window: { event: SDL.SDL_WINDOWEVENT_LEAVE } }),
 	);
+	// --- touch (SDL_emscriptenevents.c Emscripten_HandleTouch) ---
+	const TOUCH_ID = 1;
+	if (canvas.style) canvas.style.touchAction = "none"; // the page must not pan or zoom
+	const norm = (ev) => {
+		const r = canvas.getBoundingClientRect();
+		return { x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height };
+	};
+	const touchHandler = (down) => (ev) => {
+		if (ev.pointerType !== "touch") return;
+		ev.preventDefault(); // no compatibility mouse events for this touch
+		SDL.addTouch(TOUCH_ID);
+		const p = norm(ev);
+		if (down === null) SDL.sendTouchMotion(TOUCH_ID, ev.pointerId, p.x, p.y, 1);
+		else SDL.sendTouch(TOUCH_ID, ev.pointerId, down, p.x, p.y, 1);
+	};
+	on(canvas, "pointerdown", touchHandler(true));
+	on(canvas, "pointermove", touchHandler(null));
+	on(canvas, "pointerup", touchHandler(false));
+	on(canvas, "pointercancel", touchHandler(false));
+
 	on(canvas, "mousedown", (ev) => {
 		SDL.setModState(modsOf(ev));
 		const button = domButton(ev.button);
@@ -217,10 +264,24 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 		if (scancode && sym < 0x40000000) SDL.setKeymapEntry(scancode, sym);
 		if (down) held.set(scancode, sym);
 		else held.delete(scancode);
-		SDL.SDL_PushEvent({
+		releasePaste(); // keep event order: a held Ctrl+V goes before anything later
+		const sdlEvent = {
 			type: down ? SDL.SDL_KEYDOWN : SDL.SDL_KEYUP,
 			key: { repeat: ev.repeat ? 1 : 0, keysym: { scancode, sym, mod: modsOf(ev) } },
-		});
+		};
+		const cmdPaste = macPaste && ev.metaKey && !ev.ctrlKey;
+		if (down && (ev.ctrlKey || cmdPaste) && !ev.altKey && sym === SDL.SDLK_v) {
+			if (cmdPaste) {
+				const mod = (sdlEvent.key.keysym.mod & ~SDL.KMOD_GUI) | SDL.KMOD_LCTRL;
+				sdlEvent.key.keysym.mod = mod;
+			}
+			// leave the browser's paste default in place; its paste event (same task)
+			// fills the mirror and releases the key, the timer covers "no paste event"
+			heldPaste = sdlEvent;
+			heldPasteTimer = setTimeout(releasePaste, 0);
+			return;
+		}
+		SDL.SDL_PushEvent(sdlEvent);
 		// SDL_TEXTINPUT follows a printable key while text input is on
 		if (down && SDL.SDL_IsTextInputActive() && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey) {
 			SDL.SDL_PushEvent({ type: SDL.SDL_TEXTINPUT, text: { text: ev.key } });
@@ -231,22 +292,23 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 	on(window, "keydown", (ev) => key(ev, true));
 	on(window, "keyup", (ev) => key(ev, false));
 	on(window, "paste", (ev) => {
-		// Desktop SDL delivers a paste to a text-input-active window as one
-		// SDL_TEXTINPUT (SDL_SendKeyboardText, clamped to SDL_TEXTINPUTEVENT_TEXT_SIZE-1
-		// bytes); the browser exposes the clipboard only inside this event, so the
-		// emulation lives here. SDL_GetClipboardText stays empty (read synchronously on
-		// the Ctrl+V keydown, before any paste event) — see specs/sdl-compat.md.
-		if (inForm(ev) || !SDL.SDL_IsTextInputActive()) return;
-		const text = ev.clipboardData?.getData("text/plain");
-		if (!text) return;
-		ev.preventDefault();
-		const bytes = new TextEncoder().encode(text).slice(0, 31); // SDL_TEXTINPUTEVENT_TEXT_SIZE - 1
-		SDL.SDL_PushEvent({
-			type: SDL.SDL_TEXTINPUT,
-			text: { text: new TextDecoder().decode(bytes) },
-		});
+		if (inForm(ev)) return;
+		const text = ev.clipboardData?.getData("text/plain") ?? "";
+		SDL.setClipboardMirror(text);
+		if (heldPaste) {
+			ev.preventDefault(); // the engine consumes it through SDL_GetClipboardText
+			releasePaste();
+		}
 	});
+	// what the page copies is the system clipboard from now on
+	const mirrorSelection = () => {
+		const text = canvas.ownerDocument?.getSelection?.()?.toString();
+		if (text) SDL.setClipboardMirror(text);
+	};
+	on(window, "copy", mirrorSelection);
+	on(window, "cut", mirrorSelection);
 	on(window, "blur", () => {
+		releasePaste();
 		// SDL_ResetKeyboard: release every held key
 		for (const [scancode, sym] of held) {
 			SDL.SDL_PushEvent({
@@ -258,5 +320,6 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 		SDL.setModState(0);
 	});
 
+	signal.addEventListener("abort", () => clearTimeout(heldPasteTimer), { once: true });
 	return { stop: () => controller.abort() };
 }

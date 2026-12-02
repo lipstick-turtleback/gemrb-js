@@ -1405,7 +1405,18 @@ test("combat details report: AC/to-hit breakdown and weapon damage range", {
 	);
 	assert.equal(r.AC.Total, pc.getStat(IE.IE_ARMORCLASS), "AC total matches the stat");
 	const d = eng.damageRange(r);
-	assert.ok(d && d.max >= d.min && d.min >= 0, "damage range is sane");
+	// the exact law (r1687 W10-ITEM-19: `max >= min` alone would pass for any bug that
+	// kept the ordering): min = numDice + bonus, max = numDice*sides + bonus, with the
+	// bonus folding the header/effect bonuses plus the strength bonus.
+	const bonus = r.DamageBonus + r.WeaponStrBonus;
+	assert.deepEqual(
+		d,
+		{
+			min: r.HitHeaderNumDice + bonus,
+			max: r.HitHeaderNumDice * r.HitHeaderDiceSides + bonus,
+		},
+		"damageRange is the upstream formula, not just an ordering",
+	);
 	// a dead actor reports nothing
 	pc.setBase(IE.IE_STATE_ID, IE.STATE_DEAD);
 	pc.refreshEffects?.();

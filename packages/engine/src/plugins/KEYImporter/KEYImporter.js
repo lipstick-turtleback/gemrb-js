@@ -11,7 +11,7 @@
 // into the engine KEYImporter plugin. BinaryReader/errors imported from core
 // transitionally; DataStream transport conversion follows.
 
-import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { BinaryFormatError } from "./../../core/errors.js";
 import { ResourceSource, typeExt } from "../../core/ResourceSource.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { FileStream } from "../../core/Streams/FileStream.js";
@@ -41,12 +41,14 @@ const __readText = (ms, n) => {
  * resources are served from loose override files instead — GemRB supports
  * this "BIFF-less" mode and we keep it.
  *
- * Scope: original `KEY V1  ` (v1.0) only. Enhanced Edition `KEY V1.1` is an
- * explicit non-goal for 1.0 (see _plan_/plan.md §2).
+ * Scope: the oracle accepts exactly one signature — `strncmp(Signature, "KEY V1  ", 8)`
+ * (KEYImporter.cpp:102) — and knows no other version, so a foreign prefix is simply an
+ * invalid file. r1690 W10-PLG-7: the port had invented an "Enhanced Edition `KEY V1.1`"
+ * signature with its own refusal; neither GemRB nor NearInfinity (`KeyFile.java:97,600`)
+ * has such a version, and the invented branch hid the real answer (a bad signature).
  */
 
 const KEY_SIGNATURE = "KEY V1  ";
-const KEY_EE_SIGNATURE = "KEY V1.1";
 
 /** Header = 8 sig + 4 u32. Each BIF table entry = 12 bytes; each RES entry = 14 bytes. */
 const KEY_HEADER_SIZE = 24;
@@ -150,11 +152,7 @@ export async function parseChitinKey(file) {
 	const headerBytes = await file.read(0, Math.min(KEY_HEADER_SIZE, file.size));
 	const header = new MemoryStream(file.name, headerBytes);
 	if (!__checkSig(header, 0, KEY_SIGNATURE)) {
-		if (__checkSig(header, 0, KEY_EE_SIGNATURE)) {
-			throw new UnsupportedFormatError("Enhanced Edition KEY V1.1 is not supported in v1.0", {
-				file: file.name,
-			});
-		}
+		// KEYImporter.cpp:102 — one compare, no version dispatch
 		throw new BinaryFormatError("File has an invalid signature (expected 'KEY V1  ')", {
 			file: file.name,
 			offset: 0,
@@ -282,7 +280,7 @@ function findBIF(entry, config, log) {
 	log?.("ERROR", `Cannot find ${entry.name}...`);
 }
 
-const keyMapKey = (ref, type) => `${String(ref).toUpperCase()}\u0000${type}`;
+export const keyMapKey = (ref, type) => `${String(ref).toUpperCase()}\u0000${type}`;
 
 export class KEYImporter extends ResourceSource {
 	/**

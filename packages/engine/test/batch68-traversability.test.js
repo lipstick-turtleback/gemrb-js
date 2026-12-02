@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	AreaMap,
-	buildTraversabilitySnapshot,
 	computeActorFootprint,
 	GA,
 	Point,
@@ -79,12 +78,42 @@ test("TraversabilityCache solid actor marks cells (TraversabilityCache.cpp)", ()
 	assert.ok(solid >= 1, "actor footprint marked");
 });
 
+/**
+ * The token law this file pins, written out here as the *expectation* rather than borrowed from
+ * the engine (TraversabilityCache.cpp:141–260 + the cell-state table at :302–320): a live actor
+ * adds ACTOR_TOKEN (bumpable) or SOLID_ACTOR_TOKEN, a dead one adds nothing, both over the
+ * footprint `computeActorFootprint` describes. This used to call a second production walker,
+ * which is exactly the duplicate the wave-10 audit flagged (w10-WORLD-4) — the cache must now be
+ * the only builder, so the test spells the law out itself.
+ */
+function expectedGrid(map) {
+	const size = map.tileProps.getSize();
+	const grid = new Uint8Array(size.w * size.h);
+	const tile = new SearchmapPoint();
+	for (const actor of map.actors) {
+		const alive = actor.validTarget(GA.NO_DEAD | GA.NO_UNSCHEDULED, null, map.game);
+		if (!alive) continue;
+		const token = actor.validTarget(GA.ONLY_BUMPABLE, null, map.game) ? 1 : 15;
+		const footprint = computeActorFootprint(actor.Pos, actor.getSizeCategory(), size.w, size.h);
+		for (let y = footprint.firstY; y <= footprint.lastY; y++) {
+			tile.y = y;
+			for (let x = footprint.firstX; x <= footprint.lastX; x++) {
+				tile.x = x;
+				if (footprint.covers(tile)) grid[y * size.w + x] += token;
+			}
+		}
+	}
+	return grid;
+}
+
 function assertMatchesSnapshot(cache, map) {
 	const size = map.tileProps.getSize();
 	assert.deepEqual(
 		cache.getData().subarray(0, size.w * size.h),
-		buildTraversabilitySnapshot(map.actors, size, map.game),
+		expectedGrid(map),
+		"the cache's grid is the one builder of the token law (w10-WORLD-4)",
 	);
+	assert.equal(cache.getData().length, size.w * size.h + 1, "…plus the spare dumpster cell");
 }
 
 test("ComputeActorFootprint preserves ellipse, far-edge, clamp and empty-range law (:36–61, h:71–78)", () => {

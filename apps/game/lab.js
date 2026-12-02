@@ -65,9 +65,10 @@ export function quotedRefs(text) {
  *   getActor: () => any,
  *   setStatus: (msg: string) => void,
  *   root?: Document | HTMLElement,
+ *   signal?: AbortSignal,
  * }} opts
  */
-export function mountLab({ eng, getActor, setStatus, root = document }) {
+export function mountLab({ eng, getActor, setStatus, root = document, signal }) {
 	const presetEl = root.querySelector("#lab-preset");
 	const actionEl = root.querySelector("#lab-action");
 	const runEl = root.querySelector("#lab-run");
@@ -79,16 +80,20 @@ export function mountLab({ eng, getActor, setStatus, root = document }) {
 		if (!groups.has(p.group)) groups.set(p.group, []);
 		groups.get(p.group).push(p);
 	}
-	presetEl.append(new Option("Presets…", ""));
+	presetEl.replaceChildren(new Option("Presets…", ""));
 	for (const [name, items] of groups) {
 		const og = document.createElement("optgroup");
 		og.label = name;
 		for (const p of items) og.append(new Option(p.label, p.action));
 		presetEl.append(og);
 	}
-	presetEl.addEventListener("change", () => {
-		if (presetEl.value) actionEl.value = presetEl.value;
-	});
+	presetEl.addEventListener(
+		"change",
+		() => {
+			if (presetEl.value) actionEl.value = presetEl.value;
+		},
+		{ signal },
+	);
 
 	async function prefetch(text) {
 		const cache = eng.cache;
@@ -115,6 +120,7 @@ export function mountLab({ eng, getActor, setStatus, root = document }) {
 		if (!text) return;
 		try {
 			await prefetch(text);
+			if (signal?.aborted) return;
 			const action = eng.textCompiler?.generateAction(text);
 			if (!action) {
 				setStatus(`Lab: could not compile "${text}"`);
@@ -123,22 +129,30 @@ export function mountLab({ eng, getActor, setStatus, root = document }) {
 			actor.addAction(action, eng.scriptRuntime);
 			setStatus(`Lab: ${text} → ${actor.getName?.() || actor.getScriptName?.() || "actor"}`);
 		} catch (err) {
-			setStatus(`Lab: ${err?.message ?? err}`);
+			if (!signal?.aborted) setStatus(`Lab: ${err?.message ?? err}`);
 		}
 	}
 
-	mountScenarios({ eng, getActor, setStatus, root });
+	mountScenarios({ eng, getActor, setStatus, root, signal });
 
-	runEl.addEventListener("click", run);
-	actionEl.addEventListener("keydown", (ev) => {
-		if (ev.key === "Enter") run();
-		ev.stopPropagation(); // keep game hotkeys out of the text box
-	});
-	stopEl?.addEventListener("click", () => {
-		const actor = getActor();
-		actor?.clearActions?.();
-		setStatus("Lab: cleared the actor's action queue");
-	});
+	runEl.addEventListener("click", run, { signal });
+	actionEl.addEventListener(
+		"keydown",
+		(ev) => {
+			if (ev.key === "Enter") run();
+			ev.stopPropagation(); // keep game hotkeys out of the text box
+		},
+		{ signal },
+	);
+	stopEl?.addEventListener(
+		"click",
+		() => {
+			const actor = getActor();
+			actor?.clearActions?.();
+			setStatus("Lab: cleared the actor's action queue");
+		},
+		{ signal },
+	);
 }
 
 /** Well-known BG2 store resrefs offered in the store box (any other resref can be typed). */
@@ -158,7 +172,7 @@ export const LAB_STORES = [
  * placed object or NPC. They act on the doors/containers of the CURRENT area, so they work in any
  * area (debug party → pick an area → Lab).
  */
-function mountScenarios({ eng, getActor, setStatus, root }) {
+function mountScenarios({ eng, getActor, setStatus, root, signal }) {
 	const $ = (id) => root.querySelector(id);
 	const objEl = $("#lab-object");
 	if (!objEl) return;
@@ -178,8 +192,8 @@ function mountScenarios({ eng, getActor, setStatus, root }) {
 			if (c.containerType !== 5) add("container", c);
 		if ([...objEl.options].some((o) => o.value === keep)) objEl.value = keep;
 	};
-	objEl.addEventListener("focus", refreshObjects);
-	objEl.addEventListener("mousedown", refreshObjects);
+	objEl.addEventListener("focus", refreshObjects, { signal });
+	objEl.addEventListener("mousedown", refreshObjects, { signal });
 	refreshObjects();
 
 	/** @returns {{ kind: string, name: string, obj: any } | null} */
@@ -214,6 +228,7 @@ function mountScenarios({ eng, getActor, setStatus, root }) {
 			else obj.setContainerLocked(true);
 			setStatus(`Lab: ${name} locked (difficulty 60)`);
 		}),
+		{ signal },
 	);
 	$("#lab-unlock")?.addEventListener(
 		"click",
@@ -222,6 +237,7 @@ function mountScenarios({ eng, getActor, setStatus, root }) {
 			else obj.setContainerLocked(false);
 			setStatus(`Lab: ${name} unlocked`);
 		}),
+		{ signal },
 	);
 	$("#lab-trap")?.addEventListener(
 		"click",
@@ -233,6 +249,7 @@ function mountScenarios({ eng, getActor, setStatus, root }) {
 			obj.TrapLaunch = { x: obj.Pos?.x ?? 0, y: obj.Pos?.y ?? 0 };
 			setStatus(`Lab: ${name} trapped (detect 30 / remove 40)`);
 		}),
+		{ signal },
 	);
 	$("#lab-detect")?.addEventListener(
 		"click",
@@ -240,6 +257,7 @@ function mountScenarios({ eng, getActor, setStatus, root }) {
 			obj.TrapDetected = 1;
 			setStatus(`Lab: trap on ${name} detected`);
 		}),
+		{ signal },
 	);
 	$("#lab-use")?.addEventListener(
 		"click",
@@ -249,37 +267,48 @@ function mountScenarios({ eng, getActor, setStatus, root }) {
 				setStatus(`Lab: using container ${name}`);
 			} else queue(`OpenDoor("${name}")`);
 		}),
+		{ signal },
 	);
 	$("#lab-pick")?.addEventListener(
 		"click",
 		withObj(({ name }) => queue(`PickLock("${name}")`)),
+		{ signal },
 	);
 	$("#lab-disarm")?.addEventListener(
 		"click",
 		withObj(({ name }) => queue(`RemoveTraps("${name}")`)),
+		{ signal },
 	);
 
 	const stores = $("#lab-stores");
-	if (stores) for (const s of LAB_STORES) stores.append(new Option(s));
-	$("#lab-open-store")?.addEventListener("click", () => {
-		const ref = ($("#lab-store")?.value || "").trim().toUpperCase();
-		if (!ref) return setStatus("Lab: enter a store resref (e.g. SHOP01)");
-		// `eng.onStoreOpen` is a write-only host hook; the StartStore script action reaches it the
-		// same way a real store visit does (EF_OPENSTORE).
-		queue(`StartStore("${ref}",Myself)`);
-	});
-	$("#lab-talk")?.addEventListener("click", () => {
-		const pc = getActor();
-		const map = area();
-		if (!pc || !map) return setStatus("Lab: no actor/area");
-		let best = null;
-		for (const a of map.actors) {
-			if (a === pc || a.InParty || !a.getDialog?.()) continue;
-			const d = Math.hypot(a.Pos.x - pc.Pos.x, a.Pos.y - pc.Pos.y);
-			if (!best || d < best.d) best = { a, d };
-		}
-		if (!best) return setStatus("Lab: no NPC with a dialog in this area");
-		eng.tryToTalk?.(pc, best.a);
-		setStatus(`Lab: talking to ${best.a.getName?.() || best.a.getScriptName?.()}`);
-	});
+	stores?.replaceChildren(...LAB_STORES.map((ref) => new Option(ref)));
+	$("#lab-open-store")?.addEventListener(
+		"click",
+		() => {
+			const ref = ($("#lab-store")?.value || "").trim().toUpperCase();
+			if (!ref) return setStatus("Lab: enter a store resref (e.g. SHOP01)");
+			// `eng.onStoreOpen` is a write-only host hook; the StartStore script action reaches it the
+			// same way a real store visit does (EF_OPENSTORE).
+			queue(`StartStore("${ref}",Myself)`);
+		},
+		{ signal },
+	);
+	$("#lab-talk")?.addEventListener(
+		"click",
+		() => {
+			const pc = getActor();
+			const map = area();
+			if (!pc || !map) return setStatus("Lab: no actor/area");
+			let best = null;
+			for (const a of map.actors) {
+				if (a === pc || a.InParty || !a.getDialog?.()) continue;
+				const d = Math.hypot(a.Pos.x - pc.Pos.x, a.Pos.y - pc.Pos.y);
+				if (!best || d < best.d) best = { a, d };
+			}
+			if (!best) return setStatus("Lab: no NPC with a dialog in this area");
+			eng.tryToTalk?.(pc, best.a);
+			setStatus(`Lab: talking to ${best.a.getName?.() || best.a.getScriptName?.()}`);
+		},
+		{ signal },
+	);
 }

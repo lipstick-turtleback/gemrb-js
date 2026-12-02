@@ -2,8 +2,12 @@
 // inventory windows display. The engine already computes everything (Actor.getCombatDetails,
 // ArmorClass, ToHitStats); this assembles the same report dict for the host UI.
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: plugins/GUIScript/GUIScript.cpp:12089–12179 (GemRB.GetCombatDetails) — the
+// record/inventory weapon, AC and to-hit report.
 
 import { IE } from "../includes/ie_stats.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 /**
  * @param {object} actor
@@ -15,7 +19,16 @@ export function getCombatDetailsReport(actor, leftOrRight = 0) {
 	const wi = actor.weaponInfo[hand && actor.isDualWielding() ? 1 : 0];
 	if (actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) return {}; // equipment was dropped
 	const cd = actor.getCombatDetails(20, hand, 0, 0, 0, 0, null);
-	if (!cd.ok) return {};
+	if (!cd.ok) {
+		// GUIScript.cpp:12112–12115 — the failing branch is logged at ERROR upstream;
+		// the dead-actor return above it is deliberately silent (r1687 W10-ITEM-12).
+		Log(
+			LogLevel.ERROR,
+			"GUIScript",
+			"Serious problem in GetCombatDetails: could not find the hitting header!",
+		);
+		return {};
+	}
 	const header = wi.extHeader; // for ranged weapons this is the ammo header
 	const report = {
 		Slot: wi.slot,
@@ -56,14 +69,32 @@ export function getCombatDetailsReport(actor, leftOrRight = 0) {
 			Ability: actor.ToHit.GetAbilityBonus(),
 			Weapon: actor.ToHit.GetWeaponBonus(),
 		},
-		DamageOpcodes: wi.item ? wi.item.getDamageOpcodesDetails(header, actor.services) : [],
 	};
-	return report;
+	// GUIScript.cpp:12173–12178 — a missing/invalid weapon item is reported and the
+	// report simply has no `DamageOpcodes` key (the port used to answer `[]`, a
+	// different shape for the consumer plus an invisible load failure).
+	if (!wi.item) {
+		Log(
+			LogLevel.WARNING,
+			"Actor",
+			"{} has a missing or invalid weapon item equipped!",
+			actor.getName?.() ?? actor.Name ?? "?",
+		);
+		return report;
+	}
+	report.DamageOpcodes = wi.item.getDamageOpcodesDetails(header, actor.services);
+	return report; // r1687 W10-ITEM-13
 }
 
 /**
- * Per-hit damage range shown in the inventory strip: weapon dice + header bonus + the damage bonuses
- * (strength, proficiency, effects). The same terms GUIREC.py sums for its "Damage" line.
+ * Per-hit damage range shown in the inventory strip: `min = numDice + bonus`,
+ * `max = numDice * diceSides + bonus`, where the bonus folds the header bonus, the
+ * launcher and effect bonuses (Actor::GetCombatDetails) plus the strength bonus.
+ *
+ * r1687 W10-ITEM-14: this helper has **no upstream counterpart** — GUIREC.py never
+ * touches `DamageBonus`/`DiceSides`/`NumDice`, so the earlier "the same terms
+ * GUIREC.py sums for its Damage line" cite was false. The law is the port's own and
+ * is stated here instead of borrowed from a file that does not contain it.
  * @returns {{min: number, max: number}|null}
  */
 export function damageRange(report) {

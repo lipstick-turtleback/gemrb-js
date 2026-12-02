@@ -53,6 +53,18 @@ const readiness = (file) => {
 		? "partial, unmeasured"
 		: `${file.portPercent}% (${file.status})`;
 };
+/**
+ * The file's actual code (comments and blank lines stripped). A module that is nothing but
+ * the generated header cannot honestly claim a port percentage — the ledger entry describes
+ * the upstream file, whose implementation lives somewhere else (wave-7 #19 / w9 residue,
+ * r1642). `replaced`/`seam` modules legitimately have no body (a JS idiom or a host seam).
+ */
+const codeBody = (text) =>
+	text
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line && !line.startsWith("//"))
+		.join("");
 function register(path, source, file) {
 	const records = targets.get(path) ?? [];
 	if (!records.some((record) => record.source === source)) records.push({ source, file });
@@ -148,11 +160,29 @@ for (const [target, records] of targets) {
 		!splitTargets[target] && first.file.target && first.file.target !== target
 			? `; target ${first.file.target}`
 			: "";
+	const claims = [...new Set(records.map(({ file }) => readiness(file)))].join(" / ");
+	// A bodyless module: `replaced`/`seam` is the honest answer, otherwise the code lives in
+	// the entry's target — name it instead of repeating the upstream file's percentage.
+	const bodyless = codeBody(body) === "";
+	const movedTarget =
+		bodyless &&
+		first.file.target &&
+		first.file.target !== target &&
+		existsSync(join(root, first.file.target))
+			? first.file.target
+			: null;
+	const readinessLine = !bodyless
+		? claims
+		: records.every(({ file }) => file.kind === "seam" || file.kind === "replaced")
+			? claims
+			: movedTarget
+				? `moved to ${movedTarget.replace(`${engine}/`, "")}`
+				: `no body (ledger claims ${claims})`;
 	const metadata = [
 		start,
 		`// Upstream: ${links.join(" ")}${extraSources}`,
 		`// Purpose: ${summarize(splitTargets[target]?.purpose ?? purposeFor(first.source, first.file), 120)}`,
-		`// Readiness: ${[...new Set(records.map(({ file }) => readiness(file)))].join(" / ")}`,
+		`// Readiness: ${readinessLine}`,
 		`// Priority: ${[...new Set(records.map(({ file }) => `wave ${file.wave}`))].join(", ")}${alternate}`,
 		"// Ledger: port-manifest.json · docs/engine/port-files.md",
 		end,

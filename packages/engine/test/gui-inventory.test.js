@@ -727,6 +727,13 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 	eng.game.selectPCSingle(fighter.InParty);
 
 	const session = await eng.openStoreSession("ROGER");
+	const backpack = eng.slotLayout().backpack;
+	const bagSlot = backpack.find((slot) => !fighter.inventory.getSlotItem(slot));
+	fighter.inventory.addSlotItemRes("BAG06", bagSlot, 1, 0, 0);
+	assert.equal(fighter.inventory.getSlotItem(bagSlot)?.ItemResRef, "BAG06");
+	const bagRow = backpack.filter((slot) => fighter.inventory.getSlotItem(slot)).indexOf(bagSlot);
+	assert.ok(bagRow >= 0 && bagRow < 6, "the case is visible in the first page");
+	assert.ok(eng.gameData.getStore("BAG06"), "stock potion case mounted");
 	// Clear stale GUISTORE aliases left by the harness binds above (Window.cpp:38–39).
 	getScriptingView("GUISTORE", 2)?.close();
 	getScriptingView("GUISTORE", 3)?.close();
@@ -743,6 +750,7 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 		session,
 		tab: "buy",
 		storeRef: "ROGER",
+		storeExists: (ref) => Boolean(eng.gameData.getStore(ref)),
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),
@@ -770,9 +778,16 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 	assert.equal(bar.frame.y, shop.frame.y + shop.frame.h, "bar sits under the service window");
 	assert.equal(eng.isPaused(), true, "a store with no inventory open pauses (GUISTORE.py:202)");
 	assert.equal(menu.isDisabled(), true, "the menu is dimmed while shopping (GUISTORE.py:225)");
-	assert.equal(bar.getControl(0)?.text, eng.getString(11973), "Done label");
+	assert.equal(bar.getControl(0)?.text, eng.getString(11973).toUpperCase(), "Done label");
 	assert.equal(bar.getControl(1)?.state, ButtonState.SELECTED, "buy radio selected");
 	assert.ok(shop.getControl(0x10000003)?.text, "store name label");
+
+	assert.equal(shop.getControl(13 + bagRow).performAction(ControlAction.DoubleClick), true);
+	assert.equal(getScriptingView("WIN_TOP", 0), shop, "the existing shop owns the bag");
+	assert.equal(shop.getControl(50).state, ButtonState.UNPRESSED);
+	assert.equal(shop.getControl(50).performAction(ControlAction.Click), true);
+	assert.equal(getScriptingView("WIN_TOP", 0), shop, "closing the case keeps the shop open");
+	assert.equal(shop.getControl(50).state, ButtonState.LOCKED);
 
 	// Roger's footer radios: 2=identify (GUISTORE:4), 3=steal (GUISTORE:6).
 	bar.getControl(2).performAction(ControlAction.Click);
@@ -911,7 +926,11 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 	assert.equal(bar.frame.y, cure.frame.y + cure.frame.h, "bar snaps under the cure pane");
 	assert.equal(bar.getControl(1)?.state, ButtonState.SELECTED, "cure radio selected");
 	assert.equal(cure.getControl(0x10000001)?.text, String(eng.game.partyGold), "party gold label");
-	assert.equal(cure.getControl(5)?.text, eng.getString(8786), "Heal label (strref 8786)");
+	assert.equal(
+		cure.getControl(5)?.text,
+		eng.getString(8786).toUpperCase(),
+		"Heal label (strref 8786)",
+	);
 
 	// Pick a cure the living PC can receive (GUISTORE.py:764–775 shades non-living).
 	const store = session.store;
@@ -1187,7 +1206,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 	// ITEMNAMECOST (10162) renders "<name>—<price> GP" from the row's tokens;
 	// update() runs row-by-row, so tokens resolve against this row at draw time.
 	assert.ok(
-		rumour.getControl(0)?.text.includes(eng.getString(drink.DrinkName)),
+		rumour.getControl(0)?.text.includes(eng.getString(drink.DrinkName).toUpperCase()),
 		"row label carries the drink name",
 	);
 	assert.ok(
@@ -1319,8 +1338,8 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 	const rent = getScriptingView("WIN_TOP", 0);
 	assert.equal(rent?.windowId, 7, "rent pane opened as the inn's first service");
 	assert.equal(bar.frame.y, rent.frame.y + rent.frame.h, "bar snaps under the rent pane");
-	assert.equal(rent.getControl(11)?.text, eng.getString(14293), "Rent button label");
-	assert.equal(rent.getControl(4)?.text, eng.getString(14294), "first room name");
+	assert.equal(rent.getControl(11)?.text, eng.getString(14293).toUpperCase(), "Rent button label");
+	assert.equal(rent.getControl(4)?.text, eng.getString(14294).toUpperCase(), "first room name");
 	assert.equal(rent.getControl(0x1000000d)?.text, "1", "price label for room 0");
 	assert.equal(
 		rent.getControl(11)?.state,
@@ -1328,14 +1347,19 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 		"Rent enabled with a room selected",
 	);
 
+	assert.equal(rent.getControl(2).state, ButtonState.DISABLED, "unavailable room icon");
+	assert.equal(rent.getControl(6).state, ButtonState.DISABLED, "unavailable room radio");
+	assert.equal(rent.getControl(6).performAction(ControlAction.Click), false);
+	assert.equal(rent.getControl(0x1000000d).text, "1", "unavailable room leaves price unchanged");
+
 	rent.getControl(5).performAction(ControlAction.Click); // radio room 1
 	assert.equal(rent.getControl(0x1000000d)?.text, "6", "price follows RentIndex");
 
 	rent.getControl(11).performAction(ControlAction.Click); // RentRoom
 	const confirm = manager.windows.find((w) => w.windowId === 11 && !w.closed);
 	assert.ok(confirm, "rent confirm modal opened");
-	assert.equal(confirm.getControl(0)?.text, eng.getString(17199), "Rest label");
-	assert.equal(confirm.getControl(1)?.text, eng.getString(13727), "Cancel label");
+	assert.equal(confirm.getControl(0)?.text, eng.getString(17199).toUpperCase(), "Rest label");
+	assert.equal(confirm.getControl(1)?.text, eng.getString(13727).toUpperCase(), "Cancel label");
 	assert.equal(confirm.getControl(3)?.text, eng.getString(15358), "confirmrest text");
 
 	const goldBefore = eng.game.partyGold;

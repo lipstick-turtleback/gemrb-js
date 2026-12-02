@@ -13,6 +13,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { reactivateBaseClass as reactivateBaseClassCore } from "../core/LevelUp.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import {
@@ -156,6 +157,19 @@ export async function openLevelUpWindow(pc, services) {
 	let hlaCount = getHLACount(pc, classes, services);
 	services.setVar?.("HLACount", hlaCount);
 	let skills = null;
+	/** HideSkills (LevelUp.py:279–292) — blank the label, disable and de-image both
+	 * +/- buttons of thief-skill row `i`, then blank its value label. */
+	function hideSkills(window, i) {
+		window.getControl(0x10000000 + 32 + i)?.setText("");
+		for (const id of [i * 2 + 17, i * 2 + 18]) {
+			const button = window.getControl(id);
+			if (!button) continue;
+			button.setState(ButtonState.DISABLED);
+			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+		}
+		window.getControl(0x10000000 + 43 + i)?.setText("");
+	}
+
 	/** RedrawSkills (LevelUp.py:294–316): Done unlocks when every pick is spent. */
 	const redrawSkills = () => {
 		hla?.setState(hlaCount > 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
@@ -180,6 +194,11 @@ export async function openLevelUpWindow(pc, services) {
 		services,
 	);
 
+	// LevelUp.py:253–255 — "we autohide the skills and let SetupSkillsWindow show
+	// them if needbe": the four thief-skill rows are blanked and their +/- pairs
+	// disabled BEFORE the setup runs, because LUSkillsSelection's own redraw only
+	// hides rows it knows about (a non-thief would otherwise show dead buttons).
+	for (let i = 0; i < 4; i++) hideSkills(window, i);
 	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services);
 	const gains = {
 		classes,
@@ -219,6 +238,13 @@ export async function openLevelUpWindow(pc, services) {
 
 	done?.setText(getString(11962));
 	done?.setHotKey(GEM_KEY.RETURN); // LevelUp.py:76 MakeDefault.
+	// LevelUp.py:79–80 — `DoneButton.MakeEscape()`: "also disable closing by ESC, so we
+	// don't stack upgrades". `Button::SetHotKey` (Button.cpp:690–711) starts with
+	// `UnregisterHotKey()`, so ESC *replaces* the RETURN binding and the button keeps one
+	// hotkey slot: ESC now runs Done (commit + close) instead of Window::OnKeyPress's
+	// Close (Window.cpp:681–683). RETURN still activates the focused control
+	// (Control.cpp:326–333), so Done stays keyboard-usable.
+	done?.makeEscape?.();
 	done?.setAction(ControlAction.Click, () => {
 		// LevelUpDonePress (:458–477): profs then skills are committed on Done.
 		sel?.save(pc);
@@ -250,69 +276,18 @@ export async function openLevelUpWindow(pc, services) {
 	services.repaint?.();
 }
 
-/** ReactivateBaseClass (LevelUp.py:515–601) restores the former class after Done. */
-function reactivateBaseClass(pc, { name, level }, svc) {
-	const { gameData } = svc;
-	const tables = getCommonTables();
-	const classId = pc.getStat(IE.IE_CLASS);
-	pc.setBaseNoPCF(IE.IE_CLASS, 0);
-	pc.setBase(IE.IE_CLASS, classId); // :524–527 refreshes the action bar.
-
-	const bg2 = isBG2OrEE(svc);
-	const profs = gameData.loadTable("weapprof", true);
-	if (!profs) Log(LogLevel.WARNING, "LevelUp", "ReactivateBaseClass: weapprof table missing");
-	for (let row = bg2 ? 8 : 0; row < (profs?.getRowCount() ?? 0); row++) {
-		const stat = profs.queryFieldSigned(row, 0) + (isBG1(svc) ? IE.IE_PROFICIENCYBASTARDSWORD : 0);
-		const value = pc.getStat(stat);
-		const former = (value & 0x38) >> 3;
-		if (former <= (value & 7)) continue;
-		const restored = (former << 3) | former;
-		if (!bg2) {
-			pc.setBase(stat, restored);
-			continue;
-		}
-		applyNamedEffect(pc, "Proficiency", restored, stat);
-	}
-
-	const classRow = tables?.ClassText?.queryFieldSigned(name, "CLASSID") ?? 0;
-	const thac0 = gameData.loadTable("thac0", true);
-	if (thac0 && classRow) {
-		const oldThac0 = thac0.queryFieldSigned(classRow - 1, level - 1);
-		if (oldThac0 < pc.getBase(IE.IE_TOHIT)) pc.ToHit.SetBase(oldThac0); // GUIScript.cpp:229–231
-	}
-	const saveRef = tables?.Classes?.queryField(name, "SAVE") ?? "*";
-	const saves = saveRef !== "*" ? gameData.loadTable(saveRef, true) : null;
-	for (let row = 0; saves && row < 5; row++) {
-		const stat = IE.IE_SAVEVSDEATH + row;
-		const value = saves.queryFieldSigned(row, level - 1);
-		if (value < pc.getBase(stat)) pc.setBase(stat, value);
-	}
-
-	const classSkills = tables?.ClassSkills;
-	const mage = classSkills?.queryField(name, "MAGESPELL") ?? "*";
-	const cleric = classSkills?.queryField(name, "CLERICSPELL") ?? "*";
-	const druid = classSkills?.queryField(name, "DRUIDSPELL") ?? "*";
-	if (mage === "*" && cleric === "*" && druid === "*") return;
-	const divine = cleric !== "*" ? cleric : druid;
-	const ref = mage !== "*" ? mage : getPriestSpellTable(divine, svc);
-	const slots = gameData.loadTable(ref, true);
-	if (!slots) {
-		Log(LogLevel.WARNING, "LevelUp", "ReactivateBaseClass: spell table {} missing", ref);
-		return;
-	}
-	const book = pc.spellbook;
-	const wizard = mage !== "*";
-	const type = wizard ? IE_SPELL_TYPE_WIZARD : IE_SPELL_TYPE_PRIEST;
-	for (let i = 0; i < (wizard ? 9 : 7); i++) {
-		const count = wizard
-			? slots.queryFieldSigned(level - 1, i)
-			: slots.queryFieldSigned(String(level), String(i + 1));
-		if (count <= 0) continue;
-		if (count > book.getMemorizableSpellsCount(type, i, true)) {
-			book.setMemorizableSpellsCount(count, type, i);
-		}
-		if (!wizard) learnPriestSpells(pc, i + 1, getClassFlag(divine), svc);
-	}
+/** ReactivateBaseClass (LevelUp.py:515–601) restores the former class after Done.
+ * The law lives in the engine core (`core/LevelUp.js reactivateBaseClass`, r1689
+ * W10-ITEM-8); this wrapper supplies the GUIScripts-only seams it needs. */
+function reactivateBaseClass(pc, reactivated, svc) {
+	return reactivateBaseClassCore(pc, svc.gameData, getCommonTables(), reactivated, {
+		isBG2OrEE: isBG2OrEE(svc),
+		isBG1: isBG1(svc),
+		applyNamedEffect,
+		getPriestSpellTable: (table) => getPriestSpellTable(table, svc),
+		getClassFlag,
+		learnPriestSpells: (actor, level, mask) => learnPriestSpells(actor, level, mask, svc),
+	});
 }
 
 /** GetNewSpells (LevelUp.py:603–665): per-class slot counts at the new level vs the

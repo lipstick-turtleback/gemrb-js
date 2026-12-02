@@ -64,26 +64,94 @@ export const DEFAULT_TERRAIN_FLAGS = Object.freeze([
 	1, // 15 PASSABLE
 ]);
 
+/** TileProps channel defaults (TileProps.h:36–39) — the out-of-bounds fill AREImporter
+ * uses when the shipped bitmaps are a few pixels smaller than the tile extent. */
+export const DEFAULT_ELEVATION = 128; // TileProps::defaultElevation
+export const DEFAULT_LIGHTING = 0; // TileProps::defaultLighting
+
 /**
- * Decode a `<wedref>SR` searchmap BMP into a cell grid.
+ * Copy one decoded bitmap's palette indices into a grid cell block with upstream's
+ * iterator law (AREImporter.cpp:222–268): the source advances only when the cell is
+ * inside the image, so a cropped bitmap leaves the remaining cells at their defaults
+ * instead of shearing the rows.
+ * @param {{ width: number, height: number, indices: Uint8Array }} bmp
+ * @param {Uint8Array} dst row-major grid of `width` × `height` cells
+ * @returns {Uint8Array} 1 per cell the image covered, 0 for the defaulted rest
+ */
+function copyClipped(bmp, dst, width, height) {
+	let si = 0;
+	const max = bmp.indices.length;
+	const covered = new Uint8Array(width * height);
+	for (let y = 0; y < height; y++) {
+		for (let x = 0; x < width; x++) {
+			if (x < bmp.width && y < bmp.height && si < max) {
+				dst[y * width + x] = bmp.indices[si++];
+				covered[y * width + x] = 1;
+			}
+		}
+	}
+	return covered;
+}
+
+/**
+ * Decode a `<wedref>SR` searchmap BMP into a cell grid (AREImporter.cpp:192–268
+ * MakeTileProps): terrain/PathMapFlags from `SR`, elevation from `HT` (through the
+ * image's palette red channel, `hmpal->GetColorAt(*hmit).r`), lighting index from
+ * `LM`/`LN`. The grid is `size` when the caller knows the WED's tile extent — upstream
+ * sizes it from `tm->GetMapSize()` — otherwise the bitmap's own size.
  *
- * @param {{ name: string, bytes: Uint8Array }} resource
- * @param {{ terrainTable?: number[] }} [opts] terrain.2da override (flags per terrain id)
+ * @param {{ name: string, bytes: Uint8Array }} resource the `<wedref>SR` BMP
+ * @param {{
+ *   terrainTable?: number[],
+ *   size?: { w: number, h: number } | null,
+ *   elevation?: { width: number, height: number, indices: Uint8Array, palette: any } | null,
+ *   lighting?: { width: number, height: number, indices: Uint8Array } | null,
+ * }} [opts] terrain.2da override (flags per terrain id) + the HT/LM channels
  * @returns {{
  *   width: number, height: number,
  *   terrain: Uint8Array, // palette index per cell (row-major, top-left origin)
  *   flags: Uint8Array, // PathMapFlags per cell
+ *   elevation: Uint8Array, // HT palette red per cell (TileProps ELEVATION channel)
+ *   lighting: Uint8Array, // LM index per cell (TileProps LIGHTING channel)
  * }}
  */
-export function parseSearchmap(resource, { terrainTable = DEFAULT_TERRAIN_FLAGS } = {}) {
+export function parseSearchmap(
+	resource,
+	{ terrainTable = DEFAULT_TERRAIN_FLAGS, size = null, elevation = null, lighting = null } = {},
+) {
 	const { name, bytes } = resource;
 	const bmp = decodeBmp({ name, bytes });
 	if (!bmp.indices) {
 		throw new Error(`searchmap ${name} is not a palettized BMP`);
 	}
-	const n = bmp.width * bmp.height;
-	const terrain = bmp.indices; // already top-left (decodeBmp flips bottom-up rows)
+	const width = size?.w ?? bmp.width;
+	const height = size?.h ?? bmp.height;
+	const n = width * height;
+	// decodeBmp flips bottom-up rows, so `indices` is already top-left.
+	const terrain = new Uint8Array(n);
+	const covered = copyClipped(bmp, terrain, width, height);
 	const flags = new Uint8Array(n);
-	for (let i = 0; i < n; i++) flags[i] = terrainTable[terrain[i]] ?? 0;
-	return { width: bmp.width, height: bmp.height, terrain, flags };
+	// Cells the (possibly cropped) SR image does not cover keep
+	// TileProps::defaultSearchMap (IMPASSABLE), exactly as upstream's `r` default —
+	// reading them through terrainTable[0] would re-open the map's off-image void.
+	for (let i = 0; i < n; i++) {
+		flags[i] = covered[i] ? (terrainTable[terrain[i]] ?? 0) : PATH_MAP_FLAGS.IMPASSABLE;
+	}
+	const elev = new Uint8Array(n).fill(DEFAULT_ELEVATION);
+	if (elevation?.indices) {
+		const indices = new Uint8Array(n);
+		const coveredHt = copyClipped(elevation, indices, width, height);
+		const palette = elevation.palette?.getColorAt ? elevation.palette : null;
+		// Cells the (possibly cropped) HT does not cover keep defaultElevation — the
+		// palette's entry 0 is a real colour, not "no data".
+		for (let i = 0; i < n; i++) {
+			if (!coveredHt[i]) continue;
+			// no palette: upstream reads the palette red channel, so the raw index is the
+			// closest honest answer (the caller logs the missing palette).
+			elev[i] = palette ? palette.getColorAt(indices[i]).r : indices[i];
+		}
+	}
+	const light = new Uint8Array(n).fill(DEFAULT_LIGHTING);
+	if (lighting?.indices) copyClipped(lighting, light, width, height);
+	return { width, height, terrain, flags, elevation: elev, lighting: light };
 }

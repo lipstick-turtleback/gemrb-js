@@ -16,17 +16,8 @@ import {
 } from "../src/core/PathFinder.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import { computeActorFootprint, SOLID_ACTOR_TOKEN } from "../src/core/TraversabilityCache.js";
-import {
-	Actor,
-	AreaMap,
-	IE,
-	IE_ANI,
-	Orient,
-	Point,
-	SearchmapPoint,
-	Size,
-	TileProps,
-} from "../src/index.js";
+import { Actor, AreaMap, IE, IE_ANI, Orient, Point, SearchmapPoint, Size } from "../src/index.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 const tile = (x, y) => new SearchmapPoint(x, y);
 const pixel = (x, y) => tile(x, y).toNavmapCenter();
@@ -137,7 +128,7 @@ test("horizontal adjustment scans left to right, top before bottom, and forwards
 		[1, 0],
 	]);
 
-	const sized = new TileProps(grid(5, 5));
+	const sized = makeTileProps(grid(5, 5));
 	sized.paintSearchMap(tile(3, 2), F.SIDEWALL);
 	const sizedGoal = tile(2, 2);
 	assert.equal(adjustPositionX(sized, sizedGoal, new Size(0, 0), 3), false);
@@ -239,7 +230,7 @@ test("bucket queue pops exact costs and dedupes a cell on move (:27–36)", () =
 });
 
 test("open terrain yields one tile-centered leg and same-tile requests yield an empty route", () => {
-	const props = new TileProps(grid(12, 8));
+	const props = makeTileProps(grid(12, 8));
 	const origin = new Point(38, 31);
 	const goal = new Point(162, 30);
 	assert.deepEqual(search(props, origin, goal), [
@@ -250,7 +241,7 @@ test("open terrain yields one tile-centered leg and same-tile requests yield an 
 });
 
 test("Theta* detours around a wall and straightens only walkable pixel legs", () => {
-	const props = new TileProps(grid(14, 11));
+	const props = makeTileProps(grid(14, 11));
 	for (let y = 0; y < 10; y++) props.paintSearchMap(tile(6, y), F.SIDEWALL);
 	const source = new Point(36, 44);
 	const goal = pixel(11, 3);
@@ -267,7 +258,7 @@ test("Theta* detours around a wall and straightens only walkable pixel legs", ()
 });
 
 test("solid traversability actors force a detour and prevent Theta* straightening across them", () => {
-	const props = new TileProps(grid(14, 9));
+	const props = makeTileProps(grid(14, 9));
 	const source = pixel(1, 3);
 	const goal = pixel(12, 3);
 	const tokens = new Uint8Array(props.size.w * props.size.h);
@@ -285,7 +276,7 @@ test("solid traversability actors force a detour and prevent Theta* straightenin
 });
 
 test("approach distance is strict and sight uses the unadjusted destination cell", () => {
-	const props = new TileProps(grid(14, 9));
+	const props = makeTileProps(grid(14, 9));
 	const source = pixel(1, 3);
 	const goal = pixel(11, 3);
 	assert.deepEqual(search(props, source, goal, 32).at(-1).point, pixel(10, 3));
@@ -304,10 +295,10 @@ test("approach distance is strict and sight uses the unadjusted destination cell
 });
 
 test("corner connections and the injected 25-iteration timeout match the route search", () => {
-	const diagonal = new TileProps(grid(3, 3, 0));
+	const diagonal = makeTileProps(grid(3, 3, 0));
 	for (let i = 0; i < 3; i++) diagonal.paintSearchMap(tile(i, i), F.PASSABLE);
 	assert.deepEqual(search(diagonal, pixel(0, 0), pixel(2, 2)).at(-1).point, pixel(2, 2));
-	const props = new TileProps(grid(60, 3));
+	const props = makeTileProps(grid(60, 3));
 	let clockReads = 0;
 	assert.deepEqual(
 		search(props, pixel(0, 1), pixel(59, 1), 0, PF.SIGHT, {
@@ -323,7 +314,7 @@ test("actor footprints include the size-two far edge and subtract only the reque
 	assert.ok(footprint.covers(tile(4, 3)));
 	assert.ok(footprint.covers(tile(3, 4)));
 	assert.equal(footprint.covers(tile(4, 4)), false);
-	const props = new TileProps(grid(8, 1));
+	const props = makeTileProps(grid(8, 1));
 	const tokens = new Uint8Array(8);
 	tokens[1] = 15;
 	const run = () =>
@@ -342,7 +333,10 @@ test("actor footprints include the size-two far edge and subtract only the reque
 });
 
 test("area requests retry through bumpable NPCs, keep moving NPCs solid and restore the mover stamp", () => {
-	const map = new AreaMap("test", null, { searchMap: grid(10, 1), randomFlip: () => true });
+	const map = new AreaMap("test", null, {
+		tileProps: makeTileProps(grid(10, 1)),
+		randomFlip: () => true,
+	});
 	const pc = new Actor({ InParty: 1 });
 	pc.setBase(IE.IE_EA, IE.EA_PC);
 	pc.setPos(pixel(1, 0));
@@ -365,7 +359,7 @@ test("area requests retry through bumpable NPCs, keep moving NPCs solid and rest
 });
 
 test("backaway reverses a nearly straight intermediate leg and keeps the final facing", () => {
-	const props = new TileProps(grid(14, 10));
+	const props = makeTileProps(grid(14, 10));
 	for (let y = 0; y < 9; y++) props.paintSearchMap(tile(5, y), F.SIDEWALL);
 	const source = pixel(2, 5);
 	const goal = pixel(6, 1);
@@ -409,7 +403,7 @@ test("routes from the original AR0601 entrance to its authored travel region", {
 	);
 	const { x, y } = infoPoints.find((info) => info.type === 2).bbox;
 	const map = new AreaMap("AR0601", null, {
-		searchMap: parseSearchmap({ name: "AR0601SR.bmp", bytes: sr }),
+		tileProps: makeTileProps(parseSearchmap({ name: "AR0601SR.bmp", bytes: sr })),
 		randomFlip: () => true,
 	});
 	const actor = new Actor({ InParty: 1 });

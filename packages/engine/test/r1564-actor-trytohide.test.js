@@ -57,7 +57,7 @@ function mkHider({
 		a.lastRollArgs = [dice, size, add];
 		return roll;
 	};
-	a.getArmorSkillPenalty = () => ({ total: 0 });
+	a.getArmorSkillPenalty = () => 0; // the 1-arg form is the summed penalty (r1641)
 	a.seeAnyOne = () => seen;
 	a.getThiefLevel = () => thiefLevel;
 	a.getRaceName = () => "HUMAN";

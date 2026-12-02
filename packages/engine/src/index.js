@@ -60,8 +60,6 @@ export {
 	avatarTablesFromUnhardcoded,
 	findAvatarRow,
 	parseAvatarTables,
-	SIXTEEN_TO_NINE,
-	stanceAnimRef,
 } from "./core/Avatars.js";
 export { Bitmap } from "./core/Bitmap.js";
 export { RCCache } from "./core/Cache.js";
@@ -344,6 +342,7 @@ export {
 	applySpellPoint,
 	applyTooltipDelay,
 	askAndExit,
+	attachGameControl,
 	autopause,
 	ControlStatus,
 	canUseItemType,
@@ -552,6 +551,7 @@ export {
 } from "./core/Logging/Loggers/Stdio.js";
 export {
 	addLogWriter,
+	defaultRuntimeLog,
 	error,
 	flushLogs,
 	getMainLogLevel,
@@ -641,6 +641,7 @@ export {
 	SP_TYPE,
 	SPARK_COLOR,
 } from "./core/Particles.js";
+export { getSearchState } from "./core/PathFinder.js";
 export { FindPathRequestPriority, FindPathRequestType } from "./core/PathFinderRequest.js";
 export { PathFinderScheduler } from "./core/PathFinderScheduler.js";
 export { Plugin } from "./core/Plugin.js";
@@ -674,13 +675,10 @@ export {
 export { Resource } from "./core/Resource.js";
 export { ResourceDesc } from "./core/ResourceDesc.js";
 export {
-	parseWfx,
 	ResourceManager,
 	RM_REPLACE_SAME_SOURCE,
 	RM_SILENT,
 	RM_USE_EMPTY_SOURCE,
-	WFX_FLAGS,
-	WFX_SIZE,
 } from "./core/ResourceManager.js";
 export {
 	ActorMgr,
@@ -703,6 +701,7 @@ export {
 	extToType,
 	TYPE_BY_EXT,
 } from "./core/Resources/resource-types.js";
+export { createTilesetLoader } from "./core/Resources/tilesets.js";
 export {
 	Color,
 	ColorBlack,
@@ -980,14 +979,12 @@ export { TileOverlay } from "./core/TileOverlay.js";
 export { TileProperty, TileProps } from "./core/TileProps.js";
 export { Timer } from "./core/Timer.js";
 export {
-	buildTraversabilitySnapshot,
 	computeActorFootprint,
 	TraversabilityCache,
 } from "./core/TraversabilityCache.js";
 export { TypeID } from "./core/TypeID.js";
 export { parseVar, VAR_RECORD_SIZE } from "./core/VarFile.js";
 export { VEFObject, VEFTypes } from "./core/VEFObject.js";
-export { keyAreaNames, loadableAreas } from "./core/Video/AreaCensus.js";
 export { composeAreaView } from "./core/Video/AreaView.js";
 export {
 	oneMinusSrcA,
@@ -1024,6 +1021,7 @@ export {
 	WorldMap,
 	WorldMapArray,
 } from "./core/WorldMap.js";
+export { OVERRIDE_BG2, OVERRIDE_BG2EE, OVERRIDE_SHARED } from "./data/override/index.js";
 export {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
@@ -1133,6 +1131,7 @@ export {
 	getRaceRowName,
 	getWindowPack,
 	setCurrentDateTokens,
+	setGamedaysAndHourToken,
 } from "./GUIScripts/GUICommon.js";
 export {
 	buttonDragDestHandler,
@@ -1216,10 +1215,12 @@ export {
 export {
 	bindOptionsWindow,
 	gameplayOptionDefaults,
+	openAutopauseOptions,
 	openCharacterSoundsWindow,
 	openFeedbackOptions,
 	openGameplayOptions,
 	openOptionsWindow,
+	openQuitMsgWindow,
 	toggleOptionsWindow,
 } from "./GUIScripts/GUIOPT.js";
 export {
@@ -1245,7 +1246,13 @@ export {
 	updateActorDescription,
 	updateRecordsWindow,
 } from "./GUIScripts/GUIREC.js";
-export { bindSaveWindow, openSaveWindow, quickSavePressed } from "./GUIScripts/GUISAVE.js";
+export {
+	bindSaveWindow,
+	openSaveWindow,
+	quickSavePressed,
+	saveLayout,
+	saveTime,
+} from "./GUIScripts/GUISAVE.js";
 export {
 	creditsPress as songsCreditsPress,
 	donePress as songsDonePress,
@@ -1314,7 +1321,13 @@ export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";
 export { HCStrings } from "./includes/strrefs.js";
 export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";
 export { parse2da, queryRow, Table2da } from "./plugins/2DAImporter/2DAImporter.js";
-export { decodeAcm } from "./plugins/ACMReader/ACMReader.js";
+export {
+	ACM_WHOLE_DECODE_SAMPLES,
+	AcmReader,
+	CHANNEL_SPLIT_SAMPLE_SIZE,
+	decodeAcm,
+	isAcmSound,
+} from "./plugins/ACMReader/ACMReader.js";
 export {
 	AF_CRE_NOT_LOADED,
 	ARE_VARIABLE_SIZE,
@@ -1390,8 +1403,22 @@ export {
 } from "./plugins/KEYImporter/KEYImporter.js";
 export { Mos, parseMos } from "./plugins/MOSImporter/MOSImporter.js";
 export { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
+export {
+	CHANNEL_SPLIT_BUFFER_SIZE as OGG_CHANNEL_SPLIT_BUFFER_SIZE,
+	isOggSound,
+	OggReader,
+	oggSoundInfo,
+} from "./plugins/OGGReader/OGGReader.js";
 export { GamePalette, parsePal } from "./plugins/PLTImporter/PLTImporter.js";
-export { encodePng } from "./plugins/PNGImporter/PNGImporter.js";
+export {
+	decodePng,
+	encodePng,
+	PNG_SIGNATURE,
+	PngColorType,
+	PngImporter,
+	pngGetPalette,
+	registerPngPlugin,
+} from "./plugins/PNGImporter/PNGImporter.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
 export {
 	decodePvrz,
@@ -1401,6 +1428,15 @@ export {
 	setPvrzPageSource,
 } from "./plugins/PVRZImporter/PVRZImporter.js";
 export { parseSav, serializeSav } from "./plugins/SAVImporter/SAVImporter.js";
+export { ChannelManager } from "./plugins/SDLAudio/ChannelManager.js";
+export { RingBuffer } from "./plugins/SDLAudio/RingBuffer.js";
+export {
+	MixCallbackState,
+	SDLAudioBackend,
+	SDLSoundBufferHandle,
+	SDLSoundSourceHandle,
+	SDLSoundStreamSourceHandle,
+} from "./plugins/SDLAudio/SDLAudio.js";
 export {
 	SDL20VideoDriver,
 	SDLPixelFormatFromBufferFormat,
@@ -1421,6 +1457,7 @@ export { FNT_HEADER_SIZE, parseFnt } from "./plugins/TTFImporter/FNT.js";
 export { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
 export {
 	buildWallPolygons,
+	getTileMap,
 	parseWed,
 	readDoor,
 	readPolygon,

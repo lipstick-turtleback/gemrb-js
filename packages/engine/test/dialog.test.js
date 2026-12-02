@@ -180,7 +180,12 @@ test("imports BG2 demo AJANTI transitions and executes a compiled dialogue actio
 	assert.ok(stateIndex >= 0);
 	const transition =
 		dialog.getState(stateIndex).transitions[index - raw.states[stateIndex].firstTransition];
-	assert.equal(transition.actions[0]?.actionID, ids.action.valueOf("SetGlobal"));
+	// IDSImporter::GetValue is an exact scan over the verbatim stored symbol
+	// (IDSImporter.cpp:36–43); the demo stores "SetGlobal(S:Name*,S:Area*,I:Value*)".
+	assert.equal(
+		transition.actions[0]?.actionID,
+		ids.action.valueOf("SetGlobal(S:Name*,S:Area*,I:Value*)"),
+	);
 	const target = new Scriptable(ScriptableType.ST_AREA, { scriptRuntime: runtime });
 	target.setMap(loadedArea);
 	for (const action of transition.actions) target.addAction(action);

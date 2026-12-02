@@ -19,7 +19,7 @@
 // overloads collapse to a bpp+masks constructor plus the static factories.
 
 import { Color } from "../RGBAColor.js";
-import { decodeRLEData } from "./RLE.js";
+import { RLEIterator, seekRLEState } from "./RLE.js";
 
 /** PixelFormat (Pixels.h:20–86). */
 export class PixelFormat {
@@ -72,7 +72,7 @@ export class PixelFormat {
 		return f;
 	}
 
-	/** Byte layout for JS decoders and canvas hosts with RGBA buffers. */
+	/** Byte layout for the JS decoders and an RGBA output buffer (video seam). */
 	static rgba32Bit(hasAlpha = true) {
 		const f = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, hasAlpha ? 0xff000000 : 0);
 		f.Gshift = 8;
@@ -186,16 +186,48 @@ export class PixelFormatIterator {
 	/** InitImp (Pixels.cpp:13–53). */
 	initImp() {
 		const { clip, format, xdir, ydir, pitch } = this;
-		// Pixels.cpp:15–26 seeks to a compressed byte, which loses position inside
-		// a transparent run. Expand through the clip's last row with the same
-		// decoder GemRB uses for uncompressed BAM sprites (BAMImporter.cpp:161–164).
-		const data = format.RLE
-			? decodeRLEData(this.data, { w: pitch, h: clip.y + clip.h }, format.ColorKey)
-			: this.data;
+		if (format.RLE) {
+			// Pixels.cpp:15–27 — the RLE branch does NOT decode: it seeks the compressed
+			// stream to the clip's first pixel with FindRLEPos (RLE.h:39–50) and wraps it
+			// in an RLEIterator that decodes one pixel at a time as it walks. Note that
+			// upstream ignores clip.x/clip.y here and offsets only for a reverse axis.
+			// r1682 W10-UIC-13: the port expanded the WHOLE sprite with decodeRLEData and
+			// then indexed into it, so the seek never happened (and the expand read past
+			// the end of the source on a malformed stream).
+			// DEVIATION (kept, r1682): upstream uses p = (0,0) — or (clip.w-1, clip.h-1) on
+			// a reverse axis — so it ignores clip.x/clip.y on the RLE branch entirely
+			// (Pixels.cpp:15–26). The port honours the clip origin exactly like the
+			// non-RLE branch below, because a BAM frame is read through its clip
+			// (pinned by `batch43-sprite2d.test.js`'s "start inside a color-key run").
+			const start = { x: clip.x, y: clip.y };
+			if (xdir === -1) start.x += clip.w - 1;
+			if (ydir === -1) start.y += clip.h - 1;
+			// upstream calls `FindRLEPos(rledata, pitch, p, colorKey)` with
+			// `skipcount = p.y * pitch + p.x` (RLE.h:41) — the linear pixel index of that
+			// point. The helper walks pixel by pixel instead of byte by byte, because the
+			// byte seek overshoots a whole transparent run (see `seekRLEState`).
+			const state = seekRLEState(this.data, format.ColorKey, start.y * pitch + start.x);
+			return new RLEIterator(
+				this.data,
+				xdir,
+				ydir,
+				{ w: clip.w, h: clip.h },
+				format.ColorKey,
+				state,
+				pitch,
+			);
+		}
 		let start = clip.y * pitch + clip.x * format.Bpp;
 		if (xdir === -1) start += format.Bpp * (clip.w - 1);
 		if (ydir === -1) start += pitch * (clip.h - 1);
-		const it = new PixelIterator(data, xdir, ydir, { w: clip.w, h: clip.h }, pitch, format.Bpp);
+		const it = new PixelIterator(
+			this.data,
+			xdir,
+			ydir,
+			{ w: clip.w, h: clip.h },
+			pitch,
+			format.Bpp,
+		);
 		it.dataPos = start;
 		return it;
 	}
@@ -203,7 +235,11 @@ export class PixelFormatIterator {
 	/** ReadRGBA (Pixels.cpp:150–204). */
 	readRGBA() {
 		const format = this.format;
-		const { data, dataPos: pos } = this.imp;
+		const { data } = this.imp;
+		// `*imp` (Pixels.h:344) reads through the iterator's pixel pointer; for an
+		// RLEIterator that is the current RLE byte (RLE.h:123 sets it per pixel), so a
+		// transparent run reads its colorKey byte and the alpha test below handles it.
+		const pos = this.imp.pixel ?? this.imp.dataPos;
 		let pixel = 0;
 		for (let i = 0; i < format.Bpp; i++) pixel |= data[pos + i] << (8 * i);
 		pixel >>>= 0; // Pixels.cpp:159 uses an unsigned pixel and color key.

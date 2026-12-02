@@ -77,7 +77,9 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 		gameType: eng.gameType,
 		combatDetails: (p, hand) => eng.combatDetails(p, hand),
 		getSpell: (ref) => eng.gameData.getSpell(ref, true),
-		dualClass: (p, className) => eng.dualClass(p, className),
+		// r1689 W10-ITEM-7: the seam carries the NewMageSpells pick, which the core
+		// dualClass needs to know whether to keep the wizard slots.
+		dualClass: (p, className, opts) => eng.dualClass(p, className, opts),
 		gs: { getGame: () => eng.game },
 	};
 	const key = (win, keycode) => {

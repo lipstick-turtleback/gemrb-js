@@ -89,6 +89,25 @@ function compileStatements(text, compile, kind, log) {
 }
 
 /**
+ * GetCondition (DLGImporter.cpp:131–145) — `DialogMgr::GetCondition` for a raw trigger
+ * string: split it into trigger statements, compile each one, warn about the ones that
+ * do not compile, and return the Condition the script runtime can evaluate
+ * (`GameScript::Condition::Evaluate`). Used by STOImporter for PST conditional stock
+ * (`InfiniteSupply > 0` is a strref holding trigger text, STOImporter.cpp:125–134). The
+ * port had no implementation of this method at all (w10 GS-9).
+ */
+export function getCondition(text, runtime) {
+	return {
+		triggers: compileStatements(
+			String(text ?? ""),
+			runtime.generateTrigger,
+			"trigger",
+			runtime.log,
+		),
+	};
+}
+
+/**
  * GetDialog (DLGImporter.cpp:51–219). Compile each state's own transition
  * records, including when multiple states point at the same disk index.
  */
@@ -97,9 +116,7 @@ export function importDialog(resource, runtime) {
 	const dialogFlags =
 		version === 104 ? flags : Number(!runtime.hasFeature(GFFlags.FORCE_DIALOGPAUSE));
 
-	const condition = (text) => ({
-		triggers: compileStatements(text, runtime.generateTrigger, "trigger", runtime.log),
-	});
+	const condition = (text) => getCondition(text, runtime);
 	const initialStates = states.map((state) => ({
 		StrRef: state.strRef,
 		condition: state.triggerText === null ? null : condition(state.triggerText),
@@ -389,7 +406,10 @@ function readResRef(bytes, offset) {
 	if (nul !== -1 && nul < end) end = nul;
 	let out = "";
 	for (let i = offset; i < end; i++) out += String.fromCharCode(bytes[i]);
-	while (out.length > 0 && (out.endsWith(" ") || out.endsWith("\t") || out.endsWith("\n") || out.endsWith("\r"))) {
+	while (
+		out.length > 0 &&
+		(out.endsWith(" ") || out.endsWith("\t") || out.endsWith("\n") || out.endsWith("\r"))
+	) {
 		out = out.slice(0, -1);
 	}
 	return out;

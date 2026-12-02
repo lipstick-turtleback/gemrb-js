@@ -8,9 +8,36 @@ import { ResourceBytes } from "../../src/core/Resources/game-sources.js";
 import { setPlatformFilesystem } from "../../src/core/System/VFS.js";
 import { CachedDirectoryImporter } from "../../src/plugins/DirectoryImporter/DirectoryImporter.js";
 
+/**
+ * @param {import("../../src/core/System/VFS.js").Filesystem} fs the MemoryFilesystem under test
+ * @param {string[]} [dirs] source directories, highest priority first
+ * @param {{debug?: Function, warning?: Function, message?: Function, error?: Function}} [logger]
+ *   optional log sink. r1693 (W10-SVC-20): the helper used to drop its own `logger` argument on
+ *   the floor and build a hook-less ResourceManager, so the rule-12 refusals under test
+ *   ("Invalid path given", "Empty directory given") and the facade's read misses could not be
+ *   exercised. Both now receive the sink — the ResourceManager in GemRB's `(LEVEL, owner, msg)`
+ *   shape, the facade in its own logger shape.
+ * @returns {ResourceBytes}
+ */
 export function directoryBytes(fs, dirs = ["override"], logger = undefined) {
 	setPlatformFilesystem(fs);
-	const rm = new ResourceManager();
+	const log = logger
+		? (level, owner, msg) => {
+				const levelName = String(level ?? "WARNING").toUpperCase();
+				const sink =
+					levelName === "ERROR" || levelName === "FATAL"
+						? (logger.error ?? logger.warning ?? logger.debug)
+						: levelName === "WARNING"
+							? (logger.warning ?? logger.debug)
+							: levelName === "MESSAGE"
+								? (logger.message ?? logger.debug)
+								: logger.debug;
+				sink?.call(logger, `${owner}: ${msg}`);
+			}
+		: null;
+	const rm = new ResourceManager({ log });
 	for (const dir of dirs) rm.addSource(dir, dir, () => new CachedDirectoryImporter());
-	return new ResourceBytes(rm, logger);
+	// ResourceBytes logs misses through `.debug`; a partial sink would throw on the first miss.
+	const facadeLogger = typeof logger?.debug === "function" ? logger : undefined;
+	return new ResourceBytes(rm, facadeLogger);
 }

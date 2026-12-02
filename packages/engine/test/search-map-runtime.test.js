@@ -26,8 +26,8 @@ import {
 	SearchmapPoint,
 	Size,
 	TileMap,
-	TileProps,
 } from "../src/index.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 const cell = (x, y) => new SearchmapPoint(x, y);
 const terrain = (width, height, fill = F.PASSABLE) => ({
@@ -37,7 +37,7 @@ const terrain = (width, height, fill = F.PASSABLE) => ({
 });
 
 test("terrain queries apply travel, door and actor fixups while retaining raw flags", () => {
-	const props = new TileProps({
+	const props = makeTileProps({
 		width: 6,
 		height: 1,
 		flags: [
@@ -67,7 +67,7 @@ test("terrain queries apply travel, door and actor fixups while retaining raw fl
 
 test("footprints paint walkable spans only, and clearing restores an overlapping actor", () => {
 	const decoded = terrain(9, 9);
-	const map = new AreaMap("area", new TileMap(), { searchMap: decoded });
+	const map = new AreaMap("area", new TileMap(), { tileProps: makeTileProps(decoded) });
 	map.tileProps.paintSearchMap(cell(3, 3), F.SIDEWALL);
 	map.tileProps.paintSearchMap(cell(3, 4), F.TRAVEL);
 	const pc = new Actor({ InParty: 1 });
@@ -89,7 +89,7 @@ test("footprints paint walkable spans only, and clearing restores an overlapping
 });
 
 test("live search-map restore filters nearby valid blockers and preserves area order", () => {
-	const props = new TileProps(terrain(60, 3));
+	const props = makeTileProps(terrain(60, 3));
 	const pos = (x, y = 1) => cell(x, y).toNavmapCenter();
 	const game = {};
 	const validations = [];
@@ -131,7 +131,7 @@ test("live search-map restore filters nearby valid blockers and preserves area o
 });
 
 test("snapshot search-map restore honors blocking state, identity and the pixel radius", () => {
-	const props = new TileProps(terrain(60, 3));
+	const props = makeTileProps(terrain(60, 3));
 	const pos = (x, y = 1) => new Point(x * 16 + 8, y * 12 + 6);
 	const data = (identity, x, { pc = false, blocks = true, size = 2, y = 1 } = {}) => ({
 		identity,
@@ -180,7 +180,7 @@ test("ActorSearchMapData keeps the upstream worker-snapshot defaults", () => {
 });
 
 test("radius queries sample the smaller collision circle and can accumulate through impassable cells", () => {
-	const props = new TileProps(terrain(9, 9));
+	const props = makeTileProps(terrain(9, 9));
 	props.paintSearchMap(cell(3, 3), F.IMPASSABLE);
 	const center = cell(4, 4);
 	assert.equal(getBlockedInRadiusTile(props, center, 2), F.PASSABLE);
@@ -194,7 +194,7 @@ test("grid rays skip the source, step diagonally at exact corners, and preserve 
 	assert.deepEqual([...gridRayCast(cell(0, 0), cell(2, 2))], [cell(1, 1), cell(2, 2)]);
 	assert.deepEqual([...gridRayCast(new Point(15, 0), new Point(17, 23))], [cell(1, 0), cell(1, 1)]);
 	assert.deepEqual([...gridRayCast(cell(1, 1), cell(1, 1))], []);
-	const props = new TileProps(terrain(4, 4));
+	const props = makeTileProps(terrain(4, 4));
 	props.paintSearchMap(cell(0, 0), F.SIDEWALL);
 	props.paintSearchMap(cell(1, 0), F.NO_SEE);
 	props.paintSearchMap(cell(2, 0), F.PASSABLE | F.NPC);
@@ -209,7 +209,7 @@ test("grid rays skip the source, step diagonally at exact corners, and preserve 
 });
 
 test("adjustment alternates edge scan precedence and preserves an exhausted goal's upper clamp", () => {
-	const props = new TileProps(terrain(7, 7, 0));
+	const props = makeTileProps(terrain(7, 7, 0));
 	props.paintSearchMap(cell(2, 4), F.PASSABLE);
 	props.paintSearchMap(cell(4, 2), F.TRAVEL);
 	const horizontal = cell(3, 3);
@@ -226,7 +226,7 @@ test("adjustment alternates edge scan precedence and preserves an exhausted goal
 });
 
 test("directed adjustment picks the farthest candidate within range, then the nearest outside it", () => {
-	const props = new TileProps(terrain(20, 20));
+	const props = makeTileProps(terrain(20, 20));
 	const center = cell(9, 9).toNavmapCenter();
 	const within = new Point(center.x, center.y);
 	adjustPositionDirected(props, within, Orient.N, 2, 21);
@@ -238,9 +238,11 @@ test("directed adjustment picks the farthest candidate within range, then the ne
 
 test("cross-area arrivals use the direct search map and keep exact pixels when the tile is unchanged", () => {
 	const game = new Game();
-	const source = new AreaMap("ar1000", new TileMap(), { searchMap: terrain(10, 10) });
+	const source = new AreaMap("ar1000", new TileMap(), {
+		tileProps: makeTileProps(terrain(10, 10)),
+	});
 	const dest = new AreaMap("ar2000", new TileMap(), {
-		searchMap: terrain(10, 10),
+		tileProps: makeTileProps(terrain(10, 10)),
 		randomFlip: () => true,
 	});
 	game.addMap(source);
@@ -279,7 +281,7 @@ test("the direct map adjusts a blocked arrival on the original AR0601 search map
 	);
 	const bytes = await scheduler.getBytes("AR0601SR", TYPE_BY_EXT.bmp);
 	const map = new AreaMap("AR0601", new TileMap(), {
-		searchMap: parseSearchmap({ name: "AR0601SR.bmp", bytes }),
+		tileProps: makeTileProps(parseSearchmap({ name: "AR0601SR.bmp", bytes })),
 		randomFlip: () => true,
 	});
 	const start = cell(80, 80);

@@ -9,13 +9,13 @@
 
 import { DS } from "../../includes/defsounds.js";
 import { SFXChannel } from "../Audio/AudioSettings.js";
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { EventFlags, getAudioPlayback, getDictionary } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
 import { Color, ColorBlack, ColorGray, ColorRed, ColorWhite } from "../RGBAColor.js";
-import { DebugMode, inDebugMode } from "../Debug.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import {
@@ -147,7 +147,8 @@ export class WindowManager {
 			Log(LogLevel.ERROR, "GUI", "LoadWindow {}: window pack {} is unavailable", windowId, ref);
 			return null;
 		}
-		let win = getWindow(windowId, ref);
+		let win = getWindow(windowId, ref, this);
+		if (win && !this.isOpenWindow(win)) win = null;
 		if (!win) win = this.guifact?.getWindow?.(windowId) ?? null;
 		if (!win) {
 			// GUIScript.cpp:528 ABORT_IF_NULL — the script aborts on a missing window;
@@ -315,6 +316,11 @@ export class WindowManager {
 	 * DrawWindowFrame (the STON* ornate border sprites, :708–710, 588–618), which lands
 	 * on the HUD buffer above every window. */
 	drawWindows(video) {
+		if (this.hudVideo !== video) {
+			if (this.hudBuf) this.hudVideo?.destroyBuffer?.(this.hudBuf);
+			this.hudBuf = null;
+			this.hudVideo = video;
+		}
 		// Keep the ScreenSize() seam aligned with the actual video device
 		// (upstream screen is the video's size; our hosts resize freely).
 		this.screen = new Region(0, 0, video.screenSize?.w ?? 0, video.screenSize?.h ?? 0);
@@ -329,7 +335,10 @@ export class WindowManager {
 			if (this.hudBuf) video.destroyBuffer?.(this.hudBuf);
 			// WindowManager.cpp:61 — DISPLAY_ALPHA forces an alpha channel so the modal
 			// HALFTRANS shadow, tooltip and cursor composite translucently (Video.h:63).
-			this.hudBuf = video.createBuffer(new Region(0, 0, screen.w, screen.h), BufferFormat.DISPLAY_ALPHA);
+			this.hudBuf = video.createBuffer(
+				new Region(0, 0, screen.w, screen.h),
+				BufferFormat.DISPLAY_ALPHA,
+			);
 		}
 		if (!this.hudBuf) {
 			Log(LogLevel.ERROR, "GUI", "HUD buffer allocation failed ({}x{})", screen.w, screen.h);
@@ -419,15 +428,19 @@ export class WindowManager {
 		}
 
 		// WindowManager.cpp:712–725 — InDebugMode(DebugMode::WINDOWS) draws the
-		// tracking window inset +5 in red and the hover window inset +10 in white.
+		// tracking window outset +5 in red and the hover window outset +10 in white
+		// (Region::ExpandAllSides grows the region, so it is drawn *around* the frame).
+		// r1680 W10-UIC-4: the rects were inset by those amounts, i.e. drawn inside.
 		if (inDebugMode(DebugMode.WINDOWS)) {
 			if (this.trackingWin) {
-				const f = this.trackingWin.frame;
-				video.drawRect(new Region(f.x + 5, f.y + 5, f.w - 10, f.h - 10), ColorRed, false);
+				const r = new Region(this.trackingWin.frame);
+				r.expandAllSides(5); // :716
+				video.drawRect(r, ColorRed, false);
 			}
 			if (this.hoverWin) {
-				const f = this.hoverWin.frame;
-				video.drawRect(new Region(f.x + 10, f.y + 10, f.w - 20, f.h - 20), ColorWhite, false);
+				const r = new Region(this.hoverWin.frame);
+				r.expandAllSides(10); // :722
+				video.drawRect(r, ColorWhite, false);
 			}
 		}
 
@@ -668,10 +681,13 @@ export class WindowManager {
 			// clamp pos so that the TT is all visible (TT draws centered at pos)
 			const halfW = Math.trunc(tt.textSize.w / 2) + 16;
 			const halfH = Math.trunc(tt.textSize.h / 2) + 11;
+			// Clamp(n, lo, hi) = max(lo, min(n, hi)) (globals.h:263) — the order matters
+			// when hi < lo (halfW wider than half the screen): upstream yields lo, not hi.
+			// The y lower bound is halfW, not halfH, exactly as WindowManager.cpp:580.
+			// r1680 W10-UIC-11: both were written as min(max(n, lo), hi).
 			const p = new Point(
-				// upstream also clamps y's lower bound to halfW (WindowManager.cpp:580) — kept
-				Math.min(Math.max(pos.x, halfW), this.screen.w - halfW),
-				Math.min(Math.max(pos.y, halfW), this.screen.h - halfH),
+				Math.max(halfW, Math.min(pos.x, this.screen.w - halfW)),
+				Math.max(halfW, Math.min(pos.y, this.screen.h - halfH)),
 			);
 
 			tt.draw(video, p);
@@ -842,13 +858,11 @@ export class WindowManager {
 	orderRelativeTo(win, win2, front) {
 		// WindowManager.cpp:198–200 — win == nullptr || win == win2 → false
 		if (win == null || win === win2) return false;
-		// WindowManager.cpp:204–214 — membership is checked only inside the
+		// WindowManager.cpp:206 — oldFront is captured BEFORE the reorder
+		const oldFront = this.windows[0];
+		// WindowManager.cpp:209–216 — membership is checked only inside the
 		// `size() > 1 && win != win2` branch; a single window (or win === win2)
 		// is an automatic success and falls through to `return true`.
-		const frontWin = this.windows[0];
-		// WindowManager.cpp:219 — the tooltip clock resets on a front change even
-		// for a single window (outside the size()>1 && win != win2 guard).
-		if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
 		if (this.windows.length > 1 && win !== win2) {
 			const idx = this.windows.indexOf(win);
 			if (idx < 0 || !this.isOpenWindow(win2)) {
@@ -862,24 +876,29 @@ export class WindowManager {
 				);
 				return false;
 			}
-			const oldFront = this.windows[0];
 			this.windows.splice(idx, 1);
 			const targetIndex = this.windows.indexOf(win2) + (front ? 0 : 1);
 			this.windows.splice(targetIndex, 0, win);
-			if (oldFront !== frontWin) {
-				if (front) {
-					if (this.trackingWin === win2) this.trackingWin = null;
-				} else if (this.trackingWin === win) {
-					this.trackingWin = null;
-				}
-				const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
-				for (const target of this.nextEventWindows(motion)) {
-					this.hoverWin = target;
-					break;
-				}
-				oldFront?.focusLost();
-				frontWin?.focusGained();
+		}
+		// WindowManager.cpp:218–219 — frontWin is taken AFTER the reorder; the
+		// tooltip clock resets on a front change even for a single window.
+		const frontWin = this.windows[0];
+		if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
+		// WindowManager.cpp:222–240 — only reachable when the reorder actually
+		// changed the front window (w7 V2: frontWin must be read after the splice).
+		if (oldFront !== frontWin) {
+			if (front) {
+				if (this.trackingWin === win2) this.trackingWin = null;
+			} else if (this.trackingWin === win) {
+				this.trackingWin = null;
 			}
+			const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
+			for (const target of this.nextEventWindows(motion)) {
+				this.hoverWin = target;
+				break;
+			}
+			oldFront?.focusLost();
+			frontWin?.focusGained();
 		}
 		return true;
 	}
@@ -977,6 +996,32 @@ export class WindowManager {
 				`CloseAllWindows: ${this.windows.length} window(s) survived (:309)`,
 			);
 		}
+	}
+
+	/** ~WindowManager (WindowManager.cpp:78–86) — teardown: CloseAllWindows, then
+	 * DestroyClosedWindows so queued closed windows release their video buffers
+	 * (rule 21: a re-boot path must not leak them — w8 V7; previously
+	 * destroyClosedWindows was reachable only from makeWindow). The upstream
+	 * assert(closedWindows.empty()) becomes a logged refusal (rule 12). */
+	dispose() {
+		this.closeAllWindows();
+		this.destroyClosedWindows();
+		if (this.closedWindows.length) {
+			Log(
+				LogLevel.ERROR,
+				"WindowManager",
+				`~WindowManager: ${this.closedWindows.length} closed window(s) still in a callback (:82)`,
+			);
+		}
+		if (this.gameWin) {
+			destroyViewTree(this.gameWin);
+			this.gameWin.dispose();
+			this.gameWin.manager = null;
+			this.gameWin = null; // delete gameWin (:84)
+		}
+		if (this.hudBuf) this.hudVideo?.destroyBuffer?.(this.hudBuf);
+		this.hudBuf = null;
+		this.hudVideo = null;
 	}
 
 	/** HotKey (WindowManager.cpp:313–329): Ctrl-F toggles fullscreen (the

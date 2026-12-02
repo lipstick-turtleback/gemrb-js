@@ -94,19 +94,32 @@ export class Journal {
 		return true;
 	}
 
-	/** Feedback branch of AddJournalEntry (Game.cpp:1068–1095). */
+	/** Feedback branch of AddJournalEntry (Game.cpp:1068–1098) — upstream builds the
+	 * message-window markup first ("\n[color=bcefbc]" + JournalChange + " - [/color]
+	 * [p][color=ffd4a9]" + first line + "[/color][/p]"), routes it through
+	 * displaymsg->DisplayMarkupString (or GameControl::SetDisplayText under
+	 * ONSCREEN_TEXT), then plays the base string's own sound (pst/bg2). */
 	#notify(ref, feedback) {
 		const change = this.getConstantStrRef(HCStrings.JournalChange);
-		const header = this.getString(change);
-		const detail = this.getString(feedback === ieStrRef.INVALID ? ref : feedback).split("\n", 1)[0];
+		let message = `\n[color=bcefbc]${this.getString(change)}`;
+		const detailRef = feedback === ieStrRef.INVALID ? ref : feedback;
+		const detail = this.getString(detailRef);
+		if (detail) {
+			// cutting off the strings at the first crlf
+			const newlinePos = detail.indexOf("\n");
+			const line = newlinePos === -1 ? detail : detail.slice(0, newlinePos);
+			message += ` - [/color][p][color=ffd4a9]${line}[/color][/p]`;
+		} else {
+			message += "[/color]\n";
+		}
 		if (this.hasMiscFeedback()) {
 			if (this.hasFeature(GFFlags.ONSCREEN_TEXT)) {
 				this.emit({ type: "onscreen", constant: HCStrings.JournalChange, duration: 120 });
 			} else {
-				// Presentation projects these strings without GemRB's GUI markup.
-				this.emit({ type: "message", header, detail });
+				this.emit({ type: "markup", text: message });
 			}
 		}
+		// pst/bg2 also has a sound attached to the base string, so play it manually
 		const sound = this.getStringSound(change);
 		if (sound) this.emit({ type: "sound", sound });
 	}

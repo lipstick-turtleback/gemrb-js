@@ -151,10 +151,16 @@ test("fx_set_status set/cure, permanent vs timed (PSTOpcodes.cpp:119–137)", ()
 test("fx_move_view / fx_stop_all_action inject game services (PSTOpcodes.cpp:1142–1151)", () => {
 	let moved = null;
 	let stopped = null;
+	// r1648 W10-OPC-12: upstream reaches both laws through core->GetGame()
+	// (:1111 GetCurrentArea, :1146–1150 TimeStop), so the game carries them — the old
+	// `getCurrentArea`/`timeStop` seams were supplied by nothing.
 	const descs = buildPstOpcodes({
-		getCurrentArea: () => ({}),
+		getGame: () => ({
+			gameTime: 0,
+			getCurrentArea: () => ({}),
+			timeStop: (_who, dur) => (stopped = dur),
+		}),
 		setMoveViewPort: (pos, speed) => (moved = [pos, speed]),
-		timeStop: (_who, dur) => (stopped = dur),
 	});
 	const mv = descs.find((d) => d.name === "MoveView");
 	mv.fn(null, null, { Pos: { x: 1, y: 2 }, Parameter1: 5 });
@@ -323,23 +329,46 @@ test("fx_speak_with_dead countdown + variable (PSTOpcodes.cpp:688–700)", () =>
 });
 
 test("fx_detect_evil duration fix + periodic pulse (PSTOpcodes.cpp:702–727)", () => {
-	let timing = null;
+	// r1648 W10-OPC-12: the duration rewrite is the file-local ConvertTiming (:735–743),
+	// and the pulse fans out through a throwaway EffectQueue (:1195–1201) — the old pins
+	// stubbed two seams that no build ever supplied, so neither law was actually run.
 	const pulses = [];
+	const queued = [];
 	const t = mkTarget();
 	t.getCurrentArea = () => ({});
 	t.Pos = { x: 0, y: 0 };
 	const descs = buildPstOpcodes({
 		getGame: () => ({ gameTime: 30 }),
-		convertTiming: (_fx, d) => (timing = d),
+		defaultTicksPerSec: () => 15,
 		createEffect: (name, color) => ({ name, color }),
-		affectAllInRange: (...args) => pulses.push(args),
+		makeQueue: () => ({
+			setOwner: (owner) => queued.push(["owner", owner]),
+			addEffect: (effect) => queued.push(["effect", effect]),
+			affectAllInRange: (...args) => pulses.push(args),
+		}),
 	});
 	const de = descs.find((d) => d.name === "DetectEvil");
-	const fx = { FirstApply: true, CasterLevel: 4, Parameter2: 0, Parameter1: 0 };
+	const fx = {
+		FirstApply: true,
+		CasterLevel: 4,
+		Parameter2: 0,
+		Parameter1: 0,
+		TimingMode: FX_DURATION.INSTANT_LIMITED,
+		Duration: 0,
+	};
 	assert.equal(de.fn(null, t, fx), FX_RESULT.APPLIED);
-	assert.equal(timing, 150, "50 + 25*4");
+	// ConvertTiming: (50 + 25*4) seconds → ticks; INSTANT_LIMITED, GameTime added later
+	assert.equal(fx.Duration, 150 * 15, "50 + 25*4 seconds in ticks");
+	assert.equal(fx.TimingMode, FX_DURATION.INSTANT_LIMITED);
 	assert.equal(pulses.length, 1, "GameTime 30 % speed 30 == 0");
-	assert.equal(pulses[0][6].name, "Color:BriefRGB");
+	assert.deepEqual(queued[0], ["owner", null], "the queue belongs to the caster");
+	assert.equal(queued[1][1].name, "Color:BriefRGB", "the pulse rides the queue (:1197)");
+	assert.deepEqual(pulses[0].slice(2), [
+		8, // alignment
+		3, // evil
+		100, // range * 10
+		t, // every target but the caster
+	]);
 });
 
 // ── stage 8: play_bam_blended ───────────────────────────────────────────────

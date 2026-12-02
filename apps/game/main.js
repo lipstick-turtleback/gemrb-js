@@ -13,6 +13,7 @@ import {
 	BufferFormat,
 	bootEngine,
 	Color,
+	CoreSettings,
 	composeAreaView,
 	EventType,
 	FogMapData,
@@ -22,6 +23,7 @@ import {
 	GEM_OK,
 	GS,
 	gameplayOptionDefaults,
+	getMusicLoop,
 	getWindowManager,
 	getWindowPack,
 	getWorldMapNames,
@@ -30,9 +32,9 @@ import {
 	IE,
 	isBG2OrEE,
 	LOG_LEVEL,
+	logTo,
 	MAX_ORIENT,
 	MapDebugFlags,
-	logTo,
 	mainLogger,
 	markupToPlainText,
 	Point,
@@ -42,7 +44,6 @@ import {
 	SLOT_ONLYINVENTORY,
 	setFogRenderer,
 	setVideoDriver,
-	stanceAnimRef,
 	TargetMode,
 	TYPE_BY_EXT,
 } from "@grb/engine";
@@ -56,7 +57,14 @@ const logControl = createLogControl(mainLogger, {
 	storage: (() => {
 		try {
 			return window.localStorage;
-		} catch {
+		} catch (err) {
+			// rule 12: no storage means the log filter cannot persist — say so once.
+			mainLogger.event(
+				LOG_LEVEL.DEBUG,
+				"Host",
+				{ error: String(err?.message ?? err) },
+				"localStorage unavailable; log filter will not persist",
+			);
 			return null;
 		}
 	})(),
@@ -68,6 +76,49 @@ window.__grbLog = logControl;
 mountLogPanel(document.getElementById("log-filter-rows"), logControl, mainLogger);
 mountDebugGeometry(document.getElementById("debug-geometry"), logControl);
 mountDebugDrawer();
+mountSettingsMenu();
+mountRangeReadouts();
+
+/** Top-bar "View" popover (index.html #settings-menu): zoom, shader, volume. Host chrome
+ * only — each control keeps its own id binding. Closes on Escape, outside click, or the
+ * toggle; game hotkeys never fire while a control inside has focus. */
+function mountSettingsMenu() {
+	const menu = document.getElementById("settings-menu");
+	const toggle = document.getElementById("settings-toggle");
+	if (!menu || !toggle) {
+		mainLogger.warning("Host", "settings menu markup missing (#settings-menu / #settings-toggle)");
+		return;
+	}
+	const setOpen = (open) => {
+		menu.hidden = !open;
+		toggle.setAttribute("aria-expanded", String(open));
+		toggle.classList.toggle("on", open);
+	};
+	toggle.addEventListener("click", () => setOpen(menu.hidden));
+	document.addEventListener("pointerdown", (e) => {
+		if (!menu.hidden && !menu.contains(e.target) && !toggle.contains(e.target)) setOpen(false);
+	});
+	menu.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") {
+			setOpen(false);
+			toggle.focus();
+		}
+		e.stopPropagation(); // keep game hotkeys out of the popover's controls
+	});
+}
+
+/** Live "%" readouts next to range inputs (`<output for=…>`). */
+function mountRangeReadouts() {
+	for (const out of document.querySelectorAll("output[for]")) {
+		const input = document.getElementById(out.htmlFor.value);
+		if (!input) continue;
+		const sync = () => {
+			out.textContent = `${input.value}%`;
+		};
+		input.addEventListener("input", sync);
+		sync();
+	}
+}
 
 /** Debug drawer (index.html #debug-drawer): toggle button + ` key, tabs; open state and tab
  * persisted per browser. Host chrome only — every control inside keeps its own id binding. */
@@ -79,8 +130,14 @@ function mountDebugDrawer() {
 	let st = { open: false, tab: "world" };
 	try {
 		st = { ...st, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
-	} catch {
-		/* storage unavailable */
+	} catch (err) {
+		// rule 12: a corrupt/unavailable drawer state resets to the defaults.
+		mainLogger.event(
+			LOG_LEVEL.DEBUG,
+			"Host",
+			{ error: String(err?.message ?? err) },
+			"debug drawer state unreadable; using defaults",
+		);
 	}
 	const apply = () => {
 		drawer.hidden = !st.open;
@@ -94,8 +151,14 @@ function mountDebugDrawer() {
 		for (const p of drawer.querySelectorAll("[data-dpane]")) p.hidden = p.dataset.dpane !== st.tab;
 		try {
 			localStorage.setItem(KEY, JSON.stringify(st));
-		} catch {
-			/* storage unavailable */
+		} catch (err) {
+			// rule 12: the drawer still works, the preference just does not survive a reload.
+			mainLogger.event(
+				LOG_LEVEL.DEBUG,
+				"Host",
+				{ error: String(err?.message ?? err) },
+				"debug drawer state not persisted",
+			);
 		}
 	};
 	const set = (patch) => {
@@ -103,6 +166,9 @@ function mountDebugDrawer() {
 		apply();
 	};
 	toggle.addEventListener("click", () => set({ open: !st.open }));
+	// The HUD's log button (grb-toggle-log) opens the Log tab — through the same state,
+	// so the choice persists like a manual one.
+	window.addEventListener("grb-toggle-log", () => set({ open: true, tab: "log" }));
 	document.getElementById("debug-close")?.addEventListener("click", () => set({ open: false }));
 	for (const b of drawer.querySelectorAll("[data-dtab]"))
 		b.addEventListener("click", () => set({ tab: b.dataset.dtab }));
@@ -119,9 +185,9 @@ function mountDebugDrawer() {
 	apply();
 }
 
-import { createAudioService } from "@grb/platform-web/audio";
 import { blockCache } from "@grb/platform-web/block-cache";
 import { CachedFilesystem, ImportedFilesystem } from "@grb/platform-web/cache-filesystem";
+import { createSDLAudio } from "@grb/platform-web/sdl-audio";
 import { createSDLInput } from "@grb/platform-web/sdl-input";
 
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
@@ -131,13 +197,10 @@ import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
-import {
-	createInputService,
-	keyEventFromDom,
-	modifiersFromDom as modOf,
-} from "@grb/platform-web/input";
+import { keyEventFromDom, modifiersFromDom as modOf } from "@grb/platform-web/input";
 import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
+import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
 import { runCharGenScreen } from "./chargen-screen.js";
 import {
@@ -157,12 +220,13 @@ import { createRandomHero } from "./random-hero.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
-import { createGameLog } from "./ui/gamelog.js";
-import { mountGameUI } from "./ui/gameui.jsx";
 
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
 const emptyEl = document.getElementById("empty");
+/** Gold the `?debug=1` preview party starts with (host harness convenience, owner
+ * request — shops/identify/temples need money; never applied to a real campaign). */
+const DEBUG_PARTY_GOLD = 9000;
 // The engine Video over this canvas. The default is the engine's own port of GemRB's
 // SDL 2 driver (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer
 // (`&sdl=pixi`: PixiJS renderer under the same SDL API). `?video=canvas` selects the
@@ -196,7 +260,14 @@ function persistShaderChoice(value) {
 function persistedShaderChoice() {
 	try {
 		return localStorage.getItem(SHADER_STORAGE_KEY) ?? "";
-	} catch {
+	} catch (err) {
+		// rule 12: the shader choice silently falls back to the registry default.
+		mainLogger.event(
+			LOG_LEVEL.DEBUG,
+			"Host",
+			{ error: String(err?.message ?? err) },
+			"shader choice unreadable; using the default",
+		);
 		return "";
 	}
 }
@@ -270,11 +341,17 @@ if (shaderEl) {
 }
 /** Opaque black for the replace-fill bases (host paint constants). */
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
-const input = createInputService(canvas);
 const time = createTimeService();
 
 const setStatus = (msg) => {
 	statusEl.textContent = msg;
+	statusEl.title = msg; // full text when the bar truncates it
+	// Tone for the status pill only (host chrome); the message itself is unchanged.
+	statusEl.dataset.tone = /\b(fail|failed|error|unavailable|could not|cannot)\b/i.test(msg)
+		? "error"
+		: /…$/.test(msg)
+			? "busy"
+			: "info";
 };
 
 function reportBootFailure(error) {
@@ -283,16 +360,22 @@ function reportBootFailure(error) {
 	mainLogger.event(LOG_LEVEL.ERROR, "Boot", { stack: error?.stack }, "boot failed: {}", message);
 }
 
-/** Real Web Audio playback (ACM/WAV) through the platform AudioService seam. The
- * AudioContext may start suspended until a user gesture; resume it on first input. */
-const audio = createAudioService();
-window.addEventListener(
-	"pointerdown",
-	() => {
-		audio.resume?.();
-	},
-	{ once: true },
-);
+/** Audio output: SDL2 + SDL_mixer (@grb/sdl) on Web Audio, so GemRB's plugins/SDLAudio is the
+ * driver (rule 23). The AudioContext may start suspended until a user gesture; resume it on
+ * the first pointer or key input. */
+const sdlAudio = createSDLAudio({
+	log: (level, msg) =>
+		mainLogger.event(
+			level === "error" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING,
+			"Audio",
+			{},
+			"{}",
+			msg,
+		),
+});
+for (const type of ["pointerdown", "keydown"]) {
+	window.addEventListener(type, () => sdlAudio.resume(), { once: true });
+}
 
 /** Drop all sprite data from the previous area/frame batch before loading a new one. */
 function cleanupSprites() {
@@ -369,7 +452,14 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (videoBackend === "sdl") {
 				const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
 				// the default is @grb/sdl's own WebGL2 renderer; ?sdl=pixi opts into PixiJS
-				video = await createSDLVideo(canvas, { backend: params.get("sdl") ?? "webgl" });
+				// the GUIW10 frame below is the video mode; CoreSettings defaults stand in for
+				// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
+				video = await createSDLVideo(canvas, {
+					backend: params.get("sdl") ?? "webgl",
+					width: 1024,
+					height: 768,
+					config: new CoreSettings(),
+				});
 			} else {
 				const { createPixiVideo } = await import("@grb/platform-web/pixi-video");
 				video = await createPixiVideo(canvas);
@@ -387,6 +477,30 @@ async function boot(gameFilesystem, label, source = {}) {
 			video = createCanvasVideo(canvas);
 		}
 	}
+	// Video.cpp:54–69 uses one video mode for the world and CHU placements.
+	// Keep GUIW10's authored frame. Viewport changes only affect the host letterbox.
+	const stage = document.getElementById("stage");
+	const frameWidth = 1024;
+	const frameHeight = 768;
+	if (video.screenSize.w !== frameWidth || video.screenSize.h !== frameHeight) {
+		if (video.resize) video.resize(frameWidth, frameHeight);
+		else
+			mainLogger.error(
+				"Boot",
+				"{} video mode {}x{} differs from the {}x{} frame and the driver cannot resize",
+				video.backend,
+				video.screenSize.w,
+				video.screenSize.h,
+				frameWidth,
+				frameHeight,
+			);
+	}
+	canvas.style.imageRendering = "pixelated";
+	const fitCanvas = () => fitCanvasToStage(canvas, stage);
+	fitCanvas();
+	const viewportObserver = new ResizeObserver(fitCanvas);
+	viewportObserver.observe(stage);
+	keyboard.signal.addEventListener("abort", () => viewportObserver.disconnect(), { once: true });
 	const worldMap = saveSlot && params.get("saveWorldMap") === "WORLDM25" ? "WORLDM25" : "WORLDMAP";
 	const loadButton = document.getElementById("load-game");
 	const saveButton = document.getElementById("save-game");
@@ -439,8 +553,13 @@ async function boot(gameFilesystem, label, source = {}) {
 			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
 		},
 		video,
-		audio,
-		input,
+		makeMoviePlayer: createWebMovieFactory(
+			canvas,
+			gameFilesystem.inner ?? gameFilesystem, // Stream original media past the byte cache.
+			keyboard.signal,
+			() => eng.dictionary.get("Volume Movie") ?? 100,
+		),
+		audio: sdlAudio.SDL, // the SDL library the SDLAudio plugin links (boot.js InitAudio)
 		time,
 		getMilliseconds: gameClock,
 		...createCharacterExportServices(saves),
@@ -448,12 +567,23 @@ async function boot(gameFilesystem, label, source = {}) {
 	// Dev mode: the area switcher is usable from boot on — even on the campaign
 	// menu and during character creation (it reloads into a debug party there).
 	const areasEl = document.getElementById("areas");
+	const areaRefs = listAreaRefs(eng.key.resources.values(), TYPE_BY_EXT.are);
+	// rule 12: an empty picker is a failure (it once went empty silently when the KEY
+	// index key format changed), so it names itself in the dev console.
+	if (!areaRefs.length)
+		mainLogger.warning(
+			"Host",
+			"Area picker: no ARE resources in the KEY index ({} entries)",
+			eng.key.resources.size,
+		);
 	areasEl.replaceChildren(
-		...listAreaRefs(eng.key.resources.keys(), TYPE_BY_EXT.are).map((ref) =>
+		...areaRefs.map((ref) =>
 			Object.assign(document.createElement("option"), { value: ref, textContent: ref }),
 		),
 	);
-	areasEl.disabled = false;
+	const requestedArea = params.get("area")?.toUpperCase();
+	if (requestedArea && areaRefs.includes(requestedArea)) areasEl.value = requestedArea;
+	areasEl.disabled = areaRefs.length === 0;
 	areasEl.onchange = () => {
 		const url = new URL(location.href);
 		url.searchParams.delete("save");
@@ -492,8 +622,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		);
 		try {
 			localStorage.setItem(gameplayConfigKey, JSON.stringify(options));
+			return true;
 		} catch (error) {
 			mainLogger.warning("Config", "Could not save gameplay options: {}", error.message);
+			return false;
 		}
 	};
 	// Volume dropdowns — GUIOPT "Volume Music" / "Volume SFX" dictionary entries
@@ -507,9 +639,13 @@ async function boot(gameFilesystem, label, source = {}) {
 	]) {
 		const el = document.getElementById(elId);
 		el.value = String(getGameplayOption(optionName));
+		el.dispatchEvent(new Event("input")); // refresh the slider's % readout (host chrome)
 		el.onchange = () => {
 			const value = Number(el.value);
-			if (!Number.isSafeInteger(value)) return;
+			if (!Number.isSafeInteger(value)) {
+				mainLogger.warning("Host", "{}: ignoring non-integer volume {}", optionName, el.value);
+				return;
+			}
 			eng.setGameplayOption(optionName, value);
 			saveGameplayConfig();
 		};
@@ -530,8 +666,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			HCStrings.ActionAttack,
 		].map((s) => eng.prefetchString(s).catch(() => "")),
 	);
-	const gameLog = createGameLog(document.getElementById("combatlog"));
-	window.addEventListener("grb-toggle-log", () => gameLog.toggle(), { signal: keyboard.signal });
+	// No DOM in the game view (owner directive): game log lines go to the dev-console
+	// logger, shown in the debug drawer's Log tab; mountDebugDrawer owns the
+	// grb-toggle-log listener (once per page, through its persisted state).
 	// Area travel (GemRB GameControl::ChangeMap + Map::MoveToNewArea). The engine
 	// enters areas synchronously from the cache; the host prefetches a destination
 	// (floor + searchmap + ARE) on the travel-unavailable seam, then the engine's
@@ -605,7 +742,14 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	const logLine = (text, actor = null, kind = "game") => {
 		const name = actor?.getName?.() || actor?.creResRef || actor?.getScriptName?.() || null;
-		gameLog.add({ text, name, color: speakerColor(actor), kind });
+		const color = speakerColor(actor);
+		mainLogger.event(
+			LOG_LEVEL.MESSAGE,
+			"GameLog",
+			{ name, color, kind },
+			"{}",
+			name ? `${name}: ${text}` : text,
+		);
 	};
 	// JSON-friendly actor reference for log payloads.
 	const debugActor = (actor) =>
@@ -636,16 +780,8 @@ async function boot(gameFilesystem, label, source = {}) {
 			requestDestination?.(event.area);
 		}
 	};
-	const worldInfoEl = document.getElementById("worldinfo");
-	let worldInfoTimer = 0;
-	const showWorldInfo = (text) => {
-		worldInfoEl.textContent = text;
-		worldInfoEl.style.display = "block";
-		clearTimeout(worldInfoTimer);
-		worldInfoTimer = setTimeout(() => {
-			worldInfoEl.style.display = "none";
-		}, 12000);
-	};
+	// World-travel info goes to the dev-console log (no DOM overlay in the game view).
+	const showWorldInfo = (text) => mainLogger.message("WorldMap", "{}", text);
 
 	let bottomPane = null; // the engine-drawn GUIW message pane + action bar (MessageWindow.py)
 	let hudCanvas = null;
@@ -751,17 +887,15 @@ async function boot(gameFilesystem, label, source = {}) {
 		hero = result.pc;
 	} else if (useCharGen) {
 		setStatus("campaign menu…");
-		// The same fixed video frame and letterbox the game uses below (r1102).
-		const cgStage = document.getElementById("stage");
-		canvas.width = 1024;
-		canvas.height = 768;
-		canvas.style.imageRendering = "pixelated";
-		const cgScale = Math.min(cgStage.clientWidth / 1024, cgStage.clientHeight / 768);
-		canvas.style.width = `${Math.max(1, Math.floor(1024 * cgScale))}px`;
-		canvas.style.height = `${Math.max(1, Math.floor(768 * cgScale))}px`;
-		video.resize(canvas.width, canvas.height);
 		emptyEl.style.display = "none";
-		const entry = await runCharGenScreen(eng, canvas, video);
+		const entry = await runCharGenScreen(eng, canvas, video, {
+			saveConfig: saveGameplayConfig,
+			signal: keyboard.signal,
+		});
+		if (keyboard.signal.aborted) {
+			eng.cache.dispose();
+			return;
+		}
 		if (!entry) {
 			emptyEl.style.display = "";
 			setStatus("Campaign closed");
@@ -823,6 +957,23 @@ async function boot(gameFilesystem, label, source = {}) {
 			else pc.AreaName = ""; // preview placement happens once the chosen area is loaded
 		}
 		eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
+		// Debug harness only (owner request): the preview party starts with money so
+		// shops, identify, temples and donations are testable without loot grinding.
+		// Game::PartyGold is plain state (GAMImporter sets it from the saved GAM,
+		// GAMImporter.js:137) — this is the same field, not a new mechanism.
+		if (debugMode) {
+			// A debug area jump skips the campaign start script. Match the journal's
+			// chapter-zero display for the uninitialized chapter (GUIJRNL.py:80–82).
+			if (eng.guiScript.getGameVar("chapter") === 0xffffffff) eng.game.locals.set("CHAPTER", 0);
+			eng.game.partyGold = DEBUG_PARTY_GOLD;
+			mainLogger.event(
+				LOG_LEVEL.MESSAGE,
+				"Host",
+				{ gold: eng.game.partyGold },
+				"debug party starts with {} gold",
+				eng.game.partyGold,
+			);
+		}
 		if (!debugMode && !useCharGen) areaName = startingParty[0].AreaName.toUpperCase();
 	}
 	const campaignLabel = loadedCampaign
@@ -837,30 +988,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
 
-	const stage = document.getElementById("stage");
-	// Fixed video mode — GemRB runs the whole engine (world + CHU GUI) at ONE
-	// screen size (Video::screenSize, Video.cpp:54–69; every CHU pack is authored
-	// for it, CHUImporter reads window regions verbatim). 1024×768 is the pack
-	// GUIW10 was authored for, so every window lands at its authored region.
-	// The platform seam scales this buffer to whatever the host viewport is
-	// (letterbox); the engine never learns the browser size. Deviation noted in
-	// decisions.md r1102; a resizable window mode returns later.
-	const FRAME_W = 1024;
-	const FRAME_H = 768;
-	const sizeCanvas = () => {
-		canvas.width = FRAME_W;
-		canvas.height = FRAME_H;
-		// Letterbox the fixed frame into the viewport. GemRB blits its buffers
-		// pixel-for-pixel (SDL20Video.cpp SwapBuffersImp — "the GUI is never
-		// scaled"); the browser's CSS upscale is the platform boundary, so it
-		// must stay nearest (pixelated) instead of the default bilinear, which
-		// blurs BAM fonts and overhead text (decisions.md r1204).
-		canvas.style.imageRendering = "pixelated";
-		const scale = Math.min(stage.clientWidth / FRAME_W, stage.clientHeight / FRAME_H);
-		canvas.style.width = `${Math.max(1, Math.floor(FRAME_W * scale))}px`;
-		canvas.style.height = `${Math.max(1, Math.floor(FRAME_H * scale))}px`;
-	};
-	sizeCanvas();
 	const gc = eng.control;
 	const vp = gc.viewport;
 	gc.setFrameSize(canvas.width, canvas.height);
@@ -978,7 +1105,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		syncZoom();
 		canvas.focus();
 	};
-	canvas.addEventListener("wheel", () => queueMicrotask(syncZoom), { passive: true });
+	canvas.addEventListener("wheel", () => queueMicrotask(syncZoom), {
+		passive: true,
+		signal: keyboard.signal,
+	});
 	syncZoom();
 	const debugButton = document.getElementById("debug-party");
 	debugButton.disabled = false;
@@ -1087,8 +1217,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			getMoviePlayer: () => null, // movies are skipped (boot-plan)
 			askAndExit: () => eng.askAndExit(),
 			setPause: (on) => eng.setPause(on),
-			pauseMusic: () => {}, // music loop: skipped audio seam (boot-plan)
-			resumeMusic: () => {},
+			// SDL20Video.cpp:973–978 core->GetMusicLoop().Pause()/Resume()
+			pauseMusic: () => getMusicLoop()?.pause(),
+			resumeMusic: () => getMusicLoop()?.resume(),
 		};
 	}
 	window.__grbVideo = gameVideo; // debug handle
@@ -1158,36 +1289,27 @@ async function boot(gameFilesystem, label, source = {}) {
 		return { poly: o.e.polygon, bbox: o.e.bbox };
 	};
 	const highlightEl = document.getElementById("highlight");
+	// The toolbar switch is the same engine toggle the authored HUD's magnifier
+	// button flips (GameControl.toggleRevealDetails); the checkbox follows it back.
+	highlightEl?.addEventListener(
+		"change",
+		() => {
+			if (highlightEl.checked !== gc.revealDetails) gc.toggleRevealDetails();
+		},
+		{ signal: keyboard.signal },
+	);
 
-	// Container loot window (ui/gameui.jsx LootWin): click a container to view/take items.
-	// The host owns the take logic; the Preact window only projects `lootOpen`.
+	// Container loot is shown by the engine-drawn container window (Container.py's
+	// OpenContainerWindow on the canvas window stack); the host only tracks lootOpen
+	// for take-item legality. No DOM overlay in the game view (owner directive).
 	let lootOpen = null;
-	const renderLoot = (o) => {
-		gameUI.showLoot({
-			title: o.name,
-			actor: lootOpen?.actor?.getName?.(-1) || lootOpen?.actor?.getScriptName?.() || "party",
-			items: o.items,
-			canTake: () => Boolean(lootOpen && eng.canAccessContainer(lootOpen.actor, o.container)),
-			onTake: (idx) => takeItem(o, idx),
-			onTakeAll: () => {
-				while (lootOpen?.obj.items.length && takeItem(lootOpen.obj, 0)) {}
-			},
-			onClose: closeLoot,
-		});
-	};
 	const closeLoot = () => {
 		if (!lootOpen) return;
 		lootOpen = null;
-		gameUI.hideLoot();
 		eng.closeContainer();
 	};
-	// GameControl::OnMouseUp closes the open container (Interface::CloseCurrentContainer).
-	// Only the DOM LootWin needs this host bookkeeping; the authored window is
-	// closed by Container.py's CloseContainerWindow from the GUI-behaviour loop.
 	eng.onContainerClose = () => {
-		if (!lootOpen) return;
 		lootOpen = null;
-		gameUI.hideLoot();
 	};
 	eng.onContainerOpen = (actor, container) => {
 		registerPiles(); // Quick Loot can create the destination heap during this tick.
@@ -1212,10 +1334,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 			return;
 		}
-		mainLogger.debug("GUI", "loot: DOM LootWin fallback for {}", obj.name);
-		obj.items = pileItems(container);
+		// No DOM loot overlay (owner directive): the authored container window did not
+		// open, so just track the open container for take legality and log it (rule 12).
+		mainLogger.debug("GUI", "loot: no container window for {}; tracking only", obj.name);
 		lootOpen = { obj, actor };
-		renderLoot(obj);
 	};
 
 	// Ground piles (Map.GetPile): dying creatures drop loot into heap containers
@@ -1254,7 +1376,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		const result = item && target?.inventory?.addSlotItem(item, SLOT_ONLYINVENTORY);
 		if (item && result !== ASI.SUCCESS) o.container.addItem(item);
 		o.items = pileItems(o.container);
-		if (lootOpen?.obj === o) renderLoot(o);
 		setStatus(
 			result === ASI.SUCCESS
 				? `${target?.scriptName ?? "party"} took ${entry.resref}`
@@ -1265,28 +1386,6 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	const sprites = map.actors.length; // engine CharAnimations load on first draw
 
-	// Game UI (Preact, ui/gameui.jsx): left menu, party roster, inventory / character /
-	// spells / barter windows over the canvas. Pure projection of engine state.
-	const gameUI = mountGameUI(document.getElementById("gameui"), {
-		eng,
-		compression: webCompression,
-	});
-	// The Preact action bar plays the GUIScripts' part (ActionsWindow.py): a spell button
-	// calls GemRB.SpellCast with the spellbook type and its spell info index, an item
-	// button GemRB.UseItem with its slot and first ability. Self/no-target uses happen at
-	// once; the rest arm GameControl's cast target mode, and the next map click casts.
-	// The armed spell or item is GameControl's cast target mode (SetupCasting/SetupItemUse).
-	gameUI.getArmed = () => {
-		if (gc.getTargetMode() !== TargetMode.Cast) return null;
-		if (gc.spellOrItem >= 0) return gc.spellName || null;
-		const caster = gc.getMainSelectedActor();
-		return caster?.inventory.getSlotItem(gc.spellSlot)?.ItemResRef?.toUpperCase() ?? null;
-	};
-	gameUI.onCancel = () => gc.resetTargetMode();
-
-	// Party control (demo until a real GAM/char-gen party loads): click a creature to select
-	// it, shift-click to add, left-drag to box-select; selected creatures become controllable
-	// Game.cpp:575–640 owns selection; InParty is the stable one-based party slot.
 	const selected = eng.game.selected;
 	const setSelection = (actors) => {
 		eng.game.selectActor(null, false);
@@ -1335,21 +1434,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		// Engine-side CloseStoreWindow: the HUD top window owns the panes.
 		hudCanvas?.closeTop();
 	};
-	gameUI.onRequestStore = (ref) => openEngineStore(ref);
-	gameUI.getWindowPC = () =>
-		(hudTopPage() === "inventory" || hudTopPage() === "records") && eng.game.getSelectedPCSingle();
-	gameUI.onPickPC = (actor) => {
-		if (hudModal()) return true;
-		const page = hudTopPage();
-		if (!page) return false;
-		if (page === "inventory" || page === "records") {
-			// InventoryCommon.py:161–171 give-drop first, selection otherwise.
-			if (!hudCanvas?.giveItem?.(actor)) hudCanvas?.selectPC?.(actor);
-			syncGameWindowInput();
-			return true;
-		}
-		return true;
-	};
 	const isWorldInputBlocked = () => hudTopOpen() || hudModal();
 
 	// r1019: OptionsWin + PortraitWin are engine-drawn on the game canvas
@@ -1358,7 +1442,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	const menuActions = {
 		game() {
 			hudCanvas?.closeTop();
-			gameUI.close?.("spells");
 			canvas.focus({ preventScroll: true });
 		},
 		inventory: () => hudCanvas?.toggleInventory() ?? warnNoHud("InventoryWindow"),
@@ -1403,7 +1486,16 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 			return;
 		}
-		if (gameUI.onPickPC(pc)) return;
+		if (hudModal()) return;
+		{
+			const page = hudTopPage();
+			if (page === "inventory" || page === "records") {
+				// InventoryCommon.py:161–171 give-drop first, selection otherwise.
+				if (!hudCanvas?.giveItem?.(pc)) hudCanvas?.selectPC?.(pc);
+				syncGameWindowInput?.();
+				return;
+			}
+		}
 		if (hudCanvas?.hasTopWindow()) {
 			eng.game.selectPCSingle(pc.InParty);
 			return;
@@ -1416,8 +1508,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		actions: new Set(Object.keys(menuActions)),
 		invoke: invokeMenuAction,
 		getActive: () => hudTopPage(),
-		getSingleSelection: () =>
-			hudCanvas?.hasTopWindow() ? eng.game.getSelectedPCSingle() : gameUI.getWindowPC(),
+		getSingleSelection: () => eng.game.getSelectedPCSingle(),
 		getTarget: () => gc.overMe,
 		locatePortrait: (actor) => gc.setLastActor(actor),
 		pick: usePortrait,
@@ -1519,14 +1610,11 @@ async function boot(gameFilesystem, label, source = {}) {
 				bottom: {
 					canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
 					onPaneChange: () => hudCanvas?.refresh(),
-					playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
 				},
-				// GUIOPT.py:32–75, 275–284 — the options page's Load/Save/Quit buttons
-				// and the config save on pane close; browser storage/reload boundaries.
-				onLoad: () => hudCanvas?.openLoadWindow() ?? loadButton.onclick?.(),
+				// GUIOPT.py:32–75's Load/Save/Quit buttons are the engine's own now
+				// (r1659 W10-GUISB-4); only the slot-level load and the config save stay
+				// host seams, because they write browser storage.
 				onLoadGame: (slot) => void loadFromSlot(slot),
-				onSave: () => hudCanvas?.openSaveWindow(gameVideo) ?? openSaveScreen(),
-				onQuit: () => window.location.assign(window.location.pathname),
 				saveConfig: saveGameplayConfig,
 				// GUIREC.py:46: the level-up refresh; the .chr export now runs through
 				// Interface::WriteCharacter (boot writeCharacterFile seam).
@@ -1551,7 +1639,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			for (const markup of messageBuffer) hudCanvas.appendMessage(markup);
 			messageBuffer.length = 0;
 			// The authored message pane is the game log now; close the interim drawer.
-			if (gameLog.isOpen()) gameLog.toggle();
 		} else {
 			mainLogger.warning("GUI", `Could not load authored bottom panel from ${pack}`);
 		}
@@ -1671,6 +1758,24 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (worldBuf) gameVideo.destroyBuffer(worldBuf);
 			worldBuf = gameVideo.createBuffer(new Region(0, 0, vw, vh), BufferFormat.DISPLAY);
 		}
+		if (!sceneBuf || sceneBuf.size().w !== canvas.width || sceneBuf.size().h !== canvas.height) {
+			if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
+			sceneBuf = gameVideo.createBuffer(
+				new Region(0, 0, canvas.width, canvas.height),
+				BufferFormat.DISPLAY,
+			);
+		}
+		if (!worldBuf || !sceneBuf) {
+			mainLogger.once(
+				"world-buffers",
+				LOG_LEVEL.ERROR,
+				"Video",
+				"Unable to allocate world or scene buffer",
+			);
+			return;
+		}
+		// Video.cpp:99–114 retains the presentation base when the scratch target is popped.
+		gameVideo.pushDrawingBuffer(sceneBuf);
 		gameVideo.pushDrawingBuffer(worldBuf);
 		// The world raster starts black (SDL_RenderFillRect on the game viewport).
 		gameVideo.drawRect(new Region(0, 0, vw, vh), BLACK, true);
@@ -1698,35 +1803,20 @@ async function boot(gameFilesystem, label, source = {}) {
 		eng.gameControl.outlineInfoPoints();
 		eng.gameControl.outlineDoors();
 		eng.gameControl.outlineContainers();
-		let dflags = highlightEl?.checked
-			? MapDebugFlags.SHOW_CONTAINERS | MapDebugFlags.SHOW_DOORS
-			: 0;
+		// The reveal-details state is the ENGINE's (BG2:EE sidebar magnifier /
+		// Tab / ALT — GameControl.mapDebugFlags()); this checkbox only mirrors it
+		// (rule 13: the host projects, it never owns the law). `gc` is the real
+		// GameControl instance (eng.control); eng.gameControl is the boot facade.
+		let dflags = gc.mapDebugFlags();
+		if (highlightEl) highlightEl.checked = gc.revealDetails;
 		if (params.get("nofog"))
 			dflags |= MapDebugFlags.SHOW_FOG_UNEXPLORED | MapDebugFlags.SHOW_FOG_INVISIBLE;
 		map.services.getDebugFlags = () => dflags;
 		map.drawMap(gc.viewport, fogRenderer, dflags);
 		gameVideo.setScreenClip(null);
-		// worldBuf stays the bottom of the Video buffer stack: SwapBuffers composites
-		// it below the pushed GUI window buffers (Interface.cpp:1061–1066). PopDrawingBuffer
-		// cannot pop the last buffer (Video.cpp:106–114), so the old pop call here was
-		// a no-op that left worldBuf as the drawing target — the scene base below must
-		// therefore push its own buffer first.
+		gameVideo.popDrawingBuffer();
 		const _t1 = performance.now();
-		// The zoomed world raster becomes the bottom of the Video buffer stack.
-		// SwapBuffers then composites it below the pushed GUI window buffers
-		// (Interface.cpp:1061–1066 → WindowManager::DrawWindows + SwapBuffers).
-		if (!sceneBuf || sceneBuf.size().w !== canvas.width || sceneBuf.size().h !== canvas.height) {
-			if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
-			sceneBuf = gameVideo.createBuffer(
-				new Region(0, 0, canvas.width, canvas.height),
-				BufferFormat.DISPLAY,
-			);
-		}
-		// Driver-neutral scene composition (the platform seam, decisions.md r1102):
-		// sceneBuf is the drawing target for the black base and the world raster
-		// scaled by the camera zoom — upstream's SDL_RenderCopy with a dstrect
-		// (SDL20Video.cpp:443–452).
-		gameVideo.pushDrawingBuffer(sceneBuf);
+		// SDL20Video.cpp:443–452 scales the world raster into the presentation target.
 		gameVideo.drawRect(new Region(0, 0, canvas.width, canvas.height), BLACK, true);
 		gameVideo.blitVideoBufferScaled(
 			worldBuf,
@@ -1769,7 +1859,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		// Push the world layer, let the ported WindowManager push every GUI window
 		// (each into its persistent back buffer) plus the HUD buffer, then composite
-		// the whole stack in push order — world, scene, windows, HUD — over a cleared
+		// the whole stack in push order — scene, windows, HUD — over a cleared
 		// screen (SDL20Video.cpp:293–313). The GUI is never scaled: canvas px ==
 		// authored CHU coords (Window::WillDraw sets each buffer's frame origin).
 		if (hudCanvas) {
@@ -1789,6 +1879,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		`${campaignLabel} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
 	);
 	mountLab({
+		signal: keyboard.signal,
 		eng,
 		getActor: () => selected[0] ?? party[0],
 		setStatus,
@@ -1881,83 +1972,95 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		{ signal: keyboard.signal },
 	);
-	canvas.addEventListener("mousedown", (ev) => {
-		if (sdlInput) return; // SDL input owns the canvas (?video=sdl)
-		const me = mouseEvent(ev);
-		// The CHU windows hit first: a consumed press means no world action
-		// (upstream EventMgr law — GameControl only sees unconsumed events).
-		if (dispatchEngine(engineEvent(EventType.MouseDown, me))) {
-			if (ev.button === 1) ev.preventDefault();
-			return;
-		}
-		if (isWorldInputBlocked()) {
-			ev.preventDefault();
-			return;
-		}
-		if (!eng.canIssuePlayerCommand()) return;
-		if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
-		pressed |= BUTTON[ev.button] ?? 0;
-		if (me.button === GEM_MB.MENU || me.button === GEM_MB.MIDDLE) {
-			auxiliaryPress = { down: me, dragging: false };
-		} else {
-			gc.onMouseDown(me, me.mod);
-		}
-	});
-	window.addEventListener("mousemove", (ev) => {
-		if (sdlInput) return;
-		const me = mouseEvent(ev);
-		// The GameControl OnGlobalMouseMove tap (edge scroll) observes every move
-		// inside dispatchEngine; without a HUD the host feeds it directly.
-		const consumed = dispatchEngine(engineEvent(EventType.MouseMove, me));
-		if (!hudCanvas) gc.onGlobalMouseMove(me);
-		if (isWorldInputBlocked()) return;
-		const onCanvas = ev.target === canvas;
-		if (!pressed && !onCanvas) return;
-		if (consumed) return; // a HUD window took the hover/drag motion
-		if (auxiliaryPress) {
-			const { down } = auxiliaryPress;
-			if (!auxiliaryPress.dragging) {
-				const dx = down.x - me.x;
-				const dy = down.y - me.y;
-				if (Math.hypot(dx, dy) <= 4) return;
-				auxiliaryPress.dragging = true;
-				// Start at the press point without the native right-press Talk action.
-				gc.onMouseDown({ ...down, button: GEM_MB.MIDDLE }, down.mod);
-				me.deltaX = dx;
-				me.deltaY = dy;
+	canvas.addEventListener(
+		"mousedown",
+		(ev) => {
+			if (sdlInput) return; // SDL input owns the canvas (?video=sdl)
+			const me = mouseEvent(ev);
+			// The CHU windows hit first: a consumed press means no world action
+			// (upstream EventMgr law — GameControl only sees unconsumed events).
+			if (dispatchEngine(engineEvent(EventType.MouseDown, me))) {
+				if (ev.button === 1) ev.preventDefault();
+				return;
 			}
-			// Host preference swaps only the drag phases of GameControl.cpp:1523–1565.
-			me.buttonStates = down.button === GEM_MB.MENU ? GEM_MB.MIDDLE : GEM_MB.MENU;
-			gc.onMouseDrag(me);
-		} else if (pressed) gc.onMouseDrag(me);
-		else gc.onMouseOver(me);
-	});
-	window.addEventListener("mouseup", (ev) => {
-		if (sdlInput) return;
-		const button = BUTTON[ev.button] ?? 0;
-		const me = mouseEvent(ev);
-		// A press owned by a CHU window releases there; the world clears any own
-		// tracking so a press that started before the window opened cannot stick.
-		if (dispatchEngine(engineEvent(EventType.MouseUp, me))) {
+			if (isWorldInputBlocked()) {
+				ev.preventDefault();
+				return;
+			}
+			if (!eng.canIssuePlayerCommand()) return;
+			if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
+			pressed |= BUTTON[ev.button] ?? 0;
+			if (me.button === GEM_MB.MENU || me.button === GEM_MB.MIDDLE) {
+				auxiliaryPress = { down: me, dragging: false };
+			} else {
+				gc.onMouseDown(me, me.mod);
+			}
+		},
+		{ signal: keyboard.signal },
+	);
+	window.addEventListener(
+		"mousemove",
+		(ev) => {
+			if (sdlInput) return;
+			const me = mouseEvent(ev);
+			// The GameControl OnGlobalMouseMove tap (edge scroll) observes every move
+			// inside dispatchEngine; without a HUD the host feeds it directly.
+			const consumed = dispatchEngine(engineEvent(EventType.MouseMove, me));
+			if (!hudCanvas) gc.onGlobalMouseMove(me);
+			if (isWorldInputBlocked()) return;
+			const onCanvas = ev.target === canvas;
+			if (!pressed && !onCanvas) return;
+			if (consumed) return; // a HUD window took the hover/drag motion
+			if (auxiliaryPress) {
+				const { down } = auxiliaryPress;
+				if (!auxiliaryPress.dragging) {
+					const dx = down.x - me.x;
+					const dy = down.y - me.y;
+					if (Math.hypot(dx, dy) <= 4) return;
+					auxiliaryPress.dragging = true;
+					// Start at the press point without the native right-press Talk action.
+					gc.onMouseDown({ ...down, button: GEM_MB.MIDDLE }, down.mod);
+					me.deltaX = dx;
+					me.deltaY = dy;
+				}
+				// Host preference swaps only the drag phases of GameControl.cpp:1523–1565.
+				me.buttonStates = down.button === GEM_MB.MENU ? GEM_MB.MIDDLE : GEM_MB.MENU;
+				gc.onMouseDrag(me);
+			} else if (pressed) gc.onMouseDrag(me);
+			else gc.onMouseOver(me);
+		},
+		{ signal: keyboard.signal },
+	);
+	window.addEventListener(
+		"mouseup",
+		(ev) => {
+			if (sdlInput) return;
+			const button = BUTTON[ev.button] ?? 0;
+			const me = mouseEvent(ev);
+			// A press owned by a CHU window releases there; the world clears any own
+			// tracking so a press that started before the window opened cannot stick.
+			if (dispatchEngine(engineEvent(EventType.MouseUp, me))) {
+				pressed &= ~button;
+				return;
+			}
+			if (!(pressed & button)) return;
 			pressed &= ~button;
-			return;
-		}
-		if (!(pressed & button)) return;
-		pressed &= ~button;
-		const press = auxiliaryPress?.down.button === button ? auxiliaryPress : null;
-		if (press) auxiliaryPress = null;
-		if (!eng.canIssuePlayerCommand()) {
-			gc.clearMouseState();
-			return;
-		}
-		if (press?.dragging && button === GEM_MB.MENU) {
-			gc.clearMouseState(); // panning has no click-release action
-			return;
-		}
-		if (press?.dragging) me.button = GEM_MB.MENU;
-		else if (press) gc.onMouseDown(press.down, press.down.mod);
-		gc.onMouseUp(me, me.mod);
-	});
+			const press = auxiliaryPress?.down.button === button ? auxiliaryPress : null;
+			if (press) auxiliaryPress = null;
+			if (!eng.canIssuePlayerCommand()) {
+				gc.clearMouseState();
+				return;
+			}
+			if (press?.dragging && button === GEM_MB.MENU) {
+				gc.clearMouseState(); // panning has no click-release action
+				return;
+			}
+			if (press?.dragging) me.button = GEM_MB.MENU;
+			else if (press) gc.onMouseDown(press.down, press.down.mod);
+			gc.onMouseUp(me, me.mod);
+		},
+		{ signal: keyboard.signal },
+	);
 	canvas.addEventListener(
 		"wheel",
 		(ev) => {
@@ -1982,9 +2085,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (isWorldInputBlocked()) return;
 			gc.onMouseWheelScroll(delta);
 		},
-		{ passive: false },
+		{ passive: false, signal: keyboard.signal },
 	);
-	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault(), { signal: keyboard.signal });
 	const onGameKeyDown = (ev) => {
 		if (sdlInput || ev.defaultPrevented) return;
 		if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
@@ -2033,8 +2136,18 @@ async function boot(gameFilesystem, label, source = {}) {
 		// With a HUD, the real gameWin/GameControl chain owns OnKeyPress; only the
 		// no-HUD fallback calls it directly.
 		const consumed = dispatchEngine(key);
+		// SDL20Video.cpp:948–952 supplies text separately from the key event.
+		// The Canvas and Pixi input path needs the same notification for GUI editors.
+		const textConsumed =
+			isWorldInputBlocked() &&
+			key.character &&
+			ev.key.length === 1 &&
+			!ev.ctrlKey &&
+			!ev.metaKey &&
+			!ev.altKey &&
+			dispatchEngine({ type: EventType.TextInput, text: ev.key, isScreen: false });
 		if (!hudCanvas) gc.dispatchEvent(key);
-		if (consumed) {
+		if (consumed || textConsumed) {
 			ev.preventDefault();
 			return;
 		}
@@ -2088,24 +2201,17 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		{ signal: keyboard.signal },
 	);
-	// The toolbar status can wrap without a window resize. Track the actual
-	// viewport so the canvas buffer and click-to-world transform stay aligned.
-	const viewportObserver = new ResizeObserver(() => {
-		sizeCanvas();
-		gameVideo.resize(canvas.width, canvas.height);
-		gc.setFrameSize(canvas.width, canvas.height);
-		// Re-anchor the engine-drawn HUD panes to the new screen size
-		// (upstream effect of a video-mode window reload, WindowManager.cpp:66).
-		hudCanvas?.resize();
-		clampView();
-	});
-	viewportObserver.observe(stage);
 	// Register this boot's teardown once the frame loop is armed below.
 	const teardown = () => {
 		if (loopCtl) loopCtl.stopped = true; // frame() returns without re-arming
-		viewportObserver.disconnect();
-		gameLog.dispose(); // drop the resize listener so re-boots don't accumulate it (H-12)
 		perfEl.remove();
+		// ~WindowManager (WindowManager.cpp:78–86): close all windows and free the
+		// queued closed ones' video buffers, so a re-boot leaks nothing (w8 V7).
+		eng.guiHooks?.windowManager?.dispose?.();
+		if (worldBuf) gameVideo.destroyBuffer(worldBuf);
+		if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
+		worldBuf = sceneBuf = null;
+		eng.cache.dispose();
 	};
 	activeTeardown = teardown;
 
@@ -2248,24 +2354,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		// and clamping use the actual viewport size (GlobalTimer.setMoveViewPort).
 		const advanced = eng.updateGameLoop();
 		if (advanced) perf.ticks++;
-		if (advanced && !pendingLoads.size && eng.game.getCurrentArea() === map) {
-			// Fallback AI for script-less creatures only: authored BCS scripts now run
-			// (boot-scripts wiring); a hostile creature without any script that was
-			// attacked fights back against its LastAttacker when idle.
-			for (const a of map.actors) {
-				if (a.InParty || a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
-				if (a.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF) continue;
-				if (a.Scripts.some(Boolean)) continue; // authored AI owns this creature
-				if (a.CurrentAction || a.actionQueue.length) continue;
-				const attacker = a.objects.LastAttacker
-					? map.getActorByGlobalID(a.objects.LastAttacker)
-					: null;
-				if (attacker && !(attacker.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD)) {
-					const action = eng.textCompiler?.generateActionDirect("NIDSpecial3()", attacker);
-					if (action) a.commandActor(action);
-				}
-			}
-		}
+		// No host-side AI (W10-GUISC-4): upstream every creature's decisions are made by
+		// its BCS scripts (core/GameScript/*) — there is no idle-retaliation pass in
+		// GemRB, and a script-less creature genuinely does nothing. The former host
+		// fallback commanded an attack action from the render loop (rules 13/14: an
+		// engine decision in the host, plus a per-tick map scan and string compile).
 		if (pendingLoads.size) {
 			drawWorld();
 			return;
@@ -2390,7 +2483,15 @@ document.getElementById("pick").addEventListener("click", async () => {
 	}
 	try {
 		const dir = await window.showDirectoryPicker({ mode: "read" });
-		await saveHandle(dir).catch(() => {}); // best-effort persistence
+		// best-effort persistence: the folder handle is re-pickable, but the failure is named
+		await saveHandle(dir).catch((err) =>
+			mainLogger.event(
+				LOG_LEVEL.DEBUG,
+				"Host",
+				{ error: String(err?.message ?? err) },
+				"folder handle not persisted",
+			),
+		);
 		await boot(withCache(new WebFilesystem(dir), `folder:${dir.name}`), dir.name);
 	} catch (err) {
 		if (err?.name !== "AbortError") reportBootFailure(err);
@@ -2400,7 +2501,14 @@ document.getElementById("pick").addEventListener("click", async () => {
 const startupParams = new URLSearchParams(location.search);
 const gameUrl = startupParams.get("game");
 const imported = startupParams.get("imported");
-offerImported().catch(() => {});
+offerImported().catch((err) =>
+	mainLogger.event(
+		LOG_LEVEL.DEBUG,
+		"Host",
+		{ error: String(err?.message ?? err) },
+		"imported-game offer failed",
+	),
+);
 if (imported) {
 	ImportedFilesystem.list()
 		.then((copies) => {
@@ -2433,7 +2541,14 @@ if (imported) {
 				).catch(reportBootFailure);
 			else setStatus("picked folder needs re-opening (permission) — use Open");
 		})
-		.catch(() => {});
+		.catch((err) =>
+			mainLogger.event(
+				LOG_LEVEL.ERROR,
+				"Host",
+				{ error: String(err?.message ?? err) },
+				"re-opening the saved folder failed",
+			),
+		);
 }
 
 // Dev live-reload: scripts/server.mjs pushes an SSE "change" after each esbuild rebuild.

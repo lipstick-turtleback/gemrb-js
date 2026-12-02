@@ -232,3 +232,33 @@ test("prepareSync indexes the picked folder; *Sync resolve case-insensitively an
 		restore();
 	}
 });
+
+test("r1698 F2: a failed sync directory listing is not cached as an empty directory", async () => {
+	const { HttpFilesystem } = await import("../src/http-filesystem.js");
+	const prev = globalThis.XMLHttpRequest;
+	let failNext = true;
+	globalThis.XMLHttpRequest = class {
+		open(_m, url) {
+			this.url = url;
+		}
+		setRequestHeader() {}
+		overrideMimeType() {}
+		send() {
+			if (failNext) {
+				failNext = false;
+				this.status = 503;
+				this.responseText = "";
+				return;
+			}
+			this.status = 200;
+			this.responseText = JSON.stringify([{ name: "CHITIN.KEY", dir: false, size: 4 }]);
+		}
+	};
+	try {
+		const fs = new HttpFilesystem("/game", { log: () => {} });
+		assert.equal(fs.existsSync("chitin.key"), false, "the 503 makes it look missing once");
+		assert.equal(fs.existsSync("chitin.key"), true, "the retry lists the directory");
+	} finally {
+		globalThis.XMLHttpRequest = prev;
+	}
+});

@@ -67,16 +67,25 @@ export function prevOrientation(orient, step = 1) {
 	return clampToOrientation(orient - step);
 }
 
-/** GetOrient (Orientation.h:107–120) — facing from→to. */
+/** GetOrient (Orientation.h:107–120) — facing from→to.
+ *
+ * Upstream's locals are `float_t` (C `<math.h>`: single precision, since
+ * FLT_EVAL_METHOD is 0 on every host we target) and the wrapping uses
+ * `std::fmod`, so a near-degenerate segment can land in the neighbouring
+ * segment's last digits. The port rounds every step through Math.fround at the
+ * same points; JS `%` shares std::fmod's sign rule (the remainder takes the
+ * dividend's sign), so the wrap stays a plain `%`.
+ */
 export function getOrient(from, to) {
-	const deltaX = to.x - from.x;
-	const deltaY = to.y - from.y;
+	const f = Math.fround;
+	const deltaX = Math.trunc(to.x - from.x);
+	const deltaY = Math.trunc(to.y - from.y);
 	if (!deltaX) return deltaY >= 0 ? Orient.S : Orient.N;
 	// reverse Y to match the game coordinate system
-	const angle = angleFromPoints(-deltaY, deltaX);
-	const M_PI_8 = Math.PI / 8;
-	const segment = (angle + M_PI_8 / 2 + 2 * Math.PI) % (2.0 * Math.PI);
-	return prevOrientation(Orient.E, Math.trunc(segment / M_PI_8));
+	const angle = f(angleFromPoints(-deltaY, deltaX));
+	const M_PI_8 = f(Math.PI / 8);
+	const segment = f(f(angle + f(M_PI_8 / 2) + 2 * Math.PI) % f(2.0 * Math.PI));
+	return prevOrientation(Orient.E, Math.trunc(f(segment / M_PI_8)));
 }
 
 /** OrientedOffset (Orientation.h:122–141). */

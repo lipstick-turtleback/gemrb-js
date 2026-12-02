@@ -103,7 +103,9 @@ const BONUS_NAMES = [
 	"CRITICALROLL",
 ];
 const NO_BONUS = new Array(9).fill(0);
-const badSpellProtEntry = Object.freeze({ value: 0, stat: 0, relation: 0 }); // GameData.cpp:659 badEntry = {}
+// GameData.h:43 — badEntry = {} value-initializes stat to USHRT_MAX (0xffff), not 0;
+// checkIWDTargeting's STI.INVALID guard relies on that (W6-1).
+const badSpellProtEntry = Object.freeze({ value: 0, stat: 0xffff, relation: 0 }); // GameData.cpp:659 badEntry = {}
 
 // Explore::MaxVisibility (GameData.h:103–104) — "iwds supported also much higher
 // values than 30, but there is no known need for that".
@@ -225,10 +227,17 @@ let difficultyIgnore = false;
 // harnesses boot without stats.ids) and fall back to the IE enum, which covers the
 // same names for every supported game.
 let statsSymbolWarned = false;
+let statsSymbolLoadErrorLogged = false;
 function statsSymbol(svc) {
 	try {
 		return svc?.loadSymbol?.("stats") ?? null;
-	} catch {
+	} catch (err) {
+		// rule 12: a thrown loadSymbol is not "no stats.ids" — it hides an IDS parse
+		// failure behind the generic FATAL below, so name it once (w9 L-4).
+		if (!statsSymbolLoadErrorLogged) {
+			statsSymbolLoadErrorLogged = true;
+			Log(LogLevel.ERROR, "Core", "loading the stats symbol table failed: {}", err?.message ?? err);
+		}
 		return null;
 	}
 }
@@ -298,15 +307,39 @@ function upgradeRandomItem(pickedItem, workResRef) {
  * this port trims both parts fully — a robustness deviation that is inert on
  * real randitem cells (which carry no surrounding whitespace).
  */
-function explodeStar(s) {
+// Exported for the headless Explode trailing-'*' pin (r1626, String.h:121–157).
+export function explodeStar(s) {
 	const trimmed = s.trim();
 	const idx = trimmed.indexOf("*");
 	if (idx === -1) return [trimmed];
+	// String.h:121–157 Explode(s,'*',1): a trailing '*' yields ONE element (the empty
+	// tail is dropped), not two — otherwise callers roll RAND(1,0) (W6-2).
+	if (idx === trimmed.length - 1) return [trimmed.slice(0, idx).trim()];
 	return [trimmed.slice(0, idx).trim(), trimmed.slice(idx + 1).trim()];
 }
 
 /** GameData (GameData.h:130–271). */
 export class GameData {
+	/**
+	 * GameData's importer/rules errors (`Interface.cpp:3427,3473`, `SPLImporter`).
+	 * Upstream logs through the global logger, so the injected `services.log` must not be
+	 * the only path: a harness that omits it lost every line silently (r1683 W10-SVC-21 —
+	 * the three call sites were `this.services.log?.(...)`). The fallback is the engine log
+	 * itself, so the message always lands somewhere the dev console shows.
+	 */
+	#log(level, owner, message) {
+		const sink = this.services.log;
+		if (typeof sink === "function") {
+			sink(level, owner, message);
+			return;
+		}
+		Log(
+			level === "error" ? LogLevel.ERROR : LogLevel.WARNING,
+			owner,
+			`${message} (GameData has no log service; the engine log carries it instead)`,
+		);
+	}
+
 	constructor(services = {}) {
 		this.services = services;
 		this.ItemCache = new RCCache();
@@ -549,7 +582,7 @@ export class GameData {
 			if (!this.RtRows.has(itm.ItemResRef.toLowerCase())) {
 				const item = this.getItem(itm.ItemResRef, true);
 				if (!item) {
-					this.services.log?.(
+					this.#log(
 						"error",
 						"Interface",
 						`Nonexistent random item (bad table entry) detected: ${itm.ItemResRef}`,
@@ -599,7 +632,7 @@ export class GameData {
 				}
 			}
 		}
-		this.services.log?.(
+		this.#log(
 			"error",
 			"Interface",
 			`Loop detected while generating random item: ${itm.ItemResRef}`,
@@ -1013,7 +1046,7 @@ export class GameData {
 		if (this.castingGlows.length) return;
 		const tm = this.loadTable("cgtable");
 		if (!tm) {
-			this.services.log?.("error", "SPLImporter", "Cannot find cgtable.2da.");
+			this.#log("error", "SPLImporter", "Cannot find cgtable.2da.");
 			return;
 		}
 		const star = (v) => (String(v)[0] === "*" ? "" : String(v));

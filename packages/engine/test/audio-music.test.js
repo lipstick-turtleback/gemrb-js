@@ -44,10 +44,14 @@ function musicStub(sampleRate = 44100, frames = 1000) {
 	return {
 		ready: true,
 		getSampleRate: () => sampleRate,
+		// r1626 MP-D1: cnt is in flat interleaved shorts (SoundMgr.h:29 read_samples
+		// contract; MusicLoop.cpp:115 passes loadBuffer.size() in shorts). The stub
+		// holds frames*2 shorts.
 		readSamples(dst, cnt) {
-			const n = Math.min(cnt, frames - offset);
+			const total = frames * 2;
+			const n = Math.min(cnt, total - offset);
 			if (n <= 0) return 0;
-			for (let i = 0; i < n * 2; i++) dst[i] = 7;
+			for (let i = 0; i < n; i++) dst[i] = 7;
 			offset += n;
 			return n;
 		},
@@ -84,15 +88,15 @@ test("ramp-up primes eight buffers; polling pacing honored (:86–101)", () => {
 	const loop = loopStub(stream);
 	loop.load(musicStub(44100, 20000));
 	loop.tick(0); // volume + ramp 8 (:96–100)
-	// 20000 frames: first chunk fills the buffer, the second lands short → stop (:128–130)
-	assert.equal(stream.chunks.length, 2, ":99 ramp until exhausted");
+	// 20000 frames = 40000 shorts; chunks of 11025 → 3 full + 1 short → stop (:128–130)
+	assert.equal(stream.chunks.length, 4, ":99 ramp until exhausted (shorts law, r1626 MP-D1)");
 	assert.equal(stream.volumes[0], 70, ":96 music volume percent");
 	assert.equal(loop.rampUp, false, ":100");
 	// too soon: no work (:87 30ms poll)
 	loop.tick(10);
-	assert.equal(stream.chunks.length, 2);
+	assert.equal(stream.chunks.length, 4);
 	loop.tick(30);
-	assert.equal(stream.chunks.length, 2, "not processed → no refill (:103)");
+	assert.equal(stream.chunks.length, 4, "not processed → no refill (:103)");
 });
 
 test("exhausted stream hands the playlist to MusicMgr::PlayNext (:103–107)", () => {
@@ -108,19 +112,6 @@ test("exhausted stream hands the playlist to MusicMgr::PlayNext (:103–107)", (
 	assert.equal(nextCount, 1, ":104 MusicMgr::PlayNext on exhaustion");
 	loop.tick(90);
 	assert.equal(nextCount, 2, ":104 again once the queue drains");
-});
-
-test("unready music parks the loop (async-decode deviation)", () => {
-	const stream = streamStub();
-	const loop = loopStub(stream);
-	const music = musicStub(44100, 1000);
-	music.ready = false;
-	loop.load(music);
-	loop.tick(0);
-	assert.equal(stream.chunks.length, 0, "parked until decoded");
-	music.ready = true;
-	loop.tick(30);
-	assert.ok(stream.chunks.length >= 1, "feeds once ready");
 });
 
 test("Stop clears the current track (:71–77)", () => {

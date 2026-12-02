@@ -31,6 +31,7 @@ import {
 	Point,
 	SearchmapPoint,
 } from "../src/index.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 // --- the default (Actor.h:826) ---------------------------------------------------------
 
@@ -99,7 +100,11 @@ const pixel = (x, y) => cell(x, y).toNavmapCenter();
 function walkingActor({ modalCheck }) {
 	const game = new Game();
 	const map = new AreaMap("test", null, {
-		searchMap: { width: 20, height: 12, flags: new Uint8Array(240).fill(F.PASSABLE) },
+		tileProps: makeTileProps({
+			width: 20,
+			height: 12,
+			flags: new Uint8Array(240).fill(F.PASSABLE),
+		}),
 		stepTime: 15,
 		randomFlip: () => true,
 	});

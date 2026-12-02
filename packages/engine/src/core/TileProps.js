@@ -71,14 +71,19 @@ export class TileProps {
 		this.propPtr = null; // TileProps.h:48
 		this.size = new Size(); // TileProps.h:49
 		this.propImage = null; // TileProps.h:50
-		this._palette = null; // decoded-terrain compatibility seam; owning copies clear it
+		// Port addition: upstream keeps the lightmap palette on the prop IMAGE
+		// (`fmt.palette = lightmap->GetPalette()`, AREImporter.cpp:224) and QueryLighting
+		// reads it back through propImage->GetPalette() (:115–121). The port's importer
+		// packs the same channels into a bare buffer instead of a sprite
+		// (AREImporter.makeTileProps), so the palette travels on the props themselves —
+		// without it every LIGHTING lookup resolved to Color() and COLOR_MOD painted
+		// actors, piles, projectiles and area animations solid black.
+		this.propPalette = null;
 		if (props === undefined) return;
+		// TileProps(Holder<Sprite2D>) is the only ctor upstream has (TileProps.h:76): the
+		// packed 32-bit prop image IS the storage, there is no decoded terrain object.
 		if (props && typeof props.lockSprite === "function") {
 			this.#initSprite(props);
-			return;
-		}
-		if (props && typeof props === "object") {
-			this.#initDecoded(props);
 			return;
 		}
 		Log(LogLevel.WARNING, "TileProps", "Invalid TileProps source: {}", props);
@@ -138,94 +143,6 @@ export class TileProps {
 		this.propPtr = view;
 	}
 
-	/**
-	 * Compatibility seam for WED snapshots and pathfinder workers, whose decoded terrain object
-	 * predates the packed TileProps representation. The packed buffer remains canonical.
-	 */
-	#initDecoded(props) {
-		this.size = new Size(props.width, props.height);
-		this._palette = props.lightPalette ?? null;
-		if (this.size.isInvalid()) return;
-		const area = this.size.area();
-		this.propPtr = new Uint32Array(area);
-		const flags = props.flags;
-		const elevation = props.elevation;
-		const lighting = props.lighting;
-		const material = props.material;
-		for (let i = 0; i < area; i++) {
-			this.propPtr[i] =
-				(((flags?.[i] ?? TileProps.defaultSearchMap) & 0xff) << SEARCH_MAP_SHIFT) |
-				(((material?.[i] ?? TileProps.defaultMaterial) & 0xff) << MATERIAL_MAP_SHIFT) |
-				(((elevation?.[i] ?? TileProps.defaultElevation) & 0xff) << HEIGHT_MAP_SHIFT) |
-				((lighting?.[i] ?? TileProps.defaultLighting) & 0xff);
-		}
-	}
-
-	#decodeProperty(shift, fallback) {
-		const area = this.size.isInvalid() ? 0 : this.size.area();
-		const values = new Uint8Array(area);
-		if (this.propPtr) {
-			for (let i = 0; i < area; i++) values[i] = (this.propPtr[i] >>> shift) & 0xff;
-		} else {
-			values.fill(fallback);
-		}
-		return values;
-	}
-
-	#setDecodedProperty(shift, values, fallback) {
-		if (this.size.isInvalid()) return;
-		const source = values instanceof Uint8Array ? values : Uint8Array.from(values ?? []);
-		const area = this.size.area();
-		if (!this.propPtr) this.propPtr = new Uint32Array(area);
-		const mask = 0xff << shift;
-		for (let i = 0; i < area; i++) {
-			const val = source[i] ?? fallback;
-			this.propPtr[i] = ((this.propPtr[i] & ~mask) | ((val & 0xff) << shift)) >>> 0;
-		}
-	}
-
-	// Decoded-terrain compatibility accessors. Getters return snapshots; assigning a channel
-	// writes it back into the packed buffer. PathFinderScheduler consumes searchMap this way.
-	get searchMap() {
-		return this.#decodeProperty(SEARCH_MAP_SHIFT, TileProps.defaultSearchMap);
-	}
-
-	set searchMap(values) {
-		this.#setDecodedProperty(SEARCH_MAP_SHIFT, values, TileProps.defaultSearchMap);
-	}
-
-	get material() {
-		return this.#decodeProperty(MATERIAL_MAP_SHIFT, TileProps.defaultMaterial);
-	}
-
-	set material(values) {
-		this.#setDecodedProperty(MATERIAL_MAP_SHIFT, values, TileProps.defaultMaterial);
-	}
-
-	get elevation() {
-		return this.#decodeProperty(HEIGHT_MAP_SHIFT, TileProps.defaultElevation);
-	}
-
-	set elevation(values) {
-		this.#setDecodedProperty(HEIGHT_MAP_SHIFT, values, TileProps.defaultElevation);
-	}
-
-	get lighting() {
-		return this.#decodeProperty(LIGHT_MAP_SHIFT, TileProps.defaultLighting);
-	}
-
-	set lighting(values) {
-		this.#setDecodedProperty(LIGHT_MAP_SHIFT, values, TileProps.defaultLighting);
-	}
-
-	get palette() {
-		return this.propImage?.getPalette?.() ?? this._palette;
-	}
-
-	set palette(value) {
-		this._palette = value;
-	}
-
 	/** GetPropPtr (TileProps.h:89–91) — verified, unit-tested. */
 	getPropPtr() {
 		return this.propPtr;
@@ -280,7 +197,11 @@ export class TileProps {
 
 	/** QueryLighting (TileProps.cpp:113–122) — lightmap index resolved via the palette. */
 	queryLighting(point) {
-		const palette = this.propImage?.getPalette?.() ?? this._palette;
+		// QueryLighting resolves the LIGHTING index through the prop image's palette; an
+		// owning copy carries the pixels but no image, so it has no palette (TileProps.cpp:115–119).
+		// The port's packed props stand in for that image, so their lightmap palette is the
+		// second source (port addition — see propPalette above).
+		const palette = this.propImage?.getPalette?.() ?? this.propPalette ?? null;
 		if (!palette) return new Color();
 		const val = this.queryTileProp(point, TileProperty.LIGHTING);
 		return palette.getColorAt?.(val) ?? new Color();
@@ -360,8 +281,10 @@ export class OwningTileProps extends TileProps {
 			Log(LogLevel.ERROR, "TileProps", "CopyFrom source has no pixel buffer: {}", tileProps.size);
 		}
 		owned.size = new Size(tileProps.size.w, tileProps.size.h);
+		// upstream's copy carries the pixels of a sprite-backed props image, not the image
+		// (so no palette); the port's packed props drop the lightmap palette the same way.
 		owned.propImage = null;
-		owned._palette = null;
+		owned.propPalette = null;
 		owned.#rebindPropPtr();
 		return owned;
 	}
@@ -372,8 +295,10 @@ export class OwningTileProps extends TileProps {
 		const valid = !size.isInvalid();
 		owned.ownedProps = new Uint32Array(valid ? size.area() : 0);
 		owned.size = valid ? new Size(size.w, size.h) : new Size();
+		// upstream's copy carries the pixels of a sprite-backed props image, not the image
+		// (so no palette); the port's packed props drop the lightmap palette the same way.
 		owned.propImage = null;
-		owned._palette = null;
+		owned.propPalette = null;
 		owned.#rebindPropPtr();
 		return owned;
 	}

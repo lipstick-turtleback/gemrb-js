@@ -2,6 +2,7 @@
 // GemRB port: GUIScripts/GUICommon.py — the shared window-pack picker, the
 // class/kit/race row helpers over CommonTables and the date tokens.
 
+import { TargetMode } from "../core/GUI/GameControl.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
@@ -64,6 +65,51 @@ export function getWindowPack({
 	if (height >= 600 && hasChu("GUIW08")) return "GUIW08"; // GUICommon.py:64–65
 	// fallback to the smallest resolution (GUICommon.py:68)
 	return defaultPack;
+}
+
+/**
+ * LocationPressed (GUICommon.py:73–83) — the `Location` keymap row (`X`, "where am I"):
+ * append the mouse position and the current area to the message window, or log the same
+ * three values when no MsgSys TextArea exists yet (upstream's `print`).
+ * `GemRB.GetAreaInfo` (GUIScript.cpp:12699–12711) supplies CurrentArea + GameControl's
+ * GameMousePos; when the facade cannot answer, the call names the miss (rule 12).
+ * @param {object} svc the GUIScript facade
+ */
+export function locationPressed(svc) {
+	const info = svc?.getAreaInfo?.() ?? null;
+	if (!info) {
+		Log(LogLevel.ERROR, "GUICommon", "LocationPressed: GemRB.GetAreaInfo is unavailable");
+		return;
+	}
+	// GUICommon.py:77–78 — the markup tags are the message window's own colour syntax.
+	const message = `[color=ff0000]Mouse:[/color] x=${info.PositionX}, y=${info.PositionY}\n[color=ff0000]Area:[/color] ${info.CurrentArea}\n`;
+	const ta = svc.getView?.("MsgSys", 0) ?? null;
+	if (ta) ta.appendText?.(message);
+	else
+		Log(LogLevel.MESSAGE, "GUICommon", `${info.CurrentArea} [${info.PositionX}.${info.PositionY}]`); // upstream's print() (GUICommon.py:81)
+}
+
+/**
+ * OpenFloatMenuWindow (GUICommon.py:85–89) — PST's radial float menu; every other game
+ * only clears the target mode. GameControl.cpp:2176 calls it on a right click when
+ * `HAS_FLOAT_MENU` is set (a PST feature), so BG2/IWD2 reach the else branch.
+ * @param {{x: number, y: number}} _point the click point (PST's `**point` keywords)
+ * @param {object} svc the GUIScript facade
+ */
+export function openFloatMenuWindow(_point, svc) {
+	if (isPST(svc)) {
+		// FloatMenuWindow.py is PST-only and not ported (the BG2:EE target has no
+		// HAS_FLOAT_MENU); name the refusal instead of "not available" from the dispatcher.
+		Log(
+			LogLevel.WARNING,
+			"GUICommon",
+			"OpenFloatMenuWindow: FloatMenuWindow (PST) is not ported yet",
+		);
+		return;
+	}
+	// GemRB.GameControlSetTargetMode (TARGET_MODE_NONE) — clears the armed mode with the
+	// binding's default object filter (GUIScript.cpp:3205–3221).
+	svc.gameControlSetTargetMode?.(TargetMode.None);
 }
 
 /** GetRaceRowName (GUICommon.py:249–261) — racetext row for an actor/race id. */
@@ -387,6 +433,50 @@ export function setCurrentDateTokens(stats, game, time, getString, plural = fals
 	const hourText = getString(hours === 1 ? 10701 : 10700);
 	if (!days) return hourText;
 	return [getString(days === 1 ? 10698 : 10697), getString(10699), hourText].join(" ");
+}
+
+/** SetFullDateTokens (GUICommon.py:703–716) — folded helper for the DURATION tokens. */
+function fullDateTokens(days, hours, getString, anded) {
+	let time = getString(days === 1 ? 10698 : 10697) + " ";
+	if (anded) time += getString(10699) + " ";
+	if (days === 0) time = ""; // only display hours
+	time += getString(hours === 1 ? 10701 : 10700);
+	return time;
+}
+
+/** SetGamedaysAndHourToken (GUICommon.py:115–131) — all seven date tokens from
+ * `GemRB.GetGameTime()`, which is SECONDS (`game->GameTime / core->Time.defaultTicksPerSec`,
+ * GUIScript.cpp:4782), not the raw tick counter: with ticks the whole calendar read 15×
+ * too large (W10-GUISC3-2). The host's clock seam (gui-window.js) calls this (w6-guiopt F7). */
+export function setGamedaysAndHourToken(game, getString) {
+	const ticksPerSec = game.time?.defaultTicksPerSec ?? 15;
+	const currentTime = Math.trunc((game.gameTime >>> 0) / ticksPerSec);
+	const days = Math.trunc(currentTime / 7200);
+	const hours = Math.trunc((currentTime % 7200) / 300);
+	const tokens = game.services.getTokenDictionary();
+	tokens.set("GAMEDAY", String(days));
+	tokens.set("GAMEDAYS", String(days));
+	tokens.set("HOUR", String(hours));
+	// ee extras
+	tokens.set("DAY", String(days));
+	tokens.set("MINUTE", String(Math.trunc(currentTime / 60) % 60));
+	tokens.set("DURATION", fullDateTokens(days, hours, getString, true));
+	tokens.set("DURATIONNOAND", fullDateTokens(days, hours, getString, false));
+}
+
+/** SelectAllOnPress (GUICommon.py:92–94) — `GemRB.GameSelectPC(0, 1)`: every party
+ * member selected, no single-selection. `Game.selectActor(null, true)` is that call
+ * (Game.js:1948 → GameSelectPC(0, 1)), so the portrait pane's Select All button is a
+ * real binding instead of the invented `svc.selectAll` seam nothing supplied
+ * (W10-GUISC3-4). */
+export function selectAllOnPress(svc) {
+	const game = svc.game ?? svc.gs?.getGame?.() ?? null;
+	if (!game) {
+		Log(LogLevel.WARNING, "GUICommon", "SelectAllOnPress: no game to select the party in");
+		return false;
+	}
+	game.selectActor(null, true);
+	return true;
 }
 
 /** CantUseSpellbookWindow (GUICommon.py:99–110) — whether the class is barred from

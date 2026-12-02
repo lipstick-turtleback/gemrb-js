@@ -186,6 +186,24 @@ test("r1573: movement rate — fallback 9, moverate row (fmt {:#04x} key, r1573 
 		lines.some((l) => l.startsWith("WARNING") && l.includes("Unable to determine movement rate")),
 		":427–429",
 	);
+
+	// r1641 (wave-7 F10): a walk animation that EXISTS but whose first part reports no frame
+	// count used to land on the invented magic 9 with no line at all. Upstream derefs
+	// `anim->at(0)->GetFrameCount()` (:424), so this is the same "cannot determine" case and
+	// now warns instead of writing 9 (rule 12).
+	const bare = mkAnims({});
+	bare.getAnimation = () => [{}]; // walk anim present, but its first part reports nothing
+	const w5 = mkActor({ anims: bare, moverate: null });
+	lines = captureLogs(() => w5.a.setAnimationID(0x9000));
+	assert.equal(
+		w5.a.BaseStats[IE.IE_MOVEMENTRATE],
+		9,
+		"keeps upstream's earlier :390 fallback instead of inventing one",
+	);
+	assert.ok(
+		lines.some((l) => l.startsWith("WARNING") && l.includes("Unable to determine movement rate")),
+		"the silent-9 path now reports (rule 12)",
+	);
 });
 
 test("r1573: RESDATA_INI games skip the moverate table entirely (:391–395)", () => {

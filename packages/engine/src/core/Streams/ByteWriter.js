@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: core/DataStream.h (write helpers) — fixed-width, windows-1252 field writing.
 
 import { BinaryFormatError } from "../errors.js";
 import { windows1252Byte } from "../Strings/StringConversion.js";

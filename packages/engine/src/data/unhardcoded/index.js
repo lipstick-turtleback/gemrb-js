@@ -1,3 +1,4 @@
+// Upstream: unhardcoded/ (vendored GemRB engine tables, not game data)
 /**
  * Vendored GemRB unhardcoded/ engine tables (see sibling files for
  * provenance; scripts/vendor-unhardcoded.mjs regenerates them).

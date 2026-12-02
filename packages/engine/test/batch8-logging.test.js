@@ -128,11 +128,20 @@ test("console sink is gated by the console-window level (Logging.cpp:40)", () =>
 	const seen = [];
 	setConsoleSink((msg) => seen.push(msg));
 	setConsoleWindowLogLevel(LogLevel.DEBUG);
-	logMsg(new LogMessage(LogLevel.MESSAGE, "O", "hi"));
+	// Logging.cpp:58–69 — the setter itself announces the toggle through that same sink
+	// (r1683 W10-SVC-12; the port only assigned the level before).
 	assert.equal(seen.length, 1);
+	assert.equal(seen[0].level, LogLevel.INTERNAL);
+	assert.equal(seen[0].message, "MessageWindow logging active.");
+	logMsg(new LogMessage(LogLevel.MESSAGE, "O", "hi"));
+	assert.equal(seen.length, 2);
+	const before = seen.length;
 	setConsoleWindowLogLevel(LogLevel.FATAL);
+	assert.equal(seen.length, before + 1, "the new level is announced too");
 	logMsg(new LogMessage(LogLevel.MESSAGE, "O", "filtered"));
-	assert.equal(seen.length, 1, "MESSAGE > CWLL(FATAL) filtered");
+	assert.equal(seen.length, before + 1, "MESSAGE > CWLL(FATAL) filtered");
+	setConsoleSink(null);
+	setConsoleWindowLogLevel(LogLevel.DEBUG);
 });
 
 test("error logs FATAL then throws (Logging.h:38–43)", () => {

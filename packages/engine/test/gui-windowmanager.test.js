@@ -180,7 +180,13 @@ test("WindowManager orders relative to the named window and hits controls on tra
 	const control = new Control(new Region(5, 5, 10, 10));
 	center.addSubview(control);
 	assert.equal(center.hitTest(new Point(6, 6)), true);
-	assert.equal(center.hitTest(new Point(30, 30)), false);
+	// Window.h:139 — a window is opaque exactly when AlphaChannel is clear, whatever its
+	// background pixels say, so the whole frame is hit.
+	assert.equal(center.hitTest(new Point(30, 30)), true, "an opaque window hits everywhere");
+	// with the alpha channel the View transparency test applies again (View.cpp:491–498)
+	center.setFlags(WindowFlags.AlphaChannel, BitOp.OR);
+	assert.equal(center.hitTest(new Point(6, 6)), true, "the control still hits");
+	assert.equal(center.hitTest(new Point(30, 30)), false, "a transparent pixel does not");
 });
 
 test("IgnoreEvents HUD panes take clicks, are never focus, and are never raised (Window.cpp:257,392; WindowManager.cpp:341)", () => {

@@ -28,6 +28,19 @@ import { VideoDriver } from "../Video/Video.js";
 import { Scriptable, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 const DS_FOUNDSECRET = 10; // defsounds.h:27
+const DS_PICKLOCK = 11; // defsounds.h:26
+const DS_PICKFAIL = 12; // defsounds.h:27
+const DS_DISARMED = 13; // defsounds.h:28
+
+/** core->GetAudioPlayback().PlayDefaultSound(id, SFXChannel::Hits) — the shared limb
+ * for the defsound macros. The port used to hand the *macro name* to the resref
+ * shaped `playSound` seam, so lock-pick, lock-pick-failure and disarm were silent
+ * (plus a misleading missing-resource WARNING from the loader); w9-SCRIPTABLE-8. */
+function playDefSound(id, owner) {
+	const playback = getAudioPlayback();
+	if (playback) playback.playDefaultSound(id, SFXChannel.HITS);
+	else Log(LogLevel.DEBUG, owner, `PlayDefaultSound(${id}): no audio playback`);
+}
 
 /** core->GetAudioPlayback().PlayDefaultSound(DS_FOUNDSECRET, SFXChannel::Hits)
  * (Highlightable.cpp:265, Door.cpp:289); without playback (sounds skipped) it is a
@@ -282,12 +295,12 @@ export class Highlightable extends Scriptable {
 				GUIColors.XPCHANGE,
 			);
 			this.addTrigger(new TriggerEntry(TRIGGER.picklockfailed, actor.getGlobalID()));
-			s.playSound?.("DS_PICKFAIL");
+			playDefSound(DS_PICKFAIL, "Highlightable");
 			return false;
 		}
 		s.resetTargetMode?.();
 		this.#feedback("displayMsgAtLocation", HCStrings.LockpickDone, FT.ANY, actor, actor);
-		s.playSound?.("DS_PICKLOCK");
+		playDefSound(DS_PICKLOCK, "Highlightable");
 		this.addTrigger(new TriggerEntry(TRIGGER.unlocked, actor.getGlobalID()));
 		this.immediateEvent();
 		// XP_LOCKPICK = 0 — GetXPBonus takes the numeric row index (Scriptable.h:98–101)
@@ -390,7 +403,7 @@ export class Highlightable extends Scriptable {
 			const xp = s.getXPBonus?.(1 /* XP_DISARM */, actor.getXPLevel(1)) ?? 0;
 			s.game?.shareXP?.(xp, 1); // SX_DIVIDE
 			s.resetTargetMode?.();
-			s.playSound?.("DS_DISARMED");
+			playDefSound(DS_DISARMED, "Highlightable");
 		} else {
 			this.addTrigger(new TriggerEntry(TRIGGER.disarmfailed, actor.getGlobalID()));
 			if (this.svc().hasFeature(GFFlags.RULES_3ED)) {

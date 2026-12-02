@@ -237,3 +237,30 @@ test("Item constant registries (Item.h:27–95)", () => {
 	assert.equal(new ITMExtHeader().Tooltip, ieStrRef.INVALID);
 	assert.deepEqual(new ITMExtHeader().MeleeAnimation, [0, 0, 0]);
 });
+
+test("GetEffectBlock defaults to a real EffectQueue, not a plain-object stand-in (Item.cpp:42)", () => {
+	// Item.cpp:42 returns `EffectQueue` **by value** (the twin of Spell.cpp:189): a caller that
+	// omits `makeQueue` must still get the engine queue — with setOwner/checkImmunity/
+	// addAllEffects — instead of a bare `{ effects, addEffect, getEffectsCount }` object.
+	const it = new Item();
+	const fx = new Effect();
+	fx.Opcode = 12;
+	it.equipping_features = [fx];
+	const q = it.getEffectBlock({ Type: 4, getGlobalID: () => 0 }, new Point(0, 0), -1, 0, 0, {});
+	assert.equal(typeof q.setOwner, "function", "EffectQueue.setOwner is live");
+	assert.equal(typeof q.checkImmunity, "function", "EffectQueue.checkImmunity is live");
+	assert.equal(typeof q.addAllEffects, "function");
+	assert.equal(q.getEffectsCount(), 1);
+	// and a SELF block reaches the actor queue through the same real class
+	const selfFx = new Effect();
+	selfFx.Opcode = 12;
+	selfFx.Target = FX_TARGET.SELF;
+	it.equipping_features = [selfFx];
+	let applied = null;
+	it.getEffectBlock({ Type: 0, getGlobalID: () => 7 }, new Point(0, 0), -1, 0, 0, {
+		applyEffectQueue: (sq) => {
+			applied = sq;
+		},
+	});
+	assert.equal(typeof applied?.setOwner, "function", "the SELF queue is a real EffectQueue too");
+});

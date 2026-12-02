@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/AREImporter/AREImporter.cpp (Import/GetArea/GetActor/GetDoor/...)
-// Purpose: ARE byte decode + writer (pure data; no Map/Scriptable deps to avoid cycles).
-// Readiness: 100% (ported)
+// Upstream: plugins/AREImporter/AREImporter.cpp
+// Purpose: Decode area geometry, entities, encounters, and persistent exploration.
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -114,6 +114,8 @@ export class Are {
 		this.tileOffset = header.tileOffset;
 		this.songHeader = header.songHeader;
 		this.restHeader = header.restHeader;
+		// AREImporter.cpp:301–320 — V9.1 only; the Map ctor derives AreaDifficulty from it
+		this.origAreaDifficulty = header.origAreaDifficulty ?? 0;
 		this.noteOffset = header.noteOffset;
 		this.noteCount = header.noteCount;
 		this.trapOffset = header.trapOffset;
@@ -137,7 +139,12 @@ export class Are {
  * @param {{ name: string, bytes: Uint8Array }} resource
  * @returns {Are}
  */
-export function parseAre(resource) {
+/**
+ * @param {{name: string, bytes: Uint8Array}} resource
+ * @param {{hasFeature?: (flag: number) => boolean}} [options] `hasFeature` selects the
+ *   game-dependent header fields (AUTOMAP_INI's extra dword, AREImporter.cpp:355–357)
+ */
+export function parseAre(resource, options = {}) {
 	const { name, bytes } = resource;
 	const reader = new MemoryStream(name, bytes);
 	const version = __readText(reader, 8);
@@ -163,7 +170,11 @@ export function parseAre(resource) {
 	reader.readWord(); // wind speed (EE repurposes for water alpha)
 
 	if (bigheader) {
-		reader.readDword(); // original area difficulty — entity filtering, phase C
+		// AREImporter.cpp:301–320 — V9.1's `OrigAreaDifficulty` is a real header field: it
+		// selects which of an area's per-difficulty actors/spawns are live (`AreaDifficulty`
+		// 1/2/4 is derived from it against the average party level, and IniSpawn.2da /
+		// AreaCheck read the result). The port dropped the dword as "phase C".
+		header.origAreaDifficulty = reader.readDword();
 		reader.seek(0x54 + 16, GEM_STREAM_START); // AREVersion::V9_1 = 16
 	}
 
@@ -197,6 +208,11 @@ export function parseAre(resource) {
 	header.tileOffset = reader.readDword();
 	header.songHeader = reader.readDword();
 	header.restHeader = reader.readDword();
+	// AREImporter.cpp:355–357 — `if (core->HasFeature(GFFlags::AUTOMAP_INI)) str->ReadDword(tmp)`
+	// ("skipping unknown in PST"): the PST header carries one extra dword between the rest
+	// header and the note offset, so a PST area parsed without the skip shifted every later
+	// offset by four bytes.
+	if (options.hasFeature?.(GFFlags.AUTOMAP_INI)) reader.readDword();
 	header.noteOffset = reader.readDword();
 	header.noteCount = reader.readDword();
 	header.trapOffset = reader.readDword();

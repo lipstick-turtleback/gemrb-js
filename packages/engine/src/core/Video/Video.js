@@ -225,10 +225,10 @@ export class Video extends Plugin {
 	}
 
 	/** PopDrawingBuffer (Video.cpp:106–114). */
-	popDrawingBuffer() {
-		if (this.drawingBuffers.length <= 1) return; // can't pop the last buffer
+	popDrawingBuffer(offscreen = false) {
+		if (!offscreen && this.drawingBuffers.length <= 1) return; // can't pop the last presentation buffer
 		this.drawingBuffers.pop();
-		this.drawingBuffer = this.drawingBuffers[this.drawingBuffers.length - 1];
+		this.drawingBuffer = this.drawingBuffers.at(-1) ?? null;
 	}
 
 	/** SetStencilBuffer (Video.cpp:116–119). */

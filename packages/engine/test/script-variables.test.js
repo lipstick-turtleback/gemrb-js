@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TF_NEGATE } from "../src/core/GameScript/ScriptFlags.js";
+import { triggerLinks } from "../src/core/GameScript/ScriptLinks.js";
 import { variableTriggerLinks } from "../src/core/GameScript/VariableLinks.js";
 import {
 	AreaMap,
@@ -333,7 +334,10 @@ test("the structural runtime applies the BG2 demo's authored AR0602 startup vari
 
 // ── BitCheck/Global* combination triggers (round 563) ───────────────────────
 
-const vh = Object.fromEntries(variableTriggerLinks.map(([n, f]) => [n, f]));
+// Merged in registration order (ScriptTables.js), so the canonical bit/global trigger
+// rows in ScriptLinks.js answer — their VariableLinks copies were shadowed duplicates,
+// deleted in w10 GS-11.
+const vh = Object.fromEntries([...triggerLinks, ...variableTriggerLinks].map(([n, f]) => [n, f]));
 const vtrig = (o = {}) => ({
 	int0Parameter: 0,
 	int1Parameter: 0,

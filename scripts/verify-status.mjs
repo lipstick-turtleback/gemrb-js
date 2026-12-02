@@ -5,11 +5,16 @@
 //                console.warn("unverified, mechanically translated: X") and the JSDoc
 //                comment "Unverified, mechanically translated." (owner r3 "add comments").
 //   reviewed   — JSDoc "reviewed against upstream"                       (code-review proven faithful to GemRB)
-//   verified   — JSDoc "verified, unit-tested"                           (pinned by a headless unit test, AGENTS.md r8)
+//   verified   — JSDoc "verified, unit-tested (<name>.test.js)"           (pinned by a headless unit test, AGENTS.md r8)
+//                r1693 (W10-SVC-29): the "verified" tier is only counted when the marker NAMES a
+//                test file that actually exists under packages/engine/test. The old regex counted
+//                the phrase alone, so a false marker inflated the reported parity with no test
+//                behind it; unpinned markers are now reported separately instead of counted.
 // Appends a "Verification status" section to docs/engine/port-status.md (the single source of truth).
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadManifest } from "./manifest-io.mjs";
+import { countMarkers } from "./verify-status-core.mjs";
 
 const root = "packages/engine/src";
 const files = [];
@@ -24,23 +29,16 @@ const files = [];
 let unchecked = 0,
 	reviewed = 0,
 	verified = 0;
+const unpinned = [];
 const perFile = [];
 for (const f of files) {
-	const txt = readFileSync(f, "utf8");
-	// Tolerant of word-wrapping across comment lines (r1217: wrapped markers
-	// like "Unverified, mechanically\n * translated." escaped the tiers).
-	const sep = "\\s+(?:[*/]+\\s+)?";
-	// Both marker phrasings in use: "unverified, mechanically translated" and
-	// "mechanical port, unverified" (the latter went uncounted before r1319).
-	const u =
-		(txt.match(new RegExp(`unverified,${sep}mechanically${sep}translated`, "gi")) || []).length +
-		(txt.match(new RegExp(`mechanical${sep}port,${sep}unverified`, "gi")) || []).length;
-	const r = (txt.match(new RegExp(`reviewed${sep}against${sep}upstream`, "g")) || []).length;
-	const v = (txt.match(new RegExp(`verified,${sep}unit-tested`, "g")) || []).length;
+	const counts = countMarkers(readFileSync(f, "utf8"));
+	const { u, r, v } = { u: counts.unchecked, r: counts.reviewed, v: counts.verified };
 	if (u + r + v > 0) perFile.push({ f, u, r, v });
 	unchecked += u;
 	reviewed += r;
 	verified += v;
+	for (const p of counts.unpinned) unpinned.push({ f, named: p.named });
 }
 perFile.sort((a, b) => b.u + b.r + b.v - (a.u + a.r + a.v));
 
@@ -77,7 +75,8 @@ const lines = [
 	`| --- | --- | --- |`,
 	`| unchecked (transcribed, never checked) | ${unchecked} | ${pct(unchecked)}% |`,
 	`| reviewed (code-review proven faithful) | ${reviewed} | ${pct(reviewed)}% |`,
-	`| verified (headless unit test pins it) | ${verified} | ${pct(verified)}% |`,
+	`| verified (named headless test exists) | ${verified} | ${pct(verified)}% |`,
+	`| unsupported \`verified\` markers (no test named, or the named file is missing) | ${unpinned.length} | — |`,
 	`| **total** | **${total}** | 100% |`,
 	"",
 	`**Realistic working parity — two separate gaps:**`,
@@ -87,9 +86,36 @@ const lines = [
 	`2. **Verification:** the ${total} bulk-translated methods all have bodies, but "has a body" ≠`,
 	`   "works". Only **${reviewed + verified} (${pct(reviewed + verified)}%) are proven** (${reviewed} code-review,`,
 	`   ${verified} test-pinned); **${unchecked} (${pct(unchecked)}%) are unverified** and may carry bugs.`,
-	`The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked`,
-	`ports, wire their injected services, and pin the behavior with headless tests.`,
+	...(unpinned.length
+		? [
+				`   ${unpinned.length} further \`verified\` marker(s) name no test that exists, so they are NOT`,
+				"   counted in the proven figure (r1693 W10-SVC-29); see the list below.",
+			]
+		: []),
+	`   The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked`,
+	`   ports, wire their injected services, and pin the behavior with headless tests.`,
 	"",
+	...(unpinned.length
+		? [
+				"<details>",
+				`<summary>Unsupported \`verified\` markers (${unpinned.length}) — add the pinning test or drop the marker</summary>`,
+				"",
+				`${unpinned.filter((p) => p.named === "(no test named)").length} marker(s) name no test at all;`,
+				`${unpinned.filter((p) => p.named !== "(no test named)").length} name a test file that does not exist.`,
+				"",
+				"| File | Marker names |",
+				"| --- | --- |",
+				...unpinned
+					.slice(0, 40)
+					.map(({ f, named }) => `| ${f.replace("packages/engine/src/", "")} | ${named} |`),
+				...(unpinned.length > 40
+					? [`| … | ${unpinned.length - 40} more (see the console log) |`]
+					: []),
+				"",
+				"</details>",
+				"",
+			]
+		: []),
 	...(perFile.length
 		? [
 				"<details>",
@@ -122,5 +148,5 @@ if (sectionPattern.test(md)) {
 const section = lines.join("\n").trim();
 writeFileSync(report, md.includes(marker) ? md.replace(marker, section) : `${md}\n${section}`);
 console.log(
-	`verify-status: ${total} mechanical ports — unchecked ${unchecked} (${pct(unchecked)}%), reviewed ${reviewed}, verified ${verified} · proven ${pct(reviewed + verified)}% (engine NOT ready; "ported %" counts unverified bodies)`,
+	`verify-status: ${total} mechanical ports — unchecked ${unchecked} (${pct(unchecked)}%), reviewed ${reviewed}, verified ${verified} (test-pinned) · unsupported verified markers ${unpinned.length} · proven ${pct(reviewed + verified)}% (engine NOT ready; "ported %" counts unverified bodies)`,
 );

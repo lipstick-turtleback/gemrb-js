@@ -176,3 +176,7 @@ folder handle or browser-storage copy.
 Pinned by `packages/engine/test/logging.test.js` (shape, categories, filter,
 DebugMode sync, Log() bridge), `packages/engine/test/log-sites.test.js` (engine
 sites), and `apps/game/log-console.test.js` (`__grbLog` persistence).
+
+## Bounded diagnostics
+
+The logging boundary copies plain diagnostic fields and summarizes live objects before forwarding or retaining an event. It limits traversal depth, field count and text size, marks cycles, and skips accessors. Use explicit actor IDs, names and resource references for searchable diagnostics. The per-logger once-key cache evicts old keys when full. When testing engine graphs, compare identities in a scalar expression so Node's assertion formatter does not inspect the whole graph on failure.

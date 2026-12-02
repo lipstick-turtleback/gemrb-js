@@ -115,6 +115,10 @@ function setup({ actors = [], door = null } = {}) {
 	});
 	gc.DialogueFlags = 0;
 	gc.viewport = new Region(0, 0, 200, 100);
+	// GameControl.cpp:689,1672 — both event gates read `!window || window->IsDisabled() ||
+	// (Flags() & IgnoreEvents)`; r1694e dropped the port's `services.ignoreEvents` stand-in for
+	// a real `attachGameControl` (Interface.cpp:879), so a headless control needs a window.
+	gc.window = { isDisabled: () => false };
 	for (const a of actors) {
 		a.getCurrentArea = () => area;
 		a.isSelected = () => game.selected.includes(a);

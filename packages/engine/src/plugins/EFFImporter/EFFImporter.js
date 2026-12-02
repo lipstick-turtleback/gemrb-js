@@ -12,7 +12,7 @@
 // location). Transport conversion to core/Streams DataStream is the next step; the
 // decode logic + record shape are unchanged so the boot cache + engine mount are unaffected.
 
-import { Effect, SF } from "../../core/Effect.js";
+import { Effect, FX_DURATION, SF } from "../../core/Effect.js";
 import { BinaryFormatError } from "../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
 import { Point } from "../../core/Region.js";
@@ -129,7 +129,7 @@ function readResRef(ms) {
  * @property {number} opcode @0 (EFFImporter.cpp:82)
  * @property {number} target @2
  * @property {number} power @3
- * @property {number} parameter1 @4 (signed view)
+ * @property {number} parameter1 @4 (unsigned, like ieDword)
  * @property {number} parameter2 @8
  * @property {number} timingMode @12
  * @property {number} resistance @13
@@ -160,9 +160,12 @@ export function readEffectV1(ms, offset) {
 		// Target @2, Power @3 (:84–86)
 		target: ms.readByte(),
 		power: ms.readByte(),
-		// Parameter1 @4, Parameter2 @8 (:87–88) — GemRB ieDword, signed view
-		// kept for PrimaryType math (op12 carries p1 as raw + dice bonus).
-		parameter1: ms.readDwordSigned(),
+		// Parameter1 @4, Parameter2 @8 (:87–88) — `ieDword fx->Parameter1`, so the
+		// value stays UNSIGNED here like every other parameter. r1650 W10-OPC-6: the
+		// signed read made `if (fx->Parameter1 < 1)` (an unsigned comparison upstream)
+		// behave differently for any p1 >= 0x80000000 and fed negative Parameter1 into
+		// effects that treat it as a raw dword (op12's PrimaryType math).
+		parameter1: ms.readDword(),
 		parameter2: ms.readDword(),
 		// TimingMode @12, Resistance @13 (:89–92)
 		timingMode: ms.readByte(),
@@ -181,37 +184,52 @@ export function readEffectV1(ms, offset) {
 		// EFFImporter.cpp:54–66,105 — rewrites only on non-EE games),
 		// SavingThrowBonus @40, IsVariable @44, IsSaveForHalfDamage @46
 		savingThrowType: ms.readDword(),
-		savingThrowBonus: ms.readDwordSigned(),
+		// ieDword fx->SavingThrowBonus (Effect.h:113): unsigned here, signed at the
+		// comparison sites (EffectQueue.cpp:1002/1034 use it as an int expression)
+		savingThrowBonus: ms.readDword(),
 		isVariable: ms.readWord(),
 		isSaveForHalfDamage: ms.readWord(),
 	};
 }
 
 /**
- * Standalone `.EFF` file parser. EFF V2.0 is an 8-byte header ("EFF " + "V2.0")
- * followed by the 264-byte V2 effect body (the same record embedded in CRE/SPL/
- * ITM, whose leading 8 bytes echo the signature). EFFImporter.cpp:29–73 reads the
- * signature, seeks past the header, and decodes the body via GetEffectV20.
+ * Standalone `.EFF` file parser. `EFFImporter::Open` sniffs the 8-byte prefix
+ * (EFFImporter.cpp:28–33): `"EFF V2.0"` selects version 2, ANYTHING ELSE is version 1,
+ * and the stream is rewound so the body is decoded from offset 0. `GetEffect`
+ * (:75–84) then dispatches to `GetEffectV20` (264-byte body after an 8-byte skip) or
+ * `GetEffectV1` (the 48-byte BG1-era record read from the very start).
+ *
+ * r1688 W10-OPC-7: the port threw on any other signature, so legacy `.EFF` files could
+ * not be loaded at all.
  * @param {Uint8Array|ArrayBuffer} input
  * @param {string} [name]
- * @returns {object} the decoded effect (version 2) with the file signature
+ * @returns {object} the decoded effect with the file's own signature bytes
  */
 export function parseEff(input, name = "<memory>") {
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
 	if (bytes.length < 8) {
 		throw new Error(`EFF ${name}: truncated header (${bytes.length} bytes)`);
 	}
-	const sigBytes = new MemoryStream(name, bytes).read(8);
+	const sigBytes = bytes.subarray(0, 8);
 	let signature = "";
 	let version = "";
 	for (let i = 0; i < 4; i++) signature += String.fromCharCode(sigBytes[i]);
 	for (let i = 4; i < 8; i++) version += String.fromCharCode(sigBytes[i]);
-	if (signature !== "EFF " || version !== "V2.0") {
-		throw new Error(`EFF ${name}: unsupported signature "${signature}${version}" (V2.0 only)`);
+	const header = `${signature}${version}`;
+	if (header !== "EFF V2.0") {
+		// version 1: the record starts at offset 0 (the seek-back in Open, :32)
+		if (bytes.length < CRE_EFFECT_V1_SIZE) {
+			throw new Error(
+				`EFF ${name}: truncated version-1 body (${bytes.length}, need ${CRE_EFFECT_V1_SIZE})`,
+			);
+		}
+		const body = decodeCreEffect(bytes.subarray(0, CRE_EFFECT_V1_SIZE));
+		return { name, signature: header, fileVersion: "V1.0", ...body };
 	}
 	if (bytes.length < EFF_V2_FILE_SIZE) {
 		throw new Error(`EFF ${name}: truncated body (${bytes.length}, need ${EFF_V2_FILE_SIZE})`);
 	}
+	// Skip over Signature1 (:79–80), then GetEffectV20
 	const body = decodeCreEffect(bytes.subarray(8, 8 + CRE_EFFECT_V2_SIZE));
 	return { name, signature, fileVersion: version, ...body };
 }
@@ -309,13 +327,22 @@ export function decodeCreEffect(bytes) {
 	return out;
 }
 
-/** Write an embedded EFF V2 record (EFFImporter.cpp, PutEffectV2). */
-export function encodeCreEffectV2(effect) {
+/**
+ * Write an embedded EFF V2 record (EFFImporter.cpp:197–284, PutEffectV2).
+ *
+ * `signature` writes the real `"EFF V2.0"` prefix where the default leaves the 8 bytes
+ * blank — upstream's `HasFeature(GFFlags::RULES_3ED)` branch (:198–202), so an
+ * IWD2-written record carries its signature. r1688 W10-OPC-8.
+ * @param {object} effect the flat field bag
+ * @param {{signature?: boolean}} [opts]
+ */
+export function encodeCreEffectV2(effect, { signature = false } = {}) {
 	const w = new ByteWriter();
 	const u32s = (...names) => {
 		for (const name of names) w.u32(effect[name] ?? 0);
 	};
-	w.pad(8); // CRE records reserve the standalone EFF signature fields.
+	if (signature) w.bytes(new TextEncoder().encode("EFF V2.0"));
+	else w.pad(8); // non-3E records leave the standalone EFF signature fields blank (:200–202)
 	u32s("opcode", "target", "power", "parameter1", "parameter2");
 	w.u16(effect.timingMode ?? 0).u16(effect.unknown2 ?? 0);
 	u32s("duration");
@@ -348,13 +375,19 @@ export function encodeCreEffectV2(effect) {
 }
 
 /**
- * PutEffectV2 (EFFImporter.cpp:197–284) for a live effect inside a CRE (the 8 signature
- * bytes stay blank outside 3E rules). The affected-level pair, save-for-half and the
- * first-apply marker are written blank, and FixSaveFlags is reversed, as upstream.
+ * PutEffectV2 (EFFImporter.cpp:197–284) for a live effect inside a CRE: the 8 signature
+ * bytes are blank outside 3E rules, the affected-level pair and save-for-half are
+ * written blank, and FixSaveFlags is reversed, as upstream.
+ *
+ * r1688 W10-OPC-9: the `core->config.UseAsLibrary` branches are back — an
+ * `FX_DURATION_JUST_EXPIRED` effect is un-expired to `INSTANT_PERMANENT(_AFTER_BONUSES)`
+ * (:212–222), `Parameter5` is forced to 0 (:241) and the FirstApply marker is written as
+ * `Parameter5 ? 1 : 0` instead of blank padding (:262–266).
  * @param {import("../../core/Effect.js").Effect} fx
+ * @param {{hasFeature?: (flag: number) => boolean, useAsLibrary?: boolean}} [opts]
  * @returns {Uint8Array} the 264-byte record
  */
-export function putEffectV2(fx, { hasFeature = () => false } = {}) {
+export function putEffectV2(fx, { hasFeature = () => false, useAsLibrary = false } = {}) {
 	// iwd2 test save has actors with local var fx attached without fx->IsVariable set
 	const isVariable = Boolean(fx.IsVariable) || fx.Opcode === 187; // FAKE_VARIABLE_OPCODE
 	let flags = 0;
@@ -366,46 +399,60 @@ export function putEffectV2(fx, { hasFeature = () => false } = {}) {
 		flags = ((fx.SavingThrowType & ~SF.LIMIT_EFFECT_STACKING) | SF.IGNORE_DIFFICULTY) >>> 0;
 	const source = fx.Source ?? { x: 0, y: 0 };
 	const pos = fx.Pos ?? { x: 0, y: 0 };
-	return encodeCreEffectV2({
-		opcode: fx.Opcode,
-		target: fx.Target,
-		power: fx.Power,
-		parameter1: fx.Parameter1,
-		parameter2: fx.Parameter2,
-		timingMode: fx.TimingMode & 0xffff,
-		unknown2: fx.unknown2 ?? 0,
-		duration: fx.Duration,
-		probabilityMax: fx.ProbabilityRangeMax,
-		probabilityMin: fx.ProbabilityRangeMin,
-		resource: isVariable ? "" : (fx.Resource ?? ""),
-		diceThrown: fx.DiceThrown,
-		diceSides: fx.DiceSides,
-		savingThrowType: flags || fx.SavingThrowType,
-		savingThrowBonus: fx.SavingThrowBonus,
-		isVariable: fx.IsVariable ?? 0,
-		primaryType: fx.PrimaryType,
-		jeremyIsAnIdiot: fx.JeremyIsAnIdiot,
-		resistance: fx.Resistance,
-		parameter3: fx.Parameter3,
-		parameter4: fx.Parameter4,
-		parameter5: fx.Parameter5,
-		parameter6: fx.Parameter6,
-		resource2: isVariable ? "" : (fx.Resource2 ?? ""),
-		resource3: isVariable ? "" : (fx.Resource3 ?? ""),
-		sourceX: source.x >>> 0,
-		sourceY: source.y >>> 0,
-		posX: pos.x >>> 0,
-		posY: pos.y >>> 0,
-		sourceType: fx.SourceType,
-		sourceRef: fx.SourceRef ?? "",
-		sourceFlags: fx.SourceFlags,
-		projectile: fx.Projectile,
-		inventorySlot: fx.InventorySlot >>> 0,
-		// resource1-4 are used as a continuous memory
-		variableName: isVariable ? (fx.VariableName ?? "").toUpperCase() : "",
-		casterLevel: fx.CasterLevel,
-		secondaryType: fx.SecondaryType,
-	}).bytes;
+	const is3ED = hasFeature(GFFlags.RULES_3ED) === true;
+	// EFFImporter.cpp:211–222 — library mode un-expires an effect that is mid-expiry
+	let timingMode = fx.TimingMode & 0xffff;
+	if (useAsLibrary && timingMode === FX_DURATION.JUST_EXPIRED) {
+		timingMode = is3ED
+			? FX_DURATION.INSTANT_PERMANENT
+			: FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES;
+	}
+	// EFFImporter.cpp:262–266 — the first-apply marker survives only in library mode
+	const firstApply = useAsLibrary ? (fx.Parameter5 ? 1 : 0) : 0;
+	return encodeCreEffectV2(
+		{
+			opcode: fx.Opcode,
+			target: fx.Target,
+			power: fx.Power,
+			parameter1: fx.Parameter1,
+			parameter2: fx.Parameter2,
+			timingMode,
+			unknown2: fx.unknown2 ?? 0,
+			duration: fx.Duration,
+			probabilityMax: fx.ProbabilityRangeMax,
+			probabilityMin: fx.ProbabilityRangeMin,
+			resource: isVariable ? "" : (fx.Resource ?? ""),
+			diceThrown: fx.DiceThrown,
+			diceSides: fx.DiceSides,
+			savingThrowType: flags || fx.SavingThrowType,
+			savingThrowBonus: fx.SavingThrowBonus,
+			isVariable: fx.IsVariable ?? 0,
+			primaryType: fx.PrimaryType,
+			jeremyIsAnIdiot: fx.JeremyIsAnIdiot,
+			resistance: fx.Resistance,
+			parameter3: fx.Parameter3,
+			parameter4: fx.Parameter4,
+			parameter5: useAsLibrary ? 0 : fx.Parameter5, // EFFImporter.cpp:241
+			parameter6: fx.Parameter6,
+			resource2: isVariable ? "" : (fx.Resource2 ?? ""),
+			resource3: isVariable ? "" : (fx.Resource3 ?? ""),
+			sourceX: source.x >>> 0,
+			sourceY: source.y >>> 0,
+			posX: pos.x >>> 0,
+			posY: pos.y >>> 0,
+			sourceType: fx.SourceType,
+			sourceRef: fx.SourceRef ?? "",
+			sourceFlags: fx.SourceFlags,
+			projectile: fx.Projectile,
+			inventorySlot: fx.InventorySlot >>> 0,
+			// resource1-4 are used as a continuous memory
+			variableName: isVariable ? (fx.VariableName ?? "").toUpperCase() : "",
+			casterLevel: fx.CasterLevel,
+			firstApply,
+			secondaryType: fx.SecondaryType,
+		},
+		{ signature: is3ED },
+	).bytes;
 }
 
 function decodeFixed(raw) {

@@ -278,9 +278,12 @@ test("GetRacialEnemyBonus BG/IWD2 (Actor.cpp:2536–2560)", () => {
 
 // ── armor skill penalty (round 509) ─────────────────────────────────────────
 
-test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:2562–2607)", () => {
+test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:11371–)", () => {
 	const a = new Actor();
-	assert.deepEqual(a.getArmorSkillPenalty(1), { armor: 0, shield: 0, total: 0 }, "non-IWD2");
+	// two upstream signatures: the 1-arg form sums, the ref form hands out the parts
+	// (split r1641, wave-7 F19)
+	assert.equal(a.getArmorSkillPenalty(1), 0, "non-IWD2");
+	assert.deepEqual(a.getArmorSkillPenaltyParts(1), { armor: 0, shield: 0, total: 0 }, "non-IWD2");
 	a.third = true;
 	a.services = { getArmorPenalty: () => 4, getShieldPenalty: () => 2 };
 	a.inventory = {
@@ -291,18 +294,19 @@ test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:2562�
 		getSlotItem: () => null,
 	};
 	a.getFeat = () => 0; // not proficient
-	let r = a.getArmorSkillPenalty(1);
+	let r = a.getArmorSkillPenaltyParts(1);
 	assert.equal(r.armor, 4);
 	assert.equal(r.shield, 2);
 	assert.equal(r.total, -6);
+	assert.equal(a.getArmorSkillPenalty(1), -6, "the 1-arg form is the sum");
 	// proficient → armor penalty zeroed
 	a.getFeat = () => 3;
-	r = a.getArmorSkillPenalty(1);
+	r = a.getArmorSkillPenaltyParts(1);
 	assert.equal(r.armor, 0, "proficiency negates armor");
 	// magical armor reduces penalty by 1
 	a.getFeat = () => 0;
 	a.inventory.getSlotItem = (slot) => (slot === 0 ? { Flags: 0x4000 } : null);
-	r = a.getArmorSkillPenalty(1);
+	r = a.getArmorSkillPenaltyParts(1);
 	assert.equal(r.armor, 3, "magical -1");
 });
 

@@ -13,6 +13,7 @@
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
+import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import { distance } from "../Core.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { GFFlags } from "../globals.js";
@@ -163,6 +164,17 @@ export class Door extends Highlightable {
 		else Log(LogLevel.WARNING, "Door", `SetDoorOpen ${this.ID}: missing SetEventFlag seam`);
 	}
 
+	/**
+	 * `core->GetAudioPlayback().Play(sound, AudioPreset::Spatial, SFXChannel::Actions, pos)`
+	 * (Door.cpp:157,163 for lock/unlock, :116,122 for open/close). r1694f: the port passed only
+	 * (ref, pos), so the seam's `preset`/`channel` stayed undefined and every door sound lost
+	 * its spatial preset and the Actions channel — a positional door creak became a generic
+	 * one-shot on whatever channel the host defaulted to.
+	 */
+	playDoorSound(ref, pos) {
+		this.services.playSound?.(ref, pos, AudioPreset.SPATIAL, SFXChannel.ACTIONS);
+	}
+
 	/** SetDoorLocked (Door.cpp:144–161) — idempotent flag flip; PST REVERSE_DOOR closes on lock; sounds only with playsound + resref. — verified, unit-tested. */
 	setDoorLocked(locked, playsound = false) {
 		if (locked) {
@@ -170,12 +182,11 @@ export class Door extends Highlightable {
 			this.Flags |= DOOR_LOCKED;
 			// pst closes the door on lock (Dead Nations).
 			if (this.svc().hasFeature(GFFlags.REVERSE_DOOR)) this.setDoorOpen(false, playsound, 0);
-			if (playsound && this.LockSound) this.services.playSound?.(this.LockSound, this.toOpen[0]);
+			if (playsound && this.LockSound) this.playDoorSound(this.LockSound, this.toOpen[0]);
 		} else {
 			if (!(this.Flags & DOOR_LOCKED)) return;
 			this.Flags &= ~DOOR_LOCKED;
-			if (playsound && this.UnLockSound)
-				this.services.playSound?.(this.UnLockSound, this.toOpen[0]);
+			if (playsound && this.UnLockSound) this.playDoorSound(this.UnLockSound, this.toOpen[0]);
 		}
 	}
 
@@ -292,11 +303,10 @@ export class Door extends Highlightable {
 		let state;
 		if (State) {
 			state = this.closedIndex ? 0 : 1;
-			if (playsound && this.OpenSound) this.services.playSound?.(this.OpenSound, this.toOpen?.[0]);
+			if (playsound && this.OpenSound) this.playDoorSound(this.OpenSound, this.toOpen?.[0]);
 		} else {
 			state = this.closedIndex;
-			if (playsound && this.CloseSound)
-				this.services.playSound?.(this.CloseSound, this.toOpen?.[0]);
+			if (playsound && this.CloseSound) this.playDoorSound(this.CloseSound, this.toOpen?.[0]);
 		}
 		for (const tile of this.tiles ?? []) {
 			const t = this.overlay?.tiles?.[tile];
@@ -347,7 +357,9 @@ export class Door extends Highlightable {
 		}
 		const info = this.LinkedInfo && area?.tileMap?.getInfoPoint(this.LinkedInfo);
 		if (info) info.Flags = open ? info.Flags & ~INFO_DOOR : info.Flags | INFO_DOOR;
-		this.services.updateDoor?.(this);
+		// Door.cpp:65–101 ends here. r1694f deleted a `services.updateDoor?.(this)` call the port
+		// had invented: no supplier existed (boot defines TileMap.updateDoors, not this), so it
+		// was dead code that would also have hidden a genuinely missing renderer refresh.
 	}
 
 	/** BlockedOpen (Door.cpp:201–229) — actor-stamped impeded cells flag DNJ_JUMP actors; DOOR_SLIDE/ForceOpen never block. Missing tile properties log (rule 12). — verified, unit-tested. */

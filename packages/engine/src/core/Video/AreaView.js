@@ -6,11 +6,10 @@
 // tiles are static for now — sequence playback lands with the animation
 // work), wall occlusion/stencils deferred with the WED geometry commit.
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: core/TileOverlay.cpp (Draw) — the area floor/overlay composition below.
 
 import { AREA_TYPE, parseAre, parseAreEntities } from "../../plugins/AREImporter/AREFormat.js";
 import { decodeBmp } from "../../plugins/BMPImporter/BMPImporter.js";
-import { parsePvrz } from "../../plugins/PVRZImporter/PVRZImporter.js";
-import { parseTis } from "../../plugins/TISImporter/TISImporter.js";
 import {
 	parseWed,
 	readDoor,
@@ -19,7 +18,9 @@ import {
 	TILE_SIZE,
 } from "../../plugins/WEDImporter/WEDImporter.js";
 import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
+import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { TYPE_BY_EXT } from "../Resources/resource-types.js";
+import { createTilesetLoader } from "../Resources/tilesets.js";
 import { parseSearchmap } from "../Searchmap.js";
 import { RgbaCanvas } from "./RgbaCanvas.js";
 
@@ -68,7 +69,8 @@ export async function composeAreaView({
 		logger.error("ARE", "{}: area resource not found anywhere in this install", ref);
 		throw new Error(`Area resource ${name} not found`);
 	}
-	const are = parseAre({ name, bytes: areBytes });
+	// AREImporter.cpp:355–357 — AUTOMAP_INI (PST) adds one header dword
+	const are = parseAre({ name, bytes: areBytes }, { hasFeature });
 	const entities = parseAreEntities(areBytes, are, { hasFeature });
 
 	const wedName = are.wedResRef || name;
@@ -99,7 +101,7 @@ export async function composeAreaView({
 		throw new Error(`WED ${wedName} has no overlay layers`);
 	}
 
-	const searchmap = loadAreaSearchmap({ scheduler, ref, wedName, nightMode, logger });
+	const searchmap = loadAreaSearchmap({ scheduler, ref, wedName, wed, nightMode, logger });
 
 	// `floor: false` — the engine draws the terrain from its TileMap (WEDImporter::GetTileMap,
 	// draw-move milestone 4); the host only needs the records, walls and searchmap.
@@ -117,68 +119,12 @@ export async function composeAreaView({
 		};
 	}
 
-	// Tilesets, parsed once and cached by resref (day variants).
-	/** @type {Map<string, import("../formats/tis.js").Tis | null>} */
-	const tilesets = new Map();
+	// Tilesets come from the shared loader (core/Resources/tilesets.js), the same one
+	// `grb area` drives the ported TileMap chain through (r1685 W10-WORLD-5).
+	const tilesets = createTilesetLoader({ scheduler, hasFeature, logger, compression });
 	/** @type {Map<string, Map<number, Uint8Array>>} */
 	const tileCache = new Map();
-	// EE PVRZ tilesets: preload every referenced page (TISImporter::Blit resolves them lazily in
-	// GemRB; our decodeTile is synchronous so the host awaits them here). 0xFFFFFFFF = empty tile.
-	async function loadPvrPages(tis, resRef) {
-		for (const page of tis.pvrPageList()) {
-			const pageName = tis.pvrzName(page);
-			const raw = page > 0xffff ? null : await scheduler.getBytes(pageName, TYPE_BY_EXT.pvrz);
-			if (!raw) {
-				if (page <= 0xffff)
-					logger.once(
-						`are-pvrz-missing:${pageName}`,
-						LOG_LEVEL.WARNING,
-						"ARE",
-						"tileset {} references missing PVRZ page {}",
-						resRef,
-						pageName,
-					);
-				tis.pvrPages.set(page, null);
-				continue;
-			}
-			try {
-				tis.pvrPages.set(page, parsePvrz(raw, { compression }));
-			} catch (err) {
-				logger.warning(
-					"ARE",
-					"PVRZ page {} of {} failed to decode: {}",
-					pageName,
-					resRef,
-					err.message,
-				);
-				tis.pvrPages.set(page, null);
-			}
-		}
-	}
-	async function loadTis(resRef) {
-		if (tilesets.has(resRef)) return tilesets.get(resRef);
-		const bytes = await scheduler.getBytes(resRef, TYPE_BY_EXT.tis);
-		let tis = null;
-		if (bytes) {
-			try {
-				tis = parseTis({ name: resRef, bytes, hasFeature });
-				if (tis.pvr) await loadPvrPages(tis, resRef);
-			} catch (err) {
-				tis = null; // PVR-page tilesets: metadata-only for now
-				logger.warning(
-					"ARE",
-					"tileset {} failed to parse ({} B) — tiles using it are skipped: {}",
-					resRef,
-					bytes.length,
-					err.message,
-				);
-			}
-		} else {
-			logger.warning("ARE", "tileset {} not found — tiles using it are skipped", resRef);
-		}
-		tilesets.set(resRef, tis);
-		return tis;
-	}
+	const loadTis = tilesets.getTis;
 	async function tileRgba(resRef, index) {
 		const tis = await loadTis(resRef);
 		if (!tis) return null;
@@ -439,81 +385,142 @@ export async function composeAreaView({
 }
 
 /**
- * The area's search/terrain map with its lightmap channel, read synchronously the way
- * AREImporter::GetMap builds TileProps (AREImporter.cpp:192–268): `<wedref>SR.bmp` plus the
- * `<wed:.6>LM` (day) / `LN` (night) lightmap. Null when the area has no searchmap (actors will
- * not pathfind there). Engine data, shared by the host view and the engine's lazy area load.
- * @param {{ scheduler: { getBytesSync(ref: string, type: number): Uint8Array|null }, ref: string, wedName: string, nightMode?: boolean, logger?: any }} o
+ * The area's TileProps, read synchronously the way AREImporter::GetMap builds them
+ * (AREImporter.cpp:192–268): the grid extent from the WED tilemap, then `<wedref>SR.bmp`
+ * (terrain/PathMapFlags), `<wedref>HT.bmp` (elevation) and the `<wed:.6>LM` (day) / `LN`
+ * (night) lightmap. Null when the area has no searchmap (actors will not pathfind there).
+ * Engine data, shared by the host view and the engine's lazy area load.
+ * @param {{
+ *   scheduler: { getBytesSync(ref: string, type: number): Uint8Array|null },
+ *   ref: string,
+ *   wedName: string,
+ *   wed?: any,
+ *   nightMode?: boolean,
+ *   logger?: any,
+ * }} o `wed` = an already-parsed WED (composeArea has one); omitted → read `wedName`
  */
 export function loadAreaSearchmap({
 	scheduler,
 	ref,
 	wedName,
+	wed = null,
 	nightMode = false,
 	logger = mainLogger,
 }) {
+	// MakeTileProps (AREImporter.cpp:222–227) sizes the grid from the WED's tile
+	// extent — `mapPixels = tm->GetMapSize()`, then
+	// (w / SEARCHMAP_TILE_WIDTH, ceil(h / SEARCHMAP_TILE_HEIGHT)) — not from the
+	// bitmaps: the shipped HT/SR/LM images are occasionally cropped, and the cells
+	// they do not cover have to keep the channel defaults instead of shrinking the
+	// grid (w9-WORLD-3). The WED is read here when the caller has not parsed it yet
+	// (engine Map load), matching upstream's GetTileMap-before-MakeTileProps order.
+	let tm = wed;
+	if (!tm) {
+		const wedBytes = scheduler.getBytesSync(wedName, TYPE_BY_EXT.wed);
+		if (wedBytes) {
+			try {
+				tm = parseWed({ name: wedName, bytes: wedBytes });
+			} catch (err) {
+				logger.error("ARE", "{}: tilemap {} failed to parse: {}", ref, wedName, err.message);
+			}
+		}
+	}
+	const size = tm
+		? {
+				w: Math.trunc((tm.width * TILE_SIZE) / SEARCHMAP_TILE_WIDTH),
+				h: Math.ceil((tm.height * TILE_SIZE) / SEARCHMAP_TILE_HEIGHT),
+			}
+		: null;
+
 	// Search/terrain map: `<wedref>SR.bmp` (AREImporter buildTileProps).
 	let searchmap = null;
 	const srName = `${wedName}SR`;
 	const srBytes = scheduler.getBytesSync(srName, TYPE_BY_EXT.bmp);
-	if (srBytes) {
+	if (!srBytes) {
+		logger.message("ARE", "{}: no searchmap {} — pathfinding disabled for this area", ref, srName);
+		return null;
+	}
+	if (!size)
+		logger.error(
+			"ARE",
+			"{}: no tilemap {} for the searchmap extent — falling back to the {} grid",
+			ref,
+			wedName,
+			srName,
+		);
+
+	// Heightmap `<wedref>HT` — the ELEVATION channel (AREImporter.cpp:215–220). Upstream
+	// throws when it is missing; the lookup keeps the default elevation and says so.
+	const htName = `${wedName.slice(0, 6)}HT`;
+	let heightmap = null;
+	const htBytes = scheduler.getBytesSync(htName, TYPE_BY_EXT.bmp);
+	if (htBytes) {
 		try {
-			searchmap = parseSearchmap({ name: srName, bytes: srBytes });
+			heightmap = decodeBmp({ name: htName, bytes: htBytes });
+			if (!heightmap.palette) {
+				logger.error(
+					"ARE",
+					"{}: heightmap {} has no palette — elevation falls back to the raw indices",
+					ref,
+					htName,
+				);
+			}
 		} catch (err) {
-			// malformed / unexpected BMP variant — pathfinding simply absent
-			logger.warning(
-				"ARE",
-				"{}: searchmap {} ({}) failed to parse — actors will not pathfind here: {}",
-				ref,
-				srName,
-				srBytes.length,
-				err.message,
-			);
+			logger.warning("ARE", "{}: heightmap {} failed to parse: {}", ref, htName, err.message);
 		}
 	} else {
-		logger.message("ARE", "{}: no searchmap {} — pathfinding disabled for this area", ref, srName);
+		logger.error(
+			"ARE",
+			"{}: no heightmap {} — every cell keeps the default elevation",
+			ref,
+			htName,
+		);
 	}
 
-	// Lightmap `<wed:.6>LM` (day) — MakeTileProps packs it as the per-cell LIGHTING channel whose
-	// palette resolves GetLighting (AREImporter.cpp:192–268). Cropped images keep the default
-	// index for the missing cells (the originals are occasionally a few pixels short).
-	if (searchmap) {
-		let lmName = `${wedName.slice(0, 6)}${nightMode ? "LN" : "LM"}`;
-		let lmBytes = scheduler.getBytesSync(lmName, TYPE_BY_EXT.bmp);
-		if (!lmBytes && nightMode) {
-			lmName = `${wedName.slice(0, 6)}LM`;
-			lmBytes = scheduler.getBytesSync(lmName, TYPE_BY_EXT.bmp);
-		}
-		if (lmBytes) {
-			try {
-				const lm = decodeBmp({ name: lmName, bytes: lmBytes });
-				if (lm.indices && lm.palette) {
-					const lighting = new Uint8Array(searchmap.width * searchmap.height);
-					const w = Math.min(lm.width, searchmap.width);
-					const h = Math.min(lm.height, searchmap.height);
-					for (let y = 0; y < h; y++)
-						lighting.set(lm.indices.subarray(y * lm.width, y * lm.width + w), y * searchmap.width);
-					searchmap.lighting = lighting;
-					searchmap.lightPalette = lm.palette;
-				} else {
-					logger.error(
-						"ARE",
-						"{}: lightmap {} has no palette — actor lighting will fall back to black",
-						ref,
-						lmName,
-					);
-				}
-			} catch (err) {
-				logger.warning("ARE", "{}: lightmap {} failed to parse: {}", ref, lmName, err.message);
+	// Lightmap `<wed:.6>LM` (day) / `LN` (night) — MakeTileProps packs it as the per-cell
+	// LIGHTING channel whose palette resolves GetLighting (AREImporter.cpp:192–268).
+	let lm = null;
+	let lmName = `${wedName.slice(0, 6)}${nightMode ? "LN" : "LM"}`;
+	let lmBytes = scheduler.getBytesSync(lmName, TYPE_BY_EXT.bmp);
+	if (!lmBytes && nightMode) {
+		lmName = `${wedName.slice(0, 6)}LM`;
+		lmBytes = scheduler.getBytesSync(lmName, TYPE_BY_EXT.bmp);
+	}
+	if (lmBytes) {
+		try {
+			lm = decodeBmp({ name: lmName, bytes: lmBytes });
+			if (!lm.indices || !lm.palette) {
+				logger.error(
+					"ARE",
+					"{}: lightmap {} has no palette — actor lighting will fall back to black",
+					ref,
+					lmName,
+				);
+				lm = null;
 			}
-		} else {
-			logger.error(
-				"ARE",
-				"{}: no lightmap {} — actor lighting will fall back to black",
-				ref,
-				lmName,
-			);
+		} catch (err) {
+			logger.warning("ARE", "{}: lightmap {} failed to parse: {}", ref, lmName, err.message);
 		}
+	} else {
+		logger.error("ARE", "{}: no lightmap {} — actor lighting will fall back to black", ref, lmName);
+	}
+
+	try {
+		searchmap = parseSearchmap(
+			{ name: srName, bytes: srBytes },
+			{ size, elevation: heightmap, lighting: lm },
+		);
+		if (lm) searchmap.lightPalette = lm.palette;
+	} catch (err) {
+		// malformed / unexpected BMP variant — pathfinding simply absent
+		logger.warning(
+			"ARE",
+			"{}: searchmap {} ({}) failed to parse — actors will not pathfind here: {}",
+			ref,
+			srName,
+			srBytes.length,
+			err.message,
+		);
 	}
 	return searchmap;
 }

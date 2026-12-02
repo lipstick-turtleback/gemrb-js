@@ -6,25 +6,78 @@
 // platform half is the SDL API implementation (packages/sdl).
 //
 // Host seams (decisions.md 2026-11-28 SDL compatibility layer):
-// - resize: the stage is fluid, so a canvas resize becomes SDL_SetWindowSize +
-//   SDL_RenderSetLogicalSize + a new screen-size scratch buffer — what a video-mode
-//   change does upstream (Video::CreateDisplay), without recreating the window.
+// - the display is created at the host's video mode (opts.width/height), like
+//   Interface::Init → Video::CreateDisplay with the configured Width/Height; the CSS
+//   letterbox (fitCanvasToStage) scales the page element, never the mode.
+// - core->config is installed before Init, as upstream loads GemRB.cfg first: the
+//   driver reads GamepadSupport and ScaleQuality from it (SDL20Video.cpp:90, 111).
+// - the display refresh rate is measured from requestAnimationFrame before
+//   CreateSDLDisplay reads SDL_GetCurrentDisplayMode (SDL20Video.cpp:241–249).
 // - loadFontFace: TTF rastering is the canvas driver's platform face service.
 // - SDL_Delay is a no-op: frames are paced by requestAnimationFrame. SDL_PollEvent
 //   drains the event queue the host fills (sdl-input.js → SDL_PushEvent); the driver's
 //   PollEvents/ProcessEvent runs inside SwapBuffers (r1328).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { BufferFormat, Point, Region, SDL20VideoDriver } from "@grb/engine";
+import { SDL20VideoDriver } from "@grb/engine";
 import { createSDL } from "@grb/sdl";
 import { createPixiBackend } from "@grb/sdl/pixi";
 import { createWebGLBackend } from "@grb/sdl/webgl";
 import { loadFontFace } from "./canvas-video.js";
+import { createGamepadPump } from "./sdl-gamepad.js";
+import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";
+
+/** rAF samples taken for the refresh rate, and the wait bound (a hidden tab pauses rAF). */
+const REFRESH_SAMPLES = 31;
+const REFRESH_TIMEOUT_MS = 1500;
+
+/**
+ * The display refresh rate in Hz from the median requestAnimationFrame interval —
+ * what SDL_GetCurrentDisplayMode reports natively. Resolves 0 (unknown, which GemRB
+ * handles: SDL20Video.cpp:245–248) when rAF is missing or stalls past the bound.
+ * @returns {Promise<number>}
+ */
+export function measureRefreshRate(
+	raf = globalThis.requestAnimationFrame,
+	timeoutMs = REFRESH_TIMEOUT_MS,
+) {
+	if (typeof raf !== "function") return Promise.resolve(0);
+	return new Promise((resolve) => {
+		const intervals = [];
+		let last = 0;
+		let done = false;
+		const finish = (rate) => {
+			if (done) return;
+			done = true;
+			clearTimeout(timer);
+			if (!rate) console.warn("sdl-video: no display refresh rate from requestAnimationFrame");
+			resolve(rate);
+		};
+		const timer = setTimeout(() => finish(0), timeoutMs);
+		const sample = (time) => {
+			if (done) return;
+			if (last) intervals.push(time - last);
+			last = time;
+			if (intervals.length < REFRESH_SAMPLES - 1) {
+				raf(sample);
+				return;
+			}
+			intervals.sort((a, b) => a - b);
+			const median = intervals[intervals.length >> 1];
+			finish(median > 0 ? Math.round(1000 / median) : 0);
+		};
+		raf(sample);
+	});
+}
 
 /**
  * Create the engine's SDL20VideoDriver over `canvas`.
  * @param {HTMLCanvasElement} canvas
- * @param {{ backend?: "webgl"|"pixi"|"software" }} [opts]
+ * @param {{
+ *   backend?: "webgl"|"pixi"|"software",
+ *   width?: number, height?: number,
+ *   config?: Record<string, any>,
+ * }} [opts] width/height: the video mode (default 1024×768); config: core->config
  */
 export async function createSDLVideo(canvas, opts = {}) {
 	const kind = opts.backend ?? "webgl";
@@ -34,47 +87,35 @@ export async function createSDLVideo(canvas, opts = {}) {
 		const PIXI = await import("pixi.js");
 		const pixi = await createPixiBackend(PIXI, {
 			canvas,
-			width: canvas.width || 1024,
-			height: canvas.height || 768,
+			width: opts.width ?? 1024,
+			height: opts.height ?? 768,
 			log,
 		});
 		backend = () => pixi;
 	}
-	// SDL reads the display refresh rate (SDL20Video.cpp:241–249); sample rAF intervals.
-	let refreshRate = 0;
-	if (typeof requestAnimationFrame === "function") {
-		const intervals = [];
-		let last = 0;
-		const sample = (time) => {
-			if (last) intervals.push(time - last);
-			last = time;
-			if (intervals.length < 31) {
-				requestAnimationFrame(sample);
-				return;
-			}
-			intervals.sort((a, b) => a - b);
-			if (intervals[15] > 0) refreshRate = Math.round(1000 / intervals[15]);
-		};
-		requestAnimationFrame(sample);
-	}
+	// SDL reads the display refresh rate (SDL20Video.cpp:241–249).
+	const refreshRate = await measureRefreshRate();
 	const SDL = createSDL({
 		backend,
 		canvas,
 		createWebGLBackend,
 		refreshRate: () => refreshRate,
-		setFullscreen: (on) => {
-			// the Fullscreen API needs a user gesture; report the request outcome
-			const el = canvas.parentElement ?? canvas;
-			const p = on ? el.requestFullscreen?.() : document.exitFullscreen?.();
-			p?.catch?.((e) => console.error("sdl-video: fullscreen refused", e));
-			return Boolean(p);
+		setFullscreen: (on) => setCanvasFullscreen(canvas, on),
+		captureMouse: canvasMouseCapture(canvas), // SDL_CaptureMouse → pointer capture
+		pumpEvents: createGamepadPump(), // SDL_PumpEvents → SDL_JoystickUpdate
+		showCursor: (on) => {
+			canvas.style.cursor = on ? "" : "none"; // SDL_ShowCursor
+		},
+		setWindowTitle: (title) => {
+			if (canvas.ownerDocument) canvas.ownerDocument.title = title; // Emscripten_SetWindowTitle
 		},
 		log,
 	});
 	const video = new SDL20VideoDriver(SDL);
+	video.core = { config: opts.config ?? {} }; // the host replaces it with the full seam later
 	if (video.init() !== 0) throw new Error(`SDL video init failed: ${SDL.SDL_GetError()}`);
-	const w = canvas.width || 1024;
-	const h = canvas.height || 768;
+	const w = opts.width ?? 1024;
+	const h = opts.height ?? 768;
 	const ret = video.createDisplay({ w, h }, 32, false, "GemRB", false);
 	if (ret !== 0) throw new Error(`SDL CreateDisplay failed: ${SDL.SDL_GetError()}`);
 
@@ -87,19 +128,6 @@ export async function createSDLVideo(canvas, opts = {}) {
 			c.height = ch;
 			return c;
 		});
-	video.resize = (nw, nh) => {
-		if (nw === video.screenSize.w && nh === video.screenSize.h) return;
-		SDL.SDL_SetWindowSize(video.window, nw, nh);
-		video.screenSize = { w: nw, h: nh };
-		SDL.SDL_RenderSetLogicalSize(video.renderer, nw, nh);
-		if (video.scratchBuffer) video.destroyBuffer(video.scratchBuffer);
-		video.scratchBuffer = video.createBuffer(
-			new Region(new Point(), video.screenSize),
-			BufferFormat.DISPLAY_ALPHA,
-		);
-		video.scratchBuffer?.clear();
-		video.setScreenClip(null);
-	};
 	video.getStats = () => ({
 		backend: video.backend,
 		screenSize: { ...video.screenSize },

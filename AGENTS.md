@@ -113,9 +113,15 @@ exists".)
 8. **Verify before every commit** (all green, from repo root):
 
    ```sh
-   npm test                          # unit tests (node --test)
-   GRB_TEST_EE=1 npm test            # + real BG2:EE checks (default real-data target)
-   GRB_TEST_DATA=1 npm test          # + classic BG2 demo compatibility checks
+   npm test                          # ALWAYS via the memory guard (rule 22):
+                                     # unit + real BG2:EE checks (EE is the DEFAULT
+                                     # real-data target: scripts/test-env.mjs sets
+                                     # GRB_TEST_EE=1 unless overridden; GRB_TEST_EE=0
+                                     # runs unit-only). --test-concurrency=4 (owner
+                                     # directive, 2026-12-01) under a 4 GB tree ceiling.
+   npm run test:data                 # + classic BG2 demo checks (GRB_TEST_DATA=1) —
+                                     # NOT default: run only when EE data is confirmed
+                                     # working and before a final commit
    npm run check:fix && npm run check # biome lint+format
    npm run build:web                 # web bundle builds
    ```
@@ -295,31 +301,33 @@ proven 1:1 port at a seam, never by editing the engine toward the polish. See
 
 Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find player-facing rules, port coverage, and links to the subsystem specs.
 
-| Path                                                                           | Purpose                                                                                                                                                   |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`_plan_/plan.md`](_plan_/plan.md)                                             | original high-level architecture + milestones (spec)                                                                                                      |
-| [`README.md`](README.md)                                                       | what is actually built; status table; usage                                                                                                               |
-| [`docs/engine/overview.md`](docs/engine/overview.md)                           | how the Infinity Engine works (behavioral model)                                                                                                          |
-| [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md)         | GemRB/NearInfinity/WeiDU/IESDP — which source governs which subsystem                                                                                     |
-| [`docs/engine/full-port-plan.md`](docs/engine/full-port-plan.md)               | faithful full GemRB-core port: C++→JS conventions + subsystem map                                                                                         |
-| [`docs/engine/boot-plan.md`](docs/engine/boot-plan.md)                         | **ACTIVE plan — make the game bootable**: wire engine to platform proxies, read files/render/input/loop; movies/sounds skipped                            |
-| [`docs/engine/full-port-roadmap.md`](docs/engine/full-port-roadmap.md)         | (superseded as priority) the plan to port ALL of GemRB: completeness contract, waves, per-file loop                                                       |
-| [`docs/engine/port-status.md`](docs/engine/port-status.md)                     | **single source of truth for progress** (generated; `npm run port:report`)                                                                                |
-| [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)       | strict portability layer (video/audio/input/time/fs) — swap per device                                                                                    |
-| [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)         | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables)                                                                            |
-| [`docs/engine/core-absorption-audit.md`](docs/engine/core-absorption-audit.md) | **core→engine consolidation status**: done / partial / missing / dual-ports-to-reconcile                                                                  |
-| [`docs/engine/README.md`](docs/engine/README.md)                               | engine doc guide — themed index to status, specs, mechanics, platform, history                                                                            |
-| [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)     | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist                                                                               |
-| [`docs/engine/mechanics/index.md`](docs/engine/mechanics/index.md)             | player-facing BG2 rules in gameplay order, with port-coverage links                                                                                       |
-| [`docs/engine/testing-areas.md`](docs/engine/testing-areas.md)                 | live-test area map: `AR0601` = UI pages/hotkeys/spells/character (no dialogue), `AR0604` = dialogue, `AR0602` = cutscene — check before any live UI probe |
-| [`docs/engine/lessons-learned.md`](docs/engine/lessons-learned.md)             | recurring error classes + generic prevention checklist (rule 17): consult before porting/UI work; refresh every 10–20 commits                             |
-| [`docs/engine/known-issues.md`](docs/engine/known-issues.md)                   | **accepted live-boot log lines** (audited vs oracle + real data): check here before re-digging a console warning; `grb` CLI probes included               |
-| [`docs/engine/specs/`](docs/engine/specs/)                                     | per-subsystem behavior specs (the law for each port), indexed in overview.md                                                                              |
-| [`docs/engine/decisions.md`](docs/engine/decisions.md)                         | dated log of design decisions (append-only; archived past ~500–700 lines)                                                                                 |
-| [`docs/engine/archive/`](docs/engine/archive/README.md)                        | historical plans/audits + decision-log archives (through 373, 374–573, 574–823)                                                                           |
-| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                               | BG2 demo data provenance + extraction                                                                                                                     |
-| `_blobs_/iesdp-master`                                                         | IESDP mirror (read-only, local only)                                                                                                                      |
-| [`port-manifest.json`](port-manifest.json) + `.unverified.json` / `.done.json` | **single source of truth**, split by attention (active / ported-unverified / done+host-seams); merged by `scripts/manifest-io.mjs`                        |
+| Path                                                                                 | Purpose                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`_plan_/plan.md`](_plan_/plan.md)                                                   | original high-level architecture + milestones (spec)                                                                                                                                                                                                                                                                                                                                                   |
+| [`README.md`](README.md)                                                             | what is actually built; status table; usage                                                                                                                                                                                                                                                                                                                                                            |
+| [`docs/engine/overview.md`](docs/engine/overview.md)                                 | how the Infinity Engine works (behavioral model)                                                                                                                                                                                                                                                                                                                                                       |
+| [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md)               | GemRB/NearInfinity/WeiDU/IESDP — which source governs which subsystem                                                                                                                                                                                                                                                                                                                                  |
+| [`docs/engine/full-port-plan.md`](docs/engine/full-port-plan.md)                     | faithful full GemRB-core port: C++→JS conventions + subsystem map                                                                                                                                                                                                                                                                                                                                      |
+| [`docs/engine/boot-plan.md`](docs/engine/boot-plan.md)                               | **ACTIVE plan — make the game bootable**: wire engine to platform proxies, read files/render/input/loop; movies/sounds skipped                                                                                                                                                                                                                                                                         |
+| [`docs/engine/full-port-roadmap.md`](docs/engine/full-port-roadmap.md)               | (superseded as priority) the plan to port ALL of GemRB: completeness contract, waves, per-file loop                                                                                                                                                                                                                                                                                                    |
+| [`docs/engine/port-status.md`](docs/engine/port-status.md)                           | **single source of truth for progress** (generated; `npm run port:report`)                                                                                                                                                                                                                                                                                                                             |
+| [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)             | strict portability layer (video/audio/input/time/fs) — swap per device                                                                                                                                                                                                                                                                                                                                 |
+| [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)               | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables)                                                                                                                                                                                                                                                                                                                         |
+| [`docs/engine/core-absorption-audit.md`](docs/engine/core-absorption-audit.md)       | **core→engine consolidation status**: done / partial / missing / dual-ports-to-reconcile                                                                                                                                                                                                                                                                                                               |
+| [`docs/engine/README.md`](docs/engine/README.md)                                     | engine doc guide — themed index to status, specs, mechanics, platform, history                                                                                                                                                                                                                                                                                                                         |
+| [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)           | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist                                                                                                                                                                                                                                                                                                                            |
+| [`docs/engine/mechanics/index.md`](docs/engine/mechanics/index.md)                   | player-facing BG2 rules in gameplay order, with port-coverage links                                                                                                                                                                                                                                                                                                                                    |
+| [`docs/engine/test-zones.md`](docs/engine/test-zones.md)                             | **test-zone catalogue — check before any live probe**: which area to boot for which kind of test, with the measured door/chest/trap/actor census. `AR0706` = dialogue/trading/highlighting interactive objects, `AR0601` = UI pages/hotkeys/chargen, `AR0604` = dialogue law, `AR0300`/`AR0602` = doors+traps, `AR0400` = combat density, `AR0700` = day/night. Regenerate with `npm run areas:census` |
+| [`docs/engine/testing-areas.md`](docs/engine/testing-areas.md)                       | short pointer to the catalogue above (kept for older links)                                                                                                                                                                                                                                                                                                                                            |
+| [`docs/engine/lessons-learned.md`](docs/engine/lessons-learned.md)                   | recurring error classes + generic prevention checklist (rule 17): consult before porting/UI work; refresh every 10–20 commits                                                                                                                                                                                                                                                                          |
+| [`docs/engine/known-issues.md`](docs/engine/known-issues.md)                         | **accepted live-boot log lines** (audited vs oracle + real data): check here before re-digging a console warning; `grb` CLI probes included                                                                                                                                                                                                                                                            |
+| [`docs/engine/chu-window-audit-harness.md`](docs/engine/chu-window-audit-harness.md) | **`npm run chu:gallery` / `npm run chu:interact`** — renders every authored CHU window record to PNG (per window + per-pack contact sheet + geometry manifest) and sweeps input over every control: the window look/logic audit tool                                                                                                                                                                   |
+| [`docs/engine/specs/`](docs/engine/specs/)                                           | per-subsystem behavior specs (the law for each port), indexed in overview.md                                                                                                                                                                                                                                                                                                                           |
+| [`docs/engine/decisions.md`](docs/engine/decisions.md)                               | dated log of design decisions (append-only; archived past ~500–700 lines)                                                                                                                                                                                                                                                                                                                              |
+| [`docs/engine/archive/`](docs/engine/archive/README.md)                              | historical plans/audits + decision-log archives (through 373, 374–573, 574–823)                                                                                                                                                                                                                                                                                                                        |
+| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                                     | BG2 demo data provenance + extraction                                                                                                                                                                                                                                                                                                                                                                  |
+| `_blobs_/iesdp-master`                                                               | IESDP mirror (read-only, local only)                                                                                                                                                                                                                                                                                                                                                                   |
+| [`port-manifest.json`](port-manifest.json) + `.unverified.json` / `.done.json`       | **single source of truth**, split by attention (active / ported-unverified / done+host-seams); merged by `scripts/manifest-io.mjs`                                                                                                                                                                                                                                                                     |
 
 ## Repo layout
 
@@ -429,7 +437,13 @@ port there.
     callback accumulation, retained closures) instead of bumping the limit. A raised
     cap that hides a leak is a bug, not a fix.
 
-20. **Always review generated/ported code for infinite loops and OOM leaks.**
+20. **ALWAYS save the audit report as a file FIRST, then fix.** (owner hard rule,
+    2026-11-30) When subagents/audits report findings, the consolidated report is written
+    to a docs file (e.g. `docs/engine/audit-waveN-report.md`) in the SAME session, BEFORE
+    any fixes land. Findings are never fixed from an in-chat summary alone — the report
+    file is the record.
+
+21. **Always review generated/ported code for infinite loops and OOM leaks.**
     (owner directive, 2026-11-30) Every piece of code we write or port — engine,
     plugins, hosts, scripts, `grb-tmp/` probes — gets a self-review pass before it
     lands for two failure classes the 20-year-old C++ never had to worry about in
@@ -451,5 +465,83 @@ port there.
     Fix both at the source, and pin them headlessly per rule 8: any loop over
     unbounded or adversarial input gets a unit test proving termination (edge-case
     inputs included), and anything that caches gets a test proving the bound holds.
-    Run everything under the rule-19 1 GB cap so a leak fails loudly instead of
-    growing silently.
+    Run everything under the rule-19 1 GB heap cap **and** the rule-22 memory guard
+    so a leak fails loudly instead of growing silently.
+
+22. **EVERY test run goes through the memory guard — no exceptions.** (owner hard
+    rule, 2026-12-01) **This port leaks memory often** — a 20-year-old C++ engine
+    hand-managed its memory, and the JS translation keeps reintroducing unbounded
+    caches, retained actors/maps and per-tick allocations. Assume RSS grows until
+    proven otherwise, and never trust a bare `node --test`: a JS heap flag alone does
+    **not** cap RSS — Buffers, WASM memory, native handles and child test workers all
+    escape `--max-old-space-size`, so a leaky round can swap a machine to death before
+    anything throws. Therefore the ceiling is enforced at the **process-tree / cgroup**
+    level, by [`scripts/mem-guard.mjs`](scripts/mem-guard.mjs)
+    (pinned by [`scripts/mem-guard.test.js`](scripts/mem-guard.test.js)):
+
+    ```sh
+    npm test            # already guarded — do not call node --test directly
+    npm run test:data   # inherits the guard
+    npm run test:verbose
+    ```
+
+    - **Linux:** the guard re-execs through `systemd-run --user --scope
+-p MemoryMax=4G -p MemorySwapMax=0 -p OOMPolicy=kill`, so the kernel kills the
+      whole tree on breach.
+    - **macOS / hosts without a user systemd manager** (this checkout's default: no
+      `systemd-run`, no cgroups): the guard spawns the run as a detached process
+      group and samples `ps -A -o pid=,ppid=,pgid=,rss=`, summing the tree every 250 ms;
+      on breach it logs tree RSS + the top 5 pids and `SIGKILL`s the whole group,
+      exiting **137**. If the host refuses the process snapshot, the guard exits
+      **70** before launching the job. A failed runtime snapshot triggers cleanup.
+      Leak fixtures must have their own bounded allocation and lifetime so they
+      terminate even if supervision fails.
+    - Ceilings (owner directive): **4 GB** for the test tree (`--limit 4G`, the
+      memory-guard equivalent of `MemoryMax=4G`) on top of the rule-19 **1 GB** Node
+      heap per process. Both stay; neither replaces the other.
+    - `--test-concurrency=4` is the suite's setting (owner directive, 2026-12-01);
+      the guard is what makes parallel workers safe to run.
+    - **4 GB is absolute — the tools refuse more.** `--limit` above 4 GiB exits 64
+      with a rule-22 refusal: no run, probe or "just this once" may raise it. The cap
+      can only be lowered (`--limit 200M` for a leak repro).
+    - **Backstop for everything the guard did not start:** `npm run mem:watchdog`
+      ([`scripts/mem-watchdog.mjs`](scripts/mem-watchdog.mjs)) walks every Node process
+      on the machine, SIGKILLs any over 4 GB and logs pid + command; it never touches
+      its own ancestors. Arm it in any session that runs Node work, and use
+      `npm run mem:watchdog:once` for a single CI scan. Use `--pid PID` when only a
+      known process is in scope. This is what catches an
+      orphaned test worker or a raw `node -e …` — the exact shape of the 2026-12-01
+      incident, where a probe process reached **45 GB** while every wrapped run stayed
+      green.
+    - Anything else heavy (full-data audits, soak probes, `grb-tmp/` leak hunts) runs
+      guarded too: `npm run mem:guard -- --limit 4G --label <name> -- <command…>`.
+      Never `timeout N node …` — killing the wrapper orphans the child, which is how
+      the 45 GB runaway survived; use the guard, whose tree kill covers the children.
+    - **Never** call `node --test`, a soak script or a parser directly to "get it
+      done"; and `GRB_MEM_GUARD=off` is for a debugged, justified single run only —
+      it logs a violation warning naming the command (rule 12), it is never the way
+      a commit's verification was produced.
+
+23. **The SDL proxy supplies the I/O; the ported driver stays untouched.** (owner
+    directive, 2026-12-02) GemRB reaches the outside world through libSDL2, and nobody
+    knows every quirk of how its driver code depends on SDL. So the engine's
+    `plugins/SDLVideo/*` stays a literal port of GemRB's SDL driver, and
+    [`@grb/sdl`](packages/sdl/src/index.js) plays libSDL2: it supplies **every input and
+    output capability** the driver calls, with SDL's own semantics, quirks included.
+    The web adapters (`@grb/platform-web/sdl-*`) feed it from browser APIs.
+    - When the driver and the browser disagree, change the proxy, never the driver. Do
+      not add `?.` guards, host branches or "JS-friendly" rewrites to the driver to
+      dodge a missing SDL behaviour. Make the proxy behave like SDL instead.
+    - Emulate SDL's data shapes, not just its function names. Example: `SDL_Event` is a
+      C union, and upstream reads `event.jdevice.which` on controller events and
+      `event.key.keysym.sym` on every event. The proxy fills the caller's event as a
+      byte-exact union so those reads alias exactly as in C.
+    - When the proxy needs a browser rule, SDL2's own Emscripten backend
+      (`SDL_emscripten*.c`) is the reference: page title, wheel scaling, touch
+      registration, gamepad axes.
+    - Every capability lands as proxy code plus a web adapter plus a headless test. The
+      software backend and `createSDL()` without hooks keep Node runs working. A
+      capability the host truly lacks fails like an SDL driver without it
+      (`SDL_Unsupported`, logged per rule 12).
+    - Spec and gap list: [`specs/sdl-compat.md`](docs/engine/specs/sdl-compat.md). Audit
+      record: [`audit-sdl-proxy-2026-12-02.md`](docs/engine/audit-sdl-proxy-2026-12-02.md).

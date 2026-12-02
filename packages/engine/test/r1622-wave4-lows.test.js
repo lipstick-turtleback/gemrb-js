@@ -23,14 +23,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
-import { Actor } from "../src/core/Scriptable/Actor.js";
 import { Game } from "../src/core/Game.js";
-import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
 import { parsePointDef } from "../src/core/IniSpawn.js";
 import { KeyMap } from "../src/core/KeyMap.js";
-import { MapReverb, EFX_PROFILE_DUNGEON } from "../src/core/MapReverb.js";
+import { EFX_PROFILE_DUNGEON, MapReverb } from "../src/core/MapReverb.js";
+import { Actor } from "../src/core/Scriptable/Actor.js";
+import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
+import { IE } from "../src/index.js";
+import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 import { parseWavHeader } from "../src/plugins/WAVReader/WAVReader.js";
 
 // --- 2DA: read-line and explode laws -------------------------------------------
@@ -120,7 +121,7 @@ test("r1622 inispawn: parsePointDef partial match leaves orient unset", () => {
 	assert.equal(parsePointDef("garbage"), null);
 });
 
-test("r1622 keymap: raw-value empty check precedes LTrim; trim set is \" \\n\\t\\r\" only", () => {
+test('r1622 keymap: raw-value empty check precedes LTrim; trim set is " \\n\\t\\r" only', () => {
 	const km = new KeyMap({
 		loadTable: () => ({
 			queryField: () => "",
@@ -171,3 +172,98 @@ test("r1622 wav: RIFF signature match is case-insensitive", () => {
 	assert.equal(wav.channels, 1);
 	assert.equal(wav.sampleRate, 8000);
 });
+
+// --- r1622 deferred-fix pins: ST-3 clamp mutation, GC-10 IniSpawn INI ctor, ST-6 profs ---
+
+import { IniSpawn } from "../src/core/IniSpawn.js";
+import { prepareLevelUpActor } from "../src/core/LevelUp.js";
+import { applyMaximumValues, MAXIMUM_VALUES } from "../src/core/Scriptable/Actor.js";
+
+test("r1622 ST-3: applyMaximumValues applies the InitActorTables clamp (Actor.cpp:1772–1781)", () => {
+	applyMaximumValues({ maximumAbility: 25, reverseToHit: true });
+	assert.equal(MAXIMUM_VALUES[IE.IE_STR], 25);
+	assert.equal(MAXIMUM_VALUES[IE.IE_ARMORCLASS], 20); // ReverseToHit
+	applyMaximumValues({ maximumAbility: 18, reverseToHit: false });
+	assert.equal(MAXIMUM_VALUES[IE.IE_WIS], 18);
+	assert.equal(MAXIMUM_VALUES[IE.IE_ARMORCLASS], 199); // iwd2
+	applyMaximumValues({ maximumAbility: 25, reverseToHit: true }); // restore for other tests
+});
+
+test("r1622 GC-10: IniSpawn ctor without INI uses dictionary defaults (IniSpawn.cpp:48,58,75)", () => {
+	const ini = new IniSpawn(null, "AR0602", {});
+	assert.equal(ini.detail_level, 0); // "Detail Level" default 0, was hardcoded 2
+	assert.equal(ini.NamelessState, 36); // INI default 36, was hardcoded 35
+	assert.equal(ini.NamelessSpawnArea, "AR0602");
+});
+
+test("r1622 GC-10: IniSpawn ctor loads the area INI (IniSpawn.cpp:52–120)", () => {
+	const fakeIni = {
+		getKeyAsString: (tag, key, def) =>
+			({ "nameless.destare": "AR9999", "nameless.point": "[100.200]", "nameless.state": "35" })[
+				`${tag}.${key}`
+			] ?? def,
+		getKeyAsInt: (tag, key, def) => (tag === "nameless" && key === "state" ? 35 : def),
+		find: () => null,
+	};
+	const ini = new IniSpawn(null, "AR0602", { openIni: () => fakeIni });
+	assert.equal(ini.NamelessSpawnArea, "AR9999");
+	assert.equal(ini.NamelessSpawnPoint.x, 100);
+	assert.equal(ini.NamelessSpawnPoint.y, 200);
+	assert.equal(ini.NamelessState, 35);
+});
+
+test("r1622 ST-6: profPoints follow the full LUProfsSelection law (:184–218)", () => {
+	// single class fighter, level 3 → 4, profs RATE=4, FIRST_LEVEL=4
+	const profs = {
+		getColumnIndex: (c) => (c === "RATE" ? 0 : c === "FIRST_LEVEL" ? 1 : -1),
+		getRowIndex: (name) => (name === "FIGHTER" ? 0 : -1),
+		queryFieldUnsigned: (row, col) => (col === 0 ? 4 : 4),
+	};
+	// xplevel.2da stub: fighter thresholds 0/2000/.../ column i = level i+1 threshold
+	const xplevel = {
+		getRowIndex: (name) => (name === "FIGHTER" ? 0 : -1),
+		getColumnCount: () => 20,
+		queryFieldSigned: (row, i) => i * 2000,
+	};
+	const gameData = { loadTable: (n) => (n === "profs" ? profs : n === "xplevel" ? xplevel : null) };
+	const tables = { id2ClassName: { 1: "FIGHTER" } };
+	const actor = new Actor({});
+	actor.setBase(IE.IE_CLASS, 1);
+	actor.setBase(IE.IE_LEVEL, 3);
+	actor.setBase(IE.IE_XP, 8000); // level 4 threshold = 4*2000
+	const prep = prepareLevelUpActor(actor, gameData, tables, { noTables: true });
+	assert.ok(prep.ok, prep.reason);
+	// single class: floor(4/4) - floor(3/4) = 1 - 0 = 1
+	assert.equal(prep.profPoints, 1);
+	// chargen start (sum(level1)==0) grants FIRST_LEVEL instead of the rate diff
+	const fresh = new Actor({});
+	fresh.setBase(IE.IE_CLASS, 1);
+	fresh.setBase(IE.IE_XP, 100);
+	const gen = prepareLevelUpActor(fresh, gameData, tables, { noTables: true });
+	assert.ok(gen.ok, gen.reason);
+	assert.equal(gen.profPoints, 4); // FIRST_LEVEL=4, floor(1/4)-floor(0/4)=0
+});
+
+// --- r1622b pins: FA-6 power-word stun iwd2, ST-10 avatar table laws ---
+
+import { parseAvatarTables } from "../src/core/Avatars.js";
+
+test("r1622 ST-10: avatar rows use table defaults, ieByte clamps, junk row name → 0", () => {
+	const rows = parseAvatarTables({
+		avatarsText:
+			"2DA V1.0\n*\nP1 P2 P3 P4 TYPE CIRCLE PAL SIZE\n0x6000 A B C D 300 300 1 S\njunk X\n",
+	});
+	// junk row name → strtounsigned junk → 0, row kept (CharAnimations.cpp:63)
+	const zero = rows.find((r) => r.animId === 0);
+	assert.ok(zero, "junk row kept as animId 0");
+	// missing cells → table default "*"; animType/circleSize clamped to ieByte
+	const r6000 = rows.find((r) => r.animId === 0x6000);
+	assert.equal(r6000.animType, 300 & 0xff);
+	assert.equal(r6000.circleSize, 300 & 0xff);
+	assert.equal(r6000.prefixes[0], "A");
+	assert.equal(zero.prefixes[0], "X");
+	assert.equal(zero.prefixes[1], "*"); // missing → default
+});
+
+// r1622 FA-6 (power-word stun iwd2, FXOpcodes.cpp:2377–2400) is pinned in
+// fxopcodes.test.js ("power-word stun iwd2 Parameter2==2").

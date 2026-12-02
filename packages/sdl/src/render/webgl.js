@@ -292,11 +292,12 @@ export function createWebGLBackend(opts) {
 		cmds.length = 0;
 		qVerts = 0;
 	};
-	const newTexture = (w, h) => {
+	const filterFor = (scaleMode) => (scaleMode ? gl.LINEAR : gl.NEAREST); // GLES2_SetTextureScaleMode
+	const newTexture = (w, h, scaleMode = 0) => {
 		const tex = gl.createTexture();
 		gl.bindTexture(gl.TEXTURE_2D, tex);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filterFor(scaleMode));
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filterFor(scaleMode));
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -326,8 +327,8 @@ export function createWebGLBackend(opts) {
 		maxTextureSize,
 		gl,
 		outputSize,
-		createTexture(w, h, isTarget) {
-			const tex = newTexture(w, h);
+		createTexture(w, h, isTarget, scaleMode = 0) {
+			const tex = newTexture(w, h, scaleMode);
 			let fbo = null;
 			if (isTarget) {
 				fbo = gl.createFramebuffer();
@@ -338,6 +339,12 @@ export function createWebGLBackend(opts) {
 				gl.bindFramebuffer(gl.FRAMEBUFFER, target?.fbo ?? null);
 			}
 			return { tex, fbo, w, h };
+		},
+		setScaleMode(h, scaleMode) {
+			runQueue(); // queued copies sampled with the old filter
+			gl.bindTexture(gl.TEXTURE_2D, h.tex);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filterFor(scaleMode));
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filterFor(scaleMode));
 		},
 		destroyTexture(h) {
 			runQueue(); // SDL_DestroyTexture flushes commands that sample it (FlushRenderCommandsIfTextureNeeded)

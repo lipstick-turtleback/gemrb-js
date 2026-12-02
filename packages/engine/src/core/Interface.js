@@ -24,7 +24,7 @@ import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
-import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
+import { ANI_DEFAULT_FRAMERATE, setAnimationClock } from "./Animation.js";
 import { ScriptableType } from "./Core.js";
 import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
@@ -63,7 +63,7 @@ import { SubtitleSet } from "./MoviePlayer.js";
 import { reduceToHalf } from "./Orientation.js";
 import { PluginMgr } from "./PluginMgr.js";
 import { Point, Region } from "./Region.js";
-import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
+import { RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { typeExt } from "./ResourceSource.js";
 import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
@@ -390,52 +390,57 @@ export function getResourceDirectory(
 /** AddGameOverrides(home=false) (Interface.cpp:205–279). */
 function addGameOverrides(rm, config) {
 	const basePath = config.GamePath;
+	// Interface.cpp:221–224: `flags` is 0 for the game folders and RM_SILENT only for the
+	// home/profile arm, whose `home` parameter the port does not carry yet (deviation,
+	// decisions.md r1639). Every source here used to pass RM_SILENT unconditionally, so
+	// upstream's "Invalid path"/"Empty directory" warnings never appeared (wave-6 W6-5 /
+	// w9-SERVICES-6) — a missing override or sounds folder was completely invisible.
 	const flags = 0;
 	rm.addSource(
 		pathJoin(basePath, config.GameLanguagePath, config.GameMoviesPath),
 		"Movies i18n",
 		() => new DirectoryImporter(),
-		RM_SILENT,
+		0, // Interface.cpp:255 — no flags at all for the i18n sources
 		true,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GameMoviesPath),
 		"Movies",
 		() => new DirectoryImporter(),
-		flags | RM_SILENT,
+		flags,
 		true,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GamePortraitsPath),
 		"Portraits",
 		() => new CachedDirectoryImporter(),
-		flags | RM_SILENT,
+		flags,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GameLanguagePath, config.GameSoundsPath),
 		"Sounds i18n",
 		() => new DirectoryImporter(),
-		RM_SILENT,
+		0, // Interface.cpp:269 — same as Movies i18n
 		true,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GameSoundsPath),
 		"Sounds",
 		() => new DirectoryImporter(),
-		flags | RM_SILENT,
+		flags,
 		true,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GameScriptsPath),
 		"Scripts",
 		() => new CachedDirectoryImporter(),
-		flags | RM_SILENT,
+		flags,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GameOverridePath),
 		"Override",
 		() => new CachedDirectoryImporter(),
-		flags | RM_SILENT,
+		flags,
 	);
 }
 
@@ -640,6 +645,19 @@ export function setAudioPlayback(playback) {
 /** Interface::GetAudioPlayback (Interface.cpp:1328–1331). */
 export function getAudioPlayback() {
 	return audioPlayback;
+}
+
+// Interface::strrefHandle (Interface.h:372) — the one-shot playback started by a
+// TLK entry's sound (`TLKImporter::GetString`, TLKImporter.cpp:413–414), kept so
+// PlayMovie can stop it before the movie audio starts (Interface.cpp:2133–2135).
+let strrefHandle = null;
+
+export function getStrrefHandle() {
+	return strrefHandle;
+}
+
+export function setStrrefHandle(handle) {
+	strrefHandle = handle ?? null;
 }
 
 // The VideoDriver store lives in core/Video/Video.js (ES live binding, Video.h:206
@@ -1257,7 +1275,7 @@ export function setCutSceneRunner(runner) {
  * closes the top window, and **exiting clears the runner**.
  */
 export function setCutSceneMode(active, { gameControl = null, runGUI = null } = {}) {
-	if (gameControl) gameControl.setCutSceneMode(Boolean(active)); // :2437–2440
+	gameControl?.setCutSceneMode?.(Boolean(active)); // :2437–2440
 	toggleViewsVisible(!active, "HIDE_CUT"); // :2441
 	if (active) {
 		runGUI?.("GUICommonWindows", "CloseTopWindow"); // :2443–2445
@@ -1365,7 +1383,11 @@ export function setMasterScript(
  */
 export function writeWorldMap(folder, services) {
 	const { worldmap, worldMapName } = services;
-	if (!worldmap) return -1;
+	// rule-12 marked addition: upstream returns -1 silently here (Interface.cpp:3850–3853)
+	if (!worldmap) {
+		services.log?.("WARNING", "Core", `WriteWorldMap: no worldmap loaded, cannot save ${folder}`);
+		return -1;
+	}
 	if (worldMapName[1]) worldmap.setSingle(false);
 	let files;
 	try {
@@ -1381,7 +1403,15 @@ export function writeWorldMap(folder, services) {
 	for (const [i, bytes] of files.entries()) {
 		if (!bytes) continue;
 		const str = createOutput(folder, worldMapName[i], "wmp");
-		if (!str) return -1;
+		// rule-12 marked addition: upstream returns -1 silently (Interface.cpp:3878–3880)
+		if (!str) {
+			services.log?.(
+				"WARNING",
+				"Core",
+				`WriteWorldMap: cannot create ${worldMapName[i]}.wmp in ${folder}`,
+			);
+			return -1;
+		}
 		str.write(bytes);
 		str.close();
 	}
@@ -1630,8 +1660,11 @@ export function setGetStringSeams(seams) {
  * GetString (Interface.cpp:1353–1372) — canonical string-resolution law: the
  * dictionary's "Strref On" flag unless the caller opted out (STRREFOFF),
  * ALL_STRINGS_TAGGED forcing RESOLVE_TAGS, and the ALTREF bit routing to the
- * alternate TLK (strings2). Deviation: the alternate TLK is an optional seam —
- * BG2:EE ships a single dialog.tlk; a host may inject strings2 (dialogf.tlk).
+ * alternate TLK (`strings2`, dialogf.tlk). The alternate table exists whenever the
+ * main TLK's language id is not 0 (TLKImporter::HasAltTLK, TLKImporter.cpp:426–430),
+ * i.e. on every localised install — English ships no dialogf.tlk and upstream then
+ * falls back to the main manager (Interface.cpp:518–538). boot wires the seam
+ * (W10-SVC-2); a host without one keeps the male text.
  * @param {number} strref @param {number} options
  * @param {{ getStringFrom: (ref:number, flags:number)=>string, dictionary?: Map<string, number>,
  *   hasFeature?: (flag:number)=>boolean, strings2?: { getString: Function } | null }} seams
@@ -1812,14 +1845,14 @@ export function getSymbolIndex(ref) {
 /** GetSymbol (Interface.cpp:2084–2093) — table by index, null on error. */
 export function getSymbol(index) {
 	// Interface.h:444 — unsigned index; a negative wraps huge and fails the bound
-	if ((index >>> 0) >= symbols.length) return null;
+	if (index >>> 0 >= symbols.length) return null;
 	if (!symbols[index].sm) return null;
 	return symbols[index].sm;
 }
 
 /** DelSymbol (Interface.cpp:2095–2103) — free a loaded table; false on error. */
 export function delSymbol(index) {
-	if ((index >>> 0) >= symbols.length) return false;
+	if (index >>> 0 >= symbols.length) return false;
 	if (!symbols[index].sm) return false;
 	symbols[index].sm = null;
 	return true;
@@ -2161,6 +2194,45 @@ export function detachGameControl() {
 	win?.setVisible(false); // :835 — gamewin->SetVisible(false)
 }
 
+/**
+ * The attach half of Interface.cpp:878–882 — the step that makes the GameControl part of the
+ * game window:
+ *
+ * ```
+ * Window* gamewin = winmgr->GetGameWindow();
+ * gamewin->AddSubviewInFrontOfView(gc);
+ * gamewin->SetDisabled(false);
+ * gamewin->SetVisible(true);
+ * gamewin->Focus();
+ * ```
+ *
+ * r1694e: the port created the control (StartGameControl) but never attached it, so
+ * `gc.window` stayed null. That is the reason `GameControl::DispatchEvent`
+ * (GameControl.cpp:687–690) and `OnGlobalMouseMove` (:1670–1674) — which both read
+ * `!window || window->IsDisabled() || (Flags() & IgnoreEvents)` — were ported as a
+ * host-invented `services.ignoreEvents` flag: the upstream condition could not be
+ * evaluated. With the attach in place both gates read the law.
+ * @returns {boolean} true when the control is attached to the game window
+ */
+export function attachGameControl() {
+	const win = getWindowManager()?.getGameWindow?.() ?? null;
+	const gc = gameControlInstance;
+	if (!gc) {
+		Log(LogLevel.ERROR, "Core", "attachGameControl: no game control to attach");
+		return false;
+	}
+	if (!win) {
+		// rule-12 port addition: upstream would dereference a null winmgr
+		Log(LogLevel.ERROR, "Core", "attachGameControl: no game window to attach the control to");
+		return false;
+	}
+	win.addSubviewInFrontOfView(gc); // :879
+	win.setFlags(ViewFlags.Disabled, BitOp.NAND); // :880 SetDisabled(false)
+	win.setFlags(ViewFlags.Invisible, BitOp.NAND); // :881 SetVisible(true)
+	win.focus(); // :882
+	return true;
+}
+
 // Global `displaymsg` (Interface.cpp:554: displaymsg = make_unique<DisplayMessage>()).
 // Canonical instance store; boot injects it the same way InitGame does.
 let displaymsgInstance = null;
@@ -2205,7 +2277,11 @@ export function getScrollCursorBam() {
  */
 export function getScrollCursorSprite(orient, spriteNum, gamedata) {
 	const folded = reduceToHalf(orient);
-	const cycle = Math.max(0, Math.min(7, 6 - Math.trunc(folded / 2)));
+	// Interface.cpp:3620–3621 — `uint8_t frame = 6 - (orient / 2)` wraps through 8 bits
+	// before `Clamp<uint8_t>(frame, 0, 7)`, so orient 14/15 (folded 14) lands on cycle 7,
+	// not 0. A signed JS subtraction clamped 0..7 gave the opposite arrow.
+	const frame = (6 - Math.trunc(folded / 2)) & 0xff;
+	const cycle = Math.max(0, Math.min(7, frame));
 	const sprite = gamedata?.getBAMSprite?.(scrollCursorBam, cycle, spriteNum, true) ?? null;
 	if (!sprite) {
 		// Rule 12 port addition: upstream relies on GetBAMSprite's own error log.
@@ -2278,11 +2354,11 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 			() => new StaticDirectoryImporter(vendored.sharedOverride),
 		);
 	addGameOverrides(rm, config);
+	// Interface.cpp:357 — upstream passes no flags, so a missing data/ folder warns.
 	rm.addSource(
 		pathJoin(config.GamePath, config.GameDataPath),
 		"Data",
 		() => new CachedDirectoryImporter(),
-		RM_SILENT,
 	);
 	// accommodating silly installers that create a data/Data/.* structure
 	const dataData = pathJoin(config.GamePath, config.GameDataPath, "Data");
@@ -2312,9 +2388,24 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 	// Inject language specific data BIFs
 	const languageDataPath = pathJoin(config.GamePath, config.GameLanguagePath, "data");
 	if (dirExists(languageDataPath)) rm.addPathToSource(languageDataPath, "chitin.key");
+	mountUnhardcoded(rm, config.GameType, vendored);
+	return true;
+}
+
+/**
+ * The `unhardcoded/<GameType>` + `unhardcoded/shared` sources (Interface.cpp:388–399), mounted
+ * BELOW the game files so a mod can shadow them. Split out because the port keeps going when
+ * `chitin.key` is missing (upstream throws, Interface.cpp:381–386) and a keyless harness boot
+ * still needs the engine's own tables — `createGameSources` re-mounts them there (r1693
+ * W10-SVC-27).
+ * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {string} gameType core->config.GameType
+ * @param {{ unhardcoded?: Record<string, any>, sharedUnhardcoded?: Record<string, any> }} [vendored]
+ */
+export function mountUnhardcoded(rm, gameType, vendored = {}) {
 	if (vendored.unhardcoded)
 		rm.addSource(
-			`unhardcoded/${config.GameType}`,
+			`unhardcoded/${gameType}`,
 			"GemRB Unhardcoded data",
 			() => new StaticDirectoryImporter(vendored.unhardcoded),
 		);
@@ -2324,7 +2415,6 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 			"shared GemRB Unhardcoded data",
 			() => new StaticDirectoryImporter(vendored.sharedUnhardcoded),
 		);
-	return true;
 }
 
 /**
@@ -3677,9 +3767,11 @@ export function playMovie(movieRef, seams = {}) {
 	// shutting down music and ambients before the movie (:2129–2138)
 	seams.music?.hardEnd?.(); // :2130–2131
 	seams.ambientManager?.deactivate?.(); // :2132
-	if (seams.strrefHandle) {
-		seams.strrefHandle.stop?.(); // :2133–2135
+	if (seams.strrefHandle ?? strrefHandle) {
+		const handle = seams.strrefHandle ?? strrefHandle;
+		handle.stop?.(); // :2133–2135
 		seams.strrefHandle = null;
+		setStrrefHandle(null);
 	} else {
 		getAudioPlayback()?.stopSpeech?.(); // :2136–2138
 	}
@@ -3723,7 +3815,7 @@ export function playMovie(movieRef, seams = {}) {
 	const gc = seams.gameControl ?? null;
 	// ScreenFlags::Cutscene is bit 1<<2 (GameControl.js:80)
 	const inCutScene = gc ? ((gc.getScreenFlags?.() ?? gc.screenFlags ?? 0) & (1 << 2)) !== 0 : false; // :2213–2217
-	setCutSceneMode(true); // :2219
+	setCutSceneMode(true, { gameControl: gc }); // :2219
 	const config = seams.config ?? getConfig();
 	const wm = seams.windowManager ?? getWindowManager();
 	const screen = new Region(0, 0, config?.Width ?? 0, config?.Height ?? 0); // :2221
@@ -3734,23 +3826,32 @@ export function playMovie(movieRef, seams = {}) {
 	}
 
 	const cur = wm?.setCursorFeedback?.(CursorFeedback.MOUSE_NONE) ?? CursorFeedback.MOUSE_NONE; // :2225
-	wm?.drawWindows?.(); // :2226
-	moviePlayer.play?.(win); // :2228
-	win?.close?.(); // :2229
-	wm?.setCursorFeedback?.(cur); // :2230
-	if (!inCutScene) {
-		setCutSceneMode(false); // :2231–2234 — restore, not reset, a live cutscene
+	wm?.drawWindows?.(seams.video); // :2226
+	const finish = (played) => {
+		win?.close?.(); // :2229
+		wm?.setCursorFeedback?.(cur); // :2230
+		if (!inCutScene) setCutSceneMode(false, { gameControl: gc }); // :2231–2234
+		soundOverride?.stop?.(); // :2235–2237
+		seams.music?.start?.(); // :2239–2242
+		seams.ambientManager?.activate?.();
+		if (played === false) return -1;
+		dictionary.set(ref, 1); // :2244–2246
+		if (seams.saveConfig) seams.saveConfig();
+		else saveConfig({ config, dictionary });
+		return 0;
+	};
+	const failed = (error) => {
+		Log(LogLevel.ERROR, "Interface", "PlayMovie {} failed: {}", ref, error?.message ?? error);
+		return finish(false);
+	};
+	try {
+		const result = moviePlayer.play?.(win); // :2228
+		// Keep the modal open while an asynchronous video driver is playing.
+		if (result?.then) return result.then(finish, failed);
+		return finish(result);
+	} catch (error) {
+		return failed(error);
 	}
-	soundOverride?.stop?.(); // :2235–2237
-
-	// restarting music and ambients (:2239–2242)
-	seams.music?.start?.();
-	seams.ambientManager?.activate?.();
-
-	// the movie is available immediately after playing (:2244–2246)
-	dictionary.set(ref, 1);
-	saveConfig({ config, dictionary }); // :2245–2246 — the played movie lands in the ini
-	return 0;
 }
 
 /** Interface::IESubtitles (Interface.cpp:2151–2192): the movie's `.mov`-table
@@ -4158,6 +4259,10 @@ let timerClock = () => Date.now();
 /** Install the clock the timer deque uses (port DI seam for GetMilliseconds). */
 export function setTimerClock(fn) {
 	timerClock = fn ?? (() => Date.now());
+	// Animation::NextFrame reads the same service (Animation.cpp:64,89), so the one
+	// host clock reaches the animation clock too — otherwise each Animation opened a
+	// second `Date.now()` clock (wave-7 F13).
+	setAnimationClock(timerClock);
 }
 
 /** Interface::SetTimer (Interface.cpp:4232–4236) — repeats: -1 forever (the

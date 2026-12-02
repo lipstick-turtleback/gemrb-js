@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUIOPT.py — the options pages (gameplay/graphics/sound).
 
 import { ButtonState } from "../core/GUI/Button.js";
+import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { VERSION_GEMRB } from "../core/versions.js";
 import { isAnyEE, isBG1, isBG2, isIWD1, isIWD2 } from "./GameCheck.js";
-import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
+import {
+	closeTopWindow,
+	createTopWinLoader,
+	openWindowOnce,
+	toggleWindow,
+} from "./GUICommonWindows.js";
 import {
 	optButton,
 	optCheckbox,
@@ -15,6 +23,7 @@ import {
 	showOptionsDialog,
 } from "./GUIOPTControls.js";
 import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
+import { openSaveWindow } from "./GUISAVE.js";
 
 /** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
 export const gameplayOptionDefaults = Object.freeze({
@@ -53,8 +62,10 @@ export const gameplayOptionDefaults = Object.freeze({
 	SoftBltFast: 0,
 });
 
+/** The seven rows every game binds (GUIOPT.py:392–398). The enemy/trap/spell/centre
+ * rows differ per game family and are chosen in openAutopauseOptions below. */
 const AUTO_PAUSE = [
-	// button, buddy, name, help, AUTOPAUSE bit (GUIOPT.py:391–409)
+	// button, buddy, name, help, AUTOPAUSE bit
 	[1, 17, 17155, 18032, AUTOPAUSE.HIT],
 	[2, 18, 17156, 18033, AUTOPAUSE.WOUNDED],
 	[3, 19, 17157, 18034, AUTOPAUSE.DEAD],
@@ -62,21 +73,29 @@ const AUTO_PAUSE = [
 	[5, 21, 17159, 18036, AUTOPAUSE.UNUSABLE],
 	[13, 22, 17160, 18037, AUTOPAUSE.NOTARGET],
 	[25, 24, 10639, 10640, AUTOPAUSE.ENDROUND],
-	[26, 27, 23516, 23514, AUTOPAUSE.ENEMY],
-	[31, 33, 31875, 31872, AUTOPAUSE.SPELLCAST],
-	[34, 30, 57354, 58171, AUTOPAUSE.TRAP],
 ];
 
 /** InitOptionsWindow (GUIOPT.py:32–75), BG2 and BG2:EE. */
 export function bindOptionsWindow(window, svc) {
-	optButton(window, svc, 11, 10308, () => window.close());
+	const returnButton = optButton(window, svc, 11, 10308, () => window.close());
+	returnButton?.makeEscape?.(); // GUIOPT.py:41 — Button.MakeEscape()
 	optButton(window, svc, 10, 13731, () => openQuitMsgWindow(svc));
-	optButton(window, svc, 5, 13729, svc.onLoad);
-	optButton(window, svc, 6, 13730, svc.onSave);
+	// LoadGamePress (GUIOPT.py:454–456) — hand the next GUI script over to GUILOAD;
+	// Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and the flag pump
+	// loads+runs it (Interface.cpp:889–893). W10-GUISB-4.
+	optButton(window, svc, 5, 13729, () => svc.setNextScript?.("GUILOAD"));
+	// OpenSaveMsgWindow (GUIOPT.py:450–453) — a plain save: clear the quit-after arm,
+	// then open the ported GUISAVE window itself.
+	optButton(window, svc, 6, 13730, () => {
+		svc.gs?.setVar?.("QuitAfterSave", 0);
+		openSaveWindow(svc);
+	});
 	optButton(window, svc, 7, 17162, () => openVideoOptions(svc));
 	optButton(window, svc, 8, 17164, () => openAudioOptions(svc));
 	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
-	window.getControl(0x1000000b)?.setText("");
+	// GUIOPT.py:73–74 — the version label carries `GemRB.Version`
+	// (GUIScript.cpp:13212 writes `GemRB.Version = '<VERSION_GEMRB>'`).
+	window.getControl(0x1000000b)?.setText(VERSION_GEMRB);
 
 	// GemRB extras (GUIOPT.py:88–101). The frame comes from the Return button, or
 	// from IWD2's Movies button, and each game supplies its own sprite and cycle;
@@ -127,8 +146,9 @@ export function openOptionsWindow(svc, button = null) {
 	)(button);
 }
 
-/** OpenQuitMsgWindow (GUIOPT.py:241–273): Save / Quit / Cancel confirmation. */
-function openQuitMsgWindow(svc) {
+/** OpenQuitMsgWindow (GUIOPT.py:241–273, called via RunFunction from
+ * Interface::AskAndExit, Interface.cpp:1102): Save / Quit / Cancel confirmation. */
+export function openQuitMsgWindow(svc) {
 	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486
 	if (!window) return;
 	// CloseQuitMsgWindow (GUIOPT.py:517–525) — AskAndExit resets whenever the
@@ -138,13 +158,28 @@ function openQuitMsgWindow(svc) {
 		svc.gs?.setVar?.("AskAndExit", 0);
 	};
 	optButton(window, svc, 0, 15589, () => {
+		// SaveGamePress (GUIOPT.py:459–464): CloseQuitMsgWindow, arm the GUI variable,
+		// then open GUISAVE itself. CloseSaveWindow (GUISAVE.py:311–318) consumes it.
+		// The engine's own save window — not a host hook — is what makes
+		// "Save and Quit" reach CloseSaveWindow at all (W10-GUISB-7).
 		closeQuitMsg();
-		svc.onSave?.();
+		svc.gs?.setVar?.("QuitAfterSave", 1);
+		openSaveWindow(svc);
 	});
-	optButton(window, svc, 1, 15417, () => {
+	/** QuitGamePress (GUIOPT.py:466–476) — with AskAndExit armed (a second ctrl-C /
+	 * quit request, Interface.cpp:1988–2007) it leaves GemRB; otherwise it closes the
+	 * dialog and the current top window, ends the session and returns to Start. */
+	const quitGamePress = () => {
+		if (Number(svc.getVar?.("AskAndExit") ?? 0) === 1) {
+			svc.quit?.(); // GemRB.Quit → QF_EXITGAME (GUIScript.cpp:3796–3800)
+			return;
+		}
 		closeQuitMsg();
-		svc.onQuit?.();
-	});
+		closeTopWindow(svc); // GUICommonWindows.CloseTopWindow
+		svc.quitGame?.(); // GemRB.QuitGame → QF_QUITGAME (GUIScript.cpp:377–381)
+		svc.setNextScript?.("Start");
+	};
+	optButton(window, svc, 1, 15417, quitGamePress);
 	optButton(window, svc, 2, 13727, closeQuitMsg);
 	// GUIOPT.py:492–495 — Save is enabled only while a game (GC view) exists.
 	window
@@ -220,15 +255,28 @@ export function openGameplayOptions(svc) {
 		help: 20619,
 		variable: "Weather",
 	});
-	optCheckbox(window, controls, {
-		id: 50,
-		label: 48,
-		name: 2241,
-		help: 2242,
-		variable: "Heal Party on Rest",
-	});
+	// GUIOPT.py:319–322 — BG2/EE rest heals the party, IWD1/IWD2 raises the maximum HP
+	// instead (a different control buddy and strrefs).
+	if (isBG2(svc) || isAnyEE(svc)) {
+		optCheckbox(window, controls, {
+			id: 50,
+			label: 48,
+			name: 2241,
+			help: 2242,
+			variable: "Heal Party on Rest",
+		});
+	} else if (isIWD1(svc) || isIWD2(svc)) {
+		optCheckbox(window, controls, {
+			id: 50,
+			label: 49,
+			name: 17378,
+			help: 15136,
+			variable: "Maximum HP",
+		});
+	}
 	optButton(window, svc, 5, 17163, () => openFeedbackOptions(svc));
-	optButton(window, svc, 51, 816, openHotkeyOptions);
+	// GUIOPT.py:326–327 — the Hotkey page only exists for BG2 and the EE installs.
+	if (isBG2(svc) || isAnyEE(svc)) optButton(window, svc, 51, 816, openHotkeyOptions);
 	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
 	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
@@ -267,7 +315,6 @@ export function openVideoOptions(svc) {
 				help: 18038,
 				variable: "BitsPerPixel",
 				value,
-				group: [5, 6, 7],
 			});
 		}
 	}
@@ -277,6 +324,9 @@ export function openVideoOptions(svc) {
 		name: 17131,
 		help: 18000,
 		variable: "Full Screen",
+		// DisplayHelpFullScreen (GUIOPT.py:176–178): GemRB.SetFullScreen(GetVar("Full Screen"))
+		// → Video::SetFullscreenMode (GUIScript.cpp:11518–11524).
+		onPress: () => svc.setFullScreen?.(svc.getOption("Full Screen") & 1),
 	});
 	if (!svc.isEE) {
 		optCheckbox(window, controls, {
@@ -308,7 +358,30 @@ export function openVideoOptions(svc) {
 			variable: "SoftBltFast",
 		});
 	}
-	showOptionsDialog(window, controls, { done: 21, cancel: 32, help: 18038 });
+	// GUIOPT.py:165–168 — "maybe not present in original iwd, but definitely in how".
+	if (isIWD1(svc) || isIWD2(svc)) {
+		optCheckbox(window, controls, {
+			id: 56,
+			label: 52,
+			name: 14447,
+			help: 15141,
+			variable: "TranslucentBlt",
+		});
+		optCheckbox(window, controls, {
+			id: 57,
+			label: 54,
+			name: 14578,
+			help: 18004,
+			variable: "StaticAnims",
+		});
+	}
+	// GUIOPT.py:127–141 — either button persists the live changes.
+	showOptionsDialog(window, controls, {
+		done: 21,
+		cancel: 32,
+		help: 18038,
+		onClose: svc.saveConfig,
+	});
 }
 
 /** OpenAudioOptionsWindow (GUIOPT.py:208–232): volume sliders. The host audio
@@ -367,7 +440,6 @@ export function openCharacterSoundsWindow(svc) {
 			label: 21,
 			variable: "Command Sounds Frequency",
 			value,
-			group: [8, 9, 10],
 			action: showHelp(18016),
 		});
 	}
@@ -381,7 +453,6 @@ export function openCharacterSoundsWindow(svc) {
 			label: 57,
 			variable: "Selection Sounds Frequency",
 			value,
-			group: [58, 59, 60],
 			action: showHelp(11352),
 		});
 	}
@@ -393,14 +464,23 @@ export function openFeedbackOptions(svc) {
 	const window = svc.loadWindow(9, "GUIOPT"); // GUIOPT.py:345
 	const controls = { ...svc, helpControl: 28 };
 	// Circle Feedback displays GUI Feedback Level - 1 (GUIOPT.py:351,375).
-	optSlider(window, controls, {
-		id: 8,
-		label: 30,
-		name: 13688,
-		help: 18024,
-		variable: "GUI Feedback Level",
-		offset: 1,
-	});
+	const circleFeedback = "Circle Feedback";
+	getGuiDictionary().set(circleFeedback, (svc.getOption("GUI Feedback Level") ?? 1) - 1);
+	optSlider(
+		window,
+		{ ...controls, getOption: () => getGuiDictionary().get(circleFeedback) },
+		{
+			id: 8,
+			label: 30,
+			name: 13688,
+			help: 18024,
+			variable: circleFeedback,
+			onChange: (show) => {
+				show();
+				svc.setOption("GUI Feedback Level", getGuiDictionary().get(circleFeedback) + 1);
+			},
+		},
+	);
 	optSlider(window, controls, {
 		id: 9,
 		label: 31,
@@ -419,15 +499,18 @@ export function openFeedbackOptions(svc) {
 	]) {
 		optCheckbox(window, controls, { id, label, name, help, variable: "Effect Text Level", bit });
 	}
+	// GUIOPT.py:365–366 — PST's bit 64 is forced on ("let's just ensure it is set"): the
+	// display code reads it as a capability gate, not a user choice.
+	svc.setOption("Effect Text Level", (Number(svc.getOption("Effect Text Level") ?? 0) | 64) >>> 0);
 	showOptionsDialog(window, controls, { done: 26, cancel: 27, help: 18043 });
 }
 
-/** OpenAutopauseOptionsWindow (GUIOPT.py:379–412). */
-function openAutopauseOptions(svc) {
+/** OpenAutopauseOptionsWindow (GUIOPT.py:379–412) — reached from the gameplay page
+ * (control 6) and through RunFunction, like the other option pages. */
+export function openAutopauseOptions(svc) {
 	const window = svc.loadWindow(10, "GUIOPT"); // GUIOPT.py:382
 	const controls = { ...svc, helpControl: 15 };
-	for (const [id, label, name, help, flag] of AUTO_PAUSE) {
-		if (id === 26 && !window.getControl(id)) continue; // GUIOPT.py:404
+	const pauseRow = ([id, label, name, help, flag]) =>
 		optCheckbox(window, controls, {
 			id,
 			label,
@@ -436,13 +519,35 @@ function openAutopauseOptions(svc) {
 			variable: "Auto Pause State",
 			bit: 1 << flag,
 		});
+	for (const row of AUTO_PAUSE) pauseRow(row);
+	if (isIWD1(svc) || isIWD2(svc)) {
+		// GUIOPT.py:399–403 — the IWD windows carry their own enemy/trap/spell ids and
+		// a different centre checkbox (33/34).
+		pauseRow([30, 31, 23516, 23514, AUTOPAUSE.ENEMY]);
+		pauseRow([26, 28, 16519, 18560, AUTOPAUSE.TRAP]);
+		pauseRow([36, 37, 26310, 26311, AUTOPAUSE.SPELLCAST]);
+		optCheckbox(window, controls, {
+			id: 33,
+			label: 34,
+			name: 10574,
+			help: 24888,
+			variable: "Auto Pause Center",
+		});
+	} else if (window.getControl(26)) {
+		// GUIOPT.py:404–405 — the non-IWD windows that still have control 26.
+		pauseRow([26, 27, 23516, 23514, AUTOPAUSE.ENEMY]);
 	}
-	optCheckbox(window, controls, {
-		id: 37,
-		label: 36,
-		name: 10574,
-		help: 10571,
-		variable: "Auto Pause Center",
-	});
+	if (isBG2(svc) || isAnyEE(svc)) {
+		// GUIOPT.py:406–409.
+		pauseRow([31, 33, 31875, 31872, AUTOPAUSE.SPELLCAST]);
+		pauseRow([34, 30, 57354, 58171, AUTOPAUSE.TRAP]);
+		optCheckbox(window, controls, {
+			id: 37,
+			label: 36,
+			name: 10574,
+			help: 10571,
+			variable: "Auto Pause Center",
+		});
+	}
 	showOptionsDialog(window, controls, { done: 11, cancel: 14, help: 18044 });
 }

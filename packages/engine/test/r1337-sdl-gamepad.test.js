@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import * as SDLConsts from "@grb/sdl";
-import { createSDL } from "@grb/sdl";
+import { createSDL, makeSDLEvent } from "@grb/sdl";
 import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { DPadSoftKeyboard } from "../src/plugins/SDLVideo/DPadSoftKeyboard.js";
 import { GamepadControl } from "../src/plugins/SDLVideo/GamepadControl.js";
@@ -211,16 +211,20 @@ test("ProcessControllerEvent: d-pad drives the soft keyboard while text input is
 test("ProcessEvent routes through ProcessControllerEvent only when GamepadSupport is on (:834–836)", () => {
 	const { SDL, video, dispatched } = gamepadDriver();
 	video.core = { config: { GamepadSupport: 0 } };
-	video.processEvent({
-		type: SDL_CONTROLLERBUTTONDOWN,
-		cbutton: { button: SDL_CONTROLLER_BUTTON_A },
-	});
+	video.processEvent(
+		makeSDLEvent({
+			type: SDL_CONTROLLERBUTTONDOWN,
+			cbutton: { button: SDL_CONTROLLER_BUTTON_A },
+		}),
+	);
 	assert.equal(dispatched.length, 0, "GamepadSupport off: controller event ignored (:866–872)");
 	video.core = { config: { GamepadSupport: 1 } };
-	video.processEvent({
-		type: SDL_CONTROLLERBUTTONDOWN,
-		cbutton: { button: SDL_CONTROLLER_BUTTON_A },
-	});
+	video.processEvent(
+		makeSDLEvent({
+			type: SDL_CONTROLLERBUTTONDOWN,
+			cbutton: { button: SDL_CONTROLLER_BUTTON_A },
+		}),
+	);
 	assert.equal(dispatched.length, 1, "GamepadSupport on: dispatched via ProcessControllerEvent");
 	assert.equal(dispatched[0].type, EventType.ControllerButtonDown);
 });

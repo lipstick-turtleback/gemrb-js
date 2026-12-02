@@ -10,7 +10,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **95.5%** (129,203 / 135,360 must-port LOC).
+- **Realistic structural coverage:** **95.5%** (130,229 / 136,386 must-port LOC).
 - **Remaining structural work:** **6,157 LOC** across 50 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
@@ -22,12 +22,12 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 341 (135,360 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 291 files · 76,919 LOC · **56.8%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 50 files · 58,441 LOC · 43.2%                         |
+| Must-port files (kind port + parser)                          | 348 (136,386 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 298 files · 77,945 LOC · **57.2%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 50 files · 58,441 LOC · 42.8%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
-| Host seams (GUI/Video/Audio boundaries)                       | 74 files — interface ported, implementation host-side |
-| Deliberately replaced (drivers, Python GUI, movies, profiler) | 77 files — reasons in the ledger                      |
+| Host seams (GUI/Video/Audio boundaries)                       | 72 files — interface ported, implementation host-side |
+| Deliberately replaced (drivers, Python GUI, movies, profiler) | 72 files — reasons in the ledger                      |
 
 <details><summary>Status vocabulary</summary>
 
@@ -41,7 +41,7 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 129,203 | **95.5%**      |
+| **Realistic done** (full files + assessed partial slices)    | 130,229 | **95.5%**      |
 | Remaining (realistic)                                        | 6,157   | 4.5%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
@@ -64,78 +64,107 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 **reviewed** (`reviewed against upstream`, code-review proven faithful) →
 **verified** (`verified, unit-tested`, pinned by a headless unit test).
 
-| Tier                                   | Count   | Share  |
-| -------------------------------------- | ------- | ------ |
-| unchecked (transcribed, never checked) | 0       | 0.0%   |
-| reviewed (code-review proven faithful) | 0       | 0.0%   |
-| verified (headless unit test pins it)  | 720     | 100.0% |
-| **total**                              | **720** | 100%   |
+| Tier                                                                         | Count   | Share |
+| ---------------------------------------------------------------------------- | ------- | ----- |
+| unchecked (transcribed, never checked)                                       | 0       | 0.0%  |
+| reviewed (code-review proven faithful)                                       | 1       | 0.4%  |
+| verified (named headless test exists)                                        | 225     | 99.6% |
+| unsupported `verified` markers (no test named, or the named file is missing) | 494     | —     |
+| **total**                                                                    | **226** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~95.5% LOC; the "Remaining
    (realistic)" line above is the ~4.5% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 720 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **720 (100.0%) are proven** (0 code-review,
-   720 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 226 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **226 (100.0%) are proven** (1 code-review,
+   225 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+   494 further `verified` marker(s) name no test that exists, so they are NOT
+   counted in the proven figure (r1693 W10-SVC-29); see the list below.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Per-file marker counts (49 files)</summary>
+<summary>Unsupported `verified` markers (494) — add the pinning test or drop the marker</summary>
+
+473 marker(s) name no test at all;
+21 name a test file that does not exist.
+
+| File                           | Marker names                                            |
+| ------------------------------ | ------------------------------------------------------- |
+| GUIScripts/InventoryCommon.js  | (no test named)                                         |
+| core/CharAnimations.js         | (no test named)                                         |
+| core/CharAnimations.js         | (no test named)                                         |
+| core/CharAnimations.js         | (no test named)                                         |
+| core/CharGen.js                | (no test named)                                         |
+| core/CharGen.js                | (no test named)                                         |
+| core/CharGen.js                | (no test named)                                         |
+| core/CharGen.js                | (no test named)                                         |
+| core/DisplayMessage.js         | (no test named)                                         |
+| core/EffectQueue.js            | (no test named)                                         |
+| core/EffectQueue.js            | (no test named)                                         |
+| core/EffectQueue.js            | (no test named)                                         |
+| core/FogRenderer.js            | (no test named)                                         |
+| core/FogRenderer.js            | (no test named)                                         |
+| core/FogRenderer.js            | (no test named)                                         |
+| core/FogRenderer.js            | (no test named)                                         |
+| core/FogRenderer.js            | (no test named)                                         |
+| core/FogRenderer.js            | (no test named)                                         |
+| core/FogRenderer.js            | (no test named)                                         |
+| core/FogRenderer.js            | (no test named)                                         |
+| core/GUI/GameControl.js        | gamecontrol-select.test.js                              |
+| core/Game.js                   | (no test named)                                         |
+| core/Game.js                   | game-banter.test.js, r1569-game-banter-branches.test.js |
+| core/Game.js                   | game-banter.test.js, r1569-game-banter-branches.test.js |
+| core/Game.js                   | game-banter.test.js, r1569-game-banter-branches.test.js |
+| core/GameData.js               | (no test named)                                         |
+| core/GameData.js               | (no test named)                                         |
+| core/GameData.js               | (no test named)                                         |
+| core/GameData.js               | (no test named)                                         |
+| core/GameData.js               | (no test named)                                         |
+| core/GameData.js               | (no test named)                                         |
+| core/GameData.js               | (no test named)                                         |
+| core/GameData.js               | (no test named)                                         |
+| core/GameData.js               | (no test named)                                         |
+| core/GameData.js               | (no test named)                                         |
+| core/GameScript/ActionLinks.js | (no test named)                                         |
+| core/GameScript/ActionLinks.js | (no test named)                                         |
+| core/GameScript/ActionLinks.js | (no test named)                                         |
+| core/GameScript/ActionLinks.js | (no test named)                                         |
+| core/GameScript/ActionLinks.js | (no test named)                                         |
+| …                              | 454 more (see the console log)                          |
+
+</details>
+
+<details>
+<summary>Per-file marker counts (23 files)</summary>
 
 | File                                 | unchecked | reviewed | verified |
 | ------------------------------------ | --------- | -------- | -------- |
-| core/Scriptable/Actor.js             | 0         | 0        | 133      |
-| core/GameScript/StatTriggerLinks.js  | 0         | 0        | 127      |
-| core/GameScript/ActionLinks.js       | 0         | 0        | 74       |
-| core/Video/Video.js                  | 0         | 0        | 37       |
-| core/Interface.js                    | 0         | 0        | 31       |
-| core/GameScript/GSUtils.js           | 0         | 0        | 24       |
-| core/Map.js                          | 0         | 0        | 22       |
-| core/Projectile.js                   | 0         | 0        | 22       |
-| core/TraversabilityCache.js          | 0         | 0        | 16       |
-| core/Inventory.js                    | 0         | 0        | 15       |
-| core/Scriptable/Door.js              | 0         | 0        | 15       |
-| core/GameScript/DialogLinks.js       | 0         | 0        | 12       |
-| core/Scriptable/Movable.js           | 0         | 0        | 12       |
-| core/Game.js                         | 0         | 0        | 11       |
-| core/GameData.js                     | 0         | 0        | 10       |
-| core/GameScript/GameScript.js        | 0         | 0        | 10       |
-| core/PathFinder.js                   | 0         | 0        | 10       |
-| core/TileProps.js                    | 0         | 0        | 10       |
-| core/GameScript/ScriptLinks.js       | 0         | 0        | 9        |
-| core/Scriptable/Container.js         | 0         | 0        | 9        |
-| core/System/VFS.js                   | 0         | 0        | 9        |
-| core/CharAnimations.js               | 0         | 0        | 8        |
-| core/FogRenderer.js                  | 0         | 0        | 8        |
-| core/GUI/GameControl.js              | 0         | 0        | 8        |
-| core/Scriptable/Highlightable.js     | 0         | 0        | 8        |
-| core/EffectQueue.js                  | 0         | 0        | 7        |
-| plugins/TLKImporter/TlkOverride.js   | 0         | 0        | 7        |
-| core/SaveGameIterator.js             | 0         | 0        | 6        |
-| core/TileMap.js                      | 0         | 0        | 6        |
-| core/GameScript/ScriptFlags.js       | 0         | 0        | 5        |
-| core/CharGen.js                      | 0         | 0        | 4        |
+| core/Scriptable/Actor.js             | 0         | 0        | 96       |
+| core/GameScript/ActionLinks.js       | 0         | 0        | 69       |
+| core/GUI/GameControl.js              | 0         | 0        | 7        |
+| core/Game.js                         | 0         | 0        | 7        |
+| core/Inventory.js                    | 0         | 0        | 7        |
+| core/CharAnimations.js               | 0         | 0        | 5        |
+| core/EffectQueue.js                  | 0         | 0        | 4        |
+| core/Map.js                          | 0         | 0        | 4        |
+| core/Scriptable/Movable.js           | 0         | 0        | 4        |
 | plugins/IWDOpcodes/IWDOpcodes.js     | 0         | 0        | 4        |
 | core/Core.js                         | 0         | 0        | 3        |
 | core/GUI/ScrollView.js               | 0         | 0        | 3        |
 | core/GUI/TextSystem/TextContainer.js | 0         | 0        | 3        |
-| core/Scriptable/InfoPoint.js         | 0         | 0        | 3        |
-| core/Scriptable/Scriptable.js        | 0         | 0        | 3        |
-| plugins/ITMImporter/ITMImporter.js   | 0         | 0        | 3        |
-| core/GameScript/VariableLinks.js     | 0         | 0        | 2        |
-| core/Streams/DataStream.js           | 0         | 0        | 2        |
-| GUIScripts/InventoryCommon.js        | 0         | 0        | 1        |
-| core/DisplayMessage.js               | 0         | 0        | 1        |
 | core/GUI/Control.js                  | 0         | 0        | 1        |
 | core/GUI/ScrollBar.js                | 0         | 0        | 1        |
-| core/GameScript/ScriptTables.js      | 0         | 0        | 1        |
-| core/RNG.js                          | 0         | 0        | 1        |
+| core/GameScript/GSUtils.js           | 0         | 0        | 1        |
+| core/GameScript/ScriptLinks.js       | 0         | 0        | 1        |
 | core/Rest.js                         | 0         | 0        | 1        |
+| core/Scriptable/Container.js         | 0         | 0        | 1        |
+| core/Scriptable/Highlightable.js     | 0         | 0        | 1        |
+| core/Scriptable/Scriptable.js        | 0         | 0        | 1        |
 | core/Spellbook.js                    | 0         | 0        | 1        |
-| plugins/FXOpcodes/handlers.js        | 0         | 0        | 1        |
+| core/Strings/Format.js               | 0         | 1        | 0        |
 
 </details>
 
@@ -145,14 +174,14 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
-| 0    | Foundations (streams, RNG, geometry, utils)               | 86    | 24,487 | 41   | 3       | 0           | 42            | 21.2%    |
+| 0    | Foundations (streams, RNG, geometry, utils)               | 86    | 24,487 | 43   | 3       | 0           | 40            | 22.1%    |
 | 1    | Data & formats (items, spells, stores, timers, importers) | 102   | 28,843 | 91   | 9       | 0           | 2             | 69.3%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 11   | 13      | 0           | 0             | 69.3%    |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 3       | 0           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 11   | 2       | 0           | 0             | 83.1%    |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 29   | 7       | 0           | 0             | 43.7%    |
-| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 17   | 4       | 0           | 103           | 6.6%     |
+| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 22   | 4       | 0           | 98            | 9.4%     |
 | 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 88   | 3       | 0           | 4             | 38.2%    |
 
 ## Pending work queue (prioritized)
@@ -308,9 +337,14 @@ Top 20 of 50 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-306 source→target mappings: 181 verified, 114 ported, 11 in-progress. These record the behavioral port milestones (rounds 1–1617); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+309 source→target mappings: 184 verified, 113 ported, 11 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–1617); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 89 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
+
+### Hygiene warnings
+
+- missing target/test: `no upstream equivalent — GemRB has no area picker (it loads …` → packages/engine/src/core/Video/AreaCensus.js
+- missing target/test: `core/Audio/Playback.cpp:26–33 (PlaybackHandle::IsPlaying) + …` → packages/engine/test/r1488-audio-clock.test.js
 
 ## Where everything lives
 

@@ -249,6 +249,14 @@ export function updateLogWindow(journalWindow, svc) {
 		actionButton?.setAction(ControlAction.Click, () => toggleOrderWindow(svc));
 	}
 
+	// BG2:EE authors both captions at the same rectangle. GUIJRNL.py:188–191,
+	// 208–224 writes both, which overprints the chapter. Keep the chapter in
+	// that rectangle and expose the sort caption on its own button.
+	if (sortLabel && chapterLabel?.frame?.equals?.(sortLabel.frame)) {
+		sortLabel.setVisible(false);
+		actionButton?.setTooltip(sortLabel.queryText());
+	}
+
 	// GUIJRNL.py:227–230 — only the player journal section used a title color.
 	let color = "800000";
 	if (section === 4) color = "003d00";

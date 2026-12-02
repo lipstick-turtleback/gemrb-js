@@ -303,7 +303,15 @@ test("ClickHandle publishes MapControlX/Y and switches the linked EDIT backgroun
 	const { control, dict } = setup();
 	const mos = { name: "EDITING" };
 	const edit = new TextEdit(new Region(0, 0, 50, 10));
-	edit.services = { getBackgroundSprite: (ref) => (ref === "MOSEDIT" ? mos : null) };
+	// r1650 W10-UIC-2: the background resolves through the window manager's
+	// gamedata seam (TextEdit.cpp:131–138), not a per-control `services` bag
+	edit.window = {
+		manager: {
+			services: {
+				getImageMgr: (ref) => (ref === "MOSEDIT" ? { getSprite2D: () => mos } : null),
+			},
+		},
+	};
 	edit.setBackgroundRef("MOSEDIT", TextEditBG.Editing);
 	control.LinkedLabel = edit;
 	control.notePos = new Point(7, 9);

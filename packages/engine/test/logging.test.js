@@ -67,7 +67,7 @@ describe("logFormat", () => {
 		assert.equal(logFormat("data {}", { a: 1 }), 'data {"a":1}');
 		const circ = {};
 		circ.self = circ;
-		assert.equal(logFormat("data {}", circ), "data [unserializable]");
+		assert.equal(logFormat("data {}", circ), 'data {"self":"[Circular]"}');
 	});
 });
 
@@ -363,4 +363,36 @@ describe("GemRB Log() bridge (Logging.cpp:77 → LogWriter)", () => {
 		assert.deepEqual(got, [["Sound", "{}", "missing X.WAV"]]);
 		assert.equal(logTo(null, LOG_LEVEL.WARNING, "Sound", "x"), false);
 	});
+});
+
+it("payload history and sinks receive bounded snapshots of game graphs", () => {
+	const { logger, lines } = captureLogger(LOG_LEVEL.DEBUG);
+	class ActorGraph {}
+	const actor = new ActorGraph();
+	const payload = { category: "combat", actor, arrays: [Array(100_000).fill("a")] };
+	actor.root = payload;
+	payload.self = payload;
+	Object.defineProperty(payload, "getter", {
+		enumerable: true,
+		get() {
+			throw new Error("logging invoked a getter");
+		},
+	});
+	logger.event(LOG_LEVEL.WARNING, "Actor", payload, "Snapshot");
+	assert.equal(lines[0].category, "combat");
+	assert.equal(lines[0].data.actor, "[ActorGraph]");
+	assert.equal(lines[0].data.self, "[Circular]");
+	assert.equal(lines[0].data.getter, "[Accessor]");
+	assert.equal(lines[0].data.arrays[0].length, 17);
+	assert.ok(lines[0].data !== payload);
+	assert.ok(logger.recent()[0].data !== payload);
+	assert.ok(logFormat("{}", "X".repeat(100_000)).length <= 1024);
+});
+
+it("once suppresses recent keys with a bounded cache", () => {
+	const { logger } = captureLogger(LOG_LEVEL.WARNING);
+	for (let i = 0; i < 5000; i++) logger.once(i, LOG_LEVEL.DEBUG, "Actor", "Filtered");
+	assert.equal(logger._onceKeys.size, 4096);
+	assert.equal(logger.once(4999, LOG_LEVEL.DEBUG, "Actor", "Newest"), false);
+	assert.equal(logger.once(0, LOG_LEVEL.DEBUG, "Actor", "Oldest"), true);
 });

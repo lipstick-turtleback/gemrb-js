@@ -15,6 +15,7 @@ import {
 	PathFinderScheduler,
 	Point,
 } from "../src/index.js";
+import { fillSearchMap, makeTileProps, readSearchMap } from "./helpers/tileprops.js";
 
 const pixel = (x, y = 1) => new Point(x * 16 + 8, y * 12 + 6);
 
@@ -22,7 +23,7 @@ function setup(createWorker, workerCount = 1) {
 	const scheduler = new PathFinderScheduler({ mode: "queued", createWorker, workerCount });
 	const game = new Game({ pathFinderScheduler: scheduler });
 	const map = new AreaMap("area", null, {
-		searchMap: { width: 20, height: 3, flags: new Uint8Array(60).fill(F.PASSABLE) },
+		tileProps: makeTileProps({ width: 20, height: 3, flags: new Uint8Array(60).fill(F.PASSABLE) }),
 		stepTime: 566,
 	});
 	game.addMap(map);
@@ -135,8 +136,8 @@ test("an idle slot starts a second job and claim time selects the latest publish
 	scheduler.sync(game.maps);
 	assert.equal(first.jobs.length, 1);
 	assert.equal(second.jobs.length, 1);
-	// Live terrain rewrite goes through the packed-buffer setter (TileProps.cpp).
-	map.tileProps.searchMap = new Uint8Array(60).fill(F.SIDEWALL);
+	// Live terrain rewrite paints the packed SEARCH_MAP channel (SetTileProp, TileProps.cpp:42–67).
+	fillSearchMap(map.tileProps, F.SIDEWALL);
 	north.clearPath();
 	north.walkTo(pixel(12, 0));
 	scheduler.sync(game.maps);
@@ -144,7 +145,10 @@ test("an idle slot starts a second job and claim time selects the latest publish
 	await Promise.resolve();
 	assert.equal(second.jobs.length, 2);
 	assert.equal(second.jobs[1].input.request.instigatorIdentity, south.getGlobalID());
-	assert.ok(second.jobs[1].input.snapshot.terrain.flags.every((flag) => flag === F.SIDEWALL));
+	// The snapshot carries the packed copy (PathFinderScheduler.cpp:657) — R is the searchmap.
+	assert.ok(
+		second.jobs[1].input.snapshot.terrain.props.every((pixel) => pixel >>> 24 === F.SIDEWALL),
+	);
 	scheduler.stop();
 });
 
@@ -234,7 +238,9 @@ test("worker snapshots retain nonblocking actors for the canonical restore filte
 
 test("worker repaint restores only snapshot actors that block the search map", () => {
 	const snapshot = {
-		terrain: { width: 3, height: 1, flags: new Uint8Array(3).fill(F.PASSABLE) },
+		// The snapshot's terrain is the packed prop buffer (PathFinderScheduler.cpp:657);
+		// R = searchmap, so a passable row is F.PASSABLE << 24 in every cell.
+		terrain: { width: 3, height: 1, props: new Uint32Array(3).fill(F.PASSABLE << 24) },
 		traversability: new Uint8Array(3),
 		actors: [
 			{

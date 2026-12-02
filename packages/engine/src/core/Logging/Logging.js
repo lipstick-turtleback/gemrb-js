@@ -21,6 +21,7 @@
 // (the host decides how to abort). The addGemRBLog file-plugin bootstrap is
 // host setup, not engine behavior.
 
+import { safeStringify } from "../Strings/Format.js";
 import { Logger, LogLevel, LogMessage } from "./Logger.js";
 
 let CWLL = LogLevel.FATAL; // Logging.cpp:21 — console-window level
@@ -29,10 +30,28 @@ let writers = []; // Logging.cpp:23
 let logger = null; // Logging.cpp:24
 let consoleSink = null; // host seam for ConsoleWinLogMsg
 
+/** The runtime-log level words the script link modules use (Actions.cpp/Triggers.cpp). */
+const RUNTIME_LOG_LEVEL = {
+	error: LogLevel.ERROR,
+	warning: LogLevel.WARNING,
+	message: LogLevel.MESSAGE,
+	debug: LogLevel.DEBUG,
+};
+
 /** fmt-style "{}" formatting (Logging.h:31–36). */
 function formatMessage(message, args) {
 	let i = 0;
-	return String(message).replace(/\{\}/g, () => (i < args.length ? String(args[i++]) : ""));
+	return String(message)
+		.slice(0, 8192)
+		.replace(/\{\}/g, () => {
+			if (i >= args.length || i >= 64) return "";
+			const value = args[i++];
+			return (value && typeof value === "object" ? safeStringify(value) : String(value)).slice(
+				0,
+				1024,
+			);
+		})
+		.slice(0, 8192);
 }
 
 /** ToggleLogging (Logging.cpp:28–36). */
@@ -50,8 +69,30 @@ export function setMainLogLevel(level) {
 	LL = level;
 }
 
-/** SetConsoleWindowLogLevel (Logging.cpp:58–69). */
+/** SetConsoleWindowLogLevel (Logging.cpp:58–69) — `assert(level <= DEBUG)`, then an
+ * INTERNAL "MessageWindow logging active/disabled." line through the console sink, then
+ * the assignment. The assert becomes a logged ERROR (a release build's assert is inert and
+ * the logger must not throw), and the two messages go out in the same order so a host's
+ * console shows the toggle. r1683 W10-SVC-12: only the assignment was ported. */
 export function setConsoleWindowLogLevel(level) {
+	if (!(level <= LogLevel.DEBUG)) {
+		// logMsg, not Log: this module IS the logger (rule 12 keeps the refusal visible)
+		logMsg(
+			new LogMessage(
+				LogLevel.ERROR,
+				"Logging",
+				`SetConsoleWindowLogLevel: level ${level} is above DEBUG, which upstream asserts against`,
+			),
+		);
+		return;
+	}
+	if (level === LogLevel.INTERNAL) {
+		consoleWinLogMsg(
+			new LogMessage(LogLevel.INTERNAL, "Logger", "MessageWindow logging disabled."),
+		);
+	} else {
+		consoleWinLogMsg(new LogMessage(LogLevel.INTERNAL, "Logger", "MessageWindow logging active."));
+	}
 	CWLL = level;
 }
 
@@ -97,6 +138,20 @@ export function log(level, owner, message, ...args) {
  */
 export function logData(level, owner, data, message, ...args) {
 	logMsg(new LogMessage(level, owner, formatMessage(message, args), Logger.MSG_STYLE, data));
+}
+
+/**
+ * Port addition (rule 12): the `runtime.log` writer the script link modules fall back to.
+ * Upstream's action/trigger sources call the global `Log(WARNING, "GameScript", …)`
+ * directly; the port routes them through a runtime seam so a caller can attribute the
+ * line to its own script. 83 `runtime.log?.()` failure reports used to vanish silently
+ * when a caller supplied none (w9-GAMESCRIPT-3), so the fallback is this real writer.
+ * @param {string} level "error" | "warning" | "message" | "debug"
+ * @param {string} message
+ * @param {string} [owner]
+ */
+export function defaultRuntimeLog(level, message, owner = "GameScript") {
+	log(RUNTIME_LOG_LEVEL[level] ?? LogLevel.MESSAGE, owner, message);
 }
 
 /** error (Logging.h:38–43) — FATAL then abort (upstream exit(1); JS throws). */

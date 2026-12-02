@@ -24,10 +24,14 @@ function mkHandler(logs) {
 	return handler;
 }
 
-test("r1396 dialogChoose: no message area logs 'Dialog aborted???' (DialogHandler.cpp:373)", () => {
+test("r1396 dialogChoose: a vanished message area logs 'Dialog aborted???' (DialogHandler.cpp:373)", () => {
 	const logs = [];
 	const h = mkHandler(logs);
-	h.hasMessageArea = () => false;
+	// DialogHandler.cpp:371–376 tests the real message text area (w10 GS-6: the boolean
+	// `hasMessageArea` seam is gone). With no area *ever* seen the port runs headless; a
+	// window that was there and disappeared is upstream's abort.
+	h.getMessageTextArea = () => null;
+	h.sawMessageArea = true;
 	h.getSpeaker = () => ({});
 	h.getTarget = () => ({});
 	assert.equal(h.dialogChoose(-1), false);
@@ -38,10 +42,29 @@ test("r1396 dialogChoose: no message area logs 'Dialog aborted???' (DialogHandle
 	);
 });
 
+test("r1396 dialogChoose: a headless boot logs the interim warning instead of aborting (w10 GS-6)", () => {
+	const logs = [];
+	const h = mkHandler(logs);
+	h.getMessageTextArea = () => null; // no MsgSys window yet
+	h.getSpeaker = () => ({});
+	h.getTarget = () => ({});
+	assert.equal(h.dialogChoose(-1), false, "no state to present");
+	assert.ok(
+		!logs.some((l) => l === "error [DialogHandler] Dialog aborted???"),
+		"the message-area check did not abort the dialog",
+	);
+	assert.ok(
+		logs.some(
+			(l) => l === "warning [DialogHandler] DialogChoose without a message text area (headless)",
+		),
+		`got: ${JSON.stringify(logs)}`,
+	);
+});
+
 test("r1396 dialogChoose: missing speaker/target log 'Speaker gone???'/'Target gone???' (:380/:387)", () => {
 	const logs = [];
 	const h = mkHandler(logs);
-	h.hasMessageArea = () => true;
+	h.getMessageTextArea = () => ({});
 	h.getSpeaker = () => null;
 	h.getTarget = () => ({});
 	assert.equal(h.dialogChoose(-1), false);
@@ -52,7 +75,7 @@ test("r1396 dialogChoose: missing speaker/target log 'Speaker gone???'/'Target g
 
 	const logs2 = [];
 	const h2 = mkHandler(logs2);
-	h2.hasMessageArea = () => true;
+	h2.getMessageTextArea = () => ({});
 	h2.getSpeaker = () => ({});
 	h2.getTarget = () => null;
 	assert.equal(h2.dialogChoose(-1), false);

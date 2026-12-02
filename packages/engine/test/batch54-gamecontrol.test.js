@@ -38,7 +38,11 @@ test("SetScreenFlags bit ops (GameControl.cpp:2775–2781)", () => {
 	assert.equal(gc.setScreenFlags(ScreenFlags.Cutscene, BitOp.OR), true);
 	assert.ok(gc.getScreenFlags() & (1 << ScreenFlags.Cutscene));
 	// SetBits returns true for any valid mode, even when the bit was already set
-	assert.equal(gc.setScreenFlags(ScreenFlags.Cutscene, BitOp.OR), true, "already set still succeeds");
+	assert.equal(
+		gc.setScreenFlags(ScreenFlags.Cutscene, BitOp.OR),
+		true,
+		"already set still succeeds",
+	);
 	gc.setScreenFlags(ScreenFlags.Cutscene, BitOp.NAND);
 	assert.equal(gc.getScreenFlags() & (1 << ScreenFlags.Cutscene), 0);
 });

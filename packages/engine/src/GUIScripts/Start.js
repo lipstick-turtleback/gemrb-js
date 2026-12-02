@@ -16,14 +16,18 @@ export function runStart2(tob, svc) {
 	svc.setVar("oldgame", tob ? 0 : 1);
 	const intro = tob ? 2 : 4;
 	let seen = svc.getVar("SeenIntroVideos") ?? 0;
+	const finish = () => {
+		svc.loadMusicPL(tob ? "ThemeT.mus" : "Theme.mus", 1);
+		svc.setVar("SeenIntroVideos", seen);
+		if (isBG2Demo(svc)) svc.setFeature(GFFlags.ALL_STRINGS_TAGGED);
+		svc.setNextScript("Start2");
+	};
 	if (!svc.getVar("SkipIntroVideos") && !(seen & intro)) {
-		svc.playMovie(tob ? "INTRO" : "INTRO15F", 1);
+		const movie = svc.playMovie(tob ? "INTRO" : "INTRO15F", 1);
 		seen |= intro;
+		if (movie?.then) return movie.then(finish);
 	}
-	svc.loadMusicPL(tob ? "ThemeT.mus" : "Theme.mus", 1);
-	svc.setVar("SeenIntroVideos", seen);
-	if (isBG2Demo(svc)) svc.setFeature(GFFlags.ALL_STRINGS_TAGGED);
-	svc.setNextScript("Start2");
+	return finish();
 }
 
 /** OnLoad (Start.py:115–165) and RunStartEE (Start.py:43–76). */
@@ -34,9 +38,21 @@ export function onLoad(svc) {
 	}
 	if (!svc.getVar("SkipIntroVideos") && !svc.getVar("SeenIntroVideos")) {
 		const logos = isBG2EE(svc) ? ["logo"] : ["BISLOGO", "BWDRAGON", "WOTC"];
-		for (const ref of logos) svc.playMovie(ref, 1);
-		svc.setVar("SeenIntroVideos", 1);
+		let playback;
+		for (const ref of logos)
+			playback = playback?.then
+				? playback.then(() => svc.playMovie(ref, 1))
+				: svc.playMovie(ref, 1);
+		const finish = () => {
+			svc.setVar("SeenIntroVideos", 1);
+			return openCampaignChooser(svc);
+		};
+		return playback?.then ? playback.then(finish) : finish();
 	}
+	return openCampaignChooser(svc);
+}
+
+function openCampaignChooser(svc) {
 	if (!hasTOB(svc)) {
 		runStart2(false, svc);
 		return null;

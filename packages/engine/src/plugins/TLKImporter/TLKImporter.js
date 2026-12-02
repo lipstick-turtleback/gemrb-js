@@ -12,7 +12,10 @@
 // Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; transport
 // conversion to core/Streams DataStream follows. Record shape unchanged.
 
+import { SFXChannel } from "../../core/Audio/AudioSettings.js";
+import { AudioPlaybackConfig } from "../../core/Audio/PlaybackConfig.js";
 import { BinaryFormatError } from "./../../core/errors.js";
+import { getAudioPlayback, getAudioSettings, setStrrefHandle } from "../../core/Interface.js";
 import { ieStrRef } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
@@ -193,6 +196,14 @@ export class TLKImporter {
 				female: tm.queryFieldAsStrRef(i, 2),
 			});
 		}
+		// TLKImporter.cpp:83 — Open() stores the header's language word in `Language`;
+		// HasAltTLK() is literally `return Language` (:426–431). The port's Open is
+		// `parseTlk`/`parseTlkSync`, so the value arrives with the opened table
+		// (`services.tlk?.language`, or an explicit `services.language`). Default 0 (English,
+		// "no dialogf.tlk") is upstream's pre-Open value.
+		const language = services.language ?? services.tlk?.language;
+		this.language = Number(language ?? 0);
+		this.#hasTlkLanguage = language !== undefined && language !== null;
 		this.hasEndingNewline = false;
 		this.overrideTlk = null;
 		this.tokenTable = undefined; // ExternalToken's function-static AutoTable
@@ -213,6 +224,33 @@ export class TLKImporter {
 	closeAux() {
 		this.overrideTlk = null;
 	}
+
+	/**
+	 * HasAltTLK (TLKImporter.cpp:426–431) — `return Language`, i.e. only language id 0
+	 * (English) has no `dialogf.tlk`. r1690 W10-PLG-6: the concrete importer never
+	 * overrode the abstract `StringMgr.hasAltTLK`, so a caller that reached it got a throw
+	 * instead of the answer, and the Interface ALTREF routing had no engine-side source.
+	 * The language comes from the opened `dialog.tlk` (`Tlk.language`, TLKImporter.cpp:80)
+	 * via the services; a caller that wires none is told once (rule 12).
+	 * @returns {boolean}
+	 */
+	hasAltTLK() {
+		if (!this.#hasTlkLanguage) {
+			if (!this.#altTlkReported) {
+				this.#altTlkReported = true;
+				Log(
+					LogLevel.WARNING,
+					"TLKImporter",
+					"HasAltTLK: no dialog.tlk language is wired; assuming English (no dialogf.tlk)",
+				);
+			}
+		}
+		return Boolean(this.language);
+	}
+
+	#hasTlkLanguage = false;
+
+	#altTlkReported = false;
 
 	/** UpdateString (TLKImporter.cpp:346–354). Create the empty table on first edit. */
 	updateString(ref, text) {
@@ -408,6 +446,7 @@ export class TLKImporter {
 	getString(strref, flags = 0) {
 		let string = "";
 		let type = 0;
+		let soundRef = "";
 		const ref = strref >>> 0;
 		const empty = !(flags & SF.ALLOW_ZERO) && !ref;
 		const reserved =
@@ -427,9 +466,29 @@ export class TLKImporter {
 			const entry = this.services.getEntry?.(ref);
 			if (!entry?.text) return "";
 			type = entry.flags ?? 0;
+			soundRef = entry.soundRef ?? "";
 			if (type & 1) string = entry.text;
 		}
 		if (flags & SF.RESOLVE_TAGS || type & 4) string = this.resolveTags(string);
+		// TLKImporter.cpp:401–415 — an entry carrying a sound plays it when the
+		// caller asks for SOUND. Narrator channels the "ERROR*" announcements
+		// (ambush, incomplete party); SPEECH uses the persistent speech channel
+		// (dialog voice-over) and clears core->strrefHandle, otherwise the
+		// one-shot handle is stored so PlayMovie can stop it
+		// (Interface.cpp:2133–2138). r1648 W10-PLG-1: this branch was missing,
+		// so every string-attached sound was silent.
+		if (type & TLK_FLAG_SOUND && flags & SF.SOUND && soundRef) {
+			const channel = soundRef.startsWith("ERROR") ? SFXChannel.NARRATOR : SFXChannel.DIALOG;
+			const config = getAudioSettings()?.configPresetDialog?.(channel) ?? new AudioPlaybackConfig();
+			const playback = getAudioPlayback();
+			if (flags & SF.SPEECH) {
+				// :405–412 — interrupt = (flags & ALLOW_ZERO) == 0
+				playback?.playSpeech?.(soundRef, config, (flags & SF.ALLOW_ZERO) === 0);
+				setStrrefHandle(null);
+			} else {
+				setStrrefHandle(playback?.play?.(soundRef, config) ?? null); // :414
+			}
+		}
 		if (flags & SF.STRREFON) string = `${ref}: ${string}`;
 		if (this.hasEndingNewline) string = string.replace(/\n+$/, "");
 		return string;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUIREC.py — the character-record pages.
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
@@ -80,17 +81,32 @@ function favouriteResource(entries) {
 
 /** OpenInformationWindow (GUIREC.py:666–769). */
 function openInformationWindow(actor, services) {
-	const { loadWindow, game, gameData, time, getString } = services;
+	const { loadWindow, game, gameData, getString } = services;
 	const stats = actor.PCStats;
-	if (!stats) return;
-	const information = loadWindow(4);
-	if (!information) return;
+	const time = services.time ?? game.time;
+	if (!stats || !time) {
+		Log(
+			LogLevel.ERROR,
+			"GUIREC",
+			"OpenInformationWindow: missing party statistics or clock for {}",
+			actor.getName(),
+		);
+		return;
+	}
+	const information = loadWindow(4, "GUIREC"); // GUIREC.py:669
+	if (!information) {
+		Log(LogLevel.ERROR, "GUIREC", "OpenInformationWindow: GUIREC:4 is unavailable");
+		return;
+	}
 	const text = (ref) => (ref != null && (ref | 0) >= 0 ? getString(ref) : "");
 	const set = (id, value) => information.getControl(id)?.setText(value);
 	const done = information.getControl(24);
 	done?.setText(text(11973));
 	done?.setAction(ControlAction.Click, () => information.close());
-	if (done) information.setFocused(done);
+	if (done) {
+		done.makeEscape();
+		information.setFocused(done);
+	}
 	const biography = information.getControl(26);
 	biography?.setText(text(18003));
 	biography?.setAction(ControlAction.Click, () => openBiographyWindow(actor, services));
@@ -197,6 +213,8 @@ function capability(fn, actor) {
 
 export function bindRecordsWindow(window, actor, services) {
 	const { getString } = services;
+	// GUIREC.py:691 and the customization/level-up scripts resolve the PC when pressed.
+	const selectedPC = () => services.getPC?.() ?? actor;
 	const button = (id, label, onClick, enabled = true) => {
 		const ctrl = window.getControl(id);
 		if (!ctrl) return;
@@ -205,23 +223,23 @@ export function bindRecordsWindow(window, actor, services) {
 		if (onClick) ctrl.setAction(ControlAction.Click, onClick);
 	};
 
-	button(1, 11946, () => openInformationWindow(actor, services));
-	button(50, 10645, () => openCustomizeWindow(actor, services));
+	button(1, 11946, () => openInformationWindow(selectedPC(), services));
+	button(50, 10645, () => openCustomizeWindow(selectedPC(), services));
 	// level-up (GUIREC.py:43–46,106–111)
 	button(
 		37,
 		7175,
-		() => openLevelUpWindow(actor, services),
+		() => openLevelUpWindow(selectedPC(), services),
 		capability(services.canLevelUp, actor),
 	);
 	// export (GUIREC.py:63–66,92–97)
-	button(36, 13956, () => openExportWindow(actor, services), exportable(actor));
+	button(36, 13956, () => openExportWindow(selectedPC(), services), exportable(actor));
 	// DualClassWindow (GUIREC.py:39–41): the authored dual-class chain (GUIREC 5→6→15→7);
 	// the host seam is retired (rule 13).
 	button(
 		0,
 		7174,
-		() => openDualClassWindow(actor, services),
+		() => openDualClassWindow(selectedPC(), services),
 		capability(services.canDualClass, actor),
 	);
 	// OpenRecReformPartyWindow (GUIREC.py:222–225): back to the game, then the reform page.
@@ -229,7 +247,7 @@ export function bindRecordsWindow(window, actor, services) {
 		toggleRecordsWindow(services);
 		openReformPartyWindow(services);
 	});
-	button(52, 61265, () => openKitInfoWindow(actor, services));
+	button(52, 61265, () => openKitInfoWindow(selectedPC(), services));
 }
 
 /** GetStatColor (GUIREC.py:234–241): modified vs base stat highlight. */
@@ -342,7 +360,9 @@ export function updateRecordsWindow(window, svc) {
 				break;
 			}
 		}
-		if (row >= 0) window.getControl(0x10000010)?.setText(aligns.queryField(row, 0));
+		// GUIREC.py:197–201 passes the numeric table value to Label.SetText as a strref.
+		const text = row < 0 ? "" : svc.getString(aligns.queryFieldAsStrRef(row, 0));
+		window.getControl(0x10000010)?.setText(text);
 	} else {
 		Log(LogLevel.WARNING, "GUIScript", "Records window: aligns table is not loaded");
 	}

@@ -5,7 +5,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createVideoService } from "../src/video.js";
+import {
+	canvasMouseCapture,
+	createVideoService,
+	createWebMovieFactory,
+	fitCanvasToStage,
+	setCanvasFullscreen,
+} from "../src/video.js";
 
 function fakeCanvas(w = 64, h = 48) {
 	const calls = [];
@@ -82,4 +88,142 @@ test("VideoService: setClip wraps save/rect/clip and restore", () => {
 	v.setClip(null);
 	const kinds = canvas.calls.map((c) => c[0]);
 	assert.ok(kinds.includes("save") && kinds.includes("clip") && kinds.includes("restore"));
+});
+
+test("fullscreen requests use the canvas parent and its document", async () => {
+	const calls = [];
+	const parent = { requestFullscreen: async () => calls.push("enter") };
+	const ownerDocument = { fullscreenElement: null, exitFullscreen: async () => calls.push("exit") };
+	const canvas = { parentElement: parent, ownerDocument };
+	assert.equal(setCanvasFullscreen(canvas, true), true);
+	ownerDocument.fullscreenElement = parent;
+	assert.equal(setCanvasFullscreen(canvas, false), true);
+	assert.deepEqual(calls, ["enter", "exit"]);
+});
+
+test("WebM playback streams the source and releases the video on end or teardown", async () => {
+	const controller = new AbortController();
+	const paths = [];
+	const elements = [];
+	const ownerDocument = new EventTarget();
+	ownerDocument.createElement = () =>
+		Object.assign(new EventTarget(), {
+			style: {},
+			focus() {},
+			play: async () => {},
+			pause() {},
+			load() {},
+			removeAttribute() {
+				this.src = "";
+			},
+			remove() {
+				this.removed = true;
+			},
+		});
+	const canvas = {
+		ownerDocument,
+		parentElement: { append: (element) => elements.push(element) },
+	};
+	const factory = createWebMovieFactory(
+		canvas,
+		{
+			mediaUrl: (path) => {
+				paths.push(path);
+				return `/game/${path}`;
+			},
+		},
+		controller.signal,
+		() => 50,
+	);
+	assert.ok(factory("../outside") === null);
+	const playback = factory("INTRO").play();
+	assert.equal(elements[0].src, "/game/movies/intro.wbm");
+	assert.equal(elements[0].volume, 0.5);
+	elements[0].dispatchEvent(new Event("ended"));
+	assert.equal(await playback, true);
+	assert.equal(elements[0].src, "");
+	assert.equal(elements[0].removed, true);
+	const second = factory("LOGO").play();
+	controller.abort();
+	assert.equal(await second, false);
+	assert.equal(elements[1].removed, true);
+	assert.deepEqual(paths, ["movies/intro.wbm", "movies/logo.wbm"]);
+});
+
+test("fitting the viewport letterboxes without resetting the fixed framebuffer", () => {
+	const canvas = Object.freeze({ width: 1024, height: 768, style: {} });
+	fitCanvasToStage(canvas, { clientWidth: 1400, clientHeight: 600 });
+	assert.deepEqual(canvas.style, { width: "800px", height: "600px" });
+	fitCanvasToStage(canvas, { clientWidth: 512, clientHeight: 600 });
+	assert.deepEqual(canvas.style, { width: "512px", height: "384px" });
+});
+
+test("SDL_CaptureMouse maps to pointer capture of the latest press (SDL20Video.cpp:1112, EventMgr.cpp:259-274)", () => {
+	const calls = [];
+	const canvas = Object.assign(new EventTarget(), {
+		captured: null,
+		setPointerCapture(id) {
+			calls.push(["set", id]);
+			this.captured = id;
+		},
+		hasPointerCapture(id) {
+			return this.captured === id;
+		},
+		releasePointerCapture(id) {
+			calls.push(["release", id]);
+			this.captured = null;
+		},
+	});
+	const press = (type, pointerId) =>
+		canvas.dispatchEvent(Object.assign(new Event(type), { pointerId }));
+	const capture = canvasMouseCapture(canvas);
+	assert.equal(canvasMouseCapture(canvas), capture, "one tracker per canvas, no stacked listeners");
+	const warn = console.warn;
+	const warnings = [];
+	console.warn = (...a) => warnings.push(a.join(" "));
+	try {
+		assert.equal(capture(true), false, "no press yet: refused and logged");
+		assert.match(warnings[0], /before any press/);
+		assert.equal(capture(false), true);
+		press("pointerdown", 7);
+		assert.equal(capture(true), true);
+		press("pointerup", 7);
+		assert.equal(capture(false), true);
+		// press+release inside one frame: the engine's capture arrives after the lift
+		press("pointerdown", 9);
+		press("pointerup", 9);
+		assert.equal(capture(true), true);
+		assert.equal(capture(false), true);
+		canvas.setPointerCapture = () => {
+			throw new Error("NotFoundError");
+		};
+		press("pointerdown", 11);
+		assert.equal(capture(true), false, "a browser refusal is a logged failure");
+		assert.match(warnings[1], /capture change failed true 11 NotFoundError/);
+	} finally {
+		console.warn = warn;
+	}
+	assert.deepEqual(calls, [
+		["set", 7],
+		["release", 7],
+	]);
+});
+
+test("measureRefreshRate: median rAF interval, 0 when rAF is missing or stalls", async () => {
+	const { measureRefreshRate } = await import("../src/sdl-video.js");
+	let t = 0;
+	const raf = (cb) =>
+		setImmediate(() => {
+			t += 1000 / 60;
+			cb(t);
+		});
+	assert.equal(await measureRefreshRate(raf, 1000), 60);
+	assert.equal(await measureRefreshRate(undefined), 0);
+	const warn = console.warn;
+	console.warn = () => {};
+	try {
+		assert.equal(await measureRefreshRate(() => {}, 5), 0, "stalled rAF resolves at the bound");
+	} finally {
+		console.warn = warn;
+	}
 });

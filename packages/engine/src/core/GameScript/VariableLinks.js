@@ -252,17 +252,6 @@ export const variableTriggerLinks = [
 		TF_MERGESTRINGS,
 	],
 	[
-		"bitglobal",
-		(sender, trigger, { variables }) => {
-			let value = variables.checkVariable(sender, trigger.string0Parameter, "");
-			if (value === null) return 0;
-			const mod = setBits(value, trigger.int0Parameter, trigger.int1Parameter);
-			if (mod !== null) value = mod;
-			return value !== 0 ? 1 : 0;
-		},
-		TF_MERGESTRINGS,
-	],
-	[
 		"globalorglobal",
 		(sender, trigger, { variables }) => {
 			const v1 = variables.checkVariable(sender, trigger.string0Parameter, "");
@@ -280,40 +269,6 @@ export const variableTriggerLinks = [
 			if (v1 === null || !v1) return 0;
 			const v2 = variables.checkVariable(sender, trigger.string1Parameter, "");
 			return v2 !== null && v2 ? 1 : 0;
-		},
-		TF_MERGESTRINGS,
-	],
-	[
-		"globalbandglobal",
-		(sender, trigger, { variables }) => {
-			const v1 = variables.checkVariable(sender, trigger.string0Parameter, "");
-			if (v1 === null) return 0;
-			const v2 = variables.checkVariable(sender, trigger.string1Parameter, "");
-			return v2 !== null && (v1 & v2) !== 0 ? 1 : 0;
-		},
-		TF_MERGESTRINGS,
-	],
-	[
-		"globalbandglobalexact",
-		(sender, trigger, { variables }) => {
-			const v1 = variables.checkVariable(sender, trigger.string0Parameter, "");
-			if (v1 === null) return 0;
-			const v2 = variables.checkVariable(sender, trigger.string1Parameter, "");
-			// unsigned ieDword compare — bit 31 must match under >>> 0
-			return v2 !== null && (v1 & v2) >>> 0 === v2 >>> 0 ? 1 : 0;
-		},
-		TF_MERGESTRINGS,
-	],
-	[
-		"globalbitglobal",
-		(sender, trigger, { variables }) => {
-			let v1 = variables.checkVariable(sender, trigger.string0Parameter, "");
-			if (v1 === null) return 0;
-			const v2 = variables.checkVariable(sender, trigger.string1Parameter, "");
-			if (v2 === null) return 0;
-			const mod = setBits(v1, v2, trigger.int1Parameter);
-			if (mod !== null) v1 = mod;
-			return v1 !== 0 ? 1 : 0;
 		},
 		TF_MERGESTRINGS,
 	],

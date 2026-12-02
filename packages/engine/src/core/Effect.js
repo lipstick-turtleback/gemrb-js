@@ -238,7 +238,12 @@ export class Effect {
 		if (this.CasterID !== rhs.CasterID) return false;
 		if (this.RandomValue !== rhs.RandomValue) return false;
 		if (this.SpellLevel !== rhs.SpellLevel) return false;
-		if (this.IsVariable) return this.VariableName === rhs.VariableName;
+		// Effect.cpp:128–131 — the `else` binds to the INNER if: a differing variable
+		// name is not equal, but a matching one still compares the four resource fields.
+		// r1686 W10-FXA-19: the port returned on `IsVariable` alone, so two variable
+		// effects with the same name and different resources compared equal — and
+		// `equals` drives removeEffect/RemoveEffect.
+		if (this.IsVariable && this.VariableName !== rhs.VariableName) return false;
 		return (
 			this.Resource === rhs.Resource &&
 			this.Resource2 === rhs.Resource2 &&
@@ -281,7 +286,8 @@ export class Effect {
 				break;
 		}
 		// Effect.cpp:181 — the gameTime+1 sum is ieDword and wraps at 2^32
-		if (this.TimingMode === FX_DURATION.ABSOLUTE && this.Duration === (gameTime + 1) >>> 0) return false;
+		if (this.TimingMode === FX_DURATION.ABSOLUTE && this.Duration === (gameTime + 1) >>> 0)
+			return false;
 		return true;
 	}
 

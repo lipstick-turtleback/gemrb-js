@@ -217,10 +217,17 @@ export class WorldMap {
 		this.area_links.push(al);
 	}
 
-	/** SetAreaEntry (WorldMap.cpp:99–112). */
+	/** SetAreaEntry (WorldMap.cpp:99–112) — an out-of-range index logs and then still pushes. */
 	setAreaEntry(x, ae) {
+		// :103–105 — `if (x > size) error(...)`, and the code keeps going.
 		if (x > this.area_entries.length)
-			throw new Error(`WorldMap: invalid entry ${x}/${this.area_entries.length}`);
+			Log(
+				LogLevel.ERROR,
+				"WorldMap",
+				"Trying to set invalid entry ({}/{})",
+				x,
+				this.area_entries.length,
+			);
 		if (x < this.area_entries.length) this.area_entries[x] = ae;
 		else this.area_entries.push(ae);
 	}
@@ -241,10 +248,16 @@ export class WorldMap {
 		}
 	}
 
-	/** SetAreaLink (WorldMap.cpp:134–147). */
+	/** SetAreaLink (WorldMap.cpp:134–147) — same warn-and-append law as SetAreaEntry (:138–140). */
 	setAreaLink(x, arealink) {
 		if (x > this.area_links.length)
-			throw new Error(`WorldMap: invalid link ${x}/${this.area_links.length}`);
+			Log(
+				LogLevel.ERROR,
+				"WorldMap",
+				"Trying to set invalid link ({}/{})",
+				x,
+				this.area_links.length,
+			);
 		if (x < this.area_links.length) this.area_links[x] = arealink;
 		else this.area_links.push(arealink);
 	}
@@ -308,6 +321,7 @@ export class WorldMap {
 			Log(LogLevel.ERROR, "WorldMap", "CalculateDistances for invalid Area: {}", areaName); // WorldMap.cpp:259
 			return -1;
 		}
+		Log(LogLevel.MESSAGE, "WorldMap", "CalculateDistances for Area: {}", areaName); // :263
 
 		const n = this.area_entries.length;
 		this.Distances = new Array(n).fill(-1);
@@ -342,7 +356,7 @@ export class WorldMap {
 					if (seen_entry[al.AreaIndex] !== -1) continue;
 					seen_entry[al.AreaIndex] = 0;
 					if ((ae2.getAreaStatus(false, this.svc()) & WMP_ENTRY.WALKABLE) === WMP_ENTRY.WALKABLE) {
-						mydistance += al.DistanceScale * 4;
+						mydistance = (mydistance + al.DistanceScale * 4) >>> 0; // unsigned int wrap (WorldMap.cpp:296–297)
 						if (this.Distances[al.AreaIndex] >>> 0 > mydistance) {
 							this.Distances[al.AreaIndex] = mydistance;
 							this.GotHereFrom[al.AreaIndex] = j;
@@ -384,20 +398,41 @@ export class WorldMap {
 		return null;
 	}
 
+	/** Non-const GetArea with index out (WorldMap.cpp:171–203) — includes the
+	 * FLEXIBLE_WMAP rounded-name pass; used by GetEncounterLink (non-const upstream).
+	 * getAreaIndex (const overload law) intentionally excludes it for GetDistance. */
+	getAreaIndexFlexible(areaName) {
+		const hit = this.getAreaIndex(areaName);
+		if (hit.entry) return hit;
+		const entry = this.getArea(areaName); // flexible pass
+		if (!entry) return { entry: null, index: this.area_entries.length };
+		return { entry, index: this.area_entries.indexOf(entry) };
+	}
+
 	/** GetEncounterLink (WorldMap.cpp:361–399) — walk the path, roll encounters. */
 	getEncounterLink(areaName) {
 		const { rand } = this.svc();
-		let { index: i } = this.getAreaIndex(areaName);
+		let { index: i } = this.getAreaIndexFlexible(areaName); // WorldMap.cpp:361–366 non-const GetArea
 		if (!this.area_entries[i] || this.getArea(areaName) === null) {
 			Log(LogLevel.ERROR, "WorldMap", "No such area: {}", areaName); // WorldMap.cpp:366
 			return { link: null, encounter: false };
 		}
 		const walkpath = [];
+		// :373–378 — upstream logs "Gathering path information", pushes each hop and, when the
+		// path is inconsistent, logs `Something has been screwed up here (incorrect path)!` and
+		// keeps indexing `area_links[GotHereFrom[-1]]`. JS has no out-of-bounds read to fall
+		// into, so the port stops the walk there — recorded in decisions.md as the deviation.
+		Log(LogLevel.DEBUG, "WorldMap", "Gathering path information for: {}", areaName);
 		while (this.GotHereFrom[i] !== -1) {
+			Log(LogLevel.DEBUG, "WorldMap", "Adding path to {}", i);
 			walkpath.push(this.area_links[this.GotHereFrom[i]]);
 			i = this.whoseLinkAmI(this.GotHereFrom[i]);
-			if (i === -1) throw new Error("WorldMap: incorrect path");
+			if (i === -1) {
+				Log(LogLevel.ERROR, "WorldMap", "Something has been screwed up here (incorrect path)!");
+				break;
+			}
 		}
+		Log(LogLevel.DEBUG, "WorldMap", "Walkpath size is: {}", walkpath.length);
 		if (walkpath.length === 0) return { link: null, encounter: false };
 		let encounter = false;
 		let lastpath = null;
@@ -492,6 +527,13 @@ export class WorldMap {
 	updateAreaVisibility(areaName, direction) {
 		const ae = this.getArea(areaName);
 		if (!ae) return;
+		// :497–498 — "we are here, so we visited and it is visible too (i guess)"
+		Log(
+			LogLevel.DEBUG,
+			"WorldMap",
+			"Updated Area visibility: {} (visited, accessible and visible)",
+			areaName,
+		);
 		ae.setAreaStatus(WMP_ENTRY.VISITED | WMP_ENTRY.VISIBLE | WMP_ENTRY.ACCESSIBLE, BitOp.OR);
 		if (direction === WMPDirection.NONE) return;
 		let i = ae.AreaLinksCount[direction];
@@ -499,6 +541,13 @@ export class WorldMap {
 			const al = this.area_links[ae.AreaLinksIndex[direction] + i];
 			const ae2 = this.area_entries[al.AreaIndex];
 			if (ae2.getAreaStatus(false, this.svc()) & WMP_ENTRY.ADJACENT) {
+				// :507 — the adjacent neighbour joins the visible set, and says so.
+				Log(
+					LogLevel.DEBUG,
+					"WorldMap",
+					"Updated Area visibility: {} (accessible and visible)",
+					ae2.AreaName,
+				);
 				ae2.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ACCESSIBLE, BitOp.OR);
 			}
 		}

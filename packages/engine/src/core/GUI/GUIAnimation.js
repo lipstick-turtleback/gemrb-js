@@ -63,11 +63,16 @@ export class ColorCycle {
 		this.speed = speed ?? 0; // GUIAnimation.h:76
 	}
 
-	/** AdvanceTime (GUIAnimation.cpp:16–19). `>>>` ports the uint32 `time >> speed`
-	 * tick_t math verbatim, including the wrap when time is "negative" (ColorAnimation
-	 * advances with `time - timeOffset`, which upstream wraps at 2^32). */
+	/** AdvanceTime (GUIAnimation.cpp:16–19). tick_t is `unsigned long`
+	 * (globals.h:160) — 64-bit on LP64, NOT 32-bit, so this is an unsigned 64-bit
+	 * shift: `Math.floor(time / 2**speed)` keeps every millisecond the host clock
+	 * reports instead of truncating to 2^32. A negative operand (ColorAnimation
+	 * advances with `time - timeOffset`) shifts the same low three bits as the
+	 * unsigned wrap, so the `& 7` phase stays right either way.
+	 * r1680 W10-UIC-8: `>>>` truncated to uint32 on a false "GetMilliseconds() is
+	 * already 32-bit" claim. */
 	advanceTime(time) {
-		this.step = ColorCycle.steps[(time >>> this.speed) & 7];
+		this.step = ColorCycle.steps[(Math.floor(time / 2 ** this.speed) & 7) >>> 0];
 	}
 
 	/** Blend (GUIAnimation.cpp:21–27) — weighted mix; "we dont waste our time with the alpha". */
@@ -155,9 +160,9 @@ export class ColorAnimation extends GUIAnimation {
 		this.begin.a = 0xff;
 		this.end.a = 0xff;
 		// timeOffset = (GetMilliseconds() >> 7) & 7; "we want to start at the frame that is 0"
-		// (GUIAnimation.h:109). `>>>` ports the uint32 tick_t truncation (the host clock
-		// may exceed 2^32 ms; upstream's GetMilliseconds() is already 32-bit).
-		this.timeOffset = (now >>> 7) & 7;
+		// (GUIAnimation.h:109) over the 64-bit unsigned tick_t (globals.h:160) — the
+		// host clock's full value, not a uint32 truncation (r1680 W10-UIC-8).
+		this.timeOffset = (Math.floor(now / 128) & 7) >>> 0;
 	}
 
 	/** GenerateNext (GUIAnimation.cpp:55–58) — note the reversed Blend(end, begin). */

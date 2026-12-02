@@ -7,70 +7,14 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import {
-	BinaryFormatError as WFXBinaryFormatError,
-	UnsupportedFormatError as WFXUnsupportedFormatError,
-} from "./errors.js";
 import { typeExt } from "./ResourceSource.js";
-// --- Phase 2 (core-mirror-gemrb): WFX decode (ResourceManager.cpp WFX reading) ---
-// Moved from @grb/core formats/wfx.js. BinaryFormatError/UnsupportedFormatError from core.
 import { DirectoryIterator } from "./System/VFS.js";
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-/**
- * WFX (wave playback variation) parser — "WFX V1.0", a fixed 0x108-byte header
- * controlling variation for the WAV with the same basename. Layout per IESDP
- * `file_formats/ie_formats/wfx_v1.txt`.
- */
-
-export const WFX_SIZE = 0x108;
-
-/** WFX flag bits (IESDP "Flags"). */
-export const WFX_FLAGS = Object.freeze({
-	CUTSCENE_VOLUME_REDUCTION: 0x01,
-	CUSTOM_SR_CURVE_RADIUS: 0x02,
-	RANDOM_FREQUENCY_VARIATION: 0x04,
-	RANDOM_VOLUME_VARIATION: 0x08,
-	NO_ENVIRONMENTAL_AUDIO: 0x10,
-});
-
-function readAscii(dv, offset, n) {
-	let s = "";
-	for (let i = 0; i < n; i++) s += String.fromCharCode(dv.getUint8(offset + i));
-	return s;
-}
-
-/**
- * @param {Uint8Array|ArrayBuffer} input
- * @param {string} [name]
- */
-export function parseWfx(input, name = "<memory>") {
-	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	if (dv.byteLength < WFX_SIZE) {
-		throw new WFXBinaryFormatError(`WFX ${name}: truncated (${dv.byteLength}, need ${WFX_SIZE})`, {
-			name,
-		});
-	}
-	const signature = readAscii(dv, 0, 4);
-	const version = readAscii(dv, 4, 4);
-	if (signature !== "WFX " || version !== "V1.0") {
-		throw new WFXUnsupportedFormatError(`WFX ${name}: bad signature "${signature}${version}"`, {
-			name,
-			signature,
-			version,
-		});
-	}
-	return {
-		name,
-		signature,
-		version,
-		srCurveRadius: dv.getUint32(8, true),
-		flags: dv.getUint32(12, true),
-		randomFrequencyVariation: dv.getUint32(16, true),
-		randomVolumeVariation: dv.getUint32(20, true),
-	};
-}
+// NOTE (r1629, w7 V6, rule 11): the former parseWfx/WFX_SIZE/WFX_FLAGS decoder was
+// removed — the oracle only maps IE_WFX_CLASS_ID → "wfx" as an extension
+// (ResourceManager.cpp:59) and has NO WFX reader anywhere; a home-grown decoder
+// in the engine had no consumer. WFX files are simply never opened, as upstream.
 
 // --- ResourceManager (ResourceManager.cpp:72–229) — the GameData search path -------------------
 // GemRB resolves every resource by walking `searchPath` in order (Interface.cpp:255–357 builds it)
@@ -101,9 +45,12 @@ export class ResourceManager {
 		}
 		// skip empty folders?
 		if (isPlainDirectory && !(flags & RM_USE_EMPTY_SOURCE)) {
-			// upstream `if (!++it)` steps past readdir's "." entry; listSync has no dot entries,
-			// so an empty directory is one with no first entry
-			if (!new DirectoryIterator(path).valid()) {
+			// ResourceManager.cpp:86–92: `DirectoryIterator it(path); if (!++it)`. The
+			// constructor's Rewind() already advances to the FIRST entry (VFS.cpp:764–775),
+			// so the extra `++` asks for a SECOND one: upstream therefore refuses a directory
+			// holding 0 or 1 entries. A quirk of the iterator, not of readdir's dot entries —
+			// the old comment here justified the wrong law (w9-SERVICES-2, corrected r1639).
+			if (!new DirectoryIterator(path).next().valid()) {
 				if (!(flags & RM_SILENT))
 					this.log?.(
 						"WARNING",
@@ -127,18 +74,28 @@ export class ResourceManager {
 		this.searchPath.find((s) => s.getDescription() === description)?.mergeBifsFromPath(path);
 	}
 
-	/** Exists (ResourceManager.cpp:120–163) — type is SClass_ID or a ResourceDesc list. */
+	/**
+	 * Exists (ResourceManager.cpp:128–163). Upstream has two overloads and they report
+	 * differently, so the port keeps both arms apart: the SClass_ID one names the single
+	 * extension (`'x.bcs' not found...`, :138–142) while the TypeID* one lists every file it
+	 * would have tried through PrintPossibleFiles (`Couldn't find 'x'... Tried x.bcs x.bs `,
+	 * :112–118 + :157–162). The merged port logged the array arm as `'x.'` with no candidate
+	 * list, which hid what it had looked for (w9-SERVICES-1 / wave-7 #10).
+	 */
 	exists(resRef, type, silent = false) {
 		if (!resRef) return false;
-		const types = Array.isArray(type) ? type : [type];
+		const isTypeId = Array.isArray(type);
+		const types = isTypeId ? type : [type];
 		for (const t of types)
 			for (const src of this.searchPath) if (src.hasResource(resRef, t)) return true;
-		if (!silent)
-			this.log?.(
-				"WARNING",
-				"ResourceManager",
-				`'${resRef}.${Array.isArray(type) ? "" : typeExt(type)}' not found...`,
-			);
+		if (!silent) {
+			if (isTypeId) {
+				const tried = types.map((t) => `${resRef}.${t.getExt()}`).join(" ");
+				this.log?.("WARNING", "ResourceManager", `Couldn't find '${resRef}'... Tried ${tried}`);
+			} else {
+				this.log?.("WARNING", "ResourceManager", `'${resRef}.${typeExt(type)}' not found...`);
+			}
+		}
 		return false;
 	}
 

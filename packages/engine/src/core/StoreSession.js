@@ -2,14 +2,22 @@
 // steal, identify, rent rooms, drinks and cures over a ported `Store`, with gold/stock/space/
 // sellability checks. Pure over injected services so it is unit-testable and host-agnostic.
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: plugins/GUIScript/GUIScript.cpp (ChangeStoreItem) + GUIScripts/GUISTORE.py —
+// the store transaction law below the shop window.
 
 import { IE } from "../includes/ie_stats.js";
 import { readItem } from "./Interface.js";
 import { ASI, CREItem, IE_INV_ITEM, SLOT_ONLYINVENTORY } from "./Inventory.js";
+import { resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { STOItem, Store, StoreActionFlags, StoreActionType, StoreType } from "./Store.js";
 import { getRealPrice } from "./StorePricing.js";
+
+/** IsValidStoreItem's `type`: ITEM_PC / ITEM_STORE / ITEM_BAG (GUISTORE.py:31–33). */
+export const ITEM_PC = 0;
+export const ITEM_STORE = 1;
+export const ITEM_BAG = 2;
 
 /** Build a `Store` from the parsed STO record (STOImporter) — field names mapped to Store.h's. */
 export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) {
@@ -84,22 +92,43 @@ export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) 
 		// as read and, when positive, also builds the Condition trigger (HasTriggers)
 		it.InfiniteSupply = si.infiniteSupply | 0;
 		if (si.infiniteSupply > 0) {
-			// PST V1.1 / GemRB V0.0 conditional stock: the trigger is a Condition
-			// evaluated against the shopper. Not modeled (dead on BG2, which only uses
-			// 0/-1) — the item counts as available, marked port addition.
+			// PST V1.1 / GemRB V0.0 conditional stock (STOImporter.cpp:125–134): the
+			// InfiniteSupply strref holds trigger text, which DialogMgr::GetCondition
+			// compiles into a Condition and `Store::IsItemAvailable` (Store.cpp:44–56)
+			// evaluates against the shopper. Both halves ride the injected services; a
+			// caller that supplies neither keeps the old always-available answer, now
+			// logged with the reason (rule 12).
 			s.HasTriggers = true;
 			it.TriggerRef = si.infiniteSupply;
-			it.triggers = {
-				evaluate: () => {
-					Log(
-						LogLevel.WARNING,
-						"Store",
-						"PST trigger-ref stock item {} treated as available (conditions not modeled)",
-						it.ItemResRef,
-					);
-					return 1;
-				},
-			};
+			const text = opts.getString?.(si.infiniteSupply, 0) ?? null;
+			const condition = text === null ? null : (opts.getCondition?.(text) ?? null);
+			it.triggers = condition
+				? {
+						triggers: condition.triggers,
+						evaluate: (shopper) => {
+							if (!opts.evaluateCondition) {
+								Log(
+									LogLevel.WARNING,
+									"Store",
+									"no script runtime to evaluate the conditional stock of {} (Item available)",
+									it.ItemResRef,
+								);
+								return 1;
+							}
+							return opts.evaluateCondition(condition, shopper) ? 1 : 0;
+						},
+					}
+				: {
+						evaluate: () => {
+							Log(
+								LogLevel.WARNING,
+								"Store",
+								"PST trigger-ref stock item {} treated as available (no GetCondition/GetString service)",
+								it.ItemResRef,
+							);
+							return 1;
+						},
+					};
 		}
 		if (si.unknown2) it.unknown2 = new Uint8Array(si.unknown2); // PST V1.1 tail
 		s.items.push(it);
@@ -153,7 +182,9 @@ export class StoreSession {
 			mode,
 			price: base,
 			maxStack: it?.MaxStackAmount ?? 0,
-			maxCharge: it?.extHeaders?.[0]?.Charges ?? 0,
+			// GUIScript.cpp:9143–9150 — GetItem's MaxCharge is overwritten per ext-header
+			// (last write wins), so the price uses the LAST header's Charges (w6-sto F1)
+			maxCharge: it?.extHeaders?.at(-1)?.Charges ?? 0,
 			usages0,
 			markup: mode === "sell" ? this.store.SellMarkup : this.store.BuyMarkup,
 			mercantile: this.sv.mercantile?.(pc ?? this.sv.getPC?.()) ?? false,
@@ -167,17 +198,61 @@ export class StoreSession {
 		return real === 0 && base > 0 ? 1 : real;
 	}
 
-	/** Store::AcceptableItemType flags for a pc inventory item (Buy|Sell|ID|Steal bits). */
-	actionsFor(pc, creItem) {
+	/**
+	 * IsValidStoreItem (GUIScript.cpp:7245–7285) — the whole chain, not just
+	 * `Store::AcceptableItemType`: the pickpocket gate (:7250–7252), the bag-into-itself
+	 * refusal (:7256–7258), the SELECTED report hack (:7260–7262), the capacity limit
+	 * (:7264–7267) and the rhstore cross-check (:7269–7284). `type` is ITEM_PC (0),
+	 * ITEM_STORE (1) or ITEM_BAG (2), and the pc-side gates apply only for 0 and 2 —
+	 * upstream passes `type == 0 || type == 2`, never an actor (w10 GS-4: the old
+	 * `actionsFor` re-applied the pc gates to stock-side queries and left three of the
+	 * four extra checks to other call sites).
+	 */
+	isValidStoreItem(pc, creItem, type = ITEM_PC, rhstore = null) {
 		const it = this.sv.getItem(creItem.ItemResRef);
-		if (this.store.isBag()) {
-			return it && !this.store.getBagDepositRefusal(creItem, it.ItemType, pc, this.sv)
-				? StoreActionFlags.Sell
-				: StoreActionFlags.None;
+		if (!it) {
+			// GUIScript.cpp:7238–7241 — an unreadable ITM is not a valid store item.
+			Log(LogLevel.ERROR, "StoreSession", "Invalid resource reference: {}", creItem.ItemResRef);
+			return StoreActionFlags.None;
 		}
-		return this.store.acceptableItemType(it?.ItemType ?? -1, creItem.Flags, pc, {
-			hasFeature: this.sv.hasFeature,
-		});
+		const F = StoreActionFlags;
+		if (this.store.isBag()) {
+			return this.store.getBagDepositRefusal(creItem, it.ItemType, pc, this.sv)
+				? StoreActionFlags.None
+				: F.Sell;
+		}
+		let ret = this.store.acceptableItemType(
+			it.ItemType,
+			creItem.Flags,
+			type === ITEM_PC || type === ITEM_BAG,
+			{ hasFeature: this.sv.hasFeature },
+		);
+		// `actor->GetBase(IE_PICKPOCKET) <= 0` (:7250–7252). Headless actors answer through
+		// the documented pickpocketBase seam instead (r1618), and an actor with no
+		// GetBase at all keeps the old "allowed" answer.
+		const pickpocket = pc
+			? (pc.getBase?.(IE.IE_PICKPOCKET) ?? this.sv.pickpocketBase?.(pc) ?? 1)
+			: 1;
+		if (pickpocket <= 0) ret &= ~F.Steal;
+		// don't allow putting a bag into itself
+		if (resRefEquals(creItem.ItemResRef, this.store.Name)) ret &= ~F.Sell; // :7256–7258
+		if (creItem.Flags & IE_INV_ITEM.SELECTED) ret |= F.Select; // :7260–7262
+		// don't allow overstuffing bags
+		if (this.store.Capacity && this.store.Capacity <= this.store.getRealStockSize()) {
+			ret = (ret | F.Capacity) & ~F.Sell; // :7264–7267
+		}
+		if (rhstore && type !== ITEM_PC) {
+			// buying into bags respects the bag's limitations (:7269–7284)
+			const accept = rhstore.acceptableItemType(it.ItemType, creItem.Flags, true, {
+				hasFeature: this.sv.hasFeature,
+			});
+			if (!(accept & F.Sell)) ret &= ~F.Buy;
+			if (!(accept & F.Buy)) ret &= ~F.Sell;
+			if (rhstore.Capacity && rhstore.Capacity <= rhstore.getRealStockSize()) {
+				ret = (ret | F.Capacity) & ~F.Buy;
+			}
+		}
+		return ret;
 	}
 
 	/** SelectBuy (GUISTORE.py:1033–1039) prices an entire stock entry's charge/stack count. */
@@ -249,6 +324,21 @@ export class StoreSession {
 		return { ok: true, cost: 0 };
 	}
 
+	/** ChangeStoreItem (GUIScript.cpp:7493–7531, 7563–7584) for a shop and its open bag. */
+	transferBetweenStores(source, destination, entry, amount, action) {
+		if (!source.items.includes(entry)) return { ok: false, reason: "missing" };
+		if (!Number.isSafeInteger(amount) || amount < 1 || amount > 0xffff)
+			return { ok: false, reason: "stock" };
+		entry.PurchasedAmount =
+			entry.InfiniteSupply === -1 ? amount : Math.min(amount, entry.AmountInStock);
+		const result = this.sellBetweenStores(entry, action, destination);
+		const complete = !entry.PurchasedAmount && result === ASI.SUCCESS;
+		entry.PurchasedAmount = 0;
+		entry.Flags &= ~IE_INV_ITEM.SELECTED;
+		if (entry.AmountInStock === 0 && entry.InfiniteSupply !== -1) source.removeItem(entry);
+		return complete ? { ok: true } : { ok: false, reason: "space" };
+	}
+
 	/** SellBetweenStores (GUIScript.cpp:7388–7411): in the two-window rhstore mode,
 	 * ChangeStoreItem moves `si->PurchasedAmount` copies straight from this store into
 	 * `dest` (the bag/other store) — no gold, no pc inventory. Each copy re-checks the
@@ -279,12 +369,9 @@ export class StoreSession {
 	canSteal(entry, pc = null) {
 		if (!entry) return false;
 		if (!(this.store.Flags & StoreActionFlags.Steal)) return false;
-		if (!(this.actionsFor(null, entry) & StoreActionFlags.Steal)) return false;
-		if (pc) {
-			const base = pc.getBase?.(IE.IE_PICKPOCKET) ?? this.sv.pickpocketBase?.(pc) ?? 1;
-			if (base <= 0) return false;
-		}
-		return true;
+		// IsValidStoreItem clears Steal for a thief with no pickpocket skill
+		// (GUIScript.cpp:7250–7252), so that gate is not duplicated here (w10 GS-4).
+		return Boolean(this.isValidStoreItem(pc, entry, ITEM_STORE) & StoreActionFlags.Steal);
 	}
 
 	/**
@@ -348,7 +435,7 @@ export class StoreSession {
 	 * the full price (SetupItems :1688). */
 	saleQuote(pc, item) {
 		if (this.store.isBag()) return 0;
-		if (this.actionsFor(pc, item) & StoreActionFlags.ID) return 1;
+		if (this.isValidStoreItem(pc, item, ITEM_PC) & StoreActionFlags.ID) return 1;
 		return this.salePrice(item, pc);
 	}
 
@@ -371,7 +458,7 @@ export class StoreSession {
 			this.store.addItem(taken, this.sv);
 			return { ok: true, gain: 0 };
 		}
-		if (!(this.actionsFor(pc, item) & StoreActionFlags.Sell))
+		if (!(this.isValidStoreItem(pc, item, ITEM_PC) & StoreActionFlags.Sell))
 			return { ok: false, reason: "unsellable" };
 		const gain = quote ?? this.salePrice(item);
 		const taken = pc.inventory.removeItem(slotIndex);
@@ -399,11 +486,19 @@ export class StoreSession {
 		return { ok: true, cost };
 	}
 
-	/** Inn: rent room tier 0–3 (peasant … royal); the caller rests the party. */
+	/** GUIScript.cpp:7134–7145 — unavailable room tiers have no price. */
+	getRoomPrice(tier) {
+		if (!Number.isInteger(tier) || tier < 0 || tier >= 4) return null;
+		if (!(this.store.AvailableRooms & (1 << tier))) return null;
+		return this.store.RoomPrices[tier] ?? 0;
+	}
+
+	/** Rent a room tier 0–3; the caller rests the party. */
 	rentRoom(tier) {
-		if (this.store.Type !== StoreType.Inn) return { ok: false, reason: "not-an-inn" };
-		if (!(this.store.AvailableRooms & (1 << tier))) return { ok: false, reason: "unavailable" };
-		const cost = this.store.RoomPrices[tier] ?? 0;
+		if (this.store.Type !== StoreType.Inn && !(this.store.Flags & StoreActionFlags.Rent))
+			return { ok: false, reason: "not-an-inn" };
+		const cost = this.getRoomPrice(tier);
+		if (cost === null || cost < 0) return { ok: false, reason: "unavailable" };
 		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
 		this.game.addGold(-cost);
 		return { ok: true, cost };

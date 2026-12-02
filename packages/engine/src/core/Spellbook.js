@@ -157,6 +157,12 @@ export class SpellExtHeader {
 export class Spellbook {
 	/** @param {{hasFeature?: (f:number)=>boolean, innate?: number, getSpell?: Function}} [services] */
 	constructor(services = {}) {
+		// Spellbook.cpp:29–31 — the constructor itself runs InitializeSpellbook() when
+		// the statics are unset, so a book built outside boot() still gets the game's
+		// book count and IWD2 flag. r1686 W10-FXA-12: only boot.js called it, so a
+		// `new Spellbook()` made earlier (tests, tools, an embedding host) silently kept
+		// 3 book types and IWD2Style=false.
+		if (!SBInitialized) Spellbook.initializeSpellbook(services.hasFeature ?? (() => false));
 		this.services = services;
 		/** @type {CRESpellMemorization[][]} */
 		this.spells = Array.from({ length: NUM_BOOK_TYPES }, () => []);
@@ -680,15 +686,19 @@ export class Spellbook {
 	setMemorizableSpellsCount(value, type, level, bonus = false) {
 		if (type >= NUM_BOOK_TYPES) return;
 		const sm = this.getSpellMemorization(type, level);
+		// SlotCount/SlotCountWithBonus are ieWord (Spellbook.h:87–88) and upstream casts
+		// every store back to 16 bits (Spellbook.cpp:726, :731–732). r1686 W10-FXA-11:
+		// the port stored the un-narrowed sum, so an over-range bonus diverged from the
+		// register width `addKnownSpell` already honours (Spellbook.js:315–320).
 		if (bonus) {
 			let v = value;
 			if (!v) v = sm.SlotCountWithBonus;
 			// if can't cast w/o a bonus then can't cast at all!
-			if (sm.SlotCount) sm.SlotCountWithBonus += v;
+			if (sm.SlotCount) sm.SlotCountWithBonus = (sm.SlotCountWithBonus + v) & 0xffff;
 		} else {
 			const oldBonus = sm.SlotCountWithBonus - sm.SlotCount;
-			sm.SlotCount = value;
-			sm.SlotCountWithBonus = value + oldBonus;
+			sm.SlotCount = value & 0xffff;
+			sm.SlotCountWithBonus = (value + oldBonus) & 0xffff;
 		}
 	}
 
@@ -789,6 +799,32 @@ export class Spellbook {
 			return seh;
 		}
 		return null;
+	}
+
+	/**
+	 * FindSpellInfo(SpellExtHeader& array, const ResRef& spellName, unsigned int type)
+	 * (Spellbook.cpp:1004–1023) — the resref+type overload, the one `GemRB.GetSpelldataIndex`
+	 * binds (GUIScript.cpp:8446, also :11166 SpellCast -3/-2 and :11224). `type` is a
+	 * spellbook-type BITMASK (0 = any); the returned index is 1-BASED and counts only the
+	 * rows of the requested types (`i - offset + 1`), which is why GetSpelldataIndex reports
+	 * `ret - 1` and why a level/gap-skipping copy computes the wrong slot (r1648 W10-FXA-4).
+	 * `header` is upstream's output reference parameter.
+	 * @returns {{index: number, header: object|null}} index 0 = not found (upstream's `return 0`)
+	 */
+	findSpellInfoByName(spellName, type = 0) {
+		if (this.spellinfo.length === 0) this.generateSpellInfo(); // Spellbook.cpp:1006
+		let offset = 0;
+		for (let i = 0; i < this.spellinfo.length; i++) {
+			const seh = this.spellinfo[i];
+			// take the offset into account, since we need per-type indices
+			if (type && !((1 << seh.type) & type)) {
+				offset++;
+				continue;
+			}
+			if (!resRefEquals(spellName, seh.spellName)) continue; // ResRef operator!=
+			return { index: i - offset + 1, header: seh };
+		}
+		return { index: 0, header: null };
 	}
 
 	/** AddSpellInfo (Spellbook.cpp:1038–1075) — resolve a spell's ext header. */

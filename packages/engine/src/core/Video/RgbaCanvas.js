@@ -3,6 +3,8 @@
 // blitters behind the same semantics; this one always works and is fully
 // deterministic, which makes it the reference for pixel tests.
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Port addition: no upstream counterpart — the software raster primitive behind the video
+// seam (plugins/SDLVideo is the hardware/faithful path); deterministic, so tests can pin pixels.
 
 /**
  * Straight (non-premultiplied) RGBA framebuffer, row-major, 4 bytes/px.

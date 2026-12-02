@@ -96,7 +96,11 @@ test("nested selectors reverse filters, reorder dialog IDS fields, and retain om
 	const { compiler } = fixture();
 	const { objectParameter } = compiler.generateTrigger("Seen(Nearest(EnemyOf([Female.Elf])))");
 	assert.deepEqual(objectParameter.objectFilters.slice(0, 3), [-1, 3, 2]);
-	assert.deepEqual(objectParameter.objectFields.slice(0, 2), [4, 2]);
+	// ParseText.cpp:141–143 enters ParseIdsTarget with the cursor still on the `[` (only
+	// the `case '['` branch skips it, :122–124), so GetIdsValue reads the *empty* symbol
+	// there and stores its value — upstream leaves 0/-1 in these fields, not the parsed
+	// `[Female.Elf]` (w10 GS-5).
+	assert.deepEqual(objectParameter.objectFields.slice(0, 2), [0, -1]);
 	assert.equal(compiler.generateAction('Named("Minsc")').objects[1].objectNameVar, "minsc");
 	assert.equal(compiler.generateTrigger("Seen()").objectParameter.objectFilters[0], 1);
 	assert.equal(compiler.generateTrigger("Missing()").flags, TF_MISSING_OBJECT);

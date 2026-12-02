@@ -21,9 +21,11 @@ import { Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import { selectAllOnPress } from "./GUICommon.js";
 import {
 	buttonDragDestHandler,
 	buttonDragSourceHandler,
+	getSelectionChangeHandler,
 	openInventoryWindowClick,
 	portraitButtonOnPress,
 	portraitButtonOnShiftPress,
@@ -131,16 +133,30 @@ function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
 	return label;
 }
 
-/** AddHPLabel (PortraitWindow.py:231–237) — the IWD-only HP text label created
- * on the portrait button (control 99 + pcID, NUMFONT, 10 px tall, blackish
- * background). Label's ctor already sets IgnoreEvents (Label.cpp:21). */
+/** AddHPLabel (PortraitWindow.py:231–237) — the HP text label created on the
+ * portrait button (control 99 + pcID, NUMFONT, 10 px tall, blackish background).
+ * Label's ctor already sets IgnoreEvents (Label.cpp:21).
+ *
+ * Port addition (BG2:EE): upstream creates this label for IWD1/IWD2 only
+ * (`:210–215`, `:77–81`), yet the EE engine prints the very same `hp/maxhp` text
+ * — in the same severity colour, in the same top-left inset — on every party
+ * portrait (the BG2:EE pane in the owner's reference capture). EE's fonts.2da
+ * carries no `NUMFONT` row (that font is IWD's), so the game's standard UI font
+ * draws it and the frame is one font line tall instead of the authored 10 px,
+ * which a 14 px TTF would clip. Recorded in docs/engine/decisions.md.
+ */
 function addHPLabel(button, pcID, svc) {
+	const iwd = svc.isIWD1 || svc.isIWD2;
 	const iwd1 = svc.isIWD1;
 	const f = button.getInsetFrame(3 + iwd1 * 3, 2, 2, 1 + iwd1);
-	const label = createButtonLabel(button, 99 + pcID, svc.getFont("NUMFONT"), "", 0);
-	label.frame = new Region(f.x, f.y, f.w, 10); // CreateTextArea(99+i, x, y, w, 10, "NUMFONT")
-	// GUIDefines.py:74 ColorBlackish = (33, 44, 44, 205)
-	label.setColors(null, new Color(33, 44, 44, 205)); // SetColor(ColorBlackish, TA_COLOR_BACKGROUND)
+	const font = svc.getFont(iwd ? "NUMFONT" : "NORMAL");
+	const label = createButtonLabel(button, 99 + pcID, font, "", 0);
+	const height = iwd ? 10 : (font?.LineHeight ?? 10); // CreateTextArea(99+i, x, y, w, 10, "NUMFONT")
+	label.frame = new Region(f.x, f.y, f.w, height);
+	if (iwd) {
+		// GUIDefines.py:74 ColorBlackish = (33, 44, 44, 205)
+		label.setColors(null, new Color(33, 44, 44, 205)); // SetColor(ColorBlackish, TA_COLOR_BACKGROUND)
+	}
 	registerScriptableControl(label, 99 + pcID);
 	return label;
 }
@@ -238,8 +254,9 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 	// :73–75 the tooltip carries the name and the HP ratio
 	button.setTooltip(`${actor.getName()}\n${hp}/${maxHP}`);
 
-	// :77–81 the IWD HP label recolours with the severity band and shows "hp/max"
-	if (svc.isIWD1 || isIWD2) {
+	// :77–81 the IWD HP label recolours with the severity band and shows "hp/max";
+	// the EE port addition above uses the same law (its label is created for EE too).
+	if (svc.isIWD1 || isIWD2 || svc.isEE) {
 		let hpLabel = button.window?.getControl(99 + button.value);
 		if (!hpLabel) hpLabel = addHPLabel(button, button.value, svc);
 		hpLabel.setColors(color, hpLabel.bgColor); // SetColor(color, TA_COLOR_NORMAL)
@@ -294,11 +311,28 @@ function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 
 	// :212–215 — AddStatusFlagLabel, and AddHPLabel for IWD (:214–215).
 	addStatusFlagLabel(button, pcID, svc, statesFont);
-	if (svc.isIWD1 || svc.isIWD2) addHPLabel(button, pcID, svc);
+	// :214–215 — AddHPLabel for IWD; the EE family carries the same text (port
+	// addition, see addHPLabel), so the label is created for EE too.
+	if (svc.isIWD1 || svc.isIWD2 || svc.isEE) addHPLabel(button, pcID, svc);
 	setupButtonBorders(button, svc.isIWD2);
 
 	// :218–220 — per-PC hotkeys ('0' selects the tenth slot).
 	button.setHotKey(pcID === 10 ? 0x30 : 0x30 + pcID, 0, true);
+}
+
+/**
+ * Port addition (BG2:EE only): control 9 of the right pane is the magnifier that
+ * toggles "Reveal Details" — containers and doors stay outlined until it is pressed
+ * again. Strref 74260 is the EE tooltip ("Highlight"); classic BG2 ships no such
+ * control and GemRB wires none, so this is the only binding for it.
+ * @returns {boolean} true when the authored control was bound
+ */
+export function bindRevealDetails(win, svc) {
+	const reveal = win.getControl(9);
+	if (!reveal || !svc.isEE) return false;
+	setViewTooltip(svc.gs, reveal, 74260);
+	reveal.setAction(ControlAction.Click, () => svc.toggleRevealDetails?.() ?? false);
+	return true;
 }
 
 /**
@@ -333,11 +367,19 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			createButton(win, 6, 6, pos, 27, 36);
 		}
 
-		// :271–277 — AI. SetSprites always runs (newer upstream fixed the GUI bug);
-		// InitOptionButton repoints OnPress at the keymap's Toggle_AI function and
-		// AIPress(0) initializes the state/tooltip.
+		// :271–277 — AI. InitOptionButton repoints OnPress at the keymap's Toggle_AI
+		// function and AIPress(0) initializes the state/tooltip.
+		//
+		// `Button.SetSprites('GUIBTACT', 0, 46, 47, 48, 49)` (:272) is upstream's fix
+		// for the classic GUI bug where the authored AI control has no usable art —
+		// GUIBTACT's frames are the small 35×54 classic icon. BG2:EE's HUD packs
+		// author the icon themselves (GUIW10 control 6 = GUILS10 cycle 10, un/pressed/
+		// selected/disabled frames 72×55 in a 71×48 frame), so the override draws the
+		// classic sprite into the EE frame and the button loses its EE look. Deviation
+		// (BG2:EE stock UI is the target, AGENTS.md "BG2:EE first"): keep the authored
+		// art on the EE family. Recorded in docs/engine/decisions.md.
 		const ai = win.getControl(6);
-		setSprites(gs, ai, "GUIBTACT", 0, 46, 47, 48, 49);
+		if (!isEE) setSprites(gs, ai, "GUIBTACT", 0, 46, 47, 48, 49);
 		initOptionButton(win, "Toggle_AI", svc);
 		aiPress(0, svc);
 
@@ -350,7 +392,10 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			all = win.getControl(7);
 		}
 		setViewTooltip(gs, all, 10485);
-		all?.setAction(ControlAction.Click, () => svc.selectAll?.());
+		// GUICommon.SelectAllOnPress (:92–94) — GemRB.GameSelectPC(0, 1).
+		all?.setAction(ControlAction.Click, () => selectAllOnPress(svc));
+
+		bindRevealDetails(win, svc);
 	} else if (!isIWD2) {
 		// :289–293 — the framed-view pane uses control 6 as Rest.
 		const rest = win.getControl(6);
@@ -395,7 +440,17 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			const maxHP = actor.getStat(IE.IE_MAXHITPOINTS);
 			const states = actor.PCStats?.getStateString() ?? "";
 			const name = actor.getName();
-			const selected = single ? single === actor : Boolean(svc.game?.selected?.includes(actor));
+			// EnablePortrait's border law (:386–391): while a top window's
+			// SelectionChangeHandler owns the selection only the single selection is
+			// marked, otherwise GemRB.GameIsPCSelected marks EVERY selected PC. Using
+			// `single` as that test is wrong — GameGetSelectedPCSingle answers with the
+			// one selected PC whenever there is one, so only the first portrait lit up
+			// (owner report, r1701).
+			const selected = getSelectionChangeHandler()
+				? single === actor
+				: Boolean(
+						svc.gameIsPCSelected ? svc.gameIsPCSelected(pcID) : svc.game?.selected?.includes(actor),
+					);
 			const targetHere = target === actor;
 			// :325–351 SetIcons — the status-flag label (dialog / shopping / level-up).
 			const flag = portraitFlagText(pcID, svc, views);
@@ -451,7 +506,22 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 	}
 	// OpenPortraitWindow ends with UpdatePortraitWindow() (:302).
 	refresh();
+	boundPortrait = { win, refresh }; // module global for UpdatePortraitWindow (py:319 GetView("PORTWIN"))
 	return { refresh };
+}
+
+// The PORTWIN binding UpdatePortraitWindow refreshes (module global; the Python module
+// re-reads GemRB.GetView("PORTWIN") on every call — w8 V1 EF_PORTRAIT dispatch).
+let boundPortrait = null;
+
+/**
+ * UpdatePortraitWindow (PortraitWindow.py:316–397) — the EF_PORTRAIT dispatch target
+ * (Interface.cpp:728–735). Updates visibility/icons/damage on the bound PORTWIN;
+ * no window → silent return (py:319–321). w8 V1: exported so RunFunction resolves.
+ */
+export function updatePortraitWindow() {
+	if (!boundPortrait) return;
+	boundPortrait.refresh();
 }
 
 // PortraitWindow.py module global `OriginalH` (:403): unset until the first snap.

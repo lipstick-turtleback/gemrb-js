@@ -8,9 +8,10 @@ import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { EventMgr, GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { getNextScript, getWorldMapNames, setNextScript } from "../src/core/Interface.js";
+import { Point } from "../src/core/Region.js";
 import { resetCharGenCommon } from "../src/GUIScripts/CharGenCommon.js";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 
@@ -30,7 +31,8 @@ for (const [edition, install, env] of [
 			logger: { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 },
 		});
 		const manager = new WindowManager({ getScreenSize: () => ({ w: 1024, h: 768 }) });
-		const events = new EventMgr({ windowManager: manager });
+		let now = 0;
+		const events = new EventMgr({ windowManager: manager, getMilliseconds: () => now });
 		manager.setEventMgr(events);
 		manager.setGUIFactory(
 			new CHUImporter({
@@ -46,11 +48,15 @@ for (const [edition, install, env] of [
 		const svc = eng.guiScriptSvc();
 		const movies = [];
 		const music = [];
+		let saves = 0;
 		eng.guiHooks.windowManager = manager;
 		eng.guiHooks.windowServices = {
 			loadWindow: (id, pack, pos) => manager.loadWindow(id, pack, pos),
 			playMovie: (ref) => movies.push(ref),
 			loadMusicPL: (ref) => music.push(ref),
+			saveConfig: () => {
+				saves++;
+			},
 		};
 		t.after(() => {
 			manager.closeAllWindows();
@@ -58,13 +64,53 @@ for (const [edition, install, env] of [
 			resetCommonTables();
 		});
 		const key = (code) => events.dispatchEvent(EventMgr.createKeyEvent(code, true));
-		const click = (window, id) => window.getControl(id).performAction(ControlAction.Click);
+		const click = (window, id) => {
+			const control = window.getControl(id);
+			assert.ok(control);
+			const centre = control.convertPointToScreen(
+				new Point(Math.floor(control.frame.w / 2), Math.floor(control.frame.h / 2)),
+			);
+			now += events.DCDelay + 1;
+			events.dispatchEvent(EventMgr.createMouseMotionEvent(centre));
+			const pressed = events.dispatchEvent(
+				EventMgr.createMouseBtnEvent(centre, GEM_MB.ACTION, true),
+			);
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(centre, GEM_MB.ACTION, false));
+			return pressed;
+		};
 		const ee = edition === "EE";
 		setNextScript("Start");
 		eng.pumpFlags();
 		if (ee) {
 			const chooser = getScriptingView("START", 11);
 			assert.ok(chooser);
+			assert.ok(click(chooser, 4));
+			eng.pumpFlags();
+			const options = getScriptingView("GUIOPT", 13);
+			assert.ok(options);
+			assert.ok(options.getControl(15) === null);
+			for (const [id, page, done] of [
+				[7, 6, 21],
+				[8, 7, 24],
+				[9, 8, 7],
+			]) {
+				assert.ok(click(options, id), `Options button ${id} is wired`);
+				const dialog = manager.modalWindow();
+				assert.equal(dialog?.windowId, page);
+				if (page === 8) {
+					const gore = svc.getOption("Gore");
+					assert.ok(click(dialog, 19));
+					assert.notEqual(
+						svc.getOption("Gore"),
+						gore,
+						"an authored checkbox updates the saved option",
+					);
+				}
+				assert.ok(click(dialog, done));
+				assert.ok(manager.modalWindow() === null);
+			}
+			assert.equal(saves, 3);
+			assert.ok(click(options, 11));
 			const button = chooser.getControl(1);
 			button.performAction(ControlAction.HoverBegin);
 			assert.equal(button.state, ButtonState.FAKEPRESSED);

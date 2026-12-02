@@ -206,7 +206,8 @@ test("VFS host path providers return empty for missing or throwing seams", (t) =
 
 test("FileModificationTime returns local tm fields for Date and epoch metadata", (t) => {
 	const date = new Date(2025, 0, 1, 12, 34, 56, 789);
-	const standardOffset = Math.min(
+	// r1698 F6: standard time is the LARGER offset; DST is a smaller one (localtime)
+	const standardOffset = Math.max(
 		new Date(2025, 0, 1).getTimezoneOffset(),
 		new Date(2025, 6, 1).getTimezoneOffset(),
 	);
@@ -219,7 +220,7 @@ test("FileModificationTime returns local tm fields for Date and epoch metadata",
 		tm_year: 125,
 		tm_wday: 3,
 		tm_yday: 0,
-		tm_isdst: date.getTimezoneOffset() > standardOffset ? 1 : 0,
+		tm_isdst: date.getTimezoneOffset() < standardOffset ? 1 : 0,
 	};
 	t.after(() => setPlatformFilesystem(null));
 	for (const value of [date, date.getTime()]) {

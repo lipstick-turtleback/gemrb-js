@@ -133,6 +133,35 @@ call (the Font.cpp:654 carry-over law).
   intersected with the incoming clip; invalid → return (keeping View::Draw's
   clip); `DidDraw` restores the incoming clip param, not the current clip.
 
+## The portrait pane (`GUIW*.CHU` window 1)
+
+The party pane is authored twice over: `GUIW` (the base pack) and the EE ladder's
+`GUIW13/19/20 → GUIW10` packs, whose window 1 is 80 px wide with six 64×90
+`GUIRSP10` portrait slots (`x = 11`, `y = 14 + 92·n`), the AI control (6, `GUILS10`
+cycle 10), Select All (7, `GUILS10` cycle 13), the pane-hide strip (8, `GUIPNL10`),
+and the EE-only Highlight (9, `GUILS10` cycle 11) and pane-scale (10, `GUILS10`
+cycle 14) buttons at `y = 570…719`.
+
+Per portrait, the port draws, in order: the small portrait (`CopyPortrait(1)`),
+`SetupDamageInfo`'s blood overlay clipped at the HP ratio with the 0x70→0xf7 red band
+(`PortraitWindow.py:25–81`, `Button.cpp:159–172,669–677`; grey 64,64,64 when dead),
+the status-flag label (control `199 + pcID`, STATES2 glyphs 154/155/255 padded with
+238 on BG2/EE), and — on the EE family, a port addition — the `hp/maxhp` label
+(control `99 + pcID`) in the severity-band colour. GemRB itself creates that label for
+IWD1/IWD2 only; the EEs print it on every portrait, with EE's standard UI font
+because `fonts.2da` ships no `NUMFONT` row. See `decisions.md` (2026-12-02).
+
+The green selection frame is `FRAME_PC_SELECTED` (slot 0), the yellow target frame
+`FRAME_PC_TARGET` (slot 1), both enabled per refresh (`PortraitWindow.py:386–391`):
+`GameIsPCSelected(pcID)` marks every selected PC, and only while a top window's
+`SelectionChangeHandler` owns the selection is it narrowed to
+`GameGetSelectedPCSingle()`. Framing on the single selection alone lights one portrait
+in a multi-selection (r1701).
+
+Do not repoint the AI control at `GUIBTACT` on EE: upstream's `SetSprites` fix is for
+the classic pack, and on EE it replaces the authored padlock icon with a 35×54
+classic sprite inside a 71×48 frame.
+
 ## Deviations (this port)
 
 1. Window buffers are created lazily through the injected Video contract rather

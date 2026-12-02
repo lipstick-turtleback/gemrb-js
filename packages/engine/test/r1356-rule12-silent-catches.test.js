@@ -33,6 +33,7 @@ import {
 } from "../src/index.js";
 import { PROImporter } from "../src/plugins/PROImporter/PROImporter.js";
 import { setZLibCodec, ZLibManager } from "../src/plugins/ZLibManager/ZLibManager.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 function capture(fn) {
 	const lines = [];
@@ -111,7 +112,7 @@ test("r1356 PathFinderScheduler logs a worker crash mid-request instead of dropp
 	});
 	const game = new Game({ pathFinderScheduler: scheduler });
 	const map = new AreaMap("area", null, {
-		searchMap: { width: 20, height: 3, flags: new Uint8Array(60).fill(F.PASSABLE) },
+		tileProps: makeTileProps({ width: 20, height: 3, flags: new Uint8Array(60).fill(F.PASSABLE) }),
 		stepTime: 566,
 		randomFlip: () => false,
 	});

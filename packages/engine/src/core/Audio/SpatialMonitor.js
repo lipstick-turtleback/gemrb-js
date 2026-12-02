@@ -18,6 +18,16 @@
 // handles is pointer identity here).
 
 import { getAudioDrv, getGameControl } from "../Interface.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+
+// r1626 EA-D2: rule-12 log for upstream-silent guard refusals (once per kind).
+const loggedOnce = new Set();
+function logOnce(owner, msg) {
+	if (loggedOnce.has(msg)) return;
+	loggedOnce.add(msg);
+	Log(LogLevel.DEBUG, owner, msg);
+}
 
 /** SpatialMonitor (SpatialMonitor.h:16–31, SpatialMonitor.cpp).
  * @param {{ game?: () => any }} [services] DI seam for core->GetGame() */
@@ -36,8 +46,15 @@ export class SpatialMonitor {
 
 	/** AddHandleToMonitor(SoundSourceHandle) (cpp:25–41). */
 	addHandleToSource(source, mapName) {
-		if (!this.active || !source) return; // :27–29
-		if (!source.isSpatial?.()) return; // :31–33
+		if (!this.active || !source) {
+			logOnce("SpatialMonitor", "addHandleToSource: occlusion inactive or no source (:27–29)");
+			return;
+		}
+		if (!source.isSpatial?.()) {
+			logOnce("SpatialMonitor", "addHandleToSource: source is not spatial (:31–33)");
+			return;
+		}
+		this.housekeeping(); // r1626 EA-D5: port-side hardening — keep the list tight locally
 		this.monitoredHandles.push({ source, map: mapName }); // :35–38
 		this.evaluateOcclusion(this.monitoredHandles[this.monitoredHandles.length - 1]); // :40
 	}
@@ -45,7 +62,10 @@ export class SpatialMonitor {
 	/** UpdateSoundEffects (cpp:43–54) — called from Map::ExploreMapChunk
 	 * (:3080), Map::UpdateFog (:3113) and GameControl::MoveViewportTo (:1791). */
 	updateSoundEffects() {
-		if (!this.active) return; // :45–47
+		if (!this.active) {
+			logOnce("SpatialMonitor", "updateSoundEffects: occlusion inactive (:45–47)");
+			return;
+		}
 		this.housekeeping(); // :49
 		for (const handle of this.monitoredHandles) this.evaluateOcclusion(handle); // :51–53
 	}

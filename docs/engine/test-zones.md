@@ -1,0 +1,93 @@
+# Test-zone catalogue — which area to boot for what
+
+Owner directive: pick the zone by the thing under test, not by habit. Every row below is
+**measured from the shipped BG2:EE data** with [`scripts/area-census.mjs`](../scripts/area-census.mjs)
+(`npm run areas:census`), so the numbers can be re-derived instead of remembered. Re-run it after a
+data change or when adding a zone; correct this table, not a chat message.
+
+## Booting one
+
+```sh
+GRB_DEV_GAME="/path/to/Baldur's Gate II Enhanced Edition" npm run dev
+# http://127.0.0.1:8080/?game=/game&area=<AREA>&debug=1
+```
+
+| Param          | Effect                                                                            |
+| -------------- | --------------------------------------------------------------------------------- |
+| `?game=/game`  | read the mounted game folder (the only source of real data)                       |
+| `?area=AR0706` | jump straight to the zone (needs `debug=1`, else the campaign start area is used) |
+| `?debug=1`     | synthetic party (FIGHTER/MAGE/CLERIC) + area jump — no chargen, no campaign       |
+| `?hero=random` | random authored hero through the ported chargen instead of the debug party        |
+| `?nofog`       | show unexplored cells (see the map while probing layout/objects)                  |
+| `?save=<slot>` | load a browser save instead of a fresh area                                       |
+
+## Which zone for which test
+
+| Test type                                                                       | Zone                                                                     | Why this one (measured)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dialogue, trading, highlighting of interactive objects** (owner choice)       | **`AR0706`**                                                             | A shop interior: 5 containers with stock (2+1+1+1 slots), 1 info point, 2 spawned merchants (`SHOP05`, `SHOP02`, both with dialog resrefs) and no doors. Talk → shop → loot, all in one small room. Not a cutscene area (`screenFlags = 0`), so the cursor and the hover/reveal highlight work. <br>**Verified flow (r1690):** click Perter → `shop05.dlg` → "Let me see what you have in stock" → End button → `StartStore("shop05")` → `SHOP05.STO` pane: BUY/SELL move gold, items and stock; DONE closes and unpauses (pin: `packages/engine/test/r1690-store-focus-keeps-selection.test.js`). |
+| UI pages, hotkeys, action bar, party AI, inventory/journal/records/spells       | `AR0601`                                                                 | No opening dialogue, so `NOT_DLG` views stay enabled (`DialogHandler.cpp:112,166`; `Interface.cpp:1849–1853`) and their hotkeys work (`Button.cpp:713–722`). 0 doors, 1 chest, 6 info points — nothing else in the way.                                                                                                                                                                                                                                                                                                                                                                            |
+| Dialogue (conversation law: reply/continue, side-column greying) without a shop | `AR0604`                                                                 | The area opens with the authored conversation; pages being blocked there is the law, not a bug.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Highlighting **doors** and door outlines, secret-door flags                     | `AR0602` (21 doors, 7 traps, 42 chests) or `AR0300` (22 doors, 11 traps) | `AR0706` has no doors at all, so door-specific probes need one of these. `AR0602` is a **cutscene** area — the HUD is hidden and the GameControl ignores input there, so use it for _drawing_ probes only. `AR0300` is a normal outdoor area: doors + traps + 79 actors.                                                                                                                                                                                                                                                                                                                           |
+| Traps (detect/disarm, red outlines at all times)                                | `AR0300` (11 traps) › `AR0602` (7) › `AR0406` (5) / `AR1000` (5)         | Trap count is the door-trap + info-point-trap flag census.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Combat with many participants, morale, projectile spam                          | `AR0400` (98 actors) › `AR0500` (80) / `AR0300` (79)                     | Densest outdoor areas; all three are `outdoor                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | daynight | weather                                                                                                                    | city | ext-night`. |
+| Day/night tint, weather, extended-night tileset swap                            | `AR0700` / `AR0300` / `AR0400` / `AR0500`                                | `AREA_TYPE` carries `DAYNIGHT                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | WEATHER  | EXTENDED_NIGHT`, so `GetGlobalTint`and the`{wed:.7}N`swap have something to act on.`AR0511`is`city` only — a control case. |
+| Cutscene scripting, `HIDE_CUT` views, `setCutSceneMode`                         | `AR0602`                                                                 | The authored opening cutscene runs here; nothing else should be checked in it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Kits/records/level-up and other page-only flows                                 | `AR0601`                                                                 | As above — the only zone where pages are guaranteed reachable.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Container loot / quick-loot / ground piles                                      | `AR0706` (5 chests) › `AR0603` (22) / `AR0700` (30)                      | Piles are created at runtime (`Map.GetPile`), so loot one of these chests or kill an actor to make a pile.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+
+Rule of thumb (unchanged from the old live-test map): if a probe presses page hotkeys (`i`, `j`,
+`m`, `r`) or clicks menu controls and nothing happens, the probe is in a dialogue or cutscene
+area — move it to `AR0601` before suspecting the hotkey chain.
+
+## Measured census (`npm run areas:census`)
+
+`doors` / `chests` = authored ARE entries; `secret` = `DOOR_SECRET`; `traps` = door trap bit +
+info-point trap bit; `infopts` = info points (all kinds); `actors` = actor stubs in the ARE;
+`type` = `AREA_TYPE` bits (`AREFormat.js:54–64`).
+
+| area       | doors | secret | traps | chests | infopts | actors | type                                        |
+| ---------- | ----: | -----: | ----: | -----: | ------: | -----: | ------------------------------------------- |
+| AR0601     |     0 |      0 |     0 |      1 |       6 |      9 | dungeon                                     |
+| AR0602     |    21 |      0 |     7 |     42 |      38 |     32 | dungeon                                     |
+| AR0603     |     8 |      0 |     3 |     22 |      35 |     39 | dungeon                                     |
+| AR0605     |     0 |      0 |     0 |      5 |       3 |      7 | dungeon                                     |
+| AR0606     |     0 |      0 |     0 |      0 |       2 |      5 | dungeon                                     |
+| AR0700     |    10 |      0 |     1 |     30 |      42 |     46 | outdoor｜daynight｜city｜ext-night          |
+| AR0701     |     2 |      0 |     1 |      1 |       8 |     30 | dungeon                                     |
+| AR0702     |     0 |      0 |     0 |     12 |       3 |      8 | interior                                    |
+| AR0703     |     0 |      0 |     0 |      2 |       1 |      3 | interior                                    |
+| AR0704     |     1 |      0 |     0 |      8 |       1 |      9 | interior                                    |
+| AR0705     |     0 |      0 |     0 |     12 |       5 |      6 | dungeon                                     |
+| **AR0706** |     0 |      0 |     0 |      5 |       1 |      2 | interior                                    |
+| AR0707     |     0 |      0 |     0 |      3 |       1 |      1 | interior                                    |
+| AR0708     |     0 |      0 |     0 |      5 |       1 |      0 | interior                                    |
+| AR0709     |     1 |      0 |     0 |      9 |       2 |     11 | interior                                    |
+| AR0300     |    22 |      0 |    11 |     16 |      58 |     79 | outdoor｜daynight｜weather｜city｜ext-night |
+| AR0301     |     4 |      0 |     0 |      8 |       2 |      8 | interior                                    |
+| AR0400     |    11 |      0 |     3 |     22 |      38 |     98 | outdoor｜daynight｜weather｜city｜ext-night |
+| AR0401     |     0 |      0 |     0 |      4 |       1 |      1 | interior                                    |
+| AR0406     |    26 |      0 |     5 |     14 |       9 |     52 | interior                                    |
+| AR0500     |    21 |      0 |     4 |      8 |      46 |     80 | outdoor｜daynight｜weather｜city｜ext-night |
+| AR0511     |     4 |      0 |     0 |      7 |       4 |      3 | city                                        |
+| AR0800     |    13 |      0 |     2 |      0 |      24 |     14 | outdoor｜daynight｜weather｜city｜ext-night |
+| AR0801     |     5 |      0 |     1 |      5 |      23 |      0 | dungeon                                     |
+| AR1000     |    14 |      0 |     5 |      0 |      17 |     62 | outdoor｜daynight｜weather｜city｜ext-night |
+| AR1300     |    10 |      0 |     0 |      0 |      10 |     21 | outdoor｜daynight｜weather                  |
+| AR2010     |     1 |      0 |     0 |      0 |       1 |      8 | interior                                    |
+| AR2600     |     2 |      0 |     1 |      1 |       4 |     33 | outdoor｜daynight｜weather｜forest          |
+
+`--actors` adds a `dlg-actors` column (CREs carrying a dialogue resref); it is the slow pass
+because it parses every spawned CRE.
+
+## What a zone cannot show
+
+- **`AR0706` has no doors and one info point** — good for chests/merchants, useless for door
+  outlines or trap probes. Use `AR0300`/`AR0602` for those.
+- **`AR0602` is in cutscene mode** (`screenFlags = Cutscene`, `GameControl` ignores input): good
+  for drawing (the reveal-details outlines still paint), not for hover/cursor tests.
+- **Hover highlighting needs an explored, visible cell** (`Map::GetCursor` bails out with
+  `IE_CURSOR_INVALID` otherwise), so hover probes belong in a normally lit area (`AR0706`,
+  `AR0301`), not on unexplored ground.
+- **`AR0601` has a single container and no doors**, so it proves state changes (flags, bindings)
+  but has nothing to outline.

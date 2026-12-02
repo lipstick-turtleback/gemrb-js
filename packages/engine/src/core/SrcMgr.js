@@ -18,6 +18,8 @@
 // RAND, exactly upstream.
 
 import { SClassID } from "../includes/SClassID.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { RAND } from "./RNG.js";
 import { StreamError } from "./Streams/DataStream.js";
 
@@ -32,12 +34,33 @@ export class SrcVector {
 		if (!stream) return;
 		let size = stream.readDword(); // SrcMgr.cpp:33
 		if (size === StreamError) return; // SrcMgr.cpp:34
+		// r1648 W10-SVC-5 / rule 21: upstream trusts the count (`strings.resize(size)`
+		// throws bad_alloc on a corrupt file); a JS port must bound it, or a garbage
+		// dword allocates and walks a multi-gigabyte array. Each entry is 8 bytes and
+		// the count dword is already consumed, so the stream size is the real bound.
+		const capacity = Math.max(0, Math.trunc((Number(stream.size) - 4) / 8));
+		if (!Number.isFinite(size) || size > capacity) {
+			Log(
+				LogLevel.WARNING,
+				"SrcMgr",
+				"string list {} claims {} entries but the stream holds at most {} — truncating",
+				resource,
+				size,
+				capacity,
+			);
+			size = capacity;
+		}
 		this.strings = new Array(size);
 		// SrcMgr.cpp:39–43 — fills indices size-1 .. 0, so the array is
 		// REVERSED relative to stream order (the first entry lands at the end).
 		while (size--) {
 			const ref = stream.readStrRef();
 			const weight = stream.readDword();
+			if (ref === StreamError || weight === StreamError) {
+				Log(LogLevel.WARNING, "SrcMgr", "string list {} ends early at entry {}", resource, size);
+				this.strings.length = size;
+				break;
+			}
 			this.strings[size] = { ref, weight };
 			this.totalWeight += weight;
 		}

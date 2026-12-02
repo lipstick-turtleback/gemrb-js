@@ -49,6 +49,9 @@ export function scriptingRefCast(base) {
 export class ScriptEngine {
 	// ScriptingDict: group → (id → ref). Static, shared (ScriptEngine.cpp:11).
 	static GUIDict = new Map();
+	// GemRB has one WindowManager per process. Keep equal GUI aliases from
+	// separate JS managers isolated while preserving the unscoped lookup API.
+	static #alternateRefs = new WeakMap();
 
 	/** RegisterScriptingRef (ScriptEngine.cpp:13–27). */
 	static registerScriptingRef(ref) {
@@ -56,7 +59,18 @@ export class ScriptEngine {
 		const group = ref.scriptingGroup().toLowerCase();
 		let defs = ScriptEngine.GUIDict.get(group);
 		if (defs) {
-			if (defs.has(ref.Id)) return false;
+			const first = defs.get(ref.Id);
+			if (first) {
+				if (!ref.scope || !first.scope || first.scope === ref.scope) return false;
+				let others = ScriptEngine.#alternateRefs.get(first);
+				if (!others) {
+					others = new Map();
+					ScriptEngine.#alternateRefs.set(first, others);
+				}
+				if (others.has(ref.scope)) return false;
+				others.set(ref.scope, ref);
+				return true;
+			}
 		} else {
 			defs = new Map();
 			ScriptEngine.GUIDict.set(group, defs);
@@ -68,9 +82,25 @@ export class ScriptEngine {
 	/** UnregisterScriptingRef (ScriptEngine.cpp:29–37). */
 	static unregisterScriptingRef(ref) {
 		if (!ref) return false;
-		const defs = ScriptEngine.GUIDict.get(ref.scriptingGroup().toLowerCase());
+		const group = ref.scriptingGroup().toLowerCase();
+		const defs = ScriptEngine.GUIDict.get(group);
 		if (!defs) return false;
-		return defs.delete(ref.Id);
+		const first = defs.get(ref.Id);
+		const others = ScriptEngine.#alternateRefs.get(first);
+		if (first !== ref) {
+			return others?.get(ref.scope) === ref && others.delete(ref.scope);
+		}
+		const next = others?.values().next().value;
+		if (next) {
+			others.delete(next.scope);
+			ScriptEngine.#alternateRefs.set(next, others);
+			ScriptEngine.#alternateRefs.delete(first);
+			defs.set(ref.Id, next);
+		} else {
+			defs.delete(ref.Id);
+			if (!defs.size) ScriptEngine.GUIDict.delete(group);
+		}
+		return true;
 	}
 
 	/** GetScriptingGroup (ScriptEngine.h:77–80). */
@@ -79,8 +109,11 @@ export class ScriptEngine {
 	}
 
 	/** GetScriptingRef (ScriptEngine.h:82–90). */
-	static getScriptingRef(group, id) {
-		return ScriptEngine.GUIDict.get(group.toLowerCase())?.get(id) ?? null;
+	static getScriptingRef(group, id, scope) {
+		const first = ScriptEngine.GUIDict.get(group.toLowerCase())?.get(id);
+		if (!first) return null;
+		if (scope === undefined || scope === first.scope) return first;
+		return ScriptEngine.#alternateRefs.get(first)?.get(scope) ?? null;
 	}
 
 	constructor(services = {}) {

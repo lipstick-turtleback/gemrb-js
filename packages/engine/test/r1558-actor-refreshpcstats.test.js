@@ -19,10 +19,13 @@ const intoxMod = {
 	queryFieldSigned: (level, col) => (col === "LUCK" ? 2 : col === "MORALE" ? -1 : 0),
 };
 
+/** The portrait-icon law (Actor.cpp:2604–2613 → PCStatsStruct::EnableState). */
+const hasIcon = (a, icon) =>
+	Boolean(a.PCStats?.States.some((state) => state.enabled && state.state === icon));
+
 function mkPC({ gameTime = 0, tables = true, features = [] } = {}) {
 	const texts = [];
 	const services = {
-		hasPCStats: true,
 		game: { gameTime },
 		gameData: tables
 			? {
@@ -36,6 +39,7 @@ function mkPC({ gameTime = 0, tables = true, features = [] } = {}) {
 		getString: (ref) => (ref === 28895 ? "Heal" : "?"),
 	};
 	const a = new Actor(services);
+	a.createStats(); // PCStatsStruct — the DRUNK icon's store (Actor.cpp:6521–6528)
 	a.refreshHP = () => {}; // RefreshHP pinned separately (r1332 cluster)
 	a.updateFatigue = () => {};
 	a.getConHealAmount = () => 0; // CON regen tested with an explicit rate below
@@ -84,7 +88,7 @@ test("r1558: intoxication decays on the intoxcon recovery schedule and sets DRUN
 		59,
 		"one point per recovery tick (CON 15 → rate 10)",
 	);
-	assert.ok(a.portraitStates.has(PI.DRUNK), "intoxication >= 50 → PI::DRUNK (:3055–3056)");
+	assert.ok(hasIcon(a, PI.DRUNK), "intoxication >= 50 → PI::DRUNK (:3055–3056)");
 
 	const b = mkPC({ gameTime: 151 }).a; // off-schedule tick: no decay
 	b.BaseStats[IE.IE_INTOXICATION] = 60;
@@ -93,23 +97,20 @@ test("r1558: intoxication decays on the intoxcon recovery schedule and sets DRUN
 	b.Modified[IE.IE_CON] = 15;
 	b.refreshPCStats();
 	assert.equal(b.BaseStats[IE.IE_INTOXICATION], 60, "no decrement off the recovery tick");
-	assert.ok(b.portraitStates.has(PI.DRUNK));
+	assert.ok(hasIcon(b, PI.DRUNK));
 
 	const c = mkPC({ gameTime: 0 }).a;
 	c.BaseStats[IE.IE_INTOXICATION] = 49;
 	c.Modified[IE.IE_INTOXICATION] = 49;
-	c.portraitStates.add(PI.DRUNK); // was drunk, now sober
+	c.addPortraitIcon(PI.DRUNK); // was drunk, now sober
 	c.refreshPCStats();
-	assert.ok(
-		!c.portraitStates.has(PI.DRUNK),
-		"below 50 → DisablePortraitIcon(PI::DRUNK) (:3057–3058)",
-	);
+	assert.ok(!hasIcon(c, PI.DRUNK), "below 50 → DisablePortraitIcon(PI::DRUNK) (:3057–3058)");
 
 	const d = mkPC({ gameTime: 1 }).a; // gameTime 1: 1 % (15*100) != 0 → no decay tick; cutoff inclusive
 	d.BaseStats[IE.IE_INTOXICATION] = 50;
 	d.Modified[IE.IE_INTOXICATION] = 50;
 	d.refreshPCStats();
-	assert.ok(d.portraitStates.has(PI.DRUNK), "exactly 50 → still drunk (:3055)");
+	assert.ok(hasIcon(d, PI.DRUNK), "exactly 50 → still drunk (:3055)");
 });
 
 test("r1558: morale — mrec 0 forces base 10; otherwise recovery toward 10 + intoxMorale (:3061–3074)", () => {

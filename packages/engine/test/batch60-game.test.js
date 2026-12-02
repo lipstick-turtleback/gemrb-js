@@ -8,7 +8,8 @@ import { Actor, Game, IE, Inventory, JournalSection, SX } from "../src/index.js"
 
 /** A real party Actor with its creature inventory (Actor.cpp:267–270, CREImporter.cpp:1088). */
 function mkActor(InParty = 0, name = "") {
-	const a = new Actor({ hasPCStats: true });
+	const a = new Actor({});
+	a.createStats(); // a party actor carries PCStats (Actor.cpp:6521–6528)
 	a.inventory = new Inventory();
 	a.inventory.setInventoryType(ieInventoryType.CREATURE);
 	a.inventory.setOwner(a);
@@ -248,15 +249,17 @@ test("GetGlobalTint dream/night/dusk (Game.cpp:2197–2224)", () => {
 	// dream area
 	g.getCurrentArea = () => ({ AreaFlags: 8, AreaType: 0 });
 	assert.ok(g.getGlobalTint(), "dream tint");
-	// outdoor day/night at hour 23 → night
+	// outdoor day/night at hour 23 → night. Game.cpp:2209 reads
+	// `core->Time.GetHour(GameTime)`, i.e. the injected time seam — the services bag never
+	// carried a getHour, so this pin's `g.services = { getHour }` never reached the port.
 	g.getCurrentArea = () => ({ AreaFlags: 0, AreaType: 1 | 2 });
-	g.services = { getHour: () => 23 };
+	g.time = { getHour: () => 23 };
 	assert.ok(g.getGlobalTint(), "night tint");
 	// hour 21 → dusk
-	g.services = { getHour: () => 21 };
+	g.time = { getHour: () => 21 };
 	assert.ok(g.getGlobalTint(), "dusk tint");
 	// hour 12 → no tint
-	g.services = { getHour: () => 12 };
+	g.time = { getHour: () => 12 };
 	assert.equal(g.getGlobalTint(), null, "daytime no tint");
 });
 

@@ -96,6 +96,10 @@ export function windows1252Byte(character) {
 	return code < 0x80 || (code >= 0xa0 && code <= 0xff) ? code : CP1252_REVERSE.get(character);
 }
 
+/** Encodings the port already reported as unmapped (bounded by the number of real
+ * encodings a game declares — a handful; r1683 W10-SVC-9). */
+const unmappedEncodings = new Set();
+
 /** RecodedStringFromWideStringBytes (StringConversion.cpp:94–124) — string →
  * bytes in the target encoding. UTF-8 uses TextEncoder, and an injected
  * encode(str, encoding) can supply a platform iconv equivalent. */
@@ -113,7 +117,19 @@ export function recodedStringFromString(str, encoding, encode = null) {
 		}
 		return bytes;
 	}
-	// latin1 fallback: low byte of each code unit.
+	// latin1 fallback: low byte of each code unit. Upstream hands every encoding to
+	// iconv (`RecodedStringFromWideStringBytes`, StringConversion.cpp:94–124) and logs an
+	// ERROR when that fails; the port has no iconv, so it keeps the latin-1 projection but
+	// says which encoding lost its real conversion (rule 12, r1683 W10-SVC-9). One line
+	// per distinct encoding, so a cp1251 install logs once, not per string.
+	if (!unmappedEncodings.has(encoding)) {
+		unmappedEncodings.add(encoding);
+		Log(
+			LogLevel.WARNING,
+			"String",
+			`no encoder seam for encoding '${encoding}' — decoding as latin-1 (iconv would have converted it)`,
+		);
+	}
 	const out = new Uint8Array(str.length);
 	for (let i = 0; i < str.length; i++) out[i] = str.charCodeAt(i) & 0xff;
 	return out;

@@ -381,3 +381,42 @@ export function removeKnownSpells(pc, type, first = 1, last = 1, noSlots = false
 	}
 	return true;
 }
+
+/** GetMemorizedSpells (Spellbook.py:127–148) — the memorized spells of one book type
+ * and level, aggregated by resref: each entry is the spell plus KnownCount (how many
+ * memorized copies exist), MemoCount (flags sum) and SpellIndex (first slot index).
+ * Used by the GUIMG sequencer/contingency editor's pickable list (w6-guimg G1). */
+export function getMemorizedSpells(pc, bookType, level, svc) {
+	const book = pc?.spellbook;
+	const memoSpells = [];
+	const spellResRefs = [];
+	if (!book) return memoSpells;
+	const count = book.getMemorizedSpellsCount(bookType, level, false);
+	for (let i = 0; i < count; i++) {
+		const ms = book.getMemorizedSpell(bookType, level, i);
+		if (!ms) continue;
+		const pos = spellResRefs.indexOf(ms.SpellResRef);
+		if (pos !== -1) {
+			memoSpells[pos].KnownCount += 1;
+			memoSpells[pos].MemoCount += ms.Flags;
+			continue;
+		}
+		spellResRefs.push(ms.SpellResRef);
+		const cached = svc?.gameData?.getSpell?.(ms.SpellResRef, true);
+		if (!cached) {
+			Log(LogLevel.WARNING, "Spellbook", "GetMemorizedSpells: {} unavailable", ms.SpellResRef);
+			continue;
+		}
+		// GemRB.GetSpell builds a fresh dict per call and FreeSpell releases it
+		// (GUIScript.cpp:8349–8375) — never annotate the shared SpellCache entry
+		// (rule 5; w7 V5): hand out a per-call shallow copy carrying the counters.
+		const spell = {
+			...cached,
+			KnownCount: 1,
+			MemoCount: ms.Flags,
+			SpellIndex: i,
+		};
+		memoSpells.push(spell);
+	}
+	return memoSpells;
+}

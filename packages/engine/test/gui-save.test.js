@@ -42,7 +42,10 @@ function buildMenu(saves, callbacks) {
 	bindSaveWindow(window, {
 		saves,
 		getString: String,
+		// GetSaveTime (GUISAVE.py:88–98) dispatches on GameCheck: only BG2/EE prefix
+		// the chapter name, so the probe must say which game this is.
 		chapter: 0x80000001,
+		gameType: "bg2",
 		loadWindow(id) {
 			const dialog = manager.createWindow(id, new Region(0, 0, 200, 100));
 			if (id === 1) {
@@ -324,7 +327,7 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 
 	// Empty slot row: name 15304, save row labelled 15588.
 	assert.equal(window.getControl(0x10000008)?.text, eng.getString(15304));
-	assert.equal(window.getControl(26)?.text, eng.getString(15588));
+	assert.equal(window.getControl(26)?.text, eng.getString(15588).toUpperCase());
 	assert.equal(window.getControl(30)?.state, ButtonState.DISABLED);
 
 	// Save row opens the confirm dialog (GUISAVE.py:175–267); Cancel closes it.

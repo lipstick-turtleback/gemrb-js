@@ -58,7 +58,10 @@ test("TooltipBackground draws the paper under the curls and clips the text (Tool
 	assert.equal(rightBlit.p.x, dpX + startPos - 1);
 	const clip = paperBlit.clip;
 	assert.equal(clip.x, dpX + 15);
-	assert.equal(clip.w, startPos + 1 - 15 - 15);
+	// paper ends 1px inside the right curl's drawn left edge (port deviation,
+	// decisions.md 2026-12-02 · tooltip right curl gap)
+	assert.equal(clip.w, startPos - right.Frame.x - 15);
+	assert.equal(clip.x + clip.w, rightBlit.p.x - right.Frame.x + 1);
 
 	// unroll advances and clamps at min(MaxTextSize, region) + curls (:75–79)
 	const maxw = Math.min(bg.maxTextSize().w, rectW) + 15 + 15;
@@ -74,10 +77,27 @@ test("TooltipBackground draws the paper under the curls and clips the text (Tool
 	// dp slides as the paper unrolls: dp.x = rect.x + rect.w/2 − animPos/2
 	const steadyDp = 178 - 5 + Math.trunc(rectW / 2) - Math.trunc(maxw / 2);
 	assert.equal(steady[2].p.x, steadyDp + maxw - 1);
-	// TOOLSCRL's right curl (xpos 7) lands 6px past the paper's clipped edge —
-	// upstream math (Tooltip.cpp:64–66) leaves this seam; the paper's own edge
-	// pixels are transparent there. A seam override is polish, not this port.
-	assert.equal(steady[2].p.x - right.Frame.x, steadyClip.x + steadyClip.w + 6);
+	// EE TOOLSCRL's right curl (w 15, xpos 7): upstream's clip (Tooltip.cpp:57–58)
+	// stops 6px short of it, a visible hole. The port ends the paper 1px under the
+	// curl instead, so the seam is closed.
+	assert.equal(steady[2].p.x - right.Frame.x, steadyClip.x + steadyClip.w - 1);
+});
+
+test("tooltip paper clip equals upstream for classic TOOLSCRL curls (w 10, xpos 9)", () => {
+	const paper = sprite("paper", 64, 16, 128, 32);
+	const right = sprite("right", 9, 16, 10, 32);
+	const bg = new TooltipBackground(paper, sprite("left", 0, 16, 10, 32), right);
+	bg.setMargin(5);
+	bg.setAnimationSpeed(10);
+	bg.reset();
+	const video = fakeVideo();
+	for (let i = 0; i < 20; i++) {
+		video.blits.length = 0;
+		bg.draw(video, new Region(new Point(100, 50), new Size(60, 14)));
+		const pos = video.blits[2].p.x - video.blits[1].p.x + 1;
+		// upstream: Size(animationPos + 1) minus both curl widths (Tooltip.cpp:57–58)
+		assert.equal(video.blits[0].clip.w, pos + 1 - 10 - 10);
+	}
 });
 
 test("Tooltip centers text and keeps the background clip (Tooltip.cpp:89–126)", () => {

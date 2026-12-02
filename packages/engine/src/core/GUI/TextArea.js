@@ -246,6 +246,12 @@ export class SpanSelector extends ContentContainer {
 
 /** TextArea (TextArea.cpp) — a multi-line text Control with an optional scrollbar. */
 export class TextArea extends Control {
+	/** IsOpaque (TextArea.h:131) — a text area is *always* transparent for the
+	 * dirty-region culling and HitTest laws, whatever its background color says. */
+	isOpaque() {
+		return false;
+	}
+
 	constructor(frame, font = null, capsFont = null, scrollbarTemplate = null) {
 		super(frame);
 		this.ControlType = ControlType.TEXTAREA;

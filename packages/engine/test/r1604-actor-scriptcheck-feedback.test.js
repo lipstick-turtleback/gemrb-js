@@ -11,6 +11,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ScriptableType } from "../src/core/Core.js";
 import { FT, GUIColors } from "../src/core/DisplayMessage.js";
 import { GFFlags } from "../src/core/globals.js";
 import { ieStrRef } from "../src/core/ie_types.js";
@@ -102,7 +103,11 @@ test("r1604 DisplayCombatFeedback: detailed resisted<0 → DamageDetail3 with RE
 		getTokenDictionary: () => tokens,
 		hasFeedback: (f) => f === FT.STATES,
 	});
-	const damager = { type: 0, getName: () => "Hitter", getScriptName: () => "HIT" };
+	const damager = {
+		Type: ScriptableType.ST_ACTOR,
+		getName: () => "Hitter",
+		getScriptName: () => "HIT",
+	};
 	a.displayCombatFeedback(9, -2, 0, damager);
 	assert.equal(a._calls.constStr.length, 1);
 	assert.equal(a._calls.constStr[0][0], HCStrings.DamageDetail3, "resisted < 0 → Detail3");
@@ -116,7 +121,11 @@ test("r1604 DisplayCombatFeedback: DR_IMMUNE with damager → immunity path, no 
 		hasStringReference: () => false,
 		hasFeedback: (f) => f === FT.STATES,
 	});
-	const damager = { type: 0, getName: () => "Hitter", getScriptName: () => "HIT" };
+	const damager = {
+		Type: ScriptableType.ST_ACTOR,
+		getName: () => "Hitter",
+		getScriptName: () => "HIT",
+	};
 	a.displayCombatFeedback(0, DR_IMMUNE, 0, damager);
 	assert.equal(
 		a._calls.overhead.length + a._calls.strName.length,

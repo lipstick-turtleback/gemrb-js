@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { overrideStatsIDS } from "../src/core/GameScript/GSUtils.js";
-import { idsLinks } from "../src/core/GameScript/ScriptLinks.js";
+import { idsLinks, triggerLinks } from "../src/core/GameScript/ScriptLinks.js";
 import {
 	idAlignment,
 	idAllegiance,
@@ -57,7 +57,12 @@ import {
 } from "../src/index.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
-const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, fn]));
+// Registration order (ScriptTables.js: `triggerLinks` then `statTriggerLinks`), so a
+// name registered in both resolves to the canonical first row — the shadowed duplicates
+// were deleted in w10 GS-11 and the merged table is what the runtime sees.
+const handlers = Object.fromEntries(
+	[...triggerLinks, ...statTriggerLinks].map(([name, fn]) => [name, fn]),
+);
 
 // An actor with both stat arrays populated (triggers read getStat AND getBase).
 function mkActor(stats = {}, services = {}) {

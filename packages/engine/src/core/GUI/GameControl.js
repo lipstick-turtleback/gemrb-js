@@ -59,6 +59,7 @@ import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { TileProperty } from "../TileProps.js";
 import {
+	ControllerButton,
 	GEM_KEY,
 	GEM_MB,
 	GEM_MOD,
@@ -214,6 +215,10 @@ export class GameControl extends View {
 		this.trackerID = 0;
 		this.distance = 0;
 		this.highlighted = [];
+		// Port addition: Tab took the container/door highlight flags transiently
+		// (BG2:EE "Reveal Details", see dispatchEvent) — remembered here so a
+		// release only clears what the press added.
+		this.tabReveal = false;
 		this.isSelectionRect = false;
 		this.isFormationRotation = false;
 		this.gameClickPoint = new Point(0, 0);
@@ -251,8 +256,8 @@ export class GameControl extends View {
 	}
 
 	/**
-	 * View::SetFrameSize seam: the control's frame follows the host canvas (in the
-	 * engine's logical pixels); the viewport takes the frame size, scaled by the zoom
+	 * View::SetFrameSize seam: the control's frame follows the presentation surface (in
+	 * the engine's logical pixels); the viewport takes the frame size, scaled by the zoom
 	 * (ScaleViewport, GameControl.cpp:2476–2489), keeping its centre.
 	 */
 	setFrameSize(w, h) {
@@ -514,7 +519,10 @@ export class GameControl extends View {
 				this.screenFlags |= 1 << ScreenFlags.CenterOnActor;
 			}
 			this.setDisabled?.(false);
-			this.services.focusWindow?.();
+			// GameControl.cpp:2755–2757 — `if (window) window->Focus();`: the view's own
+			// owning window (View.h:81, kept by AddedToWindow), not a host seam, and the
+			// HasFocus-guarded Focus() rather than a bare FocusWindow().
+			this.window?.focus?.();
 		}
 		// center on first selected actor
 		if (pc && this.screenFlags & (1 << ScreenFlags.CenterOnActor)) {
@@ -623,19 +631,39 @@ export class GameControl extends View {
 		const override = super.cursor();
 		if (override) return override;
 		let index = this.cursorIndex;
+		// GameControl.cpp:1288 — `int idx = lastCursor & ~IE_CURSOR_GRAY;`, then `++idx` on a
+		// mouse-down. The port masked with IE_CURSOR_MASK (127) instead: identical for every
+		// real cursor index, but not the upstream expression (a 7-bit mask also clips bit 7+
+		// values a host may hand back as `cursorIndex`).
 		if (index === null && this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID)
-			index = (this.lastCursor & IE_CURSOR.IE_CURSOR_MASK) + Number(mouseDown());
+			index = (this.lastCursor & ~IE_CURSOR.IE_CURSOR_GRAY) + Number(mouseDown());
 		return index === null ? null : (this.services.cursorAt?.(index) ?? null);
 	}
 
 	/**
 	 * DispatchEvent (GameControl.cpp:687–701): TAB shows the overhead names/HP while held
 	 * (DisplayHeadHPNames); ESCAPE resets the action bar and the target mode.
+	 *
+	 * Port addition: in BG2:EE the same key is "Reveal Details" — while it is held the
+	 * containers and doors are outlined too, so the press takes the flag pair the ALT
+	 * modifier uses (:587–590) and OnKeyRelease gives it back. It is only taken
+	 * transiently when the sidebar toggle is off, so releasing Tab can never clear a
+	 * highlight the player switched on deliberately.
 	 */
 	dispatchEvent(event) {
-		if (this.isDisabled() || this.services.ignoreEvents?.()) return false;
+		// GameControl.cpp:687–690 — `if (!window || window->IsDisabled() || (Flags() &
+		// IgnoreEvents)) return false;`: the *window's* disabled state (a top window is open),
+		// never the control's own. r1694e: the port read `this.isDisabled()` plus a
+		// host-invented `services.ignoreEvents` seam because the control was never attached to
+		// the game window (Interface.cpp:879, now `attachGameControl`).
+		if (!this.window || this.window.isDisabled() || this.flags & ViewFlags.IgnoreEvents)
+			return false;
 		if (event.keycode === GEM_KEY.TAB) {
 			this.services.displayHeadHPNames?.(true, this.viewport);
+			if (!this.revealDetails) {
+				this.tabReveal = true;
+				GameControl.DebugFlags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
+			}
 			return true;
 		}
 		if (event.keycode === GEM_KEY.ESCAPE) {
@@ -691,6 +719,41 @@ export class GameControl extends View {
 		}
 	}
 
+	/**
+	 * The debug flags one frame draws with — DrawSelf's `tmpflags`
+	 * (GameControl.cpp:587–590): `DebugFlags`, plus the container/door highlight pair
+	 * while ALT is held. The port's host draws the map from its own frame loop
+	 * (it never calls DrawSelf), so it asks for the same single expression here
+	 * instead of recomputing the law on the host side (rule 13).
+	 */
+	mapDebugFlags() {
+		let flags = GameControl.DebugFlags;
+		if (modState(GEM_MOD.ALT)) flags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
+		return flags;
+	}
+
+	/**
+	 * Port addition (BG2:EE "Reveal Details", tooltip strref 74260): the right-pane
+	 * magnifier keeps the container/door highlight on. GemRB has no such toggle — it
+	 * sets that flag pair while ALT is held (GameControl.cpp:587–590) and from a
+	 * two-finger touch (:1569–1572), which touch-up clears unless ALT is down
+	 * (:1591–1595) — so the button flips exactly those bits and the drawing law stays
+	 * the engine's own `Map::DrawHighlightables` (Map.cpp:728–771).
+	 * @returns {boolean} the new state
+	 */
+	toggleRevealDetails() {
+		GameControl.DebugFlags ^= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
+		const on = Boolean(GameControl.DebugFlags & DEBUG_SHOW_CONTAINERS);
+		// the same MESSAGE line the cheat key prints (:1117–1118)
+		Log(LogLevel.MESSAGE, "GameControl", `Reveal details ${on ? "ON" : "OFF"}`);
+		return on;
+	}
+
+	/** The persistent reveal-details state (port addition — see toggleRevealDetails). */
+	get revealDetails() {
+		return Boolean(GameControl.DebugFlags & DEBUG_SHOW_CONTAINERS);
+	}
+
 	/** DrawSelf (GameControl.cpp:560–606): info outlines, the fog-updating map,
 	 * tracking arrows, the hover arrow, the selection rect, and the on-screen
 	 * DisplayText countdown. `screen` is the draw region for the centered text. */
@@ -703,10 +766,7 @@ export class GameControl extends View {
 		this.outlineDoors();
 		this.outlineContainers();
 
-		let tmpflags = GameControl.DebugFlags;
-		if (modState(GEM_MOD.ALT)) {
-			tmpflags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS; // :571–574
-		}
+		const tmpflags = this.mapDebugFlags();
 		// drawmap must run here so it updates the fog of war (:576)
 		area.drawMap(this.viewport, this.services.fogRenderer ?? getFogRenderer(), tmpflags);
 
@@ -1560,15 +1620,16 @@ export class GameControl extends View {
 	/** OnControllerButtonDown (GameControl.cpp:2491–2504). */
 	onControllerButtonDown(ce) {
 		switch (ce.button) {
-			case "Y":
+			case ControllerButton.Y:
 				return runGUIFunction("GUIINV", "ToggleInventoryWindow") != null; // :2495
-			case "X":
+			case ControllerButton.X:
 				return runGUIFunction("GUIMA", "ToggleMapWindow") != null; // :2497
-			case "BACK":
-				this.services.setEventFlag?.(EventFlags.ACTION | EF_RESETTARGET);
+			case ControllerButton.BACK:
+				this.services.setEventFlag?.(EventFlags.ACTION | EF_RESETTARGET); // :2500
 				return true;
 			default:
-				return false;
+				// GameControl.cpp:2502 — everything else is the View's own handling (A/B/stick/dpad).
+				return super.onControllerButtonDown(ce);
 		}
 	}
 
@@ -1577,7 +1638,16 @@ export class GameControl extends View {
 	 * scroll vector when it is within EdgeScrollOffset of the frame's border.
 	 */
 	onGlobalMouseMove(e) {
-		if (this.isDisabled() || this.services.ignoreEvents?.() || this.scrollKeysActive) return false;
+		// GameControl.cpp:1670–1674 — "we are using the window->IsDisabled on purpose to avoid
+		// bugs, we are disabling the window when we open one of the top windows; GC->IsDisabled
+		// is for other uses". The port read the control's own flag behind a host seam.
+		if (
+			!this.window ||
+			this.window.isDisabled() ||
+			this.flags & ViewFlags.IgnoreEvents ||
+			this.scrollKeysActive
+		)
+			return false;
 		if ((e.buttonStates ?? 0) & GEM_MB.MIDDLE) {
 			// if we are panning the map don't scroll from being at the edge
 			this.vpVector = new Point(0, 0);
@@ -1637,7 +1707,7 @@ export class GameControl extends View {
 					}
 					break;
 				}
-				if (this.services.ignoreEvents?.()) break;
+				if (this.flags & ViewFlags.IgnoreEvents) break; // GameControl.cpp:735–737
 				const arrowKey = 1 << (keycode - GEM_KEY.LEFT);
 				// held keys repeat: don't reprocess (several may be held for diagonals)
 				if (this.scrollKeysDown & arrowKey) break;
@@ -1696,6 +1766,12 @@ export class GameControl extends View {
 		switch (key.keycode) {
 			case GEM_KEY.TAB: // remove the overhead names/HP
 				this.services.displayHeadHPNames?.(false, this.viewport);
+				// Port addition: give back the transient reveal-details flags Tab took on
+				// press (see dispatchEvent) — the sidebar toggle's own state is untouched.
+				if (this.tabReveal) {
+					this.tabReveal = false;
+					GameControl.DebugFlags &= ~(DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS);
+				}
 				break;
 			case GEM_KEY.UP:
 			case GEM_KEY.DOWN:
@@ -1747,7 +1823,12 @@ export class GameControl extends View {
 		switch (me.button) {
 			case GEM_MB.MENU: // right click
 				if (this.services.hasFeature?.(GFFlags.HAS_FLOAT_MENU) && !mod) {
-					runGUIFunction("GUICommon", "OpenFloatMenuWindow", [p, false]); // :2176
+					// GameControl.cpp:2176 — RunFunction("GUICommon","OpenFloatMenuWindow", p,
+					// false): `false` is report_error (ScriptEngine.h:207–213), so the point is
+					// the only Python argument. The port's facade is the stand-in for the
+					// global `GemRB` module inside the function body, so it rides after it.
+					const facade = this.services.guiScriptFacade?.();
+					runGUIFunction("GUICommon", "OpenFloatMenuWindow", facade ? [p, facade] : [p]); // :2176
 				} else {
 					this.tryDefaultTalk();
 				}
@@ -2746,7 +2827,7 @@ export class GameControl extends View {
 			);
 		if (moving) {
 			if (
-				!this.services.ignoreEvents?.() &&
+				(this.flags & ViewFlags.IgnoreEvents) === 0 &&
 				!this.scrollKeysActive &&
 				this.services.getMouseScrollSpeed?.() &&
 				!(this.screenFlags & (1 << ScreenFlags.AlwaysCenter))

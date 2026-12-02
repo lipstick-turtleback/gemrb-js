@@ -304,10 +304,13 @@ MAX_OBJECT_NESTING 5`);
 		loadTable: () => bg2Layout,
 	});
 	assert.equal(nextTriggerObjectID, 224);
+	// IDSImporter::GetValue is an exact case-insensitive scan over the stored symbol
+	// (IDSImporter.cpp:36–43) — the demo stores "True()", so the bare name misses.
+	assert.equal(tables.trigger.valueOf("True"), undefined);
 	assert.equal(
-		runtime.evaluateTrigger({ triggerID: tables.trigger.valueOf("True") & 0x3fff }, null),
+		runtime.evaluateTrigger({ triggerID: tables.trigger.valueOf("True()") & 0x3fff }, null),
 		1,
 	);
-	assert.ok(runtime.actions[tables.action.valueOf("Wait")]);
+	assert.ok(runtime.actions[tables.action.valueOf("Wait(I:Time*)")]);
 	assert.ok(runtime.matching.objects[tables.object.valueOf("Myself")]);
 });

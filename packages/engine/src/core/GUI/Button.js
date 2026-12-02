@@ -68,8 +68,13 @@ export const ButtonImage = Object.freeze({
 	None: 4,
 });
 
-/** Button::State (Button.h:87–98). */
+/**
+ * Button::State (Button.h:87–98). `ENABLED` is the GUIScripts-side alias of the same
+ * value (`IE_GUI_BUTTON_ENABLED = 0x0`, GUIDefines.py:115 — "keep these synchronized"
+ * Button.h:86), so a ported GUI script may name either spelling.
+ */
 export const ButtonState = Object.freeze({
+	ENABLED: 0,
 	UNPRESSED: 0,
 	PRESSED: 1,
 	SELECTED: 2,
@@ -99,6 +104,7 @@ export class Button extends Control {
 		this.picture = null;
 		this.pictureList = [];
 		this.font = null; // SetFont (Button.cpp:391), e.g. NUMBER for stack counts
+		// Button::SetFont (Button.cpp:391) — assigned a resolved Font, never a resref.
 		// ButtonBorder[MAX_NUM_BORDERS=3] (Button.h:55–63,176): selection/disabled overlays.
 		this.borders = Array(3).fill(null);
 		// hasText (Button.h:154) — set by SetText (Button.cpp:549–557); DrawLabel skips when false.
@@ -128,6 +134,12 @@ export class Button extends Control {
 
 	/** SetBorder (Button.cpp:369–378; GUIScript.cpp Button_SetBorder): the Python
 	 * order is (index, color, enabled, filled, rect); rect defaults to the full button. */
+	/** SetFont (Button.cpp:391) — takes a resolved Font object (Control_SetFont
+	 * resolves the resref via core->GetFont first, GUIScript.cpp:2556–2560). */
+	setFont(newFont) {
+		this.font = newFont;
+	}
+
 	setBorder(index, color, enabled = false, filled = false, rect = null) {
 		if (index < 0 || index >= this.borders.length) return;
 		this.borders[index] = {
@@ -158,20 +170,41 @@ export class Button extends Control {
 		this.pushOffset = new Point(x, y);
 	}
 
+	/** SetText (Button.cpp:549–562): store the transformed label. */
 	setText(t) {
-		this.text = t;
-		// SetText (Button.cpp:549–557): hasText = Text.length()?1:0. DEVIATION: upstream
-		// transforms Text in place here (LOWERCASE else CAPS); the port keeps Text raw and
-		// transforms at draw time via buttonText() — DrawLabel prints buttonText().
-		this.hasText = Boolean(t && t.length);
+		this.text = String(t ?? "");
+		this.hasText = this.text.length > 0;
+		if (this.flags & ButtonFlags.LOWERCASE) this.text = this.text.toLowerCase();
+		else if (this.flags & ButtonFlags.CAPS) this.text = this.text.toUpperCase();
 		this.markDirty();
+	}
+
+	/** QueryText (Button.h:132), also used by TooltipText (Button.cpp:433). */
+	queryText() {
+		return this.text ?? "";
 	}
 
 	/** SetState (Button.cpp:315–335), including the disabled view flag. A button
 	 * entering SELECTED while bound pushes its value into the dictionary unless
 	 * the caller suppresses it (UpdateState's checkbox path). */
 	setState(state, setval = true) {
-		if (state < ButtonState.UNPRESSED || state > ButtonState.LOCKED_PRESSED) return;
+		// Button.cpp:315–319 drops an out-of-range state silently; the port names the
+		// refusal (rule 12) — an `undefined` state used to slip through the old range
+		// test and corrupt ButtonState.
+		if (
+			!Number.isInteger(state) ||
+			state < ButtonState.UNPRESSED ||
+			state > ButtonState.LOCKED_PRESSED
+		) {
+			Log(
+				LogLevel.ERROR,
+				"Button",
+				"SetState: invalid state {} (control {:#x})",
+				state,
+				this.controlId ?? -1,
+			);
+			return;
+		}
 		this.setDisabled(state === ButtonState.DISABLED);
 		if (this.state === state) return;
 		this.state = state;
@@ -293,6 +326,22 @@ export class Button extends Control {
 			return this.performAction();
 		}
 		return false;
+	}
+
+	/** MakeDefault (GUIClasses.py:346–347) — the Python `GButton` convenience
+	 * wrapper `return self.SetHotKey(GEM_RETURN, 0, glob)`. Ported onto the
+	 * control itself because our GUIScripts call the C++ control directly
+	 * instead of going through a Python wrapper class; the behavior is the
+	 * wrapper's, unchanged (r1648 W10-GUISB-1: the name genuinely exists
+	 * upstream — `StartOpt.py:61`/`DemoEnd.py:24` call it — so a script using
+	 * it must not throw). */
+	makeDefault(glob = false) {
+		return this.setHotKey(GEM_KEY.RETURN, 0, glob);
+	}
+
+	/** MakeEscape (GUIClasses.py:349–350) — `SetHotKey(GEM_ESCAPE, 0, glob)`. */
+	makeEscape(glob = false) {
+		return this.setHotKey(GEM_KEY.ESCAPE, 0, glob);
 	}
 
 	/** WillDraw (Button.cpp:85–93): a finished sprite animation becomes a static Picture. */
@@ -485,9 +534,7 @@ export class Button extends Control {
 		}
 	}
 
-	/** DrawLabel (Button.cpp:243–312). DEVIATION: upstream prints the transformed Text;
-	 * the port prints buttonText() (raw Text + draw-time transform, see setText).
-	 * `video` is passed to Font::print (upstream uses the global VideoDriver there). */
+	/** DrawLabel (Button.cpp:243–312), with the injected VideoDriver. */
 	drawLabel(video, rgn) {
 		if (!this.hasText) return;
 		// DEVIATION: upstream assumes a non-null font (ctor guarantees GetButtonFont());
@@ -558,7 +605,7 @@ export class Button extends Control {
 				numLines: 0,
 				forceBreak: false,
 			};
-			this.font.stringSize(this.buttonText(), metrics);
+			this.font.stringSize(this.text, metrics);
 			if (metrics.numLines === 1 && ButtonAlignmentFlags & this.flags) {
 				// FIXME (upstream): "I'm unsure when exactly this adjustment applies..."
 				// "we do know that if a button is multiline it should not have margins"
@@ -575,7 +622,7 @@ export class Button extends Control {
 		}
 
 		const colors = new PrintColors(c, this.textBGColor);
-		this.font.print(r, this.buttonText(), align, colors, video);
+		this.font.print(r, this.text, align, colors, video);
 	}
 
 	/** IsAnimated (Button.cpp:338–353): anything that needs per-frame redraws. */
@@ -818,12 +865,9 @@ export class Button extends Control {
 		);
 	}
 
-	/** ButtonText (Button.cpp) — CAPS/LOWERCASE text transform. */
+	/** Existing label accessor. */
 	buttonText() {
-		// Button.cpp:553–556 — LOWERCASE is tested before CAPS
-		if (this.flags & ButtonFlags.LOWERCASE) return this.text.toLowerCase();
-		if (this.flags & ButtonFlags.CAPS) return this.text.toUpperCase();
-		return this.text;
+		return this.queryText();
 	}
 
 	setFlags(arg, opcode) {

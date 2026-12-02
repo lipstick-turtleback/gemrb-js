@@ -19,6 +19,7 @@ import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import { Control, INVALID_VALUE } from "./Control.js";
 import {
+	ControllerButton,
 	EventType,
 	mousePos as eventMgrMousePos,
 	GEM_KEY,
@@ -209,7 +210,7 @@ export class Window extends ScrollView {
 	willDraw(video) {
 		this.video = video;
 		if (!this.backBuffer) this.recreateBuffer();
-		if (!this.backBuffer) return;
+		if (!this.backBuffer) return false;
 		this.backBuffer.setOrigin(this.frame.origin);
 		video.pushDrawingBuffer(this.backBuffer);
 		// Window.cpp:175–178 — draws land in the scaled buffer when it exists
@@ -263,8 +264,9 @@ export class Window extends ScrollView {
 	/** DrawWithoutComposition (Window.cpp:150–156) — draw, then hand the window's
 	 * buffer back for the manager's explicit composite (the modal path). */
 	drawWithoutComposition(video) {
-		this.draw(video);
-		video.popDrawingBuffer();
+		// View.cpp:240–245 can skip the draw before WillDraw pushes anything.
+		// An offscreen draw also owns its target when the presentation stack is empty.
+		if (this.draw(video)) video.popDrawingBuffer(true);
 		return this.backBuffer;
 	}
 
@@ -319,6 +321,16 @@ export class Window extends ScrollView {
 		this.scaleBuffer = this.video?.createBuffer(r, fmt) ?? null; // :734
 		if (!this.scaleBuffer)
 			Log(LogLevel.ERROR, "GUI", "Window {}: scale buffer allocation failed", this.windowId);
+	}
+
+	/**
+	 * IsOpaque (Window.h:139) — a window overrides the View law: it is opaque exactly
+	 * when its AlphaChannel flag is clear, independent of backgroundColor/background
+	 * (View.cpp:491–498). Without the override the dirty-region culling and HitTest
+	 * transparency tests disagreed with upstream in both directions (w11-UICORE-2).
+	 */
+	isOpaque() {
+		return (this.flags & WindowFlags.AlphaChannel) === 0;
 	}
 
 	/** TrySetFocus / FocusedView (Window.cpp:293–314). */
@@ -635,8 +647,14 @@ export class Window extends ScrollView {
 				this.cancelPointerTracking();
 				// DispatchMouseDown (Window.cpp:391–393): only a window that takes
 				// events raises itself; the HUD panes stay behind (IgnoreEvents).
+				// Focus() (Window.cpp:212–219) is guarded by HasFocus(): a window the
+				// manager already reports as the focus target (GetFocusWindow falls
+				// back to the root game window, WindowManager.cpp:344–347) only re-fires
+				// FocusGained instead of ordering itself. OrderFront on the root window
+				// cannot reorder anything — it is not in the window list — so calling
+				// FocusWindow() directly turned every viewport press into a refusal.
 				if (event.button === GEM_MB.ACTION && (this.flags & ViewFlags.IgnoreEvents) === 0)
-					this.manager?.focusWindow?.(this);
+					this.focus();
 				// DispatchMouseDown (Window.cpp:395–398): focus the target, pass it the
 				// press, and track it — tracking the window itself is what makes the
 				// following moves a window drag (IsDraggable, Window.cpp:316–325).
@@ -699,21 +717,29 @@ export class Window extends ScrollView {
 				) {
 					this.drag.dropView = target;
 					target.completeDragOperation?.(this.drag);
-				} else if (
-					tracking &&
-					(!tracking.isReceivingEvents() ||
-						tracking.isDisabled() ||
-						(tracking !== target && !tracking.tracksMouseDown()))
-				) {
-					// Upstream dispatches nothing here either (Window.cpp:410–412); the
-					// port-side cancel unwinds the pressed state the control is left with.
-					this.cancelPointerTracking();
+				} else if (tracking) {
+					// Window.cpp:410–412 — `if (trackingView == target ||
+					// trackingView->TracksMouseDown()) trackingView->MouseUp(...)`.
+					// The release goes to the TRACKED view, and the only test is identity
+					// or TracksMouseDown. An earlier port added an isReceivingEvents()/
+					// disabled test here, which silently swallowed every release whose
+					// tracked control sits under an events-ignoring ancestor (the HUD's
+					// panes, a scrollview): the control never got its MouseUp, so its
+					// dictionary value was never written and its Click action never ran
+					// (found-issues 13: the spellbook level tabs did nothing).
+					if (!tracking.isDisabled() && (tracking === target || tracking.tracksMouseDown()))
+						this.#dispatchMouse(tracking, "onMouseUp", pos, event);
+					// Port addition (kept from the earlier port, now that it no longer
+					// swallows the dispatch): several cases fire nothing upstream — a
+					// release away from a non-tracking control, or one whose tracked
+					// control became disabled — which would leave that control visually
+					// pressed until the next hover. Unwind the press; no action fires.
+					else this.cancelPointerTracking();
 				} else {
-					// DispatchMouseUp (Window.cpp:404–419): the dispatch runs while the
-					// tracking bookkeeping is still in place; `drag` and `trackingView`
-					// are cleared only afterwards. With no tracking view upstream
-					// dispatches to the target under the cursor.
-					this.#dispatchMouse(tracking ?? target, "onMouseUp", pos, event);
+					// Window.cpp:413–414 — no tracking view: dispatch to the target under
+					// the cursor (the window itself when the release is outside every
+					// control).
+					this.#dispatchMouse(target, "onMouseUp", pos, event);
 				}
 				// Window.cpp:417–418 — `drag = NULL` runs the operation's "destructor"
 				// (the DragDropSource/DragDropDest actions, then the source's
@@ -739,11 +765,11 @@ export class Window extends ScrollView {
 		}
 	}
 
-	/** DispatchTouchDown (Window.cpp:421–432) — one finger raises the window and
-	 * starts pointer tracking on the target; no drag origin upstream. */
+	/** DispatchTouchDown (Window.cpp:421–432) — one finger raises the window (via
+	 * the HasFocus-guarded Focus(), Window.cpp:428) and starts pointer tracking on
+	 * the target; no drag origin upstream. */
 	dispatchTouchDown(target, te, mod = 0) {
-		if ((te.numFingers ?? 0) === 1 && (this.flags & ViewFlags.IgnoreEvents) === 0)
-			this.manager?.focusWindow?.(this);
+		if ((te.numFingers ?? 0) === 1 && (this.flags & ViewFlags.IgnoreEvents) === 0) this.focus();
 		this.setFocused(target);
 		target.touchDown(te, mod);
 		this.trackingView = target;
@@ -867,6 +893,18 @@ export class Window extends ScrollView {
 	displayModal(shadow = ModalShadow.None) {
 		this.modalShadow = shadow;
 		return this.manager?.presentModalWindow(this) ?? false;
+	}
+
+	/** OnControllerButtonDown (Window.cpp:697–705) — controller BACK closes the
+	 * window, everything else is the View behaviour (A/B/LEFTSTICK as the mouse
+	 * button, START pause, GUIDE text input, right stick ALT, DPad as keys).
+	 * r1680 W10-UIC-5: this override was missing, so BACK did nothing. */
+	onControllerButtonDown(ce) {
+		if (ce.button === ControllerButton.BACK) {
+			this.close();
+			return true;
+		}
+		return super.onControllerButtonDown(ce);
 	}
 
 	/** Close (Window.cpp:27–46) — fire onclose only while the window still has a

@@ -85,10 +85,27 @@ export class ScrollBar extends Control {
 	}
 
 	/** ScrollTo (ScrollBar.cpp:61–69) — Clamp<double>(p.y, 0, pxRange) =
-	 * max(0, min(p.y, pxRange)) (globals.h:265); a degenerate pxRange < 0
-	 * clamps to 0, not to pxRange. */
+	 * max(0, min(p.y, pxRange)) (globals.h:263); a degenerate pxRange < 0
+	 * clamps to 0, not to pxRange. A zero pxRange makes the upstream division
+	 * 0/0, i.e. NaN cast to value_t — undefined, so the port commits to the
+	 * range start (the limit of the same formula) and logs it (rule 12).
+	 * r1680 W10-UIC-10: NaN used to reach setValue unnoticed. */
 	scrollTo(point) {
 		const pixels = this.sliderPxRange();
+		if (pixels === 0) {
+			Log(
+				LogLevel.WARNING,
+				"ScrollBar",
+				"ScrollTo: zero pixel range (frame h {}, buttons {}, thumb {}), value reset to {}",
+				this.frame.h,
+				this.getFrameHeight(ScrollBarImage.UpUnpressed) +
+					this.getFrameHeight(ScrollBarImage.DownUnpressed),
+				this.getFrameHeight(ScrollBarImage.Thumb),
+				this.min,
+			);
+			this.setValue(this.min);
+			return;
+		}
 		const clamped = Math.max(0, Math.min(point.y, pixels));
 		const fraction = clamped / pixels;
 		this.setValue(Math.round(fraction * (this.max - this.min) + this.min));
@@ -100,12 +117,18 @@ export class ScrollBar extends Control {
 		return Math.round((this.sliderPxRange() / (this.max - this.min)) * this.value);
 	}
 
-	/** ScrollDelta (ScrollBar.cpp:47–58). */
+	/**
+	 * ScrollDelta (ScrollBar.cpp:47–58). The early-out reads the *selected* axis
+	 * (`State & SLIDER_HORIZONTAL ? p.x : p.y`) while the flip and the ScrollTo always use
+	 * p.y — upstream's own "FIXME: horizontal broken" (:59). Reading only p.y skipped a
+	 * horizontal bar's zero-x deltas and vice versa.
+	 */
 	scrollDelta(delta) {
-		let y = -delta.y;
-		if (!y) return;
-		if (y > 0) y += this.getFrameHeight(ScrollBarImage.Thumb);
-		this.scrollTo({ y: y + this.axisPosFromValue() });
+		const p = { x: -delta.x, y: -delta.y };
+		const xy = this.flags & SLIDER_HORIZONTAL ? p.x : p.y;
+		if (!xy) return;
+		if (p.y > 0) p.y += this.getFrameHeight(ScrollBarImage.Thumb);
+		this.scrollTo({ y: p.y + this.axisPosFromValue() });
 	}
 
 	/** ScrollBySteps / ScrollUp / ScrollDown (ScrollBar.cpp:86–102) — verified, unit-tested (r1614-scrollbar-steps.test.js). */

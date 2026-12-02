@@ -58,6 +58,8 @@ export const ACT = Object.freeze({
 	OFFHAND: 28,
 	LEFT: 32,
 	RIGHT: 33,
+	CLEAR: 34, // ie_action.py:41
+	RESTORE: 35, // ie_action.py:42
 	BARD: 40,
 	CLERIC: 41,
 	DRUID: 42,
@@ -344,13 +346,26 @@ export class PCStatsStruct {
 	}
 }
 
+/**
+ * `ResRef == ResRef` is strnicmp (ie_types.h:104 — FixedSizeString<8, strnicmp>), so
+ * favourite matching is case-insensitive; comparing raw strings missed every entry a
+ * differently-cased resref produced (w11-SCRIPTABLE-4).
+ */
+const sameResRef = (a, b) =>
+	String(a ?? "")
+		.toUpperCase()
+		.slice(0, 8) ===
+	String(b ?? "")
+		.toUpperCase()
+		.slice(0, 8);
+
 /** RegisterFavorite (PCStatStruct.cpp:186–216) — the least-favourite swap logic. */
 function registerFavorite(favorites, fav) {
 	let minpos = 0;
 	const mincnt = favorites[0].second;
 	for (let i = 0; i < favorites.length; i++) {
 		const pair = favorites[i];
-		if (fav === pair.first) {
+		if (sameResRef(fav, pair.first)) {
 			// old favourite: bump usage, swap forward if it beat the running min
 			if (pair.second === 0xffff) return;
 			pair.second++;
@@ -367,7 +382,7 @@ function registerFavorite(favorites, fav) {
 			minpos = i;
 		}
 	}
-	if (fav !== favorites[favorites.length - 1].first) {
+	if (!sameResRef(fav, favorites[favorites.length - 1].first)) {
 		// new candidate replaces the weakest (last) slot
 		favorites[favorites.length - 1] = { first: fav, second: 1 };
 	}

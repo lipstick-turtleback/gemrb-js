@@ -62,7 +62,6 @@ export class DialogHandler {
 		toggleViewsEnabled = () => {},
 		setCutSceneMode = () => {},
 		setEventFlag = () => {},
-		hasMessageArea = () => true,
 		// Interface::GetMessageTextArea (Interface.cpp:3029–3031) — GetControl<TextArea>("MsgSys", 0).
 		// DialogHandler.cpp:264–269,420–431 append the dialogue lines through it;
 		// displaymsg->DisplayStringName carries the speaker markup (DisplayMessage.cpp:23–28).
@@ -77,6 +76,9 @@ export class DialogHandler {
 		// DialogEnded.
 		runGUIScript = () => {},
 	}) {
+		// w10 GS-6: set once a real MsgSys text area has been seen, so a later null is the
+		// upstream abort rather than the headless interim case.
+		this.sawMessageArea = false;
 		Object.assign(this, {
 			game,
 			gameControl,
@@ -89,7 +91,6 @@ export class DialogHandler {
 			toggleViewsEnabled,
 			setCutSceneMode,
 			setEventFlag,
-			hasMessageArea,
 			getMessageTextArea,
 			getSpeakerColor,
 			displayStringNameRef,
@@ -158,7 +159,18 @@ export class DialogHandler {
 
 	/** EndDialog (DialogHandler.cpp:131–175). */
 	endDialog(tryToBreak = false) {
-		if (!this.dlg || (tryToBreak && this.gameControl.getDialogueFlags() & DF_UNBREAKABLE)) return;
+		if (!this.dlg) {
+			// DialogHandler.cpp:133–135 — silent upstream ("no dialog, nothing to do");
+			// logged here so a stray EndDialog leaves a trace (rule 12, port addition).
+			this.runtime.log("debug", "EndDialog without a dialog, nothing to do", "DialogHandler");
+			return;
+		}
+		// FIXME: is this useful for anything concrete? Currently never true, since nothing
+		// sets DF_UNBREAKABLE (unused since it was introduced) — DialogHandler.cpp:137–140.
+		if (tryToBreak && this.gameControl.getDialogueFlags() & DF_UNBREAKABLE) {
+			this.runtime.log("debug", "EndDialog(try to break) refused: DF_UNBREAKABLE", "DialogHandler");
+			return;
+		}
 		// DialogHandler.cpp:142–147: reset the message text area (portrait, options,
 		// dialog-start anchor) before anything else.
 		const ta = this.getMessageTextArea();
@@ -374,10 +386,29 @@ export class DialogHandler {
 	dialogChoose(choice = -1) {
 		// DialogHandler.cpp:372–390: three distinct bail-outs, each logged and each
 		// ending the dialog (r1396 — was one combined message)
-		if (!this.hasMessageArea()) {
-			this.runtime.log("error", "Dialog aborted???", "DialogHandler"); // :373
-			this.endDialog();
-			return false;
+		// DialogHandler.cpp:371–376: `TextArea* ta = core->GetMessageTextArea(); if (!ta)`
+		// abort. The check now resolves the real control instead of the constant-`true`
+		// `hasMessageArea` seam that made this branch dead code (w10 GS-6).
+		const ta0 = this.getMessageTextArea();
+		if (!ta0) {
+			if (this.sawMessageArea) {
+				// A message window was there and is gone (dialog reload / GUI swap): abort
+				// exactly like upstream.
+				this.runtime.log("error", "Dialog aborted???", "DialogHandler"); // :373
+				this.endDialog();
+				return false;
+			}
+			// Interim headless deviation (rule 13): upstream always has a MsgSys window, a
+			// headless boot/CLI does not — the dialogue state still runs and the host
+			// projects it (the same seam DisplayMessage.cpp:133–138 documents for boot
+			// narration). The abort above covers the real "window disappeared" case.
+			this.runtime.log(
+				"warning",
+				"DialogChoose without a message text area (headless)",
+				"DialogHandler",
+			);
+		} else {
+			this.sawMessageArea = true;
 		}
 		const speaker = this.getSpeaker();
 		if (!speaker) {

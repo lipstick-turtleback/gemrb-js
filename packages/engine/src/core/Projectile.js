@@ -58,6 +58,34 @@ import { BlitFlags } from "./Sprite2D.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 import { VideoDriver } from "./Video/Video.js";
 
+/** r1686 W10-FXA-13 — report the substitute clock once, not per step. */
+let missingTimeSeamReported = false;
+
+/**
+ * `core->Time.Ticks2Ms(1)` — 1000/defaultTicksPerSec of the running game
+ * (Projectile.cpp:741). r1686 W10-FXA-13: a missing time seam silently became the
+ * literal 66 (= 1000/15, the BG tick rate) with no report (rule 12/15); it now
+ * derives from the seam's own tick rate and says so once.
+ * @param {{ticks2Ms?: (n: number) => number, defaultTicksPerSec?: number}} [time]
+ * @returns {number}
+ */
+export function ticksToMs(time) {
+	const ms = time?.ticks2Ms?.(1);
+	if (ms !== undefined) return ms;
+	const tps = time?.defaultTicksPerSec ?? 15;
+	if (!missingTimeSeamReported) {
+		missingTimeSeamReported = true;
+		log(
+			LogLevel.WARNING,
+			"Projectile",
+			"time.ticks2Ms seam missing — Ticks2Ms(1) falls back to 1000/defaultTicksPerSec ({} ms at tps {})",
+			1000 / tps,
+			tps,
+		);
+	}
+	return Math.trunc(1000 / tps);
+}
+
 const PALSIZE = 32; // Projectile.cpp:29 constexpr uint8_t PALSIZE
 const SFX_CHANNEL_MISSILE = 19; // AudioSettings.h:14–35 SFXChannel::Missile
 
@@ -286,6 +314,79 @@ export class TravelData {
 }
 
 /** ProjectileExtension (Projectile.h:179–203). */
+/**
+ * GetStartOffset (Projectile.cpp:2193–2252) as a service-taking function — the only
+ * service the law reads is `hasFeature(GFFlags.PST_STATE_FLAGS)`, so a caller without a
+ * live projectile (the casting-glow opcode) can ask for the offset directly.
+ * `Projectile.getStartOffset` delegates here (r1688 W10-OPC-13).
+ * @param {{hasFeature?: (flag: number) => boolean}} services
+ * @param {object} actor
+ * @returns {Point}
+ */
+export function getStartOffsetFor(services, actor) {
+	const start = new Point(0, 0);
+	const anims = actor?.getAnims?.();
+	// unlikely, but does happen; PST has no casting-glow offset
+	if (!actor || !anims || services?.hasFeature?.(GFFlags.PST_STATE_FLAGS)) return start;
+	// check for the hardcoded offset of huge monsters
+	const ptOffset = getCastingOffset(actor);
+	start.x += ptOffset.x;
+	start.y += ptOffset.y;
+	if (ptOffset.x !== 0 || ptOffset.y !== 0) return start;
+
+	// regular selection circle offset
+	const ellipse = getEllipseSize(anims.getCircleSize());
+	let offset;
+	switch (actor.getOrientation()) {
+		case Orient.S:
+		case Orient.SSW:
+			start.y += Math.trunc(ellipse.h / 2);
+			break;
+		case Orient.SW:
+		case Orient.WSW:
+			offset = getEllipseOffset(ellipse);
+			start.x -= offset;
+			start.y += offset;
+			break;
+		case Orient.W:
+		case Orient.WNW:
+			start.x -= ellipse.w * 2;
+			start.y += 1;
+			break;
+		case Orient.NW:
+		case Orient.NNW:
+			offset = getEllipseOffset(ellipse);
+			start.x -= offset;
+			start.y -= offset;
+			break;
+		case Orient.N:
+		case Orient.NNE:
+			start.y -= ellipse.h * 2;
+			break;
+		case Orient.NE:
+		case Orient.ENE:
+			offset = getEllipseOffset(ellipse);
+			start.x += offset;
+			start.y -= offset;
+			break;
+		case Orient.E:
+		case Orient.ESE:
+			start.x += ellipse.w * 2;
+			start.y += 1;
+			break;
+		case Orient.SE:
+		case Orient.SSE:
+			offset = getEllipseOffset(ellipse);
+			start.x += offset;
+			start.y += offset;
+			break;
+		default:
+			error("Projectile", "Bad orientation!");
+			break;
+	}
+	return start;
+}
+
 export class ProjectileExtension {
 	constructor() {
 		this.AFlags = 0;
@@ -386,9 +487,7 @@ export class Projectile {
 		this.bend = 0;
 		this.drawSpark = 0;
 		this.duration = 0;
-		this.soundFallbackActive = false;
-		this.soundFallbackWarned = false;
-		this.explosionSoundWarned = false;
+		this.audioSeamWarned = false; // rule 12: one line when a harness injects no audio seam
 
 		// Projectile.cpp:41–42
 		this.travelData.anim = new Array(MAX_ORIENT).fill(null);
@@ -753,20 +852,22 @@ export class Projectile {
 			this.travelData.sound = audio.playback.play(ref, config);
 			return;
 		}
-		// Fallback for hosts without the audio seam; boot supplies audioSvc
-		// (settings+playback), so this only runs before audio wiring.
-		if (!this.soundFallbackWarned) {
-			log(
-				LogLevel.WARNING,
-				"Projectile",
-				"missile PlaybackHandle seam missing; using one-shot audio fallback",
-			);
-			this.soundFallbackWarned = true;
-		}
-		if (!this.soundFallbackActive) {
-			this.travelData.sound = this.services.playSound?.(ref, this.Pos) ?? null;
-			this.soundFallbackActive = true;
-		}
+		this.#noAudioSeam(ref);
+	}
+
+	/**
+	 * Port addition (rule 12). Upstream's core->GetAudioPlayback() always exists, and boot
+	 * always injects it as `services.audio`. A headless harness without it plays nothing,
+	 * the way AudioPlayback does with no driver, and says so once.
+	 */
+	#noAudioSeam(ref) {
+		if (this.audioSeamWarned) return;
+		this.audioSeamWarned = true;
+		log(
+			LogLevel.WARNING,
+			"Projectile",
+			`no audio playback seam; '${ref}' and later sounds are silent`,
+		);
 	}
 
 	/** StopSound (Projectile.cpp:528–533) — stop the handle; the pointer and
@@ -778,7 +879,6 @@ export class Projectile {
 	/** UpdateSound (Projectile.cpp:535–553) — pinned (projectile-missile-sound.test.js). */
 	updateSound() {
 		if (!(this.SFlags & PSF.SOUND2)) this.stopSound();
-		if (this.soundFallbackActive) return;
 		if (!this.travelData.sound || !this.travelData.sound.isPlaying?.()) {
 			this.missileSound(this.ArrivalSound, Boolean(this.SFlags & PSF.LOOPING2));
 			this.SFlags |= PSF.SOUND2; // Projectile.cpp:547
@@ -794,17 +894,7 @@ export class Projectile {
 			audio.playback.play(ref, config);
 			return;
 		}
-		// Fallback for hosts without the audio seam (Projectile.cpp:1492,1787);
-		// boot supplies audioSvc, so the canonical preset path runs there.
-		if (!this.explosionSoundWarned) {
-			log(
-				LogLevel.WARNING,
-				"Projectile",
-				"spatial missile playback seam missing; using playAreaSound fallback",
-			);
-			this.explosionSoundWarned = true;
-		}
-		this.services.playAreaSound?.(ref, this.Pos);
+		this.#noAudioSeam(ref);
 	}
 
 	/** ApplyDefault (Projectile.cpp:518–526) — the projectile's namesake spell on the caster. */
@@ -1028,69 +1118,13 @@ export class Projectile {
 	 * GetStartOffset (Projectile.cpp:2193–2252) — casting glows are offset by the
 	 * hardcoded huge-monster offset or by the selection-circle ellipse distance.
 	 * — verified, unit-tested.
+	 *
+	 * r1688 W10-OPC-13: the law is the module function `getStartOffsetFor`, so a caller
+	 * that has no live projectile (the casting-glow opcode) can still ask for the offset
+	 * with its own services instead of fabricating a `this` for this method.
 	 */
 	getStartOffset(actor) {
-		const start = new Point(0, 0);
-		const anims = actor?.getAnims?.();
-		// unlikely, but does happen; PST has no casting-glow offset
-		if (!actor || !anims || this.services?.hasFeature?.(GFFlags.PST_STATE_FLAGS)) return start;
-
-		// check for the hardcoded offset of huge monsters
-		const ptOffset = getCastingOffset(actor);
-		start.x += ptOffset.x;
-		start.y += ptOffset.y;
-		if (ptOffset.x !== 0 || ptOffset.y !== 0) return start;
-
-		// regular selection circle offset
-		const ellipse = getEllipseSize(anims.getCircleSize());
-		let offset;
-		switch (actor.getOrientation()) {
-			case Orient.S:
-			case Orient.SSW:
-				start.y += Math.trunc(ellipse.h / 2);
-				break;
-			case Orient.SW:
-			case Orient.WSW:
-				offset = getEllipseOffset(ellipse);
-				start.x -= offset;
-				start.y += offset;
-				break;
-			case Orient.W:
-			case Orient.WNW:
-				start.x -= ellipse.w * 2;
-				start.y += 1;
-				break;
-			case Orient.NW:
-			case Orient.NNW:
-				offset = getEllipseOffset(ellipse);
-				start.x -= offset;
-				start.y -= offset;
-				break;
-			case Orient.N:
-			case Orient.NNE:
-				start.y -= ellipse.h * 2;
-				break;
-			case Orient.NE:
-			case Orient.ENE:
-				offset = getEllipseOffset(ellipse);
-				start.x += offset;
-				start.y -= offset;
-				break;
-			case Orient.E:
-			case Orient.ESE:
-				start.x += ellipse.w * 2;
-				start.y += 1;
-				break;
-			case Orient.SE:
-			case Orient.SSE:
-				offset = getEllipseOffset(ellipse);
-				start.x += offset;
-				start.y += offset;
-				break;
-			default:
-				error("Projectile", "Bad orientation!");
-		}
-		return start;
+		return getStartOffsetFor(this.services ?? {}, actor);
 	}
 
 	/** MoveTo (Projectile.cpp:893–906). */
@@ -1274,7 +1308,7 @@ export class Projectile {
 		// path shouldn't be calculated if Speed == 0, so this shouldn't be reached
 		// calculate delay between moves: one path node per px of distance, no
 		// diagonal/perspective accounting, slowed down manually anyway
-		const ticks2Ms = s.time?.ticks2Ms?.(1) ?? 66;
+		const ticks2Ms = ticksToMs(s.time); // Projectile.cpp:741
 		const timePerPx = Math.trunc(ticks2Ms / this.Speed);
 		const slowDownFactor = 2; // empirical, upstream TODO kept
 		const timePerStep = slowDownFactor * Math.max(1, timePerPx);

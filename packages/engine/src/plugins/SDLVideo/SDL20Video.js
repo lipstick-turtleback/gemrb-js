@@ -15,8 +15,9 @@
 // the injected SDL API (./SDL.js) exactly where upstream calls libSDL2.
 //
 // Deviations:
-// - Window icon (BAKE_ICON), KMSDRM soft-fullscreen probing and the gamepad init block
-//   (SDL20Video.cpp:85–105, 140–158) are omitted: no system window manager, no pads.
+// - Window icon (BAKE_ICON) and the KMSDRM soft-fullscreen probe (SDL20Video.cpp:139–169)
+//   are omitted: no baked icon, and SDL_GetWindowWMInfo never reports KMSDRM here, so the
+//   probe is dead code (audit-sdl-proxy-2026-12-02.md).
 // - Input: ProcessEvent is ported; ProcessControllerEvent (r1337) handles controller
 //   device/axis/button events when config.GamepadSupport is on, incl. the d-pad soft
 //   keyboard during text input. The touch/gesture branches are ported too (r1338:
@@ -38,7 +39,11 @@ import { BufferFormat, VideoBuffer } from "../../core/Video/Video.js";
 import { DPadSoftKeyboard } from "./DPadSoftKeyboard.js";
 import { SDL } from "./SDL.js";
 import { SDLTextureSprite2D } from "./SDLSurfaceSprite2D.js";
+
 import { GetModState, SDLVideoDriver } from "./SDLVideo.js";
+
+/** C `int = float * int`: the product in float precision, then truncation toward zero. */
+const floatToInt = (v) => Math.trunc(Math.fround(v));
 
 /** RectFromRegion (SDLVideo.h) — Region and SDL_Rect share x/y/w/h. */
 const RectFromRegion = (r) => ({ x: r.x, y: r.y, w: r.w, h: r.h });
@@ -285,9 +290,30 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		super.dispose();
 	}
 
-	/** Init (SDL20Video.cpp:86–106) — the gamepad block is omitted (header). */
+	/** Init (SDL20Video.cpp:88–110). */
 	init() {
-		return super.init();
+		const ret = super.init();
+
+		if (!this.coreConfig().GamepadSupport) {
+			Log(LogLevel.MESSAGE, "SDL2", "Gamepad support disabled via config (GamepadSupport=0)");
+			return ret;
+		}
+
+		if (SDL.SDL_InitSubSystem(SDL.SDL_INIT_GAMECONTROLLER) === -1) {
+			Log(LogLevel.ERROR, "SDL2", `InitSubSystem failed: ${SDL.SDL_GetError()}`);
+			return ret;
+		}
+
+		for (let i = 0; i < SDL.SDL_NumJoysticks(); ++i) {
+			if (SDL.SDL_IsGameController(i)) {
+				this.gameController = SDL.SDL_GameControllerOpen(i);
+				if (this.gameController != null) {
+					break;
+				}
+			}
+		}
+
+		return ret;
 	}
 
 	/** SetWindowTitle (SDL20Video.h:228). */
@@ -298,7 +324,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 	/** CreateSDLDisplay (SDL20Video.cpp:108–255), OPENGL_BACKEND=None. */
 	createSDLDisplay(title, vsync) {
 		Log(LogLevel.MESSAGE, "SDL 2 Driver", "Creating display");
-		SDL.SDL_SetHint(SDL.SDL_HINT_RENDER_SCALE_QUALITY, this.scaleQuality ?? "0");
+		SDL.SDL_SetHint(SDL.SDL_HINT_RENDER_SCALE_QUALITY, this.coreConfig().ScaleQuality);
 
 		if (this.sdl2_runtime_version >= SDL.SDL_VERSIONNUM(2, 0, 10)) {
 			SDL.SDL_SetHint(SDL.SDL_HINT_RENDER_BATCHING, "1");
@@ -812,8 +838,8 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			if (!finger) continue; // upstream asserts; rule-12 skip
 			fingers[i] = fingers[i] ?? {};
 			fingers[i].id = finger.id;
-			fingers[i].x = finger.x * this.screenSize.w;
-			fingers[i].y = finger.y * this.screenSize.h;
+			fingers[i].x = floatToInt(finger.x * this.screenSize.w); // int fields (EventMgr.h:99)
+			fingers[i].y = floatToInt(finger.y * this.screenSize.h);
 			fingers[i].deltaX = 0; // upstream zero-inits the fingers array
 			fingers[i].deltaY = 0;
 			const current = fingerState(finger.id);
@@ -848,10 +874,11 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			case SDL.SDL_FINGERUP: {
 				// :876–888
 				const fingers = [{}];
-				fingers[0].x = event.tfinger.x * this.screenSize.w;
-				fingers[0].y = event.tfinger.y * this.screenSize.h;
-				fingers[0].deltaX = event.tfinger.dx * this.screenSize.w;
-				fingers[0].deltaY = event.tfinger.dy * this.screenSize.h;
+				// float * int stored into ScreenEvent's int fields (EventMgr.h:99–100)
+				fingers[0].x = floatToInt(event.tfinger.x * this.screenSize.w);
+				fingers[0].y = floatToInt(event.tfinger.y * this.screenSize.h);
+				fingers[0].deltaX = floatToInt(event.tfinger.dx * this.screenSize.w);
+				fingers[0].deltaY = floatToInt(event.tfinger.dy * this.screenSize.h);
 				fingers[0].id = event.tfinger.fingerId;
 				e = EventMgr.createTouchEvent(
 					fingers,
@@ -961,7 +988,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			case SDL.SDL_MOUSEMOTION:
 			case SDL.SDL_MOUSEBUTTONDOWN:
 			case SDL.SDL_MOUSEBUTTONUP:
-				if ((event.button ?? event.motion)?.which === SDL.SDL_TOUCH_MOUSEID) {
+				if (event.button.which === SDL.SDL_TOUCH_MOUSEID) {
 					// ignoring mouse events from touch devices
 					// because we handle touch input at the view level
 					break;
@@ -971,7 +998,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 				 * paste when middle clicking the mouse.
 				 */
 				if (
-					event.button?.button === SDL.SDL_BUTTON_MIDDLE &&
+					event.button.button === SDL.SDL_BUTTON_MIDDLE &&
 					event.type === SDL.SDL_MOUSEBUTTONDOWN &&
 					SDL.SDL_HasClipboardText()
 				) {

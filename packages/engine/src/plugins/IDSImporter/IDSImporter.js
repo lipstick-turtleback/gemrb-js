@@ -89,7 +89,7 @@ export class IdsTable {
 	}
 
 	/**
-	 * GemRB `TableMgr::GetHighestValue()` (`TableMgr.cpp:63–69`): maximum
+	 * GemRB `TableMgr::GetHighestValue()` (`IDSImporter.cpp:100–112`): maximum
 	 * value over all pairs.
 	 * @returns {number}
 	 */

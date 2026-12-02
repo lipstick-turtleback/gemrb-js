@@ -48,6 +48,7 @@ import {
 	VideoBuffer,
 } from "@grb/engine";
 import { blitAlpha, loadFontFace, paletteToRGBA, shadeRGBA } from "./canvas-video.js";
+import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";
 
 const F = BlitFlags;
 
@@ -738,6 +739,8 @@ export async function createPixiVideo(canvas, opts = {}) {
 			target()[name](...args);
 
 	const services = {
+		setFullscreenMode: (on) => setCanvasFullscreen(canvas, on),
+		captureMouse: canvasMouseCapture(canvas), // Video.h:135 → pointer capture
 		init: () => 0,
 		newVideoBuffer: (r, fmt) => new PixiVideoBuffer(r, fmt),
 		createDriverDisplay: () => {

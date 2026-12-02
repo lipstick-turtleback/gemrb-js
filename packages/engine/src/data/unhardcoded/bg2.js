@@ -1,3 +1,4 @@
+// Upstream: unhardcoded/bg2/ (vendored GemRB engine tables, not game data)
 // Vendored verbatim from GemRB (GPL-2.0-or-later)
 // `unhardcoded/bg2/` of the pinned upstream checkout (commit
 // cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").

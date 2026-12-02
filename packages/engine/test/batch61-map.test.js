@@ -3,19 +3,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import {
-	AreaMap,
-	Color,
-	GA,
-	GFFlags,
-	IE,
-	Palette,
-	Point,
-	Region,
-	TileMap,
-	TileProps,
-} from "../src/index.js";
+import { AreaMap, Color, GA, GFFlags, IE, Palette, Point, Region, TileMap } from "../src/index.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 const mkActor = (o = {}) => ({
 	InParty: false,
@@ -200,13 +189,15 @@ test("GetHeight / GetLighting convert world pixels to searchmap cells (Map.cpp:2
 	palette.setColor(0, new Color(0, 0, 0, 255));
 	palette.setColor(1, new Color(255, 255, 255, 255));
 	const m = new AreaMap("test");
-	m.tileProps = new TileProps({
+	m.tileProps = makeTileProps({
 		width: 4,
 		height: 4,
 		elevation: new Uint8Array(16).fill(255),
 		lighting: new Uint8Array(16).fill(1),
-		lightPalette: palette,
 	});
+	// The LIGHTING channel resolves through the prop image's palette (TileProps.cpp:113–122);
+	// the packed buffer alone carries no palette.
+	m.tileProps.propImage = { getPalette: () => palette };
 	const worldPoint = new Point(39, 41); // searchmap cell (2,3)
 	assert.equal(m.getHeight(worldPoint), 7);
 	assert.deepEqual(m.getLighting(worldPoint), new Color(255, 255, 255, 255));

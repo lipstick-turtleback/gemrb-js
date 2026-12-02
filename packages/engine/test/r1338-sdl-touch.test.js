@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createSDL } from "@grb/sdl";
+import { createSDL, makeSDLEvent } from "@grb/sdl";
 import { EventMgr, EventType, fingerState } from "../src/core/GUI/EventMgr.js";
 import { SDL20VideoDriver } from "../src/plugins/SDLVideo/SDL20Video.js";
 import { GetModState } from "../src/plugins/SDLVideo/SDLVideo.js";
@@ -30,10 +30,12 @@ function touchDriver() {
 test("FINGERDOWN/UP dispatch a one-finger TouchDown/Up with screen-scaled coords (:876–888)", () => {
 	const { SDL, video, dispatched } = touchDriver();
 	SDL.setModState(SDL.KMOD_SHIFT);
-	video.processEvent({
-		type: SDL.SDL_FINGERDOWN,
-		tfinger: { x: 0.5, y: 0.25, dx: 0.01, dy: -0.02, fingerId: 7, pressure: 0.9 },
-	});
+	video.processEvent(
+		makeSDLEvent({
+			type: SDL.SDL_FINGERDOWN,
+			tfinger: { x: 0.5, y: 0.25, dx: 0.01, dy: -0.02, fingerId: 7, pressure: 0.9 },
+		}),
+	);
 	assert.equal(dispatched.length, 1);
 	const e = dispatched[0];
 	assert.equal(e.type, EventType.TouchDown);
@@ -43,17 +45,19 @@ test("FINGERDOWN/UP dispatch a one-finger TouchDown/Up with screen-scaled coords
 	assert.equal(e.fingers[0].y, 150); // 0.25 * 600
 	assert.equal(e.fingers[0].deltaX, 8); // 0.01 * 800
 	assert.equal(e.fingers[0].deltaY, -12); // -0.02 * 600
-	assert.equal(e.pressure, 0.9);
+	assert.equal(e.pressure, Math.fround(0.9)); // tfinger.pressure is a C float
 	assert.equal(e.mod, GetModState(SDL.KMOD_SHIFT), "modstate from SDL_GetModState (:831)");
 	assert.deepEqual(
 		fingerState(7),
 		{ id: 7, x: 400, y: 150, deltaX: 8, deltaY: -12 },
 		"FingerState tracked (EventMgr.cpp:486)",
 	);
-	video.processEvent({
-		type: SDL.SDL_FINGERUP,
-		tfinger: { x: 0.5, y: 0.25, dx: 0, dy: 0, fingerId: 7, pressure: 0 },
-	});
+	video.processEvent(
+		makeSDLEvent({
+			type: SDL.SDL_FINGERUP,
+			tfinger: { x: 0.5, y: 0.25, dx: 0, dy: 0, fingerId: 7, pressure: 0 },
+		}),
+	);
 	assert.equal(dispatched[1].type, EventType.TouchUp);
 	assert.equal(fingerState(7), null, "TouchUp clears the finger state (EventMgr.cpp:487)");
 });
@@ -64,16 +68,20 @@ test("FINGERMOTION dispatches a swipe gesture from GetTouchFingers (:889–901)"
 	SDL.SDL_GetTouchFinger = (_dev, i) =>
 		i === 0 ? { id: 1, x: 0.1, y: 0.1 } : { id: 2, x: 0.2, y: 0.2 };
 	// seed a previous position so deltas are computed (SDL20Video.cpp:770–773)
-	video.processEvent({
-		type: SDL.SDL_FINGERDOWN,
-		tfinger: { x: 0.1, y: 0.1, dx: 0, dy: 0, fingerId: 1, pressure: 1 },
-	});
+	video.processEvent(
+		makeSDLEvent({
+			type: SDL.SDL_FINGERDOWN,
+			tfinger: { x: 0.1, y: 0.1, dx: 0, dy: 0, fingerId: 1, pressure: 1 },
+		}),
+	);
 	dispatched.length = 0;
-	video.processEvent({
-		type: SDL.SDL_FINGERMOTION,
-		mgesture: { touchId: 5 },
-		tfinger: { pressure: 0.5 },
-	});
+	video.processEvent(
+		makeSDLEvent({
+			type: SDL.SDL_FINGERMOTION,
+			mgesture: { touchId: 5 },
+			tfinger: { pressure: 0.5 },
+		}),
+	);
 	assert.equal(dispatched.length, 1);
 	const e = dispatched[0];
 	assert.equal(e.type, EventType.TouchGesture);
@@ -91,28 +99,34 @@ test("MULTIGESTURE dispatches pinch/rotate only when there is movement (:902–9
 	const { SDL, video, dispatched } = touchDriver();
 	SDL.SDL_GetNumTouchFingers = () => 1;
 	// track finger 1 at (80,60), then report it moved to (0.2,0.2)=(160,120) -> delta (80,60)
-	video.processEvent({
-		type: SDL.SDL_FINGERDOWN,
-		tfinger: { x: 0.1, y: 0.1, dx: 0, dy: 0, fingerId: 1, pressure: 1 },
-	});
+	video.processEvent(
+		makeSDLEvent({
+			type: SDL.SDL_FINGERDOWN,
+			tfinger: { x: 0.1, y: 0.1, dx: 0, dy: 0, fingerId: 1, pressure: 1 },
+		}),
+	);
 	dispatched.length = 0;
 	SDL.SDL_GetTouchFinger = () => ({ id: 1, x: 0.2, y: 0.2 });
-	video.processEvent({
-		type: SDL.SDL_MULTIGESTURE,
-		mgesture: { touchId: 5, dTheta: 0.3, dDist: -0.1 },
-	});
+	video.processEvent(
+		makeSDLEvent({
+			type: SDL.SDL_MULTIGESTURE,
+			mgesture: { touchId: 5, dTheta: 0.3, dDist: -0.1 },
+		}),
+	);
 	assert.equal(dispatched.length, 1, "finger movement -> nonzero delta -> dispatched");
 	assert.equal(dispatched[0].type, EventType.TouchGesture);
-	assert.equal(dispatched[0].dTheta, 0.3);
-	assert.equal(dispatched[0].dDist, -0.1);
+	assert.equal(dispatched[0].dTheta, Math.fround(0.3)); // mgesture.dTheta is a C float
+	assert.equal(dispatched[0].dDist, Math.fround(-0.1));
 	assert.equal(dispatched[0].deltaX, 80);
 	assert.equal(dispatched[0].deltaY, 60);
 	// a MULTIGESTURE with no movement is swallowed (:912–914)
 	dispatched.length = 0;
-	video.processEvent({
-		type: SDL.SDL_MULTIGESTURE,
-		mgesture: { touchId: 5, dTheta: 0.1, dDist: 0 },
-	});
+	video.processEvent(
+		makeSDLEvent({
+			type: SDL.SDL_MULTIGESTURE,
+			mgesture: { touchId: 5, dTheta: 0.1, dDist: 0 },
+		}),
+	);
 	assert.equal(dispatched.length, 0, "zero deltas -> gesture not dispatched");
 });
 

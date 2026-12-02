@@ -473,6 +473,9 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	// — is not in the set and fails here.
 	const KNOWN = new Set([
 		"WARN [Core] No Video Driver Available (headless harness).",
+		// r1625: rule-12 boot line when the harness injects no audio service
+		// (docs/engine/known-issues.md, Platform / host).
+		"WARN [Core] No Audio Driver Available (headless harness).",
 		"WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'.",
 		// BG2:EE ships these tables with a "2DA V2.0" signature; upstream warns on
 		// anything but "2DA V1.0" and still parses (2DAImporter.cpp:25–30, r1390).
@@ -489,6 +492,13 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [2DAImporter] Bad signature (SONGLIST)! Complaining, but not ignoring...",
 		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
 		"WARN [KeyMap] Ignoring key a",
+		// r1639: AddGameOverrides passes flags = 0 for the game folders (Interface.cpp:221–278),
+		// and a stock BG2:EE install has no lang/en_US/movies, sounds/, portraits/ or override/
+		// at the game root — upstream logs exactly these four lines and carries on.
+		"WARN [ResourceManager] Invalid path given: lang/en_US/movies (Movies i18n)",
+		"WARN [ResourceManager] Invalid path given: portraits (Portraits)",
+		"WARN [ResourceManager] Invalid path given: sounds (Sounds)",
+		"WARN [ResourceManager] Invalid path given: override (Override)",
 	]);
 	assert.deepEqual(
 		[...new Set(seen)].filter((line) => !KNOWN.has(line)),
@@ -793,14 +803,14 @@ test("playDefaultSound resolves DS_* indices through defsound.2da and plays the 
 	const { bootEngine } = await import("../src/index.js");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { createSDL } = await import("@grb/sdl");
 	const played = [];
-	const audio = {
-		playSound: (bytes) => played.push(bytes.length),
-		playMusic() {},
-		stopMusic() {},
-		stopSound() {},
-		setMasterVolume() {},
-		setMuted() {},
+	// SDL + SDL_mixer on the dummy audio driver; a play is a chunk on a mixer channel
+	const audio = createSDL();
+	const playChannel = audio.Mix_PlayChannel;
+	audio.Mix_PlayChannel = (ch, chunk, loops) => {
+		played.push(chunk.alen);
+		return playChannel(ch, chunk, loops);
 	};
 	const quiet = {
 		warning() {},
@@ -834,14 +844,14 @@ test("DisplayStringCoreVC: strref → console text; no strref → soundset WAV (
 	const { bootEngine } = await import("../src/index.js");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { createSDL } = await import("@grb/sdl");
 	const played = [];
-	const audio = {
-		playSound: (b) => played.push(b.length),
-		playMusic() {},
-		stopMusic() {},
-		stopSound() {},
-		setMasterVolume() {},
-		setMuted() {},
+	// SDL + SDL_mixer on the dummy audio driver; a play is a chunk on a mixer channel
+	const audio = createSDL();
+	const playChannel = audio.Mix_PlayChannel;
+	audio.Mix_PlayChannel = (ch, chunk, loops) => {
+		played.push(chunk.alen);
+		return playChannel(ch, chunk, loops);
 	};
 	const quiet = {
 		warning() {},

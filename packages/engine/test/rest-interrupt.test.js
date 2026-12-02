@@ -18,6 +18,7 @@ import {
 } from "../src/index.js";
 import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 const camp = new Point(328, 246);
 
@@ -63,7 +64,11 @@ function setup({ header = {}, rolls = [], powers = { wolf: 2 }, iwd = false } = 
 		// displaymsg->DisplayString(strref, GOLD, STRING_FLAGS::SOUND) (Map.cpp:2971,2996)
 		displaymsg: { displayStringRef: (ref) => trace.push(["message", ref]) },
 		areaEntities: { restHeader },
-		searchMap: { width: 48, height: 48, flags: new Uint8Array(48 * 48).fill(F.PASSABLE) },
+		tileProps: makeTileProps({
+			width: 48,
+			height: 48,
+			flags: new Uint8Array(48 * 48).fill(F.PASSABLE),
+		}),
 		rand(min, max) {
 			assert.ok(rolls.length, `Unexpected roll [${min}, ${max}]`);
 			const roll = rolls.shift();

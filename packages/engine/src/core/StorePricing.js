@@ -2,8 +2,14 @@
 // is unit-testable. "sell" = the store sells to the party (SellMarkup, charisma, reputation);
 // "buy" = the store buys from the party (BuyMarkup, depreciation by stock already held).
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUISTORE.py:1747–1801 (GetRealPrice) — the barter price chain.
 
-export const SHOP_NOREPADJ = 0x2000; // StoreActionFlags::NOREPADJ
+import { StoreActionFlags } from "./Store.js";
+
+// StoreActionFlags::NoRepAdj (Store.h:62) — re-exported, never re-written: the
+// Store flag enum is the one home (w10 GS-10: this file used to carry a second
+// 0x2000 literal that would desync silently if the flag enum changed).
+export const SHOP_NOREPADJ = StoreActionFlags.NoRepAdj;
 
 /**
  * @param {{mode:"buy"|"sell", price:number, maxStack:number, maxCharge:number, usages0:number,

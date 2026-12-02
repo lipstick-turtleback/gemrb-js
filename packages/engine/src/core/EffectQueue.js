@@ -2,7 +2,7 @@
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
 // Readiness: 95% (partial) / 87% (partial)
-// Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
+// Priority: wave 1; target packages/engine/src/core/OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
@@ -33,18 +33,20 @@ import {
 	FX_TARGET,
 	MAX_TIMING_MODE,
 } from "./Effect.js";
+import { setEffectQueueFactory } from "./EffectQueueFactory.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
 import { GFFlags } from "./globals.js";
-import { DiffMode, resRefEquals } from "./ie_types.js";
+import { DiffMode, ieStrRef, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { log as Log, error as logError } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
 import { DamageFlags, MOD_TYPE } from "./Scriptable/Actor.js";
 import { memoSvc } from "./ServiceCache.js";
 
-/** Opcodes already reported as unported (once each, see applyEffect). */
-const unportedOpcodes = new Set();
+// Unported-opcode reports are tracked per queue instance (`_unportedOpcodes`, see
+// applyEffect). A module-level Set survived engine rebuilds, so a second boot's first
+// unported-opcode hit was silently swallowed (w9-EFFECTS-5).
 
 // STITypes (EffectQueue.h:155–183) — spell-prot IDS targeting rows.
 const STI = Object.freeze({
@@ -349,6 +351,14 @@ export class EffectQueue {
 			hasFeature: () => false,
 			checkMagicResistance: (target, fx, caster) => this.checkMagicResistance(target, fx, caster),
 			checkSaves: (target, fx) => this.checkSaves(target, fx),
+			// gamedata->LoadTable / displaymsg->DisplayRollStringName (EffectQueue.cpp:1679–1691).
+			// A harness that supplies neither is named instead of silently losing the line.
+			loadTable: (ref) => {
+				Log(LogLevel.WARNING, "EffectQueue", "LoadTable({}): no table service supplied", ref);
+				return null;
+			},
+			displayRollStringName: (ref) =>
+				Log(LogLevel.WARNING, "EffectQueue", "Cannot display message {}: service unavailable", ref),
 			getCasterObject: () => null, // game->GetActorByGlobalID(fx.CasterID)
 			getActors: () => [], // area actor enumeration (party=true → all incl. party; false → non-party)
 			getParty: () => [], // game->GetPC list (FX_TARGET_PARTY)
@@ -696,7 +706,23 @@ export class EffectQueue {
 
 	/** CheckIWDTargeting (EffectQueue.cpp:2380–2470) — spell-prot IDS targeting. */
 	checkIWDTargeting(owner, target, value, type, fx) {
-		const entry = this.svc().getSpellProt?.(type);
+		const s = this.svc();
+		// gamedata->GetSpellProt (EffectQueue.cpp:2382). Without the splprot table every
+		// STI entry silently returns false, i.e. the whole IWD/EE targeting-ids matcher is
+		// dead — name it instead (rule 12). One line per queue instance: the miss is a
+		// property of the service set, not of this effect, so the log is bounded (rule 21).
+		if (typeof s.getSpellProt !== "function") {
+			if (!this._noSpellProtLog) {
+				this._noSpellProtLog = true;
+				Log(
+					LogLevel.ERROR,
+					"EffectQueue",
+					"CheckIWDTargeting: no GetSpellProt service supplied (see boot.js fxServices) — spell-prot target ids cannot match",
+				);
+			}
+			return false;
+		}
+		const entry = s.getSpellProt(type);
 		if (!entry) return false;
 		const idx = entry.stat;
 		let val = entry.value;
@@ -952,6 +978,7 @@ export class EffectQueue {
 	 * remove-first (one resource) mode. The mschool/msectype feedback rides a seam.
 	 */
 	removeLevelEffects(level, flags, match, target) {
+		const svc = this.svc();
 		let removed = "";
 		for (const fx of this.effects) {
 			if (fx.Power > level) continue;
@@ -962,11 +989,21 @@ export class EffectQueue {
 			if (flags & RL.DISPELLABLE && !(fx.Resistance & FX_RESIST.CAN_DISPEL)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 			if (flags & RL.REMOVEFIRST) removed = fx.SourceRef;
-			// provide feedback (presentation seam)
+			// provide feedback (EffectQueue.cpp:1679–1691): the spell-school / secondary
+			// type table's first column is the removable-spell line, shown with
+			// DisplayRollStringName(msg, WHITE, target). The port had invented a
+			// `displayDispelFeedback` seam that nothing supplied, so the line was lost
+			// (w9-EFFECTS-2).
 			if (flags & RL.MATCHSCHOOL) {
-				this.svc().displayDispelFeedback?.("mschool", fx.PrimaryType, target);
+				const schoolTable = svc.loadTable?.("mschool", true) ?? null;
+				if (!schoolTable) continue;
+				const msg = schoolTable.queryFieldAsStrRef(fx.PrimaryType, 0);
+				svc.displayRollStringName?.(msg, GUIColors.WHITE, target);
 			} else if (flags & RL.MATCHSECTYPE) {
-				this.svc().displayDispelFeedback?.("msectype", fx.SecondaryType, target);
+				const secTable = svc.loadTable?.("msectype", true) ?? null;
+				if (!secTable) continue;
+				const msg = secTable.queryFieldAsStrRef(fx.SecondaryType, 0);
+				svc.displayRollStringName?.(msg, GUIColors.WHITE, target);
 			}
 		}
 	}
@@ -1064,7 +1101,8 @@ export class EffectQueue {
 			const OwnerActor = this.Owner && this.Owner.Type === 0 ? this.Owner : null;
 			if (fx.ProbabilityRangeMin === 100 && OwnerActor) {
 				fx.ProbabilityRangeMin = 0;
-				fx.ProbabilityRangeMax = OwnerActor.getSafeStat(fx.ProbabilityRangeMax);
+				// EffectQueue.cpp:1151 — `static_cast<ieWord>(…)`: the stat is truncated to 16 bits.
+				fx.ProbabilityRangeMax = OwnerActor.getSafeStat(fx.ProbabilityRangeMax) & 0xffff;
 			}
 			if (resistance) {
 				const resisted = this.checkResistances(fx, target);
@@ -1121,8 +1159,9 @@ export class EffectQueue {
 			case TimingType.Permanent:
 				break;
 			default:
-				Log(
-					LogLevel.ERROR,
+				// EffectQueue.cpp:1249 is `error(...)` — FATAL + throw, not a recoverable log:
+				// the effect pipeline cannot continue with an unknown delay type.
+				logError(
 					"EffectQueue",
 					"Unknown delay type: {} (from {})",
 					delayType(fx.TimingMode & 0xff),
@@ -1138,8 +1177,9 @@ export class EffectQueue {
 			// unknown opcode → ABORT (EffectQueue.cpp:1231–1234, silent upstream because
 			// GemRB registers every opcode). Port addition: in this port a missing
 			// descriptor means an unported opcode, so it is reported once per opcode.
-			if (!unportedOpcodes.has(fx.Opcode)) {
-				unportedOpcodes.add(fx.Opcode);
+			this._unportedOpcodes ??= new Set();
+			if (!this._unportedOpcodes.has(fx.Opcode)) {
+				this._unportedOpcodes.add(fx.Opcode);
 				Log(
 					LogLevel.WARNING,
 					"EffectQueue",
@@ -1199,7 +1239,9 @@ export class EffectQueue {
 				}
 				break;
 			default:
-				Log(LogLevel.ERROR, "EffectQueue", "Unknown effect result '{}', aborting ...", res);
+				// EffectQueue.cpp:1311 — `error(...)`, i.e. FATAL: no handler may return an
+				// unknown FX_RESULT and continue.
+				logError("EffectQueue", "Unknown effect result '{}', aborting ...", res);
 				break;
 		}
 		return res;
@@ -1315,8 +1357,23 @@ export class EffectQueue {
 		if (s.iwd2fx) {
 			const roll = s.roll(1, 20, 0);
 			let check = fx.CasterLevel + roll;
-			if (caster?.getFeat) check += 2 * caster.getFeat("SpellPenetration");
+			let penetration = 0;
+			if (caster?.getFeat) penetration = 2 * caster.getFeat("SpellPenetration");
+			check += penetration;
 			resisted = (check | 0) < (val | 0);
+			// EffectQueue.cpp:974–977 — the ~Spell Resistance check~ roll line
+			// (ieStrRef::ROLL16): "%d vs. (d20 + caster level + spell resistance mod) =
+			// %d + %d + %d". r1686 W10-FXA-14: the port skipped it even though the
+			// displayRollStringName service is wired.
+			s.displayRollStringName(
+				ieStrRef.ROLL16,
+				GUIColors.LIGHTGREY,
+				actor,
+				val,
+				roll,
+				fx.CasterLevel,
+				penetration,
+			);
 		} else {
 			resisted = (fx.RandomValue | 0) < (val | 0);
 		}
@@ -1536,6 +1593,20 @@ export class EffectQueue {
 		) {
 			targetType = 3; // OWN_SIDE/OTHER_SIDE → PARTY
 		}
+		/**
+		 * Every fan-out list upstream is walked BACKWARDS — `i = map->GetActorCount(true);
+		 * while (i--)` (EffectQueue.cpp:522–529, 576–583, 600–611, 616–623, 638–645) and
+		 * `i = game->GetPartySize(false); while (i--)` for PARTY (:591–598). The order is
+		 * observable: each per-target ApplyEffect draws dice (the save d20 in CheckSaves,
+		 * the iwd2 MR d20, Evasion), so a forward walk consumes the shared RNG stream in
+		 * the opposite order and every area effect's per-target outcome diverges
+		 * (r1648 W10-FXA-3). Bounded by the list length (rule 21).
+		 */
+		const reverse = (list) => {
+			const out = [];
+			for (let i = list.length - 1; i >= 0; i--) out.push(list[i]);
+			return out;
+		};
 		const applyAndKeep = (actor, effect, pos) => {
 			effect.setPosition(pos);
 			const flg = this.applyEffect(actor, effect, 1, 1);
@@ -1554,16 +1625,16 @@ export class EffectQueue {
 				return applyAndKeep(pretarget, fx, dest);
 			}
 			case 3: {
-				// PARTY — game->GetPC list (not area actors)
-				let flg = FX_RESULT.APPLIED;
-				for (const actor of s.getParty()) {
-					flg = applyAndKeep(actor, fx.clone(), actor.Pos);
-				}
-				return flg;
+				// PARTY — game->GetPC list (not area actors). EffectQueue.cpp:603 forces
+				// FX_APPLIED after the fan-out; returning the last member's result made a
+				// party-wide effect look refused whenever the final member failed, which
+				// truncated stacks early (w9-EFFECTS-4).
+				for (const actor of reverse(s.getParty())) applyAndKeep(actor, fx.clone(), actor.Pos);
+				return FX_RESULT.APPLIED;
 			}
 			case 8: {
 				// ALL_BUT_SELF
-				for (const actor of s.getActors(true)) {
+				for (const actor of reverse(s.getActors(true))) {
 					if (st === actor) continue;
 					applyAndKeep(actor, fx.clone(), actor.Pos);
 				}
@@ -1571,7 +1642,7 @@ export class EffectQueue {
 			}
 			case 4: {
 				// ALL
-				for (const actor of s.getActors(true)) {
+				for (const actor of reverse(s.getActors(true))) {
 					const nf = fx.clone();
 					const flg = this.applyEffect(actor, nf, 1, 1);
 					if (nf.TimingMode !== FX_DURATION.JUST_EXPIRED) {
@@ -1583,7 +1654,7 @@ export class EffectQueue {
 			}
 			case 5: {
 				// ALL_BUT_PARTY
-				for (const actor of s.getActors(false)) {
+				for (const actor of reverse(s.getActors(false))) {
 					if (actor.getBase(IE_EA) === 3) continue; // EA_FAMILIAR
 					applyAndKeep(actor, fx.clone(), actor.Pos);
 				}
@@ -1592,7 +1663,7 @@ export class EffectQueue {
 			case 6: {
 				// OWN_SIDE
 				const spec = st.getStat(IE_SPECIFIC);
-				for (const actor of s.getActors(false)) {
+				for (const actor of reverse(s.getActors(false))) {
 					if (actor.getStat(IE_SPECIFIC) !== spec) continue;
 					applyAndKeep(actor, fx.clone(), actor.Pos);
 				}
@@ -1601,7 +1672,7 @@ export class EffectQueue {
 			case 7: {
 				// OTHER_SIDE
 				const spec = pretarget.getStat(IE_SPECIFIC);
-				for (const actor of s.getActors(false)) {
+				for (const actor of reverse(s.getActors(false))) {
 					if (actor.getStat(IE_SPECIFIC) !== spec) continue;
 					applyAndKeep(actor, fx.clone(), actor.Pos);
 				}
@@ -2120,3 +2191,8 @@ export class EffectQueue {
 		return matchIds(target, table, value);
 	}
 }
+
+// r1686 W10-FXA-10 — Spell::GetEffectBlock returns an EffectQueue by value
+// (Spell.cpp:189); this module registers its constructor so Spell.js can build one
+// without a static import edge (that edge would close a Scriptable/Actor cycle).
+setEffectQueueFactory(() => new EffectQueue({}));

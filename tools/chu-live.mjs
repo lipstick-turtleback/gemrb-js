@@ -1,0 +1,333 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/**
+ * CHU live audit — open the real in-game panels through the ported GUI scripts
+ * against real BG2:EE data, render them **after** their scripts filled them, and
+ * then drive every control's button logic.
+ *
+ * `chu-gallery` answers "what does the authored record look like"; this answers
+ * "what does the panel look like once GUIREC/GUIINV/GUIMG/… have run, and what
+ * happens when the player clicks". That distinction matters: a window can import
+ * and render its backdrop perfectly and still show the wrong data, a blank grid,
+ * or a button that does nothing.
+ *
+ * Flow: boot the port on the real install with the SDL video driver and the game
+ * fonts → build a party member with real items/spells → attach the host's HUD
+ * window stack (`prepareHudWindowManager` + `openHudCanvas`, the same facade
+ * `apps/game` uses) → for each panel, call the ported open function, render the
+ * whole stack to PNG, then click every control on the top window and record what
+ * changed (window opened/closed, control text/value/state, exception).
+ *
+ * Usage (always through the memory guard, rule 22):
+ *   npm run chu:live
+ *   npm run mem:guard -- --limit 4G --label chu-live -- \
+ *     node --max-old-space-size=1024 tools/chu-live.mjs --panel inventory
+ *
+ * Flags: --out DIR (default grb-tmp/chu-live), --root GAME_DIR, --pack CHU
+ *        (default GUIW10), --panel NAME (repeatable), --no-clicks
+ *
+ * Outputs: <out>/<panel>-before.png, <out>/<panel>-after.png (post-click),
+ *          <out>/report.json, <out>/summary.txt
+ */
+
+import { resolve } from "node:path";
+import {
+	BitOp,
+	BufferFormat,
+	EventType,
+	extToType,
+	GEM_MB,
+	openInventoryWindow,
+	openJournalWindow,
+	openMapWindow,
+	openOptionsWindow,
+	openRecordsWindow,
+	Point,
+	Region,
+	WindowFlags,
+} from "@grb/engine";
+import { openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
+// The spellbook openers are module-level in the GUI scripts, not re-exported by the
+// engine barrel; their GemRB signature is (button, svc) unlike the rest.
+import { openMageWindow } from "../packages/engine/src/GUIScripts/GUIMG.js";
+import { openPriestWindow } from "../packages/engine/src/GUIScripts/GUIPR.js";
+import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
+
+const args = parseArgs(process.argv.slice(2), {
+	out: "grb-tmp/chu-live",
+	pack: "GUIW10",
+});
+const outDir = resolve(String(args.out));
+const pack = String(args.pack);
+const doClicks = !args["no-clicks"];
+
+const harness = await openHarness({ root: args.root });
+const { engine, video, screenBuffer, screen } = harness;
+
+/* ------------------------- real data on the party ------------------------- */
+
+await engine.loadCampaignTemplate?.();
+
+// A real CRE from the install beats a synthetic one for look purposes: it brings
+// authored colours, portrait row and class, so PORTWIN/ACTWIN draw real art.
+let pc = null;
+try {
+	const cre = engine.gameData.getCreature?.("JAHEIRA") ?? null;
+	pc = cre ? engine.createPartyMemberFromCreature?.(cre) : null;
+} catch (error) {
+	console.error(`live: real CRE load failed (${error.message}); using a synthetic member`);
+}
+pc ??= engine.createPartyMember({ classId: 2, level: 9, name: "FIGHTER" });
+engine.game.joinParty(pc);
+engine.game.selectPCSingle(pc.InParty);
+
+// The spellbook panels need a caster with real SPL resources, so the party also
+// holds a mage and a cleric; the panel list selects the right one per window.
+const { CREKnownSpell } = await import("@grb/engine");
+const mage = engine.createPartyMember({ classId: 1, level: 9, name: "MAGE" });
+for (const ref of ["SPWI112", "SPWI123", "SPWI212", "SPWI304"])
+	mage.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, 2 /* IE_SPELL_TYPE_WIZARD */));
+engine.game.joinParty(mage);
+const cleric = engine.createPartyMember({ classId: 3, level: 9, name: "CLERIC" });
+for (const ref of ["SPPR101", "SPPR205", "SPPR311"])
+	cleric.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, 1 /* IE_SPELL_TYPE_PRIEST */));
+engine.game.joinParty(cleric);
+const selectPartyMember = (member) => {
+	engine.game.selectPCSingle(member.InParty);
+	return member;
+};
+
+// Real item resources in real slots (the dolls and the ground pile draw these).
+const slotTable = engine.game.slotTable;
+const slotsOf = (mask) => {
+	const rows = [];
+	for (let row = 0; row < slotTable.slots.length; row++)
+		if (slotTable.querySlotType(slotTable.querySlot(row)) & mask)
+			rows.push(slotTable.querySlot(row));
+	return rows;
+};
+const [weaponSlot] = slotsOf(0x00000100); // SLOT.WEAPON
+const backpack = slotsOf(0x00008000); // SLOT.INVENTORY
+// One item per slot: AddSlotItemRes refuses a second item in an occupied slot
+// ("the inventory is full"), which would silently leave the doll half-dressed.
+pc.inventory.addSlotItemRes("SW1H01", weaponSlot ?? 0, 0, 0, 0);
+for (const [index, resref] of ["BOW01", "POTN05", "AMUL01", "SW1H03"].entries()) {
+	const slot = backpack[index];
+	if (slot !== undefined) pc.inventory.addSlotItemRes(resref, slot, 0, 0, 0);
+}
+
+/* ---------------------------- the HUD facade ----------------------------- */
+
+const prepared = prepareHudWindowManager(engine, { getScreenSize: () => screen });
+const windows = await openHudCanvas(
+	engine,
+	pack,
+	{
+		// The host's HUD facade: only these four names are read through it, and an
+		// audit needs none of them to do anything (no DOM, no portrait strip).
+		hud: {
+			closeTop: () => manager?.closeTopWindow?.(),
+			locatePortrait: () => {},
+			giveItem: () => {},
+			invoke: () => {},
+			getTarget: () => null,
+		},
+		saves: null,
+		saveOperation: null,
+	},
+	prepared,
+);
+if (!windows) throw new Error(`the ${pack} HUD did not load`);
+const { manager } = prepared;
+const svc = engine.guiHooks.windowServices;
+// Never let an audit click write to the install or leave the process.
+const stubs = { saveConfig: () => {}, quitGame: () => 0, exit: () => 0, loadGame: () => 0 };
+for (const [name, fn] of Object.entries(stubs)) if (typeof svc[name] === "function") svc[name] = fn;
+
+/* ------------------------------- rendering ------------------------------- */
+
+/** Optional crop, so a reviewer can look at one strip at 1:1 (`--crop x,y,w,h`). */
+const crop = args.crop
+	? (() => {
+			const [x, y, w, h] = String(args.crop).split(",").map(Number);
+			return { x, y, w, h };
+		})()
+	: null;
+
+function render(file) {
+	screenBuffer.clear();
+	video.pushDrawingBuffer(screenBuffer);
+	manager.drawWindows(video);
+	video.swapBuffers();
+	const area = crop ?? { x: 0, y: 0, w: screen.w, h: screen.h };
+	const shot = video.getScreenshot(new Region(area.x, area.y, area.w, area.h));
+	const surface = shot.getSurface();
+	const { pixels, pitch } = surface;
+	const rgba = new Uint8Array(area.w * area.h * 4);
+	for (let y = 0; y < area.h; y++) {
+		for (let x = 0; x < area.w; x++) {
+			const i = y * pitch + x * 3;
+			const o = (y * area.w + x) * 4;
+			rgba[o] = pixels[i + 2];
+			rgba[o + 1] = pixels[i + 1];
+			rgba[o + 2] = pixels[i];
+			rgba[o + 3] = 255;
+		}
+	}
+	return writeOut(resolve(outDir, file), encodePng(rgba, area.w, area.h));
+}
+
+/** The front-most visible window. `windows` is stored back-to-front (drawWindows
+ * walks it from the end so the front window lands last), so the FRONT is index 0. */
+const topWindow = () =>
+	manager.windows.find((win) => win?.isVisible?.() && win.frame.w > 0) ?? null;
+
+const describe = (control) => {
+	const state = {};
+	try {
+		state.text = control.queryText?.() ?? control.text ?? null;
+		state.value = control.value ?? null;
+		state.visible = control.isVisible?.() ?? null;
+		state.disabled = control.isDisabled?.() ?? null;
+		state.actions = control.actions instanceof Map ? control.actions.size : 0;
+	} catch (error) {
+		state.error = error.message;
+	}
+	return state;
+};
+
+const windowCount = () => manager.windows.length;
+
+/** Whole-window fingerprint: a click that repages or refills a window changes
+ * controls other than the one pressed, so an effect is only visible across all. */
+const fingerprint = (win) => {
+	const parts = [];
+	for (const control of win.controls ?? []) {
+		parts.push(
+			[
+				control.frame.x,
+				control.frame.y,
+				control.value ?? "",
+				control.queryText?.() ?? control.text ?? "",
+				control.isVisible?.() ? 1 : 0,
+				control.isDisabled?.() ? 1 : 0,
+			].join("/"),
+		);
+	}
+	return parts.join("|");
+};
+
+/** Click every control of `win`, recording what each click changed. */
+async function clickSweep(win, panel) {
+	const rows = [];
+	// Window.controls is a Set<Control> (Window.h); keep the authored order.
+	const controls = [...(win.controls ?? [])].sort(
+		(a, b) => a.frame.y - b.frame.y || a.frame.x - b.frame.x,
+	);
+	for (const control of controls) {
+		// Window::dispatchEvent takes SCREEN coordinates: it tests frame.pointInside(pos)
+		// and then convertPointFromWindow(pos) before hit-testing the subtree
+		// (Window.js:608–616, Window.cpp:541–545). So the window origin is added here.
+		const centre = new Point(
+			win.frame.x + control.frame.x + Math.max(1, Math.floor(control.frame.w / 2)),
+			win.frame.y + control.frame.y + Math.max(1, Math.floor(control.frame.h / 2)),
+		);
+		if (args.verbose) {
+			const target = win.subviewAt?.(win.convertPointFromWindow?.(centre) ?? centre, false, true);
+			console.error(
+				`  ctl ${control.controlId} -> hit ${target?.controlId ?? "-"}${target === control ? " (itself)" : ""}`,
+			);
+		}
+		const before = describe(control);
+		const winsBefore = windowCount();
+		const windowBefore = fingerprint(win);
+		const row = { id: control.controlId ?? control.id ?? null, type: control.ControlType, before };
+		try {
+			// EventMgr's own values: MouseMove 0, MouseUp 1, MouseDown 2 (EventMgr.h).
+			win.dispatchEvent({ type: EventType.MouseMove, pos: centre, button: GEM_MB.ACTION });
+			win.dispatchEvent({ type: EventType.MouseDown, pos: centre, button: GEM_MB.ACTION });
+			win.dispatchEvent({ type: EventType.MouseUp, pos: centre, button: GEM_MB.ACTION });
+			await Promise.resolve();
+		} catch (error) {
+			row.error = error.message;
+		}
+		row.after = describe(control);
+		row.windowsOpened = windowCount() - winsBefore;
+		const windowAfter = topWindow() === win ? fingerprint(win) : windowBefore;
+		row.windowChanged = windowBefore !== windowAfter;
+		row.changed =
+			JSON.stringify(row.before) !== JSON.stringify(row.after) ||
+			row.windowsOpened !== 0 ||
+			row.windowChanged;
+		rows.push(row);
+		// Do not let one panel's click storm pile windows up.
+		if (windowCount() - winsBefore > 0) break;
+	}
+	const interesting = rows.filter((row) => row.changed || row.error);
+	return { panel, controls: rows.length, changed: interesting.length, rows: interesting };
+}
+
+/* -------------------------------- panels --------------------------------- */
+
+const panels = [
+	{ name: "inventory", open: (s) => openInventoryWindow(s) },
+	{ name: "records", open: (s) => openRecordsWindow(s) },
+	{ name: "journal", open: (s) => openJournalWindow(s) },
+	{ name: "mage", select: () => selectPartyMember(mage), open: (s) => openMageWindow(null, s) },
+	{
+		name: "priest",
+		select: () => selectPartyMember(cleric),
+		open: (s) => openPriestWindow(null, s),
+	},
+	{ name: "map", open: (s) => openMapWindow(s) },
+	{ name: "options", open: (s) => openOptionsWindow(s) },
+];
+const only = args.panel ? [].concat(args.panel) : null;
+
+const report = [];
+const summary = [];
+for (const panel of panels) {
+	if (only && !only.includes(panel.name)) continue;
+	for (const win of [...manager.windows]) win.close?.();
+	manager.destroyClosedWindows?.();
+	const entry = { panel: panel.name };
+	try {
+		if (panel.select) panel.select();
+		// The openers return the window they created (CreateTopWinLoader's result).
+		// Fall back to the front-most visible window only when one does not.
+		const opened = await panel.open(svc);
+		const win = opened?.frame ? opened : topWindow();
+		if (!win) throw new Error("no window opened");
+		entry.window = { w: win.frame.w, h: win.frame.h, controls: win.controls?.size ?? 0 };
+		await render(`${panel.name}-before.png`);
+		if (doClicks) {
+			const sweep = await clickSweep(win, panel.name);
+			entry.clicks = sweep;
+			await render(`${panel.name}-after.png`);
+		}
+		summary.push(
+			`${panel.name.padEnd(10)} ${win.frame.w}x${win.frame.h} ctl=${entry.window.controls}` +
+				(entry.clicks ? `  clicked=${entry.clicks.controls} changed=${entry.clicks.changed}` : ""),
+		);
+	} catch (error) {
+		entry.error = error.message;
+		summary.push(`${panel.name.padEnd(10)} FAILED: ${error.message}`);
+	}
+	report.push(entry);
+}
+
+await writeOut(resolve(outDir, "report.json"), JSON.stringify(report, null, 2));
+await writeOut(resolve(outDir, "summary.txt"), `${summary.join("\n")}\n`);
+console.log(summary.join("\n"));
+console.log(`\n-> ${outDir}`);
+
+/* ------------------------------- diagnostics ----------------------------- */
+
+const problems = harness.diagnostics.filter((entry) => entry.level <= 2);
+if (problems.length > 0) {
+	console.log(`\n${problems.length} engine warning/error line(s):`);
+	for (const entry of problems.slice(0, 40)) console.log(`  ${entry.owner}: ${entry.message}`);
+}
+void BitOp;
+void BufferFormat;
+void WindowFlags;
+void extToType;

@@ -9,6 +9,7 @@ import { Window } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
 import { getDictionary } from "../src/core/Interface.js";
 import { Region } from "../src/core/Region.js";
+import { setItemIcon } from "../src/plugins/GUIScript/GUIScript.js";
 
 function buttonWithWindow() {
 	const win = new Window(new Region(0, 0, 100, 60));
@@ -36,6 +37,11 @@ test("hotkey names prefix the tooltip when the dictionary asks (:402–435)", ()
 		b.setHotKey(GEM_KEY.RETURN);
 		b.setTooltip("Pick");
 		assert.equal(b.tooltipText(), "Enter: Pick"); // :409, :434
+
+		b.setTooltip("");
+		b.setFlags(ButtonFlags.CAPS, BitOp.OR);
+		b.setText("Pick");
+		assert.equal(b.tooltipText(), "Enter: PICK"); // Button.cpp:433, 549–562
 
 		const esc = buttonWithWindow();
 		esc.setHotKey(GEM_KEY.ESCAPE);
@@ -69,4 +75,19 @@ test("without the dictionary key the View base tooltip wins (:437)", () => {
 
 test("Control::QueryText base is empty (Control.h:157)", () => {
 	assert.equal(buttonWithWindow().queryText(), "");
+});
+
+test("item icon tooltips resolve the identified and unidentified name refs", () => {
+	const button = buttonWithWindow();
+	const gs = {
+		gameData: {
+			getItem: () => ({ ItemIcon: "ISWORD", getItemName: (identified) => (identified ? 2 : 1) }),
+			getAnySprite: () => null,
+		},
+		getString: (ref) => ["", "Sword", "Bastard Sword"][ref],
+	};
+	setItemIcon(gs, button, "SWORD", 0, 1, 1);
+	assert.equal(button.tooltip, "Sword");
+	setItemIcon(gs, button, "SWORD", 0, 2, 1);
+	assert.equal(button.tooltip, "Bastard Sword");
 });

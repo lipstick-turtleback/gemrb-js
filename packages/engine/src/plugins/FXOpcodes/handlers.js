@@ -82,18 +82,27 @@ import {
 	reflectOrientation,
 } from "../../core/Orientation.js";
 import { RGBModifier } from "../../core/Palette.js";
-import { ProHeights, Projectile } from "../../core/Projectile.js";
+import { PolymorphCache } from "../../core/PolymorphCache.js";
+import { getStartOffsetFor, ProHeights, Projectile } from "../../core/Projectile.js";
 import { Point } from "../../core/Region.js";
-import { Color, ColorBlack, ColorBlue, ColorGreen, ColorMagenta, ColorRed, ColorWhite } from "../../core/RGBAColor.js";
+import {
+	Color,
+	ColorBlack,
+	ColorBlue,
+	ColorGreen,
+	ColorMagenta,
+	ColorRed,
+	ColorWhite,
+} from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import {
 	IF,
+	SCR,
 	TEF_PROCESSED_EFFECTS,
 	TRIGGER,
 	TriggerEntry,
-	SCR,
 } from "../../core/Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "../../core/ScriptedAnimation.js";
 import { getSpellDistance, IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
@@ -116,9 +125,9 @@ import { STRING_FLAGS } from "../../core/StringMgr.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
-import { SClassID } from "../../includes/SClassID.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
+import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 
 /**
@@ -2457,7 +2466,8 @@ function fxSetColorPulseRGBGlobal(_o, target, fx) {
 }
 function fxBriefRGB(_o, target, fx) {
 	const speed = (fx.Parameter2 >> 16) & 0xff;
-	target.setColorMod?.(0xff, RGBModifier.ADD, speed, fx.Parameter1, 0);
+	// FXOpcodes.cpp:2497 — Color::FromBGRA(Parameter1), not a raw dword (FA-1)
+	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.NOT_APPLIED;
 }
 function fxDarkenRGB(_o, target, fx) {
@@ -2467,7 +2477,12 @@ function fxDarkenRGB(_o, target, fx) {
 }
 function fxGlowRGB(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
-	target.setColorMod?.(fx.Parameter2 & 0xff, RGBModifier.BRIGHTEN, -1, Color.fromBGRA(fx.Parameter1));
+	target.setColorMod?.(
+		fx.Parameter2 & 0xff,
+		RGBModifier.BRIGHTEN,
+		-1,
+		Color.fromBGRA(fx.Parameter1),
+	);
 	return FX_RESULT.APPLIED;
 }
 
@@ -2651,6 +2666,9 @@ function fxModifyLocalVariable(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** Rule-21 guard: no spellbook holds this many memorized copies of one resref. */
+const MAX_DEPLETE_ATTEMPTS = 1024;
+
 // fx_remove_spell (op 0x93 "Spell:Remove", FXOpcodes.cpp:5259) — the poor IE
 // design: an 8-char resource removes only known spells; mode 1/2 deplete.
 function fxRemoveSpell(_o, target, fx) {
@@ -2661,14 +2679,37 @@ function fxRemoveSpell(_o, target, fx) {
 			book.removeSpell(fx.Resource, onlyknown);
 			break;
 		}
-		case 1: // forget all spells of Resource
-			while (book.haveSpell(fx.Resource, HS_DEPLETE)) {
-				/* deplete until gone */
+		case 1: {
+			// FXOpcodes.cpp:5274–5276 — `do {} while (HaveSpell(…, HS_DEPLETE))`: at least ONE
+			// deplete attempt, then one per remaining copy. Each success consumes a memorized
+			// instance, so `countSpells + 1` bounds the loop (Spellbook.cpp:187–215) — plus the
+			// rule-21 absolute guard, because upstream's do-while trusts HaveSpell to go false.
+			const copies = Math.max(0, Number(book.countSpells?.(fx.Resource) ?? 0) || 0);
+			const limit = Math.min(copies, MAX_DEPLETE_ATTEMPTS) + 1;
+			for (let n = 0; n < limit; n++) {
+				if (!book.haveSpell(fx.Resource, HS_DEPLETE)) break;
 			}
 			break;
-		case 2: // forget x spells of resource
-			for (let n = fx.Parameter1; n > 0; n--) book.haveSpell(fx.Resource, HS_DEPLETE);
+		}
+		case 2: {
+			// FXOpcodes.cpp:5277–5280 — `while (fx->Parameter1--)`: the persisted effect field
+			// is the counter, and the post-decrement on the terminating test leaves 0xffffffff
+			// behind. r1688 W10-OPC-10: the port used a local counter, so the field was never
+			// mutated.
+			const asked = fx.Parameter1 >>> 0;
+			const attempts = Math.min(asked, MAX_DEPLETE_ATTEMPTS);
+			if (asked > attempts)
+				log(
+					LogLevel.WARNING,
+					"FXOpcodes",
+					"Spell:Remove: Parameter1 {} exceeds the {} deplete attempts a spellbook can hold; clamped (rule 21)",
+					asked,
+					MAX_DEPLETE_ATTEMPTS,
+				);
+			for (let n = 0; n < attempts; n++) book.haveSpell(fx.Resource, HS_DEPLETE);
+			fx.Parameter1 = 0xffffffff; // the final `while (fx->Parameter1--)` test
 			break;
+		}
 	}
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -2695,19 +2736,56 @@ function fxPlaySound(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_display_string (op 0x8b, FXOpcodes.cpp:4522) — the strref display with the
+/** Report an unwired SrcManager seam once per resource (r1688 W10-OPC-3, rule 12). */
+const srcSeamReported = new Set();
+function SrcSeamReport(resource) {
+	if (srcSeamReported.has(resource)) return;
+	srcSeamReported.add(resource);
+	if (srcSeamReported.size > 64) srcSeamReported.clear(); // bounded (rule 21)
+	log(
+		LogLevel.WARNING,
+		"FXOpcodes",
+		"fx_display_string: SrcManager.GetSrc seam missing; the SRC list for {} cannot be read (GameData.h:263)",
+		resource,
+	);
+}
+
+// fx_display_string (op 0x8b, FXOpcodes.cpp:4522–4546) — the strref display with the
 // protection-from-display-string guard; the src/2da random text rides seams.
 function fxDisplayString(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	if (fx.Resource) {
-		// SRC string lists are PST-only and not loaded (no SrcMgr in boot): the 2DA list follows
-		const str = null;
-		if (str != null) {
+		// gamedata->SrcManager.GetSrc(fx->Resource) (:4529) — GameData.h:263. The SRC vector
+		// parses itself (SrcMgr.cpp:24–46), so no importer plugin is involved upstream either;
+		// an absent resource yields an EMPTY vector and falls through to the 2DA list.
+		const getSrc = ctx.gameData?.SrcManager?.getSrc;
+		if (!getSrc) {
+			// r1688 W10-OPC-3 (rule 12): upstream always has SrcManager (GameData.h:263), so a
+			// missing seam silently loses the whole SRC display path; say it once per resource.
+			SrcSeamReport(fx.Resource);
+		}
+		const strList = getSrc?.(fx.Resource);
+		if (strList && !strList.isEmpty()) {
+			const str = strList.randomRef(); // :4531 RandomRef (weighted)
 			if (fx.IsVariable) {
-				ctx.playSound?.(str, target); // mrttaunt: sound only
+				// mrttaunt.src has placeholder text but valid audio, so enable just sound
+				// (:4532–4536): the string's sound ref, Spatial, SFXChannel::Actions, target->Pos.
+				const block = ctx.getStringBlock?.(str);
+				if (block) ctx.playSound?.(block.Sound, target.Pos, "spatial", "actions");
+				else
+					log(
+						LogLevel.WARNING,
+						"FXOpcodes",
+						"fx_display_string: no GetStringBlock service for strref {} (src {})",
+						str,
+						fx.Resource,
+					);
 			} else {
-				fx.Parameter1 = str;
+				fx.Parameter1 = str >>> 0; // :4538
 				ctx.displayStringCore?.(target, str, DSF.HEAD); // :4539
+				// :4540 — the only place upstream writes this colour: the "you hear a voice"
+				// overhead text takes Parameter2's tint (Selectable.h:23 overColor).
+				target.overColor = new Color(fx.Parameter2);
 			}
 			return FX_RESULT.NOT_APPLIED;
 		}
@@ -2736,9 +2814,7 @@ function fxScreenShake(_o, target, fx, ctx) {
 	// FXOpcodes.cpp:7356 — `fx->TimingMode != FX_PERMANENT` where FX_PERMANENT is the
 	// return-code constant 2 (EffectQueue.h:34), i.e. timing mode 2, not 1.
 	const count =
-		fx.TimingMode !== 2
-			? fx.Duration - (game?.gameTime ?? 0)
-			: (ctx.time?.round_size ?? 0);
+		fx.TimingMode !== 2 ? fx.Duration - (game?.gameTime ?? 0) : (ctx.time?.round_size ?? 0);
 	let x;
 	let y;
 	switch (fx.Parameter2) {
@@ -3093,7 +3169,8 @@ function fxRevealMagic(_o, target, fx) {
 		if (!fx.Parameter1) fx.Parameter1 = 0xff00; // blue
 		let speed = (fx.Parameter2 >> 16) & 0xff;
 		if (!speed) speed = 30;
-		target.setColorMod?.(0xff, RGBModifier.ADD, speed, fx.Parameter1, 0);
+		// FXOpcodes.cpp:6369 — Color::FromBGRA(Parameter1) (FA-1)
+		target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1));
 	}
 	return FX_RESULT.APPLIED;
 }
@@ -3625,7 +3702,8 @@ function fxApplyEffectCurse(_o, target, fx, ctx) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
 	let ret = FX_RESULT.NOT_APPLIED;
 	if (matchIds(target, fx.Parameter2, fx.Parameter1, ctx)) {
-		const myfx = ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
+		const myfx =
+			ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
 		if (myfx) {
 			myfx.RandomValue = fx.RandomValue;
 			myfx.TimingMode = fx.TimingMode;
@@ -3643,7 +3721,8 @@ function fxApplyEffectCurse(_o, target, fx, ctx) {
 function fxApplyEffectRepeat(_o, target, fx, ctx) {
 	const oldfx = target.fxqueue.hasEffect("ApplyEffectRepeat");
 	if (oldfx && oldfx.Duration < fx.Duration) return FX_RESULT.NOT_APPLIED;
-	const newfx = ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
+	const newfx =
+		ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
 	if (!newfx) return FX_RESULT.NOT_APPLIED;
 	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * (ctx.time?.defaultTicksPerSec ?? 0);
 	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
@@ -4023,10 +4102,10 @@ function fxCastingGlow(owner, target, fx, ctx) {
 		// only dragons get a different z offset (x and y are the projectile's)
 		let heightmod = ctx.hasFeature(GFFlags.PST_STATE_FLAGS) ? ProHeights.None : ProHeights.Normal;
 		if (target.validTarget(GA.BIGBAD)) heightmod = ProHeights.Dragon;
-		const offset = Projectile.prototype.getStartOffset.call(
-			{ services: { hasFeature: ctx.hasFeature } },
-			target,
-		);
+		// Projectile::GetStartOffset(target) (Projectile.cpp:2193–2252) reads only the
+		// PST_STATE_FLAGS feature, so the module function takes the services directly
+		// (r1688 W10-OPC-13: the port fabricated a `this` for the prototype method).
+		const offset = getStartOffsetFor(ctx, target);
 		sca.XOffset += offset.x;
 		sca.YOffset += offset.y;
 		sca.ZOffset = heightmod;
@@ -4037,7 +4116,10 @@ function fxCastingGlow(owner, target, fx, ctx) {
 		target.addVVCell(sca);
 	} else {
 		// simulate sparkle casting glows
-		target.applyEffectCopy(fx, { name: "Sparkle", opcode: -1 }, owner, fx.Parameter2, 3);
+		// fx_sparkle_ref (FXOpcodes.cpp:4597): the ref resolved through the same registry as
+		// every other call site (r1688 W10-OPC-14 — an inline `opcode: -1` literal would be
+		// dropped by createEffectCopy when the fallback svc reads `ref.opcode`).
+		target.applyEffectCopy(fx, ctx.resolveEffect("Sparkle"), owner, fx.Parameter2, 3);
 	}
 	// Resource holds the termination sound when used from GameScript::SpellCastEffect
 	if (fx.Duration - (ctx.game?.gameTime ?? 0) === 1 && fx.Resource) {
@@ -4113,7 +4195,7 @@ function fxFamiliarBond(_o, target, fx, ctx) {
 	// negated Parameter1) and deal crushing damage for the familiar's half HP.
 	const hpRemoval = target.fxqueue.createEffect(
 		ctx.resolveEffect("MaximumHPModifier"),
-		(-(fx.Parameter1 | 0)) >>> 0, // (ieDword)(-(signed)fx->Parameter1)
+		-(fx.Parameter1 | 0) >>> 0, // (ieDword)(-(signed)fx->Parameter1)
 		MOD_TYPE.MULTIPLICATIVE, // :5751 literal 3
 		FX_DURATION.INSTANT_PERMANENT,
 	);
@@ -5065,7 +5147,10 @@ function fxPolymorph(_o, target, fx, ctx) {
 	let cached = true;
 	if (!target.polymorphCache) {
 		cached = false;
-		target.polymorphCache = { Resource: "", stats: [] };
+		// Actor.h:523 — `std::unique_ptr<PolymorphCache>`; the port owns the record
+		// class (core/PolymorphCache.js), so the opcode allocates the class, not a
+		// bare literal (w10 SCR-9: the class had no consumer).
+		target.polymorphCache = new PolymorphCache();
 	}
 	if (!cached || fx.Resource.toUpperCase() !== target.polymorphCache.Resource.toUpperCase()) {
 		const newCreature = ctx.gameData.getCreature?.(fx.Resource);
@@ -5249,18 +5334,32 @@ function fxWingBuffet(_o, target, fx, ctx) {
 }
 
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
+// power_word_stun_iwd2 (FXOpcodes.cpp:2377–2400) — HP-tiered stun duration, ported
+// inline so the iwd2 Parameter2==2 branch is never a silent drop (FA-6).
+function powerWordStunIwd2(target, fx, ctx) {
+	const hp = target.getBase(IE.IE_HITPOINTS); // BASE_GET(IE_HITPOINTS)
+	if (hp > 150) return FX_RESULT.NOT_APPLIED;
+	let stuntime;
+	if (hp > 100) stuntime = ctx.roll(1, 4, 0);
+	else if (hp > 50) stuntime = ctx.roll(2, 4, 0);
+	else stuntime = ctx.roll(4, 4, 0);
+	fx.Parameter2 = 0;
+	fx.TimingMode = FX_DURATION.ABSOLUTE;
+	fx.Duration = stuntime * (ctx.time?.round_size ?? 0) + (ctx.game?.gameTime ?? 0);
+	target.stateSet(IE.STATE_STUNNED);
+	target.setStat(IE.IE_HELD, 1, 0); // STAT_SET(IE_HELD, 1)
+	target.addPortraitIcon(PI.STUN_IWD);
+	return FX_RESULT.APPLIED;
+}
+
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
 	if (target.stateGet(IE.STATE_DEAD) || ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED; // iwd ext
 	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
 	if (fx.Parameter2 === 2 && fx.FirstApply) {
-		// power word stun (iwd2) — don't reroll the duration next time
-		if (ctx.powerWordStunIwd2) return ctx.powerWordStunIwd2(target, fx);
-		// rule-12 marked port addition: the delegate is not injected on BG2:EE
-		// (the branch is iwd2-only), so log the silent drop instead of hiding it.
-		ctx.log?.("warning", "FXOpcodes", "power_word_stun_iwd2 delegate missing; stun dropped (iwd2 only)");
-		return FX_RESULT.APPLIED;
+		// power word stun (iwd2) — don't reroll the duration next time (FXOpcodes.cpp:2418–2423)
+		return powerWordStunIwd2(target, fx, ctx);
 	}
 	target.stateSet(IE.STATE_STUNNED);
 	target.addPortraitIcon(ctx.hasFeature(GFFlags.IWD2_SCRIPTNAME) ? PI.STUN_IWD : PI.STUN);

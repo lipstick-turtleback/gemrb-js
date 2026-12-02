@@ -102,10 +102,13 @@ test("DisplayString picks Label → TextArea(1) → TextArea(0) → target.overH
 	};
 	dm.displayString("hello", ORANGE, target);
 	assert.deepEqual(emitted, [["hello", ORANGE, target]]);
-	assert.equal(target.overHead.text, "", "the sink handles it before the overhead fallback");
+	// r1650 W10-UIC-3: the sink observes, it never replaces the engine's own
+	// overhead state (DisplayMessage.cpp:229–231 always writes it)
+	assert.equal(target.overHead.text, "hello", "overHead is written before the sink runs");
 
-	// 5. and without the sink the line becomes overhead text (:229–231)
+	// 5. and without the sink the line is still overhead text (:229–231)
 	services.displayMessage = null;
+	target.overHead.text = "";
 	dm.displayString("hello", ORANGE, target);
 	assert.equal(target.overHead.text, "hello");
 	assert.equal(markup.length, 1, "the overhead path never reaches DisplayMarkupString");

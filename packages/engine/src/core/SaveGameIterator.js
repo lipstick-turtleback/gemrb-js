@@ -233,35 +233,71 @@ export class SaveGameIterator {
 		return this.getSaveGames().find((save) => save.getName() === name) ?? null;
 	}
 
-	/** CreateSaveGame(int, ...) (SaveGameIterator.cpp:573–625). */
+	/** CreateSaveGame(int, ...) (SaveGameIterator.cpp:573–625).
+	 *
+	 * Upstream reads the savegame.2da row first and has **no** index guard (`QueryField`
+	 * returns "" out of range), runs the quick-save prune *before* `CanSave()` and then
+	 * writes. The port had invented a numeric guard and pruned after `CanSave`, so a
+	 * refused quicksave left the aging untouched (w10 WORLD-9). The order is now
+	 * upstream's; the only port addition left is the `validSlotName` refusal, which is
+	 * logged because upstream would happily build a save in a nameless directory
+	 * (rule 12 — a nameless slot cannot be loaded again, so refusing is the safer port).
+	 */
 	createSaveGameAtIndex(index, preview, displaySuccess = true, multipleQuickSaves = false) {
-		if (!Number.isInteger(index) || index < 0 || index > 0x7fffffff) return GEM_ERROR;
 		const table = this.services.loadTable?.("savegame");
-		const slotname = table?.queryField(index, 0);
-		if (!validSlotName(slotname)) return GEM_ERROR;
-		const quickSave = strtosigned(table.queryField(index, 1)).val;
-		if (multipleQuickSaves && !quickSave) return GEM_ERROR;
+		const slotname = table?.queryField(index, 0) ?? "";
+		const quickSave = strtosigned(table?.queryField(index, 1) ?? "").val;
+		if (multipleQuickSaves && !quickSave) {
+			Log(
+				LogLevel.ERROR,
+				"SaveGameIterator",
+				"Slot {} is not a quicksave (savegame.2da column 1 is 0)",
+				index,
+			);
+			return GEM_ERROR;
+		}
+		// SaveGameIterator.cpp:584–590 — PruneQuickSave runs before CanSave
+		if (multipleQuickSaves && !this.#pruneQuickSave(this.getSaveGames(), slotname)) {
+			return this.#saveFailed();
+		}
 		const cannotSave = this.services.canSave?.() ?? GEM_OK;
 		if (cannotSave) return cannotSave;
+		if (!validSlotName(slotname)) {
+			// port addition (see the doc comment): upstream installs a save with an empty name
+			Log(LogLevel.ERROR, "SaveGameIterator", "No usable save name for slot {}", index);
+			return GEM_ERROR;
+		}
 
 		const saves = this.getSaveGames();
 		Log(LogLevel.MESSAGE, "SaveGameIterator", "Saving {} into slot {}", slotname, index);
 		const feedback = displaySuccess && (quickSave ? HCStrings.QSaveSuccess : HCStrings.SaveSuccess);
-		if (multipleQuickSaves) return this.#pruneQuickSave(saves, index, slotname, preview, feedback);
 		const previous = numberedSlot(saves, index);
 		const overrideRunning = this.#replaceSave(previous);
 		if (overrideRunning === GEM_ERROR) return GEM_ERROR;
 		return this.#writeSlot(index, slotname, preview, overrideRunning, feedback);
 	}
 
-	/** PruneQuickSave (SaveGameIterator.cpp:342–382). Move older entries first. */
-	#pruneQuickSave(saves, index, slotname, preview, feedback) {
+	/**
+	 * PruneQuickSave (SaveGameIterator.cpp:342–382) — age the quick-save history by one.
+	 *
+	 * Upstream deletes the pruned slot (`DelTree` + `rmdir`) and then bare-`rename`s the
+	 * rest, aborting the process on a rename error (`error(...)`). Two marked deviations,
+	 * both rule-1 recording rather than invention for its own sake (w10 WORLD-10):
+	 * - the pruned slot is moved to a hidden `.<slot>.pruned` backup and only deleted once
+	 *   the new save is written, and every rename is reversed on failure, because a
+	 *   half-pruned history is unrecoverable data loss and the port has no process abort;
+	 * - upstream's shift loop reads `myslots[i]` with `i == size`, an out-of-bounds read on
+	 *   its own vector, which cannot be reproduced (and would be a bug) in JS — the port
+	 *   shifts the entries it actually has.
+	 * Returns true when the history is settled, false when a rename failed.
+	 */
+	#pruneQuickSave(saves, slotname) {
 		const history = saves
 			.filter((save) => isQuickSaveSlot(slotname, save.getSlotName()) !== 0)
 			.sort((a, b) => a.getSaveID() - b.getSaveID());
-		if (!history.length) return this.#writeSlot(index, slotname, preview, false, feedback);
+		if (!history.length) return true;
 		const oldest = history.at(-1).getSaveID();
-		if (oldest >= 0x7fffffff) return this.#saveFailed();
+		if (oldest >= 0x7fffffff) return false;
 
 		const root = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
 		const slotPath = (age) => pathJoin(root, slotDirName(age, slotname));
@@ -272,8 +308,8 @@ export class SaveGameIterator {
 			.map((save) => [save.getPath(), slotPath(save.getSaveID() + 1)]);
 		let backup = null;
 		if (pruned) {
-			// Hold the pruned entry until the new slot succeeds. A host may also
-			// commits all changes together; direct filesystems can reverse the moves.
+			// Hold the pruned entry until the whole shift succeeded (the deviation noted
+			// above): it is deleted at the end of this method, or moved back on failure.
 			const prefix = pathJoin(root, `.${pruned.getSlotName()}.pruned`);
 			backup = prefix;
 			for (let suffix = 1; dirExists(backup) || fileExists(backup); suffix++)
@@ -281,10 +317,8 @@ export class SaveGameIterator {
 			moves.unshift([pruned.getPath(), backup]);
 		}
 
-		const destination = slotPath(index);
 		let complete = 0;
-		let startedWrite = false;
-		let result = GEM_ERROR;
+		let failed = true;
 		try {
 			for (const [from, to] of moves) {
 				if (!renameDirectory(from, to)) {
@@ -297,19 +331,18 @@ export class SaveGameIterator {
 						from,
 						to,
 					);
-					return this.#saveFailed();
+					return false;
 				}
 				complete++;
 			}
-			if (dirExists(destination) || fileExists(destination)) return this.#saveFailed();
-			startedWrite = true;
-			result = this.#writeSlot(index, slotname, preview, false, feedback);
-			return result;
+			// PruneQuickSave only ages the history; the caller writes the new slot after
+			// CanSave(), exactly like SaveGameIterator.cpp:584–590 (w10 WORLD-9).
+			failed = false;
+			return true;
 		} finally {
-			if (result === GEM_OK) {
+			if (!failed) {
 				if (backup) deleteSavePath(backup);
 			} else {
-				if (startedWrite) deleteSavePath(destination);
 				while (complete > 0) {
 					const [from, to] = moves[--complete];
 					renameDirectory(to, from);

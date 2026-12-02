@@ -19,6 +19,8 @@
 // performance.now*1000); timer_wait's sleep is injected (services.sleep, default
 // no-op for headless). The Play loop's window/buffer management is host-side.
 
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { Point, Region } from "./Region.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
 import { TypeID } from "./TypeID.js";
@@ -108,9 +110,24 @@ export class MoviePlayer {
 		if (this.services.windowManager) this.services.windowManager.FadeColor.a = 0;
 	}
 
-	/** get_current_time (MoviePlayer.cpp:102–105) — injected clock. */
+	/** get_current_time (MoviePlayer.cpp:102–105) — `steady_clock::now()` upstream, i.e.
+	 * the host's monotonic clock; here that is the injected `getMicroseconds` seam
+	 * (platform-interface.md "time"). A missing seam must not fall back to a host global:
+	 * r1683 W10-SVC-10 — it read `performance.now()`, which is exactly the class of leak
+	 * the engine-purity gate rejects. The refusal is logged once (rule 12) and returns 0,
+	 * which makes `timerWait` sleep the whole frame instead of skipping frames. */
 	getCurrentTime() {
-		return this.services.getMicroseconds?.() ?? Math.floor(performance.now() * 1000);
+		const clock = this.services.getMicroseconds;
+		if (typeof clock === "function") return clock();
+		if (!this._noClockLog) {
+			this._noClockLog = true;
+			Log(
+				LogLevel.WARNING,
+				"MoviePlayer",
+				"no getMicroseconds clock seam: movie timing is frozen (frames play at the sleep interval)",
+			);
+		}
+		return 0;
 	}
 
 	/** timer_start (MoviePlayer.cpp:106–109). */

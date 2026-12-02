@@ -4,9 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
 import { AreaMap } from "../src/core/Map.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 test("ConsolidateContainers: sums slot counts of live containers", () => {
 	const c = (n) => ({ inventory: { getSlotCount: () => n } });
@@ -62,7 +62,11 @@ test("MoveVisibleGroundPiles merges explored piles, tops up stacks, regroups cop
 	gameData.getItem = (ref) => (items[ref] ? { ...items[ref], ItemResRef: ref } : null);
 	gameData.freeItem = () => {};
 	const map = new AreaMap("area", new TileMap({ XCellCount: 16, YCellCount: 12 }), {
-		searchMap: { width: 64, height: 64, flags: new Uint8Array(4096).fill(F.PASSABLE) },
+		tileProps: makeTileProps({
+			width: 64,
+			height: 64,
+			flags: new Uint8Array(4096).fill(F.PASSABLE),
+		}),
 		hasFeature: () => false,
 		gameData,
 	});

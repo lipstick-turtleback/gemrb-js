@@ -26,7 +26,9 @@
 // - WithinAudibleRange/Schedule take the services they read from the global
 //   `core` upstream (hasFeature / TimeStruct) — injected, not global.
 
+import { UNHARDCODED_BG2 } from "../data/unhardcoded/index.js";
 import { IE } from "../includes/ie_stats.js";
+import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
 import { angleFromPoints, squaredDistance as pointSquaredDistance } from "./Geometry.js";
 import { GFFlags } from "./globals.js";
 
@@ -267,21 +269,46 @@ export class TimeStruct {
 	}
 }
 
+const GAMETIME_2DA = "gametime.2da";
+/** Parsed once: the table is immutable, only the TimeStruct is per-call mutable. */
+/** @type {import("../plugins/2DAImporter/2DAImporter.js").Table2da|null} */
+let bgGametime = null;
+
 /**
- * BG2 TimeStruct — gametime.2da values measured from
- * unhardcoded/bg2/gametime.2da (ROUND_SECONDS 6, TURN_SECONDS 60,
- * ATTACK_ROUND 100, FADE_RESET 150, FADE_DEFAULT 20).
+ * ReadGameTimeTable from a `gametime.2da` text (Interface.cpp:895–914) — the port-side entry
+ * point for a caller that holds the table bytes; `bg2TimeStruct` is the vendored default.
+ * @param {string} text raw 2DA text
+ * @param {string} [name]
+ * @returns {TimeStruct}
+ */
+export function timeStructFrom2da(text, name = GAMETIME_2DA) {
+	const table = parse2da(text, name);
+	const t = new TimeStruct();
+	t.readGameTimeTable((row, col) => table.getFieldInt(row, col));
+	return t;
+}
+
+/**
+ * The BG2 `gametime.2da` TimeStruct for consumers that have not loaded the game's own table
+ * (tests, Game/GameScript/AreaAnimation defaults). The numbers are READ from the vendored
+ * `unhardcoded/bg2/gametime.2da` (bg2 and bg2ee ship identical rows) — r1693 W10-SVC-25 removed
+ * the literal object that duplicated game data inside engine code (rule 15).
+ * @returns {TimeStruct} a fresh, independently mutable struct
  */
 export function bg2TimeStruct() {
+	if (!bgGametime) {
+		const entry = UNHARDCODED_BG2[GAMETIME_2DA];
+		const text = typeof entry === "string" ? entry : "";
+		if (!text) {
+			// rule 12: a missing vendored table must name itself, not silently yield zeros.
+			throw new Error(
+				`bg2TimeStruct: vendored unhardcoded/bg2/${GAMETIME_2DA} is missing from the data bundle`,
+			);
+		}
+		bgGametime = parse2da(text, GAMETIME_2DA);
+	}
 	const t = new TimeStruct();
-	const table = {
-		ROUND_SECONDS: 6,
-		TURN_SECONDS: 60,
-		ATTACK_ROUND: 100,
-		FADE_RESET: 150,
-		FADE_DEFAULT: 20,
-	};
-	t.readGameTimeTable((row) => table[row]);
+	t.readGameTimeTable((row, col) => bgGametime.getFieldInt(row, col));
 	return t;
 }
 
