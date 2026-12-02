@@ -92,6 +92,14 @@ export class TooltipBackground {
 			this.background.Frame.h,
 		);
 		bgclip.w -= leftW + rightW;
+		if (this.rightbg) {
+			// PORT DEVIATION (decisions.md 2026-12-02 · tooltip right curl gap): upstream
+			// ends the paper rightbg.Frame.w-1 px before the right curl's anchor, which
+			// only meets the curl when its xpos is w-1 (classic TOOLSCRL: w 10, xpos 9).
+			// BG2:EE's TOOLSCRL curl is w 15, xpos 7, leaving a 6 px hole. End the paper
+			// 1 px inside the curl's drawn left edge instead; identical for classic art.
+			bgclip.w = this.animationPos - this.rightbg.Frame.x - leftW;
+		}
 
 		// draw unrolled paper
 		// note that there is transparency at the edges... this will get covered up

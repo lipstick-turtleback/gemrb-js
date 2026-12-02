@@ -1,5 +1,11 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-02 · Tooltip right curl gap (BG2:EE TOOLSCRL)
+
+| ID  | Sev | Port                                         | Oracle                     | Finding                                                                                                                                                                                                                           | Status                                                                                                    |
+| --- | --- | -------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| T1  | P3  | `core/GUI/Tooltip.js` TooltipBackground.draw | `Tooltip.cpp:57–58, 64–66` | The port matched upstream, but upstream's paper clip assumes the right curl's xpos is `w-1` (classic TOOLSCRL: w 10, xpos 9). BG2:EE's TOOLSCRL curl is w 15, xpos 7, so a 6 px hole showed between the paper and the right curl. | fixed 2026-12-02, port deviation: the paper ends 1 px inside the curl's drawn edge; `gui-tooltip.test.js` |
+
 ## 2026-12-02 11:08 UTC · CHU rendering and web session performance
 
 See the [follow-up audit](audit-chu-performance-follow-up-2026-12-02.md).
