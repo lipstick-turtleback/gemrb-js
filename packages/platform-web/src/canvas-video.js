@@ -25,7 +25,7 @@ import {
 	Video,
 	VideoBuffer,
 } from "@grb/engine";
-import { setCanvasFullscreen } from "./video.js";
+import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";
 
 const F = BlitFlags;
 
@@ -442,6 +442,7 @@ export function createCanvasVideo(canvas, opts = {}) {
 
 	const services = {
 		setFullscreenMode: (on) => setCanvasFullscreen(canvas, on),
+		captureMouse: canvasMouseCapture(canvas), // Video.h:135 → pointer capture
 		newVideoBuffer: (r, fmt) => new CanvasVideoBuffer(r, fmt),
 		createDriverDisplay: () => {
 			video.display = new CanvasVideoBuffer(

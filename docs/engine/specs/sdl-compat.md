@@ -64,7 +64,10 @@ engine Video (core/Video/Video.js)
 Under the SDL driver (the `apps/game` default) the host's own input listeners stand down. `sdl-input.js` turns host
 keyboard, mouse, wheel and enter/leave into `SDL_Event`s (logical coordinates, button
 auto-capture, unshifted `keysym.sym` plus physical `scancode`, `SDL_TEXTINPUT` after a
-printable key while text input is on, key-ups on focus loss). `SDLVideoDriver::PollEvents`
+printable key while text input is on, key-ups on focus loss). Explicit
+`SDL_CaptureMouse` (`EventMgr.cpp:259–274`) maps to Pointer Events capture of the canvas
+for the latest press (`canvasMouseCapture`, `platform-web/video.js`); a press already
+released by the time the engine polls it needs no capture. `SDLVideoDriver::PollEvents`
 runs inside `SwapBuffers` and the ported `ProcessEvent` chain (`SDL20Video.cpp:829–1018`
 → `SDLVideo.cpp:149–258`, `TranslateKeycode`, `BlocksEvents`) dispatches to `EventMgr`;
 `WindowManager` routes to CHU windows and `gameWin`'s `GameControl`. Upstream reads

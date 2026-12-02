@@ -182,13 +182,11 @@ export class Door extends Highlightable {
 			this.Flags |= DOOR_LOCKED;
 			// pst closes the door on lock (Dead Nations).
 			if (this.svc().hasFeature(GFFlags.REVERSE_DOOR)) this.setDoorOpen(false, playsound, 0);
-			if (playsound && this.LockSound)
-				this.playDoorSound(this.LockSound, this.toOpen[0]);
+			if (playsound && this.LockSound) this.playDoorSound(this.LockSound, this.toOpen[0]);
 		} else {
 			if (!(this.Flags & DOOR_LOCKED)) return;
 			this.Flags &= ~DOOR_LOCKED;
-			if (playsound && this.UnLockSound)
-				this.playDoorSound(this.UnLockSound, this.toOpen[0]);
+			if (playsound && this.UnLockSound) this.playDoorSound(this.UnLockSound, this.toOpen[0]);
 		}
 	}
 
@@ -308,8 +306,7 @@ export class Door extends Highlightable {
 			if (playsound && this.OpenSound) this.playDoorSound(this.OpenSound, this.toOpen?.[0]);
 		} else {
 			state = this.closedIndex;
-			if (playsound && this.CloseSound)
-				this.playDoorSound(this.CloseSound, this.toOpen?.[0]);
+			if (playsound && this.CloseSound) this.playDoorSound(this.CloseSound, this.toOpen?.[0]);
 		}
 		for (const tile of this.tiles ?? []) {
 			const t = this.overlay?.tiles?.[tile];

@@ -26,6 +26,56 @@ export function setCanvasFullscreen(canvas, enabled) {
 	}
 }
 
+const mouseCaptures = new WeakMap();
+
+/**
+ * SDL20Video.cpp:1112–1115 SDL_CaptureMouse on the host: the Pointer Events capture of
+ * the window canvas. GemRB captures on every press and releases when the last button is
+ * up (EventMgr.cpp:259–274) so drags keep reporting outside the window; pointer capture
+ * is the same contract — motion and the release keep targeting the canvas even past the
+ * page edge. The engine handles the press a frame after the host saw it (SDL_PollEvent
+ * inside SwapBuffers), so the capture targets the pointer of the latest press; one
+ * tracker per canvas (WeakMap) so a re-boot never stacks listeners.
+ * @param {HTMLCanvasElement} canvas
+ * @returns {(enabled: boolean) => boolean}
+ */
+export function canvasMouseCapture(canvas) {
+	const known = mouseCaptures.get(canvas);
+	if (known) return known;
+	let pointerId = null;
+	let down = false;
+	canvas.addEventListener?.("pointerdown", (ev) => {
+		pointerId = ev.pointerId;
+		down = true;
+	});
+	const lift = (ev) => {
+		if (ev.pointerId === pointerId) down = false;
+	};
+	canvas.addEventListener?.("pointerup", lift);
+	canvas.addEventListener?.("pointercancel", lift);
+	const capture = (enabled) => {
+		if (pointerId === null) {
+			if (!enabled) return true;
+			console.warn("Video: mouse capture requested before any press on the canvas");
+			return false;
+		}
+		// Press and release landed in one frame: the button is already up, which is
+		// exactly where SDL's capture would have ended (EventMgr.cpp:272–274) — the
+		// browser would throw NotFoundError for a lifted touch, so there is nothing to do.
+		if (enabled && !down) return true;
+		try {
+			if (enabled) canvas.setPointerCapture(pointerId);
+			else if (canvas.hasPointerCapture?.(pointerId)) canvas.releasePointerCapture(pointerId);
+			return true;
+		} catch (error) {
+			console.warn("Video: mouse capture change failed", enabled, pointerId, error.message);
+			return false;
+		}
+	};
+	mouseCaptures.set(canvas, capture);
+	return capture;
+}
+
 /** Interface.cpp:2140,2228 — browser playback of the EE's standalone WebM movies. */
 export function createWebMovieFactory(canvas, filesystem, signal, getVolume) {
 	return (ref) => {

@@ -101,3 +101,21 @@ test("r1345: SDL_ConvertPixels refuses unsupported pairs with a logged error", (
 	assert.match(SDL.SDL_GetError(), /SDL_ConvertPixels/);
 	assert.ok(logged.some((m) => /SDL_ConvertPixels/.test(m)));
 });
+
+test("SDL_CaptureMouse: unsupported without a host hook, refusal sets the error, success is 0", () => {
+	const logs = [];
+	let sdl = createSDL({ log: (m) => logs.push(m) });
+	assert.equal(sdl.SDL_CaptureMouse(1), -1);
+	assert.match(sdl.SDL_GetError(), /SDL_CaptureMouse is not supported/);
+	const seen = [];
+	sdl = createSDL({ log: (m) => logs.push(m), captureMouse: (on) => {
+			seen.push(on);
+			return on;
+		},
+	});
+	assert.equal(sdl.SDL_CaptureMouse(1), 0);
+	assert.equal(sdl.SDL_CaptureMouse(0), -1);
+	assert.match(sdl.SDL_GetError(), /refused the mouse capture/);
+	assert.deepEqual(seen, [true, false]);
+	assert.ok(logs.some((m) => /refused the mouse capture/.test(m)));
+});

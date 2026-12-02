@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+	canvasMouseCapture,
 	createVideoService,
 	createWebMovieFactory,
 	fitCanvasToStage,
@@ -155,4 +156,55 @@ test("fitting the viewport letterboxes without resetting the fixed framebuffer",
 	assert.deepEqual(canvas.style, { width: "800px", height: "600px" });
 	fitCanvasToStage(canvas, { clientWidth: 512, clientHeight: 600 });
 	assert.deepEqual(canvas.style, { width: "512px", height: "384px" });
+});
+
+test("SDL_CaptureMouse maps to pointer capture of the latest press (SDL20Video.cpp:1112, EventMgr.cpp:259-274)", () => {
+	const calls = [];
+	const canvas = Object.assign(new EventTarget(), {
+		captured: null,
+		setPointerCapture(id) {
+			calls.push(["set", id]);
+			this.captured = id;
+		},
+		hasPointerCapture(id) {
+			return this.captured === id;
+		},
+		releasePointerCapture(id) {
+			calls.push(["release", id]);
+			this.captured = null;
+		},
+	});
+	const press = (type, pointerId) =>
+		canvas.dispatchEvent(Object.assign(new Event(type), { pointerId }));
+	const capture = canvasMouseCapture(canvas);
+	assert.equal(canvasMouseCapture(canvas), capture, "one tracker per canvas, no stacked listeners");
+	const warn = console.warn;
+	const warnings = [];
+	console.warn = (...a) => warnings.push(a.join(" "));
+	try {
+		assert.equal(capture(true), false, "no press yet: refused and logged");
+		assert.match(warnings[0], /before any press/);
+		assert.equal(capture(false), true);
+		press("pointerdown", 7);
+		assert.equal(capture(true), true);
+		press("pointerup", 7);
+		assert.equal(capture(false), true);
+		// press+release inside one frame: the engine's capture arrives after the lift
+		press("pointerdown", 9);
+		press("pointerup", 9);
+		assert.equal(capture(true), true);
+		assert.equal(capture(false), true);
+		canvas.setPointerCapture = () => {
+			throw new Error("NotFoundError");
+		};
+		press("pointerdown", 11);
+		assert.equal(capture(true), false, "a browser refusal is a logged failure");
+		assert.match(warnings[1], /capture change failed true 11 NotFoundError/);
+	} finally {
+		console.warn = warn;
+	}
+	assert.deepEqual(calls, [
+		["set", 7],
+		["release", 7],
+	]);
 });

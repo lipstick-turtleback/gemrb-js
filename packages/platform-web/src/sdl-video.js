@@ -20,7 +20,7 @@ import { createSDL } from "@grb/sdl";
 import { createPixiBackend } from "@grb/sdl/pixi";
 import { createWebGLBackend } from "@grb/sdl/webgl";
 import { loadFontFace } from "./canvas-video.js";
-import { setCanvasFullscreen } from "./video.js";
+import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";
 
 /**
  * Create the engine's SDL20VideoDriver over `canvas`.
@@ -64,6 +64,7 @@ export async function createSDLVideo(canvas, opts = {}) {
 		createWebGLBackend,
 		refreshRate: () => refreshRate,
 		setFullscreen: (on) => setCanvasFullscreen(canvas, on),
+		captureMouse: canvasMouseCapture(canvas), // SDL_CaptureMouse → pointer capture
 		log,
 	});
 	const video = new SDL20VideoDriver(SDL);

@@ -217,7 +217,9 @@ export function createSDL(opts = {}) {
 		},
 		SDL_CaptureMouse(enabled) {
 			if (!opts.captureMouse) return error.SDL_Unsupported("SDL_CaptureMouse");
-			return opts.captureMouse(Boolean(enabled)) ? 0 : -1;
+			if (!opts.captureMouse(Boolean(enabled)))
+				return error.SDL_SetError("The host refused the mouse capture change");
+			return 0;
 		},
 		/** SDL_GetWindowWMInfo — no system window manager info (never KMSDRM). */
 		SDL_GetWindowWMInfo: (_window, _info) => 0,
