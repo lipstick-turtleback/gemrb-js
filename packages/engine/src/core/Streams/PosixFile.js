@@ -104,7 +104,19 @@ export class PosixFile {
 	/** Write (fwrite) — into the buffer at the current position; returns the count. */
 	write(bytes) {
 		const out = this.out;
-		if (!out) return 0;
+		if (!out) {
+			// fwrite on a stream opened read-only returns 0 and sets the error indicator;
+			// upstream callers check the count, so 0 is the right value — but a silent 0 here
+			// hid "the host opened the file read-only" for days (rule 12). Name it.
+			Log(
+				LogLevel.ERROR,
+				"PosixFile",
+				"write on a read-only stream ({}): {} bytes dropped",
+				this.path ?? this.originalfile ?? "?",
+				bytes?.length ?? 0,
+			);
+			return 0;
+		}
 		const end = this.pos + bytes.length;
 		if (end > out.bytes.length) {
 			const grown = new Uint8Array(Math.max(end, out.bytes.length * 2));
