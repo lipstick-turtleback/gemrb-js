@@ -125,37 +125,34 @@ in-game panels:
 | records       | 864×710, real class/level/thac0 rows                                                                                                                                                           | 42 controls, 1 changed (CUSTOMIZE opens its window) | right                                                                              |
 | journal       | 864×710, authored page + entry list                                                                                                                                                            | 13 controls, 3 changed                              | right                                                                              |
 | mage book     | 864×710, "MAGE", real `SPWI*` icons on the Known page, level tabs 1–9                                                                                                                          | 53 controls, 9 changed                              | see LIVE-1 below                                                                   |
-| priest scroll | 864×710, "CLERIC", level tabs 1–7, stray `Memorized` label mid-page                                                                                                                            | 51 controls, **0 changed**                          | see LIVE-1 below                                                                   |
+| priest scroll | 864×710, "CLERIC", real `SPPR*` icons on the Known page, level tabs 1–7 (page 1 selected), two memorised slots in the bottom strip, `Memorized` label mid-page                                 | 51 controls, 7 changed                              | see LIVE-1 below                                                                   |
 | map           | 864×710                                                                                                                                                                                        | 6 controls, 3 changed                               | right                                                                              |
 | options       | 864×768                                                                                                                                                                                        | 12 controls, 1 changed                              | page windows are opened from here, not measured individually                       |
 
-**LIVE-1 (open, P2).** The spellbook level tabs do not change the page under a
-dispatched click, and the priest's `Memorized` label sits mid-page instead of in
-the bottom strip:
+**LIVE-1 (resolved: the harness fixture, not the engine).** The pass first reported
+that the spellbook level tabs did not change the page under a dispatched click, and
+that the priest's `Memorized` label sat mid-page. Re-checking it:
 
-- Clicking `GUIPR:2` control 56 (level-2 tab, frame `244,109 54×54`) through
-  `Window.dispatchEvent` consumes the press (the control goes `PRESSED` then back
-  to `UNPRESSED`) but leaves `PriestSpellLevel` at `0`, so nothing repages; the
-  same is true for the mage's tabs (`MageSpellLevel` stays `0`).
-- Pressing the _same control directly_ (`control.onMouseDown/onMouseUp`) works:
-  `PriestSpellLevel` becomes `1`, the radio turns `SELECTED` (state 2) and the
-  caption label changes to `Level 2`. So the wiring in `GUIPR.js:99–109` is
-  correct and the divergence is in the window-dispatch path or in
-  `redrawControls` after the dictionary write.
-- This is not a harness artifact: `subviewAt` at each tab's centre resolves to
-  that tab (`hitTest` "itself" for controls 55–61), and the tool uses
-  `Window::dispatchEvent`'s own convention (screen coordinates, converted once per
-  hop). Any state that depends on a control's dictionary write — level tabs,
-  options checkboxes/sliders — is affected, so it deserves priority over cosmetics.
-- The stray `Memorized` label: `GUIPR.js` relocates the twelve memorised slots to
-  `y = 644` for BG2:EE (`GUIPR.py:61–68`) but the label that belongs to that row
-  keeps its authored mid-page position, unlike the mage book where the same block
-  produces no visible stray text.
-
-Fix queue addition: (6) make the window dispatch path perform the control's
-dictionary write like a direct press, and pin it with a unit test that dispatches
-MouseDown/MouseUp at an authored radio's centre and asserts both the variable and
-the repage; (7) relocate/reparent the priest `Memorized` label with its row.
+- The tab report was a **harness fixture bug**: `tools/chu-live.mjs` built its caster
+  with `classId: 5`, which on BG2:EE is a **BARD** (`CLASS.IDS`: 1 MAGE, 2 FIGHTER,
+  3 CLERIC, 4 THIEF, 5 BARD, 6 PALADIN, …). `AdjustWindowVisibility`
+  (`GUICommon.py:734–739`) therefore correctly disabled the whole book window, and
+  `WindowManager::DispatchEvent` delivers nothing to a disabled window
+  (`WindowManager.cpp:458–467`) — so no press could ever repage it. With
+  `classId: 3` the level tabs flip the page on the _unmodified_ dispatch path
+  (`PriestSpellLevel` 0→2, probe `grb-tmp/probe-priest-oldcode.mjs`), and the live
+  priest panel reports 7 changed clicks instead of 0. The fixture is fixed.
+- What the report _did_ expose is a real port deviation next door:
+  `Window.dispatchEvent` gated the release on `tracking.isReceivingEvents()` /
+  `tracking.isDisabled()`, which `Window::DispatchMouseUp` (`Window.cpp:404–419`)
+  never does — a tracked control under a `Disabled` ancestor lost its MouseUp and
+  stayed visibly pressed. The guard is gone (upstream law only:
+  `tracking == target || tracking.tracksMouseDown()`), pinned by
+  `gui-control-window.test.js` ("A release reaches the tracked control whose
+  ancestors do not receive events").
+- The stray `Memorized` label is **parity, not a bug**: `GUIPR.py:52–68` relocates
+  only the twelve slot buttons to `y = 644`; no upstream code touches the label, so
+  GemRB draws it mid-page on this data too. Recorded as disproven (found-issues 14).
 
 **Verified by the live pass** (real data, so these are no longer assumptions):
 the inventory, record sheet, journal, map and options windows render their real

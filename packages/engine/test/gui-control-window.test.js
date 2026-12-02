@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Button, ButtonState } from "../src/core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { Control, ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";
 import {
@@ -501,4 +501,44 @@ test("Window tracks controls and releases focus and pointer capture when a subtr
 	assert.equal(group.window, null);
 	assert.equal(bar.window, other);
 	assert.equal(group.getWindow(), null);
+});
+
+test("A release reaches the tracked control whose ancestors do not receive events (Window.cpp:410–412)", () => {
+	// DispatchMouseUp (Window.cpp:404–419) carries no visibility/ReceivingEvents
+	// test: it asks only `trackingView == target || trackingView->TracksMouseDown()`
+	// and dispatches. An earlier port tested `tracking.isReceivingEvents()` (and
+	// `isDisabled()`) *before* dispatching, which is a deviation: View::IsReceivingEvents
+	// (View.cpp:153–160) walks the whole superView chain, so any Disabled ancestor
+	// made the release vanish — the control kept its pressed state and its Click
+	// action never ran. View::HitTest (View.cpp:500–504) only skips IgnoreEvents and
+	// Invisible ancestors, so such a control is still hit and tracked, and only the
+	// identity test can save its release.
+	const window = new Window(new Region(0, 0, 100, 100));
+	const group = new View(new Region(0, 0, 100, 100));
+	group.setFlags(ViewFlags.Disabled, BitOp.OR);
+	window.addSubview(group);
+	const radio = new Button(new Region(10, 10, 40, 20));
+	radio.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
+	group.addSubview(radio);
+	let clicks = 0;
+	radio.setAction(ControlAction.Click, () => clicks++);
+	const pointer = (down) =>
+		window.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(20, 20), GEM_MB.ACTION, down, 0));
+
+	// the shape the old guard keyed on: the control itself is enabled and hit, but
+	// its subtree does not receive events, and a radio does not track the press
+	// (Control.h:141 — only a repeating control does).
+	assert.equal(radio.isReceivingEvents(), false);
+	assert.equal(radio.tracksMouseDown(), false);
+
+	pointer(true);
+	assert.equal(radio.state, ButtonState.PRESSED);
+	assert.equal(window.trackingView, radio);
+	pointer(false);
+	assert.equal(
+		clicks,
+		1,
+		"the release fires the tracked control's Click regardless of IsReceivingEvents",
+	);
+	assert.equal(window.trackingView, null);
 });

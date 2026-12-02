@@ -13441,3 +13441,39 @@ cleared when it closes) and falls back to the `gameIsPCSelected` seam, exactly a
 upstream. `GameGetSelectedPCSingle()` keeps its other job — the "opened a bag" and
 "dead in a store" visibility rules — where upstream uses it unconditionally.
 `gui-hud.test.js` pins both branches, and the found-issues ledger carries the row.
+
+## 2026-12-02 · CHU audit follow-through: the release law, the fixture class, the store rent pin
+
+Owner directive after the [CHU window audit](audit-chu-windows-look-2026-12-02.md):
+"keep testing fixing real CHU UI window behaviour". Three things came out of acting on
+its live pass.
+
+**1. `Window::DispatchMouseUp` carries no visibility test — the port had one.**
+The release branch was guarded by `tracking.isReceivingEvents()` /
+`tracking.isDisabled()` before dispatching. `Window.cpp:410–412` asks only
+`trackingView == target || trackingView->TracksMouseDown()`, and
+`View::IsReceivingEvents` (`View.cpp:153–160`) walks the whole superView chain, so a
+single `Disabled` ancestor (a disabled group, the greyed book window) silently ate the
+release: the control stayed `PRESSED` and its `Click` never ran. The guard is deleted;
+the port keeps one marked addition — with nothing dispatched it unwinds the press, so no
+control is left visually pressed until the next hover. Pinned by `gui-control-window.test.js`.
+
+**2. The audit's LIVE-1 was a harness fixture, not an engine bug.**
+`tools/chu-live.mjs` built its "cleric" with `classId: 5`; on BG2:EE that is a BARD
+(`CLASS.IDS`: 1 MAGE, 2 FIGHTER, 3 CLERIC, 4 THIEF, 5 BARD, …). `AdjustWindowVisibility`
+(`GUICommon.py:734–739`) therefore disabled the book window on purpose, and
+`WindowManager::DispatchEvent` delivers nothing to a disabled window
+(`WindowManager.cpp:458–467`) — so the level tabs could never repage, and the ledger row
+that blamed the dispatch path was wrong. With `classId: 3` the tabs work on the old code
+too (`PriestSpellLevel` 0→2). Lesson (rule 17): a fixture that has to pass a _class
+skill_ gate must be built from the real `CLASS.IDS` value, and a "0 controls changed"
+result on a scripted panel is a fixture smell before it is an engine finding.
+
+**3. The priest `Memorized` label is parity, not a bug** — `GUIPR.py:52–68` relocates
+only the twelve slot buttons, so GemRB leaves the label mid-page on this data as well.
+
+Also in this round: the loot toggle's invented "Quick loot" tooltip is gone
+(`ActionsWindow.py:1322–1325` sets `OnPress` only), pinned in `gui-hud.test.js`, and the
+store rent window's unavailable-room gating (`getRoomPrice`/`StoreSession.rentRoom`) now
+has its own pin, `gui-store-rent.test.js`. Ledger rows 1–6 and 10 moved to the archive,
+13/14 re-worded to what verification showed.

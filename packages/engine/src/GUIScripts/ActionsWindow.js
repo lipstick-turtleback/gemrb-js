@@ -197,12 +197,12 @@ export function bindActionsWindow(win, svc) {
 	viewAddAlias(win, "ACTWIN", 0, true);
 	const buttons = Array.from({ length: GUIBT_COUNT }, (_, i) => win.getControl(i));
 	createClockButton(win.getControl(62), svc); // ActionsWindow.py:124 — only packs with a dial
-	// BG2EE GUIW control 63 opens the consolidated ground pile (ActionsWindow.py:1322–1325).
+	// BG2EE GUIW control 63 opens the consolidated ground pile
+	// (ActionsWindow.py:1322–1325): upstream sets OnPress only — no tooltip and no
+	// border — so the earlier port's invented "Quick loot" literal is gone (rule 13;
+	// found-issues 10).
 	const loot = win.getControl(63);
-	if (loot) {
-		loot.setTooltip("Quick loot");
-		loot.setAction(ControlAction.Click, () => consolidateLoot(gs));
-	}
+	if (loot) loot.setAction(ControlAction.Click, () => consolidateLoot(gs));
 	// UpdateActionsWindow sets the disabled overlay border and count font (ActionsWindow.py:419–436).
 	const numberFont = getFont(isEE ? "NUMBER2" : "NUMBER");
 	for (const btn of buttons) {

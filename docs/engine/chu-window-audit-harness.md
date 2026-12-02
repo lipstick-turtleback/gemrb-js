@@ -81,7 +81,11 @@ whether a button works, because nothing has run. `chu:live` closes that gap:
 
 1. boots the port on the install with the SDL video driver and the game fonts;
 2. builds a real party — a fighter, a mage and a cleric with real `SPL` entries
-   in their spellbooks, real `ITM` resources in real slots;
+   in their spellbooks, real `ITM` resources in real slots. **Use the real
+   `CLASS.IDS` ids** (`1` mage, `2` fighter, `3` cleric — `5` is a BARD on BG2:EE):
+   a wrong class silently fails the class-skill gate, `AdjustWindowVisibility`
+   (`GUICommon.py:734–739`) disables the book window on purpose, and every click
+   on it then does nothing at all. This cost the audit a wrong finding (LIVE-1);
 3. attaches the HUD window stack with the host's own facade
    (`prepareHudWindowManager` + `openHudCanvas`, the same code `apps/game` runs),
    so `GemRB.LoadWindow` lands on the real manager and the ported scripts wire the

@@ -613,6 +613,9 @@ for (const [edition, install, env, packs] of [
 		assert.equal(eng.getGameCursor("gui").sprite, cursors.getFrame(0, 0));
 		assert.equal(eng.getGameCursor("gui", true).sprite, cursors.getFrame(0, 1));
 		assert.equal(Boolean(win.getControl(63)?.supportsAction(ControlAction.Click)), eng.isEE);
+		// ActionsWindow.py:1322–1325 gives the loot toggle OnPress only — no
+		// tooltip — so the port carries no invented "Quick loot" literal (rule 13).
+		if (eng.isEE) assert.equal(win.getControl(63).tooltip, "");
 		for (const [state, frame] of [
 			[ButtonState.UNPRESSED, 4],
 			[ButtonState.PRESSED, 5],

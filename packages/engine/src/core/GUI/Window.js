@@ -717,21 +717,29 @@ export class Window extends ScrollView {
 				) {
 					this.drag.dropView = target;
 					target.completeDragOperation?.(this.drag);
-				} else if (
-					tracking &&
-					(!tracking.isReceivingEvents() ||
-						tracking.isDisabled() ||
-						(tracking !== target && !tracking.tracksMouseDown()))
-				) {
-					// Upstream dispatches nothing here either (Window.cpp:410–412); the
-					// port-side cancel unwinds the pressed state the control is left with.
-					this.cancelPointerTracking();
+				} else if (tracking) {
+					// Window.cpp:410–412 — `if (trackingView == target ||
+					// trackingView->TracksMouseDown()) trackingView->MouseUp(...)`.
+					// The release goes to the TRACKED view, and the only test is identity
+					// or TracksMouseDown. An earlier port added an isReceivingEvents()/
+					// disabled test here, which silently swallowed every release whose
+					// tracked control sits under an events-ignoring ancestor (the HUD's
+					// panes, a scrollview): the control never got its MouseUp, so its
+					// dictionary value was never written and its Click action never ran
+					// (found-issues 13: the spellbook level tabs did nothing).
+					if (!tracking.isDisabled() && (tracking === target || tracking.tracksMouseDown()))
+						this.#dispatchMouse(tracking, "onMouseUp", pos, event);
+					// Port addition (kept from the earlier port, now that it no longer
+					// swallows the dispatch): several cases fire nothing upstream — a
+					// release away from a non-tracking control, or one whose tracked
+					// control became disabled — which would leave that control visually
+					// pressed until the next hover. Unwind the press; no action fires.
+					else this.cancelPointerTracking();
 				} else {
-					// DispatchMouseUp (Window.cpp:404–419): the dispatch runs while the
-					// tracking bookkeeping is still in place; `drag` and `trackingView`
-					// are cleared only afterwards. With no tracking view upstream
-					// dispatches to the target under the cursor.
-					this.#dispatchMouse(tracking ?? target, "onMouseUp", pos, event);
+					// Window.cpp:413–414 — no tracking view: dispatch to the target under
+					// the cursor (the window itself when the release is outside every
+					// control).
+					this.#dispatchMouse(target, "onMouseUp", pos, event);
 				}
 				// Window.cpp:417–418 — `drag = NULL` runs the operation's "destructor"
 				// (the DragDropSource/DragDropDest actions, then the source's

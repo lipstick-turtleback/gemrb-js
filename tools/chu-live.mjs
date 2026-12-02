@@ -87,7 +87,7 @@ const mage = engine.createPartyMember({ classId: 1, level: 9, name: "MAGE" });
 for (const ref of ["SPWI112", "SPWI123", "SPWI212", "SPWI304"])
 	mage.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, 2 /* IE_SPELL_TYPE_WIZARD */));
 engine.game.joinParty(mage);
-const cleric = engine.createPartyMember({ classId: 5, level: 9, name: "CLERIC" });
+const cleric = engine.createPartyMember({ classId: 3, level: 9, name: "CLERIC" });
 for (const ref of ["SPPR101", "SPPR205", "SPPR311"])
 	cleric.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, 1 /* IE_SPELL_TYPE_PRIEST */));
 engine.game.joinParty(cleric);
