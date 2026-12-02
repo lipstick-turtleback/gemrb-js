@@ -94,7 +94,7 @@ function resolveCaseFrom(path, itemPos) {
 	return filePath;
 }
 
-/** ResolveCase (VFS.cpp:298–375) — verified, unit-tested. */
+/** ResolveCase (VFS.cpp:318–347 static walk, 349–375 public entry) — verified, unit-tested. */
 export function resolveCase(filePath) {
 	if (!vfsConfig.CaseSensitive || filePath === "") return filePath;
 	if (!platformFilesystem) {

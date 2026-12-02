@@ -264,12 +264,15 @@ export class IniSpawn {
 		this.NamelessSpawnArea =
 			inifile.getKeyAsString("nameless", "destare", defaultArea) || defaultArea;
 		const np = parsePointDef(inifile.getKeyAsString("nameless", "point", "[0.0]"));
-		if (np && np.point.x !== 0 && np.point.y !== 0) this.NamelessSpawnPoint = np.point;
+		// IniSpawn.cpp:64–67 — only a parse *failure* resets the point; a successfully read
+		// `[0.0]` (or any zero component) is the real value. The invented `x && y` test
+		// threw away a parsed `[1280.0]`.
+		if (np) this.NamelessSpawnPoint = np.point;
 		else this.NamelessSpawnPoint = new Point(0, 0); // sscanf != 2 → reset()
 		this.PartySpawnArea =
 			inifile.getKeyAsString("nameless", "partyarea", defaultArea) || defaultArea;
 		const pp = parsePointDef(inifile.getKeyAsString("nameless", "partypoint", "[0.0]"));
-		if (pp && pp.point.x !== 0 && pp.point.y !== 0) this.PartySpawnPoint = pp.point;
+		if (pp) this.PartySpawnPoint = pp.point; // IniSpawn.cpp:69–72
 		else this.PartySpawnPoint = this.NamelessSpawnPoint; // sscanf != 2 → NamelessSpawnPoint
 		// :75 — animstat.ids state, default 36 (getting up)
 		this.NamelessState = inifile.getKeyAsInt("nameless", "state", 36);

@@ -72,7 +72,7 @@ export class PixelFormat {
 		return f;
 	}
 
-	/** Byte layout for JS decoders and canvas hosts with RGBA buffers. */
+	/** Byte layout for the JS decoders and an RGBA output buffer (video seam). */
 	static rgba32Bit(hasAlpha = true) {
 		const f = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, hasAlpha ? 0xff000000 : 0);
 		f.Gshift = 8;

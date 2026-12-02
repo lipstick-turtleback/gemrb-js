@@ -411,10 +411,6 @@ async function dcMainDonePress() {
 	// DualClass.py:167–172 — the old class's casting is stripped by the engine core's
 	// dualClass (r1689 W10-ITEM-7), which now owns that law; the GUI only reports the
 	// NewMageSpells pick through the seam so the core can honour it.
-	if (flow.newPriestMask) {
-		learnPriestSpells(pc, 1, flow.newPriestMask, svc); // DualClass.py:525–528
-		pc.spellbook?.setMemorizableSpellsCount(1, IE_SPELL_TYPE_PRIEST, 0);
-	}
 	flow.skillsSel?.save?.(pc); // DualClass.py:184–185
 	const result = await svc.dualClass?.(pc, flow.className, {
 		newMageSpells: Boolean(flow.newMageSpells),
@@ -427,6 +423,14 @@ async function dcMainDonePress() {
 			result?.reason ?? "no dualClass seam",
 		);
 		return;
+	}
+	// DualClass.py:178–182 learns the new priest spells AFTER the old class's casting was
+	// stripped (:171) but BEFORE the class write (:214) — in this port the strip lives
+	// inside the core seam (core/DualClass.js), so the grant must follow a successful
+	// switch or the spells it just learned are wiped and the PC ends up with none.
+	if (flow.newPriestMask) {
+		learnPriestSpells(pc, 1, flow.newPriestMask, svc); // DualClass.py:525–528
+		pc.spellbook?.setMemorizableSpellsCount(1, IE_SPELL_TYPE_PRIEST, 0);
 	}
 	flow.window?.close();
 	flow = null;

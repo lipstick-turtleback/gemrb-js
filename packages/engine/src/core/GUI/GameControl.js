@@ -59,6 +59,7 @@ import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { TileProperty } from "../TileProps.js";
 import {
+	ControllerButton,
 	GEM_KEY,
 	GEM_MB,
 	GEM_MOD,
@@ -255,8 +256,8 @@ export class GameControl extends View {
 	}
 
 	/**
-	 * View::SetFrameSize seam: the control's frame follows the host canvas (in the
-	 * engine's logical pixels); the viewport takes the frame size, scaled by the zoom
+	 * View::SetFrameSize seam: the control's frame follows the presentation surface (in
+	 * the engine's logical pixels); the viewport takes the frame size, scaled by the zoom
 	 * (ScaleViewport, GameControl.cpp:2476–2489), keeping its centre.
 	 */
 	setFrameSize(w, h) {
@@ -1609,15 +1610,16 @@ export class GameControl extends View {
 	/** OnControllerButtonDown (GameControl.cpp:2491–2504). */
 	onControllerButtonDown(ce) {
 		switch (ce.button) {
-			case "Y":
+			case ControllerButton.Y:
 				return runGUIFunction("GUIINV", "ToggleInventoryWindow") != null; // :2495
-			case "X":
+			case ControllerButton.X:
 				return runGUIFunction("GUIMA", "ToggleMapWindow") != null; // :2497
-			case "BACK":
-				this.services.setEventFlag?.(EventFlags.ACTION | EF_RESETTARGET);
+			case ControllerButton.BACK:
+				this.services.setEventFlag?.(EventFlags.ACTION | EF_RESETTARGET); // :2500
 				return true;
 			default:
-				return false;
+				// GameControl.cpp:2502 — everything else is the View's own handling (A/B/stick/dpad).
+				return super.onControllerButtonDown(ce);
 		}
 	}
 

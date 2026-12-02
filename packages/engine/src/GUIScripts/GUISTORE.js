@@ -3,8 +3,12 @@
 
 import { AnimationFlags } from "../core/Animation.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
-import { ControlAction, INVALID_VALUE } from "../core/GUI/Control.js";
-import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import {
+	getGuiDictionary,
+	getScriptingView,
+	viewAddAlias,
+} from "../core/GUI/GUIScriptInterface.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import { TextEdit, TextEditFlags } from "../core/GUI/TextEdit.js";
 import {
@@ -42,11 +46,26 @@ function view(name, svc) {
 	return getScriptingView(name, 0) ?? svc?.getView?.(name, 0) ?? null;
 }
 
-/** SetupScrollBar's SetVarAssoc (GUISTORE.py:104–105): the bar value is the
- * top-index GUI variable, seeded to 0 while the GUI dictionary is unbound. */
-function setupScrollBar(bar, count) {
-	bar.setValueRange(0, Math.max(0, count));
-	if (bar.value === INVALID_VALUE) bar.setValue(0);
+/**
+ * SetupScrollBar (GUISTORE.py:104–109): `SetVarAssoc(VarName, GetVar(VarName) or 0,
+ * 0, max(0, Count))`. The dictionary binding is the law, not a convenience — the
+ * caller's redraw reads the top index back through the variable, and CloseBag
+ * resets it to 0, so an unbound bar left every identify/heal/rumour/steal column
+ * stuck on its first row (`r1710` bug: `bar.value` moved, the variable did not).
+ */
+function setupScrollBar(bar, count, varName = "TopIndex", svc = null) {
+	if (!bar) return null;
+	const max = Math.max(0, count);
+	// GetVar(VarName) or 0: the engine's GUI dictionary first (that is the map
+	// Control::SetValue writes into), the service seam as the fallback.
+	const dictionary = getGuiDictionary();
+	const current = Number(
+		dictionary?.has?.(varName) ? dictionary.get(varName) : (svc?.getVar?.(varName) ?? 0),
+	);
+	const initial = Number.isFinite(current) ? current : 0;
+	bar.setValueRange(0, max);
+	bar.bindDictVariable(varName, initial, [0, max]);
+	return bar;
 }
 
 function press(win, id, text, action) {
@@ -273,8 +292,8 @@ export function bindStoreStealWindow(win, footer, svc) {
 		slots = backpackSlots.filter(Boolean); // GetSlots(SLOT_INVENTORY) defaults to occupied slots.
 		hasRoom = slots.length < backpackSlots.length;
 		if (!store.items.includes(selected)) selected = null;
-		setupScrollBar(bars[0], store.items.length - rows);
-		setupScrollBar(bars[1], slots.length - rows);
+		setupScrollBar(bars[0], store.items.length - rows, "LeftTopIndex", svc);
+		setupScrollBar(bars[1], slots.length - rows, "RightTopIndex", svc);
 		backpack.setState(hasRoom ? ButtonState.LOCKED : ButtonState.PRESSED);
 		setEncumbranceLabels(win, 0x10000043, 0x10000044, pc, svc.getFont);
 		redraw();
@@ -382,9 +401,11 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	 * — that existence check is what keeps PST's eye items from counting as bags).
 	 */
 	function openBag(button) {
-		const rowIndex = button?.value ?? 0;
+		// OpenBag reads the pressed row back through RightIndex (GUISTORE.py:1146–1147).
+		const stored = Number(svc.getVar?.(bag ? "LeftIndex" : "RightIndex") ?? button?.value ?? 0);
+		const rowIndex = Number.isFinite(stored) ? stored : (button?.value ?? 0);
 		if (bag) {
-			const row = lists[0][bars[0].value + rowIndex];
+			const row = lists[0][topIndex(0) + rowIndex];
 			if (!row) return;
 			openItemAmountWindow(svc, row.entry, selected[0].get(row.entry) ?? 1, (amount) => {
 				if (amount) selected[0].set(row.entry, amount);
@@ -394,7 +415,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			return;
 		}
 		if (svc.inventoryMode) return;
-		const row = lists[1][bars[1].value + rowIndex];
+		const row = lists[1][topIndex(1) + rowIndex];
 		if (!row) return;
 		const item = session.sv?.getItem?.(row.entry.ItemResRef) ?? null;
 		if (!item || !isContainer(item)) return;
@@ -516,10 +537,11 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			const enabled = side ? sum > 0 : sum > 0 && selected[0].size <= freeSlots();
 			actions[side].setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 			prices[side].setText(bag ? "" : String(sum));
+			const top = topIndex(side);
 			for (let i = 0; i < rows; i++) {
 				const button = win.getControl((side ? 13 : 5) + i);
 				const label = win.getControl((side ? 0x1000001e : 0x10000012) + i);
-				const row = lists[side][bars[side].value + i];
+				const row = lists[side][top + i];
 				// SetupItems (GUISTORE.py:1644–1646): every overlay starts off
 				button.enableBorder(0, false);
 				button.enableBorder(1, false);
@@ -592,6 +614,12 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		}
 	}
 
+	/** RedrawStoreShoppingWindow reads `LeftTopIndex`/`RightTopIndex` (:1187–1188,1232). */
+	function topIndex(side) {
+		const named = Number(svc.getVar?.(side ? "RightTopIndex" : "LeftTopIndex") ?? 0);
+		return Number.isFinite(named) ? named : (bars[side].value ?? 0);
+	}
+
 	function refresh() {
 		const pc = svc.getPC();
 		const slots = svc.getBackpack().map((index) => [index, pc.inventory.getSlotItem(index)]);
@@ -620,7 +648,12 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				if (!lists[side].some((row) => row.allowed && row.entry === entry))
 					selected[side].delete(entry);
 			}
-			setupScrollBar(bars[side], lists[side].length - rows);
+			setupScrollBar(
+				bars[side],
+				lists[side].length - rows,
+				side ? "RightTopIndex" : "LeftTopIndex",
+				svc,
+			);
 		}
 		backpack.setState(slots.every(([, entry]) => entry) ? ButtonState.PRESSED : ButtonState.LOCKED);
 		setEncumbranceLabels(win, 0x10000043, 0x10000044, pc, svc.getFont);
@@ -634,12 +667,15 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			const button = win.getControl((side ? 13 : 5) + i);
 			button.font = number;
 			button.setFlags(
-				ButtonFlags.ALIGN_RIGHT |
-					ButtonFlags.ALIGN_BOTTOM |
-					ButtonFlags.PICTURE |
-					ButtonFlags.CHECKBOX,
+				ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.PICTURE,
 				BitOp.OR,
 			);
+			// SetVarAssoc("LBTN"+i, "LeftIndex", i) / ("RBTN"+i, "RightIndex", i)
+			// (GUISTORE.py:346,355): the row index OpenBag reads back through the
+			// variable. Without it every double press opened row 0's container.
+			// CHECKBOX is not in upstream's flag set and would have turned the
+			// binding into an XOR of the shared index variable.
+			button.bindDictVariable(side ? "RightIndex" : "LeftIndex", i);
 			if (side) setSprites(svc.gs, button, "GUIBTBUT", 0, 0, 1, 2, 5);
 		}
 		// GUISTORE.py:446–455 — SetupScrollBar(…, LBTN0/RBTN0) spans the wheel over
@@ -907,7 +943,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 
 	function update() {
 		slots = svc.getBackpack();
-		setupScrollBar(bar, slots.length - rows);
+		setupScrollBar(bar, slots.length - rows, "TopIndex", svc);
 		bar.setValueRange(0, Math.max(0, slots.length - rows));
 		redraw();
 	}
@@ -996,8 +1032,9 @@ export function bindStoreHealWindow(win, footer, svc) {
 		const top = Number(svc.getVar?.("TopIndex") ?? 0);
 		const index = Number(svc.getVar?.("Index") ?? 0) + top;
 		// Upstream hardcodes "- 4" (:735); ItemButtonCount is the real row count.
-		const count = store.CuresCount - rows;
-		bar.setValueRange(0, Math.max(0, count));
+		// InitStoreHealWindow's SetupScrollBar (…, "TopIndex", …) (:743) binds the
+		// variable; the port re-runs it per redraw because the cure count is live.
+		setupScrollBar(bar, store.CuresCount - rows, "TopIndex", svc);
 
 		for (const [i, row] of rowButtons.entries()) {
 			const cure = store.getCure(top + i);
@@ -1093,7 +1130,6 @@ export function bindStoreHealWindow(win, footer, svc) {
 		dialog.displayModal(ModalShadow.Gray);
 	}
 
-	bar.setAction(ControlAction.ValueChange, update);
 	update();
 	return { selectPC: update };
 }
@@ -1256,14 +1292,17 @@ export function bindStoreRumourWindow(win, footer, svc) {
 		quality.setState(ButtonState.LOCKED);
 	}
 	bar?.setVisible(true); // "falsely linked to a TextArea" (:833–835)
-	setupScrollBar(bar, session.store.drinks.length - 5); // upstream scroll law (:842)
+	setupScrollBar(bar, session.store.drinks.length - 5, "TopIndex", svc); // upstream scroll law (:842)
 
 	// Control 5 is BOTH the scrollbar and drink row 5 in the EE CHU (the same
 	// "falsely linked" quirk upstream lives with), so rows must exist before the
 	// scroll wiring can fire.
 	const rowButtons = Array.from({ length: rows + 1 }, (_, i) => {
 		const button = win.getControl(i);
-		button.setValue(i);
+		// UpdateStoreRumourWindow's `SetVarAssoc("Index", i)` (:851) — for row 5 this
+		// *re-binds* the scrollbar control away from "TopIndex", exactly as upstream
+		// does for its "falsely linked" control 5.
+		button.bindDictVariable("Index", i);
 		button.setAction(ControlAction.Click, () => gulpDrink(svc, i));
 		return button;
 	});

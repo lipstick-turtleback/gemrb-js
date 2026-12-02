@@ -236,6 +236,10 @@ function openColorPicker(svc, row, pc, pickedColor, pack) {
 
 /** SelectPickerColor (:330–335): the inventory-side colour change. */
 export function selectPickerColor(svc, stat, pc) {
+	if (!pc) {
+		Log(LogLevel.ERROR, "PaperDoll", "SelectPickerColor: no selected PC for stat {}", stat);
+		return null;
+	}
 	const picker = selectColorForPC(svc, stat, pc, "GUIINV");
 	picker?.setEventHandler?.(WindowAction.Closed, () => {
 		pc.setStat(stat, svc.gs.getVar("PickedColor") ?? 0);

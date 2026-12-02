@@ -322,7 +322,10 @@ export function updateMageWindow(win = mageWindow, svc) {
 		setViewTooltip(gs, bookButton, spell?.SpellName);
 	}
 	if (knownCnt === 0) i = -1;
-	for (; i < btnCount; i++) {
+	// `for i in range (i + 1, btncount)` (GUIMG.py:225–226): the loop starts one past the
+	// last filled button, so `i = -1` (no known spells) starts at 0 and control 26 is never
+	// touched. The port's `for (; i < btnCount; i++)` cleared control 27-1 = 26.
+	for (i += 1; i < btnCount; i++) {
 		const bookButton = win?.getControl(27 + i);
 		if (!bookButton) continue;
 		bookButton.setFlags(ButtonFlags.PICTURE, BitOp.NAND);

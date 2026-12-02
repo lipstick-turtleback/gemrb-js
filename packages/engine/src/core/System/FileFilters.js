@@ -47,8 +47,12 @@ export class EndsWithFilter {
 		} else {
 			rpos = fname.length - 1;
 		}
-		const fpos = rpos - this.endMatch.length + 1;
-		if (fpos >= fname.length) return false; // :43–46 — out of bounds
+		// :45 — `size_t fpos = rpos - endMatch.length() + 1` is UNSIGNED: a name shorter
+		// than the suffix wraps to a huge index and never matches. A signed JS number
+		// stayed negative, `fname.slice(negative)` counted from the end and matched
+		// (".abc" was accepted for the "abc" suffix). `>>> 0` restores the wrap.
+		const fpos = (rpos - this.endMatch.length + 1) >>> 0;
+		if (fpos >= fname.length) return false; // :46–49 — out of bounds
 		return strnicmp(this.endMatch, fname.slice(fpos), this.endMatch.length) === 0;
 	}
 }

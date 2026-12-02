@@ -1841,7 +1841,12 @@ export class Inventory {
 	getUsedWeapon(leftorright) {
 		let slot;
 		let ret;
-		if (SLOT_MAGIC !== -1) {
+		// Port addition (rule 21): SLOT_MAGIC is a module-level value that the last loaded
+		// slottype.2da sets, while `Slots` belongs to this inventory instance. Two engines
+		// (or a harness with a hand-built inventory) in one process can disagree, and
+		// GetSlotItem would then hit InvalidSlot — upstream cannot, because both come from
+		// one table. Ask only for a slot this inventory actually has.
+		if (SLOT_MAGIC !== -1 && SLOT_MAGIC < this.getSlotCount()) {
 			slot = SLOT_MAGIC;
 			ret = this.getSlotItem(slot);
 			if (ret && ret.ItemResRef !== "") return { item: ret, slot };
@@ -1849,6 +1854,7 @@ export class Inventory {
 		if (leftorright) {
 			// no shield slot → nothing in the right hand; never return the fist
 			slot = this.getShieldSlot();
+			if (slot >= this.getSlotCount()) return { item: null, slot: -1 }; // port guard, see above
 			if (slot >= 0) {
 				ret = this.getSlotItem(slot);
 				return { item: ret ?? null, slot };

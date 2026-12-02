@@ -287,10 +287,18 @@ export class Game extends Scriptable {
 		return findRosterActor(this.npcs, selector);
 	}
 
-	/** GetPC (Game.cpp:222–237). A dead actor consumes its array slot too. */
+	/**
+	 * GetPC (Game.cpp:222–239). `onlyAlive` still indexes the **array**: upstream's
+	 * loop decrements `slot` on every element, dead or alive (`--slot;` is outside the
+	 * IsAlive test), so the slot means "position in PCs" and a dead PC *does* consume
+	 * it — a dead occupant makes the call return nullptr instead of shifting to the
+	 * next living PC. (The 2026-12-02 sweep claimed the opposite; re-checked against
+	 * Game.cpp:229–236 and disproven — see found-issues W11-TS-P0-2.)
+	 */
 	getPC(slot, onlyAlive = false) {
+		if (!(slot >= 0) || slot >= this.pcs.length) return null;
 		const actor = this.pcs[slot];
-		return actor && (!onlyAlive || isAlive(actor)) ? actor : null;
+		return !onlyAlive || isAlive(actor) ? actor : null;
 	}
 
 	/** GetPartySize (Game.cpp:510–523), GetNPC (Game.cpp:981–987). */
@@ -1245,7 +1253,10 @@ export class Game extends Scriptable {
 			(map.AreaType & (outdoorDayNight | AREA_TYPE.EXTENDED_NIGHT)) === outdoorDayNight ||
 			pstDayNight
 		) {
-			const daynight = this.svc().getHour?.(this.gameTime) ?? 0;
+			// Game.cpp:2209 — `core->Time.GetHour(GameTime)`; the services bag never carried
+			// a getHour, so `?? 0` pinned the hour to 0 and every outdoor/daynight area
+			// rendered the NIGHT tint at all hours (dusk unreachable, daytime never null).
+			const daynight = this.time?.getHour?.(this.gameTime) ?? 0;
 			if (daynight < 2 || daynight > 22) return NIGHT_TINT;
 			if (daynight > 20 || daynight < 4) return DUSK_TINT;
 		}

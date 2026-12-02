@@ -90,6 +90,9 @@ function sparseValue(bits, radius) {
 	return value < radius ? value - radius : value - radius + 1;
 }
 
+/** The `return0` fillers (unpacker.cpp:46–51) — see #unpackNextBlock. */
+const END_BLOCK_MODES = new Set([1, 2, 25, 28, 30, 31]);
+
 function unpackBand(bits, block, bands, rows, band, mode, amplitude, name) {
 	if (mode === 0) {
 		for (let row = 0; row < rows; row++) block[row * bands + band] = 0;
@@ -349,7 +352,14 @@ export class AcmReader {
 			return ((value * step) << 16) >> 16; // unpacker.cpp:113–123, signed short
 		};
 		for (let band = 0; band < bands; band++) {
-			unpackBand(bits, this.block, bands, this.subblocks, band, bits.read(5), amplitude, name);
+			// unpacker.cpp:46–51 — the FillerProc table maps modes 1, 2, 25, 28, 30 and 31
+			// to `return0`, i.e. get_one_block fails (:128–130) and the reader stops with
+			// the samples it already decoded (ACMReader.cpp:66–68, 81–86). They are a
+			// graceful end-of-stream, not a corrupt block: the port threw and lost the
+			// whole sound.
+			const mode = bits.read(5) & 0x1f;
+			if (END_BLOCK_MODES.has(mode)) return 0;
+			unpackBand(bits, this.block, bands, this.subblocks, band, mode, amplitude, name);
 		}
 		synthesize(this.block, bands, this.subblocks, this.history);
 		return 1;

@@ -39,7 +39,7 @@ import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
 import { GFFlags } from "./globals.js";
 import { DiffMode, ieStrRef, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { log as Log, error as logError } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
 import { DamageFlags, MOD_TYPE } from "./Scriptable/Actor.js";
 import { memoSvc } from "./ServiceCache.js";
@@ -1101,7 +1101,8 @@ export class EffectQueue {
 			const OwnerActor = this.Owner && this.Owner.Type === 0 ? this.Owner : null;
 			if (fx.ProbabilityRangeMin === 100 && OwnerActor) {
 				fx.ProbabilityRangeMin = 0;
-				fx.ProbabilityRangeMax = OwnerActor.getSafeStat(fx.ProbabilityRangeMax);
+				// EffectQueue.cpp:1151 — `static_cast<ieWord>(…)`: the stat is truncated to 16 bits.
+				fx.ProbabilityRangeMax = OwnerActor.getSafeStat(fx.ProbabilityRangeMax) & 0xffff;
 			}
 			if (resistance) {
 				const resisted = this.checkResistances(fx, target);
@@ -1158,8 +1159,9 @@ export class EffectQueue {
 			case TimingType.Permanent:
 				break;
 			default:
-				Log(
-					LogLevel.ERROR,
+				// EffectQueue.cpp:1249 is `error(...)` — FATAL + throw, not a recoverable log:
+				// the effect pipeline cannot continue with an unknown delay type.
+				logError(
 					"EffectQueue",
 					"Unknown delay type: {} (from {})",
 					delayType(fx.TimingMode & 0xff),
@@ -1237,7 +1239,9 @@ export class EffectQueue {
 				}
 				break;
 			default:
-				Log(LogLevel.ERROR, "EffectQueue", "Unknown effect result '{}', aborting ...", res);
+				// EffectQueue.cpp:1311 — `error(...)`, i.e. FATAL: no handler may return an
+				// unknown FX_RESULT and continue.
+				logError("EffectQueue", "Unknown effect result '{}', aborting ...", res);
 				break;
 		}
 		return res;

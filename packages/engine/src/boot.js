@@ -2228,6 +2228,12 @@ export async function bootEngine({
 		const gt = new Table(gametime, "gametime");
 		timeStruct.readGameTimeTable((row, col) => gt.queryFieldUnsigned(row, col));
 	} else {
+		// Interface.cpp:896–902 throws when gametime.2da is missing; the port substitutes
+		// the vendored BG2 table for a plain boot, so it must say so (rule 12).
+		logger.warning(
+			"Core",
+			"gametime.2da is unavailable: falling back to the vendored BG2 day/night table",
+		);
 		Object.assign(timeStruct, bg2TimeStruct());
 	}
 

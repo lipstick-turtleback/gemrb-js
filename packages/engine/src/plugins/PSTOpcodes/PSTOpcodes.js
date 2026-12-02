@@ -837,7 +837,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				if (tint) setRGBMod(tint, sca);
 				sca.setBlend();
 				if (playonce) sca.playOnce();
-				else sca.setDefaultDuration((fx.Duration - ctx.getGame().gameTime) >>> 0);
+				else sca.setDefaultDuration((fx.Duration - ctx.getGame().Ticks) >>> 0);
 				sca.setEffectOwned(true);
 				const twin = sca.detachTwin();
 				if (twin) target.addVVCell(twin);
@@ -885,7 +885,7 @@ function fx_overlay(owner, target, fx, ctx) {
 			if (!target.hasVVCCell("S061GLWB")) {
 				const sca = ctx.getScriptedAnimation("S061GLWB", false);
 				if (sca) {
-					sca.setDefaultDuration((fx.Duration - ctx.getGame().gameTime) >>> 0);
+					sca.setDefaultDuration((fx.Duration - ctx.getGame().Ticks) >>> 0);
 					target.addVVCell(sca);
 				}
 			}

@@ -117,12 +117,18 @@ export class ScrollBar extends Control {
 		return Math.round((this.sliderPxRange() / (this.max - this.min)) * this.value);
 	}
 
-	/** ScrollDelta (ScrollBar.cpp:47–58). */
+	/**
+	 * ScrollDelta (ScrollBar.cpp:47–58). The early-out reads the *selected* axis
+	 * (`State & SLIDER_HORIZONTAL ? p.x : p.y`) while the flip and the ScrollTo always use
+	 * p.y — upstream's own "FIXME: horizontal broken" (:59). Reading only p.y skipped a
+	 * horizontal bar's zero-x deltas and vice versa.
+	 */
 	scrollDelta(delta) {
-		let y = -delta.y;
-		if (!y) return;
-		if (y > 0) y += this.getFrameHeight(ScrollBarImage.Thumb);
-		this.scrollTo({ y: y + this.axisPosFromValue() });
+		const p = { x: -delta.x, y: -delta.y };
+		const xy = this.flags & SLIDER_HORIZONTAL ? p.x : p.y;
+		if (!xy) return;
+		if (p.y > 0) p.y += this.getFrameHeight(ScrollBarImage.Thumb);
+		this.scrollTo({ y: p.y + this.axisPosFromValue() });
 	}
 
 	/** ScrollBySteps / ScrollUp / ScrollDown (ScrollBar.cpp:86–102) — verified, unit-tested (r1614-scrollbar-steps.test.js). */

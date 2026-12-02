@@ -307,7 +307,7 @@ test("C3b: damage<=0 vs a party attacker → WeaponIneffective + Autopause(UNUSA
 				[DAMAGE.DAMAGE_SLASHING, { resistStat: IE.IE_RESISTSLASHING, iwdModType: 0, reduction: 0 }],
 			]),
 	});
-	a.displayStringOrVerbalConstant = (str, vc) => events.push(["vc", str, vc]);
+	a.displayStringOrVerbalConstant = (str, vc) => events.push(["defender-vc", str, vc]);
 	a.Modified[IE.IE_RESISTSLASHING] = 100; // 100% resist → damage 0
 	const attacker = {
 		Type: ScriptableType.ST_ACTOR,
@@ -315,10 +315,13 @@ test("C3b: damage<=0 vs a party attacker → WeaponIneffective + Autopause(UNUSA
 		weaponInfo: [{ enchantment: 0 }],
 		usedLeftHand: 0,
 	};
+	// Actor.cpp:7808 — the *attacker* speaks the complaint; only the autopause
+	// names the defender (:7811).
+	attacker.displayStringOrVerbalConstant = (str, vc) => events.push(["attacker-vc", str, vc]);
 	const out = a.modifyDamage(attacker, 10, DAMAGE.DAMAGE_SLASHING);
 	assert.equal(out.damage, 0);
 	assert.deepEqual(events, [
-		["vc", HCStrings.WeaponIneffective, 67 /* Verbal.WeaponIneffective */],
+		["attacker-vc", HCStrings.WeaponIneffective, 67 /* Verbal.WeaponIneffective */],
 		["autopause", AUTOPAUSE.UNUSABLE, true],
 	]);
 });

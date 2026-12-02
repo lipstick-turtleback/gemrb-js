@@ -9,6 +9,28 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## r1694 (2026-12-03, wave-11 six-verifier sweep — 7 P0 rows: 6 real + 1 disproven, 25 P1/MED fixed, ~24 P2 open)
+
+Six verifier subagents (world, scriptable, effects, uicore, guisc, services) audited
+their slices read-only against the oracle; the consolidated record is
+[`audit-wave11-report.md`](audit-wave11-report.md) (raw per-slice reports in `grb-tmp/`,
+gitignored). The six real P0 rows and 25 P1/P2 rows were fixed in this round and are
+listed with their pinning tests in that report; the P2 rows that stay open are listed
+there too (item `P2 / still open`).
+
+**Disproven:** the truthfulness sweep's `Game.js:291` `getPC(onlyAlive)` row — upstream's
+`--slot` sits outside the `IsAlive` test (`Game.cpp:229–236`), so the slot IS the array
+index and the port already matched; the sweep misread it. Pinned by
+`r1694-truthfulness-highs.test.js` so it is not "fixed" into a divergence later.
+
+**Pins:** `packages/engine/test/r1694-truthfulness-highs.test.js` (10 tests: the six P0
+laws + the disproven `getPC` row). Four existing pins encoded the _old_ (wrong) law and
+were re-derived: `gamecontrol-core-seams.test.js` (string → `ControllerButton`),
+`r1604-actor-scriptcheck-feedback.test.js` (`{type: 0}` → `{Type: ST_ACTOR}`),
+`r1618-game-logic-fixes.test.js` (the defender spoke `WeaponIneffective`; upstream the
+attacker), `interface-scroll-cursor.test.js` and `gui-windowmanager.test.js`
+(`uint8_t` wrap → cycle 7; a window without `AlphaChannel` is opaque).
+
 ## r1648 (2026-12-02, wave-10 full-project audit — 7 HIGH · 60 MED · 166 LOW · 16 INFO, all `open`)
 
 First audit with **100 % file coverage as a deliverable** (527 source files / 188,737 lines,

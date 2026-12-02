@@ -2156,7 +2156,7 @@ export class Actor extends Movable {
 		return empty ? "" : "None";
 	}
 
-	/** GetNumberOfAttacks (Actor.cpp:2650–2677) — base APR + dual-wield/haste. */
+	/** GetNumberOfAttacks (Actor.cpp:6689–6714) — base APR + dual-wield/haste. */
 	getNumberOfAttacks() {
 		let base = 0;
 		let bonus = 0;
@@ -2217,7 +2217,7 @@ export class Actor extends Movable {
 		return bonus;
 	}
 
-	/** GetTHAbilityBonus (Actor.cpp:2403–2452) — strength/dexterity to-hit. */
+	/** GetTHAbilityBonus (Actor.cpp:7162–7210) — strength/dexterity to-hit. */
 	getTHAbilityBonus(flags) {
 		let dexbonus = 0;
 		let strbonus = 0;
@@ -2263,7 +2263,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** GetToHit (Actor.cpp:2454–2527) — the full to-hit roll for an attack. */
+	/** GetToHit (Actor.cpp:7070–7150) — the full to-hit roll for an attack. */
 	getToHit(flags, target = null) {
 		let generic = 0;
 		let attacknum = this.attackcount ?? 0;
@@ -2297,8 +2297,9 @@ export class Actor extends Movable {
 				break;
 		}
 		if (target) {
-			// +4 when meleeing a ranged target.
-			const twflags = target.weaponInfo?.[target.usedLeftHand ?? 0]?.wflags ?? 0;
+			// +4 when meleeing a ranged target; the hand index is the *attacker's*
+			// (upstream quirk: `target->weaponInfo[usedLeftHand]`, Actor.cpp:7113).
+			const twflags = target.weaponInfo?.[this.usedLeftHand ? 1 : 0]?.wflags ?? 0;
 			if ((flags & WEAPON_STYLEMASK) !== WEAPON_RANGED && twflags & WEAPON_RANGED) generic += 4;
 			// melee vs. unarmed.
 			generic += (target.meleePenalty?.() ?? 0) - (this.meleePenalty?.() ?? 0);
@@ -2926,7 +2927,7 @@ export class Actor extends Movable {
 			difficultySaveMod: CFGCache.difficultySaveMod,
 			difficultyLuckMod: CFGCache.difficultyLuckMod,
 			noExtraDifficultyDmg: !!CFGCache.noExtraDifficultyDmg,
-			IMM_GUARDIAN: 0, // IMM_GUARDIAN (EffectQueue.h) — PST only
+			IMM_GUARDIAN: 0x80000000, // EffectQueue.h:77 (PST Guardian Mantle)
 			// --- RefreshEffects seams (Actor.cpp:2740–2888) ---
 			// presentation (host view, rule 5): locked palette + overlay VVCs
 			setLockedPalette: null, // (name) → apply fullstone/fullwhite
@@ -2954,6 +2955,16 @@ export class Actor extends Movable {
 			// carried none of them, so every IWD2 poison/fortitude bonus read `undefined`
 			// (W10-SCR-4). Same rule as the rest: the default IS the actor's own law.
 			hasFeat: (actor, feat) => actor.hasFeat(feat),
+			// GetDefense (Actor.cpp:7246–7263) and GetToHit (Actor.cpp:7075–7086) ask the
+			// actor for these four and the seam carried *no* default, so
+			// `s.isDualWielding?.(this)` was always falsy: the single-weapon ACBase /
+			// sword-and-shield ACMissile bonuses, the dual-wield to-hit branch and IWD2's
+			// off-hand +2 APR never ran. Same rule as the rest — the default IS the law.
+			isDualWielding: (actor) => actor.isDualWielding(),
+			getWeapon: (actor, leftOrRight) => actor.getWeapon(leftOrRight),
+			// `inventory.GetUsedWeapon(true, slot) == nullptr` (:7251) — the shield hand.
+			usedWeaponPresent: (actor) => Boolean(actor.inventory?.getUsedWeapon?.(true)?.item),
+			getStars: (actor, proficiency) => actor.getStars(proficiency),
 			getSubRace: (actor) => actor.getSubRace(),
 			getMonkLevel: (actor) => actor.getMonkLevel(),
 			// Actor.cpp:2808–2825 calls the actor's own law; the seams exist so a harness
@@ -3121,8 +3132,10 @@ export class Actor extends Movable {
 		// vs poison (fortitude) hardcoded bonuses
 		if (stat === IE.IE_SAVEFORTITUDE && fx && fx.Opcode === 25) {
 			if (this.BaseStats[IE.IE_RACE] === 4) ret += 2; // DWARF
-			if (s.hasFeat?.(this, "SnakeBlood")) ret += 2;
-			if (s.hasFeat?.(this, "ResistPoison")) ret += 4;
+			// Actor.cpp:3329–3330 — HasFeat(Feat::…) indexes the IE_FEATS stats; the port
+			// passed feat *names*, so it always tested bit 0 instead (w11-SCRIPTABLE-3).
+			if (s.hasFeat?.(this, Feat.SnakeBlood)) ret += 2;
+			if (s.hasFeat?.(this, Feat.ResistPoison)) ret += 4;
 		}
 		// trap reflex saves — loop over all classes and add TRAPSAVE.2DA's values
 		// (Actor.cpp:3335–3341). The port had an optional `getTrapReflexBonus` service
@@ -3789,7 +3802,9 @@ export class Actor extends Movable {
 		let resisted = 0;
 		// attacker damage bonus vs this type (SPECIFIC_DMG_BONUS — iwd)
 		if (s.hasFeature?.(GFFlags.SPECIFIC_DMG_BONUS) && attacker?.fxqueue) {
-			const bonusRef = s.resolveEffect?.({ name: "DamageBonusModifier", opcode: -1 });
+			// Actor.cpp:229,7832 — the specific-bonus stat is the `DamageBonusModifier2`
+			// reference (plain "DamageBonusModifier" is the TouchAttack malus at :228,9663).
+			const bonusRef = s.resolveEffect?.({ name: "DamageBonusModifier2", opcode: -1 });
 			const bonus = bonusRef >= 0 ? attacker.fxqueue.bonusForParam2(bonusRef, info.iwdModType) : 0;
 			if (bonus) {
 				// Actor.cpp:7833–7835 — int*int wraps signed, then /100.0 trunc cast
@@ -3950,8 +3965,13 @@ export class Actor extends Movable {
 		// slayer-form cutscene
 		if (damage <= 0 && !s.inCutSceneMode?.()) {
 			if (attacker && attacker.InParty) {
+				// Actor.cpp:7808 — the *attacker* complains that its weapon did nothing;
+				// the autopause target is the defender (`this`, :7811).
 				if (s.hasFeedback?.(FT.COMBAT))
-					this.displayStringOrVerbalConstant(HCStrings.WeaponIneffective, Verbal.WeaponIneffective);
+					attacker.displayStringOrVerbalConstant?.(
+						HCStrings.WeaponIneffective,
+						Verbal.WeaponIneffective,
+					);
 				s.autopause?.(AUTOPAUSE.UNUSABLE, this);
 			}
 		}
@@ -5809,7 +5829,8 @@ export class Actor extends Movable {
 		if (damage === 0 && resisted === 0) return;
 		// skip in dialogs to avoid Saradush spam in non-pausing ones
 		if (this.services.gameControl?.inDialog?.()) return;
-		const damager = hitter?.type === 0 /* ST_ACTOR */ ? hitter : null;
+		// Scriptable::As<Actor>: only an actor can be a damager (Scriptable.h `Type`).
+		const damager = hitter?.Type === ScriptableType.ST_ACTOR ? hitter : null;
 		let detailed = false;
 		let type_name = "unknown";
 		if (this.services.hasStringReference?.(HCStrings.DamageDetail1)) {

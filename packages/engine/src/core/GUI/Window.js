@@ -322,6 +322,16 @@ export class Window extends ScrollView {
 			Log(LogLevel.ERROR, "GUI", "Window {}: scale buffer allocation failed", this.windowId);
 	}
 
+	/**
+	 * IsOpaque (Window.h:139) — a window overrides the View law: it is opaque exactly
+	 * when its AlphaChannel flag is clear, independent of backgroundColor/background
+	 * (View.cpp:491–498). Without the override the dirty-region culling and HitTest
+	 * transparency tests disagreed with upstream in both directions (w11-UICORE-2).
+	 */
+	isOpaque() {
+		return (this.flags & WindowFlags.AlphaChannel) === 0;
+	}
+
 	/** TrySetFocus / FocusedView (Window.cpp:293–314). */
 	setFocused(view) {
 		if (

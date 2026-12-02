@@ -73,16 +73,23 @@ test("r1446 JUST_EXPIRED and opcode>=MAX_EFFECTS short-circuit (EffectQueue.cpp:
 	assert.equal(fx.TimingMode, FX_DURATION.JUST_EXPIRED, "oversized opcode tombstoned");
 });
 
-test("r1446 unknown delay type logs ERROR (EffectQueue.cpp:1224–1227)", () => {
+test("r1446 unknown delay type is FATAL (EffectQueue.cpp:1249 error())", () => {
 	const q = mkQueue();
-	const fx = mkFx({ TimingMode: (0x7f << 8) | FX_DURATION.PERMANENT }); // delayType(0x7f<<8 & 0xff)=0xff? use raw
-	fx.TimingMode = 0x1234; // DelayType(0x34) — past Permanent(0)? build explicitly:
-	fx.TimingMode = 0xff00 | 0x77; // low byte 0x77 → delayType lookup → default arm
-	const { lines } = capture(() => q.applyEffect(null, fx));
+	const fx = mkFx({ TimingMode: 0xff00 | 0x77 }); // low byte 0x77 → delayType lookup → default arm
+	// upstream calls error(): FATAL log + throw, not a recoverable ERROR line
+	const { lines, result } = capture(() => {
+		try {
+			q.applyEffect(null, fx);
+			return "no-throw";
+		} catch (e) {
+			return `THROW ${e.message}`;
+		}
+	});
 	assert.ok(
-		lines.some((l) => l.startsWith("ERROR [EffectQueue] Unknown delay type:")),
+		lines.some((l) => l.startsWith("FATAL [EffectQueue] Unknown delay type:")),
 		JSON.stringify(lines),
 	);
+	assert.match(String(result), /^THROW EffectQueue:/, "it throws");
 });
 
 test("r1446 targetless opcode without NO_ACTOR logs MESSAGE and returns NOT_APPLIED (EffectQueue.cpp:1237–1241)", () => {
@@ -113,15 +120,22 @@ test("r1446 result transitions: ABORT/NOT_APPLIED tombstone; INSTANT_PERMANENT e
 	assert.equal(q.applyEffect(target, fx), FX_RESULT.INSERT);
 	assert.equal(fx.TimingMode, FX_DURATION.JUST_EXPIRED);
 
-	// unknown result → ERROR, no tombstone change
+	// unknown result → FATAL (EffectQueue.cpp:1311 error()), no tombstone change
 	q = mkQueue({ getOpcodeDesc: () => ({ flags: 1, strref: 0, fn: () => 0x77 }) });
 	fx = mkFx({ TimingMode: FX_DURATION.ABSOLUTE, Duration: 9999 });
-	const { lines, result } = capture(() => q.applyEffect(target, fx));
-	assert.equal(result, 0x77);
+	const { lines, result } = capture(() => {
+		try {
+			q.applyEffect(target, fx);
+			return "no-throw";
+		} catch (e) {
+			return `THROW ${e.message}`;
+		}
+	});
 	assert.ok(
-		lines.some((l) => l.startsWith("ERROR [EffectQueue] Unknown effect result")),
+		lines.some((l) => l.startsWith("FATAL [EffectQueue] Unknown effect result")),
 		JSON.stringify(lines),
 	);
+	assert.match(String(result), /^THROW EffectQueue:/, "it throws");
 	assert.equal(fx.TimingMode, FX_DURATION.ABSOLUTE, "unknown result leaves timing alone");
 });
 

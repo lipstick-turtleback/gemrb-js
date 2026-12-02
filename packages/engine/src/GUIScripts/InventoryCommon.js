@@ -336,27 +336,34 @@ function putItemInBag(svc, pc, slot, bagItem) {
 	return true;
 }
 
-/** The right- and shift-click handlers shared by equipment and ground slots. */
-export function bindItemSlotActions(svc, button, slot, location) {
+/**
+ * The right- and shift-click handlers shared by equipment and ground slots.
+ * `slot` is the 0-based slot index (inventory) or the ground index, and `hasItem`
+ * is "this slot holds an item" — upstream binds the press/right/shift handlers only
+ * for an occupied slot (`if slot_item:` InventoryCommon.py:806–813) while the
+ * drop destination is bound always (InventoryCommon.py:804–805). Slot 0 (helmet)
+ * used to lose every handler because the old guard was a truthiness test.
+ */
+export function bindItemSlotActions(svc, button, slot, location, hasItem = slot != null) {
 	const ground = location === "ground";
 	const move = ground ? onDragItemGround : onDragItem;
 	const pick = () => move(svc, button);
 	button.setAction(ControlAction.DragDropDest, pick);
-	button.setAction(ControlAction.DragDropCreate, slot ? pick : null);
-	button.setAction(ControlAction.Click, slot ? pick : null);
+	button.setAction(ControlAction.DragDropCreate, hasItem ? pick : null);
+	button.setAction(ControlAction.Click, hasItem ? pick : null);
 	button.setAction(
 		ControlAction.RightClick,
-		slot ? () => openItemInfoWindow(svc, button, ground) : null,
+		hasItem ? () => openItemInfoWindow(svc, button, ground) : null,
 	);
 	button.setAction(
 		ControlAction.ShiftClick,
-		slot ? () => openItemAmountWindow(svc, button, ground) : null,
+		hasItem ? () => openItemAmountWindow(svc, button, ground) : null,
 	);
 	if (ground) {
 		// GUIINV.py:219 — Button.OnDoublePress(OpenGroundItemAmountWindow)
 		button.setAction(ControlAction.DoubleClick, () => openItemAmountWindow(svc, button, true));
 	}
-	if (slot && !ground) {
+	if (hasItem && !ground) {
 		// "characters should auto-identify any item they receive" (:795–804);
 		// TryAutoIdentification gets the 1-based slot (slot+1, InventoryCommon.py:800)
 		const pc = svc.getPC();
@@ -824,7 +831,9 @@ export function updateSlot(svc, pc, slot) {
 	const button = window.getControl(controlId);
 	// It is important to check for a control - some games use CID 0 for slots with no control
 	if (!button) return slotType;
-	bindItemSlotActions(svc, button, slot, "inventory"); // numeric slot (UpdateInventorySlot(pc, Button, Slot, ...) — GUIINV.py:221)
+	// numeric slot (UpdateInventorySlot(pc, Button, Slot, ...) — GUIINV.py:221); the press
+	// handlers exist only for an occupied slot (InventoryCommon.py:806–813).
+	bindItemSlotActions(svc, button, slot, "inventory", Boolean(slotItem));
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 	// TryAutoIdentification (GE_TRY_IDENTIFY_ON_TRANSFER) is a GemRB GUI enhancement, off by default
 	updateInventorySlot(

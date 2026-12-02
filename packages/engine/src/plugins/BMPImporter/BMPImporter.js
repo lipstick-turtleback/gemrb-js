@@ -191,10 +191,16 @@ export function decodeBmp(resource) {
 	return { width, height, rgba: out, bitCount, hasAlpha: alpha };
 }
 
+/**
+ * normShift (BMPImporter.cpp:101–116) — the C++ compares the UNSIGNED `uint32_t mask`
+ * against `0xFFu << 24`. A signed `0xff << 24` is negative, so an alpha mask of
+ * 0xFF000000 never matched and V3/V5 BI_BITFIELDS bitmaps rendered alpha as red.
+ */
 function normShift(mask) {
-	if (mask === 0xff << 24) return 24;
-	if (mask === 0xff << 16) return 16;
-	if (mask === 0xff << 8) return 8;
+	const unsigned = mask >>> 0;
+	if (unsigned === (0xff << 24) >>> 0) return 24;
+	if (unsigned === (0xff << 16) >>> 0) return 16;
+	if (unsigned === (0xff << 8) >>> 0) return 8;
 	return 0;
 }
 

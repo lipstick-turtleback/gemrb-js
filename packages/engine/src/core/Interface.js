@@ -2238,7 +2238,11 @@ export function getScrollCursorBam() {
  */
 export function getScrollCursorSprite(orient, spriteNum, gamedata) {
 	const folded = reduceToHalf(orient);
-	const cycle = Math.max(0, Math.min(7, 6 - Math.trunc(folded / 2)));
+	// Interface.cpp:3620–3621 — `uint8_t frame = 6 - (orient / 2)` wraps through 8 bits
+	// before `Clamp<uint8_t>(frame, 0, 7)`, so orient 14/15 (folded 14) lands on cycle 7,
+	// not 0. A signed JS subtraction clamped 0..7 gave the opposite arrow.
+	const frame = (6 - Math.trunc(folded / 2)) & 0xff;
+	const cycle = Math.max(0, Math.min(7, frame));
 	const sprite = gamedata?.getBAMSprite?.(scrollCursorBam, cycle, spriteNum, true) ?? null;
 	if (!sprite) {
 		// Rule 12 port addition: upstream relies on GetBAMSprite's own error log.

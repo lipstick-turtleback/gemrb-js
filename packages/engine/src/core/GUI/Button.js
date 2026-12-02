@@ -68,8 +68,13 @@ export const ButtonImage = Object.freeze({
 	None: 4,
 });
 
-/** Button::State (Button.h:87–98). */
+/**
+ * Button::State (Button.h:87–98). `ENABLED` is the GUIScripts-side alias of the same
+ * value (`IE_GUI_BUTTON_ENABLED = 0x0`, GUIDefines.py:115 — "keep these synchronized"
+ * Button.h:86), so a ported GUI script may name either spelling.
+ */
 export const ButtonState = Object.freeze({
+	ENABLED: 0,
 	UNPRESSED: 0,
 	PRESSED: 1,
 	SELECTED: 2,
@@ -187,7 +192,23 @@ export class Button extends Control {
 	 * entering SELECTED while bound pushes its value into the dictionary unless
 	 * the caller suppresses it (UpdateState's checkbox path). */
 	setState(state, setval = true) {
-		if (state < ButtonState.UNPRESSED || state > ButtonState.LOCKED_PRESSED) return;
+		// Button.cpp:315–319 drops an out-of-range state silently; the port names the
+		// refusal (rule 12) — an `undefined` state used to slip through the old range
+		// test and corrupt ButtonState.
+		if (
+			!Number.isInteger(state) ||
+			state < ButtonState.UNPRESSED ||
+			state > ButtonState.LOCKED_PRESSED
+		) {
+			Log(
+				LogLevel.ERROR,
+				"Button",
+				"SetState: invalid state {} (control {:#x})",
+				state,
+				this.controlId ?? -1,
+			);
+			return;
+		}
 		this.setDisabled(state === ButtonState.DISABLED);
 		if (this.state === state) return;
 		this.state = state;

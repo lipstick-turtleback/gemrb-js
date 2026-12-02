@@ -211,7 +211,7 @@ export class Spell {
 	}
 
 	/**
-	 * Copy-ctor stand-in (Spell.cpp:1346 `Spell spl(*splBase)`) — the cast
+	 * Copy-ctor stand-in (Scriptable.cpp:1348–1349 `Spell spl(*splBase)`) — the cast
 	 * pipeline mutates the copy (wild surge target/projectile mods), never
 	 * the cached base. Scalars copy by value; headers and features deep-copy.
 	 */
@@ -237,7 +237,7 @@ export class Spell {
 		return this.ext_headers[idx];
 	}
 
-	/** GetHeaderIndexFromLevel (Spell.cpp:66–79) — wanted level → block index. */
+	/** GetHeaderIndexFromLevel (Spell.cpp:62–75) — wanted level → block index. */
 	getHeaderIndexFromLevel(level) {
 		if (level < 0 || this.ext_headers.length === 0) return -1;
 		if (this.Flags & SPL_FLAGS.SIMPLIFIED_DURATION) return level;
@@ -248,7 +248,7 @@ export class Spell {
 	}
 
 	/**
-	 * GetCastingDistance (Spell.cpp:288–313) — min(header Range, visual range);
+	 * GetCastingDistance (Spell.cpp:330–355) — min(header Range, visual range);
 	 * TARGET_DEAD → 0x7fffffff; level floored at 1; no actor → level 0 → 1.
 	 * `sender` = { GetVisualRange(), Type, GetCasterLevel(spellType) }.
 	 */
@@ -279,7 +279,7 @@ export class Spell {
 		return Math.min(seh.Range, limit);
 	}
 
-	/** ContainsDamageOpcode (Spell.cpp:315–328) — simplified breaks after header 0. */
+	/** ContainsDamageOpcode (Spell.cpp:357–371) — simplified breaks after header 0. */
 	containsDamageOpcode(services = {}) {
 		const damageOpcode = effectRef(services, "damageOpcode"); // Spell.cpp:239
 		for (const header of this.ext_headers) {
@@ -291,7 +291,7 @@ export class Spell {
 		return false;
 	}
 
-	/** ContainsTamingOpcode (Spell.cpp:330–341) — ignores casting_features. */
+	/** ContainsTamingOpcode (Spell.cpp:373–381) — ignores casting_features. */
 	containsTamingOpcode(services = {}) {
 		const isTaming = services.isTamingOpcode ?? ((op) => TAMING_OPCODES.has(op));
 		for (const header of this.ext_headers) {
@@ -303,7 +303,7 @@ export class Spell {
 	}
 
 	/**
-	 * GetEffectBlock (Spell.cpp:188–280) — the casting/header feature block.
+	 * GetEffectBlock (Spell.cpp:189–289) — the casting/header feature block.
 	 * block_index -1 → casting features (count = CastingFeatureCount); else the
 	 * header's features (simplified duration → header 0). Stamps CasterLevel,
 	 * InventorySlot 0xffff (spell vs item discriminator), SourceFlags = Flags
@@ -409,7 +409,7 @@ export class Spell {
 	}
 
 	/**
-	 * AddCastingGlow (Spell.cpp:81–137) — the casting sound resource naming
+	 * AddCastingGlow (Spell.cpp:77–187) — the casting sound resource naming
 	 * (BG2 CHA_ vs BG1 CAS_) + the CastingGlow effect (op 140, ABSOLUTE).
 	 * `services`: { hasFeature, playDirectional, gameTime, createEffect }. The
 	 * directional call is `PlayDirectional(Resource, SFXChannel::Casting, Pos,
@@ -477,7 +477,7 @@ export class Spell {
 	}
 
 	/**
-	 * GetProjectile (Spell.cpp:282–286 + the scorcher hardcode) — services:
+	 * GetProjectile (Spell.cpp:291–328 + the scorcher hardcode) — services:
 	 * { getProjectileByIndex, hasFeature, createEffect }. The iwd scorcher
 	 * (ProjectileAnimation 108, PEF_LINE) gets a 3d6 damage payload if missing.
 	 */
@@ -534,7 +534,7 @@ export class Spell {
 /** PEF_LINE (Projectile.h:80) — solid line source→target (agannazar's scorcher). */
 export const PEF_LINE = 16384;
 
-// AdjustPSTDurations (Spell.cpp:139–166) — spldurat.2da override.
+// AdjustPSTDurations (Spell.cpp:137–161) — spldurat.2da override.
 function adjustPSTDurations(spl, fx, ignoreFx, spldurat) {
 	if (fx.TimingMode !== 0 && fx.TimingMode !== 3) return;
 	if (fx.Opcode === 195) return; // fx_tint_screen excluded (spwi308)
@@ -550,7 +550,7 @@ function adjustPSTDurations(spl, fx, ignoreFx, spldurat) {
 	}
 }
 
-// AddSpellFocusBonus (Spell.cpp:168–186) — splfocus.2da stat → save bonus.
+// AddSpellFocusBonus (Spell.cpp:163–182) — splfocus.2da stat → save bonus.
 function addSpellFocusBonus(fx, caster, spellfocus) {
 	if (fx.PrimaryType >= spellfocus.length) return;
 	const { stat, val1, val2 } = spellfocus[fx.PrimaryType];

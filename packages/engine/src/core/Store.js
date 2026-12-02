@@ -81,7 +81,7 @@ export class STOItem {
 		if (creItem) this.copyCREItem(creItem);
 	}
 
-	/** CopyCREItem (Store.cpp:24–34). */
+	/** CopyCREItem (Store.cpp:24–33). */
 	copyCREItem(item) {
 		this.ItemResRef = item.ItemResRef;
 		this.PurchasedAmount = 0; // Expired in STOItem
@@ -150,13 +150,13 @@ export class Store {
 		this.StoreOwnerID = 0;
 	}
 
-	/** IsBag (Store.cpp:62–65) — BG2/IWD2 containers. */
+	/** IsBag (Store.cpp:79–82) — BG2/IWD2 containers. */
 	isBag() {
 		return this.Type === StoreType.BG2Cont || this.Type === StoreType.IWD2Cont;
 	}
 
 	/**
-	 * IsItemAvailable (Store.cpp:44–56) — infinite/conditional stock: triggers
+	 * IsItemAvailable (Store.cpp:50–63) — infinite/conditional stock: triggers
 	 * evaluate against the selected PC. Upstream: `game->GetSelectedPCSingle(false)`
 	 * (Store.cpp:59) — resolved through the engine Game (services.game), with the
 	 * GUIScript-side getPC/getSelectedPC accessors as fallbacks for GUI callers.
@@ -173,7 +173,7 @@ export class Store {
 		return true;
 	}
 
-	/** GetRealStockSize (Store.cpp:58–69). */
+	/** GetRealStockSize (Store.cpp:65–77). */
 	getRealStockSize(services = {}) {
 		let count = this.items.length;
 		if (!this.HasTriggers) return count;
@@ -184,7 +184,7 @@ export class Store {
 	}
 
 	/**
-	 * AcceptableItemType (Store.cpp:71–137) — the buy/sell/steal/ID flag law.
+	 * AcceptableItemType (Store.cpp:84–142) — the buy/sell/steal/ID flag law.
 	 * `services.hasFeature` for SELLABLE_CRITS_NO_CONV.
 	 */
 	acceptableItemType(type, invflags, pc, services = {}) {
@@ -221,7 +221,7 @@ export class Store {
 
 	/** IsValidStoreItem (GUIScript.cpp:7248–7265), the inventory-to-bag checks.
 	 * The bag path is SellBetweenStores → Store::AddItem (GUIScript.cpp:7388–7411,
-	 * Store.cpp:270–313), which has NO expired/resellable/cursed refusal — the vanish
+	 * Store.cpp:280–324), which has NO expired/resellable/cursed refusal — the vanish
 	 * rule exists only in the pc→store Sell branch (:7588–7593), so bags accept them. */
 	getBagDepositRefusal(item, type, pc, services) {
 		if (this.Capacity && this.Capacity <= this.getRealStockSize()) return "bag-full";
@@ -232,19 +232,19 @@ export class Store {
 		return null;
 	}
 
-	/** GetCure (Store.cpp:139–145). */
+	/** GetCure (Store.cpp:145–151). */
 	getCure(idx) {
 		if (idx >= this.CuresCount) return null;
 		return this.cures[idx];
 	}
 
-	/** GetDrink (Store.cpp:147–153). */
+	/** GetDrink (Store.cpp:153–159). */
 	getDrink(idx) {
 		if (idx >= this.DrinksCount) return null;
 		return this.drinks[idx];
 	}
 
-	/** GetItem (Store.cpp:155–174) — the PST trigger-aware lookup. */
+	/** GetItem (Store.cpp:162–180) — the PST trigger-aware lookup. */
 	getItem(idx, usetrigger, services = {}) {
 		if (!this.HasTriggers || !usetrigger) {
 			if (idx >= this.items.length) return null;
@@ -260,7 +260,7 @@ export class Store {
 		return null;
 	}
 
-	/** FindItem(name, usetrigger) (Store.cpp:176–191) — index or -1. */
+	/** FindItem(name, usetrigger) (Store.cpp:182–197) — index or -1. */
 	findItem(itemname, usetrigger, services = {}) {
 		for (let i = 0; i < this.items.length; i++) {
 			const temp = this.items[i];
@@ -270,7 +270,7 @@ export class Store {
 		return -1;
 	}
 
-	/** FindItem(CREItem, exact) (Store.cpp:193–214) — mergeable stock item. */
+	/** FindItem(CREItem, exact) (Store.cpp:199–222) — mergeable stock item. */
 	findItemExact(item, exact, services = {}) {
 		for (const temp of this.items) {
 			if (!this.isItemAvailable(temp, services)) continue;
@@ -284,18 +284,18 @@ export class Store {
 		return null;
 	}
 
-	/** CountItems (Store.cpp:216–224). */
+	/** CountItems (Store.cpp:224–235). */
 	countItems(itemRef) {
 		let count = 0;
 		for (const storeItem of this.items) {
 			if (resRefEquals(itemRef, storeItem.ItemResRef))
-				count = (count + storeItem.AmountInStock) >>> 0; // unsigned int, Store.cpp:216–224
+				count = (count + storeItem.AmountInStock) >>> 0; // unsigned int, Store.cpp:224–235
 		}
 		return count;
 	}
 
 	/**
-	 * RechargeItem (Store.cpp:226–250) — the bag/flag truth table:
+	 * RechargeItem (Store.cpp:237–261) — the bag/flag truth table:
 	 * bag 0 1 0 1 / flag 0 0 1 1 / recharge 1 0 0 1.
 	 * `services.getItem(resref)`, `services.hasFeature(SHOP_RECHARGE)`.
 	 */
@@ -322,7 +322,7 @@ export class Store {
 		}
 	}
 
-	/** IdentifyItem (Store.cpp:252–268) — store lore vs item LoreToID. */
+	/** IdentifyItem (Store.cpp:263–278) — store lore vs item LoreToID. */
 	identifyItem(item, services = {}) {
 		if (item.Flags & IE_INV_ITEM.IDENTIFIED || this.isBag()) return;
 		const getItem = services.getItem ?? (() => null);
@@ -333,7 +333,7 @@ export class Store {
 		}
 	}
 
-	/** AddItem (Store.cpp:270–313) — selling: merge or add, the stack law. */
+	/** AddItem (Store.cpp:280–324) — selling: merge or add, the stack law. */
 	addItem(item, services = {}) {
 		this.identifyItem(item, services);
 		this.rechargeItem(item, services);
@@ -367,7 +367,7 @@ export class Store {
 		this.items.push(temp);
 	}
 
-	/** RemoveItem (Store.cpp:315–324) — erase by identity, reverse scan. */
+	/** RemoveItem (Store.cpp:326–335) — erase by identity, reverse scan. */
 	removeItem(itm) {
 		for (let i = this.items.length - 1; i >= 0; i--) {
 			if (this.items[i] === itm) {
@@ -377,7 +377,7 @@ export class Store {
 		}
 	}
 
-	/** RemoveItemByName (Store.cpp:326–336). */
+	/** RemoveItemByName (Store.cpp:337–347). */
 	removeItemByName(itemName, count = 0, services = {}) {
 		const idx = this.findItem(itemName, false, services);
 		if (idx === -1) return;

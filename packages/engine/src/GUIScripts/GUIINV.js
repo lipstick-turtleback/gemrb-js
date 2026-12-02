@@ -76,7 +76,8 @@ export function initInventoryWindow(window, svc) {
 		if (!button) continue;
 		setSprites(svc.gs, button, "INVBUT", 0, 0, 1, 0, 0);
 		button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
-		button.setAction(ControlAction.Click, () => selectPickerColor(svc, stat));
+		// PaperDoll.py:330–334 reads the single selected PC inside SelectPickerColor.
+		button.setAction(ControlAction.Click, () => selectPickerColor(svc, stat, svc.getPC()));
 		setViewTooltip(svc.gs, button, tip);
 	}
 	// portrait: the paperdoll is a drop target for auto-equip
@@ -218,7 +219,8 @@ export function refreshInventoryWindow(window, svc) {
 		else if (!slot) button.setState(ButtonState.LOCKED);
 		else button.setState(ButtonState.UNPRESSED);
 		button.value = i + topIndex;
-		bindItemSlotActions(svc, button, slot, "ground");
+		// the ground index (button.value), not the item: the handler guard keys off hasItem
+		bindItemSlotActions(svc, button, i + topIndex, "ground", Boolean(slot));
 		updateInventorySlot(svc, button, slot, "ground", pc);
 	}
 }

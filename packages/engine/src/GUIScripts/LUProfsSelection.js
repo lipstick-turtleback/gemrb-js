@@ -18,7 +18,13 @@ import { applyNamedEffect } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { isAnyEE, isBG2 } from "./GameCheck.js";
-import { getClassRowName, isDualSwap, isMultiClassed } from "./GUICommon.js";
+import {
+	getClassRowName,
+	getKitIndex,
+	isDualClassedDetailed,
+	isDualSwap,
+	isMultiClassed,
+} from "./GUICommon.js";
 
 /** LUPROFS_TYPE_* (LUProfsSelection.py:20–22). */
 export const LUPROFS_TYPE_LEVELUP = 1;
@@ -81,11 +87,11 @@ const OFFSETS = {
  * stars" law (:251–261): level-up reads the actor, chargen and dual-class start
  * at zero (a ranger always gets 2 points in two-weapon style), and sorcerer
  * borrows the mage column (:236–238). */
-function buildRows(pc, gameData, className, proftype) {
+function buildRows(pc, gameData, className, proftype, tables = null) {
 	const table = gameData.loadTable("weapprof");
 	if (!table) return null;
 	const offset = BG2_PROFS_TABLE_OFFSET;
-	const column = table.getColumnIndex(className === "SORCERER" ? "MAGE" : className);
+	const column = profsColumnOf(pc, gameData, className, proftype, tables, table);
 	const twoWeaponIndex = table.getRowIndex("2WEAPON");
 	const rows = [];
 	for (let i = offset; i < table.getRowCount(); i++) {
@@ -112,6 +118,50 @@ function buildRows(pc, gameData, className, proftype) {
 		});
 	}
 	return rows;
+}
+
+/**
+ * ProfsColumn (LUProfsSelection.py:228–241): which weapprof column caps this PC's
+ * proficiencies. On BG2/EE `ClassWeaponsTable` is always None (:169–173 loads
+ * clasweap only for IWD1/BG1), so the kit branch is the live one: a kitted,
+ * single-classed, non-dual-class PC is capped by the kit's own column —
+ * kitlist.2da `PROFICIENCY` (column 5 in the C++ reader's numbering), a column
+ * *index* into weapprof — instead of its base class's. Kitted PCs used to get the
+ * base class's per-weapon ceiling and assignable budget.
+ */
+function profsColumnOf(pc, gameData, className, proftype, tables, weapprof) {
+	const classColumn = weapprof.getColumnIndex(className === "SORCERER" ? "MAGE" : className);
+	if (gameData.loadTable("clasweap")) {
+		// IWD1/BG1 only (:171): clasweap.2da is row-per-class and column-per-proficiency.
+		const row = gameData.loadTable("clasweap").getRowIndex(className);
+		if (row >= 0) {
+			Log(
+				LogLevel.WARNING,
+				"LUProfsSelection",
+				"ProfsColumn: the clasweap.2da branch (IWD1/BG1) is not ported yet",
+			);
+		}
+		return classColumn;
+	}
+	const kit = getKitIndex(pc, tables);
+	if (!kit) return classColumn;
+	const multi = isMultiClassed(pc, 1, tables);
+	const dual = isDualClassedDetailed(pc, true, tables);
+	// "don't want to worry about kitted multis", and dualclass keeps the old kit
+	if (proftype === LUPROFS_TYPE_DUALCLASS || multi[0] >= 2 || (dual[0] !== 0 && dual[0] !== 3))
+		return classColumn;
+	const kitColumn = tables?.KitList?.queryFieldSigned(kit, "PROFICIENCY") ?? -1;
+	if (kitColumn < 0 || kitColumn >= weapprof.getColumnCount()) {
+		Log(
+			LogLevel.WARNING,
+			"LUProfsSelection",
+			"ProfsColumn: kit {} has no usable PROFICIENCY column ({}), using the class column",
+			kit,
+			kitColumn,
+		);
+		return classColumn;
+	}
+	return kitColumn;
 }
 
 /**
@@ -162,7 +212,7 @@ export function setupProfsWindow(
 		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: no class row for the actor");
 		return null;
 	}
-	const rows = buildRows(pc, gameData, className, proftype);
+	const rows = buildRows(pc, gameData, className, proftype, classTables);
 	if (!rows) {
 		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: weapprof.2da is missing");
 		return null;
