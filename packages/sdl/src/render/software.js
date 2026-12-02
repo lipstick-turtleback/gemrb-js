@@ -136,7 +136,14 @@ export function createSoftwareBackend(size) {
 			screen = new Image(w, h);
 			if (wasScreen) target = screen;
 		},
-		createTexture: (w, h) => new Image(w, h),
+		createTexture(w, h, _isTarget, scaleMode = 0) {
+			const img = new Image(w, h);
+			img.linear = scaleMode !== 0;
+			return img;
+		},
+		setScaleMode(img, scaleMode) {
+			img.linear = scaleMode !== 0;
+		},
 		destroyTexture(img) {
 			if (target === img) target = screen;
 			img.px = new Uint8Array(0);
@@ -182,6 +189,35 @@ export function createSoftwareBackend(size) {
 			const { xs, xe, ys, ye } = span(dst, cb);
 			const m = [mod.r / 255, mod.g / 255, mod.b / 255, mod.a / 255];
 			const s = [0, 0, 0, 0];
+			if (img.linear && (src.w !== dst.w || src.h !== dst.h)) {
+				// SDL_SoftStretchLinear: bilinear between texel centres, clamped to src
+				const at = (sx, sy, i) => img.px[(sy * img.w + sx) * 4 + i];
+				for (let y = ys; y < ye; y++) {
+					let fv = ((y + 0.5 - dst.y) / dst.h) * src.h - 0.5;
+					fv = Math.min(src.h - 1, Math.max(0, fv));
+					if (flip & 2) fv = src.h - 1 - fv;
+					const v0 = Math.floor(fv);
+					const v1 = Math.min(src.h - 1, v0 + 1);
+					const wy = fv - v0;
+					for (let x = xs; x < xe; x++) {
+						let fu = ((x + 0.5 - dst.x) / dst.w) * src.w - 0.5;
+						fu = Math.min(src.w - 1, Math.max(0, fu));
+						if (flip & 1) fu = src.w - 1 - fu;
+						const u0 = Math.floor(fu);
+						const u1 = Math.min(src.w - 1, u0 + 1);
+						const wx = fu - u0;
+						for (let i = 0; i < 4; i++) {
+							const top =
+								at(src.x + u0, src.y + v0, i) * (1 - wx) + at(src.x + u1, src.y + v0, i) * wx;
+							const bot =
+								at(src.x + u0, src.y + v1, i) * (1 - wx) + at(src.x + u1, src.y + v1, i) * wx;
+							s[i] = ((top * (1 - wy) + bot * wy) / 255) * m[i];
+						}
+						blendPixel(target.px, (y * target.w + x) * 4, s, bf);
+					}
+				}
+				return;
+			}
 			for (let y = ys; y < ye; y++) {
 				let v = Math.floor(((y + 0.5 - dst.y) / dst.h) * src.h);
 				v = Math.min(src.h - 1, Math.max(0, v));

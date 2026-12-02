@@ -520,3 +520,27 @@ port there.
       done"; and `GRB_MEM_GUARD=off` is for a debugged, justified single run only —
       it logs a violation warning naming the command (rule 12), it is never the way
       a commit's verification was produced.
+
+23. **The SDL proxy supplies the I/O; the ported driver stays untouched.** (owner
+    directive, 2026-12-02) GemRB reaches the outside world through libSDL2, and nobody
+    knows every quirk of how its driver code depends on SDL. So the engine's
+    `plugins/SDLVideo/*` stays a literal port of GemRB's SDL driver, and
+    [`@grb/sdl`](packages/sdl/src/index.js) plays libSDL2: it supplies **every input and
+    output capability** the driver calls, with SDL's own semantics, quirks included.
+    The web adapters (`@grb/platform-web/sdl-*`) feed it from browser APIs.
+    - When the driver and the browser disagree, change the proxy, never the driver. Do
+      not add `?.` guards, host branches or "JS-friendly" rewrites to the driver to
+      dodge a missing SDL behaviour. Make the proxy behave like SDL instead.
+    - Emulate SDL's data shapes, not just its function names. Example: `SDL_Event` is a
+      C union, and upstream reads `event.jdevice.which` on controller events and
+      `event.key.keysym.sym` on every event. The proxy fills the caller's event as a
+      byte-exact union so those reads alias exactly as in C.
+    - When the proxy needs a browser rule, SDL2's own Emscripten backend
+      (`SDL_emscripten*.c`) is the reference: page title, wheel scaling, touch
+      registration, gamepad axes.
+    - Every capability lands as proxy code plus a web adapter plus a headless test. The
+      software backend and `createSDL()` without hooks keep Node runs working. A
+      capability the host truly lacks fails like an SDL driver without it
+      (`SDL_Unsupported`, logged per rule 12).
+    - Spec and gap list: [`specs/sdl-compat.md`](docs/engine/specs/sdl-compat.md). Audit
+      record: [`audit-sdl-proxy-2026-12-02.md`](docs/engine/audit-sdl-proxy-2026-12-02.md).

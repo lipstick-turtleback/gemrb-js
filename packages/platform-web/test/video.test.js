@@ -208,3 +208,22 @@ test("SDL_CaptureMouse maps to pointer capture of the latest press (SDL20Video.c
 		["release", 7],
 	]);
 });
+
+test("measureRefreshRate: median rAF interval, 0 when rAF is missing or stalls", async () => {
+	const { measureRefreshRate } = await import("../src/sdl-video.js");
+	let t = 0;
+	const raf = (cb) =>
+		setImmediate(() => {
+			t += 1000 / 60;
+			cb(t);
+		});
+	assert.equal(await measureRefreshRate(raf, 1000), 60);
+	assert.equal(await measureRefreshRate(undefined), 0);
+	const warn = console.warn;
+	console.warn = () => {};
+	try {
+		assert.equal(await measureRefreshRate(() => {}, 5), 0, "stalled rAF resolves at the bound");
+	} finally {
+		console.warn = warn;
+	}
+});

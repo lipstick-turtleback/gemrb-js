@@ -13256,6 +13256,30 @@ The web host presents the scaled scene once. The world raster is temporary works
 
 GemRB captures the mouse on every press and releases it when the last button goes up (EventMgr.cpp:259–274, SDL20Video.cpp:1112–1115). The SDL shim had no host hook, so each click logged `SDL: SDL_CaptureMouse is not supported`. The browser's equivalent is Pointer Events capture, so `canvasMouseCapture` (platform-web/video.js) now backs `SDL_CaptureMouse` in the SDL driver and `Video::CaptureMouse` in the canvas and Pixi drivers. It is a platform-boundary seam (mouse input), not an engine change. The engine handles a press one frame after the host saw it, so the capture targets the pointer of the latest canvas press. If that pointer is already up, the call is a no-op, because SDL's capture would have ended at the same release. A real browser refusal is logged, and the SDL shim now sets an SDL error when the host refuses the change.
 
+## 2026-12-02 · SDL proxy audit: the driver runs on @grb/sdl unchanged
+
+The [SDL proxy audit](audit-sdl-proxy-2026-12-02.md) moved the remaining web differences out of the engine's SDL driver and into `@grb/sdl` and the web adapters. For browser rules, SDL2's own Emscripten backend is the reference. `SDL20VideoDriver::Init` now runs the upstream gamepad block, and `CreateSDLDisplay` reads `core->config.ScaleQuality` (SDL20Video.cpp:88–111). `createSDLVideo` installs `CoreSettings` defaults as `core->config` before `Init`, because the web host has no GemRB.cfg. The textures follow the scale-quality hint as in SDL_render.c, so the default `best` samples linearly. This only shows on scaled copies, because the video mode equals the logical size.
+
+Ctrl+V uses GemRB's own clipboard branch (SDL20Video.cpp:1015–1027). The host holds the keydown until the browser's paste event fills the shim's clipboard mirror, and the paste→TEXTINPUT stand-in is deleted (rule 13). Like GemRB, only Ctrl paste works; Cmd+V on macOS no longer pastes. The refresh rate is measured before `CreateSDLDisplay`, so the scroll speed scales to the display (Interface.cpp:1006–1010). The display is created at the host's video mode, so the host `resize` that rewrote driver internals is deleted. The only SDL-side omission left in the driver is the KMSDRM soft-fullscreen probe, which is dead code on this platform.
+
+## 2026-12-02 · macOS Cmd+V reaches GemRB's Ctrl+V paste
+
+Owner decision, revising the entry above. GemRB pastes only on `KMOD_CTRL`+V (SDL20Video.cpp:1015–1027). A Mac browser fires its paste event for Cmd+V and never for Ctrl+V, so the strict 1:1 path left Mac players with no way to paste. On macOS, `sdl-input.js` now holds Cmd+V the same way as Ctrl+V and delivers it as the Ctrl+V keydown: the GUI modifier bits are replaced by `KMOD_LCTRL` in the event and in `SDL_GetModState`. The seam is input-only and limited to the paste chord. Other Cmd shortcuts are untouched, and nothing in the engine changes. Detection uses the host platform, and `createSDLInput`'s `macPaste` option can override it.
+
+## 2026-12-02 · SDL proxy round 2: the union, touch and gamepads (AGENTS.md rule 23)
+
+Owner directive, now rule 23: `@grb/sdl` supplies every input and output capability the literal driver needs, quirks included, and the driver is not edited for the web. Round 2 of the [SDL proxy audit](audit-sdl-proxy-2026-12-02.md) added three things:
+
+- `SDL_Event` became a byte-exact C union. The driver reuses one event (`SDLVideo.cpp:50`), and upstream reads `event.jdevice.which`, `event.tfinger.pressure` on gestures and `event.key.keysym.sym` on every event.
+- Touch now goes through SDL_touch.c and SDL_gesture.c in the proxy.
+- Gamepads now come from the browser Gamepad API, read during `SDL_PumpEvents`.
+
+The three JS workarounds for union reads in the driver went back to upstream's literal reads. The C float values surfaced a real port bug: finger coordinates are `int` in `ScreenEvent` and are truncated from the float product (S14). The driver's DOLLARGESTURE branch stays the upstream TODO, and the proxy never sends one (no dollar templates are recorded).
+
 ## 2026-12-02 · Tooltip right curl gap: the paper reaches the curl
 
 `TooltipBackground::Draw` clips the unrolled paper to `animationPos + 1 − leftW − rightW` (Tooltip.cpp:57–58) and draws the right curl at `animationPos − 1` minus its xpos (:64–66). The paper only meets the curl when the curl's xpos is `w − 1`, which holds for classic TOOLSCRL (w 10, xpos 9; the curls overlap the paper by 1 px). BG2:EE's TOOLSCRL curl is w 15, xpos 7 (its 3 rightmost columns are transparent), so upstream leaves a 6 px hole between the paper and the right curl. GemRB shows the same hole on EE data. `Tooltip.js` now sets the clip width to `animationPos − rightbg.Frame.x − leftW`, which ends the paper 1 px inside the curl's drawn left edge. For classic art this is the same number as upstream, and a test pins that. This is a marked port deviation for a data-dependent upstream bug. It uses only sprite geometry, with no game-specific branch (rule 15). Remaining limit: a maximum-width EE tooltip (text near `MaxTextSize`) unrolls past the 182 px paper raster itself, which upstream also does. This fix does not cover that case.
+
+## 2026-12-02 · Spell EffectRefs resolve through EffectQueue::ResolveEffect
+
+A live AR0601 boot logged `effects.ids ref damageOpcode not supplied`. Upstream's `Spell.cpp` resolves `{ "Damage", -1 }` (:41, :310) and `{ "CastingGlow", -1 }` (:128) through `EffectQueue::ResolveEffect`. The port's `effectRef` seam (r1686 W10-FXA-9) only took a `services.effectRef(name)` that no caller ever supplied. Every caller (actor services, fx services, IWD opcodes) already carries `resolveEffect`, so `Spell` now looks the opcode up by the upstream ref name. An explicit `effectRef` still wins, and the BG2 constant stays only as a logged last resort when neither seam resolves. Other lines in the same boot log were all accepted or upstream-identical; the new ones (SAVEWIZ/NPCLEVEL/CLABPR01 padded 2DA signatures, the `CHMB2` sound table) are added to `known-issues.md`.

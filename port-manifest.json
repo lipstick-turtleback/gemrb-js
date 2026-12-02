@@ -1003,11 +1003,12 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
-			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Non-GL branch (OPENGL_BACKEND=None, upstream default) ported: display, buffers, UpdateRenderTarget, BlitSpriteNativeClipped (scratch+stencilAlphaBlender), RenderCopyShaded, SetTextureBlendMode, primitives, DrawRawGeometry, GetScreenshot, gamma/fullscreen/grab/text input. Pending: ProcessEvent/ProcessControllerEvent/GetTouchFingers (host input still feeds EventMgr, r1193), gamepad init, KMSDRM soft fullscreen, GL branch. 2026-11-28 input: ProcessEvent ported (wheel speed/shift swap, text input, window enter/leave, ctrl-v/middle-click paste, redraw requests); ?video=sdl feeds EventMgr only through SDL_PollEvent. Still pending: ProcessControllerEvent, touch/gesture branches, GL branch.",
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Non-GL branch (OPENGL_BACKEND=None, upstream default) ported: display, buffers, UpdateRenderTarget, BlitSpriteNativeClipped (scratch+stencilAlphaBlender), RenderCopyShaded, SetTextureBlendMode, primitives, DrawRawGeometry, GetScreenshot, gamma/fullscreen/grab/text input. Pending: ProcessEvent/ProcessControllerEvent/GetTouchFingers (host input still feeds EventMgr, r1193), gamepad init, KMSDRM soft fullscreen, GL branch. 2026-11-28 input: ProcessEvent ported (wheel speed/shift swap, text input, window enter/leave, ctrl-v/middle-click paste, redraw requests); ?video=sdl feeds EventMgr only through SDL_PollEvent. Still pending: ProcessControllerEvent, touch/gesture branches, GL branch. 2026-12-02 SDL proxy audit: Init gamepad block (:88–110) and ScaleQuality from core->config (:111) ported; only the KMSDRM probe (:139–169) and BAKE_ICON stay omitted (audit-sdl-proxy-2026-12-02.md).",
 			"tests": [
 				"packages/engine/test/sdl20-video.test.js",
 				"packages/engine/test/sdl20-input.test.js",
-				"packages/sdl/test/sdl-render.test.js"
+				"packages/sdl/test/sdl-render.test.js",
+				"packages/engine/test/r1695-sdl-proxy-audit.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDL20Video.js",
 			"portPercent": 90

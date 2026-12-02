@@ -118,6 +118,12 @@ with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`, the `apps/game` de
 With this path the platform boundary is the SDL API itself. See
 [`specs/sdl-compat.md`](specs/sdl-compat.md).
 
+**Proxy contract (AGENTS.md rule 23).** On the SDL path, the driver code is GemRB's and is
+not edited for the web. `@grb/sdl` owns every input and output capability the driver
+uses, and it emulates SDL2's semantics and data shapes, including the `SDL_Event` union.
+The browser adapters feed it: video, mouse, keyboard, clipboard, touch, gamepad and
+window state. A missing behaviour is fixed in the proxy, never in the driver.
+
 `VideoService` below is the older, simpler raster seam (GemRB `Video` plugin). It stays
 until the remaining drawing milestones retire it:
 

@@ -13,6 +13,7 @@ import {
 	BufferFormat,
 	bootEngine,
 	Color,
+	CoreSettings,
 	composeAreaView,
 	EventType,
 	FogMapData,
@@ -444,7 +445,14 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (videoBackend === "sdl") {
 				const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
 				// the default is @grb/sdl's own WebGL2 renderer; ?sdl=pixi opts into PixiJS
-				video = await createSDLVideo(canvas, { backend: params.get("sdl") ?? "webgl" });
+				// the GUIW10 frame below is the video mode; CoreSettings defaults stand in for
+				// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
+				video = await createSDLVideo(canvas, {
+					backend: params.get("sdl") ?? "webgl",
+					width: 1024,
+					height: 768,
+					config: new CoreSettings(),
+				});
 			} else {
 				const { createPixiVideo } = await import("@grb/platform-web/pixi-video");
 				video = await createPixiVideo(canvas);
@@ -467,8 +475,19 @@ async function boot(gameFilesystem, label, source = {}) {
 	const stage = document.getElementById("stage");
 	const frameWidth = 1024;
 	const frameHeight = 768;
-	if (video.screenSize.w !== frameWidth || video.screenSize.h !== frameHeight)
-		video.resize(frameWidth, frameHeight);
+	if (video.screenSize.w !== frameWidth || video.screenSize.h !== frameHeight) {
+		if (video.resize) video.resize(frameWidth, frameHeight);
+		else
+			mainLogger.error(
+				"Boot",
+				"{} video mode {}x{} differs from the {}x{} frame and the driver cannot resize",
+				video.backend,
+				video.screenSize.w,
+				video.screenSize.h,
+				frameWidth,
+				frameHeight,
+			);
+	}
 	canvas.style.imageRendering = "pixelated";
 	const fitCanvas = () => fitCanvasToStage(canvas, stage);
 	fitCanvas();

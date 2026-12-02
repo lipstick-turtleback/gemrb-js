@@ -265,13 +265,15 @@ export async function createPixiBackend(PIXI, opts) {
 	const quad = (arr, i, x0, y0, x1, y1) =>
 		arr.set([x0, y0, x1, y0, x0, y1, x0, y1, x1, y0, x1, y1], i * 12);
 
-	const newSource = (w, h, data) =>
+	const scaleName = (scaleMode) => (scaleMode ? "linear" : "nearest"); // SDL_ScaleMode
+	const newSource = (w, h, data, scaleMode = 0) =>
 		new PIXI.BufferImageSource({
 			resource: data,
 			width: w,
 			height: h,
 			alphaMode: "no-premultiply-alpha",
 			...style,
+			scaleMode: scaleName(scaleMode),
 		});
 
 	return {
@@ -284,18 +286,23 @@ export async function createPixiBackend(PIXI, opts) {
 			flush();
 			renderer.resize(w, h);
 		},
-		createTexture(w, h, isTarget) {
+		createTexture(w, h, isTarget, scaleMode = 0) {
 			if (isTarget) {
 				const rt = PIXI.RenderTexture.create({
 					width: w,
 					height: h,
 					...style,
+					scaleMode: scaleName(scaleMode),
 					alphaMode: "no-premultiply-alpha",
 				});
 				return { rt, source: rt.source, w, h, data: null };
 			}
 			const data = new Uint8Array(w * h * 4);
-			return { rt: null, source: newSource(w, h, data), w, h, data };
+			return { rt: null, source: newSource(w, h, data, scaleMode), w, h, data };
+		},
+		setScaleMode(h, scaleMode) {
+			flush();
+			h.source.style.scaleMode = scaleName(scaleMode);
 		},
 		destroyTexture(h) {
 			flushIfUsed(h);

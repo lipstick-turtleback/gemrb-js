@@ -111,7 +111,10 @@ export function SDL_SetColorKey(surface, flag, key) {
 
 /** SDL_GetColorKey — returns { ret, key } (out-pointer convention). */
 export function SDL_GetColorKey(surface) {
-	if (!surface) return (SDL_SetError("SDL_GetColorKey: invalid surface"), { ret: -1, key: 0 });
+	if (!surface) {
+		SDL_SetError("SDL_GetColorKey: invalid surface");
+		return { ret: -1, key: 0 };
+	}
 	if (!surface.colorkeyEnabled) {
 		// SDL2: "Surface doesn't have a colorkey" (SDL_video.c). Error string is set
 		// (SDL semantics) but NOT log-hooked: this is a routine query that the

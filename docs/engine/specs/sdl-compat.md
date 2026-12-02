@@ -84,20 +84,49 @@ SDL behaviour the input path keeps (round r1330):
   (SDL_mouse.c, 2.0.18+): per-axis float accumulation reset on a direction flip, whole
   steps in `wheel.x/y`, raw deltas in `preciseX/Y`, an event for every non-zero delta.
   GemRB reads the integer steps (`SDL20Video.cpp:903–925`, incl. its `unitIsPixels` hack).
+- `SDL_Event` is a byte-exact C union (`SDL_event_union.js`, SDL 2.30, 56 bytes).
+  `SDL_PushEvent` encodes the type's member, stamps `SDL_GetTicks()` and sets the press
+  `state`. `SDL_PollEvent` turns the caller's event into views over one buffer, so union
+  aliases read as in C (`event.jdevice.which`, `event.key.keysym.sym` on any event) and a
+  reused event never keeps stale members. Floats are C floats. `makeSDLEvent()` builds one
+  for tests.
+- Touch: the adapter feeds touch pointers as SDL touch device 1 (`Emscripten_HandleTouch`:
+  pointer id = finger, coordinates normalized to the canvas, pressure 1) and cancels the
+  browser's compatibility mouse events. The proxy runs SDL_touch.c: finger state for
+  `SDL_GetNumTouchFingers`/`SDL_GetTouchFinger`, a mouse for the first finger with
+  `which = SDL_TOUCH_MOUSEID` (`SDL_HINT_TOUCH_MOUSE_EVENTS`, default on), unchanged
+  motion dropped. It also runs SDL_gesture.c's multigesture inside `SDL_PushEvent`.
+- Game controllers: `sdl-gamepad.js` reads the Gamepad API inside `SDL_PumpEvents` (which
+  `SDL_PollEvent` runs) while the joystick subsystem is up. A "standard" pad is a game
+  controller: axes are `(Sint16)(v * 32767)`, the triggers map button→axis, and the
+  buttons follow the standard layout. Devices appear only after the browser exposes them
+  (first button press). CONTROLLERDEVICEADDED carries the device index and REMOVED the
+  instance id. Axis and button events go to opened controllers only.
 - Mouse buttons: only DOM buttons 0–2 (`Emscripten_HandleMouseButton` ignores the rest).
 - Event queue: bounded at `SDL_MAX_QUEUED_EVENTS` (65535); a full queue refuses the push
   with "Event queue is full", logged once per full episode.
-- The clipboard: `SDL_HasClipboardText`/`SDL_GetClipboardText` stay empty — browsers hand
-  over clipboard text only inside a `paste` event, which fires after the Ctrl+V keydown
-  GemRB reads the clipboard on, so the Ctrl+V / middle-click paste branches stay no-ops.
-  Pasting into a text-input-active view works instead the desktop way: the host `paste`
-  event becomes one `SDL_TEXTINPUT` (SDL_SendKeyboardText, clamped to 31 bytes) in
-  `sdl-input.js`.
+- The clipboard: `@grb/sdl` keeps a mirror of the system clipboard that the host feeds
+  from `paste`/`copy`/`cut` events (`setClipboardMirror`). A browser hands clipboard text
+  over only in the `paste` event that follows the Ctrl+V keydown, while GemRB reads
+  `SDL_GetClipboardText` on that keydown (`SDL20Video.cpp:1015–1027`). So `sdl-input.js`
+  holds the Ctrl+V `SDL_KEYDOWN` until its paste event has filled the mirror (or the
+  task ends without one) and then delivers it, and the driver's own paste branch runs
+  as on desktop SDL. No synthetic `SDL_TEXTINPUT` is made. GemRB tests only `KMOD_CTRL`, but
+  a Mac browser fires paste for Cmd+V and never for Ctrl+V. So on macOS, Cmd+V is
+  delivered as that same Ctrl+V keydown (GUI bits replaced by `KMOD_LCTRL`, also in
+  `SDL_GetModState`). Nothing else is remapped.
+- `SDL_ShowCursor` drives a host hook (the canvas cursor style). `SDL_SetWindowTitle` sets
+  the page title, as SDL's Emscripten backend does.
+- `SDL_HINT_RENDER_SCALE_QUALITY` picks each texture's scale mode at creation
+  (`SDL_GetScaleMode`: unset/0/nearest → nearest, 1/linear, 2/best → linear). GemRB
+  sets it from `core->config.ScaleQuality` (default `best`), so `createSDLVideo`
+  installs the config before `Init`.
+- The display is created at the host's video mode (`createSDLVideo` `width`/`height`),
+  with the refresh rate measured from `requestAnimationFrame` beforehand (bounded, 0 if
+  rAF stalls).
 
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
   `BlitSpriteNativeClipped`.
-- `resize` (fluid stage) = `SDL_SetWindowSize` + `SDL_RenderSetLogicalSize` + a new
-  scratch buffer.
 
 ## The Pixi backend
 

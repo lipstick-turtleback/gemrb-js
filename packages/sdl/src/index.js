@@ -14,6 +14,7 @@
 import { createSoftwareBackend } from "./render/software.js";
 import * as blend from "./SDL_blendmode.js";
 import * as error from "./SDL_error.js";
+import { encodeEvent, fillEvent, SDL_PRESSED, SDL_RELEASED } from "./SDL_event_union.js";
 import * as sdlEvents from "./SDL_events.js";
 import * as pixels from "./SDL_pixels.js";
 import * as render from "./SDL_render.js";
@@ -21,6 +22,7 @@ import * as surface from "./SDL_surface.js";
 
 export * from "./SDL_blendmode.js";
 export * from "./SDL_error.js";
+export * from "./SDL_event_union.js";
 export * from "./SDL_events.js";
 export * from "./SDL_pixels.js";
 export * from "./SDL_render.js";
@@ -55,6 +57,7 @@ export const SDL_WINDOW_RESIZABLE = 0x20;
 export const SDL_WINDOW_FULLSCREEN_DESKTOP = SDL_WINDOW_FULLSCREEN | 0x1000;
 export const SDL_WINDOWPOS_CENTERED = 0x2fff0000;
 
+export const SDL_QUERY = -1;
 export const SDL_DISABLE = 0;
 export const SDL_ENABLE = 1;
 
@@ -64,12 +67,13 @@ export const SDL_HINT_RENDER_BATCHING = "SDL_RENDER_BATCHING";
 
 /** SDL_Window */
 export class SDL_Window {
-	constructor(title, w, h, flags, createBackend) {
+	constructor(title, w, h, flags, createBackend, getHint = () => null) {
 		this.title = title;
 		this.w = w;
 		this.h = h;
 		this.flags = flags;
 		this.createBackend = createBackend;
+		this.getHint = getHint; // SDL_GetHint, read by SDL_CreateTexture (scale quality)
 		this.renderer = null;
 		this.grab = false;
 	}
@@ -85,6 +89,9 @@ export class SDL_Window {
  *   refreshRate?: () => number,
  *   setFullscreen?: (on: boolean) => boolean,
  *   captureMouse?: (on: boolean) => boolean,
+ *   showCursor?: (on: boolean) => void,
+ *   setWindowTitle?: (title: string) => void,
+ *   pumpEvents?: (sdl: object) => void,
  *   log?: (message: string) => void,
  * }} [opts]
  */
@@ -99,7 +106,16 @@ export function createSDL(opts = {}) {
 	let modState = 0;
 	const keymap = new Map(); // scancode -> keycode learned from the host layout
 	let textInput = false;
+	let cursorShown = true; // SDL_mouse.c: the system cursor starts visible
+	let clipboard = ""; // the host's view of the system clipboard (see setClipboardMirror)
 	let initialized = 0;
+	let mouseWindow = null; // the window touch→mouse emulation targets (SDL_GetMouseFocus)
+	// SDL_touch.c: touch devices with their down fingers; SDL_gesture.c per-device state
+	const touches = new Map(); // touchId -> { fingers: SDL_Finger[], down, cx, cy }
+	const touchMouse = { touching: false, touchId: 0, fingerId: 0, buttons: 0, x: null, y: null };
+	// SDL_joystick.c / SDL_gamecontroller.c: attached devices in device-index order
+	let joysticks = []; // { instanceId, name, isGameController }
+	const controllers = new Map(); // instanceId -> opened SDL_GameController
 
 	const backendFor = (window) => {
 		if (typeof opts.backend === "function") return opts.backend(window);
@@ -122,6 +138,96 @@ export function createSDL(opts = {}) {
 			}
 		}
 		return createSoftwareBackend({ w: window.w, h: window.h });
+	};
+
+	/** Touch position (0..1) → window pixels, clamped (SDL_SendTouch's pos_x/pos_y). */
+	const touchPixel = (x, y) => {
+		const w = mouseWindow;
+		if (!w) return null;
+		const clamp = (v, max) => Math.min(Math.max(v, 0), max - 1);
+		return { x: clamp(Math.trunc(x * w.w), w.w), y: clamp(Math.trunc(y * w.h), w.h) };
+	};
+	/** SDL_SendMouseMotion / SDL_SendMouseButton with SDL_TOUCH_MOUSEID. */
+	const pushTouchMouse = (type, p, pressed) => {
+		const which = sdlEvents.SDL_TOUCH_MOUSEID;
+		if (type === sdlEvents.SDL_MOUSEMOTION) {
+			// SDL_PrivateSendMouseMotion drops a motion that does not move the mouse
+			if (touchMouse.x === p.x && touchMouse.y === p.y) return;
+			touchMouse.x = p.x;
+			touchMouse.y = p.y;
+			api.SDL_PushEvent({ type, motion: { which, state: touchMouse.buttons, x: p.x, y: p.y } });
+			return;
+		}
+		const button = sdlEvents.SDL_BUTTON_LEFT;
+		if (pressed) touchMouse.buttons |= sdlEvents.SDL_BUTTON(button);
+		else touchMouse.buttons &= ~sdlEvents.SDL_BUTTON(button);
+		api.SDL_PushEvent({ type, button: { which, button, clicks: 1, x: p.x, y: p.y } });
+	};
+	/** SDL_touch.c: SDL_HINT_TOUCH_MOUSE_EVENTS (default on) — the first finger drives a mouse. */
+	const touchToMouse = (touchId, fingerId, down, x, y) => {
+		if ((hints.get("SDL_TOUCH_MOUSE_EVENTS") ?? "1") === "0") return;
+		const tracked =
+			touchMouse.touching && touchMouse.touchId === touchId && touchMouse.fingerId === fingerId;
+		const p = touchPixel(x, y);
+		if (p && down && !touchMouse.touching) {
+			pushTouchMouse(sdlEvents.SDL_MOUSEMOTION, p);
+			pushTouchMouse(sdlEvents.SDL_MOUSEBUTTONDOWN, p, true);
+		} else if (p && !down && tracked) {
+			pushTouchMouse(sdlEvents.SDL_MOUSEBUTTONUP, p, false);
+		}
+		if (down && !touchMouse.touching)
+			Object.assign(touchMouse, { touching: true, touchId, fingerId });
+		else if (!down && tracked) touchMouse.touching = false;
+	};
+	/** SDL_GestureProcessEvent (SDL_gesture.c), multigesture part: centroid, dTheta, dDist. */
+	const gestureProcessEvent = (event) => {
+		const f = event.tfinger;
+		if (!f) return;
+		const t = touches.get(f.touchId);
+		if (!t) return;
+		const { x, y } = f;
+		if (event.type === sdlEvents.SDL_FINGERUP) {
+			t.down--;
+			if (t.down > 0) {
+				t.cx = (t.cx * (t.down + 1) - x) / t.down;
+				t.cy = (t.cy * (t.down + 1) - y) / t.down;
+			}
+		} else if (event.type === sdlEvents.SDL_FINGERMOTION) {
+			const dx = f.dx;
+			const dy = f.dy;
+			const lastX = x - dx;
+			const lastY = y - dy;
+			const lastCx = t.cx;
+			const lastCy = t.cy;
+			t.cx += dx / t.down;
+			t.cy += dy / t.down;
+			if (t.down > 1) {
+				let lvx = lastX - lastCx;
+				let lvy = lastY - lastCy;
+				const lDist = Math.sqrt(lvx * lvx + lvy * lvy);
+				let vx = x - t.cx;
+				let vy = y - t.cy;
+				const dist = Math.sqrt(vx * vx + vy * vy);
+				lvx /= lDist;
+				lvy /= lDist;
+				vx /= dist;
+				vy /= dist;
+				let dTheta = Math.atan2(lvx * vy - lvy * vx, lvx * vx + lvy * vy);
+				let dDist = dist - lDist;
+				if (lDist === 0) {
+					dDist = 0;
+					dTheta = 0;
+				}
+				api.SDL_PushEvent({
+					type: sdlEvents.SDL_MULTIGESTURE,
+					mgesture: { touchId: f.touchId, dTheta, dDist, x: t.cx, y: t.cy, numFingers: t.down },
+				});
+			}
+		} else if (event.type === sdlEvents.SDL_FINGERDOWN) {
+			t.down++;
+			t.cx = (t.cx * (t.down - 1) + x) / t.down;
+			t.cy = (t.cy * (t.down - 1) + y) / t.down;
+		}
 	};
 
 	const api = {
@@ -149,6 +255,9 @@ export function createSDL(opts = {}) {
 		SDL_WINDOW_RESIZABLE,
 		SDL_WINDOW_FULLSCREEN_DESKTOP,
 		SDL_WINDOWPOS_CENTERED,
+		SDL_QUERY,
+		SDL_PRESSED,
+		SDL_RELEASED,
 		SDL_DISABLE,
 		SDL_ENABLE,
 		SDL_HINT_RENDER_SCALE_QUALITY,
@@ -164,7 +273,9 @@ export function createSDL(opts = {}) {
 		},
 		SDL_Init: (flags) => api.SDL_InitSubSystem(flags),
 		SDL_InitSubSystem(flags) {
-			initialized |= flags;
+			// SDL_InitSubSystem: the game-controller subsystem brings up joysticks
+			const deps = flags & SDL_INIT_GAMECONTROLLER ? SDL_INIT_JOYSTICK : 0;
+			initialized |= flags | deps;
 			return 0;
 		},
 		SDL_QuitSubSystem(flags) {
@@ -172,12 +283,25 @@ export function createSDL(opts = {}) {
 		},
 		SDL_WasInit: (flags) => initialized & flags,
 		SDL_SetHint(name, value) {
-			hints.set(name, String(value));
+			if (value == null)
+				hints.delete(name); // a NULL value leaves the hint unset
+			else hints.set(name, String(value));
 			return 1;
 		},
 		SDL_GetHint: (name) => hints.get(name) ?? null,
-		/** SDL_ShowCursor — the engine draws its own cursor (WindowManager::DrawCursor). */
-		SDL_ShowCursor: (_toggle) => SDL_DISABLE,
+		/**
+		 * SDL_ShowCursor(toggle) — SDL_QUERY reports, ENABLE/DISABLE switch the system
+		 * cursor and return the new state (SDL_mouse.c). GemRB disables it at Init
+		 * (SDLVideo.cpp:60) and draws its own (WindowManager::DrawCursor).
+		 */
+		SDL_ShowCursor(toggle) {
+			if (toggle >= 0) {
+				const shown = Boolean(toggle);
+				if (shown !== cursorShown) opts.showCursor?.(shown);
+				cursorShown = shown;
+			}
+			return cursorShown ? SDL_ENABLE : SDL_DISABLE;
+		},
 
 		// --- video ---
 		SDL_CreateWindow(title, _x, _y, w, h, flags) {
@@ -185,13 +309,19 @@ export function createSDL(opts = {}) {
 				error.SDL_SetError("Video subsystem has not been initialized");
 				return null;
 			}
-			return new SDL_Window(title, w, h, flags, backendFor);
+			const window = new SDL_Window(title, w, h, flags, backendFor, api.SDL_GetHint);
+			mouseWindow ??= window;
+			if (title) opts.setWindowTitle?.(String(title)); // SDL_CreateWindow → SDL_SetWindowTitle
+			return window;
 		},
 		SDL_DestroyWindow(window) {
 			if (window?.renderer) render.SDL_DestroyRenderer(window.renderer);
 		},
+		/** SDL_SetWindowTitle — SDL's Emscripten backend sets the page title. */
 		SDL_SetWindowTitle(window, title) {
-			if (window) window.title = title;
+			if (!window) return;
+			window.title = title;
+			opts.setWindowTitle?.(String(title));
 		},
 		SDL_SetWindowSize(window, w, h) {
 			window.w = w;
@@ -257,7 +387,11 @@ export function createSDL(opts = {}) {
 				return -1;
 			}
 			queueFullReported = false;
-			events.push(event);
+			// SDL_PushEvent stamps the event; the queue holds the union bytes (S10/S11)
+			const bytes = encodeEvent(event, api.SDL_GetTicks());
+			if (!bytes) return error.SDL_SetError("SDL_PushEvent: event without a numeric type");
+			events.push(bytes);
+			gestureProcessEvent(event); // SDL_events.c: after the event is queued
 			return 1;
 		},
 		/**
@@ -285,12 +419,20 @@ export function createSDL(opts = {}) {
 				wheel: { which: 0, x: ix, y: iy, preciseX: x, preciseY: y, direction },
 			});
 		},
-		/** SDL_PollEvent(event) — copies the next queued event into `event`. */
+		/** SDL_PumpEvents — the host gathers device state here (joysticks: SDL_JoystickUpdate). */
+		SDL_PumpEvents() {
+			opts.pumpEvents?.(api);
+		},
+		/**
+		 * SDL_PollEvent(event) — pumps, then copies the next queued event into `event`,
+		 * which becomes a byte-exact SDL_Event union (SDL_event_union.js).
+		 */
 		SDL_PollEvent(event) {
 			if (!event) return error.SDL_SetError("SDL_PollEvent: invalid event"); // SDL_InvalidParamError("event")
+			api.SDL_PumpEvents();
 			const next = events.shift();
 			if (!next) return 0;
-			Object.assign(event, next);
+			fillEvent(event, next);
 			return 1;
 		},
 		SDL_GetModState: () => modState,
@@ -312,17 +454,176 @@ export function createSDL(opts = {}) {
 			textInput = false;
 		},
 		SDL_IsTextInputActive: () => (textInput ? 1 : 0),
-		SDL_GetNumTouchDevices: () => 0,
-		SDL_GetNumTouchFingers: () => 0,
-		SDL_GetTouchFinger: () => null,
-		SDL_NumJoysticks: () => 0,
-		SDL_IsGameController: () => 0,
-		SDL_GameControllerOpen: () => null,
-		SDL_GameControllerGetAttached: () => 0,
-		SDL_GameControllerClose: () => {},
-		SDL_GameControllerFromInstanceID: () => null,
-		SDL_HasClipboardText: () => 0,
-		SDL_GetClipboardText: () => "",
+		// --- touch (SDL_touch.c) ---
+		SDL_GetNumTouchDevices: () => touches.size,
+		SDL_GetTouchDevice(index) {
+			const id = [...touches.keys()][index];
+			if (id === undefined) {
+				error.SDL_SetError(`Unknown touch device index ${index}`);
+				return 0;
+			}
+			return id;
+		},
+		SDL_GetNumTouchFingers(touchId) {
+			const t = touches.get(touchId);
+			if (!t) {
+				error.SDL_SetError(`Unknown touch device id ${touchId}`);
+				return 0;
+			}
+			return t.fingers.length;
+		},
+		SDL_GetTouchFinger(touchId, index) {
+			const t = touches.get(touchId);
+			if (!t) {
+				error.SDL_SetError(`Unknown touch device id ${touchId}`);
+				return null;
+			}
+			const f = t.fingers[index];
+			if (!f) {
+				error.SDL_SetError(`Unknown touch finger ${index}`);
+				return null;
+			}
+			return { ...f };
+		},
+		/** Host seam: SDL_AddTouch (idempotent, as the Emscripten backend calls it per event). */
+		addTouch(touchId) {
+			if (!touches.has(touchId)) touches.set(touchId, { fingers: [], down: 0, cx: 0, cy: 0 });
+		},
+		/** Host seam: SDL_SendTouch(id, fingerid, window, down, x, y, pressure) — x/y 0..1. */
+		sendTouch(touchId, fingerId, down, x, y, pressure = 1) {
+			const t = touches.get(touchId);
+			if (!t) return error.SDL_SetError(`Unknown touch device id ${touchId}`);
+			touchToMouse(touchId, fingerId, down, x, y);
+			const i = t.fingers.findIndex((f) => f.id === fingerId);
+			const type = down ? sdlEvents.SDL_FINGERDOWN : sdlEvents.SDL_FINGERUP;
+			if (down) {
+				if (i >= 0) api.sendTouch(touchId, fingerId, false, x, y, pressure); // already down: up first
+				t.fingers.push({ id: fingerId, x, y, pressure });
+			} else if (i < 0) {
+				return 0; // this finger is already up
+			}
+			api.SDL_PushEvent({
+				type,
+				tfinger: { touchId, fingerId, x, y, dx: 0, dy: 0, pressure, windowID: 1 },
+			});
+			if (!down)
+				t.fingers.splice(
+					t.fingers.findIndex((f) => f.id === fingerId),
+					1,
+				);
+			return 0;
+		},
+		/** Host seam: SDL_SendTouchMotion(id, fingerid, window, x, y, pressure). */
+		sendTouchMotion(touchId, fingerId, x, y, pressure = 1) {
+			const t = touches.get(touchId);
+			if (!t) return error.SDL_SetError(`Unknown touch device id ${touchId}`);
+			if (
+				touchMouse.touching &&
+				touchMouse.touchId === touchId &&
+				touchMouse.fingerId === fingerId
+			) {
+				const p = touchPixel(x, y);
+				if (p) pushTouchMouse(sdlEvents.SDL_MOUSEMOTION, p);
+			}
+			const f = t.fingers.find((g) => g.id === fingerId);
+			if (!f) return api.sendTouch(touchId, fingerId, true, x, y, pressure);
+			const dx = x - f.x;
+			const dy = y - f.y;
+			const dp = pressure - f.pressure;
+			if (dx === 0 && dy === 0 && dp === 0) return 0; // drop events that change nothing
+			f.x = x;
+			f.y = y;
+			f.pressure = pressure;
+			api.SDL_PushEvent({
+				type: sdlEvents.SDL_FINGERMOTION,
+				tfinger: { touchId, fingerId, x, y, dx, dy, pressure, windowID: 1 },
+			});
+			return 0;
+		},
+
+		// --- joysticks / game controllers (SDL_joystick.c, SDL_gamecontroller.c) ---
+		SDL_NumJoysticks: () => joysticks.length,
+		SDL_IsGameController: (index) => (joysticks[index]?.isGameController ? 1 : 0),
+		SDL_GameControllerOpen(index) {
+			const j = joysticks[index];
+			if (!j) {
+				error.SDL_SetError(`There are ${joysticks.length} joysticks available`);
+				return null;
+			}
+			if (!j.isGameController) {
+				error.SDL_SetError(`Couldn't find mapping for device (${index})`);
+				return null;
+			}
+			let c = controllers.get(j.instanceId);
+			if (!c) {
+				c = { instanceId: j.instanceId, name: j.name, refs: 0 };
+				controllers.set(j.instanceId, c);
+			}
+			c.refs++;
+			return c;
+		},
+		SDL_GameControllerFromInstanceID: (id) => controllers.get(id) ?? null,
+		SDL_GameControllerGetAttached: (c) =>
+			c && joysticks.some((j) => j.instanceId === c.instanceId) ? 1 : 0,
+		SDL_GameControllerName: (c) => c?.name ?? null,
+		SDL_GameControllerClose(c) {
+			if (!c || controllers.get(c.instanceId) !== c) return;
+			if (--c.refs <= 0) controllers.delete(c.instanceId);
+		},
+		/** Host seam: a joystick appeared (SDL_PrivateJoystickAdded + the controller watcher). */
+		joystickAdded({ instanceId, name = "", isGameController = false }) {
+			if (joysticks.some((j) => j.instanceId === instanceId)) return;
+			joysticks = [...joysticks, { instanceId, name, isGameController }];
+			if (isGameController && initialized & SDL_INIT_GAMECONTROLLER)
+				api.SDL_PushEvent({
+					type: sdlEvents.SDL_CONTROLLERDEVICEADDED,
+					cdevice: { which: joysticks.length - 1 }, // the device index
+				});
+		},
+		/** Host seam: a joystick went away (SDL_PrivateJoystickRemoved). */
+		joystickRemoved(instanceId) {
+			if (!joysticks.some((j) => j.instanceId === instanceId)) return;
+			joysticks = joysticks.filter((j) => j.instanceId !== instanceId);
+			// only an opened controller reports its removal (SDL_GameControllerEventWatcher)
+			if (controllers.has(instanceId))
+				api.SDL_PushEvent({
+					type: sdlEvents.SDL_CONTROLLERDEVICEREMOVED,
+					cdevice: { which: instanceId },
+				});
+		},
+		/** Host seam: SDL_PrivateGameControllerAxis — opened controllers only. */
+		controllerAxis(instanceId, axis, value) {
+			if (!controllers.has(instanceId)) return;
+			api.SDL_PushEvent({
+				type: sdlEvents.SDL_CONTROLLERAXISMOTION,
+				caxis: { which: instanceId, axis, value },
+			});
+		},
+		/** Host seam: SDL_PrivateGameControllerButton — opened controllers only. */
+		controllerButton(instanceId, button, pressed) {
+			if (!controllers.has(instanceId)) return;
+			api.SDL_PushEvent({
+				type: pressed ? sdlEvents.SDL_CONTROLLERBUTTONDOWN : sdlEvents.SDL_CONTROLLERBUTTONUP,
+				cbutton: { which: instanceId, button },
+			});
+		},
+
+		/**
+		 * Clipboard. A browser hands clipboard text to the page only inside a paste
+		 * event, so the host keeps this mirror current (setClipboardMirror) and delivers
+		 * the paste shortcut's key event after it (sdl-input.js). The driver's own
+		 * SDL_HasClipboardText/SDL_GetClipboardText reads then match desktop SDL.
+		 */
+		SDL_HasClipboardText: () => (clipboard ? 1 : 0),
+		SDL_GetClipboardText: () => clipboard,
+		SDL_SetClipboardText(text) {
+			clipboard = text == null ? "" : String(text);
+			return 0;
+		},
+		/** Host seam: the system clipboard text the host last observed. */
+		setClipboardMirror(text) {
+			clipboard = text == null ? "" : String(text);
+		},
 		SDL_free: () => {},
 	};
 	return api;
