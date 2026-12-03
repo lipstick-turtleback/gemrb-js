@@ -25,13 +25,15 @@ evidence, or a recorded deviation at a platform seam.
 Full report: [`audit-engine-quality-2026-12-03.md`](audit-engine-quality-2026-12-03.md).
 All 28 P0/P1 rows are archived in
 [`found-issues-archive.md`](found-issues-archive.md#2026-12-03--full-engine-quality--sanity--compatibility-sweep-6-slices-all-open)
-with their fix status and the test that pins each one. Still open from that sweep:
+with their fix status and the test that pins each one. **Nothing from this sweep is open**
+(r1702 fixed rows 1–15 and 18–28; r1703 closed row 16 and the bug-shaped P2s; r1705 closed the
+bounds/wrong-branch P2s down to row 51):
 
-| #   | Sev | Where                       | What                                                                                                                    | Status                |
-| --- | --- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| 16  | P1  | every source comment        | stale `File.cpp:NNNN` cites — **closed in r1703** by the `npm run check:cites` gate (16 137 cites re-verified, 0 stale) | fixed r1703           |
-| 17  | P1  | `GUIScripts/GUIJRNL.js`     | the port restores the remembered journal section where upstream always reopens on Quests                                | deviation, documented |
-| —   | P2  | see the report's P2 section | the 46 P2 notes: the bug-shaped ones are fixed (archive rows 29-34), the rest stay recorded there as notes              | open (notes)          |
+| #   | Sev | Where                   | What                                                                                                    | Status                |
+| --- | --- | ----------------------- | ------------------------------------------------------------------------------------------------------- | --------------------- |
+| 16  | P1  | every source comment    | stale `File.cpp:NNNN` cites — closed by the `npm run check:cites` gate (16 166 cites verified, 0 stale) | fixed r1703           |
+| 17  | P1  | `GUIScripts/GUIJRNL.js` | the port restores the remembered journal section where upstream always reopens on Quests                | deviation, documented |
+| —   | P2  | report's P2 section     | all 46 notes are archive rows 29–51: fixed, disproven on evidence, or a recorded deviation at a seam    | closed (rows 29–51)   |
 
 ## 2026-12-02 · CHU window audit (all 476 BG2:EE window records: logic, parity, look)
 
