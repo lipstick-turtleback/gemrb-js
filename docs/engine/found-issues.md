@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-03 · r1704 — one prose claim corrected, one audio-format divergence left open
+
+| #   | Sev | Port                                     | Oracle                 | What                                                                                                                                                                                                                                                                                                                                                                                              | Status                            |
+| --- | --- | ---------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| 36  | P2  | `plugins/WAVReader/WAVReader.js:169–186` | `WAVReader.cpp:79–110` | `CHANNEL_SPLIT_BUFFER_SIZE` is 4096 **bytes** upstream (a chunk is `4096/(2*bytesPerChannel)` frames: 1024 at 16-bit); the port sizes the scratch in samples, so a 16-bit stream is read in chunks twice as wide and over-reads past `numSamples` by more than upstream's own loop does. Total frames match (the loop drains to EOF), so nothing audible differs while the audio seam is a no-op. | open — audio deferred (boot-plan) |
+
+Row 35 (the `pvrzName` doc claiming the night marker is kept) is fixed in r1704 and archived.
+
 ## 2026-12-03 · Full engine quality / sanity / compatibility sweep — **closed in r1702**
 
 Full report: [`audit-engine-quality-2026-12-03.md`](audit-engine-quality-2026-12-03.md).
