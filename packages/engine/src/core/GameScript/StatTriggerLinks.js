@@ -345,6 +345,21 @@ function bagChecker(inv) {
 	return (item, slotType) => checkItemType(item, slotType);
 }
 
+/** PartyHasItem (Triggers.cpp:1218–1232) — the alive party's inventories, recursing into
+ * bags through `HasItemCore`. `Actor.cpp:7311` asks the same question for the PST
+ * Shadow-Mark AC bonus (with flags 0), so the law lives here once and both callers share
+ * it (r1702 S2). `gameDataFor` keeps the trigger's per-actor item cache resolution. */
+export function partyHasItemCore(game, resref, flags, gameDataFor) {
+	let i = game?.getPartySize(true) ?? 0;
+	while (i--) {
+		const actor = game.getPC(i, true);
+		if (!actor) continue;
+		const inv = invOf(actor);
+		if (hasItemCore(inv, resref, flags >>> 0, gameDataFor(actor), bagChecker(inv))) return 1;
+	}
+	return 0;
+}
+
 // Script records carry raw string0; C++ exposes the same field as a ResRef.
 const triggerResRef = (trigger) =>
 	(trigger.resref0Parameter ?? trigger.string0Parameter ?? "").slice(0, RESREF_SIZE);
@@ -1342,29 +1357,16 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// PartyHasItem (Triggers.cpp:1232–1244) — gemrb extension, inventory flags.
+	// PartyHasItem (Triggers.cpp:1218–1232) — gemrb extension, inventory flags.
 	[
 		"partyhasitem",
-		(sender, trigger, runtime) => {
-			const game = runtime.matching.game;
-			let i = game?.getPartySize(true) ?? 0;
-			while (i--) {
-				const actor = game.getPC(i, true);
-				if (!actor) continue;
-				const inv = invOf(actor);
-				if (
-					hasItemCore(
-						inv,
-						trigger.resref0Parameter,
-						trigger.int0Parameter,
-						itemGameData(actor, runtime),
-						bagChecker(inv),
-					)
-				)
-					return 1;
-			}
-			return 0;
-		},
+		(sender, trigger, runtime) =>
+			partyHasItemCore(
+				runtime.matching.game,
+				trigger.resref0Parameter,
+				trigger.int0Parameter,
+				(actor) => itemGameData(actor, runtime),
+			),
 		0,
 	],
 	// PartyHasItemIdentified (Triggers.cpp:1246–1260).

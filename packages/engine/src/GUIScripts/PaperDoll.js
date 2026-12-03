@@ -119,7 +119,11 @@ export function openPaperDollWindow(svc, pc, pack = "GUIREC", stats = colorStats
 		getScriptingView(alias, window.windowId) ?? window.getControl(controlIDs[alias]);
 
 	const dollButton = aliasOf("DOLL");
-	dollButton?.setFlags(ButtonFlags.PICTURE | ButtonFlags.CENTER_PICTURES, BitOp.OR); // IWD2 centre (:158–161)
+	// PaperDoll.py:158–160 — `pDollFlags = IE_GUI_BUTTON_CENTER_PICTURES if
+	// GameCheck.IsIWD2() else 0`, so only IWD2 centres the picture (the port ORed it
+	// unconditionally, shifting the doll on BG2) (r1702 H5).
+	const dollFlags = ButtonFlags.PICTURE | (svc.isIWD2 ? ButtonFlags.CENTER_PICTURES : 0);
+	dollButton?.setFlags(dollFlags, BitOp.OR);
 	dollButton?.setState(ButtonState.LOCKED);
 
 	const updatePaperDoll = () => {

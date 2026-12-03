@@ -156,7 +156,7 @@ test("r1408 Item::GetDamageOpcodesDetails logs Unhandled damagetype (Item.cpp:27
 		],
 	};
 	const { lines, result } = capture(() =>
-		item.getDamageOpcodesDetails(header, { resolveEffect: () => 12, damageInfoMap: new Map() }),
+		item.getDamageOpcodesDetails(header, { resolveEffect: () => 12, damageInfo: () => new Map() }),
 	);
 	assert.deepEqual(result, [], "unknown damagetype yields no detail row");
 	assert.ok(

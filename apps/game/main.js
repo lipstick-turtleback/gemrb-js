@@ -565,6 +565,21 @@ async function boot(gameFilesystem, label, source = {}) {
 		getMilliseconds: gameClock,
 		...createCharacterExportServices(saves),
 	});
+	// Rule 12 (r1702 J4): a failed TLK prefetch is reported, never swallowed into an empty
+	// string that then reads like real (empty) game text.
+	const prefetchOrEmpty = (ref) =>
+		eng.prefetchString(ref).catch((error) => {
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"Host",
+				{ strRef: ref },
+				"prefetchString({}) failed: {}",
+				ref,
+				error?.message ?? error,
+			);
+			return "";
+		});
+
 	// Dev mode: the area switcher is usable from boot on — even on the campaign
 	// menu and during character creation (it reloads into a debug party there).
 	const areasEl = document.getElementById("areas");
@@ -665,7 +680,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			HCStrings.ConcealedMiss,
 			HCStrings.Death,
 			HCStrings.ActionAttack,
-		].map((s) => eng.prefetchString(s).catch(() => "")),
+		].map((s) => prefetchOrEmpty(s)),
 	);
 	// No DOM in the game view (owner directive): game log lines go to the dev-console
 	// logger, shown in the debug drawer's Log tab; mountDebugDrawer owns the
@@ -833,7 +848,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// appends the newline + DisplayStringName markup into MsgSys (DialogHandler.cpp:
 	// 264–269, 420–431). The host only mirrors the line into the debug log.
 	const addLine = async (ev) => {
-		const text = await eng.prefetchString(ev.strRef).catch(() => "");
+		const text = await prefetchOrEmpty(ev.strRef);
 		mainLogger.event(
 			LOG_LEVEL.MESSAGE,
 			"DialogHandler",
@@ -1137,7 +1152,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		map.actors.flatMap((a) =>
 			[a.creLongStrRef, a.creShortStrRef]
 				.filter((s) => typeof s === "number" && s >= 0)
-				.map((s) => eng.prefetchString(s).catch(() => "")),
+				.map((s) => prefetchOrEmpty(s)),
 		),
 	);
 
@@ -1804,19 +1819,30 @@ async function boot(gameFilesystem, label, source = {}) {
 				gc.highlighted.includes(a) ||
 				Boolean(hlAll && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD));
 		}
-		eng.gameControl.outlineInfoPoints();
-		eng.gameControl.outlineDoors();
-		eng.gameControl.outlineContainers();
 		// The reveal-details state is the ENGINE's (BG2:EE sidebar magnifier /
 		// Tab / ALT — GameControl.mapDebugFlags()); this checkbox only mirrors it
 		// (rule 13: the host projects, it never owns the law). `gc` is the real
 		// GameControl instance (eng.control); eng.gameControl is the boot facade.
-		let dflags = gc.mapDebugFlags();
 		if (highlightEl) highlightEl.checked = gc.revealDetails;
-		if (params.get("nofog"))
-			dflags |= MapDebugFlags.SHOW_FOG_UNEXPLORED | MapDebugFlags.SHOW_FOG_INVISIBLE;
-		map.services.getDebugFlags = () => dflags;
-		map.drawMap(gc.viewport, fogRenderer, dflags);
+		// GameControl::DrawSelf (GameControl.cpp:560–606) is the engine's whole control
+		// layer: the outline passes, the fog-updating map, the tracking arrows, the
+		// lastActor marker, the selection rect and the on-screen text countdown. The host
+		// used to re-implement all of that here and never call the method, so the arrows and
+		// the DisplayText countdown were absent while the engine's copy was dead code
+		// (r1702 P0-2, rule 13: port the mechanism → make it the visible path → delete the
+		// host copy). The only host addition left is the `?nofog` debug toggle, which rides
+		// the engine's own flag query rather than drawing anything.
+		const engineDebugFlags = gc.mapDebugFlags.bind(gc);
+		if (params.get("nofog")) {
+			gc.mapDebugFlags = () =>
+				engineDebugFlags() | MapDebugFlags.SHOW_FOG_UNEXPLORED | MapDebugFlags.SHOW_FOG_INVISIBLE;
+		}
+		const worldScreen = new Region(0, 0, vw, vh);
+		try {
+			gc.drawSelf(gameVideo, worldScreen, worldScreen);
+		} finally {
+			if (params.get("nofog")) gc.mapDebugFlags = engineDebugFlags;
+		}
 		gameVideo.setScreenClip(null);
 		gameVideo.popDrawingBuffer();
 		const _t1 = performance.now();
@@ -1847,20 +1873,8 @@ async function boot(gameFilesystem, label, source = {}) {
 				BlitFlags.BLENDED,
 			);
 		}
-		// GameControl::DrawSelf's selection rectangle (GameControl.cpp:597–600).
-		if (gc.isSelectionRect) {
-			const r = gc.selectionRect();
-			gameVideo.drawRect(
-				new Region(
-					(r.x - view.x) * view.zoom,
-					(r.y - view.y) * view.zoom,
-					r.w * view.zoom,
-					r.h * view.zoom,
-				),
-				{ r: 0x40, g: 0xff, b: 0x40, a: 255 },
-				false,
-			);
-		}
+		// The selection rectangle is drawn by DrawSelf above (GameControl.cpp:597–600) in
+		// world space, so the host's zoomed copy is gone with the rest of the stand-in.
 		// Push the world layer, let the ported WindowManager push every GUI window
 		// (each into its persistent back buffer) plus the HUD buffer, then composite
 		// the whole stack in push order — scene, windows, HUD — over a cleared
@@ -2245,7 +2259,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				map.actors.flatMap((a) =>
 					[a.creLongStrRef, a.creShortStrRef]
 						.filter((s) => typeof s === "number" && s >= 0)
-						.map((s) => eng.prefetchString(s).catch(() => "")),
+						.map((s) => prefetchOrEmpty(s)),
 				),
 			);
 			const pc = eng.game.getFirstSelectedPC(true) ?? party[0];

@@ -302,11 +302,14 @@ export function prepareBlankWindow(title, introText, usedControls, usedPSTContro
 		viewAddAlias(help, "OPTHELP", 0, true);
 		help.setValue(introText);
 	}
+	// GUIOPTExtra.py:76–79 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
+	// plain Window.Close, so tearing the window down must not write the config (r1702 H4).
 	showOptionsDialog(window, svc, {
 		done: ids.done,
 		cancel: ids.cancel,
 		help: introText,
 		onClose: () => closeConfigWindow(svc),
+		onCancel: () => {},
 	});
 
 	// GUIOPTExtra.py:87–100 — the unused-control sweep.
@@ -664,6 +667,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		cancel: ids.cancel,
 		help: intro,
 		onClose: () => closeConfigWindow(svc),
+		onCancel: () => {}, // GUIOPTExtra.py:76–79 — Cancel never saves the config
 	});
 
 	const rows = ["1", "2", "3", "4", "5", "6", "7"];

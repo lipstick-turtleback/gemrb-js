@@ -13892,3 +13892,84 @@ details action reads the unscrolled row (`GUISTORE.py:1488–1496`).
 The port uses the scrolled row for both actions. Roger's stock window
 verifies right-click on both the row and Identify button, an
 insufficient-gold refusal, and payment for the correct item.
+
+## 2026-12-03 · Quality/sanity/compatibility sweep — findings first, fixes next
+
+A six-slice, read-only sweep re-read the engine against the oracle (2 P0 · 26 P1 · 46 P2;
+report [`audit-engine-quality-2026-12-03.md`](audit-engine-quality-2026-12-03.md), rows in
+[`found-issues.md`](found-issues.md)). It made no code change; it settles two documentation
+questions and lays out the fix order.
+
+`getPC(onlyAlive)` is **disproven as a bug** (the 2026-12-02 P0#2): `Game.cpp:229–236` runs
+`--slot;` for every element, so a dead PC consumes its slot and the call answers `nullptr`
+rather than shifting to the next living PC. `Game.js:298–302` is faithful and its comment now
+records the contest. The `fx strPre` STREXTRA tail, BMP `normShift` and TIS `pvrzName` items
+are likewise disproven by tracing the oracle's own data flow, not by reading the port more
+carefully.
+
+Two structural gaps outrank their severity labels. The `damageInfoMap` seam is injected as a
+plain object and consumed as a `Map` (`boot.js:3302` vs `Item.js:483`), which throws for any
+weapon with an `fx_damage` feature — the two ends of one seam must share one shape and one
+test. And the purity gate cannot see `globalThis.process` (substring match defeated by `?.`)
+nor any `node:` import, so three sweeps have reported "0 violations" about a check that does
+not cover the rules it names; the gate is fixed before its verdict is quoted again.
+
+Fix order chosen: the `damageInfoMap` seam, the PST overlay `*Global` refs, the host's
+`GameControl::DrawSelf` stand-in (port the mechanism, make it the visible path, delete the
+host copy), then the purity gate, the duplicate TIS/PVRZ decoder, and the backfilled
+unported branches (PST `ITM V1.1`/`SPL V2.0`, `AREImporter` corpse rule, `GUISTORE` PC change,
+`GUIOPTExtra` Cancel). A mechanical `File.cpp:NNNN` cite check is proposed so the stale-cite
+class stops recurring in every sweep.
+
+## 2026-12-03 · r1702 — the sweep's fixes land (2 P0, 26 P1 closed)
+
+Every P0/P1 row of [`audit-engine-quality-2026-12-03.md`](audit-engine-quality-2026-12-03.md)
+is fixed except row 16 (a mechanical stale-cite pass) and row 17 (a documented deviation);
+each fixed row names its pinning test in
+[`found-issues-archive.md`](found-issues-archive.md#2026-12-03--full-engine-quality--sanity--compatibility-sweep-6-slices).
+New pins live in `packages/engine/test/r1702-audit-fixes.test.js` (16 tests) plus additions to
+`gui-options.test.js`, `spl-decode.test.js`, `pro-decode.test.js`, `item.test.js` and
+`platform-web/test/time-input.test.js`. Suite: 5 762 passed / 0 failed / 212 skipped (was
+5 745/0/212).
+
+Three of the fixes are structural rather than local, and set the pattern for later rounds:
+
+- **One seam, one shape.** `damageInfo()` was injected as a plain object and consumed as a
+  `Map` (`boot.js` vs `Item.js`), so any weapon carrying `fx_damage` threw on the record-sheet
+  path. The seam now hands out the `Map` the consumer reads (`Interface.cpp:937–955`) and one
+  test walks both ends.
+- **Port the mechanism, then delete the stand-in.** `apps/game` re-implemented
+  `GameControl::DrawSelf` and never called the ported one, so `drawTrackingArrows`, the
+  `lastActor` arrow and the `ONSCREEN_TEXT` print were absent from the product. The host now
+  calls `GameControl.drawSelf(gameVideo, worldScreen, worldScreen)` and its own outline,
+  draw-map and selection-rect copies are deleted (rule 13's order, completed in one round).
+  The `?nofog` debug switch rides `gc.mapDebugFlags` instead of a host branch.
+- **A gate that cannot see is worse than no gate.** `scripts/engine-purity.mjs` matched raw
+  substrings, so `globalThis?.process` and every `node:` import slipped past it while three
+  sweeps quoted "0 violations". The gate now normalizes `?.`, checks `node:` imports and host
+  timers, and has its own pin.
+
+Two fixes were reverted on evidence, and the docs say so instead of the code pretending:
+
+- **`GUIJRNL` section order is a deviation, not a bug (row 17).** Upstream writes `Section = 1`
+  before the radio binds, so the journal always reopens on Quests; writing that order here
+  regresses the chapter breadcrumb that `apps/game/hud-entergame.test.js` pins (CHAPTER 0 vs 2
+  on the enter-game path). The port keeps restoring the remembered section and the comment's
+  false parity claim is deleted — a documented deviation beats a comment that lies (rule 1).
+- **`Tileset` dedup had to keep raw bytes at the seam.** Delegating `boot.js` to the engine's
+  single `decodeTileset`/`resolveTilesetPages` broke ZLib inflate until the shared `getPage`
+  was made raw-byte and decoded once into a `decodedPages` cache; passing pre-decoded pages
+  through the seam is what failed. Both caches now share one decoder.
+
+Also this round: PST gained its real header tails (`ITM V1.1` with `pstDialogName`/`pstWieldColor`,
+`SPL V2.0` with the V2 flags move, PST corpse banishment on area load), the PST opcode handlers
+stopped substituting slot-local colour refs for the `*Global` ones, `PROImporter` parses ABGR
+(low byte = red) instead of ARGB, `Button::OnMouseEnter` takes upstream's `(event, drag)`, the
+invented `Slider.onKeyPress` is gone (upstream scrolls via `ScrollView`), `GUISTORE`'s PC-change
+law (`GetPC` resets index/righthand/marks) is on the focus handlers, `showOptionsDialog` gives
+Done and Cancel distinct actions, and the web input queue is capped at 512 with a logged drop
+(rule 12/21).
+
+**Open after r1702:** row 16's mechanical cite check — the `EffectQueue.js` bodies are verified
+correct, only their `File.cpp:NNNN` references are stale. A script that re-resolves every cite
+against the oracle is the proposed fix so the class stops recurring in each sweep.

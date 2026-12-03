@@ -465,14 +465,16 @@ export class Item {
 	/**
 	 * GetDamageOpcodesDetails (Item.cpp:254–289) — fx_damage (op 12) features
 	 * with the damage type taken from Parameter2 >> 16 (dmgtype.ids shifted two
-	 * bytes). `services.resolveEffect(name)`, `services.damageInfoMap`
-	 * (Map type → {strref}), `services.getString(strref)`.
+	 * bytes). `services.resolveEffect(name)`, `services.damageInfo()`
+	 * (the dmginfo.2da Map, damage type → {strref}), `services.getString(strref)`.
 	 */
 	getDamageOpcodesDetails(header, services = {}) {
 		// r1689 W10-ITEM-15: the Damage opcode is a `effects.ids` lookup (Item.cpp:255), so an
 		// unwired seam is reported instead of silently answering BG2's 0xc (rules 12/15).
 		const resolveEffect = services.resolveEffect ?? defaultItemResolveEffect;
-		const damageInfoMap = services.damageInfoMap ?? new Map();
+		// Interface.h `multimap<ieDword, DamageInfoStruct> damageInfo` — the same Map seam
+		// DisplayCombatFeedback reads (r1702 S1).
+		const damageInfoMap = services.damageInfo?.() ?? new Map();
 		const getString = services.getString ?? ((s) => String(s));
 		const damageOpcode = resolveEffect("Damage");
 		const out = [];

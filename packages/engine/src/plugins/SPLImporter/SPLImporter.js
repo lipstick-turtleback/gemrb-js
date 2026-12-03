@@ -117,9 +117,13 @@ export function importSpell(parsed, gameData = null, options = {}) {
 	spl.unknown1 = parsed.unknown1;
 	spl.PrimaryType = parsed.primaryType;
 	spl.SecondaryType = parsed.secondaryType;
-	// SPLImporter.cpp:142–146 — V1 spells with SF_SIMPLIFIED_DURATION (0x40, Spell.js:45)
-	// reuse unknown2/unknown3's low bytes for GemRB's simplified duration (PST projectiles)
-	if (parsed.flags & 0x40) {
+	// SPLImporter.cpp:136–152 — the simplified-duration pair: V2.0 reads the two bytes after
+	// the casting-feature count, V1 with SF_SIMPLIFIED_DURATION (0x40, Spell.js:45) reuses
+	// unknown2/unknown3's low bytes (GemRB's stand-in for PST projectiles), else zero.
+	if (parsed.version === 20) {
+		spl.TimePerLevel = parsed.timePerLevel ?? 0;
+		spl.TimeConstant = parsed.timeConstant ?? 0;
+	} else if (parsed.flags & 0x40) {
 		spl.TimePerLevel = (parsed.unknown2 ?? 0) & 255;
 		spl.TimeConstant = (parsed.unknown3 ?? 0) & 255;
 	}
@@ -285,11 +289,14 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 		ms.seek(o, GEM_STREAM_START);
 		return readAscii(ms, len);
 	};
-	const signature = ascii(0, 8).trimEnd(); // "SPL V1  " / "SPL V3  " carry padding spaces
-	if (signature === "SPL V3" || signature === "SPL V2.0") {
-		throw new UnsupportedFormatError(`SPL ${name}: ${signature} spells are not supported yet`);
-	}
-	if (signature !== "SPL V1") {
+	const signature = ascii(0, 8).trimEnd(); // "SPL V1  " carries padding spaces
+	// SPLImporter.cpp:76–88 — two accepted signatures: "SPL V1  " (1) and "SPL V2.0" (20,
+	// IWD2). V2.0 was rejected outright, so no IWD2 spell could load (r1702 I5).
+	const version = signature === "SPL V1" ? 1 : signature === "SPL V2.0" ? 20 : 0;
+	if (!version) {
+		if (signature === "SPL V3") {
+			throw new UnsupportedFormatError(`SPL ${name}: ${signature} spells are not supported yet`);
+		}
 		throw new BinaryFormatError(`SPL ${name}: bad signature "${signature}"`, {
 			name,
 			signature,
@@ -324,8 +331,18 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 		featureBlockOffset: u32(106),
 		castingFeatureOffset: u16(110),
 		castingFeatureCount: u16(112),
+		// SPLImporter.cpp:136–152 — V2.0 stores the simplified-duration pair right after the
+		// casting-feature count (114/115) and a 14-byte unknown block; V1 reuses unknown2/3.
+		timePerLevel: version === 20 ? u8(114) : 0,
+		timeConstant: version === 20 ? u8(115) : 0,
+		version,
 		extHeaders: [],
 	};
+	// SPLImporter.cpp:144–146 — V2.0 keeps its own bit positions: the IWD2 bits 0x4000/0x8000
+	// move into the low byte's 0x40/0x80 slots and the high bits are cleared.
+	if (version === 20) {
+		spell.flags = (spell.flags | ((spell.flags >> 8) & 0xc0)) & ~0xc000;
+	}
 
 	const need = (offset, len) => {
 		if (offset + len > bytes.byteLength) {

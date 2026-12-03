@@ -502,8 +502,16 @@ function fx_play_bam_blended(owner, target, fx, ctx) {
 	// transparency based on the original palette.
 	if (fx.Parameter1) setRGBMod(fx.Parameter1, sca);
 	const playonce = !(fx.TimingMode === FX_DURATION.INSTANT_LIMITED && fx.Parameter2 & 1);
-	if (playonce) sca.playOnce();
-	else sca.setDefaultDuration(fx.Duration - ctx.getGame().Ticks);
+	if (playonce) {
+		sca.playOnce();
+	} else if (fx.Parameter2 & 1) {
+		// PSTOpcodes.cpp:181–183 — the "sticky" bit means a fixed four-cycle life measured
+		// by the sequence itself (milliseconds from defaultTicksPerSec), not by Duration.
+		// The port only implemented the Duration arm, which upstream never reaches here.
+		sca.setDefaultDuration(sca.getSequenceDuration(ctx.defaultTicksPerSec()));
+	} else {
+		sca.setDefaultDuration(fx.Duration - ctx.getGame().Ticks);
+	}
 	// convert it to an area VVC.
 	if (!target) fx.Parameter2 |= 2;
 	if (fx.Parameter2 & 2) {
@@ -649,6 +657,10 @@ function damageLastHitter(fx, target, param1, param2, ctx) {
  * the last hitter, the guardian-mantle immunity bit, the duplication state, the antimagic shell's
  * second VVC).
  *
+ * Colour refs are the `*Global` family (PSTOpcodes.cpp:695–697): the overlay recolours through
+ * `Color:PulseRGBGlobal`/`Color:SetRGBGlobal` (and `Color:BriefRGB` for the flame-walk flash), not
+ * the slot-local `Color:PulseRGB`/`Color:SetRGB` — a scope, not a spelling (r1702 P0-1).
+ *
  * Upstream note kept: PST does not keep these effects applied, but we do (no separate stats), which
  * is what Parameter3 carries. PST:EE split this into separate opcodes using a BAM/VVC instead of an
  * internal projectile; that shape is not emulated here.
@@ -691,7 +703,7 @@ function fx_overlay(owner, target, fx, ctx) {
 			case 3: // pain mirror
 				fx.Parameter3 = 1;
 				convertTiming(fx, 5 * fx.CasterLevel, ctx);
-				target.applyEffectCopy(fx, "Color:PulseRGB", owner, 0xfaff7000, 0x30000c);
+				target.applyEffectCopy(fx, "Color:PulseRGBGlobal", owner, 0xfaff7000, 0x30000c);
 				break;
 			case 4: // guardian mantle
 				convertTiming(fx, 50 + 5 * fx.CasterLevel, ctx);
@@ -705,7 +717,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				break;
 			case 7: {
 				// armor
-				target.applyEffectCopy(fx, "Color:SetRGB", owner, 0x825a2800, 0xffffffff);
+				target.applyEffectCopy(fx, "Color:SetRGBGlobal", owner, 0x825a2800, 0xffffffff);
 				// timing is permanent, so the AC effect has to be fixed up by hand
 				const newfx = ctx.createEffectCopy(fx, "ArmorClassModifier", 6, 16);
 				if (newfx) {
@@ -740,8 +752,8 @@ function fx_overlay(owner, target, fx, ctx) {
 			case 11: {
 				// flame walk
 				convertTiming(fx, 10 + 10 * fx.CasterLevel, ctx);
-				target.applyEffectCopy(fx, "Color:PulseRGB", owner, 0xff00, 0x400040);
-				const newfx = ctx.createEffectCopy(fx, "Color:SetRGB", 0x64fa00, 0x50005);
+				target.applyEffectCopy(fx, "Color:BriefRGB", owner, 0xff00, 0x400040);
+				const newfx = ctx.createEffectCopy(fx, "Color:SetRGBGlobal", 0x64fa00, 0x50005);
 				if (newfx) {
 					newfx.IsVariable = 0x23; // delay for 35 ticks
 					newfx.TimingMode = FX_DURATION.DELAY_LIMITED;
@@ -785,7 +797,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				tint = 0x615ab4;
 				fx.Parameter3 = Math.trunc(fx.CasterLevel / 4) >>> 0;
 				convertTiming(fx, 5 * fx.CasterLevel, ctx);
-				target.applyEffectCopy(fx, "Color:PulseRGB", owner, 0x615ab400, 0x30000c);
+				target.applyEffectCopy(fx, "Color:PulseRGBGlobal", owner, 0x615ab400, 0x30000c);
 				playonce = true;
 				break;
 			case 17: {
@@ -822,7 +834,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				fx.Duration = duration >>> 0;
 				fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
 				// the spells also carry a pulse effect whose timing has to follow
-				const efx = target.fxqueue.hasEffectWithSource?.("Color:PulseRGB", fx.SourceRef);
+				const efx = target.fxqueue.hasEffectWithSource?.("Color:PulseRGBGlobal", fx.SourceRef);
 				if (efx) {
 					efx.TimingMode = FX_DURATION.ABSOLUTE;
 					convertTiming(efx, duration, ctx);

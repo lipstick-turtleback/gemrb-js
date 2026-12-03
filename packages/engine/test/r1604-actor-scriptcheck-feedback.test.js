@@ -24,7 +24,7 @@ const mkActor = (svc = {}) => {
 	a.services = {
 		gameControl: { inDialog: () => false },
 		hasStringReference: () => false,
-		damageInfoMap: {},
+		damageInfo: () => new Map(),
 		getTokenDictionary: () => new Map(),
 		hasFeedback: () => false,
 		hasFeature: () => false,
@@ -98,7 +98,7 @@ test("r1604 DisplayCombatFeedback: detailed resisted<0 → DamageDetail3 with RE
 	const tokens = new Map();
 	const a = mkActor({
 		hasStringReference: (ref) => ref === HCStrings.DamageDetail1,
-		damageInfoMap: { 0: { strref: 777 } },
+		damageInfo: () => new Map([[0, { strref: 777 }]]),
 		getString: (ref) => (ref === 777 ? "Slashing" : `str${ref}`),
 		getTokenDictionary: () => tokens,
 		hasFeedback: (f) => f === FT.STATES,
@@ -142,7 +142,7 @@ test("r1604 DisplayCombatFeedback: DR_IMMUNE with damager → immunity path, no 
 	// detailed immunity with a damager → DamageImmunity constant string (cpp:4663–4668)
 	const c = mkActor({
 		hasStringReference: (ref) => ref === HCStrings.DamageDetail1,
-		damageInfoMap: { 0: { strref: 777 } },
+		damageInfo: () => new Map([[0, { strref: 777 }]]),
 		getString: () => "Slashing",
 		hasFeedback: (f) => f === FT.STATES,
 	});

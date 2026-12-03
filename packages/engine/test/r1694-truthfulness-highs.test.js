@@ -57,7 +57,7 @@ function mkFeedbackActor(overrides = {}) {
 		gameControl: { inDialog: () => false },
 		// the detailed ("how"/"iwd2") branch: DamageDetail1 exists
 		hasStringReference: (ref) => ref === HCStrings.DamageDetail1,
-		damageInfoMap: { 1: { strref: 42 } },
+		damageInfo: () => new Map([[1, { strref: 42 }]]),
 		getTokenDictionary: () => calls.tokens,
 		hasFeedback: () => true,
 		hasFeature: () => false,

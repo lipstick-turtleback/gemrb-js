@@ -689,9 +689,13 @@ export class Button extends Control {
 		return super.onMouseOver?.(point, event) ?? false;
 	}
 
-	/** OnMouseEnter (Button.cpp:517–532): pressed-while-focused + border pulse. */
-	onMouseEnter(point, event) {
-		super.onMouseEnter?.(point, event);
+	/** OnMouseEnter (Button.cpp:517–532): pressed-while-focused + border pulse.
+	 * The mouse event is the **first** argument (View::MouseEnter fires
+	 * `OnMouseEnter(me, dop)`), matching onMouseLeave below; reading `point` as the
+	 * event made `ButtonState(GEM_MB_ACTION)` undefined, so the pressed-on-hover arm
+	 * was dead (r1702 G1). */
+	onMouseEnter(event, drag = null) {
+		super.onMouseEnter?.(event, drag);
 		if (this.isFocused() && event?.buttonStates & GEM_MB.ACTION) {
 			this.setState(ButtonState.PRESSED);
 		}

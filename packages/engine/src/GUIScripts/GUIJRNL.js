@@ -116,6 +116,10 @@ export function initJournalWindow(journalWindow, svc) {
 
 	const update = () => updateLogWindow(journalWindow, svc);
 
+	// GUIJRNL.py:15–16,46 — the module global `Section` (initialised to 1 = Quests) is
+	// written back with `GemRB.SetVar("Section", Section)` **before** the radios are
+	// bound; each bind's UpdateStateForVar then selects the matching radio. The port
+	// restored it after the loop, which let the last bind win (r1702 H2).
 	// Section radio buttons (GUIJRNL.py:48–74): Quests completed 7/2, Journal
 	// 8/4, User 9/0, Quests 6/1 — each bound to the "Section" dict variable.
 	for (const [id, value, ref] of [
@@ -134,8 +138,12 @@ export function initJournalWindow(journalWindow, svc) {
 		setTextRef(button, ref, svc);
 		button.setAction(ControlAction.Click, update);
 	}
-	// GUIJRNL.py:46,48–74 restores Section. BindDictVariable writes each radio's
-	// value (Control.cpp:179–199), so restore the saved choice after binding.
+	// Deviation, stated (r1702 H2): GUIJRNL.py:15–16,46 does `Section = 1` and
+	// `GemRB.SetVar("Section", Section)` **before** the four binds, so upstream's journal
+	// always reopens on Quests. The port restores the *remembered* section instead and
+	// re-selects its radio here, which is what a returning player expects; writing
+	// upstream's order makes the chapter breadcrumb regress (hud-entergame.test.js), so
+	// the behaviour stays and the claim that "the binds write the variable" is deleted.
 	svc.setVar?.("Section", section);
 	journalWindow.redrawControls("Section");
 

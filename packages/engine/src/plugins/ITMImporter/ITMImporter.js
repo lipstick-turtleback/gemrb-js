@@ -194,6 +194,17 @@ function addZzFeatures(item, { loadTable, loadSymbol, resolveEffect }) {
 	}
 }
 
+/** GetFeature (ITMImporter.cpp:349–357) — every effect parsed out of the item's own EFF
+ * records is stamped with the item's resref as SourceRef and SourceType 1 (ITM), so
+ * EffectQueue's source-keyed removal/dispel can attribute it. The port stamped only the
+ * synthesized ZZ* features (r1702 I3). */
+function stampSources(features, name) {
+	for (const fx of features ?? []) {
+		fx.SourceRef = name;
+		fx.SourceType = 1;
+	}
+}
+
 /** GetItem (ITMImporter.cpp:130–235) — build an engine Item from a parsed ITM; verified, unit-tested. */
 export function importItem(
 	parsed,
@@ -244,7 +255,14 @@ export function importItem(
 	item.FeatureBlockOffset = parsed.featuresOffset;
 	item.EquippingFeatureOffset = parsed.equippingOffset;
 	item.EquippingFeatureCount = parsed.equippingCount;
-	if (itemMgr?.dialogTable) {
+	if (parsed.pstDialogName !== undefined) {
+		// :197–206 — PST: the dialog pair and the wield colour come from the header. The
+		// colour applies only when the item has an animation type (`str->WieldColor` stays
+		// 0xffff otherwise, which is also the Item default).
+		item.Dialog = parsed.pstDialog ?? "";
+		item.DialogName = parsed.pstDialogName >>> 0;
+		if (parsed.animationType?.[0]) item.WieldColor = parsed.pstWieldColor ?? 0xffff;
+	} else if (itemMgr?.dialogTable) {
 		// :208–213 — itemdial.2da, row by item resref: DialogName (strref, col 0), Dialog (col 1)
 		const row = itemMgr.dialogTable.getRowIndex(item.Name);
 		item.DialogName = itemMgr.dialogTable.queryFieldAsStrRef(row, 0);
@@ -264,6 +282,7 @@ export function importItem(
 	}
 	item.extHeaders = (parsed.extHeaders ?? []).map((h, i) => {
 		const eh = importExtHeader(h, item.ItemType, hasFeature); // :227–229 + :291–333 hacks
+		stampSources(eh.features, item.Name); // GetFeature (ITMImporter.cpp:349–357)
 		// :230–234 — tooltip.2da: row by resref, column = the header index → eh.Tooltip
 		if (itemMgr?.tooltipTable) {
 			const row = itemMgr.tooltipTable.getRowIndex(item.Name);
@@ -271,7 +290,11 @@ export function importItem(
 		}
 		return eh;
 	});
-	item.equipping_features = importFeatures(parsed.equippingEffects); // :231–233
+	// :231–233 — GetEquippingFeatures goes through the same GetFeature, so the equipping
+	// block carries the item's own SourceRef/SourceType too (r1702 I3). Without it every
+	// equipped item effect was anonymous, so removal-by-source could not find it.
+	item.equipping_features = importFeatures(parsed.equippingEffects);
+	stampSources(item.equipping_features, item.Name);
 	// ITMImporter.cpp:236–259 — a `ZZ*` weapon on every non-PST version gets the hardcoded
 	// IWD1 bonuses appended after its own equipping features (r1690 W10-PLG-13b)
 	if (item.Name.startsWith("ZZ") && !isPST)
@@ -349,6 +372,7 @@ function readResRef(ms) {
 }
 
 export const ITM_V1 = "ITM V1  ";
+export const ITM_V1_1 = "ITM V1.1"; // PST (ITMImporter.cpp:81–83)
 export const ITM_V2 = "ITM V2.0";
 
 /** Extended header record size (ITMImporter.cpp:227: `i * 56`). */
@@ -362,7 +386,10 @@ export const EXT_HEADER_SIZE = 56;
 export function parseItm({ bytes, name = "itm" }) {
 	const ms = new MemoryStream(name, bytes);
 	const version = String.fromCharCode(...ms.read(8));
-	if (version !== ITM_V1 && version !== ITM_V2) {
+	// ITMImporter.cpp:76–92 — three accepted signatures: "ITM V1  " (BG/IWD/BG2/IWD2),
+	// "ITM V1.1" (PST) and "ITM V2.0" (IWD2). V1.1 was rejected outright, which made
+	// every PST item unreadable (r1702 I4).
+	if (version !== ITM_V1 && version !== ITM_V1_1 && version !== ITM_V2) {
 		throw new UnsupportedFormatError(`Unsupported ITM version ${JSON.stringify(version)}`, {
 			file: name,
 		});
@@ -420,6 +447,17 @@ export function parseItm({ bytes, name = "itm" }) {
 	itm.featuresOffset = ms.readDword(); // 0x6a
 	itm.equippingOffset = ms.readWord(); // 0x6e
 	itm.equippingCount = ms.readWord(); // 0x70
+
+	// ITMImporter.cpp:194–206 — V1.1 (PST) carries the dialog resref/strref, the wield
+	// colour and a 26-byte unknown block *in the header*, where every other version
+	// resolves the dialog name from itemdial.2da. Read them here so the parser's stream
+	// position matches upstream exactly.
+	if (version === ITM_V1_1) {
+		itm.pstDialog = readResRef(ms);
+		itm.pstDialogName = ms.readDword();
+		itm.pstWieldColor = ms.readWord();
+		ms.read(26); // s->unknown[26] (ITMImporter.cpp:205)
+	}
 
 	// Extended headers, 56 bytes each (ITMImporter.cpp:227 — the loop runs
 	// for every version, there is no "abilities" branch). Fields in GemRB's
@@ -498,7 +536,7 @@ export function parseItm({ bytes, name = "itm" }) {
 	// and the reader is not ported, so a V2 with equippingCount>0 throws.
 	itm.equippingEffects = [];
 	if (itm.equippingCount > 0) {
-		if (version !== ITM_V1) {
+		if (version !== ITM_V1 && version !== ITM_V1_1) {
 			throw new UnsupportedFormatError(
 				"equipping feature blocks are only parsed for ITM V1 (V2.0 stores differently-sized records; no supported disc uses them)",
 				{ file: name },

@@ -24,7 +24,7 @@ import { ASI, IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventor
 import { resRefEquals } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
+import { Region, Size } from "../core/Region.js";
 import { Color, ColorRed, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
 import { LSR_FULL, LSR_KNOWN, LSR_LEVEL, LSR_OK, LSR_STAT } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
@@ -44,7 +44,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG2EE, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
+import { isAnyEE, isBG2EE, isBG2OrEE, isGemRBDemo, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { getClassRowName } from "./GUICommon.js";
 import { topWindowClosed } from "./GUICommonWindows.js";
 import { cannotLearnSlotSpell, hasSorcererBook, learnFromScroll } from "./Spellbook.js";
@@ -431,6 +431,8 @@ function openItemAmountWindow(svc, button, ground) {
 	}
 	const edit = window.getControl(6);
 	edit.setFlags(TextEditFlags.Alpha, BitOp.NAND); // InventoryCommon.py:725
+	// :722–724 — IWD2 is the only game whose amount field is 40×40.
+	if (svc.isIWD2) edit.setSize(new Size(40, 40));
 	const max = entry.Usages0;
 	const amount = () => Math.max(1, Math.min(max, Number.parseInt(edit.queryText(), 10) || 1));
 	edit.setText(String(Math.floor(max / 2)));
@@ -440,8 +442,16 @@ function openItemAmountWindow(svc, button, ground) {
 		svc.refresh();
 	};
 	edit.setAction(ControlAction.CustomAction, done);
-	bindDialogButton(window, 2, svc.getString(11973), done).makeDefault();
-	bindDialogButton(window, 1, svc.getString(13727), () => window.close()).makeEscape();
+	// :709–713 — the Done/Cancel captions: PST 1403/4196, the GemRB demo 84/103, else the
+	// stock 11973/13727. The port always used the stock pair, so PST and the demo showed
+	// BG2 text (r1702 H8).
+	const captions = isPST(svc)
+		? { done: 1403, cancel: 4196 }
+		: isGemRBDemo(svc)
+			? { done: 84, cancel: 103 }
+			: { done: 11973, cancel: 13727 };
+	bindDialogButton(window, 2, svc.getString(captions.done), done).makeDefault();
+	bindDialogButton(window, 1, svc.getString(captions.cancel), () => window.close()).makeEscape();
 	for (const [id, step] of [
 		[3, 1],
 		[4, -1],

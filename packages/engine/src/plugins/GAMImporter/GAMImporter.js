@@ -941,14 +941,12 @@ export function parseGam(
 		journal,
 		familiar: familiar ?? null,
 		beasts,
-		savedLocations: readTable(
-			reader,
-			savedOffset,
-			savedCount,
-			LOCATION_SIZE,
-			"saved locations",
-			readLocation,
-		),
+		// GAMImporter.cpp:287–296 — only BG2/ToB carry the saved-location table; every other
+		// version reads none (the offsets are zero there, but the guard is upstream's law).
+		savedLocations:
+			gamVersion === GAMVersion.BG2 || gamVersion === GAMVersion.TOB
+				? readTable(reader, savedOffset, savedCount, LOCATION_SIZE, "saved locations", readLocation)
+				: [],
 		planeLocations: readTable(
 			reader,
 			planeOffset,

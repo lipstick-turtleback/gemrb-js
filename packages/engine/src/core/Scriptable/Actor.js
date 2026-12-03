@@ -3102,8 +3102,11 @@ export class Actor extends Movable {
 			// 2ed path (BG2)
 			ret = (ret + modifier + this.getStat(IE.IE_LUCK)) | 0; // int wrap, Actor.cpp:3290
 			if (fx && sfx) ret = adjustSaveVsSchool(ret, fx.PrimaryType, sfx);
+			// Actor.cpp:3296–3300 — CheckVariable(nullptr, "Morte_Taunt", "GLOBAL"): the
+			// sender is **null** (GLOBAL scope never dereferences it); the seam was passed
+			// as ("Morte_Taunt","GLOBAL") and was also never wired (r1702 S2).
 			if (this.pst_flags && fx && resRefEquals(fx.SourceRef, "spin101") && fx.Opcode !== 45) {
-				ret -= s.checkVariable ? s.checkVariable("Morte_Taunt", "GLOBAL") : 0;
+				ret -= s.checkVariable?.(null, "Morte_Taunt", "GLOBAL") ?? 0;
 			}
 			const success = ret >= (this.getStat(SAVING_THROWS[type]) | 0);
 			// Actor.cpp:3301–3308 — rate-limited FT_COMBAT feedback on successful
@@ -4564,15 +4567,18 @@ export class Actor extends Movable {
 		// self invisible: +4 (improved invisibility; 2ed only)
 		if (!s.third && s.isInvisibleTo?.(this, attacker, 3)) defense += 4;
 
-		// PST dead truce + negative token bonuses (feature-gated off on BG2)
+		// PST dead truce + negative token bonuses (feature-gated off on BG2).
+		// Actor.cpp:7301–7316 — both ask with a null Sender: CheckVariable(nullptr, …) and
+		// GameScript::PartyHasItem(nullptr, {NTOKEN}); the port also passed itself as the
+		// item argument, so the seam could never answer (r1702 S2).
 		if (s.pstflags) {
 			if (
 				attacker.getStat(IE.IE_GENERAL) === IE.GEN_UNDEAD &&
-				s.checkVariable?.(this, "Dead_Truce", "GLOBAL")
+				s.checkVariable?.(null, "Dead_Truce", "GLOBAL")
 			)
 				defense += 4;
 			const race = attacker.getStat(IE.IE_RACE);
-			if (race >= 53 && race <= 55 && s.partyHasItem?.(this, "NTOKEN")) defense += 3;
+			if (race >= 53 && race <= 55 && s.partyHasItem?.("NTOKEN")) defense += 3;
 		}
 
 		const acvRef = s.resolveEffect?.({ name: "ACVsCreatureType", opcode: -1 }) ?? -1;
@@ -5823,7 +5829,7 @@ export class Actor extends Movable {
 		return -1; // ieStrRef::INVALID
 	}
 
-	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js; r1332 audit). ONSCREEN_TEXT overhead gets RED for party (cpp:4635–4641) and ieStrRef.DAMAGE; damageInfoMap wired from dmginfo.2da. */
+	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js; r1332 audit). ONSCREEN_TEXT overhead gets RED for party (cpp:4635–4641) and ieStrRef.DAMAGE; `damageInfo()` is the dmginfo.2da table (one Map seam, r1702 S1). */
 	displayCombatFeedback(damage, resisted, damagetype, hitter) {
 		// shortcircuit for disintegration, which wouldn't hit any of the below
 		if (damage === 0 && resisted === 0) return;
@@ -5835,7 +5841,10 @@ export class Actor extends Movable {
 		let type_name = "unknown";
 		if (this.services.hasStringReference?.(HCStrings.DamageDetail1)) {
 			// how and iwd2
-			const info = (this.services.damageInfoMap ?? {})[damagetype];
+			// Interface.h `multimap<ieDword, DamageInfoStruct> damageInfo` — one seam, read
+			// through the Map (r1702 S1: a second plain-object alias made Item's `.get()`
+			// throw and left this reader and that one on different shapes).
+			const info = this.services.damageInfo?.()?.get(damagetype) ?? null;
 			if (info) type_name = this.services.getString?.(info.strref) ?? "unknown";
 			detailed = true;
 		}

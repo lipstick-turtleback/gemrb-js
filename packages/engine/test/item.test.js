@@ -209,7 +209,7 @@ test("GetDamageOpcodesDetails: Parameter2>>16 type lookup (Item.cpp:254–289)",
 	const h = weapon(ITEM_AT.MELEE);
 	h.features = [fx];
 	const details = it.getDamageOpcodesDetails(h, {
-		damageInfoMap: new Map([[2, { strref: 500 }]]),
+		damageInfo: () => new Map([[2, { strref: 500 }]]),
 		getString: (s) => `str${s}`,
 	});
 	assert.equal(details.length, 1);
@@ -222,7 +222,7 @@ test("GetDamageOpcodesDetails: Parameter2>>16 type lookup (Item.cpp:254–289)",
 	});
 	assert.deepEqual(it.getDamageOpcodesDetails(null), []);
 	// unknown damage type skipped
-	assert.deepEqual(it.getDamageOpcodesDetails(h, { damageInfoMap: new Map() }), []);
+	assert.deepEqual(it.getDamageOpcodesDetails(h, { damageInfo: () => new Map() }), []);
 });
 
 test("Item constant registries (Item.h:27–95)", () => {

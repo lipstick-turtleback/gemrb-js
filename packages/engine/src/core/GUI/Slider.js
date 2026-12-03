@@ -11,7 +11,7 @@ import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point } from "../Region.js";
 import { Control, ControlAction, ControlType } from "./Control.js";
-import { GEM_KEY, GEM_MB } from "./EventMgr.js";
+import { GEM_MB } from "./EventMgr.js";
 import { getGuiDictionary } from "./GUIScriptInterface.js";
 
 /** IE_GUI_SLIDER_* (Slider.h:21–23). */
@@ -137,25 +137,6 @@ export class Slider extends Control {
 	}
 
 	tracksMouseDown() {
-		return true;
-	}
-
-	onKeyPress(key) {
-		// Keyboard access for a host's focusable slider. Use the pointer's step range.
-		// Slider.cpp has no OnKeyPress override: non-arrow keys (incl. GEM_RETURN →
-		// PerformAction) delegate to Control::OnKeyPress (Control.cpp:326–333).
-		const { keycode, mod } = key;
-		if (mod || (keycode !== GEM_KEY.LEFT && keycode !== GEM_KEY.RIGHT))
-			return super.onKeyPress(key);
-		const last = Math.max(0, this.knobStepsCount - 1);
-		const position = Math.max(
-			0,
-			Math.min(last, this.position + (keycode === GEM_KEY.LEFT ? -1 : 1)),
-		);
-		if (position !== this.position) {
-			this.setPosition(position);
-			this.performAction(ControlAction.ValueChange);
-		}
 		return true;
 	}
 

@@ -33,6 +33,7 @@ import {
 	getAudioPlayback,
 	getDraggedItem,
 	getScriptingView,
+	hasHOW,
 	initInventoryWindow,
 	isBG1,
 	isBG2,
@@ -693,14 +694,22 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		gs: eng.guiScript,
 		game: eng.game,
 		isEE: eng.isEE,
-		// GameCheck (GameCheck.py). The EE installation is "BG2OrEE": gears on, no
-		// HOW, no IWD/PST-specific rows.
-		isBG1: false,
-		isIWD1: false,
-		isIWD2: false,
-		isPST: false,
-		isBG2OrEE: true,
-		hasHOW: false,
+		// GameCheck (GameCheck.py) — derived from the same `gameProbe` as windowServices
+		// above, never hard-coded: a PST or IWD2 install must not be told it is BG2:EE
+		// (rule 15; the two seams disagreed before r1702 H1).
+		isBG1: isBG1(gameProbe),
+		isBG2: isBG2(gameProbe),
+		isIWD1: isIWD1(gameProbe),
+		isIWD2: isIWD2(gameProbe),
+		isPST: isPST(gameProbe),
+		isBG2OrEE: isBG2OrEE(gameProbe),
+		// HasHOW needs the resource probe, not just the game type (GameCheck.py:74–75).
+		hasHOW: hasHOW({
+			...gameProbe,
+			hasResource: (ref, type) => eng.gameData.exists(ref, type, true),
+		}),
+		// MenuWindow.py:81 — `Gears` is SetupMenuWindowControls' own argument (MessageWindow
+		// passes 1), not a game check; the HUD always calls it that way.
 		gears: true,
 		maxPartySize: 6,
 		getFont,

@@ -47,6 +47,18 @@ function pressOption(button) {
 	return button.performAction(ControlAction.Click);
 }
 
+// A Slider has no keyboard path upstream (Slider.h/.cpp define no OnKeyPress; r1702 G2
+// deleted the invented one), so a value change is driven the way the engine does it: a
+// mouse-down on another step jumps the knob there (Slider::SetPosition(Point),
+// Slider.cpp:56–81, called from OnMouseDown :112–127).
+function stepSlider(slider, delta = 1) {
+	const target = slider.getPosition() + delta;
+	const point = new Point(slider.knobPos.x + target * slider.knobStep, slider.knobPos.y);
+	// OnMouseDrag (:144–156) moves the knob and raises ValueChange; it has no button-state
+	// check either, which is why the event object is not asserted on.
+	return slider.onMouseDrag(point, { buttonStates: GEM_MB.ACTION });
+}
+
 test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrows", () => {
 	const manager = new WindowManager();
 	// Events flow through the EventMgr exactly like the host loop: it maintains
@@ -74,8 +86,12 @@ test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrow
 	events.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(95, 58), GEM_MB.ACTION, false));
 	assert.equal(slider.state, SliderImage.Knob);
 	assert.deepEqual(changes, [4]);
+	// No Slider OnKeyPress upstream: an arrow key falls through to Control::OnKeyPress
+	// (Control.cpp:326–333), which only acts on RETURN, so the knob stays put (r1702 G2).
 	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
-	assert.deepEqual(changes, [4, 3]);
+	assert.deepEqual(changes, [4], "an arrow key never moves the knob");
+	assert.equal(slider.onKeyPress({ keycode: GEM_KEY.LEFT }), false);
+	assert.deepEqual(changes, [4]);
 });
 
 test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hotkeys", () => {
@@ -120,7 +136,7 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 	assert.equal(window.getControl(21).tooltip, "[17143]");
 	pressOption(window.getControl(21));
 	assert.equal(window.getControl(40).queryText(), "[18017]");
-	tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
+	stepSlider(tooltips);
 	assert.equal(options.Tooltips, 60);
 	assert.equal(window.getControl(40).queryText(), "[18017]");
 	for (const [id, label, variable, name, help, initial] of [
@@ -329,7 +345,7 @@ for (const [edition, install, env] of [
 		assert.equal(tooltips.tooltip, eng.getString(17143));
 		pressOption(gameplay.getControl(21));
 		assert.equal(gameplay.getControl(40).queryText(), eng.getString(18017));
-		tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
+		stepSlider(tooltips);
 		assert.equal(ref("Tooltips"), 60);
 		for (const [id, label, variable, name, help, initial] of [
 			[19, 27, "Gore", 17182, 18023, ButtonState.UNPRESSED],
@@ -347,13 +363,13 @@ for (const [edition, install, env] of [
 		}
 		assert.equal(gameplay.getControl(51).text, eng.getString(816));
 		assert.equal(gameplay.getControl(51).state, ButtonState.UNPRESSED);
-		gameplay.getControl(2).onKeyPress({ keycode: GEM_KEY.RIGHT });
+		stepSlider(gameplay.getControl(2));
 		assert.equal(ref("Mouse Scroll Speed"), 15);
 		assert.equal(eng.getMouseScrollSpeed(), 30);
 		assert.equal(gameplay.getControl(40).queryText(), eng.getString(18018));
-		gameplay.getControl(3).onKeyPress({ keycode: GEM_KEY.LEFT });
+		stepSlider(gameplay.getControl(3), -1);
 		assert.equal(ref("Keyboard Scroll Speed"), 45);
-		gameplay.getControl(12).onKeyPress({ keycode: GEM_KEY.RIGHT });
+		stepSlider(gameplay.getControl(12));
 		assert.equal(eng.game.difficulty, 1);
 		pressOption(gameplay.getControl(50));
 		assert.equal(ref("Heal Party on Rest"), 1);

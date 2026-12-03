@@ -9,6 +9,7 @@ import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { controlSetVarAssoc, setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { isPST } from "./GameCheck.js";
 
 /** OptButton (GUIOPTControls.py:101–107). */
 export function optButton(window, svc, id, strref, action) {
@@ -106,17 +107,36 @@ export function optRadio(
 	});
 }
 
-/** OptDone / OptCancel (GUIOPTControls.py:109–131). Both close the current window. */
-export function showOptionsDialog(window, svc, { done, cancel, help, onClose = null }) {
+/** OptDone / OptCancel (GUIOPTControls.py:109–131). Each button runs **its own** action:
+ * GUIOPT's pages hand both the same closer (`CloseVideoOptionsWindow` etc. all save), but
+ * GUIOPTExtra's pages give Done `CloseConfigWindow` (close + SaveConfig) and Cancel plain
+ * `Window.Close` (:76–79), so Cancel must not persist (r1702 H4). PST also binds the
+ * `Cancel` variable to 0/1 on the two buttons (:118–119,130–131). */
+export function showOptionsDialog(
+	window,
+	svc,
+	{ done, cancel, help, onClose = null, onCancel = onClose },
+) {
 	window.getControl(svc.helpControl).setText(svc.getString(help));
-	const close = () => {
+	const doneAction = () => {
 		window.close();
 		onClose?.();
 	};
-	const doneButton = optButton(window, svc, done, 11973, close);
-	const cancelButton = optButton(window, svc, cancel, 13727, close);
+	const cancelAction =
+		onCancel === onClose
+			? doneAction
+			: () => {
+					window.close();
+					onCancel?.();
+				};
+	const doneButton = optButton(window, svc, done, 11973, doneAction);
+	const cancelButton = optButton(window, svc, cancel, 13727, cancelAction);
 	doneButton?.setHotKey(GEM_KEY.RETURN, 0, false); // GUIOPTControls.py:113 MakeDefault
 	cancelButton?.setHotKey(GEM_KEY.ESCAPE, 0, false); // :127 MakeEscape
+	if (isPST(svc)) {
+		doneButton?.bindDictVariable("Cancel", 0); // :118–119
+		cancelButton?.bindDictVariable("Cancel", 1); // :130–131
+	}
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(doneButton);
 }

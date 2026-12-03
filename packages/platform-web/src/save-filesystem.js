@@ -446,10 +446,15 @@ export class SaveFilesystem {
 			if (this.#baseVisible(key) && this.base.isDirectorySync(path)) draft.deleted.add(key);
 			this.overlay = draft;
 			this.#enqueue(async () => {
+				// Capture the ownership test **before** #refresh() replaces `this.overlay`
+				// (it assigns the freshly read state unconditionally), which used to make the
+				// `this.overlay === draft` guard below dead: every delete then rebuilt its
+				// state from the published manifest and the deleted slot came back (r1702 H6).
+				const publishedMeanwhile = this.overlay !== draft;
 				const fresh = await this.#refresh();
 				// A queued save may have published meanwhile; re-apply the delete on that state.
 				const state = (() => {
-					if (this.overlay === draft) return draft;
+					if (!publishedMeanwhile) return draft;
 					// a queued save published meanwhile; re-apply the delete on that state
 					const next = {
 						revision: crypto.randomUUID(),

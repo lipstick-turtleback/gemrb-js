@@ -14,6 +14,7 @@ import {
 	bootEngine,
 	ControlAction,
 	GEM_KEY,
+	GEM_MB,
 	GFFlags,
 	gameplayOptionDefaults,
 	openGameplayOptions,
@@ -153,7 +154,13 @@ test("Gameplay Options: the Tooltips slider reapplies the delay as it moves (GUI
 		const help = window.getControl(40);
 		assert.equal(tooltips.getPosition(), 5, "Tooltips 50 with slider factor 10");
 		help.setText("");
-		tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
+		// A Slider has no keyboard path upstream (r1702 G2), so the move is a drag on the
+		// knob (Slider::OnMouseDrag → SetPosition(Point), Slider.cpp:56–81,144–156).
+		const stepTo = (slider, step) =>
+			slider.onMouseDrag(new Point(slider.knobPos.x + step * slider.knobStep, slider.knobPos.y), {
+				buttonStates: GEM_MB.ACTION,
+			});
+		stepTo(tooltips, 6);
 		assert.equal(options.get("Tooltips"), 60);
 		assert.equal(
 			help.queryText(),
@@ -162,14 +169,14 @@ test("Gameplay Options: the Tooltips slider reapplies the delay as it moves (GUI
 		);
 		assert.equal(WindowManager.ToolTipDelay, 1500, "60 × 25 takes effect immediately");
 
-		tooltips.onKeyPress({ keycode: GEM_KEY.LEFT });
+		stepTo(tooltips, 5);
 		assert.equal(options.get("Tooltips"), 50);
 		assert.equal(WindowManager.ToolTipDelay, 1250);
 
 		// The other sliders keep the plain help-text handler (no side effect).
 		const scroll = window.getControl(2);
 		WindowManager.ToolTipDelay = 500;
-		scroll.onKeyPress({ keycode: GEM_KEY.RIGHT });
+		stepTo(scroll, scroll.getPosition() + 1);
 		assert.equal(WindowManager.ToolTipDelay, 500, "only the Tooltips slider applies the delay");
 	} finally {
 		setGuiDictionary(new Map());

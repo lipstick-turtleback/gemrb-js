@@ -20,6 +20,7 @@
  */
 
 import {
+	applyLogLevelEnv,
 	BlitFlags,
 	BufferFormat,
 	createGameSources,
@@ -73,6 +74,10 @@ function flagValue(args, name) {
 	if (i === -1) return [undefined, args];
 	return [args[i + 1], args.filter((_, j) => j !== i && j !== i + 1)];
 }
+
+// GRB_LOG_LEVEL is a **host** concern since r1702 J1: the engine no longer reads
+// process.env, so the CLI applies it once here.
+applyLogLevelEnv(process.env);
 
 const [, , command, ...rest] = process.argv;
 

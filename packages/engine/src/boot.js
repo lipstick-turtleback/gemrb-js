@@ -72,6 +72,7 @@ import {
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
+import { partyHasItemCore } from "./core/GameScript/StatTriggerLinks.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { EventMgr } from "./core/GUI/EventMgr.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
@@ -270,6 +271,7 @@ import { Point, Region, Size } from "./core/Region.js";
 import { ItemMgr } from "./core/ResourceMgr.js";
 import { createGameSources } from "./core/Resources/game-sources.js";
 import { extToType } from "./core/Resources/resource-types.js";
+import { decodeTileset } from "./core/Resources/tilesets.js";
 import {
 	Color,
 	ColorCyan,
@@ -654,12 +656,10 @@ import { parsePlt } from "./plugins/PLTImporter/PLTImporter.js";
 import { registerPngPlugin } from "./plugins/PNGImporter/PNGImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
-import { parsePvrz } from "./plugins/PVRZImporter/PVRZImporter.js";
 import { createSavedResourceSource, parseSav } from "./plugins/SAVImporter/SAVImporter.js";
 import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
-import { parseTis } from "./plugins/TISImporter/TISImporter.js";
 import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
 import { TlkOverride } from "./plugins/TLKImporter/TlkOverride.js";
 import { loadTtfFont } from "./plugins/TTFImporter/TTFFontManager.js";
@@ -1185,48 +1185,18 @@ export function createResourceCache(
 		return memo(tilesets, key, "TIS", () => {
 			const bytes = scheduler.getBytesSync(key, extToType("tis"));
 			if (!bytes) return null;
-			// TISImporter::Open:44–48 — an EE game reads headerless (BIF-sliced) tilesets as PVRZ refs.
-			const tis = parseTis({ name: key, bytes, hasFeature });
-			// EE tilesets reference PVRZ texture pages (TISImporter::GetTilePVR)
-			if (tis.pvr) {
-				for (const page of tis.pvrPageList()) {
-					const pageName = tis.pvrzName(page);
-					const raw = page > 0xffff ? null : scheduler.getBytesSync(pageName, extToType("pvrz"));
-					if (!raw) {
-						// page 0xFFFFFFFF marks a blank tile: upstream's silent GetResourceHolder
-						// (TISImporter.cpp:120) misses it quietly and the tile stays transparent
-						if (page > 0xffff) {
-							tis.pvrPages.set(page, null);
-							continue;
-						}
-						logger.once?.(
-							`pvrz:${pageName}`,
-							LOG_LEVEL.WARNING,
-							"TISImporter",
-							"tileset {} references missing PVRZ page {}",
-							key,
-							pageName,
-						);
-						tis.pvrPages.set(page, null);
-						continue;
-					}
-					try {
-						tis.pvrPages.set(page, parsePvrz(raw, { compression }));
-					} catch (err) {
-						logger.once?.(
-							`pvrz-bad:${pageName}`,
-							LOG_LEVEL.WARNING,
-							"TISImporter",
-							"PVRZ page {} of {} failed to decode: {}",
-							pageName,
-							key,
-							err?.message ?? err,
-						);
-						tis.pvrPages.set(page, null);
-					}
-				}
-			}
-			return tis;
+			// One decoder for both caches (r1702 J5): TISImporter::Open:44–48 reads an EE
+			// game's headerless (BIF-sliced) tilesets as PVRZ refs, and GetTilePVR's page
+			// rules — including the missing-page log and its dedup key — live in
+			// core/Resources/tilesets.js, not a second copy here.
+			return decodeTileset({
+				name: key,
+				bytes,
+				getPage: (pageName) => scheduler.getBytesSync(pageName, extToType("pvrz")),
+				hasFeature,
+				logger,
+				compression,
+			});
 		});
 	}
 
@@ -3298,8 +3268,14 @@ export async function bootEngine({
 		// :943 — column 0 is an HCStrings ordinal; resolve it via strings.2da
 		info.strref = displaymsg.getStringReference(info.strref);
 	}
+	// One seam, one shape (r1702 S1): upstream keeps a single
+	// `std::multimap<ieDword, DamageInfoStruct> damageInfo` (Interface.h) read by *both*
+	// HandleDamageTypeMods/DisplayCombatFeedback and Item::GetDamageOpcodesDetails
+	// (Item.cpp:254–289). The port used to inject two aliases of the same table — the
+	// `Map` under `damageInfo()` and a plain object under `damageInfoMap` — and Item
+	// calls `.get()` on it, so any weapon with an fx_damage feature threw a TypeError on
+	// the record-sheet path. The Map is the multimap analogue; there is no second alias.
 	actorServices.damageInfo = () => damageInfoMap;
-	actorServices.damageInfoMap = Object.fromEntries(damageInfoMap);
 	// Prefetch the resolved HCStrings strrefs so the sync getString seam resolves the
 	// combat labels (raw HCStrings indices are not TLK strrefs; strings.2da maps them).
 	await Promise.all(
@@ -4407,6 +4383,24 @@ export async function bootEngine({
 		script.runtime.setEventFlag = (flag) => setEventFlag(flag);
 		// actors raise EF_PORTRAIT/EF_ACTION from their PCFs (core->SetEventFlag)
 		actorServices.setEventFlag = (flag) => script.runtime.setEventFlag(flag);
+		// CheckVariable (GSUtils.cpp:1846–1861) for the two hardcoded PST laws in
+		// Actor.cpp:3298–3301 (Morte_Taunt save malus) and :7303–7306 (Dead_Truce AC).
+		// Both call it with a **null** sender and the GLOBAL scope, so the variable
+		// store is the game's; an unset variable reads as 0, a missing runtime as null
+		// (GSUtils' "invalid scope" answer). The seam was never wired, so both laws were
+		// silently dead (r1702 S2).
+		actorServices.checkVariable = (sender, name, context = "") =>
+			script?.runtime?.variables?.checkVariable(sender, name, context) ?? null;
+		// GameScript::PartyHasItem (Triggers.cpp:1218–1232) — Actor.cpp:7311 asks the
+		// same question for the PST Shadow-Mark AC bonus; one implementation, shared
+		// with the trigger table below (r1702 S2).
+		actorServices.partyHasItem = (resref, flags = 0) =>
+			partyHasItemCore(
+				game,
+				resref,
+				flags,
+				(actor) => actor?.services?.gameData ?? actorServices.gameData,
+			);
 		// pcf_reputation calls GameScript::RemoveRangerHood/RemovePaladinHood(actor, nullptr)
 		// directly (Actor.cpp:924–928)
 		const actionHandler = (name) => actionLinksBatch.find((link) => link[0] === name)?.[1];

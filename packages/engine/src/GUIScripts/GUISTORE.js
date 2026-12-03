@@ -53,6 +53,34 @@ function view(name, svc) {
  * resets it to 0, so an unbound bar left every identify/heal/rumour/steal column
  * stuck on its first row (`r1710` bug: `bar.value` moved, the variable did not).
  */
+/**
+ * GetPC (GUISTORE.py:990–1008) — the store's indices and the open bag belong to the
+ * **shopper**, so a change of the selected PC resets the four row indices, closes the
+ * right-hand bag store and drops the marked rows. The port had no PC-change law at all,
+ * so switching the party leader inside a store kept the previous shopper's scroll
+ * positions and bag (r1702 H3). Returns the active PC and whether it changed.
+ */
+let previousPC = null;
+function storePC(svc) {
+	const pc = svc.getPC() ?? null;
+	if (!previousPC) {
+		previousPC = pc;
+		return { pc, changed: false };
+	}
+	if (previousPC === pc) return { pc, changed: false };
+	previousPC = pc;
+	// :998–1003 — the four indices, then UnselectBag / CloseRighthandStore / UnselectNoRedraw.
+	for (const name of ["RightIndex", "RightTopIndex", "Index", "TopIndex"]) svc.setVar?.(name, 0);
+	svc.closeRighthandStore?.(); // GUIScript.cpp:7370–7380
+	return { pc, changed: true };
+}
+
+/** The store windows share one "previous shopper" (upstream's module global): closing the
+ * store forgets it, so reopening starts clean rather than firing a spurious reset. */
+export function resetStorePC() {
+	previousPC = null;
+}
+
 function setupScrollBar(bar, count, varName = "TopIndex", svc = null) {
 	if (!bar) return null;
 	const max = Math.max(0, count);
@@ -209,6 +237,7 @@ function showStoreError(svc, message) {
 
 /** Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1603–1641). */
 export function bindStoreStealWindow(win, footer, svc) {
+	resetStorePC(); // seed the shopper exactly like the shopping pane (see bindStoreShoppingWindow)
 	const { session, getString } = svc;
 	const { store } = session;
 	const rows = svc.isEE ? 6 : 4;
@@ -338,6 +367,9 @@ export function bindStoreStealWindow(win, footer, svc) {
 		 * marked store row and the scroll positions (the selection lives in the
 		 * engine's SHOP_SELECT bits, not in the GUI), so neither is reset here. */
 		selectPC() {
+			// GetPC (:990–1008) — a new shopper drops the marked store row (the port keeps the
+			// selection in the GUI, upstream in the SHOP_SELECT bits).
+			if (storePC(svc).changed) selected = null;
 			refresh();
 		},
 	};
@@ -365,6 +397,7 @@ const BAG_CLOSE_HINT = 24892;
 const BAG_CLOSE = 37452;
 
 export function bindStoreShoppingWindow(win, footer, svc) {
+	resetStorePC(); // a freshly opened pane seeds the shopper, so the first focus cannot fire a reset
 	const { session, getString } = svc;
 	const bag = session.store.isBag();
 	const rows = svc.isEE ? 6 : 4;
@@ -742,6 +775,9 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		 * no longer in stock/eligible (RedrawStoreShoppingWindow only counts
 		 * SHOP_SELECT rows of valid items, GUISTORE.py:1188–1230). */
 		selectPC() {
+			// GetPC (GUISTORE.py:990–1008): a new shopper resets the indices and drops the
+			// rows marked for the previous one; the same shopper keeps its marks.
+			if (storePC(svc).changed) resetShoppingSelection();
 			refresh();
 		},
 	};
@@ -1787,4 +1823,5 @@ export function closeStoreWindow(svc, top = view("WIN_TOP", svc)) {
 	view("PORTWIN", svc)?.setDisabled(false);
 	if (inventory) svc.reopenInventory?.();
 	else svc.gamePause?.(0, 3);
+	resetStorePC(); // the next store starts with no shopper memory
 }

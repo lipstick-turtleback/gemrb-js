@@ -312,7 +312,7 @@ test("W10-ITEM-15: an unwired resolveEffect seam is reported, not silently BG2",
 	const quiet = captureLogs(() =>
 		item.getDamageOpcodesDetails(header, {
 			resolveEffect: () => 12,
-			damageInfoMap: new Map([[1, { strref: 5 }]]),
+			damageInfo: () => new Map([[1, { strref: 5 }]]),
 			getString: () => "crushing",
 		}),
 	);
