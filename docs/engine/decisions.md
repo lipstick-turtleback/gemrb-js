@@ -13973,3 +13973,54 @@ Done and Cancel distinct actions, and the web input queue is capped at 512 with 
 **Open after r1702:** row 16's mechanical cite check — the `EffectQueue.js` bodies are verified
 correct, only their `File.cpp:NNNN` references are stale. A script that re-resolves every cite
 against the oracle is the proposed fix so the class stops recurring in each sweep.
+
+## 2026-12-03 · r1703 — the sweep's bug-shaped P2s, and a gate for the stale-cite class
+
+Continuation of r1702 (the same sweep's P0/P1 rows). Five findings landed and two were
+disproven on evidence; the ledger rows are archive rows 29–34.
+
+- **`bonusAgainstCreature` was stricter than the oracle.** A bonus aimed at an ids table
+  outside the nine `ids_stats` entries hit a `continue` in the port; upstream's `default:
+break;` (`EffectQueue.cpp:1913–1927`) falls out of the switch and still adds the bonus. The
+  port now falls through, so an unsupported ids table counts as an unconditional bonus.
+- **`Item.buildGlowEffect` resolved its opcode by value.** `Item.cpp:230–241` declares
+  `static EffectRef glowRef = { "Color:PulseRGB", -1 }` and lets `CreateEffect` resolve it;
+  the port inlined `9`. Identical in every shipped `effects.ids`, but a rule-15 shape break, so
+  it now asks the same `resolveEffect` seam its sibling reads use. Without a resolver the
+  shipped value is the fallback (named in one table, warned once); a resolver that answers -1
+  is a reported refusal, not a silent 9.
+- **DelMap now releases the map's terrain.** `MAX_MAPS_LOADED 1` and `delete map`
+  (`Game.cpp:67`, `:817`) mean upstream holds one Map and its TileMap at a time, but the port's
+  resource cache lives for the whole boot, so every visited area's WED and decoded TIS stayed
+  resident — growth with the number of areas travelled. `Game.delMap` calls a new
+  `forgetMapResources` seam after `swapOutArea`, and the cache's `forgetMapTerrain` drops that
+  map's WED (day and `{wed:.7}N`) plus every TIS its overlays name; the item/spell/BAM memos
+  stay, because upstream's GameData caches persist too.
+- **PathFinder's bail-out was ported for shape, and the hang claim disproven.** The sweep
+  called `PathFinder.js` a latent unbounded loop because it dropped `PathFinder.cpp:145`'s
+  `|dx|<=0.333 && |dy|<=0.333` guard. Tracing the port's own `normalizeDeltas` (:632–637) shows
+  the deltas are whole numbers after rounding away from zero, so a non-zero delta is ≥ 1 and
+  every probe moves ≥ 3 px — the loop already terminated; `!dx && !dy` was equivalent to
+  upstream's test. The guard is ported anyway (rule 11: upstream's own progress argument, not
+  an accident of rounding) and termination is now pinned on fully blocked terrain.
+- **`MapControl`'s per-repaint buffer is faithful, not a leak.** Upstream's `DrawFog`
+  allocates `std::vector<BasePoint> points; points.reserve(rgn.w * rgn.h)` on every call
+  (`MapControl.cpp:51–52`); the port's `Int32Array` holds the same 2-int entries and nothing
+  survives the frame, so rule 21 has nothing to bound. Left alone deliberately.
+
+**The stale-cite class gets a gate.** Seven sweeps in a row found `File.cpp:NNNN` citations
+that no longer point at the code they name, and each was fixed by reading the oracle again.
+[`scripts/check-oracle-cites.mjs`](../scripts/check-oracle-cites.mjs) (`npm run check:cites`,
+now part of `npm run check`) checks the machine-decidable half for every cite in
+`packages/engine/src`, `packages/engine/test` and `apps`: the named file must exist in the
+pinned checkout and the cited range must fit inside it. It cannot say the lines _mean_ what the
+comment claims — that still needs a reader — but it catches drift, and it caught 30 out-of-range
+cites plus one wrong-file cite (`Highlightable.cpp:638`, a call that lives at `Map.cpp:638`).
+`docs/` is excluded on purpose: audit reports and dated entries quote ranges as they stood, and
+rewriting history is worse than a stale quote in a log. A checkout without the local oracle
+prints SKIPPED and exits 0 (the GemRB sources are never shipped, rule 2).
+
+Correction recorded rather than deleted: the test comment claiming a `Door.cpp:2634` door
+feedback call cited a line that does not exist (the file is 389 lines); the owner/trigger split
+it describes is `DisplayMessage.cpp:379–388`, and `Spell.clone` is a port addition (upstream
+uses the compiler-generated `Spell` copy ctor, `Spell.h:89`), now said so in both places.

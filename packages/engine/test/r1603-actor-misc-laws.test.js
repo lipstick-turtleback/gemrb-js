@@ -9,7 +9,7 @@
 //   - UpdatePosCounter (Actor.cpp:10537–10544): increments/resets lastPosTicks.
 //   - GetArmorCode (Actor.cpp:11745–11762): mage-animation XOR robes → '1',
 //     else the item's AnimationType[0]; no armor item → '1'.
-//   - WasClass (Actor.cpp:11986–11998): levelslotsbg[class] → mcwasflags vs
+//   - WasClass (Actor.cpp:11640–11652): levelslotsbg[class] → mcwasflags vs
 //     MC_WAS_ANY; out-of-range class or no dual → false.
 
 import assert from "node:assert/strict";
@@ -119,7 +119,7 @@ test("r1603 GetArmorCode: mage XOR robes → '1', else AnimationType[0]; no item
 	assert.equal(a.getArmorCode(), "2", "mage + robes → no XOR → AnimationType[0]");
 });
 
-test("r1603 WasClass: levelslotsbg → mcwasflags vs MC_WAS_ANY (Actor.cpp:11986–11998)", () => {
+test("r1603 WasClass: levelslotsbg → mcwasflags vs MC_WAS_ANY (Actor.cpp:11640–11652)", () => {
 	const a = mkActor();
 	// not dual-classed → always false
 	a.setBase(IE.IE_MC_FLAGS, 0);

@@ -29,14 +29,14 @@ export class MurmurHash {
 	}
 }
 
-/** MurmurHash3_32 (MurmurHash.cpp:28–56) — the Hasher alias. */
+/** MurmurHash3_32 (MurmurHash.cpp:27–50) — the Hasher alias. */
 export class MurmurHash3_32 {
 	constructor() {
 		this.state = 0;
 		this.calls = 0;
 	}
 
-	/** Feed (MurmurHash.cpp:28–39). */
+	/** Feed (MurmurHash.cpp:27–37). */
 	feed(value) {
 		let v = value >>> 0;
 		v = Math.imul(v, 0xcc9e2d51) >>> 0;
@@ -50,7 +50,7 @@ export class MurmurHash3_32 {
 		this.calls++;
 	}
 
-	/** GetHash (MurmurHash.cpp:41–56) — fmix32 over state ^ calls*4. */
+	/** GetHash (MurmurHash.cpp:39–50) — fmix32 over state ^ calls*4. */
 	getHash() {
 		let hash = this.state;
 		hash = (hash ^ ((this.calls * 4) >>> 0)) >>> 0;

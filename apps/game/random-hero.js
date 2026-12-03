@@ -116,7 +116,7 @@ export async function createRandomHero(eng, { rand = Math.random } = {}) {
 			const kitIndex = className === "MAGE" ? (row === 0 ? 0 : row + 21) : Number(kit) || 0;
 			if (className === "MAGE" && kitIndex) svc.setVar("MAGESCHOOL", kitIndex - 21);
 			if (kitIndex) {
-				// GUICG22.py:226–250 NextPress
+				// GUICG22.py:215–239 NextPress
 				const kitRow = tables.KitList.getRowName(kitIndex);
 				const kitValue = tableGetValue(tables.KitList, kitRow, eng.isEE ? "KITIDS" : "UNUSABLE");
 				set(IE.IE_KIT, Number(kitValue) >>> 0);

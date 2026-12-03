@@ -16,11 +16,11 @@ All 28 P0/P1 rows are archived in
 [`found-issues-archive.md`](found-issues-archive.md#2026-12-03--full-engine-quality--sanity--compatibility-sweep-6-slices-all-open)
 with their fix status and the test that pins each one. Still open from that sweep:
 
-| #   | Sev | Where                             | What                                                                                     | Status                |
-| --- | --- | --------------------------------- | ---------------------------------------------------------------------------------------- | --------------------- |
-| 16  | P1  | `core/EffectQueue.js` (~11 cites) | stale `File.cpp:NNNN` cites; bodies verified correct                                     | open                  |
-| 17  | P1  | `GUIScripts/GUIJRNL.js`           | the port restores the remembered journal section where upstream always reopens on Quests | deviation, documented |
-| —   | P2  | see the report's P2 section       | the 46 P2 notes: the bug-shaped ones are fixed, the rest stay recorded there             | open (notes)          |
+| #   | Sev | Where                       | What                                                                                                                    | Status                |
+| --- | --- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| 16  | P1  | every source comment        | stale `File.cpp:NNNN` cites — **closed in r1703** by the `npm run check:cites` gate (16 137 cites re-verified, 0 stale) | fixed r1703           |
+| 17  | P1  | `GUIScripts/GUIJRNL.js`     | the port restores the remembered journal section where upstream always reopens on Quests                                | deviation, documented |
+| —   | P2  | see the report's P2 section | the 46 P2 notes: the bug-shaped ones are fixed (archive rows 29-34), the rest stay recorded there as notes              | open (notes)          |
 
 ## 2026-12-02 · CHU window audit (all 476 BG2:EE window records: logic, parity, look)
 

@@ -522,12 +522,12 @@ export function openWaitForDiscWindow(discNum, svc) {
 	label?.setText?.(text);
 }
 
-/** ToggleAlwaysRun (GUICommonWindows.py:404–405). */
+/** ToggleAlwaysRun (GUICommonWindows.py:388–389). */
 export function toggleAlwaysRun(svc) {
 	svc.gameControlToggleAlwaysRun?.();
 }
 
-/** OpenPSTDeathWindow (GUICommonWindows.py:407–423) — PST's finale death screen
+/** OpenPSTDeathWindow (GUICommonWindows.py:391–407) — PST's finale death screen
  * reuses the main error window; the confirm button runs EndCredits(). */
 export function openPSTDeathWindow(svc) {
 	if (!svc.isPST) return;

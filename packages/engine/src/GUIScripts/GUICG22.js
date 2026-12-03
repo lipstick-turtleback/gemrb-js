@@ -252,7 +252,7 @@ function kitPress() {
 	vars.set("Class Kit", kitIndex);
 }
 
-/** BackPress (GUICG22.py:218–224). */
+/** BackPress (GUICG22.py:207–213). */
 function backPress() {
 	const vars = getGuiDictionary();
 	vars.set("Class Kit", 0); // reverting the value so we are idempotent
@@ -261,7 +261,7 @@ function backPress() {
 	services.setNextScript("GUICG2");
 }
 
-/** NextPress (GUICG22.py:226–250). */
+/** NextPress (GUICG22.py:215–239). */
 function nextPress() {
 	const tables = getCommonTables();
 	const vars = getGuiDictionary();

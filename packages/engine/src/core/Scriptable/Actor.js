@@ -10583,8 +10583,7 @@ export class Actor extends Movable {
 		return found;
 	}
 
-	/** WasClass (Actor.cpp:11640–11652) — verified, unit-tested. */
-	/** WasClass (Actor.cpp:11986–11998) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
+	/** WasClass (Actor.cpp:11640–11652) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	wasClass(oldClassID) {
 		const levelslotsbg = this.services.levelslotsbg ?? bgClassSlots;
 		const classID = oldClassID >>> 0;

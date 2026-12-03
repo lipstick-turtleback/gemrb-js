@@ -1376,6 +1376,21 @@ export function createResourceCache(
 				parsed.delete(`${ext}:${key}`);
 			}
 		},
+		/** `delete map` (Game.cpp:817) — DelMap destroys the Map and, with it, its TileMap: the
+		 * WED and every TIS it references (the TileMap overlays hold the decoded tilesets).
+		 * This cache outlives one map, so the Map's terrain has to be released by name; the
+		 * item/spell/BAM memos stay, because upstream's GameData caches persist too. No log:
+		 * a successful teardown is not a refusal (rule 12 covers failures). */
+		forgetMapTerrain(map) {
+			const wedName = upper(map?.WEDResRef ?? "");
+			if (!wedName) return;
+			const wed = weds.get(wedName) ?? null;
+			// Night terrain is read under `{wed:.7}N` (AREImporter.cpp:370–431).
+			for (const ref of [wedName, `${wedName.slice(0, 7)}N`]) weds.delete(upper(ref));
+			for (const overlay of wed?.overlays ?? []) {
+				if (overlay.tileset) tilesets.delete(upper(overlay.tileset));
+			}
+		},
 		clearSavedResourceLookups() {
 			areas.clear();
 			searchmaps.clear();
@@ -4128,6 +4143,8 @@ export async function bootEngine({
 		getWorldMap: worldMapFor,
 		createMovement,
 		swapOutArea: writeCachedArea,
+		// Game.cpp:817 `delete map` — the Map's WED/TIS go with it (r1703).
+		forgetMapResources: (map) => cache.forgetMapTerrain(map),
 		loadMapResource: (name) => {
 			const record = cache.peekArea(name);
 			const map = importArea(record, {

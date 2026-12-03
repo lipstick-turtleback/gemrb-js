@@ -190,7 +190,7 @@ export function isAcmSound(bytes) {
 }
 
 /**
- * ACMReader (ACMReader.cpp:13–132 / ACMReader.h:21–70) — the ACM SoundMgr.
+ * ACMReader (ACMReader.cpp:13–132 / ACMReader.h:19–57) — the ACM SoundMgr.
  *
  * Upstream never materialises a whole sound: the reader keeps the encoded stream, one decoded
  * block (`block`), a cursor into it (`values`) and the number of samples still unread

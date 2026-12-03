@@ -283,7 +283,7 @@ export function openLoadWindow(svc, { afterGameOver = false } = {}) {
 		loadReplacesSession: svc.loadReplacesSession,
 		// AbandonGame's GemRB.QuitGame (GUILOAD.py:113) — only reachable when ingame.
 		quitGame: svc.quitGame,
-		// DeleteGamePress/DeleteGameConfirm (GUILOAD.py:184–228): GemRB.DeleteSaveGame
+		// DeleteGamePress/DeleteGameConfirm (GUILOAD.py:177–192,200–217): GemRB.DeleteSaveGame
 		// and the GUILOAD:1 prompt window (GemRB.LoadWindow).
 		deleteSaveGame: svc.deleteSaveGame,
 		loadWindow: svc.loadWindow,

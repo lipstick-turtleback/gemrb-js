@@ -696,7 +696,7 @@ export class TextArea extends Control {
 		if (!this.dialogueScrolls) this.updateScrollview();
 	}
 
-	/** SelectAvailableOption (TextArea.cpp:772–776) — -1 clears the selection. */
+	/** SelectAvailableOption (TextArea.cpp:717–722) — -1 clears the selection. */
 	selectAvailableOption(idx) {
 		this.selectOptions?.makeSelection(idx);
 	}

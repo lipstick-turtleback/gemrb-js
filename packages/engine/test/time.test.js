@@ -37,7 +37,7 @@ test("Calendar loads months + daysInYear (Calendar.cpp:14–30)", () => {
 	assert.equal(new Calendar().daysInYear, 0, "no table → empty");
 });
 
-test("GetCalendarDay day-of-month (Calendar.cpp:51–62)", () => {
+test("GetCalendarDay day-of-month (Calendar.cpp:46–57)", () => {
 	const c = new Calendar(calServices);
 	assert.equal(c.getCalendarDay(0), 1);
 	assert.equal(c.getCalendarDay(29), 30);

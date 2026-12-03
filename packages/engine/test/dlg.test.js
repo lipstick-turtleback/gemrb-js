@@ -149,7 +149,7 @@ test("v1.04 header: StatesOffset === 0x34 selects it and reads Flags", () => {
 	assert.equal(dlg.flags, 0x7);
 });
 
-test("transition flags gate strRefs and text blobs (Dialog.cpp:167-184)", () => {
+test("transition flags gate strRefs and text blobs (DLGImporter.cpp:103–125)", () => {
 	const bytes = buildDlg({
 		states: [{ strRef: 100, triggerIndex: 0 }],
 		transitions: [

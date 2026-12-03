@@ -200,12 +200,12 @@ export class SpriteAnimation extends GUIAnimation {
 		return frame ?? this.current;
 	}
 
-	/** HasEnded (GUIAnimation.cpp:82–84). */
+	/** HasEnded (GUIAnimation.cpp:74–77). */
 	hasEnded() {
 		return this.anim.endReached;
 	}
 
-	/** IsActive (GUIAnimation.cpp:86–88). */
+	/** IsActive (GUIAnimation.cpp:79–82). */
 	isActive() {
 		return this.anim ? this.anim.isActive() : false;
 	}

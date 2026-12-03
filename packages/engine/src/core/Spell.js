@@ -214,6 +214,9 @@ export class Spell {
 	 * Copy-ctor stand-in (Scriptable.cpp:1348–1349 `Spell spl(*splBase)`) — the cast
 	 * pipeline mutates the copy (wild surge target/projectile mods), never
 	 * the cached base. Scalars copy by value; headers and features deep-copy.
+	 * Port addition: upstream's copy is the compiler-generated `Spell` copy ctor
+	 * (Spell.h:89 `Spell() noexcept = default;`), which JS has no equivalent of, so this
+	 * method spells that copy out.
 	 */
 	clone() {
 		const copy = new Spell();

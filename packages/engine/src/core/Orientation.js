@@ -111,7 +111,7 @@ export function getNextFace(old, next) {
 	return o;
 }
 
-/** GetMathyOrientation (Orientation.h:157–160). */
+/** GetMathyOrientation (Orientation.h:151–154). */
 export function getMathyOrientation(face) {
 	return prevOrientation(Orient.E, face);
 }

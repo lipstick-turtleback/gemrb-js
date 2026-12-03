@@ -440,7 +440,7 @@ export function getValidSkill(pc, stat, svc, skillsTable, tables) {
 	return val;
 }
 
-/** TypeSetStats (GUIRECCommon.py:594–690): the record-sheet formatter. Entries are
+/** TypeSetStats (GUIRECCommon.py:594–682): the record-sheet formatter. Entries are
  * [strref, value, type] tuples; a bare string/number is a heading line, and the
  * whole block is wrapped in the [p]…[/p] paragraph markup unless effects already
  * opened one. The upstream try/except around the tuple unpack maps to the same
@@ -454,7 +454,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 	const strNone = isBG2OrEE(svc)
 		? getString(61560)
 		: isBG1(svc)
-			? -1 // GUIRECCommon.py:604 — str_None = -1 (the fake -1 string)
+			? -1 // GUIRECCommon.py:605 — str_None = -1 (the fake -1 string)
 			: isPST(svc)
 				? getString(41275)
 				: getString(17093);

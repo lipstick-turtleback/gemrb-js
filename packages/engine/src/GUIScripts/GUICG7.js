@@ -39,7 +39,7 @@ export function openCharGenSpellsWindow(pc, svc) {
 			: svc.gameData.loadTable("magesch", true)?.queryFieldSigned(kitIndex - 21, 3);
 		if (kitId && kitId !== -1) kit = kitId;
 	}
-	if (isSorcererKit(pc, svc)) ref = "MXSPLDD"; // Spellbook.py:923–930
+	if (isSorcererKit(pc, svc)) ref = "MXSPLDD"; // Spellbook.py:923–928
 	const multi = isMultiClassed(pc, 1, tables);
 	let level = pc.getStat(IE.IE_LEVEL);
 	if (

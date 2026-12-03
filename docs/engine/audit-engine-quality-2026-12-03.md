@@ -14,13 +14,17 @@
 > pass, bodies verified correct) and row 17 (a documented deviation, not a bug). Each fixed row
 > carries its status and pinning test in
 > [`found-issues-archive.md`](found-issues-archive.md#2026-12-03--full-engine-quality--sanity--compatibility-sweep-6-slices);
-> the round's changes are logged in [`decisions.md`](decisions.md) under 2026-12-03 · r1702. The
-> P2 notes below are **not** all fixed: the bug-shaped ones that landed are the PST overlay
-> colour refs, blended-BAM timing, IWD2-only `CENTER_PICTURES`, the store pane captions, the
-> input-queue growth cap and the engine reading a host log global; the rest (including the
-> `PathFinder` bail-out, the `EffectQueue` `bonusAgainstCreature` arm and the `Item.js` glow
-> opcode note) still stand as notes for later rounds. The severity key below still reads as
-> written at audit time.
+> the round's changes are logged in [`decisions.md`](decisions.md) under 2026-12-03 · r1702 and
+> r1703. The P2 notes below are **not** all fixed, but every bug-shaped one is: r1702 landed the
+> PST overlay colour refs, blended-BAM timing, IWD2-only `CENTER_PICTURES`, the store pane
+> captions, the input-queue cap and the engine's host log global; r1703 landed the
+> `bonusAgainstCreature` arm, the `Item.js` glow opcode, the per-area WED/TIS retention and the
+> `PathFinder` bail-out (ported for shape — the hang it was filed as is **disproven**, see the
+> archive row), and closed the stale-cite row with the `npm run check:cites` gate. The
+> `MapControl` per-frame buffer is **disproven** as a divergence: upstream allocates its vector
+> per call too. What still stands as notes are the remaining P2 text below (loop/typing edges,
+> importer robustness, dead-path drillings), and the severity key still reads as written at
+> audit time.
 
 > **Severity key.** P0 = real behavioral divergence / live bug / upstream mechanism replaced by
 > a host stand-in · P1 = minor divergence, missing upstream sub-branch or law, wrong/stale oracle

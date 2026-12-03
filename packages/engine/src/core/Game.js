@@ -489,6 +489,10 @@ export class Game extends Scriptable {
 			else i++;
 		}
 		this.services.swapOutArea?.(map);
+		// Game.cpp:817 — `delete map` destroys the Map and, with it, its TileMap (WED + TIS).
+		// The port's resource cache outlives one map, so the teardown is named explicitly
+		// (r1703: without it, every area visited kept its decoded tilesets resident).
+		this.services.forgetMapResources?.(map);
 		this.pathFinderScheduler.onMapDeletion?.(map);
 		// PurgeArea clears backlinks before destruction (Map.cpp:2025–2036).
 		// Keep each GAM actor's area name so it can attach to a fresh map later.

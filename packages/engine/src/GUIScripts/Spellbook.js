@@ -198,12 +198,12 @@ export function getPriestSpellTable(tableName, svc) {
 	return exists ? tableName : "MXSPLPRS";
 }
 
-/** IsSorcererKit (Spellbook.py:923–930). */
+/** IsSorcererKit (Spellbook.py:923–928). */
 export function isSorcererKit(pc, svc) {
 	return isAnyEE(svc) && getClassRowName(pc) === "SORCERER" && getKitIndex(pc);
 }
 
-/** SetupSpellLevels (Spellbook.py:637–661). */
+/** SetupSpellLevels (Spellbook.py:637–662). */
 export function setupSpellLevels(pc, tableName, type, level, svc) {
 	const ref = getPriestSpellTable(tableName, svc);
 	const table = svc.gameData.loadTable(ref);

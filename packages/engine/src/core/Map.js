@@ -1015,7 +1015,7 @@ export class AreaMap extends Scriptable {
 				}
 				// Play the PST specific enter sound (Map.cpp:637–640); the audio seam is
 				// a no-op until positional playback lands (boot plan: sounds skipped)
-				// Play(ip->EnterWav, Spatial, Actions, ip->TrapLaunch) (Highlightable.cpp:638)
+				// Play(ip->EnterWav, Spatial, Actions, ip->TrapLaunch) (Map.cpp:638)
 				if (enteredTrap)
 					this.services.playSound?.(
 						info.EnterWav,

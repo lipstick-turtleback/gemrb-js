@@ -144,7 +144,7 @@ test("DrawMouse: the arrow is drawn while the hint is empty, and not while it sh
 	assert.equal(
 		video.prints[0].alignment,
 		IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE,
-		"the hint is centered on the pointer (Tooltip.cpp:116–130)",
+		"the hint is centered on the pointer (Tooltip.cpp:113–126)",
 	);
 });
 

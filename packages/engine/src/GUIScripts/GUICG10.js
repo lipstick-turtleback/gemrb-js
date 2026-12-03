@@ -121,7 +121,7 @@ export function onLoad(svc) {
 		doneButton.setDisabled(false);
 	}
 
-	// RedrawMCs (GUICG10.py:101–121).
+	// RedrawMCs (GUICG10.py:100–118).
 	function redrawMCs() {
 		for (let i = 2; i < 2 + buttonCount; i++) {
 			// loop over the available buttons; 12 is the extra button

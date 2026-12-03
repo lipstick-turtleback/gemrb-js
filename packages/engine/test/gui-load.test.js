@@ -344,7 +344,7 @@ test("GUILOAD redraws the single-page list after deleting a slot", async () => {
 			deleted.push(save);
 			return true;
 		},
-		// GemRB.LoadWindow (1, "GUILOAD") — DeleteGamePress (GUILOAD.py:210–228).
+		// GemRB.LoadWindow (1, "GUILOAD") — DeleteGamePress (GUILOAD.py:200–217).
 		loadWindow: (position, pack) => {
 			assert.equal(position, 1);
 			assert.equal(pack, "GUILOAD");
@@ -365,7 +365,7 @@ test("GUILOAD redraws the single-page list after deleting a slot", async () => {
 	assert.equal(prompts.length, 0);
 
 	// DeleteGamePress sets the texts, carries the row index in Value, makes the
-	// cancel button the escape key and shows the prompt modal (GUILOAD.py:210–228).
+	// cancel button the escape key and shows the prompt modal (GUILOAD.py:200–217).
 	assert.equal(root.getControl(31).performAction(ControlAction.Click), true);
 	const [prompt] = prompts;
 	assert.equal(windows.getFocusWindow(), prompt, "ShowModal");
