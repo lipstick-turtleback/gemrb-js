@@ -30,6 +30,15 @@ import { ScriptableType } from "./Core.js";
 import { Factory } from "./Factory.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef, isStar, resRefEquals } from "./ie_types.js";
+
+/**
+ * The `CstrHashCI` equivalent for the ResRef-keyed caches (Cache.h:100–101): a ResRef is
+ * `FixedSizeString<8, strnicmp>` (includes/ie_types.h:104), so its hash and equality are
+ * case-insensitive. Folding the key is what makes `GetItem("sword01")` and
+ * `GetItem("SWORD01")` share one cache entry and one refCount.
+ */
+const resRefCacheKey = (key) => String(key ?? "").toUpperCase();
+
 import { LogLevel } from "./Logging/Logger.js";
 import { error, log as Log } from "./Logging/Logging.js";
 import { Orient } from "./Orientation.js";
@@ -342,8 +351,11 @@ export class GameData {
 
 	constructor(services = {}) {
 		this.services = services;
-		this.ItemCache = new RCCache();
-		this.SpellCache = new RCCache();
+		// GameData.h/cpp: ItemCache/SpellCache are ResRefRCCache (Cache.h:100–101) — the
+		// ResRef key hashes/comparses case-insensitively (CstrHashCI), so the same resource
+		// under two spellings is ONE entry with one refCount (r1707).
+		this.ItemCache = new RCCache(resRefCacheKey);
+		this.SpellCache = new RCCache(resRefCacheKey);
 		this.EffectCache = new Map();
 		this.PaletteCache = new Map(); // GameData.h:238
 		this.factory = new Factory(); // GameData.h:239
@@ -600,7 +612,15 @@ export class GameData {
 			}
 			let pickedItem = pickFromRow(itm.ItemResRef);
 			const nameLength = itm.ItemResRef.length;
-			if (pickedItem === "UP" && nameLength > 2 && itm.ItemResRef[nameLength - 2] === "_") {
+			// Interface.cpp:3437 — `pickedItem == "UP"` on a ResRef (FixedSizeString<8,
+			// strnicmp>, includes/ie_types.h:104), i.e. a case-insensitive compare; lowercase
+			// `up` cells exist (Interface.cpp:3378–3384 handles them), so `===` spawned a
+			// literal "up" item instead of advancing the tier (r1707).
+			if (
+				resRefEquals(pickedItem, "UP") &&
+				nameLength > 2 &&
+				itm.ItemResRef[nameLength - 2] === "_"
+			) {
 				const newItem = upgradeRandomItem(pickedItem, itm.ItemResRef);
 				if (newItem === pickedItem) return false;
 				pickedItem = pickFromRow(newItem);
@@ -622,7 +642,7 @@ export class GameData {
 			if (isGold) {
 				itm.ItemResRef = this.GoldResRef;
 				itm.Usages[0] = diceSides;
-			} else if (parts[0] === "no_drop") {
+			} else if (resRefEquals(parts[0], "no_drop")) {
 				return false;
 			} else {
 				itm.ItemResRef = parts[0];
@@ -1610,9 +1630,11 @@ export class GameData {
 
 	/**
 	 * GetSpellProt (GameData.cpp:660–668) — the idx-th splprot entry, lazily
-	 * loading the table; the default badEntry (all fields zero, GameData.cpp:659) when
-	 * out of range (idx is unsigned upstream, so negatives also miss). Feeds
-	 * EffectQueue.checkIWDTargeting.
+	 * loading the table; the sentinel `badEntry = {}` (GameData.cpp:659) when out of
+	 * range (idx is unsigned upstream, so negatives also miss). NOT all-zero:
+	 * IWDIDSEntry's default member initialiser sets `stat = USHRT_MAX`
+	 * (GameData.h:41–45), which is the value EffectQueue.checkIWDTargeting's
+	 * STI.INVALID guard depends on (see badSpellProtEntry above).
 	 */
 	getSpellProt(idx) {
 		if (this.spellProt.length === 0) this.readSpellProtTable();

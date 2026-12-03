@@ -9,6 +9,21 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-03 · r1707 — behavioural-gap sweep: Inventory / GameData+Game / Map+Scriptable
+
+Three read-only slices compared the oracle function-by-function (every branch, constant and DI
+seam) for the three largest "partial" subsystems. The method census had already proved the
+manifest percentages stale (1073/1073 upstream method names present), so the findings are all
+behavioural depth — twelve of them seams that silently answered nothing. Report:
+[`audit-gaps-2026-12-03.md`](audit-gaps-2026-12-03.md); all 18 rows are archived with their fix
+status and pins at
+[`found-issues-archive.md`](found-issues-archive.md#2026-12-03--r1707--behavioural-gap-sweep-inventory-gamedatagame-mapscriptablemovable).
+
+**Nothing from this sweep is open**: 15 fixed with pins in
+`r1707-gap-audit-pins.test.js`, one deviation re-affirmed and documented (MAP-3, the dead-script
+slot), one recorded deviation made unconditional (MAP-4 / W-4), and one doc-vs-constant
+truthfulness fix (GD-5).
+
 ## 2026-12-03 · r1704–r1705 — the last prose claim and the audio chunk geometry
 
 Both rows from this tail are closed; see [`found-issues-archive.md`](found-issues-archive.md)

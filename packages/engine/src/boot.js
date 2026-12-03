@@ -66,6 +66,7 @@ import {
 	displayStringCore,
 	getSpellDistance,
 	displayStringCoreVC as gsDisplayStringCoreVC,
+	storeCountItems as gsStoreCountItems,
 	moveItemCore,
 	seeCore,
 } from "./core/GameScript/GSUtils.js";
@@ -2269,6 +2270,10 @@ export async function bootEngine({
 		hasFeature: hf,
 		roll: interfaceRoll, // core->Roll(dice,sides,add) — NOT uniform RAND
 		resolveEffect: (ref) => registry.resolveEffect(ref),
+		// Opcodes[].Flags (EffectQueue.cpp:1235) — Item/Spell.getEffectBlock's
+		// EFFECT_PRESET_TARGET target override (Item.cpp:76, Spell.cpp:269) reads it
+		// through the services it is handed, and the opcode handlers spread this ctx.
+		opcodeFlags: (op) => registry.getOpcodeFlags(op),
 		game: null, // assigned once the Game is constructed
 		gameData: null,
 		time: timeStruct,
@@ -2800,6 +2805,15 @@ export async function bootEngine({
 		// CalculateSpeedFromINI / GetNextAnimation (Actor.cpp:5367, 6343) — CharAnimations statics
 		getAvatarsCount: () => charAnimationsFactory.getAvatarsCount(),
 		getAvatarStruct: (row) => charAnimationsFactory.getAvatarStruct(row),
+		// Opcodes[].Flags — Item.getEffectBlock's EFFECT_PRESET_TARGET override
+		// (Item.cpp:76 → EffectQueue.cpp:2332) and the actor-side spell block.
+		opcodeFlags: (op) => registry.getOpcodeFlags(op),
+		// StoreCountItems (GSUtils.cpp:205–215) — Inventory::CountItems' bag recursion
+		// (Inventory.cpp:286–287). Without it PartyHasItem is false for bagged loot.
+		storeCountItems: (storeRef, itemRef) =>
+			gsStoreCountItems(storeRef, itemRef, gameData, (level, message) =>
+				logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "Store", message),
+			),
 		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.
 		getItem: (ref) => actorServices.gameData?.getItem(ref, true),
 		freeItem: (item, ref, free) => actorServices.gameData?.freeItem(item, ref, free),

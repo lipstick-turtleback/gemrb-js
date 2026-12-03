@@ -853,6 +853,8 @@ export class AreaMap extends Scriptable {
 	#debugOverlayWarned = false;
 	#wallRasterWarned = false;
 	#iniSpawnWarned = false;
+	#searchMapWarned = false;
+	#fogWarned = false;
 
 	#isThirdEdition(game) {
 		return (this.services.hasFeature ?? game.svc().hasFeature)(GFFlags.RULES_3ED);
@@ -889,7 +891,10 @@ export class AreaMap extends Scriptable {
 		const queue = actor.fxqueue;
 		const opcode = queue?.svc().resolveEffect("NPCBump");
 		if (opcode == null || opcode < 0) return;
-		const fx = queue.createEffect(opcode, 1, 0, FX_DURATION.INSTANT_LIMITED_TICKS);
+		// Map.cpp:554 uses FX_DURATION_INSTANT_LIMITED (0), NOT ..._TICKS (10): mode 10 would
+		// install the raw round_sec as ticks (6) where mode 0 converts seconds → ticks (90),
+		// so the stuck-actor nudge expired 15× too early (r1707).
+		const fx = queue.createEffect(opcode, 1, 0, FX_DURATION.INSTANT_LIMITED);
 		if (!fx) return;
 		fx.Duration = game.time.round_sec;
 		(actor.services.applyEffect ?? game.services.applyEffect ?? this.services.applyEffect)?.(
@@ -1181,9 +1186,11 @@ export class AreaMap extends Scriptable {
 			// first-area equipping init. Upstream never calls SetSpeed in AddActor —
 			// speed is derived in SetAnimationID (Actor.cpp:432); the port keeps the
 			// call here as the headless stand-in for animation-less actors (recorded
-			// deviation in docs/engine/decisions.md).
+			// deviation W-4 in docs/engine/decisions.md). r1707: the call is now
+			// UNCONDITIONAL — it used to depend on `tileProps`, so the same addActor
+			// overwrote walkScale on a decoded area and not on a synthetic one.
 			actor.setMap(this);
-			if (this.tileProps) actor.setSpeed(false);
+			actor.setSpeed(false);
 			this.markVisited(actor); // Map.cpp:1751 (AREA_VISITED_VAR globals)
 			this.services.markVisited?.(actor, this); // host observer seam
 		}
@@ -1203,15 +1210,42 @@ export class AreaMap extends Scriptable {
 		this.actors.splice(index, 1);
 	}
 
-	// Map.cpp:701–711,2680–2683. Retain the adapter for areas without decoded tile properties.
+	/**
+	 * ClearSearchMapFor / BlockSearchMapFor (Map.cpp:701–709) — one unconditional limb
+	 * each: `tileProps` is a by-value member upstream, so there is no "no search map"
+	 * state and every caller paints/unpaints the feet circle. The port tolerates an area
+	 * whose tile properties were never decoded, but says so once per map instead of
+	 * forwarding to a seam no host provides (the former `else` made both total, silent
+	 * no-ops — r1707, rule 12).
+	 */
+	#noTileProps(what) {
+		if (this.#searchMapWarned) return;
+		this.#searchMapWarned = true;
+		log(
+			LogLevel.WARNING,
+			"Map",
+			`${what}: area ${this.getScriptRef?.() ?? ""} has no tile properties; actor footprints not painted`,
+		);
+	}
+
+	#noFogBitmap() {
+		if (this.#fogWarned) return;
+		this.#fogWarned = true;
+		log(
+			LogLevel.WARNING,
+			"Map",
+			`UpdateFog: area ${this.getScriptRef?.() ?? ""} has no fog bitmap; only the actor/spawn pass runs`,
+		);
+	}
+
 	clearSearchMapFor(actor) {
-		if (this.tileProps) clearSearchMapFor(this.tileProps, this.actors, actor, this.game);
-		else this.services.clearSearchMapFor?.(actor);
+		if (!this.tileProps) return this.#noTileProps("ClearSearchMapFor");
+		clearSearchMapFor(this.tileProps, this.actors, actor, this.game);
 	}
 
 	blockSearchMapFor(actor) {
-		if (this.tileProps) blockSearchMapFor(this.tileProps, actor);
-		else this.services.blockSearchMapFor?.(actor);
+		if (!this.tileProps) return this.#noTileProps("BlockSearchMapFor");
+		blockSearchMapFor(this.tileProps, actor);
 	}
 
 	adjustPosition(point, radius = new Size(), size = -1) {
@@ -1510,12 +1544,15 @@ export class AreaMap extends Scriptable {
 
 	/** UpdateFog (Map.cpp:3086–3118). */
 	updateFog() {
-		if (!this.visibleBitmap) {
-			this.services.updateFog?.();
-			return;
-		}
 		const control = this.services.gameControl ?? this.game?.services.gameControl;
-		if (!(control?.inCutSceneMode?.() ?? control?.inCutscene?.())) this.visibleBitmap.fill(0);
+		// Map.cpp:3089 fills the visible bitmap only when not in cutscene mode. The port
+		// used to bail out entirely when the map had no fog bitmap and forward to a seam no
+		// host provides, which also skipped the actor/exploration/spawn half below — so
+		// TriggerSpawn never fired on such a map (r1707). Guard only the fill.
+		if (!(control?.inCutSceneMode?.() ?? control?.inCutscene?.())) {
+			if (this.visibleBitmap) this.visibleBitmap.fill(0);
+			else this.#noFogBitmap();
+		}
 		let explored = false;
 		const potentialSpawns = new Set();
 		for (const actor of this.actors) {

@@ -14070,3 +14070,68 @@ belongs at the platform seam:
   the surface `HasColorKey` (green mask), leaving keying to the SDL blit; the video seam only
   keys paletted sprites (`paletteToRGBA`), so the import-time skip yields exactly the pixels
   that blit would. Porting SDL's RGB `SetColorKey` for `rgba32` surfaces is the real fix.
+
+## Round 1707 — behavioural-gap sweep: Inventory, GameData/Game, Map/Scriptable/Movable
+
+`npm run port:methods` settles the framing first: **1073/1073** upstream method names in the 22
+class-based "partial" files already exist in the port (`core/Inventory.cpp` 87/87, `Game.cpp`
+97/97, `Map.cpp` 139/139, `GameData.cpp` 49/49), and per-file body line counts are comparable.
+The manifest's `portPercent` values and the report's "42.8% partial" line are therefore **stale**;
+what remains is behavioural depth. Three read-only slices therefore re-read the oracle
+function-by-function for the three largest subsystems, tracing every `svc()`/`this.services` seam
+into `boot.js` — a stub nothing overrides is a silently skipped law. Report:
+[`audit-gaps-2026-12-03.md`](audit-gaps-2026-12-03.md) (18 findings: 0 P0, 8 P1, 10 P2); ledger
+rows 52–69; pins: `packages/engine/test/r1707-gap-audit-pins.test.js` (20 tests).
+
+What the sweep found, by class:
+
+- **Unwired seams that answered nothing** (the dominant class, 6 of 18): `storeCountItems`
+  (`Inventory.cpp:286`) defaulted to `() => 0`, so `CountItems(…, true)` counted zero inside bags
+  and `PartyHasItem` was false for bagged loot; `displayMsg` (Inventory.cpp:523) defaulted to a
+  no-op, so "Item Lost" and the Container/Door bash messages never appeared; `overrideTarget`
+  (`Item.cpp:76`, `Spell.cpp:269`) defaulted to `() => false`, so `EFFECT_PRESET_TARGET` opcodes
+  kept their file target. Each is now wired to the real implementation at boot, and each default
+  names itself once (rule 12) instead of answering quietly. `opcodeFlags` is now part of both
+  `actorServices` and `fxctx` so every `getEffectBlock` caller can reach the opcode table.
+- **Host stand-ins with no provider, deleted** (rule 13's order: port the mechanism, make it
+  visible, delete the stand-in): `Map.clearSearchMapFor`/`blockSearchMapFor` forwarded to
+  `services.*` keys that no host defines, making both total silent no-ops whenever an area's
+  `tileProps` were not decoded — `Map.cpp:701–709` has one unconditional limb each. The limbs are
+  gone and the tolerance logs once per map. `Map.updateFog` likewise returned early into
+  `services.updateFog`, which also skipped the actor/exploration/`TriggerSpawn` half (spawns never
+  fired); now only the `VisibleBitmap.fill(0)` is guarded.
+- **Constants and branch shapes**: `FX_DURATION.INSTANT_LIMITED_TICKS` (10) instead of
+  `INSTANT_LIMITED` (0) in the cutscene NPCBump fallback (`Map.cpp:554`) made a 90-tick nudge last
+  6; `weaponInfo[usedLeftHand]` indexed a 2-element array with a boolean (`Inventory.cpp:1716`),
+  so thrown weapons resurrected their `ReplacementItem`; `ResolveRandomItem` compared `ResRef`s
+  case-sensitively (`Interface.cpp:3437,3464`), so a lowercase `up` cell spawned a literal item.
+- **Missing limbs**: `Game::SetExpansion`'s `case 0` (`PlayMode = 2` + `InitActorPos` per PC,
+  `Game.cpp:2372–2382`), `GetMap`'s `AREA_OVERRIDE` `Maze.CustomizeArea` (`Game.cpp:706–714`),
+  and the constructor's `restmovies` fill from `restmov.2da` (`Game.cpp:87–97`) — the last made
+  `GetDream`'s area-type fallback dead.
+- **Retention the oracle does not have** (rule 21): `ItemCache`/`SpellCache` were plain `Map`s
+  keyed exactly where upstream's are `ResRefRCCache` (`CstrHashCI`), so the same resource under a
+  second spelling made a second entry whose refCount no `DecRef` could ever release — `RCCache` now
+  takes the template's HASH parameter and GameData builds both caches with the ResRef fold.
+  `consolidateParty` also fetched a bardsong `Spell` with no paired `FreeSpell` (`Game.cpp:328`).
+
+Two deliberate decisions:
+
+- **A dead script's slot is still released — deviation kept, now documented.** `executeScript`
+  copies the `Holder` upstream, so `script.reset()` on a dead script drops only the local
+  reference and the slot keeps it; `GameScript::Update` has no `dead` test
+  (`GameScript.cpp:1859–1875`), so a script that cleared itself keeps re-evaluating its response
+  blocks for the rest of the area. `GameScript.h:361` says the opposite ("should be deleted when
+  done running"), the port has done the header's intent since r926, and the behaviour is pinned
+  (`script-tick.test.js`). Rather than trade a fixed behaviour for a literal reading of the code,
+  the port keeps disposing and releasing the slot, and the branch now carries the deviation and
+  its cites in the source (rule 1/13).
+- **`Map.addActor`'s `setSpeed(false)` (W-4) becomes unconditional.** The recorded headless
+  deviation stays — headless actors have no animation to derive `walkScale` from and `walkTo`
+  early-returns without it — but it no longer depends on `this.tileProps`, so the same `AddActor`
+  cannot behave differently on a decoded area and a synthetic one.
+
+Verification: `npm test` **5798 passed / 0 failed / 212 skipped** (peak tree RSS 2.24 GiB under
+the 4 GiB guard), `npm run check` exit 0 (purity 0/0 in 438 engine files, 16 212 cites, 0 stale —
+the two `Spell.cpp:396` cites became `Spell.cpp:269`, the oracle's real OverrideTarget line), and
+`npm run build:web` exit 0.

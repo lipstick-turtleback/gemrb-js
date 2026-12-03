@@ -29,6 +29,9 @@ import { ieStrRef } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 
+/** once-per-module latch for the missing-opcodeFlags warning in getEffectBlock (rule 12). */
+let presetTargetWarned = false;
+
 // --- Item flags (Item.h:27–49) — keep synchronized with GUIDefines.h ---
 export const IE_ITEM = Object.freeze({
 	CRITICAL: 0x00000001,
@@ -361,7 +364,25 @@ export class Item {
 	 */
 	getEffectBlock(self, pos, usage, invslot, pro, services = {}) {
 		const {
-			overrideTarget = () => false,
+			// Item.cpp:76–78 → EffectQueue::OverrideTarget (EffectQueue.cpp:2332–2338): the
+			// opcode table's EFFECT_PRESET_TARGET bit. Upstream reads the global `Opcodes[]`;
+			// the port injects that table, so the default reads the caller's `opcodeFlags`
+			// and warns once when the caller supplies none (r1707 — the bare `() => false`
+			// meant the override never ran anywhere in the tree).
+			overrideTarget = (fx) => {
+				if (typeof services.opcodeFlags !== "function") {
+					if (!presetTargetWarned) {
+						presetTargetWarned = true;
+						Log(
+							LogLevel.WARNING,
+							"Item",
+							"getEffectBlock: no opcodeFlags seam; EFFECT_PRESET_TARGET overrides skipped",
+						);
+					}
+					return false;
+				}
+				return (services.opcodeFlags(fx.Opcode) & 16) /* EFFECT_FLAGS.PRESET_TARGET */ !== 0;
+			},
 			applyEffectQueue = () => {},
 			// Item.cpp:42 — `EffectQueue Item::GetEffectBlock(...)` returns a real queue **by
 			// value**, the twin of Spell.cpp:189 (r1686 W10-FXA-10 fixed that side). A plain

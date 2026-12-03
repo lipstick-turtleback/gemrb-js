@@ -24,6 +24,7 @@ import {
 	EventFlags,
 	getAudioPlayback,
 	getConfig,
+	getDictionary,
 	getFirstSelectedPC as interfaceGetFirstSelectedPC,
 	SlotTable,
 } from "./Interface.js";
@@ -174,7 +175,15 @@ export class Game extends Scriptable {
 		this.selected = []; // Game.h — selected actors
 		this.selectedSingle = 1; // Game.h:246 — SelectedSingle defaults to 1 (the first PC)
 		this.crtable = null; // Game.h — moncrate.2da
-		this.restmovies = []; // Game.h — rest movie list by area type
+		// Game.cpp:87–97 — the rest movie list by area type comes from restmov.2da
+		// column 0 (eight entries). The former `[]` left the law dead: GetDream always
+		// answered "" for an area without its own Dream block (r1707).
+		this.restmovies = [];
+		{
+			const restmov =
+				services.gameData?.loadTable?.("restmov", true) ?? services.loadTable?.("restmov");
+			for (let i = 0; i < 8; i++) this.restmovies[i] = restmov?.queryField(i, 0) ?? "";
+		}
 		this.planepositions = []; // Game.h — plane location entries (GAMLocationEntry)
 		this.savedpositions = []; // Game.h:219 — saved location entries (GAMLocationEntry)
 		this.npcs = [];
@@ -409,6 +418,13 @@ export class Game extends Scriptable {
 		map.setupAmbients();
 		this.changeSong(false, true);
 		this.infravision();
+		// Game.cpp:705–714 — call the area customization script (PST); moved here
+		// upstream because the current area is set above, and the area ResRef is
+		// reachable through GetGameString(STR_AREANAME). r1707: the call was missing,
+		// so an AREA_OVERRIDE game entered every area without its customization pass.
+		if (this.svc().hasFeature(GFFlags.AREA_OVERRIDE)) {
+			this.#runGUIFunction("Maze", "CustomizeArea");
+		}
 		return map;
 	}
 
@@ -1336,13 +1352,35 @@ export class Game extends Scriptable {
 		this.planepositions = [];
 	}
 
-	/** SetExpansion (Game.cpp:2360–2370) — only upgrades, fires EF_EXPANSION. */
+	/** SetExpansion (Game.cpp:2360–2383) — only upgrades, fires EF_EXPANSION, and the
+	 * `value == 0` hack moves the party to the EXPANSION start rows. */
 	setExpansion(value) {
 		if (value) {
 			if (this.expansion >= value) return;
 			this.expansion = value;
 		}
 		this.services.setEventFlag?.(512 /* EF_EXPANSION */);
+		// Game.cpp:2372–2382 (TODO upstream: move this hardcoded hack to the scripts)
+		switch (value) {
+			default:
+				break;
+			case 0: {
+				// core->GetDictionary() is Interface::vars — one process-wide store
+				getDictionary().set("PlayMode", 2);
+				// `while (i--)` visits indices size-1 … 0
+				let i = this.getPartySize(false);
+				while (i--) {
+					const pc = this.getPC(i, false);
+					// port addition (rule 12): upstream would dereference null here
+					if (!pc) {
+						Log(LogLevel.ERROR, "Game", `SetExpansion: no PC at party index ${i}`);
+						continue;
+					}
+					this.initActorPos(pc);
+				}
+				break;
+			}
+		}
 	}
 
 	/** IsTargeted (Game.cpp:2606–2619) — any PC or controllable NPC targets gid. */
@@ -1708,6 +1746,9 @@ export class Game extends Scriptable {
 			const spell = this.services.gameData?.getSpell?.(spellRef);
 			if (spell && spell.SpellType === 5 /* IE_SPL_SONG */) {
 				pc.setModalSpell?.(pc.Modal.State, spell.Name);
+				// Game.cpp:328 — the paired DecRef: GetSpell above bumped the SpellCache
+				// refCount and nothing released it (r1707).
+				this.services.gameData?.freeSpell?.(spell, spellRef, false);
 			} else {
 				pc.setModalSpell?.(pc.Modal.State, "");
 			}

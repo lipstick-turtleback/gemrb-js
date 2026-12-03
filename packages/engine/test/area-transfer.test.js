@@ -496,16 +496,29 @@ test("core transfer preserves actions and identity, adjusts the landing cell and
 		getWorldMap: () => worldMap,
 		centerOnActor: (actor) => events.push(["center", actor]),
 	});
-	const source = new AreaMap("AR1000", new TileMap(), {
-		clearSearchMapFor: (actor) => events.push(["source clear", actor]),
-	});
+	// r1707: the map's own search-map calls are observed instead of the removed
+	// `services.clearSearchMapFor`/`blockSearchMapFor` stand-ins (Map.cpp:701–709 has
+	// one unconditional limb each; the host seam never had a provider).
+	const watchSearchMap = (map, label) => {
+		const clear = map.clearSearchMapFor.bind(map);
+		const block = map.blockSearchMapFor.bind(map);
+		map.clearSearchMapFor = (actor) => {
+			events.push([`${label} clear`, actor]);
+			return clear(actor);
+		};
+		map.blockSearchMapFor = (actor) => {
+			events.push([`${label} block`, actor]);
+			return block(actor);
+		};
+	};
+	const source = new AreaMap("AR1000", new TileMap(), {});
+	watchSearchMap(source, "source");
 	const dest = new AreaMap("AR2000", new TileMap(), {
-		clearSearchMapFor: (actor) => events.push(["dest clear", actor]),
-		blockSearchMapFor: (actor) => events.push(["dest block", actor]),
 		adjustPosition: (tile) => {
 			tile.x++;
 		},
 	});
+	watchSearchMap(dest, "dest");
 	game.addMap(source);
 	game.addMap(dest);
 	game.getMap("AR1000", true);
@@ -535,9 +548,19 @@ test("core transfer preserves actions and identity, adjusts the landing cell and
 	// (Map.cpp:2595), SetMap(nullptr) clears the old area again (:5084), and SetMap(dest)
 	// returns early because IF_GOTAREA is already set (:5102) — no stamp there; then
 	// setPosition's jump-adjust clear/clear/block and the party centering.
+	// r1707: the source's BlockSearchMapFor is now visible too — before the seam removal
+	// it fell into the `services.blockSearchMapFor?.()` limb with no provider and vanished.
 	assert.deepEqual(
 		events.map(([name]) => name),
-		["source clear", "source clear", "dest clear", "dest clear", "dest block", "center"],
+		[
+			"source block",
+			"source clear",
+			"source clear",
+			"dest clear",
+			"dest clear",
+			"dest block",
+			"center",
+		],
 	);
 	pc.setBase(IE.IE_DONOTJUMP, DNJ.FIT);
 	moveBetweenAreasCore(game, pc, "AR2000", new Point(33, 25), -1, true);

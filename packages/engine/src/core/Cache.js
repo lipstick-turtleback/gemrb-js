@@ -18,13 +18,29 @@
 // if that method were instantiated. Ported as the obvious intent (refCount).
 
 export class RCCache {
-	constructor() {
+	/**
+	 * `hash` mirrors the template's HASH parameter (Cache.h:100–101:
+	 * `template<typename V> using ResRefRCCache = RCCache<ResRef, V, CstrHashCI>`). It
+	 * canonicalises the key before every access, so a ResRef that arrives in a different
+	 * case finds the SAME entry and its refCount can actually be released — with a plain
+	 * Map, `GetItem("sword01")` after `GetItem("SWORD01")` created a second entry whose
+	 * refCount no `DecRef` from the other spelling could ever reach (r1707, rule 21).
+	 * A cache created without a hash is keyed verbatim, like `RCCache<X, V, CstrHash>`.
+	 */
+	constructor(hash = null) {
 		this.map = new Map(); // key → { value, refCount }
+		this.hash = hash;
+	}
+
+	/** The canonical key (identity unless this cache was built with a HASH). */
+	key(key) {
+		return this.hash ? this.hash(key) : key;
 	}
 
 	/** GetResource (Cache.h:41–51) — bumps the refcount on hit. */
 	getResource(key) {
-		const lookup = this.map.get(key);
+		const k = this.key(key);
+		const lookup = this.map.get(k);
 		if (lookup !== undefined) {
 			lookup.refCount++;
 			return lookup.value;
@@ -34,20 +50,22 @@ export class RCCache {
 
 	/** SetAt (Cache.h:53–64) — emplace, never overwrites; { value, inserted }. */
 	setAt(key, value) {
-		if (this.map.has(key)) {
-			return { value: this.map.get(key).value, inserted: false };
+		const k = this.key(key);
+		if (this.map.has(k)) {
+			return { value: this.map.get(k).value, inserted: false };
 		}
-		this.map.set(key, { value, refCount: 1 });
+		this.map.set(k, { value, refCount: 1 });
 		return { value, inserted: true };
 	}
 
 	/** DecRef (Cache.h:66–86) — returns the new count, 0 on eviction, -1 absent. */
 	decRef(key, remove) {
-		const valueItem = this.map.get(key);
+		const k = this.key(key);
+		const valueItem = this.map.get(k);
 		if (valueItem !== undefined) {
 			if (valueItem.refCount > 0) valueItem.refCount--;
 			if (remove && valueItem.refCount === 0) {
-				this.map.delete(key);
+				this.map.delete(k);
 				return 0;
 			}
 			return valueItem.refCount;
@@ -57,7 +75,7 @@ export class RCCache {
 
 	/** RefCount (Cache.h:88–97) — the intent of the upstream typo. */
 	refCount(key) {
-		const lookup = this.map.get(key);
+		const lookup = this.map.get(this.key(key));
 		return lookup !== undefined ? lookup.refCount : -1;
 	}
 }

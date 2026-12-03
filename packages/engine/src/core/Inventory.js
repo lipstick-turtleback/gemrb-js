@@ -226,6 +226,8 @@ function sanitizeCharges(item, itm, useAsLibrary) {
 import { IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { ArmorType } from "./CharAnimations.js";
+// Inventory.cpp:523–525 DisplayMsgCentered(HCStrings::LostItem, FT_ANY, GUIColors::XPCHANGE)
+import { FT, GUIColors } from "./DisplayMessage.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
@@ -392,8 +394,21 @@ export class Inventory {
 			// Interface::CheckItemType (Interface.cpp:3011–3014): the item TYPE's slot mask
 			checkItemType: () => 0,
 			querySlotEffects: () => 0,
-			storeCountItems: () => 0,
-			displayMsg: () => {},
+			// StoreCountItems (GSUtils.cpp:205–215) — the host wires the real store walk
+			// (boot.js actorServices). A bare 0 silently under-counts items in bags, which
+			// makes PartyHasItem false for bagged loot (Inventory.cpp:286–287), so the
+			// unwired default names itself instead of answering quietly.
+			storeCountItems: (storeRef, itemRef) => {
+				Log(
+					LogLevel.WARNING,
+					"Inventory",
+					`CountItems: no storeCountItems seam; bag ${storeRef} not counted for ${itemRef}`,
+				);
+				return 0;
+			},
+			// DisplayMessage (DisplayMessage.cpp) — the centred "Item Lost" float
+			// (Inventory.cpp:523–525). Hosts inject the engine's displaymsg object.
+			displaymsg: null,
 			setEventFlag: () => {},
 			// Inventory.cpp:2017 — the real rule (hand slots only; count == "no objection")
 			whyCantEquip: (slot, twohanded, ranged) => this.whyCantEquip(slot, twohanded, ranged),
@@ -769,7 +784,7 @@ export class Inventory {
 
 	/** DestroyItem (Inventory.cpp:479–528). */
 	destroyItem(resref, flags, countArg) {
-		const { displayMsg } = this.svc();
+		const { displaymsg } = this.svc();
 		// ieDword count: callers pass ~0 for "all", which is -1 in JS — the stack and break
 		// tests below then stopped after a single item
 		const count = countArg >>> 0;
@@ -797,7 +812,10 @@ export class Inventory {
 			if (count && destructed >= count) break;
 		}
 		if (destructed && this.Owner?.InParty) {
-			displayMsg(HCStrings.LostItem);
+			// Inventory.cpp:523–525 — the centred "Item Lost" float, party members only
+			if (displaymsg) displaymsg.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE);
+			else
+				Log(LogLevel.WARNING, "Inventory", "DestroyItem: missing displaymsg; Item Lost not shown");
 		}
 		return destructed;
 	}
@@ -1349,12 +1367,13 @@ export class Inventory {
 		const { item: itm, creItem } = ptr;
 		const { hasFeature, freeItem, querySlotEffects } = this.svc();
 		let newItem;
-		// magic weapon slot / pst (no breaking) / ranged weapons: just remove, don't break
-		if (
-			slot === SLOT_MAGIC ||
-			hasFeature(GFFlags.HAS_PICK_SOUND) ||
-			this.Owner?.weaponInfo[this.Owner.usedLeftHand]?.wflags & 2 /* WEAPON_RANGED */
-		) {
+		// magic weapon slot / pst (no breaking) / ranged weapons: just remove, don't break.
+		// Inventory.cpp:1716 indexes `weaponInfo[Owner->usedLeftHand]`; `usedLeftHand` is a
+		// boolean in the port and `weaponInfo` a 2-element array, so index with 1/0
+		// (r1707 — the former `weaponInfo[false]` made this disjunct constant-false).
+		const usedWi = this.Owner?.weaponInfo?.[this.Owner.usedLeftHand ? 1 : 0];
+		const usedRanged = Boolean((usedWi?.wflags ?? 0) & 2 /* WEAPON_RANGED */);
+		if (slot === SLOT_MAGIC || hasFeature(GFFlags.HAS_PICK_SOUND) || usedRanged) {
 			newItem = "";
 		} else {
 			newItem = itm.ReplacementItem;
@@ -1435,7 +1454,22 @@ export class Inventory {
 			const launcher = this.getUsedWeapon(false).item;
 			const launcherItem = launcher ? this.svc().getItem(launcher.ItemResRef) : null;
 			const launcherHeader = launcherItem?.getExtHeader(0);
-			if (launcherHeader) {
+			// Inventory.cpp:1479–1484 asserts both, then assigns unconditionally. A missing
+			// launcher/header is an engine bug there; here it must not keep the previous
+			// weaponInfo's range (wi.range is not reset at the top of this function), so
+			// reset it and name the invariant break (r1707, rule 12).
+			if (!launcherItem || !launcherHeader) {
+				Log(
+					LogLevel.ERROR,
+					"Actor",
+					"CacheWeaponInfo: ranged weapon {} has no launcher item/header (launcher {})",
+					weapon.ItemResRef,
+					launcher?.ItemResRef ?? "",
+				);
+				wi.range = 0;
+				wi.launcherDmgBonus = 0;
+				wi.launcherTHAC0Bonus = 0;
+			} else {
 				wi.range = launcherHeader.Range + 1;
 				if (!resRefEquals(launcher.ItemResRef, weapon.ItemResRef)) {
 					wi.launcherDmgBonus = launcherHeader.DamageBonus;
@@ -1541,12 +1575,16 @@ export class Inventory {
 			if (!resRef && this.Owner) {
 				const gold = this.Owner.BaseStats?.[IE.IE_GOLD] ?? 0;
 				if (gold) {
-					const goldItem = { Usages: [0, 0, 0], Flags: 0 };
+					// Inventory.cpp:883–888 — a real CREItem, so the pile carries Weight (-1),
+					// MaxStackAmount (0) and Expired like every other dropped item, and
+					// CreateItemCore's SanitizeItem pass runs (it needs the Inventory's own
+					// services, which own sanitizeItem — not the raw actor services).
+					const goldItem = new CREItem();
 					// core->GoldResRef (Interface.cpp:3201): the first randitem.2da cell
 					const goldRef = this.services.gameData?.GoldResRef || this.services.goldResRef || "";
 					if (!goldRef) {
 						Log(LogLevel.ERROR, "Inventory", "DropItemAtLocation: no GoldResRef for {} gold", gold);
-					} else if (createItemCore(goldItem, goldRef, gold, 0, 0, 0, this.services)) {
+					} else if (createItemCore(goldItem, goldRef, gold, 0, 0, 0, this.svc())) {
 						map.addItemToLocation?.(loc, goldItem);
 					}
 					this.Owner.BaseStats[IE.IE_GOLD] = 0;

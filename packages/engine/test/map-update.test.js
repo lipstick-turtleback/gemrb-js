@@ -324,8 +324,14 @@ test("queue generation stops and detaches actors flagged for cleanup", () => {
 	const game = new Game();
 	const map = new AreaMap("area", null, {
 		leaveParty: () => trace.push("leave"),
-		clearSearchMapFor: () => trace.push("clear"),
 	});
+	// r1707: observe the map's own ClearSearchMapFor (Map.cpp:2595) — the removed
+	// `services.clearSearchMapFor` stand-in is no longer a call channel.
+	const clear = map.clearSearchMapFor.bind(map);
+	map.clearSearchMapFor = (actor) => {
+		trace.push("clear");
+		return clear(actor);
+	};
 	const actor = addActor(map, "doomed", 0, { InParty: 1 });
 	actor.setMovementState(MovementState.Moving);
 	actor.InternalFlags |= IF.CLEANUP;

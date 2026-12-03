@@ -29,6 +29,10 @@ import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
+
+/** once-per-module latch for the missing-opcodeFlags warning in getEffectBlock (rule 12). */
+let presetTargetWarned = false;
+
 import { Point } from "./Region.js";
 import { IE_SPELL_TYPE_SONG } from "./Spellbook.js"; // Spellbook.h:53
 
@@ -324,7 +328,23 @@ export class Spell {
 			spellfocus = [],
 			spldurat = () => null,
 			round_sec = 6,
-			overrideTarget = () => false,
+			// Spell.cpp:269 → EffectQueue::OverrideTarget (EffectQueue.cpp:2332–2338), the
+			// same law as Item.GetEffectBlock: the injected opcode table's
+			// EFFECT_PRESET_TARGET bit, warned once when no table is supplied (r1707).
+			overrideTarget = (fx) => {
+				if (typeof services.opcodeFlags !== "function") {
+					if (!presetTargetWarned) {
+						presetTargetWarned = true;
+						Log(
+							LogLevel.WARNING,
+							"Spell",
+							"getEffectBlock: no opcodeFlags seam; EFFECT_PRESET_TARGET overrides skipped",
+						);
+					}
+					return false;
+				}
+				return (services.opcodeFlags(fx.Opcode) & 16) /* EFFECT_FLAGS.PRESET_TARGET */ !== 0;
+			},
 			applyEffectQueue = () => {},
 			makeQueue = defaultQueue,
 			resolveEffect = () => 0,
