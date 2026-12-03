@@ -265,6 +265,21 @@ export function parseTis(resource, options = {}) {
 	const { name, bytes } = resource;
 	const reader = new MemoryStream(name, bytes);
 	if (!__checkSig(reader, 0, TIS_V1)) {
+		// TISImporter.cpp:31–34 — a stream whose first three bytes are "TIS" must carry the
+		// exact "TIS V1  " signature; any other TIS marker is a corrupt/mislabeled file that
+		// upstream logs and refuses. Only a stream with NO TIS marker is a headerless tile
+		// slice (:43–49), so the two must not share a branch (r1705: a "TIS V2  " file used to
+		// be decoded as raw tiles).
+		const marker = String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 0, bytes[2] ?? 0);
+		if (marker === "TIS") {
+			Log(LogLevel.ERROR, "TISImporter", "Not a Valid TIS file!");
+			throw new BinaryFormatError(
+				`Not a Valid TIS file (signature ${JSON.stringify(__readText(reader, 8))})`,
+				{
+					file: name,
+				},
+			);
+		}
 		// KEY'd archives store TISs as BIF *tile entries*, which slice out the
 		// tile array without the 24-byte header (BIFImporter::GetStream:
 		// tileSize * tilesCount from dataOffset). GemRB reads headerless data

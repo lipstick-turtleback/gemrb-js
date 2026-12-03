@@ -235,7 +235,11 @@ export async function parseChitinKey(file) {
 			const locator = resTable.readDword();
 			// A trailing empty sentinel exists in real KEY files; skip it.
 			if (resRef === "") continue;
-			resources.set(`${resRef}:${type}`, { resRef, type, locator });
+			// KEYImporter.cpp:157–160 — `resources.emplace(key, ResLocator)` keeps the FIRST
+			// entry for a duplicate (resref, type); the port's `set` overwrote it, so the two
+			// halves of one cache disagreed (open() already kept the first, r1705).
+			const key = `${resRef}:${type}`;
+			if (!resources.has(key)) resources.set(key, { resRef, type, locator });
 		}
 	}
 

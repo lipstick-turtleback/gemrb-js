@@ -903,13 +903,29 @@ export class WindowManager {
 		return true;
 	}
 
-	/** OrderFront / OrderBack (WindowManager.cpp). */
+	/** OrderFront / OrderBack (WindowManager.cpp:183–194).
+	 * Both start with `assert(!windows.empty()); // win should be contained in windows`. An
+	 * empty list means the caller passed a window that was never opened, which a JS build
+	 * cannot abort on: it is reported and refused (rule 12, r1705) instead of being handed to
+	 * orderRelativeTo(win, undefined), which would only report "not an open window". */
 	orderFront(win) {
+		if (!this.windows.length) return this.#emptyOrderRefusal("OrderFront", win);
 		win.setVisible(true);
 		return this.orderRelativeTo(win, this.windows[0], true);
 	}
 	orderBack(win) {
+		if (!this.windows.length) return this.#emptyOrderRefusal("OrderBack", win);
 		return this.orderRelativeTo(win, this.windows[this.windows.length - 1], false);
+	}
+	#emptyOrderRefusal(caller, win) {
+		Log(
+			LogLevel.WARNING,
+			"GUI",
+			"{} refused: no window is open (`assert(!windows.empty())`, WindowManager.cpp:185,192), asked for {}",
+			caller,
+			win?.windowId ?? "null",
+		);
+		return false;
 	}
 
 	/** FocusWindow (WindowManager.cpp:161–181) — focus is only possible above the

@@ -460,10 +460,11 @@ export class TextArea extends Control {
 	/** UpdateTextFrame (TextArea.cpp:288–309) — the container gets the scroll
 	 * view's content width and h=0 (auto grow); a speaker picture shrinks it. */
 	updateTextFrame() {
-		// TextArea.cpp:290 — the content region is read at ENTRY (pre-update);
-		// the scrollview update happens at the END (:305).
+		// TextArea.cpp:290–305 — the content region is read at ENTRY and `Update()` runs ONCE,
+		// after the container's new frame is in place. r1705: the port also updated the
+		// scrollview before `setFrame`, which re-derived the scroll deltas from the OLD
+		// container height and then again from the new one.
 		const cr = this.scrollview.contentRegion();
-		this.scrollview.update();
 		// TextArea.cpp:292–302 — a speaker picture shrinks and shifts the
 		// container to make room for the image.
 		let w = cr.w + cr.x;

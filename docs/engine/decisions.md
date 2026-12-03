@@ -14024,3 +14024,49 @@ Correction recorded rather than deleted: the test comment claiming a `Door.cpp:2
 feedback call cited a line that does not exist (the file is 389 lines); the owner/trigger split
 it describes is `DisplayMessage.cpp:379–388`, and `Spell.clone` is a port addition (upstream
 uses the compiler-generated `Spell` copy ctor, `Spell.h:89`), now said so in both places.
+
+## 2026-12-03 · r1705 — the defensive P2 batch: bounds, boolean contracts, one stray update
+
+Same sweep, the rows the report grouped as "bounds/typing" and "wrong-branch drillings". Two
+of them were behaviour the port had _pinned wrong_, so their tests were rewritten to the
+oracle's contract and the ledger records that.
+
+- **`CTlkOverride::Init` is a boolean.** A malformed `default.toh`/`.tot` logs and leaves the
+  save without an override table; `TLKImporter::OpenAux` (`TLKImporter.cpp:62–70`) closes the
+  override and carries on. The port threw `BinaryFormatError` out of the constructor, which
+  aborted the whole `LoadSavedGame` — three throws became logged `false` answers, `initialized`
+  reports the outcome, and boot keeps loading. The four old pins that asserted the throw (and
+  one real-data test that expected the load to reject) were rewritten to the faithful contract,
+  with a throwaway boot for the broken-TOH case so the fresh-game rule stays intact.
+- **`Game`'s two fixed arrays.** `getXPFromCR` indexed `crtable[level - 1][c - 1]` raw (UB
+  upstream) and threw on a party level past the table; it now clamps into the table
+  `MatchCRTable` built and logs the clamp. `getFamiliar`/`setFamiliar` now refuse slots outside
+  `ResRef Familiars[9]` instead of letting a JS array grow.
+- **`PersonalLineDistance` is float math.** `t` is `float_t` and only the (int) numerator and
+  the division narrow; the port computed in double. Both `t` and the projected point now round
+  to float32 at each C++ step, like `feet2Pixels` already did.
+- **A lost pointer is not a click.** `Window.cancelPointerTracking` dispatched `onMouseUp(point)`
+  with no event, which still toggles a Button and can run a `DragDropDest` action. It now
+  unwinds via `onMouseCancel` only, and `ScrollBar` gained the twin of Button/Slider's
+  `onMouseCancel` so a tracked scroll thumb still releases.
+- **`OrderFront`/`OrderBack` assert a non-empty list.** The port passed `undefined` to
+  `orderRelativeTo` and reported "not an open window"; it now names the real cause and returns
+  false.
+- **`parseChitinKey` keeps the first duplicate.** Upstream's `resources.emplace` is first-wins,
+  the port's `set` was last-wins, and `open()` on the same cache already kept the first — one
+  cache disagreed with itself.
+- **`updateTextFrame` updates the scrollview once, after `setFrame`** (`TextArea.cpp:288–305`).
+  The extra pre-update re-derived the scroll deltas from the old container height.
+- **A mislabeled TIS is refused.** A stream starting `TIS` whose 8-byte signature is not
+  `TIS V1  ` now logs "Not a Valid TIS file!" and refuses, instead of being decoded as a
+  headerless tile slice; only a stream with no TIS marker takes the BIF slice path.
+
+Two findings end as **documented deviations rather than code changes**, because the fix
+belongs at the platform seam:
+
+- A TIS tile section length other than `0x1400`/`0xc` throws. Upstream uses whatever the header
+  says as the per-tile stride and silently reads garbage; refusing is the rule-12 behaviour.
+- `PLTImporter` forces pure-green pixels transparent. Upstream writes the palette RGB and marks
+  the surface `HasColorKey` (green mask), leaving keying to the SDL blit; the video seam only
+  keys paletted sprites (`paletteToRGBA`), so the import-time skip yields exactly the pixels
+  that blit would. Porting SDL's RGB `SetColorKey` for `rgba32` surfaces is the real fix.

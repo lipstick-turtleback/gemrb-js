@@ -129,16 +129,13 @@ test("r1455 fx_hostile_image logs the upstream ERROR and returns NOT_APPLIED (PS
 	);
 });
 
-test("r1455 TlkOverride bad-TOH signature logs verbatim then throws (TlkOverride.cpp:37)", () => {
-	const { lines, result } = capture(() => {
-		try {
-			new TlkOverride(new Uint8Array([0x41, 0x42, 0x43, 0x44]), null);
-			return "no-throw";
-		} catch (err) {
-			return err;
-		}
-	});
-	assert.ok(result instanceof BinaryFormatError);
+test("r1455 TlkOverride bad-TOH signature logs verbatim and fails Init (TlkOverride.cpp:37)", () => {
+	const { lines, result } = capture(
+		() => new TlkOverride(new Uint8Array([0x41, 0x42, 0x43, 0x44]), null),
+	);
+	// Upstream logs and returns false — `bool CTlkOverride::Init()` (TlkOverride.cpp:19–48).
+	// r1705: the constructor used to throw BinaryFormatError here, which no Init caller expects.
+	assert.equal(result.initialized, false);
 	assert.ok(
 		lines.some((l) => l.startsWith("ERROR [TLKImporter]") && l.includes("Not a valid TOH file.")),
 		`got: ${JSON.stringify(lines)}`,

@@ -9,13 +9,16 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-03 · r1704 — one prose claim corrected, one audio-format divergence left open
+## 2026-12-03 · r1704–r1705 — the last prose claim and the audio chunk geometry
 
-| #   | Sev | Port                                     | Oracle                 | What                                                                                                                                                                                                                                                                                                                                                                                              | Status                            |
-| --- | --- | ---------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| 36  | P2  | `plugins/WAVReader/WAVReader.js:169–186` | `WAVReader.cpp:79–110` | `CHANNEL_SPLIT_BUFFER_SIZE` is 4096 **bytes** upstream (a chunk is `4096/(2*bytesPerChannel)` frames: 1024 at 16-bit); the port sizes the scratch in samples, so a 16-bit stream is read in chunks twice as wide and over-reads past `numSamples` by more than upstream's own loop does. Total frames match (the loop drains to EOF), so nothing audible differs while the audio seam is a no-op. | open — audio deferred (boot-plan) |
+Both rows from this tail are closed; see [`found-issues-archive.md`](found-issues-archive.md)
+rows 35 and 36. With them, every P2 finding of the 2026-12-03 sweep is fixed, disproven on
+evidence, or a recorded deviation at a platform seam.
 
-Row 35 (the `pvrzName` doc claiming the night marker is kept) is fixed in r1704 and archived.
+| #   | Sev | Port                                         | Oracle                    | What                                                                                                                                                             | Status      |
+| --- | --- | -------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 35  | P2  | `plugins/TISImporter/TISImporter.js:106–108` | `TISImporter.cpp:112–121` | `pvrzName`'s doc claimed the night marker is kept; upstream's `{:.4}` truncates it away. Comment corrected.                                                      | fixed r1704 |
+| 36  | P2  | `plugins/WAVReader/WAVReader.js:169–186`     | `WAVReader.cpp:79–110`    | The channel split reads 4096 **bytes** per chunk (`channelSplitFrames(is16bit)`), matching upstream at both bit depths instead of sizing the scratch in samples. | fixed r1705 |
 
 ## 2026-12-03 · Full engine quality / sanity / compatibility sweep — **closed in r1702**
 

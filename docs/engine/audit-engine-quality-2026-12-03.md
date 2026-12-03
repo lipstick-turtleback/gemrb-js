@@ -22,9 +22,17 @@
 > `PathFinder` bail-out (ported for shape — the hang it was filed as is **disproven**, see the
 > archive row), and closed the stale-cite row with the `npm run check:cites` gate. The
 > `MapControl` per-frame buffer is **disproven** as a divergence: upstream allocates its vector
-> per call too. What still stands as notes are the remaining P2 text below (loop/typing edges,
-> importer robustness, dead-path drillings), and the severity key still reads as written at
-> audit time.
+> per call too. r1705 then drained the bounds/typing and wrong-branch groups (familiar and
+> moncrate bounds, `Init`'s boolean contract, the cancelled-pointer click, the empty-list
+> asserts, the KEY duplicate order, the double scrollview update, the mislabeled TIS) and
+> settled the last two as documented deviations at the video/format seam (RGB colour keying,
+> a corrupt TIS stride), and closed the audio chunk geometry (`WAVReader`'s 4096-byte split,
+> row 36). The remaining notes there were re-checked and stand as written: `checkBored` and the
+> cache-directory scan are **disproven** (upstream has neither guard nor an index that stays
+> correct under eviction), while `TextContainer`'s post-exclusion row skip and the SAV
+> compressed-image retention are **kept port additions**, each with its reason in the code and
+> in archive rows 48–51. **No finding of this sweep is open.** The severity key still reads as
+> written at audit time.
 
 > **Severity key.** P0 = real behavioral divergence / live bug / upstream mechanism replaced by
 > a host stand-in · P1 = minor divergence, missing upstream sub-branch or law, wrong/stale oracle

@@ -56,6 +56,7 @@ const EF_TEXTSCREEN = 8192; // Interface.h:167
 const EF_CONTROL = 1; // Interface.h:154
 export const EF_SELECTION = 128; // Interface.h:161
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
+const FAMILIAR_SLOTS = 9; // Game.h:228 — `ResRef Familiars[9]`
 const WB_HASWEATHER = 0x200; // Game.h:97
 const WB_LIGHTNINGMASK = 0xc0; // Game.h:95
 const WB_INCREASESTORM = 0x100; // Game.h:96
@@ -1032,7 +1033,24 @@ export class Game extends Scriptable {
 		const c = Math.min(Math.max(cr, 1), MAX_CRLEVEL);
 		Log(LogLevel.MESSAGE, "Game", "Challenge Rating: {}, party level: {}", c, level); // Game.cpp:1222
 		// average of averages; the original halved as a rebalancing tweak.
-		return Math.floor(this.crtable[level - 1][c - 1] / 2);
+		// `crtable[level - 1][c - 1]` (:1225) is a raw array read upstream: a party level past the
+		// table's own rows, or level 0, is UB there. JS throws instead, so the port clamps into
+		// the table it built (MatchCRTable already clamps every row/col, Game.cpp:1199–1205) and
+		// says so (rule 12, r1705).
+		const row = Math.min(Math.max(level - 1, 0), this.crtable.length - 1);
+		const columns = this.crtable[row]?.length ?? 0;
+		if (level - 1 !== row || !columns) {
+			Log(
+				LogLevel.WARNING,
+				"Game",
+				"moncrate.2da has no row for party level {} (rows {}); using row {}",
+				level,
+				this.crtable.length,
+				row + 1,
+			);
+		}
+		const col = Math.min(Math.max(c - 1, 0), Math.max(columns - 1, 0));
+		return Math.floor((this.crtable[row]?.[col] ?? 0) / 2);
 	}
 
 	/** ShareXP (Game.cpp:1228–1270) — divide/CR xp among the living party, with the
@@ -1715,8 +1733,21 @@ export class Game extends Scriptable {
 		this.startRainOrSnow(true, area.getWeather());
 	}
 
-	/** GetFamiliar (Game.cpp:1179–1182) — the familiar resref at a slot. */
+	/** GetFamiliar (Game.cpp:1179–1182) — the familiar resref at a slot.
+	 * `ResRef Familiars[9]` upstream: an out-of-range index is an out-of-bounds read there, so
+	 * the port answers undefined (the JS equivalent of "no slot") and logs, rather than letting
+	 * a caller mistake a slot for one that exists (r1705). */
 	getFamiliar(index) {
+		if (index < 0 || index >= FAMILIAR_SLOTS) {
+			Log(
+				LogLevel.WARNING,
+				"Game",
+				"GetFamiliar({}) is outside the {} familiar slots",
+				index,
+				FAMILIAR_SLOTS,
+			);
+			return undefined;
+		}
 		return this.familiars[index];
 	}
 
@@ -2031,8 +2062,20 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** SetFamiliar (Game.cpp:1184–1187) — store the familiar resref at a slot. */
+	/** SetFamiliar (Game.cpp:1184–1187) — store the familiar resref at a slot.
+	 * `Familiars` is a fixed 9-entry array upstream; writing past it is UB, while a JS array
+	 * would silently grow, so the write is refused with a log (rule 21, r1705). */
 	setFamiliar(familiar, index) {
+		if (index < 0 || index >= FAMILIAR_SLOTS) {
+			Log(
+				LogLevel.WARNING,
+				"Game",
+				"SetFamiliar({}) is outside the {} familiar slots; ignored",
+				index,
+				FAMILIAR_SLOTS,
+			);
+			return;
+		}
 		this.familiars[index] = familiar;
 	}
 

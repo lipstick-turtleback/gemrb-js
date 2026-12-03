@@ -819,13 +819,24 @@ export class Window extends ScrollView {
 	 * goes away, so a cancelled pointer ends the drag the same way. */
 	cancelPointerTracking() {
 		const tracking = this.trackingView;
-		const origin = this.dragOrigin;
 		this.#endDrag();
 		this.trackingView = null;
 		this.dragOrigin = new Point(0, 0);
 		// Reset a pressed control even if it became hidden or disabled after mouse down.
+		// No synthetic release: `onMouseUp(point)` reads the event's button
+		// (Button.cpp:501–505), so calling it with no event toggles the button and can even run
+		// a DragDropDest action — turning a lost pointer into a click or a drop. Upstream has no
+		// lost-capture path at all; unwinding the visual state is this addition's whole job
+		// (r1705). Both controls that track a press (Button, Slider) implement onMouseCancel.
 		if (tracking?.onMouseCancel) tracking.onMouseCancel();
-		else if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));
+		else if (tracking) {
+			Log(
+				LogLevel.DEBUG,
+				"GUI",
+				"cancelled pointer on {} — it has no onMouseCancel, leaving its state alone",
+				tracking.controlID ?? tracking.constructor?.name ?? "control",
+			);
+		}
 	}
 
 	/** HandleEvent (View.cpp:673–684): a proxied view forwards to its eventProxy and

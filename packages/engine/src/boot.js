@@ -4626,7 +4626,21 @@ export async function bootEngine({
 			archive.getBytes("default.toh", compression),
 			archive.getBytes("default.tot", compression),
 		]);
-		return toh ? new TlkOverride(toh, tot, auxOptions) : null;
+		if (!toh) return null;
+		const override = new TlkOverride(toh, tot, auxOptions);
+		// CTlkOverride::Init is a boolean (TlkOverride.cpp:19–48): a save whose TOH/TOT cannot
+		// be opened simply has no override table, and Init's own log names the reason. r1705:
+		// the constructor used to throw, which aborted the whole load.
+		if (!override.initialized) {
+			logTo(
+				logger,
+				LOG_LEVEL.MESSAGE,
+				"TLKImporter",
+				"Save override table unusable; continuing without it",
+			);
+			return null;
+		}
+		return override;
 	}
 
 	/**
