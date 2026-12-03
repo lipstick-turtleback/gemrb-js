@@ -6,13 +6,10 @@
 // game folder. SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/engine";
+import { CHUImporter, composeAreaView, EventMgr, GEM_KEY } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
 import { DF_IN_DIALOG } from "../src/core/DialogFlags.js";
-import { Button } from "../src/core/GUI/Button.js";
-import { ControlAction } from "../src/core/GUI/Control.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Region } from "../src/core/Region.js";
 import { GetContinueWindow } from "../src/GUIScripts/GUIWORLD.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
@@ -44,23 +41,6 @@ function makeLogger(errors) {
 		error: (origin, f, ...a) => errors.push(`[${origin}] ${fmt(f, a)}`),
 		getLevel: () => 0,
 	};
-}
-
-function fakeWindowStack() {
-	const manager = new WindowManager();
-	manager.setGUIFactory({
-		// r1522: the stub stands in for one pack only (lesson 27: check the name).
-		loadWindowPack: (ref) => ref === "GUIW",
-		getWindow: () => {
-			const win = manager.createWindow(9, new Region(37, 798, 846, 58));
-			const button = new Button(new Region(0, 0, 846, 58));
-			button.controlId = 0;
-			win.addSubview(button);
-			return win;
-		},
-		getWindowsCount: () => 1,
-	});
-	return manager;
 }
 
 async function bootDialogArenaEE(errors) {
@@ -98,8 +78,24 @@ async function bootDialogArenaEE(errors) {
 	eng.game.joinParty(pc);
 	const events = [];
 	eng.onDialogEvent = (ev) => events.push(ev);
-	eng.guiHooks.windowManager = fakeWindowStack();
-	eng.guiHooks.windowPack = () => "GUIW";
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1024, h: 768 }) });
+	const eventsInput = new EventMgr({ windowManager: manager, getMilliseconds: () => clock });
+	manager.setEventMgr(eventsInput);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync(ref, type),
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			getButtonFont: eng.getButtonFont,
+			getFont: eng.getFont,
+			getString: eng.getString,
+			scrollbarTemplate: eng.cache.peekScrollbarTemplate(),
+			hasFeature: eng.gameData.services.hasFeature,
+		}),
+	);
+	eng.guiHooks.windowManager = manager;
+	eng.guiHooks.windowPack = () => "GUIW10";
 	const pump = (ticks = 60) => {
 		for (let t = 0; t < ticks; t++) {
 			clock += 66;
@@ -108,7 +104,7 @@ async function bootDialogArenaEE(errors) {
 			eng.updateDialogBehaviour();
 		}
 	};
-	return { eng, map, pc, imoen, events, pump };
+	return { eng, map, pc, imoen, events, eventsInput, pump };
 }
 
 test("r1343 EE: Imoen10 dialog opens with state line + trigger-filtered options (BG2:EE disc)", {
@@ -138,7 +134,7 @@ test("r1343 EE: walking the choices has observable consequences — journal + Jo
 	skip,
 }, async () => {
 	const errors = [];
-	const { eng, pc, imoen, events, pump } = await bootDialogArenaEE(errors);
+	const { eng, pc, imoen, events, eventsInput, pump } = await bootDialogArenaEE(errors);
 	eng.tryToTalk(pc, imoen);
 	pump();
 	const journal = eng.scriptRuntime.journal;
@@ -146,6 +142,7 @@ test("r1343 EE: walking the choices has observable consequences — journal + Jo
 	// Walk the tree: prefer a numbered player option when offered (NextDialogState
 	// hides the continue button while options are up), else click continue/end.
 	let ended = false;
+	let keyboardSteps = 0;
 	for (let i = 0; i < 12 && eng.gameControl.inDialog(); i++) {
 		const options = events.filter((e) => e.type === "options").pop();
 		if (options && options.options.length > 0) {
@@ -154,7 +151,9 @@ test("r1343 EE: walking the choices has observable consequences — journal + Jo
 			const win = GetContinueWindow();
 			const button = win?.getControl?.(0);
 			if (!button) break;
-			button.performAction(ControlAction.Click); // CloseContinueWindow (GUIWORLD.py:69–72)
+			assert.ok(eventsInput.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true)));
+			eventsInput.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, false));
+			keyboardSteps++;
 		}
 		pump();
 		if (events.some((e) => e.type === "ended")) {
@@ -163,6 +162,7 @@ test("r1343 EE: walking the choices has observable consequences — journal + Jo
 		}
 	}
 	assert.ok(ended, "the conversation reached its natural end");
+	assert.ok(keyboardSteps > 0, "Enter advanced the authored dialogue button");
 	assert.ok(!eng.gameControl.inDialog(), "DF_IN_DIALOG cleared");
 	assert.equal(eng.dialogHandler.dlg, null);
 	assert.ok(

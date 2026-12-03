@@ -325,6 +325,11 @@ bar. The script bindings support RestParty, RestPartyEx, RestUntilHealed,
 Rest and RestNoSpells. The actor-only forms remove fatigue without
 passing time (`Game.cpp:1920–2010`, `Actions.cpp:5520–5570`).
 
+An inn confirmation charges the quoted room price and passes the
+selected row's HP gain from `restheal.2da` to `RestParty`. It enables
+the party-distance check, suppresses repeat rests, and selects the inn
+dream (`GUIScripts/GUISTORE.py:1935–1944`, `Game.h:100–107`).
+
 `Game.advanceTime` increments the unsigned tick counter. Crossing an
 hour clears the weather-ready bit, refreshes the clock, checks current
 area inventory expiry and changes music if the day band changed. A skip

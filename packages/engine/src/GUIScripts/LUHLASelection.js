@@ -4,7 +4,7 @@
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
-import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
+import { getGuiDictionary, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -19,7 +19,12 @@ import {
 } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { applyNamedEffect, setSpellIcon, setSprites } from "../plugins/GUIScript/GUIScript.js";
+import {
+	applyNamedEffect,
+	setSpellIcon,
+	setSprites,
+	setViewFlags,
+} from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isBG2EE } from "./GameCheck.js";
 import { createScrollbarTemplate } from "./GUIClasses.js";
 import { getClassRowName, getKitRowName, isDualClassed } from "./GUICommon.js";
@@ -145,7 +150,10 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 	const buttons = Array.from({ length: list.length < 25 ? 24 : 25 }, (_, i) =>
 		window.getControl(i),
 	);
-	let offset = 0;
+	const vars = getGuiDictionary();
+	// LUHLASelection.py:27 initializes the offset. Reset it on each open so
+	// a previous long list cannot offset the next character's short list.
+	vars.set("HLATopIndex", 0);
 	const tokens = svc.getTokenDictionary?.();
 	if (list.length > 25) {
 		const scrollbar = createScrollbarTemplate((ref) =>
@@ -157,19 +165,15 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 			window.addSubview(scrollbar);
 			registerScriptableControl(scrollbar, 1000);
 			const max = Math.ceil((list.length - 25) / 5) + 1;
-			scrollbar.setValueRange(0, max);
-			scrollbar.setValue(max);
-			offset = max * 5;
-			scrollbar.setAction(ControlAction.ValueChange, (bar) => {
-				offset = bar.getValue() * 5;
-				draw();
-			});
+			scrollbar.bindDictVariable("HLATopIndex", max, [0, max]); // :83
+			scrollbar.setAction(ControlAction.ValueChange, draw);
 			window.setEventProxy(scrollbar);
 		} else {
 			Log(LogLevel.WARNING, "LUHLASelection", "GUIREC:8 scrollbar unavailable");
 		}
 	}
 	function draw() {
+		const offset = (vars.get("HLATopIndex") ?? 0) * 5;
 		for (const [i, button] of buttons.entries()) {
 			if (!button) continue;
 			const ability = list[offset + i];
@@ -177,7 +181,9 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 			const spell = ref && svc.gameData.getSpell(ref, true);
 			button.setDisabled(!spell);
 			if (!spell) {
-				button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				button.setTooltip("");
+				button.setAction(ControlAction.Click, null);
+				setViewFlags(button, ButtonFlags.NO_IMAGE); // LUHLASelection.py:143–148
 				continue;
 			}
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);

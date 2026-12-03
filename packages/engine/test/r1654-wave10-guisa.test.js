@@ -251,7 +251,7 @@ test("the Abilities dialog uses SetupQuickItemSlot's equipped header and cache u
 	controls.get(2).performAction((await import("@grb/engine")).ControlAction.Click);
 	controls.get(7).performAction((await import("@grb/engine")).ControlAction.Click);
 	assert.equal(closed, true, "Done closes the dialog");
-	// SetupQuickItemSlot (GUIScript.cpp:10913–10916) updates the header, slot, then cache.
+	// SetupQuickItemSlot (GUIScript.cpp:10914–10917) updates the header, slot, then cache.
 	assert.deepEqual(writes, [["setEquipped", 0, 1], ["quickSlot", 0, 1, 1], ["cacheAllWeaponInfo"]]);
 	// The picked row is the radio-selected one (refresh(), InventoryCommon.py:1040–1046).
 	assert.equal(controls.get(2).state, ButtonState.SELECTED, "ability #2 stays picked");

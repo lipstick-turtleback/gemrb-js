@@ -68,7 +68,10 @@ for (const [edition, install, env, packs] of [
 			}
 		}
 		assert.ok(chu);
-		const manager = new WindowManager({ getScreenSize: () => ({ w: 1920, h: 1080 }) });
+		const manager = new WindowManager({
+			getScreenSize: () => ({ w: 1920, h: 1080 }),
+			resetActionBar: () => eng.resetActionBar(),
+		});
 		const events = new EventMgr({ windowManager: manager });
 		manager.setEventMgr(events);
 		const win = createWindowFromChu(
@@ -124,12 +127,27 @@ for (const [edition, install, env, packs] of [
 		// empty slots are disabled and cleared
 		const empty = win.getControl(2);
 		assert.equal(empty.state, ButtonState.DISABLED);
+		assert.equal(empty.isDisabled(), true, "a blank spell slot is disabled for input");
 		assert.equal(empty.text, "");
 		assert.equal(empty.supportsAction(ControlAction.Click), false);
+		const emptyPosition = empty.convertPointToScreen(
+			new Point(Math.floor(empty.frame.w / 2), Math.floor(empty.frame.h / 2)),
+		);
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(emptyPosition));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(emptyPosition, GEM_MB.MENU, true));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(emptyPosition, GEM_MB.MENU, false));
+		assert.equal(binding.refresh(), true);
+		assert.equal(
+			win.getControl(0).tooltip,
+			eng.getString(4933),
+			"right-clicking a blank slot restores Talk",
+		);
+		win.getControl(castIdx).performAction(ControlAction.Click);
 
 		pc.setBase(IE.IE_CASTING, 4);
 		binding.refresh();
 		assert.equal(spellButtons[0].state, ButtonState.DISABLED, "wizard casting restriction");
+		assert.equal(spellButtons[0].isDisabled(), true, "the restricted spell icon absorbs input");
 		pc.setBase(IE.IE_CASTING, 2);
 		binding.refresh();
 		assert.equal(
@@ -221,6 +239,12 @@ for (const [edition, install, env, packs] of [
 		win.getControl(castIdx).performAction(ControlAction.Click);
 		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RIGHT, true));
 		assert.equal(eng.dictionary.get("TopIndex"), 10, "Right advances the spell page");
+		assert.equal(
+			win.getControl(11).isDisabled(),
+			true,
+			"the last page disables its Forward control",
+		);
+		assert.equal(win.getControl(11).performAction(ControlAction.Click), false);
 		for (const spell of level.memorizedSpells.slice(1)) otherBook.depleteSpell(spell);
 		binding.refresh();
 		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
@@ -316,6 +340,7 @@ for (const [edition, install, env, packs] of [
 			.find((b) => b.picture && b.supportsAction(ControlAction.Click));
 		assert.ok(itemButton, "an equipped ability icon is shown");
 		assert.ok(itemButton.text, "charge count shown");
+		assert.equal(win.getControl(11).isDisabled(), true, "the equipment row disables blank slots");
 
 		// clicking uses the item by equipment index (UseItem slot -1) and returns to standard
 		itemButton.performAction(ControlAction.Click);

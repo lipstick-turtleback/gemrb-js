@@ -1,5 +1,83 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-03 · Inn room selection and healing
+
+- **P2 · Fixed.** The inn quoted one room while another room was
+  highlighted, missed Enter and Escape on confirmation, and passed
+  full healing for every tier. The stock room flow now reads the
+  selected room's HP gain and updates the party balance after payment.
+
+## 2026-12-03 · Tavern list and rumour display
+
+- **P2 · Fixed.** The tavern script bound the list scrollbar to the
+  sixth drink button in BG2:EE. Classic BG2 also tried to draw a drink
+  label on its scrollbar. Each layout now binds its authored controls.
+  Drink feedback reaches the scrollable rumour body.
+
+## 2026-12-03 · Merchant bag sale quote
+
+- **P2 · Fixed.** Selling multiple unidentified items from a single bag
+  row multiplied the fallback quote by the quantity. Roger's shop now
+  displays and pays one gold for that row while moving the selected copies.
+
+## 2026-12-03 · Disabled combat action-bar controls
+
+- **P2 · Fixed.** Clearing an action-bar icon could leave its control
+  enabled for input. Empty slots now allow a right press to close the
+  action list. Restricted spells and unavailable paging stay disabled.
+
+## 2026-12-03 · Ability and spell picker empty slots
+
+- **P2 · Fixed.** Empty slots lost their disabled flag when their art
+  was hidden. The pickers now preserve the disabled state and retire
+  stale actions and tooltips when scrolling exposes empty slots.
+
+## 2026-12-03 · Level Up and chargen list controls
+
+- **P2 · Fixed.** Holding the proficiency plus or minus control did not
+  repeat. Both controls now repeat after the initial press delay using
+  the script's 200 ms interval. Stock input also verifies that the skill
+  and proficiency controls act on the displayed rows after scrolling.
+
+## 2026-12-03 · Inventory ground scrolling
+
+- **P2 · Fixed.** The first down-arrow click on a long ground pile jumped
+  to the bottom because the scrollbar started with an unset value. The
+  stock test verifies one-step scrolling, correct item identity, clamping
+  on pickup and keyboard confirmation of a scrolled stack split.
+
+## 2026-12-03 · Inventory feedback and armor class
+
+- **P2 · Fixed.** In-combat armor changes now explain the refusal in the
+  authored Inventory feedback box. A successful move clears the message.
+- **P3 · Fixed.** The Armor Class readout uses the same value and tooltip
+  path as Records. The stock test verifies the value changes when armor
+  is removed.
+
+## 2026-12-03 · Inventory paper doll
+
+- **P2 · Fixed.** The stock Inventory control displayed only one half of
+  the body BAM. The script now stacks both halves and draws the equipped
+  weapon, off hand and helmet through SetPLT as in bg2/GUIINV.py:140–158.
+
+## 2026-12-03 · Dialogue Enter shortcut
+
+- **P2 · Fixed.** Continue and End Dialogue lacked their global Enter
+  shortcut. The port now calls the existing MakeDefault helper as
+  GUIWORLD.py:81–105 does. Verified through the stock Imoen conversation
+  and through the button's numbered-choice and teardown states.
+
+## 2026-12-03 · Inventory quantity and weapon ability controls
+
+- **P2 · Fixed.** Stack splitting and merchant quantity accepted letters
+  because the scripts assigned an unused property on TextEdit. The stock
+  fields now apply the original Alpha flag mask.
+- **P2 · Fixed.** The inventory Abilities dialog skipped the equipped header
+  and cache updates in SetupQuickItemSlot. Confirming the stock Boomerang
+  Dagger's melee choice now updates both the equipped weapon and saved
+  quick-slot header. Cancel leaves the last confirmed choice intact.
+  See the [inventory decision](decisions.md#2026-12-03--inventory-quantities-and-equipped-item-abilities).
+
 ## 2026-12-03 · Combat action-bar callbacks
 
 - **P1 · Fixed.** Shift-clicking Talk after closing Cast invoked the old

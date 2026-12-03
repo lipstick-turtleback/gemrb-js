@@ -476,14 +476,16 @@ The inventory paperdoll picks the row for the actor's animation ID from
 the armor-level avatar prefix with `INV` appended. The paperdoll layers the
 active weapon, off hand, and helmet using the model size from the same row.
 An off-hand weapon uses the `OIN` suffix. Smaller helmet models substitute
-`S` for `H`. (`GUIScripts/bg2/GUIINV.py:132–160`,
-`GUIScripts/PaperDoll.py:99–126,338–375`.)
+`S` for `H`. Most non-humanoid animations skip both recolouring and
+equipment. Flinds and ogres retain their colours without equipment.
+(`GUIScripts/bg2/GUIINV.py:140–158`, `GUIScripts/PaperDoll.py:117–141,338–368`.)
 
 `Button_SetPLT` prefers PLT resources, whose bottom-up pixels carry an
 intensity and a palette band. `MPAL256` supplies the ramps and intensity 255
 is transparent. If PLT fails, the BAM fallback uses the first two distinct
-frames of cycle zero, shifts the second frame's y origin by 80, and applies
+frames of cycle zero, subtracts 80 from the second frame’s y origin, and applies
 the actor's model-specific `MPALETTE` colors. The button draws these as a
-composite. (`plugins/GUIScript/GUIScript.cpp:3432–3499`,
+composite, with the BAM hotspots positioned relative to the control origin.
+(`plugins/GUIScript/GUIScript.cpp:3432–3499`,
 `plugins/PLTImporter/PLTImporter.cpp:22–72`,
 `core/CharAnimations.cpp:2989–3029`, `core/GUI/Button.cpp:203–221`.)

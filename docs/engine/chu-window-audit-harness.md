@@ -88,7 +88,8 @@ whether a button works, because nothing has run. `chu:live` closes that gap:
    (`GUICommon.py:734–739`) disables the book window on purpose, and every click
    on it then does nothing at all — a bard, for instance, has no priest book on the
    shipped `clsskill.2da`. This cost the audit a wrong finding (LIVE-1), and the trap is
-   pinned by `chu-classskill-gate.test.js`;
+   pinned by `chu-classskill-gate.test.js`. It places the party in the active area
+   through `Game::MovePCs` (`Game.cpp:2590–2595`) and seeds a stack of nine arrows;
 3. attaches the HUD window stack with the host's own facade
    (`prepareHudWindowManager` + `openHudCanvas`, the same code `apps/game` runs),
    so `GemRB.LoadWindow` lands on the real manager and the ported scripts wire the
@@ -99,7 +100,11 @@ whether a button works, because nothing has run. `chu:live` closes that gap:
    controls other than the one pressed, so the pressed control alone is a useless
    signal. The sweep stops when a click opens another window. An exception in
    either the panel opener or a click makes the command fail;
-5. writes `before`/`after` PNGs so the look can be judged with data in it.
+5. before the general inventory sweep, clicks the first authored ground slot
+   twice to verify that
+   the full stack moves onto the cursor and back into the pile. The report
+   records a successful round trip as `groundPickupAndDrop`;
+6. writes `before`/`after` PNGs so the look can be judged with data in it.
 
 `saveConfig`/`quitGame`/`exit`/`loadGame` are stubbed, so an audit click can never
 write to the install or leave the process. `--crop x,y,w,h` renders one strip at

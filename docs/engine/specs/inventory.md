@@ -503,3 +503,8 @@ Pinned by `packages/engine/test/inventory.test.js` and
 `packages/engine/test/store-session.test.js`: copy/expiry/selection law,
 finite and infinite stock, partial insertion, caller action dispatch, no-gold
 partial purchase, depleted-entry removal, and PST theft flags.
+
+When selling from an open bag at a merchant, the quote uses the price
+times the selected quantity. For an unidentified row, one gold replaces
+that subtotal regardless of the quantity. The sale credits the same
+subtotal shown in the shop (GUIScripts/GUISTORE.py:1113–1133,1215–1228).

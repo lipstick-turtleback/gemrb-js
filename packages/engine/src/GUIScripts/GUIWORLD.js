@@ -110,10 +110,7 @@ export function CloseContinueWindow(svc) {
 	svc.dictionary?.set?.("DialogChoose", svc.dictionary?.get?.("DialogOption", -2) ?? -2);
 }
 
-/** OpenContinueMessageWindow (GUIWORLD.py:80–92): the Continue button.
- * Deviation: `Button.MakeDefault(True)` (:91) has no C++ binding in the oracle
- * checkout (`GUIScript.cpp` has no MakeDefault), so the port omits it; the
- * click action is the visible path. */
+/** OpenContinueMessageWindow (GUIWORLD.py:93–105): the Continue button. */
 export function OpenContinueMessageWindow(svc, window = continueWindow) {
 	const button = window?.getControl?.(0) ?? null;
 	if (!button) {
@@ -128,10 +125,10 @@ export function OpenContinueMessageWindow(svc, window = continueWindow) {
 	button.setText(svc.getString?.(strref) ?? "");
 	button.setAction(ControlAction.Click, () => CloseContinueWindow(svc));
 	button.setFlags(ButtonFlags.NO_TOOLTIP, BitOp.OR);
+	button.makeDefault(true); // GUIWORLD.py:105, GUIClasses.py:346–347
 }
 
-/** OpenEndMessageWindow (GUIWORLD.py:94–105): the End Dialog button.
- * Same MakeDefault deviation as above (:105). */
+/** OpenEndMessageWindow (GUIWORLD.py:81–91): the End Dialog button. */
 export function OpenEndMessageWindow(svc, window = continueWindow) {
 	const button = window?.getControl?.(0) ?? null;
 	if (!button) {
@@ -144,6 +141,7 @@ export function OpenEndMessageWindow(svc, window = continueWindow) {
 	button.setText(svc.getString?.(strref) ?? "");
 	button.setAction(ControlAction.Click, () => CloseContinueWindow(svc));
 	button.setFlags(ButtonFlags.NO_TOOLTIP, BitOp.OR);
+	button.makeDefault(true); // GUIWORLD.py:91, GUIClasses.py:346–347
 }
 
 /** A missing GemRB binding is a logged refusal (rule 12). */

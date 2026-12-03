@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	ButtonState,
 	bootEngine,
 	ControlAction,
 	EventMgr,
@@ -309,6 +310,20 @@ test("BG2:EE HUD opens scripted Record, Inventory, Store, Journal and Map window
 	assert.equal(hud.manager.modalWindow(), null, "Enter confirms the selected ability");
 	assert.equal(fighter.PCStats.getHeaderForSlot(weapon), 1);
 	assert.equal(fighter.inventory.EquippedHeader, 1, "the equipped weapon uses the melee header");
+	click(inventory, slots.querySlotID(weapon), GEM_MB.MENU);
+	click(hud.manager.modalWindow(), 8);
+	const reopened = hud.manager.modalWindow();
+	assert.equal(reopened?.windowId, 6);
+	assert.equal(reopened.getControl(2).state, ButtonState.SELECTED);
+	click(reopened, 1);
+	key(GEM_KEY.ESCAPE);
+	assert.equal(hud.manager.modalWindow(), null);
+	assert.equal(
+		fighter.PCStats.getHeaderForSlot(weapon),
+		1,
+		"Escape discards the changed selection",
+	);
+	assert.equal(fighter.inventory.EquippedHeader, 1);
 	hud.closeTop();
 
 	const storeBar = await hud.openStore("ROGER");

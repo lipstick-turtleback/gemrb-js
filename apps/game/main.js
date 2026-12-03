@@ -821,7 +821,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		logLine(plain, actor);
-		if (!actor) hudCanvas?.showFeedback?.(plain);
 	};
 
 	// Dialogue lines reach the authored pane through the engine itself: DialogHandler

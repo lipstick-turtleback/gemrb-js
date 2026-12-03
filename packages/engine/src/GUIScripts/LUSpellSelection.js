@@ -19,7 +19,7 @@ import {
 } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { setSpellIcon, setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { setSpellIcon, setSprites, setViewFlags } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin } from "./CharGenCommon.js";
 import { isBG1, isBG2EE, isIWD2 } from "./GameCheck.js";
 import { createScrollbarTemplate } from "./GUIClasses.js";
@@ -275,7 +275,9 @@ export function openSpellsWindow(
 			const entry = page.spells[index];
 			if (!entry) {
 				button.setState(ButtonState.DISABLED);
-				button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				button.setTooltip("");
+				button.setAction(ControlAction.Click, null);
+				setViewFlags(button, ButtonFlags.NO_IMAGE); // LUSpellSelection.py:347–349
 				continue;
 			}
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);

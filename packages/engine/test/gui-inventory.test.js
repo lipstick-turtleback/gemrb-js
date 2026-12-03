@@ -2,22 +2,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "../src/boot.js";
+import { createItemCore } from "../src/core/GameScript/GSUtils.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlDragOp } from "../src/core/GUI/Control.js";
-import { EventMgr, EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { updateTimers } from "../src/core/Interface.js";
+import { getDraggedItem, updateTimers } from "../src/core/Interface.js";
 import { ASI, CREItem, IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
 import { Palette } from "../src/core/Palette.js";
 import { Point, Region } from "../src/core/Region.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
 import { Color } from "../src/core/RGBAColor.js";
-import { Store, StoreActionFlags, StoreType } from "../src/core/Store.js";
+import { STOItem, Store, StoreActionFlags, StoreType } from "../src/core/Store.js";
 import { StoreSession } from "../src/core/StoreSession.js";
 import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { bindStoreShoppingWindow, bindStoreStealWindow } from "../src/GUIScripts/GUISTORE.js";
 import { inventoryClosed, onDragItem } from "../src/GUIScripts/InventoryCommon.js";
+import { DS } from "../src/includes/defsounds.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { createWindowFromChu, parseChu } from "../src/plugins/CHUImporter/CHUImporter.js";
 import {
@@ -25,6 +27,7 @@ import {
 	dropDraggedItem,
 	getContainerItem,
 	getSlotItem,
+	getSlotType,
 	isDraggingItem,
 } from "../src/plugins/GUIScript/GUIScript.js";
 import { parsePlt } from "../src/plugins/PLTImporter/PLTImporter.js";
@@ -447,8 +450,11 @@ test("BG2 GUISTORE opens a merchant, shows stock information and charges the sel
 	eng.onStoreClose = () => {
 		closed = true;
 	};
-	eng.scriptRuntime.setCurrentStore("RIBALD3", pc.getGlobalID());
+	assert.ok(eng.scriptRuntime.setCurrentStore("RIBALD3", pc.getGlobalID()), "RIBALD3 is installed");
 	eng.scriptRuntime.setEventFlag(256); // EF_OPENSTORE (Interface.cpp)
+	// HandleEvents dispatches CONTROL before OPENSTORE (Interface.cpp:746–776).
+	eng.updateGameLoop();
+	eng.updateGameLoop();
 	assert.equal(opened, "RIBALD3");
 	const session = await eng.openStoreSession(opened);
 	const { window, footer, manager } = bindShopping(eng, session);
@@ -561,8 +567,12 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 	await eng.loadCampaignTemplate();
 
-	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
-	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	const manager = new WindowManager({
+		getScreenSize: () => ({ w: 1280, h: 756 }),
+		getDraggedItem: () => getDraggedItem(eng.gameData),
+	});
+	let now = 0;
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => now });
 	manager.setEventMgr(events);
 	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
 	manager.setGUIFactory(
@@ -609,6 +619,15 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 
 	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
 	eng.game.joinParty(fighter);
+	await eng.cache.prefetchArea("AR0601");
+	const area = eng.game.getMap("AR0601", true);
+	area.addActor(fighter, true);
+	fighter.setPos(new Point(1500, 800), true);
+	for (let quantity = 1; quantity <= 10; quantity++) {
+		const arrows = new CREItem();
+		assert.ok(createItemCore(arrows, "AROW01", quantity, 0, 0, 0, fighter.inventory.svc()));
+		area.addItemToLocation(fighter.Pos, arrows);
+	}
 	assert.equal(eng.game.selectPCSingle(fighter.InParty), true);
 
 	const gamePause = (mode = 0, flags = 0) => {
@@ -617,10 +636,12 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 		eng.setPause(on, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
 		return eng.isPaused() ? 1 : 0;
 	};
+	let inCombat = false;
 	const svc = {
 		gs: eng.guiScript,
 		game: eng.game,
 		gameData: eng.gameData,
+		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
 		gameType: eng.gameType,
 		isEE: true,
 		getVar: (name) => eng.guiScript.getVar(name),
@@ -638,7 +659,7 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 			const win = getScriptingView("WIN_INV", 0);
 			if (win) updateInventoryWindow(win, svc);
 		},
-		inCombat: () => false,
+		inCombat: () => inCombat,
 		updatePortraitWindow: () => false,
 		closeContainerWindow: () => false,
 		playSound: () => false,
@@ -658,11 +679,95 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 
 	// InitInventoryWindow bound the EE paperdoll and the text-area message sys
 	assert.equal(page.getControl(50)?.state, ButtonState.LOCKED, "portrait slot locked");
-	assert.notEqual(page.getControl(64), null, "EE message text area (control 64)");
+	assert.ok(page.getControl(50).pictureList.length >= 2, "stock doll renders both BAM halves");
+	const feedback = page.getControl(64);
+	assert.ok(
+		feedback && getScriptingView("MsgSys", 1) === feedback,
+		"Inventory owns its feedback area",
+	);
+	const armorClass = page.getControl(0x10000038);
+	const equippedAC = String(fighter.getStat(IE.IE_ARMORCLASS));
+	assert.equal(armorClass.text, equippedAC);
+	assert.equal(armorClass.tooltipText(), eng.getString(17183));
 	assert.ok(page.getControl(0x10000032)?.text.length > 0, "name label filled");
+
+	const clickControl = (control, y = Math.floor(control.frame.h / 2), mod = 0) => {
+		const position = control.convertPointToScreen(new Point(Math.floor(control.frame.w / 2), y));
+		now += events.DCDelay + 1;
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(position, mod));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(position, GEM_MB.ACTION, true, mod));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(position, GEM_MB.ACTION, false, mod));
+	};
+	const scroll = page.getControl(66);
+	const firstGroundSlot = page.getControl(68);
+	clickControl(scroll, scroll.frame.h - 1);
+	assert.equal(eng.dictionary.get("TopIndex"), 1, "the first down click advances by one item");
+	assert.equal(scroll.value, 1, "the thumb and displayed index agree");
+	assert.equal(firstGroundSlot.value, 1, "the first displayed slot now addresses the second item");
+	clickControl(firstGroundSlot, undefined, GEM_MOD.SHIFT);
+	const split = manager.modalWindow();
+	assert.equal(split?.windowId, 4, "Shift-click opens the authored ground-stack split window");
+	assert.equal(split.getControl(6).queryText(), "1", "the dialog uses the visible two-arrow stack");
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, false));
+	assert.equal(manager.modalWindow()?.windowId, undefined);
+	clickControl(firstGroundSlot);
+	assert.equal(
+		getSlotItem(eng.guiScript, null, 0)?.Usages0,
+		2,
+		"picks the visible two-arrow stack",
+	);
+	assert.equal(
+		getContainerItem(eng.guiScript, fighter, 0).Usages0,
+		1,
+		"the hidden stack stays put",
+	);
+	clickControl(firstGroundSlot);
+	assert.equal(isDraggingItem(eng.guiScript), false, "clicking the pile returns the stack");
+	assert.equal(page.getControl(75).supportsAction(ControlAction.DoubleClick), true);
+
+	for (let i = 0; i < 5; i++) clickControl(scroll, scroll.frame.h - 1);
+	assert.equal(eng.dictionary.get("TopIndex"), 6, "scrolling stops with the last four items");
+	const emptyGroundSlot = page.getControl(75);
+	assert.equal(emptyGroundSlot.supportsAction(ControlAction.DoubleClick), false);
+	assert.equal(emptyGroundSlot.supportsAction(ControlAction.DragDropDest), true);
+	clickControl(firstGroundSlot);
+	assert.equal(getSlotItem(eng.guiScript, null, 0)?.Usages0, 8);
+	assert.equal(scroll.value, 5, "a smaller pile clamps the thumb");
+	assert.equal(eng.dictionary.get("TopIndex"), 5, "a smaller pile also clamps the visible offset");
+	assert.equal(firstGroundSlot.value, 5);
+	clickControl(emptyGroundSlot);
+	assert.equal(isDraggingItem(eng.guiScript), false, "an empty slot remains a drop target");
+	assert.equal(getContainerItem(eng.guiScript, fighter, 9)?.Usages0, 8);
+	assert.equal(eng.dictionary.get("TopIndex"), 5, "returning the stack preserves the offset");
+
+	clickControl(firstGroundSlot, undefined, GEM_MOD.SHIFT);
+	assert.equal(manager.modalWindow()?.getControl(6).queryText(), "3");
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, false));
+	assert.equal(manager.modalWindow()?.windowId, undefined);
+	assert.equal(getSlotItem(eng.guiScript, null, 0)?.Usages0, 3, "Enter splits the scrolled stack");
+	assert.equal(getContainerItem(eng.guiScript, fighter, 5).Usages0, 4);
+	clickControl(emptyGroundSlot);
+	assert.equal(isDraggingItem(eng.guiScript), false, "the split stack can be put on the ground");
+
+	const armor = eng.game.slotTable.findSlot(eng.slotLayout().armor);
+	const armorButton = page.getControl(getSlotType(eng.guiScript, armor, fighter).ID);
+	inCombat = true;
+	clickControl(armorButton);
+	assert.equal(isDraggingItem(eng.guiScript), false, "combat blocks the armor pickup");
+	assert.ok(feedback.queryText().includes(eng.getString(62024)), "refusal appears in Inventory");
+	assert.equal(armorClass.text, equippedAC, "the blocked action keeps the equipped AC");
+	inCombat = false;
+	clickControl(armorButton);
+	assert.equal(isDraggingItem(eng.guiScript), true, "the same slot responds outside combat");
+	assert.equal(feedback.queryText(), "", "successful pickup clears stale feedback");
+	assert.equal(armorClass.text, String(fighter.getStat(IE.IE_ARMORCLASS)));
+	assert.notEqual(armorClass.text, equippedAC, "taking armor off refreshes the AC readout");
 
 	toggleInventoryWindow(svc, null);
 	assert.equal(getScriptingView("WIN_TOP", 0), null);
+	assert.ok(!getScriptingView("MsgSys", 1), "closing Inventory releases its feedback area");
 	assert.equal(eng.isPaused(), false);
 	assert.equal(manager.gameWin.isDisabled(), false);
 	assert.equal(actions.isVisible(), true);
@@ -736,7 +841,14 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 	assert.equal(fighter.inventory.getSlotItem(bagSlot)?.ItemResRef, "BAG06");
 	const bagRow = backpack.filter((slot) => fighter.inventory.getSlotItem(slot)).indexOf(bagSlot);
 	assert.ok(bagRow >= 0 && bagRow < 6, "the case is visible in the first page");
-	assert.ok(eng.gameData.getStore("BAG06"), "stock potion case mounted");
+	const potionCase = eng.gameData.getStore("BAG06");
+	assert.ok(potionCase, "stock potion case mounted");
+	const potion = new CREItem();
+	assert.ok(createItemCore(potion, "POTN08", 1, 0, 0, 0, fighter.inventory.svc()));
+	potion.Flags &= ~IE_INV_ITEM.IDENTIFIED;
+	const caseStock = new STOItem(potion);
+	caseStock.AmountInStock = 3;
+	potionCase.items.unshift(caseStock);
 	// Clear stale GUISTORE aliases left by the harness binds above (Window.cpp:38–39).
 	getScriptingView("GUISTORE", 2)?.close();
 	getScriptingView("GUISTORE", 3)?.close();
@@ -785,9 +897,53 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 	assert.equal(bar.getControl(1)?.state, ButtonState.SELECTED, "buy radio selected");
 	assert.ok(shop.getControl(0x10000003)?.text, "store name label");
 
+	const click = (control, y = Math.floor(control.frame.h / 2)) => {
+		const point = control.convertPointToScreen(new Point(Math.floor(control.frame.w / 2), y));
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+	};
+	const stockBar = shop.getControl(11);
+	click(stockBar, stockBar.frame.h - 1);
+	assert.equal(eng.guiScript.getVar("LeftTopIndex"), 1);
+	const visibleStock = session.store.items[1];
+	const stockButton = shop.getControl(5);
+	const item = eng.gameData.getItem(visibleStock.ItemResRef);
+	assert.equal(
+		stockButton.tooltip,
+		eng.getString(item.getItemName(Boolean(visibleStock.Flags & 1))),
+	);
+	click(stockButton);
+	const buyingPrice = String(session.purchasePrice(visibleStock, fighter));
+	assert.equal(shop.getControl(0x1000002b).text, buyingPrice);
+	click(stockBar, 0);
+	assert.equal(eng.guiScript.getVar("LeftTopIndex"), 0);
+	assert.equal(shop.getControl(0x1000002b).text, buyingPrice, "the selected stock keeps its price");
+	click(stockBar, stockBar.frame.h - 1);
+	assert.equal(stockButton.state, ButtonState.SELECTED);
+
 	assert.equal(shop.getControl(13 + bagRow).performAction(ControlAction.DoubleClick), true);
 	assert.equal(getScriptingView("WIN_TOP", 0), shop, "the existing shop owns the bag");
 	assert.equal(shop.getControl(50).state, ButtonState.UNPRESSED);
+	assert.equal(
+		shop.getControl(0x1000002b).text,
+		"0",
+		"opening the case clears the previous buy selection",
+	);
+	const sellStock = shop.getControl(13);
+	assert.equal(sellStock.performAction(ControlAction.DoubleClick), true);
+	const amount = manager.modalWindow();
+	assert.equal(amount?.windowId, 16);
+	click(amount.getControl(3));
+	assert.equal(amount.getControl(6).queryText(), "2");
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, false));
+	assert.equal(manager.modalWindow()?.windowId, undefined);
+	assert.equal(shop.getControl(0x1000002c).text, "1", "an unidentified bag row quotes one gold");
+	const gold = eng.game.partyGold;
+	click(shop.getControl(3));
+	assert.equal(eng.game.partyGold, gold + 1, "the shop pays the displayed quote");
+	assert.equal(caseStock.AmountInStock, 1, "the selected quantity left the case");
 	assert.equal(shop.getControl(50).performAction(ControlAction.Click), true);
 	assert.equal(getScriptingView("WIN_TOP", 0), shop, "closing the case keeps the shop open");
 	assert.equal(shop.getControl(50).state, ButtonState.LOCKED);
@@ -1156,11 +1312,16 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 	eng.game.addGold(1000);
 
 	const session = await eng.openStoreSession("GORCH");
+	assert.equal(session.store.drinks.length, 7, "the stock tavern fills the EE drink rows");
+	session.store.drinks.push(...session.store.drinks.slice(0, 2).map((drink) => ({ ...drink })));
+	session.store.DrinksCount = session.store.drinks.length;
 	getScriptingView("GUISTORE", 8)?.close();
 	getScriptingView("GUISTORE", 3)?.close();
 	getScriptingView("WIN_TOP", 0)?.close();
 	getScriptingView("WIN_STORE", 0)?.close();
 
+	const rumourRequests = [];
+	const sounds = [];
 	const svc = {
 		gs: eng.guiScript,
 		game: eng.game,
@@ -1191,7 +1352,11 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
 		getActorById: (id) => eng.game.getActorByGlobalID?.(id) ?? null,
-		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
+		getRumour: (percent, ref) => {
+			rumourRequests.push([percent, ref]);
+			return session.store.getDrink(1).DrinkName;
+		},
+		playDefaultSound: (sound) => sounds.push(sound),
 	};
 
 	const bar = openStoreWindow(svc);
@@ -1204,8 +1369,17 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 	assert.equal(rumour.getControl(12)?.state, ButtonState.LOCKED, "tavern quality image locked");
 	assert.equal(bar.getControl(1)?.state, ButtonState.SELECTED, "drinks radio selected");
 
-	const drink = session.store.getDrink(0);
-	assert.ok(drink, "the tavern sells drinks");
+	const scrollbar = rumour.getControl(7);
+	const click = (control, y = Math.floor(control.frame.h / 2)) => {
+		const point = control.convertPointToScreen(new Point(Math.floor(control.frame.w / 2), y));
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+	};
+	click(scrollbar, scrollbar.frame.h - 1);
+	assert.equal(eng.guiScript.getVar("TopIndex"), 1, "the authored drink scrollbar moves one row");
+	assert.equal(scrollbar.getValueRange()[1], 2, "seven visible drink rows");
+	const drink = session.store.getDrink(1);
 	// ITEMNAMECOST (10162) renders "<name>—<price> GP" from the row's tokens;
 	// update() runs row-by-row, so tokens resolve against this row at draw time.
 	assert.ok(
@@ -1219,11 +1393,21 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 
 	const goldBefore = eng.game.partyGold;
 	const intoxBefore = fighter.getStat(IE.IE_INTOXICATION);
-	rumour.getControl(0).performAction(ControlAction.Click);
+	click(rumour.getControl(0));
 	assert.equal(eng.game.partyGold, goldBefore - drink.Price, "GulpDrink charges the drink");
 	// GulpDrink raises intoxication by the drink's Strength (GUISTORE.py:1922–1924);
 	// SetPlayerStat clamps to the stats-table max, so only the increase is pinned.
 	assert.ok(fighter.getStat(IE.IE_INTOXICATION) > intoxBefore, "intoxication rises");
+	assert.deepEqual(rumourRequests, [[drink.Strength, session.store.RumoursTavern]]);
+	const body = rumour.getControl(13);
+	assert.ok(body.queryText().includes(eng.getString(drink.DrinkName)));
+	assert.equal(rumour.getControl(11).queryText(), eng.getString(14144), "the header stays fixed");
+	assert.deepEqual(sounds, [DS.DS_DRUNK]);
+	// Fixture for the refusal branch. SetBase rate-limits each increase.
+	fighter.BaseStats[IE.IE_INTOXICATION] = 81;
+	click(rumour.getControl(0));
+	assert.equal(eng.game.partyGold, goldBefore - drink.Price, "a refused drink costs nothing");
+	assert.ok(body.queryText().includes(eng.getString(10832)), "the refusal is written in the body");
 });
 
 test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party", {
@@ -1295,7 +1479,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 	getScriptingView("WIN_TOP", 0)?.close();
 	getScriptingView("WIN_STORE", 0)?.close();
 
-	let restCalls = 0;
+	const restCalls = [];
 	const svc = {
 		gs: eng.guiScript,
 		game: eng.game,
@@ -1329,8 +1513,8 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 		// The inn pin stubs RestParty (GUIScript.cpp:11597–11635) so no area check
 		// or day advance runs; the RentConfirm law around it stays engine-owned.
-		restParty: () => {
-			restCalls++;
+		restParty: (...args) => {
+			restCalls.push(args);
 			return { Error: false, ErrorMsg: -1, Cutscene: false };
 		},
 	};
@@ -1344,6 +1528,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 	assert.equal(rent.getControl(11)?.text, eng.getString(14293).toUpperCase(), "Rent button label");
 	assert.equal(rent.getControl(4)?.text, eng.getString(14294).toUpperCase(), "first room name");
 	assert.equal(rent.getControl(0x1000000d)?.text, "1", "price label for room 0");
+	assert.equal(rent.getControl(4).state, ButtonState.SELECTED, "selection matches the quoted room");
 	assert.equal(
 		rent.getControl(11)?.state,
 		ButtonState.ENABLED,
@@ -1355,8 +1540,21 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 	assert.equal(rent.getControl(6).performAction(ControlAction.Click), false);
 	assert.equal(rent.getControl(0x1000000d).text, "1", "unavailable room leaves price unchanged");
 
-	rent.getControl(5).performAction(ControlAction.Click); // radio room 1
+	const click = (control) => {
+		const point = control.convertPointToScreen(
+			new Point(Math.floor(control.frame.w / 2), Math.floor(control.frame.h / 2)),
+		);
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+	};
+	const key = (code) => {
+		events.dispatchEvent(EventMgr.createKeyEvent(code, true));
+		events.dispatchEvent(EventMgr.createKeyEvent(code, false));
+	};
+	click(rent.getControl(1)); // room 1's picture updates the matching radio label
 	assert.equal(rent.getControl(0x1000000d)?.text, "6", "price follows RentIndex");
+	assert.equal(rent.getControl(5).state, ButtonState.SELECTED);
 
 	rent.getControl(11).performAction(ControlAction.Click); // RentRoom
 	const confirm = manager.windows.find((w) => w.windowId === 11 && !w.closed);
@@ -1366,16 +1564,53 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 	assert.equal(confirm.getControl(3)?.text, eng.getString(15358), "confirmrest text");
 
 	const goldBefore = eng.game.partyGold;
-	confirm.getControl(0).performAction(ControlAction.Click); // RentConfirm
-	// Async press path: RentConfirm awaits restParty then rewrites the pane.
-	await new Promise((resolve) => setTimeout(resolve, 30));
-	assert.equal(restCalls, 1, "RestParty ran once");
+	key(GEM_KEY.ESCAPE);
+	assert.equal(manager.modalWindow()?.windowId, undefined);
+	assert.equal(eng.game.partyGold, goldBefore, "Escape cancels without charging");
+	assert.equal(restCalls.length, 0);
+	click(rent.getControl(11));
+	key(GEM_KEY.RETURN);
+	await Promise.resolve(); // RentConfirm awaits the RestParty result before repainting.
+	assert.deepEqual(restCalls, [[18, 1, 2]], "Enter sends the merchant room's healing amount");
 	assert.equal(eng.game.partyGold, goldBefore - 6, "the room price was charged");
 	assert.equal(rent.getControl(12)?.text, eng.getString(16476), "restedfor feedback");
 	assert.equal(rent.getControl(11)?.state, ButtonState.DISABLED, "Rent disabled after resting");
+	assert.equal(rent.getControl(0x10000009).text, String(goldBefore - 6), "gold label refreshed");
 	assert.equal(
 		manager.windows.find((w) => w.windowId === 11 && !w.closed),
 		undefined,
 		"confirm window closed",
 	);
+
+	svc.restParty = eng.syncRestParty;
+	const deniedTime = eng.game.gameTime;
+	click(rent.getControl(0));
+	click(rent.getControl(11));
+	key(GEM_KEY.RETURN);
+	await Promise.resolve();
+	const denied = manager.modalWindow();
+	assert.equal(denied?.windowId, 10, "a party without an active area gets the rest refusal");
+	assert.ok(denied.getControl(3).queryText().length > 0);
+	assert.equal(eng.game.gameTime, deniedTime);
+	assert.equal(
+		rent.getControl(0x10000009).text,
+		String(goldBefore - 7),
+		"balance reflects the fee",
+	);
+	click(denied.getControl(0));
+
+	await eng.cache.prefetchArea("AR0406");
+	const area = eng.game.getMap("AR0406", true);
+	assert.ok(area, "the Copper Coronet area is active");
+	area.addActor(fighter, true);
+	const hp = fighter.getStat(IE.IE_MAXHITPOINTS) - 10;
+	fighter.setBase(IE.IE_HITPOINTS, hp);
+	const timeBefore = eng.game.gameTime;
+	click(rent.getControl(0)); // peasant room heals one hit point
+	click(rent.getControl(11));
+	key(GEM_KEY.RETURN);
+	await Promise.resolve();
+	assert.equal(fighter.getStat(IE.IE_HITPOINTS), hp + 1, "the real inn rest heals one hit point");
+	assert.equal(eng.game.gameTime, timeBefore + 8 * eng.game.time.hour_size);
+	assert.equal(eng.game.partyGold, goldBefore - 8);
 });

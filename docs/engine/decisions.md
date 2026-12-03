@@ -13561,3 +13561,157 @@ through SetActionIcon (GUIScript.cpp:10563).
 The real-data GUIW regression sends Shift-click, F1 and paging keys through
 EventMgr. It verifies that the surviving spell's button keeps its art while
 Left Arrow stops invoking it as soon as the pager disappears.
+
+## 2026-12-03 · Inventory quantities and equipped item abilities
+
+The inventory stack and store quantity windows were setting a property that
+TextEdit never reads. Their authored fields now clear the Alpha flag
+(InventoryCommon.py:724–725, GUISTORE.py:1330–1333). The inventory steppers
+use the original 200 ms repeat interval, and Done and Cancel carry the
+script's modal hotkeys (InventoryCommon.py:728–746,1049–1070).
+Ground items stay display-only for ability selection (InventoryCommon.py:427–436).
+
+The earlier GUISA-6 decision missed what the SetupQuickItemSlot binding does.
+DoneAbilitiesItemWindow calls it once (InventoryCommon.py:1032–1035), and the
+binding sets the equipped header, updates the quick slot and rebuilds the
+weapon cache in that order (GUIScript.cpp:10899–10917). The inventory now uses
+the same binding as the action bar and passes its already translated slot.
+The stock HUD regression splits and reunites an arrow stack, selects the
+Boomerang Dagger's melee ability, and verifies that Escape discards a later
+change. The merchant test confirms typed letters leave its quantity alone.
+
+## 2026-12-03 · Enter advances the authored dialogue buttons
+
+GUIWORLD.py:81–105 gives Continue and End Dialogue global Enter shortcuts.
+The port had omitted them because MakeDefault is absent from the C++ API.
+GUIClasses.py:346–347 defines that Python helper as SetHotKey, which the
+engine already exposes as Button.makeDefault. Both buttons now bind it.
+Numbered choices hide and disable the button, and DialogEnded removes the
+shortcut (GUIWORLD.py:57–64,74–79).
+
+The dialogue test now loads the stock GUIW10 button and advances Imoen10 with
+Enter. Its existing assertions verify the journal update, Imoen joining the
+party and dialogue teardown. The focused window test also checks that Enter
+has no dialogue-button action while numbered options are shown or after
+the dialogue has ended.
+
+## 2026-12-03 · Compose the inventory paper doll
+
+BG2 Inventory calls SetPLT for the body, then layers the equipped weapon,
+off hand and helmet from the paper doll model's size (bg2/GUIINV.py:140–158,
+PaperDoll.py:338–368). The port used SetAnimation for the body, which
+displayed one BAM half at a time. Inventory now uses the existing SetPLT
+binding for the body and each eligible overlay, retaining GemRB's sprite
+alignment, palette and PLT-to-BAM fallback.
+
+The stock BG2:EE CHU test checks the composite on the real Inventory control.
+The live audit capture shows Jaheira's complete doll and equipped sword.
+
+## 2026-12-03 · Inventory feedback and armor class
+
+Inventory registers the authored feedback control as MsgSys:1
+(bg2/GUIINV.py:30–36). DisplayMessage already writes to that TextArea or
+Label when it is visible (DisplayMessage.cpp:209–228), so the host's
+feedback mirror was removed. Item moves clear the same alias
+(InventoryCommon.py:51,105,167). The stock CHU test clicks the armor slot
+in and out of combat to verify the rejection text, normal pickup and
+feedback cleanup.
+
+The shared DisplayAC path supplies the Inventory value and its armor
+class tooltip (bg2/GUIINV.py:164–165, GUICommon.py:772–777).
+The EE equipment comparison panel is a separate gap. GemRB's CHU
+script explicitly leaves the INVSTATS overlay and drag-time comparison
+to the EE menu (bg2/GUIINV.py:83–86). The stock BG2:EE KEY indexes the
+overlay as INVSTATS.MOS (0x03ec) and the menu as UI.MENU (0x0408).
+
+## 2026-12-03 · Inventory scroll and ground actions
+
+The ground scrollbar binds TopIndex with the current value and pile
+bounds (bg2/GUIINV.py:38–40,107–116, Control.cpp:179–199). Previously
+only the range was set, leaving the scrollbar at its unset value.
+The first down-arrow click jumped to the bottom. The scrollbar now
+publishes each step before the partial redraw and clamps when a pickup
+shrinks the pile.
+
+The partial refresh preserves the offset and applies the actor visibility
+rule. Occupied ground buttons get the index and item actions. Empty buttons
+retain the drop destination (bg2/GUIINV.py:190–224). A stock CHU test
+drives the scrollbar, pickup, drop and split controls through screen input.
+
+## 2026-12-03 · Level Up and chargen list controls
+
+The proficiency plus and minus buttons now set the 200 ms repeat interval
+from LUProfsSelection.py:296–304. They use the existing Control action timer
+(Control.cpp:215–232,270–294). Holding a button spends or refunds points
+on the displayed row and releasing it stops the repeats.
+
+Both pickers bind their authored scrollbar to the script variable
+(LUProfsSelection.py:305–312, LUSkillsSelection.py:149–175). Stock
+GUICG9 input verifies the scroll step, repeated adjustments and the
+saved proficiency stats. Stock GUIREC:3 input verifies that plus and
+minus edit the skill displayed after the first scroll step.
+
+## 2026-12-03 · Ability and spell picker empty slots
+
+The script View_SetFlags binding preserves Disabled when replacing a
+button's image flags (GUIScript.cpp:2290–2308). The translated HLA and
+spell pickers called the lower-level method, so clearing an icon also
+made the empty button interactive. Both use the script binding and
+clear the old click callback and tooltip when recycling an empty slot
+(bg2/LUHLASelection.py:142–152, LUSpellSelection.py:345–354).
+
+The HLA scrollbar publishes HLATopIndex (bg2/LUHLASelection.py:75–84).
+The port resets the offset per opening so a shorter list cannot inherit
+another character's scroll position. Stock GUIREC:8 tests scroll a
+multiclass list and use Enter to learn and record the selected ability.
+
+## 2026-12-03 · Disabled combat action-bar controls
+
+The spell row now uses the script flag binding when it replaces the
+image flags on empty slots, restricted spells and the last page's
+Forward control (Spellbook.py:294–298,320–336,349–359,
+GUIScript.cpp:2290–2308). A disabled control routes a right press
+through the existing Window reset path (Window.cpp:580–592).
+
+The port also retains Disabled when it hides a blank item ability or
+equipment slot. The native equipment path sets Disabled before replacing
+its flags (GUIScript.cpp:10688–10691). The JS path preserves that state
+through the replacement so blank slots use the same right-press reset.
+The stock action-bar test verifies the flag, the restored Talk row,
+casting restrictions and the unavailable Forward button.
+
+## 2026-12-03 · Merchant bag sale quote
+
+GUISTORE.py:1215–1228 multiplies the regular right-hand bag price by
+the selected quantity before replacing the subtotal with one gold for
+an unidentified row. The UI had multiplied the one-gold fallback by
+quantity. Its total and the gold credited by Sell now use the same
+subtotal rule (GUISTORE.py:1113–1133). The stock BG2:EE Roger test also
+verifies that scrolling retains the correct stock selection and price.
+
+## 2026-12-03 · Tavern list and rumour display
+
+The BG2:EE GUISTORE:8 record authors seven drink buttons (0–6) and
+the list scrollbar at 7. Classic BG2 authors five buttons (0–4)
+and the scrollbar at 5. The port uses those layouts where the
+classic lookup and fixed visible count in GUISTORE.py:833–844
+do not fit the EE record. The scrollbar keeps its TopIndex binding.
+
+Control 11 keeps the heading and control 13 receives rumours and
+refusals (GUISTORE.py:820–831,1906–1929). A successful drink requests
+the indexed default sound through the same route as the other store
+sounds. Stock EE and classic screen-input checks exercise Gorch's list.
+
+## 2026-12-03 · Inn room selection and healing
+
+The room pane refreshes its bound radio controls after script writes
+to RentIndex, so the highlight and price agree. The confirmation
+restores Enter and Escape (GUISTORE.py:1975–1994). The healing lookup
+uses the room and column indices in restheal.2da (GUISTORE.py:1940–1944).
+Querying names yielded the default zero, which means full healing.
+
+The inn charges before attempting rest, as GUISTORE.py:1935–1951 does.
+A refusal refreshes the displayed balance before opening its message.
+Stock Bernard input verifies cancellation, the merchant room's healing
+argument, a refusal without a party area, and an eight-hour peasant
+stay with one HP of healing in the Copper Coronet.

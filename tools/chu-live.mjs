@@ -46,10 +46,17 @@ import {
 	WindowFlags,
 } from "@grb/engine";
 import { openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
+import { createItemCore } from "../packages/engine/src/core/GameScript/GSUtils.js";
+import { CREItem } from "../packages/engine/src/core/Inventory.js";
+import { ADIRF } from "../packages/engine/src/core/Map.js";
 // The spellbook openers are module-level in the GUI scripts, not re-exported by the
 // engine barrel; their GemRB signature is (button, svc) unlike the rest.
 import { openMageWindow } from "../packages/engine/src/GUIScripts/GUIMG.js";
 import { openPriestWindow } from "../packages/engine/src/GUIScripts/GUIPR.js";
+import {
+	getContainerItem,
+	getSlotItem,
+} from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
 
 const args = parseArgs(process.argv.slice(2), {
@@ -74,16 +81,10 @@ const area = engine.game.getMap(areaRef, true);
 if (!area) throw new Error(`live: could not activate ${areaRef}`);
 area.fillExplored(true); // Use the Explore action's engine path to show the map art in the audit.
 
-// A real CRE from the install beats a synthetic one for look purposes: it brings
-// authored colours, portrait row and class, so PORTWIN/ACTWIN draw real art.
-let pc = null;
-try {
-	const cre = engine.gameData.getCreature?.("JAHEIRA") ?? null;
-	pc = cre ? engine.createPartyMemberFromCreature?.(cre) : null;
-} catch (error) {
-	console.error(`live: real CRE load failed (${error.message}); using a synthetic member`);
-}
-pc ??= engine.createPartyMember({ classId: 2, level: 9, name: "FIGHTER" });
+// Use the restored campaign actor so the panels see the authored appearance and stats.
+const pc =
+	engine.game.npcs.find((actor) => actor.creResRef.toUpperCase() === "JAHEIR7") ??
+	engine.createPartyMember({ classId: 2, level: 9, name: "FIGHTER" });
 engine.game.joinParty(pc);
 engine.game.selectPCSingle(pc.InParty);
 
@@ -98,6 +99,11 @@ const cleric = engine.createPartyMember({ classId: 3, level: 9, name: "CLERIC" }
 for (const ref of ["SPPR101", "SPPR205", "SPPR311"])
 	cleric.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, 1 /* IE_SPELL_TYPE_PRIEST */));
 engine.game.joinParty(cleric);
+// Game::MovePCs uses the regular area transfer path and sets each actor's map.
+// Merely loading the map and joining the party leaves GetContainer without an area.
+const spawn = area.getEntrance(0);
+const spawnPoint = spawn?.pos ?? area.resolveEntrance(null, ADIRF.CENTER).pos;
+engine.game.movePCs(areaRef, spawnPoint, -1);
 const selectPartyMember = (member) => {
 	engine.game.selectPCSingle(member.InParty);
 	return member;
@@ -113,14 +119,21 @@ const slotsOf = (mask) => {
 	return rows;
 };
 const [weaponSlot] = slotsOf(0x00000100); // SLOT.WEAPON
-const backpack = slotsOf(0x00008000); // SLOT.INVENTORY
+const backpack = slotsOf(0x00008000).filter((slot) => !pc.inventory.getSlotItem(slot));
 // One item per slot: AddSlotItemRes refuses a second item in an occupied slot
 // ("the inventory is full"), which would silently leave the doll half-dressed.
-pc.inventory.addSlotItemRes("SW1H01", weaponSlot ?? 0, 0, 0, 0);
+if (weaponSlot !== undefined && !pc.inventory.getSlotItem(weaponSlot)) {
+	pc.inventory.addSlotItemRes("SW1H01", weaponSlot, 0, 0, 0);
+}
 for (const [index, resref] of ["BOW01", "POTN05", "AMUL01", "SW1H03"].entries()) {
 	const slot = backpack[index];
 	if (slot !== undefined) pc.inventory.addSlotItemRes(resref, slot, 0, 0, 0);
 }
+const groundItem = new CREItem();
+if (!createItemCore(groundItem, "AROW01", 9, 0, 0, 0, pc.inventory.svc())) {
+	throw new Error("Inventory audit could not create AROW01");
+}
+area.addItemToLocation(pc.Pos, groundItem);
 
 /* ---------------------------- the HUD facade ----------------------------- */
 
@@ -226,6 +239,35 @@ const fingerprint = (win) => {
 	return parts.join("|");
 };
 
+function clickAt(point) {
+	events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+}
+
+function verifyInventoryGroundSlot(win) {
+	const button = win.getControl(68); // GUIINV.py ground slot 0
+	const check = (item) => item?.ItemResRef === "AROW01" && item.Usages0 === 9;
+	const first = getContainerItem(svc.gs, pc, 0);
+	if (!button || !check(first)) {
+		throw new Error(
+			`Inventory expected nine arrows in the first ground slot, got ${first?.ItemResRef ?? "empty"} ×${first?.Usages0 ?? 0}`,
+		);
+	}
+	const point = button.convertPointToScreen(
+		new Point(Math.floor(button.frame.w / 2), Math.floor(button.frame.h / 2)),
+	);
+	clickAt(point);
+	if (!check(getSlotItem(svc.gs, null, 0)) || getContainerItem(svc.gs, pc, 0)) {
+		throw new Error("Inventory ground slot click did not pick up the arrow stack");
+	}
+	clickAt(point);
+	if (getSlotItem(svc.gs, null, 0) || !check(getContainerItem(svc.gs, pc, 0))) {
+		throw new Error("Inventory ground slot click did not drop the arrow stack");
+	}
+	return true;
+}
+
 /** Click every control of `win`, recording what each click changed. */
 async function clickSweep(win, panel) {
 	const rows = [];
@@ -249,9 +291,7 @@ async function clickSweep(win, panel) {
 		const windowBefore = fingerprint(win);
 		const row = { id: control.controlId ?? control.id ?? null, type: control.ControlType, before };
 		try {
-			events.dispatchEvent(EventMgr.createMouseMotionEvent(centre));
-			events.dispatchEvent(EventMgr.createMouseBtnEvent(centre, GEM_MB.ACTION, true));
-			events.dispatchEvent(EventMgr.createMouseBtnEvent(centre, GEM_MB.ACTION, false));
+			clickAt(centre);
 			await Promise.resolve();
 		} catch (error) {
 			row.error = error.message;
@@ -307,6 +347,7 @@ for (const panel of panels) {
 		entry.window = { w: win.frame.w, h: win.frame.h, controls: win.controls?.size ?? 0 };
 		await render(`${panel.name}-before.png`);
 		if (doClicks) {
+			if (panel.name === "inventory") entry.groundPickupAndDrop = verifyInventoryGroundSlot(win);
 			const sweep = await clickSweep(win, panel.name);
 			entry.clicks = sweep;
 			await render(`${panel.name}-after.png`);

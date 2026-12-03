@@ -25,7 +25,7 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
-import { getActorClassTitle } from "./GUICommon.js";
+import { displayAC, getActorClassTitle } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import {
 	bindItemSlotActions,
@@ -49,15 +49,17 @@ const groundSlots = (svc) => 5 + (svc.isEE ? 3 : 0);
 export function initInventoryWindow(window, svc) {
 	// GUIINV.py:27 — the inventory window's scripting alias.
 	viewAddAlias(window, "WIN_INV", 0, true);
-	// info label, game paused, etc: the EEs use a text area instead of a label
-	window.msgSys = window.getControl(svc.isEE ? 64 : 0x1000003f) ?? null;
-	window.msgSys?.setText?.("");
-	// ground items scrollbar
+	// bg2/GUIINV.py:30–36: DisplayMessage routes feedback to this alias.
+	const feedback = window.getControl(svc.isEE ? 64 : 0x1000003f);
+	if (feedback) {
+		viewAddAlias(feedback, "MsgSys", 1);
+		feedback.setText("");
+	} else {
+		Log(LogLevel.WARNING, "GUIScript", "Inventory window has no feedback control for MsgSys:1");
+	}
+	// bg2/GUIINV.py:38–40 — the scrollbar publishes TopIndex before OnChange.
 	const scrollBar = window.getControl(66);
-	scrollBar?.setAction(ControlAction.ValueChange, () => {
-		svc.vars.set("TopIndex", scrollBar.value);
-		refreshInventoryWindow(window, svc);
-	});
+	scrollBar?.setAction(ControlAction.ValueChange, () => refreshInventoryWindow(window, svc));
 	// Ground Item
 	for (let i = 0; i < groundSlots(svc); i++) {
 		const button = window.getControl(i + 68);
@@ -143,10 +145,9 @@ export function updateInventoryWindow(window, svc) {
 		count = Math.max(0, (container?.ItemCount ?? 0) - 4);
 	}
 	const scrollBar = window.getControl(66);
-	scrollBar?.setValueRange(0, count);
+	// bg2/GUIINV.py:107–116 — initialize the thumb and clamp TopIndex to the current pile.
+	scrollBar?.bindDictVariable("TopIndex", svc.vars.get("TopIndex") ?? 0, [0, count]);
 	refreshInventoryWindow(window, svc);
-	// GUICommon.AdjustWindowVisibility (GUICommon.py:734–739).
-	window.setDisabled(!pc.validTarget(GA.SELECT | GA.NO_DEAD));
 	// populate inventory slot controls
 	const slotCount = getSlotType(svc.gs, -1).Count;
 	for (let i = 0; i < slotCount; i++) updateSlot(svc, pc, i);
@@ -196,8 +197,7 @@ export function refreshInventoryWindow(window, svc) {
 	const portrait = window.getControl(50);
 	if (portrait) updatePaperDoll(svc, pc, portrait);
 	setEncumbranceLabels(window, 0x10000043, 0x10000044, pc, svc.getFont);
-	// GUICommon.DisplayAC: the weapon-style AC bonus is dead on BG2 (no stat writes it)
-	set(0x10000038, pc.getStat(IE.IE_ARMORCLASS));
+	displayAC(pc, window, 0x10000038, svc); // bg2/GUIINV.py:164–165
 	set(0x10000039, pc.getStat(IE.IE_HITPOINTS));
 	set(0x1000003a, pc.getStat(IE.IE_MAXHITPOINTS));
 	set(0x10000040, svc.gs.getGame().partyGold); // party gold
@@ -208,19 +208,23 @@ export function refreshInventoryWindow(window, svc) {
 	]) {
 		setBAM(svc.gs, window.getControl(id), "COLGRAD", 0, 0, pc.getBase(stat) & 0xff);
 	}
-	// A dead character cannot interact with the ground pile.
-	const dead = pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD;
+	// bg2/GUIINV.py:190–193 — shade a dead character's window without reading the pile.
+	if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) {
+		window.setDisabled(true);
+		return;
+	}
 	const topIndex = svc.vars.get("TopIndex") ?? 0;
 	for (let i = 0; i < groundSlots(svc); i++) {
 		const button = window.getControl(i + 68);
 		if (!button) continue;
-		const slot = dead ? null : getContainerItem(svc.gs, pc, i + topIndex);
+		const slot = getContainerItem(svc.gs, pc, i + topIndex);
 		if (isDraggingItem(svc.gs)) button.setState(ButtonState.FAKEPRESSED);
 		else if (!slot) button.setState(ButtonState.LOCKED);
 		else button.setState(ButtonState.UNPRESSED);
-		button.value = i + topIndex;
-		// the ground index (button.value), not the item: the handler guard keys off hasItem
+		if (slot) button.setValue(i + topIndex);
 		bindItemSlotActions(svc, button, i + topIndex, "ground", Boolean(slot));
 		updateInventorySlot(svc, button, slot, "ground", pc);
 	}
+	// GUICommon.AdjustWindowVisibility (GUICommon.py:734–739).
+	window.setDisabled(!pc.validTarget(GA.SELECT | GA.NO_DEAD));
 }

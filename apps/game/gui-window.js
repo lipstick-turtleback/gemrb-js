@@ -933,14 +933,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			this.refresh();
 			return true;
 		},
-		/** The inventory page's feedback line (InventoryCommon's msgSys). */
-		showFeedback(text) {
-			const inv = getScriptingView("WIN_INV", 0);
-			if (!inv) return false;
-			inv.msgSys?.setText(text);
-			this.refresh();
-			return true;
-		},
 		menuWin,
 		partyWin,
 		msgWin,

@@ -7567,6 +7567,122 @@
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--action-bar-redraws-retire-spell-and-paging-bindings",
 			"notes": "Action-bar redraws clear obsolete Shift-click and arrow-paging bindings while retaining current spell actions and function keys."
+		},
+		{
+			"source": "GUIScripts/InventoryCommon.py:427–436,724–746,1032–1070 + GUIScripts/GUISTORE.py:1330–1359 + plugins/GUIScript/GUIScript.cpp:10899–10917",
+			"target": "packages/engine/src/GUIScripts/{InventoryCommon,GUISTORE}.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/r1654-wave10-guisa.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--inventory-quantities-and-equipped-item-abilities",
+			"notes": "The authored stack and merchant dialogs enforce TextEdit quantity flags. Inventory abilities use SetupQuickItemSlot to update both the saved header and the equipped weapon cache."
+		},
+		{
+			"source": "GUIScripts/GUIWORLD.py:57–64,74–105 + GUIScripts/GUIClasses.py:346–347 + core/GUI/Button.cpp:690–724",
+			"target": "packages/engine/src/GUIScripts/GUIWORLD.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-dialog.test.js",
+				"packages/engine/test/r1343-dialog-ee.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--enter-advances-the-authored-dialogue-buttons",
+			"notes": "The authored Continue and End Dialogue buttons bind global Enter. Numbered choices and dialogue teardown prevent the shortcut from acting on an inactive button."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIINV.py:140–158 + GUIScripts/PaperDoll.py:338–368 + plugins/GUIScript/GUIScript.cpp:3432–3499",
+			"target": "packages/engine/src/GUIScripts/PaperDoll.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/gui-paperdoll.test.js"
+			],
+			"spec": "docs/engine/specs/bitmap-resources.md#inventory-paperdolls",
+			"notes": "BG2 Inventory stacks both body BAM halves and the appropriate equipment overlays through SetPLT. The stock BG2:EE CHU test and Jaheira capture verify the composite."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIINV.py:30–36,164–165 + GUIScripts/InventoryCommon.py:51,86–105,167 + GUIScripts/GUICommon.py:772–777 + core/DisplayMessage.cpp:209–228",
+			"target": "packages/engine/src/GUIScripts/{GUIINV,InventoryCommon}.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--inventory-feedback-and-armor-class",
+			"notes": "The authored Inventory controls receive engine feedback and share the Armor Class value and tooltip path with Records. Stock BG2:EE input verifies the combat refusal and successful armor removal."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIINV.py:38–40,107–123,190–224 + core/GUI/Control.cpp:179–199",
+			"target": "packages/engine/src/GUIScripts/{GUIINV,InventoryCommon}.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--inventory-scroll-and-ground-actions",
+			"notes": "The authored ground scrollbar initializes and clamps TopIndex through the dictionary binding. Item actions stay tied to occupied ground slots and empty slots accept drops."
+		},
+		{
+			"source": "GUIScripts/LUProfsSelection.py:296–312 + GUIScripts/LUSkillsSelection.py:149–175 + core/GUI/Control.cpp:215–232,270–294",
+			"target": "packages/engine/src/GUIScripts/{LUProfsSelection,LUSkillsSelection}.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-chargen-profs.test.js",
+				"packages/engine/test/gui-levelup.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--level-up-and-chargen-list-controls",
+			"notes": "Authored proficiency buttons repeat with the original delay. The skill and proficiency scrollbars bind their script variables and input targets the visible rows."
+		},
+		{
+			"source": "GUIScripts/bg2/LUHLASelection.py:75–84,142–152 + GUIScripts/LUSpellSelection.py:345–354 + plugins/GUIScript/GUIScript.cpp:2290–2308",
+			"target": "packages/engine/src/GUIScripts/{LUHLASelection,LUSpellSelection}.js + packages/engine/src/plugins/GUIScript/GUIScript.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-levelup.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--ability-and-spell-picker-empty-slots",
+			"notes": "The pickers clear inactive controls without dropping Disabled. Stock multiclass HLA input verifies paging and keyboard confirmation of a real spellbook entry."
+		},
+		{
+			"source": "GUIScripts/Spellbook.py:294–298,320–336,349–359 + plugins/GUIScript/GUIScript.cpp:2290–2308,10688–10691 + core/GUI/Window.cpp:580–592",
+			"target": "packages/engine/src/GUIScripts/ActionsWindow.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-actionbar-reset.test.js",
+				"packages/engine/test/gui-spellbar.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--disabled-combat-action-bar-controls",
+			"notes": "The stock spell and equipment rows keep inactive controls disabled when replacing image flags. Right-clicking a blank spell slot restores the standard action row."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:1113–1133,1215–1228",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--merchant-bag-sale-quote",
+			"notes": "An unidentified bag row contributes one gold after quantity pricing, and the same subtotal drives the displayed quote and the payout."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:820–886,1906–1929",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--tavern-list-and-rumour-display",
+			"notes": "BG2 and BG2:EE use their distinct authored tavern scrollbar ids. The selected drink drives gold, intoxication and rumour text in the authored body."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:907–961,1935–1994 + plugins/GUIScript/GUIScript.cpp:1854–1880,11597–11635",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--inn-room-selection-and-healing",
+			"notes": "The stock inn keeps selection, price and keyboard confirmation aligned. The real rest uses room-dependent healing and updates gold and time."
 		}
 	]
 }

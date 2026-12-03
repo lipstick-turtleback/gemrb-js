@@ -24,7 +24,7 @@ import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { translateStat } from "../../core/GameData.js";
 import { createItemCore } from "../../core/GameScript/GSUtils.js";
-import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../../core/GUI/Control.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
 import { SpriteAnimation } from "../../core/GUI/GUIAnimation.js";
@@ -1492,6 +1492,14 @@ export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 	// (EventMgr.h:48–49), a global EventMgr binding (w8 V3: was never installed).
 	btn.setHotKey?.(0x8f + functionKey, 0, true);
 	return null;
+}
+
+/** GemRB_View_SetFlags (GUIScript.cpp:2290–2308) preserves a script button's Disabled state. */
+export function setViewFlags(view, flags, operation = BitOp.SET) {
+	const disabled = view instanceof Button && operation === BitOp.SET && view.isDisabled();
+	const changed = view.setFlags(flags, operation);
+	if (disabled) view.setDisabled(true);
+	return changed;
 }
 
 /** GemRB_View_SetTooltip (GUIScript.cpp:1431–1447) — the Python binding law the

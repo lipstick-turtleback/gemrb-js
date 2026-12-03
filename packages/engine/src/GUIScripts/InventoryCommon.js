@@ -14,6 +14,7 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { Label } from "../core/GUI/Label.js";
 import { TextEditFlags } from "../core/GUI/TextEdit.js";
 import { ModalShadow } from "../core/GUI/Window.js";
@@ -151,9 +152,9 @@ function scrollLearnerClass(pc) {
 	return classNames.includes("MAGE") || classNames.includes("BARD");
 }
 
-/** The MsgSys alias (InitInventoryWindow): feedback control cleared before every move. */
-function clearMsgSys(svc) {
-	svc.getWindow()?.msgSys?.setText("");
+/** InventoryCommon.py:51,105,167 — retire any feedback from the previous move. */
+function clearMsgSys() {
+	getScriptingView("MsgSys", 1)?.setText("");
 }
 
 /** InventoryClosed (InventoryCommon.py:32–43): never leave an item on the cursor. */
@@ -209,7 +210,7 @@ export function mouseLeaveGround(svc, button) {
 
 /** OnDropItemToPC (InventoryCommon.py:161–171), also used by the host portrait rail. */
 export function onDropItemToPC(svc, pc) {
-	clearMsgSys(svc);
+	clearMsgSys();
 	const result = dropDraggedItem(svc.gs, pc, -3);
 	svc.refresh();
 	return result;
@@ -219,7 +220,7 @@ export function onDropItemToPC(svc, pc) {
 export function onDragItemGround(svc, btn) {
 	const pc = svc.getPC();
 	const slot = btn.value;
-	clearMsgSys(svc);
+	clearMsgSys();
 	if (!isDraggingItem(svc.gs)) {
 		const slotItem = getContainerItem(svc.gs, pc, slot);
 		if (!slotItem) return;
@@ -252,7 +253,7 @@ export function onDragItem(svc, btn) {
 		Log(LogLevel.MESSAGE, "GUIScript", "No armor switching in combat ({})", pc.getScriptName());
 		return;
 	}
-	clearMsgSys(svc);
+	clearMsgSys();
 	if (!isDraggingItem(svc.gs)) {
 		if (!slotItem) {
 			Log(LogLevel.DEBUG, "GUIScript", "OnDragItem: slot {} is empty, nothing to lift", slot);
@@ -362,8 +363,11 @@ export function bindItemSlotActions(svc, button, slot, location, hasItem = slot 
 		hasItem ? () => openItemAmountWindow(svc, button, ground) : null,
 	);
 	if (ground) {
-		// GUIINV.py:219 — Button.OnDoublePress(OpenGroundItemAmountWindow)
-		button.setAction(ControlAction.DoubleClick, () => openItemAmountWindow(svc, button, true));
+		// bg2/GUIINV.py:206–219 — only occupied ground slots have a double-press action.
+		button.setAction(
+			ControlAction.DoubleClick,
+			hasItem ? () => openItemAmountWindow(svc, button, true) : null,
+		);
 	}
 	if (hasItem && !ground) {
 		// "characters should auto-identify any item they receive" (:795–804);
@@ -685,7 +689,7 @@ export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	bindDialogButton(window, 7, svc.getString(11973), () => {
 		// DoneAbilitiesItemWindow (InventoryCommon.py:1032–1035) writes ONE thing:
 		// GemRB.SetupQuickItemSlot also updates the equipped header and cache
-		// (GUIScript.cpp:10913–10916). The dialog already holds the translated slot.
+		// (GUIScript.cpp:10914–10917). The dialog already holds the translated slot.
 		setupQuickItemSlot(svc.gs, pc, 0, slot, selected, 0);
 		window.close();
 		svc.refresh();

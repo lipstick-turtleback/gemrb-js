@@ -42,6 +42,7 @@ import {
 	setupQuickItemSlot,
 	setupQuickSlot,
 	setupQuickSpell,
+	setViewFlags,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton } from "./Clock.js";
@@ -957,7 +958,7 @@ export function bindActionsWindow(win, svc) {
 			const btn = buttons[i + ammoSlotCount];
 			if (i >= rmax) {
 				btn.setState(ButtonState.DISABLED);
-				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				setViewFlags(btn, ButtonFlags.NO_IMAGE);
 				btn.setText("");
 				btn.setTooltip("");
 				btn.setPicture(null);
@@ -1135,7 +1136,7 @@ export function bindActionsWindow(win, svc) {
 			const spellIdx = i + start;
 			if (spellIdx >= spells.length) {
 				btn.setState(ButtonState.DISABLED);
-				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				setViewFlags(btn, ButtonFlags.NO_IMAGE); // Spellbook.py:294–298
 				btn.setText("");
 				btn.setTooltip("");
 				btn.setPicture(null);
@@ -1163,10 +1164,8 @@ export function bindActionsWindow(win, svc) {
 			}
 			setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 3);
 			setSpellIcon(gs, btn, spell.resref, 1);
-			btn.setFlags(
-				ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
-				BitOp.SET,
-			);
+			// Spellbook.py:332–336 keeps restricted spells disabled.
+			setViewFlags(btn, ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT);
 			setTooltip(btn, spell.name);
 			btn.setText(spell.memoCount > 0 ? String(spell.memoCount) : "");
 		}
@@ -1179,7 +1178,7 @@ export function bindActionsWindow(win, svc) {
 				btn.setState(ButtonState.UNPRESSED);
 			} else {
 				btn.setState(ButtonState.DISABLED);
-				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				setViewFlags(btn, ButtonFlags.NO_IMAGE); // Spellbook.py:349–359
 			}
 		}
 	}
@@ -1227,7 +1226,10 @@ export function bindActionsWindow(win, svc) {
 			}
 			if (!picture) {
 				btn.setState(ButtonState.DISABLED);
-				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				// GUIScript.cpp:10688–10691 disables an empty equipment slot.
+				// Keep the bit through the image update so Window.cpp:588–591 can
+				// reset the action bar when the player right-presses the slot.
+				setViewFlags(btn, ButtonFlags.NO_IMAGE);
 				btn.setTooltip("");
 				btn.setPicture(null);
 				btn.enableBorder(1, false);
