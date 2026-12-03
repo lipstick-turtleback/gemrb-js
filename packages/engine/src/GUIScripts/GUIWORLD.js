@@ -18,7 +18,7 @@ import { Point } from "../core/Region.js";
 import { setGameGUIHidden } from "./CommonWindow.js";
 import { closeContainerWindow } from "./Container.js";
 import { isGemRBDemo, isIWD1 } from "./GameCheck.js";
-import { closeTopWindow } from "./GUICommonWindows.js";
+import { closeTopWindow, returnToStart } from "./GUICommonWindows.js";
 import { GS } from "./MessageWindow.js";
 
 /** GUIWORLD.py `ContinueWindow = None` — the module-global continue/end window. */
@@ -203,12 +203,18 @@ export function DeathWindowEnd(svc) {
 
 /** QuitPress (GUIWORLD.py:144–147). */
 export function QuitPress(svc) {
-	call(svc, "quitGame");
-	svc.setNextScript("Start");
+	returnToStart(svc);
 }
 
 /** LoadPress (GUIWORLD.py:149–152). */
 export function LoadPress(svc) {
+	// GUIWORLD.py:149–152 opens the load list after quitting the dead session.
+	// A host replacing the session at navigation can keep this prompt
+	// beneath the list until the player chooses a save.
+	if (svc.openLoadWindow) {
+		svc.openLoadWindow({ afterGameOver: true });
+		return;
+	}
 	call(svc, "quitGame");
-	svc.setNextScript("GUILOAD");
+	call(svc, "setNextScript", "GUILOAD");
 }

@@ -3,7 +3,8 @@
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
-import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
+import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
+import { BitOp } from "../core/globals.js";
 import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -13,6 +14,7 @@ import {
 	closeTopWindow,
 	createTopWinLoader,
 	openWindowOnce,
+	returnToStart,
 	toggleWindow,
 } from "./GUICommonWindows.js";
 import {
@@ -83,7 +85,10 @@ export function bindOptionsWindow(window, svc) {
 	// LoadGamePress (GUIOPT.py:454–456) — hand the next GUI script over to GUILOAD;
 	// Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and the flag pump
 	// loads+runs it (Interface.cpp:889–893). W10-GUISB-4.
-	optButton(window, svc, 5, 13729, () => svc.setNextScript?.("GUILOAD"));
+	optButton(window, svc, 5, 13729, () => {
+		if (svc.openLoadWindow) svc.openLoadWindow();
+		else svc.setNextScript?.("GUILOAD");
+	});
 	// OpenSaveMsgWindow (GUIOPT.py:450–453) — a plain save: clear the quit-after arm,
 	// then open the ported GUISAVE window itself.
 	optButton(window, svc, 6, 13730, () => {
@@ -151,6 +156,7 @@ export function openOptionsWindow(svc, button = null) {
 export function openQuitMsgWindow(svc) {
 	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486
 	if (!window) return;
+	window.setFlags(WindowFlags.Borderless, BitOp.OR);
 	// CloseQuitMsgWindow (GUIOPT.py:517–525) — AskAndExit resets whenever the
 	// quit dialog closes, whatever the choice.
 	const closeQuitMsg = () => {
@@ -164,7 +170,7 @@ export function openQuitMsgWindow(svc) {
 		// "Save and Quit" reach CloseSaveWindow at all (W10-GUISB-7).
 		closeQuitMsg();
 		svc.gs?.setVar?.("QuitAfterSave", 1);
-		openSaveWindow(svc);
+		if (!openSaveWindow(svc)) svc.gs?.setVar?.("QuitAfterSave", 0);
 	});
 	/** QuitGamePress (GUIOPT.py:466–476) — with AskAndExit armed (a second ctrl-C /
 	 * quit request, Interface.cpp:1988–2007) it leaves GemRB; otherwise it closes the
@@ -176,11 +182,10 @@ export function openQuitMsgWindow(svc) {
 		}
 		closeQuitMsg();
 		closeTopWindow(svc); // GUICommonWindows.CloseTopWindow
-		svc.quitGame?.(); // GemRB.QuitGame → QF_QUITGAME (GUIScript.cpp:377–381)
-		svc.setNextScript?.("Start");
+		returnToStart(svc);
 	};
-	optButton(window, svc, 1, 15417, quitGamePress);
-	optButton(window, svc, 2, 13727, closeQuitMsg);
+	optButton(window, svc, 1, 15417, quitGamePress).makeDefault();
+	optButton(window, svc, 2, 13727, closeQuitMsg).makeEscape();
 	// GUIOPT.py:492–495 — Save is enabled only while a game (GC view) exists.
 	window
 		.getControl(0)
@@ -384,19 +389,33 @@ export function openVideoOptions(svc) {
 	});
 }
 
-/** OpenAudioOptionsWindow (GUIOPT.py:208–232): volume sliders. The host audio
- * service is a skipped no-op seam, so volumes persist for a future consumer. */
+/** OpenAudioOptionsWindow (GUIOPT.py:208–238): update the active ambient
+ * sources and music stream when their slider values change. */
 export function openAudioOptions(svc) {
 	const window = svc.loadWindow(7, "GUIOPT"); // GUIOPT.py:211
 	const controls = { ...svc, helpControl: 14 };
-	for (const [id, label, name, help, variable] of [
-		[1, 16, 16514, 18008, "Volume Ambients"],
+	for (const [id, label, name, help, variable, liveVolume] of [
+		[1, 16, 16514, 18008, "Volume Ambients", 2],
 		[2, 17, 16515, 18009, "Volume SFX"],
 		[3, 18, 16512, 18010, "Volume Voices"],
-		[4, 19, 16511, 18011, "Volume Music"],
+		[4, 19, 16511, 18011, "Volume Music", 1],
 		[22, 20, 16546, 18012, "Volume Movie"],
 	]) {
-		optSlider(window, controls, { id, label, name, help, variable, factor: 10 });
+		optSlider(window, controls, {
+			id,
+			label,
+			name,
+			help,
+			variable,
+			factor: 10,
+			onChange: liveVolume
+				? (show) => {
+						show(); // GUIOPT.py:232–238 — UpdateVolume follows the help update.
+						if (svc.updateVolume) svc.updateVolume(liveVolume);
+						else Log(LogLevel.WARNING, "GUIOPT", "{}: UpdateVolume is unavailable", variable);
+					}
+				: null,
+		});
 	}
 	// Environmental Audio is classic-only (GUIOPT.py:227–228).
 	if (window.getControl(26)) {

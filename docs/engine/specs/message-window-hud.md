@@ -142,16 +142,30 @@ from a full BG2EE install, which ships the `GUIW10` art.
 - **Scrollbar proxies**: `CommonWindow.AddScrollbarProxy` (`CommonWindow.py`)
   creates a `IE_GUI_VIEW` spanning `leftctl.x … sbar.x` at the scrollbar's
   y/height, `AddSubview`s it in front of control 99 and `SetEventProxy`s the
-  scrollbar onto it. GUISTORE's shopping and steal stacks use it
-  (`GUISTORE.py:446–455,621–640`) so wheel events over the item list reach the
-  authored scrollbar; the host's earlier per-button wheel hacks are gone.
+  scrollbar onto it. The shop, steal, and temple cure lists use it
+  (`GUISTORE.py:446–455,621–640,740–743`) so wheel events over the list reach
+  its authored scrollbar. The temple redraw reads `TopIndex` from the
+  scrollbar's bound variable (`GUISTORE.py:747–759`).
 
 ## Text area
 
+The BG2 journal new-entry window uses the editable TextArea substituted
+by GUIJRNL.py:144–177. Its discard confirmation uses GUIJRNL:8
+(GUIJRNL.py:124–142). Closing the confirmation with Cancel restores
+focus to the editable area (WindowManager.cpp:286–296).
+The journal's chapter keys are window-local so they leave caret movement
+to the focused editor (GUIJRNL.py:34–41, Window.cpp:463–483). Saving a
+custom note files it under the viewed chapter (GUIJRNL.py:118–122).
+In the User section, selecting a row opens the authored editor for that
+note (GUIJRNL.py:220–222, TextArea.cpp:687–714). Revert reloads the
+saved text. Delete passes the selected StrRef to the confirmation
+(GUIJRNL.py:124–142).
+
 - Dialogue options are numbered `"{n}. - "` (`TextArea.cpp:44`); option/text
   colors come from `SetColor` per `TA_COLOR_*` type
-  (`TextArea.cpp:391–397`, `GUICommon.py` `COLOR_TYPE`). The browser projects
-  the engine's styled spans into DOM (glyph law: DOM text, canvas chrome).
+  (`TextArea.cpp:391–397`, `GUICommon.py` `COLOR_TYPE`). The selector handles
+  character codes for digits 1–9 on key-down and selects clicked reply spans
+  (`TextArea.cpp:61–68,102–115,180–195`).
 
 ## HIDE_CUT visibility law (alias groups + CS_HIDEGUI)
 

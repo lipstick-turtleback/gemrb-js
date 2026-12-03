@@ -234,6 +234,7 @@ export function importItem(
 	item.ItemIcon = parsed.inventoryIcon;
 	item.LoreToID = parsed.loreToID ?? 0; // :176
 	item.GroundIcon = parsed.groundIcon;
+	item.DescriptionIcon = parsed.descriptionIcon;
 	item.Weight = parsed.weight; // :178
 	item.ItemDesc = parsed.descUnidentified;
 	item.ItemDescIdentified = parsed.descIdentified;
@@ -355,7 +356,7 @@ export const EXT_HEADER_SIZE = 56;
 
 /** @typedef {{ attackType: number, idReq: number, location: number, altDiceSides: number, useIcon: string, target: number, targetNumber: number, range: number, projectileType: number, altDiceThrown: number, speed: number, altDamageBonus: number, thac0Bonus: number, diceSides: number, diceThrown: number, damageBonus: number, damageType: number, featureCount: number, featureOffset: number, charges: number, chargeDepletion: number, rechargeFlags: number, projectileAnimation: number }} ItmExtHeader */
 
-/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, replacementItem: string, flags: number, price: number, stackAmount: number, inventoryIcon: string, loreToID: number, groundIcon: string, weight: number, itemType: number, animationType: string, weaProf: number, enchantment: number, extHeadersOffset: number, extHeaders: ItmExtHeader[], featuresOffset: number, equippingOffset: number, equippingCount: number, equippingEffects: import("./effect.js").EffectV1[] }} Itm */
+/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, replacementItem: string, flags: number, price: number, stackAmount: number, inventoryIcon: string, loreToID: number, groundIcon: string, descriptionIcon: string, weight: number, itemType: number, animationType: string, weaProf: number, enchantment: number, extHeadersOffset: number, extHeaders: ItmExtHeader[], featuresOffset: number, equippingOffset: number, equippingCount: number, equippingEffects: import("./effect.js").EffectV1[] }} Itm */
 
 /** @param {{ bytes: Uint8Array, name?: string }} source */
 export function parseItm({ bytes, name = "itm" }) {
@@ -409,7 +410,7 @@ export function parseItm({ bytes, name = "itm" }) {
 	// IESDP itm_v1: 0x50 unidentified / 0x54 identified description strrefs.
 	itm.descUnidentified = ms.readDword(); // 0x50
 	itm.descIdentified = ms.readDword(); // 0x54
-	ms.read(0x60 - 0x58); // 0x58 description icon (resref, unused)
+	itm.descriptionIcon = readResRef(ms); // 0x58 (ITMImporter.cpp:181)
 	itm.enchantment = ms.readDword(); // 0x60 (ITMImporter.cpp:182) — weapon enchantment level
 	itm.extHeadersOffset = ms.readDword(); // 0x64
 	const extHeaderCount = ms.readWord(); // 0x68

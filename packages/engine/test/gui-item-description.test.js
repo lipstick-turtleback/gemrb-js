@@ -201,6 +201,7 @@ test("The item description window dispatches special uses in the upstream order 
 				this.flags = f;
 			},
 			setPicture() {},
+			makeDefault() {},
 			setAction(_a, fn) {
 				this.fn = fn;
 			},
@@ -315,6 +316,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 			setState() {},
 			setFlags() {},
 			setPicture() {},
+			makeDefault() {},
 			setAction(_a, fn) {
 				this.fn = fn;
 			},
@@ -407,6 +409,8 @@ test("The identify chain marks items identified through spell or scroll (Invento
 			},
 			setFlags() {},
 			setPicture() {},
+			makeDefault() {},
+			makeEscape() {},
 			setAction(_a, fn) {
 				this.fn = fn;
 			},
@@ -580,6 +584,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 			setState() {},
 			setFlags() {},
 			setPicture() {},
+			makeDefault() {},
 			setAction() {},
 		};
 	}

@@ -731,6 +731,12 @@ async function boot(gameFilesystem, label, source = {}) {
 		return "pending";
 	};
 	eng.game.services.prepareScriptTravel = requestDestination;
+	// GUIWMAP issues CreateMovement once. Reuse the script travel loader and
+	// give that caller the completion of the same in-flight preparation.
+	eng.game.services.prepareArea = (ref) => {
+		const status = requestDestination(ref);
+		return status === "pending" ? pendingLoads.get(ref.toUpperCase()) : status === "ready";
+	};
 	// Speaker color ladder (GemRB getSpeakerColor / RGBAColor.h EA ladder): party
 	// green, hostile red, neutral amber, system grey.
 	const speakerColor = (a) => {
@@ -1118,13 +1124,13 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	const campaignButton = document.getElementById("campaign");
 	campaignButton.hidden = !debugMode && !loadedCampaign;
-	campaignButton.onclick = () => {
+	function returnToCampaign() {
 		const url = new URL(location.href);
-		url.searchParams.delete("debug");
-		url.searchParams.delete("area");
-		url.searchParams.delete("save");
+		for (const key of ["debug", "area", "save", "saveWorldMap", "hero"])
+			url.searchParams.delete(key);
 		location.assign(url.toString());
-	};
+	}
+	campaignButton.onclick = returnToCampaign;
 	// Creature display names live in the TLK (CRE long/short strrefs); prefetch
 	// them so the sync getName seam resolves (combat log, dialog panel, tooltips).
 	await Promise.all(
@@ -1611,7 +1617,8 @@ async function boot(gameFilesystem, label, source = {}) {
 				// GUIOPT.py:32–75's Load/Save/Quit buttons are the engine's own now
 				// (r1659 W10-GUISB-4); only the slot-level load and the config save stay
 				// host seams, because they write browser storage.
-				onLoadGame: (slot) => void loadFromSlot(slot),
+				onLoadGame: loadFromSlot,
+				onQuitGame: returnToCampaign,
 				saveConfig: saveGameplayConfig,
 				// GUIREC.py:46: the level-up refresh; the .chr export now runs through
 				// Interface::WriteCharacter (boot writeCharacterFile seam).
@@ -1662,7 +1669,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			setStatus("Could not open the save screen");
 			return;
 		}
-		hudCanvas.openSaveWindow(gameVideo);
+		hudCanvas.openSaveWindow();
 	};
 	if (saves) {
 		saveButton.onclick = openSaveScreen;

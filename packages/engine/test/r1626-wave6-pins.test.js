@@ -188,7 +188,7 @@ test("r1626 F7: setGamedaysAndHourToken sets all seven date tokens from game sec
 	assert.equal(tokens.get("DURATION"), "#10701", "one hour, no days");
 });
 
-test("r1626 F3: quit-dialog Save arms QuitAfterSave and opens GUISAVE (GUIOPT.py:459–464)", () => {
+test("r1626 F3: quit-dialog Save disarms QuitAfterSave if GUISAVE cannot open", () => {
 	const vars = new Map();
 	const buttons = new Map();
 	const mk = (id) => {
@@ -206,11 +206,14 @@ test("r1626 F3: quit-dialog Save arms QuitAfterSave and opens GUISAVE (GUIOPT.py
 				if (typeof fn === "function") b.handler = fn;
 				return b;
 			},
+			makeDefault() {},
+			makeEscape() {},
 		};
 		buttons.set(id, b);
 		return b;
 	};
 	const loaded = [];
+	const quitAfterSave = [];
 	const svc = {
 		// GUIOPT:5 is the quit dialog; GUIOPT.py:463 then opens GUISAVE through the
 		// engine's own module (r1658 W10-GUISB-7). No GUISAVE pack here → the open is
@@ -218,16 +221,21 @@ test("r1626 F3: quit-dialog Save arms QuitAfterSave and opens GUISAVE (GUIOPT.py
 		loadWindow: (id) => {
 			loaded.push(id);
 			if (id !== 5) return null;
-			return { getControl: (ctl) => mk(ctl), displayModal() {}, close() {} };
+			return { getControl: (ctl) => mk(ctl), setFlags() {}, displayModal() {}, close() {} };
 		},
-		gs: { setVar: (n, v) => vars.set(n, v) },
+		gs: {
+			setVar(n, v) {
+				vars.set(n, v);
+				if (n === "QuitAfterSave") quitAfterSave.push(v);
+			},
+		},
 		getString: (r) => `#${r}`,
 		getView: () => null,
 	};
 	openQuitMsgWindow(svc);
 	buttons.get(0).handler(); // Save
 	assert.equal(vars.get("AskAndExit"), 0, "dialog closed → AskAndExit reset");
-	assert.equal(vars.get("QuitAfterSave"), 1, "save-and-quit armed");
+	assert.deepEqual(quitAfterSave, [1, 0], "the missing window clears the freshly armed flag");
 	assert.deepEqual(loaded, [5, 0], "SaveGamePress opens GUISAVE window 0 itself");
 });
 

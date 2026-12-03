@@ -225,6 +225,20 @@ export function closeTopWindow(svc) {
 	}
 }
 
+/** GUIOPT.py:475–476 and GUISAVE.py:315–317 — leave the running campaign. */
+export function returnToStart(svc) {
+	if (svc.returnToStart) {
+		svc.returnToStart();
+		return;
+	}
+	if (!svc.quitGame || !svc.setNextScript) {
+		Log(LogLevel.ERROR, "GUICommonWindows", "Return to Start: campaign exit is unavailable");
+		return;
+	}
+	svc.quitGame();
+	svc.setNextScript("Start");
+}
+
 /** TopWindowClosed (GUICommonWindows.py:137–167) — the close half of the
  * top-window law: unpress the remembered option button, press Return-to-Game,
  * restore the pause state, re-enable GAMEWIN, show the action/message bars,

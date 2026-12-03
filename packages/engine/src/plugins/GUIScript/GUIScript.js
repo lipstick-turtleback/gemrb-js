@@ -1891,7 +1891,8 @@ export function setJournalEntry(
 	}
 	let strRef;
 	let dest = section;
-	if (typeof refOrText === "number" || typeof refOrText === "bigint") {
+	const fromText = typeof refOrText !== "number" && typeof refOrText !== "bigint";
+	if (!fromText) {
 		strRef = Number(refOrText) >>> 0;
 		if (strRef === ieStrRef.INVALID) dest = -1; // delete the whole journal
 	} else {
@@ -1911,7 +1912,40 @@ export function setJournalEntry(
 	}
 	let group = chapter;
 	if (group === -1) group = game.getGlobal("CHAPTER", -1);
-	game.journal.addJournalEntry(strRef, dest, group, feedback);
+	// GUIJRNL.py:118–122 passes the page's chapter for a new note. Upstream
+	// GUIScript.cpp:5118–5121 passes it as the group, which files the note under
+	// the story's current chapter. Preserve the viewed chapter for custom text.
+	game.journal.addJournalEntry(
+		strRef,
+		dest,
+		group,
+		feedback,
+		fromText && chapter >= 0 ? chapter : null,
+	);
+}
+
+/** Update the selected user note in place. The text uses the same TLK override
+ * as SetJournalEntry (GUIScript.cpp:5104–5108), and the journal keeps its date
+ * and chapter. GUIJRNL.py:220–222 leaves the edit action for the UI to wire. */
+export function updateJournalNote(game, ref, chapter, text, updateString) {
+	const entry = game?.journal?.findJournalEntry(ref);
+	if (ref >>> 0 === ieStrRef.INVALID || entry?.section !== 0 || entry.chapter !== chapter) {
+		Log(
+			LogLevel.ERROR,
+			"GUIScript",
+			"UpdateJournalNote: note {} not found in chapter {}",
+			ref,
+			chapter,
+		);
+		return false;
+	}
+	const updatedRef = updateString(ref >= ieStrRef.OVERRIDE_START ? ref : ieStrRef.INVALID, text);
+	if (updatedRef === ieStrRef.INVALID) {
+		Log(LogLevel.ERROR, "GUIScript", "UpdateJournalNote: could not store note {}", ref);
+		return false;
+	}
+	entry.strRef = updatedRef;
+	return true;
 }
 
 /* Spellbook window bindings — the data path GUIMG/GUIPR read and write through:

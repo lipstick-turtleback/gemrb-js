@@ -7683,6 +7683,156 @@
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--inn-room-selection-and-healing",
 			"notes": "The stock inn keeps selection, price and keyboard confirmation aligned. The real rest uses room-dependent healing and updates gold and time."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:655–698,721–800,1802–1904 + GUIScripts/CommonWindow.py:19–30 + core/GUI/Button.cpp:501–505",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--temple-cure-selection-and-purchase",
+			"notes": "Stock temple radio rows and their scrollbar resolve the visible cure. Right-click opens that spell's details, and Heal applies the row's eligibility check before deducting the displayed price and casting. Enter submits a clamped donation and refreshes the balance and donor feedback."
+		},
+		{
+			"source": "GUIScripts/GUIMACommon.py:12–57 + plugins/GUIScript/GUIScript.cpp:2773–2789 + core/Map.cpp:260–354 + core/ResourceManager.cpp:166",
+			"target": "packages/engine/src/GUIScripts/GUIMACommon.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-guima.test.js"
+			],
+			"spec": "docs/engine/specs/area-boot-sequence.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam",
+			"notes": "A destination click on the stock world map moves the party after asynchronous resource preparation retries an initial ARE miss. A failed movement does not spend journey time or emit travel feedback."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIJRNL.py:124–177 + core/GUI/WindowManager.cpp:286–296",
+			"target": "packages/engine/src/GUIScripts/GUIJRNL.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-journal.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--journal-draft-discard",
+			"notes": "The original discard confirmation preserves the draft and text input on Cancel. Confirm discards that draft while leaving existing journal entries intact."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIJRNL.py:24–85,118–122 + plugins/GUIScript/GUIScript.cpp:5087–5122 + core/Game.cpp:1029–1063",
+			"target": "packages/engine/src/GUIScripts/GUIJRNL.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-journal.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--journal-sections-and-chapter-navigation",
+			"notes": "The stock journal restores the selected section and scopes chapter keys to the journal. Custom entries appear in the viewed chapter, while numeric quest updates retain their original grouping."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIJRNL.py:124–177,214–222 + core/GUI/TextArea.cpp:687–714 + plugins/GUIScript/GUIScript.cpp:5104–5122",
+			"target": "packages/engine/src/GUIScripts/GUIJRNL.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-journal.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--saved-journal-notes",
+			"notes": "The User list opens saved notes in the original editor. Revert restores the previous text, Done updates the saved note in place, and the original confirmation can delete the selected note."
+		},
+		{
+			"source": "GUIScripts/GUIOPT.py:208–238 + plugins/GUIScript/GUIScript.cpp:7963–7975 + core/Audio/AudioSettings.cpp:113–118,181–191,210–218",
+			"target": "packages/engine/src/GUIScripts/GUIOPT.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-options.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--live-volume-in-audio-options",
+			"notes": "Original BG2:EE volume sliders reach the active music and ambient handles and configure subsequent playback for SFX, voices, and movies."
+		},
+		{
+			"source": "core/GUI/TextArea.cpp:61–68,102–115,180–195 + core/DialogHandler.cpp:432–438",
+			"target": "packages/engine/src/core/GUI/TextArea.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spanselector.test.js",
+				"packages/engine/test/r1343-dialog-ee.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--numbered-dialogue-reply-input",
+			"notes": "The original message pane accepts numbered dialogue choices only on key-down. The stock Imoen10 tree advances through digit, mouse, and authored dialog button input."
+		},
+		{
+			"source": "GUIScripts/GUILOAD.py:177–216 + core/GUI/Control.cpp:119–132",
+			"target": "packages/engine/src/GUIScripts/GUILOAD.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-load.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--load-game-confirmation-and-slot-redraw",
+			"notes": "The stock confirmation deletes the captured slot after the host succeeds and redraws all rows even when the scrollbar stays at zero. Failed deletion keeps the selected slot and prompt."
+		},
+		{
+			"source": "GUIScripts/GUILOAD.py:107–150 + GUIScripts/GUIOPT.py:454–456",
+			"target": "packages/engine/src/GUIScripts/GUILOAD.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-load.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--in-game-load-confirmation-and-navigation",
+			"notes": "The authored confirmation uses Enter and Escape. Toolbar and Options select browser navigation without waiting for the suspended game loop, while in-process loads still defer through the engine timer."
+		},
+		{
+			"source": "GUIScripts/GUIOPT.py:459–476,486–516 + GUIScripts/GUISAVE.py:35–39,187–197,308–319",
+			"target": "packages/engine/src/GUIScripts/GUISAVE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-save.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--save-and-quit-waits-for-the-write",
+			"notes": "Save and Quit includes the preview and leaves the campaign only after a successful write. Cancel and failed writes retain the session, and the original Quit prompt handles Enter and Escape."
+		},
+		{
+			"source": "GUIScripts/GUIWORLD.py:107–152 + GUIScripts/GUILOAD.py:107–150",
+			"target": "packages/engine/src/GUIScripts/GUIWORLD.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-deathwindow.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--game-over-load-and-quit",
+			"notes": "The original game-over buttons reach the authored Load list and return-to-start action. Cancel returns to game over, and the selected slot loads without an abandon prompt."
+		},
+		{
+			"source": "GUIScripts/GUIMG.py:200–219,283–312,335–364,410–418 + GUIScripts/GUIPR.py:199–221 + plugins/GUIScript/GUIScript.cpp:8380,8613–8635",
+			"target": "packages/engine/src/GUIScripts/GUIMG.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spellbook-window.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--spellbook-erase-follows-the-book-index",
+			"notes": "The stock Mage Erase confirmation uses the stored index of the selected spell and validates party selection. Both spellbooks display the spell icon in the authored description."
+		},
+		{
+			"source": "GUIScripts/InventoryCommon.py:392–452,880–895,970–1071 + plugins/ITMImporter/ITMImporter.cpp:179–182 + plugins/GUIScript/GUIScript.cpp:6533–6544",
+			"target": "packages/engine/src/GUIScripts/InventoryCommon.js + packages/engine/src/plugins/ITMImporter/ITMImporter.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/gui-item-description.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--inventory-item-art-and-nested-dialogs",
+			"notes": "The stock item details window loads the real ITM description art and handles Enter. Identify and Abilities preserve the details beneath them. The real-data mouse and key test covers Escape, spending an Identify spell and refreshing the item."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:502–531,1027–1032,1385–1496 + plugins/GUIScript/GUIScript.cpp:8993–9050",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/r1694-truthfulness-highs.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--merchant-identify-follows-the-visible-row",
+			"notes": "The merchant Identify list scrolls through occupied slots, opens the visible item's details from either action, and preserves selection until the player can pay."
 		}
 	]
 }

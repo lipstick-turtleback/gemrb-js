@@ -14,6 +14,7 @@ import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { Control, ControlAction, ControlType, INVALID_VALUE } from "./Control.js";
+import { KeyDownMask } from "./EventMgr.js";
 import { ScrollView } from "./ScrollView.js";
 import { IE_FONT_ALIGN_RIGHT } from "./TextSystem/Font.js";
 import { GemMarkupParser } from "./TextSystem/GemMarkup.js";
@@ -124,9 +125,9 @@ export class SpanSelector extends ContentContainer {
 			this.events = events;
 			if (events) {
 				this.id = events.registerEventMonitor((event) => {
-					const chr = event.character ?? String.fromCharCode(event.keycode ?? 0);
-					return this.onKeyPress(chr);
-				});
+					// TextArea.cpp:102–115 reads the character code, not the physical key.
+					return this.onKeyPress(String.fromCharCode(event.character ?? 0));
+				}, KeyDownMask);
 			} else {
 				Log(
 					LogLevel.ERROR,

@@ -14,18 +14,30 @@ import {
 	GEM_KEY,
 	GEM_MB,
 	gameplayOptionDefaults,
+	getAmbientManager,
+	getAudioDrv,
+	getAudioSettings,
+	getMusicLoop,
 	HCStrings,
 	IE,
 	openGameplayOptions,
 	Point,
 	parseChu,
 	Region,
+	SFXChannel,
 	WindowManager,
 } from "@grb/engine";
+import { AmbientMgr } from "../src/core/Audio/AmbientMgr.js";
+import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
-import { AUTOPAUSE } from "../src/core/Interface.js";
+import {
+	AUTOPAUSE,
+	setAmbientManager,
+	setAudioDriver,
+	setMusicLoop,
+} from "../src/core/Interface.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 
@@ -681,7 +693,7 @@ for (const [edition, install, env, isEE] of [
 
 test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
-}, async () => {
+}, async (t) => {
 	const {
 		CHUImporter,
 		getScriptingView,
@@ -790,6 +802,7 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 		gamePause,
 		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
 		setOption: (name, value) => eng.setGameplayOption(name, value),
+		updateVolume: eng.guiScriptSvc().updateVolume,
 		saveConfig: () => saveConfigCalls++,
 		onQuit: () => {},
 		onLoad: () => {},
@@ -821,6 +834,58 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 	pressOption(gameplay.getControl(7)); // Done
 	assert.ok(manager.modalWindow() === null, "Done closes the pane");
 	assert.ok(saveConfigCalls > 0, "pane close saves the configuration (GUIOPT.py:291)");
+
+	const previousAmbientMgr = getAmbientManager();
+	const previousMusicLoop = getMusicLoop();
+	const previousAudio = getAudioDrv();
+	const volumeChanges = [];
+	setAudioDriver({
+		createStreamable: () => ({ setVolume: (volume) => volumeChanges.push(["music", volume]) }),
+	});
+	const music = new MusicLoop();
+	setAudioDriver(previousAudio);
+	setMusicLoop(music);
+	const ambientMgr = new AmbientMgr();
+	ambientMgr.ambientSources = [{ setVolume: (volume) => volumeChanges.push(["ambient", volume]) }];
+	setAmbientManager(ambientMgr);
+	t.after(() => {
+		setMusicLoop(previousMusicLoop);
+		setAmbientManager(previousAmbientMgr);
+	});
+
+	const click = (control, local = control.frame.size.center()) => {
+		const point = control.convertPointToScreen(local);
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+	};
+	click(page.getControl(8));
+	const audio = manager.modalWindow();
+	assert.equal(audio.windowId, 7);
+	const slide = (id, step) => {
+		const slider = audio.getControl(id);
+		click(slider, new Point(slider.knobPos.x + slider.knobStep * step, slider.knobPos.y));
+		assert.equal(slider.getPosition(), step);
+	};
+	slide(1, 3);
+	assert.equal(eng.dictionary.get("Volume Ambients"), 30);
+	assert.equal(audio.getControl(14).queryText(), eng.getString(18008));
+	slide(4, 6);
+	assert.equal(eng.dictionary.get("Volume Music"), 60);
+	assert.equal(audio.getControl(14).queryText(), eng.getString(18011));
+	slide(2, 4);
+	assert.equal(eng.dictionary.get("Volume SFX"), 40);
+	slide(3, 5);
+	slide(22, 7);
+	const settings = getAudioSettings();
+	assert.equal(settings.configPresetByChannel(SFXChannel.GUI, new Point()).masterVolume, 40);
+	assert.equal(settings.configPresetEnvVoice(SFXChannel.GUI).masterVolume, 50);
+	assert.equal(settings.configPresetMovie().masterVolume, 70);
+	assert.deepEqual(volumeChanges, [
+		["ambient", 30],
+		["music", 60],
+	]);
+	click(audio.getControl(24));
 
 	toggleOptionsWindow(svc, optionsButton);
 	assert.equal(getScriptingView("WIN_TOP", 0), null);

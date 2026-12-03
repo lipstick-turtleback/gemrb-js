@@ -432,6 +432,11 @@ leaves the simulation clock running, with a suspension only during the
 actual browser storage transaction (`GUISAVE.py:172–197,308–319`,
 `GUICommonWindows.py:130–167`).
 
+Save and Quit captures the same game-window preview as a direct save.
+Cancel clears `QuitAfterSave`. The start-screen transition follows a
+successful write (`GUIOPT.py:459–476`, `GUISAVE.py:187–197,308–319`).
+The browser waits for the storage transaction before navigating.
+
 The browser captures the world preview at one fifth the canvas dimensions
 when the menu opens, before any save controls are drawn. GemRB captures the
 game window's buffer and calls `Video::SpriteScaleDown` with the same ratio
@@ -441,6 +446,26 @@ single-line input at the authored CHU edit bounds for caret and IME handling.
 CHU reads the limit at `0x64`, after the sequence word at `0x42` and the
 unused default string (`CHUImporter.cpp:205–255`). The engine owns changes
 and Return submission (`TextEdit.cpp:52–66,90–124`).
+
+The Load Game delete confirmation captures the selected slot. On success
+it steps the scrollbar back and refreshes the labels, previews, and
+Load/Delete actions even when the scrollbar stays at zero
+(`GUILOAD.py:177–216`, `Control.cpp:119–132`). The web host waits for
+its save-storage transaction before changing the list. If the operation
+fails, the confirmation remains open and the row remains available.
+
+The in-game Load confirmation binds Enter to Load and Escape to Cancel
+(`GUILOAD.py:107–132`). Native reloads quit the campaign and defer loading
+through the engine timer. In the web HUD, both entry points hand the slot
+to the host navigation while the old loop is suspended. The active
+GUILOAD window controls that suspension, so Cancel returns to the previous
+screen and releases the load-specific hold.
+
+The game-over window uses its own recovery entry into GUILOAD
+(`GUIWORLD.py:119–152`). The browser keeps the game-over prompt beneath
+the list until a save is loaded. Closing the list returns to the prompt.
+The selected slot goes directly to navigation because the campaign has
+already ended.
 
 Scaling averages through 8-bit gamma lookup tables initialized with rounded
 values (`Video.cpp:17–23,243–265`). The two conversions can quantize even a

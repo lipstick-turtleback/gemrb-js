@@ -13,9 +13,11 @@ import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
+import { ieStrRef } from "../src/core/ie_types.js";
 import { Journal } from "../src/core/Journal.js";
 import { Region } from "../src/core/Region.js";
 import {
+	deleteEntry,
 	initJournalWindow,
 	nextChapterPress,
 	prevChapterPress,
@@ -26,6 +28,7 @@ import {
 	getJournalEntry,
 	getJournalSize,
 	setJournalEntry,
+	updateJournalNote,
 } from "../src/plugins/GUIScript/GUIScript.js";
 
 /** A minimal Game the journal bindings read: journal entries, GLOBAL vars, clock. */
@@ -175,12 +178,37 @@ test("journal bindings filter by chapter/section and add or delete entries", () 
 	assert.equal(added.chapter, 2);
 	assert.equal(getJournalSize(game, 2, 0), 2);
 
-	// chapter -1 resolves the GLOBAL CHAPTER at add time.
-	setJournalEntry(game, 502, 1, -1, 0xffffffff, null);
+	// Authored quest updates still use the live campaign chapter and the
+	// supplied numeric quest group.
+	setJournalEntry(game, 502, 1, 1, 0xffffffff, null);
 	assert.equal(game.journal.findJournalEntry(502).chapter, 2);
+	assert.equal(game.journal.findJournalEntry(502).group, 1);
+	setJournalEntry(game, 503, 1, -1, 0xffffffff, null);
+	assert.equal(game.journal.findJournalEntry(503).group, 2);
 	// numeric INVALID clears the whole journal.
 	setJournalEntry(game, -1, 0, 2, 0xffffffff, null);
 	assert.equal(game.journal.getJournalCount(), 0);
+});
+
+test("the invalid journal StrRef cannot be edited or passed to the delete confirmation", () => {
+	const game = makeGame(new Map());
+	game.journal.appendLoadedEntry({ strRef: ieStrRef.INVALID, section: 0, chapter: 2 });
+	const count = game.getJournalCount();
+	deleteEntry(
+		null,
+		{ loadWindow: () => assert.fail("Delete opened for an invalid reference") },
+		{
+			Text: ieStrRef.INVALID,
+			Chapter: 2,
+		},
+	);
+	assert.equal(
+		updateJournalNote(game, ieStrRef.INVALID, 2, "edit", () =>
+			assert.fail("Wrote an invalid note"),
+		),
+		false,
+	);
+	assert.equal(game.getJournalCount(), count);
 });
 
 test("InitJournalWindow binds the chapter radios, date order and name/date sorting", () => {
@@ -192,7 +220,7 @@ test("InitJournalWindow binds the chapter radios, date order and name/date sorti
 	svc.journalWindow = win;
 
 	initJournalWindow(win, svc);
-	assert.equal(svc.dict.get("Section"), 1, "the last bound radio writes its value");
+	assert.equal(svc.dict.get("Section"), 1, "Quests is the initial section");
 	assert.equal(win.getControl(6).state, ButtonState.SELECTED, "Quests radio is pressed");
 	assert.equal(svc.tokens.get("CurrentChapter"), "2");
 	const text = win.getControl(1).text;
@@ -267,7 +295,7 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	win.getControl(9).performAction(ControlAction.Click);
 	assert.equal(win.getControl(10).text, "(45488)");
 	assert.equal(win.getControl(0x1000000a).text, "");
-	assert.ok(win.getControl(1).text.includes("User note"));
+	assert.ok(win.getControl(1).selectOptions.spans[0].text().includes("User note"));
 
 	game.gameTime = 4500 * 24 * 10; // the editor title prints the current date
 	win.getControl(10).performAction(ControlAction.Click);
@@ -293,9 +321,12 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	assert.equal(added.section, 0);
 	assert.equal(added.chapter, 2);
 	assert.equal(strings.get(500), "My note");
-	assert.ok(win.getControl(1).text.includes("My note"), "the list refreshed after saving");
+	assert.ok(
+		win.getControl(1).selectOptions.spans.some((span) => span.text().includes("My note")),
+		"the list refreshed after saving",
+	);
 
-	// DeleteEntry opens the confirm dialog (upstream's deletion is a TODO).
+	// DeleteEntry opens the authored draft-discard confirmation.
 	win.getControl(10).performAction(ControlAction.Click);
 	assert.ok(editor, "a fresh editor for the delete flow");
 	editor.getControl(4).performAction(ControlAction.Click);
@@ -304,6 +335,7 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	assert.equal(confirmWin.getControl(1).text, "(13727)");
 	assert.equal(confirmWin.getControl(3).text, "(57669)");
 	confirmWin.getControl(0).performAction(ControlAction.Click);
+	assert.equal(game.journal.findJournalEntry(500), added, "discard leaves the saved note intact");
 	win.clearScriptingRefs();
 });
 

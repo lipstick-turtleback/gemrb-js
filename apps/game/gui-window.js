@@ -422,13 +422,19 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	const gamePause = (pause, quiet = 0) => eng.guiScriptSvc().gamePause(pause, quiet);
 	const getTopWindow = () => getScriptingView("WIN_TOP", 0) ?? null;
 	const getSaveWindow = () => getScriptingView("GUISAVE", 0) ?? null;
+	const getLoadWindow = () => getScriptingView("GUILOAD", 0) ?? null;
 	// Which authored page currently holds WIN_TOP (the host's rail needs it for pick/give).
 	let topPage = null;
 	const trackTop = (page, result) => {
 		topPage = result ? page : null;
 		return result;
 	};
-	const hasTopWindow = () => Boolean(getTopWindow() || getSaveWindow() || manager.modalWindow());
+	// The browser's load callback replaces the session at navigation. The
+	// GUILOAD confirmation must reach it while the old game loop is suspended.
+	const openLoadList = (options) =>
+		getLoadWindow() ?? openLoadWindow({ ...windowServices, loadReplacesSession: true }, options);
+	const hasTopWindow = () =>
+		Boolean(getTopWindow() || getSaveWindow() || getLoadWindow() || manager.modalWindow());
 	const getSingleSelection = () =>
 		hasTopWindow() ? eng.game.getSelectedPCSingle() : (hud?.getSingleSelection?.() ?? null);
 	/** GetSystemVariable is the engine binding (GUIScript.cpp:9657–9697, owned by
@@ -446,6 +452,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	 * script-opened window lands on THIS manager (WindowManager.cpp:87–100). */
 	const windowServices = {
 		...createSaveWindowServices(eng, services.saves, services.saveOperation),
+		gamePreview: () => manager.getScreenshotPreview(eng.video),
+		returnToStart: services.onQuitGame,
 		gs: eng.guiScript,
 		game: eng.game,
 		// GameCheck reads GemRB.GameType directly.
@@ -522,6 +530,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// already restored persisted values into eng.dictionary.
 		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
 		setOption: (name, value) => eng.setGameplayOption(name, value),
+		updateVolume: (type) => eng.guiScriptSvc().updateVolume(type),
 		setFullScreen: (enabled) => eng.video.setFullscreenMode(enabled),
 		// GUIINV/InventoryCommon seams: the top window is the inventory window here.
 		getPC: () => eng.game.getSelectedPCSingle(),
@@ -555,6 +564,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		// GUISAVE.py seams: the save slot list; writes/deletes use the transactional services above.
 		getSaveGames: () => eng.getSaveGames(),
+		openLoadWindow: openLoadList,
 		// GUIOPTExtra.py:110–113 — the gem-<ini> text the "Hidden options" window lists.
 		getIniText: (name) => eng.getIniText?.(name) ?? null,
 		// GUILOAD.py:135–150 — the chosen slot reaches the host reload boundary.
@@ -590,6 +600,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			eng.guiScript.getJournalEntry(chapter, index, section),
 		setJournalEntry: (refOrText, section, chapter, feedback) =>
 			eng.guiScript.setJournalEntry(refOrText, section, chapter, feedback),
+		updateJournalNote: (ref, chapter, text) => eng.guiScript.updateJournalNote(ref, chapter, text),
 		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		gameGetFirstSelectedPC: () => eng.game.getFirstSelectedPC(),
 		gameSelectPCSingle(selection) {
@@ -770,7 +781,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GUIREC.py:218 — the authored records page pauses behind the top-window law.
 		"GUIREC.ToggleRecordsWindow": (btn) => toggleRecordsWindow(windowServices, btn ?? null),
 		// GUIOPT.py:104 — the authored options page (GUIOPT:2) pauses behind the top-window law.
-		"GUIOPT.ToggleOptionsWindow": (btn) => toggleOptionsWindow(windowServices, btn ?? null),
+		"GUIOPT.ToggleOptionsWindow": (btn) =>
+			trackTop("options", toggleOptionsWindow(windowServices, btn ?? null)),
 		// GUILOAD.py:169–175 — the keymap.2da Quick_Load row. The engine's GUILOAD
 		// law picks the slot; the host supplies the load boundary it already uses for
 		// LoadGamePress (a reload bound to the slot, GUILOAD.py:135–150) plus the
@@ -837,7 +849,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		// GUIOPT.py menu control 7 — the authored options page.
 		toggleOptions(btn = menuWin.getControl(7)) {
-			return trackTop("options", keymapHandlers["GUIOPT.ToggleOptionsWindow"](btn));
+			return keymapHandlers["GUIOPT.ToggleOptionsWindow"](btn);
 		},
 		// bg2/GUIINV.py:124 — the authored inventory page (no menu button; the
 		// hotkey and portrait-button paths reach it with no pressed button).
@@ -851,13 +863,12 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		/** GUISAVE.py:31–151 — the authored save screen on the HUD manager. The
 		 * screenshot seam reads the live video right before the screen opens
 		 * (GetGamePreview, GUIScript.cpp:4537–4548). */
-		openSaveWindow(video) {
-			windowServices.gamePreview = () => manager.getScreenshotPreview(video);
+		openSaveWindow() {
 			return openSaveWindow(windowServices);
 		},
 		/** GUILOAD.py:22–67 — the authored load screen on the HUD manager. */
 		openLoadWindow() {
-			return trackTop("load", openLoadWindow(windowServices));
+			return openLoadList();
 		},
 		/** GUISTORE.py:166–260 — the authored store pane on the HUD manager: the
 		 * service bar (GUISTORE:3) snaps below the shopping/steal top window. */
@@ -889,12 +900,15 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		/** Which authored page holds WIN_TOP right now ("inventory", "records", …). */
 		getTopPage() {
 			if (getSaveWindow()) return "save";
-			if (getTopWindow() || topPage === "load") return topPage;
+			if (getLoadWindow()) return "load";
+			if (getTopWindow()) return topPage;
 			return null;
 		},
 		closeTop() {
 			const saveWindow = getSaveWindow();
 			if (saveWindow?.hasFocus()) return saveWindow.close();
+			const loadWindow = getLoadWindow();
+			if (loadWindow?.hasFocus()) return loadWindow.close();
 			const store = getScriptingView("WIN_STORE", 0);
 			if (store && getTopWindow()?.hasFocus()) {
 				topPage = null;

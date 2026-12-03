@@ -19,8 +19,11 @@ import {
 	IE_INV_ITEM,
 	Inventory,
 	Point,
+	ProtagonistMode,
+	Region,
 	ScriptEngine,
 	SLOT,
+	Sprite2D,
 } from "@grb/engine";
 import { setTimerClock, updateTimers } from "../../packages/engine/src/core/Interface.js";
 import { IE } from "../../packages/engine/src/includes/ie_stats.js";
@@ -151,6 +154,18 @@ test("BG2:EE HUD opens scripted Record, Inventory, Store, Journal and Map window
 	eng.game.selectActor(fighter, true, 1);
 	eng.game.selectPCSingle(fighter.InParty);
 
+	const loadRequests = [];
+	let navigation = Promise.withResolvers();
+	const savedNames = [];
+	let saveOutcome = Promise.withResolvers();
+	let exits = 0;
+	const previewSprite = new Sprite2D(new Region(0, 0, 4, 2));
+	let captures = 0;
+	eng.saveGame = (name, _slot, preview) => {
+		savedNames.push(name);
+		assert.equal(preview, previewSprite, "Options passes its captured preview to the writer");
+		return 0;
+	};
 	const hud = await openHudCanvas(eng, "GUIW10", {
 		hud: {
 			getSingleSelection: () => eng.game.getSelectedPCSingle(),
@@ -158,6 +173,16 @@ test("BG2:EE HUD opens scripted Record, Inventory, Store, Journal and Map window
 		},
 		getScreenSize: () => ({ w: 1024, h: 768 }),
 		gameControl: eng.control,
+		saves: {},
+		saveOperation: (write) => {
+			write();
+			return saveOutcome.promise;
+		},
+		onQuitGame: () => exits++,
+		onLoadGame: (slot) => {
+			loadRequests.push(slot);
+			return navigation.promise;
+		},
 	});
 	assert.ok(hud);
 	video.setEventMgr(hud.events);
@@ -307,23 +332,24 @@ test("BG2:EE HUD opens scripted Record, Inventory, Store, Journal and Map window
 	assert.equal(abilities?.windowId, 6);
 	click(abilities, 2);
 	key(GEM_KEY.RETURN);
-	assert.equal(hud.manager.modalWindow(), null, "Enter confirms the selected ability");
+	assert.ok(hud.manager.modalWindow() === weaponInfo, "Enter returns to the item details");
 	assert.equal(fighter.PCStats.getHeaderForSlot(weapon), 1);
 	assert.equal(fighter.inventory.EquippedHeader, 1, "the equipped weapon uses the melee header");
-	click(inventory, slots.querySlotID(weapon), GEM_MB.MENU);
-	click(hud.manager.modalWindow(), 8);
+	click(weaponInfo, 8);
 	const reopened = hud.manager.modalWindow();
 	assert.equal(reopened?.windowId, 6);
 	assert.equal(reopened.getControl(2).state, ButtonState.SELECTED);
 	click(reopened, 1);
 	key(GEM_KEY.ESCAPE);
-	assert.equal(hud.manager.modalWindow(), null);
+	assert.ok(hud.manager.modalWindow() === weaponInfo, "Escape returns to the item details");
 	assert.equal(
 		fighter.PCStats.getHeaderForSlot(weapon),
 		1,
 		"Escape discards the changed selection",
 	);
 	assert.equal(fighter.inventory.EquippedHeader, 1);
+	click(weaponInfo, 4);
+	assert.equal(hud.manager.modalWindow(), null);
 	hud.closeTop();
 
 	const storeBar = await hud.openStore("ROGER");
@@ -345,6 +371,9 @@ test("BG2:EE HUD opens scripted Record, Inventory, Store, Journal and Map window
 	hud.closeTop();
 	assert.equal(getScriptingView("WIN_STORE", 0), null);
 
+	eng.game.locals.set("CHAPTER", 2);
+	eng.guiScript.setJournalEntry("Chapter one user note", 0, 1);
+	eng.guiScript.setJournalEntry("Chapter two user note", 0, 2);
 	click(hud.menuWin, 2);
 	const journal = getScriptingView("GUIJRNL", 2);
 	assert.ok(journal);
@@ -354,6 +383,16 @@ test("BG2:EE HUD opens scripted Record, Inventory, Store, Journal and Map window
 		"sort caption does not overprint the chapter",
 	);
 	click(journal, 9);
+	const noteRows = (page) => page.getControl(1).selectOptions.spans;
+	const notes = (page) =>
+		noteRows(page)
+			.map((row) => row.text())
+			.join("\n");
+	assert.match(notes(journal), /Chapter two user note/);
+	key(GEM_KEY.LEFT);
+	assert.match(notes(journal), /Chapter one user note/);
+	click(journal, 4);
+	assert.match(notes(journal), /Chapter two user note/);
 	click(journal, 10);
 	const editor = hud.manager.modalWindow();
 	assert.equal(editor, getScriptingView("GUIJRNL", 9));
@@ -373,13 +412,86 @@ test("BG2:EE HUD opens scripted Record, Inventory, Store, Journal and Map window
 	assert.ok(SDL.SDL_IsTextInputActive(), "clicking blank journal space keeps text input active");
 	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "Temporary journal entry" } });
 	assert.equal(entry.queryText(), "Temporary journal entry");
+	key(GEM_KEY.LEFT);
+	assert.match(notes(journal), /Chapter two user note/);
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "!" } });
+	assert.equal(entry.queryText(), "Temporary journal entr!y", "Left moves the draft caret");
 	const journalCount = eng.game.getJournalCount();
 	click(editor, 1);
 	assert.equal(hud.manager.modalWindow(), null, "Done closes the editor");
 	assert.equal(eng.game.getJournalCount(), journalCount + 1, "Done stores one journal entry");
 	const savedEntry = eng.game.getJournalEntry(journalCount);
-	assert.equal(eng.getString(savedEntry.strRef), "Temporary journal entry");
-	assert.match(journal.getControl(1).queryText(), /Temporary journal entry/);
+	assert.equal(savedEntry.chapter, 2);
+	assert.equal(eng.getString(savedEntry.strRef), "Temporary journal entr!y");
+	assert.match(notes(journal), /Temporary journal entr!y/);
+	click(journal, 10);
+	const draft = hud.manager.modalWindow();
+	const draftText = draft.getControl(0);
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "Draft to discard" } });
+	assert.equal(draftText.queryText(), "Draft to discard");
+	click(draft, 4);
+	const discard = hud.manager.modalWindow();
+	assert.equal(discard?.windowId, 8, "Delete opens the authored confirmation");
+	assert.equal(discard.getControl(3).queryText(), eng.getString(57669));
+	click(discard, 1);
+	assert.equal(hud.manager.modalWindow(), draft, "Cancel returns to the draft");
+	assert.equal(draftText.queryText(), "Draft to discard");
+	assert.ok(SDL.SDL_IsTextInputActive(), "Cancel restores text input in the editor");
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: " after revision" } });
+	assert.equal(draftText.queryText(), "Draft to discard after revision");
+	click(draft, 4);
+	click(hud.manager.modalWindow(), 0);
+	assert.equal(hud.manager.modalWindow(), null, "confirm discards the draft and closes the editor");
+	assert.equal(SDL.SDL_IsTextInputActive(), 0, "discard ends text input");
+	assert.equal(eng.game.getJournalCount(), journalCount + 1);
+	assert.equal(eng.getString(savedEntry.strRef), "Temporary journal entr!y");
+	key(GEM_KEY.LEFT);
+	click(journal, 10);
+	const earlierEditor = hud.manager.modalWindow();
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "Filed in chapter one" } });
+	click(earlierEditor, 1);
+	const earlierNote = eng.game.getJournalEntry(journalCount + 1);
+	assert.equal(earlierNote.chapter, 1, "the note goes into the chapter being viewed");
+	assert.equal(eng.game.locals.get("CHAPTER"), 2, "browsing keeps the campaign chapter");
+	assert.match(notes(journal), /Filed in chapter one/);
+	hud.closeTop();
+	click(hud.menuWin, 2);
+	const reopenedJournal = getScriptingView("GUIJRNL", 2);
+	assert.equal(reopenedJournal.getControl(9).state, ButtonState.SELECTED);
+	assert.match(notes(reopenedJournal), /Temporary journal entr!y/);
+	const clickNote = (caption) => {
+		const row = noteRows(reopenedJournal).find((note) => note.text().includes(caption));
+		assert.ok(row, "saved note is present in the authored list");
+		clickPoint(row.convertPointToScreen(new Point(8, Math.floor(row.frame.h / 2))));
+	};
+	const savedSnapshot = { ...savedEntry };
+	clickNote("Temporary journal entr!y");
+	const edit = hud.manager.modalWindow();
+	assert.equal(edit?.windowId, 9);
+	assert.equal(edit.getControl(0).queryText(), "Temporary journal entr!y");
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: " more" } });
+	click(edit, 3);
+	assert.equal(
+		edit.getControl(0).queryText(),
+		"Temporary journal entr!y",
+		"Revert reloads saved text",
+	);
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: " revised" } });
+	click(edit, 1);
+	assert.deepEqual(savedEntry, savedSnapshot, "editing retains the reference, date and chapter");
+	assert.match(notes(reopenedJournal), /Temporary journal entr!y revised/);
+	clickNote("Temporary journal entr!y revised");
+	const deleteEditor = hud.manager.modalWindow();
+	click(deleteEditor, 4);
+	click(hud.manager.modalWindow(), 1);
+	assert.equal(hud.manager.modalWindow(), deleteEditor);
+	assert.equal(eng.game.getJournalCount(), journalCount + 2);
+	click(deleteEditor, 4);
+	click(hud.manager.modalWindow(), 0);
+	assert.equal(hud.manager.modalWindow(), null);
+	assert.equal(eng.game.getJournalCount(), journalCount + 1);
+	assert.match(notes(reopenedJournal), /Chapter two user note/);
+	assert.doesNotMatch(notes(reopenedJournal), /Temporary journal entr!y/);
 	hud.closeTop();
 
 	await eng.cache.prefetchArea("AR0601");
@@ -446,4 +558,138 @@ test("BG2:EE HUD opens scripted Record, Inventory, Store, Journal and Map window
 	const oldX = worldControl.Pos.x;
 	click(worldWindow, 12);
 	assert.ok(worldControl.Pos.x > oldX, "the authored east arrow moves the map");
+	hud.closeTop();
+
+	const openSaveAndQuit = () => {
+		click(hud.menuWin, 7);
+		click(getScriptingView("GUIOPT", 2), 10);
+		const quit = hud.manager.modalWindow();
+		assert.equal(quit?.windowId, 5);
+		click(quit, 0);
+		return getScriptingView("GUISAVE", 0);
+	};
+	// The driver screenshot and scaling are tested independently. Keep this
+	// screen-input test from rendering the whole real level for every draft.
+	hud.manager.getScreenshotPreview = (driver) => {
+		assert.equal(driver, video);
+		captures++;
+		return previewSprite;
+	};
+	click(openSaveAndQuit(), 34);
+	assert.equal(eng.guiScript.getVar("QuitAfterSave"), 0, "cancel disarms Save and Quit");
+	assert.equal(exits, 0);
+	key(GEM_KEY.ESCAPE);
+	const confirmSaveAndQuit = (name) => {
+		click(openSaveAndQuit(), 26);
+		const confirm = hud.manager.modalWindow();
+		video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: name } });
+		click(confirm, 7);
+	};
+	confirmSaveAndQuit("Before exiting");
+	assert.equal(exits, 0, "the running session remains until the save commits");
+	saveOutcome.resolve(false);
+	await saveOutcome.promise;
+	assert.equal(exits, 0, "a failed write keeps the session open");
+	saveOutcome = Promise.withResolvers();
+	confirmSaveAndQuit("After retry");
+	assert.deepEqual(savedNames, ["Before exiting", "After retry"]);
+	assert.equal(captures, 3, "the Options path captures a preview when the list opens");
+	saveOutcome.resolve(true);
+	await saveOutcome.promise;
+	assert.equal(exits, 1, "successful Save and Quit returns to the start screen");
+
+	click(hud.menuWin, 7);
+	const quitOptions = getScriptingView("GUIOPT", 2);
+	click(quitOptions, 10);
+	key(GEM_KEY.ESCAPE);
+	assert.equal(hud.manager.modalWindow(), null);
+	assert.equal(exits, 1, "Escape cancels the Quit confirmation");
+	click(quitOptions, 10);
+	key(GEM_KEY.RETURN);
+	assert.equal(exits, 2, "Enter confirms Quit without writing a save");
+	assert.equal(savedNames.length, 2);
+
+	const loadSlots = ["Older save", "Selected save"].map((name) => ({
+		getName: () => name,
+		getGameDate: () => "1 day",
+		getPreview: () => null,
+		getPortrait: () => null,
+	}));
+	eng.getSaveGames = () => loadSlots;
+	const loadList = hud.openLoadWindow();
+	click(loadList, 27);
+	const loadPrompt = hud.manager.modalWindow();
+	assert.equal(loadPrompt?.windowId, 4);
+	assert.equal(hud.openLoadWindow(), loadList, "the toolbar reuses the active Load list");
+	assert.equal(hud.manager.modalWindow(), loadPrompt);
+	key(GEM_KEY.ESCAPE);
+	assert.equal(hud.manager.modalWindow(), null);
+	assert.deepEqual(loadRequests, []);
+	assert.equal(hud.getTopPage(), "load");
+	key(GEM_KEY.ESCAPE);
+	assert.equal(hud.getTopPage(), null, "Cancel on the list releases the suspended game loop");
+	click(hud.menuWin, 7);
+	const options = getScriptingView("GUIOPT", 2);
+	click(options, 5);
+	const fromOptions = getScriptingView("GUILOAD", 0);
+	assert.ok(fromOptions, "the Options button opens the original Load list");
+	assert.equal(hud.getTopPage(), "load");
+	key(GEM_KEY.ESCAPE);
+	assert.equal(hud.getTopPage(), "options", "canceling Load returns to Options");
+	click(options, 5);
+	click(getScriptingView("GUILOAD", 0), 27);
+	const retryPrompt = hud.manager.modalWindow();
+	retryPrompt.setFocused(retryPrompt.getControl(1));
+	key(GEM_KEY.RETURN);
+	assert.deepEqual(
+		loadRequests,
+		[loadSlots[1]],
+		"Enter loads the selected slot without ticking the game",
+	);
+	key(GEM_KEY.RETURN);
+	assert.deepEqual(loadRequests, [loadSlots[1]], "a pending load only requests one navigation");
+	navigation.resolve(false);
+	await navigation.promise;
+	assert.equal(hud.manager.modalWindow(), retryPrompt, "a refused load returns to confirmation");
+	assert.equal(retryPrompt.getControl(0).isDisabled(), false);
+	assert.equal(eng.game.getCurrentArea(), area);
+	navigation = Promise.withResolvers();
+	click(retryPrompt, 0);
+	assert.deepEqual(loadRequests, [loadSlots[1], loadSlots[1]]);
+	navigation.resolve(true);
+	await navigation.promise;
+
+	retryPrompt.close();
+	key(GEM_KEY.ESCAPE);
+	hud.closeTop();
+	eng.setPause(false, { quiet: true, forced: true });
+	eng.game.setProtagonistMode(ProtagonistMode.Yes);
+	area.Scripts.fill(null);
+	fighter.setBase(IE.IE_STATE_ID, fighter.getStat(IE.IE_STATE_ID) | IE.STATE_DEAD);
+	for (let tick = 0; tick < 12; tick++) eng.game.updateScripts();
+	const gameOver = hud.manager.modalWindow();
+	assert.equal(gameOver?.windowId, 17, "the party death opens the original game-over window");
+	assert.equal(gameOver.getControl(0x0fffffff).queryText(), eng.getString(16498));
+	assert.equal(eng.isPaused(), true);
+
+	click(gameOver, 1);
+	const recovery = hud.manager.modalWindow();
+	assert.ok(recovery && recovery === getScriptingView("GUILOAD", 0), "Load opens over game over");
+	key(GEM_KEY.ESCAPE);
+	assert.equal(hud.manager.modalWindow(), gameOver, "Cancel returns to the game-over choices");
+	click(gameOver, 1);
+	navigation = Promise.withResolvers();
+	const retryLoad = hud.manager.modalWindow();
+	click(retryLoad, 27);
+	assert.equal(hud.manager.modalWindow(), retryLoad, "the ended campaign skips the abandon prompt");
+	assert.equal(loadRequests.at(-1), loadSlots[1]);
+	assert.equal(loadRequests.length, 3);
+	click(retryLoad, 27);
+	assert.equal(loadRequests.length, 3, "one navigation is requested while loading");
+	navigation.resolve(false);
+	await navigation.promise;
+	assert.equal(retryLoad.getControl(27).isDisabled(), false);
+	key(GEM_KEY.ESCAPE);
+	click(gameOver, 2);
+	assert.equal(exits, 3, "Quit on the game-over window returns to Start");
 });

@@ -15,6 +15,7 @@ import {
 	EventMgr,
 	EventType,
 	GEM_KEY,
+	GEM_MB,
 	HCStrings,
 	ieStrRef,
 	Label,
@@ -312,7 +313,7 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 	assert.equal(row.performAction(ControlAction.Click), false);
 });
 
-test("GUILOAD deletes a slot through the GUILOAD:1 prompt", () => {
+test("GUILOAD redraws the single-page list after deleting a slot", async () => {
 	const windows = new WindowManager();
 	const root = windows.createWindow(0, new Region(0, 0, 100, 100));
 	const button = (win, id) => add(win, id, new Button(new Region(0, id, 20, 1)));
@@ -386,6 +387,7 @@ test("GUILOAD deletes a slot through the GUILOAD:1 prompt", () => {
 	assert.equal(root.getControl(31).performAction(ControlAction.Click), true);
 	const second = prompts[1];
 	assert.equal(second.getControl(1).performAction(ControlAction.Click), true);
+	await Promise.resolve();
 	assert.deepEqual(
 		deleted.map((save) => save.id),
 		[1],
@@ -397,14 +399,14 @@ test("GUILOAD deletes a slot through the GUILOAD:1 prompt", () => {
 	assert.equal(windows.isOpenWindow(second), false);
 	assert.equal(windows.getFocusWindow(), root);
 	assert.equal(scroll.value, 0);
-	// The rebind fires ValueChange only on a real value change (Control.cpp:119–141),
-	// so this single-page window keeps its row text (GUILOAD.py:195); the *list* is
-	// what moved on, and the next row press reaches the shifted slot.
 	assert.equal(root.getControl(0x10000008).text, "Save 0");
-	assert.equal(root.getControl(0x10000009).text, "Save 1");
+	assert.equal(root.getControl(0x10000009).text, "Save 2");
+	assert.equal(root.getControl(0x1000000a).text, "");
+	assert.equal(root.getControl(28).isDisabled(), true);
+	assert.equal(root.getControl(32).isDisabled(), true);
 });
 
-test("GUILOAD steps TopIndex back after a delete (GUILOAD.py:192–195)", () => {
+test("GUILOAD steps TopIndex back after a delete (GUILOAD.py:185–187)", async () => {
 	const windows = new WindowManager();
 	const root = windows.createWindow(0, new Region(0, 0, 100, 100));
 	const button = (win, id) => add(win, id, new Button(new Region(0, id, 20, 1)));
@@ -443,7 +445,9 @@ test("GUILOAD steps TopIndex back after a delete (GUILOAD.py:192–195)", () => 
 	// Row 0 of the visible page is slot 2, so the confirm carries Value 0.
 	root.getControl(30).performAction(ControlAction.Click);
 	assert.equal(prompt.getControl(1).value, 0);
+	scroll.setValue(1);
 	prompt.getControl(1).performAction(ControlAction.Click);
+	await Promise.resolve();
 	assert.deepEqual(
 		saves.map((save) => save.id),
 		[0, 1, 3, 4, 5],
@@ -509,6 +513,9 @@ test("BG2:EE stock GUILOAD opens on the HUD with the slot-row law", {
 	);
 
 	let loaded = null;
+	const slots = eng.getSaveGames();
+	const removed = [];
+	let deletion = Promise.withResolvers();
 	const svc = {
 		gs: eng.guiScript,
 		game: eng.game,
@@ -523,7 +530,11 @@ test("BG2:EE stock GUILOAD opens on the HUD with the slot-row law", {
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
 		getView: (name) => (name === "GAMEWIN" ? manager.gameWin : null),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUILOAD", pos),
-		getSaveGames: () => eng.getSaveGames(),
+		getSaveGames: () => slots,
+		deleteSaveGame: (slot) => {
+			removed.push(slot);
+			return deletion.promise;
+		},
 		loadGame: (slot) => {
 			loaded = slot;
 		},
@@ -545,4 +556,51 @@ test("BG2:EE stock GUILOAD opens on the HUD with the slot-row law", {
 	// Cancel closes the screen (GUILOAD.py:26–29).
 	window.getControl(34).performAction(ControlAction.Click);
 	assert.equal(getScriptingView("GUILOAD", 0), null);
+
+	const createSlot = (name, day) => ({
+		getName: () => name,
+		getGameDate: () => day,
+		getPreview: () => new Sprite2D(new Region(0, 0, 4, 2)),
+		getPortrait: () => null,
+	});
+	const first = createSlot("First save", "1 day");
+	const second = createSlot("Second save", "2 days");
+	slots.push(first, second);
+	const list = openLoadWindow(svc);
+	const click = (win, id) => {
+		const button = win.getControl(id);
+		const point = button.convertPointToScreen(button.frame.size.center());
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+	};
+	click(list, 30);
+	const confirmation = manager.modalWindow();
+	assert.equal(confirmation?.windowId, 1);
+	click(confirmation, 1);
+	assert.deepEqual(removed, [first]);
+	assert.equal(confirmation.getControl(1).isDisabled(), true);
+	assert.equal(list.getControl(0x10000008).text, "First save", "pending deletion retains the row");
+	deletion.resolve(false);
+	await deletion.promise;
+	assert.equal(manager.modalWindow(), confirmation, "a failed deletion leaves the prompt open");
+	assert.equal(
+		confirmation.getControl(1).isDisabled(),
+		false,
+		"the failed deletion can be retried",
+	);
+	assert.deepEqual(slots, [first, second]);
+
+	deletion = Promise.withResolvers();
+	click(confirmation, 1);
+	deletion.resolve(true);
+	await deletion.promise;
+	assert.equal(manager.modalWindow(), null);
+	assert.equal(list.getControl(0x10000008).text, "Second save");
+	assert.equal(list.getControl(0x10000010).text, "2 days");
+	assert.ok(list.getControl(1).picture);
+	assert.equal(list.getControl(2).picture, null);
+	assert.equal(list.getControl(27).isDisabled(), true);
+	click(list, 26);
+	assert.equal(loaded, second, "the displayed slot is the one the Load button opens");
 });

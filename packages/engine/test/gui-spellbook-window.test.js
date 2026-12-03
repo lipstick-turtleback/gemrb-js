@@ -8,10 +8,11 @@ import test from "node:test";
 import { Animation } from "../src/core/Animation.js";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
+import { Point } from "../src/core/Region.js";
 import {
 	CREKnownSpell,
 	IE_SPELL_TYPE_PRIEST,
@@ -793,8 +794,9 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		});
 		assert.ok(tables.Classes && tables.ClassSkills && tables.ClassText);
 
+		let now = 0;
 		const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
-		const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+		const events = new EventMgr({ windowManager: manager, getMilliseconds: () => now });
 		manager.setEventMgr(events);
 		viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
 		manager.setGUIFactory(
@@ -846,7 +848,15 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 
 		const mage = eng.createPartyMember({ classId: 1, level: 5, name: "MAGE" });
 		const sorcerer = eng.createPartyMember({ classId: 19, level: 5, name: "SORCERER" });
-		mage.spellbook.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
+		const mageSpells = ["SPWI112", "SPWI102"].map((ref) => eng.gameData.getSpell(ref, true));
+		mageSpells.sort((a, b) => {
+			const first = eng.getString(a.SpellName);
+			const second = eng.getString(b.SpellName);
+			return first < second ? -1 : first > second ? 1 : 0;
+		});
+		const [mageSpell, keptSpell] = mageSpells;
+		for (const spell of [keptSpell, mageSpell])
+			mage.spellbook.addKnownSpell(new CREKnownSpell(spell.Name, 0, IE_SPELL_TYPE_WIZARD));
 		eng.game.joinParty(mage);
 		eng.game.joinParty(sorcerer);
 		assert.equal(eng.game.selectActor(mage, true, 1 /* SELECT_REPLACE */), true);
@@ -932,21 +942,61 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			true,
 			"known spell is live",
 		);
-		const mageSpell = eng.guiScript.gameData.getSpell("SPWI112", true);
 		assert.notEqual(mageSpell.SpellDesc, 0xffffffff, "mage description strref imported");
 		const mageDescription = eng.getString(mageSpell.SpellDesc);
 		assert.ok(mageDescription.length > 0, "mage description resolves to text");
 		assert.equal(book.getControl(27).tooltip, eng.getString(mageSpell.SpellName));
 
-		book.getControl(27).performAction(ControlAction.RightClick);
+		const bookIndex = book.getControl(27).getValue();
+		assert.ok(bookIndex > 0, "the first displayed spell has a different storage index");
+		assert.equal(
+			mage.spellbook.getKnownSpell(IE_SPELL_TYPE_WIZARD, 0, bookIndex).SpellResRef,
+			mageSpell.Name,
+		);
+		const click = (button, mouse = GEM_MB.ACTION) => {
+			now += 500;
+			const point = button.convertPointToScreen(new Point(button.frame.w / 2, button.frame.h / 2));
+			events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(point, mouse, true));
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(point, mouse, false));
+		};
+		click(book.getControl(27), GEM_MB.MENU);
 		const info = manager.modalWindow();
 		assert.equal(info.windowId, 3, "spell information page");
 		assert.equal(info.modalShadow, ModalShadow.Gray);
 		assert.equal(info.getControl(3).text, mageDescription);
 		assert.ok(info.getControl(3).text.length > 0, "mage information text is visible");
-		info.close();
-
+		click(info.getControl(6));
+		const remove = manager.modalWindow();
+		assert.equal(remove?.windowId, 101, "Erase opens the stock confirmation");
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, false));
+		assert.ok(manager.modalWindow() === info, "Cancel returns to the selected spell description");
+		assert.ok(mage.spellbook.knowSpell(mageSpell.Name));
+		click(info.getControl(6));
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, false));
+		assert.equal(
+			mage.spellbook.knowSpell(mageSpell.Name),
+			false,
+			"Erase removes the displayed spell",
+		);
+		assert.ok(mage.spellbook.knowSpell(keptSpell.Name), "Erase keeps the other spell");
+		assert.equal(book.getControl(27).tooltip, eng.getString(keptSpell.SpellName));
+		click(book.getControl(27), GEM_MB.MENU);
+		assert.ok(
+			manager.modalWindow().getControl(2).picture,
+			"the current mage spell supplies its icon",
+		);
+		click(manager.modalWindow().getControl(6));
 		assert.equal(eng.game.selectPCSingle(sorcerer.InParty), true);
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, false));
+		assert.ok(
+			mage.spellbook.knowSpell(keptSpell.Name),
+			"a stale confirmation leaves the spell intact",
+		);
+		assert.equal(manager.modalWindow(), null);
 		eng.updateGameLoop();
 		assert.equal(selectionEvents, 1, "selection event reaches the GUI");
 		assert.equal(eng.game.getSelectedPCSingle(), sorcerer);
@@ -979,9 +1029,7 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		assert.ok(eng.getTokenDictionary().has("HOUR"));
 
 		const cleric = eng.createPartyMember({ classId: 5, level: 5, name: "CLERIC" });
-		// The window resolves icons by resref; reuse the mounted wizard spell so this
-		// CHU integration check does not depend on a particular priest spell record.
-		cleric.spellbook.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_PRIEST));
+		cleric.spellbook.addKnownSpell(new CREKnownSpell("SPPR103", 0, IE_SPELL_TYPE_PRIEST));
 		eng.game.joinParty(cleric);
 		assert.equal(eng.game.selectActor(cleric, true, 1 /* SELECT_REPLACE */), true);
 		assert.equal(eng.game.selectPCSingle(cleric.InParty), true);
@@ -999,7 +1047,7 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			true,
 			"priest known spell is live",
 		);
-		const priestSpell = eng.guiScript.gameData.getSpell("SPWI112", true);
+		const priestSpell = eng.guiScript.gameData.getSpell("SPPR103", true);
 		const priestDescription = eng.getString(priestSpell.SpellDesc);
 		assert.ok(priestDescription.length > 0, "priest description resolves to text");
 		assert.equal(priestBook.getControl(27).tooltip, eng.getString(priestSpell.SpellName));
@@ -1010,6 +1058,7 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		priestBook.getControl(27).performAction(ControlAction.RightClick);
 		const priestInfo = manager.modalWindow();
 		assert.equal(priestInfo.windowId, 3);
+		assert.ok(priestInfo.getControl(2).picture, "the current priest spell supplies its icon");
 		assert.ok(
 			priestInfo.eventProxy === priestInfo.getControl(3).getEventProxy(),
 			"the window resolves the text area's event proxy",

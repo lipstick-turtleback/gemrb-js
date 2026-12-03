@@ -365,6 +365,15 @@ regions. The law, now ported end to end:
    `game.currentArea` changes. A failed load keeps the source intact
    (`GSUtils.cpp:1389`), so the party never falls out of the world.
 
+   The world-map picker calls CreateMovement once
+   (`GUIMACommon.py:35`, `GUIScript.cpp:2773–2789`). When the destination is
+   missing, that call awaits the host's shared area preparation and resumes
+   `Map::MoveToNewArea` on the same source map (`Map.cpp:260–282`).
+   Explicit area preparation retries a cached missing ARE read once the
+   platform makes the file available (`ResourceManager.cpp:166`).
+   Journey time and feedback follow successful movement dispatch
+   (`GUIMACommon.py:37–57`).
+
    `LeaveArea`, its LUA variants, `MoveBetweenAreas` and `MoveGlobal` use the
    script dispatcher's retry for direct transfers. This covers persistent
    actors and area-local actors whose `MoveToArea` effect could not be created.

@@ -236,6 +236,13 @@ The memorized-spell restock family, ported round 656 (Batch 279) and pinned by
 
 ## Book type and memorization cleanup (Spellbook.cpp)
 
+The BG2 Mage book sorts the display by spell name and retains each
+spell's index in the underlying book (GUIMG.py:200–219). Erase confirms
+the selected actor, level, and spell against that index before passing it
+to RemoveSpell (GUIMG.py:335–364,410–418, GUIScript.cpp:8613–8635).
+Mage and Priest spell descriptions draw the spell's memorized icon
+through the resource name exposed by GetSpell (GUIScript.cpp:8380).
+
 Ported round 657 (Batch 280), pinned by `batch280-spellbook-booktype.test.js`:
 
 - `SetBookType(bt)` (`Spellbook.cpp:446–449`) OR-accumulates the `sorcerer`

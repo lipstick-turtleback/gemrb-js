@@ -642,6 +642,7 @@ import {
 	useItem as guiUseItem,
 	pressQuickWeapon,
 	setJournalEntry,
+	updateJournalNote,
 } from "./plugins/GUIScript/GUIScript.js";
 // IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
@@ -1387,7 +1388,13 @@ export function createResourceCache(
 		peekTable: loadTable,
 		prefetchAvatarTables: async () => loadAvatarRows(),
 		peekAvatarRows: loadAvatarRows,
-		prefetchArea: async (ref) => loadArea(ref),
+		prefetchArea: async (ref) => {
+			const key = upper(ref);
+			// ResourceManager.cpp:166 reads again on a new request. An explicit
+			// preparation can follow a transient miss on the platform filesystem.
+			if (areas.get(key) === null) areas.delete(key);
+			return loadArea(key);
+		},
 		peekArea: loadArea,
 		/** Forget a parsed resource so the next read sees the file written to CachePath. */
 		forgetParsed(ref, ext) {
@@ -2249,8 +2256,29 @@ export async function bootEngine({
 			return false;
 		}
 		const everyone = hf(GFFlags.TEAM_MOVEMENT) ? CT.WHOLE : CT.GO_CLOSER;
-		map.moveToNewArea(area, entrance, direction >>> 0, everyone, null, game);
-		return true;
+		const move = () => {
+			map.moveToNewArea(area, entrance, direction >>> 0, everyone, null, game);
+			return true;
+		};
+		if (game.getMap(area, false)) return move();
+
+		// GemRB's GetMap loads synchronously (Map.cpp:263). A platform that needs
+		// asynchronous preparation must resume this one-shot command after loading.
+		const preparation = game.services.prepareArea?.(area);
+		if (preparation) {
+			return Promise.resolve(preparation)
+				.then(() => {
+					if (game.getCurrentArea() === map && game.getMap(area, false)) return move();
+					logger.warning("GUI", "CreateMovement: {} unavailable or the source area changed", area);
+					return false;
+				})
+				.catch((err) => {
+					logger.error("GUI", "CreateMovement: could not travel to {}: {}", area, err);
+					return false;
+				});
+		}
+		logger.warning("GUI", "CreateMovement: failed to load destination {}", area);
+		return false;
 	}
 	const fxctx = {
 		hasFeature: hf,
@@ -3178,6 +3206,7 @@ export async function bootEngine({
 			reset: warnNoAudio,
 			setAmbients: warnNoAudio,
 			removeAmbients: warnNoAudio,
+			updateVolume: warnNoAudio,
 			tick: () => {},
 		});
 	}
@@ -5113,9 +5142,17 @@ export async function bootEngine({
 			setFeature,
 			quit: () => setQuitFlag(getQuitFlag() | QuitFlags.EXITGAME),
 			getSaveGames: () => saveGames.getSaveGames(),
+			// GUISAVE.py:38,197 — share the host transaction when one is installed.
+			gamePreview:
+				guiHooks.windowServices?.gamePreview ??
+				(() => (video ? guiHooks.windowManager?.getScreenshotPreview(video) : null)),
+			saveGame:
+				guiHooks.windowServices?.saveGame ??
+				((save, name, preview) => saveGames.createSaveGame(save, name, preview)),
 			// GemRB.DeleteSaveGame (GUIScript.cpp:4389–4397 → SaveGameIterator.cpp:704)
 			// — GUILOAD.py:189.
-			deleteSaveGame: (save) => saveGames.deleteSaveGame(save),
+			deleteSaveGame:
+				guiHooks.windowServices?.deleteSaveGame ?? ((save) => saveGames.deleteSaveGame(save)),
 			loadGame: pumpLoadGame,
 			// LoadGame(None) (Interface.cpp:2539–2545). A pregame host may already
 			// have loaded the default GAM; the campaign chooser selects the WMP.
@@ -5566,6 +5603,10 @@ export async function bootEngine({
 		setJournalEntry: (refOrText, section = -1, chapter = -1, feedback = ieStrRef.INVALID) =>
 			setJournalEntry(gameRef.game, refOrText, section, chapter, feedback, (text) =>
 				tlkImporter.updateString(ieStrRef.INVALID, text),
+			),
+		updateJournalNote: (ref, chapter, text) =>
+			updateJournalNote(gameRef.game, ref, chapter, text, (strRef, content) =>
+				tlkImporter.updateString(strRef, content),
 			),
 		getPlt: cache.peekPlt,
 		getPalette16: (idx) => palettes16At(idx)?.colors ?? null,

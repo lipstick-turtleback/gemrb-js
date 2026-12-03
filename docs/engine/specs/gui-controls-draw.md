@@ -217,6 +217,11 @@ records no page errors.
 
 ## Character Sounds controls — GUIOPT window 12
 
+On the parent Audio Options window, the Ambient and Music sliders refresh the
+running sources through UpdateVolume after writing the new setting
+(`GUIOPT.py:208–238`, `GUIScript.cpp:7963–7975`). SFX, Voices, and Movie use the
+stored values when preparing playback (`AudioSettings.cpp:113–118,181–191,210–218`).
+
 Audio Options button 13 is authored with strref 17778 and opens window 12
 modally (`GUIScripts/GUIOPT.py:208–230,242–282`). The child owns help control 16
 (strref 18041), Done 24 and Cancel 25. Both child buttons only close the child;

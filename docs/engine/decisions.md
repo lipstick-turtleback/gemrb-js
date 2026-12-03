@@ -13715,3 +13715,180 @@ A refusal refreshes the displayed balance before opening its message.
 Stock Bernard input verifies cancellation, the merchant room's healing
 argument, a refusal without a party area, and an eight-hour peasant
 stay with one HP of healing in the Copper Coronet.
+
+## 2026-12-03 · Temple cure selection and purchase
+
+The temple binds its cure buttons to Index and the column scrollbar
+to TopIndex (GUISTORE.py:721–743, CommonWindow.py:19–30).
+Button.cpp:501–505 only toggles a radio button on a primary click.
+The right-click handler sets Index from the clicked row before the
+details modal reads the selection (GUISTORE.py:1838–1869).
+
+The purchase button and handler use the same recipient check as the
+shaded rows (GUISTORE.py:768–780). This corrects the unconditional
+enable in GUISTORE.py:787–793, which can leave Heal armed when a scroll
+puts Raise Dead under the selected row for a living character. The
+stock Temple of Helm check exercises the details modal, scrolling,
+and HP restoration and gold deduction from a successful purchase.
+
+The donation pane registers Donate as the default button
+(GUISTORE.py:655–666). The stock temple check types an amount beyond
+the current balance, verifies the clamp, and submits with Enter. It
+checks the gold deduction, the reputation increase from the game
+table, and the donor feedback (GUISTORE.py:688–698,1802–1835).
+
+## 2026-12-03 · Travel from the world-map picker
+
+The world-map destination is chosen from the installed WMP and reaches
+CreateMovement once (GUIMACommon.py:12–35, GUIScript.cpp:2773–2789).
+GemRB loads the map synchronously inside MoveToNewArea (Map.cpp:260–282).
+If the web host needs to prepare the destination, the binding resumes
+the original movement after the shared loader completes. The party
+stays on the source while loading. Explicit preparation retries the
+missing ARE read (ResourceManager.cpp:166). The journey advances time and prints
+feedback only after the movement dispatch succeeds (GUIMACommon.py:37–57).
+The BG2:EE check opens the travel picker, clicks a real route from the
+Waukeen's Promenade district to the Slums, and verifies actor arrival.
+
+## 2026-12-03 · Journal draft discard
+
+The new-note editor presents the authored GUIJRNL:8 confirmation over
+the draft. GUIJRNL.py:124–142 closes the draft before showing the
+confirmation and leaves saved-entry deletion unfinished. The port
+keeps the draft until Done on the confirmation. Cancel restores the
+editor and its text input through the window focus callback
+(WindowManager.cpp:286–296, TextContainer.cpp:814–824).
+
+## 2026-12-03 · Journal sections and chapter navigation
+
+The journal restores its Section value after radio binding, because each
+binding writes its value (GUIJRNL.py:46–74, Control.cpp:179–199). The chapter
+arrows register on the journal window (Button.cpp:689–710) so the modal
+editor can receive Left and Right for its caret. GUIJRNL.py:34–41 registers
+both globally.
+
+GUIJRNL.py:118–122 passes the viewed chapter when writing a note.
+GUIScript.cpp:5118–5121 passes it as the entry group and Game.cpp:1054–1063
+uses the campaign chapter for filing. The port gives custom text the
+explicit chapter. Numeric quest updates keep the original group and
+campaign chapter rules. A stock BG2:EE CHU test browses both chapters,
+types in the editor, saves a note while viewing the earlier chapter,
+and reopens the journal on the selected section.
+
+## 2026-12-03 · Saved journal notes
+
+GUIJRNL.py:220–222 describes note selection for editing. The User tab
+uses the native TextArea selector (TextArea.cpp:687–714) to open the
+authored editor. Rows use the CHU's text color and show the entry date
+and body. The editor resets the draft to its saved text on Revert.
+Done updates the string through the TLK override used by
+GUIScript.cpp:5104–5108 and preserves the journal entry's date, chapter,
+and group. Delete supplies the selected StrRef to the confirmation
+described in GUIJRNL.py:124–142.
+The editor guards the invalid StrRef because SetJournalEntry uses it
+to clear the complete journal (GUIScript.cpp:5098–5102).
+
+## 2026-12-03 · Live volume in Audio Options
+
+The authored Ambient and Music sliders update the active sources when their
+position changes (GUIOPT.py:220–238). The web HUD forwards the callback to
+UpdateVolume (GUIScript.cpp:7963–7975) and the existing AmbientMgr and MusicLoop
+consumers. The headless audio stub accepts the same callback. The BG2:EE CHU
+input test measures the gain delivered to each of those two handles and the
+values used by the SFX, voices, and movie playback presets.
+
+## 2026-12-03 · Numbered dialogue reply input
+
+The numbered message options register a key-down monitor and translate
+the EventMgr character code before selecting the displayed row
+(TextArea.cpp:61–68,102–115). A key release leaves the next dialogue
+state intact. The original Imoen10 check mounts the authored message
+pane and follows the tree using digit presses, mouse releases, and
+Enter on the Continue or End button.
+
+## 2026-12-03 · Load Game confirmation and slot redraw
+
+The Load Game confirmation captures its slot before showing the prompt
+(GUILOAD.py:200–216) and refreshes all rows when deletion succeeds.
+GUILOAD.py:185–187 rebinds the scrollbar. The port explicitly redraws
+because a single-page list keeps its scrollbar value at zero
+(Control.cpp:119–132) and would otherwise display the deleted slot
+while its Load button targets the next one.
+
+The running HUD uses its transactional delete service for both
+entry points into the load screen. The list changes after the
+transaction succeeds. A failed operation leaves the prompt and the
+slot available for retry. The stock CHU check simulates a failed
+transaction followed by a successful retry and verifies the next
+Load button selects the slot shown in its row.
+
+## 2026-12-03 · In-game Load confirmation and navigation
+
+GUIOPT:4 uses Enter for Load and Escape for Cancel
+(GUILOAD.py:116–132). The browser toolbar and Options Load
+(GUIOPT.py:454–456) share GUILOAD and pass the selected slot to the
+host navigation. That navigation replaces the old session, whose
+timer is suspended while GUILOAD is open. The in-process entry still
+quits and defers the load on the engine timer (GUILOAD.py:112–114).
+The HUD reads the actual GUILOAD alias to decide when the list is
+open, and a declined navigation restores the confirmation buttons.
+
+## 2026-12-03 · Save and Quit waits for the write
+
+The authored Quit dialog uses Enter for Quit and Escape for Cancel
+(GUIOPT.py:486–516). Save and Quit opens the same GUISAVE flow as a
+normal save, including its world preview (GUISAVE.py:35–39).
+GUISAVE.py:311–318 consumes QuitAfterSave when the window closes.
+The port clears the flag there and moves the campaign exit to successful
+write completion. This keeps the running campaign when the player
+cancels or the browser storage transaction fails. The web session
+returns through the same navigation as its campaign-selection button.
+
+## 2026-12-03 · Game-over Load and Quit
+
+The stock death window opens from the timed event (GUIWORLD.py:107–142).
+Its Load action enters GUILOAD after quitting in GemRB
+(GUIWORLD.py:149–152). The browser keeps game over beneath the authored
+load list until navigation replaces the session, so closing the list
+returns to game over. It skips the abandon confirmation and prevents
+a second load while navigation is pending. Quit uses the same
+return-to-start path as the Options dialog (GUIWORLD.py:144–147).
+
+## 2026-12-03 · Spellbook erase follows the book index
+
+The Mage book sorts the display by name and keeps the storage index
+on each button (GUIMG.py:200–215). GUIMG.py:218 passes the display
+position into Erase, which can remove a different spell. The port
+uses the storage index and validates the character, level, and spell
+before the confirmation calls RemoveSpell (GUIMG.py:335–364,410–418;
+GUIScript.cpp:8613–8635). The spell descriptions use Spell::Name
+when the resource comes from the engine's Spell cache
+(GUIScript.cpp:8380). The stock BG2:EE check verifies removal,
+cancellation, changed party selection, and Mage and Priest icons.
+
+## 2026-12-03 · Inventory item art and nested dialogs
+
+The ITM importer now retains the description icon at offset 0x58
+(`ITMImporter.cpp:179–182`). The stock item details window draws it
+through the existing SetItemIcon mode 2 (`InventoryCommon.py:444–452`,
+`GUIScript.cpp:6538–6544`). Identify and Abilities keep the details
+window beneath them (`InventoryCommon.py:430–437`). Identify refreshes
+the same details window after consuming a memorized spell, removing the
+old Identify action. The details and scroll result dialogs bind Enter
+to Done, and Identify binds Escape to Cancel
+(`InventoryCommon.py:410–414,883–894,970–1029`). The stock BG2:EE
+pin opens a real longsword by right-click, verifies its art and text,
+and runs both Identify cancellation and spell consumption. The HUD
+test confirms an ability change, then reopens Abilities from the same
+details window. The port reads the current slot header each time to
+preserve the selection (`InventoryCommon.py:1032–1048`).
+
+## 2026-12-03 · Merchant Identify follows the visible row
+
+The Identify list uses filled backpack slots, as `GetSlots` does by
+default (`GUISTORE.py:520–531`, `GUIScript.cpp:8993–9050`). Upstream
+selection adds `TopIndex` (`GUISTORE.py:1027–1032`), while its
+details action reads the unscrolled row (`GUISTORE.py:1488–1496`).
+The port uses the scrolled row for both actions. Roger's stock window
+verifies right-click on both the row and Identify button, an
+insufficient-gold refusal, and payment for the correct item.
