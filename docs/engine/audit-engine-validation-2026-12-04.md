@@ -429,3 +429,19 @@ STRING_FLAGS::SOUND)` (`:1243`), the speaker-prefixed white line with the string
 The rest of the 278 already-audited files is not re-read yet. This pass shows the method
 still turns up real defects in audited code, so the remaining subsystems are worth the same
 treatment (see the closing note in the round summary).
+
+- **`Actor::Damage`** (`Actor.cpp:4296–4569`), branch by branch: REALLYDIED / avatar-removal /
+  DNJ_BIRD guards, the modtype switch with its 32-bit wraps, Eye of the Mage, Mirror Image,
+  the difficulty modifier keyed on the hitter's EA, Tortoise Shell, resistances and feedback,
+  chunking limits, the stunning-damage sleep (`State:Helpless`, 2 rounds + 15 s per hp below
+  1), the EE cap/drain flags, innocent reputation (`CLASS_INNOCENT` 155), the trigger pair,
+  morale thresholds (including upstream's `chp + damage` ratio), drains, the HP write, the
+  `SS_AWAKE` stun cure (`State:Stun`), cleave and the damage-animation levels. **Clean.**
+  A suspicion that the actor's cached services froze the CFGCache difficulty modifiers was
+  **disproven**: `Actor.svc()` refreshes those four fields from CFGCache on every call
+  (`Actor.js:3016–3019`). The trial getter change was reverted; nothing changed.
+- **`GameScript::ExecuteAction`** (`GameScript.cpp:2234–2316`) with `CheckSleepException` /
+  `CheckDeadException` (`:2208–2232`): override routing, the Player2–6 error exemption, the
+  unknown-action NoAction fallback, the `AF_ALIVE` + `IF_STOPATTACK` abort and the
+  blocking/immediate release. **Clean.** The port's `ACTION_DEFERRED` return is the
+  documented host wait for uncached destinations.
