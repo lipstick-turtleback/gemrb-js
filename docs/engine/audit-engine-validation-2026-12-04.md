@@ -408,3 +408,24 @@ mechanical whole-engine checks (purity, stale cites, method census, stub census,
 catch, unbounded loops, RNG/clock, numeric `#define`s, optional calls to undefined names),
 the validation covers the whole engine. What it does not claim is a fresh line-by-line
 re-read of the 278 files earlier audit waves already read and tested.
+
+## Sixth pass — fresh re-read of previously audited code, starting with the effect gate
+
+A fresh read, independent of earlier waves' verdicts, starting with the code every spell, item
+and opcode goes through:
+
+- **`EffectQueue::ApplyEffect`** (`EffectQueue.cpp:1127–1284`), branch by branch: timing
+  preparation (pst ticks, `SF_SIMPLIFIED_DURATION` 0x40), delay types, the targetless
+  guard, tobex `SF_LIMIT_EFFECT_STACKING` 0x800000, and the result switch all match.
+  **One defect:** the first-apply opcode text went out through a host string seam as bare
+  text. Upstream calls `displaymsg->DisplayStringName(ed.Strref, GUIColors::WHITE, target,
+STRING_FLAGS::SOUND)` (`:1243`), the speaker-prefixed white line with the string's sound.
+  Fixed: EffectQueue calls `displayStringName` with upstream's arguments and boot routes it to
+  `displaymsg.displayStringNameRef`. Pinned.
+- **`CheckResistances`** (`:1078–1115`): probability, level, pst antimagic (`STATE_ANTIMAGIC`
+  0x10000000), `SS_ANTIMAGIC`, opcode immunity, magic resistance with the
+  `Sequencer:Activate` exemption, then saves. Clean.
+
+The rest of the 278 already-audited files is not re-read yet. This pass shows the method
+still turns up real defects in audited code, so the remaining subsystems are worth the same
+treatment (see the closing note in the round summary).

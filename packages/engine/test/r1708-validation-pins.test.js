@@ -469,3 +469,22 @@ test("r1708 row 114: destroyInterface releases every Interface member and destro
 	assert.equal(I.getDictionary().get("Detail Level"), undefined);
 	assert.equal(I.getDictionary().get("Keyboard Scroll Speed"), 64, "the constructed default stays");
 });
+
+test("r1708: ApplyEffect shows the opcode text via DisplayStringName(strref, WHITE, target, SOUND) (EffectQueue.cpp:1241–1245)", async () => {
+	const { EffectQueue, FX_RESULT } = await import("../src/core/EffectQueue.js");
+	const { Effect, FX_DURATION } = await import("../src/core/Effect.js");
+	const { GUIColors } = await import("../src/core/DisplayMessage.js");
+	const { STRING_FLAGS } = await import("../src/core/StringMgr.js");
+	const shown = [];
+	const queue = new EffectQueue({
+		getGameTime: () => 0,
+		getOpcodeDesc: () => ({ flags: 0, strref: 14262, fn: () => FX_RESULT.NOT_APPLIED }),
+		resolveEffect: () => -1,
+		hasEffectWithParamPair: () => null,
+		displayStringName: (...args) => shown.push(args),
+	});
+	const target = { Pos: { x: 0, y: 0 }, fxqueue: { hasOpcodeWithParamPair: () => false } };
+	const fx = Object.assign(new Effect(), { Opcode: 5, TimingMode: FX_DURATION.INSTANT_PERMANENT });
+	queue.applyEffect(target, fx, 1, 0);
+	assert.deepEqual(shown, [[14262, GUIColors.WHITE, target, STRING_FLAGS.SOUND]]);
+});

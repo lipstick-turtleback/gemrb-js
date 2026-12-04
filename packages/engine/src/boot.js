@@ -2467,7 +2467,9 @@ export async function bootEngine({
 		},
 		getParty: () => gameRef.game?.pcs ?? [],
 		attackedBy: (target, attacker) => target.attackedBy?.(attacker),
-		displayString: (strref, target) => emitString(getString(strref), target),
+		// EffectQueue.cpp:1243 — displaymsg->DisplayStringName(ed.Strref, WHITE, target, SOUND)
+		displayStringName: (ref, color, speaker, flags) =>
+			displaymsg.displayStringNameRef(ref, color, speaker, flags),
 		// EffectQueue.cpp:986,1052,1057 — displaymsg->DisplayConstantStringName(ref, color, actor);
 		// the seam keeps upstream's argument order so a call site cannot drop one silently.
 		displayConstantStringName: (ref, color, actor) =>

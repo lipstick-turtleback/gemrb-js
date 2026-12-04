@@ -43,6 +43,7 @@ import { log as Log, error as logError } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
 import { DamageFlags, MOD_TYPE } from "./Scriptable/Actor.js";
 import { memoSvc } from "./ServiceCache.js";
+import { STRING_FLAGS } from "./StringMgr.js";
 
 // Unported-opcode reports are tracked per queue instance (`_unportedOpcodes`, see
 // applyEffect). A module-level Set survived engine rebuilds, so a second boot's first
@@ -337,7 +338,14 @@ export class EffectQueue {
 			opcodeFlags: () => 0,
 			getOpcodeDesc: () => null, // { flags, fn, strref } | null
 			attackedBy: () => {},
-			displayString: () => {},
+			// displaymsg->DisplayStringName(ieStrRef, color, speaker, flags) (DisplayMessage.cpp:343–348)
+			displayStringName: (ref, _color, _speaker, _flags) =>
+				Log(
+					LogLevel.WARNING,
+					"EffectQueue",
+					"Cannot display effect text {}: service unavailable",
+					ref,
+				),
 			// displaymsg->DisplayConstantStringName(ref, color, speaker) (DisplayMessage.cpp:302–316)
 			displayConstantStringName: (ref, _color, _actor) =>
 				Log(LogLevel.WARNING, "EffectQueue", "Cannot display message {}: service unavailable", ref),
@@ -1212,7 +1220,10 @@ export class EffectQueue {
 				) &&
 				!s.hasEffectWithParamPair(target, fx.Parameter1, 0)
 			) {
-				s.displayString(ed.strref, target);
+				// EffectQueue.cpp:1243 — DisplayStringName(ed.Strref, WHITE, target, SOUND): the
+				// speaker-prefixed, white line with the string's sound. r1708: the port emitted the
+				// bare text through a host string seam, dropping the name, colour and sound.
+				s.displayStringName(ed.strref, GUIColors.WHITE, target, STRING_FLAGS.SOUND);
 			}
 		}
 
