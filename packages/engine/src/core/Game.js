@@ -15,10 +15,10 @@ import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 import { SFXChannel } from "./Audio/AudioSettings.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
-import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
 import { FT, GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
 import { GFFlags, setBits, TIMEOFDAY, timeOfDay } from "./globals.js";
 import {
 	EventFlags,

@@ -778,3 +778,23 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 - **Follow the value into its math.** Before trusting a new `config.X ??` read, grep the
   consumers: a zero there usually means "mute", "nothing found" or a divide-by-zero, not
   "unset" — and the failure is silent, which is why rule 12 logs never fired for it.
+
+## Lesson 46 — an optional call to a misspelt or unsupplied name is a silently dead law (r1708)
+
+- **`obj.name?.()` cannot fail, so it cannot tell you it is wrong.** r1708 found eight
+  families of it, among them `anims.LockPalette?.()` (the method is `lockPalette`: no
+  palette ever locked, despite a "verified" marker), `svc.displayLearnSpell?.()`,
+  `svc.cantUseSpellbook?.()`, `stream.tell?.()` (the method is `getPos`) and
+  `dictionary.Get?.()` on a `Map`. Each looked like a port and did nothing.
+- **Seams must reach the consumer that reads them.** r1456 wired the IWD effect seams onto
+  `fxServices`, but the handlers read a _copy_ of `fxctx` taken at registration. Before
+  marking a seam fixed, follow the object the consumer actually holds, not the one with a
+  similar name.
+- **Prevention.** Call engine-owned objects directly (a missing method then throws in the
+  unit test). Keep `?.()` for host-optional seams only, and log their absence (rule 12).
+  Periodically run the "optional call to a name defined nowhere" scan from the r1708
+  report: any hit is either a documented fallback or a bug.
+- **Pass data, not names, where upstream passes data.** `setLockedPalette("fullstone")`
+  handed a string to code that indexes seven gradients. When upstream passes a
+  `static const` array, port the array, and check which file's constant it is:
+  FXOpcodes' stone gradient is 14, Actor's is 93.

@@ -206,24 +206,19 @@ test("Font.print: invalid region draws nothing (Font.cpp:493)", () => {
 	assert.equal(font.print(new Region(0, 0, 0, 40), "ab", IE_FONT_ALIGN_LEFT, null, makeVideo()), 0);
 });
 
-test("StringSize kerns the pairs RenderLine kerns, so a line sized by it never wraps (port deviation)", () => {
+test("StringSize kerns only once the line holds a committed word (Font.cpp:590–593, r1708 1:1)", () => {
 	// TTF-style kerning between a and b (positive offset = glyphs pulled together)
 	const font = makeFont();
 	font.kerning.set("97,98", 1);
-	// a word measured alone now carries its inner kerning (upstream: 18, not 17)
-	assert.equal(font.stringSize("ab").w, 8 + 10 - 1);
-	// whole line == sum of its words: "a ab" = 8 + 4 + 17
+	// a word measured alone carries no kerning: lineW is still 0 (upstream law)
+	assert.equal(font.stringSize("ab").w, 8 + 10);
+	// once "a " is committed, the next word's pairs kern: 8 + 4 + (8 + 10 - 1)
 	assert.equal(font.stringSize("a ab").w, 8 + 4 + 17);
-	// the "Circus Worker" tooltip shape: a region exactly the measured width keeps one line
-	const w = font.stringSize("a ab").w;
-	const video = makeVideo();
-	font.print(new Region(0, 0, w, 40), "a ab", IE_FONT_ALIGN_CENTER, null, video);
-	assert.deepEqual(
-		video.blits.map((b) => b.dst.y),
-		[0, 0, 0, 0],
-		"a, space, a, b all stay on the first line",
-	);
-	// no kerning across the space: a space-led pair is never kerned by RenderLine
+	// upstream kerns against string[i - 1] even when it is the space before the word
 	font.kerning.set("32,97", 5);
-	assert.equal(font.stringSize("a ab").w, 8 + 4 + 17);
+	assert.equal(font.stringSize("a ab").w, 8 + 4 + (8 - 5) + (10 - 1));
+	// chrW is an ieWord: a kerning offset larger than the glyph wraps mod 2^16
+	const wide = makeFont();
+	wide.kerning.set("32,97", 9);
+	assert.equal(wide.stringSize("a a").w, (8 + 4 + ((8 - 9) & 0xffff)) & 0xffff);
 });

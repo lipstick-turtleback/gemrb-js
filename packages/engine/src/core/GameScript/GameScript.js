@@ -15,7 +15,7 @@ import { SClassID } from "../../includes/SClassID.js";
 import { RCCache } from "../Cache.js";
 import { bg2TimeStruct, ScriptableType } from "../Core.js";
 import { DebugMode, inDebugMode } from "../Debug.js";
-import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
+import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../GUI/GameControlDefs.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { Journal } from "../Journal.js";

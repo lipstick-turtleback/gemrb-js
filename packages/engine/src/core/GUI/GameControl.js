@@ -69,6 +69,7 @@ import {
 	mouseDown,
 	numFingersDown,
 } from "./EventMgr.js";
+import { DF, ScreenFlags, SK, TargetMode } from "./GameControlDefs.js";
 import { globalColorCycle } from "./GUIAnimation.js";
 import { getWindow } from "./GUIScriptInterface.js";
 import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "./TextSystem/Font.js";
@@ -77,39 +78,8 @@ import { CursorFeedback } from "./WindowManager.js";
 
 export { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 
-// Dialogue flags (GameControlDefs.h:12–20).
-export const DF = Object.freeze({
-	IN_DIALOG: 1,
-	TALKCOUNT: 2,
-	UNBREAKABLE: 4,
-	FREEZE_SCRIPTS: 8,
-	INTERACT: 16,
-	IN_CONTAINER: 32,
-	OPENCONTINUEWINDOW: 64,
-	OPENENDWINDOW: 128,
-	POSTPONE_SCRIPTS: 256,
-});
-
-// Scroll key bits (GameControlDefs.h:7–10).
-export const SK = Object.freeze({ LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8 });
-
-/** ScreenFlags (GameControlDefs.h:27–33). */
-export const ScreenFlags = Object.freeze({
-	CenterOnActor: 0,
-	AlwaysCenter: 1,
-	Cutscene: 2,
-	count: 3,
-});
-
-/** TargetMode (GameControlDefs.h:37–44). */
-export const TargetMode = Object.freeze({
-	None: 0,
-	Talk: 1,
-	Attack: 2,
-	Cast: 3,
-	Defend: 4,
-	Pick: 5,
-});
+// GameControlDefs.h blocks live in their own module (r1708, one home per header).
+export { DF, ScreenFlags, SK, TargetMode };
 
 const EF_RESETTARGET = 2048; // Interface.h:165
 const DNJ_BIRD = 3; // Actor.h:75–78 — DNJ_BIRD = DNJ_FIT(1) | DNJ_UNHINDERED(2)

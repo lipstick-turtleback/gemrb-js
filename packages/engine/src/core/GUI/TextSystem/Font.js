@@ -169,17 +169,16 @@ export class Font {
 			const end = i === string.length - 1;
 			const space = /[ \t\n\r\v\f]/u.test(ch);
 			if (!space) {
-				// PORT DEVIATION (decisions.md 2026-12-02 · StringSize kerning): upstream kerns
-				// only once lineW > 0 (Font.cpp:589), so a word measured alone (RenderLine's
-				// fit check, :426) misses its inner kerning while RenderLine draws it (:454).
-				// With BG2:EE's kerned TTF fonts the last word then "overflows" a region sized
-				// by the whole-line measure and wraps ("Circus Worker" tooltip). Kern exactly
-				// the pairs RenderLine kerns: the previous char belongs to the same word.
-				const kern =
-					i > 0 && !/[ \t\n\r\v\f]/u.test(string[i - 1])
-						? this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))
-						: 0;
-				const advance = glyphWidth - kern;
+				// Font.cpp:590–593 — `ieWord chrW`; kerning only once the line holds a committed
+				// word (`lineW > 0`), against string[i - 1] whatever it is. r1708 restored this
+				// 1:1 law (rule 13): the 2026-12-02 in-word kerning deviation is retired; upstream
+				// shows the same EE "Circus Worker" tooltip wrap.
+				let advance = glyphWidth;
+				if (lineWidth > 0) {
+					advance =
+						(advance - this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))) &
+						0xffff;
+				}
 				if (
 					lineWidth === 0 &&
 					wordWidth > 0 &&
@@ -187,14 +186,15 @@ export class Font {
 					metrics.forceBreak &&
 					wordWidth <= stop.w
 				) {
-					// With no committed words, a word longer than this line may split mid-word.
+					// the word is longer than the line allows, but we allow a break mid-word
 					forceBreak = true;
 					newline = true;
-					lineWidth += wordWidth;
+					lineWidth = (lineWidth + wordWidth) & 0xffff; // APPEND_TO_LINE(wordW)
 					charCount = i + 1;
 					wordWidth = 0;
 				}
-				wordWidth += advance + spaceWidth;
+				// spaceW is the *cumulative* whitespace between the 2 words (:599–601)
+				wordWidth = (wordWidth + advance + spaceWidth) & 0xffff;
 				spaceWidth = 0;
 			}
 			if (space || end) {
@@ -202,12 +202,12 @@ export class Font {
 					newline = true;
 				} else {
 					if (ch === "\n") {
-						lineWidth += spaceWidth;
+						lineWidth = (lineWidth + spaceWidth) & 0xffff; // always append *everything* on \n
 						newline = true;
 					} else if (space && ch !== "\r") {
-						spaceWidth += glyphWidth;
+						spaceWidth = (spaceWidth + glyphWidth) & 0xffff;
 					}
-					lineWidth += wordWidth;
+					lineWidth = (lineWidth + wordWidth) & 0xffff; // APPEND_TO_LINE(wordW)
 					charCount = i + 1;
 					wordWidth = 0;
 				}

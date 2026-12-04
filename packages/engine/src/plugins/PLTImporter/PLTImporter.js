@@ -31,7 +31,7 @@ import { PixelFormat } from "../../core/Video/Pixels.js";
 const PAL_SIGNATURE = "PALE V1 ";
 const RESERVED_SIZE = 232;
 const PALETTE_SIZE = 768;
-const OVERLAY_COUNT = 5;
+const PAL_OVERLAY_COUNT = 5; // PAL-file transfer maps (port-only format; not overlays.h OVERLAY_COUNT)
 
 /** PLTImporter.cpp:22–72 — bottom-up intensity/palette-index pairs (paperdolls). */
 export function parsePlt({ name, bytes }) {
@@ -115,7 +115,7 @@ export function parsePal(resource) {
 
 	const overlays = [];
 	const maxOverlays = Math.floor((bytes.length - need) / 256);
-	for (let i = 0; i < Math.min(OVERLAY_COUNT, maxOverlays); i++) {
+	for (let i = 0; i < Math.min(PAL_OVERLAY_COUNT, maxOverlays); i++) {
 		overlays.push(reader.read(256));
 	}
 	return new GamePalette(name, palette, overlays);

@@ -276,7 +276,6 @@ export function openLevelUpWindow(pc, services) {
 			}
 		}
 	}
-	services.repaint?.();
 }
 
 /** ReactivateBaseClass (LevelUp.py:515–601) restores the former class after Done.

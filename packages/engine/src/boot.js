@@ -54,7 +54,6 @@ import {
 	withinPersonalRange,
 } from "./core/Core.js";
 import { DebugMode, inDebugMode, setDebugMode } from "./core/Debug.js";
-import { DF_FREEZE_SCRIPTS } from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
 import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
@@ -77,6 +76,7 @@ import { partyHasItemCore } from "./core/GameScript/StatTriggerLinks.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { EventMgr } from "./core/GUI/EventMgr.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
+import { DF_FREEZE_SCRIPTS } from "./core/GUI/GameControlDefs.js";
 import {
 	getScriptingView,
 	getWindow as getScriptWindow,
@@ -4302,6 +4302,81 @@ export async function bootEngine({
 	// BG2:EE precisely because its effects.ids has none of them.
 	// r1650 W10-OPC-5: PSTOpcodes was exported but never registered, so every
 	// PST-only effect (bless/curse/embalm/…) resolved to "no handler".
+	// r1708 (V12-7): IWDOpcodes and PSTOpcodes reach GemRB core through ctx seams, and both
+	// builders copy fxctx at registration. r1456 put the IWD seams on fxServices (the
+	// per-queue EffectQueue services), which the handlers never see, so every one of them
+	// fell back to its `() => 0/null/{}` stub. Hand over fxServices' canonical
+	// implementations for every key fxctx lacks, then add the PST-only seams. Each line
+	// names the call the oracle makes.
+	for (const key of [
+		"createEffect", // EffectQueue::CreateEffect(EffectRef, …) (EffectQueue.cpp:307–330)
+		"createEffectCopy", // EffectQueue::CreateEffectCopy (:369–379)
+		"createUnsummonEffect", // EffectQueue::CreateUnsummonEffect (:572–590)
+		"checkIWDTargeting", // EffectQueue::CheckIWDTargeting
+		"getGame", // core->GetGame()
+		"getGameTime", // core->GetGame()->GameTime
+		"defaultTicksPerSec", // core->Time.defaultTicksPerSec
+		"roundSec", // core->Time.round_sec
+		"turnSec", // core->Time.turn_sec
+		"useAsLibrary", // core->UseAsLibrary
+		"loadTable", // gamedata->LoadTable
+		"getSpell", // gamedata->GetSpell
+		"getSpellDistance", // GetSpellDistance (GSUtils.cpp)
+		"seeCore", // SeeCore (GSUtils.cpp)
+		"getDictionaryValue", // core->GetDictionary().Get
+		"setDictionaryValue", // core->GetDictionary().Set
+		"makeQueue", // EffectQueue construction for GetEffectBlock
+		"applyEffectQueue", // core->ApplyEffectQueue
+		"displayRollStringName", // displaymsg->DisplayRollStringName
+	]) {
+		if (fxctx[key] === undefined) {
+			if (fxServices[key] === undefined) {
+				Log(LogLevel.ERROR, "Boot", "effect ctx seam {} has no fxServices implementation", key);
+				continue;
+			}
+			fxctx[key] = fxServices[key];
+		}
+	}
+	const fxWindowManager = () => {
+		const wm = guiHooks.windowManager ?? null;
+		if (!wm) Log(LogLevel.WARNING, "PSTOpcodes", "FadeColor: no WindowManager attached yet");
+		return wm;
+	};
+	// SetVariable (GSUtils.cpp:1753) through the script runtime's variable store.
+	fxctx.setVariable = (target, name, value, context) => {
+		const variables = script?.runtime?.variables;
+		if (!variables) {
+			Log(LogLevel.ERROR, "PSTOpcodes", "SetVariable {}: no script runtime", name);
+			return;
+		}
+		variables.setVariable(target, name, value, context);
+	};
+	// gamedata->GetScriptedAnimation / GetVEFObject (GameData.cpp:239–280)
+	fxctx.getScriptedAnimation = (ref, doublehint) => gameData.getScriptedAnimation(ref, doublehint);
+	fxctx.getVEFObject = (ref, doublehint) => gameData.getVEFObject(ref, doublehint);
+	fxctx.randWord = () => RAND(0, 0xfffe); // RAND<ieWord>() (RNG.h:70, PSTOpcodes.cpp:300)
+	fxctx.hourSec = timeStruct.hour_sec; // core->Time.hour_sec
+	// core->GetWindowManager()->FadeColor (PSTOpcodes.cpp:383, 474, 494, 544)
+	fxctx.getFadeColor = () => fxWindowManager()?.fadeColor ?? null;
+	fxctx.setFadeColor = (color) => {
+		const wm = fxWindowManager();
+		if (wm) wm.fadeColor = color;
+	};
+	fxctx.addFadeColor = (step) => {
+		const wm = fxWindowManager();
+		if (wm) wm.fadeColor = wm.fadeColor.add(step); // Color::operator+=
+	};
+	// core->timer.SetFadeToColor / SetFadeFromColor (GlobalTimer.cpp:229–256)
+	fxctx.setFadeToColor = (count, factor = 1) => timer.setFadeToColor(count, factor);
+	fxctx.setFadeFromColor = (count, factor = 1) => timer.setFadeFromColor(count, factor);
+	// core->GetAudioPlayback().Play(ref, AudioPreset::ScreenAction, SFXChannel::Hits) (:498)
+	fxctx.playScreenAction = (ref) => {
+		if (!audioPlaybackRef) {
+			Log(LogLevel.WARNING, "PSTOpcodes", "ScreenAction sound {}: no audio playback", ref);
+			return;
+		}
+		audioPlaybackRef.playPreset(ref, AudioPreset.SCREEN_ACTION, SFXChannel.HITS);
+	};
 	registry.registerOpcodes(buildIwdOpcodes(fxctx));
 	registry.registerOpcodes(buildPstOpcodes(fxctx));
 	const effectsIds = cache.peekIds("effects");
@@ -5426,11 +5501,17 @@ export async function bootEngine({
 		// HandleFlags detached it. This port retains the boot-owned control.
 		startGameControl(() => coreGameControl, config.Width ?? 0, config.Height ?? 0);
 		guiScriptEngine.runFunction("Game", "EnterGame"); // :868–869
-		if (!guiHooks.enterGame) {
-			Log(LogLevel.ERROR, "Core", "EnterGame: the host has no game window to enter");
-			return;
-		}
-		guiHooks.enterGame(game.getFirstSelectedPC(true), runningSave !== null); // :871–878
+		// r1708: a missing host hook no longer skips the attach below. Upstream's gamewin
+		// attach (:877–881) is unconditional engine work; returning early left the control
+		// registered but detached and the game window hidden.
+		if (guiHooks.enterGame)
+			guiHooks.enterGame(game.getFirstSelectedPC(true), runningSave !== null); // :871–878
+		else
+			Log(
+				LogLevel.ERROR,
+				"Core",
+				"EnterGame: the host has no enterGame hook (ChangeMap/zoom skipped)",
+			);
 		// Interface.cpp:879–882 — `gamewin->AddSubviewInFrontOfView(gc)`, `SetDisabled(false)`,
 		// `SetVisible(true)`, `Focus()`. Without it `gc.window` stayed null and the
 		// GameControl's own event gates (GameControl.cpp:689, 1672) could not be evaluated at

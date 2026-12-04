@@ -104,7 +104,7 @@ function readPointRecord(s, what) {
 	Log(
 		LogLevel.ERROR,
 		"CHUImporter",
-		`ReadPoint past end of stream: ${what} at offset ${s.tell?.() ?? "?"}`,
+		`ReadPoint past end of stream: ${what} at offset ${s.getPos?.() ?? "?"}`,
 	);
 	return { x: 0, y: 0 };
 }

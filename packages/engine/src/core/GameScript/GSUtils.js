@@ -26,12 +26,12 @@ import {
 	withinRange,
 } from "../Core.js";
 import { DebugMode, inDebugMode } from "../Debug.js";
-import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { GAME_TOB } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
+import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../GUI/GameControlDefs.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { AUTOPAUSE, checkItemType } from "../Interface.js";
 import { ASI, CREItem, SLOT, SLOT_ONLYINVENTORY } from "../Inventory.js";

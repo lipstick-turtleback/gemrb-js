@@ -433,6 +433,10 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	const advancedRow = scriptTable.getRowIndex("aGen");
 	const advancedTitle = eng.getString(scriptTable.queryFieldAsStrRef(advancedRow, 0));
 	assert.ok(advancedTitle, "the install defines an Advanced AI title");
+	// GUIRECCommon.py:241 — the list loop sets the <script> token to the matched row
+	// name before GetString resolves the description, so its "(<script>)" reads
+	// "(aGen)"; set the same token here before computing the expected text.
+	eng.guiScript.setToken("script", scriptTable.getRowName(advancedRow));
 	const description = eng.getString(scriptTable.queryFieldAsStrRef(advancedRow, 1)).trimEnd();
 	let scripts = openScriptPicker();
 	const aiRows = scripts.getControl(2).selectOptions?.spans ?? [];

@@ -1,6 +1,6 @@
 // GemRB port metadata (generated)
 // Upstream: core/ActorMgr.h core/AnimationMgr.h core/EffectMgr.h (+5 in file index)
-// Purpose: Resource-loader contracts for the manager singletons; concrete decode lives in the engine's own importer plugins (plugins/*Importer).
+// Purpose: Resource-loader contracts for the manager singletons; concrete decode lives in the engine's own importer plugins…
 // Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md

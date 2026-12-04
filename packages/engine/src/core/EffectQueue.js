@@ -421,7 +421,9 @@ export class EffectQueue {
 	 * first (unresolvable → null), then the static opcode overload. */
 	createEffect(opcode, param1, param2, timing) {
 		let op = opcode;
-		if (op !== null && typeof op === "object") {
+		// A name string is the EffectRef overload too (as in createEffectCopy): only the
+		// ieDword overload takes a number. r1708: PSTOpcodes passes names ("Curse").
+		if (typeof op === "string" || (op !== null && typeof op === "object")) {
 			op = this.svc().resolveEffect(op);
 			if (op < 0) return null;
 		}

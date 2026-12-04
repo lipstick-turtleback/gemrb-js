@@ -5,7 +5,7 @@
 // DF_IN_DIALOG|DF_FREEZE_SCRIPTS = 9 (GameControlDefs.h:9,12), not 8.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../src/core/DialogFlags.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../src/core/GUI/GameControlDefs.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Modal } from "../src/core/Scriptable/Actor.js";
 import { IE_ANI } from "../src/core/Scriptable/Movable.js";

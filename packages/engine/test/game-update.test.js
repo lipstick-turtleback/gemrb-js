@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "../src/core/DialogFlags.js";
+import {
+	DF_FREEZE_SCRIPTS,
+	DF_IN_CONTAINER,
+	DF_IN_DIALOG,
+} from "../src/core/GUI/GameControlDefs.js";
 import { Actor, AreaMap, Game, GFFlags, IE, IF, Inventory, ProtagonistMode } from "../src/index.js";
 
 test("party diagnostics report roster changes once and stay quiet during idle ticks", () => {

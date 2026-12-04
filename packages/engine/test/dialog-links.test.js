@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DF_IN_DIALOG, DF_UNBREAKABLE } from "../src/core/DialogFlags.js";
 import { TF_PRECOMPILED } from "../src/core/GameScript/ScriptFlags.js";
+import { DF_IN_DIALOG, DF_UNBREAKABLE } from "../src/core/GUI/GameControlDefs.js";
 import {
 	Actor,
 	AreaMap,

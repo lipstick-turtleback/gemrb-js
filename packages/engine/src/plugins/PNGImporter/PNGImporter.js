@@ -2,8 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PNGImporter/PNGImporter.cpp plugins/PNGImporter/PNGImporter.h
 // Purpose: PNGImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported) — ImageMgr decoder (Import/GetSprite2D/
-// GetPalette) + the host-side encoder
+// Readiness: 100% (verified) / 100% (ported)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

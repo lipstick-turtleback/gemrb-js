@@ -82,10 +82,19 @@ const skip =
 		? false
 		: "set GRB_TEST_DATA=1 to boot against the BG2 demo disc";
 
-test("a booted engine puts FloatText into the actor's overhead queue", { skip }, async () => {
+// r1708: FloatText is a ToB/EE opcode; the SoA demo's effects.ids has no such name, so the
+// descriptor resolved to null there. The law is checked on the default BG2:EE target.
+const skipEE =
+	process.env.GRB_TEST_EE === "1" ? false : "set GRB_TEST_EE=1 to boot against the BG2:EE disc";
+
+test("a booted engine puts FloatText into the actor's overhead queue", {
+	skip: skipEE,
+}, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const GAME = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

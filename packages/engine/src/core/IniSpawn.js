@@ -244,7 +244,9 @@ export class IniSpawn {
 		this.game = services.game ?? null;
 		this.timeStruct = services.timeStruct ?? bg2TimeStruct();
 		// IniSpawn.cpp:48 — "Detail Level" from the dictionary, default 0
-		this.detail_level = services.getDictionary?.()?.Get?.("Detail Level", 0) ?? 0;
+		// r1708: the dictionary is a Map, so the old `.Get?.()` was always undefined and every
+		// spawn read detail level 0 regardless of the player's setting.
+		this.detail_level = services.getDictionary?.()?.get?.("Detail Level") ?? 0;
 		this.NamelessVar = [];
 		this.Locals = [];
 		this.NamelessSpawnPoint = new Point(0, 0);

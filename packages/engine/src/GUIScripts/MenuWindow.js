@@ -12,7 +12,7 @@ import { ColorRed } from "../core/RGBAColor.js";
 import { setKeymapHotKey, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton, makeDialRefresher } from "./Clock.js";
 import { isIWD2, isPST } from "./GameCheck.js";
-import { selectAllOnPress } from "./GUICommon.js";
+import { cantUseSpellbookWindow, selectAllOnPress } from "./GUICommon.js";
 
 // Game.h:68 GS_PARTYAI — the party-AI game flag (the port maps GS_* onto the
 // game control-status bits, PortraitWindow.js:11).
@@ -265,8 +265,14 @@ export function updateMenuWindowControls(svc) {
 		button.setState(cant ? ButtonState.FAKEDISABLED : ButtonState.UNPRESSED);
 		button.setFlags(ButtonFlags.SHADE_BASE, cant ? BitOp.OR : BitOp.NAND);
 	};
-	shade(mage, svc.cantUseSpellbook?.(pc));
-	shade(priest, svc.cantUseSpellbook?.(pc, true));
+	// MenuWindow.py:240,248 — GUICommon.CantUseSpellbookWindow. r1708: this called a
+	// `svc.cantUseSpellbook` seam nothing supplies, so the buttons were never shaded.
+	if (!pc) {
+		Log(LogLevel.WARNING, "MenuWindow", "UpdateMenuButtons: no selected PC to gate the spellbooks");
+		return;
+	}
+	shade(mage, cantUseSpellbookWindow(pc, svc));
+	shade(priest, cantUseSpellbookWindow(pc, svc, true));
 }
 
 /**

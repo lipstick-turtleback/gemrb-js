@@ -24,7 +24,6 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import { ScriptableType } from "../Core.js";
-import { DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_TARGET } from "../Effect.js";
 import { SpecialSpell } from "../GameData.js";
@@ -35,6 +34,7 @@ import {
 	AF_SCR_INSTANT,
 	AF_SCRIPTLEVEL,
 } from "../GameScript/ScriptFlags.js";
+import { DF_POSTPONE_SCRIPTS } from "../GUI/GameControlDefs.js";
 import { GFFlags, setBits, strtosigned } from "../globals.js";
 import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";

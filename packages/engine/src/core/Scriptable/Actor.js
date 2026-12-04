@@ -34,7 +34,6 @@ import {
 	withinPersonalRange,
 	withinRange,
 } from "../Core.js";
-import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION, FX_RESIST, FX_TARGET, SF } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
@@ -42,6 +41,7 @@ import { SevenEyes, WS, WSB } from "../GameData.js";
 import { canSee, getHappiness } from "../GameScript/GSUtils.js";
 import { ACF_OVERRIDE, DSF } from "../GameScript/ScriptFlags.js";
 import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../GUI/GameControlDefs.js";
 import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
 import {
 	AUTOPAUSE,
@@ -2930,7 +2930,6 @@ export class Actor extends Movable {
 			IMM_GUARDIAN: 0x80000000, // EffectQueue.h:77 (PST Guardian Mantle)
 			// --- RefreshEffects seams (Actor.cpp:2740–2888) ---
 			// presentation (host view, rule 5): locked palette + overlay VVCs
-			setLockedPalette: null, // (name) → apply fullstone/fullwhite
 			onOverlayChange: null, // ({ actor, overlay, active }) host seam
 			// game + class state the refresh consults (deep slices injected)
 			gameActorByGlobalID: () => null, // game->GetActorByGlobalID
@@ -3289,15 +3288,28 @@ export class Actor extends Movable {
 	}
 
 	/**
-	 * AddBonusSpells (Actor.cpp:2721–2738) — priest WIS bonus spells. The IWD2
-	 * per-class casting-stat path rides a seam (the class system is a later slice).
+	 * AddBonusSpells (Actor.cpp:2721–2738) — priest WIS bonus spells, or on IWD2 each
+	 * class's casting stat (classskills CASTING column) into its book. r1708: the IWD2 limb
+	 * called an `addBonusSpellsIWD2` seam defined nowhere; every piece it needs is ported.
 	 */
 	applyBonusSpells() {
 		const book = this.spellbook ?? this.services.spellbook;
 		if (!book) return;
-		const s = this.svc();
 		if (book.isIWDSpellBook()) {
-			s.addBonusSpellsIWD2?.(this, book);
+			// check each class separately for the casting stat and booktype (:2725–2733)
+			const castingStat = this.services.castingStat ?? [];
+			const classesiwd2 = this.services.classesiwd2 ?? [];
+			for (let i = 0; i < ISCLASSES; ++i) {
+				const level = this.getClassLevel(i);
+				const booktype = booksiwd2[i]; // ieIWD2SpellType
+				if (!level || booktype === -1) continue;
+				const stat = castingStat[classesiwd2[i]];
+				if (stat === undefined) {
+					Log(LogLevel.ERROR, "Actor", "AddBonusSpells: no CASTING stat for IWD2 class slot {}", i);
+					continue;
+				}
+				book.bonusSpells(booktype, this.Modified[stat]);
+			}
 			return;
 		}
 		const cleric = this.getClericLevel();
@@ -3334,11 +3346,29 @@ export class Actor extends Movable {
 			if (roll > (gameData?.getIntelligenceBonus(0, this.getStat(IE.IE_INT)) ?? 0))
 				return LSR_FAILED;
 		}
-		const mask = bookmask === -1 ? (s.getBookMask?.(this) ?? 0) : bookmask;
+		// Actor.cpp:6443–6446 — only look it up if none was passed. r1708: this read a
+		// `getBookMask` svc seam nothing supplies; the law is the actor's own GetBookMask.
+		const mask = bookmask === -1 ? this.getBookMask() : bookmask;
 		const explev = book.learnSpell(spell, fl & LS_MEMO, mask, kit, level);
-		if (fl & LS_LEARN) s.displayLearnSpell?.(this, spell);
+		// Actor.cpp:6448–6461 — the "gained" feedback. r1708: this called a
+		// `displayLearnSpell` seam defined nowhere, so the message never showed.
+		let message = null;
+		if (fl & LS_LEARN) {
+			this.services
+				.getTokenDictionary?.()
+				?.set("SPECIALABILITYNAME", s.getString?.(spell.SpellName) ?? "");
+			if (spell.SpellType === IE_SPL.INNATE) message = HCStrings.GotAbility;
+			else if (spell.SpellType === IE_SPL.SONG) message = HCStrings.GotSong;
+			else message = HCStrings.GotSpell;
+		}
 		gameData?.freeSpell(spell, spellname, false);
 		if (!explev) return LSR_INVALID;
+		if (message !== null) {
+			// Actor.cpp:6466–6468
+			if (s.displaymsg) s.displaymsg.displayConstantStringName(message, GUIColors.XPCHANGE, this);
+			else
+				Log(LogLevel.WARNING, "Actor", "LearnSpell: no displaymsg for the gained-spell feedback");
+		}
 		if (fl & LS_ADDXP && !(fl & LS_NOXP)) {
 			const xp = gameData?.getXPBonus(2 /* XP_LEARNSPELL */, explev) ?? 0;
 			game?.shareXP(xp, 1 /* SX_DIVIDE */);
@@ -9360,7 +9390,9 @@ export class Actor extends Movable {
 	setLockedPalette(gradients) {
 		const anims = this.getAnims?.();
 		if (!anims) return; // cannot apply it (yet)
-		anims.LockPalette?.(gradients);
+		// Actor.cpp:2307–2311 — r1708: this called `anims.LockPalette?.()`, a method that does
+		// not exist (CharAnimations.lockPalette), so no palette ever locked.
+		anims.lockPalette(gradients);
 	}
 
 	/** SetMCFlag (Actor.cpp:4093–4098) — verified r1332. */

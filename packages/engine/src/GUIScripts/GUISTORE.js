@@ -53,6 +53,31 @@ function view(name, svc) {
  * resets it to 0, so an unbound bar left every identify/heal/rumour/steal column
  * stuck on its first row (`r1710` bug: `bar.value` moved, the variable did not).
  */
+/** GUIScript.cpp:100 — the one right-hand store: a bag opened from the shop pane is
+ * shopped as a second store. r1708: it lived as a local inside the shopping pane, so
+ * GetPC's shopper reset and CloseStoreWindow (GUISTORE.py:117–121, 1003) could not close
+ * it, and an open bag survived a change of shopper and the store's closing unsaved. */
+let rhstore = null;
+
+/** GemRB_LoadRighthandStore (GUIScript.cpp:6677–6690). */
+export function loadRighthandStore(svc, storeRef) {
+	const newrhstore = svc.gameData?.getStore(storeRef) ?? null;
+	if (rhstore && rhstore !== newrhstore) svc.gameData.saveStore(rhstore);
+	rhstore = newrhstore;
+	return rhstore;
+}
+
+/** GemRB_CloseRighthandStore (GUIScript.cpp:6705–6710): save it to the cache and unload. */
+export function closeRighthandStore(svc) {
+	if (rhstore) svc.gameData?.saveStore(rhstore); // GameData::SaveStore(nullptr) is a no-op
+	rhstore = null;
+}
+
+/** The open right-hand store, or null. */
+export function getRighthandStore() {
+	return rhstore;
+}
+
 /**
  * GetPC (GUISTORE.py:990–1008) — the store's indices and the open bag belong to the
  * **shopper**, so a change of the selected PC resets the four row indices, closes the
@@ -71,7 +96,7 @@ function storePC(svc) {
 	previousPC = pc;
 	// :998–1003 — the four indices, then UnselectBag / CloseRighthandStore / UnselectNoRedraw.
 	for (const name of ["RightIndex", "RightTopIndex", "Index", "TopIndex"]) svc.setVar?.(name, 0);
-	svc.closeRighthandStore?.(); // GUIScript.cpp:7370–7380
+	closeRighthandStore(svc); // GemRB.CloseRighthandStore (GUIScript.cpp:6705–6710)
 	return { pc, changed: true };
 }
 
@@ -409,14 +434,13 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	const backpack = win.getControl(44);
 	const number = svc.getFont("NUMBER");
 
-	// GUISTORE.py:1136–1183 — the shop owns the second store while its bag is open.
-	let rightStore = null;
+	// GUISTORE.py:1136–1183 — the shop owns the second store while its bag is open; it
+	// is the module's rhstore (GUIScript.cpp:100), read live so GetPC and CloseStoreWindow
+	// can close it.
 	const inventory = svc.inventoryMode ?? bag;
 
 	function releaseRightStore() {
-		if (!rightStore) return;
-		svc.gameData.saveStore(rightStore); // GUIScript.cpp:6705–6710
-		rightStore = null;
+		closeRighthandStore(svc); // GUIScript.cpp:6705–6710
 	}
 
 	function resetShoppingSelection() {
@@ -426,7 +450,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	}
 
 	function closeBag() {
-		if (rightStore) {
+		if (rhstore) {
 			resetShoppingSelection();
 			releaseRightStore();
 			refresh();
@@ -437,14 +461,13 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	}
 
 	function openBag(entry) {
-		if (inventory || rightStore) return;
-		const store = svc.gameData?.getStore(entry.ItemResRef); // GUIScript.cpp:6677–6690
-		if (!store) {
+		if (inventory || rhstore) return;
+		if (!svc.gameData?.getStore(entry.ItemResRef)) {
 			Log(LogLevel.ERROR, "GUISTORE", "OpenBag: store '{}' is unavailable", entry.ItemResRef);
 			return;
 		}
 		resetShoppingSelection();
-		rightStore = store;
+		loadRighthandStore(svc, entry.ItemResRef); // GUIScript.cpp:6677–6690
 		refresh();
 	}
 
@@ -525,9 +548,9 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			return;
 		}
 		let failure;
-		if (rightStore) {
-			const source = side ? rightStore : session.store;
-			const destination = side ? session.store : rightStore;
+		if (rhstore) {
+			const source = side ? rhstore : session.store;
+			const destination = side ? session.store : rhstore;
 			for (const row of chosen.toReversed()) {
 				const { entry } = row;
 				const amount = selected[side].get(entry);
@@ -592,7 +615,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					side === 1 &&
 					entry &&
 					!inventory &&
-					!rightStore &&
+					!rhstore &&
 					session.store.Type !== StoreType.Temple &&
 					isContainer(session.sv.getItem(entry.ItemResRef));
 				label.setVisible(Boolean(entry));
@@ -633,7 +656,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				svc.gs.setToken("ITEMNAME", name);
 				svc.gs.setToken("ITEMCOST", row.price);
 				const count =
-					(!side || rightStore) && entry.InfiniteSupply !== -1 ? ` (${entry.AmountInStock})` : "";
+					(!side || rhstore) && entry.InfiniteSupply !== -1 ? ` (${entry.AmountInStock})` : "";
 				label.setText(getString(inventory ? 28337 : 10162) + count);
 				button.setTooltip(name);
 				button.setAction(ControlAction.Click, () => {
@@ -643,7 +666,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					redraw();
 				});
 				button.setAction(ControlAction.RightClick, () => infoWindow(svc, entry, item));
-				if (row.allowed && (!side || rightStore)) {
+				if (row.allowed && (!side || rhstore)) {
 					button.setAction(ControlAction.DoubleClick, () => {
 						openItemAmountWindow(svc, entry, selected[side].get(entry) ?? 1, (amount) => {
 							if (amount) selected[side].set(entry, amount);
@@ -661,7 +684,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		// GUISTORE.py:1264–1272 — the close-container button is live and labelled exactly
 		// while a container is open (NO_IMAGE is *cleared*), and dead otherwise.
 		if (closeBagButton) {
-			if (bag || rightStore) {
+			if (bag || rhstore) {
 				closeBagButton.setText(getString(BAG_CLOSE));
 				closeBagButton.setState(ButtonState.UNPRESSED); // IE_GUI_BUTTON_ENABLED
 				closeBagButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
@@ -685,16 +708,16 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		lists[0] = session.store.items.map((entry, index) => ({
 			entry,
 			index,
-			allowed: rightStore
-				? Boolean(session.isValidStoreItem(pc, entry, ITEM_STORE, rightStore) & F.Buy)
+			allowed: rhstore
+				? Boolean(session.isValidStoreItem(pc, entry, ITEM_STORE, rhstore) & F.Buy)
 				: stockAvailable(entry),
 			// GUISTORE.py:1664 — `Price = max(1, GetRealPrice(pc, "buy", …))`: a stock
 			// row never shows or totals 0 gold.
 			price: Math.max(1, session.purchasePrice(entry)),
 		}));
-		lists[1] = rightStore
-			? rightStore.items.map((entry, index) => {
-					const flags = session.isValidStoreItem(pc, entry, ITEM_BAG, rightStore);
+		lists[1] = rhstore
+			? rhstore.items.map((entry, index) => {
+					const flags = session.isValidStoreItem(pc, entry, ITEM_BAG, rhstore);
 					const price = session.salePrice(entry, pc);
 					return {
 						entry,
@@ -1818,6 +1841,7 @@ export function closeStoreWindow(svc, top = view("WIN_TOP", svc)) {
 		storeWindow = null;
 	}
 	top?.close?.();
+	closeRighthandStore(svc); // GUISTORE.py:117–121 — UnselectBag + CloseRighthandStore
 	svc.leaveStore?.(svc.storeRef ?? "");
 	view("OPTWIN", svc)?.setDisabled(false);
 	view("PORTWIN", svc)?.setDisabled(false);

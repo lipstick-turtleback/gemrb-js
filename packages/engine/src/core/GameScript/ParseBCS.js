@@ -274,7 +274,7 @@ export class ParseBCS {
 			// (w9-GAMESCRIPT-4). Name the truncation and leave the block inert (rule 12).
 			this.log(
 				"error",
-				`truncated script: response block at offset ${stream.tell?.() ?? "?"} has no RS header — its actions are dropped`,
+				`truncated script: response block at offset ${stream.getPos?.() ?? "?"} has no RS header — its actions are dropped`,
 			);
 			return { condition, responseSet: { responses: [] } };
 		}

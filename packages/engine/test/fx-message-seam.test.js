@@ -71,5 +71,13 @@ test("State:Poisoned's snakebite message reaches displaymsg with upstream's argu
 	const resolved = getDisplayMessage().getStringReference(HCStrings.StateHeld, pc);
 	const expected = eng.getString(resolved);
 	assert.ok(expected.length > 0, "the demo TLK has the StateHeld string");
-	assert.deepEqual(said, [expected], "exactly the StateHeld text, resolved through displaymsg");
+	// DisplayConstantStringName formats through DisplayFormatName (DisplayMessage.cpp:23):
+	// "[color=speaker]NAME - [/color][p][color=text]TEXT[/color][/p]" (r1708: the test
+	// expected the bare text, which upstream never prints for a named speaker).
+	assert.equal(said.length, 1, "exactly one StateHeld line");
+	assert.match(
+		said[0],
+		/^\[color=[0-9A-F]{8}\][^\]]* - \[\/color\]\[p\]\[color=[0-9A-F]{8}\](.*)\[\/color\]\[\/p\]$/,
+	);
+	assert.equal(said[0].match(/\[p\]\[color=[0-9A-F]{8}\](.*)\[\/color\]\[\/p\]$/)[1], expected);
 });

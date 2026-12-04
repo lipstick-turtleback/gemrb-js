@@ -2343,6 +2343,27 @@ function fxSetStat(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// FXOpcodes.cpp:860–874 — the plugin's own gradients (distinct from Actor.cpp's petrify
+// STONE_GRADIENT 93) and SetGradient. r1708: the handlers passed the strings
+// "fullstone"/"fullwhite" to setLockedPalette, and stoneskin skipped SetGradient's
+// IE_COLORS writes, so neither the stat colours nor the locked palette ever changed.
+const FX_STONE_GRADIENT = 14; // for stoneskin, not petrification
+const FX_ICE_GRADIENT = 71;
+const fxFullstone = Object.freeze(new Array(7).fill(FX_STONE_GRADIENT));
+const fxFullwhite = Object.freeze(new Array(7).fill(FX_ICE_GRADIENT));
+
+/** SetGradient (FXOpcodes.cpp:864–874): replicate each gradient into all four colour
+ * bytes of IE_COLORS+i, then lock the animation palette to the gradients. */
+function setGradient(target, gradients) {
+	for (let i = 0; i < 7; i++) {
+		let gradient = gradients[i];
+		gradient |= gradient << 16;
+		gradient |= gradient << 8;
+		STAT_SET(target, IE.IE_COLORS + i, gradient >>> 0);
+	}
+	target.setLockedPalette(gradients);
+}
+
 // fx_set_sanctuary_state (op 0x99, FXOpcodes.cpp:4991) — the sanctuary overlay;
 // the locked-palette presentation rides a seam.
 function fxSetSanctuary(_o, target, fx, ctx) {
@@ -2350,7 +2371,7 @@ function fxSetSanctuary(_o, target, fx, ctx) {
 	if (!fx.Parameter2) fx.Parameter2 = 1;
 	STAT_SET(target, IE.IE_SANCTUARY, fx.Parameter2);
 	// bg2 gives more than iwd2, so the EE flag gates the locked palette
-	if (!ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.setLockedPalette?.("fullwhite");
+	if (!ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.setLockedPalette(fxFullwhite); // :5007
 	return FX_RESULT.APPLIED;
 }
 
@@ -2425,12 +2446,12 @@ function fxStoneskin(_o, target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
 		if (fx.Parameter2) fx.Parameter1 = ctx.roll(fx.DiceThrown, fx.DiceSides, fx.Parameter1);
 		target.setSpellState(OpcodeParams.SS_STONESKIN);
-		target.setLockedPalette?.("fullstone");
+		setGradient(target, fxFullstone); // SetGradient(target, fullstone)
 	} else if (fx.Parameter2) {
 		target.setSpellState(OpcodeParams.SS_IRONSKIN); // iwds differentiate iron skins
 	} else {
 		target.setSpellState(OpcodeParams.SS_STONESKIN);
-		target.setLockedPalette?.("fullstone");
+		setGradient(target, fxFullstone); // SetGradient(target, fullstone)
 	}
 	STAT_SET(target, IE.IE_STONESKINS, fx.Parameter1);
 	target.addPortraitIcon(PI.STONESKIN);
@@ -3377,7 +3398,7 @@ function fxGolemStoneskin(_o, target, fx, ctx) {
 	}
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	STAT_SET(target, IE.IE_STONESKINSGOLEM, fx.Parameter1);
-	target.setLockedPalette?.("fullstone");
+	setGradient(target, fxFullstone); // SetGradient(target, fullstone)
 	return FX_RESULT.APPLIED;
 }
 

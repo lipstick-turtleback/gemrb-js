@@ -206,12 +206,16 @@ test("a main-loop frame detaches the game control and resets the timer (real dis
 	eng.timer.startTime = 999;
 	assert.notEqual(eng.timer.fadeToCounter, 0);
 
-	setQuitFlag(QuitFlags.ENTERGAME);
+	// r1708: compare scalars only. A failing assert on getGameControl() made node render the
+	// whole engine graph and the test died of OOM (Lesson 43), which hid the real failure.
+	// QF_QUITGAME: HandleFlags detaches (:832–836) and nothing restores it.
+	setQuitFlag(QuitFlags.QUITGAME);
 	clock += 66;
 	eng.updatePregameLoop();
-
-	assert.equal(getGameControl(), null, ":833 gamectrl = nullptr");
-	assert.equal(gameWin.subViews.includes(gc), false, ":832 RemoveSubview(gamectrl)");
+	assert.equal(getGameControl() === null, true, ":833 gamectrl = nullptr");
+	// Window adds subviews to its contentView, so `gameWin.subViews` never lists gc; the
+	// View tree records the containing window instead (r1708: the old check was vacuous).
+	assert.equal(gc.window === gameWin, false, ":832 RemoveSubview(gamectrl)");
 	assert.equal(gameWin.isVisible(), false, ":835 gamewin->SetVisible(false)");
 	assert.equal(eng.timer.fadeToCounter, 0, ":837 the boot loop supplied resetTimer");
 	assert.equal(eng.timer.shakeCounter, 0);
@@ -219,6 +223,16 @@ test("a main-loop frame detaches the game control and resets the timer (real dis
 	// then advances the fresh timer to the clock — upstream re-runs GlobalTimer() before
 	// GameLoop the same way (Interface.cpp:837 then :1901)
 	assert.equal(eng.timer.startTime, clock);
+
+	// QF_ENTERGAME with a game (boot owns one): the same detach, then StartGameControl (:867)
+	// and the unconditional gamewin attach (:877–881). r1708: the port returned early when
+	// the host had no enterGame hook, leaving the control registered but detached.
+	setQuitFlag(QuitFlags.ENTERGAME);
+	clock += 66;
+	eng.updatePregameLoop();
+	assert.equal(getGameControl() === gc, true, ":867 StartGameControl restores the control");
+	assert.equal(gc.window === gameWin, true, ":878 AddSubviewInFrontOfView(gc)");
+	assert.equal(gameWin.isVisible(), true, ":880 gamewin->SetVisible(true)");
 	setWindowManager(null);
 	setGameControl(null);
 });

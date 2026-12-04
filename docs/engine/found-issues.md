@@ -9,6 +9,27 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-04 · r1708 — whole-engine validation pass (wave 12)
+
+Report: [`audit-engine-validation-2026-12-04.md`](audit-engine-validation-2026-12-04.md).
+Never-audited files read function-by-function (Targets, DialogLinks, BucketPriorityQueue,
+opcode_params, ScriptEngine, GUICG2/4/22, SDLAudio; Matching re-read) plus whole-engine
+censuses (stub seams vs `boot.js`, silent `catch`, unbounded loops, RNG/clock bypass,
+purity, stale cites, method names). Rows 91–95 are
+archived with their pins (`r1708-validation-pins.test.js`, `hud-entergame.test.js`), and
+open rows 7, 8, 12 and 13 of the 2026-12-02 CHU audit were closed alongside. Owner decision D-1 (the StringSize
+kerning deviation) was resolved toward 1:1 in the second pass.
+
+Second pass (same round): rows 11 and 96 are closed, D-1 is resolved toward 1:1 (the kerning
+deviation retired), and rows 97–106 record the new findings, all fixed and archived. Row 15
+is narrowed (the 640×480 window is the authored loading screen).
+
+Verified clean this pass (do not re-audit blindly): `GameScript/Targets.js`,
+`GameScript/Matching.js`, `GameScript/DialogLinks.js`, `BucketPriorityQueue.js`,
+`includes/opcode_params.js` (174/174 constants by script), the `ScriptEngine.js` registry,
+`GUICG2.js`, `GUICG22.js`, `GUICG4.js` (BG2 path), `plugins/SDLAudio/SDLAudio.js`; the
+15 stub keys `boot.js` never names are wired elsewhere, redundant, or PST/IWD-only.
+
 ## 2026-12-03 · r1707 — behavioural-gap sweep: Inventory / GameData+Game / Map+Scriptable
 
 Three read-only slices compared the oracle function-by-function (every branch, constant and DI
@@ -59,7 +80,7 @@ port's own import+draw path and swept with input (`npm run chu:gallery` /
 Baseline: 476/476 records, 4 449/4 449 controls, 0 exceptions.
 Round 1700 fixed rows 1–6 and 10. The scripted follow-up also fixed the
 records dialogs, missing map resources, the overlapping journal captions and
-wrong-pack store dialogs. See the [decision and test references](decisions.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input).
+wrong-pack store dialogs. See the [decision and test references](archive/decisions-2026-11-30-to-12-03.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input).
 
 **Re-verification (same day, after the live pass).** Rows 1–6 and 10 are re-checked
 against the code and archived; row 2 gained a pin (`gui-store-rent.test.js`) and row
@@ -71,17 +92,12 @@ caster with `classId 5`, a BARD on BG2:EE (`CLASS.IDS`: 1 MAGE, 2 FIGHTER, 3 CLE
 `CLERICSPELL` are both `*`), so the priest window was legitimately `Disabled`; with
 `classId 3` the level tabs work. The fixture is fixed (the priest panel now reports 7
 changed clicks, not 0) and the trap itself is pinned by `chu-classskill-gate.test.js`.
-Row 14 is disproven as parity. Rows 7–8, 11–12 and 15 remain.
+Row 14 is disproven as parity. Row 15 remains; rows 7, 8, 11, 12 and 13 were closed by the 2026-12-04 validation pass and moved to the archive under its r1708 heading.
 
-| #   | Sev | Port                                                                    | Oracle                                                     | Finding                                                                                                                                                                                                                                                                                   | Status |
-| --- | --- | ----------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 7   | P3  | `core/GUI/TextSystem/Font.js:156–181`                                   | `Font.cpp:585–591` vs `RenderLine:454`                     | `stringSize` kerns inside a word; upstream kerns only once `lineW > 0`, so wrap decisions can differ. Inert here: with no face-raster driver all 14 `fonts.2da` rows are BAM fonts with an empty kerning table (0 offsets measured).                                                      | open   |
-| 8   | P3  | `core/GUI/WindowManager.js:326–330`; `core/GUI/View.js:731–741,769–776` | `WindowManager.cpp:53,629–655`; `View.cpp:106–119,162–185` | `drawWindows` re-derives the screen size and re-frames the game window every frame (a resize then reallocates its buffers mid-frame), and the dirty-region walk is O(n²) per draw on a 98-control window (allocates regions, retains none). Rule 21 only; steady-state frames unaffected. | open   |
-| 11  | P3  | `GUIScripts/MessageWindow.js:103–119`                                   | `GUIScripts/MessageWindow.py` (`MWinBG`)                   | `mwBG` recurses with `pack: "GUIW08"` and then fails to find that pack's message-window background (`SetMWSize 0: no message window`); no BG2:EE effect (the EE ladder never selects GUIW08) but the fallback leaves the message window unbacked.                                         | open   |
-| 12  | P3  | `GUIScripts/GUILOAD.js:150`                                             | `GUILOAD.py:75–78`                                         | On **BG1** data the load-slot date lacks the chapter-title prefix (the correct law already exists in `GUISAVE.js:75–88`). BG2:EE unaffected.                                                                                                                                              | open   |
+| #   | Sev | Port | Oracle | Finding | Status |
+| --- | --- | ---- | ------ | ------- | ------ |
 
-| 15 | **P1** | host `apps/game/main.js` (`drawWorld`) + `core/GUI/WindowManager.js` | `Interface.cpp:2226` (one `DrawWindows` per frame); `WindowManager.cpp:624–727` | **Owner report: the party portrait pane is drawn twice, side by side, in the live host.** Browser boot (`?game=/game&hero=random`, 1024×768) shows two adjacent 80×768 portrait strips and an extra 640×480 window with id 0 at `(192,144)` on the engine stack, while the HUD panes are `id 1 @944,0 80×768` and `id 0 @0,0 80×768`; `getWindowPack` correctly returns `GUIW10` at this size, so a 640×480 classic pack window is not what the ladder asked for. Same boot logs the pre-HUD window requests failing for lack of a manager: `LoadWindow(0, console): no window manager attached`, `LoadWindow(12, ): no window manager attached`, `MessageWindow.OnLoad: no mounted MSGWIN`, `detachGameControl: no game window`, `attachGameControl: no game control`. Probe `grb-tmp/probe-host-double.mjs`; the WebGL canvas capture came out black, so the pixel evidence is the owner's screenshot plus the stack dump. | Startup failures fixed. One portrait pane observed in playable AR0601 and one instance of each gameplay pane verified in the random-hero transition. The exact visual report could not be reproduced during the AR0602 cutscene. |
-| 13 | P2 | `core/GUI/Window.js:700–742` (dispatch) | `Window.cpp:404–419`; `View.cpp:153–160` | **Deviation removed; the reported symptom is disproven.** The harness fixture built the caster with `classId 5`, a BARD on BG2:EE, so the book window was legitimately `Disabled` and the manager would deliver nothing; with a real cleric (`classId 3`) the level tabs flip the page (`PriestSpellLevel` 0→2) even on the old dispatch code (probe `grb-tmp/probe-priest-oldcode.mjs`). The port _did_ however gate the release on `tracking.isReceivingEvents()`/`isDisabled()`, which `Window::DispatchMouseUp` never does: a tracked control under a `Disabled` ancestor lost its release and stayed pressed. Dispatch now follows upstream only (`tracking == target || tracking.tracksMouseDown()`), pinned by `gui-control-window.test.js`. | open (deviation removed; symptom disproven) |
+| 15 | **P1** | host `apps/game/main.js` (`drawWorld`) + `core/GUI/WindowManager.js` | `Interface.cpp:2226` (one `DrawWindows` per frame); `WindowManager.cpp:624–727` | **Owner report: the party portrait pane is drawn twice, side by side, in the live host.** Browser boot (`?game=/game&hero=random`, 1024×768) shows two adjacent 80×768 portrait strips and an extra 640×480 window with id 0 at `(192,144)` on the engine stack, while the HUD panes are `id 1 @944,0 80×768` and `id 0 @0,0 80×768`; `getWindowPack` correctly returns `GUIW10` at this size, so a 640×480 classic pack window is not what the ladder asked for. Same boot logs the pre-HUD window requests failing for lack of a manager: `LoadWindow(0, console): no window manager attached`, `LoadWindow(12, ): no window manager attached`, `MessageWindow.OnLoad: no mounted MSGWIN`, `detachGameControl: no game window`, `attachGameControl: no game control`. Probe `grb-tmp/probe-host-double.mjs`; the WebGL canvas capture came out black, so the pixel evidence is the owner's screenshot plus the stack dump. | Startup failures fixed. One portrait pane observed in playable AR0601 and one instance of each gameplay pane verified in the random-hero transition. The exact visual report could not be reproduced during the AR0602 cutscene. **r1708 (2026-12-04):** the 640×480 window id 0 at (192,144) is `guils:0`/`LOADWIN`, the authored loading screen (`LoadScreen.py`, centred), so it is upstream behaviour, not a duplicate pane; after boot the live stack holds OPTWIN @0, PORTWIN @944, ACTWIN, MSGWIN and the console exactly once. The in-play visual check after the AR0602 opening is still pending: the cutscene ran at ~1 fps in the background preview pane. **Verified in play r1708:** unthrottled headless Chromium past the AR0602 opening (121 s) shows one PORTWIN (944,0 80×768), one OPTWIN, MSGWIN, ACTWIN and the continue window, each once (`grb-tmp/row15-inplay.png`). Ready to archive as fixed. |
 | 14 | P3 | `GUIScripts/GUIPR.js` memorised-slot block | `GUIPR.py:52–68` | **Disproven (parity).** The twelve memorised slots move to `y = 644` on BG2:EE and the `Memorized` label keeps its authored mid-page position in `GUIPR.CHU`; upstream relocates only the buttons and never touches the label, so GemRB draws the same stray label on this data. Data authoring, not a port divergence. | disproven |
 Verified clean, or data facts rather than bugs (do not re-audit blindly):
 

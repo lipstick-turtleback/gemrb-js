@@ -3793,6 +3793,45 @@ test("StoneSkinModifier zero/dead veto + skins (FXOpcodes.cpp:6267)", () => {
 	assert.ok(b.hasSpellState(OpcodeParams.SS_IRONSKIN));
 });
 
+test("r1708: stoneskin runs SetGradient(fullstone=14) and sanctuary locks fullwhite=71 (FXOpcodes.cpp:860–874, 5007)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		hasFeature: () => false,
+		roll: (d, s, a) => a,
+	};
+	const descs = buildFxOpcodes(ctx);
+	const byName = (name) => descs.find((d) => d.name === name);
+	const recorder = (actor) => {
+		const locks = [];
+		actor.getAnims = () => ({ lockPalette: (g) => locks.push([...g]) });
+		return locks;
+	};
+	for (const name of ["StoneSkinModifier", "StoneSkin2Modifier"]) {
+		const a = wiredActor(reg);
+		const locks = recorder(a);
+		byName(name).fn(a, a, fx({ Parameter1: 4, Parameter2: 0 }));
+		assert.deepEqual(locks, [new Array(7).fill(14)], `${name} locks the plugin's stone gradient`);
+		for (let i = 0; i < 7; i++)
+			assert.equal(a.getStat(IE.IE_COLORS + i) >>> 0, 0x0e0e0e0e, `${name} IE_COLORS+${i}`);
+	}
+	const s = wiredActor(reg);
+	const sanctuaryLocks = recorder(s);
+	assert.ok(byName("Overlay:Sanctuary"), "Overlay:Sanctuary is registered");
+	byName("Overlay:Sanctuary").fn(s, s, fx({ Parameter1: 0, Parameter2: 0 }));
+	assert.deepEqual(sanctuaryLocks, [new Array(7).fill(71)], "non-EE sanctuary locks fullwhite");
+});
+
+test("r1708: Actor.setLockedPalette reaches CharAnimations.lockPalette (Actor.cpp:2307–2311)", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	const seen = [];
+	a.getAnims = () => ({ lockPalette: (g) => seen.push(g) });
+	const gradients = [1, 2, 3, 4, 5, 6, 7];
+	a.setLockedPalette(gradients);
+	assert.deepEqual(seen, [gradients]);
+});
+
 test("Color opcodes ride the SetColorMod seam (FXOpcodes.cpp:1295–2513)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
@@ -4091,6 +4130,47 @@ test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6405)", async ()
 	assert.equal(game.xp, 50, "XP shared");
 	// explev 0 → LSR_INVALID
 	assert.equal(mk({ explev: 0 }).a.learnSpell("SPWI112", 0), LSR_INVALID);
+});
+
+test("r1708: Actor.learnSpell LS_LEARN shows GotSpell/GotAbility/GotSong with SPECIALABILITYNAME (Actor.cpp:6443–6468)", async () => {
+	const { Actor, IE, LSR_INVALID, LSR_OK } = await import("../src/index.js");
+	const { HCStrings } = await import("../src/includes/strrefs.js");
+	const { GUIColors } = await import("../src/core/DisplayMessage.js");
+	const { LS_LEARN } = await import("../src/core/Spellbook.js");
+	const run = (spellType, explev = 1) => {
+		const spell = { Name: "SPWI112", SpellType: spellType, PrimaryType: 0, SpellName: 100 };
+		const masks = [];
+		const book = {
+			haveSpell: () => false,
+			learnSpell: (_s, _m, mask) => (masks.push(mask), explev),
+		};
+		const shown = [];
+		const tokens = new Map();
+		const a = new Actor({
+			spellbook: book,
+			gameData: { getSpell: () => spell, freeSpell: () => {}, getXPBonus: () => 0 },
+			game: { difficulty: 0, shareXP() {} },
+			getString: (ref) => (ref === 100 ? "Magic Missile" : ""),
+			getTokenDictionary: () => tokens,
+			displaymsg: { displayConstantStringName: (msg, color, who) => shown.push([msg, color, who]) },
+		});
+		const ret = a.learnSpell("SPWI112", LS_LEARN);
+		return { a, ret, shown, tokens, masks };
+	};
+	const wiz = run(1);
+	assert.equal(wiz.ret, LSR_OK);
+	assert.deepEqual(wiz.shown, [[HCStrings.GotSpell, GUIColors.XPCHANGE, wiz.a]]);
+	assert.equal(wiz.tokens.get("SPECIALABILITYNAME"), "Magic Missile");
+	assert.deepEqual(
+		wiz.masks,
+		[wiz.a.getBookMask()],
+		"bookmask -1 resolves through the actor's GetBookMask",
+	);
+	assert.equal(run(4).shown[0][0], HCStrings.GotAbility, "innate");
+	assert.equal(run(5).shown[0][0], HCStrings.GotSong, "bard song");
+	const failed = run(1, 0);
+	assert.equal(failed.ret, LSR_INVALID);
+	assert.deepEqual(failed.shown, [], "no feedback when the spellbook refused (explev 0)");
 });
 
 test("Spell:Learn handler toggles LS_STATS (FXOpcodes.cpp:4787)", async () => {

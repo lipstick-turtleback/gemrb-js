@@ -26,7 +26,6 @@ import {
 	withinAudibleRange,
 	withinRange,
 } from "./Core.js";
-import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
 import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FogMapData, FogPoint } from "./FogRenderer.js";
@@ -34,6 +33,7 @@ import { RestChecks, SELECT_QUIET } from "./Game.js";
 import { MAX_VISIBILITY } from "./GameData.js";
 import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
 import { BitOp, GFFlags, WB } from "./globals.js";
 import { AUTOPAUSE, getConfig } from "./Interface.js";
 import { ASI, IE_INV_ITEM } from "./Inventory.js";

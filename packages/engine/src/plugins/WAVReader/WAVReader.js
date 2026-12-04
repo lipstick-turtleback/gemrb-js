@@ -2,8 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/WAVReader/WAVReader.cpp plugins/WAVReader/WAVReader.h
 // Purpose: WAVReader implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported) — header + RawPCMReader sample streaming
-// (r1690 W10-PLG-4: `read_samples`/`ReadSamplesIntoChannels` were unported)
+// Readiness: 100% (verified) / 100% (ported)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

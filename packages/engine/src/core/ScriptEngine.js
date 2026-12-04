@@ -16,6 +16,9 @@
 // group map keys are lowercased. RunFunction (the Python call) is injected via
 // services.runFunction. The Parameter type-erasure wrapper is host-side.
 
+import { LogLevel } from "./Logging/Logger.js";
+import { log } from "./Logging/Logging.js";
+
 /** ScriptingRefBase (ScriptEngine.h:25–38). */
 export class ScriptingRefBase {
 	constructor(id = 0) {
@@ -118,28 +121,61 @@ export class ScriptEngine {
 
 	constructor(services = {}) {
 		this.services = services;
+		// Port addition (rule 12): the four host-scripting seams each log once when the
+		// host supplies no interpreter, instead of answering false/void silently.
+		/** @type {Set<string>} bounded by the four seam names below */
+		this.missingSeamsLogged = new Set();
+	}
+
+	/** Log the first call of a seam the host did not supply (rule 12). */
+	#missing(seam, detail) {
+		if (this.missingSeamsLogged.has(seam)) return;
+		this.missingSeamsLogged.add(seam);
+		log(
+			LogLevel.WARNING,
+			"ScriptEngine",
+			"{}: no host scripting seam installed ({}); answering the empty result",
+			seam,
+			detail,
+		);
 	}
 
 	/** Init (ScriptEngine.h:196) — host scripting engine init. */
 	init() {
-		return this.services.init?.() ?? false;
+		if (typeof this.services.init !== "function") {
+			this.#missing("Init", "engine init");
+			return false;
+		}
+		return this.services.init() ?? false;
 	}
 
 	/** LoadScript (ScriptEngine.h:197) — host scripting engine. */
 	loadScript(filename) {
-		return this.services.loadScript?.(filename) ?? false;
+		if (typeof this.services.loadScript !== "function") {
+			this.#missing("LoadScript", filename);
+			return false;
+		}
+		return this.services.loadScript(filename) ?? false;
 	}
 
 	/** ExecString (ScriptEngine.h:213) — host scripting engine. */
 	execString(string, feedback = false) {
-		return this.services.execString?.(string, feedback) ?? false;
+		if (typeof this.services.execString !== "function") {
+			this.#missing("ExecString", String(string).slice(0, 40));
+			return false;
+		}
+		return this.services.execString(string, feedback) ?? false;
 	}
 
 	/** RunFunction (ScriptEngine.cpp:39–42, ScriptEngine.h:198–211) — the host
 	 * scripting call; params is a FunctionParameters array. */
 	runFunction(moduleName, functionName, params = [], reportError = true) {
+		if (typeof this.services.runFunction !== "function") {
+			this.#missing("RunFunction", `${moduleName}.${functionName}`);
+			return new Parameter();
+		}
 		return (
-			this.services.runFunction?.(moduleName, functionName, params, reportError) ?? new Parameter()
+			this.services.runFunction(moduleName, functionName, params, reportError) ?? new Parameter()
 		);
 	}
 }

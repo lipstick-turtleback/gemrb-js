@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../src/core/DialogFlags.js";
 import { AF_CHASE } from "../src/core/GameScript/ScriptFlags.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../src/core/GUI/GameControlDefs.js";
 import { PORTAL_TRAVEL, TRAP } from "../src/core/Scriptable/Scriptable.js";
 import {
 	Actor,
