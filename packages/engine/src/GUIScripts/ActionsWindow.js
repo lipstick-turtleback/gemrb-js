@@ -42,6 +42,7 @@ import {
 	setupQuickItemSlot,
 	setupQuickSlot,
 	setupQuickSpell,
+	setViewFlags,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton } from "./Clock.js";
@@ -874,9 +875,10 @@ export function bindActionsWindow(win, svc) {
 		refresh();
 	};
 
-	/** SelectItemAbility (ActionsWindow.py:148–155): bind the chosen ability header. */
+	/** SelectItemAbility (ActionsWindow.py:130–136): bind the chosen ability header. */
 	function selectItemAbility(pc, slot, ability) {
-		setupQuickItemSlot(gs, pc, 0, slot, ability, 1);
+		// The port gets its slot from PCStats, which already holds the native ID.
+		setupQuickItemSlot(gs, pc, 0, slot, ability, 0);
 		setActionLevel(UAW.STANDARD);
 		refresh();
 	}
@@ -928,13 +930,13 @@ export function bindActionsWindow(win, svc) {
 				setSprites(gs, btn, "guibtbut", 0, 0, 1, 3, 5);
 				setItemIcon(gs, btn, ammoItem.ItemResRef);
 				btn.setText(String(ammoItem.Usages[0]));
-				btn.setAction(ControlAction.Click, () => selectQuiverSlot(pc, qslot));
-				btn.setAction(ControlAction.RightClick, () => selectQuiverSlot(pc, qslot));
+				btn.setAction(ControlAction.Click, () => selectQuiverSlot(pc, row));
+				btn.setAction(ControlAction.RightClick, () => selectQuiverSlot(pc, row));
 				btn.setState(ButtonState.UNPRESSED);
 				btn.enableBorder(1, false);
 				const tip = ammoData.extHeaders?.[0]?.Tooltip;
 				if (tip != null && tip >= 0) btn.setTooltip(svc.getString?.(tip) ?? "");
-				if (currentAmmo === st.findSlot(qslot)) currentButton = btn;
+				if (currentAmmo === row) currentButton = btn;
 				ammoSlotCount++;
 			}
 			if (currentButton) currentButton.setState(ButtonState.SELECTED);
@@ -957,7 +959,7 @@ export function bindActionsWindow(win, svc) {
 			const btn = buttons[i + ammoSlotCount];
 			if (i >= rmax) {
 				btn.setState(ButtonState.DISABLED);
-				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				setViewFlags(btn, ButtonFlags.NO_IMAGE);
 				btn.setText("");
 				btn.setTooltip("");
 				btn.setPicture(null);
@@ -978,11 +980,11 @@ export function bindActionsWindow(win, svc) {
 		}
 	}
 
-	/** SelectQuiverSlot (ActionsWindow.py:158–168): equip the chosen ammo via drag/drop. */
-	function selectQuiverSlot(pc, qslot) {
+	/** SelectQuiverSlot (ActionsWindow.py:139–149): drag/drop takes the CHU slot row. */
+	function selectQuiverSlot(pc, slotRow) {
 		if (!getDraggedItem(gs.gameData)) {
-			dragItem(gs, pc, qslot);
-			dropDraggedItem(gs, pc, qslot);
+			dragItem(gs, pc, slotRow);
+			dropDraggedItem(gs, pc, slotRow);
 		}
 		setActionLevel(UAW.STANDARD);
 		refresh();
@@ -1027,6 +1029,19 @@ export function bindActionsWindow(win, svc) {
 			return false;
 		}
 		const level = vars.get("ActionLevel") ?? UAW.STANDARD;
+		if (level === UAW.EQUIPMENT) {
+			// ActionsWindow.py:696–724 clamps by spell count. The equipment row
+			// uses GetEquipmentInfo's own range (GUIScript.cpp:10646–10648).
+			const start = getTopIndex();
+			const next = start + GUIBT_COUNT - 2;
+			if (!pc.inventory.getEquipmentInfo([], start ? next : GUIBT_COUNT, 0)) {
+				Log(LogLevel.DEBUG, "GUI", "Action bar: no further equipment after {}", start);
+				return false;
+			}
+			setTopIndex(next);
+			refresh();
+			return true;
+		}
 		const type = vars.get("Type") ?? 0;
 		let max;
 		if (level === UAW.ALLMAGE) {
@@ -1135,7 +1150,7 @@ export function bindActionsWindow(win, svc) {
 			const spellIdx = i + start;
 			if (spellIdx >= spells.length) {
 				btn.setState(ButtonState.DISABLED);
-				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				setViewFlags(btn, ButtonFlags.NO_IMAGE); // Spellbook.py:294–298
 				btn.setText("");
 				btn.setTooltip("");
 				btn.setPicture(null);
@@ -1163,10 +1178,8 @@ export function bindActionsWindow(win, svc) {
 			}
 			setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 3);
 			setSpellIcon(gs, btn, spell.resref, 1);
-			btn.setFlags(
-				ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
-				BitOp.SET,
-			);
+			// Spellbook.py:332–336 keeps restricted spells disabled.
+			setViewFlags(btn, ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT);
 			setTooltip(btn, spell.name);
 			btn.setText(spell.memoCount > 0 ? String(spell.memoCount) : "");
 		}
@@ -1179,7 +1192,7 @@ export function bindActionsWindow(win, svc) {
 				btn.setState(ButtonState.UNPRESSED);
 			} else {
 				btn.setState(ButtonState.DISABLED);
-				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				setViewFlags(btn, ButtonFlags.NO_IMAGE); // Spellbook.py:349–359
 			}
 		}
 	}
@@ -1227,7 +1240,10 @@ export function bindActionsWindow(win, svc) {
 			}
 			if (!picture) {
 				btn.setState(ButtonState.DISABLED);
-				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				// GUIScript.cpp:10688–10691 disables an empty equipment slot.
+				// Keep the bit through the image update so Window.cpp:588–591 can
+				// reset the action bar when the player right-presses the slot.
+				setViewFlags(btn, ButtonFlags.NO_IMAGE);
 				btn.setTooltip("");
 				btn.setPicture(null);
 				btn.enableBorder(1, false);
@@ -1293,6 +1309,13 @@ export function bindActionsWindow(win, svc) {
 			btn.enableBorder(1, false);
 			btn.setAction(ControlAction.Click, null);
 			btn.setAction(ControlAction.RightClick, null);
+			// Spellbook.py:326–328 binds Shift on spell buttons. Each JS callback
+			// closes over its spell, so discard that binding when preparing any row.
+			btn.setAction(ControlAction.ShiftClick, null);
+			// Spellbook.py:257,353 assigns arrows only to pagers. A spell or item
+			// can take over that slot, so retire the old key (Button.cpp:690–696).
+			const key = btn.hotKey?.key;
+			if (key === GEM_KEY.LEFT || key === GEM_KEY.RIGHT) btn.setHotKey(0);
 		}
 		if (selected === 0) {
 			setActionLevel(UAW.STANDARD);

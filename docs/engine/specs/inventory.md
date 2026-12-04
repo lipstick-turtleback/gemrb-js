@@ -11,7 +11,7 @@ not the canonical port; progress status lives in [port-status.md](../port-status
 
 ## ITM V1 header layout (what the parser reads)
 
-`plugins/ITMImporter/ITMImporter.cpp:130–178` (verified against IESDP):
+`plugins/ITMImporter/ITMImporter.cpp:130–182` (verified against IESDP):
 
 | offset  | field                    | note                                  |
 | ------- | ------------------------ | ------------------------------------- |
@@ -28,6 +28,7 @@ not the canonical port; progress status lives in [port-status.md](../port-status
 | 0x42    | LoreToID word            | 0 auto-identifies                     |
 | 0x44    | groundIcon resref        | —                                     |
 | 0x4c    | weight dword             | —                                     |
+| 0x58    | descriptionIcon resref   | BAM artwork in the item details       |
 | 0x64/68 | ext-header offset/count  | 56 bytes per extended header          |
 
 An older version of `packages/core/src/formats/itm.js` misread
@@ -305,6 +306,21 @@ has no charges, else the matching `Usages[ehc]` cell (falling back to `Usages[0]
 when `ehc` is past the Usages array). The upstream pre-sized `headerList[pos]`
 becomes a push.
 
+The Use Item action row pages through the equipment entries returned by
+`GetEquipmentInfo`. It fills all twelve buttons when the list fits and
+reserves two arrow positions on paged lists. Forward navigation checks
+the equipment range because the spell-count clamp in `ActionsWindow.py:696–724`
+can strand noncasters on the first page
+(`GUIScript.cpp:10646–10723`, `Inventory.cpp:1828–1892`).
+
+The action bar's right-click ability picker reads native quick-slot IDs
+from the character and stores the selected header against that same
+inventory slot. The quiver picker uses the mapped slot-table row when
+calling the shared drag and drop actions. It uses the native slot to
+read the item, tooltip and stack count. A slot table may map its rows to
+different native slots (`ActionsWindow.py:130–204`,
+`GUIScript.cpp:8993–9050,9220–9615`, `Interface.cpp:2803–2820`).
+
 ## Creature inventories at area boot
 
 `CREImporter::ReadInventory` reads the saved item indices before the two
@@ -388,8 +404,18 @@ combat. (`GUIScripts/bg2/GUIINV.py:23–127`,
 `GUIScripts/InventoryCommon.py:32–171,753–863`,
 `plugins/GUIScript/GUIScript.cpp:9220–9615`.)
 
-Right-click opens authored item details in window 5. Available lore can
-identify carried items there. For a stack, Shift-click opens the quantity
+Right-click opens authored item details in window 5. Control 7 stacks
+the first four available frames of the ITM description icon. Its alignment
+follows the game variant, and Enter activates Done. Available lore can
+identify carried items there. The Identify and Abilities dialogs open
+over the details. Escape returns to the details, and spending Identify
+refreshes the item name and text. Reopening Abilities reads the current
+slot header, including any selection committed while the details stayed
+open. The scroll result dialog accepts Enter.
+(`GUIScripts/InventoryCommon.py:392–452,880–895,970–1071`,
+`plugins/GUIScript/GUIScript.cpp:6533–6544`.)
+
+For a stack, Shift-click opens the quantity
 editor in window 4, with a default of half the stack. Confirming lifts the
 specified count. Multi-ability items use window 6 and refresh the weapon
 cache after changing the quick-slot header. The details window can
@@ -503,3 +529,17 @@ Pinned by `packages/engine/test/inventory.test.js` and
 `packages/engine/test/store-session.test.js`: copy/expiry/selection law,
 finite and infinite stock, partial insertion, caller action dispatch, no-gold
 partial purchase, depleted-entry removal, and PST theft flags.
+
+When selling from an open bag at a merchant, the quote uses the price
+times the selected quantity. For an unidentified row, one gold replaces
+that subtotal regardless of the quantity. The sale credits the same
+subtotal shown in the shop (GUIScripts/GUISTORE.py:1113–1133,1215–1228).
+
+The merchant's Identify service pages through occupied backpack slots
+(`GUISTORE.py:520–531`, `GUIScript.cpp:8993–9050`). Selecting a row
+and opening its details both use the visible row plus the scroll offset.
+Applying the offset to details corrects the missing offset in
+`GUISTORE.py:1488–1496`. Identify checks the total fee before charging.
+If the party is short on gold, it keeps the selection and the items.
+After payment, the result area shows each identified name and description
+(`GUISTORE.py:1455–1485`).

@@ -285,14 +285,14 @@ export class Effect {
 			default:
 				break;
 		}
-		// Effect.cpp:181 — the gameTime+1 sum is ieDword and wraps at 2^32
+		// Effect.cpp:176 — the gameTime+1 sum is ieDword and wraps at 2^32
 		if (this.TimingMode === FX_DURATION.ABSOLUTE && this.Duration === (gameTime + 1) >>> 0)
 			return false;
 		return true;
 	}
 
 	/**
-	 * PrepareDuration (Effect.cpp:185–189) — "we add +1 so we can handle
+	 * PrepareDuration (Effect.cpp:180–184) — "we add +1 so we can handle
 	 * effects with 0 duration (apply once only)". Seconds → ticks via
 	 * defaultTicksPerSec (15), then absolute against gameTime.
 	 */

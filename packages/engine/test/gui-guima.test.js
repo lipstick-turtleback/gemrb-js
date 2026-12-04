@@ -920,6 +920,33 @@ test("MoveToNewArea: zero hours moves without advancing time", () => {
 	assert.deepEqual(svc.calls.display, []);
 });
 
+test("MoveToNewArea advances time after a prepared destination succeeds", async () => {
+	resetScripting();
+	const svc = makeSvc();
+	setupTravel(svc, {
+		Target: "AR0700",
+		Destination: "AR0700",
+		Distance: 2,
+		Entrance: "EXIT1",
+		Direction: 0,
+	});
+
+	const { promise, resolve } = Promise.withResolvers();
+	svc.createMovement = () => promise;
+	const travel = moveToNewArea(svc);
+	assert.deepEqual(svc.calls.exec, [], "loading does not advance game time");
+	assert.deepEqual(svc.calls.display, []);
+	resolve(true);
+	await travel;
+	assert.deepEqual(svc.calls.exec, [["AdvanceTime(600)", 1]]);
+	assert.deepEqual(svc.calls.display, [[10689, ColorWhite]]);
+
+	svc.createMovement = () => Promise.resolve(false);
+	await moveToNewArea(svc);
+	assert.equal(svc.calls.exec.length, 1, "failed preparation does not consume travel time");
+	assert.equal(svc.calls.display.length, 1);
+});
+
 test("MoveToNewArea: hours become seconds; the >1 and ==1 duration strings", () => {
 	resetScripting();
 	const svc = makeSvc();
@@ -1190,7 +1217,7 @@ test("BG2:EE stock GUIMAP opens from the authored menu button and restores the H
 	assert.equal(mapButton.state, ButtonState.UNPRESSED);
 });
 
-test("BG2:EE GUIW10 map page chains to the authored GUIWMAP travel pane", {
+test("BG2:EE GUIW10 opens the authored GUIWMAP and travels on a destination click", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
 }, async () => {
 	const {
@@ -1211,6 +1238,7 @@ test("BG2:EE GUIW10 map page chains to the authored GUIWMAP travel pane", {
 		WindowManager,
 		WindowPosition,
 		WorldMapControl,
+		WMPDirection,
 	} = await import("../src/index.js");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
@@ -1316,4 +1344,47 @@ test("BG2:EE GUIW10 map page chains to the authored GUIWMAP travel pane", {
 	// Done reopens the map page (GUIMA.py:163–167).
 	travel.getControl(0).performAction(ControlAction.Click);
 	assert.equal(getScriptingView("WIN_TOP", 0)?.windowId, 2, "Done returns to the map page");
+
+	const source = eng.game.getMap("AR0700", true);
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	source.addActor(fighter, true);
+	eng.game.selectActor(fighter, true, 1);
+	eng.game.worldMapArea = "AR0700";
+
+	// Simulate the asynchronous platform boundary while retaining the real ARE
+	// loader, WMP links and movement once preparation finishes.
+	let ready = false;
+	let requested = null;
+	const getBytes = eng.scheduler.getBytesSync.bind(eng.scheduler);
+	eng.scheduler.getBytesSync = (ref, type) =>
+		String(ref).toUpperCase() === "AR0400" && type === extToType("are") && !ready
+			? null
+			: getBytes(ref, type);
+	const { promise, resolve } = Promise.withResolvers();
+	const prepared = promise.then(() => eng.cache.prefetchArea("AR0400"));
+	eng.game.services.prepareArea = (ref) => {
+		requested = ref;
+		return prepared;
+	};
+	eng.guiHooks.windowServices = svc;
+	eng.scriptRuntime.openTravelWindow(WMPDirection.NORTH);
+	const picker = getScriptingView("WIN_TOP", 0);
+	const control = picker.getControl(4);
+	const worldmap = control.worldMap();
+	const destination = worldmap.getArea("AR0400");
+	assert.equal(worldmap.getDistance(destination.AreaName), 0);
+	assert.equal(picker.getControl(0).isDisabled(), true);
+	const screen = control.convertPointToScreen(destination.pos.sub(control.Pos));
+	events.dispatchEvent(EventMgr.createMouseMotionEvent(screen));
+	assert.equal(control.Area, destination, "the mouse points to the original WMP entry");
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(screen, GEM_MB.ACTION, true));
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(screen, GEM_MB.ACTION, false));
+	assert.equal(requested, "AR0400", "the destination loads on the first click");
+	assert.equal(fighter.getCurrentArea(), source, "the actor remains on the source while loading");
+	ready = true;
+	resolve();
+	assert.ok(await prepared, "explicit preparation reloads an ARE that was previously unavailable");
+	assert.equal(fighter.getCurrentArea()?.getScriptRef().toUpperCase(), "AR0400");
+	assert.equal(getScriptingView("WIN_TOP", 0), null, "travel closes the map picker");
 });

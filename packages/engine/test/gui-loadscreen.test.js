@@ -106,7 +106,7 @@ test("BGEE keeps its own simple screen: no hint label or modal (LoadScreen.py:46
 	assert.equal(win.modal, null);
 });
 
-test("the bar's EndReached appends the hint and closes the window after 500 ms (LoadScreen.py:75–87)", () => {
+test("the bar's EndReached appends the hint and closes the window after 500 ms (LoadScreen.py:61–72)", () => {
 	let now = 0;
 	setTimerClock(() => now);
 	try {

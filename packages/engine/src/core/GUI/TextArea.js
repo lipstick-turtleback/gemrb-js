@@ -14,6 +14,7 @@ import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { Control, ControlAction, ControlType, INVALID_VALUE } from "./Control.js";
+import { KeyDownMask } from "./EventMgr.js";
 import { ScrollView } from "./ScrollView.js";
 import { IE_FONT_ALIGN_RIGHT } from "./TextSystem/Font.js";
 import { GemMarkupParser } from "./TextSystem/GemMarkup.js";
@@ -124,9 +125,9 @@ export class SpanSelector extends ContentContainer {
 			this.events = events;
 			if (events) {
 				this.id = events.registerEventMonitor((event) => {
-					const chr = event.character ?? String.fromCharCode(event.keycode ?? 0);
-					return this.onKeyPress(chr);
-				});
+					// TextArea.cpp:102–115 reads the character code, not the physical key.
+					return this.onKeyPress(String.fromCharCode(event.character ?? 0));
+				}, KeyDownMask);
 			} else {
 				Log(
 					LogLevel.ERROR,
@@ -285,8 +286,6 @@ export class TextArea extends Control {
 		this.historyTimer = null;
 		this.scrollbar = null;
 		this.selectable = false;
-		// TextArea.cpp:360–377,739–746. The host supplies the editable text input.
-		this.editable = false;
 		// TextArea.cpp:245–260 — speaker portrait (PST dialogue scrolls).
 		this.speakerPic = null;
 		// TextArea.h:182 — dialog scroll target (-1 = derive from the dialog node).
@@ -461,10 +460,11 @@ export class TextArea extends Control {
 	/** UpdateTextFrame (TextArea.cpp:288–309) — the container gets the scroll
 	 * view's content width and h=0 (auto grow); a speaker picture shrinks it. */
 	updateTextFrame() {
-		// TextArea.cpp:290 — the content region is read at ENTRY (pre-update);
-		// the scrollview update happens at the END (:305).
+		// TextArea.cpp:290–305 — the content region is read at ENTRY and `Update()` runs ONCE,
+		// after the container's new frame is in place. r1705: the port also updated the
+		// scrollview before `setFrame`, which re-derived the scroll deltas from the OLD
+		// container height and then again from the new one.
 		const cr = this.scrollview.contentRegion();
-		this.scrollview.update();
 		// TextArea.cpp:292–302 — a speaker picture shrinks and shifts the
 		// container to make room for the image.
 		let w = cr.w + cr.x;
@@ -697,7 +697,7 @@ export class TextArea extends Control {
 		if (!this.dialogueScrolls) this.updateScrollview();
 	}
 
-	/** SelectAvailableOption (TextArea.cpp:772–776) — -1 clears the selection. */
+	/** SelectAvailableOption (TextArea.cpp:717–722) — -1 clears the selection. */
 	selectAvailableOption(idx) {
 		this.selectOptions?.makeSelection(idx);
 	}

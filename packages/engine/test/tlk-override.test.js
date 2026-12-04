@@ -98,9 +98,18 @@ test("Malformed TOH indexes and classic pointer chains fail without losing valid
 	assert.equal(table.resolveAuxString(ieStrRef.BIO_START), "");
 	assert.equal(table.resolveAuxString(ieStrRef.BIO_END), "");
 	assert.equal(table.resolveAuxString(ieStrRef.OVERRIDE_START), "Other entry");
-	assert.throws(() => new TlkOverride(toh), BinaryFormatError);
-	assert.throws(() => new TlkOverride(toh.subarray(0, toh.length - 1), tot), BinaryFormatError);
-	assert.throws(() => new TlkOverride(new Uint8Array(20), tot), BinaryFormatError);
+	// `bool CTlkOverride::Init()` (TlkOverride.cpp:19–48) is the contract: a malformed table
+	// logs and leaves an unusable, empty override — it never throws out of the constructor
+	// (r1705; the old pins here encoded the port's deviation).
+	for (const [brokenToh, brokenTot] of [
+		[toh, undefined],
+		[toh.subarray(0, toh.length - 1), tot],
+		[new Uint8Array(20), tot],
+	]) {
+		const broken = new TlkOverride(brokenToh, brokenTot);
+		assert.equal(broken.initialized, false);
+		assert.equal(broken.resolveAuxString(ieStrRef.OVERRIDE_START), "");
+	}
 });
 
 test("A UTF-8 character can span two classic TOT segments", () => {
@@ -162,7 +171,7 @@ test("Malformed TlkOverride reinitialization closes previously valid resources",
 	const [toh, tot] = classicTable([[ref, 0]], [{ text: encoder.encode("Valid") }]);
 	const table = new TlkOverride(toh, tot);
 	assert.equal(table.resolveAuxString(ref), "Valid");
-	assert.throws(() => table.init(new Uint8Array(20), tot), BinaryFormatError);
+	assert.equal(table.init(new Uint8Array(20), tot), false); // Init's boolean (r1705)
 	assert.equal(table.locateString(ref), END);
 	assert.equal(table.getLength(0), 0);
 	assert.equal(table.getString(0), null);
@@ -283,7 +292,11 @@ test("An invalid combined offset or unterminated string cannot read past the TOH
 	damaged.setUint32(36, 1, true);
 	assert.equal(new TlkOverride(toh).resolveAuxString(ref), "");
 	damaged.setUint32(16, toh.length, true);
-	assert.throws(() => new TlkOverride(toh), BinaryFormatError);
+	assert.equal(
+		new TlkOverride(toh).initialized,
+		false,
+		"entries outside the file refuse Init (r1705)",
+	);
 });
 
 test("Boot mounts save strings through the live TLK and replaces them when loading another archive", {
@@ -335,7 +348,8 @@ test("Boot mounts save strings through the live TLK and replaces them when loadi
 	manager.modalWindow().close();
 
 	const broken = await makeArchive([{ name: "default.toh", bytes: Uint8Array.of(0) }]);
-	await assert.rejects(engine.openSaveAux(broken), BinaryFormatError);
+	// A broken TOH costs the save its override table, not the load (TlkOverride.cpp:19–48).
+	assert.equal(await engine.openSaveAux(broken), null);
 	assert.equal(engine.getString(ref), savedText);
 
 	const deferred = Promise.withResolvers();
@@ -450,11 +464,22 @@ for (const [edition, data, optIn] of [
 			nodeCompression,
 		);
 		const wmpInput = ee ? undefined : wmp;
-		await assert.rejects(eng.loadSavedGame({ gam, sav: bad, wmp: wmpInput }), BinaryFormatError);
-		assert.equal(eng.game.pcs.length, 0);
-		assert.equal(eng.game.locals.get("SavedGlobal"), 0);
-		assert.equal(eng.cache.peekArea(areaName), area);
-		assert.equal(eng.getString(ref), "");
+		// A broken TOH does NOT abort the load: `TLKImporter::OpenAux` closes the override and
+		// logs "Cannot open tlk override!" (TLKImporter.cpp:62–70), the party and area load
+		// normally, and only the saved biography is missing. r1705: this used to reject, which
+		// pinned the port's own throw. A throwaway boot keeps this session fresh for the
+		// load sequence below (one load per fresh game).
+		const brokenEngine = await bootEngine({
+			filesystem: new NodeFilesystem(root),
+			compression: nodeCompression,
+			config: { gamePath: root },
+			logger: { debug() {}, message() {}, warning() {}, error() {}, getLevel: () => 0 },
+		});
+		await brokenEngine.loadSavedGame({ gam, sav: bad, wmp: wmpInput });
+		assert.equal(brokenEngine.game.pcs.length, 2, "the party loads without the override table");
+		assert.equal(brokenEngine.game.locals.get("SavedGlobal"), 42);
+		assert.equal(brokenEngine.getString(ref), "", "no override → no saved biography");
+		brokenEngine.cache.dispose?.();
 
 		const files = [...base, { name: "DEFAULT.TOH", bytes: toh }];
 		if (tot) files.push({ name: "default.tot", bytes: tot });

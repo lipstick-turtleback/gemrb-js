@@ -187,8 +187,10 @@ export function parsePro(input, name = "<memory>") {
 		sparkColor: u32(0x28),
 		extFlags: u32(0x2c),
 		strRef: u32(0x30),
-		// Color::FromABGR (core/Projectile.cpp:53): B@0-7 G@8-15 R@16-23.
-		rgb: { r: (rgb >> 16) & 0xff, g: (rgb >> 8) & 0xff, b: rgb & 0xff },
+		// Color::FromABGR (includes/RGBAColor.h:83–86): R is the **low** byte, then G, then B,
+		// alpha top — the port read it as ARGB, so every tint came out red/blue swapped
+		// (r1702 I1). Projectile.cpp:52 assigns the result straight to s->RGB.
+		rgb: { r: rgb & 0xff, g: (rgb >> 8) & 0xff, b: (rgb >> 16) & 0xff },
 		colorSpeed: u16(0x38),
 		shake: u16(0x3a),
 		idsValue: u16(0x3c),
@@ -295,7 +297,7 @@ export class PROImporter extends ProjectileMgr {
 		s.SparkColor = r.sparkColor; // enabled by PSF_SPARK
 		s.ExtFlags = r.extFlags; // gemrb extension flags
 		s.StrRef = r.strRef; // gemrb extension strref
-		s.RGB = new Color(r.rgb.r, r.rgb.g, r.rgb.b); // Color::FromABGR
+		s.RGB = new Color(r.rgb.r, r.rgb.g, r.rgb.b); // FromABGR already resolved in the header
 		s.ColorSpeed = r.colorSpeed;
 		s.Shake = r.shake;
 		s.IDSValue = r.idsValue;

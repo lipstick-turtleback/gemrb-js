@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// W10-GUISB-7 — "Save and Quit" never quit. GUIOPT's quit dialog arms the GUI
-// variable (`GemRB.SetVar("QuitAfterSave", 1)`, GUIOPT.py:461) and CloseSaveWindow
-// reads it back with `GemRB.GetVar("QuitAfterSave")` (GUISAVE.py:315) — one store,
-// the GUI dictionary. The port read it with the *game-globals* seam
-// (`svc.getGameVar` → Game::GetGlobal, boot.js:5245), so it was always false, and
-// even the fixed read called the host's own quit hook instead of the engine's
-// `QuitGame` + `SetNextScript("Start")` pair (:316–317).
+// The quit dialog sets the GUI dictionary's QuitAfterSave (GUIOPT.py:461).
+// The save window consumes it and returns to Start after the successful write
+// (GUISAVE.py:197,315–317).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -17,6 +13,7 @@ import {
 	openSaveWindow,
 	Region,
 	ScrollBar,
+	TextEdit,
 	WindowManager,
 } from "../src/index.js";
 
@@ -72,13 +69,14 @@ function openWith(vars) {
 	return { save, window, calls, vars };
 }
 
-test("W10-GUISB-7: closing a save window armed by the quit dialog quits and returns to Start", () => {
+test("W10-GUISB-7: canceling Save and Quit clears the flag and leaves the campaign open", () => {
 	const vars = new Map([["QuitAfterSave", 1]]); // GUIOPT.py:461
 	const { save, window, calls } = openWith(vars);
 	assert.ok(save, "the save window opened");
 	window.close(); // CloseSaveWindow (GUISAVE.py:309–318)
-	assert.equal(calls.quit, 1, "GemRB.QuitGame runs");
-	assert.equal(calls.next, "Start", 'and SetNextScript("Start") follows');
+	assert.equal(vars.get("QuitAfterSave"), 0);
+	assert.equal(calls.quit, 0);
+	assert.equal(calls.next, null);
 });
 
 test("W10-GUISB-7: a plain save (OpenSaveMsgWindow zeroes the flag) does not quit", () => {
@@ -90,7 +88,7 @@ test("W10-GUISB-7: a plain save (OpenSaveMsgWindow zeroes the flag) does not qui
 	assert.equal(calls.next, null, "and no script change");
 });
 
-test("W10-GUISB-7: the quit dialog's Save → GUISAVE close → QuitGame chain", () => {
+test("W10-GUISB-7: the quit dialog returns to Start after the native save succeeds", async () => {
 	const manager = new WindowManager();
 	const saveWindow = buildSaveWindow(manager);
 	saveWindow.assignScriptingRef(0, "R1658");
@@ -101,11 +99,22 @@ test("W10-GUISB-7: the quit dialog's Save → GUISAVE close → QuitGame chain",
 		quitWindow.addSubview(button);
 	}
 	const vars = new Map();
-	const calls = { quit: 0, next: null };
+	const calls = { quit: 0, next: null, saves: [] };
+	const write = Promise.withResolvers();
 	const svc = {
 		// GUIOPT.py:492–495 — the Save button is only enabled while a game exists.
 		getView: (name) => (name === "GC" ? {} : null),
-		loadWindow: (id) => (id === 5 ? quitWindow : id === 0 ? saveWindow : null),
+		loadWindow(id) {
+			if (id === 5) return quitWindow;
+			if (id === 0) return saveWindow;
+			assert.equal(id, 1);
+			const dialog = manager.createWindow(1, new Region(0, 0, 200, 100));
+			add(dialog, 3, new TextEdit(new Region(50, 8, 50, 15), 12));
+			add(dialog, 0x10000004, new Label(new Region()));
+			add(dialog, 7, new Button(new Region(0, 0, 20, 20)));
+			add(dialog, 8, new Button(new Region(0, 0, 20, 20)));
+			return dialog;
+		},
 		gamePreview: () => null,
 		getSaveGames: () => [],
 		getString: (ref) => `[${ref}]`,
@@ -115,6 +124,10 @@ test("W10-GUISB-7: the quit dialog's Save → GUISAVE close → QuitGame chain",
 			setVar: (name, value) => vars.set(name, value),
 		},
 		getGameVar: () => 0,
+		saveGame: (_slot, name) => {
+			calls.saves.push(name);
+			return write.promise;
+		},
 		quitGame: () => {
 			calls.quit++;
 		},
@@ -125,7 +138,14 @@ test("W10-GUISB-7: the quit dialog's Save → GUISAVE close → QuitGame chain",
 	openQuitMsgWindow(svc); // GUIOPT.py:478–525
 	quitWindow.getControl(0).performAction(ControlAction.Click); // SaveGamePress
 	assert.equal(vars.get("QuitAfterSave"), 1, "GUIOPT.py:461 arms the GUI variable");
-	saveWindow.close(); // CloseSaveWindow (GUISAVE.py:309–318)
+	saveWindow.getControl(26).performAction(ControlAction.Click);
+	const confirm = manager.modalWindow();
+	confirm.getControl(3).textInput({ text: "Before exit" });
+	confirm.getControl(7).performAction(ControlAction.Click);
+	assert.deepEqual(calls.saves, ["Before exit"]);
+	assert.equal(calls.quit, 0, "a pending write keeps the session open");
+	write.resolve(0); // GEM_OK from the native writer
+	await write.promise;
 	assert.equal(calls.quit, 1, "the session quits");
 	assert.equal(calls.next, "Start", "and returns to the main screen");
 });

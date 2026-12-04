@@ -2255,7 +2255,7 @@ export function getPolygon2DA(index, gameData) {
 }
 
 /**
- * OverrideStatsIDS (GSUtils.cpp:2711–2727) — 3ed remaps a handful of precompiled
+ * OverrideStatsIDS (GSUtils.cpp:2711–2723) — 3ed remaps a handful of precompiled
  * stat slots to their iwd2 numbers. Inert on BG2 (RULES_3ED off).
  */
 const BAD_STATS_3ED = new Map([

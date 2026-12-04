@@ -105,7 +105,7 @@ export class DPadSoftKeyboard {
 		}
 	}
 
-	/** PreviousCharacter (DPadSoftKeyboard.cpp:91–101) — wraps at the start. */
+	/** PreviousCharacter (DPadSoftKeyboard.cpp:89–98) — wraps at the start. */
 	previousCharacter() {
 		if (this.emptyInput) {
 			this.emptyInput = false;

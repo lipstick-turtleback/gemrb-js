@@ -158,7 +158,11 @@ export function calculateRunAwayPoint(
 ) {
 	if (!speed) return null;
 	const [dx, dy] = normalizeDeltas(source.x - threat.x, source.y - threat.y, f(stepTime / speed));
-	if (!dx && !dy) return null;
+	// PathFinder.cpp:145 — `if (std::abs(dx) <= 0.333 && std::abs(dy) <= 0.333) return false;`
+	// This is the loop's termination argument, not just a zero-vector test: the only progress
+	// the loop makes is the probe moving, and `3 * delta` px only rounds away from the current
+	// point while a delta survives normalization. Keep upstream's own test verbatim.
+	if (Math.abs(dx) <= 0.333 && Math.abs(dy) <= 0.333) return null;
 	let point = new Point(source.x, source.y);
 	let sx = 1;
 	let sy = 1;

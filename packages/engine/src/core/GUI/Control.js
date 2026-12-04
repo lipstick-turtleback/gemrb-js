@@ -257,7 +257,7 @@ export class Control extends View {
 		return this.varName;
 	}
 
-	/** GetDictOp (Control.h:247) — SET unless a subclass combines bits. */
+	/** GetDictOp (Control.h:226) — SET unless a subclass combines bits. */
 	getDictOp() {
 		return BitOp.SET;
 	}

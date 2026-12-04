@@ -62,15 +62,41 @@ export function keyEventFromDom(event) {
  */
 
 /**
- * @param {EventTarget} target element receiving pointer events (the canvas)
- * @param {EventTarget} [keyTarget] element receiving key events (default window)
+ * @param {EventTarget} target element receiving pointer events (the video surface)
+ * @param {EventTarget} [keyTarget] element receiving key events (default: the window)
+ * @param {(level: string, message: string, data?: object) => void} [log] host logger;
+ *   defaults to the console so a dropped event is never silent (rule 12)
  * @returns {import("@grb/engine").InputService & { destroy(): void }}
  */
-export function createInputService(target, keyTarget = globalThis.window) {
+export function createInputService(
+	target,
+	keyTarget = globalThis.window,
+	log = (level, message, data) => console.warn(`[input] ${level}: ${message}`, data ?? ""),
+) {
 	const queue = [];
 	const mouse = { x: 0, y: 0, buttons: 0 };
 	const keys = new Set();
-	const push = (ev) => queue.push(ev);
+	// Rule 21: the queue is drained once per frame by pollEvents(), so a stalled or
+	// backgrounded loop would grow it without bound while the pointer moves. Cap it and
+	// drop the **oldest** motion events first (they are superseded by the newest position
+	// anyway), logging the drop once per burst so it is never silent (rule 12, r1702 H7).
+	const MAX_QUEUE = 512;
+	let dropped = 0;
+	const push = (ev) => {
+		queue.push(ev);
+		while (queue.length > MAX_QUEUE) {
+			const motion = queue.findIndex((q) => q.type === "mousemove");
+			queue.splice(motion >= 0 ? motion : 0, 1);
+			dropped++;
+		}
+		if (dropped && queue.length <= MAX_QUEUE) {
+			log("warning", `input queue overflow: dropped ${dropped} event(s) beyond ${MAX_QUEUE}`, {
+				dropped,
+				queued: queue.length,
+			});
+			dropped = 0;
+		}
+	};
 
 	const onMove = (e) => {
 		mouse.x = e.offsetX ?? e.clientX;

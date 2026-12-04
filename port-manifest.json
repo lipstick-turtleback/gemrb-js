@@ -1329,7 +1329,7 @@
 	"meta": {
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
-		"ledgerGenerated": "2026-12-02",
+		"ledgerGenerated": "2026-12-04",
 		"round": 1617,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",

@@ -103,8 +103,12 @@ export class Tis {
 	}
 
 	/**
-	 * PVRZ resource name for a page (TISImporter::Blit:111–118): first char of the TIS name,
-	 * four chars after the area prefix (optional 'N' kept), then the zero-padded page.
+	 * PVRZ resource name for a page (TISImporter.cpp:112–121): the first char of the TIS name,
+	 * then four chars from index 2, then the zero-padded page. Upstream takes five chars there
+	 * (`ResRef suffix(&str->filename[2], 5)`), drops a trailing '.' when the name is seven chars
+	 * long, and then formats with `{:.4}` — i.e. the night marker is truncated away, so
+	 * `AR2600N.TIS` and `AR2600.TIS` both ask for `A260002`. r1704: this comment used to claim
+	 * the 'N' was kept, which the code (and upstream) does not do.
 	 * @param {number} page
 	 */
 	pvrzName(page) {
@@ -261,6 +265,21 @@ export function parseTis(resource, options = {}) {
 	const { name, bytes } = resource;
 	const reader = new MemoryStream(name, bytes);
 	if (!__checkSig(reader, 0, TIS_V1)) {
+		// TISImporter.cpp:31–34 — a stream whose first three bytes are "TIS" must carry the
+		// exact "TIS V1  " signature; any other TIS marker is a corrupt/mislabeled file that
+		// upstream logs and refuses. Only a stream with NO TIS marker is a headerless tile
+		// slice (:43–49), so the two must not share a branch (r1705: a "TIS V2  " file used to
+		// be decoded as raw tiles).
+		const marker = String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 0, bytes[2] ?? 0);
+		if (marker === "TIS") {
+			Log(LogLevel.ERROR, "TISImporter", "Not a Valid TIS file!");
+			throw new BinaryFormatError(
+				`Not a Valid TIS file (signature ${JSON.stringify(__readText(reader, 8))})`,
+				{
+					file: name,
+				},
+			);
+		}
 		// KEY'd archives store TISs as BIF *tile entries*, which slice out the
 		// tile array without the 24-byte header (BIFImporter::GetStream:
 		// tileSize * tilesCount from dataOffset). GemRB reads headerless data

@@ -134,18 +134,18 @@ export function openDualClassWindow(pc, svc) {
 	button(4, 17372, () => dcMainSkillsPress(), false);
 	if (isBG2OrEE(svc)) button(5, 15416, () => dcMainBackPress(), true);
 
-	// Portrait (DualClass.py:90–92): LOCKED, picture over NOPORTMD.
+	// DualClass.py:97–101, GUIScript.cpp:3385–3397 — portrait with NOPORTMD fallback.
 	const picture = window.getControl(6);
 	picture?.setState(ButtonState.LOCKED);
-	picture?.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.OR);
+	picture?.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
 	const portrait = getPlayerPortrait(svc.gs, pc.InParty, 0);
-	if (portrait?.Sprite)
-		picture?.setPicture?.(portrait.Sprite); // Button.setPicture takes only the sprite (Button.cpp:598); the NOPORTMD background is not ported
-	else
+	const sprite = portrait?.Sprite ?? gameData?.getAnySprite("NOPORTMD", -1, 0, true) ?? null;
+	picture?.setPicture(sprite);
+	if (!sprite)
 		Log(LogLevel.WARNING, "DualClass", "DualClassWindow: no portrait sprite for PC {}", pc.InParty);
 
 	window.getControl(7)?.setText(getString(10811));
-	window.getControl(0x10000008)?.setText(pc.getName());
+	window.getControl(0x10000008)?.setText(pc.getShortName()); // DualClass.py:107–109
 	window
 		.getControl(0x10000009)
 		?.setText(getActorClassTitle(pc, gameData, getString, svc.classTables));
@@ -373,13 +373,16 @@ function dcSkillsDonePress() {
 	flow.skillsWindow = null;
 }
 
-/** DCMainBackPress (DualClass.py:257–278): revert to the previous step. */
+/** DCMainBackPress (DualClass.py:261–287): revert to the previous step. */
 function dcMainBackPress() {
 	if (flow.step === 2) {
 		flow.window?.getControl(4)?.setState(ButtonState.DISABLED);
 		flow.window?.getControl(3)?.setState(ButtonState.UNPRESSED);
 		flow.step = 1;
 	} else if (flow.step === 3) {
+		// DualClass.py:274–287 rolls back the picks. Also clear Done, which
+		// DCProfsDonePress (:537–538) enabled for the discarded picks.
+		flow.window?.getControl(2)?.setState(ButtonState.DISABLED);
 		flow.window?.getControl(4)?.setState(ButtonState.UNPRESSED);
 		// DualClass.py:278–284 removes only the first wizard page on Back.
 		if (flow.newMageSpells) removeKnownSpells(flow.pc, IE_SPELL_TYPE_WIZARD, 1, 1, true);

@@ -14,14 +14,17 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { Label } from "../core/GUI/Label.js";
+import { TextEditFlags } from "../core/GUI/TextEdit.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { getDraggedItem } from "../core/Interface.js";
 import { ASI, IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventory.js";
+import { resRefEquals } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
+import { Region, Size } from "../core/Region.js";
 import { Color, ColorRed, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
 import { LSR_FULL, LSR_KNOWN, LSR_LEVEL, LSR_OK, LSR_STAT } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
@@ -37,10 +40,11 @@ import {
 	isDraggingItem,
 	setItemIcon,
 	setSprites,
+	setupQuickItemSlot,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG2OrEE, isIWD2, isPST } from "./GameCheck.js";
+import { isAnyEE, isBG2EE, isBG2OrEE, isGemRBDemo, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { getClassRowName } from "./GUICommon.js";
 import { topWindowClosed } from "./GUICommonWindows.js";
 import { cannotLearnSlotSpell, hasSorcererBook, learnFromScroll } from "./Spellbook.js";
@@ -110,7 +114,7 @@ function identifyUseScroll(svc, pc, entry, nativeSlot) {
 	openItemInfoWindow(svc, { value: entry.Slot }, false);
 }
 
-/** IdentifyItemWindow (InventoryCommon.py:996–1023): GUIINV window 9 — spell and item
+/** IdentifyItemWindow (InventoryCommon.py:996–1029): GUIINV window 9 — spell and item
  * buttons, disabled when the actor has neither, escape, and the prompt text. */
 function identifyItemWindow(svc, pc, entry, nativeSlot) {
 	const pst = isPST(svc);
@@ -130,7 +134,7 @@ function identifyItemWindow(svc, pc, entry, nativeSlot) {
 	if (!hasSpecialItem(svc.gs, pc, 1, 0)) {
 		window.getControl(1).setState(ButtonState.DISABLED);
 	}
-	bindDialogButton(window, 2, svc.getString(pst ? 4196 : 13727), () => window.close());
+	bindDialogButton(window, 2, svc.getString(pst ? 4196 : 13727), () => window.close()).makeEscape();
 	window.getControl(3).setText(svc.getString(pst ? 4258 : 19394));
 	window.displayModal(ModalShadow.Gray);
 }
@@ -149,9 +153,9 @@ function scrollLearnerClass(pc) {
 	return classNames.includes("MAGE") || classNames.includes("BARD");
 }
 
-/** The MsgSys alias (InitInventoryWindow): feedback control cleared before every move. */
-function clearMsgSys(svc) {
-	svc.getWindow()?.msgSys?.setText("");
+/** InventoryCommon.py:51,105,167 — retire any feedback from the previous move. */
+function clearMsgSys() {
+	getScriptingView("MsgSys", 1)?.setText("");
 }
 
 /** InventoryClosed (InventoryCommon.py:32–43): never leave an item on the cursor. */
@@ -207,7 +211,7 @@ export function mouseLeaveGround(svc, button) {
 
 /** OnDropItemToPC (InventoryCommon.py:161–171), also used by the host portrait rail. */
 export function onDropItemToPC(svc, pc) {
-	clearMsgSys(svc);
+	clearMsgSys();
 	const result = dropDraggedItem(svc.gs, pc, -3);
 	svc.refresh();
 	return result;
@@ -217,7 +221,7 @@ export function onDropItemToPC(svc, pc) {
 export function onDragItemGround(svc, btn) {
 	const pc = svc.getPC();
 	const slot = btn.value;
-	clearMsgSys(svc);
+	clearMsgSys();
 	if (!isDraggingItem(svc.gs)) {
 		const slotItem = getContainerItem(svc.gs, pc, slot);
 		if (!slotItem) return;
@@ -250,7 +254,7 @@ export function onDragItem(svc, btn) {
 		Log(LogLevel.MESSAGE, "GUIScript", "No armor switching in combat ({})", pc.getScriptName());
 		return;
 	}
-	clearMsgSys(svc);
+	clearMsgSys();
 	if (!isDraggingItem(svc.gs)) {
 		if (!slotItem) {
 			Log(LogLevel.DEBUG, "GUIScript", "OnDragItem: slot {} is empty, nothing to lift", slot);
@@ -360,8 +364,11 @@ export function bindItemSlotActions(svc, button, slot, location, hasItem = slot 
 		hasItem ? () => openItemAmountWindow(svc, button, ground) : null,
 	);
 	if (ground) {
-		// GUIINV.py:219 — Button.OnDoublePress(OpenGroundItemAmountWindow)
-		button.setAction(ControlAction.DoubleClick, () => openItemAmountWindow(svc, button, true));
+		// bg2/GUIINV.py:206–219 — only occupied ground slots have a double-press action.
+		button.setAction(
+			ControlAction.DoubleClick,
+			hasItem ? () => openItemAmountWindow(svc, button, true) : null,
+		);
 	}
 	if (hasItem && !ground) {
 		// "characters should auto-identify any item they receive" (:795–804);
@@ -392,6 +399,7 @@ function bindDialogButton(window, id, text, action) {
 	const button = window.getControl(id);
 	button.setText(text);
 	button.setAction(ControlAction.Click, action);
+	return button;
 }
 
 /** OpenItemAmountWindow and DragItemAmount (InventoryCommon.py:195–214,671–748). */
@@ -422,7 +430,9 @@ function openItemAmountWindow(svc, button, ground) {
 		setItemIcon(gs, displayIcon, entry.ItemResRef, 2);
 	}
 	const edit = window.getControl(6);
-	edit.numeric = true;
+	edit.setFlags(TextEditFlags.Alpha, BitOp.NAND); // InventoryCommon.py:725
+	// :722–724 — IWD2 is the only game whose amount field is 40×40.
+	if (svc.isIWD2) edit.setSize(new Size(40, 40));
 	const max = entry.Usages0;
 	const amount = () => Math.max(1, Math.min(max, Number.parseInt(edit.queryText(), 10) || 1));
 	edit.setText(String(Math.floor(max / 2)));
@@ -432,15 +442,25 @@ function openItemAmountWindow(svc, button, ground) {
 		svc.refresh();
 	};
 	edit.setAction(ControlAction.CustomAction, done);
-	bindDialogButton(window, 2, svc.getString(11973), done);
-	bindDialogButton(window, 1, svc.getString(13727), () => window.close());
+	// :709–713 — the Done/Cancel captions: PST 1403/4196, the GemRB demo 84/103, else the
+	// stock 11973/13727. The port always used the stock pair, so PST and the demo showed
+	// BG2 text (r1702 H8).
+	const captions = isPST(svc)
+		? { done: 1403, cancel: 4196 }
+		: isGemRBDemo(svc)
+			? { done: 84, cancel: 103 }
+			: { done: 11973, cancel: 13727 };
+	bindDialogButton(window, 2, svc.getString(captions.done), done).makeDefault();
+	bindDialogButton(window, 1, svc.getString(captions.cancel), () => window.close()).makeEscape();
 	for (const [id, step] of [
 		[3, 1],
 		[4, -1],
 	]) {
-		window.getControl(id).setAction(ControlAction.Click, () => {
+		const stepper = window.getControl(id);
+		stepper.setAction(ControlAction.Click, () => {
 			edit.setText(String(Math.max(1, Math.min(max, amount() + step))));
 		});
+		stepper.setActionInterval(200); // InventoryCommon.py:731,736
 	}
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(edit);
@@ -481,13 +501,24 @@ export function openItemInfoWindow(svc, button, ground) {
 	const description = window.getControl(5);
 	description.setText(svc.getString(item.getItemDesc(identified)));
 	window.setEventProxy(description);
-	bindDialogButton(window, 4, svc.getString(11973), () => window.close());
+	bindDialogButton(window, 4, svc.getString(11973), () => window.close()).makeDefault();
+	// InventoryCommon.py:444–452 — the larger description art is separate from the slot icon.
+	const descriptionIcon = window.getControl(7);
+	if (descriptionIcon && !isIWD1(svc) && !isIWD2(svc)) {
+		descriptionIcon.setFlags(
+			ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE | (isBG2EE(svc) ? 0 : ButtonFlags.CENTER_PICTURES),
+			BitOp.OR,
+		);
+		setItemIcon(gs, descriptionIcon, entry.ItemResRef, isPST(svc) ? 1 : 2);
+		descriptionIcon.setState(ButtonState.LOCKED);
+	}
 	const use = window.getControl(9);
 	const abilities = window.getControl(8);
 	for (const control of [use, abilities]) {
 		control.setText("");
 		control.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 		control.setState(ButtonState.LOCKED);
+		control.setAction(ControlAction.Click, null);
 	}
 	if (!ground && gs.itemTypes.checkItemType(item, SLOT.POTION) && item.getExtHeader(0)) {
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
@@ -546,16 +577,22 @@ export function openItemInfoWindow(svc, button, ground) {
 	if (!ground && !identified) {
 		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		abilities.setState(ButtonState.UNPRESSED);
+		// InventoryCommon.py:430–437 — these dialogs open over the item details.
 		bindDialogButton(window, 8, svc.getString(14133), () => {
-			window.close();
 			identifyItemWindow(svc, pc, entry, nativeSlot);
 		});
-	} else if (fn.function & ITM_ACTIONS.SELECT) {
+	} else if (!ground && !isPST(svc) && fn.function & ITM_ACTIONS.SELECT) {
 		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		abilities.setState(ButtonState.UNPRESSED);
 		bindDialogButton(window, 8, svc.getString(11960), () => {
-			window.close();
-			openAbilitiesWindow(svc, pc, entry, headers, nativeSlot);
+			// InventoryCommon.py:1042 uses the slot item's header. The details
+			// stay open after Done, so fetch the header again on every open.
+			const current = getSlotItem(gs, pc, slot);
+			if (!current || !resRefEquals(current.ItemResRef, entry.ItemResRef)) {
+				Log(LogLevel.DEBUG, "GUIINV", "Abilities: item changed in slot {}", nativeSlot);
+				return;
+			}
+			openAbilitiesWindow(svc, pc, current, headers, nativeSlot);
 		});
 	}
 	window.displayModal(ModalShadow.Gray);
@@ -626,12 +663,12 @@ function scrollFailureRef(svc, ret) {
 	return 10831;
 }
 
-/** OpenErrorWindow (InventoryCommon.py:872–881): GUIINV window 7, one close button
+/** OpenErrorWindow (InventoryCommon.py:880–895): GUIINV window 7, one close button
  * (BG2 strref 11973) and the message text area. */
 function openErrorWindow(svc, strref) {
 	// InventoryCommon.py:883 — the item name window lives in the GUIINV pack.
 	const window = svc.loadWindow(7, "GUIINV");
-	bindDialogButton(window, 0, svc.getString(11973), () => window.close());
+	bindDialogButton(window, 0, svc.getString(11973), () => window.close()).makeDefault();
 	window.getControl(3).setText(svc.getString(strref));
 	window.displayModal(ModalShadow.Gray);
 }
@@ -647,8 +684,12 @@ function dialogItemWindow(svc, pc, dialogRef) {
 
 /** AbilitiesItemWindow (InventoryCommon.py:1032–1071), SetupQuickItemSlot (GUIScript.cpp:10899–10919). */
 export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
-	// InventoryCommon.py:1037 — the item amount (stack) window lives in the GUIINV pack.
+	// InventoryCommon.py:1037 — the abilities window lives in the GUIINV pack.
 	const window = svc.loadWindow(6, "GUIINV");
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIINV", "Abilities: GUIINV:6 unavailable for item {}", entry.ItemResRef);
+		return;
+	}
 	let selected = Math.max(0, Math.min(headers.length - 1, entry.Header));
 	const refresh = () => {
 		for (let i = 0; i < headers.length; i++) {
@@ -675,14 +716,13 @@ export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	window.getControl(8)?.setText(svc.getString(11322));
 	bindDialogButton(window, 7, svc.getString(11973), () => {
 		// DoneAbilitiesItemWindow (InventoryCommon.py:1032–1035) writes ONE thing:
-		// GemRB.SetupQuickItemSlot(pc, 0, slot, Ability) — the picked header into the
-		// quick-item slot. It never touches Inventory::EquippedHeader, so the extra
-		// setEquipped/cacheAllWeaponInfo pair the port ran is gone (W10-GUISA-6).
-		pc.setupQuickSlot(0, slot, selected);
+		// GemRB.SetupQuickItemSlot also updates the equipped header and cache
+		// (GUIScript.cpp:10914–10917). The dialog already holds the translated slot.
+		setupQuickItemSlot(svc.gs, pc, 0, slot, selected, 0);
 		window.close();
 		svc.refresh();
-	});
-	bindDialogButton(window, 10, svc.getString(13727), () => window.close());
+	}).makeDefault();
+	bindDialogButton(window, 10, svc.getString(13727), () => window.close()).makeEscape();
 	refresh();
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(window.getControl(7));

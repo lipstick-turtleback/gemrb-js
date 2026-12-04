@@ -48,6 +48,15 @@ const FORBIDDEN = [
 	// `performance.now()` and the gate that exists to catch exactly that had no entry.
 	["performance.", "host performance clock"],
 	["process.", "host process API"],
+	// Host markup/attribute idioms (rule 13: no host stand-ins for engine mechanisms).
+	["title=", "host tooltip attribute"],
+	// Narrow forms only: `Timer.setInterval` is the engine's own method name and a bare
+	// `fetch(` would also match `refetch(` (r1702 J2).
+	["window.setTimeout", "host timer"],
+	["window.setInterval", "host timer"],
+	["globalThis.setTimeout", "host timer"],
+	["globalThis.setInterval", "host timer"],
+	[" fetch(", "network I/O"],
 ];
 
 /** `window` is a legitimate engine identifier (the GUI scripts name their window
@@ -88,7 +97,17 @@ const PROSE = [
 	[/\baria\b/gi, "accessibility"],
 	[/\bHTML\b/g, "HTML"],
 	[/\bCSS\b/g, "CSS"],
+	[/\bnavigator\b/gi, "the browsing context"],
+	[/\bBlob\b/g, "a blob"],
+	// Only the browser *call* form is vocabulary; `Timer.setInterval` and the engine's own
+	// software `RgbaCanvas` surface are legitimate engine names (r1702 J2).
+	[/(?:window|globalThis)\.(?:setTimeout|setInterval)/, "a host timer"],
 ];
+
+/** Module imports of host built-ins are a hard rule-4 violation, in code or comments
+ * (`node:zlib` in a doc comment describing the injected seam is still host vocabulary,
+ * so it warns there instead of failing). */
+const NODE_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(?\s*)["']node:/;
 
 /** Prose that may stand: the platform contract's own wording, not a dependency. */
 const PROSE_ALLOW = [
@@ -125,10 +144,31 @@ export function scanEngine(engineDir, rootDir) {
 			const trimmed = line.trim();
 			const isComment =
 				trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*");
+			// r1702 J2 — `?.` used to defeat the substring test (`globalThis.process?.env`),
+			// so the needles are matched against a normalized line.
+			const code = line.replace(/\?\./g, ".");
 			for (const [needle, why] of FORBIDDEN) {
+				if (!code.includes(needle)) continue;
+				// FORBIDDEN holds *dependency* needles, so it is code-only; rule 14's prose half
+				// is PROSE's job below (its own curated vocabulary). r1702 J2 documented this
+				// split instead of leaving it implicit.
 				if (isComment) continue;
-				if (!line.includes(needle)) continue;
-				problems.push({ file: rel, line: i + 1, severity: "error", text: trimmed, why });
+				problems.push({
+					file: rel,
+					line: i + 1,
+					severity: "error",
+					text: trimmed,
+					why,
+				});
+			}
+			if (NODE_IMPORT.test(line)) {
+				problems.push({
+					file: rel,
+					line: i + 1,
+					severity: isComment ? "warn" : "error",
+					text: trimmed,
+					why: "host built-in module import (rule 4)",
+				});
 			}
 			if (!isComment) {
 				for (const member of WINDOW_MEMBERS) {

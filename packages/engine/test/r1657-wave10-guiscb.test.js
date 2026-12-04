@@ -171,7 +171,13 @@ test("W10-GUISB-6 (disproven): moving the mouse-scroll slider applies SetMouseSc
 		saveConfig() {},
 	});
 	const initial = eng.getMouseScrollSpeed();
-	sliders[2].onKeyPress({ keycode: GEM_KEY.RIGHT });
+	// Upstream has no keyboard path into a Slider at all (Slider.h/.cpp define no
+	// OnKeyPress; r1702 G2 deleted the invented one). Move the knob the way the engine
+	// does: a mouse-down outside the knob jumps it to that step (Slider::OnMouseDown /
+	// SetPosition(Point), Slider.cpp:56–81,112–127).
+	const slider = sliders[2];
+	const knobX = slider.knobPos.x + (slider.getPosition() + 1) * slider.knobStep;
+	slider.onMouseDown(new Point(knobX, slider.knobPos.y), { buttonStates: 1 });
 	assert.equal(
 		options["Mouse Scroll Speed"],
 		20 + 5,

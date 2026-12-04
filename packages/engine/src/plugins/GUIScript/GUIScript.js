@@ -22,9 +22,10 @@ import {
 import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
+import { GAME_TOB } from "../../core/Game.js";
 import { translateStat } from "../../core/GameData.js";
 import { createItemCore } from "../../core/GameScript/GSUtils.js";
-import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../../core/GUI/Control.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
 import { SpriteAnimation } from "../../core/GUI/GUIAnimation.js";
@@ -490,12 +491,10 @@ export function pressQuickWeapon(gs, actor, slot) {
 }
 
 /**
- * GemRB.SpellCast (GUIScript.cpp:11194–11290): `type` is the spellbook type bitfield
- * (1 mage, 2 priest, 4 innate), -1 reinitialises the spell list, -3 casts `resRef`
- * directly; `spell` indexes the spell info list. Self and no-target spells cast at once;
- * the rest arm GameControl's cast target mode for the next click.
- * Deviation: the -2 quick-spell slots and the UAW_ALLMAGE ActionLevel are not wired
- * (the interim action bar has neither).
+ * GemRB.SpellCast (GUIScript.cpp:11194–11279): positive types filter the
+ * spellbook by bitmask. -1 reinitialises the spell list, -2 looks up a
+ * quick spell, and -3 casts a resource directly. Self and no-target spells
+ * cast at once; the rest arm GameControl's cast target mode.
  */
 export function spellCast(gs, actor, type, spell, resRef = "") {
 	const gc = gs.gameControl;
@@ -508,6 +507,29 @@ export function spellCast(gs, actor, type, spell, resRef = "") {
 	if (type === -3) {
 		actor.spellbook.setCustomSpellInfo([resRef], "", 0);
 		spelldata = actor.spellbook.getSpellInfo(255, 0);
+	} else if (type === -2) {
+		// GUIScript.cpp:11217–11228 — quick-slot index is separate from the
+		// spell list. Resolve the saved resource and book against ready spells.
+		const stats = actor.PCStats;
+		const quickSpell = stats?.QuickSpells[spell];
+		if (!quickSpell) {
+			Log(LogLevel.DEBUG, "GUIScript", "SpellCast: empty quick spell slot {}", spell);
+			return false;
+		}
+		spelldata = actor.spellbook.findSpellInfoByName(
+			quickSpell,
+			stats.QuickSpellBookType[spell],
+		).header;
+		if (!spelldata || spelldata.Target === TARGET.INVALID) {
+			Log(
+				LogLevel.DEBUG,
+				"GUIScript",
+				"SpellCast: quick spell {} is unavailable in slot {}",
+				quickSpell,
+				spell,
+			);
+			return false;
+		}
 	} else {
 		spelldata = actor.spellbook.getSpellInfo(type, spell);
 	}
@@ -1494,6 +1516,14 @@ export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 	return null;
 }
 
+/** GemRB_View_SetFlags (GUIScript.cpp:2290–2308) preserves a script button's Disabled state. */
+export function setViewFlags(view, flags, operation = BitOp.SET) {
+	const disabled = view instanceof Button && operation === BitOp.SET && view.isDisabled();
+	const changed = view.setFlags(flags, operation);
+	if (disabled) view.setDisabled(true);
+	return changed;
+}
+
 /** GemRB_View_SetTooltip (GUIScript.cpp:1431–1447) — the Python binding law the
  * GUI scripts' `Button.SetTooltip(x)` calls relied on: a string is literal text,
  * an integer is a StrRef resolved through Interface::GetString
@@ -1742,7 +1772,8 @@ function setLeavePartyDialogFile(gs, actor) {
  * dialog, then remove the member without returning critical items. */
 export function leaveParty(gs, globalId, initDialog = 0) {
 	const game = gs.getGame();
-	const actor = game?.getActorByGlobalID(globalId) ?? null;
+	// GUIScript.cpp:10441,123–132 — GET_ACTOR_GLOBAL accepts party slots as well.
+	const actor = globalId > 1000 ? game?.getActorByGlobalID(globalId) : game?.findPC(globalId);
 	if (!actor) return scriptError("LeaveParty", "actor not found", globalId);
 	if (initDialog) {
 		if (initDialog === 2) setLeavePartyDialogFile(gs, actor);
@@ -1754,6 +1785,37 @@ export function leaveParty(gs, globalId, initDialog = 0) {
 	}
 	game.leaveParty(actor, false);
 	return null;
+}
+
+/** RunRestScripts (GUIScript.cpp:11536–11574): run the living party's pre-rest scripts. */
+export function runRestScripts(gs) {
+	const game = gs.getGame();
+	const runtime = game?.services.scriptRuntime;
+	const pdialog = gs.gameData.loadTable("pdialog", true);
+	if (!runtime || !pdialog) {
+		Log(LogLevel.DEBUG, "GUIScript", "RunRestScripts: script runtime or pdialog table unavailable");
+		return false;
+	}
+	if (pdialog.getColumnIndex("DREAM_SCRIPT_FILE") < 0) return false;
+	const column = game.expansion === GAME_TOB ? "25DREAM_SCRIPT_FILE" : "DREAM_SCRIPT_FILE";
+	let handled = false;
+	// GUIScript.cpp:11554–11558 walks backward. Scan all slots because a dead
+	// actor still occupies an index even when GetPC is restricted to living PCs.
+	for (let i = game.getPartySize() - 1; i >= 0; i--) {
+		const actor = game.getPC(i, true);
+		if (!actor) continue;
+		const row = pdialog.getRowIndex(actor.getScriptName());
+		if (row < 0) continue;
+		const resource = pdialog.queryField(row, column);
+		if (!resource || resource.startsWith("*") || resource.toLowerCase() === "none") continue;
+		const script = runtime.createScript(resource, actor);
+		try {
+			if (script.update()) handled = true;
+		} finally {
+			script.dispose();
+		}
+	}
+	return handled;
 }
 
 /** GemRB.SetupQuickItemSlot (GUIScript.cpp:11068–11092): set a quick slot's item
@@ -1883,7 +1945,8 @@ export function setJournalEntry(
 	}
 	let strRef;
 	let dest = section;
-	if (typeof refOrText === "number" || typeof refOrText === "bigint") {
+	const fromText = typeof refOrText !== "number" && typeof refOrText !== "bigint";
+	if (!fromText) {
 		strRef = Number(refOrText) >>> 0;
 		if (strRef === ieStrRef.INVALID) dest = -1; // delete the whole journal
 	} else {
@@ -1903,7 +1966,40 @@ export function setJournalEntry(
 	}
 	let group = chapter;
 	if (group === -1) group = game.getGlobal("CHAPTER", -1);
-	game.journal.addJournalEntry(strRef, dest, group, feedback);
+	// GUIJRNL.py:118–122 passes the page's chapter for a new note. Upstream
+	// GUIScript.cpp:5118–5121 passes it as the group, which files the note under
+	// the story's current chapter. Preserve the viewed chapter for custom text.
+	game.journal.addJournalEntry(
+		strRef,
+		dest,
+		group,
+		feedback,
+		fromText && chapter >= 0 ? chapter : null,
+	);
+}
+
+/** Update the selected user note in place. The text uses the same TLK override
+ * as SetJournalEntry (GUIScript.cpp:5104–5108), and the journal keeps its date
+ * and chapter. GUIJRNL.py:220–222 leaves the edit action for the UI to wire. */
+export function updateJournalNote(game, ref, chapter, text, updateString) {
+	const entry = game?.journal?.findJournalEntry(ref);
+	if (ref >>> 0 === ieStrRef.INVALID || entry?.section !== 0 || entry.chapter !== chapter) {
+		Log(
+			LogLevel.ERROR,
+			"GUIScript",
+			"UpdateJournalNote: note {} not found in chapter {}",
+			ref,
+			chapter,
+		);
+		return false;
+	}
+	const updatedRef = updateString(ref >= ieStrRef.OVERRIDE_START ? ref : ieStrRef.INVALID, text);
+	if (updatedRef === ieStrRef.INVALID) {
+		Log(LogLevel.ERROR, "GUIScript", "UpdateJournalNote: could not store note {}", ref);
+		return false;
+	}
+	entry.strRef = updatedRef;
+	return true;
 }
 
 /* Spellbook window bindings — the data path GUIMG/GUIPR read and write through:
@@ -2073,45 +2169,48 @@ export function textAreaListResources(gs, textArea, type, flags = 0) {
 		return [];
 	}
 	let dirs = false;
-	let dirIt = getDir(type, false);
+	let nameFilter = null;
 	if (type === RESOURCE_DIRECTORY.CHR_PORTRAITS) {
 		let suffix = "S";
 		if (flags & 1) suffix = "M";
 		if (flags & 2) suffix = "L";
-		dirIt.setFilterPredicate(new EndsWithFilter(suffix), true);
+		nameFilter = new EndsWithFilter(suffix);
 	} else if (type === RESOURCE_DIRECTORY.CHR_SOUNDS) {
 		if (gs.hasFeature?.(GFFlags.SOUNDFOLDERS)) {
 			dirs = true;
 		} else {
-			dirIt.setFilterPredicate(new EndsWithFilter("A"), true);
+			nameFilter = new EndsWithFilter("A");
 		}
 	}
 	const itflags = DirectoryIterator.Files | (dirs ? DirectoryIterator.Directories : 0);
-	dirIt.setFlags(itflags, true);
-
-	const strings = [];
-	// entries from both the game and user paths; both or neither may be empty
-	// (:4661–4685)
-	let searchedProfile = false;
-	for (let i = 0; i < 2; i++) {
-		if (!dirIt.valid() || i === 1) {
-			dirIt = getDir(type, true);
-			dirIt.setFlags(itflags, true);
-			searchedProfile = true;
-		}
-		if (!dirIt.valid() && strings.length === 0) {
-			textArea.setSelectOptions([], false);
-			return strings;
-		}
-		extractPaths(strings, dirIt, type, dirs);
-		if (searchedProfile) break;
+	const directories = [getDir(type, false), getDir(type, true)];
+	if (type === RESOURCE_DIRECTORY.CHR_SOUNDS) {
+		const localized = gs.getLocalizedSoundDirectory?.(type);
+		if (localized) directories.unshift(localized);
 	}
-	strings.sort();
+	const strings = [];
+	// The same format filters apply to each directory (GUIScript.cpp:4637–4685).
+	for (const dirIt of directories) {
+		if (nameFilter) dirIt.setFilterPredicate(nameFilter, true);
+		dirIt.setFlags(itflags, true);
+		extractPaths(strings, dirIt, type, dirs);
+	}
+	const seen = new Set();
+	const choices =
+		type === RESOURCE_DIRECTORY.CHR_SOUNDS
+			? strings.filter((name) => {
+					const key = name.toLowerCase();
+					if (seen.has(key)) return false;
+					seen.add(key);
+					return true;
+				})
+			: strings;
+	choices.sort();
 	textArea.setSelectOptions(
-		strings.map((text, i) => ({ value: i, text })),
+		choices.map((text, i) => ({ value: i, text })),
 		false,
 	);
-	return strings;
+	return choices;
 }
 
 /**

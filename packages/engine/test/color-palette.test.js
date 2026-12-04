@@ -75,7 +75,7 @@ test("named colors: ColorOrange IS yellow upstream (RGBAColor.h:104)", () => {
 	assert.ok(ColorWhite.equals(new Color(255, 255, 255, 255)));
 });
 
-// Independent BigInt implementation of MurmurHash.cpp:28–56 (different
+// Independent BigInt implementation of MurmurHash.cpp:27–50 (different
 // numeric representation — a genuine cross-check of the imul/>>>0 port).
 function bigIntMurmur(words) {
 	const M = (1n << 32n) - 1n;

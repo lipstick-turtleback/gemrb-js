@@ -57,7 +57,7 @@ function mkFeedbackActor(overrides = {}) {
 		gameControl: { inDialog: () => false },
 		// the detailed ("how"/"iwd2") branch: DamageDetail1 exists
 		hasStringReference: (ref) => ref === HCStrings.DamageDetail1,
-		damageInfoMap: { 1: { strref: 42 } },
+		damageInfo: () => new Map([[1, { strref: 42 }]]),
 		getTokenDictionary: () => calls.tokens,
 		hasFeedback: () => true,
 		hasFeature: () => false,
@@ -363,9 +363,19 @@ test("r1694 P0-4c: the identify window's scrollbar binds TopIndex (GUISTORE.py:5
 	const windows = new WindowManager();
 	const win = mkIdentifyWindow(windows);
 	const vars = new Map();
-	const session = { store: mkStore(), game: { partyGold: 100 }, sv: { getItem: () => null } };
-	// ten occupied-looking backpack slots so the bar's range is non-empty (Count - rows)
-	const svc = { ...mkSvc(vars), session, getBackpack: () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] };
+	const session = {
+		store: mkStore(),
+		game: { partyGold: 100 },
+		sv: { getItem: () => null },
+		isValidStoreItem: () => 0,
+	};
+	const pc = { inventory: { getSlotItem: () => ({ ItemResRef: "SW1H01" }) } };
+	const svc = {
+		...mkSvc(vars),
+		session,
+		getPC: () => pc,
+		getBackpack: () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+	};
 	bindStoreIdentifyWindow(win, null, svc);
 	const bar = win.getControl(7);
 	assert.equal(bar.varName, "TopIndex", 'SetupScrollBar(…, "TopIndex", …)');

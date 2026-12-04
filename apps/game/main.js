@@ -19,6 +19,7 @@ import {
 	FogMapData,
 	FogRenderer,
 	GEM_ERROR,
+	GEM_KEY,
 	GEM_MB,
 	GEM_OK,
 	GS,
@@ -564,6 +565,21 @@ async function boot(gameFilesystem, label, source = {}) {
 		getMilliseconds: gameClock,
 		...createCharacterExportServices(saves),
 	});
+	// Rule 12 (r1702 J4): a failed TLK prefetch is reported, never swallowed into an empty
+	// string that then reads like real (empty) game text.
+	const prefetchOrEmpty = (ref) =>
+		eng.prefetchString(ref).catch((error) => {
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"Host",
+				{ strRef: ref },
+				"prefetchString({}) failed: {}",
+				ref,
+				error?.message ?? error,
+			);
+			return "";
+		});
+
 	// Dev mode: the area switcher is usable from boot on — even on the campaign
 	// menu and during character creation (it reloads into a debug party there).
 	const areasEl = document.getElementById("areas");
@@ -664,7 +680,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			HCStrings.ConcealedMiss,
 			HCStrings.Death,
 			HCStrings.ActionAttack,
-		].map((s) => eng.prefetchString(s).catch(() => "")),
+		].map((s) => prefetchOrEmpty(s)),
 	);
 	// No DOM in the game view (owner directive): game log lines go to the dev-console
 	// logger, shown in the debug drawer's Log tab; mountDebugDrawer owns the
@@ -730,6 +746,12 @@ async function boot(gameFilesystem, label, source = {}) {
 		return "pending";
 	};
 	eng.game.services.prepareScriptTravel = requestDestination;
+	// GUIWMAP issues CreateMovement once. Reuse the script travel loader and
+	// give that caller the completion of the same in-flight preparation.
+	eng.game.services.prepareArea = (ref) => {
+		const status = requestDestination(ref);
+		return status === "pending" ? pendingLoads.get(ref.toUpperCase()) : status === "ready";
+	};
 	// Speaker color ladder (GemRB getSpeakerColor / RGBAColor.h EA ladder): party
 	// green, hostile red, neutral amber, system grey.
 	const speakerColor = (a) => {
@@ -820,14 +842,13 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		logLine(plain, actor);
-		if (!actor) hudCanvas?.showFeedback?.(plain);
 	};
 
 	// Dialogue lines reach the authored pane through the engine itself: DialogHandler
 	// appends the newline + DisplayStringName markup into MsgSys (DialogHandler.cpp:
 	// 264–269, 420–431). The host only mirrors the line into the debug log.
 	const addLine = async (ev) => {
-		const text = await eng.prefetchString(ev.strRef).catch(() => "");
+		const text = await prefetchOrEmpty(ev.strRef);
 		mainLogger.event(
 			LOG_LEVEL.MESSAGE,
 			"DialogHandler",
@@ -860,6 +881,23 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 	};
 
+	// Interface.cpp:853–884: the campaign menus and EnterGame scripts share the
+	// manager that draws the gameplay HUD. The game view attaches at entry.
+	const gc = eng.control;
+	const preparedHud = prepareHudWindowManager(eng, {
+		gameControl: gc,
+		deferGameWindow: true,
+		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
+	});
+	keyboard.signal.addEventListener("abort", () => preparedHud.manager.dispose(), { once: true });
+	const hudPack = getWindowPack({
+		width: canvas.width,
+		height: canvas.height,
+		isAnyEE: eng.isEE,
+		hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
+	});
+	eng.guiHooks.windowPack = () => hudPack; // GUICommon.py:21–71, MessageWindow.py:23
+
 	const debugMode = !saveSlot && params.get("debug") === "1";
 	const randomHero = !saveSlot && !debugMode && isBG2OrEE(eng) && params.get("hero") === "random";
 	const useCharGen =
@@ -888,7 +926,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	} else if (useCharGen) {
 		setStatus("campaign menu…");
 		emptyEl.style.display = "none";
-		const entry = await runCharGenScreen(eng, canvas, video, {
+		const entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
 			saveConfig: saveGameplayConfig,
 			signal: keyboard.signal,
 		});
@@ -897,6 +935,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		if (!entry) {
+			preparedHud.manager.dispose();
 			emptyEl.style.display = "";
 			setStatus("Campaign closed");
 			return;
@@ -988,7 +1027,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
 
-	const gc = eng.control;
 	const vp = gc.viewport;
 	gc.setFrameSize(canvas.width, canvas.height);
 	// TEMP (owner): edge scrolling is off until the CHU HUD owns the screen.
@@ -1002,27 +1040,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	// makes every position scroll up-left.) Remove when the frame covers the viewport.
 	gc.edgeScrollOffset = -1e7;
 
-	// Interface::EnterGame owns the window stack before Game::LoadMap starts the
-	// authored loading screen (Interface.cpp:853–884). Bind the HUD's one manager
-	// now, then reuse it when the authored HUD panes mount below.
-	const preparedHud = prepareHudWindowManager(eng, {
-		gameControl: gc,
-		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
-	});
-	// MessageWindow.py:22–63 loads the window pack chosen by
-	// GUICommon.GetWindowPack (GUICommon.py:21–71) from the screen size and
-	// resource presence. In GemRB the size is SV_WIDTH/SV_HEIGHT = the video
-	// mode; the host now runs a fixed 1024×768 video frame (the mode GUIW10 is
-	// authored for), so the ladder reads exactly the video mode — the stage-CSS
-	// seam and the HasWideScreenMod stand-in are retired (decisions.md r1102).
-	const hudPack = getWindowPack({
-		width: canvas.width,
-		height: canvas.height,
-		isAnyEE: eng.isEE, // GameCheck.IsAnyEE (GameCheck.py), boot-derived
-		// GemRB.HasResource("GUIW##", RES_CHU, 1) → GameData::exists
-		// silent (ResourceManager.cpp:120–163).
-		hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
-	});
 	// Interface.cpp:868–874: Game.EnterGame runs MessageWindow.OnLoad (bg2
 	// Game.py:20–24) before ChangeMap loads the protagonist's area, so the HUD
 	// panes and the MsgSys log exist when Game::LoadMap's EndLoadScreen appends
@@ -1054,6 +1071,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		gc.setScalePercent(100, true); // GemRB's default 100% zoom on fresh area loads.
 	}
 	if (!map) throw new Error(`area ${areaName} not found`);
+	preparedHud.activateGameWindow();
 
 	// Zone loader: every ARE in the game key, selectable. Choosing one reloads with
 	// ?area=<ref> (the host's existing area override) — a clean re-boot of that zone.
@@ -1121,20 +1139,20 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	const campaignButton = document.getElementById("campaign");
 	campaignButton.hidden = !debugMode && !loadedCampaign;
-	campaignButton.onclick = () => {
+	function returnToCampaign() {
 		const url = new URL(location.href);
-		url.searchParams.delete("debug");
-		url.searchParams.delete("area");
-		url.searchParams.delete("save");
+		for (const key of ["debug", "area", "save", "saveWorldMap", "hero"])
+			url.searchParams.delete(key);
 		location.assign(url.toString());
-	};
+	}
+	campaignButton.onclick = returnToCampaign;
 	// Creature display names live in the TLK (CRE long/short strrefs); prefetch
 	// them so the sync getName seam resolves (combat log, dialog panel, tooltips).
 	await Promise.all(
 		map.actors.flatMap((a) =>
 			[a.creLongStrRef, a.creShortStrRef]
 				.filter((s) => typeof s === "number" && s >= 0)
-				.map((s) => eng.prefetchString(s).catch(() => "")),
+				.map((s) => prefetchOrEmpty(s)),
 		),
 	);
 
@@ -1614,7 +1632,8 @@ async function boot(gameFilesystem, label, source = {}) {
 				// GUIOPT.py:32–75's Load/Save/Quit buttons are the engine's own now
 				// (r1659 W10-GUISB-4); only the slot-level load and the config save stay
 				// host seams, because they write browser storage.
-				onLoadGame: (slot) => void loadFromSlot(slot),
+				onLoadGame: loadFromSlot,
+				onQuitGame: returnToCampaign,
 				saveConfig: saveGameplayConfig,
 				// GUIREC.py:46: the level-up refresh; the .chr export now runs through
 				// Interface::WriteCharacter (boot writeCharacterFile seam).
@@ -1665,7 +1684,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			setStatus("Could not open the save screen");
 			return;
 		}
-		hudCanvas.openSaveWindow(gameVideo);
+		hudCanvas.openSaveWindow();
 	};
 	if (saves) {
 		saveButton.onclick = openSaveScreen;
@@ -1800,19 +1819,30 @@ async function boot(gameFilesystem, label, source = {}) {
 				gc.highlighted.includes(a) ||
 				Boolean(hlAll && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD));
 		}
-		eng.gameControl.outlineInfoPoints();
-		eng.gameControl.outlineDoors();
-		eng.gameControl.outlineContainers();
 		// The reveal-details state is the ENGINE's (BG2:EE sidebar magnifier /
 		// Tab / ALT — GameControl.mapDebugFlags()); this checkbox only mirrors it
 		// (rule 13: the host projects, it never owns the law). `gc` is the real
 		// GameControl instance (eng.control); eng.gameControl is the boot facade.
-		let dflags = gc.mapDebugFlags();
 		if (highlightEl) highlightEl.checked = gc.revealDetails;
-		if (params.get("nofog"))
-			dflags |= MapDebugFlags.SHOW_FOG_UNEXPLORED | MapDebugFlags.SHOW_FOG_INVISIBLE;
-		map.services.getDebugFlags = () => dflags;
-		map.drawMap(gc.viewport, fogRenderer, dflags);
+		// GameControl::DrawSelf (GameControl.cpp:560–606) is the engine's whole control
+		// layer: the outline passes, the fog-updating map, the tracking arrows, the
+		// lastActor marker, the selection rect and the on-screen text countdown. The host
+		// used to re-implement all of that here and never call the method, so the arrows and
+		// the DisplayText countdown were absent while the engine's copy was dead code
+		// (r1702 P0-2, rule 13: port the mechanism → make it the visible path → delete the
+		// host copy). The only host addition left is the `?nofog` debug toggle, which rides
+		// the engine's own flag query rather than drawing anything.
+		const engineDebugFlags = gc.mapDebugFlags.bind(gc);
+		if (params.get("nofog")) {
+			gc.mapDebugFlags = () =>
+				engineDebugFlags() | MapDebugFlags.SHOW_FOG_UNEXPLORED | MapDebugFlags.SHOW_FOG_INVISIBLE;
+		}
+		const worldScreen = new Region(0, 0, vw, vh);
+		try {
+			gc.drawSelf(gameVideo, worldScreen, worldScreen);
+		} finally {
+			if (params.get("nofog")) gc.mapDebugFlags = engineDebugFlags;
+		}
 		gameVideo.setScreenClip(null);
 		gameVideo.popDrawingBuffer();
 		const _t1 = performance.now();
@@ -1843,20 +1873,8 @@ async function boot(gameFilesystem, label, source = {}) {
 				BlitFlags.BLENDED,
 			);
 		}
-		// GameControl::DrawSelf's selection rectangle (GameControl.cpp:597–600).
-		if (gc.isSelectionRect) {
-			const r = gc.selectionRect();
-			gameVideo.drawRect(
-				new Region(
-					(r.x - view.x) * view.zoom,
-					(r.y - view.y) * view.zoom,
-					r.w * view.zoom,
-					r.h * view.zoom,
-				),
-				{ r: 0x40, g: 0xff, b: 0x40, a: 255 },
-				false,
-			);
-		}
+		// The selection rectangle is drawn by DrawSelf above (GameControl.cpp:597–600) in
+		// world space, so the host's zoomed copy is gone with the rest of the stand-in.
 		// Push the world layer, let the ported WindowManager push every GUI window
 		// (each into its persistent back buffer) plus the HUD buffer, then composite
 		// the whole stack in push order — scene, windows, HUD — over a cleared
@@ -2175,7 +2193,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	window.addEventListener("keydown", onGameKeyDown, { signal: keyboard.signal });
 	window.addEventListener("keyup", onGameKeyUp, { signal: keyboard.signal });
-	// A window blur drops held keys (no keyup arrives): release the scroll keys.
+	// Match the SDL input adapter's SDL_ResetKeyboard on focus loss.
 	window.addEventListener(
 		"blur",
 		() => {
@@ -2183,7 +2201,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			auxiliaryPress = null;
 			gc.clearMouseState();
 			releaseScrollKeys();
-			gc.displayHeadHPNames(false);
+			gc.onKeyRelease({ keycode: GEM_KEY.TAB }, 0);
 		},
 		{ signal: keyboard.signal },
 	);
@@ -2241,7 +2259,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				map.actors.flatMap((a) =>
 					[a.creLongStrRef, a.creShortStrRef]
 						.filter((s) => typeof s === "number" && s >= 0)
-						.map((s) => eng.prefetchString(s).catch(() => "")),
+						.map((s) => prefetchOrEmpty(s)),
 				),
 			);
 			const pc = eng.game.getFirstSelectedPC(true) ?? party[0];

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/GUISAVE.py — the save-game list window.
 
+import { GEM_OK } from "../core/errors.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
@@ -11,7 +12,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
 import { isBG1, isBG2OrEE, isIWD2, isPST } from "./GameCheck.js";
-import { closeTopWindow } from "./GUICommonWindows.js";
+import { closeTopWindow, returnToStart } from "./GUICommonWindows.js";
 
 const PORTRAITS = 6;
 /** bg2/bg2ee chapter names, indexed by the CHAPTER game variable (GUISAVE.py:26). */
@@ -253,17 +254,12 @@ export function openSaveWindow(svc) {
 	// The web host can open GUISAVE directly from gameplay. Restore the input
 	// state owned by the caller on close; Options retains its own close handler.
 	gameWin?.setDisabled(true);
+	const quitAfterSave = Number(svc.gs?.getVar?.("QuitAfterSave") ?? 0) === 1;
 	window.setEventHandler(WindowAction.Closed, () => {
 		gameWin?.setDisabled(wasDisabled);
-		// CloseSaveWindow (GUISAVE.py:311–318): a save-and-quit quits the session and
-		// returns to Start. `QuitAfterSave` is a GUI variable — GUIOPT.py:461 writes it
-		// with GemRB.SetVar and :315 reads it with GemRB.GetVar, i.e. the GUI dictionary
-		// the facade keeps at gs.getVar/setVar, NOT the game-globals store that
-		// svc.getGameVar reads (that mix-up made "Save and Quit" never quit — W10-GUISB-7).
-		if (Number(svc.gs?.getVar?.("QuitAfterSave") ?? 0) === 1) {
-			svc.quitGame?.(); // GemRB.QuitGame (GUIScript.cpp:377–381)
-			svc.setNextScript?.("Start");
-		}
+		// CloseSaveWindow (GUISAVE.py:311–318) consumes the GUI flag. Defer
+		// quitting to the successful save callback so Cancel only closes.
+		svc.gs?.setVar?.("QuitAfterSave", 0);
 	});
 	const layout = saveLayout(svc);
 	bindSaveWindow(window, {
@@ -275,11 +271,18 @@ export function openSaveWindow(svc) {
 		gameType: svc.gameType,
 		getGameVar: (name) => svc.getGameVar?.(name) ?? 0,
 		getToken: (name) => svc.getToken?.(name) ?? null,
-		onSave(slot, name, screenshot) {
+		async onSave(slot, name, screenshot) {
 			// ConfirmedSaveGame (GUISAVE.py:187–197): close the Options top window
 			// before saving. TopWindowClosed then restores pause and gameplay input.
 			closeTopWindow(svc);
-			svc.saveGame(slot, name, screenshot);
+			try {
+				const result = await svc.saveGame(slot, name, screenshot);
+				if (quitAfterSave && (result === GEM_OK || result === true)) returnToStart(svc);
+				else if (quitAfterSave)
+					Log(LogLevel.WARNING, "GUISAVE", "Save and Quit did not save '{}'", name);
+			} catch (error) {
+				Log(LogLevel.ERROR, "GUISAVE", "Could not save '{}': {}", name, error);
+			}
 		},
 		onDelete: svc.deleteSaveGame,
 	});

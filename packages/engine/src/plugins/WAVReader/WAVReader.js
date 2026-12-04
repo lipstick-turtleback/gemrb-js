@@ -85,8 +85,11 @@ export function parseWavHeader(data) {
 	return { channels, sampleRate, bitsPerSample, is16bit, samples, dataOffset, dataLength };
 }
 
-/** Channel-split scratch size in FRAMES (WAVReader.cpp:79 `CHANNEL_SPLIT_BUFFER_SIZE` bytes). */
-export const CHANNEL_SPLIT_SAMPLE_SIZE = 2048;
+/** `CHANNEL_SPLIT_BUFFER_SIZE` (WAVReader.cpp:79) — the scratch is 4096 BYTES, so a chunk is
+ * `4096 / (2 * bytesPerChannel)` frames: 1024 for a 16-bit stream, 2048 for an 8-bit one. */
+export const CHANNEL_SPLIT_BUFFER_SIZE = 4096;
+/** Frames per channel-split chunk for a given bit depth (WAVReader.cpp:81–89). */
+export const channelSplitFrames = (is16bit) => CHANNEL_SPLIT_BUFFER_SIZE / (2 * (is16bit ? 2 : 1));
 
 /**
  * RawPCMReader (WAVReader.h:20–34) — a headerless PCM stream. `Import` sizes the stream
@@ -160,15 +163,19 @@ export class RawPcmReader {
 
 	/**
 	 * RawPCMReader::ReadSamplesIntoChannels (WAVReader.cpp:81–110) — split the interleaved
-	 * stream into two planar buffers, `CHANNEL_SPLIT_SAMPLE_SIZE` frames per read.
+	 * stream into two planar buffers, `channelSplitFrames(is16bit)` frames per read: the
+	 * upstream scratch is 4096 BYTES, so a chunk is 1024 frames at 16-bit, 2048 at 8-bit.
 	 * @param {Int16Array} channel1
 	 * @param {Int16Array} channel2
 	 * @param {number} numSamples frames requested
 	 * @returns {number} total frames copied
 	 */
 	readSamplesIntoChannels(channel1, channel2, numSamples) {
-		const scratch = new Int16Array(CHANNEL_SPLIT_SAMPLE_SIZE * 2);
-		let samplesRead = Math.floor(this.readSamples(scratch, CHANNEL_SPLIT_SAMPLE_SIZE * 2) / 2);
+		// 4096 bytes per read, whatever the depth (r1705): `str->Read(buffer, 4096)` divided by
+		// bytesPerSample, where a frame is 2 samples (WAVReader.cpp:81–89).
+		const perChunk = channelSplitFrames(this.is16bit) * 2;
+		const scratch = new Int16Array(perChunk);
+		let samplesRead = Math.floor(this.readSamples(scratch, perChunk) / 2);
 		let totalSamples = 0;
 		if (samplesRead > 0) totalSamples = samplesRead;
 		let z = 0;
@@ -178,7 +185,7 @@ export class RawPcmReader {
 				channel2[z] = scratch[i * 2 + 1];
 				z += 1; // one frame per interleaved pair
 			}
-			samplesRead = Math.floor(this.readSamples(scratch, CHANNEL_SPLIT_SAMPLE_SIZE * 2) / 2);
+			samplesRead = Math.floor(this.readSamples(scratch, perChunk) / 2);
 			if (samplesRead > 0) totalSamples += samplesRead;
 		} while (samplesRead > 0 && totalSamples <= numSamples);
 		return totalSamples;

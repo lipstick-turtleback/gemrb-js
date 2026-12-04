@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ButtonState } from "../src/core/GUI/Button.js";
+import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { Point } from "../src/core/Region.js";
 import {
 	CREKnownSpell,
 	IE_SPELL_TYPE_PRIEST,
@@ -17,10 +18,9 @@ const settle = () => new Promise((r) => setTimeout(r, 60));
 
 test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
-}, async () => {
-	const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
-		"@grb/engine"
-	);
+}, async (t) => {
+	const { bootEngine } = await import("@grb/engine");
+	const { openHudCanvas } = await import("../../../apps/game/gui-window.js");
 	const { openDualClassWindow } = await import("../src/GUIScripts/DualClass.js");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
@@ -35,11 +35,13 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 		once() {},
 		getLevel: () => 0,
 	};
+	let now = 0;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,
 		config: { gamePath: path },
 		logger: quiet,
+		getMilliseconds: () => now,
 	});
 	await eng.loadCampaignTemplate();
 	const pc = eng.createPartyMember({
@@ -48,39 +50,35 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 		name: "FIGHTER",
 		abilities: { int: 17 },
 	});
+	pc.setName("Ari", 2);
+	pc.setName("Ari the Fighter", 1);
 	// abdcdsrq.2da gates dual-classing at 17 in the target class' prime stat.
 	// A real BG2 party CRE carries an extended alignment byte (aligns.2da col3,
 	// hex); CHARBASE stores 0, which upstream refuses for dual-classing.
 	pc.setBase(IE.IE_ALIGNMENT, 0x22); // TRUE_NEUTRAL
 	assert.equal(eng.canDualClass(pc).can, true, "fighter may dual-class");
-
-	const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
-	const manager = new WindowManager();
-	const loadWindow = (id) =>
-		createWindowFromChu(
-			chu,
-			chu.windows.findIndex((w) => w.windowId === id),
-			{
-				windowManager: manager,
-				getString: eng.getString,
-				getFont: eng.cache.peekBamFont,
-				getBackgroundSprite: eng.cache.peekMosSprite,
-				getAnimationFactory: eng.cache.peekBamFactory,
-			},
+	eng.game.joinParty(pc);
+	eng.game.selectPCSingle(pc.InParty);
+	const hud = await openHudCanvas(eng, "GUIW10", {
+		hud: {
+			getSingleSelection: () => eng.game.getSelectedPCSingle(),
+			getTarget: () => eng.control.overMe,
+		},
+		getScreenSize: () => ({ w: 1024, h: 768 }),
+		gameControl: eng.control,
+	});
+	assert.ok(hud);
+	const { manager, events } = hud;
+	t.after(() => manager.dispose());
+	const svc = eng.guiHooks.windowServices;
+	const click = (button) => {
+		now += events.DCDelay + 1;
+		const point = button.convertPointToScreen(
+			new Point(Math.floor(button.frame.w / 2), Math.floor(button.frame.h / 2)),
 		);
-
-	const svc = {
-		loadWindow,
-		getString: eng.getString,
-		getTokenDictionary: () => eng.getTokenDictionary(),
-		gameData: eng.gameData,
-		gameType: eng.gameType,
-		combatDetails: (p, hand) => eng.combatDetails(p, hand),
-		getSpell: (ref) => eng.gameData.getSpell(ref, true),
-		// r1689 W10-ITEM-7: the seam carries the NewMageSpells pick, which the core
-		// dualClass needs to know whether to keep the wizard slots.
-		dualClass: (p, className, opts) => eng.dualClass(p, className, opts),
-		gs: { getGame: () => eng.game },
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
 	};
 	const key = (win, keycode) => {
 		win.dispatchEvent({ type: EventType.KeyDown, keycode, mod: 0 });
@@ -88,7 +86,7 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 	};
 
 	// GUIREC:7 uses EE button IDs 9/10 for the first row (LUSkillsSelection.py:135–140).
-	const skillsWindow = loadWindow(7);
+	const skillsWindow = svc.loadWindow(7, "GUIREC");
 	const skills = setupSkillsWindow(
 		pc,
 		LUSKILLS_TYPE_DUALCLASS,
@@ -108,9 +106,12 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 	assert.equal(skills.pointsLeft, initialPoints);
 	skillsWindow.close();
 
-	openDualClassWindow(pc, svc);
+	click(hud.menuWin.getControl(4));
+	click(hud.getTopWindow().getControl(0));
 	const main = manager.modalWindow();
 	assert.equal(main.windowId, 5, "main dual-class window opens modally");
+	assert.equal(main.getControl(0x10000008).queryText(), "Ari");
+	assert.ok(main.getControl(6).flags & ButtonFlags.NO_IMAGE, "the portrait hides its button frame");
 	assert.equal(main.getControl(2).state, ButtonState.DISABLED, "Done starts off");
 	assert.equal(main.getControl(4).state, ButtonState.DISABLED, "Skills starts off");
 	assert.equal(main.getControl(3).state, ButtonState.UNPRESSED, "Class button on");
@@ -202,10 +203,11 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 	}
 	assert.equal(manager.modalWindow(), main, "spell selection returns to the main wizard");
 	assert.equal(main.getControl(2).state, ButtonState.UNPRESSED, "main Done unlocks");
+	const learnedWizardSpell = pc.spellbook.getKnownSpell(IE_SPELL_TYPE_WIZARD, 0, 0).SpellResRef;
 
 	pc.spellbook.addKnownSpell(new CREKnownSpell("SPPR101", 0, IE_SPELL_TYPE_PRIEST));
 	pc.spellbook.setMemorizableSpellsCount(1, IE_SPELL_TYPE_PRIEST, 0);
-	main.getControl(2).performAction(ControlAction.Click);
+	click(main.getControl(2));
 	await settle();
 	assert.equal(manager.modalWindow(), null, "dual-class flow closes");
 	assert.equal(isDualClassed(pc), true, "actor is dual-classed");
@@ -218,6 +220,10 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 		pc.spellbook.getMemorizableSpellsCount(1, 0),
 		eng.gameData.loadTable("MXSPLWIZ", true).queryFieldSigned(0, 0),
 		"wizard slots survive the switch",
+	);
+	assert.equal(
+		pc.spellbook.getKnownSpell(IE_SPELL_TYPE_WIZARD, 0, 0).SpellResRef,
+		learnedWizardSpell,
 	);
 	// ProfsSave wrote the pick to the row the scrollbar pointed at (topIndex is
 	// the skip-adjusted start, not the visible index), so the allocation law is
@@ -233,6 +239,7 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 		abilities: { dex: 18 },
 	});
 	fighter.setBase(IE.IE_ALIGNMENT, 0x22);
+	eng.game.joinParty(fighter);
 	const oldLockpicking = fighter.getStat(IE.IE_LOCKPICKING);
 	openDualClassWindow(fighter, svc);
 	const pending = manager.modalWindow();
@@ -262,6 +269,11 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 		pending.getControl(4).state,
 		ButtonState.UNPRESSED,
 		"Back returns to skill selection",
+	);
+	assert.equal(
+		pending.getControl(2).isDisabled(),
+		true,
+		"Back clears Done with the discarded picks",
 	);
 	key(pending, GEM_KEY.ESCAPE);
 	assert.equal(manager.modalWindow(), null);

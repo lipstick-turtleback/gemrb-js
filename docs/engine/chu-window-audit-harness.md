@@ -79,7 +79,8 @@ rule 12 forbids dropping such lines.
 geometry. It cannot tell you whether the panel shows the right _content_ or
 whether a button works, because nothing has run. `chu:live` closes that gap:
 
-1. boots the port on the install with the SDL video driver and the game fonts;
+1. boots the port on the install with the SDL video driver, the game fonts and
+   an explored active area (`AR0601` by default, configurable through `--area`);
 2. builds a real party — a fighter, a mage and a cleric with real `SPL` entries
    in their spellbooks, real `ITM` resources in real slots. **Use the real
    `CLASS.IDS` ids** (`1` mage, `2` fighter, `3` cleric — `5` is a BARD on BG2:EE):
@@ -87,17 +88,23 @@ whether a button works, because nothing has run. `chu:live` closes that gap:
    (`GUICommon.py:734–739`) disables the book window on purpose, and every click
    on it then does nothing at all — a bard, for instance, has no priest book on the
    shipped `clsskill.2da`. This cost the audit a wrong finding (LIVE-1), and the trap is
-   pinned by `chu-classskill-gate.test.js`;
+   pinned by `chu-classskill-gate.test.js`. It places the party in the active area
+   through `Game::MovePCs` (`Game.cpp:2590–2595`) and seeds a stack of nine arrows;
 3. attaches the HUD window stack with the host's own facade
    (`prepareHudWindowManager` + `openHudCanvas`, the same code `apps/game` runs),
    so `GemRB.LoadWindow` lands on the real manager and the ported scripts wire the
    real controls;
-4. per panel: runs the ported open function, renders the whole stack, then clicks
-   every control (MouseMove/Down/Up at its centre) and records a **whole-window
+4. per panel: runs the ported open function, renders the whole stack, then sends
+   centre clicks through EventMgr and WindowManager and records a **whole-window
    fingerprint** before/after — a click that repages or refills a window changes
    controls other than the one pressed, so the pressed control alone is a useless
-   signal;
-5. writes `before`/`after` PNGs so the look can be judged with data in it.
+   signal. The sweep stops when a click opens another window. An exception in
+   either the panel opener or a click makes the command fail;
+5. before the general inventory sweep, clicks the first authored ground slot
+   twice to verify that
+   the full stack moves onto the cursor and back into the pile. The report
+   records a successful round trip as `groundPickupAndDrop`;
+6. writes `before`/`after` PNGs so the look can be judged with data in it.
 
 `saveConfig`/`quitGame`/`exit`/`loadGame` are stubbed, so an audit click can never
 write to the install or leave the process. `--crop x,y,w,h` renders one strip at
@@ -122,7 +129,7 @@ answered.
   input. `gui-start.test.js` clicks the stock campaign and options buttons.
   `apps/game/hud-entergame.test.js` uses the production HUD and SDL driver for
   Record and Biography, merchant stock and item descriptions, journal entry
-  editing and saving, and both map views. They run under `npm test`.
+  editing, scrolling and saving, and both map views. They run under `npm test`.
 - Benign noise to expect: `ScrollView: Unable to add scrollbars: missing default
 scrollbar template.` is the `WindowManager` constructor building the borderless
   game window without a template (`WindowManager.cpp:57–59`), i.e. one line per

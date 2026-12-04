@@ -21,6 +21,7 @@ import {
 	getActorClassTitle,
 	getClassRowName,
 	getKitIndex,
+	getRaceRowName,
 	isDualClassedDetailed,
 	isDualSwap,
 	isMultiClassed,
@@ -130,7 +131,7 @@ function openInformationWindow(actor, services) {
 }
 
 /** OpenKitInfoWindow (GUIREC.py:771–806): the kit or class description, with the
- * dual-class branches assembling the previous and current class/kit texts. */
+ * dual-class branches assembling the previous and current class/kit texts (:794–811). */
 export function openKitInfoWindow(actor, services) {
 	const { loadWindow, getString, gameData, gs } = services;
 	// OpenKitInfoWindow (GUIREC.py:771–774): its own GUIREC pack, not the GUIW pack.
@@ -159,8 +160,8 @@ export function openKitInfoWindow(actor, services) {
 	const multi = classes?.queryFieldUnsigned(className, "MULTI") ?? 0;
 	// IsDualClassedDetailed (:779–799): status 1 = old kit, 2 = plain pair, 3 = new kit
 	const dual = isDualClassedDetailed(actor, true, gs?.tables ?? null);
-	const kit = actor.getStat(IE.IE_KIT) >>> 0;
-	const kitRow = (kit & 0xc000) === 0x4000 ? kit & 0xfff : 0;
+	// GUIREC.py:792 uses the shared lookup, including old saves' usability flags.
+	const kitRow = getKitIndex(actor, { KitList: kits });
 	let text = "";
 	if (multi && dual[0] === 0) {
 		text = classDesc(classRow); // true multi class
@@ -180,7 +181,7 @@ export function openKitInfoWindow(actor, services) {
 			text += classDesc(classText?.getRowIndex(dual[2]) ?? -1);
 		}
 	} else if (kitRow) {
-		// GetValue(KitIndex, 3) — the HELP column by index (:796)
+		// GetValue(KitIndex, 3) — the HELP column by index (:809)
 		text =
 			kits?.queryFieldAsStrRef(kitRow, 3) >= 0 ? getString(kits.queryFieldAsStrRef(kitRow, 3)) : "";
 	} else {
@@ -335,20 +336,13 @@ export function updateRecordsWindow(window, svc) {
 	window.getControl(0x10000030)?.setText(getActorClassTitle(pc, svc.gameData, svc.getString));
 
 	const tables = getCommonTables();
-	// Race (GUIREC.py:178–181): racetext row ID == race stat, NAME column.
-	if (tables?.Races) {
-		// GUIREC.py:179 via GUICommon.py:256 — GetPlayerStat(actor, IE_RACE, 1) is the BASE stat
-		const row = tables.Races.findTableValue(
-			"ID",
-			String(pc.Base?.[IE.IE_RACE] ?? pc.getStat(IE.IE_RACE)),
-		);
-		if (row >= 0) {
-			const name = tables.Races.queryField(row, "NAME");
-			window.getControl(0x1000000f)?.setText(svc.getString(Number(name)));
-		}
-	} else {
-		Log(LogLevel.WARNING, "GUIScript", "Records window: racetext table is not loaded");
+	// GUIREC.py:191–196 writes the race label on every actor update.
+	const raceRow = getRaceRowName(pc, -1, tables);
+	const raceName = raceRow == null ? -1 : tables.Races.queryFieldSigned(raceRow, "NAME");
+	if (raceName < 0) {
+		Log(LogLevel.DEBUG, "GUIREC", "Records window: no race label for party slot {}", pc.InParty);
 	}
+	window.getControl(0x1000000f)?.setText(raceName < 0 ? "" : svc.getString(raceName));
 
 	// Alignment (GUIREC.py:184–187): aligns column 3 holds the alignment value.
 	const aligns = tables?.Aligns;

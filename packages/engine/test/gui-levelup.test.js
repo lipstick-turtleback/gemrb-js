@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
+import { Point, Region } from "../src/core/Region.js";
 import {
 	CREKnownSpell,
 	IE_SPELL_TYPE_INNATE,
@@ -19,8 +19,9 @@ import {
 } from "../src/core/Spellbook.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
+import { bindRecordsWindow } from "../src/GUIScripts/GUIREC.js";
 import { getLevelUpNews, openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
-import { getHLACount } from "../src/GUIScripts/LUHLASelection.js";
+import { getHLACount, openHLAWindow } from "../src/GUIScripts/LUHLASelection.js";
 import {
 	LUSKILLS_TYPE_CHARGEN,
 	LUSKILLS_TYPE_LEVELUP,
@@ -323,7 +324,6 @@ for (const [edition, install, env] of [
 		const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
 			"@grb/engine"
 		);
-		const { openLevelUpWindow } = await import("../src/GUIScripts/LevelUp.js");
 		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 		const { nodeCompression } = await import("@grb/platform-node/compression");
 		const path = decodeURIComponent(
@@ -346,11 +346,25 @@ for (const [edition, install, env] of [
 		await eng.loadCampaignTemplate();
 		// level 5 -> 6 crosses the fighter prof rate, so SetupProfsWindow gets a point
 		const pc = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+		pc.setName("Ari the Fighter", 2);
+		assert.notEqual(pc.getShortName(), pc.getScriptName());
 		pc.setBase(IE.IE_XP, 32000);
 		assert.equal(eng.canLevelUp(pc).can, true, "fighter can level up");
 		const oldHP = pc.getStat(IE.IE_MAXHITPOINTS);
 		const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
 		const manager = new WindowManager();
+		let now = 0;
+		const events = new EventMgr({ windowManager: manager, getMilliseconds: () => now });
+		manager.setEventMgr(events);
+		const click = (button) => {
+			now += events.DCDelay + 1;
+			const point = button.convertPointToScreen(
+				new Point(Math.floor(button.frame.w / 2), Math.floor(button.frame.h / 2)),
+			);
+			events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+		};
 		const loadWindow = (id) =>
 			createWindowFromChu(
 				chu,
@@ -369,12 +383,13 @@ for (const [edition, install, env] of [
 		const description = records.getControl(45);
 		description.setText("Old record");
 		let portraitRefreshes = 0;
-		await openLevelUpWindow(pc, {
+		bindRecordsWindow(records, pc, {
 			loadWindow,
 			getString: eng.getString,
 			getTokenDictionary: () => eng.getTokenDictionary(),
 			gameData: eng.gameData,
 			gameType: eng.gameType,
+			canLevelUp: eng.canLevelUp,
 			prepareLevelUp: (a) => eng.prepareLevelUp(a),
 			updatePortraitWindow() {
 				assert.ok(manager.modalWindow() === null, "Level Up closes before the portrait refresh");
@@ -382,8 +397,13 @@ for (const [edition, install, env] of [
 				portraitRefreshes++;
 			},
 		});
+		click(records.getControl(37));
 		const lu = manager.modalWindow();
-		assert.equal(lu.windowId, 3, "LevelUp window opens modally");
+		assert.equal(lu?.windowId, 3, "the Records click presents Level Up before another input");
+		assert.equal(lu.getControl(0x10000000 + 90).queryText(), pc.getShortName());
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, false));
+		assert.ok(manager.modalWindow() === lu, "Escape keeps Level Up open while a pick remains");
 		// LevelUp.py:253–255 pre-hides the four skill rows before SetupSkillsWindow
 		// ("we autohide the skills and let SetupSkillsWindow show them if needbe").
 		// A fighter keeps none of them: blank labels and disabled, imageless +/- pairs
@@ -404,9 +424,9 @@ for (const [edition, install, env] of [
 		// LevelUpInfoPress (:442–456): the second press shows the post-level-up
 		// stat overview (GUIREC.GetStatOverview), not the news.
 		const area = lu.getControl(110);
-		lu.getControl(125).performAction(ControlAction.Click);
+		click(lu.getControl(125));
 		assert.ok(area.queryText().includes(eng.getString(5259)), "first press keeps the news");
-		lu.getControl(125).performAction(ControlAction.Click);
+		click(lu.getControl(125));
 		const overview = area.queryText();
 		// the [p] markup is consumed by TextArea::SetText (:446–515), not echoed back
 		assert.ok(!overview.includes("[p]"), "paragraph markup parsed, not literal");
@@ -498,6 +518,9 @@ for (const [edition, install, env] of [
 		assert.equal(eng.canLevelUp(pc).can, true, "thief can level up");
 		const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
 		const manager = new WindowManager();
+		let now = 0;
+		const events = new EventMgr({ windowManager: manager, getMilliseconds: () => now });
+		manager.setEventMgr(events);
 		const loadWindow = (id) =>
 			createWindowFromChu(
 				chu,
@@ -534,6 +557,29 @@ for (const [edition, install, env] of [
 		const pickRow = lu.getControl(17);
 		assert.equal(pickRow.flags & ButtonFlags.NO_IMAGE, 0, "skill + enabled");
 		const pointsLabel = lu.getControl(0x10000000 + 43);
+		const scrollbar = lu.getControl(109);
+		const click = (control, y = Math.floor(control.frame.h / 2)) => {
+			now += events.DCDelay + 1;
+			const point = control.convertPointToScreen(new Point(Math.floor(control.frame.w / 2), y));
+			events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+		};
+		const firstSkill = lu.getControl(0x10000000 + 32).text;
+		click(scrollbar, scrollbar.frame.h - 1);
+		assert.equal(scrollbar.value, 1, "the first down arrow scrolls one skill");
+		assert.equal(eng.dictionary.get("SkillsTopIndex"), 1);
+		assert.notEqual(lu.getControl(0x10000000 + 32).text, firstSkill);
+		const scrolledValue = Number(pointsLabel.text);
+		click(pickRow);
+		assert.equal(Number(pointsLabel.text), scrolledValue + 1, "plus raises the visible skill");
+		assert.equal(Number(sum.text), start - 1);
+		click(lu.getControl(18));
+		assert.equal(Number(pointsLabel.text), scrolledValue, "minus refunds the visible skill");
+		assert.equal(Number(sum.text), start);
+		click(scrollbar, 0);
+		assert.equal(eng.dictionary.get("SkillsTopIndex"), 0);
+		assert.equal(lu.getControl(0x10000000 + 32).text, firstSkill);
 		const before = Number(pointsLabel.text);
 		pickRow.performAction(ControlAction.Click);
 		assert.equal(Number(sum.text), start - 1, "one point spent");
@@ -731,6 +777,11 @@ test("BG2 EE Level Up commits spell progression, reactivation and high-level abi
 	assert.equal(book.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, 1), 0);
 
 	const confirm = picker.getControl(42);
+	const spellScrollbar = picker.getControl(40);
+	spellScrollbar.setValue(spellScrollbar.getValueRange()[1]);
+	const spellTail = picker.getControl(23);
+	assert.equal(spellTail.isDisabled(), true, "an empty spell slot stays disabled");
+	assert.equal(spellTail.supportsAction(ControlAction.Click), false);
 	for (let level = 0; level < 2; level++) {
 		assert.equal(picker.getControl(0x10000018).queryText(), "1");
 		assert.equal(confirm.isDisabled(), true);
@@ -853,4 +904,80 @@ test("BG2 EE Level Up commits spell progression, reactivation and high-level abi
 	assert.equal(parent.getControl(0).performAction(ControlAction.Click), true);
 	assert.equal(fighter.getStat(IE.IE_LEVEL), 21);
 	assert.equal(fighter.fxqueue.countEffects(mask, 0xffffffff, 0xffffffff, "SPCL901"), 1);
+
+	// A stock multiclass table produces more than one page of ability buttons.
+	const multiclass = eng.createPartyMember({ classId: 7, level: 21, name: "EPIC FIGHTER/MAGE" });
+	multiclass.setBase(IE.IE_ALIGNMENT, 0x22);
+	let now = 0;
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => now });
+	manager.setEventMgr(events);
+	let completed = false;
+	const scrolled = openHLAWindow(
+		multiclass,
+		[
+			{ name: "FIGHTER", level: 20, newLevel: 21 },
+			{ name: "MAGE", level: 20, newLevel: 21 },
+		],
+		1,
+		hlaServices,
+		() => {
+			completed = true;
+		},
+	);
+	const scrollbar = scrolled.getControl(1000);
+	assert.ok(scrollbar, "the real BG2:EE multiclass HLA list needs a scrollbar");
+	const bottom = scrollbar.value;
+	const click = (control, y = Math.floor(control.frame.h / 2)) => {
+		now += events.DCDelay + 1;
+		const point = control.convertPointToScreen(new Point(Math.floor(control.frame.w / 2), y));
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+	};
+	const tail = scrolled.getControl(24);
+	assert.equal(tail.isDisabled(), true);
+	for (let i = 0; i < bottom; i++) click(scrollbar, 0);
+	assert.equal(scrollbar.value, 0);
+	assert.ok(tail.tooltipText(), "an earlier page uses the last slot");
+	assert.equal(tail.supportsAction(ControlAction.Click), true);
+	for (let i = 0; i < bottom; i++) click(scrollbar, scrollbar.frame.h - 1);
+	assert.equal(scrollbar.value, bottom);
+	assert.equal(tail.isDisabled(), true);
+	assert.equal(tail.tooltipText(), "", "an empty slot does not describe the old ability");
+	assert.equal(
+		tail.supportsAction(ControlAction.Click),
+		false,
+		"an empty slot releases its action",
+	);
+	assert.equal(eng.dictionary.get("HLATopIndex"), bottom);
+	click(tail);
+	assert.equal(scrolled.getControl(0x10000018).queryText(), "1");
+
+	click(scrollbar, 0);
+	assert.equal(eng.dictionary.get("HLATopIndex"), bottom - 1);
+	const ability = "SPCL900";
+	const label = eng.getString(eng.gameData.getSpell(ability, true).SpellName);
+	const choice = Array.from({ length: 25 }, (_, i) => scrolled.getControl(i)).find(
+		(button) => !button.isDisabled() && button.tooltipText() === label,
+	);
+	assert.ok(choice, "Whirlwind is available on the scrolled page");
+	click(choice);
+	assert.equal(choice.state, ButtonState.SELECTED);
+	assert.equal(scrolled.getControl(0x10000018).queryText(), "0");
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, false));
+	assert.equal(completed, true);
+	assert.ok(manager.modalWindow() === null);
+	assert.equal(multiclass.spellbook.knowSpell(ability, IE_SPELL_TYPE_INNATE, 0), true);
+	assert.equal(multiclass.fxqueue.countEffects(mask, 0xffffffff, 0xffffffff, ability), 1);
+	const shorter = openHLAWindow(
+		fighter,
+		[{ name: "FIGHTER", level: 21, newLevel: 22 }],
+		1,
+		hlaServices,
+		() => {},
+	);
+	assert.equal(eng.dictionary.get("HLATopIndex"), 0, "another character opens at its own offset");
+	assert.equal(shorter.getControl(0).tooltipText(), label);
+	shorter.close();
 });

@@ -594,6 +594,17 @@ test("GWindow.CreateLabel creates an aligned label child at the requested frame 
 	assert.equal(label.alignment, align | IE_FONT_NO_CALC);
 });
 
+test("a failed container window load leaves the HUD visible and releases container access", () => {
+	const world = makeWorld();
+	const { svc, views } = makeContainerSvc(world);
+	svc.loadWindow = () => null;
+	assert.equal(openContainerWindow(svc), null);
+	assert.equal(getContainerWindowState().window, null);
+	assert.equal(views.MSGWIN.visible, true);
+	assert.equal(views.ACTWIN.visible, true);
+	assert.equal(world.closeCalls, 1);
+});
+
 test("Container.py open wires the BG2 loot window, scroll ranges, slot actions, labels and Done escape (Container.py:107–220)", () => {
 	const pileRefs = Array.from({ length: 8 }, (_, i) => `A${i}`);
 	const packed = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [30 + i, `B${i}`]));

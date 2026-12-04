@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Button, ButtonFlags } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { EventMgr, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Region } from "../src/core/Region.js";
@@ -20,6 +21,8 @@ import {
  * window 12 (MSGWIN, the message pane). */
 function makeStack() {
 	const manager = new WindowManager();
+	const events = new EventMgr({ windowManager: manager });
+	manager.setEventMgr(events);
 	const buttonWin = manager.createWindow(9, new Region(0, 0, 846, 58));
 	const button = new Button(new Region(0, 0, 846, 58));
 	button.controlId = 0;
@@ -56,6 +59,7 @@ function makeStack() {
 	});
 	return {
 		manager,
+		events,
 		buttonWin,
 		button,
 		msgWin,
@@ -86,7 +90,7 @@ test("DialogStarted opens the continue button window (GUIWORLD.py:49–56)", () 
 	assert.ok(manager.windows.includes(buttonWin), "button window in the stack");
 });
 
-test("OpenContinueMessageWindow labels 9372 and dispatches DialogOption (GUIWORLD.py:69–92)", () => {
+test("OpenContinueMessageWindow labels 9372 and dispatches DialogOption (GUIWORLD.py:69–72,93–105)", () => {
 	const { button, buttonWin, svc, vars } = makeStack();
 	DialogStarted(svc);
 	OpenContinueMessageWindow(svc);
@@ -101,7 +105,7 @@ test("OpenContinueMessageWindow labels 9372 and dispatches DialogOption (GUIWORL
 	assert.equal(GetContinueWindow(), buttonWin, "still the same ContinueWindow");
 });
 
-test("OpenEndMessageWindow labels 9371 (GUIWORLD.py:94–105)", () => {
+test("OpenEndMessageWindow labels 9371 (GUIWORLD.py:81–91)", () => {
 	const { button, svc, vars } = makeStack();
 	DialogStarted(svc);
 	OpenEndMessageWindow(svc);
@@ -132,6 +136,30 @@ test("DialogEnded closes the continue window (GUIWORLD.py:57–64)", () => {
 	DialogEnded(svc);
 	assert.equal(GetContinueWindow(), null, "ContinueWindow reset");
 	assert.ok(!manager.windows.includes(buttonWin), "button window removed from the stack");
+});
+
+test("Enter follows Continue and End only while the dialogue button is active", () => {
+	const { events, svc, vars } = makeStack();
+	const enter = () => {
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, false));
+	};
+	DialogStarted(svc);
+	OpenContinueMessageWindow(svc);
+	enter();
+	assert.equal(vars.DialogChoose, 3);
+	vars.DialogChoose = -3;
+	NextDialogState(svc);
+	enter();
+	assert.equal(vars.DialogChoose, -3, "Enter leaves the numbered choices alone");
+	vars.DialogOption = -1;
+	OpenEndMessageWindow(svc);
+	enter();
+	assert.equal(vars.DialogChoose, -1);
+	DialogEnded(svc);
+	vars.DialogChoose = -3;
+	enter();
+	assert.equal(vars.DialogChoose, -3, "Enter stops acting on the ended dialogue");
 });
 
 test("CloseContinueWindow writes DialogChoose from DialogOption (GUIWORLD.py:69–72)", () => {

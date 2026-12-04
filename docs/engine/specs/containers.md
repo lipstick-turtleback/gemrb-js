@@ -110,6 +110,18 @@ engine with no arguments (`Interface.cpp:1959–1967`). The bound Container
 module obtains its services from its binding; it does not receive the dialogue
 module's services. The same dispatch applies to the bound MessageWindow module.
 
+BG2:EE Quick Loot uses action-bar control 63 (`ActionsWindow.py:1322–1325`).
+`ConsolidateLoot` collects explored ground piles at the selected PC and issues
+`UseContainer()` (`GUIScript.cpp:7989–8011`, `Map.cpp:3195–3240`).
+Window 8 shows the current pile on the left and the selected PC's occupied
+backpack slots on the right. Clicking either side transfers the pictured
+entry and refreshes the counts. Done and Escape release the container through
+the game loop and reveal the action and message panes (`Container.py:23–105,
+107–272`). The stock HUD test exercises the authored GUIW10 controls, original
+arrow data and the transfer in both directions. The port verifies that the
+container and its window are available before hiding the two HUD panes, and
+releases container access when the window fails to load.
+
 `AREImporter::GetContainer` (`AREImporter.cpp:703–800`) registers each
 container on the map, attaches its position, lock/trap state and key, copies
 its item records to the container's own inventory, and attaches its script.

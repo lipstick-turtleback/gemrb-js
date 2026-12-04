@@ -201,8 +201,7 @@ export function setupSkillsWindow(
 	}
 	if (offsets.scrollbar) {
 		offsets.scrollbar.setAction(ControlAction.ValueChange, null);
-		offsets.scrollbar.setValueRange(0, 0);
-		offsets.scrollbar.setValue(0);
+		offsets.scrollbar.bindDictVariable("SkillsTopIndex", 0, [0, 0]); // :149–150
 	}
 
 	const skillsTable = services.gameData.loadTable?.("skills", true) ?? null;
@@ -354,12 +353,12 @@ export function setupSkillsWindow(
 	// proxy over the press column when the window has one.
 	if (indices.length > offsets.num) {
 		const sb = offsets.scrollbar;
-		if (sb?.setValueRange) {
+		if (sb?.bindDictVariable) {
 			sb.setAction(ControlAction.ValueChange, () => {
-				topIndex = Math.max(0, Math.min(skillsTable.getRowCount() - offsets.num, sb.value));
+				topIndex = getGuiDictionary().get("SkillsTopIndex") ?? 0;
 				redraw();
 			});
-			sb.setValueRange(0, skillsTable.getRowCount() - offsets.num);
+			sb.bindDictVariable("SkillsTopIndex", 0, [0, skillsTable.getRowCount() - offsets.num]);
 			const press = window.getControl(offsets.press);
 			if (press) {
 				addScrollbarProxy(window, sb, press);
@@ -374,7 +373,7 @@ export function setupSkillsWindow(
 			}
 		}
 	} else {
-		topIndex = 0;
+		getGuiDictionary().set("SkillsTopIndex", 0); // :174–175
 	}
 
 	// Visible buttons (:181–196): press column shows the hint, +/- pairs repeat at

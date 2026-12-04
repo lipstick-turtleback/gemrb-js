@@ -181,9 +181,8 @@ export function initOptionButton(win, index, svc, hotKey = true) {
 	return button;
 }
 
-/** RestPress (MenuWindow.py:307–313): close the top window, then rest after the
- * area's rest scripts had their frame. `runRestScripts` is the Interface gate
- * (RunRestScripts); the host reports false until the area rest scripts land. */
+/** RestPress (MenuWindow.py:307–313): close the top window and run party
+ * pre-rest scripts. Schedule normal rest only when no script handled it. */
 export function restPress(svc) {
 	svc.closeTopWindow?.(); // GUICommonWindows.CloseTopWindow
 	if (!svc.runRestScripts?.()) {

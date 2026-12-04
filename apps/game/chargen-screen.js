@@ -7,19 +7,7 @@
 // HandleFlags' QF_ENTERGAME reaches the host enterGame seam
 // (Interface.cpp:852–884), and resolves with the protagonist it was given.
 
-import {
-	CHUImporter,
-	EventMgr,
-	EventType,
-	extToType,
-	GEM_MB,
-	getWindowManager,
-	LOG_LEVEL,
-	mainLogger,
-	Point,
-	setWindowManager,
-	WindowManager,
-} from "@grb/engine";
+import { EventMgr, EventType, extToType, GEM_MB, LOG_LEVEL, mainLogger, Point } from "@grb/engine";
 import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
 
 const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GEM_MB_*
@@ -29,6 +17,7 @@ const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GE
  * @param {object} eng boot result
  * @param {HTMLCanvasElement} canvas the fixed 1024×768 frame
  * @param {object} video the engine Video over the canvas
+ * @param {{manager: object, events: EventMgr}} prepared the shared CHU stack
  * @param {{ saveConfig?: () => boolean, signal?: AbortSignal }} [options]
  * @returns {Promise<{pc: object|null, saved: boolean}|null>} EnterGame result, or null on quit
  */
@@ -36,61 +25,15 @@ export async function runCharGenScreen(
 	eng,
 	canvas,
 	video,
+	prepared,
 	{ saveConfig, signal: bootSignal } = {},
 ) {
 	if (!(await eng.scheduler.getBytes("GUICG", extToType("chu")))) {
 		mainLogger.event(LOG_LEVEL.ERROR, "CharGen", {}, "GUICG.chu is not in this installation");
 		throw new Error("GUICG.chu is not in this installation");
 	}
-	const hasFeature = eng.gameData.services.hasFeature;
-	const manager = new WindowManager({
-		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
-		// one clock: reuse the engine's injected GetMilliseconds (I6)
-		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
-		hasFeature,
-		getImageMgr: (ref) => eng.cache.peekImageMgr?.(ref) ?? null,
-		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
-		createTooltip: () => eng.createTooltip?.() ?? null,
-		captureMouse: (on) => eng.video?.captureMouse?.(on),
-		startTextInput: () => eng.video?.startTextInput?.(),
-		stopTextInput: () => eng.video?.stopTextInput?.(),
-	});
-	const events = new EventMgr({
-		windowManager: manager,
-		// one clock: reuse the engine's injected GetMilliseconds (I6)
-		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
-		captureMouse: (on) => eng.video?.captureMouse?.(on),
-		stopTextInput: () => eng.video?.stopTextInput?.(),
-	});
-	manager.setEventMgr(events);
-	const priorGlobalManager = getWindowManager();
-	setWindowManager(manager); // core->GetWindowManager()
-	const getFont = (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null;
-	// GUIFactory::LoadWindowPack (GUIFactory.cpp:14–22) reads the pack lazily.
-	manager.setGUIFactory(
-		new CHUImporter({
-			windowManager: manager,
-			getString: (r) => eng.getString(r),
-			getFont,
-			getButtonFont: () => eng.getButtonFont?.() ?? null,
-			getBackgroundSprite: eng.cache.peekMosSprite,
-			getAnimationFactory: eng.cache.peekBamFactory,
-			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
-			hasFeature,
-			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
-		}),
-	);
-	// GemRB.LoadWindow (GUIScript.cpp:503–533 → WindowManager.cpp:87–100).
-	const priorServices = eng.guiHooks.windowServices;
-	const priorManager = eng.guiHooks.windowManager;
-	eng.guiHooks.windowManager = manager;
-	eng.guiHooks.windowServices = {
-		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack, pos),
-		gs: eng.guiScript, // GUIScript-module seams (ListResources, GetPlayerPortrait)
-		getAnimationFactory: eng.cache.peekBamFactory,
-		getFont,
-		saveConfig,
-	};
+	const { manager, events } = prepared;
+	eng.guiHooks.windowServices.saveConfig = saveConfig;
 
 	const toScreen = (ev) => {
 		const rect = canvas.getBoundingClientRect();
@@ -199,10 +142,6 @@ export async function runCharGenScreen(
 		running = false;
 		cancelAnimationFrame(frameRequest);
 		listeners.abort();
-		manager.dispose();
 		eng.guiHooks.enterGame = priorEnterGame;
-		eng.guiHooks.windowServices = priorServices;
-		eng.guiHooks.windowManager = priorManager;
-		if (getWindowManager() === manager) setWindowManager(priorGlobalManager);
 	}
 }

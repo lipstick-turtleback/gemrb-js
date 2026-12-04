@@ -91,7 +91,7 @@ test("decodes the base record fields at their documented offsets", () => {
 	assert.equal(pro.firingSound, "GAT01");
 	assert.equal(pro.vvc, "SPFEA01");
 	assert.equal(pro.extFlags, 0x40);
-	assert.deepEqual(pro.rgb, { r: 255, g: 255, b: 255 }); // FromABGR: B G R bytes
+	assert.deepEqual(pro.rgb, { r: 255, g: 255, b: 255 }); // FromABGR: R=low byte, G, B (RGBAColor.h:83–86)
 	assert.equal(pro.failureSpell, "SPWIR19");
 	assert.equal(pro.successSpell, "SPHIN02");
 	assert.equal(pro.travelFlags, 9);

@@ -24,6 +24,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { resRefEquals } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point } from "../core/Region.js";
@@ -311,12 +312,10 @@ export function updateMageWindow(win = mageWindow, svc) {
 		if (ks) setSpellIcon(gs, bookButton, ks.SpellResRef, 0);
 		bookButton.setAction(ControlAction.Click, () => onMageMemorizeSpell(bookButton, svc));
 		const cached = gs.gameData.getSpell(ks?.SpellResRef ?? "", true);
-		// spell['CurrentIndex'] = i (:218) — the position on this page. GemRB.GetSpell
-		// returns a fresh dict per call (GUIScript.cpp:8349–8375): never annotate the
-		// shared SpellCache entry (rule 5; w8 V4, same class as w7 V5). w8 V4 also had a
-		// TypeError when ks was null (getSpell("") → null → spell.CurrentIndex): the
-		// copy is null-safe now.
-		const spell = cached ? { ...cached, CurrentIndex: i } : null;
+		// GUIMG.py:214,298,410–417 — RemoveSpell wants the original book index.
+		// Correct :218's use of the sorted display position. GetSpell returns
+		// a fresh dict upstream (GUIScript.cpp:8365–8380); keep the cache intact.
+		const spell = cached ? { ...cached, CurrentIndex: knownSpells[i][1] } : null;
 		bookButton.setAction(ControlAction.RightClick, () => openMageSpellInfoWindow(spell, null, svc));
 		setViewTooltip(gs, bookButton, spell?.SpellName);
 	}
@@ -434,15 +433,18 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 	setTextRef(button, 15416, svc);
 	button?.setAction(ControlAction.Click, () => win.close());
 
-	// erase (remove from the book) — only for a known spell a sorcerer cannot have spent
+	const spellRef = spell?.SpellResRef ?? spell?.Name; // GUIScript.cpp:8380
+	// Erase is available for a known spell in a mage's book.
 	button = win.getControl(6);
 	if (button) {
-		if (kind === "Memorized" || sorcerer) {
+		if (!spell || kind === "Memorized" || sorcerer) {
 			button.setAction(ControlAction.Click, null);
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 		} else {
+			const owner = svc.game?.getSelectedPCSingle?.();
+			const level = mageSpellLevel;
 			button.setAction(ControlAction.Click, () =>
-				openMageSpellRemoveWindow(win, spell?.CurrentIndex, svc),
+				openMageSpellRemoveWindow(win, spell.CurrentIndex, svc, { owner, level, spellRef }),
 			);
 			setTextRef(button, 63668, svc);
 		}
@@ -450,7 +452,7 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 
 	setTextRef(win.getControl(0x0fffffff), spell?.SpellName, svc);
 	const icon = win.getControl(2);
-	if (icon) setSpellIcon(svc.gs, icon, spell?.SpellResRef, 1);
+	if (icon) setSpellIcon(svc.gs, icon, spellRef, 1);
 	const text = win.getControl(3);
 	if (text) {
 		setTextRef(text, spell?.SpellDesc, svc);
@@ -493,7 +495,7 @@ export function onMageMemorizeSpell(btn, svc) {
 }
 
 /** OpenMageSpellRemoveWindow (GUIMG.py:335–364) — "are you sure", then close both. */
-export function openMageSpellRemoveWindow(parentWin, spellIndex, svc) {
+export function openMageSpellRemoveWindow(parentWin, spellIndex, svc, expected = null) {
 	const windowId = isBG2OrEE(svc) ? 101 : 5;
 	const win = svc.loadWindow?.(windowId, "GUIMG");
 	if (!win) {
@@ -511,16 +513,24 @@ export function openMageSpellRemoveWindow(parentWin, spellIndex, svc) {
 	const remove = win.getControl(0);
 	setTextRef(remove, 17507, svc); // Remove
 	remove?.setAction(ControlAction.Click, () => {
-		onMageRemoveSpell(spellIndex, svc);
+		const pc = svc.game?.getSelectedPCSingle?.();
+		const matchingPage = pc && pc === expected?.owner && mageSpellLevel === expected.level;
+		const current =
+			matchingPage && getKnownSpell(svc.gs, pc, SPELL_TYPE, mageSpellLevel, spellIndex);
+		if (!expected || resRefEquals(current?.SpellResRef, expected.spellRef)) {
+			onMageRemoveSpell(spellIndex, svc);
+		} else {
+			Log(LogLevel.WARNING, "GUIMG", "Erase: the selected spell {} changed", expected.spellRef);
+		}
 		win.close();
 		parentWin?.close();
 	});
-	remove?.setHotKey(GEM_KEY.RETURN, 0, true); // MakeDefault
+	remove?.setHotKey(GEM_KEY.RETURN); // GUIMG.py:355 — MakeDefault is window-local
 
 	const cancel = win.getControl(1);
 	setTextRef(cancel, 13727, svc); // Cancel
 	cancel?.setAction(ControlAction.Click, () => win.close());
-	cancel?.setHotKey(GEM_KEY.ESCAPE, 0, true); // MakeEscape
+	cancel?.setHotKey(GEM_KEY.ESCAPE); // GUIMG.py:361 — MakeEscape is window-local
 
 	win.displayModal(ModalShadow.Gray);
 	return win;

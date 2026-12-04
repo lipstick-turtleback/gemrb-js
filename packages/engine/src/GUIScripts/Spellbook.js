@@ -198,12 +198,12 @@ export function getPriestSpellTable(tableName, svc) {
 	return exists ? tableName : "MXSPLPRS";
 }
 
-/** IsSorcererKit (Spellbook.py:923–930). */
+/** IsSorcererKit (Spellbook.py:923–928). */
 export function isSorcererKit(pc, svc) {
 	return isAnyEE(svc) && getClassRowName(pc) === "SORCERER" && getKitIndex(pc);
 }
 
-/** SetupSpellLevels (Spellbook.py:637–661). */
+/** SetupSpellLevels (Spellbook.py:637–662). */
 export function setupSpellLevels(pc, tableName, type, level, svc) {
 	const ref = getPriestSpellTable(tableName, svc);
 	const table = svc.gameData.loadTable(ref);
@@ -395,27 +395,29 @@ export function getMemorizedSpells(pc, bookType, level, svc) {
 	for (let i = 0; i < count; i++) {
 		const ms = book.getMemorizedSpell(bookType, level, i);
 		if (!ms) continue;
-		const pos = spellResRefs.indexOf(ms.SpellResRef);
+		const ref = ms.SpellResRef.toLowerCase();
+		const pos = spellResRefs.indexOf(ref);
 		if (pos !== -1) {
 			memoSpells[pos].KnownCount += 1;
 			memoSpells[pos].MemoCount += ms.Flags;
 			continue;
 		}
-		spellResRefs.push(ms.SpellResRef);
-		const cached = svc?.gameData?.getSpell?.(ms.SpellResRef, true);
+		const cached = svc?.gameData?.getSpell?.(ref, true);
 		if (!cached) {
 			Log(LogLevel.WARNING, "Spellbook", "GetMemorizedSpells: {} unavailable", ms.SpellResRef);
 			continue;
 		}
-		// GemRB.GetSpell builds a fresh dict per call and FreeSpell releases it
-		// (GUIScript.cpp:8349–8375) — never annotate the shared SpellCache entry
-		// (rule 5; w7 V5): hand out a per-call shallow copy carrying the counters.
+		// GemRB.GetSpell exposes Spell::Name as SpellResRef (GUIScript.cpp:8365–8382).
+		// The port reads the cached Spell directly, so supply that dictionary field
+		// with the counters on a fresh object. Use lowercase for the exclusions.
 		const spell = {
 			...cached,
+			SpellResRef: ref,
 			KnownCount: 1,
 			MemoCount: ms.Flags,
 			SpellIndex: i,
 		};
+		spellResRefs.push(ref);
 		memoSpells.push(spell);
 	}
 	return memoSpells;

@@ -60,7 +60,9 @@ test("owner === trigger shows the named form, a different owner the plain form (
 	assert.equal(calls[0][1], HCStrings.DoorLocked);
 	assert.equal(calls[0][2], GUIColors.WHITE, "the colour reaches the display call");
 
-	// Door.cpp:2634 shape: the door is the owner, the actor the trigger.
+	// DisplayMessage.cpp:383–388 shape: the door is the owner, the actor the trigger. (The
+	// cite this comment used to carry pointed past the end of the door source; the
+	// owner/trigger split is the DisplayMessage law, not a door-specific one.)
 	const door = { overHead: { setText() {} } };
 	const actor = { overHead: { setText() {} } };
 	calls.length = 0;

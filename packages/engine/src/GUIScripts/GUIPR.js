@@ -307,7 +307,8 @@ export function openPriestSpellInfoWindow(spell, svc) {
 	setTextRef(label, spell?.SpellName, svc);
 
 	const icon = win.getControl(2);
-	if (icon) setSpellIcon(svc.gs, icon, spell?.SpellResRef, 1);
+	// GetSpell supplies SpellResRef from Spell::Name (GUIScript.cpp:8380).
+	if (icon) setSpellIcon(svc.gs, icon, spell?.SpellResRef ?? spell?.Name, 1);
 	const text = win.getControl(3);
 	if (text) {
 		setTextRef(text, spell?.SpellDesc, svc);

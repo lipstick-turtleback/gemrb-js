@@ -4,11 +4,13 @@ import test from "node:test";
 import { FX_DURATION } from "../src/core/Effect.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { EventMgr, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { registerScriptableWindow } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { setTimerClock, updateTimers } from "../src/core/Interface.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -16,7 +18,7 @@ import {
 	setMainLogLevel,
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
+import { Point, Region } from "../src/core/Region.js";
 import { Table } from "../src/core/Table.js";
 import {
 	getCommonTables,
@@ -348,16 +350,20 @@ for (const [edition, install, env] of [
 			once() {},
 			getLevel: () => 0,
 		};
+		let now = 1000;
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,
 			config: { gamePath: path },
 			logger: quiet,
+			getMilliseconds: () => now,
 		});
 		await eng.loadCampaignTemplate();
 		loadRealTables(eng.gameData);
 		const chu = parseChu(eng.scheduler.getBytesSync("GUICG", extToType("chu")), "GUICG");
 		const manager = new WindowManager();
+		const events = new EventMgr({ windowManager: manager, getMilliseconds: () => now });
+		manager.setEventMgr(events);
 		const loadWindow = (id) =>
 			createWindowFromChu(
 				chu,
@@ -392,6 +398,7 @@ for (const [edition, install, env] of [
 		t.after(() => {
 			main.close();
 			resetCommonTables();
+			setTimerClock(null);
 		});
 		const first = publicOpen(pc, services);
 		assert.ok(first);
@@ -408,6 +415,65 @@ for (const [edition, install, env] of [
 			JSON.stringify({ points: sum.text, rows: first.selection.rows }),
 		);
 		assert.equal(done.state, ButtonState.DISABLED);
+		const mouse = (point, down) =>
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, down));
+		const scrollbar = window.getControl(78);
+		const scrollPoint = scrollbar.convertPointToScreen(
+			new Point(Math.floor(scrollbar.frame.w / 2), scrollbar.frame.h - 1),
+		);
+		const initial = scrollbar.value;
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(scrollPoint));
+		mouse(scrollPoint, true);
+		mouse(scrollPoint, false);
+		assert.equal(scrollbar.value, initial + 1, "the down arrow advances one row");
+		const rowIndex = first.selection.rows.findIndex(
+			(row, i) => i >= scrollbar.value && i < scrollbar.value + 8 && row.valid && row.max >= 2,
+		);
+		assert.ok(rowIndex >= 0);
+		const row = first.selection.rows[rowIndex];
+		const rowControl = rowIndex - scrollbar.value;
+		const plus = window.getControl(11 + rowControl * 2);
+		assert.equal(window.getControl(0x10000001 + rowControl).text, eng.getString(row.name));
+		const plusPoint = plus.convertPointToScreen(
+			new Point(Math.floor(plus.frame.w / 2), Math.floor(plus.frame.h / 2)),
+		);
+		const pointsBefore = Number(sum.text);
+		now += events.DCDelay + 1;
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(plusPoint));
+		mouse(plusPoint, true);
+		try {
+			now += 251;
+			updateTimers(now);
+			assert.equal(row.current, 1, "holding plus spends one point after the initial delay");
+			now += 201;
+			updateTimers(now);
+			assert.equal(row.current, 2, "holding plus repeats after 200 ms");
+			assert.equal(Number(sum.text), pointsBefore - 2);
+		} finally {
+			mouse(plusPoint, false);
+		}
+		const allocated = row.current;
+		now += 201;
+		updateTimers(now);
+		assert.equal(row.current, allocated, "mouse release stops the repeat timer");
+		assert.equal(eng.dictionary.get("ProfsTopIndex"), scrollbar.value);
+		const minus = window.getControl(12 + rowControl * 2);
+		const minusPoint = minus.convertPointToScreen(
+			new Point(Math.floor(minus.frame.w / 2), Math.floor(minus.frame.h / 2)),
+		);
+		now += events.DCDelay + 1;
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(minusPoint));
+		mouse(minusPoint, true);
+		try {
+			now += 251;
+			updateTimers(now);
+			assert.equal(row.current, allocated - 1, "holding minus refunds one point");
+			now += 201;
+			updateTimers(now);
+			assert.equal(row.current, allocated - 2, "holding minus repeats after 200 ms");
+		} finally {
+			mouse(minusPoint, false);
+		}
 		for (let guard = 0; guard < 300 && Number(sum.text) > 0; guard++) {
 			for (let i = 0; i < 8 && Number(sum.text) > 0; i++) {
 				window.getControl(11 + i * 2).performAction(ControlAction.Click);

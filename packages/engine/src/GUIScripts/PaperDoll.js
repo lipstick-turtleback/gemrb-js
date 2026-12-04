@@ -2,7 +2,6 @@
 // GemRB port: GUIScripts/PaperDoll.py — the paperdoll preview window and the colour picker.
 // PaperDoll.py port: the paperdoll preview window and the colour picker.
 
-import { AnimationFlags } from "../core/Animation.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
@@ -13,12 +12,14 @@ import {
 } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { SLOT } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { setAnimation, setBAM, setCreatureStat, setPlt } from "../plugins/GUIScript/GUIScript.js";
+import { getSlotItem, setBAM, setCreatureStat, setPlt } from "../plugins/GUIScript/GUIScript.js";
 import { getClassRowName } from "./GUICommon.js";
+import { getEquippedQuickSlot } from "./InventoryCommon.js";
 
 // ColorTable (PaperDoll.py:10) — the BG2/EE colour bands.
 const colorTableOf = (svc) => svc.gs.gameData?.loadTable?.("clowncol", true) ?? null;
@@ -118,7 +119,11 @@ export function openPaperDollWindow(svc, pc, pack = "GUIREC", stats = colorStats
 		getScriptingView(alias, window.windowId) ?? window.getControl(controlIDs[alias]);
 
 	const dollButton = aliasOf("DOLL");
-	dollButton?.setFlags(ButtonFlags.PICTURE | ButtonFlags.CENTER_PICTURES, BitOp.OR); // IWD2 centre (:158–161)
+	// PaperDoll.py:158–160 — `pDollFlags = IE_GUI_BUTTON_CENTER_PICTURES if
+	// GameCheck.IsIWD2() else 0`, so only IWD2 centres the picture (the port ORed it
+	// unconditionally, shifting the doll on BG2) (r1702 H5).
+	const dollFlags = ButtonFlags.PICTURE | (svc.isIWD2 ? ButtonFlags.CENTER_PICTURES : 0);
+	dollButton?.setFlags(dollFlags, BitOp.OR);
 	dollButton?.setState(ButtonState.LOCKED);
 
 	const updatePaperDoll = () => {
@@ -247,13 +252,41 @@ export function selectPickerColor(svc, stat, pc) {
 	return picker;
 }
 
-/** GUIINV.py:167–176 — the inventory paperdoll: centred picture, recoloured
- * animation when the doll BAM exists. */
+/** PaperDoll.py:338–368 — overlays for the active weapon, off hand and helmet. */
+function setupEquipment(svc, pc, button, size, palette) {
+	const { gs } = svc;
+	const equippedItem = (slot) => {
+		const entry = getSlotItem(gs, pc, slot);
+		return entry ? gs.gameData.getItem(entry.ItemResRef, true) : null;
+	};
+	const weapon = equippedItem(getEquippedQuickSlot(svc, pc));
+	if (weapon?.AnimationType) setPlt(gs, button, `WP${size}${weapon.AnimationType}INV`, palette, 1);
+	const offHand = equippedItem(3);
+	if (offHand?.AnimationType) {
+		const suffix = gs.itemTypes.canUseItemType(SLOT.WEAPON, offHand) ? "OIN" : "INV";
+		setPlt(gs, button, `WP${size}${offHand.AnimationType}${suffix}`, palette, 2);
+	}
+	const helmet = equippedItem(1);
+	if (helmet?.AnimationType) {
+		const helmetSize = size === "H" ? "S" : size;
+		setPlt(gs, button, `WP${helmetSize}${helmet.AnimationType}INV`, palette, 3);
+	}
+}
+
+/** bg2/GUIINV.py:140–158 — the base paper doll and equipment are stacked pictures. */
 export function updatePaperDoll(svc, pc, button) {
-	if (!button) return;
-	button.setFlags(ButtonFlags.CENTER_PICTURES, BitOp.OR);
-	const pdoll = getActorPaperDoll(svc, pc);
-	if (!svc.hasResource?.(pdoll, SClassID.IE_BAM_CLASS_ID /* RES_BAM, ie_restype.py:12 */)) return;
-	const pal = COLOR_STATS.map((stat) => pc.getStat(stat));
-	setAnimation(svc.gs, button, pdoll, 0, AnimationFlags.Active, pal);
+	const animId = pc.getStat(IE.IE_ANIMATION_ID);
+	const palette = COLOR_STATS.map((stat) => pc.getStat(stat)).concat(0);
+	const oversizedHumanoid = animId === 0x8000 || animId === 0x9000;
+	if (!oversizedHumanoid && (animId < 0x5000 || animId >= 0x7000 || animId === 0x6404)) {
+		palette[0] = -1;
+	}
+	setPlt(svc.gs, button, getActorPaperDoll(svc, pc), palette, 0);
+	if (palette[0] === -1 || oversizedHumanoid) return;
+	const table = svc.gs.gameData.loadTable("pdolls", true);
+	const size = table?.queryField(
+		table.getRowIndex(hexString(animId)),
+		table.getColumnIndex("SIZE"),
+	);
+	if (size) setupEquipment(svc, pc, button, size, palette);
 }

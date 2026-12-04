@@ -612,11 +612,18 @@ export class Scriptable {
 						"Scriptable",
 						`Script ${script.getName?.() ?? this.scriptName} failed: ${error.message}`,
 					);
-				} finally {
-					if (script.dead) {
-						script.dispose();
-						if (this.Scripts[this.scriptLevel] === script) this.Scripts[this.scriptLevel] = null;
-					}
+				}
+				// DELIBERATE DEVIATION (r1707, docs/engine/decisions.md; rule 13/21):
+				// Scriptable.cpp:349–354 copies the Holder, so `script.reset()` only drops
+				// that local reference and the SLOT keeps a dead script; GameScript::Update
+				// has no `dead` test (GameScript.cpp:1859–1875), so upstream keeps
+				// re-evaluating the blocks of a script that cleared itself (GameScript.h:361
+				// says it "should be deleted when done running" — the code does not do it).
+				// The port honours the header's intent: dispose and release the slot, so a
+				// self-cleared script stops running and its cached BCS is released.
+				if (script.dead) {
+					script.dispose();
+					if (this.Scripts[this.scriptLevel] === script) this.Scripts[this.scriptLevel] = null;
 				}
 			}
 			if (done.value) break;

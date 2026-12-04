@@ -54,7 +54,7 @@ export class Calendar {
 		}
 	}
 
-	/** GetCalendarDay (Calendar.cpp:51–62) — day-of-month from a date. */
+	/** GetCalendarDay (Calendar.cpp:46–57) — day-of-month from a date. */
 	getCalendarDay(date) {
 		if (!this.daysInYear) return 0;
 		let dayAndMonth = date % this.daysInYear;

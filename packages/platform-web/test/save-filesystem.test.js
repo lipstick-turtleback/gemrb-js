@@ -338,6 +338,8 @@ for (const { label, flag, folder, enhancedEdition } of [
 			const records = loadWindow(2);
 			bindRecordsWindow(records, actor, {
 				loadWindow,
+				getFont: engine.getFont,
+				getScrollbarTemplate: engine.cache.peekScrollbarTemplate,
 				getString: engine.getString,
 				createString: engine.createString,
 			});
@@ -346,7 +348,7 @@ for (const { label, flag, folder, enhancedEdition } of [
 			assert.equal(customize.getControl(9).performAction(ControlAction.Click), true);
 			const editor = windows.modalWindow();
 			const field = editor.getControl(4);
-			assert.equal(field.editable, true);
+			assert.ok(field.isEditable());
 			assert.ok(field.font);
 			return { editor, field, customize };
 		};
@@ -358,7 +360,13 @@ for (const { label, flag, folder, enhancedEdition } of [
 		pc.AreaName = "AR0602";
 		pc.setPos({ x: 3700, y: 2800 });
 		engine.game.joinParty(pc, 3); // JP_JOIN | JP_SELECT
-		engine.game.getMap("AR0602", true);
+		const area = engine.game.getMap("AR0602", true);
+		const notePosition = { x: 3700, y: 2800 };
+		const noteText = "Check this corridor";
+		area.addMapNote(notePosition, 5, noteText);
+		const savedNote = area.mapNoteAtPoint(notePosition, 1);
+		assert.ok(savedNote);
+		assert.equal(engine.getString(savedNote.strref), noteText);
 		engine.game.partyGold = 1234;
 		const bio = enhancedEdition
 			? "Cœur — 日本語\nSecond paragraph"
@@ -538,7 +546,11 @@ for (const { label, flag, folder, enhancedEdition } of [
 		assert.equal(restored.AreaName.toUpperCase(), "AR0602");
 		assert.equal(restored.getVerbalConstant(Verbal.Bio), ref);
 		assert.equal(next.getString(ref), bio);
-		next.game.getMap(restored.AreaName, true);
+		const restoredArea = next.game.getMap(restored.AreaName, true);
+		const restoredNote = restoredArea.mapNoteAtPoint(notePosition, 1);
+		assert.equal(restoredNote?.strref, savedNote.strref);
+		assert.equal(restoredNote.text, noteText);
+		assert.equal(restoredNote.color, 5);
 		assert.equal(
 			next.game.services.saveGameAREExtractor.areLocations.has(restored.AreaName.toLowerCase()),
 			false,

@@ -2466,8 +2466,9 @@ function fxSetColorPulseRGBGlobal(_o, target, fx) {
 }
 function fxBriefRGB(_o, target, fx) {
 	const speed = (fx.Parameter2 >> 16) & 0xff;
-	// FXOpcodes.cpp:2497 — Color::FromBGRA(Parameter1), not a raw dword (FA-1)
-	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1));
+	// FXOpcodes.cpp:2496–2498 — Color::FromBGRA(Parameter1) (not a raw dword) and an
+	// explicit phase 0: the flash restarts its phase and unlocks GlobalColorMod.
+	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), 0);
 	return FX_RESULT.NOT_APPLIED;
 }
 function fxDarkenRGB(_o, target, fx) {
@@ -3163,16 +3164,20 @@ function fxRevealArea(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_reveal_magic (op 0x78, FXOpcodes.cpp:6364) — glow if any dispellable effect.
+// fx_reveal_magic (op 0xe1 Reveal:Magic, FXOpcodes.cpp:6364–6378) — glow if any dispellable
+// effect, then never keep the effect: the glow is a one-shot repaint of the global colour mod.
 function fxRevealMagic(_o, target, fx) {
 	if (target.fxqueue.hasAnyDispellableEffect()) {
 		if (!fx.Parameter1) fx.Parameter1 = 0xff00; // blue
 		let speed = (fx.Parameter2 >> 16) & 0xff;
 		if (!speed) speed = 30;
-		// FXOpcodes.cpp:6369 — Color::FromBGRA(Parameter1) (FA-1)
-		target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1));
+		// FXOpcodes.cpp:6370–6371 — Color::FromBGRA(Parameter1) and an explicit phase 0:
+		// the phase restarts the mod and unlocks it (SetColorMod locks when phase is 0).
+		target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), 0);
 	}
-	return FX_RESULT.APPLIED;
+	// FXOpcodes.cpp:6377 — FX_NOT_APPLIED: with APPLIED the effect never expires and
+	// re-glowes on every stat refresh (Actor.cpp:2767).
+	return FX_RESULT.NOT_APPLIED;
 }
 
 // fx_reveal_tracks (op 0x133, FXOpcodes.cpp:7900) — write a tracks.2da entry.

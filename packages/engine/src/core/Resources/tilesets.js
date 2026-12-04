@@ -23,6 +23,97 @@ import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
 import { TYPE_BY_EXT } from "../Resources/resource-types.js";
 
 /**
+ * TISImporter::Open + GetTilePVR (plugins/TISImporter/TISImporter.cpp:36–135) — the one
+ * implementation of "parse a tileset and resolve its PVRZ pages". Both caches in the port
+ * (this module's async loader and the boot cache's synchronous one) call it, so the
+ * decode, the page-resolution rules and the missing-page dedup key exist once (r1702 J5;
+ * the duplicate descendant was a rule-11 violation and made an area with a missing page
+ * log two different warnings).
+ *
+ * @param {{ name: string, bytes: Uint8Array, getPage: (pageName: string) => Uint8Array|null,
+ *   hasFeature?: (flag: number) => boolean, logger?: object, compression?: object }} options
+ * @returns {import("../../plugins/TISImporter/TISImporter.js").Tis | null}
+ */
+export function decodeTileset({
+	name,
+	bytes,
+	getPage,
+	hasFeature = () => false,
+	logger = mainLogger,
+	compression,
+}) {
+	let tis = null;
+	try {
+		tis = parseTis({ name, bytes, hasFeature });
+	} catch (err) {
+		logger.warning(
+			"TISImporter",
+			"tileset {} failed to parse ({} B) — tiles using it are skipped: {}",
+			name,
+			bytes.length,
+			err.message,
+		);
+		return null;
+	}
+	resolveTilesetPages(tis, { name, getPage, logger, compression });
+	return tis;
+}
+
+/** The PVRZ page half of GetTilePVR, shared by both caches (see decodeTileset).
+ * `getPage` returns the page's **raw bytes**; `decodedPages` is an optional shared cache
+ * so an area that reuses a page across tilesets decodes it once (GetResourceHolder's
+ * effect upstream). */
+export function resolveTilesetPages(
+	tis,
+	{ name = tis?.name ?? "", getPage, logger = mainLogger, compression, decodedPages = null },
+) {
+	if (!tis?.pvr) return tis;
+	for (const page of tis.pvrPageList()) {
+		// page 0xFFFFFFFF marks a blank tile: upstream's silent GetResourceHolder miss
+		// (TISImporter.cpp:120) leaves it transparent.
+		if (page > 0xffff) {
+			tis.pvrPages.set(page, null);
+			continue;
+		}
+		const pageName = tis.pvrzName(page);
+		if (decodedPages?.has(pageName)) {
+			tis.pvrPages.set(page, decodedPages.get(pageName));
+			continue;
+		}
+		const raw = getPage(pageName);
+		if (!raw) {
+			logger.once?.(
+				`tis-pvrz-missing:${pageName}`,
+				LOG_LEVEL.WARNING,
+				"TISImporter",
+				"tileset {} references missing PVRZ page {}",
+				name,
+				pageName,
+			);
+			tis.pvrPages.set(page, null);
+			continue;
+		}
+		try {
+			const decoded = parsePvrz(raw, { compression });
+			decodedPages?.set(pageName, decoded);
+			tis.pvrPages.set(page, decoded);
+		} catch (err) {
+			logger.once?.(
+				`tis-pvrz-bad:${pageName}`,
+				LOG_LEVEL.WARNING,
+				"TISImporter",
+				"PVRZ page {} of {} failed to decode: {}",
+				pageName,
+				name,
+				err?.message ?? err,
+			);
+			tis.pvrPages.set(page, null);
+		}
+	}
+	return tis;
+}
+
+/**
  * @param {object} options
  * @param {import("../resources/scheduler.js").ResourceScheduler} options.scheduler
  * @param {(flag: number) => boolean} [options.hasFeature] gemrb.ini feature table
@@ -39,35 +130,20 @@ export function createTilesetLoader({
 }) {
 	/** @type {Map<string, import("../../plugins/TISImporter/TISImporter.js").Tis | null>} */
 	const tilesets = new Map();
-	/** @type {Map<string, ReturnType<typeof parsePvrz> | null>} PVRZ pages, shared */
-	const pvrPages = new Map();
+	/** @type {Map<string, Uint8Array>} page bytes, fetched once */
+	const pvrBytes = new Map();
+	/** @type {Map<string, ReturnType<typeof parsePvrz> | null>} decoded pages, shared */
+	const decodedPages = new Map();
 
-	// EE PVRZ tilesets: every referenced page is resolved up front (GemRB resolves
-	// them lazily inside GetTilePVR; a synchronous host decode needs them loaded).
-	// 0xFFFFFFFF marks an empty tile — upstream's silent GetResourceHolder miss
-	// (TISImporter.cpp:120) leaves it transparent.
-	async function loadPvrPage(pageName) {
-		if (pvrPages.has(pageName)) return pvrPages.get(pageName);
+	// EE PVRZ tilesets: every referenced page's bytes are fetched up front (GemRB
+	// resolves them lazily inside GetTilePVR; a synchronous host decode needs them
+	// loaded). The **decode** is the shared resolveTilesetPages, so a page reused by
+	// several tilesets is parsed once, exactly like GetResourceHolder's cache.
+	async function loadPvrBytes(pageName) {
+		if (pvrBytes.has(pageName)) return pvrBytes.get(pageName);
 		const raw = await scheduler.getBytes(pageName, TYPE_BY_EXT.pvrz);
-		let page = null;
-		if (!raw) {
-			logger.once(
-				`tis-pvrz-missing:${pageName}`,
-				LOG_LEVEL.WARNING,
-				"TISImporter",
-				"PVRZ page {} not found — the tiles referencing it stay transparent",
-				pageName,
-			);
-		} else {
-			try {
-				page = parsePvrz(raw, { compression });
-			} catch (err) {
-				logger.warning("TISImporter", "PVRZ page {} failed to decode: {}", pageName, err.message);
-				page = null;
-			}
-		}
-		pvrPages.set(pageName, page);
-		return page;
+		if (raw) pvrBytes.set(pageName, raw);
+		return raw ?? null;
 	}
 
 	async function loadTis(resRef) {
@@ -78,14 +154,11 @@ export function createTilesetLoader({
 		if (!bytes) {
 			logger.warning("TISImporter", "tileset {} not found", key);
 		} else {
+			// The shared decoder owns the parse and the page rules (decodeTileset /
+			// resolveTilesetPages above); an async scheduler only has to fetch each page's
+			// bytes first, so the parse result is resolved in a second pass.
 			try {
 				tis = parseTis({ name: key, bytes, hasFeature });
-				if (tis.pvr) {
-					for (const page of tis.pvrPageList()) {
-						const pageName = tis.pvrzName(page);
-						tis.pvrPages.set(page, page > 0xffff ? null : await loadPvrPage(pageName));
-					}
-				}
 			} catch (err) {
 				tis = null;
 				logger.warning(
@@ -95,6 +168,19 @@ export function createTilesetLoader({
 					bytes.length,
 					err.message,
 				);
+			}
+			if (tis?.pvr) {
+				for (const page of tis.pvrPageList()) {
+					if (page > 0xffff) continue;
+					await loadPvrBytes(tis.pvrzName(page));
+				}
+				resolveTilesetPages(tis, {
+					name: key,
+					getPage: (pageName) => pvrBytes.get(pageName) ?? null,
+					logger,
+					compression,
+					decodedPages,
+				});
 			}
 		}
 		tilesets.set(key, tis);

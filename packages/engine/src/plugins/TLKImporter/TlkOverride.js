@@ -27,9 +27,9 @@ const INVALID_OFFSET = 0xffffffff;
 /** Save-local talk table. TlkOverride.cpp:19–285. */
 export class TlkOverride {
 	// TODO(unverified): ClaimFreeSegment, ReleaseSegment and GetAuxHdr remain file-stream seams; compact snapshots own allocation and boot supplies bytes (TlkOverride.cpp:163–203,287–309). The GetAuxTlk size validation IS ported (see `init`).
-	// TODO(unverified): Init keeps the existing BinaryFormatError contract instead of upstream false on malformed TOH/TOT (TlkOverride.cpp:19–48).
 	constructor(toh, tot, { encoding = "windows-1252", combined = false } = {}) {
-		this.init(toh, tot, { encoding, combined });
+		/** `bool CTlkOverride::Init()` result — false leaves an unusable empty table. */
+		this.initialized = this.init(toh, tot, { encoding, combined });
 	}
 
 	/** Init (TlkOverride.cpp:19–48) — verified, unit-tested. */
@@ -54,10 +54,12 @@ export class TlkOverride {
 		}
 		const header = new MemoryStream("default.toh", toh);
 		if (header.size < HEADER_SIZE || header.readDword() !== SIGNATURE) {
-			// TlkOverride.cpp:37 — verbatim upstream log (port addition: the port throws
-			// BinaryFormatError instead of upstream's false, and boot's loader logs it)
+			// TlkOverride.cpp:37–41 — upstream logs this line and returns false; `Init` is a
+			// boolean, and a save with a broken TOH simply gets no override table. r1705: the
+			// port threw BinaryFormatError here, which no caller of Init expects.
 			Log(LogLevel.ERROR, "TLKImporter", "Not a valid TOH file.");
-			throw new BinaryFormatError("Invalid TOH header", { file: "default.toh" });
+			this.data = null;
+			return false;
 		}
 
 		// GemRB reads the original TOH/TOT pair. EE's V2 combines the table
@@ -70,10 +72,27 @@ export class TlkOverride {
 		const start = this.combined && count ? storedOffset : HEADER_SIZE;
 		const entrySize = this.combined ? COMBINED_ENTRY_SIZE : ENTRY_SIZE;
 		this.stringsStart = start + count * entrySize;
-		if (start < HEADER_SIZE || this.stringsStart > header.size)
-			throw new BinaryFormatError("TOH entries are outside the file", { file: "default.toh" });
-		if (!this.combined && count && !tot)
-			throw new BinaryFormatError("TOH entries require a TOT file", { file: "default.tot" });
+		// Port additions (rule 12): upstream would read past the stream and fail later, so the
+		// port refuses here — but it refuses the way Init is allowed to fail, with a named log
+		// and false, leaving the caller's empty table in place (r1705).
+		if (start < HEADER_SIZE || this.stringsStart > header.size) {
+			Log(
+				LogLevel.ERROR,
+				"TLKImporter",
+				"TOH entries are outside the file ({} entries from {}, strings at {}, header {})",
+				count,
+				start,
+				this.stringsStart,
+				header.size,
+			);
+			this.data = null;
+			return false;
+		}
+		if (!this.combined && count && !tot) {
+			Log(LogLevel.ERROR, "TLKImporter", "TOH entries require a TOT file");
+			this.data = null;
+			return false;
+		}
 
 		// GetAuxTlk (TlkOverride.cpp:310–337): a TOT whose size is not a whole number of
 		// segment records is defective — upstream logs, forgets the count, rewrites the TOH

@@ -131,15 +131,19 @@ export function personalLineDistance(v, w, s) {
 		t = 0.0; // that's a short line...
 		p = v;
 	} else {
-		t = ((s.Pos.x - v.x) * (w.x - v.x) + (s.Pos.y - v.y) * (w.y - v.y)) / len;
+		// `float_t t` (Core.cpp:118): the numerator is int arithmetic upstream and only the
+		// division narrows, so the sum stays exact and `t` is a float32 (r1705 — the port
+		// computed in double, which moves the projection by a pixel at long distances).
+		t = f(((s.Pos.x - v.x) * (w.x - v.x) + (s.Pos.y - v.y) * (w.y - v.y)) / len);
 		if (t < 0.0) {
 			p = v; // projection beyond the v end
 		} else if (t > 1.0) {
 			p = w; // projection beyond the w end
 		} else {
+			// `p.x = static_cast<int>(v.x + (w.x - v.x) * t)` — int + float32, truncated.
 			p = {
-				x: Math.trunc(v.x + (w.x - v.x) * t),
-				y: Math.trunc(v.y + (w.y - v.y) * t),
+				x: Math.trunc(f(v.x + f(f(w.x - v.x) * t))),
+				y: Math.trunc(f(v.y + f(f(w.y - v.y) * t))),
 			};
 		}
 	}

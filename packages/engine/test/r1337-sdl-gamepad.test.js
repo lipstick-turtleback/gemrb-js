@@ -59,7 +59,7 @@ test("GamepadControl.HandleAxisEvent applies the per-stick dead zones (GamepadCo
 
 // --- DPadSoftKeyboard (DPadSoftKeyboard.cpp) -------------------------------------------
 
-test("DPadSoftKeyboard d-pad cycle: add/next/previous/upper/remove (DPadSoftKeyboard.cpp:12–101)", () => {
+test("DPadSoftKeyboard d-pad cycle: add/next/previous/upper/remove (DPadSoftKeyboard.cpp:12–99)", () => {
 	const kb = new DPadSoftKeyboard();
 	assert.equal(kb.isInputActive(), false);
 	kb.startInput();

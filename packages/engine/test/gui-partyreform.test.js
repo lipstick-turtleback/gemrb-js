@@ -208,6 +208,8 @@ test("updateReformWindow: label, done state, remove gating and portrait states",
 	updateReformWindow(reform, 2, svc);
 	assert.equal(b1.state, ButtonState.UNPRESSED);
 	assert.equal(b1.borders[0].enabled, false);
+	assert.equal(reform.getControl(15).isDisabled(), true);
+	assert.equal(reform.getControl(15).supportsAction(ControlAction.Click), false);
 });
 
 test("updateReformWindow overflow: countdown label and disabled Done", () => {
@@ -252,9 +254,18 @@ test("removePlayer opens the confirm window and leaves the party", () => {
 	assert.ok(manager.closed.includes(confirm));
 	assert.equal(game.left, undefined);
 
+	// A slot that changed while the prompt was up must never dismiss its new occupant.
+	removePlayer(svc, 1);
+	actors.reverse();
+	confirm.getControl(1).performAction(ControlAction.Click);
+	assert.equal(game.left, undefined);
+	assert.ok(!manager.closed.includes(reform));
+	actors.reverse();
+
 	// confirm: BG2OrEE → LeaveParty(2) lands the pdialog POST row on the actor,
 	// stops it, queues the dialogue action, removes it from the party and closes
 	// both the confirmation and the aliased reform window.
+	removePlayer(svc, 1);
 	confirm.getControl(1).performAction(ControlAction.Click);
 	const actor = actors[0];
 	assert.equal(actor.dialog, "POSTDLG");

@@ -1533,9 +1533,11 @@ export class EffectQueue {
 				} else if (ids <= 8 && IDS_STATS[ids] !== undefined) {
 					param1 = actor.getStat(IDS_STATS[ids]);
 					if (param1 !== fx.Parameter1) continue;
-				} else {
-					continue;
 				}
+				// EffectQueue.cpp:1913–1914 — upstream's `default: break;` falls out of the switch
+				// and still adds the bonus, so an effect aimed at an ids table the engine does not
+				// support (ids > 9) counts as an unconditional bonus. r1703: the port `continue`d
+				// here and silently dropped it (a stricter rule than the oracle's).
 			}
 			sum += fx.Parameter3 || 2;
 		}

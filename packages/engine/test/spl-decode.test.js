@@ -191,10 +191,16 @@ test("parseSpl keeps Parameter1/SavingThrowBonus as ieDword, signed at the use s
 	assert.equal(spl.extHeaders[0].effects[0].savingThrowBonus | 0, -2);
 });
 
-test("parseSpl rejects EE V3 and V2 signatures, and garbage", () => {
-	for (const signature of ["SPL V3  ", "SPL V2.0"]) {
-		assert.throws(() => parseSpl({ name: "EE", bytes: buildSpl({ signature }) }), /not supported/);
-	}
+test("parseSpl rejects the EE V3 signature and garbage; V2.0 is IWD2 and now accepted", () => {
+	// SPLImporter.cpp:76–88 accepts exactly "SPL V1  " and "SPL V2.0"; V3 (EE) is neither,
+	// and the port used to reject V2.0 with it (r1702 I5).
+	assert.throws(
+		() => parseSpl({ name: "EE", bytes: buildSpl({ signature: "SPL V3  " }) }),
+		/not supported/,
+	);
+	const v2 = parseSpl({ name: "IWD2", bytes: buildSpl({ signature: "SPL V2.0" }) });
+	assert.equal(v2.name, "IWD2");
+	assert.equal(v2.version, 20);
 	assert.throws(
 		() => parseSpl({ name: "JUNK", bytes: new Uint8Array(SPL_HEADER_SIZE) }),
 		/bad signature/,

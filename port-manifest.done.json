@@ -6512,9 +6512,10 @@
 			"source": "GUIScripts/GUIMA.py:16–304 + GUIScripts/GUIMACommon.py:12–57 + GUIScripts/GUIClasses.py:145–177 + plugins/GUIScript/GUIScript.cpp CreateView (IE_GUI_MAP/IE_GUI_WORLDMAP branches)",
 			"target": "packages/engine/src/GUIScripts/GUIMA.js + packages/engine/src/GUIScripts/GUIMACommon.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/index.js",
 			"status": "verified",
-			"notes": "r1043: the authored area-map/travel GUI scripts as engine code — GUIMA RevealMap/ShowMap (button1 LOCKED, label cleared, ShowMapNotes=REVEAL_MAP, modal gray + GamePause), InitMapWindow (Map focus, IE_ACT_MOUSE_PRESS double-click close, HasMapNotes → checkbox OR bind + right-press AddNoteWindow), InitWorldMapWindow (WF_ALPHA_CHANNEL reset, floattxt font, scroll-button intervals, SetAction(ChangeTooltip)), the CreateTopWinLoader-installed toggles/openers (GUIMAP/GUIWMAP) with OpenTravelWindow disabling unbalanced control 0, AddNoteWindow (label seed, FLAG1 SetSprites + eight Color radios, IWD2 TextArea replacement + centering, set/remove/escape buttons, OnClose restore), ChangeTooltip <23084>: <Distance>, the arrow Scroll map, and GUIMACommon.MoveToNewArea (destination/current-area/invalid guards, PST close+pause, FROMMAP fallback, AdvanceTime hours*300 and the HOUR/DURATION/10689 or PST log strings); GUIClasses CreateView/ReplaceSubview materialize the map and travel controls through the same svc seam (kernel shared with the r1041/r1042 controls). Deviation: TextArea SetBackground(None) is a host no-op; ColorWhitish is defined locally (GUIDefines.py:71) since the engine Color table has no such entry. Still ahead: host svc wiring in apps/game and the WED small-map load into Map::SmallMap.",
+			"notes": "r1043: the authored area-map/travel GUI scripts as engine code — GUIMA RevealMap/ShowMap (button1 LOCKED, label cleared, ShowMapNotes=REVEAL_MAP, modal gray + GamePause), InitMapWindow (Map focus, IE_ACT_MOUSE_PRESS double-click close, HasMapNotes → checkbox OR bind + right-press AddNoteWindow), InitWorldMapWindow (WF_ALPHA_CHANNEL reset, floattxt font, scroll-button intervals, SetAction(ChangeTooltip)), the CreateTopWinLoader-installed toggles/openers (GUIMAP/GUIWMAP) with OpenTravelWindow disabling unbalanced control 0, AddNoteWindow (label seed, FLAG1 SetSprites + eight Color radios, IWD2 TextArea replacement + centering, set/remove/escape buttons, OnClose restore), ChangeTooltip <23084>: <Distance>, the arrow Scroll map, and GUIMACommon.MoveToNewArea (destination/current-area/invalid guards, PST close+pause, FROMMAP fallback, AdvanceTime hours*300 and the HOUR/DURATION/10689 or PST log strings); GUIClasses CreateView/ReplaceSubview materialize the map and travel controls through the same svc seam (kernel shared with the r1041/r1042 controls). ColorWhitish is defined locally (GUIDefines.py:71). The stock BG2:EE map-note editor keeps its authored TextArea and enables editing by control type (GUIMA.py:201–213). The production HUD test covers creating, editing, canceling and removing notes by input dispatch.",
 			"tests": [
-				"packages/engine/test/gui-guima.test.js"
+				"packages/engine/test/gui-guima.test.js",
+				"apps/game/hud-entergame.test.js"
 			]
 		},
 		{
@@ -7525,15 +7526,459 @@
 			"notes": "Run right-hand bag transfers in the existing shop, enforce room availability, and open the correct item info and amount modals."
 		},
 		{
-			"source": "GUIScripts/GUIREC.py:197–201,669–721 + GUIScripts/GUIRECCommon.py:339,403 + GUIScripts/bg2/GUIJRNL.py:144–224 + plugins/AREImporter/AREImporter.cpp:404–410,1456–1465 + plugins/WMPImporter/WMPImporter.cpp:106–123",
-			"target": "packages/engine/src/GUIScripts/{GUIREC,GUIRECCommon,GUIJRNL}.js + packages/engine/src/core/GUI/TextSystem/TextContainer.js + packages/engine/src/plugins/WMPImporter/WMPImporter.js + packages/engine/src/boot.js + apps/game/main.js",
+			"source": "GUIScripts/GUIREC.py:197–201,669–721 + GUIScripts/GUIRECCommon.py:339,366–368,403 + GUIScripts/bg2/GUIJRNL.py:144–224 + core/GUI/ScrollView.cpp:99,114–118 + core/Interface.cpp:3611–3614 + plugins/AREImporter/AREImporter.cpp:404–410,1456–1465 + plugins/WMPImporter/WMPImporter.cpp:106–123",
+			"target": "packages/engine/src/GUIScripts/{GUIClasses,GUIREC,GUIRECCommon,GUIJRNL}.js + packages/engine/src/core/GUI/TextSystem/TextContainer.js + packages/engine/src/plugins/WMPImporter/WMPImporter.js + packages/engine/src/boot.js + apps/game/{chargen-screen,gui-window,main}.js",
 			"status": "verified",
 			"round": 1700,
 			"tests": [
 				"apps/game/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input",
-			"notes": "Resolve live actor information through the stock record dialogs, retain text focus after clicking blank journal space, and load original map images and location icons."
+			"notes": "Resolve live actor information through the stock record dialogs, retain text focus after clicking blank journal space, supply the default scrollbar and caret on editable pages, and load original map images and location icons."
+		},
+		{
+			"source": "core/GUI/GameControl.cpp:587–590,687–701,1153–1164,1569–1595 + core/GUI/EventMgr.cpp:317–330",
+			"target": "packages/engine/src/core/GUI/GameControl.js + apps/game/{gui-window,main}.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/r1678-reveal-details.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--hud-highlight-and-held-tab-can-overlap",
+			"notes": "The stock EE Highlight button and held Tab independently contribute container and door flags. Tab releases under a top window without changing the persistent toggle or underlying GemRB debug flags."
+		},
+		{
+			"source": "core/Interface.cpp:701–710,853–884 + core/GUI/WindowManager.cpp:87–100 + GUIScripts/bg2/Game.py:20–24 + GUIScripts/MessageWindow.py:22–63",
+			"target": "packages/engine/src/boot.js + apps/game/{main,chargen-screen,gui-window}.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/random-hero.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--campaign-entry-preserves-one-chu-window-stack",
+			"notes": "The host retains the CHU window manager from campaign selection to gameplay and reuses the script-opened campaign message pane. The retained GameControl is re-aliased and attached at EnterGame."
+		},
+		{
+			"source": "GUIScripts/ActionsWindow.py:419–436,458–486 + GUIScripts/Spellbook.py:255–257,326–328,351–353 + core/GUI/Button.cpp:690–696 + plugins/GUIScript/GUIScript.cpp:10563",
+			"target": "packages/engine/src/GUIScripts/ActionsWindow.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spellbar.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--action-bar-redraws-retire-spell-and-paging-bindings",
+			"notes": "Action-bar redraws clear obsolete Shift-click and arrow-paging bindings while retaining current spell actions and function keys."
+		},
+		{
+			"source": "GUIScripts/InventoryCommon.py:427–436,724–746,1032–1070 + GUIScripts/GUISTORE.py:1330–1359 + plugins/GUIScript/GUIScript.cpp:10899–10917",
+			"target": "packages/engine/src/GUIScripts/{InventoryCommon,GUISTORE}.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/r1654-wave10-guisa.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--inventory-quantities-and-equipped-item-abilities",
+			"notes": "The authored stack and merchant dialogs enforce TextEdit quantity flags. Inventory abilities use SetupQuickItemSlot to update both the saved header and the equipped weapon cache."
+		},
+		{
+			"source": "GUIScripts/GUIWORLD.py:57–64,74–105 + GUIScripts/GUIClasses.py:346–347 + core/GUI/Button.cpp:690–724",
+			"target": "packages/engine/src/GUIScripts/GUIWORLD.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-dialog.test.js",
+				"packages/engine/test/r1343-dialog-ee.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--enter-advances-the-authored-dialogue-buttons",
+			"notes": "The authored Continue and End Dialogue buttons bind global Enter. Numbered choices and dialogue teardown prevent the shortcut from acting on an inactive button."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIINV.py:140–158 + GUIScripts/PaperDoll.py:338–368 + plugins/GUIScript/GUIScript.cpp:3432–3499",
+			"target": "packages/engine/src/GUIScripts/PaperDoll.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/gui-paperdoll.test.js"
+			],
+			"spec": "docs/engine/specs/bitmap-resources.md#inventory-paperdolls",
+			"notes": "BG2 Inventory stacks both body BAM halves and the appropriate equipment overlays through SetPLT. The stock BG2:EE CHU test and Jaheira capture verify the composite."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIINV.py:30–36,164–165 + GUIScripts/InventoryCommon.py:51,86–105,167 + GUIScripts/GUICommon.py:772–777 + core/DisplayMessage.cpp:209–228",
+			"target": "packages/engine/src/GUIScripts/{GUIINV,InventoryCommon}.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--inventory-feedback-and-armor-class",
+			"notes": "The authored Inventory controls receive engine feedback and share the Armor Class value and tooltip path with Records. Stock BG2:EE input verifies the combat refusal and successful armor removal."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIINV.py:38–40,107–123,190–224 + core/GUI/Control.cpp:179–199",
+			"target": "packages/engine/src/GUIScripts/{GUIINV,InventoryCommon}.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--inventory-scroll-and-ground-actions",
+			"notes": "The authored ground scrollbar initializes and clamps TopIndex through the dictionary binding. Item actions stay tied to occupied ground slots and empty slots accept drops."
+		},
+		{
+			"source": "GUIScripts/LUProfsSelection.py:296–312 + GUIScripts/LUSkillsSelection.py:149–175 + core/GUI/Control.cpp:215–232,270–294",
+			"target": "packages/engine/src/GUIScripts/{LUProfsSelection,LUSkillsSelection}.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-chargen-profs.test.js",
+				"packages/engine/test/gui-levelup.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--level-up-and-chargen-list-controls",
+			"notes": "Authored proficiency buttons repeat with the original delay. The skill and proficiency scrollbars bind their script variables and input targets the visible rows."
+		},
+		{
+			"source": "GUIScripts/bg2/LUHLASelection.py:75–84,142–152 + GUIScripts/LUSpellSelection.py:345–354 + plugins/GUIScript/GUIScript.cpp:2290–2308",
+			"target": "packages/engine/src/GUIScripts/{LUHLASelection,LUSpellSelection}.js + packages/engine/src/plugins/GUIScript/GUIScript.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-levelup.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--ability-and-spell-picker-empty-slots",
+			"notes": "The pickers clear inactive controls without dropping Disabled. Stock multiclass HLA input verifies paging and keyboard confirmation of a real spellbook entry."
+		},
+		{
+			"source": "GUIScripts/Spellbook.py:294–298,320–336,349–359 + plugins/GUIScript/GUIScript.cpp:2290–2308,10688–10691 + core/GUI/Window.cpp:580–592",
+			"target": "packages/engine/src/GUIScripts/ActionsWindow.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-actionbar-reset.test.js",
+				"packages/engine/test/gui-spellbar.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--disabled-combat-action-bar-controls",
+			"notes": "The stock spell and equipment rows keep inactive controls disabled when replacing image flags. Right-clicking a blank spell slot restores the standard action row."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:1113–1133,1215–1228",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--merchant-bag-sale-quote",
+			"notes": "An unidentified bag row contributes one gold after quantity pricing, and the same subtotal drives the displayed quote and the payout."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:820–886,1906–1929",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--tavern-list-and-rumour-display",
+			"notes": "BG2 and BG2:EE use their distinct authored tavern scrollbar ids. The selected drink drives gold, intoxication and rumour text in the authored body."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:907–961,1935–1994 + plugins/GUIScript/GUIScript.cpp:1854–1880,11597–11635",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--inn-room-selection-and-healing",
+			"notes": "The stock inn keeps selection, price and keyboard confirmation aligned. The real rest uses room-dependent healing and updates gold and time."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:655–698,721–800,1802–1904 + GUIScripts/CommonWindow.py:19–30 + core/GUI/Button.cpp:501–505",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--temple-cure-selection-and-purchase",
+			"notes": "Stock temple radio rows and their scrollbar resolve the visible cure. Right-click opens that spell's details, and Heal applies the row's eligibility check before deducting the displayed price and casting. Enter submits a clamped donation and refreshes the balance and donor feedback."
+		},
+		{
+			"source": "GUIScripts/GUIMACommon.py:12–57 + plugins/GUIScript/GUIScript.cpp:2773–2789 + core/Map.cpp:260–354 + core/ResourceManager.cpp:166",
+			"target": "packages/engine/src/GUIScripts/GUIMACommon.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-guima.test.js"
+			],
+			"spec": "docs/engine/specs/area-boot-sequence.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam",
+			"notes": "A destination click on the stock world map moves the party after asynchronous resource preparation retries an initial ARE miss. A failed movement does not spend journey time or emit travel feedback."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIJRNL.py:124–177 + core/GUI/WindowManager.cpp:286–296",
+			"target": "packages/engine/src/GUIScripts/GUIJRNL.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-journal.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--journal-draft-discard",
+			"notes": "The original discard confirmation preserves the draft and text input on Cancel. Confirm discards that draft while leaving existing journal entries intact."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIJRNL.py:24–85,118–122 + plugins/GUIScript/GUIScript.cpp:5087–5122 + core/Game.cpp:1029–1063",
+			"target": "packages/engine/src/GUIScripts/GUIJRNL.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-journal.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--journal-sections-and-chapter-navigation",
+			"notes": "The stock journal restores the selected section and scopes chapter keys to the journal. Custom entries appear in the viewed chapter, while numeric quest updates retain their original grouping."
+		},
+		{
+			"source": "GUIScripts/bg2/GUIJRNL.py:124–177,214–222 + core/GUI/TextArea.cpp:687–714 + plugins/GUIScript/GUIScript.cpp:5104–5122",
+			"target": "packages/engine/src/GUIScripts/GUIJRNL.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-journal.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--saved-journal-notes",
+			"notes": "The User list opens saved notes in the original editor. Revert restores the previous text, Done updates the saved note in place, and the original confirmation can delete the selected note."
+		},
+		{
+			"source": "GUIScripts/GUIOPT.py:208–238 + plugins/GUIScript/GUIScript.cpp:7963–7975 + core/Audio/AudioSettings.cpp:113–118,181–191,210–218",
+			"target": "packages/engine/src/GUIScripts/GUIOPT.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-options.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--live-volume-in-audio-options",
+			"notes": "Original BG2:EE volume sliders reach the active music and ambient handles and configure subsequent playback for SFX, voices, and movies."
+		},
+		{
+			"source": "core/GUI/TextArea.cpp:61–68,102–115,180–195 + core/DialogHandler.cpp:432–438",
+			"target": "packages/engine/src/core/GUI/TextArea.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spanselector.test.js",
+				"packages/engine/test/r1343-dialog-ee.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--numbered-dialogue-reply-input",
+			"notes": "The original message pane accepts numbered dialogue choices only on key-down. The stock Imoen10 tree advances through digit, mouse, and authored dialog button input."
+		},
+		{
+			"source": "GUIScripts/GUILOAD.py:177–216 + core/GUI/Control.cpp:119–132",
+			"target": "packages/engine/src/GUIScripts/GUILOAD.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-load.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--load-game-confirmation-and-slot-redraw",
+			"notes": "The stock confirmation deletes the captured slot after the host succeeds and redraws all rows even when the scrollbar stays at zero. Failed deletion keeps the selected slot and prompt."
+		},
+		{
+			"source": "GUIScripts/GUILOAD.py:107–150 + GUIScripts/GUIOPT.py:454–456",
+			"target": "packages/engine/src/GUIScripts/GUILOAD.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-load.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--in-game-load-confirmation-and-navigation",
+			"notes": "The authored confirmation uses Enter and Escape. Toolbar and Options select browser navigation without waiting for the suspended game loop, while in-process loads still defer through the engine timer."
+		},
+		{
+			"source": "GUIScripts/GUIOPT.py:459–476,486–516 + GUIScripts/GUISAVE.py:35–39,187–197,308–319",
+			"target": "packages/engine/src/GUIScripts/GUISAVE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-save.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--save-and-quit-waits-for-the-write",
+			"notes": "Save and Quit includes the preview and leaves the campaign only after a successful write. Cancel and failed writes retain the session, and the original Quit prompt handles Enter and Escape."
+		},
+		{
+			"source": "GUIScripts/GUIWORLD.py:107–152 + GUIScripts/GUILOAD.py:107–150",
+			"target": "packages/engine/src/GUIScripts/GUIWORLD.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-deathwindow.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--game-over-load-and-quit",
+			"notes": "The original game-over buttons reach the authored Load list and return-to-start action. Cancel returns to game over, and the selected slot loads without an abandon prompt."
+		},
+		{
+			"source": "GUIScripts/GUIMG.py:200–219,283–312,335–364,410–418 + GUIScripts/GUIPR.py:199–221 + plugins/GUIScript/GUIScript.cpp:8380,8613–8635",
+			"target": "packages/engine/src/GUIScripts/GUIMG.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spellbook-window.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--spellbook-erase-follows-the-book-index",
+			"notes": "The stock Mage Erase confirmation uses the stored index of the selected spell and validates party selection. Both spellbooks display the spell icon in the authored description."
+		},
+		{
+			"source": "GUIScripts/InventoryCommon.py:392–452,880–895,970–1071 + plugins/ITMImporter/ITMImporter.cpp:179–182 + plugins/GUIScript/GUIScript.cpp:6533–6544",
+			"target": "packages/engine/src/GUIScripts/InventoryCommon.js + packages/engine/src/plugins/ITMImporter/ITMImporter.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/gui-item-description.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--inventory-item-art-and-nested-dialogs",
+			"notes": "The stock item details window loads the real ITM description art and handles Enter. Identify and Abilities preserve the details beneath them. The real-data mouse and key test covers Escape, spending an Identify spell and refreshing the item."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:502–531,1027–1032,1385–1496 + plugins/GUIScript/GUIScript.cpp:8993–9050",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/r1694-truthfulness-highs.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--merchant-identify-follows-the-visible-row",
+			"notes": "The merchant Identify list scrolls through occupied slots, opens the visible item's details from either action, and preserves selection until the player can pay."
+		},
+		{
+			"source": "GUIScripts/GUIREC.py:191–195,771–811 + GUIScripts/GUICommon.py:249–261,304–323",
+			"target": "packages/engine/src/GUIScripts/GUIREC.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-records.test.js"
+			],
+			"spec": "docs/engine/specs/gamedata-tables.md#character-record-descriptions",
+			"notes": "Stock Kit Info resolves both encodings of the Berserker kit from game data. Records updates the race label on selection and clears it for an unmapped race."
+		},
+		{
+			"source": "GUIScripts/LevelUp.py:52–90,148–182,269–277,294–316,442–498 + plugins/GUIScript/GUIScript.cpp:5452–5467",
+			"target": "packages/engine/src/GUIScripts/LevelUp.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-levelup.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--level-up-opens-during-the-records-press",
+			"notes": "The stock Records button presents Level Up in the same input dispatch and the header uses the character's short display name. The test checks the forecast and Escape gating."
+		},
+		{
+			"source": "GUIScripts/PartyReform.py:17–128 + GUIScripts/GUIREC.py:222–225 + GUIScripts/GameCheck.py:13 + plugins/GUIScript/GUIScript.cpp:123–132,10417–10455",
+			"target": "packages/engine/src/GUIScripts/PartyReform.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-partyreform.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--party-reform-uses-the-live-roster-and-party-slot-ids",
+			"notes": "Records and overflow open the real reform window with live portraits and the configured cap. Confirmation dismisses the selected companion by party slot and rejects protected or stale selections."
+		},
+		{
+			"source": "GUIScripts/DualClass.py:97–109,158–172,274–287,515–538 + plugins/GUIScript/GUIScript.cpp:3385–3397",
+			"target": "packages/engine/src/GUIScripts/DualClass.js + apps/game/gui-window.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-dualclass.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--dual-class-preserves-the-new-wizard-book",
+			"notes": "The live HUD preserves the wizard spell picks and slots after the class switch. Back disables Done when picks are discarded. The header uses the short name and requests the portrait fallback."
+		},
+		{
+			"source": "core/ResourceManager.cpp:185–226 + core/Scriptable/Actor.cpp:6478–6485 + plugins/PNGImporter/PNGImporter.cpp:125–202",
+			"target": "packages/engine/src/boot.js + packages/engine/src/plugins/PNGImporter/PNGImporter.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r1671-wave10-guisc3-png.test.js"
+			],
+			"spec": "docs/engine/specs/bitmap-resources.md#chu-button-images",
+			"notes": "The stock Records portrait refresh resolves PNG resources through ImageMgr and uses a Sprite2D with the original colors and alpha. The existing fallback remains visible before the selection changes."
+		},
+		{
+			"source": "GUIScripts/ActionsWindow.py:130–204 + plugins/GUIScript/GUIScript.cpp:8993–9050,9220–9615 + core/Interface.cpp:2803–2820",
+			"target": "packages/engine/src/GUIScripts/ActionsWindow.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spellbar.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--action-bar-weapon-and-quiver-picks-follow-the-selected-slot",
+			"notes": "Weapon abilities retain the native quick-slot ID. Quiver callbacks use the mapped row so the selected stack equips without changing either stack's count."
+		},
+		{
+			"source": "plugins/GUIScript/GUIScript.cpp:11194–11279 + core/Spellbook.cpp:1006–1023,1109–1124",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spellbar.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--quick-spell-buttons-cast-the-stored-spell",
+			"notes": "Stock quick spell clicks resolve the stored resref and book mask to a ready memorization, queue that spell for the target, and refuse a depleted assignment."
+		},
+		{
+			"source": "GUIScripts/ActionsWindow.py:696–724 + plugins/GUIScript/GUIScript.cpp:10646–10723,11369–11375",
+			"target": "packages/engine/src/GUIScripts/ActionsWindow.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spellbar.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--equipment-paging-uses-equipment-entries",
+			"notes": "The original Use Items row pages by equipment headers even for noncasters. The stock quick item dispatch uses the actual potion slot and refuses a zero charge."
+		},
+		{
+			"source": "GUIScripts/MenuWindow.py:307–333 + plugins/GUIScript/GUIScript.cpp:11536–11574 + core/Game.cpp:222–239",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/specs/tick-loop.md",
+			"notes": "Rest runs companion scripts from the loaded PDIALOG table. A matching script handles the click, and ordinary rest waits for the existing timer then displays its refusal when applicable."
+		},
+		{
+			"source": "GUIScripts/Container.py:23–105,107–272 + GUIScripts/ActionsWindow.py:1322–1325 + plugins/GUIScript/GUIScript.cpp:7989–8011",
+			"target": "packages/engine/src/GUIScripts/Container.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/gui-container.test.js"
+			],
+			"spec": "docs/engine/specs/containers.md",
+			"notes": "Stock Quick Loot displays and transfers a real ground stack in both directions and closes with Done or Escape. A failed window load preserves the HUD and releases container access."
+		},
+		{
+			"source": "GUIScripts/Spellbook.py:127–148 + plugins/GUIScript/GUIScript.cpp:8365–8382 + GUIScripts/GUIMG.py:442–839",
+			"target": "packages/engine/src/GUIScripts/Spellbook.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r1627-guimg-sequencer.test.js"
+			],
+			"spec": "docs/engine/specs/casting-window.md",
+			"notes": "Stock Minor Sequencer and Contingency casts show real spell choices, confirm into live effects, and populate the spellbook effects list. Missing resources cannot misalign the aggregated entries."
+		},
+		{
+			"source": "GUIScripts/GUIRECCommon.py:431–480 + plugins/GUIScript/GUIScript.cpp:5497–5509 + plugins/CREImporter/CREImporter.cpp:545–547,619–632",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/specs/savegame.md#records-character-export",
+			"notes": "Named provisional PCs keep their display name through stock Records export and CHR re-import. Both native files, export listing, name changes, and cancel input are verified."
+		},
+		{
+			"source": "GUIScripts/GUIRECCommon.py:120–202 + core/Interface.cpp:265–272,2285–2289 + plugins/GUIScript/GUIScript.cpp:3738–3751,4619–4694",
+			"target": "packages/engine/src/GUIScripts/GUIRECCommon.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/gui-sound.test.js"
+			],
+			"spec": "docs/engine/specs/audio-system.md#records-voice-picker",
+			"notes": "The original picker lists installed localized voices, previews an existing asset through speech playback, and applies or restores the character voice. Sparse samples wrap without trying missing data."
+		},
+		{
+			"source": "core/Interface.cpp:262–263,352–354,728–735,2276–2281 + core/GUI/GUIScriptInterface.cpp:39–43 + GUIScripts/GUIPortraitCommon.py:235–405",
+			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Resources/game-sources.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r1671-wave10-guisc3-png.test.js"
+			],
+			"spec": "docs/engine/specs/bitmap-resources.md#chu-button-images",
+			"notes": "The stock picker lists and previews profile PNGs and applies both actor references. The engine raises and delivers the portrait refresh event and the party pane shows the new image."
 		}
 	]
 }

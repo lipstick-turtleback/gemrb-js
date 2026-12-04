@@ -107,55 +107,66 @@ test("the paperdoll window picks a colour band and Done saves the stats (PaperDo
 	assert.equal(stats[IE.IE_METAL_COLOR], 0);
 });
 
-test("updatePaperDoll probes RES_BAM (0x3E8, ie_restype.py:12) and sets the doll animation", () => {
-	// regression: the probe used 0x1 (RES_BMP), so no paperdoll BAM ever matched
-	// and the inventory ragdoll stayed blank.
-	const doll = "CHMT2INV";
-	const asked = [];
-	const sprite = { Frame: { w: 10 }, copy: () => sprite };
-	const cycle = {
-		getFrame: () => sprite,
-		currentFrame: () => sprite,
-		next: () => {},
-		getFrameCount: () => 2,
-	};
-	const factory = {
-		fps: 12,
-		getFrame: (frame) => sprite,
-		getCycleSize: () => 2,
-		getCycle: () => cycle,
-	};
-	const actor = {
-		getStat: () => 0x6402,
-		services: { getAvatarStruct: () => ({ getArmourLevel: () => "CHMT2" }) },
+test("BG2 Inventory stacks both doll halves and the equipped overlays (bg2/GUIINV.py:140–158)", () => {
+	const loaded = [];
+	const itemSlots = new Map([
+		[0, "HELM"],
+		[2, "OFFHAND"],
+		[9, "SWORD"],
+	]);
+	const animations = { HELM: "H1", OFFHAND: "D1", SWORD: "S1" };
+	const slots = { findSlot: (slot) => slot + 1, querySlot: (slot) => slot - 1 };
+	let animationId = 0x6402;
+	const pc = {
+		getStat: (stat) => (stat === IE.IE_ANIMATION_ID ? animationId : 4),
+		inventory: {
+			getEquippedSlot: () => 9,
+			getSlotItem: (slot) => {
+				const ref = itemSlots.get(slot);
+				return ref ? { ItemResRef: ref, Usages: [0, 0, 0], Flags: 0 } : null;
+			},
+		},
 	};
 	const svc = {
-		isIWD2: false,
-		hasResource: (ref, type) => {
-			asked.push([ref, type]);
-			return ref === doll && type === 0x3e8;
-		},
 		gs: {
-			gameData: {
-				loadTable: (name) =>
-					name === "pdolls"
-						? {
-								getRowIndex: () => 0,
-								getColumnIndex: () => 0,
-								queryField: () => doll,
-							}
-						: null,
-				getFactoryResource: (ref) => (ref === doll ? factory : null),
-			},
-			getPalette16: () => Array.from({ length: 16 }, (_u, i) => ({ r: i, g: i, b: i })),
+			getGame: () => ({ slotTable: slots }),
+			getPlt: () => null,
 			getTranslucentShadows: () => false,
+			itemTypes: { canUseItemType: (type, item) => type === 256 && item.AnimationType === "D1" },
+			gameData: {
+				loadTable: () => ({
+					getRowIndex: () => 0,
+					getColumnIndex: (name) => (name === "SIZE" ? 0 : 1),
+					queryField: (_row, col) => (col === 0 ? "H" : "CHMT2INV"),
+				}),
+				getItem: (ref) => ({ AnimationType: animations[ref] }),
+				getFactoryResource: (ref) => {
+					loaded.push(ref);
+					const halves = [20, 72].map((y) => ({
+						getPalette: () => null,
+						copy: () => ({ ref, Frame: new Region(0, y, 10, 10) }),
+					}));
+					return { getFrameCount: () => 2, getCycleSize: () => 2, getFrame: (i) => halves[i] };
+				},
+			},
 		},
 	};
 	const button = new Button(new Region(0, 0, 100, 100));
-	updatePaperDoll(svc, actor, button);
-	assert.ok(
-		asked.some(([ref, type]) => ref === doll && type === 0x3e8),
-		`hasResource must be probed with RES_BAM (0x3E8), got ${JSON.stringify(asked)}`,
+	updatePaperDoll(svc, pc, button);
+	assert.deepEqual(loaded, ["CHMT2INV", "WPHS1INV", "WPHD1OIN", "WPSH1INV"]);
+	assert.deepEqual(
+		button.pictureList.map(({ ref }) => ref),
+		loaded.flatMap((ref) => [ref, ref]),
 	);
-	assert.ok(button.animation, "the doll BAM animation is set when the resource exists");
+	assert.deepEqual(
+		button.pictureList.slice(0, 2).map((sprite) => sprite.Frame.y),
+		[20, -8],
+	);
+	assert.equal(button.animation, null);
+
+	loaded.length = 0;
+	animationId = 0x6404; // bg2/GUIINV.py suppresses clothing colours and equipment here.
+	updatePaperDoll(svc, pc, button);
+	assert.deepEqual(loaded, ["CHMT2INV"]);
+	assert.equal(button.pictureList.length, 2, "refresh removes the previous doll's equipment");
 });

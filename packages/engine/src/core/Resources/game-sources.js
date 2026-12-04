@@ -154,6 +154,12 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	settings.GamePath = "";
 	settings.GameDataPath = config.dataPath ?? "data";
 	settings.GameOverridePath = config.overridePath ?? "override";
+	// Interface.cpp:265–272 — use the same voice directories as resource listing.
+	settings.GameLanguagePath = config.GameLanguagePath ?? settings.GameLanguagePath;
+	settings.GameSoundsPath = config.GameSoundsPath ?? settings.GameSoundsPath;
+	settings.GamePortraitsPath = config.GamePortraitsPath ?? settings.GamePortraitsPath;
+	settings.GameScriptsPath = config.GameScriptsPath ?? settings.GameScriptsPath;
+	settings.GameProfile = config.GameProfile ?? settings.GameProfile;
 	settings.GameType = detectGameType(filesystem, config);
 	settings.CD = [config.cdPaths ?? []];
 
@@ -173,6 +179,7 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 		sharedOverride: OVERRIDE_SHARED,
 		unhardcoded: UNHARDCODED_BY_TYPE[settings.GameType] ?? null,
 		sharedUnhardcoded: UNHARDCODED_SHARED,
+		userProfilePath: services.userProfilePath,
 		log,
 	});
 

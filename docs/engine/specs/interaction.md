@@ -72,6 +72,11 @@ map click casts through `PerformActionOn`/`PerformSelectedAction` → `TryToCast
 (`NIDSpecial6`/`NIDSpecial7`/`NIDSpecial5` or `SpellPoint`/`UseItemPoint`). Escape, a right
 click or the bar's Cancel resets the mode.
 
+The action bar clears each spell's Shift-click callback when the row changes.
+Left and Right belong to the active paging buttons. They are released when
+those buttons are reused for a spell or item (`Spellbook.py:255–257,326–328,351–353`;
+`Button.cpp:690–696`).
+
 The weapon buttons read the actor's quickslot mapping, with fist and magic-weapon
 overrides (`ActionsWindow.py:1581–1635`, `Actor.cpp:9351–9362`). The active class's
 `numwslot.2da` row supplies the count for quickslot reinitialization
@@ -100,6 +105,10 @@ item use also sets facing before launching its projectile (`Actor.cpp:9917–991
 The browser routes window hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) to the GUI.
 Holding Tab uses `DisplayHeadHPNames` (`GameControl.cpp:651–684,1153–1161`): classic BG2
 shows party HP ratios, and EE also names visible actors. Releasing Tab clears the overhead text.
+The stock EE highlight toggle and held Tab contribute separate container and
+door outlines. The port combines them with GemRB's Alt and touch draw flags
+(`GameControl.cpp:587–590,1569–1595`). Releasing Tab clears the temporary
+outlines even if an authored page has taken keyboard focus.
 Edge scrolling is ported but off: the browser window
 edge is not the screen edge, so the host passes no `EdgeScrollOffset`. Input is ignored in
 dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).

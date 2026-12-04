@@ -18,6 +18,17 @@ const DELETE = 13957;
 const CANCEL = 13727;
 const DELETE_PROMPT = 15305;
 
+/** A refused host load leaves the current selection available for retry. */
+async function loadSelectedSlot(save, loadSlot, restore) {
+	try {
+		if ((await loadSlot(save)) !== false) return;
+		Log(LogLevel.WARNING, "GUILOAD", "Load declined for '{}'", save.getName());
+	} catch (error) {
+		Log(LogLevel.ERROR, "GUILOAD", "Could not load '{}': {}", save.getName(), error);
+	}
+	restore();
+}
+
 /**
  * OnLoad / ScrollBarUpdated / LoadGamePress / DeleteGamePress (GUILOAD.py:22–105,
  * 135–150, 184–228), BG2.
@@ -30,58 +41,36 @@ const DELETE_PROMPT = 15305;
  */
 export function bindLoadWindow(
 	window,
-	{ saves, getString, loadConfirmation, onLoad, deleteSaveGame, loadWindow, quitGame },
+	{
+		saves,
+		getString,
+		loadConfirmation,
+		onLoad,
+		deleteSaveGame,
+		loadWindow,
+		quitGame,
+		loadReplacesSession,
+	},
 ) {
 	const cancel = window.getControl(34);
 	const scrollbar = window.getControl(25);
+	let loadPending = false;
 	cancel.setText(getString(CANCEL));
 	cancel.setAction(ControlAction.Click, () => window.close());
 	cancel.setHotKey(GEM_KEY.ESCAPE);
-	// GUILOAD.py:19 `ConfirmWindow` — the module-global the delete flow reopens.
-	let confirmWindow = null;
-	/** DeleteGameCancel (GUILOAD.py:203–208): close the prompt, focus the load window. */
-	const deleteGameCancel = () => {
-		confirmWindow?.close();
-		confirmWindow = null;
-		window.focus(); // GUILOAD.py:207 LoadWindow.Focus ()
-	};
-	/** DeleteGameConfirm (GUILOAD.py:184–201). */
-	const deleteGameConfirm = (confirm) => {
-		const topIndex = scrollbar.value; // GUILOAD.py:187 GemRB.GetVar ("TopIndex")
-		const pos = topIndex + confirm.value;
-		const save = saves[pos];
+	/** DeleteGamePress / DeleteGameConfirm (GUILOAD.py:177–216). */
+	const deleteGamePress = (button) => {
+		const topIndex = scrollbar.value;
+		const save = saves[topIndex + button.value];
 		if (!save) {
-			// Port addition (rule 12): upstream indexes Games[Pos] blindly.
-			Log(LogLevel.WARNING, "GUILOAD", "DeleteGameConfirm: no save in row {}", pos);
+			Log(LogLevel.WARNING, "GUILOAD", "DeleteGamePress: no save in row {}", button.value);
 			return;
 		}
 		if (!deleteSaveGame) {
-			Log(LogLevel.ERROR, "GUILOAD", "DeleteGameConfirm: no deleteSaveGame seam");
+			Log(LogLevel.ERROR, "GUILOAD", "DeleteGamePress: no deleteSaveGame seam");
 			return;
 		}
-		deleteSaveGame(save); // GUILOAD.py:189 GemRB.DeleteSaveGame
-		saves.splice(pos, 1); // GUILOAD.py:190 del Games[Pos]
-		// GUILOAD.py:192–195: step the top index back, then re-bind the scrollbar.
-		// The rebind refreshes the rows only when the slider value actually changes
-		// (Control.cpp:119–141 fires ValueChange on a real change; UpdateDictValue
-		// then redraws just the bound scrollbar, :171–174), so a single-page window
-		// keeps its stale row text until it is reopened — upstream behaviour, and
-		// the row states follow the same law.
-		scrollbar.bindDictVariable("TopIndex", topIndex > 0 ? topIndex - 1 : topIndex, [
-			0,
-			Math.max(0, saves.length - ROWS),
-		]);
-		confirmWindow?.close();
-		confirmWindow = null;
-		window.focus();
-	};
-	/** DeleteGamePress (GUILOAD.py:210–228) — the per-row delete prompt. */
-	const deleteGamePress = (button) => {
-		if (!loadWindow) {
-			Log(LogLevel.ERROR, "GUILOAD", "DeleteGamePress: no loadWindow seam");
-			return;
-		}
-		confirmWindow = loadWindow(1, "GUILOAD");
+		const confirmWindow = loadWindow?.(1, "GUILOAD");
 		if (!confirmWindow) {
 			Log(LogLevel.ERROR, "GUILOAD", "DeleteGamePress: the GUILOAD:1 prompt is unavailable");
 			return;
@@ -91,12 +80,60 @@ export function bindLoadWindow(
 		const remove = confirmWindow.getControl(1);
 		remove.setText(getString(DELETE));
 		remove.setValue(button.value);
-		remove.setAction(ControlAction.Click, () => deleteGameConfirm(remove));
 		const dismiss = confirmWindow.getControl(2);
 		dismiss.setText(getString(CANCEL));
-		dismiss.setAction(ControlAction.Click, deleteGameCancel);
+		const closePrompt = () => {
+			confirmWindow.close();
+			window.focus();
+		};
+		dismiss.setAction(ControlAction.Click, closePrompt);
 		dismiss.setHotKey(GEM_KEY.ESCAPE);
+		remove.setAction(ControlAction.Click, async () => {
+			remove.setDisabled(true);
+			dismiss.setDisabled(true);
+			try {
+				// GemRB deletes synchronously (GUILOAD.py:181–183). The host
+				// transaction may be asynchronous, so leave the row until it commits.
+				if (!(await deleteSaveGame(save))) {
+					Log(
+						LogLevel.WARNING,
+						"GUILOAD",
+						"DeleteGameConfirm: could not delete {}",
+						save.getName(),
+					);
+					return;
+				}
+				const pos = saves.indexOf(save);
+				if (pos >= 0) saves.splice(pos, 1);
+				if (!window.manager?.isOpenWindow(window)) return;
+				scrollbar.bindDictVariable("TopIndex", Math.max(0, topIndex - 1), [
+					0,
+					Math.max(0, saves.length - ROWS),
+				]);
+				// GUILOAD.py:185–187 rebinds the scrollbar. Refresh even when
+				// TopIndex stays at zero so labels and actions describe the same slot.
+				update();
+				if (confirmWindow.manager?.isOpenWindow(confirmWindow)) closePrompt();
+			} catch (error) {
+				Log(LogLevel.ERROR, "GUILOAD", "DeleteGameConfirm: {}: {}", save.getName(), error);
+			} finally {
+				if (confirmWindow.manager?.isOpenWindow(confirmWindow)) {
+					remove.setDisabled(false);
+					dismiss.setDisabled(false);
+				}
+			}
+		});
 		confirmWindow.displayModal(ModalShadow.Gray);
+	};
+	const loadFromList = (save) => {
+		loadPending = true;
+		cancel.setDisabled(true);
+		update();
+		void loadSelectedSlot(save, onLoad, () => {
+			loadPending = false;
+			cancel.setDisabled(false);
+			update();
+		});
 	};
 	const rows = Array.from({ length: ROWS }, (_, row) => {
 		const load = window.getControl(26 + row);
@@ -116,11 +153,13 @@ export function bindLoadWindow(
 			if (loadConfirmation) {
 				const confirmation = loadConfirmation();
 				if (confirmation) {
-					openLoadMsgWindow(confirmation, save, getString, onLoad, (target) =>
-						abandonGame(target, quitGame, onLoad),
-					);
+					const loadSlot = loadReplacesSession
+						? onLoad
+						: (target) => abandonGame(target, quitGame, onLoad);
+					openLoadMsgWindow(confirmation, save, getString, loadSlot);
 				} else Log(LogLevel.ERROR, "GUILOAD", "GUIOPT load confirmation is unavailable");
-			} else onLoad(save); // not ingame: LoadGamePress loads at once
+			} else if (loadReplacesSession) loadFromList(save);
+			else onLoad(save); // not ingame: LoadGamePress loads at once
 		});
 		// GUILOAD.py:37–41 — the same row value as the load button, and the state
 		// ScrollBarUpdated (GUILOAD.py:81–88) recomputes per row.
@@ -143,9 +182,10 @@ export function bindLoadWindow(
 	const update = () => {
 		for (const [i, row] of rows.entries()) {
 			const save = saves[scrollbar.value + i];
-			row.load.setState(save ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+			const enabled = save && !loadPending;
+			row.load.setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 			// GUILOAD.py:81–88 Button2 — empty rows cannot be deleted.
-			row.remove.setState(save ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+			row.remove.setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 			row.name.setText(save?.getName() ?? "");
 			row.date.setText(save?.getGameDate() ?? "");
 			row.preview.setPicture(save?.getPreview() ?? null);
@@ -198,16 +238,26 @@ function abandonGame(save, quitGame, onLoad) {
 }
 
 /**
- * OpenLoadMsgWindow (GUILOAD.py:107–133). Escape follows Window::OnKeyPress.
- * `abandon` is AbandonGame's seam pair (quit → deferred LoadGamePress).
+ * OpenLoadMsgWindow (GUILOAD.py:107–133). The host can replace the full session
+ * when loading, so that path does not need the old game to keep ticking.
  */
-function openLoadMsgWindow(window, save, getString, onLoad, abandon) {
+function openLoadMsgWindow(window, save, getString, loadSlot) {
+	window.setFlags(WindowFlags.Borderless, BitOp.OR);
 	const load = window.getControl(0);
 	const cancel = window.getControl(1);
 	load.setText(getString(LOAD));
-	load.setAction(ControlAction.Click, () => (abandon ?? onLoad)(save));
+	load.makeDefault();
 	cancel.setText(getString(CANCEL));
 	cancel.setAction(ControlAction.Click, () => window.close());
+	cancel.makeEscape();
+	load.setAction(ControlAction.Click, () => {
+		load.setDisabled(true);
+		cancel.setDisabled(true);
+		void loadSelectedSlot(save, loadSlot, () => {
+			load.setDisabled(false);
+			cancel.setDisabled(false);
+		});
+	});
 	window.getControl(3).setText(getString(19531));
 	window.setFocused(load);
 	window.displayModal(ModalShadow.Gray);
@@ -216,7 +266,7 @@ function openLoadMsgWindow(window, save, getString, onLoad, abandon) {
 /** OnLoad (GUILOAD.py:22–67) — the load screen. No pause and no top-window law:
  * upstream loads the pack window directly (LoadWindow = GemRB.LoadWindow(0,
  * "GUILOAD")), like GUISAVE.py. */
-export function openLoadWindow(svc) {
+export function openLoadWindow(svc, { afterGameOver = false } = {}) {
 	svc.setToken?.("SaveDir", "save"); // GUICommon.py:723–729
 	const window = svc.loadWindow(0, "GUILOAD");
 	if (!window) {
@@ -227,15 +277,19 @@ export function openLoadWindow(svc) {
 		saves: svc.getSaveGames?.() ?? [],
 		getString: svc.getString,
 		// LoadGamePress's abandon confirmation (GUILOAD.py:107–133): GUIOPT:4.
-		loadConfirmation: svc.getView?.("GC") ? () => svc.loadWindow(4, "GUIOPT") : null,
+		loadConfirmation:
+			!afterGameOver && svc.getView?.("GC") ? () => svc.loadWindow(4, "GUIOPT") : null,
 		onLoad: svc.loadGame,
+		loadReplacesSession: svc.loadReplacesSession,
 		// AbandonGame's GemRB.QuitGame (GUILOAD.py:113) — only reachable when ingame.
 		quitGame: svc.quitGame,
-		// DeleteGamePress/DeleteGameConfirm (GUILOAD.py:184–228): GemRB.DeleteSaveGame
+		// DeleteGamePress/DeleteGameConfirm (GUILOAD.py:177–192,200–217): GemRB.DeleteSaveGame
 		// and the GUILOAD:1 prompt window (GemRB.LoadWindow).
 		deleteSaveGame: svc.deleteSaveGame,
 		loadWindow: svc.loadWindow,
 	});
+	// A host replacing the session retains game over until the save is opened.
+	if (afterGameOver) window.displayModal(ModalShadow.Gray);
 	return window;
 }
 

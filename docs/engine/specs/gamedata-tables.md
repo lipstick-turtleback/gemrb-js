@@ -15,6 +15,17 @@ starts at the supplied row and stops at the first numeric match. String
 searches compare the resolved text case-insensitively
 (`2DAImporter.cpp:158–193`).
 
+### Character Record descriptions
+
+The Records Kit Info button reads the class description from
+`CLASTEXT.DESCSTR` and the kit description from `KITLIST.HELP`.
+`GetKitIndex` decodes an indexed kit first and, for legacy kit values,
+looks up the `UNUSABLE` flags (`GUIScripts/GUIREC.py:771–811`,
+`GUIScripts/GUICommon.py:304–323`). The Records race label resolves
+`RACETEXT.NAME` from the selected character's base race and clears
+when the lookup has no match (`GUIScripts/GUIREC.py:191–195`,
+`GUIScripts/GUICommon.py:249–261`).
+
 ## ReadResRefTable — `GameData.cpp:620–641`
 
 Fills the caller's array with column 0 of a 2DA, one resref per row, clearing it

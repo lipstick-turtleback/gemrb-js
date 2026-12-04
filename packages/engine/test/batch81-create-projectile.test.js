@@ -277,7 +277,7 @@ test("Map.seeSpellCast: trigger type by spell number (Map.cpp:3468–3482)", () 
 	assert.equal(door.matchTrigger(TRIGGER.spellcast), false, "non-actors skipped");
 });
 
-test("Spell.clone: deep copy isolates surge mutations (Spell.cpp:1346 copy)", () => {
+test("Spell.clone: deep copy isolates surge mutations (Scriptable.cpp:1348–1349 `Spell spl(*splBase)`)", () => {
 	const base = mkSpell();
 	const f = new Effect();
 	f.Target = FX_TARGET.SELF;

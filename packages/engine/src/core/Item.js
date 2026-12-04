@@ -29,6 +29,9 @@ import { ieStrRef } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 
+/** once-per-module latch for the missing-opcodeFlags warning in getEffectBlock (rule 12). */
+let presetTargetWarned = false;
+
 // --- Item flags (Item.h:27–49) — keep synchronized with GUIDefines.h ---
 export const IE_ITEM = Object.freeze({
 	CRITICAL: 0x00000001,
@@ -168,17 +171,21 @@ function itemCasterLevel(services) {
 let damageOpcodeReported = false;
 
 /** The `effects.ids` "Damage" lookup, reported once when no seam supplies it (Item.cpp:255). */
+// Shipped `effects.ids` values for the two refs Item.cpp resolves by name (`Damage` at
+// Item.cpp:255, `Color:PulseRGB` at Item.cpp:230–241). Used only when a caller supplies no
+// resolver, so the fallback is the data's own value, not an invented constant (rules 12/15).
+const ITEM_OPCODE_FALLBACK = Object.freeze({ Damage: 12, "Color:PulseRGB": 9 });
 function defaultItemResolveEffect(name) {
 	if (!damageOpcodeReported) {
 		damageOpcodeReported = true;
 		Log(
 			LogLevel.WARNING,
 			"Item",
-			"resolveEffect seam missing; item damage scanned with the BG2 opcode for {} (Item.cpp:255)",
+			"resolveEffect seam missing; item effects resolved from the shipped fallback table for {} (Item.cpp:230,255)",
 			name,
 		);
 	}
-	return 12; // bg2 Damage = 0xc
+	return ITEM_OPCODE_FALLBACK[name] ?? -1;
 }
 
 export class Item {
@@ -357,7 +364,25 @@ export class Item {
 	 */
 	getEffectBlock(self, pos, usage, invslot, pro, services = {}) {
 		const {
-			overrideTarget = () => false,
+			// Item.cpp:76–78 → EffectQueue::OverrideTarget (EffectQueue.cpp:2332–2338): the
+			// opcode table's EFFECT_PRESET_TARGET bit. Upstream reads the global `Opcodes[]`;
+			// the port injects that table, so the default reads the caller's `opcodeFlags`
+			// and warns once when the caller supplies none (r1707 — the bare `() => false`
+			// meant the override never ran anywhere in the tree).
+			overrideTarget = (fx) => {
+				if (typeof services.opcodeFlags !== "function") {
+					if (!presetTargetWarned) {
+						presetTargetWarned = true;
+						Log(
+							LogLevel.WARNING,
+							"Item",
+							"getEffectBlock: no opcodeFlags seam; EFFECT_PRESET_TARGET overrides skipped",
+						);
+					}
+					return false;
+				}
+				return (services.opcodeFlags(fx.Opcode) & 16) /* EFFECT_FLAGS.PRESET_TARGET */ !== 0;
+			},
 			applyEffectQueue = () => {},
 			// Item.cpp:42 — `EffectQueue Item::GetEffectBlock(...)` returns a real queue **by
 			// value**, the twin of Spell.cpp:189 (r1686 W10-FXA-10 fixed that side). A plain
@@ -454,25 +479,42 @@ export class Item {
 	buildGlowEffect(gradient, services = {}) {
 		const getPalette32 = services.getPalette32 ?? (() => null);
 		const createEffect = services.createEffect ?? fxCreateEffect;
+		const resolveEffect = services.resolveEffect ?? defaultItemResolveEffect;
 		const pal32 = getPalette32(gradient);
 		if (!pal32) return null;
+		// Item.cpp:230–241 — `static EffectRef glowRef = { "Color:PulseRGB", -1 };` then
+		// `EffectQueue::CreateEffect(glowRef, ...)`, which resolves the ref through effects.ids.
+		// r1703: the port inlined `9`; the value matches every shipped table but breaks the
+		// rule-15 shape (a resolved constant where upstream resolves a name).
+		const opcode = resolveEffect("Color:PulseRGB");
+		if (opcode < 0) {
+			Log(
+				LogLevel.ERROR,
+				"Item",
+				"Color:PulseRGB unresolved — {} gets no equipping glow (Item.cpp:230)",
+				this.ItemResRef || this.Name || "?",
+			);
+			return null;
+		}
 		const rgb = (pal32[16].r << 16) | (pal32[16].g << 8) | pal32[16].b;
 		const location = 0;
 		const speed = 128 << 16;
-		return createEffect(9, rgb, location | speed, FX_DURATION.INSTANT_WHILE_EQUIPPED);
+		return createEffect(opcode, rgb, location | speed, FX_DURATION.INSTANT_WHILE_EQUIPPED);
 	}
 
 	/**
 	 * GetDamageOpcodesDetails (Item.cpp:254–289) — fx_damage (op 12) features
 	 * with the damage type taken from Parameter2 >> 16 (dmgtype.ids shifted two
-	 * bytes). `services.resolveEffect(name)`, `services.damageInfoMap`
-	 * (Map type → {strref}), `services.getString(strref)`.
+	 * bytes). `services.resolveEffect(name)`, `services.damageInfo()`
+	 * (the dmginfo.2da Map, damage type → {strref}), `services.getString(strref)`.
 	 */
 	getDamageOpcodesDetails(header, services = {}) {
 		// r1689 W10-ITEM-15: the Damage opcode is a `effects.ids` lookup (Item.cpp:255), so an
 		// unwired seam is reported instead of silently answering BG2's 0xc (rules 12/15).
 		const resolveEffect = services.resolveEffect ?? defaultItemResolveEffect;
-		const damageInfoMap = services.damageInfoMap ?? new Map();
+		// Interface.h `multimap<ieDword, DamageInfoStruct> damageInfo` — the same Map seam
+		// DisplayCombatFeedback reads (r1702 S1).
+		const damageInfoMap = services.damageInfo?.() ?? new Map();
 		const getString = services.getString ?? ((s) => String(s));
 		const damageOpcode = resolveEffect("Damage");
 		const out = [];

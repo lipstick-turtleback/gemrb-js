@@ -33,6 +33,7 @@ import {
 	getAudioPlayback,
 	getDraggedItem,
 	getScriptingView,
+	hasHOW,
 	initInventoryWindow,
 	isBG1,
 	isBG2,
@@ -64,7 +65,6 @@ import {
 	selectionChanged,
 	setCurrentDateTokens,
 	setGamedaysAndHourToken,
-	setWindowManager,
 	TextContainer,
 	toggleInventoryWindow,
 	toggleJournalWindow,
@@ -181,6 +181,7 @@ export function prepareHudWindowManager(eng, services = {}) {
 		// one clock: reuse the engine's injected GetMilliseconds (I6)
 		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
 		hasFeature,
+		getCursorSprite: eng.getCursorSprite, // Interface.cpp:3611–3614
 		// WindowManager.cpp:483–490 reads core->GetGameControl() for the PST overhead
 		// hint lift — the DI seam for that core global (rule 14).
 		getGameControl: () => services.gameControl ?? null,
@@ -215,7 +216,6 @@ export function prepareHudWindowManager(eng, services = {}) {
 	// and the manager's own hotkey dispatch reach the EventMgr the host feeds.
 	manager.setEventMgr(events);
 	// Canonical WindowManager instance (Interface.h wm member; core->GetWindowManager()).
-	setWindowManager(manager);
 	// GlobalTimer::DoFadeStep mutates WindowManager::FadeColor; the host's HUD
 	// manager is the one DrawWindows reads, not the temporary boot-time seam.
 	if (eng.timer) eng.timer.services.windowManager = manager;
@@ -224,18 +224,27 @@ export function prepareHudWindowManager(eng, services = {}) {
 	// same WindowManager chain as every other view.
 	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
 	const gameControl = services.gameControl;
-	if (gameControl) {
-		manager.gameWin.addSubviewInFrontOfView(gameControl);
+	const activateGameWindow = () => {
+		if (!gameControl) return;
+		if (gameControl.getWindow() !== manager.gameWin)
+			manager.gameWin.addSubviewInFrontOfView(gameControl);
 		manager.gameWin.setDisabled(false);
 		manager.gameWin.setVisible(true);
 		// Interface.cpp:882 — gamewin->Focus(): without it GetFocusWindow
 		// (WindowManager.cpp:341) finds nothing and OnKeyPress never runs, so the
 		// keymap hotkeys (Journal/Map/Records...) die.
 		manager.gameWin.focus();
+	};
+	if (gameControl) {
+		if (!services.deferGameWindow) activateGameWindow();
 		// GameControl.cpp:116–118 — global mouse motion and TAB/ESCAPE taps observe
 		// every event after WindowManager and cannot consume it (EventMgr.cpp:317–330).
 		events.registerEventMonitor((e) => gameControl.onGlobalMouseMove(e), 1 << EventType.MouseMove);
-		events.registerEventMonitor((e) => gameControl.dispatchEvent(e), 1 << EventType.KeyDown);
+		// Also observe KeyUp so the held Reveal Details state clears under a top window.
+		events.registerEventMonitor(
+			(e) => gameControl.dispatchEvent(e),
+			(1 << EventType.KeyDown) | (1 << EventType.KeyUp),
+		);
 	}
 	// Interface::GetFont seam + BAM-cache fallback, same as the DOM path.
 	const getFont = (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null;
@@ -268,9 +277,12 @@ export function prepareHudWindowManager(eng, services = {}) {
 	eng.guiHooks.windowManager = manager;
 	eng.guiHooks.windowServices = {
 		gs: eng.guiScript,
+		getFont,
+		getAnimationFactory: eng.cache.peekBamFactory,
+		getBackgroundSprite: eng.cache.peekMosSprite,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack, pos),
 	};
-	return { manager, events, getFont, factory };
+	return { manager, events, getFont, factory, activateGameWindow };
 }
 
 /**
@@ -411,13 +423,19 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	const gamePause = (pause, quiet = 0) => eng.guiScriptSvc().gamePause(pause, quiet);
 	const getTopWindow = () => getScriptingView("WIN_TOP", 0) ?? null;
 	const getSaveWindow = () => getScriptingView("GUISAVE", 0) ?? null;
+	const getLoadWindow = () => getScriptingView("GUILOAD", 0) ?? null;
 	// Which authored page currently holds WIN_TOP (the host's rail needs it for pick/give).
 	let topPage = null;
 	const trackTop = (page, result) => {
 		topPage = result ? page : null;
 		return result;
 	};
-	const hasTopWindow = () => Boolean(getTopWindow() || getSaveWindow() || manager.modalWindow());
+	// The browser's load callback replaces the session at navigation. The
+	// GUILOAD confirmation must reach it while the old game loop is suspended.
+	const openLoadList = (options) =>
+		getLoadWindow() ?? openLoadWindow({ ...windowServices, loadReplacesSession: true }, options);
+	const hasTopWindow = () =>
+		Boolean(getTopWindow() || getSaveWindow() || getLoadWindow() || manager.modalWindow());
 	const getSingleSelection = () =>
 		hasTopWindow() ? eng.game.getSelectedPCSingle() : (hud?.getSingleSelection?.() ?? null);
 	/** GetSystemVariable is the engine binding (GUIScript.cpp:9657–9697, owned by
@@ -435,6 +453,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	 * script-opened window lands on THIS manager (WindowManager.cpp:87–100). */
 	const windowServices = {
 		...createSaveWindowServices(eng, services.saves, services.saveOperation),
+		gamePreview: () => manager.getScreenshotPreview(eng.video),
+		returnToStart: services.onQuitGame,
 		gs: eng.guiScript,
 		game: eng.game,
 		// GameCheck reads GemRB.GameType directly.
@@ -450,9 +470,13 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GUICommon.GetWindowPack (GUICommon.py:21–71), resolved once at HUD boot.
 		getWindowPack: () => chuName,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? chuName, pos),
+		getPartySize: () => eng.game.getPartySize(),
+		maxPartySize: eng.dictionary.get("MaxPartySize") ?? 6,
 		getView: hudView,
 		getFont,
+		getScrollbarTemplate: eng.cache.peekScrollbarTemplate,
 		getString: (ref) => eng.getString(ref),
+		createString: eng.createString, // GUIScript.cpp:5525–5534 (biography overrides)
 		// core->GetTokenDictionary (Interface.h) — <CLASS>/<LEVEL>/<NEXTLEVEL> tokens
 		// for the record-sheet overview (GUIREC.GetStatOverview).
 		getTokenDictionary: () => eng.getTokenDictionary?.() ?? new Map(),
@@ -509,6 +533,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// already restored persisted values into eng.dictionary.
 		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
 		setOption: (name, value) => eng.setGameplayOption(name, value),
+		updateVolume: (type) => eng.guiScriptSvc().updateVolume(type),
 		setFullScreen: (enabled) => eng.video.setFullscreenMode(enabled),
 		// GUIINV/InventoryCommon seams: the top window is the inventory window here.
 		getPC: () => eng.game.getSelectedPCSingle(),
@@ -517,7 +542,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
 		// DCMainDonePress numeric core (boot DualClass.js port): the GUI chain
 		// saves picks, then asks the engine to switch the class.
-		dualClass: (pc, className) => eng.dualClass(pc, className),
+		dualClass: (pc, className, options) => eng.dualClass(pc, className, options),
 		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
 		prepareLevelUp: (pc) => eng.prepareLevelUp(pc),
 		onLevelUp: services.onLevelUp ? (pc) => services.onLevelUp(pc) : undefined,
@@ -542,6 +567,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		// GUISAVE.py seams: the save slot list; writes/deletes use the transactional services above.
 		getSaveGames: () => eng.getSaveGames(),
+		openLoadWindow: openLoadList,
 		// GUIOPTExtra.py:110–113 — the gem-<ini> text the "Hidden options" window lists.
 		getIniText: (name) => eng.getIniText?.(name) ?? null,
 		// GUILOAD.py:135–150 — the chosen slot reaches the host reload boundary.
@@ -577,6 +603,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			eng.guiScript.getJournalEntry(chapter, index, section),
 		setJournalEntry: (refOrText, section, chapter, feedback) =>
 			eng.guiScript.setJournalEntry(refOrText, section, chapter, feedback),
+		updateJournalNote: (ref, chapter, text) => eng.guiScript.updateJournalNote(ref, chapter, text),
 		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		gameGetFirstSelectedPC: () => eng.game.getFirstSelectedPC(),
 		gameSelectPCSingle(selection) {
@@ -605,8 +632,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		updatePortraitWindow: () => portraitBinding?.refresh() ?? false,
 		closeContainerWindow: () => closeContainerWindow(windowServices),
-		// GemRB.PlaySound is the engine's own (boot.js windowServices default,
-		// GUIScript.cpp:3738–3775); the host no longer overrides it with a no-op.
+		// GemRB.PlaySound (GUIScript.cpp:3738–3751) routes Records voice previews to speech.
+		playSound: eng.guiScript.playSound,
 		// GemRB.PlaySound (GUIScript.cpp:3738–3751) — defsound.2da index, GUI channel.
 		playDefaultSound: (index) => eng.scriptRuntime?.playDefaultSound?.(index) ?? false,
 	};
@@ -662,21 +689,29 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		gameSelectPCSingle: (pcID) => eng.game.selectPCSingle(pcID),
 		// BG2:EE "Reveal Details" (PortraitWindow.js port addition): the right-pane
-		// magnifier flips GameControl's container/door debug flag pair.
+		// magnifier toggles persistent highlights in GameControl.
 		toggleRevealDetails: () => services.gameControl?.toggleRevealDetails?.() ?? false,
 		isRevealingDetails: () => services.gameControl?.revealDetails ?? false,
 
 		gs: eng.guiScript,
 		game: eng.game,
 		isEE: eng.isEE,
-		// GameCheck (GameCheck.py). The EE installation is "BG2OrEE": gears on, no
-		// HOW, no IWD/PST-specific rows.
-		isBG1: false,
-		isIWD1: false,
-		isIWD2: false,
-		isPST: false,
-		isBG2OrEE: true,
-		hasHOW: false,
+		// GameCheck (GameCheck.py) — derived from the same `gameProbe` as windowServices
+		// above, never hard-coded: a PST or IWD2 install must not be told it is BG2:EE
+		// (rule 15; the two seams disagreed before r1702 H1).
+		isBG1: isBG1(gameProbe),
+		isBG2: isBG2(gameProbe),
+		isIWD1: isIWD1(gameProbe),
+		isIWD2: isIWD2(gameProbe),
+		isPST: isPST(gameProbe),
+		isBG2OrEE: isBG2OrEE(gameProbe),
+		// HasHOW needs the resource probe, not just the game type (GameCheck.py:74–75).
+		hasHOW: hasHOW({
+			...gameProbe,
+			hasResource: (ref, type) => eng.gameData.exists(ref, type, true),
+		}),
+		// MenuWindow.py:81 — `Gears` is SetupMenuWindowControls' own argument (MessageWindow
+		// passes 1), not a game check; the HUD always calls it that way.
 		gears: true,
 		maxPartySize: 6,
 		getFont,
@@ -693,7 +728,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		getSingleSelection,
 		setGamedaysAndHourToken: () => windowServices.setGamedaysAndHourToken(),
-		closeTopWindow: () => hud.closeTop?.(),
+		closeTopWindow: () => (hud.closeTop ? hud.closeTop() : closeTopWindow(windowServices)),
 		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
 		setTimedEvent: (handler, count) => eng.game.setTimedEvent(handler, count),
 		gamePause,
@@ -701,12 +736,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
 		// GemRB.RestParty (GUIScript.cpp:11597–11635): the { Error, ErrorMsg, Cutscene } dict.
 		restParty: ({ checks, dream, hp }) => eng.guiScript.restParty(checks, dream, hp),
-		// RunRestScripts: the area rest scripts are not ported yet (boot-plan), so the
-		// RestPress law falls back to the 2-frame RealRestPress timer.
-		runRestScripts: () => {
-			mainLogger.event(LOG_LEVEL.DEBUG, "GUI", {}, "RunRestScripts has no port consumer yet");
-			return false;
-		},
+		runRestScripts: () => eng.guiScript.runRestScripts(),
 		displayString: (ref, color) => eng.guiScript.displayString(ref, color),
 	};
 	// GUIScript ports keep the action wiring (MenuWindow.js/PortraitWindow.js);
@@ -757,7 +787,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GUIREC.py:218 — the authored records page pauses behind the top-window law.
 		"GUIREC.ToggleRecordsWindow": (btn) => toggleRecordsWindow(windowServices, btn ?? null),
 		// GUIOPT.py:104 — the authored options page (GUIOPT:2) pauses behind the top-window law.
-		"GUIOPT.ToggleOptionsWindow": (btn) => toggleOptionsWindow(windowServices, btn ?? null),
+		"GUIOPT.ToggleOptionsWindow": (btn) =>
+			trackTop("options", toggleOptionsWindow(windowServices, btn ?? null)),
 		// GUILOAD.py:169–175 — the keymap.2da Quick_Load row. The engine's GUILOAD
 		// law picks the slot; the host supplies the load boundary it already uses for
 		// LoadGamePress (a reload bound to the slot, GUILOAD.py:135–150) plus the
@@ -824,7 +855,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		// GUIOPT.py menu control 7 — the authored options page.
 		toggleOptions(btn = menuWin.getControl(7)) {
-			return trackTop("options", keymapHandlers["GUIOPT.ToggleOptionsWindow"](btn));
+			return keymapHandlers["GUIOPT.ToggleOptionsWindow"](btn);
 		},
 		// bg2/GUIINV.py:124 — the authored inventory page (no menu button; the
 		// hotkey and portrait-button paths reach it with no pressed button).
@@ -838,13 +869,12 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		/** GUISAVE.py:31–151 — the authored save screen on the HUD manager. The
 		 * screenshot seam reads the live video right before the screen opens
 		 * (GetGamePreview, GUIScript.cpp:4537–4548). */
-		openSaveWindow(video) {
-			windowServices.gamePreview = () => manager.getScreenshotPreview(video);
+		openSaveWindow() {
 			return openSaveWindow(windowServices);
 		},
 		/** GUILOAD.py:22–67 — the authored load screen on the HUD manager. */
 		openLoadWindow() {
-			return trackTop("load", openLoadWindow(windowServices));
+			return openLoadList();
 		},
 		/** GUISTORE.py:166–260 — the authored store pane on the HUD manager: the
 		 * service bar (GUISTORE:3) snaps below the shopping/steal top window. */
@@ -876,12 +906,15 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		/** Which authored page holds WIN_TOP right now ("inventory", "records", …). */
 		getTopPage() {
 			if (getSaveWindow()) return "save";
-			if (getTopWindow() || topPage === "load") return topPage;
+			if (getLoadWindow()) return "load";
+			if (getTopWindow()) return topPage;
 			return null;
 		},
 		closeTop() {
 			const saveWindow = getSaveWindow();
 			if (saveWindow?.hasFocus()) return saveWindow.close();
+			const loadWindow = getLoadWindow();
+			if (loadWindow?.hasFocus()) return loadWindow.close();
 			const store = getScriptingView("WIN_STORE", 0);
 			if (store && getTopWindow()?.hasFocus()) {
 				topPage = null;
@@ -917,14 +950,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 				const win = getTopWindow();
 				if (win) updateRecordsWindow(win, windowServices);
 			}
-			this.refresh();
-			return true;
-		},
-		/** The inventory page's feedback line (InventoryCommon's msgSys). */
-		showFeedback(text) {
-			const inv = getScriptingView("WIN_INV", 0);
-			if (!inv) return false;
-			inv.msgSys?.setText(text);
 			this.refresh();
 			return true;
 		},

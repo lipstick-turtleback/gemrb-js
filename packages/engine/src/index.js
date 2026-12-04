@@ -564,6 +564,7 @@ export {
 	toggleLogging,
 } from "./core/Logging/Logging.js";
 export {
+	applyLogLevelEnv,
 	CATEGORY_DEBUG_MODES,
 	categoryOf,
 	createLogger,

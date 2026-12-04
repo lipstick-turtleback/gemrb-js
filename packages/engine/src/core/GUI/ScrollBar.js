@@ -255,6 +255,15 @@ export class ScrollBar extends Control {
 		return true;
 	}
 
+	/** Port addition, the twin of `Button::onMouseCancel`/`Slider::onMouseCancel`: a lost
+	 * pointer unwinds the grab instead of synthesising a release. Upstream has no
+	 * lost-capture path at all, and Window.cancelPointerTracking must not call
+	 * `onMouseUp(point)` with no event, because Button reads that event's button and would
+	 * toggle (r1705). The unwind itself is ScrollBar's own OnMouseUp body (:202–208). */
+	onMouseCancel() {
+		this.onMouseUp();
+	}
+
 	/** IsPerPixelScrollable (ScrollBar.h:91): wheel deltas are in steps. */
 	isPerPixelScrollable() {
 		return false;

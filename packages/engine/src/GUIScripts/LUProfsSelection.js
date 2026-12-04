@@ -315,7 +315,9 @@ export function setupProfsWindow(
 				if (r?.valid) area?.setText(getString(r.desc));
 			});
 		}
-		window.getControl(i * 2 + offsets.button1)?.setAction(ControlAction.Click, () => {
+		const plus = window.getControl(i * 2 + offsets.button1);
+		const minus = window.getControl(i * 2 + offsets.button1 + 1);
+		plus?.setAction(ControlAction.Click, () => {
 			// ProfsLeftPress (:399–427): description first, then spend.
 			const r = rows[topIndex + i];
 			if (r?.valid) area?.setText(getString(r.desc));
@@ -327,7 +329,7 @@ export function setupProfsWindow(
 			redraw();
 			callback?.();
 		});
-		window.getControl(i * 2 + offsets.button1 + 1)?.setAction(ControlAction.Click, () => {
+		minus?.setAction(ControlAction.Click, () => {
 			// ProfsRightPress (:381–397): description first, then refund to base.
 			const r = rows[topIndex + i];
 			if (r?.valid) area?.setText(getString(r.desc));
@@ -338,12 +340,15 @@ export function setupProfsWindow(
 			redraw();
 			callback?.();
 		});
+		// LUProfsSelection.py:296–304 — holding either adjustment repeats.
+		plus?.setActionInterval(200);
+		minus?.setActionInterval(200);
 	}
 
 	// Scrollbar (:306–312): OnChange → ProfsRedraw, the proxy over the press
 	// column, then the top-index range.
 	const sb = window.getControl(offsets.scrollbar);
-	if (sb?.setValueRange) {
+	if (sb?.bindDictVariable) {
 		sb.setAction(ControlAction.ValueChange, () => {
 			topIndex = Math.max(0, Math.min(profCount, sb.value));
 			redraw();
@@ -352,8 +357,7 @@ export function setupProfsWindow(
 			addScrollbarProxy(window, sb, window.getControl(offsets.press));
 		}
 		const initialValue = redraw();
-		sb.setValueRange(0, Math.max(0, profCount));
-		sb.setValue(initialValue);
+		sb.bindDictVariable("ProfsTopIndex", initialValue, [0, Math.max(0, profCount)]);
 	} else {
 		redraw();
 	}

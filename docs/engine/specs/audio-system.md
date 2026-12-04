@@ -155,3 +155,24 @@ port-manifest notes + `npm run port:report`.
   recorded in found-issues.md (ad-hoc 2026-12-01); the port follows the OpenAL law.
 - MusicLoop thread → per-frame `tick(now)` (r1190); weak_ptr → finished-check
   (r1187); host decode async (platform boundary).
+
+## Records voice picker
+
+Records uses GUIREC window 20 to list voice sets, preselect the character's
+current set, audition a sample, and apply the choice on Done. Cancel and
+Escape restore the previous set (`GUIRECCommon.py:120–202`).
+
+BG2:EE ships its stock WAV resources in the active language's sounds
+directory. The port lists that directory alongside the game and profile
+directories, matching the localized resource mount in
+`Interface.cpp:265–272`. Identical voice prefixes are merged
+case-insensitively and the current set is matched the same way, since
+installed filenames and stored names can use different case.
+
+Play sends an existing resource to speech playback on the character's audio
+channel (`GUIScript.cpp:3738–3751`). The port advances the preview index
+after picking a valid sample, since advancing before play
+(`GUIRECCommon.py:194–201`) could select a missing file on sparse sets.
+It scans at most one pass and logs the absence of a playable sample. The
+BG2:EE HUD test uses the installed voice list and reaches the speech
+playback call with a real WAV resource in the original window.

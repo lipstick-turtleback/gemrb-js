@@ -21,21 +21,17 @@
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { ControlAction, ControlType } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
-import {
-	getScriptingView,
-	registerScriptableControl,
-	viewAddAlias,
-} from "../core/GUI/GUIScriptInterface.js";
+import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { LabelFlags } from "../core/GUI/Label.js";
-import { COLOR_TYPE, TextArea, TextAreaFlags } from "../core/GUI/TextArea.js";
+import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
-import { ModalShadow } from "../core/GUI/Window.js";
+import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { ieStrRef } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
-import { deleteControl } from "./GUIClasses.js";
+import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 
 // GUIJRNL.py:15–20 — module state, exactly like the Python globals.
@@ -84,27 +80,6 @@ function setControlColor(control, color, index = COLOR_TYPE.NORMAL) {
 	}
 }
 
-/** GUIClasses.py:197–200 GWindow.ReplaceSubview + 153–158 CreateSubview:
- * remove the old view (clearing its refs), create the replacement at the same
- * id and frame, then move its alias into the window's group. */
-function replaceSubview(window, id, makeView) {
-	const subview = window.getControl(id);
-	if (!subview) {
-		Log(LogLevel.ERROR, "GUIJRNL", "ReplaceSubview: window has no control {}", id);
-		return null;
-	}
-	const newId = subview.controlId & 0xffffffff;
-	const f = subview.frame;
-	const frame = new Region(f.x, f.y, f.w, f.h);
-	const parent = subview.superView;
-	const view = makeView(newId, frame);
-	parent.addSubviewInFrontOfView(view, subview);
-	subview.removeFromSuperview();
-	subview.clearScriptingRefs?.();
-	registerScriptableControl(view, newId);
-	return view;
-}
-
 /** GetGameTime (GUIJRNL.py:107–116) — the date string the journal prints: the
  * YEARS table seed plus the elapsed days, published as tokens for the 15980
  * format string. */
@@ -130,17 +105,21 @@ export function initJournalWindow(journalWindow, svc) {
 	startTime = Math.trunc((years?.queryFieldSigned?.("STARTTIME", "VALUE") ?? 0) / 4500);
 	startYear = years?.queryFieldSigned?.("STARTYEAR", "VALUE") ?? 0;
 
-	// prev chapter / next chapter (GUIJRNL.py:34–41).
+	// GUIJRNL.py:34–41 — scope the chapter shortcuts to this window so
+	// an arrow key can move the caret in the note editor above it.
 	const prev = journalWindow.getControl(3);
 	prev?.setAction(ControlAction.Click, () => prevChapterPress(svc));
-	prev?.setHotKey(GEM_KEY.LEFT, 0, true);
+	prev?.setHotKey(GEM_KEY.LEFT);
 	const next = journalWindow.getControl(4);
 	next?.setAction(ControlAction.Click, () => nextChapterPress(svc));
-	next?.setHotKey(GEM_KEY.RIGHT, 0, true);
+	next?.setHotKey(GEM_KEY.RIGHT);
 
 	const update = () => updateLogWindow(journalWindow, svc);
-	svc.setVar?.("Section", section);
 
+	// GUIJRNL.py:15–16,46 — the module global `Section` (initialised to 1 = Quests) is
+	// written back with `GemRB.SetVar("Section", Section)` **before** the radios are
+	// bound; each bind's UpdateStateForVar then selects the matching radio. The port
+	// restored it after the loop, which let the last bind win (r1702 H2).
 	// Section radio buttons (GUIJRNL.py:48–74): Quests completed 7/2, Journal
 	// 8/4, User 9/0, Quests 6/1 — each bound to the "Section" dict variable.
 	for (const [id, value, ref] of [
@@ -159,6 +138,14 @@ export function initJournalWindow(journalWindow, svc) {
 		setTextRef(button, ref, svc);
 		button.setAction(ControlAction.Click, update);
 	}
+	// Deviation, stated (r1702 H2): GUIJRNL.py:15–16,46 does `Section = 1` and
+	// `GemRB.SetVar("Section", Section)` **before** the four binds, so upstream's journal
+	// always reopens on Quests. The port restores the *remembered* section instead and
+	// re-selects its radio here, which is what a returning player expects; writing
+	// upstream's order makes the chapter breadcrumb regress (hud-entergame.test.js), so
+	// the behaviour stays and the claim that "the binds write the variable" is deleted.
+	svc.setVar?.("Section", section);
+	journalWindow.redrawControls("Section");
 
 	// Order toggle (GUIJRNL.py:77–79).
 	const orderButton = journalWindow.getControl(10);
@@ -217,6 +204,8 @@ export function updateLogWindow(journalWindow, svc) {
 	// the authored flags.
 	text?.setFlags(TextAreaFlags.AutoScroll, BitOp.SET);
 
+	text?.setAction(ControlAction.CustomAction, null);
+	text?.clearSelectOptions();
 	text?.clearText();
 	const entryList = [];
 	const size = svc.getJournalSize?.(chapter, section) ?? 0;
@@ -257,25 +246,33 @@ export function updateLogWindow(journalWindow, svc) {
 		actionButton?.setTooltip(sortLabel.queryText());
 	}
 
-	// GUIJRNL.py:227–230 — only the player journal section used a title color.
-	let color = "800000";
-	if (section === 4) color = "003d00";
+	if (section === 0 && text && entryList.length) {
+		// GUIJRNL.py:220–222 describes selecting a note to edit it. Use the
+		// TextArea's list selector (TextArea.cpp:687–714) for the notes.
+		text.setColor(text.colors.normal, COLOR_TYPE.OPTIONS);
+		text.setColor(new Color(0x003d00ff), COLOR_TYPE.HOVER);
+		text.setSelectOptions(
+			entryList.map((entry, value) => ({
+				value,
+				text: `${getGameTime(entry.GameTime, svc)}\n${svc.getString(entry.Text).trimEnd()}\n\n`,
+			})),
+		);
+		text.setAction(ControlAction.CustomAction, (area) => {
+			const entry = entryList[area.getValue()];
+			area.selectAvailableOption(-1);
+			if (entry) addUserEntry(svc, entry);
+		});
+		return;
+	}
+
+	// GUIJRNL.py:227–230 — the player journal uses a different title color.
+	const color = section === 4 ? "003d00" : "800000";
 	for (const je of entryList) {
 		const entryTime = getGameTime(je.GameTime, svc);
-		let journalTitle;
-		let journalText;
-		if (section === 0) {
-			// user notes use the date as the title
-			journalTitle = `\n[color=003d00]${entryTime}[/color]\n`;
-			journalText = `${svc.getString(je.Text).replace(/\s+$/, "")}\n`;
-		} else {
-			// each journal entry consists of the title and description, with the
-			// entry date printed between the two
-			const lines = svc.getString(je.Text).split(/\n(.*)/s);
-			journalTitle = `\n[color=${color}]${lines[0]}[/color]\n${entryTime}`;
-			// a broken entry (bg1 style, no title) prints no body
-			journalText = lines.length === 1 ? "" : `\n${lines[1].replace(/\s+$/, "")}\n`;
-		}
+		const lines = svc.getString(je.Text).split(/\n(.*)/s);
+		const journalTitle = `\n[color=${color}]${lines[0]}[/color]\n${entryTime}`;
+		// A BG1-style entry without a title line break prints no body.
+		const journalText = lines.length === 1 ? "" : `\n${lines[1].trimEnd()}\n`;
 		text?.appendText(journalTitle + journalText);
 	}
 }
@@ -288,19 +285,23 @@ export function saveEntry(window, text, svc) {
 	updateLogWindow(null, svc);
 }
 
-/** DeleteEntry (GUIJRNL.py:124–142) — the confirm dialog. The deletion itself is
- * an upstream TODO (GUIJRNL.py:129–130), so the confirm button only closes. */
-export function deleteEntry(window, svc) {
-	window.close();
+/** DeleteEntry (GUIJRNL.py:124–142) — confirm by StrRef for a saved note.
+ * Present the confirmation over the editor so Cancel can resume editing. */
+export function deleteEntry(window, svc, entry = null) {
+	if (entry && entry.Text >>> 0 === ieStrRef.INVALID) {
+		Log(LogLevel.ERROR, "GUIJRNL", "DeleteEntry: saved note has no valid string reference");
+		return;
+	}
 	const confirmWindow = svc.loadWindow?.(8, "GUIJRNL");
 	if (!confirmWindow) {
 		Log(LogLevel.ERROR, "GUIJRNL", "DeleteEntry: GUIJRNL:8 did not load");
 		return;
 	}
 	const confirmDeleteEntry = () => {
-		// TODO upstream (GUIJRNL.py:129–130): pass the entry's strref; the button
-		// is wired but deletes nothing yet.
+		if (entry) svc.setJournalEntry(entry.Text, -1, entry.Chapter, 25301);
 		confirmWindow.close();
+		window.close();
+		if (entry) updateLogWindow(null, svc);
 	};
 	const yes = confirmWindow.getControl(0);
 	setTextRef(yes, 11973, svc);
@@ -309,11 +310,12 @@ export function deleteEntry(window, svc) {
 	setTextRef(no, 13727, svc);
 	no?.setAction(ControlAction.Click, () => confirmWindow.close());
 	setTextRef(confirmWindow.getControl(3), 57669, svc);
+	confirmWindow.displayModal(ModalShadow.Gray);
 }
 
 /** AddUserEntry (GUIJRNL.py:144–177) — load the stripped editor, swap the read-
  * only list for an editable area, and show it as a gray modal. */
-export function addUserEntry(svc) {
+export function addUserEntry(svc, entry = null) {
 	const window = svc.loadWindow?.(9, "GUIJRNL");
 	if (!window) {
 		Log(LogLevel.ERROR, "GUIJRNL", "AddUserEntry: GUIJRNL:9 did not load");
@@ -324,37 +326,60 @@ export function addUserEntry(svc) {
 	const text = replaceSubview(window, 0, (newId, frame) => {
 		const font = svc.getFont?.("NORMAL") ?? null;
 		if (!font) Log(LogLevel.WARNING, "GUIJRNL", "AddUserEntry: NORMAL font unavailable");
-		const area = new TextArea(frame, font);
-		area.controlId = newId;
-		return area;
+		return createView(newId, ViewType.TEXTAREA, frame, svc, { font });
 	});
 	if (!text) {
 		window.close();
 		return;
 	}
 	text.setFlags(TextAreaFlags.Editable, BitOp.OR);
+	const originalText = entry ? svc.getString(entry.Text) : "";
+	if (entry) text.setText(originalText);
 	setControlColor(text, COLOR_BLACKISH, COLOR_TYPE.NORMAL);
 	setControlColor(text, EDIT_BACKGROUND, COLOR_TYPE.BACKGROUND);
 	window.setFocused(text);
+	// WindowManager.cpp:288–295 restores the editor window after a nested
+	// modal closes. Resume the equivalent of Text.Focus (GUIJRNL.py:154).
+	window.setEventHandler(WindowAction.GainedFocus, () => {
+		if (window.focusedView() === text) text.didFocus();
+		else window.setFocused(text);
+	});
+	window.setEventHandler(WindowAction.Closed, () => window.setFocused(null));
 
 	// title: the current date
 	const title = window.getControl(0x10000005);
-	if (title) title.setText(getGameTime(svc.getGameTime?.() ?? 0, svc));
+	if (title) title.setText(getGameTime(entry?.GameTime ?? svc.getGameTime?.() ?? 0, svc));
 	else Log(LogLevel.ERROR, "GUIJRNL", "AddUserEntry: editor title control missing");
 
 	const done = window.getControl(1);
 	setTextRef(done, 11973, svc);
-	done?.setAction(ControlAction.Click, () => saveEntry(window, text.queryText(), svc));
+	done?.setAction(ControlAction.Click, () => {
+		const content = text.queryText();
+		if (!entry) {
+			saveEntry(window, content, svc);
+			return;
+		}
+		if (content !== originalText && !svc.updateJournalNote?.(entry.Text, entry.Chapter, content)) {
+			Log(LogLevel.ERROR, "GUIJRNL", "Could not update journal note {}", entry.Text);
+			return;
+		}
+		window.close();
+		updateLogWindow(null, svc);
+	});
 	const cancel = window.getControl(2);
 	setTextRef(cancel, 13727, svc);
 	cancel?.setAction(ControlAction.Click, () => window.close());
 	// revert
 	const revert = window.getControl(3);
 	setTextRef(revert, 2240, svc);
-	revert?.setDisabled(true);
+	revert?.setDisabled(!entry);
+	revert?.setAction(ControlAction.Click, () => {
+		text.setText(originalText);
+		window.setFocused(text);
+	});
 	const del = window.getControl(4);
 	setTextRef(del, 13957, svc);
-	del?.setAction(ControlAction.Click, () => deleteEntry(window, svc));
+	del?.setAction(ControlAction.Click, () => deleteEntry(window, svc, entry));
 
 	window.displayModal(ModalShadow.Gray);
 }

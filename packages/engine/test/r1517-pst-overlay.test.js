@@ -251,7 +251,8 @@ test("r1517: mode 7 (armor) fixes the permanent AC effect by hand", () => {
 	rec.vvc = withCell();
 	desc(ctx).fn(null, target, mkFx({ FirstApply: 1, Parameter2: 7 }));
 
-	assert.deepEqual(rec.copies, [{ ref: "Color:SetRGB", p1: 0x825a2800, p2: 0xffffffff }]);
+	// PSTOpcodes.cpp:806 uses fx_colorchange_ref = Color:SetRGBGlobal (r1702 P0-1)
+	assert.deepEqual(rec.copies, [{ ref: "Color:SetRGBGlobal", p1: 0x825a2800, p2: 0xffffffff }]);
 	assert.equal(crec.applied.length, 1);
 	const ac = crec.applied[0];
 	assert.equal(ac.name, "ArmorClassModifier");
@@ -307,7 +308,8 @@ test("r1517: mode 17 (strength) clamps to the limit and retimes the pulse effect
 	desc(ctx).fn(null, target, fx);
 
 	// STR 10 + Roll 3 stays under the limit (Duration-1 = 21), so the bonus passes through.
-	assert.deepEqual(rec.pulseLookups, [{ ref: "Color:PulseRGB", src: "SPSHIELD" }]);
+	// PSTOpcodes.cpp:926 looks the pulse up by fx_colorpulse_ref = Color:PulseRGBGlobal
+	assert.deepEqual(rec.pulseLookups, [{ ref: "Color:PulseRGBGlobal", src: "SPSHIELD" }]);
 	// Upstream sets ABSOLUTE first, which makes ConvertTiming bake GameTime in, and ConvertTiming
 	// then overwrites the mode with INSTANT_LIMITED (:920–923 + :735–743).
 	assert.equal(pulse.TimingMode, FX_DURATION.INSTANT_LIMITED);

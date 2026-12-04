@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
+import { KeyDownMask } from "../src/core/GUI/EventMgr.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
@@ -197,9 +198,9 @@ test("Numbered selectors register a key monitor id; lists stay -1 (TextArea.cpp:
 	let monitorId = 0;
 	const monitors = [];
 	const events = {
-		registerEventMonitor(cb) {
+		registerEventMonitor(cb, mask) {
 			monitorId++;
-			monitors.push({ id: monitorId, cb });
+			monitors.push({ id: monitorId, cb, mask });
 			return monitorId;
 		},
 		unRegisterEventMonitor(id) {
@@ -219,8 +220,10 @@ test("Numbered selectors register a key monitor id; lists stay -1 (TextArea.cpp:
 	const first = ta.selectOptions.id;
 	assert.notEqual(first, -1, "numbered selectors register a monitor id");
 	assert.equal(monitors.length, 1, "exactly one monitor attached");
+	assert.equal(monitors[0].mask, KeyDownMask, "only key presses select replies");
+	assert.equal(monitors[0].cb({ character: 0, keycode: 50 }), false);
 	// The monitor selects by digit (SpanSelector::KeyEvent, TextArea.cpp:97–101).
-	monitors[0].cb({ keycode: "2".charCodeAt(0), character: "2" });
+	monitors[0].cb({ character: "2".charCodeAt(0) });
 	assert.equal(ta.selectOptions.selected, 1, "digit key selected option 2");
 	assert.equal(ta.value, 1, "the selection reports the option value");
 	ta.setSelectOptions(

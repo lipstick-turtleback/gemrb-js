@@ -149,7 +149,7 @@ test("Persistent save gates (Effect.cpp:157–183)", () => {
 	assert.ok(e.persistent(gt, (name) => (name === "Variable:StoreLocalVariable" ? 999 : -1)));
 });
 
-test("PrepareDuration: +1 zero-duration quirk, seconds→ticks (Effect.cpp:185–189)", () => {
+test("PrepareDuration: +1 zero-duration quirk, seconds→ticks (Effect.cpp:180–184)", () => {
 	const e = new Effect();
 	e.Duration = 0;
 	e.prepareDuration(100);

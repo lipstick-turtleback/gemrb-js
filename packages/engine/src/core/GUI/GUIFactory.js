@@ -12,7 +12,7 @@ import { log as Log } from "../Logging/Logging.js";
 import { registerScriptableWindow } from "./GUIScriptInterface.js";
 
 /**
- * GUIFactory (core/GUI/GUIFactory.h:31–50) — the abstract loader for GUI windows
+ * GUIFactory (core/GUI/GUIFactory.h:24–40) — the abstract loader for GUI windows
  * (and their controls). The concrete importer binds the window pack (a CHU, in
  * this port the CHUImporter class) and the WindowManager that owns the windows.
  * The three load hooks are the plugin's: GetWindow, GetWindowsCount,
@@ -31,17 +31,17 @@ export class GUIFactory {
 		this.winmgr = manager;
 	}
 
-	/** GetWindow (GUIFactory.h:44) — the plugin scans its loaded pack by window id. */
+	/** GetWindow (GUIFactory.h:33) — the plugin scans its loaded pack by window id. */
 	getWindow(_id) {
 		return null;
 	}
 
-	/** GetWindowsCount (GUIFactory.h:46). */
+	/** GetWindowsCount (GUIFactory.h:35). */
 	getWindowsCount() {
 		return 0;
 	}
 
-	/** LoadWindowPack (GUIFactory.h:48). */
+	/** LoadWindowPack (GUIFactory.h:37). */
 	loadWindowPack(_ref) {
 		return false;
 	}

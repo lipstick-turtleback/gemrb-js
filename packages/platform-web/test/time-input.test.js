@@ -46,6 +46,21 @@ function fakeTarget() {
 	};
 }
 
+test("InputService: the raw queue is capped and reports the drop (rule 21, r1702 H7)", () => {
+	const target = fakeTarget();
+	const logged = [];
+	const svc = createInputService(target, null, (level, message, data) =>
+		logged.push({ level, message, data }),
+	);
+	for (let i = 0; i < 900; i++) target.fire("mousemove", { offsetX: i, offsetY: i });
+	const events = svc.pollEvents();
+	assert.equal(events.length, 512, "the queue never grows past its cap");
+	assert.equal(events.at(-1).x, 899, "the newest motion survives");
+	assert.equal(logged[0]?.level, "warning");
+	assert.match(logged[0].message, /input queue overflow/);
+	assert.equal(svc.mouseState().x, 899, "the pointer state stays exact");
+});
+
 test("InputService: queues raw pointer events and drains on poll", () => {
 	const target = fakeTarget();
 	const svc = createInputService(target, null);

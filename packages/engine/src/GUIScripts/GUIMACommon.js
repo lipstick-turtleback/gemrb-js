@@ -58,9 +58,15 @@ export function moveToNewArea(svc) {
 		);
 		return;
 	}
-	svc.createMovement(travel.Destination, entrance, travel.Direction ?? 0);
+	const movement = svc.createMovement(travel.Destination, entrance, travel.Direction ?? 0);
+	// GUIMACommon.py:35–40 runs after synchronous CreateMovement. The
+	// asynchronous loading seam retains that order for an uncached destination.
+	if (movement?.then) return movement.then((moved) => describeJourney(moved, hours, svc));
+	describeJourney(movement, hours, svc);
+}
 
-	if (hours === 0) return;
+function describeJourney(moved, hours, svc) {
+	if (moved === false || hours === 0) return;
 
 	// distance is stored in hours, but the action needs seconds
 	svc.executeString?.(`AdvanceTime(${hours * 300})`, 1);

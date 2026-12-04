@@ -30,14 +30,14 @@ export const GS = Object.freeze({
 	PORTRAITPANE: 64,
 });
 
-// UpdateControlStatus (MessageWindow.py:177–260) is module-level upstream, and
+// UpdateControlStatus (MessageWindow.py:177–245) is module-level upstream, and
 // Interface::HandleEvents (Interface.cpp:754) calls it by name on EF_CONTROL.
 // Our port routes through the bound pane (bindMessageWindow installs it); a
 // module-level dispatcher keeps the GUIScript call signature identical.
 let boundUpdateControlStatus = null;
 let boundToggleMenuWindow = null;
 
-/** UpdateControlStatus (MessageWindow.py:177–260) — the bound pane's handler. */
+/** UpdateControlStatus (MessageWindow.py:177–245) — the bound pane's handler. */
 export function updateControlStatus(init = false) {
 	return boundUpdateControlStatus?.(init) ?? null;
 }

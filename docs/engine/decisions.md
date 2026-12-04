@@ -13396,6 +13396,8 @@ while the art the EE-era packs author resolves) — a data fact, not a lookup bu
 - AREA and world map views formerly drew with missing image state. AREImporter.cpp:404–410,1456–1465 supplies the WED-named small map during area load and time-of-day changes. WMPImporter.cpp:106–123 binds the original map image and location icon factory when a campaign WMP is constructed, including save loads and world-map replacement.
 - BG2:EE authors the two top journal captions at identical bounds. Both get text in bg2/GUIJRNL.py:188–224. The port displays the chapter in that rectangle and shows the sort status on the sort button's tooltip. Clicking the empty part of the editor now restores the text container's focus after the mouse press suspends text input (TextContainer.cpp:789–826, EventMgr.cpp:245–255). Debug area jumps use chapter zero when the campaign template leaves the chapter unset, so the journal's chapter-zero page shows newly saved notes. The Canvas and Pixi adapters dispatch text separately from key events as SDL20Video.cpp:948–952 does.
 - The verification gallery captures the full authored frame with cursor feedback suppressed. The interaction audit routes events through EventMgr and WindowManager using each imported control's screen position. The startup and HUD tests also open the scripted pages and assert the resulting game state.
+- The HUD and startup window managers supply the configured caret through GetCursorSprite (Interface.cpp:3611–3614). The journal and biography editors share ReplaceSubview and CreateView (GUIClasses.py:145–158, GUIJRNL.py:144–154, GUIRECCommon.py:366–368, GUIScript.cpp:2005). The new text area copies the default SBGLOB scrollbar (ScrollView.cpp:99,114–118). The Records page receives CreateString (GUIScript.cpp:5525–5534), which the Customize dialog requires before enabling Biography. The stock HUD test scrolls an overflowing journal entry and saves edited biography text through the authored buttons.
+- The scripted window audit activates a real area and attaches GameControl before opening pages. MapControl.cpp:29–42,70–82 consumes the current area's image and dimensions. Previously the audit clicked the map with no current area and recorded the exception without failing.
 
 ## 2026-12-02 · BG2:EE portrait pane: authored AI art and the EE hp label
 
@@ -13482,3 +13484,808 @@ Also in this round: the loot toggle's invented "Quick loot" tooltip is gone
 store rent window's unavailable-room gating (`getRoomPrice`/`StoreSession.rentRoom`) now
 has its own pin, `gui-store-rent.test.js`. Ledger rows 1–6 and 10 moved to the archive,
 13/14 re-worded to what verification showed.
+
+## 2026-12-03 · Stock area-map notes accept text and update the area
+
+BG2:EE authors `GUIMAP:5` control 1 as a TextArea. GUIMA.py:201–213 sets the
+editable flag only when it creates a replacement on IWD2, then clears the
+background of the original field on the other games. The port now applies
+that editable flag to any TextArea serving as the note field. This is a
+data-driven addition for the stock EE layout. The authored field keeps
+its font, bounds and attached scrollbar. The original sprite-clearing
+call uses View's existing background API (View.h:193).
+
+The stock HUD regression drives right-click, color selection and SDL text
+input, then checks the exact stored area coordinates and note color. It also
+covers updating the note with Enter, discarding changes with Escape and
+removing the note through the authored Remove button. The web save test
+verifies that the ARE record and saved string override restore the note's text,
+color and coordinates after a fresh boot on BG2:EE and the classic demo
+(AREImporter.cpp:2398–2407).
+
+## 2026-12-03 · HUD Highlight and held Tab can overlap
+
+The Reveal Details port additions previously shared the GemRB debug bits.
+Holding Tab made the HUD toggle read as on, and changing the toggle or
+releasing Tab could clear highlights another input still owned. Tab's
+release could also go to a newly opened top window instead of GameControl.
+
+The HUD toggle and held Tab now contribute independent state to the draw
+flags, alongside GemRB's touch and Alt paths (GameControl.cpp:587–590,
+1569–1595). The HUD's event monitor observes the matching Tab release after
+the window manager handles it (EventMgr.cpp:317–330). The release also clears
+overhead names and HP (GameControl.cpp:1153–1164). The alternate input path
+uses the same release handler on focus loss, matching the SDL adapter's
+held-key release.
+
+The stock HUD regression presses the authored magnifier during Tab, tests
+both toggle directions, then opens Records and releases Tab there. The engine
+test exercises an active debug flag and a modifier change during the hold.
+
+## 2026-12-03 · Campaign entry preserves one CHU window stack
+
+The browser previously constructed a new WindowManager after character
+generation. The normal menu disposed its manager on entry, and the random
+hero path ran the entry scripts before a manager existed. The host now
+publishes one manager and the resolved HUD pack before either path.
+Character generation releases its input loop and hands that same manager to
+gameplay. The message pane opened by Game.EnterGame is reused when the
+remaining HUD panes load (Game.py:20–24, MessageWindow.py:22–63,
+WindowManager.cpp:87–100).
+
+The engine restores the retained GameControl and its GC scripting alias
+before Game.EnterGame, at StartGameControl's place in the transition
+(Interface.cpp:701–710,853–884). The stock regression opens START, enters
+with a generated protagonist, and verifies that START closes, Console
+remains hidden and the four gameplay panes each exist once on the same
+manager. The browser check reached character creation through the normal
+menu and confirmed that random entry reached the first area without the
+reported missing-manager, message-pane or GameControl diagnostics.
+
+## 2026-12-03 · Action-bar redraws retire spell and paging bindings
+
+The combat bar reuses twelve controls for its standard row and sub-rows
+(ActionsWindow.py:419–436,458–486). The port binds callbacks that capture the
+displayed spell (Spellbook.py:326–328). A redraw cleared left and right
+clicks but kept the Shift-click callback, so Escape followed by Shift-click
+on Talk could invoke an earlier spell. Clear the captured callback during
+the same reset.
+
+Spellbook.py:255–257,351–353 binds the arrow keys to paging buttons.
+Returning to a single page after spells were depleted could reuse one of
+those buttons for a spell while keeping the old arrow shortcut. Clear
+those shortcuts with Button.cpp:690–696 before redrawing. The active
+pagers rebind their shortcuts and the normal row still receives function keys
+through SetActionIcon (GUIScript.cpp:10563).
+
+The real-data GUIW regression sends Shift-click, F1 and paging keys through
+EventMgr. It verifies that the surviving spell's button keeps its art while
+Left Arrow stops invoking it as soon as the pager disappears.
+
+## 2026-12-03 · Inventory quantities and equipped item abilities
+
+The inventory stack and store quantity windows were setting a property that
+TextEdit never reads. Their authored fields now clear the Alpha flag
+(InventoryCommon.py:724–725, GUISTORE.py:1330–1333). The inventory steppers
+use the original 200 ms repeat interval, and Done and Cancel carry the
+script's modal hotkeys (InventoryCommon.py:728–746,1049–1070).
+Ground items stay display-only for ability selection (InventoryCommon.py:427–436).
+
+The earlier GUISA-6 decision missed what the SetupQuickItemSlot binding does.
+DoneAbilitiesItemWindow calls it once (InventoryCommon.py:1032–1035), and the
+binding sets the equipped header, updates the quick slot and rebuilds the
+weapon cache in that order (GUIScript.cpp:10899–10917). The inventory now uses
+the same binding as the action bar and passes its already translated slot.
+The stock HUD regression splits and reunites an arrow stack, selects the
+Boomerang Dagger's melee ability, and verifies that Escape discards a later
+change. The merchant test confirms typed letters leave its quantity alone.
+
+## 2026-12-03 · Enter advances the authored dialogue buttons
+
+GUIWORLD.py:81–105 gives Continue and End Dialogue global Enter shortcuts.
+The port had omitted them because MakeDefault is absent from the C++ API.
+GUIClasses.py:346–347 defines that Python helper as SetHotKey, which the
+engine already exposes as Button.makeDefault. Both buttons now bind it.
+Numbered choices hide and disable the button, and DialogEnded removes the
+shortcut (GUIWORLD.py:57–64,74–79).
+
+The dialogue test now loads the stock GUIW10 button and advances Imoen10 with
+Enter. Its existing assertions verify the journal update, Imoen joining the
+party and dialogue teardown. The focused window test also checks that Enter
+has no dialogue-button action while numbered options are shown or after
+the dialogue has ended.
+
+## 2026-12-03 · Compose the inventory paper doll
+
+BG2 Inventory calls SetPLT for the body, then layers the equipped weapon,
+off hand and helmet from the paper doll model's size (bg2/GUIINV.py:140–158,
+PaperDoll.py:338–368). The port used SetAnimation for the body, which
+displayed one BAM half at a time. Inventory now uses the existing SetPLT
+binding for the body and each eligible overlay, retaining GemRB's sprite
+alignment, palette and PLT-to-BAM fallback.
+
+The stock BG2:EE CHU test checks the composite on the real Inventory control.
+The live audit capture shows Jaheira's complete doll and equipped sword.
+
+## 2026-12-03 · Inventory feedback and armor class
+
+Inventory registers the authored feedback control as MsgSys:1
+(bg2/GUIINV.py:30–36). DisplayMessage already writes to that TextArea or
+Label when it is visible (DisplayMessage.cpp:209–228), so the host's
+feedback mirror was removed. Item moves clear the same alias
+(InventoryCommon.py:51,105,167). The stock CHU test clicks the armor slot
+in and out of combat to verify the rejection text, normal pickup and
+feedback cleanup.
+
+The shared DisplayAC path supplies the Inventory value and its armor
+class tooltip (bg2/GUIINV.py:164–165, GUICommon.py:772–777).
+The EE equipment comparison panel is a separate gap. GemRB's CHU
+script explicitly leaves the INVSTATS overlay and drag-time comparison
+to the EE menu (bg2/GUIINV.py:83–86). The stock BG2:EE KEY indexes the
+overlay as INVSTATS.MOS (0x03ec) and the menu as UI.MENU (0x0408).
+
+## 2026-12-03 · Inventory scroll and ground actions
+
+The ground scrollbar binds TopIndex with the current value and pile
+bounds (bg2/GUIINV.py:38–40,107–116, Control.cpp:179–199). Previously
+only the range was set, leaving the scrollbar at its unset value.
+The first down-arrow click jumped to the bottom. The scrollbar now
+publishes each step before the partial redraw and clamps when a pickup
+shrinks the pile.
+
+The partial refresh preserves the offset and applies the actor visibility
+rule. Occupied ground buttons get the index and item actions. Empty buttons
+retain the drop destination (bg2/GUIINV.py:190–224). A stock CHU test
+drives the scrollbar, pickup, drop and split controls through screen input.
+
+## 2026-12-03 · Level Up and chargen list controls
+
+The proficiency plus and minus buttons now set the 200 ms repeat interval
+from LUProfsSelection.py:296–304. They use the existing Control action timer
+(Control.cpp:215–232,270–294). Holding a button spends or refunds points
+on the displayed row and releasing it stops the repeats.
+
+Both pickers bind their authored scrollbar to the script variable
+(LUProfsSelection.py:305–312, LUSkillsSelection.py:149–175). Stock
+GUICG9 input verifies the scroll step, repeated adjustments and the
+saved proficiency stats. Stock GUIREC:3 input verifies that plus and
+minus edit the skill displayed after the first scroll step.
+
+## 2026-12-03 · Ability and spell picker empty slots
+
+The script View_SetFlags binding preserves Disabled when replacing a
+button's image flags (GUIScript.cpp:2290–2308). The translated HLA and
+spell pickers called the lower-level method, so clearing an icon also
+made the empty button interactive. Both use the script binding and
+clear the old click callback and tooltip when recycling an empty slot
+(bg2/LUHLASelection.py:142–152, LUSpellSelection.py:345–354).
+
+The HLA scrollbar publishes HLATopIndex (bg2/LUHLASelection.py:75–84).
+The port resets the offset per opening so a shorter list cannot inherit
+another character's scroll position. Stock GUIREC:8 tests scroll a
+multiclass list and use Enter to learn and record the selected ability.
+
+## 2026-12-03 · Disabled combat action-bar controls
+
+The spell row now uses the script flag binding when it replaces the
+image flags on empty slots, restricted spells and the last page's
+Forward control (Spellbook.py:294–298,320–336,349–359,
+GUIScript.cpp:2290–2308). A disabled control routes a right press
+through the existing Window reset path (Window.cpp:580–592).
+
+The port also retains Disabled when it hides a blank item ability or
+equipment slot. The native equipment path sets Disabled before replacing
+its flags (GUIScript.cpp:10688–10691). The JS path preserves that state
+through the replacement so blank slots use the same right-press reset.
+The stock action-bar test verifies the flag, the restored Talk row,
+casting restrictions and the unavailable Forward button.
+
+## 2026-12-03 · Merchant bag sale quote
+
+GUISTORE.py:1215–1228 multiplies the regular right-hand bag price by
+the selected quantity before replacing the subtotal with one gold for
+an unidentified row. The UI had multiplied the one-gold fallback by
+quantity. Its total and the gold credited by Sell now use the same
+subtotal rule (GUISTORE.py:1113–1133). The stock BG2:EE Roger test also
+verifies that scrolling retains the correct stock selection and price.
+
+## 2026-12-03 · Tavern list and rumour display
+
+The BG2:EE GUISTORE:8 record authors seven drink buttons (0–6) and
+the list scrollbar at 7. Classic BG2 authors five buttons (0–4)
+and the scrollbar at 5. The port uses those layouts where the
+classic lookup and fixed visible count in GUISTORE.py:833–844
+do not fit the EE record. The scrollbar keeps its TopIndex binding.
+
+Control 11 keeps the heading and control 13 receives rumours and
+refusals (GUISTORE.py:820–831,1906–1929). A successful drink requests
+the indexed default sound through the same route as the other store
+sounds. Stock EE and classic screen-input checks exercise Gorch's list.
+
+## 2026-12-03 · Inn room selection and healing
+
+The room pane refreshes its bound radio controls after script writes
+to RentIndex, so the highlight and price agree. The confirmation
+restores Enter and Escape (GUISTORE.py:1975–1994). The healing lookup
+uses the room and column indices in restheal.2da (GUISTORE.py:1940–1944).
+Querying names yielded the default zero, which means full healing.
+
+The inn charges before attempting rest, as GUISTORE.py:1935–1951 does.
+A refusal refreshes the displayed balance before opening its message.
+Stock Bernard input verifies cancellation, the merchant room's healing
+argument, a refusal without a party area, and an eight-hour peasant
+stay with one HP of healing in the Copper Coronet.
+
+## 2026-12-03 · Temple cure selection and purchase
+
+The temple binds its cure buttons to Index and the column scrollbar
+to TopIndex (GUISTORE.py:721–743, CommonWindow.py:19–30).
+Button.cpp:501–505 only toggles a radio button on a primary click.
+The right-click handler sets Index from the clicked row before the
+details modal reads the selection (GUISTORE.py:1838–1869).
+
+The purchase button and handler use the same recipient check as the
+shaded rows (GUISTORE.py:768–780). This corrects the unconditional
+enable in GUISTORE.py:787–793, which can leave Heal armed when a scroll
+puts Raise Dead under the selected row for a living character. The
+stock Temple of Helm check exercises the details modal, scrolling,
+and HP restoration and gold deduction from a successful purchase.
+
+The donation pane registers Donate as the default button
+(GUISTORE.py:655–666). The stock temple check types an amount beyond
+the current balance, verifies the clamp, and submits with Enter. It
+checks the gold deduction, the reputation increase from the game
+table, and the donor feedback (GUISTORE.py:688–698,1802–1835).
+
+## 2026-12-03 · Travel from the world-map picker
+
+The world-map destination is chosen from the installed WMP and reaches
+CreateMovement once (GUIMACommon.py:12–35, GUIScript.cpp:2773–2789).
+GemRB loads the map synchronously inside MoveToNewArea (Map.cpp:260–282).
+If the web host needs to prepare the destination, the binding resumes
+the original movement after the shared loader completes. The party
+stays on the source while loading. Explicit preparation retries the
+missing ARE read (ResourceManager.cpp:166). The journey advances time and prints
+feedback only after the movement dispatch succeeds (GUIMACommon.py:37–57).
+The BG2:EE check opens the travel picker, clicks a real route from the
+Waukeen's Promenade district to the Slums, and verifies actor arrival.
+
+## 2026-12-03 · Journal draft discard
+
+The new-note editor presents the authored GUIJRNL:8 confirmation over
+the draft. GUIJRNL.py:124–142 closes the draft before showing the
+confirmation and leaves saved-entry deletion unfinished. The port
+keeps the draft until Done on the confirmation. Cancel restores the
+editor and its text input through the window focus callback
+(WindowManager.cpp:286–296, TextContainer.cpp:814–824).
+
+## 2026-12-03 · Journal sections and chapter navigation
+
+The journal restores its Section value after radio binding, because each
+binding writes its value (GUIJRNL.py:46–74, Control.cpp:179–199). The chapter
+arrows register on the journal window (Button.cpp:689–710) so the modal
+editor can receive Left and Right for its caret. GUIJRNL.py:34–41 registers
+both globally.
+
+GUIJRNL.py:118–122 passes the viewed chapter when writing a note.
+GUIScript.cpp:5118–5121 passes it as the entry group and Game.cpp:1054–1063
+uses the campaign chapter for filing. The port gives custom text the
+explicit chapter. Numeric quest updates keep the original group and
+campaign chapter rules. A stock BG2:EE CHU test browses both chapters,
+types in the editor, saves a note while viewing the earlier chapter,
+and reopens the journal on the selected section.
+
+## 2026-12-03 · Saved journal notes
+
+GUIJRNL.py:220–222 describes note selection for editing. The User tab
+uses the native TextArea selector (TextArea.cpp:687–714) to open the
+authored editor. Rows use the CHU's text color and show the entry date
+and body. The editor resets the draft to its saved text on Revert.
+Done updates the string through the TLK override used by
+GUIScript.cpp:5104–5108 and preserves the journal entry's date, chapter,
+and group. Delete supplies the selected StrRef to the confirmation
+described in GUIJRNL.py:124–142.
+The editor guards the invalid StrRef because SetJournalEntry uses it
+to clear the complete journal (GUIScript.cpp:5098–5102).
+
+## 2026-12-03 · Live volume in Audio Options
+
+The authored Ambient and Music sliders update the active sources when their
+position changes (GUIOPT.py:220–238). The web HUD forwards the callback to
+UpdateVolume (GUIScript.cpp:7963–7975) and the existing AmbientMgr and MusicLoop
+consumers. The headless audio stub accepts the same callback. The BG2:EE CHU
+input test measures the gain delivered to each of those two handles and the
+values used by the SFX, voices, and movie playback presets.
+
+## 2026-12-03 · Numbered dialogue reply input
+
+The numbered message options register a key-down monitor and translate
+the EventMgr character code before selecting the displayed row
+(TextArea.cpp:61–68,102–115). A key release leaves the next dialogue
+state intact. The original Imoen10 check mounts the authored message
+pane and follows the tree using digit presses, mouse releases, and
+Enter on the Continue or End button.
+
+## 2026-12-03 · Load Game confirmation and slot redraw
+
+The Load Game confirmation captures its slot before showing the prompt
+(GUILOAD.py:200–216) and refreshes all rows when deletion succeeds.
+GUILOAD.py:185–187 rebinds the scrollbar. The port explicitly redraws
+because a single-page list keeps its scrollbar value at zero
+(Control.cpp:119–132) and would otherwise display the deleted slot
+while its Load button targets the next one.
+
+The running HUD uses its transactional delete service for both
+entry points into the load screen. The list changes after the
+transaction succeeds. A failed operation leaves the prompt and the
+slot available for retry. The stock CHU check simulates a failed
+transaction followed by a successful retry and verifies the next
+Load button selects the slot shown in its row.
+
+## 2026-12-03 · In-game Load confirmation and navigation
+
+GUIOPT:4 uses Enter for Load and Escape for Cancel
+(GUILOAD.py:116–132). The browser toolbar and Options Load
+(GUIOPT.py:454–456) share GUILOAD and pass the selected slot to the
+host navigation. That navigation replaces the old session, whose
+timer is suspended while GUILOAD is open. The in-process entry still
+quits and defers the load on the engine timer (GUILOAD.py:112–114).
+The HUD reads the actual GUILOAD alias to decide when the list is
+open, and a declined navigation restores the confirmation buttons.
+
+## 2026-12-03 · Save and Quit waits for the write
+
+The authored Quit dialog uses Enter for Quit and Escape for Cancel
+(GUIOPT.py:486–516). Save and Quit opens the same GUISAVE flow as a
+normal save, including its world preview (GUISAVE.py:35–39).
+GUISAVE.py:311–318 consumes QuitAfterSave when the window closes.
+The port clears the flag there and moves the campaign exit to successful
+write completion. This keeps the running campaign when the player
+cancels or the browser storage transaction fails. The web session
+returns through the same navigation as its campaign-selection button.
+
+## 2026-12-03 · Game-over Load and Quit
+
+The stock death window opens from the timed event (GUIWORLD.py:107–142).
+Its Load action enters GUILOAD after quitting in GemRB
+(GUIWORLD.py:149–152). The browser keeps game over beneath the authored
+load list until navigation replaces the session, so closing the list
+returns to game over. It skips the abandon confirmation and prevents
+a second load while navigation is pending. Quit uses the same
+return-to-start path as the Options dialog (GUIWORLD.py:144–147).
+
+## 2026-12-03 · Spellbook erase follows the book index
+
+The Mage book sorts the display by name and keeps the storage index
+on each button (GUIMG.py:200–215). GUIMG.py:218 passes the display
+position into Erase, which can remove a different spell. The port
+uses the storage index and validates the character, level, and spell
+before the confirmation calls RemoveSpell (GUIMG.py:335–364,410–418;
+GUIScript.cpp:8613–8635). The spell descriptions use Spell::Name
+when the resource comes from the engine's Spell cache
+(GUIScript.cpp:8380). The stock BG2:EE check verifies removal,
+cancellation, changed party selection, and Mage and Priest icons.
+
+## 2026-12-03 · Inventory item art and nested dialogs
+
+The ITM importer now retains the description icon at offset 0x58
+(`ITMImporter.cpp:179–182`). The stock item details window draws it
+through the existing SetItemIcon mode 2 (`InventoryCommon.py:444–452`,
+`GUIScript.cpp:6538–6544`). Identify and Abilities keep the details
+window beneath them (`InventoryCommon.py:430–437`). Identify refreshes
+the same details window after consuming a memorized spell, removing the
+old Identify action. The details and scroll result dialogs bind Enter
+to Done, and Identify binds Escape to Cancel
+(`InventoryCommon.py:410–414,883–894,970–1029`). The stock BG2:EE
+pin opens a real longsword by right-click, verifies its art and text,
+and runs both Identify cancellation and spell consumption. The HUD
+test confirms an ability change, then reopens Abilities from the same
+details window. The port reads the current slot header each time to
+preserve the selection (`InventoryCommon.py:1032–1048`).
+
+## 2026-12-03 · Merchant Identify follows the visible row
+
+The Identify list uses filled backpack slots, as `GetSlots` does by
+default (`GUISTORE.py:520–531`, `GUIScript.cpp:8993–9050`). Upstream
+selection adds `TopIndex` (`GUISTORE.py:1027–1032`), while its
+details action reads the unscrolled row (`GUISTORE.py:1488–1496`).
+The port uses the scrolled row for both actions. Roger's stock window
+verifies right-click on both the row and Identify button, an
+insufficient-gold refusal, and payment for the correct item.
+
+## 2026-12-03 · Quality/sanity/compatibility sweep — findings first, fixes next
+
+A six-slice, read-only sweep re-read the engine against the oracle (2 P0 · 26 P1 · 46 P2;
+report [`audit-engine-quality-2026-12-03.md`](audit-engine-quality-2026-12-03.md), rows in
+[`found-issues.md`](found-issues.md)). It made no code change; it settles two documentation
+questions and lays out the fix order.
+
+`getPC(onlyAlive)` is **disproven as a bug** (the 2026-12-02 P0#2): `Game.cpp:229–236` runs
+`--slot;` for every element, so a dead PC consumes its slot and the call answers `nullptr`
+rather than shifting to the next living PC. `Game.js:298–302` is faithful and its comment now
+records the contest. The `fx strPre` STREXTRA tail, BMP `normShift` and TIS `pvrzName` items
+are likewise disproven by tracing the oracle's own data flow, not by reading the port more
+carefully.
+
+Two structural gaps outrank their severity labels. The `damageInfoMap` seam is injected as a
+plain object and consumed as a `Map` (`boot.js:3302` vs `Item.js:483`), which throws for any
+weapon with an `fx_damage` feature — the two ends of one seam must share one shape and one
+test. And the purity gate cannot see `globalThis.process` (substring match defeated by `?.`)
+nor any `node:` import, so three sweeps have reported "0 violations" about a check that does
+not cover the rules it names; the gate is fixed before its verdict is quoted again.
+
+Fix order chosen: the `damageInfoMap` seam, the PST overlay `*Global` refs, the host's
+`GameControl::DrawSelf` stand-in (port the mechanism, make it the visible path, delete the
+host copy), then the purity gate, the duplicate TIS/PVRZ decoder, and the backfilled
+unported branches (PST `ITM V1.1`/`SPL V2.0`, `AREImporter` corpse rule, `GUISTORE` PC change,
+`GUIOPTExtra` Cancel). A mechanical `File.cpp:NNNN` cite check is proposed so the stale-cite
+class stops recurring in every sweep.
+
+## 2026-12-03 · r1702 — the sweep's fixes land (2 P0, 26 P1 closed)
+
+Every P0/P1 row of [`audit-engine-quality-2026-12-03.md`](audit-engine-quality-2026-12-03.md)
+is fixed except row 16 (a mechanical stale-cite pass) and row 17 (a documented deviation);
+each fixed row names its pinning test in
+[`found-issues-archive.md`](found-issues-archive.md#2026-12-03--full-engine-quality--sanity--compatibility-sweep-6-slices).
+New pins live in `packages/engine/test/r1702-audit-fixes.test.js` (16 tests) plus additions to
+`gui-options.test.js`, `spl-decode.test.js`, `pro-decode.test.js`, `item.test.js` and
+`platform-web/test/time-input.test.js`. Suite: 5 762 passed / 0 failed / 212 skipped (was
+5 745/0/212).
+
+Three of the fixes are structural rather than local, and set the pattern for later rounds:
+
+- **One seam, one shape.** `damageInfo()` was injected as a plain object and consumed as a
+  `Map` (`boot.js` vs `Item.js`), so any weapon carrying `fx_damage` threw on the record-sheet
+  path. The seam now hands out the `Map` the consumer reads (`Interface.cpp:937–955`) and one
+  test walks both ends.
+- **Port the mechanism, then delete the stand-in.** `apps/game` re-implemented
+  `GameControl::DrawSelf` and never called the ported one, so `drawTrackingArrows`, the
+  `lastActor` arrow and the `ONSCREEN_TEXT` print were absent from the product. The host now
+  calls `GameControl.drawSelf(gameVideo, worldScreen, worldScreen)` and its own outline,
+  draw-map and selection-rect copies are deleted (rule 13's order, completed in one round).
+  The `?nofog` debug switch rides `gc.mapDebugFlags` instead of a host branch.
+- **A gate that cannot see is worse than no gate.** `scripts/engine-purity.mjs` matched raw
+  substrings, so `globalThis?.process` and every `node:` import slipped past it while three
+  sweeps quoted "0 violations". The gate now normalizes `?.`, checks `node:` imports and host
+  timers, and has its own pin.
+
+Two fixes were reverted on evidence, and the docs say so instead of the code pretending:
+
+- **`GUIJRNL` section order is a deviation, not a bug (row 17).** Upstream writes `Section = 1`
+  before the radio binds, so the journal always reopens on Quests; writing that order here
+  regresses the chapter breadcrumb that `apps/game/hud-entergame.test.js` pins (CHAPTER 0 vs 2
+  on the enter-game path). The port keeps restoring the remembered section and the comment's
+  false parity claim is deleted — a documented deviation beats a comment that lies (rule 1).
+- **`Tileset` dedup had to keep raw bytes at the seam.** Delegating `boot.js` to the engine's
+  single `decodeTileset`/`resolveTilesetPages` broke ZLib inflate until the shared `getPage`
+  was made raw-byte and decoded once into a `decodedPages` cache; passing pre-decoded pages
+  through the seam is what failed. Both caches now share one decoder.
+
+Also this round: PST gained its real header tails (`ITM V1.1` with `pstDialogName`/`pstWieldColor`,
+`SPL V2.0` with the V2 flags move, PST corpse banishment on area load), the PST opcode handlers
+stopped substituting slot-local colour refs for the `*Global` ones, `PROImporter` parses ABGR
+(low byte = red) instead of ARGB, `Button::OnMouseEnter` takes upstream's `(event, drag)`, the
+invented `Slider.onKeyPress` is gone (upstream scrolls via `ScrollView`), `GUISTORE`'s PC-change
+law (`GetPC` resets index/righthand/marks) is on the focus handlers, `showOptionsDialog` gives
+Done and Cancel distinct actions, and the web input queue is capped at 512 with a logged drop
+(rule 12/21).
+
+**Open after r1702:** row 16's mechanical cite check — the `EffectQueue.js` bodies are verified
+correct, only their `File.cpp:NNNN` references are stale. A script that re-resolves every cite
+against the oracle is the proposed fix so the class stops recurring in each sweep.
+
+## 2026-12-03 · r1703 — the sweep's bug-shaped P2s, and a gate for the stale-cite class
+
+Continuation of r1702 (the same sweep's P0/P1 rows). Five findings landed and two were
+disproven on evidence; the ledger rows are archive rows 29–34.
+
+- **`bonusAgainstCreature` was stricter than the oracle.** A bonus aimed at an ids table
+  outside the nine `ids_stats` entries hit a `continue` in the port; upstream's `default:
+break;` (`EffectQueue.cpp:1913–1927`) falls out of the switch and still adds the bonus. The
+  port now falls through, so an unsupported ids table counts as an unconditional bonus.
+- **`Item.buildGlowEffect` resolved its opcode by value.** `Item.cpp:230–241` declares
+  `static EffectRef glowRef = { "Color:PulseRGB", -1 }` and lets `CreateEffect` resolve it;
+  the port inlined `9`. Identical in every shipped `effects.ids`, but a rule-15 shape break, so
+  it now asks the same `resolveEffect` seam its sibling reads use. Without a resolver the
+  shipped value is the fallback (named in one table, warned once); a resolver that answers -1
+  is a reported refusal, not a silent 9.
+- **DelMap now releases the map's terrain.** `MAX_MAPS_LOADED 1` and `delete map`
+  (`Game.cpp:67`, `:817`) mean upstream holds one Map and its TileMap at a time, but the port's
+  resource cache lives for the whole boot, so every visited area's WED and decoded TIS stayed
+  resident — growth with the number of areas travelled. `Game.delMap` calls a new
+  `forgetMapResources` seam after `swapOutArea`, and the cache's `forgetMapTerrain` drops that
+  map's WED (day and `{wed:.7}N`) plus every TIS its overlays name; the item/spell/BAM memos
+  stay, because upstream's GameData caches persist too.
+- **PathFinder's bail-out was ported for shape, and the hang claim disproven.** The sweep
+  called `PathFinder.js` a latent unbounded loop because it dropped `PathFinder.cpp:145`'s
+  `|dx|<=0.333 && |dy|<=0.333` guard. Tracing the port's own `normalizeDeltas` (:632–637) shows
+  the deltas are whole numbers after rounding away from zero, so a non-zero delta is ≥ 1 and
+  every probe moves ≥ 3 px — the loop already terminated; `!dx && !dy` was equivalent to
+  upstream's test. The guard is ported anyway (rule 11: upstream's own progress argument, not
+  an accident of rounding) and termination is now pinned on fully blocked terrain.
+- **`MapControl`'s per-repaint buffer is faithful, not a leak.** Upstream's `DrawFog`
+  allocates `std::vector<BasePoint> points; points.reserve(rgn.w * rgn.h)` on every call
+  (`MapControl.cpp:51–52`); the port's `Int32Array` holds the same 2-int entries and nothing
+  survives the frame, so rule 21 has nothing to bound. Left alone deliberately.
+
+**The stale-cite class gets a gate.** Seven sweeps in a row found `File.cpp:NNNN` citations
+that no longer point at the code they name, and each was fixed by reading the oracle again.
+[`scripts/check-oracle-cites.mjs`](../scripts/check-oracle-cites.mjs) (`npm run check:cites`,
+now part of `npm run check`) checks the machine-decidable half for every cite in
+`packages/engine/src`, `packages/engine/test` and `apps`: the named file must exist in the
+pinned checkout and the cited range must fit inside it. It cannot say the lines _mean_ what the
+comment claims — that still needs a reader — but it catches drift, and it caught 30 out-of-range
+cites plus one wrong-file cite (`Highlightable.cpp:638`, a call that lives at `Map.cpp:638`).
+`docs/` is excluded on purpose: audit reports and dated entries quote ranges as they stood, and
+rewriting history is worse than a stale quote in a log. A checkout without the local oracle
+prints SKIPPED and exits 0 (the GemRB sources are never shipped, rule 2).
+
+Correction recorded rather than deleted: the test comment claiming a `Door.cpp:2634` door
+feedback call cited a line that does not exist (the file is 389 lines); the owner/trigger split
+it describes is `DisplayMessage.cpp:379–388`, and `Spell.clone` is a port addition (upstream
+uses the compiler-generated `Spell` copy ctor, `Spell.h:89`), now said so in both places.
+
+## 2026-12-03 · r1705 — the defensive P2 batch: bounds, boolean contracts, one stray update
+
+Same sweep, the rows the report grouped as "bounds/typing" and "wrong-branch drillings". Two
+of them were behaviour the port had _pinned wrong_, so their tests were rewritten to the
+oracle's contract and the ledger records that.
+
+- **`CTlkOverride::Init` is a boolean.** A malformed `default.toh`/`.tot` logs and leaves the
+  save without an override table; `TLKImporter::OpenAux` (`TLKImporter.cpp:62–70`) closes the
+  override and carries on. The port threw `BinaryFormatError` out of the constructor, which
+  aborted the whole `LoadSavedGame` — three throws became logged `false` answers, `initialized`
+  reports the outcome, and boot keeps loading. The four old pins that asserted the throw (and
+  one real-data test that expected the load to reject) were rewritten to the faithful contract,
+  with a throwaway boot for the broken-TOH case so the fresh-game rule stays intact.
+- **`Game`'s two fixed arrays.** `getXPFromCR` indexed `crtable[level - 1][c - 1]` raw (UB
+  upstream) and threw on a party level past the table; it now clamps into the table
+  `MatchCRTable` built and logs the clamp. `getFamiliar`/`setFamiliar` now refuse slots outside
+  `ResRef Familiars[9]` instead of letting a JS array grow.
+- **`PersonalLineDistance` is float math.** `t` is `float_t` and only the (int) numerator and
+  the division narrow; the port computed in double. Both `t` and the projected point now round
+  to float32 at each C++ step, like `feet2Pixels` already did.
+- **A lost pointer is not a click.** `Window.cancelPointerTracking` dispatched `onMouseUp(point)`
+  with no event, which still toggles a Button and can run a `DragDropDest` action. It now
+  unwinds via `onMouseCancel` only, and `ScrollBar` gained the twin of Button/Slider's
+  `onMouseCancel` so a tracked scroll thumb still releases.
+- **`OrderFront`/`OrderBack` assert a non-empty list.** The port passed `undefined` to
+  `orderRelativeTo` and reported "not an open window"; it now names the real cause and returns
+  false.
+- **`parseChitinKey` keeps the first duplicate.** Upstream's `resources.emplace` is first-wins,
+  the port's `set` was last-wins, and `open()` on the same cache already kept the first — one
+  cache disagreed with itself.
+- **`updateTextFrame` updates the scrollview once, after `setFrame`** (`TextArea.cpp:288–305`).
+  The extra pre-update re-derived the scroll deltas from the old container height.
+- **A mislabeled TIS is refused.** A stream starting `TIS` whose 8-byte signature is not
+  `TIS V1  ` now logs "Not a Valid TIS file!" and refuses, instead of being decoded as a
+  headerless tile slice; only a stream with no TIS marker takes the BIF slice path.
+
+Two findings end as **documented deviations rather than code changes**, because the fix
+belongs at the platform seam:
+
+- A TIS tile section length other than `0x1400`/`0xc` throws. Upstream uses whatever the header
+  says as the per-tile stride and silently reads garbage; refusing is the rule-12 behaviour.
+- `PLTImporter` forces pure-green pixels transparent. Upstream writes the palette RGB and marks
+  the surface `HasColorKey` (green mask), leaving keying to the SDL blit; the video seam only
+  keys paletted sprites (`paletteToRGBA`), so the import-time skip yields exactly the pixels
+  that blit would. Porting SDL's RGB `SetColorKey` for `rgba32` surfaces is the real fix.
+
+## Round 1707 — behavioural-gap sweep: Inventory, GameData/Game, Map/Scriptable/Movable
+
+`npm run port:methods` settles the framing first: **1073/1073** upstream method names in the 22
+class-based "partial" files already exist in the port (`core/Inventory.cpp` 87/87, `Game.cpp`
+97/97, `Map.cpp` 139/139, `GameData.cpp` 49/49), and per-file body line counts are comparable.
+The manifest's `portPercent` values and the report's "42.8% partial" line are therefore **stale**;
+what remains is behavioural depth. Three read-only slices therefore re-read the oracle
+function-by-function for the three largest subsystems, tracing every `svc()`/`this.services` seam
+into `boot.js` — a stub nothing overrides is a silently skipped law. Report:
+[`audit-gaps-2026-12-03.md`](audit-gaps-2026-12-03.md) (18 findings: 0 P0, 8 P1, 10 P2); ledger
+rows 52–69; pins: `packages/engine/test/r1707-gap-audit-pins.test.js` (20 tests).
+
+What the sweep found, by class:
+
+- **Unwired seams that answered nothing** (the dominant class, 6 of 18): `storeCountItems`
+  (`Inventory.cpp:286`) defaulted to `() => 0`, so `CountItems(…, true)` counted zero inside bags
+  and `PartyHasItem` was false for bagged loot; `displayMsg` (Inventory.cpp:523) defaulted to a
+  no-op, so "Item Lost" and the Container/Door bash messages never appeared; `overrideTarget`
+  (`Item.cpp:76`, `Spell.cpp:269`) defaulted to `() => false`, so `EFFECT_PRESET_TARGET` opcodes
+  kept their file target. Each is now wired to the real implementation at boot, and each default
+  names itself once (rule 12) instead of answering quietly. `opcodeFlags` is now part of both
+  `actorServices` and `fxctx` so every `getEffectBlock` caller can reach the opcode table.
+- **Host stand-ins with no provider, deleted** (rule 13's order: port the mechanism, make it
+  visible, delete the stand-in): `Map.clearSearchMapFor`/`blockSearchMapFor` forwarded to
+  `services.*` keys that no host defines, making both total silent no-ops whenever an area's
+  `tileProps` were not decoded — `Map.cpp:701–709` has one unconditional limb each. The limbs are
+  gone and the tolerance logs once per map. `Map.updateFog` likewise returned early into
+  `services.updateFog`, which also skipped the actor/exploration/`TriggerSpawn` half (spawns never
+  fired); now only the `VisibleBitmap.fill(0)` is guarded.
+- **Constants and branch shapes**: `FX_DURATION.INSTANT_LIMITED_TICKS` (10) instead of
+  `INSTANT_LIMITED` (0) in the cutscene NPCBump fallback (`Map.cpp:554`) made a 90-tick nudge last
+  6; `weaponInfo[usedLeftHand]` indexed a 2-element array with a boolean (`Inventory.cpp:1716`),
+  so thrown weapons resurrected their `ReplacementItem`; `ResolveRandomItem` compared `ResRef`s
+  case-sensitively (`Interface.cpp:3437,3464`), so a lowercase `up` cell spawned a literal item.
+- **Missing limbs**: `Game::SetExpansion`'s `case 0` (`PlayMode = 2` + `InitActorPos` per PC,
+  `Game.cpp:2372–2382`), `GetMap`'s `AREA_OVERRIDE` `Maze.CustomizeArea` (`Game.cpp:706–714`),
+  and the constructor's `restmovies` fill from `restmov.2da` (`Game.cpp:87–97`) — the last made
+  `GetDream`'s area-type fallback dead.
+- **Retention the oracle does not have** (rule 21): `ItemCache`/`SpellCache` were plain `Map`s
+  keyed exactly where upstream's are `ResRefRCCache` (`CstrHashCI`), so the same resource under a
+  second spelling made a second entry whose refCount no `DecRef` could ever release — `RCCache` now
+  takes the template's HASH parameter and GameData builds both caches with the ResRef fold.
+  `consolidateParty` also fetched a bardsong `Spell` with no paired `FreeSpell` (`Game.cpp:328`).
+
+Two deliberate decisions:
+
+- **A dead script's slot is still released — deviation kept, now documented.** `executeScript`
+  copies the `Holder` upstream, so `script.reset()` on a dead script drops only the local
+  reference and the slot keeps it; `GameScript::Update` has no `dead` test
+  (`GameScript.cpp:1859–1875`), so a script that cleared itself keeps re-evaluating its response
+  blocks for the rest of the area. `GameScript.h:361` says the opposite ("should be deleted when
+  done running"), the port has done the header's intent since r926, and the behaviour is pinned
+  (`script-tick.test.js`). Rather than trade a fixed behaviour for a literal reading of the code,
+  the port keeps disposing and releasing the slot, and the branch now carries the deviation and
+  its cites in the source (rule 1/13).
+- **`Map.addActor`'s `setSpeed(false)` (W-4) becomes unconditional.** The recorded headless
+  deviation stays — headless actors have no animation to derive `walkScale` from and `walkTo`
+  early-returns without it — but it no longer depends on `this.tileProps`, so the same `AddActor`
+  cannot behave differently on a decoded area and a synthetic one.
+
+Verification: `npm test` **5798 passed / 0 failed / 212 skipped** (peak tree RSS 2.24 GiB under
+the 4 GiB guard), `npm run check` exit 0 (purity 0/0 in 438 engine files, 16 212 cites, 0 stale —
+the two `Spell.cpp:396` cites became `Spell.cpp:269`, the oracle's real OverrideTarget line), and
+`npm run build:web` exit 0.
+
+## 2026-12-04 · Records resolves old kit values and refreshes the race label
+
+Kit Info uses the shared `GetKitIndex` lookup to resolve older usability
+flags and indexed kit values (`GUIScripts/GUIREC.py:792–811`,
+`GUIScripts/GUICommon.py:304–323`). The stock button test checks the
+Fighter and Berserker descriptions from the local game tables and TLK.
+The Records page also uses the shared base-race lookup on selection
+changes. When a race row is unavailable, the port clears the label
+(`GUIScripts/GUIREC.py:191–195`, `GUIScripts/GUICommon.py:249–261`).
+
+## 2026-12-04 · Level Up opens during the Records press
+
+The Records button now completes Level Up preparation and opens the
+modal in the same input dispatch. The engine preparation already runs
+synchronously, so deferring display left an interval for another
+Records input after gains were prepared (`LevelUp.py:52–90,148–182,269–277`).
+The header uses GetPlayerName's default short display name
+(`LevelUp.py:80–84`, `GUIScript.cpp:5452–5467`). The stock CHU test
+clicks through Records, verifies the name, toggles the forecast, and
+exercises Escape before and after the proficiency pick.
+
+## 2026-12-04 · Party Reform uses the live roster and party-slot IDs
+
+The Records path now supplies the roster count, and the automatic
+overflow path supplies the configured cap
+(`GUIScripts/PartyReform.py:17–29`, `GUIScripts/GameCheck.py:13`).
+LeaveParty resolves the party-slot argument through the same ID split
+as the upstream binding (`GUIScript.cpp:123–132,10417–10455`).
+The port clears the Remove action on a protected selection, hides every
+empty portrait, and rejects a stale confirmation if its slot now holds a
+different actor (`GUIScripts/PartyReform.py:31–58,78–87`). Real-data
+HUD input covers Records, overflow, the portrait, cancellation, and
+removal with the companion's post-dismissal dialogue.
+
+## 2026-12-04 · Dual Class preserves the new wizard book
+
+The browser forwards the new-mage flag to the class switch, preserving
+wizard slots assigned by the authored picker
+(`GUIScripts/DualClass.py:158–172,515–519`). When Back discards the
+pending picks, the port disables Done until the player completes them
+again (`GUIScripts/DualClass.py:274–287,537–538`). The header uses the
+short name and requests the authored portrait fallback when needed
+(`GUIScripts/DualClass.py:97–109`, `GUIScript.cpp:3385–3397`).
+The stock test enters through Records on the live HUD and verifies
+wizard spells and slots after confirmation and the thief Back gate.
+
+## 2026-12-04 · PNG portraits reach CHU controls
+
+The shared ImageMgr lookup tries PNG after BMP, using the existing
+registered PNG format and decoder
+(`ResourceManager.cpp:185–226`, `PNGImporter.cpp:198–202`).
+The PNG importer now produces the same Sprite2D contract as other
+decoded game art and fills a supplied palette for indexed images
+(`PNGImporter.cpp:125–196`). With the video driver active, the stock
+Records window resolves its original fallback. Selecting another
+character through the HUD replaces the fallback with the PNG and
+preserves its alpha (`Actor.cpp:6478–6485`).
+
+## 2026-12-04 · Action-bar weapon and quiver picks follow the selected slot
+
+The ability picker receives a native quick-slot ID from the character,
+so SetupQuickItemSlot uses it without translation. The quiver picker
+retains the slot-table row for DragItem and DropDraggedItem
+(`ActionsWindow.py:130–204`, `GUIScript.cpp:8993–9050,9220–9615`).
+The stock action-bar tests use the returning dagger and two real
+ammunition stacks with remapped rows. They check the saved header, the
+equipped stack, and the unchanged counts.
+
+## 2026-12-04 · Quick-spell buttons cast the stored spell
+
+The SpellCast binding handles mode -2 using the resource and book mask
+saved in the quick slot. It finds the matching ready memorization and
+routes it through the same targeting code as an ordinary cast
+(`GUIScript.cpp:11217–11228,11252–11271`,
+`Spellbook.cpp:1006–1023,1109–1124`). The stock bar test assigns
+Magic Missile with Armor ahead of it, confirms the resulting cast
+action, and confirms that a depleted assignment cannot cast.
+
+## 2026-12-04 · Equipment paging uses equipment entries
+
+The stock action bar pages through the actor's equipment headers.
+The port uses GetEquipmentInfo to validate Next on this row because
+the upstream shared right-arrow handler clamps using a spell count
+(`ActionsWindow.py:696–724`, `GUIScript.cpp:10646–10723`).
+The regression uses a noncaster and confirms the last page dispatches
+the equipment index shown. The same test checks that a real quick-slot
+potion shows the stack count, queues use from its native slot, and
+refuses use at zero charges (`GUIScript.cpp:11369–11375`).
+
+## 2026-12-04 · Rest runs companion pre-rest scripts
+
+The browser's Rest control now calls the RunRestScripts binding before
+arming the ordinary timer (`MenuWindow.py:307–319`). The binding uses
+the original `PDIALOG` column for the campaign expansion and releases
+each temporary GameScript after evaluating it
+(`GUIScript.cpp:11536–11574`, `GameScript.cpp:1804–1814`).
+The port visits all roster positions and skips dead actors so a dead
+slot cannot hide a later living companion (`Game.cpp:222–239`).
+The stock HUD test covers a companion response and an ordinary,
+delayed refusal shown in the message pane.
+
+## 2026-12-04 · Quick Loot window load recovery
+
+The scripted container window verifies the current container and loads the CHU
+before hiding the action and message panes. If the window load fails, the port
+logs the pack and window id and releases the current container through the same
+binding as Done, so the GUI loop can exit container mode
+(`Container.py:112–143,244–247`, `Interface.cpp:1959–1967,3482–3492`).
+The BG2:EE HUD integration test clicks Quick Loot, draws the original arrow
+icon and count, transfers the stack between the pile and backpack, and closes
+the window with both Done and Escape.
+
+## 2026-12-04 · Sequencer choices retain their spell resource references
+
+The spell-choice helper restores the dictionary's `SpellResRef` field
+when gathering memorized spells (`Spellbook.py:127–148`,
+`GUIScript.cpp:8365–8382`). The port normalizes each choice for the
+exclusions table and skips unreadable entries before adding them to the
+list of aggregated spells. Stock BG2:EE casts now exercise the original
+Minor Sequencer and Contingency editors, including icons, descriptions,
+selection, cancellation, confirmation, the stored effects list and
+dispelling a contingency from that list.
+
+## 2026-12-04 · Records export preserves the provisional character's display name
+
+Set both display names when creating the named provisional party member,
+as `SetPlayerName` does (`GUIScript.cpp:5497–5509`). The CHR header takes
+the short name (`CREImporter.cpp:545–547`), so leaving it on the creature
+template wrote a placeholder even when the Records page showed the
+character's name. The stock BG2:EE Records test uses screen input to name,
+cancel and save an export, re-imports the character, verifies the edited
+BIO, and checks that reopening the window lists the new CHR.
+
+## 2026-12-04 · Records lists and previews localized BG2:EE voices
+
+The Records voice picker includes the localized directory already mounted for
+audio lookup (`Interface.cpp:265–272`). The port folds duplicate voice names
+and connects the Play control to the existing speech binding
+(`GUIScript.cpp:3738–3751`). It advances the selection after identifying a
+playable sample because the advance-before-play order in
+`GUIRECCommon.py:194–201` can produce a missing WAV. The stock BG2:EE HUD
+test uses the installed list and verifies Play, Done, Cancel and Escape.
+
+## 2026-12-04 · Records custom PNG picker and portrait refresh
+
+Profile portraits now have the resource mount that corresponds to their
+directory listing (`Interface.cpp:262–263,352–354`). PNG availability
+uses the plugin registry (`Interface.cpp:1287–1290,2276–2281`). The frame
+loop resolves `PORTWIN` through the scripting alias table
+(`GUIScriptInterface.cpp:39–43`, `Interface.cpp:728–735`).
+The stock BG2:EE test checks built-in browsing and confirmation, custom
+preview and cancellation, and the sidebar pixel after applying separate
+medium and small profile PNGs through the original controls.

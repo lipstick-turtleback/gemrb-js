@@ -14,18 +14,30 @@ import {
 	GEM_KEY,
 	GEM_MB,
 	gameplayOptionDefaults,
+	getAmbientManager,
+	getAudioDrv,
+	getAudioSettings,
+	getMusicLoop,
 	HCStrings,
 	IE,
 	openGameplayOptions,
 	Point,
 	parseChu,
 	Region,
+	SFXChannel,
 	WindowManager,
 } from "@grb/engine";
+import { AmbientMgr } from "../src/core/Audio/AmbientMgr.js";
+import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
-import { AUTOPAUSE } from "../src/core/Interface.js";
+import {
+	AUTOPAUSE,
+	setAmbientManager,
+	setAudioDriver,
+	setMusicLoop,
+} from "../src/core/Interface.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 
@@ -33,6 +45,18 @@ import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 function pressOption(button) {
 	if (button.isDictBound()) button.doToggle();
 	return button.performAction(ControlAction.Click);
+}
+
+// A Slider has no keyboard path upstream (Slider.h/.cpp define no OnKeyPress; r1702 G2
+// deleted the invented one), so a value change is driven the way the engine does it: a
+// mouse-down on another step jumps the knob there (Slider::SetPosition(Point),
+// Slider.cpp:56–81, called from OnMouseDown :112–127).
+function stepSlider(slider, delta = 1) {
+	const target = slider.getPosition() + delta;
+	const point = new Point(slider.knobPos.x + target * slider.knobStep, slider.knobPos.y);
+	// OnMouseDrag (:144–156) moves the knob and raises ValueChange; it has no button-state
+	// check either, which is why the event object is not asserted on.
+	return slider.onMouseDrag(point, { buttonStates: GEM_MB.ACTION });
 }
 
 test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrows", () => {
@@ -62,8 +86,12 @@ test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrow
 	events.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(95, 58), GEM_MB.ACTION, false));
 	assert.equal(slider.state, SliderImage.Knob);
 	assert.deepEqual(changes, [4]);
+	// No Slider OnKeyPress upstream: an arrow key falls through to Control::OnKeyPress
+	// (Control.cpp:326–333), which only acts on RETURN, so the knob stays put (r1702 G2).
 	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
-	assert.deepEqual(changes, [4, 3]);
+	assert.deepEqual(changes, [4], "an arrow key never moves the knob");
+	assert.equal(slider.onKeyPress({ keycode: GEM_KEY.LEFT }), false);
+	assert.deepEqual(changes, [4]);
 });
 
 test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hotkeys", () => {
@@ -108,7 +136,7 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 	assert.equal(window.getControl(21).tooltip, "[17143]");
 	pressOption(window.getControl(21));
 	assert.equal(window.getControl(40).queryText(), "[18017]");
-	tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
+	stepSlider(tooltips);
 	assert.equal(options.Tooltips, 60);
 	assert.equal(window.getControl(40).queryText(), "[18017]");
 	for (const [id, label, variable, name, help, initial] of [
@@ -317,7 +345,7 @@ for (const [edition, install, env] of [
 		assert.equal(tooltips.tooltip, eng.getString(17143));
 		pressOption(gameplay.getControl(21));
 		assert.equal(gameplay.getControl(40).queryText(), eng.getString(18017));
-		tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
+		stepSlider(tooltips);
 		assert.equal(ref("Tooltips"), 60);
 		for (const [id, label, variable, name, help, initial] of [
 			[19, 27, "Gore", 17182, 18023, ButtonState.UNPRESSED],
@@ -335,13 +363,13 @@ for (const [edition, install, env] of [
 		}
 		assert.equal(gameplay.getControl(51).text, eng.getString(816));
 		assert.equal(gameplay.getControl(51).state, ButtonState.UNPRESSED);
-		gameplay.getControl(2).onKeyPress({ keycode: GEM_KEY.RIGHT });
+		stepSlider(gameplay.getControl(2));
 		assert.equal(ref("Mouse Scroll Speed"), 15);
 		assert.equal(eng.getMouseScrollSpeed(), 30);
 		assert.equal(gameplay.getControl(40).queryText(), eng.getString(18018));
-		gameplay.getControl(3).onKeyPress({ keycode: GEM_KEY.LEFT });
+		stepSlider(gameplay.getControl(3), -1);
 		assert.equal(ref("Keyboard Scroll Speed"), 45);
-		gameplay.getControl(12).onKeyPress({ keycode: GEM_KEY.RIGHT });
+		stepSlider(gameplay.getControl(12));
 		assert.equal(eng.game.difficulty, 1);
 		pressOption(gameplay.getControl(50));
 		assert.equal(ref("Heal Party on Rest"), 1);
@@ -681,7 +709,7 @@ for (const [edition, install, env, isEE] of [
 
 test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
-}, async () => {
+}, async (t) => {
 	const {
 		CHUImporter,
 		getScriptingView,
@@ -790,6 +818,7 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 		gamePause,
 		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
 		setOption: (name, value) => eng.setGameplayOption(name, value),
+		updateVolume: eng.guiScriptSvc().updateVolume,
 		saveConfig: () => saveConfigCalls++,
 		onQuit: () => {},
 		onLoad: () => {},
@@ -821,6 +850,58 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 	pressOption(gameplay.getControl(7)); // Done
 	assert.ok(manager.modalWindow() === null, "Done closes the pane");
 	assert.ok(saveConfigCalls > 0, "pane close saves the configuration (GUIOPT.py:291)");
+
+	const previousAmbientMgr = getAmbientManager();
+	const previousMusicLoop = getMusicLoop();
+	const previousAudio = getAudioDrv();
+	const volumeChanges = [];
+	setAudioDriver({
+		createStreamable: () => ({ setVolume: (volume) => volumeChanges.push(["music", volume]) }),
+	});
+	const music = new MusicLoop();
+	setAudioDriver(previousAudio);
+	setMusicLoop(music);
+	const ambientMgr = new AmbientMgr();
+	ambientMgr.ambientSources = [{ setVolume: (volume) => volumeChanges.push(["ambient", volume]) }];
+	setAmbientManager(ambientMgr);
+	t.after(() => {
+		setMusicLoop(previousMusicLoop);
+		setAmbientManager(previousAmbientMgr);
+	});
+
+	const click = (control, local = control.frame.size.center()) => {
+		const point = control.convertPointToScreen(local);
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+	};
+	click(page.getControl(8));
+	const audio = manager.modalWindow();
+	assert.equal(audio.windowId, 7);
+	const slide = (id, step) => {
+		const slider = audio.getControl(id);
+		click(slider, new Point(slider.knobPos.x + slider.knobStep * step, slider.knobPos.y));
+		assert.equal(slider.getPosition(), step);
+	};
+	slide(1, 3);
+	assert.equal(eng.dictionary.get("Volume Ambients"), 30);
+	assert.equal(audio.getControl(14).queryText(), eng.getString(18008));
+	slide(4, 6);
+	assert.equal(eng.dictionary.get("Volume Music"), 60);
+	assert.equal(audio.getControl(14).queryText(), eng.getString(18011));
+	slide(2, 4);
+	assert.equal(eng.dictionary.get("Volume SFX"), 40);
+	slide(3, 5);
+	slide(22, 7);
+	const settings = getAudioSettings();
+	assert.equal(settings.configPresetByChannel(SFXChannel.GUI, new Point()).masterVolume, 40);
+	assert.equal(settings.configPresetEnvVoice(SFXChannel.GUI).masterVolume, 50);
+	assert.equal(settings.configPresetMovie().masterVolume, 70);
+	assert.deepEqual(volumeChanges, [
+		["ambient", 30],
+		["music", 60],
+	]);
+	click(audio.getControl(24));
 
 	toggleOptionsWindow(svc, optionsButton);
 	assert.equal(getScriptingView("WIN_TOP", 0), null);

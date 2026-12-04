@@ -195,7 +195,7 @@ test("the extra action levels build a spell row and publish Type", async () => {
 	}
 });
 
-test("the Abilities dialog's Done writes the quick slot and nothing else", async () => {
+test("the Abilities dialog uses SetupQuickItemSlot's equipped header and cache updates", async () => {
 	const { openAbilitiesWindow } = await import("../src/GUIScripts/InventoryCommon.js");
 	const { Button, ButtonState } = await import("@grb/engine");
 	const controls = new Map();
@@ -219,6 +219,7 @@ test("the Abilities dialog's Done writes the quick slot and nothing else", async
 	const pc = {
 		setupQuickSlot: (...args) => writes.push(["quickSlot", ...args]),
 		inventory: {
+			getEquipped: () => 0,
 			setEquipped: (...args) => writes.push(["setEquipped", ...args]),
 			cacheAllWeaponInfo: () => writes.push(["cacheAllWeaponInfo"]),
 		},
@@ -250,8 +251,8 @@ test("the Abilities dialog's Done writes the quick slot and nothing else", async
 	controls.get(2).performAction((await import("@grb/engine")).ControlAction.Click);
 	controls.get(7).performAction((await import("@grb/engine")).ControlAction.Click);
 	assert.equal(closed, true, "Done closes the dialog");
-	// InventoryCommon.py:1032–1035 — SetupQuickItemSlot(pc, 0, slot, Ability) only.
-	assert.deepEqual(writes, [["quickSlot", 0, 1, 1]], "only the quick-item slot is written");
+	// SetupQuickItemSlot (GUIScript.cpp:10914–10917) updates the header, slot, then cache.
+	assert.deepEqual(writes, [["setEquipped", 0, 1], ["quickSlot", 0, 1, 1], ["cacheAllWeaponInfo"]]);
 	// The picked row is the radio-selected one (refresh(), InventoryCommon.py:1040–1046).
 	assert.equal(controls.get(2).state, ButtonState.SELECTED, "ability #2 stays picked");
 	assert.equal(controls.get(1).state, ButtonState.UNPRESSED);

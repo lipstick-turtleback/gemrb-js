@@ -24,6 +24,7 @@ import {
 	EventFlags,
 	getAudioPlayback,
 	getConfig,
+	getDictionary,
 	getFirstSelectedPC as interfaceGetFirstSelectedPC,
 	SlotTable,
 } from "./Interface.js";
@@ -56,6 +57,7 @@ const EF_TEXTSCREEN = 8192; // Interface.h:167
 const EF_CONTROL = 1; // Interface.h:154
 export const EF_SELECTION = 128; // Interface.h:161
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
+const FAMILIAR_SLOTS = 9; // Game.h:228 — `ResRef Familiars[9]`
 const WB_HASWEATHER = 0x200; // Game.h:97
 const WB_LIGHTNINGMASK = 0xc0; // Game.h:95
 const WB_INCREASESTORM = 0x100; // Game.h:96
@@ -173,7 +175,15 @@ export class Game extends Scriptable {
 		this.selected = []; // Game.h — selected actors
 		this.selectedSingle = 1; // Game.h:246 — SelectedSingle defaults to 1 (the first PC)
 		this.crtable = null; // Game.h — moncrate.2da
-		this.restmovies = []; // Game.h — rest movie list by area type
+		// Game.cpp:87–97 — the rest movie list by area type comes from restmov.2da
+		// column 0 (eight entries). The former `[]` left the law dead: GetDream always
+		// answered "" for an area without its own Dream block (r1707).
+		this.restmovies = [];
+		{
+			const restmov =
+				services.gameData?.loadTable?.("restmov", true) ?? services.loadTable?.("restmov");
+			for (let i = 0; i < 8; i++) this.restmovies[i] = restmov?.queryField(i, 0) ?? "";
+		}
 		this.planepositions = []; // Game.h — plane location entries (GAMLocationEntry)
 		this.savedpositions = []; // Game.h:219 — saved location entries (GAMLocationEntry)
 		this.npcs = [];
@@ -408,6 +418,13 @@ export class Game extends Scriptable {
 		map.setupAmbients();
 		this.changeSong(false, true);
 		this.infravision();
+		// Game.cpp:705–714 — call the area customization script (PST); moved here
+		// upstream because the current area is set above, and the area ResRef is
+		// reachable through GetGameString(STR_AREANAME). r1707: the call was missing,
+		// so an AREA_OVERRIDE game entered every area without its customization pass.
+		if (this.svc().hasFeature(GFFlags.AREA_OVERRIDE)) {
+			this.#runGUIFunction("Maze", "CustomizeArea");
+		}
 		return map;
 	}
 
@@ -489,6 +506,10 @@ export class Game extends Scriptable {
 			else i++;
 		}
 		this.services.swapOutArea?.(map);
+		// Game.cpp:817 — `delete map` destroys the Map and, with it, its TileMap (WED + TIS).
+		// The port's resource cache outlives one map, so the teardown is named explicitly
+		// (r1703: without it, every area visited kept its decoded tilesets resident).
+		this.services.forgetMapResources?.(map);
 		this.pathFinderScheduler.onMapDeletion?.(map);
 		// PurgeArea clears backlinks before destruction (Map.cpp:2025–2036).
 		// Keep each GAM actor's area name so it can attach to a fresh map later.
@@ -1028,7 +1049,24 @@ export class Game extends Scriptable {
 		const c = Math.min(Math.max(cr, 1), MAX_CRLEVEL);
 		Log(LogLevel.MESSAGE, "Game", "Challenge Rating: {}, party level: {}", c, level); // Game.cpp:1222
 		// average of averages; the original halved as a rebalancing tweak.
-		return Math.floor(this.crtable[level - 1][c - 1] / 2);
+		// `crtable[level - 1][c - 1]` (:1225) is a raw array read upstream: a party level past the
+		// table's own rows, or level 0, is UB there. JS throws instead, so the port clamps into
+		// the table it built (MatchCRTable already clamps every row/col, Game.cpp:1199–1205) and
+		// says so (rule 12, r1705).
+		const row = Math.min(Math.max(level - 1, 0), this.crtable.length - 1);
+		const columns = this.crtable[row]?.length ?? 0;
+		if (level - 1 !== row || !columns) {
+			Log(
+				LogLevel.WARNING,
+				"Game",
+				"moncrate.2da has no row for party level {} (rows {}); using row {}",
+				level,
+				this.crtable.length,
+				row + 1,
+			);
+		}
+		const col = Math.min(Math.max(c - 1, 0), Math.max(columns - 1, 0));
+		return Math.floor((this.crtable[row]?.[col] ?? 0) / 2);
 	}
 
 	/** ShareXP (Game.cpp:1228–1270) — divide/CR xp among the living party, with the
@@ -1314,13 +1352,35 @@ export class Game extends Scriptable {
 		this.planepositions = [];
 	}
 
-	/** SetExpansion (Game.cpp:2360–2370) — only upgrades, fires EF_EXPANSION. */
+	/** SetExpansion (Game.cpp:2360–2383) — only upgrades, fires EF_EXPANSION, and the
+	 * `value == 0` hack moves the party to the EXPANSION start rows. */
 	setExpansion(value) {
 		if (value) {
 			if (this.expansion >= value) return;
 			this.expansion = value;
 		}
 		this.services.setEventFlag?.(512 /* EF_EXPANSION */);
+		// Game.cpp:2372–2382 (TODO upstream: move this hardcoded hack to the scripts)
+		switch (value) {
+			default:
+				break;
+			case 0: {
+				// core->GetDictionary() is Interface::vars — one process-wide store
+				getDictionary().set("PlayMode", 2);
+				// `while (i--)` visits indices size-1 … 0
+				let i = this.getPartySize(false);
+				while (i--) {
+					const pc = this.getPC(i, false);
+					// port addition (rule 12): upstream would dereference null here
+					if (!pc) {
+						Log(LogLevel.ERROR, "Game", `SetExpansion: no PC at party index ${i}`);
+						continue;
+					}
+					this.initActorPos(pc);
+				}
+				break;
+			}
+		}
 	}
 
 	/** IsTargeted (Game.cpp:2606–2619) — any PC or controllable NPC targets gid. */
@@ -1686,6 +1746,9 @@ export class Game extends Scriptable {
 			const spell = this.services.gameData?.getSpell?.(spellRef);
 			if (spell && spell.SpellType === 5 /* IE_SPL_SONG */) {
 				pc.setModalSpell?.(pc.Modal.State, spell.Name);
+				// Game.cpp:328 — the paired DecRef: GetSpell above bumped the SpellCache
+				// refCount and nothing released it (r1707).
+				this.services.gameData?.freeSpell?.(spell, spellRef, false);
 			} else {
 				pc.setModalSpell?.(pc.Modal.State, "");
 			}
@@ -1711,8 +1774,21 @@ export class Game extends Scriptable {
 		this.startRainOrSnow(true, area.getWeather());
 	}
 
-	/** GetFamiliar (Game.cpp:1179–1182) — the familiar resref at a slot. */
+	/** GetFamiliar (Game.cpp:1179–1182) — the familiar resref at a slot.
+	 * `ResRef Familiars[9]` upstream: an out-of-range index is an out-of-bounds read there, so
+	 * the port answers undefined (the JS equivalent of "no slot") and logs, rather than letting
+	 * a caller mistake a slot for one that exists (r1705). */
 	getFamiliar(index) {
+		if (index < 0 || index >= FAMILIAR_SLOTS) {
+			Log(
+				LogLevel.WARNING,
+				"Game",
+				"GetFamiliar({}) is outside the {} familiar slots",
+				index,
+				FAMILIAR_SLOTS,
+			);
+			return undefined;
+		}
 		return this.familiars[index];
 	}
 
@@ -2027,8 +2103,20 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** SetFamiliar (Game.cpp:1184–1187) — store the familiar resref at a slot. */
+	/** SetFamiliar (Game.cpp:1184–1187) — store the familiar resref at a slot.
+	 * `Familiars` is a fixed 9-entry array upstream; writing past it is UB, while a JS array
+	 * would silently grow, so the write is refused with a log (rule 21, r1705). */
 	setFamiliar(familiar, index) {
+		if (index < 0 || index >= FAMILIAR_SLOTS) {
+			Log(
+				LogLevel.WARNING,
+				"Game",
+				"SetFamiliar({}) is outside the {} familiar slots; ignored",
+				index,
+				FAMILIAR_SLOTS,
+			);
+			return;
+		}
 		this.familiars[index] = familiar;
 	}
 

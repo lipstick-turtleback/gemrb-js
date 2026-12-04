@@ -380,6 +380,18 @@ export function importArea(record, deps = {}) {
 			Log(LogLevel.ERROR, "AREImporter", "Couldn't read actor: {}!", ent.creResRef); // AREImporter.cpp:1109
 			continue;
 		}
+		// AREImporter.cpp:1114–1119 — PST authors one coaxmetal copy in the mortuary
+		// (mrtghost.cre) with MC_KEEP_CORPSE and MC_REMOVE_CORPSE both set while already
+		// dead; PST's cleanup never reaches it, so upstream banishes it instead of placing
+		// it. `return false` upstream == not added to the map here (r1702 I2).
+		if (
+			hasFeature?.(GFFlags.PST_STATE_FLAGS) &&
+			(actor.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD) !== 0 &&
+			(actor.getBase(IE.IE_MC_FLAGS) & IE.MC_REMOVE_CORPSE) !== 0
+		) {
+			Log(LogLevel.DEBUG, "AREImporter", "banished dead MC_REMOVE_CORPSE actor {}", ent.creResRef);
+			continue;
+		}
 		actor.creResRef = ent.creResRef;
 		map.addActor(actor, false);
 		actor.setPos(ent.pos);

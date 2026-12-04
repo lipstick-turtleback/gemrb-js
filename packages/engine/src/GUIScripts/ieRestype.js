@@ -3,7 +3,7 @@
 // engine resource class ids. The NOTE upstream keeps in both places applies
 // here too: keep synchronized with includes/SClassID.js (SClassID.h).
 
-/** Resource class ids (ie_restype.py:8–57). */
+/** Resource class ids (ie_restype.py:9–55). */
 export const RES = Object.freeze({
 	RES_2DA: 0x000003f4,
 	RES_ACM: 0x00000fff,
