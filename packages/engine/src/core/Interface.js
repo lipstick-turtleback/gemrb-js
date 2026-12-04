@@ -4422,3 +4422,81 @@ export function writeCharacter(
 	}
 	return 0;
 }
+
+/**
+ * ~Interface (Interface.cpp:676–699) — GemRB has one `core` per process and deletes it
+ * before a new one is constructed, freeing every member. The port keeps those members as
+ * module stores, so a second `bootEngine` in one process kept the previous boot's Game (and
+ * its area, tiles, sprites and palettes) alive through `gameHolder`, `textCursorSource` and
+ * friends until each store happened to be overwritten (r1708, found-issues row 114). This
+ * returns every store to its constructed state; `bootEngine` calls it first, as `delete core`
+ * precedes `new Interface`.
+ */
+export function destroyInterface() {
+	// ~Interface deletes the AudioDriver, whose destructor (~SDLAudioBackend) closes the mixer
+	// and shuts down ChannelManager's process statics; dropping the reference alone left the
+	// next boot's ChannelManager.init refused (already initialized) on the old SDL.
+	audioDriver?.destructor?.();
+	globalScript = "BALDUR";
+	worldMapNames = ["WORLDMAP", ""];
+	worldMapInstance = null;
+	pluginFlags = new Map();
+	audioDriver = null;
+	audioSettings = null;
+	ambientManager = null;
+	audioPlayback = null;
+	strrefHandle = null;
+	musicHolder = null;
+	iniResdata = null;
+	audioSpatialMonitor = null;
+	musicLoop = null;
+	partyIni = null;
+	beastsIni = null;
+	questsIni = null;
+	gameHolder = null;
+	itemTypeTableStore = null;
+	varsStore.clear();
+	varsStore.set("Keyboard Scroll Speed", 64);
+	tokensStore.clear();
+	currentContainer = null;
+	useContainer = false;
+	projectileServer = null;
+	guiScriptEngine = null;
+	listsStore.clear();
+	deathVarFormat = "SPRITE_IS_DEAD{}";
+	currentStore = null;
+	saveGameIterator = null;
+	cutSceneRunner = null;
+	slotTypesStore = [];
+	getStringSeams = null;
+	symbols.length = 0;
+	updateScriptsValue = false;
+	configInstance = null;
+	fogRendererInstance = null;
+	gameControlInstance = null;
+	displaymsgInstance = null;
+	windowManagerInstance = null;
+	scrollCursorBam = "ScrollCursorBAM";
+	iniConfig = "baldur.ini";
+	textCursorResRef = "";
+	spellCoreStore = null;
+	gameFeatures = new Set();
+	musiclist.length = 0;
+	loadedFonts.clear();
+	textFontResRef = "";
+	buttonFontResRef = "";
+	movieFontResRef = "";
+	cursors.length = 0;
+	textCursorSource = null;
+	groundCircleBam.fill(null);
+	groundCircleScale.fill(0);
+	for (const row of groundCircles) row.fill(null);
+	itemDragDummy = null;
+	quitFlag = QuitFlags.NORMAL;
+	nextScript = "";
+	gameToLoad = { save: null, versionOverride: GAMVersion.GemRB };
+	tooltipFontResRef = "TooltipFont";
+	tooltipBackgroundStore = null;
+	timers.length = 0;
+	setTimerClock(null);
+}

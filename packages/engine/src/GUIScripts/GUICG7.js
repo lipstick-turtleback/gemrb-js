@@ -37,7 +37,13 @@ export function openCharGenSpellsWindow(pc, svc) {
 		const kitId = isAnyEE(svc)
 			? tables.KitList?.queryFieldSigned(tables.KitList.getRowName(kitIndex), "KITIDS")
 			: svc.gameData.loadTable("magesch", true)?.queryFieldSigned(kitIndex - 21, 3);
-		if (kitId && kitId !== -1) kit = kitId;
+		// GUICG7.py:30–39 — only -1 ("bards have kits too") falls back to 0x4000; a 0 value is
+		// kept. r1708: `kitId && …` also replaced 0. A missing table keeps the default (logged).
+		if (kitId === undefined || kitId === null) {
+			Log(LogLevel.WARNING, "GUICG7", "No kit value for kit index {}; using 0x4000", kitIndex);
+		} else {
+			kit = kitId === -1 ? 0x4000 : kitId;
+		}
 	}
 	if (isSorcererKit(pc, svc)) ref = "MXSPLDD"; // Spellbook.py:923–928
 	const multi = isMultiClassed(pc, 1, tables);

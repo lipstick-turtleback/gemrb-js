@@ -24,12 +24,6 @@ Second pass (same round): rows 11 and 96 are closed, D-1 is resolved toward 1:1 
 deviation retired), and rows 97–106 record the new findings, all fixed and archived. Row 15
 is narrowed (the 640×480 window is the authored loading screen).
 
-Open from the fourth pass:
-
-| #   | Sev | Port                                                               | Oracle                       | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Status |
-| --- | --- | ------------------------------------------------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 114 | P2  | test harness memory: `npm run test:data` at `--test-concurrency=4` | rule 22 (4 GiB tree ceiling) | The classic-demo suite now peaks at 4.05–4.06 GiB with four workers and is killed by the guard. The committed `d9f2e761` does the same today (it passed at 3.71 GiB earlier), so this is the suite's margin, not this pass. The probe flags `[mem][leak]` on the demo boot files (`are-write-real`, `attack-approach`, `attack-core`, `boot-dialog`, `boot-fog`: +536–659 MB retained per test). Every test passes at concurrency 3 (6028/0, peak 3.51 GiB). Per rule 22: hunt the retention in those boots; never raise the cap. | open   |
-
 Verified clean this pass (do not re-audit blindly): `GameScript/Targets.js`,
 `GameScript/Matching.js`, `GameScript/DialogLinks.js`, `BucketPriorityQueue.js`,
 `includes/opcode_params.js` (174/174 constants by script), the `ScriptEngine.js` registry,

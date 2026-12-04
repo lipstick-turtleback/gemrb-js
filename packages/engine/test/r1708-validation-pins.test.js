@@ -449,3 +449,23 @@ test("r1708: PST RealRestPress opens rest-error window 25 with the message (Menu
 	action();
 	assert.equal(closed, true, "the button closes the window");
 });
+
+test("r1708 row 114: destroyInterface releases every Interface member and destroys the audio driver (Interface.cpp:676–699)", async () => {
+	const I = await import("../src/core/Interface.js");
+	let destroyed = 0;
+	I.setAudioDriver({ destructor: () => destroyed++ });
+	I.setGame({ name: "old game" });
+	I.setGameControl({ name: "old gc" });
+	I.setQuitFlag(I.QuitFlags.QUITGAME);
+	I.getTokenDictionary().set("PLAYER1", "x");
+	I.getDictionary().set("Detail Level", 3);
+	I.destroyInterface();
+	assert.equal(destroyed, 1, "~SDLAudioBackend ran");
+	assert.equal(I.getGame(), null);
+	assert.equal(I.getGameControl(), null);
+	assert.equal(I.getAudioDrv(), null);
+	assert.equal(I.getQuitFlag(), I.QuitFlags.NORMAL);
+	assert.equal(I.getTokenDictionary().size, 0);
+	assert.equal(I.getDictionary().get("Detail Level"), undefined);
+	assert.equal(I.getDictionary().get("Keyboard Scroll Speed"), 64, "the constructed default stays");
+});

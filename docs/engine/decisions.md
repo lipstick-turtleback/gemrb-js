@@ -540,3 +540,18 @@ rather than host hooks: IWD2 AddBonusSpells, SetSoundFolder on the ported Direct
 plus an unconditional InitialSpawn (`IniSpawn.cpp:119`), and the PST rest-error window. C++-cased
 alias calls and the legacy display fallbacks are removed; test fakes now use the port's real
 method names. Ledger rows 109–113.
+
+## 2026-12-04 · r1708 (fifth pass) — `destroyInterface`, and evidence for every engine file
+
+- **One Interface per process.** GemRB deletes `core` before constructing a new one
+  (`~Interface`, Interface.cpp:676–699). The port's Interface members are module stores, so a
+  second in-process boot kept the previous Game graph alive (`gameHolder`, `textCursorSource`,
+  boot's `activeResourceCache`) while it built its own. `destroyInterface()` returns every
+  store to its constructed state and runs the audio driver's destructor; `bootEngine` calls it
+  first. This closes row 114: test:data passes at the owner's four workers.
+- **Rule 19 raise, recorded.** Parsing the heap snapshot that found these retainers needed a
+  2.5 GB heap for one throwaway script (`grb-tmp/snap-summary.mjs`, `snap-path.mjs`), run under
+  the 3 GB memory guard. No test or tool keeps the raise.
+- **Coverage.** The report's evidence table classifies all 437 engine files; the 23 code
+  modules that had neither audit nor test evidence were read against the oracle (one fix,
+  GUICG7's kit value; 13 utilities pinned in `r1708-utility-pins.test.js`).

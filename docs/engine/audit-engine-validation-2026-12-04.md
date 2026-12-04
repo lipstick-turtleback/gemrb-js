@@ -345,3 +345,66 @@ too. Each was diagnosed against the oracle before it was changed:
   `--test-concurrency=3` under the same 4 GiB guard: **6028 passed / 0 failed**, peak
   3.51 GiB. The headroom is open as row 114 (retention in the demo boot tests).
 - `npm run check` and `npm run build:web`: green.
+
+## Fifth pass — memory headroom (row 114) and whole-engine coverage
+
+### Row 114: the previous boot's graph stayed alive
+
+A heap snapshot after a dropped demo boot (`grb-tmp/probe-snap.mjs`, aggregated by
+constructor) showed the whole area graph still alive: 1.18 M `Color` objects (66 MB), Sprite2D,
+Palette, Tile and Animation objects, plus 108 MB of native pixel buffers. Retainer paths:
+
+1. `Interface.js` `gameHolder` (core->game) → Game → area → TileMap → overlays → tiles.
+2. `Interface.js` `textCursorSource`, a boot closure capturing the old `game`.
+3. `boot.js` `activeResourceCache`: the previous boot's cache, whose closures reach its Game.
+   It was released only midway through the next boot.
+
+GemRB deletes the old `core` before constructing a new one, and `~Interface`
+(`Interface.cpp:676–699`) frees every member. The port now has `destroyInterface()`, which
+returns all ~60 Interface module stores to their constructed state and runs the audio
+driver's destructor (`~SDLAudioBackend`, which shuts down ChannelManager's process statics).
+`bootEngine` calls it, and releases the old resource cache, as its first statements. A first
+version reset stores _after_ boot had installed its config and plugins, and dropped the
+audio driver without its destructor; both were caught by `r1464-cheat-keys` and
+`ee-real-data` and fixed. The probe's heap snapshot needed a 2.5 GB parse heap (rule 19,
+one-off audit, recorded in decisions.md).
+
+Result: `npm run test:data` at the default **4 workers** passes, **6029/0**, peak 3.92 GiB.
+It was killed at 4.05 GiB before. The margin is still thin. The largest remaining retained
+cost is structural: palettes hold one JS `Color` object per entry (56 bytes) where upstream
+packs 4-byte values. That is noted as a follow-up, not changed here.
+
+### Whole-engine evidence table
+
+Every one of the 437 engine files was classified by evidence: named in an audit, ledger or spec
+document, and/or imported by a test. Before this pass: 278 audited and tested, 12 tested only,
+69 audited only, **78 with neither**. Of the 78, 55 are 9-line header-only modules for
+replaced or host-seam upstream files (BIK/MVE players, fmt, Python glue, OpenAL, SDL1.2/GL
+paths, NullSound): nothing to validate. The other **23 were read against the oracle in this
+pass**:
+
+| Module                                                            | Oracle                        | Verdict                                                                               |
+| ----------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------- |
+| `core/CircularBuffer.js`                                          | `includes/CircularBuffer.h`   | faithful; pinned                                                                      |
+| `core/OccupancyBitmap.js`                                         | `core/OccupancyBitmap.h`      | faithful (ClearRange's documented l3 drop kept); pinned                               |
+| `core/System/swab.js`                                             | `core/System/swab.cpp`        | faithful; pinned                                                                      |
+| `core/Strings/UTF8Comparison.js`                                  | `UTF8Comparison.cpp`          | faithful (upstream's `\|` masks kept); pinned                                         |
+| `core/EnumIndex.js`                                               | `core/EnumIndex.h`            | clamp/iterator law kept; pinned                                                       |
+| `core/Strings/StringMap.js`, `StringView.js`                      | `StringMap.h`, `StringView.h` | faithful; pinned                                                                      |
+| `core/TypeID.js`, `ResourceDesc.js`, `ImageFactory.js`            | headers                       | faithful; pinned                                                                      |
+| `core/ArchiveImporter.js`, `Compressor.js`, `PalettedImageMgr.js` | pure-virtual interfaces       | refuse unimplemented calls; pinned                                                    |
+| `core/Resource.js`                                                | `core/Resource.h`             | one-line re-export of ImporterBase                                                    |
+| `GUIScripts/CharGen6.js`                                          | `bg2/CharGen6.py`             | faithful (priest learn loop uses bonus=0 like upstream)                               |
+| `GUIScripts/CharGen7.js`, `CharGen8.js`, `CharGen9.js`            | `bg2/CharGen7–9.py`           | faithful (DisplayOverview)                                                            |
+| `GUIScripts/GUICG7.js`                                            | `bg2/GUICG7.py`               | **fixed**: a KITIDS value of 0 was replaced by 0x4000; upstream substitutes only `-1` |
+| `GUIScripts/GUICG10.js`                                           | `bg2/GUICG10.py`              | faithful                                                                              |
+| `GUIScripts/GUICG15.js`                                           | `bg2/GUICG15.py`              | faithful                                                                              |
+| `GUIScripts/GUICG23.js`                                           | `bg2/GUICG23.py`              | faithful                                                                              |
+| `GUIScripts/GUICG24.js`                                           | `bg2/GUICG24.py`              | faithful                                                                              |
+| `GUIScripts/ExportFile.js`                                        | `GUIScripts/ExportFile.py`    | faithful; BG1 path a logged refusal (later target)                                    |
+
+After this pass every engine file with code has audit or test evidence. Together with the
+mechanical whole-engine checks (purity, stale cites, method census, stub census, silent
+catch, unbounded loops, RNG/clock, numeric `#define`s, optional calls to undefined names),
+the validation covers the whole engine. What it does not claim is a fresh line-by-line
+re-read of the 278 files earlier audit waves already read and tested.

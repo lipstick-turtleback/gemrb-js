@@ -98,6 +98,7 @@ import {
 	compressSave,
 	createTooltip,
 	cursorAt,
+	destroyInterface,
 	disableMusicPlaylist,
 	EventFlags,
 	gameLoop,
@@ -1911,6 +1912,14 @@ export async function bootEngine({
 	// GemRB's global Log() (Logging.js — Scriptable/FXOpcodes/GameScript call sites)
 	// reaches the same filtered console as the injected logger.
 	routeGemRBLog(logger);
+	// `delete core` before `new Interface` (Interface.cpp:676–699): every Interface member of a
+	// previous in-process boot is released first, so its Game/area graph is collectable while
+	// this one builds instead of after (r1708, found-issues row 114).
+	// It runs first, before this boot installs its config and plugins.
+	destroyInterface();
+	// …and the previous boot's resource cache with it (its closures reach that boot's Game).
+	activeResourceCache?.dispose?.();
+	activeResourceCache = null;
 	// PluginLoader: the PNG importer registers itself for IE_PNG_CLASS_ID
 	// (PNGImporter.cpp:198–202 PLUGIN_IE_RESOURCE). Without it IsAvailable(IE_PNG_CLASS_ID)
 	// is false, so the character-portrait directory never offers `.png` files
