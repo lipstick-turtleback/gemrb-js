@@ -105,6 +105,24 @@ byte offset alone is insufficient
 
 ## CHU button images
 
+Character portrait controls load an ImageMgr through the actor's portrait
+reference (`Actor.cpp:6478–6485`). ResourceManager tries the supported
+image types (`ResourceManager.cpp:185–226`). BMP and PNG use the same
+sprite contract. PNG provides an indexed sprite with its palette and
+color key, or a full RGBA sprite for truecolor images
+(`PNGImporter.cpp:125–196`). The stock Records test checks the original
+fallback image and switches to a PNG on the normal party selection event.
+
+Records uses GUIREC windows 18 and 19 for the built-in and custom portrait
+pickers (`GUIPortraitCommon.py:47–136,235–405`). The custom lists expose
+PNG files when the engine's PNG plugin is available
+(`Interface.cpp:2276–2281`). The profile portraits directory is mounted
+ahead of the installation directory, so the previews and actor portraits
+resolve the same files the picker lists (`Interface.cpp:262–263,352–354`).
+Applying a portrait sets both actor references. `Actor::SetPortrait`
+raises the event that refreshes the party sidebar through the `PORTWIN`
+alias (`Actor.cpp:9168–9188`, `Interface.cpp:728–735`).
+
 The importer resolves the authored unpressed, pressed, selected and disabled
 indices inside the specified BAM cycle. `GUICTRL` with unpressed index zero
 is a text-only placeholder. A failed lookup keeps the control with empty

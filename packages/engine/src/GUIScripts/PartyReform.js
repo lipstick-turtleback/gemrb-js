@@ -41,8 +41,8 @@ function setTextRef(control, ref, svc) {
 	control.setText(svc.getString?.(ref) ?? "");
 }
 
-function mcFlags(svc, pc) {
-	return svc.game?.findPC(pc)?.getStat(IE.IE_MC_FLAGS) ?? 0;
+function canDismiss(actor) {
+	return !!actor && !(actor.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE);
 }
 
 /** Portrait sprite with the NOPORTSM fallback (Button_SetPicture default). */
@@ -67,20 +67,23 @@ export function updateReformWindow(window, select, svc) {
 	// remove
 	const remove = window.getControl(15);
 	setTextRef(remove, svc.isPST ? 42514 : 17507, svc);
-	if (remove && !(mcFlags(svc, select) & IE.MC_EXPORTABLE)) {
-		remove.setAction(ControlAction.Click, () => removePlayer(svc, select));
-	}
+	// PartyReform.py:31–35 leaves any previous callback installed for an exportable
+	// selection. Clear it and disable Remove so it cannot dismiss the previous PC.
+	const dismissSelected = canDismiss(svc.game.findPC(select));
+	remove?.setState(dismissSelected ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+	remove?.setAction(ControlAction.Click, dismissSelected ? () => removePlayer(svc, select) : null);
 
 	let canRemove = false;
 	const portraitButtons = getPortraitButtons(window, svc, 1);
 	for (const button of portraitButtons) {
 		const pc = button.getValue();
 		if (pc > partySize) {
+			// PartyReform.py:41–43 hides the first empty slot. Hide every remaining slot.
 			button.setVisible(false);
-			break;
+			continue;
 		}
 
-		if (mcFlags(svc, pc) & IE.MC_EXPORTABLE) {
+		if (!canDismiss(svc.game.findPC(pc))) {
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 			button.setState(ButtonState.LOCKED);
 		} else {
@@ -99,6 +102,11 @@ export function updateReformWindow(window, select, svc) {
 
 /** RemovePlayer (PartyReform.py:65–101) — the leave confirmation window. */
 export function removePlayer(svc, select) {
+	const actor = svc.game.findPC(select);
+	if (!canDismiss(actor)) {
+		Log(LogLevel.DEBUG, "PartyReform", "Remove refused for party slot {}", select);
+		return null;
+	}
 	let winID = 25;
 	if (svc.isHOW)
 		winID = 0; // at least in guiw08, this is the correct window
@@ -120,6 +128,18 @@ export function removePlayer(svc, select) {
 	const confirm = window.getControl(1);
 	setTextRef(confirm, svc.isPST ? 42514 : 17507, svc);
 	confirm?.setAction(ControlAction.Click, () => {
+		// PartyReform.py:78–87 addresses a party slot. Validate that it still contains
+		// the companion named by the selection before calling LeaveParty.
+		if (svc.game.findPC(select) !== actor || !canDismiss(actor)) {
+			Log(
+				LogLevel.DEBUG,
+				"PartyReform",
+				"Remove confirmation no longer matches party slot {}",
+				select,
+			);
+			window.close();
+			return;
+		}
 		const dialog = svc.isBG2OrEE ? 2 : svc.isBG1 ? 1 : 0;
 		leaveParty(svc.gs ?? svc, select, dialog);
 		window.close();

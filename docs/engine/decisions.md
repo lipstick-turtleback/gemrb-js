@@ -14135,3 +14135,157 @@ Verification: `npm test` **5798 passed / 0 failed / 212 skipped** (peak tree RSS
 the 4 GiB guard), `npm run check` exit 0 (purity 0/0 in 438 engine files, 16 212 cites, 0 stale —
 the two `Spell.cpp:396` cites became `Spell.cpp:269`, the oracle's real OverrideTarget line), and
 `npm run build:web` exit 0.
+
+## 2026-12-04 · Records resolves old kit values and refreshes the race label
+
+Kit Info uses the shared `GetKitIndex` lookup to resolve older usability
+flags and indexed kit values (`GUIScripts/GUIREC.py:792–811`,
+`GUIScripts/GUICommon.py:304–323`). The stock button test checks the
+Fighter and Berserker descriptions from the local game tables and TLK.
+The Records page also uses the shared base-race lookup on selection
+changes. When a race row is unavailable, the port clears the label
+(`GUIScripts/GUIREC.py:191–195`, `GUIScripts/GUICommon.py:249–261`).
+
+## 2026-12-04 · Level Up opens during the Records press
+
+The Records button now completes Level Up preparation and opens the
+modal in the same input dispatch. The engine preparation already runs
+synchronously, so deferring display left an interval for another
+Records input after gains were prepared (`LevelUp.py:52–90,148–182,269–277`).
+The header uses GetPlayerName's default short display name
+(`LevelUp.py:80–84`, `GUIScript.cpp:5452–5467`). The stock CHU test
+clicks through Records, verifies the name, toggles the forecast, and
+exercises Escape before and after the proficiency pick.
+
+## 2026-12-04 · Party Reform uses the live roster and party-slot IDs
+
+The Records path now supplies the roster count, and the automatic
+overflow path supplies the configured cap
+(`GUIScripts/PartyReform.py:17–29`, `GUIScripts/GameCheck.py:13`).
+LeaveParty resolves the party-slot argument through the same ID split
+as the upstream binding (`GUIScript.cpp:123–132,10417–10455`).
+The port clears the Remove action on a protected selection, hides every
+empty portrait, and rejects a stale confirmation if its slot now holds a
+different actor (`GUIScripts/PartyReform.py:31–58,78–87`). Real-data
+HUD input covers Records, overflow, the portrait, cancellation, and
+removal with the companion's post-dismissal dialogue.
+
+## 2026-12-04 · Dual Class preserves the new wizard book
+
+The browser forwards the new-mage flag to the class switch, preserving
+wizard slots assigned by the authored picker
+(`GUIScripts/DualClass.py:158–172,515–519`). When Back discards the
+pending picks, the port disables Done until the player completes them
+again (`GUIScripts/DualClass.py:274–287,537–538`). The header uses the
+short name and requests the authored portrait fallback when needed
+(`GUIScripts/DualClass.py:97–109`, `GUIScript.cpp:3385–3397`).
+The stock test enters through Records on the live HUD and verifies
+wizard spells and slots after confirmation and the thief Back gate.
+
+## 2026-12-04 · PNG portraits reach CHU controls
+
+The shared ImageMgr lookup tries PNG after BMP, using the existing
+registered PNG format and decoder
+(`ResourceManager.cpp:185–226`, `PNGImporter.cpp:198–202`).
+The PNG importer now produces the same Sprite2D contract as other
+decoded game art and fills a supplied palette for indexed images
+(`PNGImporter.cpp:125–196`). With the video driver active, the stock
+Records window resolves its original fallback. Selecting another
+character through the HUD replaces the fallback with the PNG and
+preserves its alpha (`Actor.cpp:6478–6485`).
+
+## 2026-12-04 · Action-bar weapon and quiver picks follow the selected slot
+
+The ability picker receives a native quick-slot ID from the character,
+so SetupQuickItemSlot uses it without translation. The quiver picker
+retains the slot-table row for DragItem and DropDraggedItem
+(`ActionsWindow.py:130–204`, `GUIScript.cpp:8993–9050,9220–9615`).
+The stock action-bar tests use the returning dagger and two real
+ammunition stacks with remapped rows. They check the saved header, the
+equipped stack, and the unchanged counts.
+
+## 2026-12-04 · Quick-spell buttons cast the stored spell
+
+The SpellCast binding handles mode -2 using the resource and book mask
+saved in the quick slot. It finds the matching ready memorization and
+routes it through the same targeting code as an ordinary cast
+(`GUIScript.cpp:11217–11228,11252–11271`,
+`Spellbook.cpp:1006–1023,1109–1124`). The stock bar test assigns
+Magic Missile with Armor ahead of it, confirms the resulting cast
+action, and confirms that a depleted assignment cannot cast.
+
+## 2026-12-04 · Equipment paging uses equipment entries
+
+The stock action bar pages through the actor's equipment headers.
+The port uses GetEquipmentInfo to validate Next on this row because
+the upstream shared right-arrow handler clamps using a spell count
+(`ActionsWindow.py:696–724`, `GUIScript.cpp:10646–10723`).
+The regression uses a noncaster and confirms the last page dispatches
+the equipment index shown. The same test checks that a real quick-slot
+potion shows the stack count, queues use from its native slot, and
+refuses use at zero charges (`GUIScript.cpp:11369–11375`).
+
+## 2026-12-04 · Rest runs companion pre-rest scripts
+
+The browser's Rest control now calls the RunRestScripts binding before
+arming the ordinary timer (`MenuWindow.py:307–319`). The binding uses
+the original `PDIALOG` column for the campaign expansion and releases
+each temporary GameScript after evaluating it
+(`GUIScript.cpp:11536–11574`, `GameScript.cpp:1804–1814`).
+The port visits all roster positions and skips dead actors so a dead
+slot cannot hide a later living companion (`Game.cpp:222–239`).
+The stock HUD test covers a companion response and an ordinary,
+delayed refusal shown in the message pane.
+
+## 2026-12-04 · Quick Loot window load recovery
+
+The scripted container window verifies the current container and loads the CHU
+before hiding the action and message panes. If the window load fails, the port
+logs the pack and window id and releases the current container through the same
+binding as Done, so the GUI loop can exit container mode
+(`Container.py:112–143,244–247`, `Interface.cpp:1959–1967,3482–3492`).
+The BG2:EE HUD integration test clicks Quick Loot, draws the original arrow
+icon and count, transfers the stack between the pile and backpack, and closes
+the window with both Done and Escape.
+
+## 2026-12-04 · Sequencer choices retain their spell resource references
+
+The spell-choice helper restores the dictionary's `SpellResRef` field
+when gathering memorized spells (`Spellbook.py:127–148`,
+`GUIScript.cpp:8365–8382`). The port normalizes each choice for the
+exclusions table and skips unreadable entries before adding them to the
+list of aggregated spells. Stock BG2:EE casts now exercise the original
+Minor Sequencer and Contingency editors, including icons, descriptions,
+selection, cancellation, confirmation, the stored effects list and
+dispelling a contingency from that list.
+
+## 2026-12-04 · Records export preserves the provisional character's display name
+
+Set both display names when creating the named provisional party member,
+as `SetPlayerName` does (`GUIScript.cpp:5497–5509`). The CHR header takes
+the short name (`CREImporter.cpp:545–547`), so leaving it on the creature
+template wrote a placeholder even when the Records page showed the
+character's name. The stock BG2:EE Records test uses screen input to name,
+cancel and save an export, re-imports the character, verifies the edited
+BIO, and checks that reopening the window lists the new CHR.
+
+## 2026-12-04 · Records lists and previews localized BG2:EE voices
+
+The Records voice picker includes the localized directory already mounted for
+audio lookup (`Interface.cpp:265–272`). The port folds duplicate voice names
+and connects the Play control to the existing speech binding
+(`GUIScript.cpp:3738–3751`). It advances the selection after identifying a
+playable sample because the advance-before-play order in
+`GUIRECCommon.py:194–201` can produce a missing WAV. The stock BG2:EE HUD
+test uses the installed list and verifies Play, Done, Cancel and Escape.
+
+## 2026-12-04 · Records custom PNG picker and portrait refresh
+
+Profile portraits now have the resource mount that corresponds to their
+directory listing (`Interface.cpp:262–263,352–354`). PNG availability
+uses the plugin registry (`Interface.cpp:1287–1290,2276–2281`). The frame
+loop resolves `PORTWIN` through the scripting alias table
+(`GUIScriptInterface.cpp:39–43`, `Interface.cpp:728–735`).
+The stock BG2:EE test checks built-in browsing and confirmation, custom
+preview and cancellation, and the sidebar pixel after applying separate
+medium and small profile PNGs through the original controls.

@@ -16,7 +16,7 @@ import { openCustomizeWindow, openScriptWindow } from "../src/GUIScripts/GUIRECC
 test("the script page builds the SCRPDESC list, preselects, and applies on Done (GUIRECCommon.py:220–304)", () => {
 	const previous = getPlatformFilesystem();
 	setPlatformFilesystem({
-		listSync: (path) => (path === "scripts" ? ["ar0602.bcs", "custom1.bcs"] : []),
+		listSync: (path) => (path === "scripts" ? ["ar0602.bs", "custom1.bs", "NONE.bs"] : []),
 		isDirectorySync: (path) => path === "sounds" || path === "scripts",
 		existsSync: (path) => path.startsWith("scripts/"),
 	});
@@ -35,14 +35,14 @@ test("the script page builds the SCRPDESC list, preselects, and applies on Done 
 			win.addSubview(b);
 		}
 		const table = {
-			getRowCount: () => 2,
+			getRowIndex: (name) => ["none", "ar0602"].indexOf(name.toLowerCase()),
 			getRowName: (i) => ["none", "ar0602"][i],
 			queryFieldAsStrRef: (row, col) =>
 				row === 1 && col === 0 ? 2000 : row === 1 && col === 1 ? 2001 : -1,
 		};
 		const applied = [];
 		const pc = {
-			getScript: (_idx, empty = false) => (empty ? "ar0602" : "None"),
+			getScript: (_idx, empty = false) => (empty ? "AR0602" : "None"),
 			setScript: (name, idx, ai) => applied.push([name, idx, ai]),
 		};
 		let token = null;
@@ -86,6 +86,7 @@ test("the script page builds the SCRPDESC list, preselects, and applies on Done 
 		assert.equal(texts[0], "None\n");
 		assert.equal(texts[1], "str2000 str2001\n\n");
 		assert.equal(texts[2], "Custom script\n");
+		assert.equal(texts.length, 3, "the loose NONE script does not add a duplicate option");
 		assert.deepEqual(token, ["script", "custom1"]);
 		assert.equal(scriptArea.getValue(), 1, "ar0602 preselected from the class slot");
 

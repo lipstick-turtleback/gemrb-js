@@ -20,7 +20,7 @@ const table = (rows, cols = ["0", "1"]) => ({
 
 const SPELLS = {
 	spwi101: {
-		SpellResRef: "spwi101",
+		Name: "spwi101",
 		Type: 1,
 		Level: 0,
 		SpellName: 1001,
@@ -29,7 +29,7 @@ const SPELLS = {
 		ext_headers: [{ memorisedIcon: "ISPWI101M" }],
 	},
 	spwi102: {
-		SpellResRef: "spwi102",
+		Name: "spwi102",
 		Type: 1,
 		Level: 0,
 		SpellName: 1002,
@@ -38,7 +38,7 @@ const SPELLS = {
 		ext_headers: [{ memorisedIcon: "ISPWI102M" }],
 	},
 	sppr101: {
-		SpellResRef: "sppr101",
+		Name: "sppr101",
 		Type: 2,
 		Level: 0,
 		SpellName: 1003,
@@ -270,14 +270,16 @@ test("r1627 G1: target 2 (sequencer) stores via Sequencer:Store and hides the se
 	assert.equal(applied[0].Opcode, 0x100, "Sequencer:Store");
 });
 
-test("r1627 G1: getMemorizedSpells aggregates duplicates (Spellbook.py:127–148)", () => {
-	const { pc, svc } = scene({ memorized: ["spwi101", "spwi101", "spwi102"] });
+test("getMemorizedSpells groups valid resources even when some memorized spells are missing", () => {
+	const { pc, svc } = scene({
+		memorized: ["SPWI999", "spwi101", "spwi999", "SPWI101", "spwi102"],
+	});
 	const list = getMemorizedSpells(pc, 1, 0, svc);
 	assert.equal(list.length, 2);
 	assert.equal(list[0].SpellResRef, "spwi101");
 	assert.equal(list[0].KnownCount, 2);
 	assert.equal(list[0].MemoCount, 2);
-	assert.equal(list[0].SpellIndex, 0);
+	assert.equal(list[0].SpellIndex, 1);
 	assert.equal(list[1].SpellResRef, "spwi102");
 });
 
@@ -288,7 +290,7 @@ test("r1628 V5: getMemorizedSpells never annotates the shared SpellCache entry (
 	const list = getMemorizedSpells(pc, 1, 0, svc);
 	assert.equal(list[0].KnownCount, 2, "counters live on the per-call copy");
 	assert.notEqual(list[0], cached, "a fresh object is handed out per call, like upstream's PyDict");
-	for (const k of ["KnownCount", "MemoCount", "SpellIndex"]) {
+	for (const k of ["SpellResRef", "KnownCount", "MemoCount", "SpellIndex"]) {
 		assert.equal(k in cached, false, `cached spell must not gain ${k}`);
 	}
 	// and GUIMG's decrement pass mutates only the copies

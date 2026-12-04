@@ -117,6 +117,12 @@ outside the former caster's list or excluded by the supplied mask
 (`DualClass.py:168–185,274–287`, `Spellbook.py:778–856`,
 `Spellbook.cpp:374–387`).
 
+The Dual Class confirmation carries the new-mage flag from the picker
+to the final switch. The level-one wizard slots survive when the new
+class casts wizard spells. Back from proficiencies or skills clears
+Done until the required picks are made again
+(`DualClass.py:158–172,274–287,515–538`).
+
 The BG2/EE Dual Class mage path opens `GUIREC:8` before assigning wizard
 slots. The memorization table gates availability, while the corresponding
 learning table gives the pick budget from the old and new character levels.
@@ -139,6 +145,13 @@ callbacks, then saves spell slots. After the modal closes, the portraits
 refresh before the Record description in `WIN_TOP`
 (`LevelUp.py:269–277,458–498,603–645`, `Spellbook.py:691–704,906–922`).
 
+The Records button prepares and presents Level Up in the same input
+dispatch. The header uses the selected character's short display name
+(`LevelUp.py:52–90,148–182`, `GUIScript.cpp:5452–5467`). Escape is
+bound to Done and leaves the window open while picks are outstanding.
+Once the picks are spent, it applies the prepared gains
+(`LevelUp.py:72–78,294–316,458–498`).
+
 The Level Up news uses base stats, with the reactivation heading when
 the active level crosses the former class. It reports the actual
 proficiency and skill budgets from their pickers. Spell-slot gains
@@ -146,6 +159,13 @@ precede backstab and Lay on Hands, then HP, lore and skill points.
 Backstab reads the thief table and requires a base multiplier greater
 than one. Lay on Hands reads the old and new table entries only when
 the actor knows `SPCL211` (`LevelUp.py:86–91,244–264,319–454`).
+
+Quick spell buttons store a resource reference and a book-type mask.
+`SpellCast` mode `-2` resolves that pair against the ready spell list
+and uses its memorized slot for targeting. The quick button cannot
+fall through to another spell when its assigned spell is depleted
+(`GUIScript.cpp:11217–11228,11252–11271`,
+`Spellbook.cpp:1006–1023,1109–1124`).
 
 The former dual class reactivates when the new level moves from at or below
 the former level to above it. The authored Level Up pass runs after saving spell

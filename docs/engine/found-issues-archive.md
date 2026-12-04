@@ -1,5 +1,96 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-04 · BG2:EE Records portrait picker
+
+| #   | Sev | Port                           | Oracle                                            | Finding                                                                                                     | Status                                                                                            |
+| --- | --- | ------------------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 90  | P2  | `core/Interface.js`, `boot.js` | `Interface.cpp:262–263,352–354,728–735,2276–2281` | Registered PNGs were omitted, profile portraits were unmounted, and the portrait event skipped the sidebar. | Fixed and verified through the original portrait and sidebar controls in `hud-entergame.test.js`. |
+
+## 2026-12-04 · BG2:EE Records voice picker
+
+| #   | Sev | Port                               | Oracle                                             | Finding                                                                               | Status                                     |
+| --- | --- | ---------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 89  | P2  | `GUIRECCommon.js`, `gui-window.js` | `Interface.cpp:265–272`, `GUIRECCommon.py:120–202` | The voice picker omitted installed localized sets and had no speech binding for Play. | Fixed with stock HUD and sparse-set tests. |
+
+## 2026-12-04 · BG2:EE Records character export
+
+| #   | Sev | Port                            | Oracle                                               | Finding                                                                        | Status                                                               |
+| --- | --- | ------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| 88  | P2  | `boot.js` (`createPartyMember`) | `GUIScript.cpp:5497–5509`, `CREImporter.cpp:545–547` | Exporting a named provisional hero wrote the template's short name to the CHR. | Fixed and verified through stock Records in `hud-entergame.test.js`. |
+
+## 2026-12-04 · BG2:EE Minor Sequencer and Contingency
+
+| #   | Sev | Port                      | Oracle                                       | Finding                                                                       | Status                                                                       |
+| --- | --- | ------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 87  | P1  | `GUIScripts/Spellbook.js` | `Spellbook.py:127–148`, `GUIScript.cpp:8380` | Spell choices lost their resrefs and icons, so the spell could not be stored. | Fixed with the original casting and window flows in `hud-entergame.test.js`. |
+
+## 2026-12-04 · BG2:EE Quick Loot
+
+| #   | Sev | Port                      | Oracle                         | Finding                                                                               | Status                                                                                         |
+| --- | --- | ------------------------- | ------------------------------ | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 86  | P2  | `GUIScripts/Container.js` | `Container.py:112–143,244–247` | A failed window load hid the message and action panes and left container access open. | Fixed with a failure regression test and stock Quick Loot coverage in `hud-entergame.test.js`. |
+
+## 2026-12-04 10:59 UTC · BG2:EE Rest
+
+| #   | Sev | Port                                         | Oracle                                               | Finding                                                                                                         | Status                                                                             |
+| --- | --- | -------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 85  | P1  | `apps/game/gui-window.js` (`runRestScripts`) | `MenuWindow.py:307–319`, `GUIScript.cpp:11536–11574` | Rest always scheduled ordinary recovery. It skipped companion pre-rest scripts and their option to handle Rest. | Fixed in the December 4 Rest pass, original HUD button in `hud-entergame.test.js`. |
+
+## 2026-12-04 10:53 UTC · BG2:EE equipment paging
+
+| #   | Sev | Port                                                 | Oracle                                                  | Finding                                                                                                            | Status                                                                              |
+| --- | --- | ---------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| 84  | P2  | `GUIScripts/ActionsWindow.js` (`actionRightPressed`) | `ActionsWindow.py:696–724`, `GUIScript.cpp:10646–10723` | Equipment Next used the spell count, so a noncaster could never advance. The equipment row now uses its own range. | Fixed in the December 4 equipment pass, stock CHU paging in `gui-spellbar.test.js`. |
+
+## 2026-12-04 06:02 UTC · BG2:EE quick spells
+
+| #   | Sev | Port                                           | Oracle                                                 | Finding                                                                                                                                                              | Status                                                                               |
+| --- | --- | ---------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 83  | P1  | `plugins/GUIScript/GUIScript.js` (`spellCast`) | `GUIScript.cpp:11217–11228`, `Spellbook.cpp:1006–1023` | Clicking a quick spell fed -2 into the ordinary spell-list lookup. The button could cast the wrong memorized spell, including after the assigned spell was depleted. | Fixed in the December 4 quick spell pass, stock CHU input in `gui-spellbar.test.js`. |
+
+## 2026-12-04 05:57 UTC · BG2:EE combat action bar
+
+| #   | Sev | Port                                                | Oracle                                                          | Finding                                                                                                                                                       | Status                                                                                          |
+| --- | --- | --------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 81  | P1  | `GUIScripts/ActionsWindow.js` (`selectItemAbility`) | `ActionsWindow.py:130–136`                                      | Selecting a weapon header translated an already-native slot again. The active header could change while the quick slot remembered the previous ability.       | Fixed in the December 4 action-bar pass, stock returning dagger test in `gui-spellbar.test.js`. |
+| 82  | P1  | `GUIScripts/ActionsWindow.js` (`selectQuiverSlot`)  | `ActionsWindow.py:139–204`, `GUIScript.cpp:8993–9050,9220–9615` | Quiver buttons passed a native ID to drag and drop, which expects a slot-table row. Choosing a displayed stack could equip another stack on a remapped table. | Fixed in the December 4 action-bar pass, stock quiver mouse test in `gui-spellbar.test.js`.     |
+
+## 2026-12-04 05:45 UTC · Character portrait loading
+
+| #   | Sev | Port                                           | Oracle                                                                          | Finding                                                                                                                                                                                                                                                                   | Status                                                                                                                                                   |
+| --- | --- | ---------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 80  | P2  | `boot.js` (`createResourceCache.peekImageMgr`) | `Actor.cpp:6478–6485`, `ResourceManager.cpp:185–226`, `PNGImporter.cpp:198–202` | Portrait lookup asks the resource cache for an ImageMgr, but that cache only looks for BMP. The PNG plugin is registered and the portrait lists can enumerate PNGs. The Dual Class check could verify the portrait control but the local medium fallback did not resolve. | Fixed in the December 4 portrait pass. The stock HUD test with a video driver verifies both the existing fallback and a custom PNG, including its alpha. |
+
+## 2026-12-04 05:45 UTC · BG2:EE Dual Class
+
+| #   | Sev | Port                                              | Oracle                                           | Finding                                                                                                                                                              | Status                                                                                               |
+| --- | --- | ------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 77  | P1  | `apps/game/gui-window.js` (`dualClass` seam)      | `DualClass.py:158–172,515–519`                   | Browser confirmation dropped the new-mage flag. A newly dual-classed mage kept known spells but had no wizard slots.                                                 | Fixed in the December 4 Dual Class pass, real HUD confirmation in `gui-dualclass.test.js`.           |
+| 78  | P2  | `GUIScripts/DualClass.js` (`dcMainBackPress`)     | `DualClass.py:274–287,537–538`                   | Back discarded the picks and left Done enabled. The port requires another complete selection before Done becomes available.                                          | Fixed in the December 4 Dual Class pass, thief Back control in `gui-dualclass.test.js`.              |
+| 79  | P2  | `GUIScripts/DualClass.js` (`openDualClassWindow`) | `DualClass.py:97–109`, `GUIScript.cpp:3385–3397` | The header used the long name and skipped the authored portrait fallback. It now uses the short name and requests the fallback resource when the portrait is absent. | Fixed in the December 4 Dual Class pass, stock name and portrait control in `gui-dualclass.test.js`. |
+
+## 2026-12-04 05:40 UTC · BG2:EE party reform
+
+| #   | Sev | Port                                            | Oracle                                    | Finding                                                                                                                                                                                                                                               | Status                                                                                      |
+| --- | --- | ----------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 74  | P1  | `apps/game/gui-window.js`, `boot.js`            | `PartyReform.py:17–29`, `GameCheck.py:13` | Records opened Reform with a zero party count and immediately closed it. Both launch paths now provide the roster and configured cap.                                                                                                                 | Fixed in the December 4 Reform pass, stock HUD test in `hud-entergame.test.js`.             |
+| 75  | P1  | `plugins/GUIScript/GUIScript.js` (`leaveParty`) | `GUIScript.cpp:123–132,10417–10455`       | LeaveParty treated the selected party slot as a global ID, so confirmation could close both windows without dismissing the companion.                                                                                                                 | Fixed in the December 4 Reform pass, stock HUD test in `hud-entergame.test.js`.             |
+| 76  | P2  | `GUIScripts/PartyReform.js`                     | `PartyReform.py:31–58,78–87`              | A protected selection kept the previous Remove action, and a pending confirmation could dismiss a new occupant of its slot. Empty portraits after the first could remain visible. The port clears and validates the action and hides all empty slots. | Fixed in the December 4 Reform pass, `gui-partyreform.test.js` and `hud-entergame.test.js`. |
+
+## 2026-12-04 05:35 UTC · BG2:EE Level Up
+
+| #   | Sev | Port                                          | Oracle                                        | Finding                                                                                                                                  | Status                                                                               |
+| --- | --- | --------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 72  | P2  | `GUIScripts/LevelUp.js` (`openLevelUpWindow`) | `LevelUp.py:52–90,148–182,269–277`            | Awaiting synchronous preparation deferred the modal until after the Records input. The button now opens it before another input can run. | Fixed in the December 4 Level Up pass, stock Records click in `gui-levelup.test.js`. |
+| 73  | P2  | `GUIScripts/LevelUp.js` (`openLevelUpWindow`) | `LevelUp.py:80–84`, `GUIScript.cpp:5452–5467` | The header used the scripting name in place of the character's short display name.                                                       | Fixed in the December 4 Level Up pass, stock name label in `gui-levelup.test.js`.    |
+
+## 2026-12-04 05:31 UTC · BG2:EE character record
+
+| #   | Sev | Port                                           | Oracle                                      | Finding                                                                                                                                        | Status                                                                               |
+| --- | --- | ---------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 70  | P2  | `GUIScripts/GUIREC.js` (`openKitInfoWindow`)   | `GUIREC.py:792–811`, `GUICommon.py:304–323` | Kit Info returned the base Fighter description for a legacy Berserker kit value. It now resolves both kit encodings through the shared lookup. | Fixed in the December 4 Records pass, stock CHU click test in `gui-records.test.js`. |
+| 71  | P2  | `GUIScripts/GUIREC.js` (`updateRecordsWindow`) | `GUIREC.py:191–195`, `GUICommon.py:249–261` | An unmapped race kept the previous party member's race label. The label is updated on every selection, using empty text when the lookup fails. | Fixed in the December 4 Records pass, stock selection test in `gui-records.test.js`. |
+
 ## 2026-12-03 · r1707 — behavioural-gap sweep: Inventory, GameData/Game, Map/Scriptable/Movable
 
 Follow-up to the method census that proved the manifest's `portPercent` values stale (1073/1073

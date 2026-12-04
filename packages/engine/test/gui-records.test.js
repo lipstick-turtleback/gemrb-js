@@ -717,6 +717,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	eng.game.joinParty(fighter);
 	const thief = eng.createPartyMember({ classId: 4, level: 5, name: "THIEF" });
 	thief.setBase(IE.IE_LOCKPICKING, 67);
+	thief.setBase(IE.IE_RACE, 0xff);
 	eng.game.joinParty(thief);
 	assert.equal(eng.game.selectPCSingle(fighter.InParty), true);
 
@@ -805,9 +806,44 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	const lockpicking = eng.getString(9460);
 	assert.ok(lockpicking);
 	assert.ok(!stats.text.includes(lockpicking), "fighter has no lockpicking row");
+
+	const click = (button) => {
+		const point = button.convertPointToScreen(
+			new Point(Math.floor(button.frame.w / 2), Math.floor(button.frame.h / 2)),
+		);
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+	};
+	const showClassDescription = (expected) => {
+		assert.ok(expected);
+		click(page.getControl(52));
+		const kitInfo = manager.modalWindow();
+		assert.equal(kitInfo?.windowId, 24);
+		assert.equal(kitInfo.getControl(0).queryText(), expected);
+		click(kitInfo.getControl(2));
+		assert.equal(manager.modalWindow()?.windowId, undefined);
+	};
+	const classText = eng.gameData.loadTable("clastext");
+	const getDescription = (table, row, column) =>
+		eng.getString(table.queryFieldAsStrRef(row, table.getColumnIndex(column)));
+	showClassDescription(getDescription(classText, classText.getRowIndex("FIGHTER"), "DESCSTR"));
+	const kitList = eng.gameData.loadTable("kitlist");
+	const kitRow = kitList.findTableValue("ROWNAME", "BERSERKER");
+	assert.ok(kitRow > 0);
+	const kitHelp = getDescription(kitList, kitRow, "HELP");
+	fighter.setBase(IE.IE_KIT, 0x4000 | kitRow);
+	showClassDescription(kitHelp);
+	fighter.setBase(
+		IE.IE_KIT,
+		kitList.queryFieldUnsigned(kitRow, kitList.getColumnIndex("UNUSABLE")),
+	);
+	showClassDescription(kitHelp);
+
 	assert.equal(eng.game.selectPCSingle(thief.InParty), true);
 	selectionChanged(svc); // Dispatch the EF_SELECTION event queued by SelectPCSingle.
 	assert.equal(page.getControl(0x1000000e)?.text, thief.getName(), "record pane refreshed");
+	assert.equal(page.getControl(0x1000000f)?.text, "", "an unknown race clears the previous name");
 	assert.ok(stats.text.includes(`${lockpicking}: ${thief.getStat(IE.IE_LOCKPICKING)}`));
 
 	toggleRecordsWindow(svc, null);

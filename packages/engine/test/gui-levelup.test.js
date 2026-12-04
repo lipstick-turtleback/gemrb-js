@@ -19,6 +19,7 @@ import {
 } from "../src/core/Spellbook.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
+import { bindRecordsWindow } from "../src/GUIScripts/GUIREC.js";
 import { getLevelUpNews, openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
 import { getHLACount, openHLAWindow } from "../src/GUIScripts/LUHLASelection.js";
 import {
@@ -323,7 +324,6 @@ for (const [edition, install, env] of [
 		const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
 			"@grb/engine"
 		);
-		const { openLevelUpWindow } = await import("../src/GUIScripts/LevelUp.js");
 		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 		const { nodeCompression } = await import("@grb/platform-node/compression");
 		const path = decodeURIComponent(
@@ -346,11 +346,25 @@ for (const [edition, install, env] of [
 		await eng.loadCampaignTemplate();
 		// level 5 -> 6 crosses the fighter prof rate, so SetupProfsWindow gets a point
 		const pc = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+		pc.setName("Ari the Fighter", 2);
+		assert.notEqual(pc.getShortName(), pc.getScriptName());
 		pc.setBase(IE.IE_XP, 32000);
 		assert.equal(eng.canLevelUp(pc).can, true, "fighter can level up");
 		const oldHP = pc.getStat(IE.IE_MAXHITPOINTS);
 		const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
 		const manager = new WindowManager();
+		let now = 0;
+		const events = new EventMgr({ windowManager: manager, getMilliseconds: () => now });
+		manager.setEventMgr(events);
+		const click = (button) => {
+			now += events.DCDelay + 1;
+			const point = button.convertPointToScreen(
+				new Point(Math.floor(button.frame.w / 2), Math.floor(button.frame.h / 2)),
+			);
+			events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+		};
 		const loadWindow = (id) =>
 			createWindowFromChu(
 				chu,
@@ -369,12 +383,13 @@ for (const [edition, install, env] of [
 		const description = records.getControl(45);
 		description.setText("Old record");
 		let portraitRefreshes = 0;
-		await openLevelUpWindow(pc, {
+		bindRecordsWindow(records, pc, {
 			loadWindow,
 			getString: eng.getString,
 			getTokenDictionary: () => eng.getTokenDictionary(),
 			gameData: eng.gameData,
 			gameType: eng.gameType,
+			canLevelUp: eng.canLevelUp,
 			prepareLevelUp: (a) => eng.prepareLevelUp(a),
 			updatePortraitWindow() {
 				assert.ok(manager.modalWindow() === null, "Level Up closes before the portrait refresh");
@@ -382,8 +397,13 @@ for (const [edition, install, env] of [
 				portraitRefreshes++;
 			},
 		});
+		click(records.getControl(37));
 		const lu = manager.modalWindow();
-		assert.equal(lu.windowId, 3, "LevelUp window opens modally");
+		assert.equal(lu?.windowId, 3, "the Records click presents Level Up before another input");
+		assert.equal(lu.getControl(0x10000000 + 90).queryText(), pc.getShortName());
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, false));
+		assert.ok(manager.modalWindow() === lu, "Escape keeps Level Up open while a pick remains");
 		// LevelUp.py:253–255 pre-hides the four skill rows before SetupSkillsWindow
 		// ("we autohide the skills and let SetupSkillsWindow show them if needbe").
 		// A fighter keeps none of them: blank labels and disabled, imageless +/- pairs
@@ -404,9 +424,9 @@ for (const [edition, install, env] of [
 		// LevelUpInfoPress (:442–456): the second press shows the post-level-up
 		// stat overview (GUIREC.GetStatOverview), not the news.
 		const area = lu.getControl(110);
-		lu.getControl(125).performAction(ControlAction.Click);
+		click(lu.getControl(125));
 		assert.ok(area.queryText().includes(eng.getString(5259)), "first press keeps the news");
-		lu.getControl(125).performAction(ControlAction.Click);
+		click(lu.getControl(125));
 		const overview = area.queryText();
 		// the [p] markup is consumed by TextArea::SetText (:446–515), not echoed back
 		assert.ok(!overview.includes("[p]"), "paragraph markup parsed, not literal");

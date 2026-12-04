@@ -552,3 +552,19 @@ import calls it for an empty global table after resolving item expiry; area
 import calls it for an empty local table using the area's resref
 (`AREImporter.cpp:1581–1593`).
 KAPUTZ table import and its own default-value call remain pending.
+
+## Records character export
+
+Records opens GUIREC window 13 with the CHR list and the filename field
+focused (`GUIRECCommon.py:431–457`). Editing the name enables Done when
+the field contains text and disables it when cleared. Done writes the
+selected character, while Cancel and Escape close the window
+(`GUIRECCommon.py:459–480`).
+
+BG2:EE writes the CHR and BIO into the profile's characters directory
+(`Interface.cpp:3780–3814`). The writer uses the actor's short display
+name in the CHR header, and the importer restores it as both display
+names (`CREImporter.cpp:545–547,619–632`). The game's naming binding
+populates both names and marks the character exportable
+(`GUIScript.cpp:5497–5509`). The stock Records test reads back the CHR
+and the edited biography and reopens the list to verify the new entry.

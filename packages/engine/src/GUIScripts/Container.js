@@ -199,6 +199,29 @@ export function openContainerWindow(svc = boundSvc) {
 	if (!svc) return unbound("OpenContainerWindow");
 	if (containerWindow) return null;
 
+	// Container.py:112–143 assumes both resources exist. Port recovery validates
+	// the container and loads the window before changing the HUD's visibility.
+	const openedContainer = getContainer(svc.gs, null, 0);
+	if (!openedContainer) {
+		if (svc.gs.getCurrentContainer?.()) leaveCurrentContainer(svc.gs);
+		return null; // GetContainer logged the refusal
+	}
+
+	const pack = svc.getWindowPack?.();
+	const window = svc.loadWindow?.(CONTAINER_WINDOW_ID, pack, CONTAINER_WINDOW_POS);
+	if (!window) {
+		Log(
+			LogLevel.ERROR,
+			"Container",
+			"OpenContainerWindow: window {} in pack {} failed to load",
+			CONTAINER_WINDOW_ID,
+			pack,
+		);
+		leaveCurrentContainer(svc.gs);
+		return null;
+	}
+	containerWindow = window;
+	container = openedContainer;
 	hideOnClose = isGameGUIHidden(svc.gs.getGame());
 	const pst = isPST(svc);
 	if (hideOnClose) {
@@ -207,24 +230,6 @@ export function openContainerWindow(svc = boundSvc) {
 		getView(svc, "MSGWIN")?.setVisible(false);
 		getView(svc, "ACTWIN")?.setVisible(false);
 	}
-
-	containerWindow = svc.loadWindow?.(
-		CONTAINER_WINDOW_ID,
-		svc.getWindowPack?.(),
-		CONTAINER_WINDOW_POS,
-	);
-	if (!containerWindow) {
-		// upstream would crash on the null window; rule 12 names the miss
-		Log(
-			LogLevel.ERROR,
-			"Container",
-			"OpenContainerWindow: GUICommon window {} failed to load",
-			CONTAINER_WINDOW_ID,
-		);
-		setGameGUIHidden(svc.gs.getGame(), hideOnClose);
-		return null;
-	}
-	const window = containerWindow;
 	window.setEventProxy?.(svc.gameControl ?? null);
 
 	// fix wrong height in the guiw10.chu and reposition (Container.py:130–136)
@@ -240,14 +245,6 @@ export function openContainerWindow(svc = boundSvc) {
 	if (!isIWD2(svc) && !isGemRBDemo(svc) && !pst) {
 		getView(svc, "OPTWIN")?.focus?.();
 		getView(svc, "PORTWIN")?.focus?.();
-	}
-
-	container = getContainer(svc.gs, null, 0);
-	if (!container) {
-		window.close();
-		containerWindow = null;
-		setGameGUIHidden(svc.gs.getGame(), hideOnClose);
-		return null;
 	}
 
 	// Gears (time) when options pane is down

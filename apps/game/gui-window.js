@@ -470,6 +470,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GUICommon.GetWindowPack (GUICommon.py:21–71), resolved once at HUD boot.
 		getWindowPack: () => chuName,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? chuName, pos),
+		getPartySize: () => eng.game.getPartySize(),
+		maxPartySize: eng.dictionary.get("MaxPartySize") ?? 6,
 		getView: hudView,
 		getFont,
 		getScrollbarTemplate: eng.cache.peekScrollbarTemplate,
@@ -540,7 +542,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
 		// DCMainDonePress numeric core (boot DualClass.js port): the GUI chain
 		// saves picks, then asks the engine to switch the class.
-		dualClass: (pc, className) => eng.dualClass(pc, className),
+		dualClass: (pc, className, options) => eng.dualClass(pc, className, options),
 		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
 		prepareLevelUp: (pc) => eng.prepareLevelUp(pc),
 		onLevelUp: services.onLevelUp ? (pc) => services.onLevelUp(pc) : undefined,
@@ -630,8 +632,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		updatePortraitWindow: () => portraitBinding?.refresh() ?? false,
 		closeContainerWindow: () => closeContainerWindow(windowServices),
-		// GemRB.PlaySound is the engine's own (boot.js windowServices default,
-		// GUIScript.cpp:3738–3775); the host no longer overrides it with a no-op.
+		// GemRB.PlaySound (GUIScript.cpp:3738–3751) routes Records voice previews to speech.
+		playSound: eng.guiScript.playSound,
 		// GemRB.PlaySound (GUIScript.cpp:3738–3751) — defsound.2da index, GUI channel.
 		playDefaultSound: (index) => eng.scriptRuntime?.playDefaultSound?.(index) ?? false,
 	};
@@ -726,7 +728,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		getSingleSelection,
 		setGamedaysAndHourToken: () => windowServices.setGamedaysAndHourToken(),
-		closeTopWindow: () => hud.closeTop?.(),
+		closeTopWindow: () => (hud.closeTop ? hud.closeTop() : closeTopWindow(windowServices)),
 		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
 		setTimedEvent: (handler, count) => eng.game.setTimedEvent(handler, count),
 		gamePause,
@@ -734,12 +736,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
 		// GemRB.RestParty (GUIScript.cpp:11597–11635): the { Error, ErrorMsg, Cutscene } dict.
 		restParty: ({ checks, dream, hp }) => eng.guiScript.restParty(checks, dream, hp),
-		// RunRestScripts: the area rest scripts are not ported yet (boot-plan), so the
-		// RestPress law falls back to the 2-frame RealRestPress timer.
-		runRestScripts: () => {
-			mainLogger.event(LOG_LEVEL.DEBUG, "GUI", {}, "RunRestScripts has no port consumer yet");
-			return false;
-		},
+		runRestScripts: () => eng.guiScript.runRestScripts(),
 		displayString: (ref, color) => eng.guiScript.displayString(ref, color),
 	};
 	// GUIScript ports keep the action wiring (MenuWindow.js/PortraitWindow.js);

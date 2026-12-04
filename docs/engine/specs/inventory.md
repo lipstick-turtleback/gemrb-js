@@ -306,6 +306,21 @@ has no charges, else the matching `Usages[ehc]` cell (falling back to `Usages[0]
 when `ehc` is past the Usages array). The upstream pre-sized `headerList[pos]`
 becomes a push.
 
+The Use Item action row pages through the equipment entries returned by
+`GetEquipmentInfo`. It fills all twelve buttons when the list fits and
+reserves two arrow positions on paged lists. Forward navigation checks
+the equipment range because the spell-count clamp in `ActionsWindow.py:696–724`
+can strand noncasters on the first page
+(`GUIScript.cpp:10646–10723`, `Inventory.cpp:1828–1892`).
+
+The action bar's right-click ability picker reads native quick-slot IDs
+from the character and stores the selected header against that same
+inventory slot. The quiver picker uses the mapped slot-table row when
+calling the shared drag and drop actions. It uses the native slot to
+read the item, tooltip and stack count. A slot table may map its rows to
+different native slots (`ActionsWindow.py:130–204`,
+`GUIScript.cpp:8993–9050,9220–9615`, `Interface.cpp:2803–2820`).
+
 ## Creature inventories at area boot
 
 `CREImporter::ReadInventory` reads the saved item indices before the two

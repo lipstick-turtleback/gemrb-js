@@ -116,7 +116,7 @@ export function getLevelUpNews(
 
 /** OpenLevelUpWindow (LevelUp.py:52–277) prepares the stat gains and picks.
  * The class levels are committed in LevelUpDonePress (:465–484). */
-export async function openLevelUpWindow(pc, services) {
+export function openLevelUpWindow(pc, services) {
 	const { loadWindow, getString, gameData, prepareLevelUp } = services;
 	// LevelUp.py:63 — LoadWindow(3, "GUIREC"): the pack argument is mandatory,
 	// otherwise the alias lookup lands on the HUD's GUIW window with the same id.
@@ -133,7 +133,9 @@ export async function openLevelUpWindow(pc, services) {
 		lore: pc.getBase(IE.IE_LORE),
 		saves: [0, 1, 2, 3, 4].map((i) => pc.getBase(IE.IE_SAVEVSDEATH + i)),
 	};
-	const result = await prepareLevelUp?.(pc);
+	// LevelUp.py:86–182 prepares the gains during the Records press, before
+	// another input can start a second preparation.
+	const result = prepareLevelUp?.(pc);
 	if (!result?.ok) {
 		Log(LogLevel.WARNING, "LevelUp", "Level-up refused ({})", result?.reason ?? "no preparation");
 		window.close();
@@ -142,8 +144,9 @@ export async function openLevelUpWindow(pc, services) {
 	// GetNewSpells (LevelUp.py:603–657): slot counts at the new vs old level per class.
 	const spells = getNewSpells(pc, result?.classes ?? [], services);
 
-	// name and class title (LevelUp.py:73–82)
-	window.getControl(0x10000000 + 90)?.setText(pc.getScriptName?.() ?? pc.name ?? "");
+	// LevelUp.py:80–84 calls GetPlayerName with its default short-name argument
+	// (GUIScript.cpp:5452–5467).
+	window.getControl(0x10000000 + 90)?.setText(pc.getShortName());
 	window.getControl(0x10000000 + 106)?.setText(getActorClassTitle(pc, gameData, getString));
 
 	// Level1 = Level - LevelDiff (LevelUp.py:244–246); the engine level-up result
@@ -182,7 +185,7 @@ export async function openLevelUpWindow(pc, services) {
 
 	// Proficiency allocation (LUProfsSelection.SetupProfsWindow BG2/EE levelup
 	// branch :92–107: sum 36, buttons 1, stars 48, labels 24, press 112, 7 rows,
-	// text area 110, scrollbar 108). Spell sub-windows are pending.
+	// text area 110, scrollbar 108).
 	const sel = setupProfsWindow(
 		pc,
 		LUPROFS_TYPE_LEVELUP,

@@ -69,7 +69,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | unchecked (transcribed, never checked)                                       | 0       | 0.0%  |
 | reviewed (code-review proven faithful)                                       | 1       | 0.4%  |
 | verified (named headless test exists)                                        | 225     | 99.6% |
-| unsupported `verified` markers (no test named, or the named file is missing) | 494     | —     |
+| unsupported `verified` markers (no test named, or the named file is missing) | 493     | —     |
 | **total**                                                                    | **226** | 100%  |
 
 **Realistic working parity — two separate gaps:**
@@ -80,15 +80,15 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 2. **Verification:** the 226 bulk-translated methods all have bodies, but "has a body" ≠
    "works". Only **226 (100.0%) are proven** (1 code-review,
    225 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
-   494 further `verified` marker(s) name no test that exists, so they are NOT
+   493 further `verified` marker(s) name no test that exists, so they are NOT
    counted in the proven figure (r1693 W10-SVC-29); see the list below.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Unsupported `verified` markers (494) — add the pinning test or drop the marker</summary>
+<summary>Unsupported `verified` markers (493) — add the pinning test or drop the marker</summary>
 
-473 marker(s) name no test at all;
+472 marker(s) name no test at all;
 21 name a test file that does not exist.
 
 | File                           | Marker names                                            |
@@ -133,7 +133,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/ActionLinks.js | (no test named)                                         |
 | core/GameScript/ActionLinks.js | (no test named)                                         |
 | core/GameScript/ActionLinks.js | (no test named)                                         |
-| …                              | 454 more (see the console log)                          |
+| …                              | 453 more (see the console log)                          |
 
 </details>
 
@@ -337,7 +337,7 @@ Top 20 of 50 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-337 source→target mappings: 212 verified, 113 ported, 11 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–1617); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+351 source→target mappings: 226 verified, 113 ported, 11 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–1617); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 89 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

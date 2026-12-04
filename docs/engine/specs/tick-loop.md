@@ -123,6 +123,24 @@ selected-party map handling (`Interface.cpp:1892–1912`). The pass itself:
    container and freeze flags, and a positive party limit. The limit is set to
    zero before opening the reform window (`Game.cpp:1517–1573,1657–1671`).
 
+The Party Reform window uses the live roster and the configured party
+cap for its overflow count. Records opens the same window manually
+(`GUIScripts/GUIREC.py:222–225`, `GUIScripts/PartyReform.py:17–58,103–128`).
+Remove opens the companion confirmation, where Escape cancels and Enter
+calls LeaveParty using the selected party slot. BG2 and EE request the
+companion's post-dismissal dialogue (`GUIScripts/PartyReform.py:65–101`,
+`plugins/GUIScript/GUIScript.cpp:123–132,10417–10455`).
+The port clears Remove for protected selections and checks that the
+confirmation still addresses the original companion.
+
+The Rest button closes the focused top window and checks the living
+companions' `PDIALOG` pre-rest scripts in reverse party order. The
+expansion chooses the dream-script column. Each temporary GameScript
+runs once and releases its cache reference. If no script handles Rest,
+the button schedules the ordinary rest callback for two frames later.
+BG2:EE reports a refusal in the message pane
+(`MenuWindow.py:307–333`, `GUIScript.cpp:11536–11574`).
+
 The direct engine port stores the silent-tick counter on the `Game` instance.
 Music, UI, scheduler and area services supply the side effects.
 `AreaMap.canFree` blocks eviction for extended-party actors (party members

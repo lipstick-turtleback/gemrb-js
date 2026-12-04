@@ -63,7 +63,7 @@ import { SubtitleSet } from "./MoviePlayer.js";
 import { reduceToHalf } from "./Orientation.js";
 import { PluginMgr } from "./PluginMgr.js";
 import { Point, Region } from "./Region.js";
-import { RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
+import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { typeExt } from "./ResourceSource.js";
 import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
@@ -330,10 +330,9 @@ export class ItemTypeTable {
 }
 
 // --- Search path (Interface::Interface, Interface.cpp:328–401 + AddGameOverrides 205–279) -----
-// The order GameData resolves every resource in. Deviations: the "home" (user profile) game
-// overrides are skipped — a host has no OS user profile dir (UserProfilePath() == "" upstream
-// returns early the same way); GemRB's own override/ and unhardcoded/ dirs are the vendored
-// static maps (StaticDirectoryImporter); the Cache dir is FileCache's in-memory CachePath.
+// The order GameData resolves resources in. The profile override branch currently
+// mounts portraits and scripts. GemRB's own override/ and unhardcoded/ dirs are vendored static
+// maps (StaticDirectoryImporter); the Cache dir is FileCache's in-memory CachePath.
 
 /** RESOURCE_DIRECTORY (Interface.h:236–241). */
 export const RESOURCE_DIRECTORY = Object.freeze({
@@ -344,14 +343,14 @@ export const RESOURCE_DIRECTORY = Object.freeze({
 });
 
 /**
- * GetResourceDirectory (Interface.cpp:2267–2305). `profile` mirrors the user-profile
- * branch: the host has no OS profile dir (UserProfilePath() == "" upstream returns
- * the same way), so a profile listing is simply empty — rule 12 names it.
+ * GetResourceDirectory (Interface.cpp:2267–2305). The profile folder is relative
+ * to the host filesystem's root when no profile base path is supplied.
  */
 export function getResourceDirectory(
-	{ config, gameData, hasFeature, userProfilePath = "" },
+	{ config, hasFeature, userProfilePath = "" },
 	type,
 	profile = false,
+	localized = false,
 ) {
 	let resourcePath = "";
 	let filter = null;
@@ -359,7 +358,7 @@ export function getResourceDirectory(
 		case RESOURCE_DIRECTORY.CHR_PORTRAITS:
 			resourcePath = config.GamePortraitsPath;
 			filter = new ExtFilter("bmp");
-			if (gameData?.isAvailable?.(SClassID.IE_PNG_CLASS_ID)) {
+			if (isAvailable(SClassID.IE_PNG_CLASS_ID)) {
 				filter = new OrPredicate(filter, new ExtFilter("png"));
 			}
 			break;
@@ -378,10 +377,10 @@ export function getResourceDirectory(
 		default:
 			Log(LogLevel.ERROR, "Interface", "Unknown resource directory type: {}!", type);
 	}
-	const basePath = profile ? pathJoin(userProfilePath, config.GameProfile) : config.GamePath;
-	if (profile && !userProfilePath) {
-		Log(LogLevel.DEBUG, "Interface", "GetResourceDirectory: no user profile dir on this host");
-	}
+	let basePath = profile ? pathJoin(userProfilePath, config.GameProfile) : config.GamePath;
+	// Port addition: list the same localized voice directory mounted by AddGameOverrides
+	// (Interface.cpp:265–272). EE installations ship their stock voices there.
+	if (localized) basePath = pathJoin(basePath, config.GameLanguagePath);
 	const dirIt = new DirectoryIterator(pathJoin(basePath, resourcePath));
 	dirIt.setFilterPredicate(filter);
 	return dirIt;
@@ -391,8 +390,7 @@ export function getResourceDirectory(
 function addGameOverrides(rm, config) {
 	const basePath = config.GamePath;
 	// Interface.cpp:221–224: `flags` is 0 for the game folders and RM_SILENT only for the
-	// home/profile arm, whose `home` parameter the port does not carry yet (deviation,
-	// decisions.md r1639). Every source here used to pass RM_SILENT unconditionally, so
+	// home/profile arm. Every source here used to pass RM_SILENT unconditionally, so
 	// upstream's "Invalid path"/"Empty directory" warnings never appeared (wave-6 W6-5 /
 	// w9-SERVICES-6) — a missing override or sounds folder was completely invisible.
 	const flags = 0;
@@ -2333,7 +2331,7 @@ export function mouseScrollSpeed(speed, capFPS = 0, refreshRate = 0) {
  * Build GameData's search path like Interface::Interface (Interface.cpp:328–401).
  * @param {import("./ResourceManager.js").ResourceManager} rm
  * @param {import("./InterfaceConfig.js").CoreSettings} config
- * @param {{ gemrbOverride?: Record<string, any>, sharedOverride?: Record<string, any>, unhardcoded?: Record<string, any>, sharedUnhardcoded?: Record<string, any>, log?: Function }} vendored
+ * @param {{ gemrbOverride?: Record<string, any>, sharedOverride?: Record<string, any>, unhardcoded?: Record<string, any>, sharedUnhardcoded?: Record<string, any>, userProfilePath?: string, log?: Function }} vendored
  * @returns {boolean} false when chitin.key could not be loaded (upstream throws)
  */
 export function initializeSearchPath(rm, config, vendored = {}) {
@@ -2353,6 +2351,23 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 			"shared GemRB Override",
 			() => new StaticDirectoryImporter(vendored.sharedOverride),
 		);
+	// AddGameOverrides(true) precedes the game directories (Interface.cpp:262–263,352–354).
+	const profile = pathJoin(vendored.userProfilePath ?? "", config.GameProfile ?? "");
+	if (profile) {
+		rm.addSource(
+			pathJoin(profile, config.GamePortraitsPath),
+			"Profile portraits",
+			() => new CachedDirectoryImporter(),
+			RM_SILENT,
+		);
+		// The profile script directory also participates in CHR_SCRIPTS (Interface.cpp:274–275).
+		rm.addSource(
+			pathJoin(profile, config.GameScriptsPath),
+			"Profile scripts",
+			() => new CachedDirectoryImporter(),
+			RM_SILENT,
+		);
+	}
 	addGameOverrides(rm, config);
 	// Interface.cpp:357 — upstream passes no flags, so a missing data/ folder warns.
 	rm.addSource(

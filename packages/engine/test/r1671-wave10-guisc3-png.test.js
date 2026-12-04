@@ -193,9 +193,10 @@ test("r1671: a palette PNG keeps its indices and GetPalette reports PLTE + tRNS 
 	const importer = new PngImporter({ compression: zlib });
 	assert.equal(importer.import({ name: "pal.png", bytes: png }), true);
 	const sprite = importer.getSprite2D();
-	assert.equal(sprite.Bpp, 1, ":144–149 — paletted sprites are 8-bit");
-	assert.deepEqual([...sprite.indices], [0, 1, 2, 3]);
-	assert.equal(sprite.colorKey, 0);
+	assert.equal(sprite.format.Bpp, 1, ":146–151 — paletted sprites are 8-bit");
+	assert.deepEqual([...sprite.pixels], [0, 1, 2, 3]);
+	assert.equal(sprite.format.ColorKey, 0);
+	assert.equal(sprite.format.HasColorKey, true);
 	assert.equal(importer.getPalette(2).colors.length, 2);
 });
 
@@ -347,10 +348,9 @@ test("r1671: Import refuses a non-PNG stream, and the plugin registers IE_PNG_CL
 	const dir = getResourceDirectory(
 		{
 			config: { GamePath: "", GamePortraitsPath: "portraits" },
-			gameData: { isAvailable: (id) => mgr.isAvailable(id) },
 			hasFeature: () => false,
 		},
 		RESOURCE_DIRECTORY.CHR_PORTRAITS,
 	);
-	assert.equal(dir.filter?.("a.png") ?? true, true, "png files are offered once registered");
+	assert.equal(dir.predicate.test("a.png"), true, "png files are offered once registered");
 });

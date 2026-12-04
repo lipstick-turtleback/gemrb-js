@@ -7833,6 +7833,152 @@
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--merchant-identify-follows-the-visible-row",
 			"notes": "The merchant Identify list scrolls through occupied slots, opens the visible item's details from either action, and preserves selection until the player can pay."
+		},
+		{
+			"source": "GUIScripts/GUIREC.py:191–195,771–811 + GUIScripts/GUICommon.py:249–261,304–323",
+			"target": "packages/engine/src/GUIScripts/GUIREC.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-records.test.js"
+			],
+			"spec": "docs/engine/specs/gamedata-tables.md#character-record-descriptions",
+			"notes": "Stock Kit Info resolves both encodings of the Berserker kit from game data. Records updates the race label on selection and clears it for an unmapped race."
+		},
+		{
+			"source": "GUIScripts/LevelUp.py:52–90,148–182,269–277,294–316,442–498 + plugins/GUIScript/GUIScript.cpp:5452–5467",
+			"target": "packages/engine/src/GUIScripts/LevelUp.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-levelup.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--level-up-opens-during-the-records-press",
+			"notes": "The stock Records button presents Level Up in the same input dispatch and the header uses the character's short display name. The test checks the forecast and Escape gating."
+		},
+		{
+			"source": "GUIScripts/PartyReform.py:17–128 + GUIScripts/GUIREC.py:222–225 + GUIScripts/GameCheck.py:13 + plugins/GUIScript/GUIScript.cpp:123–132,10417–10455",
+			"target": "packages/engine/src/GUIScripts/PartyReform.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-partyreform.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--party-reform-uses-the-live-roster-and-party-slot-ids",
+			"notes": "Records and overflow open the real reform window with live portraits and the configured cap. Confirmation dismisses the selected companion by party slot and rejects protected or stale selections."
+		},
+		{
+			"source": "GUIScripts/DualClass.py:97–109,158–172,274–287,515–538 + plugins/GUIScript/GUIScript.cpp:3385–3397",
+			"target": "packages/engine/src/GUIScripts/DualClass.js + apps/game/gui-window.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-dualclass.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--dual-class-preserves-the-new-wizard-book",
+			"notes": "The live HUD preserves the wizard spell picks and slots after the class switch. Back disables Done when picks are discarded. The header uses the short name and requests the portrait fallback."
+		},
+		{
+			"source": "core/ResourceManager.cpp:185–226 + core/Scriptable/Actor.cpp:6478–6485 + plugins/PNGImporter/PNGImporter.cpp:125–202",
+			"target": "packages/engine/src/boot.js + packages/engine/src/plugins/PNGImporter/PNGImporter.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r1671-wave10-guisc3-png.test.js"
+			],
+			"spec": "docs/engine/specs/bitmap-resources.md#chu-button-images",
+			"notes": "The stock Records portrait refresh resolves PNG resources through ImageMgr and uses a Sprite2D with the original colors and alpha. The existing fallback remains visible before the selection changes."
+		},
+		{
+			"source": "GUIScripts/ActionsWindow.py:130–204 + plugins/GUIScript/GUIScript.cpp:8993–9050,9220–9615 + core/Interface.cpp:2803–2820",
+			"target": "packages/engine/src/GUIScripts/ActionsWindow.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spellbar.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--action-bar-weapon-and-quiver-picks-follow-the-selected-slot",
+			"notes": "Weapon abilities retain the native quick-slot ID. Quiver callbacks use the mapped row so the selected stack equips without changing either stack's count."
+		},
+		{
+			"source": "plugins/GUIScript/GUIScript.cpp:11194–11279 + core/Spellbook.cpp:1006–1023,1109–1124",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spellbar.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--quick-spell-buttons-cast-the-stored-spell",
+			"notes": "Stock quick spell clicks resolve the stored resref and book mask to a ready memorization, queue that spell for the target, and refuse a depleted assignment."
+		},
+		{
+			"source": "GUIScripts/ActionsWindow.py:696–724 + plugins/GUIScript/GUIScript.cpp:10646–10723,11369–11375",
+			"target": "packages/engine/src/GUIScripts/ActionsWindow.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spellbar.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-04--equipment-paging-uses-equipment-entries",
+			"notes": "The original Use Items row pages by equipment headers even for noncasters. The stock quick item dispatch uses the actual potion slot and refuses a zero charge."
+		},
+		{
+			"source": "GUIScripts/MenuWindow.py:307–333 + plugins/GUIScript/GUIScript.cpp:11536–11574 + core/Game.cpp:222–239",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/specs/tick-loop.md",
+			"notes": "Rest runs companion scripts from the loaded PDIALOG table. A matching script handles the click, and ordinary rest waits for the existing timer then displays its refusal when applicable."
+		},
+		{
+			"source": "GUIScripts/Container.py:23–105,107–272 + GUIScripts/ActionsWindow.py:1322–1325 + plugins/GUIScript/GUIScript.cpp:7989–8011",
+			"target": "packages/engine/src/GUIScripts/Container.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/gui-container.test.js"
+			],
+			"spec": "docs/engine/specs/containers.md",
+			"notes": "Stock Quick Loot displays and transfers a real ground stack in both directions and closes with Done or Escape. A failed window load preserves the HUD and releases container access."
+		},
+		{
+			"source": "GUIScripts/Spellbook.py:127–148 + plugins/GUIScript/GUIScript.cpp:8365–8382 + GUIScripts/GUIMG.py:442–839",
+			"target": "packages/engine/src/GUIScripts/Spellbook.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r1627-guimg-sequencer.test.js"
+			],
+			"spec": "docs/engine/specs/casting-window.md",
+			"notes": "Stock Minor Sequencer and Contingency casts show real spell choices, confirm into live effects, and populate the spellbook effects list. Missing resources cannot misalign the aggregated entries."
+		},
+		{
+			"source": "GUIScripts/GUIRECCommon.py:431–480 + plugins/GUIScript/GUIScript.cpp:5497–5509 + plugins/CREImporter/CREImporter.cpp:545–547,619–632",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/specs/savegame.md#records-character-export",
+			"notes": "Named provisional PCs keep their display name through stock Records export and CHR re-import. Both native files, export listing, name changes, and cancel input are verified."
+		},
+		{
+			"source": "GUIScripts/GUIRECCommon.py:120–202 + core/Interface.cpp:265–272,2285–2289 + plugins/GUIScript/GUIScript.cpp:3738–3751,4619–4694",
+			"target": "packages/engine/src/GUIScripts/GUIRECCommon.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/gui-sound.test.js"
+			],
+			"spec": "docs/engine/specs/audio-system.md#records-voice-picker",
+			"notes": "The original picker lists installed localized voices, previews an existing asset through speech playback, and applies or restores the character voice. Sparse samples wrap without trying missing data."
+		},
+		{
+			"source": "core/Interface.cpp:262–263,352–354,728–735,2276–2281 + core/GUI/GUIScriptInterface.cpp:39–43 + GUIScripts/GUIPortraitCommon.py:235–405",
+			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Resources/game-sources.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r1671-wave10-guisc3-png.test.js"
+			],
+			"spec": "docs/engine/specs/bitmap-resources.md#chu-button-images",
+			"notes": "The stock picker lists and previews profile PNGs and applies both actor references. The engine raises and delivers the portrait refresh event and the party pane shows the new image."
 		}
 	]
 }

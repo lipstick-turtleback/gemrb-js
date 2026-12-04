@@ -12,9 +12,14 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { ImageMgr } from "../../core/ImageMgr.js";
 import { LogLevel } from "./../../core/Logging/Logger.js";
 import { log as Log } from "./../../core/Logging/Logging.js";
+import { Palette } from "../../core/Palette.js";
 import { PluginMgr } from "./../../core/PluginMgr.js";
+import { Region, Size } from "../../core/Region.js";
+import { Sprite2D } from "../../core/Sprite2D.js";
+import { PixelFormat } from "../../core/Video/Pixels.js";
 import { SClassID } from "./../../includes/SClassID.js";
 
 // Minimal PNG encoder (RGBA8, non-interlaced). Core stays dependency-free:
@@ -540,8 +545,9 @@ export function decodePng(resource, opts = {}) {
  * `IE_PNG_CLASS_ID`. `import` mirrors the bool-returning Import, the getters mirror
  * GetSprite2D/GetPalette.
  */
-export class PngImporter {
+export class PngImporter extends ImageMgr {
 	constructor(options = {}) {
+		super(options);
 		this.compression = options.compression ?? null;
 		this.image = null;
 		this.name = "";
@@ -550,8 +556,10 @@ export class PngImporter {
 	/** Import (PNGImporter.cpp:66–123) — false when the stream is not a PNG this port reads. */
 	import(resource) {
 		this.name = resource?.name ?? "";
+		this.size = new Size();
 		try {
 			this.image = decodePng(resource, { compression: this.compression });
+			if (this.image) this.size = new Size(this.image.width, this.image.height);
 			return Boolean(this.image);
 		} catch (err) {
 			// Import returns false upstream; the reason goes to the log (rule 12).
@@ -561,29 +569,28 @@ export class PngImporter {
 		}
 	}
 
-	/** GetSprite2D (:125–175). */
+	/** GetSprite2D (PNGImporter.cpp:125–164). */
 	getSprite2D() {
 		if (!this.image) return null;
-		const { width, height, hasPalette, indices, pixels, palette } = this.image;
+		const { width, height, hasPalette, indices, pixels } = this.image;
+		const frame = new Region(0, 0, width, height);
 		if (hasPalette) {
-			return {
-				width,
-				height,
-				Bpp: 1,
-				indices,
-				palette: palette.colors,
-				colorKey: palette.colorKey,
-			};
+			const palette = new Palette();
+			const colorKey = this.getPalette(256, palette);
+			const format = PixelFormat.paletted8Bit(palette, colorKey >= 0, colorKey);
+			return new Sprite2D(frame, indices.slice(), format, width);
 		}
-		// :167–172 — 32-bit with the red channel in the low byte (R,G,B,A in memory).
-		return { width, height, Bpp: 4, pixels, palette: null, colorKey: -1 };
+		return new Sprite2D(frame, pixels.slice(), PixelFormat.rgba32Bit(), width * 4);
 	}
 
-	/** GetPalette (:177–202). */
-	getPalette(colors = 256) {
-		if (!this.image?.hasPalette) return -1;
+	/** GetPalette (PNGImporter.cpp:167–196). */
+	getPalette(colors = 256, destination = null) {
+		if (!this.image?.hasPalette) return super.getPalette(colors, destination);
 		const { palette } = this.image;
-		return { colors: palette.colors.slice(0, colors), colorKey: palette.colorKey };
+		const entries = palette.colors.slice(0, colors);
+		if (!destination) return { colors: entries, colorKey: palette.colorKey };
+		destination.copyColors(0, entries);
+		return palette.colorKey;
 	}
 }
 

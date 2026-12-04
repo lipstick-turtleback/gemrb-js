@@ -269,8 +269,10 @@ export function openSoundWindow(svc) {
 	const voiceList = window.getControl(5);
 	const voices = textAreaListResources(svc.gs, voiceList, RESOURCE_DIRECTORY.CHR_SOUNDS);
 	const defaultAdded = addDefaultVoiceSet(voiceList, voices, svc);
-	// preselect the current voice (:137–141), else "default"
-	const idx = voices.includes(oldVoiceSet) ? voices.indexOf(oldVoiceSet) + Number(defaultAdded) : 0;
+	// GUIRECCommon.py:137–141 — preselect the current voice, folding resource
+	// names because saves and the loose WAV filenames can use different case.
+	const index = voices.findIndex((voice) => voice.toLowerCase() === oldVoiceSet.toLowerCase());
+	const idx = index < 0 ? 0 : index + Number(defaultAdded);
 	voiceList.bindDictVariable("Selected", idx);
 
 	window.getControl(8)?.setText(svc.getString(11315));
@@ -300,18 +302,20 @@ export function openSoundWindow(svc) {
 			pc.setSoundFolder(charSound);
 			voiceSet = pc.getSoundFolder(1);
 		}
-		const tmp = soundIndex;
-		let exhausted = false;
-		while (!svc.hasResource?.(voiceSet + seqUsed[soundIndex], SClassID.IE_WAV_CLASS_ID)) {
+		// PlaySoundPressed (GUIRECCommon.py:179–202). Wrap at the active list
+		// length and advance after choosing an existing sample. The upstream
+		// advance-before-play can request a missing file on sparse voice sets.
+		soundIndex %= seqUsed.length;
+		for (let i = 0; i < seqUsed.length; i++) {
+			const ref = voiceSet + seqUsed[soundIndex];
 			nextSound(seqUsed);
-			if (soundIndex === tmp) {
-				exhausted = true;
-				break;
+			if (svc.hasResource?.(ref, SClassID.IE_WAV_CLASS_ID)) {
+				if (svc.playSound) svc.playSound(ref, `CHARACT${pc.InParty - 1}`);
+				else Log(LogLevel.WARNING, "GUIRECCommon", "Voice playback is unavailable for {}", ref);
+				return;
 			}
 		}
-		if (!exhausted) nextSound(seqUsed);
-		// PlaySound (GUIScript.cpp:3738–3751): resref + CHARACT channel
-		svc.playSound?.(voiceSet + seqUsed[soundIndex], `CHARACT${pc.InParty - 1}`);
+		Log(LogLevel.WARNING, "GUIRECCommon", "No preview samples for voice set {}", voiceSet);
 	});
 
 	window.displayModal(ModalShadow.Gray);
@@ -347,61 +351,50 @@ export function openScriptWindow(svc) {
 	const scriptArea = window.getControl(2);
 	const scripts = textAreaListResources(svc.gs, scriptArea, RESOURCE_DIRECTORY.CHR_SCRIPTS);
 
-	// (filename, idx) → display text; the "none" entry is prepended manually (:229–232)
-	const options = new Map([["none", { idx: 0, text: "None\n" }]]);
-	const defaultCount = scriptsTable?.getRowCount?.() ?? 0;
-	let idx = 0;
+	// GUIRECCommon.py:229–263 — one row per resref in display order, with None first.
+	const options = new Map([["none", { filename: "none", text: "None\n" }]]);
 	for (const script of scripts) {
-		idx += 1;
-		let scriptIndex = -1;
-		// case-insensitive match; FindValue cannot lowercase resrefs (:236–241)
-		for (let i = 0; i < defaultCount; i++) {
-			const name = scriptsTable.getRowName(i);
-			if (name?.toLowerCase() === script.toLowerCase()) {
-				scriptIndex = i;
-				break;
-			}
+		const key = script.toLowerCase();
+		if (options.has(key)) continue;
+		const row = scriptsTable?.getRowIndex(script) ?? -1;
+		svc.setToken?.("script", row >= 0 ? scriptsTable.getRowName(row) : script);
+		if (row < 0) {
+			options.set(key, { filename: script, text: `${svc.getString(17167)}\n` });
+			continue;
 		}
-		if (scriptIndex === -1) {
-			svc.setToken?.("script", script);
-			options.set(script, { idx, text: `${svc.getString(17167)}\n` });
-		} else {
-			const title = scriptsTable.queryFieldAsStrRef(scriptIndex, 0);
-			if (title >= 0) {
-				const desc = scriptsTable.queryFieldAsStrRef(scriptIndex, 1);
-				let txt = svc.getString(title);
-				if (desc >= 0) txt += ` ${svc.getString(desc).trimEnd()}`;
-				options.set(script, { idx, text: `${txt}\n\n` });
-			} else {
-				// an empty SCRPDESC row means "none": drop the entry (:252–253)
-				idx -= 1;
-			}
-		}
+		const title = svc.getString(scriptsTable.queryFieldAsStrRef(row, 0));
+		if (!title) continue;
+		const desc = svc.getString(scriptsTable.queryFieldAsStrRef(row, 1)).trimEnd();
+		options.set(key, { filename: script, text: `${title}${desc ? ` ${desc}` : ""}\n\n` });
 	}
+	const optionList = [...options.values()];
 	scriptArea.setSelectOptions(
-		[...options.values()].map((o, i) => ({ value: i, text: o.text })),
+		optionList.map(({ text }, i) => ({ value: i, text })),
 		false,
 	);
-	const optionList = [...options.entries()].map(([filename, o]) => ({ filename, idx: o.idx }));
-	const findScriptFile = (selected) =>
-		optionList.find((entry) => entry.idx === selected)?.filename ?? "";
-
 	const selectedArea = window.getControl(4);
+	const showSelection = (index) => selectedArea?.setText(optionList[index]?.text ?? "");
 	scriptArea.setAction?.(ControlAction.CustomAction, (ta) => {
-		const name = findScriptFile(ta.getValue());
-		const entry = options.get(name);
-		if (entry) selectedArea?.setText(entry.text);
+		showSelection(ta.getValue());
 	});
 
-	// GetPlayerScript (:261–266): the class slot, None when empty
-	let script = pc.getScript(SCR.CLASS, true);
-	if (!script) script = "None";
-	const scriptIndex = optionList.find((entry) => entry.filename === script)?.idx ?? 0;
+	// GUIRECCommon.py:265–284 — resource names can differ in case from saved scripts.
+	const currentScript = pc.getScript(SCR.CLASS, true).toLowerCase();
+	const scriptIndex = Math.max(
+		0,
+		optionList.findIndex(({ filename }) => filename.toLowerCase() === currentScript),
+	);
 	scriptArea.bindDictVariable("Selected", scriptIndex);
+	showSelection(scriptIndex);
 
 	const done = bindButton(window, 5, svc.getString(11973), () => {
 		// DoneScriptWindow (:299–304)
-		pc.setScript(findScriptFile(svc.gs.getVar("Selected") ?? 0), SCR.CLASS, true);
+		const entry = optionList[scriptArea.getValue()];
+		if (!entry) {
+			Log(LogLevel.WARNING, "GUIRECCommon", "DoneScriptWindow: no selected AI script");
+			return;
+		}
+		pc.setScript(entry.filename, SCR.CLASS, true);
 		(getScriptingView("SUB_WIN", 0) ?? window).close();
 	});
 	done?.setHotKey?.(GEM_KEY.RETURN, 0, false); // MakeDefault

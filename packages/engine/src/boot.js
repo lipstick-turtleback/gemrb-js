@@ -77,7 +77,11 @@ import { partyHasItemCore } from "./core/GameScript/StatTriggerLinks.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { EventMgr } from "./core/GUI/EventMgr.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
-import { getScriptingView, setGuiDictionary } from "./core/GUI/GUIScriptInterface.js";
+import {
+	getScriptingView,
+	getWindow as getScriptWindow,
+	setGuiDictionary,
+} from "./core/GUI/GUIScriptInterface.js";
 import { Label } from "./core/GUI/Label.js";
 import { TextArea } from "./core/GUI/TextArea.js";
 import { TooltipBackground } from "./core/GUI/Tooltip.js";
@@ -640,6 +644,7 @@ import {
 	getGameString as guiGetGameString,
 	getPlayerStat as guiGetPlayerStat,
 	getSystemVariable as guiGetSystemVariable,
+	runRestScripts as guiRunRestScripts,
 	setCreatureStat as guiSetCreatureStat,
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
@@ -654,7 +659,7 @@ import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
 import { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 import { parseMosSync } from "./plugins/MOSImporter/MOSImporter.js";
 import { parsePlt } from "./plugins/PLTImporter/PLTImporter.js";
-import { registerPngPlugin } from "./plugins/PNGImporter/PNGImporter.js";
+import { PngImporter, registerPngPlugin } from "./plugins/PNGImporter/PNGImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
 import { createSavedResourceSource, parseSav } from "./plugins/SAVImporter/SAVImporter.js";
@@ -1066,7 +1071,7 @@ export function createResourceCache(
 	const searchmaps = new Map(); // REF -> parsed searchmap | null (host-supplied)
 	const ids = new Map(); // REF -> parsed IdsTable | null
 	const pros = new Map(); // REF -> { bytes, name } | null (raw PRO for the sync importer)
-	const bcs = new Map(); // REF -> Uint8Array | null
+	const bcs = new Map(); // REF + script format -> Uint8Array | null
 	const dlgs = new Map(); // REF -> { bytes, name } | null
 	const vvcs = new Map(); // REF -> Uint8Array | null
 	const bamFactories = new Map(); // REF -> AnimationFactory | null
@@ -1138,12 +1143,12 @@ export function createResourceCache(
 	const loadEffect = (ref) => loadParsed(ref, "eff", (bytes, name) => parseEff(bytes, name));
 	const loadCreature = (ref) => loadParsed(ref, "cre", objParser(parseCre));
 
-	// BCS compiled scripts: raw bytes for the sync readScriptStream seam
-	// (GameScript.cpp:1816–1849 CacheScript reads through the parser).
-	function loadBcs(ref) {
+	// GameScript.cpp:1816–1849 — CacheScript reads BS for player AI, BCS otherwise.
+	function loadBcs(ref, type = typeBcs) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
-		return memo(bcs, key, "BCS", () => scheduler.getBytesSync(key, typeBcs));
+		const format = type === SClassID.IE_BS_CLASS_ID ? "BS" : "BCS";
+		return memo(bcs, `${key}.${format}`, format, () => scheduler.getBytesSync(key, type));
 	}
 
 	// DLG dialog trees: raw records for the sync importDialog (DialogHandler's loadDialog seam).
@@ -1485,15 +1490,21 @@ export function createResourceCache(
 				true,
 			),
 		peekWed: loadWed,
-		// GetResourceHolder<ImageMgr> (ResourceManager.cpp:166): a fresh importer over the
-		// resource each call. Only BMP is an ImageMgr here; there is no PNG decoder yet.
+		// GetResourceHolder<ImageMgr> (ResourceManager.cpp:185–226): try the
+		// image formats and return a fresh importer for the first successful read.
 		peekImageMgr: (ref) => {
 			const key = upper(ref);
 			if (isNone(key)) return null;
-			const bytes = scheduler.getBytesSync(key, extToType("bmp"));
-			if (!bytes) return null;
-			const im = new BMPImporter();
-			return im.import({ name: key, bytes }) ? im : null;
+			for (const [extension, Importer] of [
+				["bmp", BMPImporter],
+				["png", PngImporter],
+			]) {
+				const bytes = scheduler.getBytesSync(key, extToType(extension));
+				if (!bytes) continue;
+				const importer = new Importer({ compression });
+				if (importer.import({ name: key, bytes })) return importer;
+			}
+			return null;
 		},
 		peekTis: loadTis,
 		existsTis,
@@ -1930,6 +1941,7 @@ export async function bootEngine({
 	const { scheduler, key, gameType } = await createGameSources(filesystem, config, {
 		compression,
 		logger,
+		userProfilePath,
 	});
 	// bg2/Autodetect.py:18–29 checks these two loose fonts in the classic demo.
 	const bg2Demo =
@@ -3000,11 +3012,16 @@ export async function bootEngine({
 	// EffectRef accessor (createGameDataServices) can now resolve through it — the IWD1
 	// `ZZ*` weapon bonuses (r1690 W10-PLG-13b).
 	gameData.services.setEffectRefResolver((effectRef) => registry.resolveEffect(effectRef));
+	const characterDefaults = new CoreSettings();
 	const characterConfig = {
 		...config,
 		GamePath: config.GamePath ?? "",
 		GameCharactersPath: config.GameCharactersPath ?? "characters",
 		GameProfile: config.GameProfile ?? "gemrb",
+		GameLanguagePath: config.GameLanguagePath ?? characterDefaults.GameLanguagePath,
+		GameSoundsPath: config.GameSoundsPath ?? characterDefaults.GameSoundsPath,
+		GamePortraitsPath: config.GamePortraitsPath ?? characterDefaults.GamePortraitsPath,
+		GameScriptsPath: config.GameScriptsPath ?? characterDefaults.GameScriptsPath,
 	};
 	gameData.services.config = characterConfig;
 	gameData.services.userProfilePath = userProfilePath;
@@ -4348,16 +4365,10 @@ export async function bootEngine({
 				resolveSpeech,
 				getCurrentContainer,
 				setCurrentContainer,
-				// CacheScript (GameScript.cpp:1816–1849): the BCS bytes were prefetched
-				// with the CRE/area; the parser reads them synchronously here.
-				readScriptStream: (name) => {
-					const bytes = cache.peekBcs(name);
-					if (!bytes) {
-						if (name && upper(name) !== "NONE")
-							logger.warning("Script", "missing BCS script {} (referenced by an actor/area)", name);
-						return null;
-					}
-					return new MemoryStream(name, bytes);
+				// CacheScript (GameScript.cpp:1816–1849) reads the requested class synchronously.
+				readScriptStream: (name, type) => {
+					const bytes = cache.peekBcs(name, type);
+					return bytes ? new MemoryStream(name, bytes) : null;
 				},
 			},
 		});
@@ -4938,6 +4949,7 @@ export async function bootEngine({
 			},
 			/** GemRB.GetPartySize (GUIScript.cpp:4837–4848) — `game->GetPartySize()`. */
 			getPartySize: () => game?.getPartySize?.(false) ?? 0,
+			maxPartySize: dictionary.get("MaxPartySize") ?? 6, // GameCheck.py:13
 			/** GUICommon.GetWindowPack (GUICommon.py:21–71), resolved once at HUD boot by
 			 * the host that owns the CHU pack (apps/game publishes it through
 			 * guiHooks.windowPack); an empty pack means "not resolved yet". */
@@ -5106,15 +5118,7 @@ export async function bootEngine({
 			playMovie: playGameMovie,
 			// GUICG19.py:73, GUIScript.cpp:3738–3751 — the preview is speech on
 			// the character channel and replaces the previous preview.
-			playSound:
-				guiHooks.windowServices?.playSound ??
-				((ref, channel) =>
-					channel
-						? audioSvc.playback.playSpeech(
-								ref,
-								audioSettings.configPresetDialog(getChannelByName(channel)),
-							)
-						: audioSvc.playback.play(ref, audioSettings.configPresetScreenAction(SFXChannel.GUI))),
+			playSound: guiHooks.windowServices?.playSound ?? guiScript.playSound,
 			/** LoadScreen.StartLoadScreen — the module call GUILOAD.py:146 makes when a save is
 			 * entered from inside a running game (a GUIScript module call, not a GemRB
 			 * binding, so it goes through the same dispatch LoadMap's own
@@ -5603,10 +5607,26 @@ export async function bootEngine({
 		 * TextArea_ListResources seam (GUIScript.cpp:4619–4694). */
 		getResourceDirectory: (type, profile = false) =>
 			getResourceDirectory(
-				{ config: characterConfig, gameData, hasFeature: hf, userProfilePath },
+				{ config: characterConfig, hasFeature: hf, userProfilePath },
 				type,
 				profile,
 			),
+		getLocalizedSoundDirectory: (type) =>
+			getResourceDirectory(
+				{ config: characterConfig, hasFeature: hf, userProfilePath },
+				type,
+				false,
+				true,
+			),
+		/** GemRB.PlaySound (GUIScript.cpp:3738–3751) — preview speech uses the
+		 * character channel and replaces the previous preview. */
+		playSound: (ref, channel) =>
+			channel
+				? audioSvc.playback.playSpeech(
+						ref,
+						audioSettings.configPresetDialog(getChannelByName(channel)),
+					)
+				: audioSvc.playback.play(ref, audioSettings.configPresetScreenAction(SFXChannel.GUI)),
 		// Interface::WriteCharacter (Interface.cpp:3780–3811); the host may redirect
 		// the user-profile dir and the file write (platform filesystem boundary).
 		writeCharacter: writeCharacterExport,
@@ -5658,6 +5678,7 @@ export async function bootEngine({
 		 * law consumes (MenuWindow.py:315–333): check first, return { Error, ErrorMsg,
 		 * Cutscene }. ErrorMsg is a StrRef; the caller displays it. */
 		restParty: (flags, dream, hp) => restPartyScript(flags, dream, hp),
+		runRestScripts: () => guiRunRestScripts(guiScript),
 		/** GemRB.DisplayString (GUIScript.cpp:12033–12064): strref + color → the
 		 * message window (MenuWindow.py:331 passes ColorRed). */
 		displayString: (ref, color) => displaymsg.displayStringRef(ref, color),
@@ -5769,7 +5790,11 @@ export async function bootEngine({
 				runGUIScript(module, fn);
 			},
 			getWindow: (idx, name) => {
-				const win = guiHooks.windowManager?.getWindow?.(idx, name) ?? null;
+				// Interface.cpp:728–744 tests scripting aliases such as PORTWIN.
+				const manager = guiHooks.windowManager;
+				const win = manager
+					? (getScriptWindow(idx, name, manager) ?? manager.getWindow?.(idx, name))
+					: null;
 				if (win) return win;
 				if (name === "ACTWIN" && guiHooks.updateActionBar) return { interim: true };
 				return null;
@@ -5899,7 +5924,9 @@ export async function bootEngine({
 		b[IE.IE_ANIMATION_ID] = animId;
 		actor.Modified = [...b];
 		actor.scriptName = name;
-		// CharGenEnd.py:95–97 and GUIScript.cpp:5497–5509 make a newly named PC exportable.
+		// CharGenEnd.py:95–97 and GUIScript.cpp:5497–5509 set both display names
+		// when naming the PC. WriteChrHeader exports the short name (CREImporter.cpp:545–547).
+		if (name) actor.setName(name, 0);
 		actor.setMCFlag(IE.MC_EXPORTABLE, BitOp.OR);
 		// the protagonist dialog (GAM/char-gen supply the real one later)
 		actor.setDialog("PLAYER1");

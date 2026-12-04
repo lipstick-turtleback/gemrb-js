@@ -37,7 +37,7 @@ test("the sound page lists sets, preselects the current one, and applies on Done
 		}
 		const pc = {
 			InParty: 1,
-			soundSet: "male005",
+			soundSet: "MALE005",
 			getStat: (stat) => (stat === IE.IE_SEX ? 1 : 0),
 			getSoundFolder: () => pc.soundSet,
 			setSoundFolder: (s) => {
@@ -82,12 +82,19 @@ test("the sound page lists sets, preselects the current one, and applies on Done
 
 		// play probes the letter sequence from the current set
 		win.getControl(7).performAction(ControlAction.Click);
-		assert.deepEqual(played, ["male005b", "CHARACT0"]);
+		assert.deepEqual(played, ["male005a", "CHARACT0"]);
+		played = null;
+		win.getControl(7).performAction(ControlAction.Click);
+		assert.deepEqual(played, ["male005a", "CHARACT0"], "a sparse set wraps to its existing sample");
+		played = null;
+		svc.hasResource = () => false;
+		win.getControl(7).performAction(ControlAction.Click);
+		assert.equal(played, null, "an empty set sends no invalid preview to the audio driver");
 
 		// cancel restores the previous set
 		pc.soundSet = "female4";
 		win.getControl(11).performAction(ControlAction.Click);
-		assert.equal(pc.soundSet, "male005");
+		assert.equal(pc.soundSet, "MALE005");
 	} finally {
 		setPlatformFilesystem(previous);
 	}
