@@ -488,4 +488,3 @@ test("r1708: ApplyEffect shows the opcode text via DisplayStringName(strref, WHI
 	queue.applyEffect(target, fx, 1, 0);
 	assert.deepEqual(shown, [[14262, GUIColors.WHITE, target, STRING_FLAGS.SOUND]]);
 });
-
