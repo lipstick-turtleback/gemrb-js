@@ -262,10 +262,10 @@ export class Spell {
 	getCastingDistance(sender) {
 		let level = 0;
 		// upstream-cased mocks and the engine's camelCase actors both work
-		const limit = sender.GetVisualRange?.() ?? sender.getVisualRange();
+		const limit = sender.getVisualRange();
 		if (sender.Type === 0) {
 			// ST_ACTOR
-			level = sender.GetCasterLevel?.(this.SpellType) ?? sender.getCasterLevel(this.SpellType);
+			level = sender.getCasterLevel(this.SpellType);
 		}
 		if (level < 1) level = 1;
 		const idx = this.getHeaderIndexFromLevel(level);
@@ -390,7 +390,7 @@ export class Spell {
 				fx.SourceFlags |= SPL_FLAGS.HOSTILE;
 			}
 			// upstream-cased mocks and the engine's camelCase actors both work
-			fx.CasterID = self ? (self.GetGlobalID?.() ?? self.getGlobalID()) : 0;
+			fx.CasterID = self ? self.getGlobalID() : 0;
 			fx.SpellLevel = this.SpellLevel;
 
 			// stat-based spell duration modifier
@@ -482,7 +482,7 @@ export class Spell {
 			}
 			const caster = fxqueue.getOwner();
 			if (caster) {
-				const orient = caster.GetOrientation?.() ?? caster.getOrientation();
+				const orient = caster.getOrientation();
 				caster.castingSound = playDirectional(resource, SFXChannel.Casting, caster.Pos, orient);
 			}
 		}
@@ -536,7 +536,7 @@ export class Spell {
 			else pro.setEffects(block);
 		}
 		if (seh.ProjectileAnimation === 108 && pro.Extension && pro.ExtFlags & PEF_LINE) {
-			const fxqueue = pro.GetEffects?.() ?? pro.getEffects();
+			const fxqueue = pro.getEffects();
 			const damageOpcode = effectRef(services, "damageOpcode"); // Spell.cpp:307–312 dmgRef
 			if (!fxqueue.hasEffect(damageOpcode)) {
 				const fx = createEffect(damageOpcode, 0, 0x80000, FX_DURATION.INSTANT_PERMANENT);

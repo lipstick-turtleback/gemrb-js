@@ -97,31 +97,17 @@ export class Highlightable extends Scriptable {
 	}
 
 	// DisplayMessage.cpp:153–180,194–203,343–348 — boot wires the canonical
-	// displaymsg into actorServices (boot.js:2604); headless hosts without it get
-	// the legacy message seam below plus a WARNING (rule 12), verified r1431.
+	// displaymsg into actorServices; without it the message is dropped with an ERROR
+	// (rule 12). r1708 removed the legacy host message seam (rule 13).
 	#feedback(method, ...args) {
 		const s = this.svc();
 		if (typeof s.displaymsg?.[method] === "function") {
 			s.displaymsg[method](...args);
 			return;
 		}
-		Log(
-			LogLevel.WARNING,
-			"Highlightable",
-			`Missing displaymsg.${method}; using legacy message seam`,
-		);
-		if (method === "displayRollStringName") {
-			s.displayRoll?.(...args);
-			return;
-		}
-		const value = args[0];
-		const text =
-			method === "displayMsgAtLocation"
-				? (s.getHCString?.(value) ?? value)
-				: typeof value === "number"
-					? (s.getString?.(value) ?? value)
-					: value;
-		s.displayMsg?.(text, args[2]);
+		// r1708: the legacy `displayMsg`/`displayRoll` fallbacks were host stand-ins nothing
+		// supplied (rule 13); without displaymsg the message is reported, not invented.
+		Log(LogLevel.ERROR, "Highlightable", `Missing displaymsg.${method}; message dropped`);
 	}
 
 	setCursor(index) {

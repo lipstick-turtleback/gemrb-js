@@ -530,3 +530,13 @@ never gates engine work (rule 13). The test that should have caught it died of O
 because a failing `assert.equal` on the GameControl rendered the whole engine graph
 (Lesson 43). It now compares scalars. The other five were stale test expectations, each
 re-pinned to the oracle; the table is in the report's "Third pass".
+
+## 2026-12-04 · r1708 (fourth pass) — the last unwired seams, and row 15 seen in play
+
+Row 15 is verified in an unthrottled headless Chromium (one portrait pane after the AR0602
+opening) and archived. The seams the first passes left unwired are ported on engine homes
+rather than host hooks: IWD2 AddBonusSpells, SetSoundFolder on the ported DirectoryIterator
+(keeping GemRB's directories-only listing), Map::LoadIniSpawn with an IniSpawn services bundle
+plus an unconditional InitialSpawn (`IniSpawn.cpp:119`), and the PST rest-error window. C++-cased
+alias calls and the legacy display fallbacks are removed; test fakes now use the port's real
+method names. Ledger rows 109–113.

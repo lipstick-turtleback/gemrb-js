@@ -156,12 +156,7 @@ export class Container extends Highlightable {
 		if (s.displaymsg)
 			s.displaymsg.displayMsgAtLocation(HCStrings.ContBashDone, FT.ANY, actor, actor);
 		else {
-			Log(
-				LogLevel.WARNING,
-				"Container",
-				"TryBashLock: missing displaymsg; using legacy message seam",
-			);
-			s.displayMsg?.(HCStrings.ContBashDone, actor);
+			Log(LogLevel.WARNING, "Container", "TryBashLock: missing displaymsg; bash message dropped");
 		}
 		this.setContainerLocked(false);
 	}

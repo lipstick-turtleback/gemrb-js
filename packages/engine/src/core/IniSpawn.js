@@ -304,8 +304,9 @@ export class IniSpawn {
 				this.eventspawns.push(entry);
 			}
 		}
-		// :119 — InitialSpawn() at the end of the constructor
-		if (services.callInitialSpawn) this.initialSpawn();
+		// :119 — InitialSpawn() at the end of the constructor, unconditionally. r1708: this
+		// sat behind a `callInitialSpawn` opt-in nothing set, so an area's enter spawns never ran.
+		this.initialSpawn();
 	}
 
 	/** GetDiffMode (IniSpawn.cpp:123). */

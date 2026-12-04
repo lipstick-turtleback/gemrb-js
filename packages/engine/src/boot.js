@@ -58,7 +58,7 @@ import { DialogHandler } from "./core/DialogHandler.js";
 import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
-import { EF_SELECTION, Game, RestChecks } from "./core/Game.js";
+import { EF_SELECTION, Game, JP_INITPOS, RestChecks } from "./core/Game.js";
 import { GameData, translateStat } from "./core/GameData.js";
 import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
 import {
@@ -66,6 +66,7 @@ import {
 	getSpellDistance,
 	displayStringCoreVC as gsDisplayStringCoreVC,
 	storeCountItems as gsStoreCountItems,
+	moveBetweenAreasCore,
 	moveItemCore,
 	seeCore,
 } from "./core/GameScript/GSUtils.js";
@@ -4033,6 +4034,39 @@ export async function bootEngine({
 	actorServices.getCutsceneRunner = () => gameControl.getCutSceneRunner();
 	actorServices.getFirstSelectedPC = (forced) => gameRef.game?.getFirstSelectedPC(forced) ?? null;
 
+	/** The services IniSpawn reads (IniSpawn.cpp: GetIniFile, core->, gamedata->). */
+	function iniSpawnServices() {
+		return {
+			get game() {
+				return gameRef.game;
+			},
+			timeStruct,
+			getDictionary: () => dictionary,
+			// GetIniFile (IniSpawn.cpp:30–49): a missing INI is normal, so it stays silent.
+			openIni: (ref) => {
+				const bytes = scheduler.getBytesSync(ref, extToType("ini"));
+				return bytes ? parseIni(new TextDecoder("windows-1252").decode(bytes), ref) : null;
+			},
+			checkVariable: (sender, name, context) =>
+				script?.runtime?.variables?.checkVariable(sender, name, context) ?? 0,
+			setVariable: (sender, name, value, context) =>
+				script?.runtime?.variables?.setVariable(sender, name, value, context),
+			checkPointVariable: (sender, name, context) =>
+				script?.runtime?.variables?.checkPointVariable(sender, name, context),
+			setPointVariable: (sender, name, point, context) =>
+				script?.runtime?.variables?.setPointVariable(sender, name, point, context),
+			getObjectCount: (sender, object, anyone) =>
+				script?.runtime?.matching?.getObjectCount(sender, object, anyone) ?? 0,
+			getCreature: (ref) => gameData.getCreature(ref),
+			moveBetweenAreasCore: (actor, area, position, face, adjust) =>
+				moveBetweenAreasCore(gameRef.game, actor, area, position, face, adjust),
+			runFunction: (module, fn) => guiScriptEngine.runFunction(module, fn),
+			JP_INITPOS,
+			SELECT_NORMAL: 0,
+			changeMap: (pc, forced) => gameControl.changeMap(pc, forced),
+		};
+	}
+
 	// GetMap -> Game.LoadMap -> the ARE importer over prefetched resources.
 	/**
 	 * The area's terrain, as AREImporter::GetMap/ChangeMap build it (AREImporter.cpp:
@@ -4192,6 +4226,10 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					// Map::LoadIniSpawn → new IniSpawn(map, ref) (Map.cpp:2809–2817; IniSpawn.cpp)
+					// — the core->/gamedata-> reach of the PST/IWD spawn.ini law. r1708: this
+					// bundle did not exist, so SPAWN_INI areas never spawned anything.
+					iniSpawnServices: iniSpawnServices(),
 					// Map.cpp:2747–2761 — SetAmbients builds the area's EFX reverb from the
 					// ARE's numeric reverb id, or from the WED ref through reverbs.2da
 					// (MapReverb.cpp:23–27, 75–99). Without this seam Map.reverb stays null

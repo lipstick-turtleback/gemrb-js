@@ -59,15 +59,15 @@ test("GetHeaderIndexFromLevel: RequiredLevel scan (Spell.cpp:66–79)", () => {
 test("GetCastingDistance: min(Range, visual), TARGET_DEAD infinite (Spell.cpp:288–313)", () => {
 	const s = new Spell();
 	s.ext_headers = [hdr({ Range: 30, Target: 1 })];
-	const sender = { Type: 4, GetVisualRange: () => 28 };
+	const sender = { Type: 4, getVisualRange: () => 28 };
 	assert.equal(s.getCastingDistance(sender), 28, "min(30, 28)");
-	sender.GetVisualRange = () => 40;
+	sender.getVisualRange = () => 40;
 	assert.equal(s.getCastingDistance(sender), 30);
 	s.ext_headers[0].Target = 3; // TARGET_DEAD
 	assert.equal(s.getCastingDistance(sender), 0x7fffffff);
 	// actor caster level selects the header
 	s.ext_headers = [hdr({ Range: 10, Target: 1 }), hdr({ Range: 50, RequiredLevel: 5, Target: 1 })];
-	const actor = { Type: 0, GetVisualRange: () => 100, GetCasterLevel: () => 6 };
+	const actor = { Type: 0, getVisualRange: () => 100, getCasterLevel: () => 6 };
 	assert.equal(s.getCastingDistance(actor), 50, "level 6 → header 1");
 });
 
@@ -94,7 +94,7 @@ test("GetEffectBlock stamps + hostile flag + SELF split (Spell.cpp:188–280)", 
 	const dmg = fx({ Opcode: 12, Target: FX_TARGET.PRESET });
 	const selfFx = fx({ Opcode: 17, Target: FX_TARGET.SELF });
 	s.ext_headers = [hdr({ features: [dmg, selfFx] })];
-	const self = { Type: 0, GetGlobalID: () => 7, Modified: {} };
+	const self = { Type: 0, getGlobalID: () => 7, Modified: {} };
 	const applied = [];
 	const q = s.getEffectBlock(self, new Point(1, 2), 0, 5, 99, {
 		applyEffectQueue: (sq) => applied.push(sq),
@@ -120,7 +120,7 @@ test("GetEffectBlock: PST-friendly suppresses hostile; simplified duration hack"
 	const s = new Spell();
 	// pstFriendly = pstflags && !(Hostile & 4) — bit 4 ABSENT means friendly
 	s.ext_headers = [hdr({ Hostile: 0, features: [fx({ Opcode: 12, Target: FX_TARGET.PRESET })] })];
-	const self = { Type: 0, GetGlobalID: () => 1, Modified: {} };
+	const self = { Type: 0, getGlobalID: () => 1, Modified: {} };
 	s.getEffectBlock(self, new Point(0, 0), 0, 1, 0, { pstflags: true });
 	assert.equal(
 		s.ext_headers[0].features[0].SourceFlags & SPL_FLAGS.HOSTILE,
@@ -152,7 +152,7 @@ test("GetEffectBlock: duration modifier stats + spell focus bonus", () => {
 			features: [fx({ Opcode: 17, Duration: 100, Target: FX_TARGET.PRESET, PrimaryType: 1 })],
 		}),
 	];
-	const caster = { Type: 0, GetGlobalID: () => 1, Modified: { [IE.IE_SPELLDURATIONMODMAGE]: 150 } };
+	const caster = { Type: 0, getGlobalID: () => 1, Modified: { [IE.IE_SPELLDURATIONMODMAGE]: 150 } };
 	s.getEffectBlock(caster, new Point(0, 0), 0, 1, 0, {
 		spellfocus: [
 			{ stat: 0, val1: 0, val2: 0 },
@@ -177,7 +177,7 @@ test("GetEffectBlock: the IE_SPELL_TYPE_SONG=3 quirk fires for PSION", () => {
 	s.ext_headers = [
 		hdr({ features: [fx({ Opcode: 17, Duration: 100, Target: FX_TARGET.PRESET })] }),
 	];
-	const caster = { Type: 0, GetGlobalID: () => 1, Modified: {} };
+	const caster = { Type: 0, getGlobalID: () => 1, Modified: {} };
 	let queried = null;
 	s.getEffectBlock(caster, new Point(0, 0), 0, 1, 0, {
 		resolveEffect: (name) => (name === "SpellDurationModifier" ? 281 : 0),
@@ -208,7 +208,7 @@ test("AddCastingGlow: CHA_ naming + glow effect (Spell.cpp:81–137)", () => {
 	s.CastingGraphics = 50;
 	s.SpellType = IE_SPL.WIZARD;
 	const played = [];
-	const owner = { Pos: new Point(0, 0), GetOrientation: () => 0, castingSound: 0 };
+	const owner = { Pos: new Point(0, 0), getOrientation: () => 0, castingSound: 0 };
 	const q = {
 		effects: [],
 		addEffect(fx) {

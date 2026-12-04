@@ -305,3 +305,43 @@ too. Each was diagnosed against the oracle before it was changed:
 - Open after this round: **row 15** (P1). The extra window is explained as the authored
   loading screen and the pane stack is single, but the in-play visual check after the
   AR0602 opening still needs a foreground browser run.
+
+## Fourth pass — the remaining open items
+
+- **Row 15 verified in play and closed.** In an unthrottled headless Chromium, 121 s past
+  the AR0602 opening, the HUD shows exactly one PORTWIN (944,0, 80×768), one OPTWIN, the
+  message window, the action bar and the dialogue continue window. The extra 640×480 window
+  was the authored loading screen (`guils:0`).
+- **IWD2 AddBonusSpells** (`Actor.cpp:2721–2733`) is ported in place of a seam defined
+  nowhere: each levelled class adds bonus spells to its book from its classskills `CASTING`
+  stat. Pinned.
+- **SetSoundFolder** (`Actor.cpp:9190–9214`) runs on the ported `DirectoryIterator`,
+  `EndsWithFilter("01")` (extension ignored, `FileFilters.h:29–50`) and the Directories flag.
+  It used an unsupplied `listSoundFolder` seam with a raw `endsWith("01")` that no
+  extension-bearing name could match. GemRB's own law lists directories only; the port keeps
+  it.
+- **IniSpawn is wired.** `Map.loadIniSpawn` is engine code again (`Map.cpp:2809–2817`: script
+  name under RESDATA_INI, else the WED ref), and boot supplies the IniSpawn services (INI
+  read, variables, object count, creatures, MoveBetweenAreasCore, ChangeMap, RunFunction).
+  `InitialSpawn()` now runs unconditionally at the end of a successful load (`:119`); it had
+  sat behind an opt-in nothing set.
+- **PST rest-error window** (`MenuWindow.py:321–329`): window 25 of the window pack, message
+  label, button 1403 to close, gray modal.
+- **1:1 cleanups from the dead-call scan.** Spell.js and AREImporter called C++-cased
+  aliases with camelCase fallbacks; they now call the port's methods, and the test fakes use
+  the real names. The legacy `displayMsg`/`displayRoll` host fallbacks in
+  Container/Door/Highlightable are removed (rule 13); a missing `displaymsg` is an ERROR
+  log.
+- **Dead-call scan after the pass:** 46 → 30. The remainder is classified: unused
+  full-init factories in Interface.js that throw upstream-style, documented headless
+  fallbacks (`getSelectedPC`, `pickpocketBase`, `createActor`), debug flags, and
+  WorldMapControl's `getGameData` with its GameData fallback.
+
+### Fourth-pass gate
+
+- `npm test` (BG2:EE): **5817 passed / 0 failed / 211 skipped**, peak 2.19 GiB.
+- `npm run test:data`: killed by the 4 GiB guard at concurrency 4 (peak 4.05 GiB), and the
+  previous commit `d9f2e761` is killed the same way today. The same command at
+  `--test-concurrency=3` under the same 4 GiB guard: **6028 passed / 0 failed**, peak
+  3.51 GiB. The headroom is open as row 114 (retention in the demo boot tests).
+- `npm run check` and `npm run build:web`: green.

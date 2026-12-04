@@ -368,3 +368,84 @@ test("r1708: WorldMapControl maps an aliased area through gamedata->GetAreaAlias
 	);
 	assert.equal(control.currentArea, "AR0200");
 });
+
+test("r1708: IWD2 AddBonusSpells gives each class its casting stat's bonus in its book (Actor.cpp:2721–2733)", async () => {
+	const { Actor } = await import("../src/core/Scriptable/Actor.js");
+	const { CREVersion } = await import("../src/core/versions.js");
+	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE_IWD2_SPELL_WIZARD } = await import("../src/core/Spellbook.js");
+	const calls = [];
+	const book = {
+		isIWDSpellBook: () => true,
+		bonusSpells: (type, level) => calls.push([type, level]),
+	};
+	// isClass 1 (mage) maps to IWD2 class id 11, whose CASTING column is INT
+	const classesiwd2 = [0, 11];
+	const castingStat = [];
+	castingStat[11] = IE.IE_INT;
+	const a = new Actor({ spellbook: book, creVersion: CREVersion.V2_2, classesiwd2, castingStat });
+	a.BaseStats[IE.IE_LEVELMAGE] = 5;
+	a.BaseStats[IE.IE_INT] = 17;
+	a.Modified = [...a.BaseStats];
+	a.applyBonusSpells();
+	assert.deepEqual(calls, [[IE_IWD2_SPELL_WIZARD, 17]], "only the levelled wizard book, at INT");
+});
+
+test("r1708: Map.loadIniSpawn builds the engine IniSpawn from the WED ref and runs InitialSpawn (Map.cpp:2809–2817, IniSpawn.cpp:119)", async () => {
+	const { AreaMap } = await import("../src/index.js");
+	const { IniSpawn } = await import("../src/core/IniSpawn.js");
+	const opened = [];
+	const iniSpawnServices = {
+		game: null,
+		openIni: (ref) => {
+			opened.push(ref);
+			return {
+				getKeyAsString: (_t, _k, def) => def,
+				getKeyAsInt: (_t, _k, def) => def,
+				find: () => null,
+			};
+		},
+	};
+	const map = new AreaMap("AR0100", null, {
+		WEDResRef: "AR0100",
+		iniSpawnServices,
+		hasFeature: () => false,
+	});
+	map.loadIniSpawn();
+	assert.ok(map.INISpawn instanceof IniSpawn, "the engine IniSpawn, not a host hook");
+	assert.deepEqual(opened, ["AR0100"], "GetIniFile(WEDResRef) without RESDATA_INI");
+});
+
+test("r1708: PST RealRestPress opens rest-error window 25 with the message (MenuWindow.py:321–329)", async () => {
+	const { realRestPress } = await import("../src/GUIScripts/MenuWindow.js");
+	const texts = {};
+	let modal = null;
+	let closed = false;
+	let action = null;
+	const controls = {
+		[0xfffffff]: { setText: (t) => (texts.label = t) },
+		1: { setText: (t) => (texts.button = t), setAction: (_k, fn) => (action = fn) },
+	};
+	const win = {
+		getControl: (id) => controls[id],
+		displayModal: (shadow) => (modal = shadow),
+		close: () => (closed = true),
+	};
+	const loads = [];
+	realRestPress({
+		isPST: true,
+		restParty: () => ({ Error: 1, ErrorMsg: "You cannot rest here." }),
+		getWindowPack: () => "GUIWIN",
+		loadWindow: (id, pack, pos) => (loads.push([id, pack, pos]), win),
+		getString: (ref) => (ref === 1403 ? "Done" : ""),
+	});
+	assert.deepEqual(
+		loads.map(([id, pack]) => [id, pack]),
+		[[25, "GUIWIN"]],
+	);
+	assert.equal(texts.label, "You cannot rest here.");
+	assert.equal(texts.button, "Done");
+	assert.notEqual(modal, null, "shown modal (MODAL_SHADOW_GRAY)");
+	action();
+	assert.equal(closed, true, "the button closes the window");
+});

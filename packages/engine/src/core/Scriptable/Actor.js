@@ -102,6 +102,8 @@ import {
 import { BlitFlags } from "../Sprite2D.js";
 import { STRING_FLAGS } from "../StringMgr.js";
 import { explode } from "../Strings/String.js";
+import { EndsWithFilter } from "../System/FileFilters.js";
+import { DirectoryIterator, pathJoin } from "../System/VFS.js";
 import { VideoDriver } from "../Video/Video.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
@@ -9530,14 +9532,21 @@ export class Actor extends Movable {
 			return;
 		}
 		this.PCStats.SoundFolder = soundset;
-		// scan the sounds folder for a "*01" file to derive the soundset prefix
-		const names = this.services.listSoundFolder?.(soundset) ?? [];
-		for (const name of names) {
-			if (!name.endsWith("01")) continue; // EndsWithFilter("01"), Directories flag (Actor.cpp:9200–9201)
-			const end = name.indexOf(".");
+		// Actor.cpp:9199–9214 — DirectoryIterator over <GamePath>/sounds/<folder> with
+		// EndsWithFilter("01") (extension ignored, FileFilters.h:29–50) and the Directories
+		// flag. r1708: this read a `listSoundFolder` seam nothing supplies and matched a raw
+		// `endsWith("01")`, which the extension-bearing names never satisfied.
+		const dirIt = new DirectoryIterator(
+			pathJoin(this.services.gamePath ?? "", "sounds", String(soundset)),
+		);
+		dirIt.setFilterPredicate(new EndsWithFilter("01"));
+		dirIt.setFlags(DirectoryIterator.Directories);
+		for (; dirIt.valid(); dirIt.next()) {
+			const name = dirIt.getName();
+			const end = name.indexOf("."); // FindFirstOf(name, ".")
 			if (end !== -1) {
-				// truncate the "01" from the name, eg. HaFT_01.wav -> HaFT
-				this.PCStats.SoundSet = name.slice(0, end - 2);
+				// truncate the "01" from the name, eg. HaFT_01.wav -> HaFT (:9208–9210)
+				this.PCStats.SoundSet = name.slice(0, Math.max(0, end - 2));
 				break;
 			}
 		}

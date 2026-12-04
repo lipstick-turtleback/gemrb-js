@@ -122,10 +122,10 @@ test("W10-FXA-7: rand(min > max) reports and rolls the bounds in order (RNG.h:49
 test("W10-FXA-8: GetCastingDistance names a missing spell header (Spell.cpp:344–348)", async () => {
 	const s = mkSpell({ ext_headers: [] });
 	const lines = await captureLogs(() =>
-		s.getCastingDistance({ Type: 0, GetVisualRange: () => 30, GetCasterLevel: () => 5 }),
+		s.getCastingDistance({ Type: 0, getVisualRange: () => 30, getCasterLevel: () => 5 }),
 	);
 	assert.equal(
-		s.getCastingDistance({ Type: 0, GetVisualRange: () => 30, GetCasterLevel: () => 5 }),
+		s.getCastingDistance({ Type: 0, getVisualRange: () => 30, getCasterLevel: () => 5 }),
 		0,
 	);
 	assert.match(lines.join("\n"), /Cannot retrieve spell header/);

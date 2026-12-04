@@ -224,7 +224,9 @@ test("present host seams are called without logging", () => {
 	const map = mapWith(nullVideo, {
 		drawDebugOverlay: () => seen.push("overlay"),
 		drawWallPolygons: () => seen.push("walls"),
-		loadIniSpawn: () => seen.push("ini"),
+		// r1708: LoadIniSpawn is engine code (Map.cpp:2809–2817); its services bundle,
+		// not a host hook, drives it — openIni is the first thing IniSpawn asks for.
+		iniSpawnServices: { openIni: () => (seen.push("ini"), null) },
 	});
 	const { lines } = captureLogs(() => {
 		map.drawDebugOverlay(new Region(0, 0, 640, 480), MapDebugFlags.SHOW_MAPS_ALL);
@@ -232,7 +234,10 @@ test("present host seams are called without logging", () => {
 		map.loadIniSpawn();
 	});
 	assert.deepEqual(seen, ["overlay", "walls", "ini"]);
-	assert.equal(lines.filter((l) => l.includes("no host")).length, 0);
+	assert.equal(
+		lines.filter((l) => l.includes("no host") || l.includes("no IniSpawn services")).length,
+		0,
+	);
 });
 
 // --- Actor::PerformAttack critical out-param (Actor.cpp:7646) ---------------------------

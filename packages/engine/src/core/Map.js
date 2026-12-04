@@ -35,6 +35,7 @@ import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
 import { BitOp, GFFlags, WB } from "./globals.js";
+import { IniSpawn } from "./IniSpawn.js";
 import { AUTOPAUSE, getConfig } from "./Interface.js";
 import { ASI, IE_INV_ITEM } from "./Inventory.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "./ie_types.js";
@@ -2855,23 +2856,28 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** LoadIniSpawn (Map.cpp:2809–2817) — reviewed r1332: NOT-PORTED-BUT-OK for BG2 —
-	 * the only caller is gated on GFFlags::SPAWN_INI ("pst, iwd, iwd2", globals.h:72;
-	 * Game.cpp:893–897, mirrored at Game.js:1768–1771), so BG2 never reaches it. For a
-	 * future PST/IWD port the engine's own IniSpawn (core/IniSpawn.js) must parse the
-	 * INI here; until then a missing hook is reported once (rule 12). */
+	/** LoadIniSpawn (Map.cpp:2809–2817) — the only caller is gated on GFFlags::SPAWN_INI
+	 * ("pst, iwd, iwd2", globals.h:72; Game.cpp:893–897), so BG2 never reaches it. */
 	loadIniSpawn() {
-		if (typeof this.services.loadIniSpawn === "function") {
-			this.services.loadIniSpawn(this);
-		} else if (!this.#iniSpawnWarned) {
-			this.#iniSpawnWarned = true;
-			log(
-				LogLevel.WARNING,
-				"Map",
-				"LoadIniSpawn: SPAWN_INI area {} has no host spawn.ini seam (PST/IWD only)",
-				this.getScriptName?.() ?? "?",
-			);
+		// Map.cpp:2809–2817 — the ref is the script name under RESDATA_INI, else the WED.
+		// r1708: this was a host hook nothing supplied; the IniSpawn law is engine code.
+		const services = this.services.iniSpawnServices;
+		if (!services) {
+			if (!this.#iniSpawnWarned) {
+				this.#iniSpawnWarned = true;
+				log(
+					LogLevel.WARNING,
+					"Map",
+					"LoadIniSpawn: {} has no IniSpawn services",
+					this.getScriptName?.() ?? "?",
+				);
+			}
+			return;
 		}
+		const ref = this.services.hasFeature?.(GFFlags.RESDATA_INI)
+			? this.getScriptName().slice(0, RESREF_SIZE)
+			: this.WEDResRef;
+		this.INISpawn = new IniSpawn(this, ref, services);
 	}
 
 	/** MoveVisibleGroundPiles (Map.cpp:3195–3240) — merge every explored pile into

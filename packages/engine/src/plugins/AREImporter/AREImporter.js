@@ -561,8 +561,8 @@ export function exportArea(map, services = {}) {
 	};
 	const containerOutlines = containers.map((c) => pool(c.outline?.vertices));
 	const doorOutlines = doors.map((d) => {
-		const open = d.OpenTriggerArea?.() ?? d.doorTrigger?.statePolygon?.(true);
-		const closed = d.ClosedTriggerArea?.() ?? d.doorTrigger?.statePolygon?.(false);
+		const open = d.openTriggerArea?.() ?? d.doorTrigger?.statePolygon?.(true); // Door::OpenTriggerArea
+		const closed = d.closedTriggerArea?.() ?? d.doorTrigger?.statePolygon?.(false); // Door::ClosedTriggerArea
 		return {
 			open: pool(open?.vertices),
 			closed: pool(closed?.vertices),
