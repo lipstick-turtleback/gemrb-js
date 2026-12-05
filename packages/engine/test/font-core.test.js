@@ -101,3 +101,15 @@ test("Font: measure word boundaries, forced breaks and explicit newlines", () =>
 	assert.deepEqual(font.stringSize("AA\nAAA"), new Size(12, 20));
 	assert.deepEqual(font.stringSize("AA\n"), new Size(8, 20));
 });
+
+test("Font.getGlyph falls back to the LOWEST registered char code (Font.cpp:235–244)", () => {
+	const font = new Font(null, 16, 12);
+	// Register in reverse code order: the fallback must still pick 65, not the first insert.
+	const high = font.createGlyphForCharSprite(90, { Frame: { w: 4, h: 10, y: 2 } });
+	const low = font.createGlyphForCharSprite(65, { Frame: { w: 8, h: 10, y: 2 } });
+	assert.equal(font.getGlyph(66), low, "AtlasIndex is walked from 0, so 65 wins over 90");
+	assert.notEqual(font.getGlyph(66), high);
+	// An empty index returns the blank glyph instead of walking past the end (rule 21).
+	const empty = new Font(null, 16, 12);
+	assert.equal(empty.getGlyph(66).size.w, 0);
+});

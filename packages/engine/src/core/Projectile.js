@@ -188,7 +188,8 @@ function getEllipseOffset(ellipse) {
  * GetEllipseSize (Projectile.cpp:2180–2191) — selection-circle ellipse from the
  * avatar circle size (lifted from the EEs). The touch-input multiplier reads the
  * EventMgr::TouchInputEnabled static (Projectile.cpp:2186), latched by
- * Interface::Setup (Interface.cpp:322). Exported for the headless pin.
+ * Interface::Init (Interface.cpp:322 latches it right after InitVideo). Exported for the
+ * headless pin.
  * — verified, unit-tested.
  */
 export function getEllipseSize(circleSize) {
@@ -200,7 +201,7 @@ export function getEllipseSize(circleSize) {
 	return { w, h };
 }
 
-/** ProHeights (Projectile.h:14–20). */
+/** ProHeights (Projectile.h:35–41). */
 export const ProHeights = Object.freeze({
 	None: 0,
 	Flying: 50,
@@ -209,7 +210,7 @@ export const ProHeights = Object.freeze({
 	Background: 50,
 });
 
-/** ProjectileState (Projectile.h:22–31). */
+/** ProjectileState (Projectile.h:43–53). */
 export const ProjectileState = Object.freeze({
 	NEW: 0,
 	TRAVELLING: 1,

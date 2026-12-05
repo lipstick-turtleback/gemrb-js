@@ -639,7 +639,7 @@ export class Scriptable {
 		return this.WaitCounter;
 	}
 
-	/** LeftDialog (Scriptable.cpp:1338–1341) — verified, unit-tested (r1607-leftdialog-tryequipall.test.js). */
+	/** LeftDialog (Scriptable.cpp:577–580) — verified, unit-tested (r1607-leftdialog-tryequipall.test.js). */
 	leftDialog() {
 		this.addTrigger(new TriggerEntry(TRIGGER.wasindialog));
 	}

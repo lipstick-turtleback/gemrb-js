@@ -95,6 +95,11 @@ test("TextArea wraps plain text and resets scrolling when the text is replaced",
 	const font = new Font(null, 10, 8);
 	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
 	font.createGlyphForCharSprite(32, { Frame: { w: 2, h: 8, y: 8 } });
+	// The text below uses B–E as well; register them so the wrap is driven by the authored
+	// widths instead of GetGlyph's fallback (Font.cpp:235–244 picks the LOWEST char code).
+	for (const chr of [66, 67, 68, 69]) {
+		font.createGlyphForCharSprite(chr, { Frame: { w: 4, h: 8, y: 8 } });
+	}
 	const area = new TextArea(new Region(0, 0, 24, 24), font);
 	const bar = new ScrollBar(new Region(24, 0, 5, 24));
 	area.setScrollbar(bar);
@@ -216,4 +221,27 @@ test("ScrollBar steps, jumps and drags with independent state for shared sprites
 	bar.scrollDelta({ y: -1 });
 	bar.setValueRange(0, 20);
 	assert.deepEqual(changes, [4, 22, 18, 10, 14, 22, 20]);
+});
+
+test("Label reads LOWER_LABEL_TEXT from the live feature source, not only a parent window", async () => {
+	const { Label } = await import("../src/core/GUI/Label.js");
+	const { setLabelFeatureProvider } = await import("../src/core/GUI/GUIScriptInterface.js");
+	const { GFFlags } = await import("../src/core/globals.js");
+	const { IE_FONT_ALIGN_CENTER } = await import("../src/core/GUI/TextSystem/Font.js");
+	// A label that is not parented to a window still needs core->HasFeature (Label.cpp:39,61):
+	// SetAlignment compares the MODIFIED value, so an exactly-centered label in a frame two
+	// lines tall is the only shape that reaches the pass — and the control may have no window
+	// yet (CHUImporter creates every control before it is parented).
+	const font = new Font(null, 10, 8);
+	setLabelFeatureProvider((flag) => flag === GFFlags.LOWER_LABEL_TEXT);
+	try {
+		const label = new Label(new Region(0, 0, 40, 30), font, "Hello THERE");
+		label.setAlignment(IE_FONT_ALIGN_CENTER);
+		assert.equal(label.text, "hello there");
+	} finally {
+		setLabelFeatureProvider(null);
+	}
+	const plain = new Label(new Region(0, 0, 40, 30), font, "Hello THERE");
+	plain.setAlignment(IE_FONT_ALIGN_CENTER);
+	assert.equal(plain.text, "Hello THERE", "no feature source and no window → unchanged");
 });

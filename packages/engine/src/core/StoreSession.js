@@ -30,11 +30,17 @@ export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) 
 	s.version = saveAsOriginal
 		? rec.version === "STORV1.1"
 			? 11
-			: rec.version === "STORV0.0"
-				? 0
-				: 10
+			: rec.version === "STORV9.0"
+				? 90
+				: rec.version === "STORV0.0"
+					? 0
+					: 10
 		: 0;
 	s.unknown = rec.unknown ? new Uint8Array(rec.unknown) : new Uint8Array(8);
+	// GetStore (STOImporter.cpp:92–99): the 36-byte header padding and, for IWD/IWD2
+	// stores (version 90), the 80 filler bytes — carried so saving as original round-trips.
+	s.unknown2 = rec.unknown2 ? new Uint8Array(rec.unknown2) : new Uint8Array(36);
+	s.unknown3 = rec.unknown3 ? new Uint8Array(rec.unknown3) : new Uint8Array(80);
 	s.RumoursTavern = rec.rumoursTavern ?? "";
 	s.RumoursTemple = rec.rumoursTemple ?? "";
 	s.Type = rec.type;

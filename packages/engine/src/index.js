@@ -1455,7 +1455,6 @@ export {
 	TLKImporter,
 	Tlk,
 } from "./plugins/TLKImporter/TLKImporter.js";
-export { FNT_HEADER_SIZE, parseFnt } from "./plugins/TTFImporter/FNT.js";
 export { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
 export {
 	buildWallPolygons,

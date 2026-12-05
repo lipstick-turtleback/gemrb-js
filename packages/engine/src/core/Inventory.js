@@ -391,7 +391,7 @@ export class Inventory {
 			hasFeature: () => false,
 			useAsLibrary: false,
 			querySlotType: () => SLOT.ANY,
-			// Interface::CheckItemType (Interface.cpp:3011–3014): the item TYPE's slot mask
+			// Interface::CheckItemType (Interface.cpp:3019–3022): the item TYPE's slot mask
 			checkItemType: () => 0,
 			querySlotEffects: () => 0,
 			// StoreCountItems (GSUtils.cpp:205–215) — the host wires the real store walk

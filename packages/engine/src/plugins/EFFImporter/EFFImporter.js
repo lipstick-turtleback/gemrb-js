@@ -36,8 +36,13 @@ export const CRE_EFFECT_V2_SIZE = 264;
 
 /** Feature-block record size (ITMImporter.cpp:245). */
 export const EFFECT_V1_SIZE = 48;
-/** Standalone EFF V2 file: 8-byte header + 264-byte V2 body (EFFImporter.cpp:29–73). */
-export const EFF_V2_FILE_SIZE = 8 + CRE_EFFECT_V2_SIZE;
+/**
+ * Standalone EFF V2 file: GetEffect() reads 8 bytes (and keeps the version it saw there),
+ * then GetEffectV20() skips 8 more and reads the 256-byte V2 body (EFFImporter.cpp:66–73,
+ * 117–135). 8 + 8 + 256 = 272 == 8 + CRE_EFFECT_V2_SIZE, so the constant's total is right;
+ * only this decomposition names the two halves.
+ */
+export const EFF_V2_FILE_SIZE = 16 + 256;
 
 /** GetEffectV1/GetEffectV20 + FixSaveFlags (EFFImporter.cpp:43–194). */
 export function importEffect(record, { hasFeature = () => false, useAsLibrary = false } = {}) {
@@ -136,7 +141,7 @@ function readResRef(ms) {
  * @property {number} duration @14
  * @property {number} probabilityRangeMax @18
  * @property {number} probabilityRangeMin @19
- * @property {string} resource @20 (upper-cased ResRef)
+ * @property {string} resource @20 (ResRef — ReadResRef keeps the file's case, DataStream.h:36)
  * @property {number} diceThrown @28
  * @property {number} diceSides @32
  * @property {number} savingThrowType @36

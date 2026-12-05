@@ -59,6 +59,22 @@ export class ControlScriptingRef extends ViewScriptingRef {
 // a private Map until one is installed.
 let guiDictionary = new Map();
 
+// Port seam for core->HasFeature (Interface.cpp:1408, Label.cpp:39,61): the live feature
+// table every control can reach, even before it is parented to a window. The host installs
+// it from the active WindowManager (Interface.setWindowManager), the same shape as the GUI
+// dictionary seam below.
+let labelFeatureProvider = null;
+
+/** Install the LOWER_LABEL_TEXT feature source (the engine's `core->HasFeature`). */
+export function setLabelFeatureProvider(hasFeature) {
+	labelFeatureProvider = hasFeature ?? null;
+}
+
+/** The installed `core->HasFeature`, or null when no manager is attached yet. */
+export function labelFeature(flag) {
+	return labelFeatureProvider?.(flag) ?? false;
+}
+
 /** Install the GUI variable dictionary (the host's engine dictionary). */
 export function setGuiDictionary(map) {
 	guiDictionary = map ?? new Map();

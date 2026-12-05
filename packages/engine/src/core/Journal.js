@@ -68,8 +68,9 @@ export class Journal {
 		}
 	}
 
-	/** AddJournalEntry (Game.cpp:1029–1098). */
-	addJournalEntry(strRef, section, group, feedback = ieStrRef.INVALID, entryChapter = null) {
+	/** AddJournalEntry (Game.cpp:1029–1098). The entry's chapter is always the CHAPTER
+	 * global (:1042–1045,1057–1060) — upstream has no per-call override, so neither do we. */
+	addJournalEntry(strRef, section, group, feedback = ieStrRef.INVALID) {
 		const ref = strRef >>> 0;
 		const dest = section & 0xff;
 		const id = group & 0xff;
@@ -78,7 +79,7 @@ export class Journal {
 
 		const chapter = this.hasFeature(GFFlags.NO_NEW_VARIABLES)
 			? 0
-			: (entryChapter ?? this.game.locals?.find("CHAPTER")?.value ?? 0) & 0xff;
+			: (this.game.locals?.find("CHAPTER")?.value ?? 0) & 0xff;
 		const gameTime = this.game.gameTime >>> 0;
 		if (existing) {
 			if (dest !== JournalSection.Solved || !id) {

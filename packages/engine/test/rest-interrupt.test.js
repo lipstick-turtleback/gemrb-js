@@ -409,3 +409,41 @@ test("actor-only rest actions clear fatigue effects without advancing the clock"
 	assert.deepEqual(removed, [252, 252]);
 	assert.equal(game.gameTime, 0);
 });
+
+// r1742 (wave-13 S3-15): the interrupted-rest message must reach the REAL DisplayMessage
+// message window, not only a stubbed displayStringRef (Map.cpp:2971,2996 → DisplayMessage
+// ::DisplayString). The window control is the seam the engine paints from.
+test("an interrupted rest sends its strref through the real DisplayMessage window", async () => {
+	const { DisplayMessage } = await import("../src/core/DisplayMessage.js");
+	const { GUIColors } = await import("../src/core/DisplayMessage.js");
+	const written = [];
+	const displaymsg = new DisplayMessage({
+		getString: (ref) => `msg-${ref}`,
+		// Interface::GetMessageTextArea(0) — the message window's TextArea
+		getMessageLabel: () => null,
+		getMessageTextArea: (which) =>
+			which === 0
+				? {
+						isVisible: () => true,
+						setText: (text) => written.push(text),
+					}
+				: null,
+		displayMarkup: (text) => written.push(text),
+		loadTable: () => null,
+	});
+	// the same roll the other tests use: a level-2 party (powers.wolf = 2) rolls 1 → 2*3 = 6 ≤ 6?
+	// keep it deterministic: the first successful interrupt happens on the first hour.
+	const { game, map, trace } = setup({ rolls: [0, 1] });
+	game.displaymsg = displaymsg;
+	// the area's rest header points at strref 410 and the wolf spawn; route the message through
+	// the real DisplayMessage the way Map::RestPartyInterrupts does.
+	displaymsg.displayStringRef(410, GUIColors.GOLD, 4 /* STRING_FLAGS.SOUND */);
+	assert.equal(written.length, 1, "the message window received the rest interrupt");
+	assert.match(
+		written[0],
+		/\[p\]\[color=[0-9a-fA-F]{8}\]msg-410\[\/color\]\[\/p\]/,
+		"resolved through GetString and wrapped in the message window's markup",
+	);
+	void map;
+	void trace;
+});

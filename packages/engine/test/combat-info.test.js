@@ -341,3 +341,29 @@ test("getDefense: no attacker short-circuits after the AC total", () => {
 	a.AC.SetNatural(9);
 	assert.equal(a.getDefense(0, WEAPON.BYPASS, null), 9);
 });
+
+// r1742 (wave-13 S3-11): the two debugger dumps were unported.
+test("ArmorClass::dump and ToHitStats::dump print the breakdown and log at DEBUG (CombatInfo.cpp:172–182, 312–322)", () => {
+	const owner = { getName: () => "Keldorn", Modified: [], BaseStats: [] };
+	const ac = new ArmorClass({ hasFeature: () => false });
+	ac.setOwner(owner);
+	ac.natural = 2;
+	ac.SetDeflectionBonus(1, 1);
+	ac.RefreshTotal();
+	const acDump = ac.dump();
+	assert.match(acDump, /^Debugdump of ArmorClass of Keldorn:\n/);
+	assert.match(acDump, /TOTAL: 3\n/);
+	assert.match(acDump, /Natural: 2\tGeneric: 0\tDeflection: 1\n/);
+	assert.match(acDump, /Armor: 0\tShield: 0\n/);
+	assert.match(acDump, /Dexterity: 0\tWisdom: 0\n\n$/);
+
+	const th = new ToHitStats({ hasFeature: () => false });
+	th.setOwner({ getName: () => "Keldorn", Modified: [], BaseStats: [] });
+	th.SetBase(9);
+	th.SetWeaponBonus(4, 1);
+	th.RefreshTotal();
+	const thDump = th.dump();
+	assert.match(thDump, /^Debugdump of ToHit of Keldorn:\n/);
+	assert.match(thDump, /Base: {2}9\t/, "the base field is width-2 ({:2d})");
+	assert.match(thDump, /Weapon: 4\tProficiency: 0\tAbility: 0\n\n$/);
+});

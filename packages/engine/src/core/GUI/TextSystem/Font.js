@@ -119,11 +119,20 @@ export class Font {
 		return this.glyphs.get(chr) ?? null;
 	}
 
-	/** GetGlyph (Font.cpp:235–244) — fall back to the first usable glyph. */
+	/**
+	 * GetGlyph (Font.cpp:235–244) — a missing character falls back to the glyph for the
+	 * **lowest registered char code** (upstream walks its dense `AtlasIndex` from 0).
+	 * Port addition (rule 21): upstream's `for (size_t i = 0; !g; i++)` walks past the end
+	 * of `AtlasIndex` when no entry has a glyph — UB that never terminates; we stop at
+	 * `atlasIndexSize` and return a blank glyph.
+	 */
 	getGlyph(chr) {
 		const g = this.findGlyph(chr);
 		if (g) return g;
-		for (const [, first] of this.glyphs) return first;
+		for (let i = 0; i < this.atlasIndexSize; i++) {
+			const candidate = this.glyphs.get(i);
+			if (candidate) return candidate;
+		}
 		return new Glyph(new Size(0, 0), new Point(0, 0), null, 0, 1);
 	}
 

@@ -186,8 +186,16 @@ export class TextSpan extends Content {
 					if (!excluded) break;
 					const intersect = excluded.intersect(lineSegment);
 					if (!(intersect.w > 0 && intersect.h > 0)) {
-						log(LogLevel.ERROR, "TextSpan", "Invalid exclusion rectangle — layout stops");
-						return layoutRegions;
+						// Upstream has no such test (TextContainer.cpp:135–145): it would trim against
+						// a degenerate intersection. Port addition (rule 21): report the bad provider
+						// rectangle and lay the line out untrimmed — one unusable exclusion must not
+						// cost the rest of the text its layout (S5-09).
+						log(
+							LogLevel.WARNING,
+							"TextSpan",
+							`Ignoring a degenerate exclusion rectangle (${intersect.w}x${intersect.h})`,
+						);
+						break;
 					}
 					if (intersect.x > lineSegment.x) {
 						lineSegment.w = intersect.x - lineSegment.x; // shrink (:126)

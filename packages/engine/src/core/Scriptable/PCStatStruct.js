@@ -244,7 +244,9 @@ export class PCStatsStruct {
 				this.QuickWeaponHeaders[7] = header;
 				break;
 			default:
-				break; // Log(DEBUG) upstream
+				// PCStatStruct.cpp:118–119 — an unknown quickslot id is not fatal here, but it
+				// must be visible (rule 12): "InitQuickSlot: unknown which/slot {}/{}".
+				Log(LogLevel.DEBUG, "PCSS", "InitQuickSlot: unknown which/slot {}/{}", which, slot);
 		}
 	}
 

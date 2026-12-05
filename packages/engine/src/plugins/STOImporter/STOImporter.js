@@ -19,12 +19,13 @@
 // returning null like GemRB's Open — the boot cache catches it and caches null.
 
 import { ByteWriter } from "../../core/Streams/ByteWriter.js";
-import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
 export const STO_V1 = "STORV1.0";
 export const STO_V1_1 = "STORV1.1";
 export const STO_V0 = "STORV0.0"; // GemRB internal layout (STOImporter.cpp:38 — version 0)
+export const STO_V9 = "STORV9.0"; // IWD/IWD2 stores (STOImporter.cpp:36 — version 90)
 
 /** Store type (iesdp sto_v1 0x08; GemRB Store::STO_*). */
 export const STORE_TYPE = Object.freeze({
@@ -54,15 +55,26 @@ export const STORE_FLAGS = Object.freeze({
  * @typedef {{ version: string, type: number, nameStrRef: number, flags: number, sellMarkup: number, buyMarkup: number, depreciation: number, stealFail: number, capacity: number, lore: number, idPrice: number, roomFlags: number, roomPrices: number[], saleItems: StoSaleItem[], drinks: StoDrink[], cures: StoCure[], purchasedCategories: number[] }} Store
  */
 
+/**
+ * A fixed-size header field: upstream `str->Read(dst, n)` leaves the destination untouched
+ * when the stream is exhausted (MemoryStream::Read → StreamError), so a truncated file keeps
+ * zeros here and the parse continues instead of throwing.
+ * @param {import("../../core/Streams/MemoryStream.js").MemoryStream} s
+ * @param {number} length
+ */
+function readFixed(s, length) {
+	const bytes = s.read(length);
+	return bytes === StreamError ? new Uint8Array(length) : new Uint8Array(bytes);
+}
+
 /** STOImporter::Open (STOImporter.cpp:38–155) — the header + section decode.
  * @param {{ bytes: Uint8Array, name?: string }} source @returns {Store} */
 export function parseSto({ bytes, name = "sto" }) {
 	const s = new MemoryStream(name, bytes);
 	const version = s.readRTrimString(8);
-	// STOImporter.cpp:31–41 accepts STORV1.0 (10), STORV1.1 (11) and STORV0.0 (0, GemRB
-	// internal — what PutStore writes when SaveAsOriginal is off). STORV9.0 (IWD) has a
-	// different header and stays rejected until the IWD wave.
-	if (version !== STO_V1 && version !== STO_V1_1 && version !== STO_V0) {
+	// STOImporter.cpp:31–45 accepts STORV1.0 (10), STORV1.1 (11), STORV9.0 (90, IWD/IWD2)
+	// and STORV0.0 (0, GemRB internal — what PutStore writes when SaveAsOriginal is off).
+	if (version !== STO_V1 && version !== STO_V1_1 && version !== STO_V9 && version !== STO_V0) {
 		throw new Error(`Unsupported STO version ${JSON.stringify(version)} (${name})`);
 	}
 	/** @type {Store} */
@@ -97,6 +109,16 @@ export function parseSto({ bytes, name = "sto" }) {
 	];
 	const curesOffset = s.readDword(); // 0x70
 	const curesCount = s.readDword(); // 0x74
+	// STOImporter.cpp:92 — s->unknown2, 36 bytes of padding (0x78..0x9b); PutHeader writes
+	// them back from unknown3 ("use these as padding", :316), upstream's own split.
+	store.unknown2 = readFixed(s, 36);
+	// STOImporter.cpp:94–99 — IWD/IWD2 stores carry the real capacity as a dword after the
+	// padding (the header word at 0x22 is "overwritten for V9.0", :70) plus 80 filler bytes
+	// that are written back verbatim when saving as original.
+	if (version === STO_V9) {
+		store.capacity = s.readDword() & 0xffff;
+		store.unknown3 = readFixed(s, 80);
+	}
 
 	store.saleItems = [];
 	s.seek(saleOffset, GEM_STREAM_START);
@@ -154,10 +176,12 @@ export function parseSto({ bytes, name = "sto" }) {
  */
 export function putStore(store) {
 	const version = store.version;
-	if (version !== 10 && version !== 11 && version !== 0)
+	if (version !== 10 && version !== 11 && version !== 90 && version !== 0)
 		throw new Error(`Cannot write STO version ${version}`);
-	// CalculateStoredFileSize: header, drinks, cures, purchased categories, then items
-	const headerSize = 156;
+	// CalculateStoredFileSize (STOImporter.cpp:222–252): header, drinks, cures, purchased
+	// categories, then items. IWD/IWD2 stores (90) add "capacity on a dword and 80 bytes of
+	// crap" to the header (:228–230).
+	const headerSize = version === 90 ? 156 + 84 : 156;
 	store.DrinksOffset = headerSize;
 	store.DrinksCount = store.drinks.length;
 	store.CuresOffset = store.DrinksOffset + store.DrinksCount * 20;
@@ -189,8 +213,13 @@ export function putStore(store) {
 	w.u32(store.AvailableRooms);
 	for (let i = 0; i < 4; i++) w.u32(store.RoomPrices[i] ?? 0);
 	w.u32(store.CuresOffset).u32(store.CuresCount);
-	// upstream writes unknown3 here ("use these as padding"), which is zeroed for BG2
+	// PutHeader (STOImporter.cpp:315–321): unknown3 is the 36-byte padding ("use these as
+	// padding") and, for version 90 only, the capacity dword plus the 80 original fillers.
 	w.bytes((store.unknown3 ?? new Uint8Array(80)).subarray(0, 36));
+	if (version === 90) {
+		w.u32(store.Capacity >>> 0);
+		w.bytes(store.unknown3 ?? new Uint8Array(80));
+	}
 	// PutDrinks, PutCures, PutPurchasedCategories, PutItems (:316–353)
 	for (const d of store.drinks) {
 		w.resRef(d.RumourResRef ?? d.rumour ?? "");

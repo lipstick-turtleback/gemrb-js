@@ -89,9 +89,11 @@ test("PutStore writes the live store in GemRB's section order", () => {
 		[0x4c, 0x70, 0x2c, 0x34].map((at) => view.getUint32(at, true)),
 		[156, 176, 188, 196],
 	);
+	// version 90 (STORV9.0, IWD/IWD2) is a supported layout (r1742 S4-12); an unknown
+	// version is still refused rather than written with the wrong header size.
 	assert.throws(
-		() => putStore(Object.assign(new Store(), { version: 90 })),
-		/Cannot write STO version 90/,
+		() => putStore(Object.assign(new Store(), { version: 99 })),
+		/Cannot write STO version 99/,
 	);
 });
 

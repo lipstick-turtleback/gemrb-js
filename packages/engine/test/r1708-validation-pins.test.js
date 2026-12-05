@@ -483,7 +483,10 @@ test("r1708: ApplyEffect shows the opcode text via DisplayStringName(strref, WHI
 		hasEffectWithParamPair: () => null,
 		displayStringName: (...args) => shown.push(args),
 	});
-	const target = { Pos: { x: 0, y: 0 }, fxqueue: { hasOpcodeWithParamPair: () => false } };
+	const target = {
+		Pos: { x: 0, y: 0 },
+		fxqueue: { hasOpcodeWithParamPair: () => false, hasEffectWithParamPair: () => null },
+	};
 	const fx = Object.assign(new Effect(), { Opcode: 5, TimingMode: FX_DURATION.INSTANT_PERMANENT });
 	queue.applyEffect(target, fx, 1, 0);
 	assert.deepEqual(shown, [[14262, GUIColors.WHITE, target, STRING_FLAGS.SOUND]]);

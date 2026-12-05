@@ -481,7 +481,7 @@ export class Spellbook {
 		return false;
 	}
 
-	/** DepleteLevel (Spellbook.cpp:838–848) — sorcerer page depletion. */
+	/** DepleteLevel (Spellbook.cpp:894–905) — sorcerer page depletion. */
 	depleteLevel(sm, except) {
 		let last = "";
 		for (const cms of sm.memorizedSpells) {
@@ -664,6 +664,20 @@ export class Spellbook {
 		const bonuses = this.services.gameData?.getBonusSpells(abilityLevel) ?? []; // gamedata->GetBonusSpells
 		if (bonuses.length === 0 || bonuses[0] === 0) return;
 		const level = this.getSpellLevelCount(type);
+		// :666 asserts `level <= bonuses.size()` in debug builds only; a narrower mxsplwis row
+		// would read past its end and poison SlotCountWithBonus with undefined → NaN, which then
+		// answers false to every later comparison silently. Fail loudly and stop instead (rule 12).
+		if (level > bonuses.length) {
+			Log(
+				LogLevel.WARNING,
+				"Spellbook",
+				"BonusSpells: type {} has {} levels but the wisdom row has only {} columns",
+				type,
+				level,
+				bonuses.length,
+			);
+			return;
+		}
 		for (let i = 0; i < level; i++) {
 			const sm = this.getSpellMemorization(type, i);
 			// don't grant access to new spell levels through these boni.
@@ -925,7 +939,7 @@ export class Spellbook {
 		this.sorcerer = wikipedia.sorcerer;
 	}
 
-	/** SetCustomSpellInfo (Spellbook.cpp:1077–1098) — custom or known-spell list. */
+	/** SetCustomSpellInfo (Spellbook.cpp:1082–1106) — custom or known-spell list. */
 	setCustomSpellInfo(data, spell, type) {
 		this.clearSpellInfo();
 		if (data.length > 0) {

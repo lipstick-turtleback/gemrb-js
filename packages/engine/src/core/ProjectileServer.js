@@ -29,7 +29,7 @@ export const AP_RESCNT = 5;
 const MAX_PROJ_IDX = 0x1fff;
 const PAF_VVC = 1024;
 
-/** ProjectileServer (ProjectileServer.h:13–78). */
+/** ProjectileServer (ProjectileServer.h:23–…) — the singleton serving projectile objects. */
 export class ProjectileServer {
 	constructor(services = {}) {
 		this.services = services;

@@ -2013,15 +2013,9 @@ export function setJournalEntry(
 	let group = chapter;
 	if (group === -1) group = game.getGlobal("CHAPTER", -1);
 	// GUIJRNL.py:118–122 passes the page's chapter for a new note. Upstream
-	// GUIScript.cpp:5118–5121 passes it as the group, which files the note under
-	// the story's current chapter. Preserve the viewed chapter for custom text.
-	game.journal.addJournalEntry(
-		strRef,
-		dest,
-		group,
-		feedback,
-		fromText && chapter >= 0 ? chapter : null,
-	);
+	// GUIScript.cpp:5118–5121 passes it as the GROUP only — the entry's own chapter keeps
+	// coming from the CHAPTER global inside AddJournalEntry (Game.cpp:1042–1045).
+	game.journal.addJournalEntry(strRef, dest, group, feedback);
 }
 
 /** Update the selected user note in place. The text uses the same TLK override

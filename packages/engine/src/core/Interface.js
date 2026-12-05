@@ -40,6 +40,7 @@ import {
 	getScriptingView,
 	getViews,
 	getWindow,
+	setLabelFeatureProvider,
 	viewAddAlias,
 } from "./GUI/GUIScriptInterface.js";
 import { Tooltip } from "./GUI/Tooltip.js";
@@ -2338,6 +2339,11 @@ export function getDisplayMessage() {
 	null;
 
 export function setWindowManager(wm) {
+	// core->HasFeature is a live global (Label.cpp:39,61), so the active WindowManager's
+	// service bag publishes it for controls created before they are parented (r1743 S5-10).
+	setLabelFeatureProvider(
+		typeof wm?.services?.hasFeature === "function" ? (flag) => wm.services.hasFeature(flag) : null,
+	);
 	windowManagerInstance = wm;
 }
 

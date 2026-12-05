@@ -65,7 +65,12 @@ function importExtHeader(h, itemType = 0, hasFeature = () => false) {
 	if (h.xbow) pq |= PROJ.BOLT;
 	if (h.bullet) pq |= PROJ.BULLET;
 	if (!pq && eh.AttackType === ITEM_AT.BOW) pq |= PROJ.BOLT; // Nordom's crossbow (PST)
-	if (!pq && eh.AttackType === ITEM_AT.PROJECTILE) pq |= (1 << h.projectileType) >> 1; // BG1 practicing arrows
+	// BG1 practicing arrows (ITMImporter.cpp:330–338). Upstream reads the byte into an
+	// uninitialised `ieWord ProjectileType` (:270, :284 `str->Read(&ProjectileType, 1)`), so
+	// its high byte is indeterminate — the port reads the one byte the file actually holds,
+	// which is upstream's behaviour whenever that byte is all the format defines. Deviation
+	// (deterministic, dead-code-free): recorded in docs/engine/decisions.md (r1742 S4-11).
+	if (!pq && eh.AttackType === ITEM_AT.PROJECTILE) pq |= (1 << h.projectileType) >> 1;
 	eh.ProjectileQualifier = pq;
 	eh.features = importFeatures(h.effects); // the ability's feature block
 	return eh;
@@ -476,6 +481,8 @@ export function parseItm({ bytes, name = "itm" }) {
 			target: ms.readByte(), // 0x0c
 			targetNumber: ms.readByte() || 1, // 0x0d — "0 is one target" (:276)
 			range: ms.readWord(), // 0x0e
+			// 0x10 — upstream's ieWord local keeps an indeterminate high byte
+			// (ITMImporter.cpp:270,284); the format stores one byte, so read one.
 			projectileType: ms.readByte(), // 0x10
 			altDiceThrown: ms.readByte(), // 0x11
 			speed: ms.readByte(), // 0x12

@@ -890,3 +890,92 @@ observable-equivalence choices, not behavior changes:
   input (a script may still set it), so a host reading the dictionary never sees the transient
   99 and an interrupted rest cannot leave it behind. The time-transition replay
   (`GameTime -= 8 * hour_size; AdvanceTime(...)`) is ported as-is.
+
+## 2026-12-06 · r1742 — wave-13 batch 18: journal chapter, protection guard, ProjectileType UB, STORV9.0
+
+Five recorded decisions from the S3/S4 batch of parity wave 13:
+
+- **`addJournalEntry` takes the chapter from the CHAPTER global, not a parameter.**
+  `Game::AddJournalEntry` (Game.cpp:1042–1045, 1057–1060) always stamps the entry with
+  `GetGlobalVar("CHAPTER")`; only `AddJournalEntry`'s quest variant resolves the chapter from
+  the user entry. The port had an invented 6th `entryChapter` argument that callers could use
+  to override the global, so a caller could write an entry the oracle would have stamped
+  differently. Dropped; the single GUIScript call site now passes the four upstream arguments
+  and the chapter always comes from the global. The HUD journal pin followed: the test used
+  to expect a note written while viewing chapter one to land under chapter one, but
+  `GemRB.GetJournalSize` pages by the entry's `Chapter` (GUIScript.cpp:5013–5017) and
+  `AddJournalEntry` has already stamped that from the global, so the viewed chapter is only
+  the entry's `Group` (GUIScript.cpp:5123). `apps/game/hud-entergame.test.js` now asserts
+  that law (both notes on the campaign chapter's page, an empty page for the other, and
+  `group === 1` on the note filed from the chapter-one view).
+- **`ArmorClass`/`ToHitStats` gained the upstream `dump()` methods** (CombatInfo.cpp:172–182,
+  312–322). Upstream prints them to `stderr` under `#if 0`-style debug calls; the port logs
+  through `Log`/`LogLevel.DEBUG` like every other engine dump (rule 12 — no `console`, no
+  host vocabulary inside `packages/engine`). The verbose text is not load-bearing: the
+  structured getters remain the law, `dump()` only formats them for a developer.
+- **The Protection:String guard in `EffectQueue` is upstream's single condition.**
+  `EffectQueue.cpp:1242` skips a `Protection:String` application when the target already has
+  the same `(Parameter1)` pair; the port also tested a second, invented condition
+  (`s.hasEffectWithParamPair(target, …)`) that upstream never evaluates. Removed, so the
+  guard now fires exactly where upstream's does. Targets in real play always carry a
+  `fxqueue` (the test stubs were given one).
+- **`ieWord ProjectileType` — documented UB, read as one byte.** `ITMImporter::GetExtHeader`
+  declares `ieWord ProjectileType;` uninitialised and reads one byte into it
+  (`ITMImporter.cpp:270, 284`), so its high byte is indeterminate when the BG1 "practicing
+  arrows" hack shifts it (`:337`). The file format stores a single byte at 0x10, so the port
+  reads that byte: identical to upstream whenever the high byte is 0, and deterministic where
+  upstream's result would be unspecified. No invented behaviour — the value never leaves the
+  shift.
+- **STORV9.0 (IWD/IWD2) stores now parse and save.** `STOImporter::Open` accepts the
+  signature as version 90 (`STOImporter.cpp:36–37`), `GetStore` reads the header word into
+  `Capacity` and then **overwrites** it from a dword after the 36-byte padding, plus an
+  80-byte filler block (`:70, 94–99`); `CalculateStoredFileSize` adds 84 bytes of header for
+  that version (`:228–230`) and `PutHeader` writes the 0 capacity word, the padding, then the
+  real capacity dword and the saved fillers (`:296–321`). The port did all of that for 10/11/0
+  only and rejected the signature. It now carries `unknown2` (36 B) and `unknown3` (80 B) on
+  the parsed record and on `Store`, maps `STORV9.0` → version 90 in `storeFromRecord`, and
+  writes the extra header for 90. Pinned by `test/sto-decode.test.js` (parse + full
+  round-trip through `storeFromRecord`/`putStore`).
+
+## 2026-12-06 · r1743 — wave-13 batch 19: invented FNT module out, TTF manager class, label feature seam
+
+- **`plugins/TTFImporter/FNT.js` left the engine.** GemRB has no FNT reader at all
+  (`grep -ri fnt gemrb/` finds no parser and no `IE_FNT_CLASS_ID` registration; the id itself
+  lives in `includes/SClassID.h:35` and stays in `SClassID.js`), the module had no consumer,
+  and its `Upstream: TTFFontManager.cpp` header was false. Rule 11 forbids keeping an invented
+  parser inside the faithful port, so the decoder and its pins moved to `_archive_/fnt/` with
+  a header naming the situation; the `index.js` export is gone. It re-enters only if a target
+  game ships `.fnt` fonts and GemRB grows a reader.
+- **`TTFFontManager` is the upstream class, with FreeType as the seam.**
+  `Import`/`Close`/`GetFont(pxSize, style, background)` (`TTFFontManager.cpp:37–151`) were
+  collapsed into one `loadTtfFont` helper; the class now owns the resource, the
+  `Palette(ColorWhite, ColorBlack)` + luminance-alpha law (`:89–108`), the fixed-size clamp for
+  non-scalable faces (`:132–146`) and builds `TTFFont` from the metrics FreeType reports
+  (`:112–151`, `style`/`background` unused exactly as upstream leaves them). `loadTtfFont`
+  survives as the one-Import/one-GetFont wrapper the boot path calls. The native library
+  boundary is documented in the file: `loadFace(bytes, pxSize)` is `FT_Open_Face` +
+  `FT_Set_Pixel_Sizes`, and a fixed-size face may re-apply the clamped size through
+  `face.setPixelSize`.
+- **`Font.getGlyph` falls back like `AtlasIndex`.** Upstream's dense index makes the fallback
+  the glyph of the **lowest registered char code** (`Font.cpp:235–244`); the port's `Map`
+  iteration gave insertion order, so a missing glyph could render as a different character.
+  The walk is now code-ordered and bounded by `atlasIndexSize` — upstream's `for (size_t i =
+0; !g; i++)` runs off the end when no entry has a glyph, so the bound (and the blank glyph)
+  is a marked rule-21 port addition. A test that wrapped text over unregistered letters had
+  been leaning on the old fallback and now registers the widths it asserts.
+- **`LOWER_LABEL_TEXT` is read from a live feature source.** `Label.cpp:39,61` consults the
+  `core` global, which exists before a control is parented; the port read it through
+  `label.window.manager.services`, so CHU labels created ahead of parenting (and any label
+  whose alignment pass runs before attachment) silently lost the pass. `GUIScriptInterface.js`
+  now carries the seam (`setLabelFeatureProvider` / `labelFeature`, next to the GUI dictionary
+  seam) and `Interface.setWindowManager` installs it from the manager's service bag; the
+  window path stays as the fallback. Note the pass only fires for an **exactly** centered
+  label, because upstream compares the alignment value _after_ adding the single-line/no-calc
+  bits — that quirk is preserved and pinned.
+- **A degenerate exclusion rectangle no longer aborts the wrap.** `TextContainer.cpp:135–145`
+  has no validity test; the port's rule-21 guard returned the partial layout, losing the rest
+  of the text. It now logs a WARNING naming the rectangle's size and lays the line out
+  untrimmed (the marked port addition), so a bad provider cannot cost the whole paragraph.
+- **`registerHotKeyCallback` logs its refusal.** `EventMgr.cpp:328–332` rejects keys below
+  `0x20` silently; rule 12 requires a line, so the refusal is a marked port addition
+  (`WARNING [EventMgr] RegisterHotKeyCallback: key N below 0x20 refused`).

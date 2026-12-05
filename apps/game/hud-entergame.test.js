@@ -762,9 +762,19 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		noteRows(page)
 			.map((row) => row.text())
 			.join("\n");
+	// Game::AddJournalEntry stamps every entry's chapter from the CHAPTER global
+	// (Game.cpp:1042–1045,1057–1060) and GemRB.GetJournalSize pages by that field
+	// (GUIScript.cpp:5013–5017), so the note written while chapter two was current shows on
+	// chapter two even though the SetJournalEntry call named chapter one (that argument only
+	// becomes the entry's Group, GUIScript.cpp:5123).
+	assert.match(notes(journal), /Chapter one user note/);
 	assert.match(notes(journal), /Chapter two user note/);
 	key(GEM_KEY.LEFT);
-	assert.match(notes(journal), /Chapter one user note/);
+	assert.equal(
+		journal.getControl(1).selectOptions,
+		null,
+		"chapter one holds no entries: both notes carry the campaign chapter",
+	);
 	click(journal, 4);
 	assert.match(notes(journal), /Chapter two user note/);
 	click(journal, 10);
@@ -825,8 +835,14 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "Filed in chapter one" } });
 	click(earlierEditor, 1);
 	const earlierNote = eng.game.getJournalEntry(journalCount + 1);
-	assert.equal(earlierNote.chapter, 1, "the note goes into the chapter being viewed");
+	assert.equal(
+		earlierNote.chapter,
+		2,
+		"the entry's chapter is the CHAPTER global; the viewed chapter is only its group",
+	);
+	assert.equal(earlierNote.group, 1, "SetJournalEntry passes the viewed chapter as the group");
 	assert.equal(eng.game.locals.get("CHAPTER"), 2, "browsing keeps the campaign chapter");
+	click(journal, 4); // the note was filed under the campaign chapter, so page one is empty
 	assert.match(notes(journal), /Filed in chapter one/);
 	hud.closeTop();
 	click(hud.menuWin, 2);

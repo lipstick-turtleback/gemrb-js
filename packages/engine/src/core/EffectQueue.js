@@ -608,7 +608,7 @@ export class EffectQueue {
 		return newfx;
 	}
 
-	/** RollDispelChance (EffectQueue.cpp:2167–2183) — 50% base, +5%/-10% per level. */
+	/** RollDispelChance (EffectQueue.cpp:1713–1729) — 50% base, +5%/-10% per level. */
 	rollDispelChance(casterLevel, level) {
 		let diff = level - casterLevel;
 		if (diff > 0) diff *= 5;
@@ -620,7 +620,7 @@ export class EffectQueue {
 		return false;
 	}
 
-	/** DispelEffects (EffectQueue.cpp:2185–2198). */
+	/** DispelEffects (EffectQueue.cpp:1697–1711). */
 	dispelEffects(dispeller, level) {
 		for (const fx of this.effects) {
 			if (fx === dispeller) continue;
@@ -630,7 +630,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** AffectAllInRange (EffectQueue.cpp:2200–2224) — area effect application. */
+	/** AffectAllInRange (EffectQueue.cpp:2307–2338) — area effect application. */
 	affectAllInRange(map, pos, idstype, idsvalue, range, except) {
 		let cnt = map.getActorCount(true);
 		while (cnt--) {
@@ -643,7 +643,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** GetSavedEffectsCount (EffectQueue.cpp:2226–2234). */
+	/** GetSavedEffectsCount (EffectQueue.cpp:2254–2269). */
 	getSavedEffectsCount() {
 		const gameTime = this.svc().getGameTime();
 		const resolve = (ref) => this.svc().resolveEffect(ref);
@@ -652,7 +652,7 @@ export class EffectQueue {
 		return cnt;
 	}
 
-	/** GetNextSavedEffect (EffectQueue.cpp:2236–2248) — iterator-style scan. */
+	/** GetNextSavedEffect (EffectQueue.cpp:2186–2209) — iterator-style scan. */
 	getNextSavedEffect(startIndex = 0) {
 		const gameTime = this.svc().getGameTime();
 		const resolve = (ref) => this.svc().resolveEffect(ref);
@@ -983,7 +983,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * RemoveLevelEffects (EffectQueue.cpp:1603–1650) — dispel by power level with
+	 * RemoveLevelEffects (EffectQueue.cpp:1655–1695) — dispel by power level with
 	 * school/secondary-type matching, the dispellable filter, and the
 	 * remove-first (one resource) mode. The mschool/msectype feedback rides a seam.
 	 */
@@ -1212,14 +1212,17 @@ export class EffectQueue {
 		}
 
 		if (target && fx.FirstApply) {
-			// Protection:String (EffectQueue.cpp:1242). Retain the injected lookup for hosts.
-			const protection = s.resolveEffect({ name: "Protection:String", opcode: -1 });
-			if (
-				!(
-					protection >= 0 && target.fxqueue?.hasOpcodeWithParamPair(protection, fx.Parameter1, 0)
-				) &&
-				!s.hasEffectWithParamPair(target, fx.Parameter1, 0)
-			) {
+			// EffectQueue.cpp:1242 — the ONLY suppressor is the target's own
+			// Protection:String effect with the same Parameter1 (the mass-cure spam guard).
+			// The port used to add a second, host-supplied lookup; an actor passed where an
+			// effect reference belongs made it inert, and a host that supplied the seam would
+			// have swallowed real effect messages (wave-13 S4-09).
+			const suppressed = target.fxqueue?.hasEffectWithParamPair(
+				{ name: "Protection:String", opcode: -1 },
+				fx.Parameter1,
+				0,
+			);
+			if (!suppressed) {
 				// EffectQueue.cpp:1243 — DisplayStringName(ed.Strref, WHITE, target, SOUND): the
 				// speaker-prefixed, white line with the string's sound. r1708: the port emitted the
 				// bare text through a host string seam, dropping the name, colour and sound.
@@ -1511,8 +1514,11 @@ export class EffectQueue {
 		return sum;
 	}
 
-	/** MaxParam1 (EffectQueue.cpp:1964–1978) — extreme signed Parameter1 of matching live effects. */
-	/** MaxParam1 (EffectQueue.cpp:1936–1952) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
+	/**
+	 * MaxParam1 (EffectQueue.cpp:1963–1977 / 1979–1986) — extreme signed Parameter1 of the
+	 * matching live effects; the EffectRef overload resolves the reference then delegates.
+	 * Verified, unit-tested (r1608-effectqueue-queries.test.js).
+	 */
 	maxParam1(opcode, positive) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return 0;

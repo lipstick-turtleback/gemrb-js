@@ -252,7 +252,7 @@ export class Effect {
 		);
 	}
 
-	/** HasDuration (Effect.cpp:142–155) — simplified-duration modes 0/3/4 only. */
+	/** HasDuration (Effect.cpp:135–146) — simplified-duration modes 0/3/4 only. */
 	hasDuration() {
 		switch (this.TimingMode) {
 			case FX_DURATION.INSTANT_LIMITED:
