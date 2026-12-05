@@ -22,7 +22,7 @@ import {
 import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
-import { GAME_TOB } from "../../core/Game.js";
+import { GAME_TOB, MAZE_ENTRY_COUNT, MAZE_ENTRY_SIZE, MAZE_MAX_DIM } from "../../core/Game.js";
 import { translateStat } from "../../core/GameData.js";
 import { createItemCore } from "../../core/GameScript/GSUtils.js";
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
@@ -2364,6 +2364,14 @@ function actorOf(gs, globalID) {
 		: (game.findPC?.(globalID) ?? null);
 }
 
+/** A DataView over the game's maze buffer (Game.h:138–179), or null when no maze
+ * has been set up (SetupMaze / the GAM importer allocate it). */
+function mazeView(gs) {
+	const data = gs.game?.mazedata;
+	if (!data) return null;
+	return new DataView(data.buffer, data.byteOffset, data.byteLength);
+}
+
 /** GameTypeHint state (GUIScript.cpp:344–357) — the heaviest hint wins; the host
  * reads it through `getGameTypeHint()`. */
 let gameTypeHint = "";
@@ -3280,6 +3288,119 @@ export const PY_BINDINGS = Object.freeze({
 		const ini = getQuestsIni();
 		if (!ini) return scriptError("GetINIQuestsKey", "quests.ini not loaded");
 		return ini.getKeyAsString(String(tag), String(key), String(def));
+	},
+
+	/* ---- the PST maze buffer (GUIScript.cpp:4200–4700, Game.h:138–193) ----
+	 * Layout: 64 entries of 28 bytes (me_override@0, valid@4, accessible@8,
+	 * trapped@12, traptype@16, walls@20 as an ieWord, visited@24), then the 56-byte
+	 * header (Game.h:148–179 — the same strides the GAM importer packs in
+	 * GAMImporter.js installMazeData). */
+	GetMazeEntry: (gs, entry) => {
+		if (entry < 0 || entry >= MAZE_ENTRY_COUNT) return null;
+		const view = mazeView(gs);
+		if (!view) return scriptError("GetMazeEntry", "no maze set up");
+		const base = entry * MAZE_ENTRY_SIZE;
+		return {
+			Override: view.getUint32(base, true),
+			Accessible: view.getUint32(base + 8, true),
+			Valid: view.getUint32(base + 4, true),
+			Trapped: view.getUint32(base + 12, true) ? view.getUint32(base + 16, true) : -1,
+			Walls: view.getUint16(base + 20, true),
+			Visited: view.getUint32(base + 24, true),
+		};
+	},
+	/** GetMazeHeader (GUIScript.cpp:4520–4560) — no maze reads as None. */
+	GetMazeHeader: (gs) => {
+		const view = mazeView(gs);
+		if (!view) return null;
+		const h = MAZE_ENTRY_COUNT * MAZE_ENTRY_SIZE;
+		const word = (i) => view.getUint32(h + i * 4, true);
+		return {
+			MazeX: word(0),
+			MazeY: word(1),
+			Pos1X: word(2),
+			Pos1Y: word(3),
+			Pos2X: word(4),
+			Pos2Y: word(5),
+			Pos3X: word(6),
+			Pos3Y: word(7),
+			Pos4X: word(8),
+			Pos4Y: word(9),
+			TrapCount: word(10),
+			Inited: word(11),
+		};
+	},
+	/** SetMazeData (GUIScript.cpp:4560–4600) — MH_POS1X (0) is header word 2. */
+	SetMazeData: (gs, entry, value) => {
+		const view = mazeView(gs);
+		if (!view) return scriptError("SetMazeData", "no maze set up");
+		if (!(entry >= 0 && entry <= 11)) return null;
+		const h = MAZE_ENTRY_COUNT * MAZE_ENTRY_SIZE;
+		view.setUint32(h + (entry + 2) * 4, value >>> 0, true);
+		return null;
+	},
+	/** SetMazeEntry (GUIScript.cpp:4600–4700) — ME_OVERRIDE/TRAP/WALLS/VISITED write;
+	 * VALID and ACCESSIBLE are refused, and a wall also marks the neighbour (:4660). */
+	SetMazeEntry: (gs, entry, index, value) => {
+		if (entry < 0 || entry > MAZE_ENTRY_COUNT - 1) return null;
+		const view = mazeView(gs);
+		if (!view) return scriptError("SetMazeEntry", "no maze set up");
+		const base = entry * MAZE_ENTRY_SIZE;
+		const setWalls = (at, bits) =>
+			view.setUint16(
+				at * MAZE_ENTRY_SIZE + 20,
+				view.getUint16(at * MAZE_ENTRY_SIZE + 20, true) | bits,
+				true,
+			);
+		switch (index) {
+			case 0: // ME_OVERRIDE
+				view.setUint32(base, value >>> 0, true);
+				break;
+			case 3: // ME_TRAP — -1 clears the trap, anything else sets its type
+				if (value === -1) {
+					view.setUint32(base + 12, 0, true);
+					view.setUint32(base + 16, 0, true);
+				} else {
+					view.setUint32(base + 12, 1, true);
+					view.setUint32(base + 16, value >>> 0, true);
+				}
+				break;
+			case 4: // ME_WALLS — the bit pair is mirrored into the neighbour
+				setWalls(entry, value & 0xffff);
+				if (value & 1 /* WALL_SOUTH */ && entry % MAZE_MAX_DIM !== MAZE_MAX_DIM - 1)
+					setWalls(entry + 1, 2 /* WALL_NORTH */);
+				if (value & 2 /* WALL_NORTH */ && entry % MAZE_MAX_DIM)
+					setWalls(entry - 1, 1 /* WALL_SOUTH */);
+				if (value & 4 /* WALL_EAST */ && entry + MAZE_MAX_DIM < MAZE_ENTRY_COUNT)
+					setWalls(entry + MAZE_MAX_DIM, 8 /* WALL_WEST */);
+				if (value & 8 /* WALL_WEST */ && entry - MAZE_MAX_DIM >= 0)
+					setWalls(entry - MAZE_MAX_DIM, 4 /* WALL_EAST */);
+				break;
+			case 5: // ME_VISITED
+				view.setUint32(base + 24, value >>> 0, true);
+				break;
+			default: // ME_VALID / ME_ACCESSIBLE / unknown
+				return null;
+		}
+		return null;
+	},
+	/** SetupMaze (GUIScript.cpp:4440–4480) — sizes clamped to MAZE_MAX_DIM, every
+	 * in-range cell valid and accessible. */
+	SetupMaze: (gs, xsize, ysize) => {
+		const game = gs.game;
+		if (!game) return scriptError("SetupMaze", "no game");
+		if (xsize > MAZE_MAX_DIM || ysize > MAZE_MAX_DIM || xsize < 0 || ysize < 0) return null;
+		const data = game.allocateMazeData();
+		const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+		const h = MAZE_ENTRY_COUNT * MAZE_ENTRY_SIZE;
+		view.setUint32(h, xsize, true);
+		view.setUint32(h + 4, ysize, true);
+		for (let i = 0; i < MAZE_ENTRY_COUNT; i++) {
+			const used = Math.floor(i / MAZE_MAX_DIM) < ysize && i % MAZE_MAX_DIM < xsize;
+			view.setUint32(i * MAZE_ENTRY_SIZE + 4, used ? 1 : 0, true); // valid
+			view.setUint32(i * MAZE_ENTRY_SIZE + 8, used ? 1 : 0, true); // accessible
+		}
+		return null;
 	},
 
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */

@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { MAZE_DATA_SIZE, MAZE_MAX_DIM } from "../src/core/Game.js";
 import {
 	ControlAction,
 	ControlType,
@@ -791,4 +792,51 @@ test("the INI bindings read the Interface's party/beasts/quests tables", () => {
 	const svc = facade();
 	assert.equal(svc.GetINIBeastsKey("A", "B", "C"), null);
 	assert.equal(svc.GetINIPartyCount(), null);
+});
+
+test("the maze bindings read and write the GAM importer's stride layout", () => {
+	const game = {
+		mazedata: null,
+		allocateMazeData() {
+			this.mazedata = new Uint8Array(MAZE_DATA_SIZE);
+			return this.mazedata;
+		},
+	};
+	const svc = facade({ game });
+	assert.equal(svc.GetMazeHeader(), null, "no maze reads as None");
+	assert.equal(svc.GetMazeEntry(0), null);
+	assert.equal(svc.SetMazeData(0, 5), null, "a refusal without a maze");
+
+	svc.SetupMaze(3, 2);
+	const header = svc.GetMazeHeader();
+	assert.equal(header.MazeX, 3);
+	assert.equal(header.MazeY, 2);
+	// cells outside the 3x2 rectangle are invalid
+	assert.equal(svc.GetMazeEntry(0).Valid, 1);
+	assert.equal(svc.GetMazeEntry(2).Valid, 1);
+	assert.equal(svc.GetMazeEntry(3).Valid, 0);
+	assert.equal(svc.GetMazeEntry(MAZE_MAX_DIM).Valid, 1);
+
+	svc.SetMazeEntry(0, 0, 0xdeadbeef);
+	assert.equal(svc.GetMazeEntry(0).Override, 0xdeadbeef);
+	assert.equal(svc.SetMazeEntry(0, 1, 1), null, "ME_VALID is refused");
+	svc.SetMazeEntry(0, 3, 7);
+	assert.deepEqual([svc.GetMazeEntry(0).Trapped, svc.GetMazeEntry(0).Trapped !== -1], [7, true]);
+	svc.SetMazeEntry(0, 3, -1);
+	assert.equal(svc.GetMazeEntry(0).Trapped, -1);
+	// a SOUTH wall mirrors a NORTH wall into the neighbour (GUIScript.cpp:4660–4670)
+	svc.SetMazeEntry(0, 4, 1);
+	assert.equal(svc.GetMazeEntry(0).Walls, 1);
+	assert.equal(svc.GetMazeEntry(1).Walls, 2);
+	svc.SetMazeEntry(MAZE_MAX_DIM + 1, 4, 4);
+	assert.equal(svc.GetMazeEntry(MAZE_MAX_DIM * 2 + 1).Walls, 8);
+	svc.SetMazeEntry(0, 5, 9);
+	assert.equal(svc.GetMazeEntry(0).Visited, 9);
+	assert.equal(svc.SetMazeEntry(0, 7, 1), null, "ME_VISITED is the last one");
+
+	svc.SetMazeData(0, 11);
+	assert.equal(svc.GetMazeHeader().Pos1X, 11);
+	svc.SetMazeData(9, 4);
+	assert.equal(svc.GetMazeHeader().Inited, 4);
+	assert.equal(svc.SetMazeData(12, 1), null, "an unknown header field is refused");
 });
