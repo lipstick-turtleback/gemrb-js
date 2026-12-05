@@ -133,7 +133,7 @@ export function scaleDeltas(dx, dy, factor = 1) {
 	return [f(dx * scale), f(dy * scale)];
 }
 
-/** NormalizeDeltas (PathFinder.cpp:624–637) — verified, unit-tested. */
+/** NormalizeDeltas (PathFinder.cpp:633–638) — verified, unit-tested. */
 export function normalizeDeltas(dx, dy, factor = 1) {
 	return scaleDeltas(dx, dy, factor).map((value) => Math.sign(value) * Math.ceil(Math.abs(value)));
 }
@@ -145,7 +145,7 @@ const limitSquared = (length) => {
 const roundAway = (value) => Math.sign(value) * Math.round(Math.abs(value));
 const pathNode = (point, orient) => ({ point, orient, waypoint: false });
 
-/** CalculateRunAwayPoint (PathFinder.cpp:133–166). null is failure, including zero speed. */
+/** CalculateRunAwayPoint (PathFinder.cpp:137–164). null is failure, including zero speed. */
 export function calculateRunAwayPoint(
 	tileProps,
 	source,
@@ -242,7 +242,7 @@ export function calculateRandomWalkPoint(
 	return pathNode(clampLinePoint(tileProps, point), getOrient(source, point));
 }
 
-/** CalculateLinePath (PathFinder.cpp:212–259). */
+/** CalculateLinePath (PathFinder.cpp:209–259). */
 export function calculateLinePath(
 	tileProps,
 	source,
@@ -658,7 +658,7 @@ export function* gridRayCast(from, to, out = null) {
 	}
 }
 
-/** IsVisibleLOS (PathFinder.cpp:816–834). */
+/** IsVisibleLOS (PathFinder.cpp:826–834). */
 export function isVisibleLOS(tileProps, from, to) {
 	// one reused point per walk, like GridRayCast::Current() (w10 WORLD-16)
 	const scratch = new SearchmapPoint(0, 0);
@@ -812,7 +812,7 @@ export function adjustPositionX(tileProps, goal, radius, size = -1) {
 	return false;
 }
 
-/** AdjustPositionY (PathFinder.cpp:907–936) — verified, unit-tested. */
+/** AdjustPositionY (PathFinder.cpp:903–933) — verified, unit-tested. */
 export function adjustPositionY(tileProps, goal, radius, size = -1) {
 	const { w, h } = tileProps.size;
 	const miny = goal.y > radius.h ? goal.y - radius.h : 0;

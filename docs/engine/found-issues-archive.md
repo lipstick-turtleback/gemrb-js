@@ -1,5 +1,13 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-06 · r1737 — parity wave 13 fixes (batch 13: doc-cites)
+
+Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+
+| #     | Sev | Port | What | Status |
+| ----- | --- | ---- | ---- | ------ |
+| S2-18 | P2 | core/Game.js (16 doc-comments), core/Map.js (11), core/Region.js, core/PathFinder.js | doc-comment line numbers were written against an older oracle snapshot (oracle: the named functions they cite) | fixed r1737 — every `/** Name (File.cpp:NNN–MMM) */` claim in `core/Game.js` (19), `core/Map.js` (20), `core/Region.js` (10) and `core/PathFinder.js` (8) was re-derived from the pinned oracle by resolving the name to its signature with brace matching, preferring the overload whose parameter count matches the JS function: 57 numbers rewritten (`GetSelectedPCSingle` 1503→552, `HasActor` 250→2578, `PointInside` 122→130, `NormalizeDeltas` 624→633, …). Three prose forms (`Overloads`, `Dump`, the `LineActorBlockingData` struct) are not definition claims and stay as written. Pinned by `r1737-doc-cites.test.js`, a resolver that fails when a claim is more than a line away from the definition it names (it flagged 16 of the pre-fix `Game.js` claims). |
+
 ## 2026-12-06 · r1736 — parity wave 13 fixes (batch 12: platform init)
 
 Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).

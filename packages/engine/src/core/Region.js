@@ -283,21 +283,21 @@ export class Region {
 		return !this.equals(r);
 	}
 
-	/** PointInside (Region.cpp:122–131) — half-open on the max edges. */
+	/** PointInside (Region.cpp:130–139) — half-open on the max edges. */
 	pointInside(p) {
 		if (p.x < this.x || p.x >= this.x + this.w) return false;
 		if (p.y < this.y || p.y >= this.y + this.h) return false;
 		return true;
 	}
 
-	/** RectInside (Region.cpp:133–142). */
+	/** RectInside (Region.cpp:141–150). */
 	rectInside(r) {
 		if (r.x < this.x || r.y < this.y) return false;
 		if (r.x + r.w > this.x + this.w || r.y + r.h > this.y + this.h) return false;
 		return true;
 	}
 
-	/** IntersectsRegion (Region.cpp:144–159) — edge-touching does NOT intersect. */
+	/** IntersectsRegion (Region.cpp:152–167) — edge-touching does NOT intersect. */
 	intersectsRegion(r) {
 		if (this.x >= r.x + r.w) return false;
 		if (this.x + this.w <= r.x) return false;
@@ -306,7 +306,7 @@ export class Region {
 		return true;
 	}
 
-	/** Intersect (Region.cpp:161–169) — may return a negative-size region. */
+	/** Intersect (Region.cpp:169–177) — may return a negative-size region. */
 	intersect(r) {
 		const ix1 = Math.max(this.x, r.x);
 		const ix2 = Math.min(this.x + this.w, r.x + r.w);
@@ -326,7 +326,7 @@ export class Region {
 	}
 
 	/**
-	 * Intercept (Region.cpp:171–207) — intersection of the rect border with
+	 * Intercept (Region.cpp:179–212) — intersection of the rect border with
 	 * the infinite line Center→p. Float slope, int truncation on the hit
 	 * coordinate; the terminal assert (p == mid || PointInside(p)) is a
 	 * debug-only check upstream — release semantics return p unchanged.
@@ -360,7 +360,7 @@ export class Region {
 		return p;
 	}
 
-	/** ExpandToPoint (Region.cpp:209–224). */
+	/** ExpandToPoint (Region.cpp:214–229). */
 	expandToPoint(p) {
 		if (p.x < this.x) {
 			this.w += this.x - p.x;
@@ -376,7 +376,7 @@ export class Region {
 		}
 	}
 
-	/** ExpandToRegion (Region.cpp:226–232) — the four corners, in order. */
+	/** ExpandToRegion (Region.cpp:231–237) — the four corners, in order. */
 	expandToRegion(r) {
 		this.expandToPoint(r.origin);
 		this.expandToPoint(r.origin.add(new Point(r.w, 0)));
@@ -384,7 +384,7 @@ export class Region {
 		this.expandToPoint(r.maximum().sub(new Point(r.w, 0)));
 	}
 
-	/** ExpandAllSides (Region.cpp:234–240). */
+	/** ExpandAllSides (Region.cpp:239–245). */
 	expandAllSides(amt) {
 		this.x -= amt;
 		this.w += amt * 2;
@@ -392,7 +392,7 @@ export class Region {
 		this.h += amt * 2;
 	}
 
-	/** Scale (Region.cpp:242–250) — int division, re-centered. */
+	/** Scale (Region.cpp:247–255) — int division, re-centered. */
 	scale(percent) {
 		const newW = Math.trunc((this.w * percent) / 100) | 0;
 		const newH = Math.trunc((this.h * percent) / 100) | 0;
@@ -402,7 +402,7 @@ export class Region {
 		this.h = newH;
 	}
 
-	/** Unscale (Region.cpp:253–261) — inverse, int division. */
+	/** Unscale (Region.cpp:258–266) — inverse, int division. */
 	unscale(percent) {
 		const newW = Math.trunc((this.w * 100) / percent) | 0;
 		const newH = Math.trunc((this.h * 100) / percent) | 0;

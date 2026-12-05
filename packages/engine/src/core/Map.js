@@ -366,7 +366,7 @@ export class AreaMap extends Scriptable {
 		return this.tileMap?.getMapSize?.() ?? null;
 	}
 
-	/** HasActor (Map.cpp:250–258). */
+	/** HasActor (Map.cpp:2578–2586). */
 	hasActor(actor) {
 		return this.actors.includes(actor);
 	}
@@ -391,7 +391,7 @@ export class AreaMap extends Scriptable {
 		this.actors.splice(idx, 1); // :1793 remove from the area's list
 	}
 
-	/** CountSummons (Map.cpp:260–272). */
+	/** CountSummons (Map.cpp:1644–1657). */
 	countSummons(flags, sex) {
 		let count = 0;
 		for (const actor of this.actors) {
@@ -410,7 +410,7 @@ export class AreaMap extends Scriptable {
 		return this.projectiles.length;
 	}
 
-	/** IsProjectileUnique (Map.cpp:280–290). */
+	/** IsProjectileUnique (Map.cpp:862–872). */
 	isProjectileUnique(proType) {
 		for (const pro of this.projectiles) {
 			if (pro.getType() === proType) return false;
@@ -460,7 +460,7 @@ export class AreaMap extends Scriptable {
 		return this.mapnotes[i];
 	}
 
-	/** MapNoteAtPoint (Map.cpp:292–301). */
+	/** MapNoteAtPoint (Map.cpp:2797–2806). */
 	mapNoteAtPoint(point, radius) {
 		for (let i = this.mapnotes.length - 1; i >= 0; i--) {
 			if (distance(point, this.mapnotes[i].Pos) < radius) return this.mapnotes[i];
@@ -468,7 +468,7 @@ export class AreaMap extends Scriptable {
 		return null;
 	}
 
-	/** MarkVisited (Map.cpp:303–313). */
+	/** MarkVisited (Map.cpp:1731–1740). */
 	markVisited(actor) {
 		const hasFeature = this.services.hasFeature ?? this.services.game?.services.hasFeature;
 		if (actor.InParty && hasFeature?.(GFFlags.AREA_VISITED_VAR)) {
@@ -477,7 +477,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetActorByResource (Map.cpp:315–323). */
+	/** GetActorByResource (Map.cpp:2174–2182). */
 	getActorByResource(resref) {
 		for (const actor of this.actors) {
 			if (actor.getScriptName().startsWith(resref)) return actor; // temporarily!
@@ -534,7 +534,7 @@ export class AreaMap extends Scriptable {
 		return list;
 	}
 
-	/** GetAllActorsInRadius (Map.cpp:339–358) — verified, unit-tested (r1605-map-fog-radius.test.js). */
+	/** GetAllActorsInRadius (Map.cpp:1948–1967) — verified, unit-tested (r1605-map-fog-radius.test.js). */
 	getAllActorsInRadius(p, flags, radius, see = null) {
 		const neighbours = [];
 		for (const actor of this.actors) {
@@ -549,7 +549,7 @@ export class AreaMap extends Scriptable {
 		return neighbours;
 	}
 
-	/** GetScriptablesInRect (Map.cpp:360–378) — doors/containers/infopoints. */
+	/** GetScriptablesInRect (Map.cpp:1899–1920) — doors/containers/infopoints. */
 	getScriptablesInRect(p, radius) {
 		const neighbours = [];
 		const rect = new Region(p, new Size(0, 0));
@@ -589,7 +589,7 @@ export class AreaMap extends Scriptable {
 		return WMPDirection.WEST;
 	}
 
-	/** AnyPCSeesEnemy (Map.cpp:404–415) — a visible scheduled enemy exists. */
+	/** AnyPCSeesEnemy (Map.cpp:1755–1766) — a visible scheduled enemy exists. */
 	anyPCSeesEnemy() {
 		const game = this.game ?? this.services.game;
 		const gametime = game?.gameTime ?? 0;
@@ -601,7 +601,7 @@ export class AreaMap extends Scriptable {
 		return false;
 	}
 
-	/** GetRandomEnemySeen (Map.cpp:417–438) — a random visible enemy of origin. */
+	/** GetRandomEnemySeen (Map.cpp:3492–3514) — a random visible enemy of origin. */
 	getRandomEnemySeen(origin) {
 		const type = getGroup(origin);
 		if (type === GroupType.Neutral) return null; // no enemies
@@ -644,7 +644,7 @@ export class AreaMap extends Scriptable {
 		return container;
 	}
 
-	/** AddItemToLocation (Map.cpp:459–463) — drop an item into the ground pile. */
+	/** AddItemToLocation (Map.cpp:3256–3260) — drop an item into the ground pile. */
 	addItemToLocation(position, item) {
 		const container = this.getPile(position);
 		container?.addItem?.(item);
@@ -662,7 +662,7 @@ export class AreaMap extends Scriptable {
 		return this.tileProps?.queryLighting?.(tilePos) ?? new Color(255, 255, 255, 255);
 	}
 
-	/** GetLightLevel (Map.cpp:477–486) — perceived brightness (0-100). Upstream returns
+	/** GetLightLevel (Map.cpp:3436–3445) — perceived brightness (0-100). Upstream returns
 	 * unsigned int with C++ truncating division: Math.trunc + >>> 0, not Math.floor. */
 	getLightLevel(p) {
 		const c = this.getLighting(p);
@@ -1039,7 +1039,7 @@ export class AreaMap extends Scriptable {
 		this.entrances.push({ name, pos: new Point(pos.x, pos.y), face: face & 0xffff });
 	}
 
-	/** GetEntrance (Map.cpp:2566–2574) + Map.h:505 index overload — names compare
+	/** GetEntrance (Map.cpp:2568–2576) + Map.h:505 index overload — names compare
 	 * case-insensitively (ieVariable ==). — verified, unit-tested. */
 	getEntrance(nameOrIndex) {
 		if (typeof nameOrIndex === "number") return this.entrances[nameOrIndex] ?? null;
@@ -1476,7 +1476,7 @@ export class AreaMap extends Scriptable {
 		return true;
 	}
 
-	/** ExploreTile (Map.cpp:3019–3030) — verified, unit-tested (r1605-map-fog-radius.test.js). */
+	/** ExploreTile (Map.cpp:3017–3030) — verified, unit-tested (r1605-map-fog-radius.test.js). */
 	exploreTile(point, fogOnly) {
 		if (!this.exploredBitmap?.size.pointInside(point)) return false;
 		this.exploredBitmap.setPoint(point, true);
@@ -2603,7 +2603,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/**
-	 * GetCursor (Map.cpp:1090–1102) — the cursor for a point: invalid when
+	 * GetCursor (Map.cpp:3277–3290) — the cursor for a point: invalid when
 	 * unexplored, else blocked/walk/travel from the searchmap passable|travel bits.
 	 */
 	getCursor(p) {
@@ -2618,7 +2618,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetDoorByGlobalID (Map.cpp:1825–1834) — door lookup by global ID. */
+	/** GetDoorByGlobalID (Map.cpp:1823–1833) — door lookup by global ID. */
 	getDoorByGlobalID(objectID) {
 		return objectID
 			? (this.tileMap?.getDoors().find((d) => d.getGlobalID() === objectID) ?? null)
@@ -3101,7 +3101,7 @@ export class AreaMap extends Scriptable {
 		return buffer;
 	}
 
-	/** RemoveMapNote (Map.cpp:284–292) — drop the first editable note at the point. */
+	/** RemoveMapNote (Map.cpp:2787–2795) — drop the first editable note at the point. */
 	removeMapNote(point) {
 		for (let i = 0; i < this.mapnotes.length; i++) {
 			const note = this.mapnotes[i];

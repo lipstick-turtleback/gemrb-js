@@ -325,7 +325,7 @@ export class Game extends Scriptable {
 		return this.npcs.length;
 	}
 
-	/** GetTotalPartyLevel (Game.cpp:648–662), using base experience levels. */
+	/** GetTotalPartyLevel (Game.cpp:650–662), using base experience levels. */
 	getTotalPartyLevel(onlyAlive = false) {
 		let total = 0;
 		for (const pc of this.pcs) {
@@ -975,7 +975,7 @@ export class Game extends Scriptable {
 		return this.getLocal(key, fallback);
 	}
 
-	/** GetSelectedPCSingle (Game.cpp:1503–1513) — the selected actor. */
+	/** GetSelectedPCSingle (Game.cpp:552–561) — the selected actor. */
 	getSelectedPCSingle(onlyAlive = false) {
 		const pc = this.findPC(this.selectedSingle);
 		if (!pc) return null;
@@ -993,7 +993,7 @@ export class Game extends Scriptable {
 		return interfaceGetFirstSelectedPC(this, forced);
 	}
 
-	/** OnlyNPCsSelected (Game.cpp:1515–1526). */
+	/** OnlyNPCsSelected (Game.cpp:2578–2588). */
 	onlyNPCsSelected() {
 		let hasPC = false;
 		for (const selectee of this.selected) {
@@ -1005,7 +1005,7 @@ export class Game extends Scriptable {
 		return !hasPC;
 	}
 
-	/** AnyPCInCombat (Game.cpp:1528–1534). */
+	/** AnyPCInCombat (Game.cpp:1533–1540). */
 	anyPCInCombat() {
 		return this.combatCounter !== 0;
 	}
@@ -1037,7 +1037,7 @@ export class Game extends Scriptable {
 		for (const pc of this.pcs) pc.setBase(IE.IE_REPUTATION, this.reputation);
 	}
 
-	/** GetXPFromCR (Game.cpp:1553–1571) — moncrate.2da lookup. */
+	/** GetXPFromCR (Game.cpp:1209–1226) — moncrate.2da lookup. */
 	getXPFromCR(cr) {
 		if (!this.crtable) {
 			Log(LogLevel.ERROR, "Game", "Cannot find moncrate.2da!"); // Game.cpp:1211–1214
@@ -1113,7 +1113,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** DelPC (Game.cpp:1607–1624) — remove a party member by slot. */
+	/** DelPC (Game.cpp:259–274) — remove a party member by slot. */
 	delPC(slot, _autoFree = false) {
 		if (slot >= this.pcs.length || !this.pcs[slot]) return -1;
 		this.selectActor(this.pcs[slot], false, SELECT_NORMAL);
@@ -1159,7 +1159,7 @@ export class Game extends Scriptable {
 		return true;
 	}
 
-	/** MovePCs (Game.cpp:1664–1669) — move the whole party to a new area. */
+	/** MovePCs (Game.cpp:2590–2595) — move the whole party to a new area. */
 	movePCs(targetArea, targetPoint, orientation) {
 		for (const pc of this.pcs) {
 			moveBetweenAreasCore(this, pc, targetArea, targetPoint, orientation, true);
@@ -1271,7 +1271,7 @@ export class Game extends Scriptable {
 		return this.npcs.length - 1;
 	}
 
-	/** GetDream (Game.cpp:1772–1781) — the rest dream movie for an area. */
+	/** GetDream (Game.cpp:1694–1703) — the rest dream movie for an area. */
 	getDream(area) {
 		const daynight = Number(this.isDay());
 		if (area.dreams?.[daynight]) return area.dreams[daynight];
@@ -1308,12 +1308,12 @@ export class Game extends Scriptable {
 		return null;
 	}
 
-	/** GetPlaneLocationCount (Game.cpp:2226–2229). */
+	/** GetPlaneLocationCount (Game.cpp:1154–1157). */
 	getPlaneLocationCount() {
 		return this.planepositions.length;
 	}
 
-	/** GetPlaneLocationEntry (Game.cpp:2231–2245) — grows up to the party size. */
+	/** GetPlaneLocationEntry (Game.cpp:1164–1177) — grows up to the party size. */
 	getPlaneLocationEntry(i) {
 		let current = this.planepositions.length;
 		if (i >= current) {
@@ -1450,32 +1450,32 @@ export class Game extends Scriptable {
 		this.weather.setPhase(P_FADE);
 	}
 
-	/** AddJournalEntry (Game.cpp:1783–1820) — delegates to the Journal. */
+	/** AddJournalEntry (Game.cpp:1029–1098) — delegates to the Journal. */
 	addJournalEntry(strRef, section, group, feedback) {
 		return this.journal.addJournalEntry(strRef, section, group, feedback);
 	}
 
-	/** GetJournalCount (Game.cpp:1822–1825). */
+	/** GetJournalCount (Game.cpp:1105–1108). */
 	getJournalCount() {
 		return this.journal.getJournalCount();
 	}
 
-	/** FindJournalEntry (Game.cpp:1827–1835). */
+	/** FindJournalEntry (Game.cpp:1110–1119). */
 	findJournalEntry(strRef) {
 		return this.journal.findJournalEntry(strRef);
 	}
 
-	/** GetJournalEntry (Game.cpp:1837–1844). */
+	/** GetJournalEntry (Game.cpp:1121–1127). */
 	getJournalEntry(index) {
 		return this.journal.getJournalEntry(index);
 	}
 
-	/** DeleteJournalEntry (Game.cpp:1846–1854). */
+	/** DeleteJournalEntry (Game.cpp:1009–1017). */
 	deleteJournalEntry(strRef) {
 		this.journal.deleteJournalEntry(strRef);
 	}
 
-	/** DeleteJournalGroup (Game.cpp:1856–1864). */
+	/** DeleteJournalGroup (Game.cpp:1019–1027). */
 	deleteJournalGroup(group) {
 		this.journal.deleteJournalGroup(group);
 	}
@@ -1877,7 +1877,7 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * LoadCRTable (Game.cpp:1534–1551) — moncrate.2da into the MAX_LEVEL ×
+	 * LoadCRTable (Game.cpp:1190–1207) — moncrate.2da into the MAX_LEVEL ×
 	 * MAX_CRLEVEL challenge-rating XP table, clamping row/column lookups to the
 	 * table's actual size (the last row/column extends to fill the grid).
 	 */
@@ -2094,7 +2094,7 @@ export class Game extends Scriptable {
 		return true;
 	}
 
-	/** SendHotKey (Game.cpp:1333–1340) — queue a hotkey trigger on every selected actor. */
+	/** SendHotKey (Game.cpp:526–533) — queue a hotkey trigger on every selected actor. */
 	sendHotKey(key) {
 		for (const actor of this.selected) {
 			if (actor.isSelected()) {
