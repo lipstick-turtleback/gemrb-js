@@ -46,9 +46,12 @@ import {
 	dragItem as coreDragItem,
 	EventFlags,
 	enableCheatKeys,
+	getBeastsIni,
 	getConfig,
 	getDraggedItem,
 	getMessageLabel,
+	getPartyIni,
+	getQuestsIni,
 	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
 	setEventFlag,
@@ -3251,6 +3254,32 @@ export const PY_BINDINGS = Object.freeze({
 			return scriptError("SetMemorizableSpellsCount", "actor not found", String(globalID));
 		actor.spellbook.setMemorizableSpellsCount(value, spellType, level, false);
 		return null;
+	},
+
+	/* ---- the IWD2 party/beasts/quests INI tables (GUIScript.cpp:5100–5230) ---- */
+	/** GetINIBeastsKey (GUIScript.cpp:5210–5228) — no beasts.ini reads as None. */
+	GetINIBeastsKey: (_gs, tag, key, def = "") => {
+		const ini = getBeastsIni();
+		if (!ini) return null;
+		return ini.getKeyAsString(String(tag), String(key), String(def));
+	},
+	/** GetINIPartyCount (GUIScript.cpp:5167–5174) — the party.ini tag count. */
+	GetINIPartyCount: () => {
+		const ini = getPartyIni();
+		if (!ini) return scriptError("GetINIPartyCount", "party.ini not loaded");
+		return ini.getTagsCount();
+	},
+	/** GetINIPartyKey (GUIScript.cpp:5180–5200). */
+	GetINIPartyKey: (_gs, tag, key, def = "") => {
+		const ini = getPartyIni();
+		if (!ini) return scriptError("GetINIPartyKey", "party.ini not loaded");
+		return ini.getKeyAsString(String(tag), String(key), String(def));
+	},
+	/** GetINIQuestsKey (GUIScript.cpp:5230–5248). */
+	GetINIQuestsKey: (_gs, tag, key, def = "") => {
+		const ini = getQuestsIni();
+		if (!ini) return scriptError("GetINIQuestsKey", "quests.ini not loaded");
+		return ini.getKeyAsString(String(tag), String(key), String(def));
 	},
 
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */

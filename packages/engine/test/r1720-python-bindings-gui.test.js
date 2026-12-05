@@ -12,6 +12,7 @@ import {
 	controlActionKey,
 	INVALID_VALUE,
 } from "../src/core/GUI/Control.js";
+import { setBeastsIni, setPartyIni, setQuestsIni } from "../src/core/Interface.js";
 import { SLOT_EFFECT } from "../src/core/Inventory.js";
 import { IF, SCR } from "../src/core/Scriptable/Scriptable.js";
 import { TABLE_NPOS, Table } from "../src/core/Table.js";
@@ -764,4 +765,30 @@ test("effect and spellbook bindings delegate to the queue and the book", () => {
 	// LearnSpell: booktype is a bit index; the C++ sets EF_ACTION on success (:6022)
 	assert.equal(svc.LearnSpell(1, "SPWI101", 0, 2, 3), 0);
 	assert.deepEqual(calls.at(-1), ["learn", "SPWI101", 0, 4, 3]);
+});
+
+test("the INI bindings read the Interface's party/beasts/quests tables", () => {
+	const ini = {
+		getTagsCount: () => 3,
+		getKeyAsString: (tag, key, def) => `${tag}/${key}:${def}`,
+	};
+	setPartyIni(ini);
+	setBeastsIni(ini);
+	setQuestsIni(null);
+	try {
+		const svc = facade();
+		assert.equal(svc.GetINIPartyCount(), 3);
+		assert.equal(svc.GetINIPartyKey("PARTY1", "NAME", "?"), "PARTY1/NAME:?");
+		assert.equal(svc.GetINIBeastsKey("BEAR", "NAME", "?"), "BEAR/NAME:?");
+		// an absent quests.ini is the C++'s logged refusal (:5231–5233), None here
+		assert.equal(svc.GetINIQuestsKey("Q", "NAME", "?"), null);
+	} finally {
+		setPartyIni(null);
+		setBeastsIni(null);
+		setQuestsIni(null);
+	}
+	// with nothing loaded the readers refuse instead of throwing
+	const svc = facade();
+	assert.equal(svc.GetINIBeastsKey("A", "B", "C"), null);
+	assert.equal(svc.GetINIPartyCount(), null);
 });
