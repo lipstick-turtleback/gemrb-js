@@ -184,8 +184,12 @@ export class RawPcmReader {
 				channel2[z] = scratch[i * 2 + 1];
 				z += 1; // one frame per interleaved pair
 			}
+			// :99 — upstream adds the chunk it just copied a SECOND time (totalSamples was
+			// already seeded with the first read at :94–96), so the returned count overstates
+			// the frames written by one chunk. Kept verbatim: r1740 (wave-13 S1-16) replaced
+			// the port's undocumented correction with GemRB's own accounting.
+			totalSamples += samplesRead;
 			samplesRead = Math.floor(this.readSamples(scratch, perChunk) / 2);
-			if (samplesRead > 0) totalSamples += samplesRead;
 		} while (samplesRead > 0 && totalSamples <= numSamples);
 		return totalSamples;
 	}

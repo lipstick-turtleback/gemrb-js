@@ -827,3 +827,47 @@ recorded port additions):
   aborted the whole playlist load. `readMusicBytes()` (exported, unit-tested) catches,
   logs `open music file <path>: <err>` and reports a miss, which the importer treats like
   upstream's failed `GetResourceHolder` (MUSImporter.cpp:265–270).
+
+## 2026-12-06 · r1740 — the movie clock, NullSound, upstream's WAV count, GemRB.log, previous-frame timers
+
+Five wave-13 P3 rows (`S1-07`, `S1-09`, `S1-16`, `S1-17`, `S1-18`), four of them seams that
+existed but were never fed, one an upstream quirk we had "fixed":
+
+- **`MoviePlayer` gets a real clock.** `Interface::PlayMovie` hands the player
+  `core->GetMicroseconds` (MoviePlayer.cpp:102–126 samples it around the frame). The port
+  constructed the player with no `getMicroseconds`, so every frame's `steady_clock::now()`
+  sample was a frozen constant and the `sleep_for` pacing never slept. `Interface.playMovie`
+  now passes the injected platform clock (`Math.round(getMilliseconds()*1000)`, the same
+  monotonic source the main loop uses); a host that supplies no clock still gets the frozen
+  seam rather than a hidden `Date.now()` inside the engine (rule 14).
+- **`plugins/NullSound` is a real port, not a bare null.** SDL's `"none"` driver
+  (NullSound.cpp) is now `NullSound.js` with `NullSoundSourceHandle` /
+  `NullSoundStreamSourceHandle` / `NullSoundBufferHandle`: every create returns a handle that
+  admits and drops, streams report `POLLING` (not `WAITING`) and `hasFinishedPlaying()`
+  immediately, so callers never wait on a driver that will never finish. `bootEngine`
+  installs `new NullSound()` when the host supplies no audio device — Interface.cpp:1095–1105
+  picks that driver by name, and the previous `null` left `core->audio` undefined for every
+  `if (audioDriver)` guard.
+- **`WAVReader.ReadSamplesIntoChannels` keeps upstream's double count.** WAVReader.cpp:94–99
+  accumulates `totalSamples` from the per-channel loop, so a 2-channel 4-frame read returns 8,
+  not 4 (the frame count is added, then the sample count again). The port had "corrected" it
+  to the frame count; the row is right that a caller comparing against GemRB sees a different
+  number, and rule 11 says port the quirk. The comment names it, and both call-site
+  expectations were re-pinned.
+- **`GemRB.log` is attached at plugin load.** `Logging.cpp:98–118`'s `addGemRBLog` plugin
+  initializer now exists as `addGemRBLog()` in `Logging.js`: `<GamePath>/GemRB.log`, then
+  `<CachePath>/GemRB.log`, else `Log(WARNING, "Logger", "Could not create a log file,
+skipping!")`, attaching upstream's color-free `createStreamLogWriter` (Stdio.cpp:167–170).
+  Deviation: `fopen(path,"wb")` is the injected `openWrite` host seam (the same boundary as
+  every other file write, decisions r1101), and `bootEngine` supplies it through
+  `VFS.writeFileSync`, so a read-only game mount falls through to CachePath exactly like a
+  failed `fopen`. Because our harness reboots the engine in one process while upstream loads
+  a plugin once, `Logger.removeLogWriter` + `Logging.removeLogWriter` are port additions
+  (rule 21): each boot releases the previous boot's buffered sink instead of retaining one
+  per boot.
+- **Timers sweep with the previous frame's clock.** `Interface::Main` assigns the new sample
+  _after_ the timer sweep (Interface.cpp:1029–1052), so a frame's timers see the time as of
+  the end of the last frame. `mainLoopFrame` keeps the sample in `opts.frameClock` and now
+  reads it before updating the timers, then stores the fresh one, which also makes the
+  headless loop's `updateTimers` cadence match GemRB's instead of using a clock that advanced
+  mid-frame.

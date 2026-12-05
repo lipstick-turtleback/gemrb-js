@@ -3872,6 +3872,16 @@ export function playMovie(movieRef, seams = {}) {
 	}
 
 	const moviePlayer = seams.makeMoviePlayer?.(actualMovieRef) ?? null; // :2140
+	if (moviePlayer) {
+		// r1740 (wave-13 S1-07): upstream's get_current_time is steady_clock::now()
+		// (MoviePlayer.cpp:102–105), i.e. the platform time boundary. The engine owns that
+		// seam, so the player gets it here — a host's makeMoviePlayer never has to remember
+		// it, and a player constructed without one still refuses loudly (W10-SVC-10).
+		moviePlayer.services ??= {};
+		if (typeof moviePlayer.services.getMicroseconds !== "function" && seams.getMicroseconds) {
+			moviePlayer.services.getMicroseconds = seams.getMicroseconds;
+		}
+	}
 	if (!moviePlayer) {
 		Log(LogLevel.ERROR, "Interface", `PlayMovie: cannot open movie '${actualMovieRef}'`); // :2141–2143
 		return -1;
@@ -4396,12 +4406,17 @@ export function updateTimers(time = Date.now()) {
  *   flagsSeams?: object, guiSeams?: object, gameLoopSeams?: object,
  *   drawWindows?: Function|null, drawFPS?: Function|null,
  *   fpsState?: { frame: number, timebase: number, frames: number, text: string }|null,
- *   time?: { ticksPerSec: number }|null }} opts
+ *   time?: { ticksPerSec: number }|null,
+ *   frameClock?: { now?: number }} opts — Main's own `time` variable across frames
  * @returns {boolean} whether the game state updated this frame
  */
 export function mainLoopFrame(opts = {}) {
-	const now = opts.getMilliseconds?.() ?? Date.now();
-	updateTimers(now); // :1029–1039
+	// Interface::Main keeps `time` across iterations: it is seeded once at :1024 and only
+	// refreshed at :1052, AFTER the timer sweep. So the sweep (:1029–1039) runs on the
+	// sample taken at the end of the previous frame — not on a fresh one (r1740, S1-18).
+	const clock = opts.frameClock ?? {};
+	const previous = clock.now ?? opts.getMilliseconds?.() ?? Date.now(); // :1024 seed
+	updateTimers(previous); // :1029–1039
 
 	// don't change scripts when quitting is pending (:1041–1043)
 	while (quitFlag && quitFlag !== QuitFlags.KILL) {
@@ -4415,6 +4430,7 @@ export function mainLoopFrame(opts = {}) {
 	}
 
 	const time = opts.getMilliseconds?.() ?? Date.now(); // :1052
+	clock.now = time; // Main's `time` for the next iteration
 	const ticksPerSec = opts.time?.ticksPerSec ?? 15; // Time.ticksPerSec (Core.js:225)
 	const oneTick = Math.trunc(1000 / ticksPerSec); // :1054
 	const doGameStateUpdate = time - (opts.lastGameUpdate ?? 0) >= oneTick;

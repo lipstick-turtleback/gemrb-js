@@ -263,7 +263,12 @@ import { ieStrRef, isStar, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
 import { canLevelUp, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
 import { LogLevel } from "./core/Logging/Logger.js";
-import { log as Log, setConsoleWindowLogLevel } from "./core/Logging/Logging.js";
+import {
+	addGemRBLog,
+	log as Log,
+	removeLogWriter,
+	setConsoleWindowLogLevel,
+} from "./core/Logging/Logging.js";
 import {
 	LOG_LEVEL,
 	logTo,
@@ -328,6 +333,7 @@ import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
 import { FileStream } from "./core/Streams/FileStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { STRING_FLAGS } from "./core/StringMgr.js";
+import { pathJoin, writeFileSync } from "./core/System/VFS.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { TileOverlay } from "./core/TileOverlay.js";
@@ -428,6 +434,7 @@ import * as TextScreenGui from "./GUIScripts/TextScreen.js";
 import { Feat } from "./includes/ie_feats.js";
 import { AcmReader, isAcmSound } from "./plugins/ACMReader/ACMReader.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
+import { NullSound } from "./plugins/NullSound/NullSound.js";
 import { isOggSound, OggReader, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
 import { SDLAudioBackend } from "./plugins/SDLAudio/SDLAudio.js";
 import { parseWavHeader, WavPcmReader } from "./plugins/WAVReader/WAVReader.js";
@@ -1938,6 +1945,26 @@ function soundMgrOf(reader) {
 	};
 }
 
+/**
+ * `fopen(path, "wb")` for the GemRB.log writer (Logging.cpp:101–117). The host filesystem's
+ * sync write is the platform seam (VFS writeFileSync → the injected adapter); creating the file
+ * with zero bytes is the "wb" truncation that decides whether the open succeeded, so a refused
+ * path (read-only mount, missing directory) returns null and addGemRBLog tries CachePath.
+ * Bytes are buffered until the writer flushes, exactly like a stdio FILE*.
+ */
+/** The GemRB.log writer of the running boot (replaced on the next boot). */
+let gemrbLogWriter = null;
+
+function openLogFileSink(path) {
+	if (!writeFileSync(path, new Uint8Array(0))) return null;
+	let text = "";
+	const sink = (chunk) => {
+		text += chunk;
+	};
+	sink.flush = () => writeFileSync(path, new TextEncoder().encode(text));
+	return sink;
+}
+
 export async function bootEngine({
 	filesystem,
 	compression,
@@ -2022,6 +2049,17 @@ export async function bootEngine({
 			"game sources opened without chitin.key — using loose data/override sources",
 		);
 	}
+	// Plugins load with the config already parsed: the "tmp/file logger" initializer
+	// always attaches a GemRB.log writer — <GamePath> first, <CachePath> as the fallback,
+	// else the WARNING (Logging.cpp:98–118). A reboot replaces the previous boot's writer
+	// (port addition, rule 21: the sink buffers text, so the old one must not be retained).
+	if (gemrbLogWriter) removeLogWriter(gemrbLogWriter);
+	gemrbLogWriter = addGemRBLog({
+		gamePath: config.GamePath ?? "",
+		cachePath: CachePath,
+		pathJoin,
+		openWrite: openLogFileSink,
+	});
 	// The feature table is read lazily: bootEngine fills the canonical store below, and a host may
 	// inject `hasFeature`, so the cache asks at decode time rather than at construction.
 	const cache = createResourceCache(scheduler, {
@@ -2107,6 +2145,10 @@ export async function bootEngine({
 			);
 		}
 	} else {
+		// No audio device: install GemRB's `none` driver (plugins/NullSound, PLUGIN_DRIVER
+		// (NullSound, "none"), NullSound.cpp:29) instead of a bare null, so every audio call
+		// keeps upstream's "accepts and drops" contract (wave-13 S1-09).
+		audioBackend = new NullSound();
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Audio Driver Available (headless harness).");
 	}
 	setAudioDriver(audioBackend);
@@ -5222,6 +5264,8 @@ export async function bootEngine({
 				music: getMusicMgr(),
 				ambientManager: getAmbientManager(),
 				makeMoviePlayer,
+				// the platform time seam (rule 14): MoviePlayer's steady_clock stand-in
+				getMicroseconds: () => Math.round(getMilliseconds() * 1000),
 				gameControl: coreGameControl,
 				windowManager: guiHooks.windowManager,
 				video,
@@ -6019,7 +6063,7 @@ export async function bootEngine({
 
 	/** Interface.cpp:1029–1083 — one canonical Main frame: timers, flag drain,
 	 * events + GUI behaviour, tick-gated GameLoop, color-cycle sync. */
-	const frameState = { lastGameUpdate: 0 };
+	const frameState = { lastGameUpdate: 0, now: undefined };
 	/**
 	 * Interface::Main before StartGameControl (Interface.cpp:1029–1083,1892–1912):
 	 * the same frame — timer sweep, HandleFlags drain, GameLoop — with no
@@ -6042,6 +6086,7 @@ export async function bootEngine({
 			gameLoopSeams: { game, gameControl: null, timer },
 			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
 			lastGameUpdate: frameState.lastGameUpdate,
+			frameClock: frameState,
 		});
 		if (advanced) frameState.lastGameUpdate = getMilliseconds();
 		return getQuitFlag() !== QuitFlags.KILL;
@@ -6066,6 +6111,7 @@ export async function bootEngine({
 			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
 			// Interface.cpp:1060 lastGameUpdate = time when the tick fired
 			lastGameUpdate: frameState.lastGameUpdate,
+			frameClock: frameState,
 		});
 		if (advanced) frameState.lastGameUpdate = getMilliseconds();
 		// AmbientMgr::Play (:159–169) runs as a thread upstream; JS hosts tick it

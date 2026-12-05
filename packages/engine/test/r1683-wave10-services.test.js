@@ -174,3 +174,40 @@ test("W10-SVC-26: CountBits is the shared globals helper (globals.h:253–260)",
 	assert.equal(countBits(0xffffffff), 32);
 	assert.equal(countBits(0xffffffffn, 64), 32, "the 64-bit mask instantiation");
 });
+
+test("r1740 S1-07: playMovie hands the platform clock to whatever player it constructs", async () => {
+	const { playMovie } = await import("../src/core/Interface.js");
+	let seen = null;
+	const player = {
+		services: {},
+		enableSubtitles() {},
+		setSubtitles() {},
+		play() {
+			return true;
+		},
+		stop() {},
+	};
+	const seams = {
+		config: {},
+		gamedata: { loadTable: () => null },
+		makeMoviePlayer: () => player,
+		getMicroseconds: () => 424242,
+		windowManager: null,
+		video: null,
+	};
+	const ref = "movie1";
+	try {
+		playMovie(ref, seams);
+	} catch {
+		// the rest of playMovie drives the video window; only the clock hand-off is under test
+	}
+	seen = player.services.getMicroseconds;
+	assert.equal(typeof seen, "function", "the player received a clock seam");
+	assert.equal(seen(), 424242);
+	// a player that brought its own clock keeps it
+	const own = { services: { getMicroseconds: () => 7 }, enableSubtitles() {}, setSubtitles() {} };
+	try {
+		playMovie(ref, { ...seams, makeMoviePlayer: () => own });
+	} catch {}
+	assert.equal(own.services.getMicroseconds(), 7);
+});

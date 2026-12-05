@@ -18,11 +18,12 @@
 // an injected console sink (setConsoleSink), the host seam. The static
 // atomics zero-initialize to FATAL(0) upstream, so LL/CWLL default to FATAL
 // (which passes every level >= 0). error() calls exit(1) upstream; JS throws
-// (the host decides how to abort). The addGemRBLog file-plugin bootstrap is
-// host setup, not engine behavior.
+// (the host decides how to abort). addGemRBLog's fopen is the host filesystem
+// seam (openWrite); its path join is the injected VFS PathJoin.
 
 import { safeStringify } from "../Strings/Format.js";
 import { Logger, LogLevel, LogMessage } from "./Logger.js";
+import { createStreamLogWriter } from "./Loggers/Stdio.js";
 
 let CWLL = LogLevel.FATAL; // Logging.cpp:21 — console-window level
 let LL = LogLevel.FATAL; // Logging.cpp:22 — main level
@@ -119,6 +120,53 @@ export function logMsg(msg) {
 export function addLogWriter(writer) {
 	writers.push(writer);
 	if (logger) logger.addLogWriter(writer);
+}
+
+/**
+ * Port addition (rule 21, r1740): undo AddLogWriter. Upstream has no removal because a plugin
+ * is never unloaded; the reboot harness re-runs the file-logger initializer per boot and must
+ * let go of the previous writer (see Logger.removeLogWriter).
+ */
+export function removeLogWriter(writer) {
+	const index = writers.indexOf(writer);
+	if (index !== -1) writers.splice(index, 1);
+	if (logger) logger.removeLogWriter(writer);
+	return index !== -1;
+}
+
+/**
+ * addGemRBLog (Logging.cpp:98–118) — the `tmp/file logger` plugin initializer, which always
+ * attaches a file writer at plugin load: `<GamePath>/GemRB.log`, falling back to
+ * `<CachePath>/GemRB.log`, else `Log(WARNING, "Logger", "Could not create a log file, skipping!")`.
+ *
+ * DEVIATION (platform boundary, rule 14): `fopen(path, "wb")` is the injected `openWrite`
+ * seam — it returns a sink (`sink(chunk)` with an optional `sink.flush()`) or null when the
+ * file cannot be created, exactly like a null FILE*. The writer itself is upstream's
+ * `createStreamLogWriter(file)`: ANSIColor::None, so the file carries no escape codes.
+ * `pathJoin` is VFS PathJoin, injected to keep this module out of the VFS import cycle.
+ *
+ * @returns {object|null} the attached StreamLogWriter, or null when neither path opened.
+ */
+export function addGemRBLog({ gamePath = "", cachePath = "", pathJoin, openWrite } = {}) {
+	if (typeof pathJoin !== "function" || typeof openWrite !== "function") {
+		// The two host seams upstream got from the platform (VFS in core, fopen in libc).
+		log(LogLevel.WARNING, "Logger", "Could not create a log file, skipping!");
+		return null;
+	}
+	// Logging.cpp:100–101 — PathJoin<false>(GamePath, "GemRB.log"), fopen "wb".
+	let sink = openWrite(pathJoin(gamePath, "GemRB.log"));
+	if (!sink) {
+		// Logging.cpp:106–107 — the CachePath fallback.
+		sink = openWrite(pathJoin(cachePath, "GemRB.log"));
+		if (!sink) {
+			// Logging.cpp:112
+			log(LogLevel.WARNING, "Logger", "Could not create a log file, skipping!");
+			return null;
+		}
+	}
+	const writer = createStreamLogWriter(sink);
+	addLogWriter(writer);
+	return writer;
 }
 
 /** FlushLogs (Logging.cpp:93–96). */
