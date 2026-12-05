@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/Game.cpp core/Game.h
-// Purpose: Quest journal entries and section rules.
-// Readiness: 81% (partial) / 88% (partial)
+// Upstream: core/Game.cpp
+// Purpose: Quest journal entries, sections and the feedback lines (Game.cpp:1009–1127).
+// Readiness: 81% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

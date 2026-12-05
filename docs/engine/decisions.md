@@ -710,3 +710,23 @@ THAC0Bonus = -THAC0Bonus;` (`Actor.cpp:6993–6996`), which the port already had
   cast through the new index. Pinned by `r1716-prepare-spontaneous-cast.test.js` (depletion flag,
   rebuilt spellinfo order, the 1-based-minus-one index, an unknown replacement → -1, the column
   choice).
+
+## 2026-12-05 · r1719 — cite-name checks, and the ledger stops contradicting itself
+
+- **Cites are now checked by name, not just by range.** `check-oracle-cites` accepts any in-bounds
+  line, so 26 `Actor.js` cites (S3-03) and eight `DisplayMessage.js` cites (S3-05) pointed at
+  neighbouring functions while the gate stayed green. Both files are re-cited from the oracle and
+  pinned by oracle-gated tests that assert the cited line _defines the symbol the comment names_
+  (`r1719-actor-cites.test.js`, `r1719-displaymessage-cites.test.js`; they skip when
+  `_blobs_/gemrb-master` is absent). S3-04's duplicate `forceScriptCheck` comment is gone with them.
+- **One port file, one status.** The done ledger claimed `core/Scriptable/Actor.cpp` →
+  `Actor.js` as `verified 100%` while `Actor.h` → the same file sat in the active ledger at 68%
+  (S3-09). `Actor.cpp`'s own note already said "bulk mechanical translation complete,
+  unverified", and the missing methods are real (`CheckSilenced`, `ConcentrationCheck`,
+  `HandleCastingStance`, `CureInvisibility`, `ResetCommentTime`, `WMLevelMod`, the later
+  animation-loading stages, `wildSurgeMods`/`WSTC`). The entry moved back to the active ledger at
+  `partial 95%` with that list; the report now says the same thing in one place.
+- **Split modules are registered, not implied.** `core/Journal.js` implements `Game.cpp:1009–1127`
+  but appeared in no ledger row (S3-10). It is now a `splitTargets` entry under
+  `core/Game.cpp` (the sanctioned place for a port module that shares an upstream source), which
+  is what the ledger's own `port-metadata.test.js` checks.

@@ -76,7 +76,7 @@ export const GUIColors = Object.freeze({
 	count: 27,
 });
 
-// Markup format strings (DisplayMessage.cpp:13–18). {:08X} is the packed color.
+// Markup format strings (DisplayMessage.cpp:23–28). {:08X} is the packed color.
 const hex = (color) => color.packed().toString(16).padStart(8, "0").toUpperCase();
 export const formatName = (nameColor, name, textColor, text) =>
 	`[color=${hex(nameColor)}]${name} - [/color][p][color=${hex(textColor)}]${text}[/color][/p]`;
@@ -89,7 +89,7 @@ export const formatNameString = (nameColor, name, textColor, text, value) =>
 	`[color=${hex(nameColor)}]${name} - [/color][p][color=${hex(textColor)}]${text}: ${value}[/color][/p]`;
 export const formatSimple = (text) => `[p]${text}[/p]`;
 
-/** StrRefs (DisplayMessage.h:52–62, DisplayMessage.cpp:24–118) — the HCStrings
+/** StrRefs (DisplayMessage.h:52–62, DisplayMessage.cpp:30–137) — the HCStrings
  * verbal-constant table, with PST personalized-string flags. */
 export class StrRefs {
 	constructor() {
@@ -99,7 +99,7 @@ export class StrRefs {
 		this.extraRefs = new Map();
 	}
 
-	/** LoadTable (DisplayMessage.cpp:30–66). */
+	/** LoadTable (DisplayMessage.cpp:47–77). */
 	loadTable(name, loadTable) {
 		const tab = loadTable(name);
 		if (!tab) {
@@ -124,7 +124,7 @@ export class StrRefs {
 		return true;
 	}
 
-	/** Get (DisplayMessage.cpp:68–110) — PST personalized strings. */
+	/** Get (DisplayMessage.cpp:79–111) — PST personalized strings. */
 	get(idx, speaker) {
 		if (idx < HCStrings.count) {
 			if (this.flags[idx] === 0 || !speaker || speaker.Type !== ScriptableType.ST_ACTOR) {
@@ -153,11 +153,11 @@ export class DisplayMessage {
 	constructor(services = {}) {
 		this.services = services;
 		this.SRefs = new StrRefs();
-		this.loadStringRefs(); // DisplayMessage.cpp:130
-		this.GUIColorNames = this.getAllColors(); // DisplayMessage.cpp:131
+		this.loadStringRefs(); // DisplayMessage.cpp:133–137
+		this.GUIColorNames = this.getAllColors(); // DisplayMessage.cpp:136
 	}
 
-	/** LoadStringRefs (DisplayMessage.cpp:112–118). */
+	/** LoadStringRefs (DisplayMessage.cpp:113–120). */
 	loadStringRefs() {
 		const stringTableName = "strings";
 		if (this.SRefs.loadedTable !== stringTableName && this.services.loadTable) {
@@ -165,22 +165,22 @@ export class DisplayMessage {
 		}
 	}
 
-	/** GetStringReference (DisplayMessage.cpp:120–123). */
+	/** GetStringReference (DisplayMessage.cpp:122–125). */
 	getStringReference(idx, speaker = null) {
 		return this.SRefs.get(idx, speaker);
 	}
 
-	/** ResolveStringRef (DisplayMessage.cpp:37–40) — GetString with RESOLVE_TAGS; verified, unit-tested. */
+	/** ResolveStringRef (DisplayMessage.cpp:37–45) — GetString with RESOLVE_TAGS; verified, unit-tested. */
 	resolveStringRef(stridx) {
 		return this.services.getString?.(stridx, STRING_FLAGS.RESOLVE_TAGS) ?? "";
 	}
 
-	/** HasStringReference (DisplayMessage.cpp:124–127). */
+	/** HasStringReference (DisplayMessage.cpp:127–137). */
 	hasStringReference(idx) {
 		return this.SRefs.get(idx, null) !== STRREF_INVALID;
 	}
 
-	/** GetAllColors (DisplayMessage.cpp:228–237) — colors.2da row names. */
+	/** GetAllColors (DisplayMessage.cpp:236–245) — colors.2da row names. */
 	getAllColors() {
 		const colorTable = this.services.loadTable?.("colors", true);
 		const auxiliaryColors = {};
@@ -190,17 +190,17 @@ export class DisplayMessage {
 		return auxiliaryColors;
 	}
 
-	/** GetColorName (DisplayMessage.cpp:239–246). */
+	/** GetColorName (DisplayMessage.cpp:248–255). */
 	getColorName(color) {
 		return this.GUIColorNames[color] ?? "";
 	}
 
-	/** GetColor (DisplayMessage.cpp:248–251). */
+	/** GetColor (DisplayMessage.cpp:257–260). */
 	getColor(color) {
 		return this.services.getColor?.(this.getColorName(color)) ?? ColorBlack;
 	}
 
-	/** GetSpeakerColor (DisplayMessage.cpp:143–184) — the speaker's major color.
+	/** GetSpeakerColor (DisplayMessage.cpp:151–192) — the speaker's major color.
 	 * Returns { name, color }. */
 	getSpeakerColor(speaker) {
 		if (!speaker) return { name: "", color: new Color(0, 0, 0, 0) };
@@ -234,18 +234,18 @@ export class DisplayMessage {
 		return { name, color: speaker_color };
 	}
 
-	/** DisplayMarkupString (DisplayMessage.cpp:133–138) — append to the sink. */
+	/** DisplayMarkupString (DisplayMessage.cpp:139–144) — append to the sink. */
 	displayMarkupString(text) {
 		this.services.displayMarkup?.(text);
 	}
 
-	/** DisplayString(text) (DisplayMessage.cpp:139–142). */
+	/** DisplayString(text) (DisplayMessage.cpp:146–149). */
 	displayStringSimple(text) {
 		this.displayMarkupString(formatSimple(text));
 	}
 
 	/**
-	 * DisplayString(text, color, target) (DisplayMessage.cpp:207–231): the line goes
+	 * DisplayString(text, color, target) (DisplayMessage.cpp:209–234): the line goes
 	 * to the inline-console Label `("MsgSys", 1)` while it is visible, else to the
 	 * inventory TextArea `("MsgSys", 1)` while it is visible, else it is appended to
 	 * the message TextArea `("MsgSys", 0)`, and only when there is none does it
@@ -290,7 +290,7 @@ export class DisplayMessage {
 		this.services.displayMessage?.(text, color, target);
 	}
 
-	/** DisplayStringName(text, color, speaker) (DisplayMessage.cpp:350–372): the GUIColors
+	/** DisplayStringName(text, color, speaker) (DisplayMessage.cpp:350–362): the GUIColors
 	 * overload resolves the color first (:369–372). */
 	displayStringName(text, color, speaker) {
 		if (typeof color === "number")
@@ -310,7 +310,7 @@ export class DisplayMessage {
 		this.displayStringName(this.services.getString?.(str, flags) ?? "", color, speaker);
 	}
 
-	/** DisplayString(stridx, color, flags) (DisplayMessage.cpp:194–198, 262–265): the
+	/** DisplayString(stridx, color, flags) (DisplayMessage.cpp:201–207, 262–265): the
 	 * GUIColors overload resolves the enum through GetColor (:264) and delegates to the
 	 * Color overload. Every script call site passes the enum (Actions.cpp:305, 2632), so
 	 * without the conversion `format()` would call `packed()` on a number. */
@@ -320,7 +320,7 @@ export class DisplayMessage {
 		this.displayString(this.services.getString?.(stridx, flags) ?? "", resolved, null);
 	}
 
-	/** DisplayConstantString (DisplayMessage.cpp:186–192). */
+	/** DisplayConstantString (DisplayMessage.cpp:194–199). */
 	displayConstantString(stridx, color, target = null) {
 		if (stridx > HCStrings.count) return;
 		// SOUND flag (DisplayMessage.cpp:198)
@@ -329,15 +329,15 @@ export class DisplayMessage {
 		this.displayString(text, this.getColor(color), target);
 	}
 
-	/** DisplayConstantStringValue (DisplayMessage.cpp:269–275). */
+	/** DisplayConstantStringValue (DisplayMessage.cpp:274–281). */
 	displayConstantStringValue(stridx, color, value) {
 		if (stridx > HCStrings.count) return;
-		// SOUND flag (DisplayMessage.cpp:273)
+		// SOUND flag (DisplayMessage.cpp:278)
 		const text = this.services.getString?.(this.SRefs.get(stridx, null), STRING_FLAGS.SOUND) ?? "";
 		this.displayMarkupString(formatValue(this.getColor(color), text, value));
 	}
 
-	/** DisplayConstantStringName (DisplayMessage.cpp:292–299). */
+	/** DisplayConstantStringName (DisplayMessage.cpp:302–316). */
 	displayConstantStringName(stridx, color, speaker) {
 		if (stridx > HCStrings.count || !speaker) return;
 		// SOUND|SPEECH (DisplayMessage.cpp:307)
@@ -349,10 +349,10 @@ export class DisplayMessage {
 		this.displayStringName(text, this.getColor(color), speaker);
 	}
 
-	/** DisplayConstantStringNameValue (DisplayMessage.cpp:305–312). */
+	/** DisplayConstantStringNameValue (DisplayMessage.cpp:319–327). */
 	displayConstantStringNameValue(stridx, color, speaker, value) {
 		if (stridx > HCStrings.count || !speaker) return;
-		// SOUND|SPEECH|RESOLVE_TAGS (DisplayMessage.cpp:314)
+		// SOUND|SPEECH|RESOLVE_TAGS (DisplayMessage.cpp:323)
 		const fmt =
 			this.services.getString?.(
 				this.SRefs.get(stridx, speaker),
@@ -361,13 +361,13 @@ export class DisplayMessage {
 		this.displayStringName(fmt.replace("{}", value), this.getColor(color), speaker);
 	}
 
-	/** DisplayConstantStringAction (DisplayMessage.cpp:314–325). */
+	/** DisplayConstantStringAction (DisplayMessage.cpp:329–341). */
 	displayConstantStringAction(stridx, color, attacker, target) {
 		if (stridx > HCStrings.count) return;
 		const a = this.getSpeakerColor(attacker);
 		const t = this.getSpeakerColor(target);
 		const used_color = this.getColor(color);
-		// SOUND|SPEECH (DisplayMessage.cpp:323)
+		// SOUND|SPEECH (DisplayMessage.cpp:339)
 		const text =
 			this.services.getString?.(
 				this.SRefs.get(stridx, attacker),
@@ -376,7 +376,7 @@ export class DisplayMessage {
 		this.displayMarkupString(formatAction(a.color, a.name, used_color, text, t.name));
 	}
 
-	/** DisplayConstantStringNameString (DisplayMessage.cpp:277–290). */
+	/** DisplayConstantStringNameString (DisplayMessage.cpp:283–300). */
 	displayConstantStringNameString(stridx, color, stridx2, actor) {
 		if (stridx > HCStrings.count) return;
 		const { name, color: actor_color } = this.getSpeakerColor(actor);
@@ -392,12 +392,12 @@ export class DisplayMessage {
 		}
 	}
 
-	/** EnableRollFeedback (DisplayMessage.cpp:18–21). */
+	/** EnableRollFeedback (DisplayMessage.cpp:32–35). */
 	enableRollFeedback() {
 		return this.services.getDictionary?.("EnableRollFeedback", 0) ?? 0;
 	}
 
-	/** DisplayMsgAtLocation (DisplayMessage.cpp:368–383). */
+	/** DisplayMsgAtLocation (DisplayMessage.cpp:374–389). */
 	displayMsgAtLocation(strIdx, type, owner, trigger = null, color = GUIColors.LIGHTGREY) {
 		if (!this.services.hasFeedback?.(type)) return;
 		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
@@ -411,7 +411,7 @@ export class DisplayMessage {
 		}
 	}
 
-	/** DisplayMsgCentered (DisplayMessage.cpp:385–395). */
+	/** DisplayMsgCentered (DisplayMessage.cpp:391–398). */
 	displayMsgCentered(strIdx, type, color = GUIColors.LIGHTGREY) {
 		if (!this.services.hasFeedback?.(type)) return;
 		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {

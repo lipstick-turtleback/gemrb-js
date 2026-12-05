@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 100% (verified) / 68% (partial)
+// Readiness: 95% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1433,8 +1433,7 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** ForceScriptCheck (Actor.cpp:8390–8400). Counts queue checks against the actor's ticks. */
-	/** ForceScriptCheck (Actor.cpp:10626–10636) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js). */
+	/** ForceScriptCheck (Actor.cpp:8390–8400) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js). */
 	forceScriptCheck() {
 		if (!this.Timers.lastScriptCheck) this.Timers.lastScriptCheck = this.Ticks;
 		this.Timers.lastScriptCheck = (this.Timers.lastScriptCheck + 1) >>> 0;
@@ -1649,7 +1648,7 @@ export class Actor extends Movable {
 	}
 
 	/** UpdatePosCounter (Actor.cpp:11844–11851). */
-	/** UpdatePosCounter (Actor.cpp:10537–10544) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
+	/** UpdatePosCounter (Actor.cpp:11844–11851) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	updatePosCounter(increase) {
 		this.Timers.lastPosTicks = increase ? this.Timers.lastPosTicks + 1 : 0;
 	}
@@ -1750,7 +1749,7 @@ export class Actor extends Movable {
 		return time;
 	}
 
-	/** GetHighestLevel (Actor.cpp:2469–2477) — max of the three warrior levels. */
+	/** GetHighestLevel (Actor.cpp:10803–10813) — max of the three warrior levels. */
 	getHighestLevel() {
 		return Math.max(
 			this.BaseStats[IE.IE_LEVEL],
@@ -1759,7 +1758,7 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** GetSubRace (Actor.cpp:2479–2489) — race mangled with subrace for IWD2. */
+	/** GetSubRace (Actor.cpp:11306–11316) — race mangled with subrace for IWD2. */
 	getSubRace() {
 		let lookup = this.Modified[IE.IE_RACE];
 		if (this.third) {
@@ -1769,7 +1768,7 @@ export class Actor extends Movable {
 		return lookup;
 	}
 
-	/** GetCGGender (Actor.cpp:2491–2501) — illusionary gender from the master. */
+	/** GetCGGender (Actor.cpp:2625–2636) — illusionary gender from the master. */
 	getCGGender() {
 		let gender = this.Modified[IE.IE_SEX];
 		if (gender === IE.SEX_ILLUSION) {
@@ -1779,13 +1778,13 @@ export class Actor extends Movable {
 		return gender;
 	}
 
-	/** GetSkillStat (Actor.cpp:2503–2507) — the stat backing an IWD2 skill. */
+	/** GetSkillStat (Actor.cpp:10391–10395) — the stat backing an IWD2 skill. */
 	getSkillStat(skill) {
 		if (!this.skillstats || skill >= this.skillstats.length) return -1;
 		return this.skillstats[skill][0];
 	}
 
-	/** GetBaseCasterLevel (Actor.cpp:2509–2537) — class level by spell type. */
+	/** GetBaseCasterLevel (Actor.cpp:5218–5247) — class level by spell type. */
 	getBaseCasterLevel(spelltype, flags = 0) {
 		const s = this.services;
 		let level = 0;
@@ -1867,7 +1866,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** CastingLevelBonus (Actor.cpp:2539–2556). */
+	/** CastingLevelBonus (Actor.cpp:5276–5294). */
 	castingLevelBonus(level, type) {
 		switch (type) {
 			case IE_SPL.PRIEST:
@@ -1881,13 +1880,13 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** GetCasterLevel (Actor.cpp:2558–2562). */
+	/** GetCasterLevel (Actor.cpp:5296–5300). */
 	getCasterLevel(spelltype) {
 		const level = this.getBaseCasterLevel(spelltype);
 		return level + this.castingLevelBonus(level, spelltype);
 	}
 
-	/** GetStars (Actor.cpp:2564–2569) — proficiency stars, capped. */
+	/** GetStars (Actor.cpp:6852–6857) — proficiency stars, capped. */
 	getStars(proficiency) {
 		let stars = this.getStat(proficiency) & 0x07; // PROFS_MASK
 		if (stars > 3) stars = 3; // STYLE_STAR_MAX
@@ -1916,7 +1915,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** GetArmorWeightClass (Actor.cpp:2571–2585) — IWD2 armor weight class. */
+	/** GetArmorWeightClass (Actor.cpp:11435–11450) — IWD2 armor weight class. */
 	getArmorWeightClass(armorType) {
 		if (!this.third) return 0;
 		const penalty = this.services.getArmorPenalty?.(armorType) ?? 0;
@@ -1926,7 +1925,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetSpellFailure (Actor.cpp:2587–2611) — arcane/priest spell failure %. */
+	/** GetSpellFailure (Actor.cpp:2339–2362) — arcane/priest spell failure %. */
 	getSpellFailure(arcana) {
 		let base = arcana
 			? this.Modified[IE.IE_SPELLFAILUREMAGE]
@@ -2142,13 +2141,13 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetElevation (Actor.cpp:2613–2616). */
+	/** GetElevation (Actor.cpp:8563–8566). */
 	getElevation() {
 		const area = this.getCurrentArea();
 		return area ? area.getHeight(this.Pos) : 0;
 	}
 
-	/** GetScript (Actor.cpp:2618–2629). */
+	/** GetScript (Actor.cpp:6529–6540). */
 	getScript(scriptIndex, empty = false, skipNone = false) {
 		if (this.Scripts[scriptIndex]) {
 			const scriptRef = this.Scripts[scriptIndex].getName();
@@ -2337,7 +2336,7 @@ export class Actor extends Movable {
 		return this.ToHit.GetTotalForAttackNum(attacknum);
 	}
 
-	/** MeleePenalty (Actor.cpp:2529–2534) — unarmed non-monk penalty. */
+	/** MeleePenalty (Actor.cpp:7062–7067) — unarmed non-monk penalty. */
 	meleePenalty() {
 		const s = this.services;
 		if (this.getMonkLevel()) return 0;
@@ -2346,7 +2345,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetRacialEnemyBonus (Actor.cpp:2536–2560) — ranger hated-race bonus. */
+	/** GetRacialEnemyBonus (Actor.cpp:10984–11007) — ranger hated-race bonus. */
 	getRacialEnemyBonus(target) {
 		if (!target) return 0;
 		const s = this.services;
@@ -2415,7 +2414,7 @@ export class Actor extends Movable {
 		return result;
 	}
 
-	/** GetMaxEncumbrance (Actor.cpp:2609–2621) — strength-based weight limit. */
+	/** GetMaxEncumbrance (Actor.cpp:10368–10379) — strength-based weight limit. */
 	getMaxEncumbrance() {
 		const s = this.services;
 		let max = s.getStrengthBonus?.(3, this.getStat(IE.IE_STR), this.getStat(IE.IE_STREXTRA)) ?? 0;
@@ -2431,7 +2430,7 @@ export class Actor extends Movable {
 		return max;
 	}
 
-	/** GetEncumbranceFactor (Actor.cpp:2623–2641) — speed divisor by load. */
+	/** GetEncumbranceFactor (Actor.cpp:5313–5331) — speed divisor by load. */
 	getEncumbranceFactor(feedback = false) {
 		const inventory = this.inventory;
 		const encumbrance = inventory?.getWeight?.() ?? 0;
@@ -2463,7 +2462,7 @@ export class Actor extends Movable {
 		this.attackProjectile = null;
 	}
 
-	/** GetArmorFailure (Actor.cpp:2643–2657) — armor/shield spell failure. */
+	/** GetArmorFailure (Actor.cpp:11459–11475) — armor/shield spell failure. */
 	getArmorFailure() {
 		const result = { armor: 0, shield: 0, total: 0 };
 		if (!this.third) return result;
@@ -2479,13 +2478,13 @@ export class Actor extends Movable {
 		return result;
 	}
 
-	/** GetTotalArmorFailure (Actor.cpp:2659–2664). */
+	/** GetTotalArmorFailure (Actor.cpp:11452–11457). */
 	getTotalArmorFailure() {
 		const r = this.getArmorFailure();
 		return r.armor + r.shield;
 	}
 
-	/** GetKitName (Actor.cpp:2666–2679) — kit name from the class/kit table. */
+	/** GetKitName (Actor.cpp:11722–11734) — kit name from the class/kit table. */
 	getKitName(kitID) {
 		const class2kits = this.services.class2kits ?? [];
 		for (const clsKitPair of Object.values(class2kits)) {
@@ -2498,18 +2497,18 @@ export class Actor extends Movable {
 		return "";
 	}
 
-	/** GetClassName (Actor.cpp:2681–2684). */
+	/** GetClassName (Actor.cpp:11716–11719). */
 	getClassName(classID) {
 		const class2kits = this.services.class2kits ?? [];
 		return class2kits[classID]?.className ?? "";
 	}
 
-	/** GetRaceName (Actor.cpp:2686–2693). */
+	/** GetRaceName (Actor.cpp:11835–11842). */
 	getRaceName() {
 		return raceID2Name[this.BaseStats[IE.IE_RACE]] ?? "";
 	}
 
-	/** GetVerbalConstant (Actor.cpp:2695–2716) — single or random-range pick. */
+	/** GetVerbalConstant (Actor.cpp:3553–3560) — single or random-range pick. */
 	getVerbalConstant(index, count = -1) {
 		if (count < 0) {
 			if (index >= 100) return -1; // Verbal.count → ieStrRef.INVALID
@@ -2527,7 +2526,7 @@ export class Actor extends Movable {
 		return -1;
 	}
 
-	/** GetSoundFolder (Actor.cpp:2718–2738) — the sound-set folder path. */
+	/** GetSoundFolder (Actor.cpp:9217–9239) — the sound-set folder path. */
 	getSoundFolder(full = false, overrideSet = "") {
 		const set = overrideSet || this.PCStats?.SoundSet || "";
 		const wSet = this.services.stringFromTLK?.(set) ?? set;
@@ -2538,7 +2537,7 @@ export class Actor extends Movable {
 		return wSet;
 	}
 
-	/** GetAnims (Actor.cpp:2740–2743) — the CharAnimations instance. */
+	/** GetAnims (Actor.cpp:435–438) — the CharAnimations instance. */
 	getAnims() {
 		return this.anims;
 	}
