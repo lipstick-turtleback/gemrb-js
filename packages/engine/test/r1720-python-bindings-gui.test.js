@@ -719,3 +719,49 @@ test("game-state, slot and exploration bindings forward to the engine law", () =
 	svc.ExploreArea();
 	assert.equal(area.explored, false);
 });
+
+test("effect and spellbook bindings delegate to the queue and the book", () => {
+	const calls = [];
+	const book = {
+		spellinfo: [
+			{ spellName: "spwi101", level: 1, type: 1 },
+			{ spellName: "sppr101", level: 1, type: 2 },
+		],
+		countSpells: (resref, type, flag) => (calls.push(["count", resref, type, flag]), 2),
+		getSpellInfoSize: () => book.spellinfo.length,
+		getSpellInfo: (_type, i) => book.spellinfo[i],
+		findSpellInfoByName: (name) => ({ index: name === "SPWI101" ? 1 : 0, header: null }),
+		setMemorizableSpellsCount: (v, t, l, bonus) => calls.push(["memo", v, t, l, bonus]),
+	};
+	const actor = fakeActor({
+		spellbook: book,
+		fxqueue: {
+			removeAllEffects: (ref) => calls.push(["removeAll", ref]),
+			modifyEffectPoint: (ref, px, py) => calls.push(["modify", ref.name, px, py]),
+		},
+		learnSpell: (spell, flags, mask, level) => (
+			calls.push(["learn", spell, flags, mask, level]), 0
+		),
+	});
+	const game = { findPC: () => actor, getActorByGlobalID: () => actor };
+	const svc = facade({ game });
+
+	svc.RemoveEffects(1, "SPWI101");
+	svc.ModifyEffect(1, "Proximity", 10, 20);
+	assert.deepEqual(calls.slice(0, 2), [
+		["removeAll", "SPWI101"],
+		["modify", "Proximity", 10, 20],
+	]);
+	assert.equal(svc.CountSpells(1, "SPWI101"), 2);
+	assert.deepEqual(calls.at(-1), ["count", "SPWI101", 0xffffffff, 0]);
+	assert.equal(svc.CountSpells(1, "SPWI101", 1, 3), 2);
+	assert.deepEqual(calls.at(-1), ["count", "SPWI101", 1, 3]);
+	assert.deepEqual(svc.GetSpelldata(1), ["SPWI101", "SPPR101"]);
+	assert.equal(svc.GetSpelldataIndex(1, "SPWI101", 1), 0);
+	assert.equal(svc.GetSpelldataIndex(1, "SPWI999", 1), -1);
+	svc.SetMemorizableSpellsCount(1, 4, 1, 2);
+	assert.deepEqual(calls.at(-1), ["memo", 4, 1, 2, false]);
+	// LearnSpell: booktype is a bit index; the C++ sets EF_ACTION on success (:6022)
+	assert.equal(svc.LearnSpell(1, "SPWI101", 0, 2, 3), 0);
+	assert.deepEqual(calls.at(-1), ["learn", "SPWI101", 0, 4, 3]);
+});

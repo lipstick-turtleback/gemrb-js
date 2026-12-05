@@ -44,12 +44,14 @@ import {
 	applyTooltipDelay,
 	canMoveItem,
 	dragItem as coreDragItem,
+	EventFlags,
 	enableCheatKeys,
 	getConfig,
 	getDraggedItem,
 	getMessageLabel,
 	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
+	setEventFlag,
 	setMouseScrollSpeed,
 	setTimer,
 } from "../../core/Interface.js";
@@ -3155,7 +3157,99 @@ export const PY_BINDINGS = Object.freeze({
 	ExploreArea: (gs, explored = false) => {
 		const map = gs.game?.currentArea;
 		if (!map?.fillExplored) return scriptError("ExploreArea", "no map");
-		map.fillExplored(explored ? true : false);
+		map.fillExplored(Boolean(explored));
+		return null;
+	},
+
+	/* ---- effects and the spellbook (GUIScript.cpp:8446–12380) ---- */
+	/** ApplyEffect (GUIScript.cpp:11790–11825) — name+params+3 resrefs+source, with
+	 * the timing word the C++ appends to the signature. */
+	ApplyEffect: (
+		gs,
+		globalID,
+		name,
+		param1,
+		param2,
+		r1 = null,
+		r2 = null,
+		r3 = null,
+		source = null,
+		timing = FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES,
+	) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("ApplyEffect", "actor not found", String(globalID));
+		return applyNamedEffect(
+			actor,
+			name,
+			param1,
+			param2,
+			r1 ?? "",
+			r2 ?? "",
+			r3 ?? "",
+			source ?? "",
+			timing,
+		);
+	},
+	/** RemoveEffects (GUIScript.cpp:12360–12372) — EffectQueue::RemoveAllEffects. */
+	RemoveEffects: (gs, globalID, resref) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.fxqueue) return scriptError("RemoveEffects", "actor not found", String(globalID));
+		actor.fxqueue.removeAllEffects(resref);
+		return null;
+	},
+	/** ModifyEffect (GUIScript.cpp:12328–12344) — EffectQueue::ModifyEffectPoint. */
+	ModifyEffect: (gs, globalID, name, px, py) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.fxqueue) return scriptError("ModifyEffect", "actor not found", String(globalID));
+		actor.fxqueue.modifyEffectPoint({ name, opcode: -1 }, px, py);
+		return null;
+	},
+	/** CountSpells (GUIScript.cpp:5866–5880) — Spellbook::CountSpells(name, type, flag). */
+	CountSpells: (gs, globalID, resref, spellType = -1, flag = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.spellbook) return scriptError("CountSpells", "actor not found", String(globalID));
+		return actor.spellbook.countSpells(resref, spellType === -1 ? 0xffffffff : spellType, flag);
+	},
+	/** GetSpelldata (GUIScript.cpp:10170–10195) — the known spell names for a type
+	 * mask, upper-cased like `StringToUpper(spelldata.spellName)`. */
+	GetSpelldata: (gs, globalID, type = 2047) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.spellbook) return scriptError("GetSpelldata", "actor not found", String(globalID));
+		const book = actor.spellbook;
+		const count = book.getSpellInfoSize(type);
+		const list = [];
+		for (let i = 0; i < count; i++) {
+			const entry = book.getSpellInfo(type, i);
+			if (entry?.spellName) list.push(String(entry.spellName).toUpperCase());
+		}
+		return list;
+	},
+	/** GetSpelldataIndex (GUIScript.cpp:8446–8460) — the 1-based FindSpellInfo
+	 * index minus one, so an absent spell reads -1. */
+	GetSpelldataIndex: (gs, globalID, resref, type) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.spellbook)
+			return scriptError("GetSpelldataIndex", "actor not found", String(globalID));
+		const { index } = actor.spellbook.findSpellInfoByName(resref, type);
+		return index - 1;
+	},
+	/** LearnSpell (GUIScript.cpp:6005–6030) — Booktype is a bit index, and a success
+	 * sets EF_ACTION like the C++ (:6022–6023). */
+	LearnSpell: (gs, globalID, spell, flags = 0, booktype = -1, level = -1) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.learnSpell) return scriptError("LearnSpell", "actor not found", String(globalID));
+		const bookmask = booktype !== -1 ? 1 << booktype : -1;
+		const ret = actor.learnSpell(spell, flags, bookmask, level);
+		if (!ret) setEventFlag(EventFlags.ACTION);
+		return ret;
+	},
+	/** SetMemorizableSpellsCount (GUIScript.cpp:11604–11618) — the wisdom bonus is
+	 * the core's job, so `bonus` is false here. */
+	SetMemorizableSpellsCount: (gs, globalID, value, spellType, level) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.spellbook)
+			return scriptError("SetMemorizableSpellsCount", "actor not found", String(globalID));
+		actor.spellbook.setMemorizableSpellsCount(value, spellType, level, false);
 		return null;
 	},
 
