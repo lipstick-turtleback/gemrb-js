@@ -2354,7 +2354,7 @@ export function getGameString(index, game) {
  * the *contract* — the methods those Python scripts could call — so the port
  * keeps every one, name for name, in PY_BINDINGS: a ported script calls the same
  * entry points, and the coverage is checkable against the oracle's own table
- * (pinned by r1720-python-bindings.test.js). Entries are either an
+ * (pinned by r1720-python-bindings-gui.test.js over the whole table). Entries are either an
  * implementation `(gs, ...args)` or the name of an existing `guiScriptSvc` seam
  * (the port's camelCase spelling) that already implements it.
  * ========================================================================== */
@@ -4218,6 +4218,78 @@ export const PY_BINDINGS = Object.freeze({
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */
 	LoadWindow: "loadWindow",
 	GetView: "getView",
+	/* ---- the engine-facing half of the table (GUIScript.cpp:12811–13136) ----
+	 * Every upstream name below resolves to the camelCase seam `guiScriptSvc()` already exposes,
+	 * so a script written against the real module (`GemRB.DisplayString`, `GemRB.GetVar`,
+	 * `GemRB.ExecuteString`, …) works unchanged. The port carried 211 of the 278 names — these
+	 * 67 were reachable only under the port's own spelling (wave-14 S5-02/S6-02). */
+	ActOnPC: "actOnPC",
+	AddNewArea: "addNewArea",
+	ApplySpell: "applySpell",
+	ChargeSpells: "chargeSpells",
+	CheckVar: "checkVar",
+	ConsoleWindowLog: "consoleWindowLog",
+	CountEffects: "countEffects",
+	CreateCreature: "createCreature",
+	CreateItem: "createItem",
+	CreatePlayer: "createPlayer",
+	CreateString: "createString",
+	DeleteSaveGame: "deleteSaveGame",
+	DisplayString: "displayString",
+	EndCutSceneMode: "endCutSceneMode",
+	EnterGame: "enterGame",
+	EvaluateString: "evaluateString",
+	ExecuteString: "executeString",
+	FillPlayerInfo: "fillPlayerInfo",
+	GameControlSetScreenFlags: "gameControlSetScreenFlags",
+	GameControlSetTargetMode: "gameControlSetTargetMode",
+	GameControlToggleAlwaysRun: "gameControlToggleAlwaysRun",
+	GameGetFirstSelectedPC: "gameGetFirstSelectedPC",
+	GameGetReputation: "gameGetReputation",
+	GameGetSelectedPCSingle: "gameGetSelectedPCSingle",
+	GameIsPCSelected: "gameIsPCSelected",
+	GamePause: "gamePause",
+	GameSelectPC: "gameSelectPC",
+	GameSelectPCSingle: "gameSelectPCSingle",
+	GameSetExpansion: "gameSetExpansion",
+	GameSwapPCs: "gameSwapPCs",
+	GetAreaInfo: "getAreaInfo",
+	GetEquippedQuickSlot: "getEquippedQuickSlot",
+	GetGUIFlags: "getGUIFlags",
+	GetGameString: "getGameString",
+	GetItem: "getItem",
+	GetPartySize: "getPartySize",
+	GetPlayerStat: "getPlayerStat",
+	GetSaveGames: "getSaveGames",
+	GetSlotItem: "getSlotItem",
+	GetSpell: "getSpell",
+	GetString: "getString",
+	GetSystemVariable: "getSystemVariable",
+	GetToken: "getToken",
+	GetVar: "getVar",
+	HardEndPL: "hardEndPL",
+	HasResource: "hasResource",
+	LoadGame: "loadGame",
+	LoadMusicPL: "loadMusicPL",
+	LoadTable: "loadTable",
+	MoveToArea: "moveToArea",
+	PlayMovie: "playMovie",
+	PlaySound: "playSound",
+	Quit: "quit",
+	QuitGame: "quitGame",
+	SaveCharacter: "saveCharacter",
+	SaveConfig: "saveConfig",
+	SaveGame: "saveGame",
+	SetFeature: "setFeature",
+	SetFullScreen: "setFullScreen",
+	SetMasterScript: "setMasterScript",
+	SetNextScript: "setNextScript",
+	SetPlayerStat: "setPlayerStat",
+	SetTimedEvent: "setTimedEvent",
+	SetToken: "setToken",
+	SetVar: "setVar",
+	SpellCast: "spellCast",
+	UpdateVolume: "updateVolume",
 });
 
 /**

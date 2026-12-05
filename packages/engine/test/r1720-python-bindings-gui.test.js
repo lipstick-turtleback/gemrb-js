@@ -367,12 +367,20 @@ test("TextArea_Append resolves a StrRef, TextEdit_SetBufferLength forwards", () 
 	assert.equal(edit.length, 64);
 });
 
-test("every PY_BINDINGS entry resolves to a function or an existing svc seam", () => {
+test("every PY_BINDINGS entry resolves to a function or a real guiScriptSvc seam", () => {
+	// The string entries alias the camelCase seams `guiScriptSvc()` builds in boot.js; the
+	// minimal local facade cannot answer for them, so the seam set comes from that builder
+	// (wave-14 S5-03/S6-07: the old check only looked at three stub seams).
+	// The facade is `{ ...dialogGuiSvc(), ... }`, so a seam may be defined in either builder;
+	// this smoke check accepts any property/method definition in boot.js, and the EE-gated
+	// test in r1749 asserts the authoritative version against the booted facade.
+	const bootSrc = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const seams = new Set([...bootSrc.matchAll(/^\t+([A-Za-z_]\w*)\s*[:(,]/gm)].map((m) => m[1]));
 	const svc = facade();
 	for (const [name, impl] of Object.entries(PY_BINDINGS)) {
 		assert.equal(typeof svc[name], "function", `${name} missing after install`);
 		if (typeof impl === "string")
-			assert.equal(typeof svc[impl], "function", `${name} aliases ${impl}, which is absent`);
+			assert.ok(seams.has(impl), `${name} aliases ${impl}, which the facade does not expose`);
 		else assert.equal(typeof impl, "function", `${name} is neither`);
 	}
 });
@@ -391,9 +399,9 @@ test("the GUI/Table half of the oracle method table is covered (oracle-gated)", 
 		t.skip("_blobs_/gemrb-master is absent");
 		return;
 	}
-	// Window_SetupEquipmentIcons (GUIScript.cpp:10691) needs the equipment bar's
-	// icon cycles; it lands with the actions-window round.
-	const PENDING = new Set(["Window_SetupEquipmentIcons"]);
+	// Wave-14 S5-03: the whole table is asserted, not a filtered family — the filter used to
+	// skip exactly the names that were missing.
+	const PENDING = new Set();
 	const oracle = new Set();
 	for (let i = 12810; i < 13136; i++) {
 		const m = cpp[i]?.match(/METHOD\(\s*(?:GemRB,\s*)?(\w+)/);
@@ -402,21 +410,6 @@ test("the GUI/Table half of the oracle method table is covered (oracle-gated)", 
 	assert.ok(oracle.size > 250, `parsed only ${oracle.size} oracle names`);
 	for (const name of oracle) {
 		if (PENDING.has(name)) continue;
-		if (
-			!(
-				name.startsWith("Button_") ||
-				name.startsWith("Control_") ||
-				name.startsWith("View_") ||
-				name.startsWith("Table_") ||
-				name.startsWith("Window_") ||
-				name === "Scrollable_Scroll" ||
-				name === "TextArea_Append" ||
-				name === "TextEdit_SetBufferLength" ||
-				name === "Symbol_GetValue" ||
-				name === "LoadSymbol"
-			)
-		)
-			continue;
 		assert.ok(name in PY_BINDINGS, `${name} has no counterpart in PY_BINDINGS`);
 	}
 });

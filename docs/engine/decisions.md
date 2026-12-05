@@ -1214,3 +1214,29 @@ wired to its owner, and each pin exercises the real body.
   `r1575-actor-updanimationid` (instance fields) and `batch62`'s `GetSkillStat` (same field), and
   `log-sites`' ACTIONS filter now matches its own name (the MESSAGE line) so the new DEBUG
   seam note is not counted as a trace.
+
+## 2026-12-06 · r1749 — wave-14 batch B2: the Python module surface is really 278/278
+
+Wave 13 recorded this as fixed three ways (the archive row, the r1735 decision entry, and an
+"oracle-gated" test) and wave 14 found two independent slices disagreeing: `PY_BINDINGS` held 211
+of the oracle's 278 names, and the test's family filter skipped exactly the 67 that were missing.
+No behaviour was ever absent — each of the 67 resolved to a live `guiScriptSvc` seam under the
+port's camelCase spelling.
+
+- **The 67 are aliases now.** `PY_BINDINGS` uses the mechanism the table already had: a string
+  entry names the seam, and `installPythonBindings` installs a forwarding wrapper under the
+  upstream name. So `GemRB.DisplayString`, `GemRB.GetVar`, `GemRB.ExecuteString`,
+  `GemRB.CreateCreature`, `GemRB.SaveGame`, … all work the way a script written against the real
+  module expects, and the table is 278/278.
+- **The test asserts the whole table.** `r1720-python-bindings-gui.test.js` no longer filters to
+  the `Button_/Control_/View_/Table_/Window_` families — it parses all 278 `METHOD(...)` rows and
+  fails on any absent name (empty `PENDING`). Its alias-resolution check now validates every
+  string entry against a real `boot.js` seam definition instead of three stub keys on the local
+  facade.
+- **The booted facade is the authoritative pin.** `r1749-wave14-b2-bindings.test.js` boots BG2:EE
+  and asserts all 278 names are callable on `eng.guiScriptSvc()`, plus one forwarding call
+  (`GetPartySize`). A source-level census is not enough here: the facade is assembled at boot, and
+  that is exactly how the claim stayed wrong for a round.
+- **The ledger row follows.** `port-manifest.done.json`'s GUIScript row now records
+  `functions: 291` and `round: 1749` with a note naming what the count covers, closing the
+  wave-13 archive's "291" against the live `13`.
