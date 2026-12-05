@@ -350,9 +350,10 @@ export function importItem(
 //   0x1c damageType, 0x1e featureCount, 0x20 featureOffset, 0x22 charges,
 //   0x24 chargeDepletion, 0x26 rechargeFlags, 0x2a projectileAnimation.
 // Fields past 0x2c (melee/missile animation slots) are not sim-consumed.
-// Deviation: GemRB keeps thac0Bonus unsigned (Item.h:135) and negates via the
-// ReverseToHit stat (Actor.cpp:6995); we read it signed so cursed (-to-hit)
-// weapons work without porting that stat — BG2 never sets ReverseToHit.
+// thac0Bonus stays UNSIGNED like upstream's `ieWord THAC0Bonus` (Item.h:135,
+// ITMImporter.cpp:288 ReadWord): the sign comes from the ReverseToHit stat in
+// GetCombatDetails (Actor.cpp:6995, Actor.js getCombatDetails), which BG2 sets.
+// The former signed read negated cursed weapons a second time (wave-13 S4-10).
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -480,7 +481,7 @@ export function parseItm({ bytes, name = "itm" }) {
 			speed: ms.readByte(), // 0x12
 			altDamageBonus: ms.readByte(), // 0x13
 			// Weapon combat stats (GetWeaponHeaderNumber/GetCombatDetails):
-			thac0Bonus: ms.readWordSigned(), // 0x14 — signed, see header deviation
+			thac0Bonus: ms.readWord(), // 0x14 — ieWord (Item.h:135); the sign is ReverseToHit's
 			diceSides: ms.readWord(), // 0x16
 			diceThrown: ms.readWord(), // 0x18
 			damageBonus: ms.readWordSigned(), // 0x1a — signed (Item.h:138)

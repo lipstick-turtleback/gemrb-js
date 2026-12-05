@@ -652,13 +652,25 @@ Same live AR0602 session as the entry above. Of its three console lines, one was
 
 - `GameScript.cpp:187` binds `hasinnateability` to `GameScript::HaveSpell` and comments
   "these must be the same"; `Triggers.cpp:1260`'s `HasInnateAbility` (which reads the trigger's
-  *object parameter*) is never registered, so upstream can only reach it through that name — and
+  _object parameter_) is never registered, so upstream can only reach it through that name — and
   it means HaveSpell. The port had bound the name to a copy of the dead function, so
   `HasInnateAbility(...)` read the object's spellbook instead of the Sender's and skipped
   `LastMarkedSpell` (`Triggers.cpp:1281–1283`). The entry now uses the `haveSpell` handler; the
   unused copy is gone (rule 13: no stand-in for a mechanism upstream never runs).
 - `AddXPCore`'s feedback is `displaymsg->DisplayString(ieStrRef(int0), GUIColors::XPCHANGE,
-  STRING_FLAGS::SOUND)` (`GSUtils.cpp:2529–2531`). The port called a one-argument
+STRING_FLAGS::SOUND)` (`GSUtils.cpp:2529–2531`). The port called a one-argument
   `runtime.displayString` seam that the host rendered as the literal `Experience: <strref>`;
   it now goes through `displayStringRef` with the colour and flag constants, so the TLK text is
   shown in XP gold and the sound flag is set.
+
+## 2026-12-05 · r1713 — the ITM THAC0 bonus is an `ieWord`; ReverseToHit supplies the sign
+
+- `ITMExtHeader::THAC0Bonus` is `ieWord THAC0Bonus = 0` (`Item.h:135`) and the importer reads it
+  with `ReadWord` (`ITMImporter.cpp:288`); the sign arrives later, in `GetCombatDetails`:
+  `int THAC0Bonus = hittingheader->THAC0Bonus + wi.launcherTHAC0Bonus; if (ReverseToHit)
+THAC0Bonus = -THAC0Bonus;` (`Actor.cpp:6993–6996`), which the port already had. The importer
+  read it signed "so cursed weapons work without porting that stat" — but the stat IS ported
+  (`Actor.ReverseToHit`, set from `GFFlags::REVERSE_TOHIT` at `Actor.cpp:1673`, and BG2 enables
+  it), so a cursed weapon's stored penalty was negated twice and came out as a to-hit _bonus_.
+  The header now reads unsigned and the engine's `ReverseToHit` negation is the only sign change;
+  `itm-decode`/`format-crossref` fixtures updated to model the stored value.
