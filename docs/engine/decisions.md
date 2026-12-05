@@ -674,3 +674,13 @@ THAC0Bonus = -THAC0Bonus;` (`Actor.cpp:6993–6996`), which the port already had
   it), so a cursed weapon's stored penalty was negated twice and came out as a to-hit _bonus_.
   The header now reads unsigned and the engine's `ReverseToHit` negation is the only sign change;
   `itm-decode`/`format-crossref` fixtures updated to model the stored value.
+
+## 2026-12-05 · r1714 — the first-area block runs ApplyFeats and ApplyExtraSettings
+
+- `Actor::SetMap` calls `ApplyFeats()` then `ApplyExtraSettings()` in the `effinit` block
+  (`Actor.cpp:5106–5110`) for **every** game. The port had skipped both behind a `third` gate
+  with a comment claiming they were IWD2-only; neither function has such a gate (`:6213–6223`
+  runs `LUCommon.ApplyFeats` through the GUI script engine, `:6225–6235` applies the `mdfeats`
+  rows flagged in `PCStats->ExtraSettings`), so a BG2:EE actor arriving in its first area never
+  received its scripted feats or persistent feat spells. Both calls are in, in upstream's order,
+  and `r1714-actor-setmap-first-area.test.js` pins the once-only behaviour (`IF_GOTAREA`).

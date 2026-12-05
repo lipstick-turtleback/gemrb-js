@@ -1,5 +1,13 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-05 · r1714 — parity wave 13 fix (batch 5: the first-area feats)
+
+Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+
+| #     | Sev | Port                                                   | Oracle                                | Finding                                                                                                                                               | Status      |
+| ----- | --- | ------------------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| S3-02 | P2  | packages/engine/src/core/Scriptable/Actor.js:3242–3256 | `core/Scriptable/Actor.cpp:5080–5136` | `Actor::SetMap`'s first-area block drops `ApplyFeats()` and `ApplyExtraSettings()`; the JS comment asserts a `third` gate that upstream does not have | fixed r1714 |
+
 ## 2026-12-05 · r1713 — parity wave 13 fix (batch 4: the ITM THAC0 bonus)
 
 Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).

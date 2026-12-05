@@ -3241,7 +3241,13 @@ export class Actor extends Movable {
 		if (effinit) {
 			if (this.InternalFlags & IF.GOTAREA) return;
 			this.InternalFlags |= IF.GOTAREA;
-			// ApplyFeats/ApplyExtraSettings are IWD2-only (this.third) — skipped on BG2.
+			// :5106–5110 — apply feats, then the persistent feat spells. Both are generic
+			// (ApplyFeats runs LUCommon.ApplyFeats through the GUI script engine, :6213–6223;
+			// ApplyExtraSettings applies mdfeats spell rows, :6225–6235) — there is no `third`
+			// gate upstream, so skipping them left every first-area actor without its feats
+			// (wave-13 S3-02).
+			this.applyFeats();
+			this.applyExtraSettings();
 			const slotCount = this.inventory.getSlotCount();
 			for (let slot = 0; slot < slotCount; slot++) {
 				const slottype = this.services.querySlotEffects?.(slot) ?? 0;
