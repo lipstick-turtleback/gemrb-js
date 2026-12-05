@@ -26,6 +26,7 @@ import {
 	setQuestsIni,
 } from "../src/core/Interface.js";
 import { IE_INV_ITEM, SLOT_EFFECT } from "../src/core/Inventory.js";
+import { GUIBT_COUNT } from "../src/core/Scriptable/PCStatStruct.js";
 import { IF, SCR, TRAP } from "../src/core/Scriptable/Scriptable.js";
 import { TABLE_NPOS, Table } from "../src/core/Table.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -998,4 +999,45 @@ test("the area setters reach the map's doors, exits, regions and notes", () => {
 	assert.equal(animations[1].flags, 2);
 	assert.equal(animations[1].sequence, 3);
 	assert.equal(animations[1].height, 4);
+});
+
+test("the feat/record bindings read the actor and the ability tables", () => {
+	const calls = [];
+	const actor = fakeActor({
+		getFeat: (feat) => (feat === 4 ? 1 : 0),
+		setFeatValue: (feat, value, check) => calls.push(["feat", feat, value, check]),
+		getActionButtonRow: (row) => {
+			for (let i = 0; i < row.length; i++) row[i] = i + 1;
+			return row;
+		},
+		getStat: () => 0,
+		weaponInfo: [{}, {}],
+		isDualWielding: () => 0,
+		getCombatDetails: () => ({ ok: false }),
+	});
+	const game = {
+		findPC: () => actor,
+		getSelectedPCSingle: () => 1,
+		isBeastKnown: (index) => (index === 7 ? 1 : 0),
+	};
+	const data = {
+		getStrengthBonus: (col, value, ex) => col * 100 + value + ex,
+		getDexterityBonus: (col, value) => col * 10 + value,
+	};
+	const svc = facade({ game, gameData: data });
+
+	assert.equal(svc.HasFeat(1, 4), 1);
+	assert.equal(svc.HasFeat(1, 5), 0);
+	svc.SetFeat(1, 4, 2);
+	assert.deepEqual(calls, [["feat", 4, 2, false]]);
+	assert.equal(svc.GameIsBeastKnown(7), 1);
+	assert.equal(svc.GameIsBeastKnown(8), 0);
+	assert.equal(svc.GetAbilityBonus(IE.IE_STR, 2, 5, 1), 206);
+	assert.equal(svc.GetAbilityBonus(IE.IE_DEX, 3, 5), 35);
+	// no hitting header means the empty report upstream logs (:12112)
+	assert.deepEqual(svc.GetCombatDetails(1, 0), {});
+	assert.deepEqual(svc.GetPlayerActionRow(1).slice(0, 3), [1, 2, 3]);
+	assert.equal(svc.GetPlayerActionRow(1).length, GUIBT_COUNT);
+	// GetRumour's percent gate: 0% can never pass
+	assert.equal(svc.GetRumour(0, "RUMOUR1"), -1);
 });

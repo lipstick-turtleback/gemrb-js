@@ -19,6 +19,7 @@ import {
 	setupPaperdollColours,
 	WeaponType,
 } from "../../core/CharAnimations.js";
+import { getCombatDetailsReport } from "../../core/CombatDetails.js";
 import { ScriptableType, squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
@@ -54,6 +55,7 @@ import {
 	getMessageLabel,
 	getPartyIni,
 	getQuestsIni,
+	getRumour,
 	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
 	resetEventFlag,
@@ -86,7 +88,7 @@ import {
 	UI_SILENT,
 	Verbal,
 } from "../../core/Scriptable/Actor.js";
-import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
+import { GUIBT_COUNT, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { IF, SCR, Scriptable, TRAP } from "../../core/Scriptable/Scriptable.js";
 import { resolveSpellNameFromNumber } from "../../core/Spell.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
@@ -3594,6 +3596,65 @@ export const PY_BINDINGS = Object.freeze({
 			height,
 		});
 		return null;
+	},
+
+	/* ---- IWD2 feats, ability tables and the record windows (GUIScript.cpp:9700–12200) ---- */
+	/** HasFeat (GUIScript.cpp:9740–9752) — Actor::GetFeat. */
+	HasFeat: (gs, globalID, feat) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("HasFeat", "actor not found", String(globalID));
+		return actor.getFeat(feat);
+	},
+	/** SetFeat (GUIScript.cpp:9760–9775) — SetFeatValue(feat, value, false). */
+	SetFeat: (gs, globalID, feat, value) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.setFeatValue) return scriptError("SetFeat", "actor not found", String(globalID));
+		actor.setFeatValue(feat, value, false);
+		return null;
+	},
+	/** GameIsBeastKnown (GUIScript.cpp:9785–9795) — Game::IsBeastKnown. */
+	GameIsBeastKnown: (gs, index) => gs.game?.isBeastKnown?.(index) ?? 0,
+	/** GetAbilityBonus (GUIScript.cpp:9700–9740) — the ability table's bonus column
+	 * for the single selected PC. */
+	GetAbilityBonus: (gs, stat, column, value, ex = 0) => {
+		const actor = gs.game?.findPC?.(gs.game.getSelectedPCSingle?.() ?? 0);
+		if (!actor) return scriptError("GetAbilityBonus", "actor not found");
+		const data = gs.gameData;
+		switch (stat) {
+			case IE.IE_STR:
+				return data?.getStrengthBonus?.(column, value, ex) ?? 0;
+			case IE.IE_INT:
+				return data?.getIntelligenceBonus?.(column, value) ?? 0;
+			case IE.IE_DEX:
+				return data?.getDexterityBonus?.(column, value) ?? 0;
+			case IE.IE_CON:
+				return data?.getConstitutionBonus?.(column, value) ?? 0;
+			case IE.IE_CHR:
+				return data?.getCharismaBonus?.(column, value) ?? 0;
+			default:
+				return data?.getAbilityBonus?.(stat, column, value, ex) ?? 0;
+		}
+	},
+	/** GetCombatDetails (GUIScript.cpp:12089–12179) — the report the record and
+	 * inventory windows show (ported in core/CombatDetails.js). */
+	GetCombatDetails: (gs, globalID, leftOrRight) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetCombatDetails", "actor not found", String(globalID));
+		return getCombatDetailsReport(actor, leftOrRight);
+	},
+	/** GetRumour (GUIScript.cpp:9800–9820) — `percent` gates the lookup, -1 when the
+	 * roll fails. */
+	GetRumour: (_gs, percent, rumourRef) => {
+		if (RAND(0, 99) >= percent) return -1;
+		return getRumour(rumourRef) ?? -1;
+	},
+	/** GetPlayerActionRow (GUIScript.cpp:9830–9850) — GUIBT_COUNT action buttons. */
+	GetPlayerActionRow: (gs, globalID) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.getActionButtonRow)
+			return scriptError("GetPlayerActionRow", "actor not found", String(globalID));
+		const row = actor.getActionButtonRow(new Array(GUIBT_COUNT));
+		return Array.from({ length: GUIBT_COUNT }, (_, i) => row?.[i] ?? 0);
 	},
 
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */
