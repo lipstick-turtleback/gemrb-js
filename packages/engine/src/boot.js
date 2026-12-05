@@ -651,6 +651,7 @@ import {
 	setCreatureStat as guiSetCreatureStat,
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
+	installPythonBindings,
 	pressQuickWeapon,
 	setJournalEntry,
 	updateJournalNote,
@@ -5184,7 +5185,7 @@ export async function bootEngine({
 	}
 
 	function guiScriptSvc() {
-		return {
+		const svc = {
 			...dialogGuiSvc(),
 			/** GemRB.LoadWindow (GUIScript.cpp:520–529): WindowManager::LoadWindow
 			 * (WindowManager.cpp:87–100, the AlphaChannel flag folded in at
@@ -5501,6 +5502,9 @@ export async function bootEngine({
 				return coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS ? 1 : 0;
 			},
 		};
+		// The Python module surface the C++ method table registers
+		// (GUIScript.cpp:12811–13136): every binding is reachable under its own name.
+		return installPythonBindings(svc);
 	}
 
 	/**

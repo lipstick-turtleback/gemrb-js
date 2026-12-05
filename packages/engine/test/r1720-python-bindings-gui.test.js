@@ -1,0 +1,393 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// r1720 (parity wave 13, S5-01/S5-02): the GemRB Python module surface
+// (GUIScript.cpp:12811–13136) is kept name for name in PY_BINDINGS and installed
+// on the port's facade. These tests pin the GUI/Table half of it.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import {
+	ControlAction,
+	ControlType,
+	controlActionKey,
+	INVALID_VALUE,
+} from "../src/core/GUI/Control.js";
+import { TABLE_NPOS, Table } from "../src/core/Table.js";
+import { installPythonBindings, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
+
+const arm = "2DA V1.0\n0\n        A       B\nROW1    1       2\nROW2    3       4\n";
+const facade = (extra = {}) => installPythonBindings({ loadWindow() {}, getView() {}, ...extra });
+
+test("the GUI/Table bindings are installed under their upstream names", () => {
+	const svc = facade();
+	for (const name of [
+		"Button_EnableBorder",
+		"Button_SetAnchor",
+		"Button_SetBorder",
+		"Button_SetHotKey",
+		"Button_SetItemIcon",
+		"Button_SetOverlay",
+		"Button_SetPictureClipping",
+		"Button_SetPushOffset",
+		"Button_SetState",
+		"Button_SetActionIcon",
+		"Button_SetAnimation",
+		"Button_SetPLT",
+		"Button_SetPicture",
+		"Button_SetSpellIcon",
+		"Button_SetSprites",
+		"Control_QueryText",
+		"Control_SetAction",
+		"Control_SetActionInterval",
+		"Control_SetColor",
+		"Control_SetFont",
+		"Control_SetStatus",
+		"Control_SetText",
+		"Control_SetValue",
+		"Control_SetVarAssoc",
+		"View_AddAlias",
+		"View_AddSubview",
+		"View_Focus",
+		"View_GetFrame",
+		"View_SetBackground",
+		"View_SetEventProxy",
+		"View_SetFlags",
+		"View_SetFrame",
+		"View_SetResizeFlags",
+		"View_SetTooltip",
+		"Window_Focus",
+		"Window_SetAction",
+		"Window_ShowModal",
+		"Scrollable_Scroll",
+		"TextArea_Append",
+		"TextEdit_SetBufferLength",
+		"Table_FindValue",
+		"Table_GetColumnCount",
+		"Table_GetColumnIndex",
+		"Table_GetColumnName",
+		"Table_GetRowCount",
+		"Table_GetRowIndex",
+		"Table_GetRowName",
+		"Symbol_GetValue",
+		"LoadSymbol",
+	]) {
+		assert.equal(typeof svc[name], "function", `${name} is not installed`);
+	}
+	// the alias form resolves onto the svc's own camelCase seam
+	let called = 0;
+	svc.loadWindow = () => ++called;
+	svc.LoadWindow(7, "GUIW", -1);
+	assert.equal(called, 1);
+});
+
+test("Table bindings read the TableMgr through the Python index law (npos → null)", () => {
+	const t = new Table(arm, "test.2da");
+	const svc = facade();
+	assert.equal(svc.Table_GetRowCount(t), 2);
+	assert.equal(svc.Table_GetColumnCount(t), 2);
+	assert.equal(svc.Table_GetRowName(t, 1), "ROW2");
+	assert.equal(svc.Table_GetColumnName(t, 1), "B");
+	assert.equal(svc.Table_GetRowIndex(t, "ROW2"), 1);
+	assert.equal(svc.Table_GetColumnIndex(t, "B"), 1);
+	assert.equal(svc.Table_GetRowIndex(t, "NOPE"), null);
+	assert.equal(svc.Table_GetColumnIndex(t, "NOPE"), null);
+	assert.equal(t.getRowIndex("NOPE"), TABLE_NPOS);
+	// FindValue(col, value[, start]) then the named-string overload
+	assert.equal(svc.Table_FindValue(t, 0, 3), 1);
+	assert.equal(svc.Table_FindValue(t, 0, 99), null);
+});
+
+test("Symbol_GetValue dispatches string→value and value→string (SymbolMgr.h:31–32)", () => {
+	const svc = facade();
+	const symbols = {
+		getValue: (key) => (typeof key === "number" ? `S${key}` : key === "HP" ? 2 : 0),
+	};
+	assert.equal(svc.Symbol_GetValue(symbols, "HP"), 2);
+	assert.equal(svc.Symbol_GetValue(symbols, 3), "S3");
+	assert.equal(svc.Symbol_GetValue(null, "HP"), null, "a missing table is a logged refusal");
+});
+
+function spyButton() {
+	return {
+		calls: [],
+		enableBorder(index, enabled) {
+			this.calls.push(["enableBorder", index, enabled]);
+		},
+		setAnchor(x, y) {
+			this.calls.push(["setAnchor", x, y]);
+		},
+		setBorder(index, color, enabled, filled, rect) {
+			this.calls.push(["setBorder", index, color, enabled, filled, rect]);
+		},
+		setHotKey(key, mods, global) {
+			this.calls.push(["setHotKey", key, mods, global]);
+		},
+		setPictureClipping(clip) {
+			this.calls.push(["setPictureClipping", clip]);
+		},
+		setPushOffset(x, y) {
+			this.calls.push(["setPushOffset", x, y]);
+		},
+		setState(state) {
+			this.calls.push(["setState", state]);
+		},
+		setHorizontalOverlay(clip, src, dest) {
+			this.calls.push(["setHorizontalOverlay", clip, src, dest]);
+		},
+		setPicture(pic) {
+			this.calls.push(["setPicture", pic]);
+		},
+	};
+}
+
+test("Button bindings forward with upstream's coercions", () => {
+	const svc = facade();
+	const btn = spyButton();
+	svc.Button_EnableBorder(btn, 1, 1);
+	svc.Button_SetAnchor(btn, 4, 5);
+	svc.Button_SetBorder(btn, 2, { r: 1 }, 1, 0);
+	svc.Button_SetPushOffset(btn, -3, 6);
+	svc.Button_SetState(btn, 3);
+	svc.Button_SetPictureClipping(btn, 0.5);
+	assert.deepEqual(btn.calls, [
+		["enableBorder", 1, true],
+		["setAnchor", 4, 5],
+		["setBorder", 2, { r: 1 }, true, false, null],
+		["setPushOffset", -3, 6],
+		["setState", 3],
+		["setPictureClipping", 0.5],
+	]);
+	// SetOverlay clamps the ratio to 0…1 (:2453–2456)
+	btn.calls.length = 0;
+	svc.Button_SetOverlay(btn, 2.5, "src", "dest");
+	svc.Button_SetOverlay(btn, -1, "src", "dest");
+	assert.deepEqual(btn.calls, [
+		["setHorizontalOverlay", 1, "src", "dest"],
+		["setHorizontalOverlay", 0, "src", "dest"],
+	]);
+	// SetHotKey has three forms (:2950–3005): None clears, one char is literal,
+	// a longer string is a keymap name.
+	btn.calls.length = 0;
+	svc.Button_SetHotKey(btn, null);
+	svc.Button_SetHotKey(btn, "i", 1, 1);
+	assert.deepEqual(btn.calls, [
+		["setHotKey", 0, 0, false],
+		["setHotKey", "i".charCodeAt(0), 1, true],
+	]);
+	// SetPicture falls back to the default sprite, else clears and logs (:3371–3399)
+	btn.calls.length = 0;
+	svc.Button_SetPicture(btn, null, "fallback");
+	svc.Button_SetPicture(btn, null, null);
+	assert.deepEqual(btn.calls, [
+		["setPicture", "fallback"],
+		["setPicture", null],
+	]);
+});
+
+test("Control bindings: SetStatus dispatches on the class, SetText on the argument", () => {
+	const svc = facade();
+	const button = {
+		ControlType: ControlType.BUTTON,
+		seen: [],
+		setState(s) {
+			this.seen.push(["state", s]);
+		},
+		setValue(v) {
+			this.seen.push(["value", v]);
+		},
+	};
+	svc.Control_SetStatus(button, 4);
+	const slider = {
+		ControlType: ControlType.SLIDER,
+		setValue(v) {
+			this.value = v;
+		},
+	};
+	svc.Control_SetStatus(slider, 7);
+	const worldmap = {
+		ControlType: ControlType.WORLDMAP,
+		setValue() {
+			throw new Error("world map must ignore SetStatus");
+		},
+	};
+	svc.Control_SetStatus(worldmap, 9);
+	assert.deepEqual(button.seen, [["state", 4]]);
+	assert.equal(slider.value, 7);
+
+	const label = {
+		ControlType: ControlType.LABEL,
+		text: "x",
+		setText(t) {
+			this.text = t;
+		},
+	};
+	const gs = { getString: (ref) => `ref${ref}` };
+	const installed = facade(gs);
+	installed.Control_SetText(label, 42);
+	assert.equal(label.text, "ref42");
+	installed.Control_SetText(label, null);
+	assert.equal(label.text, "");
+	installed.Control_SetText(label, "literal");
+	assert.equal(label.text, "literal");
+
+	const ctrl = {
+		value: null,
+		setValue(v) {
+			this.value = v;
+		},
+	};
+	installed.Control_SetValue(ctrl, 12);
+	assert.equal(ctrl.value, 12);
+	installed.Control_SetValue(ctrl, null);
+	assert.equal(ctrl.value, INVALID_VALUE);
+
+	// SetAction(handler, Action, button, mod, count) packs through
+	// ControlActionKey(type, mod, button, count) (Control.cpp:40).
+	const actions = [];
+	const control = {
+		ControlType: ControlType.BUTTON,
+		setAction: (key, fn) => actions.push([key, fn]),
+	};
+	const fn = () => 1;
+	installed.Control_SetAction(control, fn, ControlAction.Click, 1, 2, 3);
+	assert.deepEqual(actions, [[controlActionKey(ControlAction.Click, 2, 1, 3), fn]]);
+
+	const timed = { setActionInterval: (i) => (timed.interval = i) };
+	installed.Control_SetActionInterval(timed);
+	assert.equal(timed.interval, 250);
+	installed.Control_SetActionInterval(timed, 40);
+	assert.equal(timed.interval, 40);
+});
+
+test("View/Window bindings: frames, focus guards, modal refusal, scrolling", () => {
+	const svc = facade();
+	const view = {
+		frame: null,
+		Frame: () => ({ x: 1, y: 2, w: 3, h: 4 }),
+		setFrame(r) {
+			this.frame = r;
+		},
+		getWindow: () => win,
+	};
+	const win = {
+		focused: null,
+		modal: null,
+		handlers: new Map(),
+		setFocused(v) {
+			this.focused = v;
+		},
+		focus() {
+			this.focused = "window";
+		},
+		displayModal(shadow) {
+			this.modal = shadow;
+			return this.modalOk ?? true;
+		},
+		setEventHandler(action, handler) {
+			this.handlers.set(action, handler);
+		},
+	};
+	assert.deepEqual(svc.View_GetFrame(view), { x: 1, y: 2, w: 3, h: 4 });
+	svc.View_SetFrame(view, { x: 9, y: 9, w: 1, h: 1 });
+	assert.deepEqual(view.frame, { x: 9, y: 9, w: 1, h: 1 });
+	svc.View_Focus(view);
+	assert.equal(win.focused, view);
+	svc.Window_Focus(win);
+	assert.equal(win.focused, "window");
+	svc.Window_Focus(win, view);
+	assert.equal(win.focused, view);
+	// a view of another window is refused (GUIScript.cpp:1471–1474)
+	const otherWindow = { ...win, focused: null };
+	const foreignView = { getWindow: () => otherWindow };
+	assert.equal(svc.Window_Focus(win, foreignView), null, "a foreign subview is a logged refusal");
+	svc.Window_ShowModal(win, 2);
+	assert.equal(win.modal, 2);
+	win.modalOk = false;
+	assert.equal(svc.Window_ShowModal(win, 0), null, "a closed window's modal is a logged refusal");
+
+	const scroller = {
+		log: [],
+		scrollTo(p) {
+			this.log.push(["to", p.x, p.y]);
+		},
+		scrollDelta(p) {
+			this.log.push(["delta", p.x, p.y]);
+		},
+	};
+	svc.Scrollable_Scroll(scroller, 10, 20, 1);
+	svc.Scrollable_Scroll(scroller, 10, 20);
+	assert.deepEqual(scroller.log, [
+		["delta", 10, 20],
+		["to", 10, 20],
+	]);
+});
+
+test("TextArea_Append resolves a StrRef, TextEdit_SetBufferLength forwards", () => {
+	const svc = facade({ getString: (ref, flags) => `${ref}/${flags}` });
+	const ta = {
+		text: "",
+		appendText(t) {
+			this.text += t;
+		},
+	};
+	svc.TextArea_Append(ta, 12, 3);
+	svc.TextArea_Append(ta, "raw");
+	assert.equal(ta.text, "12/3raw");
+	const edit = { setBufferLength: (n) => (edit.length = n) };
+	svc.TextEdit_SetBufferLength(edit, 64);
+	assert.equal(edit.length, 64);
+});
+
+test("every PY_BINDINGS entry resolves to a function or an existing svc seam", () => {
+	const svc = facade();
+	for (const [name, impl] of Object.entries(PY_BINDINGS)) {
+		assert.equal(typeof svc[name], "function", `${name} missing after install`);
+		if (typeof impl === "string")
+			assert.equal(typeof svc[impl], "function", `${name} aliases ${impl}, which is absent`);
+		else assert.equal(typeof impl, "function", `${name} is neither`);
+	}
+});
+
+test("the GUI/Table half of the oracle method table is covered (oracle-gated)", (t) => {
+	let cpp;
+	try {
+		cpp = readFileSync(
+			new URL(
+				"../../../_blobs_/gemrb-master/gemrb/plugins/GUIScript/GUIScript.cpp",
+				import.meta.url,
+			),
+			"utf8",
+		).split("\n");
+	} catch {
+		t.skip("_blobs_/gemrb-master is absent");
+		return;
+	}
+	// Window_SetupEquipmentIcons (GUIScript.cpp:10691) needs the equipment bar's
+	// icon cycles; it lands with the actions-window round.
+	const PENDING = new Set(["Window_SetupEquipmentIcons"]);
+	const oracle = new Set();
+	for (let i = 12810; i < 13136; i++) {
+		const m = cpp[i]?.match(/METHOD\(\s*(?:GemRB,\s*)?(\w+)/);
+		if (m) oracle.add(m[1].trim());
+	}
+	assert.ok(oracle.size > 250, `parsed only ${oracle.size} oracle names`);
+	for (const name of oracle) {
+		if (PENDING.has(name)) continue;
+		if (
+			!(
+				name.startsWith("Button_") ||
+				name.startsWith("Control_") ||
+				name.startsWith("View_") ||
+				name.startsWith("Table_") ||
+				name.startsWith("Window_") ||
+				name === "Scrollable_Scroll" ||
+				name === "TextArea_Append" ||
+				name === "TextEdit_SetBufferLength" ||
+				name === "Symbol_GetValue" ||
+				name === "LoadSymbol"
+			)
+		)
+			continue;
+		assert.ok(name in PY_BINDINGS, `${name} has no counterpart in PY_BINDINGS`);
+	}
+});

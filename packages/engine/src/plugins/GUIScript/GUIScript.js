@@ -26,7 +26,13 @@ import { GAME_TOB } from "../../core/Game.js";
 import { translateStat } from "../../core/GameData.js";
 import { createItemCore } from "../../core/GameScript/GSUtils.js";
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
-import { ControlAction, ControlType, INVALID_VALUE } from "../../core/GUI/Control.js";
+import {
+	Control,
+	ControlAction,
+	ControlType,
+	controlActionKey,
+	INVALID_VALUE,
+} from "../../core/GUI/Control.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
 import { SpriteAnimation } from "../../core/GUI/GUIAnimation.js";
 import { getGuiDictionary } from "../../core/GUI/GUIScriptInterface.js";
@@ -65,6 +71,7 @@ import { resolveSpellNameFromNumber } from "../../core/Spell.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
 import { DirectoryIterator } from "../../core/System/VFS.js";
+import { TABLE_NPOS } from "../../core/Table.js";
 import { WMPAreaEntry, WMPAreaLink, WMPDirection } from "../../core/WorldMap.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
@@ -2303,4 +2310,359 @@ export function getGameString(index, game) {
 		default:
 			return null;
 	}
+}
+
+/* ==========================================================================
+ * The GemRB Python module surface (GUIScript.cpp:12811–13136 method table).
+ *
+ * The port has no Python interpreter: GUI scripts are JS modules that import the
+ * engine classes, and the host drives the game through `guiScriptSvc` (the free
+ * standing entry point at the end of this section). What upstream still owns is
+ * the *contract* — the methods those Python scripts could call — so the port
+ * keeps every one, name for name, in PY_BINDINGS: a ported script calls the same
+ * entry points, and the coverage is checkable against the oracle's own table
+ * (pinned by r1720-python-bindings.test.js). Entries are either an
+ * implementation `(gs, ...args)` or the name of an existing `guiScriptSvc` seam
+ * (the port's camelCase spelling) that already implements it.
+ * ========================================================================== */
+
+/** GemRB.GemRB_LoadSymbol (GUIScript.cpp:923–935) — LoadSymbol(.ids) → Symbol. */
+function loadSymbol(gs, resref) {
+	const table = gs.loadSymbol?.(resref);
+	if (!table) {
+		Log(LogLevel.ERROR, "GUIScript", "LoadSymbol: no IDS {}", resref);
+		return null;
+	}
+	return table;
+}
+
+/** Window::ShowModal shadow enum (Window.h) — DisplayModal's argument. */
+const ModalShadow = Object.freeze({ None: 0, Grey: 1, Black: 2 });
+
+export const PY_BINDINGS = Object.freeze({
+	/* ---- Button (GUIScript.cpp:2386–3637) ---- */
+	/** Button_EnableBorder (GUIScript.cpp:2524–2534). */
+	Button_EnableBorder: (_gs, btn, index, enabled) => {
+		if (!btn) return scriptError("Button_EnableBorder", "no button");
+		btn.enableBorder(index, enabled !== 0);
+		return null;
+	},
+	/** Button_SetAnchor (GUIScript.cpp:2589–2599). */
+	Button_SetAnchor: (_gs, btn, x, y) => {
+		if (!btn) return scriptError("Button_SetAnchor", "no button");
+		btn.setAnchor(x, y);
+		return null;
+	},
+	/** Button_SetBorder (GUIScript.cpp:2491–2522) — the C++ signature is
+	 * SetBorder(BorderIndex, rgn, color, enabled, filled); the port's own
+	 * setBorder takes (index, color, enabled, filled, rect) and defaults the region
+	 * to the button's frame, which is upstream's `Region(Point(), Dimensions())`. */
+	Button_SetBorder: (_gs, btn, index, color, enabled = 0, filled = 0, rect = null) => {
+		if (!btn) return scriptError("Button_SetBorder", "no button");
+		btn.setBorder(index, color, enabled !== 0, filled !== 0, rect ?? null);
+		return null;
+	},
+	/** Button_SetHotKey (GUIScript.cpp:2950–3005): three forms — None clears, a
+	 * one-character string is a literal key, a longer string names a keymap. */
+	Button_SetHotKey: (gs, btn, key, mods = 0, global = 0) => {
+		if (!btn) return scriptError("Button_SetHotKey", "no button");
+		if (key === null || key === undefined) btn.setHotKey(0, 0, false);
+		else if (typeof key === "string" && key.length === 1)
+			btn.setHotKey(key.charCodeAt(0), mods, global !== 0);
+		else setKeymapHotKey(gs, btn, String(key), global !== 0);
+		return null;
+	},
+	/** Button_SetItemIcon (GUIScript.cpp:6592–6604) → SetItemIcon (:6550). */
+	Button_SetItemIcon: (
+		gs,
+		btn,
+		resref,
+		which = 0,
+		tooltip = 0,
+		functionKey = 0,
+		item2 = null,
+		bam3 = null,
+	) => setItemIcon(gs, btn, resref, which, tooltip, functionKey, item2 ?? ""),
+	/** Button_SetOverlay (GUIScript.cpp:2439–2461) — SetHorizontalOverlay with the
+	 * ratio clamped (the comment says clipping cannot be used: changing the ratio
+	 * is what starts the colour animation). */
+	Button_SetOverlay: (_gs, btn, clipping, src, dest) => {
+		if (!btn) return scriptError("Button_SetOverlay", "no button");
+		btn.setHorizontalOverlay(Math.min(1, Math.max(0, clipping)), src, dest);
+		return null;
+	},
+	/** Button_SetPictureClipping (GUIScript.cpp:3339–3349). */
+	Button_SetPictureClipping: (_gs, btn, clip) => {
+		btn.setPictureClipping(clip);
+		return null;
+	},
+	/** Button_SetPushOffset (GUIScript.cpp:2616–2626). */
+	Button_SetPushOffset: (_gs, btn, x, y) => {
+		if (!btn) return scriptError("Button_SetPushOffset", "no button");
+		btn.setPushOffset(x, y);
+		return null;
+	},
+	/** Button_SetState (GUIScript.cpp:3310–3320). */
+	Button_SetState: (_gs, btn, state) => {
+		if (!btn) return scriptError("Button_SetState", "no button");
+		btn.setState(state);
+		return null;
+	},
+	/** Button_SetActionIcon (GUIScript.cpp:10569–10581) → SetActionIcon (:10500):
+	 * Python passes (btn, dict, Index[, Function]); the port's setActionIcon takes
+	 * the handlers map last. */
+	Button_SetActionIcon: (gs, btn, handlers, index, functionKey = 0) =>
+		setActionIcon(gs, btn, index, functionKey, handlers ?? {}),
+	/** Button_SetAnimation (GUIScript.cpp:3583–3637). */
+	Button_SetAnimation: (gs, btn, resref, cycle = 0, flags = 0, cols = null) =>
+		setAnimation(gs, btn, resref, cycle, flags, cols),
+	/** Button_SetPLT (GUIScript.cpp:3432–3499). */
+	Button_SetPLT: (gs, btn, ref, colors, type = 0) => setPlt(gs, btn, ref, colors, type),
+	/** Button_SetPicture (GUIScript.cpp:3371–3399): the first sprite, else the
+	 * default one, else a cleared picture plus the logged refusal. */
+	Button_SetPicture: (_gs, btn, picture, defaultPicture = null) => {
+		if (!btn) return scriptError("Button_SetPicture", "no button");
+		const pic = picture ?? defaultPicture ?? null;
+		if (!pic) Log(LogLevel.ERROR, "GUIScript", "Button_SetPicture: neither picture resource found");
+		btn.setPicture(pic);
+		return null;
+	},
+	/** Button_SetSpellIcon (GUIScript.cpp:6446–6458) → SetSpellIcon (:6400). */
+	Button_SetSpellIcon: (gs, btn, resref, type, tooltip = 0, functionKey = 0) =>
+		setSpellIcon(gs, btn, resref, type, tooltip, functionKey),
+	/** Button_SetSprites (GUIScript.cpp:2386–2420). */
+	Button_SetSprites: (gs, btn, resref, cycle, unpressed, pressed, selected, disabled) =>
+		setSprites(gs, btn, resref, cycle, unpressed, pressed, selected, disabled),
+
+	/* ---- Control (GUIScript.cpp:1224–1854) ---- */
+	/** Control_QueryText (GUIScript.cpp:1278–1288) → Control::QueryText. */
+	Control_QueryText: (_gs, ctrl) => {
+		if (!ctrl) return scriptError("Control_QueryText", "no control");
+		return ctrl.queryText();
+	},
+	/** Control_SetAction (GUIScript.cpp:1658–1674) → Control::SetAction(handler,
+	 * Action, button, mod, count); controlActionKey packs (type, mod, button, count). */
+	Control_SetAction: (
+		_gs,
+		ctrl,
+		handler,
+		type = ControlAction.Click,
+		button = 0,
+		mod = 0,
+		count = 0,
+	) => {
+		if (!ctrl) return scriptError("Control_SetAction", "no control");
+		ctrl.setAction(controlActionKey(type, mod, button, count), handler ?? null);
+		return null;
+	},
+	/** Control_SetActionInterval (GUIScript.cpp:1695–1707). */
+	Control_SetActionInterval: (_gs, ctrl, interval = Control.ActionRepeatDelay) => {
+		if (!ctrl) return scriptError("Control_SetActionInterval", "no control");
+		ctrl.setActionInterval(interval);
+		return null;
+	},
+	/** Control_SetColor (GUIScript.cpp:1227–1249). */
+	Control_SetColor: (gs, ctrl, color, colorType = COLOR_TYPE.NORMAL) =>
+		controlSetColor(gs, ctrl, color, colorType),
+	/** Control_SetFont (GUIScript.cpp:2552–2570). */
+	Control_SetFont: (gs, ctrl, resref, which = 0) => controlSetFont(gs, ctrl, resref, which),
+	/** Control_SetStatus (GUIScript.cpp:1772–1795) — a button takes the state, a
+	 * world map ignores it, everything else takes it as its value. */
+	Control_SetStatus: (_gs, ctrl, status) => {
+		if (!ctrl) return scriptError("Control_SetStatus", "no control");
+		if (ctrl.ControlType === ControlType.BUTTON) ctrl.setState(status);
+		else if (ctrl.ControlType !== ControlType.WORLDMAP) ctrl.setValue(status);
+		return null;
+	},
+	/** Control_SetText (GUIScript.cpp:1332–1352) — a number is a StrRef, None
+	 * clears, anything else is the text itself. */
+	Control_SetText: (gs, ctrl, text) => {
+		if (!ctrl) return scriptError("Control_SetText", "no control");
+		if (typeof text === "number") ctrl.setText(gs.getString(text));
+		else if (text === null || text === undefined) ctrl.setText("");
+		else ctrl.setText(String(text));
+		return null;
+	},
+	/** Control_SetValue (GUIScript.cpp:1814–1833). */
+	Control_SetValue: (_gs, ctrl, value) => {
+		if (!ctrl) return scriptError("Control_SetValue", "no control");
+		ctrl.setValue(typeof value === "number" ? value >>> 0 : INVALID_VALUE);
+		return null;
+	},
+	/** Control_SetVarAssoc (GUIScript.cpp:1854–1880). */
+	Control_SetVarAssoc: (gs, ctrl, varName, value, min = INVALID_VALUE, max = INVALID_VALUE) =>
+		controlSetVarAssoc(gs, ctrl, varName, value, min, max),
+
+	/* ---- View / Window / Scrollable (GUIScript.cpp:1009–2352, 1184) ---- */
+	/** View_AddAlias (GUIScript.cpp:1087–1111) → View::AssignScriptingRef. */
+	View_AddAlias: (_gs, view, group, controlId = 0, overwrite = 0) => {
+		if (!view) return scriptError("View_AddAlias", "no view");
+		if (overwrite) {
+			const old = view.getScriptingRef?.(controlId, group);
+			if (old) view.removeScriptingRef?.(old);
+		}
+		view.assignScriptingRef(controlId, group);
+		return null;
+	},
+	/** View_AddSubview (GUIScript.cpp:1009–1085): AddSubviewInFrontOfView(sub,
+	 * sibling), keeping the subview's scripting ref. */
+	View_AddSubview: (_gs, superView, subView, sibling = null) => {
+		if (!superView || !subView) return scriptError("View_AddSubview", "no view");
+		superView.addSubviewInFrontOfView(subView, sibling);
+		return null;
+	},
+	/** View_Focus (GUIScript.cpp:2352–2365). */
+	View_Focus: (_gs, view) => {
+		if (!view) return scriptError("View_Focus", "no view");
+		const win = view.getWindow?.();
+		if (!win) return scriptError("View_Focus", "view has no window");
+		win.setFocused(view);
+		return null;
+	},
+	/** View_GetFrame (GUIScript.cpp:2174–2182) — Python gets {x, y, w, h}. */
+	View_GetFrame: (_gs, view) => {
+		if (!view) return scriptError("View_GetFrame", "no view");
+		const frame = view.Frame();
+		return { x: frame.x, y: frame.y, w: frame.w, h: frame.h };
+	},
+	/** View_SetBackground (GUIScript.cpp:2242–2266) — None clears, a colour dict
+	 * paints a flat colour, anything else is a sprite. */
+	View_SetBackground: (_gs, view, background) => {
+		if (!view) return scriptError("View_SetBackground", "no view");
+		view.setBackground(background ?? null);
+		return null;
+	},
+	/** View_SetEventProxy (GUIScript.cpp:2137–2152). */
+	View_SetEventProxy: (_gs, view, proxy) => {
+		if (!view) return scriptError("View_SetEventProxy", "no view");
+		view.setEventProxy(proxy ?? null);
+		return null;
+	},
+	/** View_SetFlags (GUIScript.cpp:2290–2308). */
+	View_SetFlags: (_gs, view, flags, operation = BitOp.SET) => setViewFlags(view, flags, operation),
+	/** View_SetFrame (GUIScript.cpp:2205–2218). */
+	View_SetFrame: (_gs, view, rect) => {
+		if (!view) return scriptError("View_SetFrame", "no view");
+		view.setFrame(rect);
+		return null;
+	},
+	/** View_SetResizeFlags (GUIScript.cpp:2330–2340). */
+	View_SetResizeFlags: (_gs, view, flags, operation = BitOp.SET) => {
+		if (!view) return scriptError("View_SetResizeFlags", "no view");
+		view.setAutoResizeFlags(flags, operation);
+		return null;
+	},
+	/** View_SetTooltip (GUIScript.cpp:1431–1447). */
+	View_SetTooltip: (gs, view, value) => setViewTooltip(gs, view, value),
+	/** Window_Focus (GUIScript.cpp:1464–1483) — a subview must belong to the
+	 * window; no argument focuses the window itself. */
+	Window_Focus: (_gs, win, view = null) => {
+		if (!win) return scriptError("Window_Focus", "no window");
+		if (view) {
+			if (view.getWindow?.() !== win) return scriptError("Window_Focus", "view is not a subview");
+			win.setFocused(view);
+		} else win.focus();
+		return null;
+	},
+	/** Window_SetAction (GUIScript.cpp:1610–1625) → Window::SetAction(handler, Action). */
+	Window_SetAction: (_gs, win, handler, action = 0) => {
+		if (!win) return scriptError("Window_SetAction", "no window");
+		win.setEventHandler(action, handler ?? null);
+		return null;
+	},
+	/** Window_ShowModal (GUIScript.cpp:1537–1553). */
+	Window_ShowModal: (_gs, win, shadow = ModalShadow.None) => {
+		if (!win) return scriptError("Window_ShowModal", "no window");
+		if (!win.displayModal(shadow))
+			return scriptError("Window_ShowModal", "window is already closed");
+		return null;
+	},
+	/** Scrollable_Scroll (GUIScript.cpp:1184–1200) — a relative delta or an absolute
+	 * position; ScrollBar/flat-list views are the Scrollable implementors. */
+	Scrollable_Scroll: (_gs, view, x, y, relative = 0) => {
+		if (!view) return scriptError("Scrollable_Scroll", "no view");
+		if (relative) view.scrollDelta?.({ x, y });
+		else view.scrollTo?.({ x, y });
+		return null;
+	},
+	/** TextArea_Append (GUIScript.cpp:1381–1397) — a number is a StrRef. */
+	TextArea_Append: (gs, ta, text, flags = 0) => {
+		if (!ta) return scriptError("TextArea_Append", "no text area");
+		if (typeof text === "number") ta.appendText(gs.getString(text, flags));
+		else ta.appendText(String(text));
+		return null;
+	},
+	/** TextEdit_SetBufferLength (GUIScript.cpp:1300–1310). */
+	TextEdit_SetBufferLength: (_gs, edit, length) => {
+		if (!edit) return scriptError("TextEdit_SetBufferLength", "no text edit");
+		edit.setBufferLength(length);
+		return null;
+	},
+
+	/* ---- Table / Symbol (GUIScript.cpp:695–896, 923–1005) ---- */
+	/** Table_FindValue (GUIScript.cpp:695–735) — npos reads as None. */
+	Table_FindValue: (_gs, table, column, value, start = 0) => {
+		const found = table.findTableValue(column, value, start);
+		return found === TABLE_NPOS ? null : found;
+	},
+	/** Table_GetValue (GUIScript.cpp:630–672) — row and column must be the same
+	 * kind (:641–643 AttributeError); GTV_REF resolves the cell through the string
+	 * table, which is what `getString` supplies here. */
+	Table_GetValue: (gs, table, row, col, type = -1) => {
+		if (row !== null && col !== null && typeof row !== typeof col) {
+			return scriptError("Table_GetValue", "row and column must be the same kind");
+		}
+		return tableGetValue(table, row, col, type, gs.getString ? (ref) => gs.getString(ref) : null);
+	},
+	/** Table_GetColumnCount (GUIScript.cpp:896–907). */
+	Table_GetColumnCount: (_gs, table, row = 0) => table.getColumnCount(row),
+	/** Table_GetColumnIndex (GUIScript.cpp:808–826) — npos reads as None. */
+	Table_GetColumnIndex: (_gs, table, name) => {
+		const index = table.getColumnIndex(name);
+		return index === TABLE_NPOS ? null : index;
+	},
+	/** Table_GetColumnName (GUIScript.cpp:840–855). */
+	Table_GetColumnName: (_gs, table, column) => table.getColumnName(column),
+	/** Table_GetRowCount (GUIScript.cpp:869–880). */
+	Table_GetRowCount: (_gs, table) => table.getRowCount(),
+	/** Table_GetRowIndex (GUIScript.cpp:747–765) — npos reads as None. */
+	Table_GetRowIndex: (_gs, table, name) => {
+		const index = table.getRowIndex(name);
+		return index === TABLE_NPOS ? null : index;
+	},
+	/** Table_GetRowName (GUIScript.cpp:779–791). */
+	Table_GetRowName: (_gs, table, row) => table.getRowName(row),
+	/** Symbol_GetValue (GUIScript.cpp:964–1005) — a string looks up its value, a
+	 * number looks up its string (SymbolMgr.h:31–32's overload pair). */
+	Symbol_GetValue: (_gs, symbols, key) => {
+		if (!symbols) return scriptError("Symbol_GetValue", "no symbol table");
+		return symbols.getValue(key);
+	},
+	/** LoadSymbol (GUIScript.cpp:923–935) — an unknown .IDS reads as None. */
+	LoadSymbol: (gs, resref) => loadSymbol(gs, resref),
+
+	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */
+	LoadWindow: "loadWindow",
+	GetView: "getView",
+});
+
+/**
+ * Install the Python module surface onto the port's facade
+ * (GUIScript.cpp:12811–13136). Every table entry becomes a member under its
+ * upstream name; an entry that is a string aliases an existing camelCase seam,
+ * an entry that is a function gets the facade as its first argument (the port's
+ * `(gs, ...)` convention), so `svc.Button_SetState(btn, 1)` behaves like
+ * `GemRB.Button_SetState(btn, 1)` did for a Python script.
+ *
+ * @param {object} svc the facade `guiScriptSvc()` built
+ * @returns {object} the same object, with the bindings added
+ */
+export function installPythonBindings(svc) {
+	for (const [name, impl] of Object.entries(PY_BINDINGS)) {
+		svc[name] =
+			typeof impl === "string"
+				? (...args) => svc[impl]?.(...args)
+				: (...args) => impl(svc, ...args);
+	}
+	return svc;
 }
