@@ -3828,11 +3828,13 @@ export function applyTooltipDelay(hasFeatureFn = hasFeature, dictionary = getGui
 /** PlayingMovie (Interface.cpp:4278–4282) — verified, unit-tested. */
 export function playingMovie(moviePlayer) {
 	if (!moviePlayer) return false;
-	if (typeof moviePlayer.isPlaying !== "function") {
-		Log(LogLevel.ERROR, "Interface", "PlayingMovie: movie state seam unavailable");
-		return false;
-	}
-	return moviePlayer.isPlaying();
+	// Interface::PlayingMovie (Interface.cpp:4278–4282) — `moviePlayer->IsPlaying()`.
+	// MoviePlayer::IsPlaying (MoviePlayer.cpp:36–39) is `isPlayingNow` here, because the C++
+	// member `isPlaying` is the boolean the port kept under that name.
+	if (typeof moviePlayer.isPlayingNow === "function") return moviePlayer.isPlayingNow();
+	if (typeof moviePlayer.isPlaying === "boolean") return moviePlayer.isPlaying;
+	Log(LogLevel.ERROR, "Interface", "PlayingMovie: movie state seam unavailable");
+	return false;
 }
 
 /** PlayMovie (Interface.cpp:2107–2248): the full law. `*` refuses (:2109); the

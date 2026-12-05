@@ -1080,3 +1080,49 @@ Tests were moved onto the new container: `bam-font.test.js` reads a glyph throug
 (`glyphRows` helper uses `glyph.pitch`), `font-core.test.js`'s real-data pin walks the page
 stride, and `ttf-font.test.js` reads its single-row glyph the same way. The drawing law itself
 (`Draw`'s four blit cases) is untouched and still pinned by `font-render.test.js`.
+
+## 2026-12-06 · r1746 — the movie players are ported (S1-08), wave 13 complete
+
+The three shipped movie plugins were eight-line metadata stubs, so `Interface::PlayMovie` had no
+player to build. They are now real ports, one module per upstream file:
+
+- **BIK (Bink1)** — `plugins/BIKPlayer/`: the container header and frame/audio tables, `Import`,
+  `DecodeFrame`, the tree/VLC codebook path (`GetBitContext`, `get_vlc2`, `read_dct_coeffs`,
+  `read_residue`), `bink_idct` with the upstream pixel copies, `DecodeVideoFrame`'s plane/row/block
+  walk and YV12 hand-off, and the audio half (`sound_init`/`DecodeBlock`/`DecodeAudioFrame`) left
+  dormant behind the `createAudioStream` seam — exactly upstream's `if (!audioStream) return 0`
+  path (:293). `dct.cpp`/`fft.cpp`/`rdft.cpp`/`mem.cpp`/`rational.cpp` and `binkdata.h` are
+  ported as their own modules, keeping AV names. Deviation (rule 21): an out-of-bounds plane or
+  bundle access is refused and logged where upstream would corrupt the heap, so a movie whose
+  plane is not a multiple of 8/16 pixels is refused rather than overrun.
+- **MVE (Interplay)** — `plugins/MVEPlayer/`: the chunk/segment dispatch (0x0–0x13), the timing and
+  palette handling, both video decoders (`mvevideodec8`/`mvevideodec16`, the full opcode switch
+  tables) and `mveaudiodec`. The two video decoders and the audio decoder were compiled from the
+  **unmodified** GemRB sources against a stand-in header and differentially compared over 1060
+  random/per-opcode fixtures: 0 pixel mismatches. `gstmvedemux.h` is header-only upstream — no
+  demuxer body exists — so its module records that and implements only the record/readers.
+  Deviation, documented in the file: `MVEPlayer::Import` compares the signature through
+  `FixedSizeString::operator!=` (`core/Strings/CString.h:206–216`), which compares a `strnlen`
+  length against a 26-byte view and therefore **rejects every real MVE**; the port compares the
+  26 bytes the literal describes.
+- **VLC (libvlc)** — `plugins/VLCPlayer/`: the Opening/Playing/Paused/Stopped state machine, the
+  time/seek handling and the frame handoff, with libVLC itself as an injected backend seam (the
+  FreeType pattern: `setVLCBackend`, one object exposing libvlc's own C entry points, loud refusal
+  and a logged ERROR when a host supplies none). This is the default movie path for BG2:EE, which
+  ships `.wbm` (WebM) movies.
+- **The `PLUGIN_RESOURCE` dispatch now exists.** `Interface::PlayMovie` gets its player from the
+  resource manager (`Interface.cpp:2140`), i.e. the extensions the plugins declare; the port had
+  neither the declarations nor a caller. `core/MoviePlayer.js` gained
+  `registerMoviePlayerResource` (the `PLUGIN_RESOURCE`/`PLUGIN_IE_RESOURCE` shape, backed by
+  `PluginMgr.registerResource`), each player module registers itself on import (boot imports the
+  three), and `createMoviePlayer` walks the candidates for an extension in registration order and
+  keeps the first that opens — `ResourceManager::GetResource`'s fall-through (:192–212), which is
+  what lets a Bink stream behind an `.mve` name fall through the native MVE decoder. `mve` has
+  both plugins upstream (MVE first, then BIK); `bik` is a port addition (GUIScript.cpp:4195 names
+  `.bik`, and Bink files outside IWD2 carry it).
+- **Base-class fixes found while wiring the players**: `MoviePlayer.play` never passed the pushed
+  drawing buffer to `decodeFrame` (:79–80) and passed `framePos` as the subtitle buffer (:87–88);
+  `movieFormat` (`MoviePlayer.h:74`) was missing; `timerWait` with a non-positive wait spun
+  forever (`:113–121`) and now logs and returns; `Interface::PlayingMovie` called a non-existent
+  `isPlaying()` (the port's `IsPlaying` is `isPlayingNow`, since `isPlaying` is the boolean
+  member) and now reads it (Interface.cpp:4277–4281).

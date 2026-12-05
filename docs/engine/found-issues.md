@@ -43,9 +43,8 @@ method-name coverage outside the three link-table files, 629/426/139/14 script n
 largest defect family is truthfulness (`STALE` 32 + `DEVIATION-UNDOCUMENTED` 14 = 47 % of rows).
 One P0: S3-01.
 
-| #     | Sev | Port                   | What (oracle)                                                                                                                                                                                                                                                                                                                  | Status |
-| ----- | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| S1-08 | P3  | plugins/BIKPlayer/*.js | movies: BIK/MVE/VLC players are metadata-only stubs, so `PlayMovie` cannot play anything (oracle: plugins/BIKPlayer/BIKPlayer.cpp (1468 lines) + GetBitContext/dct/fft/mem/rational/rdft (1033), plugins/MVEPlayer/MVEPlayer.cpp (448) + mvevideodec8/16 (1551) + mveaudiodec.cpp (65), plugins/VLCPlayer/VLCPlayer.cpp (161)) | open   |
+| #   | Sev | Port | What (oracle) | Status |
+| --- | --- | ---- | ------------- | ------ |
 
 **Verified clean this pass (do not re-audit blindly):** `Interface` construction/source ordering and
 the whole stream/string/KEY/BIF surface (S1); `Game::UpdateScripts`/`AdvanceTime`/`DelMap`,

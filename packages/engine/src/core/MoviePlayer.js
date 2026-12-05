@@ -21,15 +21,17 @@
 
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
+import { PluginMgr } from "./PluginMgr.js";
 import { Point, Region } from "./Region.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
 import { TypeID } from "./TypeID.js";
+import { BufferFormat } from "./Video/Video.js";
 
 // Font alignment flags (TextSystem/Font.h:38,42).
 export const IE_FONT_ALIGN_CENTER = 0x01;
 export const IE_FONT_ALIGN_MIDDLE = 0x20;
 
-/** SubtitleSet (MoviePlayer.h:36–56) — subtitle frames rendered over the movie.
+/** SubtitleSet (MoviePlayer.h:40–65) — subtitle frames rendered over the movie.
  * The font/buffer are the host raster seam; subclasses provide the frames. */
 export class SubtitleSet {
 	constructor(font, col = new Color(255, 255, 255, 255)) {
@@ -37,17 +39,17 @@ export class SubtitleSet {
 		this.font = font;
 	}
 
-	/** NextSubtitleFrame (MoviePlayer.h:47) — subclasses override. */
+	/** NextSubtitleFrame (MoviePlayer.h:53) — subclasses override. */
 	nextSubtitleFrame() {
 		return 0;
 	}
 
-	/** SubtitleAtFrame (MoviePlayer.h:48) — subclasses override. */
+	/** SubtitleAtFrame (MoviePlayer.h:54) — subclasses override. */
 	subtitleAtFrame(_frame) {
 		return "";
 	}
 
-	/** RenderInBuffer (MoviePlayer.h:50–56). */
+	/** RenderInBuffer (MoviePlayer.h:56–64). */
 	renderInBuffer(buffer, frame) {
 		if (frame >= this.nextSubtitleFrame()) {
 			buffer.clear();
@@ -61,56 +63,60 @@ export class SubtitleSet {
 	}
 }
 
-/** MoviePlayer (MoviePlayer.h:18–104). */
+/** MoviePlayer (MoviePlayer.h:34–102). */
 export class MoviePlayer {
 	static ID = new TypeID("MoviePlayer"); // MoviePlayer.cpp:11
 
 	constructor(services = {}) {
 		this.services = services;
-		this.isPlaying = false; // MoviePlayer.h:60
-		this.showSubtitles = false; // MoviePlayer.h:61
-		this.subtitles = null; // MoviePlayer.h:62
-		this.movieSize = { w: 0, h: 0 }; // MoviePlayer.h:67
-		this.framePos = 0; // MoviePlayer.h:68
-		this.lastTime = 0; // MoviePlayer.h:70
-		this.frame_wait = 0; // MoviePlayer.h:72
-		this.video_frameskip = 0; // MoviePlayer.h:73
-		this.video_skippedframes = 0; // MoviePlayer.h:74
+		this.isPlaying = false; // MoviePlayer.h:68
+		this.showSubtitles = false; // MoviePlayer.h:69
+		this.subtitles = null; // MoviePlayer.h:70
+		// MoviePlayer.h:73–74 — "NOTE: make sure any new movie plugins set these!". The field was
+		// missing from the port (nothing read it while every decoder was a stub); VLCPlayer's
+		// Import resets it to DISPLAY before libVLC negotiates a format (VLCPlayer.cpp:28).
+		this.movieFormat = BufferFormat.DISPLAY;
+		this.movieSize = { w: 0, h: 0 }; // MoviePlayer.h:75
+		this.framePos = 0; // MoviePlayer.h:76
+		this.lastTime = 0; // MoviePlayer.h:78
+		this.frame_wait = 0; // MoviePlayer.h:80
+		this.video_frameskip = 0; // MoviePlayer.h:81
+		this.video_skippedframes = 0; // MoviePlayer.h:82
 	}
 
-	/** Dimensions (MoviePlayer.h:92). */
+	/** Dimensions (MoviePlayer.h:94). */
 	dimensions() {
 		return this.movieSize;
 	}
 
-	/** SetSubtitles (MoviePlayer.cpp:13–16). */
+	/** SetSubtitles (MoviePlayer.cpp:21–24). */
 	setSubtitles(subs) {
 		this.subtitles = subs;
 	}
 
-	/** EnableSubtitles (MoviePlayer.cpp:18–21). */
+	/** EnableSubtitles (MoviePlayer.cpp:26–29). */
 	enableSubtitles(set) {
 		this.showSubtitles = set;
 	}
 
-	/** SubtitlesEnabled (MoviePlayer.cpp:23–26). */
+	/** SubtitlesEnabled (MoviePlayer.cpp:31–34). */
 	subtitlesEnabled() {
 		return !!(this.showSubtitles && this.subtitles);
 	}
 
-	/** IsPlaying (MoviePlayer.cpp:28–31). */
+	/** IsPlaying (MoviePlayer.cpp:36–39). */
 	isPlayingNow() {
 		return this.isPlaying;
 	}
 
-	/** Stop (MoviePlayer.cpp:94–99). */
+	/** Stop (MoviePlayer.cpp:96–101). */
 	stop() {
 		this.isPlaying = false;
 		// update in case of early skipping.
 		if (this.services.windowManager) this.services.windowManager.FadeColor.a = 0;
 	}
 
-	/** get_current_time (MoviePlayer.cpp:102–105) — `steady_clock::now()` upstream, i.e.
+	/** get_current_time (MoviePlayer.cpp:103–106) — `steady_clock::now()` upstream, i.e.
 	 * the host's monotonic clock; here that is the injected `getMicroseconds` seam
 	 * (platform-interface.md "time"). A missing seam must not fall back to a host global:
 	 * r1683 W10-SVC-10 — it read `performance.now()`, which is exactly the class of leak
@@ -130,13 +136,26 @@ export class MoviePlayer {
 		return 0;
 	}
 
-	/** timer_start (MoviePlayer.cpp:106–109). */
+	/** timer_start (MoviePlayer.cpp:108–111). */
 	timerStart() {
 		this.lastTime = this.getCurrentTime();
 	}
 
-	/** timer_wait (MoviePlayer.cpp:110–121) — frameskip accounting + sleep. */
+	/** timer_wait (MoviePlayer.cpp:113–126) — frameskip accounting + sleep. */
 	timerWait(frameWait) {
+		if (!(frameWait > 0)) {
+			// PORT ADDITION (rule 21, AGENTS.md): upstream's `while (time - lastTime > frameWait)`
+			// never advances when frameWait is 0 (`time -= 0`), so the loop hangs forever; the
+			// audit recorded it as an inherited hazard (audit-truthfulness-sweep-2026-12-02.md:173).
+			// The sleep is skipped and the refusal logged instead of spinning.
+			Log(
+				LogLevel.ERROR,
+				"MoviePlayer",
+				"timerWait({}): non-positive frame wait, refusing to spin (MoviePlayer.cpp:113–126)",
+				frameWait,
+			);
+			return;
+		}
 		let time = this.getCurrentTime();
 		while (time - this.lastTime > frameWait) {
 			time -= frameWait;
@@ -147,31 +166,51 @@ export class MoviePlayer {
 		this.timerStart();
 	}
 
-	/** Play (MoviePlayer.cpp:33–92) — the blocking decode/draw loop. The
-	 * window/buffer management is host-side; decodeFrame is the codec seam. */
+	/** Play (MoviePlayer.cpp:41–94) — the blocking decode/draw loop. The
+	 * window/buffer management is host-side: the host pushes the movie's drawing buffer
+	 * onto the video seam (:79 `PushDrawingBuffer(vb)`) and supplies `swapBuffers` (:91), and
+	 * the pushed buffer is what `DecodeFrame` fills (:80 `DecodeFrame(*vb)`).
+	 * The pass-through was missing (DecodeFrame got no buffer at all), which made every
+	 * buffer-copying decoder refuse.
+	 */
 	play(_win) {
 		this.isPlaying = true;
+		let subtitleBufferMissing = false;
 		do {
-			if (this.decodeFrame() === false) this.stop(); // error / end
+			const pushed = this.services.video?.drawingBuffer ?? null; // :79–80
+			if (this.decodeFrame(pushed) === false) this.stop(); // error / end
 			if (this.subtitles && this.showSubtitles) {
-				this.subtitles.renderInBuffer?.(this.framePos);
+				// the subtitle strip is its own pushed buffer (:62, :87); the host owns it, so it
+				// arrives through the video seam. Upstream asserts it exists (:85).
+				const subBuf = this.services.video?.subtitleBuffer ?? null;
+				if (subBuf) {
+					this.subtitles.renderInBuffer(subBuf, this.framePos); // :88
+				} else if (!subtitleBufferMissing) {
+					// PORT ADDITION (rule 12): one line per play, not one per frame.
+					subtitleBufferMissing = true;
+					Log(
+						LogLevel.ERROR,
+						"MoviePlayer",
+						"play: subtitles are enabled but the video seam pushed no subtitle buffer (MoviePlayer.cpp:84–89)",
+					);
+				}
 			}
 		} while (this.services.swapBuffers?.() !== false && this.isPlaying);
 	}
 
-	/** DecodeFrame (MoviePlayer.h:84) — codec seam, subclasses/host override. */
+	/** DecodeFrame (MoviePlayer.h:89) — codec seam, subclasses/host override. */
 	decodeFrame() {
 		return false;
 	}
 }
 
-/** MoviePlayerControls (MoviePlayer.h:106–127, MoviePlayer.cpp:122–136). */
+/** MoviePlayerControls (MoviePlayer.h:104–122, MoviePlayer.cpp:128–141). */
 export class MoviePlayerControls {
 	constructor(player) {
 		this.player = player;
 	}
 
-	/** OnKeyPress (MoviePlayer.cpp:122–136). */
+	/** OnKeyPress (MoviePlayer.cpp:128–141). */
 	onKeyPress(keycode) {
 		if (keycode === 115 /* 's' */) {
 			this.player.enableSubtitles(!this.player.subtitlesEnabled());
@@ -180,4 +219,210 @@ export class MoviePlayerControls {
 		}
 		return true;
 	}
+}
+
+// ── the movie-player dispatch (resource type → player class) ────────────────────────────────
+//
+// Interface::PlayMovie gets its player from the resource manager:
+//   `moviePlayer = gamedata->GetResourceHolder<MoviePlayer>(actualMovieRef)` (Interface.cpp:2140)
+// which, for a resource *type*, walks the ResourceDescs registered against
+// `MoviePlayer::ID` in registration order and Creates the first whose stream opens
+// (ResourceManager.cpp:185–229, printed candidates :112–118). A plugin declares those
+// descriptors with PLUGIN_RESOURCE / PLUGIN_IE_RESOURCE at the bottom of its .cpp, so the
+// extension list *is* the dispatch — there is no per-game movie table to hard-code
+// (AGENTS.md rule 15). The port had neither the descriptors nor a caller, so this section
+// ports the declaring and consuming half the plugins and Interface::PlayMovie need; each movie
+// plugin module registers itself on import, exactly like its PLUGIN_RESOURCE lines.
+
+/**
+ * The movie plugins upstream ships, as (extension, plugin class name) pairs — the
+ * `PLUGIN_RESOURCE` / `PLUGIN_IE_RESOURCE` declarations of the movie plugins:
+ * `VLCPlayer.cpp:159–160` (`mov`, `wbm`), `MVEPlayer.cpp:447`
+ * (`PLUGIN_IE_RESOURCE(MVEPlayer, "mve", IE_MVE_CLASS_ID)`) and `BIKPlayer.cpp:1467`
+ * (`PLUGIN_RESOURCE(BIKPlayer, "mve")`). Both `mve` entries exist upstream; which one is
+ * tried first is the plugin load order, so the native MVE decoder is listed first here.
+ *
+ * PORT ADDITION — `bik`: upstream registers BIKPlayer for `mve` only, yet its own
+ * GUIScript.cpp:4195 documents a movie ref as "a .mve/.bik (or vlc compatible) resource",
+ * and the Bink decoder is the only reader of a `.bik` file. A probe by extension
+ * (ResourceManager.cpp:145–164) would otherwise find no producer for `.bik` at all.
+ *
+ * This table only names classes for resolution and messages; a live registration in
+ * PluginMgr always wins, and only a live registration can build a player.
+ */
+export const MOVIE_PLAYER_PLUGINS = Object.freeze([
+	{ ext: "wbm", className: "VLCPlayer" }, // VLCPlayer.cpp:160 — EE movies, the default path
+	{ ext: "mov", className: "VLCPlayer" }, // VLCPlayer.cpp:159
+	{ ext: "mve", className: "MVEPlayer" }, // MVEPlayer.cpp:447 — IE_MVE_CLASS_ID
+	{ ext: "mve", className: "BIKPlayer" }, // BIKPlayer.cpp:1467 — also claims "mve"
+	{ ext: "bik", className: "BIKPlayer" }, // port addition (see above)
+]);
+
+/**
+ * The extension a movie ref names, lowercased, without the dot (`intro.wbm` → `wbm`).
+ * ResRefs are extension-less upstream (the extension comes from the ResourceDesc); a host
+ * seam such as `makeMoviePlayer(ref)` may see a filename, so both shapes are accepted.
+ * @param {string} resRef
+ * @returns {string} "" when the ref names no extension
+ */
+export function movieRefExtension(resRef) {
+	const ref = String(resRef ?? "").trim();
+	const dot = ref.lastIndexOf(".");
+	if (dot === -1 || dot === ref.length - 1) return "";
+	return ref.slice(dot + 1).toLowerCase();
+}
+
+/**
+ * PLUGIN_RESOURCE(cls, ext) / PLUGIN_IE_RESOURCE(cls, ext, ie_id) (plugindef.h:186–196):
+ * register a movie plugin class for one extension —
+ * `mgr->RegisterResource(&cls::ID, &CreateResource<cls>::func, ext[, ie_id])`. The factory
+ * is `CreateResource<Res>::func` (plugindef.h:108–118): construct the resource and keep it
+ * only when it opened (`new Res; Open(str) ? holder : nullptr`); the port calls the plugin's
+ * `Import` directly because the movie players expose it as their opener (VLCPlayer.cpp:25).
+ *
+ * @param {Function} PlayerClass a MoviePlayer subclass with a static `ID` (VLCPlayer.ID)
+ * @param {string} ext the file extension this class produces
+ * @param {{ keyType?: number, create?: ((stream: any) => any)|null }} [opts] `keyType` is
+ *   PLUGIN_IE_RESOURCE's ie_id (:195); `create` is a port addition — upstream's libVLC exists as a
+ *   process-wide library, while the port's decoder is injected by the host, so a plugin that
+ *   needs one closes over it here instead of in a constructor with no arguments.
+ * @returns {boolean} whether the declaration was accepted
+ */
+export function registerMoviePlayerResource(PlayerClass, ext, { keyType = 0, create = null } = {}) {
+	if (typeof PlayerClass !== "function" || !PlayerClass.ID) {
+		Log(
+			LogLevel.ERROR,
+			"MoviePlayer",
+			"registerMoviePlayerResource: refusing a player class without a static ID ({})",
+			ext,
+		);
+		return false;
+	}
+	if (typeof ext !== "string" || ext === "") {
+		Log(
+			LogLevel.ERROR,
+			"MoviePlayer",
+			`registerMoviePlayerResource: refusing an empty extension for ${PlayerClass.ID?.description ?? "?"}`,
+		);
+		return false;
+	}
+	const factory =
+		create ??
+		((stream) => {
+			const player = new PlayerClass();
+			return player.import(stream) ? player : null; // plugindef.h:108–118
+		});
+	const key = ext.toLowerCase();
+	moviePlayerClassNames.set(key, PlayerClass.ID?.description ?? PlayerClass.name ?? "");
+	PluginMgr.Get().registerResource(MoviePlayer.ID, factory, key, keyType);
+	return true;
+}
+
+/**
+ * The concrete plugin class behind each registered extension (`ext` → class name). A port
+ * addition: `ResourceDesc` carries the resource *type* (`MoviePlayer::ID`), never the plugin
+ * class (ResourceDesc.h:19–45), so a registration records the class name here for resolution
+ * and log lines. Bounded by the number of registered movie plugins (5 upstream).
+ * @type {Map<string, string>}
+ */
+const moviePlayerClassNames = new Map();
+
+/**
+ * The live descriptors registered for `MoviePlayer::ID` — `PluginMgr::GetResourceDesc`
+ * (PluginMgr.cpp:28–30), i.e. the list ResourceManager::GetResource walks
+ * (ResourceManager.cpp:192–212).
+ * @returns {import("./ResourceDesc.js").ResourceDesc[]}
+ */
+export function moviePlayerResourceDescs() {
+	return PluginMgr.Get().getResourceDesc(MoviePlayer.ID);
+}
+
+/**
+ * Resolve a movie ref to the player that would open it: a live registration wins (the
+ * descriptors are tried in registration order, ResourceManager.cpp:192–212); otherwise the
+ * declaration table answers with the class *name* so `.wbm`/`.bik`/`.mve` stay resolvable
+ * while BIKPlayer/MVEPlayer are still metadata stubs — such an entry has no `create` and
+ * cannot build anything, which `createMoviePlayer` reports.
+ * @param {string} resRef movie resource reference (`intro.wbm`, or a bare ResRef)
+ * @returns {{ ext: string, className: string, create: ((stream: any) => any)|null }|null}
+ *   null (logged) when no plugin claims the extension
+ */
+export function moviePlayerTypeFor(resRef) {
+	const ref = String(resRef ?? "");
+	const ext = movieRefExtension(ref);
+	if (!ext) {
+		Log(
+			LogLevel.ERROR,
+			"MoviePlayer",
+			`moviePlayerTypeFor('${ref}'): no file extension — cannot choose a movie player`,
+		);
+		return null;
+	}
+	for (const desc of moviePlayerResourceDescs()) {
+		const descExt = String(desc.getExt() ?? "").toLowerCase();
+		if (descExt !== ext) continue;
+		return {
+			ext,
+			className: moviePlayerClassNames.get(descExt) ?? desc.getType()?.description ?? "",
+			create: (stream) => desc.create(stream),
+		};
+	}
+	// no live plugin claims it — fall back to the upstream declaration table (name only)
+	const declared = MOVIE_PLAYER_PLUGINS.find((plugin) => plugin.ext === ext);
+	if (!declared) {
+		Log(
+			LogLevel.ERROR,
+			"MoviePlayer",
+			`moviePlayerTypeFor('${ref}'): no movie plugin is declared for '.${ext}'`,
+		);
+		return null;
+	}
+	return { ext, className: declared.className, create: null };
+}
+
+/**
+ * Interface::PlayMovie's player acquisition (Interface.cpp:2140): build the player that owns
+ * this movie resource. `null` + an ERROR line whenever the movie cannot be played — no
+ * plugin for the extension, a plugin class that is not ported/registered yet, or a plugin
+ * whose Import refused the stream (rule 12; upstream's GetResource simply yields no holder
+ * and PlayMovie returns -1 at :2141–2143).
+ * @param {string} resRef
+ * @param {any} [stream] the movie resource's DataStream
+ * @returns {MoviePlayer|null}
+ */
+export function createMoviePlayer(resRef, stream = null) {
+	// ResourceManager::GetResource (:192–212) walks every candidate registered for the type in
+	// registration order and keeps the first whose Open succeeds, so a Bink stream behind an
+	// ".mve" name falls through the native MVE decoder to BIKPlayer. Mirror that: try each
+	// matching descriptor, remember the last refusal, and only then report.
+	const ext = movieRefExtension(resRef);
+	if (!ext) {
+		Log(
+			LogLevel.ERROR,
+			"MoviePlayer",
+			`createMoviePlayer('${resRef}'): no file extension — cannot choose a movie player`,
+		);
+		return null;
+	}
+	for (const desc of moviePlayerResourceDescs()) {
+		if (String(desc.getExt() ?? "").toLowerCase() !== ext) continue;
+		const player = desc.create(stream);
+		if (player) return player;
+	}
+	const type = moviePlayerTypeFor(resRef);
+	if (!type) return null;
+	if (!type.create) {
+		Log(
+			LogLevel.ERROR,
+			"MoviePlayer",
+			`createMoviePlayer('${resRef}'): the ${type.className} plugin is not registered — port/import its module (plugins/${type.className}/${type.className}.js) first`,
+		);
+		return null;
+	}
+	Log(
+		LogLevel.ERROR,
+		"MoviePlayer",
+		`createMoviePlayer('${resRef}'): ${type.className} refused the movie stream`,
+	);
+	return null;
 }

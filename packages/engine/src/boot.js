@@ -678,6 +678,13 @@ import { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
 import { createSavedResourceSource, parseSav } from "./plugins/SAVImporter/SAVImporter.js";
 import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
+// The movie players (VLC/MVE/BIK) declare their PLUGIN_RESOURCE types when their module is
+// imported — upstream's dynamic plugin load has no dynamic equivalent here, so the shipped
+// players are always present (plugins/VLCPlayer/VLCPlayer.cpp:159–161, MVEPlayer.cpp:447,
+// BIKPlayer.cpp:1467). Their decoders stay lazy: a player only touches the movie on Import.
+import "./plugins/BIKPlayer/BIKPlayer.js";
+import "./plugins/MVEPlayer/MVEPlayer.js";
+import "./plugins/VLCPlayer/VLCPlayer.js";
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
 import { TlkOverride } from "./plugins/TLKImporter/TlkOverride.js";

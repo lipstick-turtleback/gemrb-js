@@ -210,9 +210,9 @@ test("ApplyTooltipDelay: BG2 ladder ×25 with 100 = never; PST ladder ×21 with 
 test("PlayingMovie is false without a player and otherwise the player's state (Interface.cpp:4278–4282)", () => {
 	assert.equal(playingMovie(null), false);
 	let playing = true;
-	assert.equal(playingMovie({ isPlaying: () => playing }), true);
+	assert.equal(playingMovie({ isPlayingNow: () => playing }), true);
 	playing = false;
-	assert.equal(playingMovie({ isPlaying: () => playing }), false);
+	assert.equal(playingMovie({ isPlayingNow: () => playing }), false);
 	const logged = captureLogs(() => playingMovie({}));
 	assert.equal(logged.result, false);
 	assert.ok(

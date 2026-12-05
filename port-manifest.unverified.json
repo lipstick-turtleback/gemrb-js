@@ -244,6 +244,175 @@
 			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
 			"portPercent": 100
 		},
+		"plugins/BIKPlayer/BIKPlayer.cpp": {
+			"loc": 1469,
+			"functions": 28,
+			"kind": "port",
+			"wave": 8,
+			"status": "ported",
+			"notes": "r1746 (wave-13 S1-08): full Bink player — header/frame tables, Import, DecodeFrame, read_dct_coeffs/read_residue, get_vlc2, bink_idct + pixel copies, DecodeVideoFrame (YV12 hand-off) and the audio half; audio stays dormant behind the createAudioStream seam.",
+			"target": "packages/engine/src/plugins/BIKPlayer/BIKPlayer.js",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/BIKPlayer.h": {
+			"loc": 277,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/BIKPlayer.js",
+			"notes": "r1746 (wave-13 S1-08): full Bink player — header/frame tables, Import, DecodeFrame, read_dct_coeffs/read_residue, get_vlc2, bink_idct + pixel copies, DecodeVideoFrame (YV12 hand-off) and the audio half; audio stays dormant behind the createAudioStream seam.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/binkdata.h": {
+			"loc": 599,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/binkdata.js",
+			"notes": "r1746: the six Bink tables transcribed mechanically from binkdata.h and byte-verified.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/common.h": {
+			"loc": 42,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/common.js",
+			"notes": "r1746: Tree + the allocator re-export.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/dct.cpp": {
+			"loc": 77,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/dct.js",
+			"notes": "r1746: ff_dct_init/calc/end.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/dsputil.h": {
+			"loc": 213,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/dsputil.js",
+			"notes": "r1746: the sample typedefs, ScanTable + ff_init_scantable, FFT/RDFT/DCT contexts and the inline fft helpers.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/fft.cpp": {
+			"loc": 371,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/fft.js",
+			"notes": "r1746: cos tables, ff_fft_init/permute/calc/end, fft4/8/16 and the DECL_FFT chain.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/GetBitContext.cpp": {
+			"loc": 306,
+			"functions": 12,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/GetBitContext.js",
+			"notes": "r1746: GetBitContext (get/peek/get_long/get_float/align/skip/init/read_tree/merge) + VLC::init_vlc/build_table/alloc_table.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/GetBitContext.h": {
+			"loc": 96,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/GetBitContext.js",
+			"notes": "r1746: GetBitContext (get/peek/get_long/get_float/align/skip/init/read_tree/merge) + VLC::init_vlc/build_table/alloc_table.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/mem.cpp": {
+			"loc": 63,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/mem.js",
+			"notes": "r1746: av_malloc/av_free/av_freep with a WeakMap allocation ledger.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/rational.cpp": {
+			"loc": 70,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/rational.js",
+			"notes": "r1746: AVRational, av_gcd, av_reduce, av_cmp_q, av_q2d.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/rational.h": {
+			"loc": 113,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/rational.js",
+			"notes": "r1746: AVRational, av_gcd, av_reduce, av_cmp_q, av_q2d.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/BIKPlayer/rdft.cpp": {
+			"loc": 125,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/BIKPlayer/rdft.js",
+			"notes": "r1746: ff_rdft_init/calc/end and the even/odd unmangling pass.",
+			"tests": [
+				"packages/engine/test/bik-player.test.js"
+			],
+			"portPercent": 100
+		},
 		"plugins/BMPImporter/BMPImporter.h": {
 			"loc": 51,
 			"functions": 0,
@@ -327,6 +496,97 @@
 			"status": "ported",
 			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",
 			"notes": "MOS versions and block records represented by Mos and its V2 stream reader.",
+			"portPercent": 100
+		},
+		"plugins/MVEPlayer/gstmvedemux.h": {
+			"loc": 66,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/MVEPlayer/gstmvedemux.js",
+			"notes": "r1746 (wave-13 S1-08): MVE container/chunk dispatch ported; the two video decoders and the audio decoder are differentially verified byte-exact against the compiled GemRB originals (grb-tmp oracle harness). gstmvedemux.h is header-only upstream — no demuxer body exists.",
+			"tests": [
+				"packages/engine/test/mve-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/MVEPlayer/mve.h": {
+			"loc": 46,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/MVEPlayer/mve.js",
+			"notes": "r1746 (wave-13 S1-08): MVE container/chunk dispatch ported; the two video decoders and the audio decoder are differentially verified byte-exact against the compiled GemRB originals (grb-tmp oracle harness). gstmvedemux.h is header-only upstream — no demuxer body exists.",
+			"tests": [
+				"packages/engine/test/mve-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/MVEPlayer/mveaudiodec.cpp": {
+			"loc": 66,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/MVEPlayer/mveaudiodec.js",
+			"notes": "r1746 (wave-13 S1-08): MVE container/chunk dispatch ported; the two video decoders and the audio decoder are differentially verified byte-exact against the compiled GemRB originals (grb-tmp oracle harness). gstmvedemux.h is header-only upstream — no demuxer body exists.",
+			"tests": [
+				"packages/engine/test/mve-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/MVEPlayer/MVEPlayer.cpp": {
+			"loc": 449,
+			"functions": 15,
+			"kind": "port",
+			"wave": 8,
+			"status": "ported",
+			"notes": "r1746 (wave-13 S1-08): MVE container/chunk dispatch ported; the two video decoders and the audio decoder are differentially verified byte-exact against the compiled GemRB originals (grb-tmp oracle harness). gstmvedemux.h is header-only upstream — no demuxer body exists.",
+			"target": "packages/engine/src/plugins/MVEPlayer/MVEPlayer.js",
+			"tests": [
+				"packages/engine/test/mve-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/MVEPlayer/MVEPlayer.h": {
+			"loc": 65,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/MVEPlayer/MVEPlayer.js",
+			"notes": "r1746 (wave-13 S1-08): MVE container/chunk dispatch ported; the two video decoders and the audio decoder are differentially verified byte-exact against the compiled GemRB originals (grb-tmp oracle harness). gstmvedemux.h is header-only upstream — no demuxer body exists.",
+			"tests": [
+				"packages/engine/test/mve-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/MVEPlayer/mvevideodec16.cpp": {
+			"loc": 800,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/MVEPlayer/mvevideodec16.js",
+			"notes": "r1746 (wave-13 S1-08): MVE container/chunk dispatch ported; the two video decoders and the audio decoder are differentially verified byte-exact against the compiled GemRB originals (grb-tmp oracle harness). gstmvedemux.h is header-only upstream — no demuxer body exists.",
+			"tests": [
+				"packages/engine/test/mve-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/MVEPlayer/mvevideodec8.cpp": {
+			"loc": 753,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/MVEPlayer/mvevideodec8.js",
+			"notes": "r1746 (wave-13 S1-08): MVE container/chunk dispatch ported; the two video decoders and the audio decoder are differentially verified byte-exact against the compiled GemRB originals (grb-tmp oracle harness). gstmvedemux.h is header-only upstream — no demuxer body exists.",
+			"tests": [
+				"packages/engine/test/mve-player.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/OGGReader/OGGReader.cpp": {
@@ -507,6 +767,32 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
+			"portPercent": 100
+		},
+		"plugins/VLCPlayer/VLCPlayer.cpp": {
+			"loc": 162,
+			"functions": 6,
+			"kind": "port",
+			"wave": 8,
+			"status": "ported",
+			"notes": "r1746 (wave-13 S1-08): VLCPlayer state machine + libVLC backend seam (host-injected, loud refusal without one); registers mov/wbm. The player dispatch (PLUGIN_RESOURCE) lives in core/MoviePlayer.js.",
+			"target": "packages/engine/src/plugins/VLCPlayer/VLCPlayer.js",
+			"tests": [
+				"packages/engine/test/vlc-player.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/VLCPlayer/VLCPlayer.h": {
+			"loc": 62,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/VLCPlayer/VLCPlayer.js",
+			"notes": "r1746 (wave-13 S1-08): VLCPlayer state machine + libVLC backend seam (host-injected, loud refusal without one); registers mov/wbm. The player dispatch (PLUGIN_RESOURCE) lives in core/MoviePlayer.js.",
+			"tests": [
+				"packages/engine/test/vlc-player.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/WAVReader/WAVReader.h": {
