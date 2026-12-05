@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ScriptableType } from "../src/core/Core.js";
 import { MAZE_DATA_SIZE, MAZE_MAX_DIM } from "../src/core/Game.js";
+import { ButtonState } from "../src/core/GUI/Button.js";
 import {
 	ControlAction,
 	ControlType,
@@ -25,7 +26,7 @@ import {
 	setPartyIni,
 	setQuestsIni,
 } from "../src/core/Interface.js";
-import { IE_INV_ITEM, SLOT_EFFECT } from "../src/core/Inventory.js";
+import { IE_INV_ITEM, ItemExtHeader, SLOT_EFFECT } from "../src/core/Inventory.js";
 import { GUIBT_COUNT } from "../src/core/Scriptable/PCStatStruct.js";
 import { IF, SCR, TRAP } from "../src/core/Scriptable/Scriptable.js";
 import { StoreActionFlags, StoreActionType, StoreType } from "../src/core/Store.js";
@@ -1202,4 +1203,80 @@ test("GetStore reports the STO record and its per-type button tuple", () => {
 		closeCurrentStore();
 	}
 	assert.equal(svc.GetStore(), null, "no store reads as None");
+});
+
+test("Window_SetupEquipmentIcons fills the use-item bar", () => {
+	const calls = [];
+	const makeButton = (id) => ({
+		ControlType: ControlType.BUTTON,
+		id,
+		state: null,
+		images: {},
+		picture: null,
+		text: "",
+		setAction(key, handler) {
+			calls.push(["action", id, handler?.name ?? null]);
+		},
+		bindDictVariable(name, value) {
+			calls.push(["bind", id, name, value]);
+		},
+		setState(s) {
+			this.state = s;
+		},
+		setFlags(bits) {
+			calls.push(["flags", id, bits]);
+		},
+		setImage(which, sprite) {
+			this.images[which] = sprite;
+		},
+		setPicture(pic) {
+			this.picture = pic;
+		},
+		setTooltip(t) {
+			this.tooltip = t;
+		},
+		setText(t) {
+			this.text = t;
+		},
+	});
+	const buttons = Array.from({ length: GUIBT_COUNT + 2 }, (_, i) => makeButton(i));
+	const win = { getControl: (id) => buttons[id] ?? null };
+	const items = Array.from({ length: GUIBT_COUNT }, () => new ItemExtHeader());
+	// first header: an usable icon with charges; the rest empty
+	items[0].UseIcon = "SPWI101B";
+	items[0].Charges = 3;
+	items[0].Tooltip = 4242;
+	const actor = fakeActor({
+		inventory: {
+			getEquipmentInfo: (list) => {
+				for (let i = 0; i < list.length; i++) Object.assign(list[i], items[i]);
+				return false;
+			},
+		},
+	});
+	const game = { findPC: () => actor, getActorByGlobalID: () => actor };
+	const bam = { getFrame: (frame, cycle) => ({ frame, cycle }) };
+	const gs = {
+		game,
+		getString: (ref) => `ref${ref}`,
+		gameData: {
+			loadTable: () => ({ queryField: () => "guibtbut" }),
+			getFactoryResource: () => bam,
+			getBAMSprite: (ref, cycle) => (ref === "SPWI101B" ? { ref, cycle } : null),
+		},
+	};
+	const svc = facade(gs);
+	svc.Window_SetupEquipmentIcons(win, { EquipmentPressed: function EquipmentPressed() {} }, 1);
+
+	assert.deepEqual(buttons[0].images[0], { frame: 0, cycle: 0 });
+	assert.deepEqual(buttons[0].images[1], { frame: 0, cycle: 1 });
+	assert.deepEqual(buttons[0].images[3], { frame: 0, cycle: 3 });
+	assert.deepEqual(buttons[0].picture, { ref: "SPWI101B", cycle: 1 }, "cycle 1 first");
+	assert.equal(buttons[0].text, "3", "the charges count is the button text");
+	assert.equal(buttons[0].state, ButtonState.UNPRESSED);
+	assert.deepEqual(buttons[0].tooltip, "ref4242");
+	// an empty header disables its button and drops the image flag
+	assert.equal(buttons[1].state, ButtonState.DISABLED);
+	assert.equal(buttons[1].tooltip, "");
+	assert.ok(calls.some((c) => c[0] === "bind" && c[1] === 0 && c[3] === 0));
 });

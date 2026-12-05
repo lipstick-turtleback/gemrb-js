@@ -26,7 +26,7 @@ import { FX_DURATION } from "../../core/Effect.js";
 import { GAME_TOB, MAZE_ENTRY_COUNT, MAZE_ENTRY_SIZE, MAZE_MAX_DIM } from "../../core/Game.js";
 import { translateStat } from "../../core/GameData.js";
 import { createItemCore } from "../../core/GameScript/GSUtils.js";
-import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonImage, ButtonState } from "../../core/GUI/Button.js";
 import {
 	Control,
 	ControlAction,
@@ -34,6 +34,7 @@ import {
 	controlActionKey,
 	INVALID_VALUE,
 } from "../../core/GUI/Control.js";
+import { GEM_MB } from "../../core/GUI/EventMgr.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
 import { SpriteAnimation } from "../../core/GUI/GUIAnimation.js";
 import { getGuiDictionary } from "../../core/GUI/GUIScriptInterface.js";
@@ -90,7 +91,7 @@ import {
 	UI_SILENT,
 	Verbal,
 } from "../../core/Scriptable/Actor.js";
-import { GUIBT_COUNT, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
+import { ACT, GUIBT_COUNT, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { CT, IF, SCR, Scriptable, TRAP } from "../../core/Scriptable/Scriptable.js";
 import { resolveSpellNameFromNumber } from "../../core/Spell.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
@@ -3913,6 +3914,89 @@ export const PY_BINDINGS = Object.freeze({
 		if (areaResRef !== null) update = !wm?.getWorldMap?.(0)?.getArea?.(String(areaResRef));
 		if (!update) return null;
 		updateWorldMap(String(wmResRef), gs.worldMapSeams ?? {});
+		return null;
+	},
+
+	/** Window_SetupEquipmentIcons (GUIScript.cpp:10691–10800) — the inventory's
+	 * use-item bar: one button per equipment header, the left/right pages, the
+	 * guibtact icon BAM for the button frames, the item's UseIcon as the picture, and
+	 * the charges text (`SetItemText` at :10608–10615). */
+	Window_SetupEquipmentIcons: (gs, win, handlers, globalID, start = 0, offset = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.inventory)
+			return scriptError("Window_SetupEquipmentIcons", "actor not found", String(globalID));
+		const items = Array.from({ length: GUIBT_COUNT }, () => new ItemExtHeader());
+		const more = actor.inventory.getEquipmentInfo(items, start, GUIBT_COUNT - (start ? 1 : 0));
+		const button = (id) => {
+			const ctl = win?.getControl?.(id) ?? null;
+			return ctl && ctl.ControlType === ControlType.BUTTON ? ctl : null;
+		};
+		if (start || more) {
+			const btn = button(offset);
+			if (!btn)
+				return scriptError("Window_SetupEquipmentIcons", "cannot set the left scroll button");
+			setActionIcon(gs, btn, ACT.LEFT, 0, handlers ?? {});
+		}
+		// "pst doesn't have a file, but uses the float window instead any way" (:10705)
+		const packs = gs.gameData?.loadTable?.("guibtact", true);
+		const bamRef = packs?.queryField?.(9, 5) ?? "";
+		const bam = bamRef
+			? gs.gameData.getFactoryResource(bamRef, SClassID.IE_BAM_CLASS_ID, false)
+			: null;
+		if (!bam) return scriptError("Window_SetupEquipmentIcons", "guibtact BAM not found");
+		const setCycle = (btn, cycle, which) => btn.setImage(which, bam.getFrame(0, cycle));
+		const pressed = controlActionKey(ControlAction.Click, 0, GEM_MB.ACTION, 1);
+		let foundAny = false;
+		let i = 0;
+		for (; i < GUIBT_COUNT - (more ? 1 : 0); i++) {
+			const btn = button(i + offset + (start ? 1 : 0));
+			if (!btn) {
+				Log(
+					LogLevel.ERROR,
+					"GUIScript",
+					"Window_SetupEquipmentIcons: button {} not found",
+					i + offset + (start ? 1 : 0),
+				);
+				continue;
+			}
+			btn.setAction(pressed, handlers?.EquipmentPressed ?? null);
+			btn.bindDictVariable("Equipment", start + i);
+			const item = items[i];
+			let picture = null;
+			if (item.UseIcon) {
+				// cycle 1 first: cycle 0 is the fallback (e.g. Daystar's Sunray)
+				picture = gs.gameData.getBAMSprite(item.UseIcon, 1, 0, true);
+				if (!picture) picture = gs.gameData.getBAMSprite(item.UseIcon, 0, 0, true);
+			}
+			if (!picture) {
+				btn.setState(ButtonState.DISABLED);
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				btn.setTooltip("");
+				continue;
+			}
+			foundAny = true;
+			setCycle(btn, 0, ButtonImage.Unpressed);
+			setCycle(btn, 1, ButtonImage.Pressed);
+			setCycle(btn, 2, ButtonImage.Selected);
+			setCycle(btn, 3, ButtonImage.Disabled);
+			btn.setPicture(picture);
+			btn.setState(ButtonState.UNPRESSED);
+			btn.setFlags(
+				ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
+				BitOp.SET,
+			);
+			setViewTooltip(gs, btn, item.Tooltip);
+			if (item.Charges && item.Charges !== 0xffff) btn.setText(String(item.Charges));
+			else if (!item.Charges && item.ChargeDepletion === 0 /* CHG_NONE */)
+				btn.setState(ButtonState.DISABLED);
+		}
+		if (more) {
+			const btn = button(i + offset + 1);
+			if (!btn)
+				return scriptError("Window_SetupEquipmentIcons", "cannot set the right scroll button");
+			setActionIcon(gs, btn, ACT.RIGHT, i + 1, handlers ?? {});
+		}
+		if (!foundAny) gs.resetActionBar?.();
 		return null;
 	},
 
