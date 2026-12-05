@@ -1,5 +1,14 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-05 · r1712 — parity wave 13 fixes (batch 3: the trigger table and the XP message)
+
+Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+
+| #     | Sev | Port                                          | Oracle                                                                       | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Status      |
+| ----- | --- | --------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| S6-01 | P2  | core/GameScript/StatTriggerLinks.js:1431-1444 | `core/GameScript/GameScript.cpp:187, core/GameScript/Triggers.cpp:1260-1291` | hasinnateability is bound to a JS copy of HasInnateAbility, a function upstream never registers: the trigger table binds the name to GameScript::HaveSpell with the comment "these must be the same". Behaviour delta: the port resolves the trigger's _object_ and reads that actor's spellbook; upstream always reads the Sender's spellbook and additionally honours the LastMarkedSpell fallback (HaveSpell(0) with a marked spell). So HasInnateAbility([PC]) tests a different actor than upstream. | fixed r1712 |
+| S6-03 | P2  | core/GameScript/GSUtils.js:2016               | `core/GameScript/GSUtils.cpp:2521-2524`                                      | AddXPCore's XP message reuses the display seam in single-argument form, which the host special-cases into the literal string Experience: <strref>; upstream resolves the strref through the TLK and prints it with GUIColors::XPCHANGE and STRING_FLAGS::SOUND. The player sees a raw number (e.g. "Experience: 36648") instead of the localized line, and the XP sound never plays. Hit by every AddXP2DA/AddXPVar/AddXPWorth with a positive first parameter.                                           | fixed r1712 |
+
 ## 2026-12-05 · r1711 — parity wave 13 fixes (batch 2: the MOS and ARE importers)
 
 Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).

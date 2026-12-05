@@ -1428,20 +1428,11 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// HasInnateAbility (Triggers.cpp:1260–1272) — object's spellbook, resref or number.
-	[
-		"hasinnateability",
-		(sender, trigger, runtime) => {
-			const actor = resolveActor(sender, trigger, runtime);
-			if (!actor) return 0;
-			const book = bookOf(actor);
-			const ref = triggerResRef(trigger);
-			return (ref ? book?.haveSpell(ref, 0) : book?.haveSpellById(trigger.int0Parameter, 0))
-				? 1
-				: 0;
-		},
-		0,
-	],
+	// GameScript.cpp:187 binds `hasinnateability` to GameScript::HaveSpell with the comment
+	// "these must be the same" — the name means HaveSpell, not Triggers.cpp:1260's
+	// HasInnateAbility (which reads the trigger's object parameter and is never registered, so
+	// upstream can only reach it through this table). Ported as the same handler, as upstream.
+	["hasinnateability", haveSpell, 0],
 	["havespell", haveSpell, 0], // Triggers.cpp:1274–1291
 	// HaveSpellRES (GameScript.cpp:205) — verified, unit-tested.
 	["havespellres", haveSpell, 0],

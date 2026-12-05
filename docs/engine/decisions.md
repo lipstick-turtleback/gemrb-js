@@ -647,3 +647,18 @@ Same live AR0602 session as the entry above. Of its three console lines, one was
   for `ERROR01`/`ERROR10`. `TLKImporter.cpp:401–415` plays an entry's sound on `SOUND`-flagged
   draws, so upstream logs the same miss and plays nothing (`ResourceManager.cpp:180`). Recorded
   in `known-issues.md` and in the open ledger's verified-clean rows.
+
+## 2026-12-05 · r1712 — `hasinnateability` is HaveSpell; the XP message is a strref
+
+- `GameScript.cpp:187` binds `hasinnateability` to `GameScript::HaveSpell` and comments
+  "these must be the same"; `Triggers.cpp:1260`'s `HasInnateAbility` (which reads the trigger's
+  *object parameter*) is never registered, so upstream can only reach it through that name — and
+  it means HaveSpell. The port had bound the name to a copy of the dead function, so
+  `HasInnateAbility(...)` read the object's spellbook instead of the Sender's and skipped
+  `LastMarkedSpell` (`Triggers.cpp:1281–1283`). The entry now uses the `haveSpell` handler; the
+  unused copy is gone (rule 13: no stand-in for a mechanism upstream never runs).
+- `AddXPCore`'s feedback is `displaymsg->DisplayString(ieStrRef(int0), GUIColors::XPCHANGE,
+  STRING_FLAGS::SOUND)` (`GSUtils.cpp:2529–2531`). The port called a one-argument
+  `runtime.displayString` seam that the host rendered as the literal `Experience: <strref>`;
+  it now goes through `displayStringRef` with the colour and flag constants, so the TLK text is
+  shown in XP gold and the sound flag is set.

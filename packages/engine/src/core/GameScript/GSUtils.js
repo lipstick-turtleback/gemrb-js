@@ -51,6 +51,7 @@ import {
 	resolveSpellNameFromNumber,
 	SPL_FLAGS,
 } from "../Spell.js";
+import { STRING_FLAGS } from "../StringMgr.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
 import { AC, ACTION_DEFERRED, BD, CC, DSF, RunAway, SC } from "./ScriptFlags.js";
@@ -2012,8 +2013,16 @@ export function addXPCore(action, runtime, divide) {
 	const xptable = gameData?.loadTable(
 		runtime.hasFeature(GFFlags.HAS_EXPTABLE) ? "exptable" : "xplist",
 	);
+	// GSUtils.cpp:2529–2531 — DisplayString(ieStrRef, GUIColors::XPCHANGE, STRING_FLAGS::SOUND):
+	// the strref goes through the TLK and the colour/flag constants, not a literal. The former
+	// single-argument `runtime.displayString?.()` made the host print "Experience: <strref>"
+	// (wave-13 S6-03).
 	if (action.int0Parameter > 0 && (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true))
-		runtime.displayString?.(action.int0Parameter); // XPCHANGE feedback
+		runtime.displaymsg?.displayStringRef(
+			action.int0Parameter,
+			GUIColors.XPCHANGE,
+			STRING_FLAGS.SOUND,
+		);
 	if (!xptable) {
 		Log(LogLevel.ERROR, "GameScript", "Can't perform AddXP2DA/AddXPVar!"); // GSUtils.cpp:2533
 		return;
