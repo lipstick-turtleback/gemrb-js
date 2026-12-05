@@ -33,8 +33,10 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md) with six per-
 directory scopes (spine/platform, game/map/persistence, scriptable entities, effects/rules/items,
 GUI/render, script layer + GUIScripts), oracle `_blobs_/gemrb-master/gemrb/` @ `cf82209`.
 **No fix landed in the audit wave** — the rows were written `open`; batch order is in the report's
-§8. Fix progress since: `S3-01` (P0), the three P1s `S2-12`, `S1-14`, `S1-11`, and the P2s `S1-01`/`S2-01`/`S2-02`/`S2-08`/`S3-02`/`S3-03`/`S3-05`/`S3-09`/`S3-10`/`S4-10`/`S5-08`/`S6-01`/`S6-03`/`S6-05` and the P3 `S3-04` are fixed and moved to the
-archive.
+§8. **All 97 are now fixed and archived** (the P0 and the three P1s first, then the P2/P3 batches
+through r1746); each row sits verbatim in
+[`found-issues-archive.md`](found-issues-archive.md) with its fix, pinning test and commit. Nothing
+of this wave stays open here.
 Gate at the time of audit: `npm test` 5828 passed / 0 failed / 211 skipped, cites clean,
 purity clean.
 
