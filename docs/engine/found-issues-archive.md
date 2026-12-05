@@ -1,5 +1,13 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-05 · r1717 — parity wave 13 fix (batch 8: the map-load referee refresh)
+
+Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+
+| #     | Sev | Port                                     | Oracle                                          | Finding                           | Status                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----- | --- | ---------------------------------------- | ----------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2-08 | P2  | docs/engine/specs/map-load-referee.md §A | `AREImporter.cpp:1475–1636, Map.js:266–353,273` | `map-load-referee.md` §A is stale | fixed r1717 — `specs/map-load-referee.md` §A rebuilt against `AREImporter.cpp:1432–1636`/`Map.cpp:187–353` and the current `importArea`/`Map` sources: object order, traps, ARE tiles, weather/difficulty/LastSave, songs+reverb, walls and the door-state pass are all OK now; the remaining partials (music track, dusk swap, minimap) are listed in §E with cites. The stale A1/A3 sections were replaced by the resolved state. |
+
 ## 2026-12-05 · r1716 — parity wave 13 fix (batch 7: spontaneous casting)
 
 Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
