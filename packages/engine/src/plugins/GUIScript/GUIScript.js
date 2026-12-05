@@ -19,7 +19,7 @@ import {
 	setupPaperdollColours,
 	WeaponType,
 } from "../../core/CharAnimations.js";
-import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
+import { ScriptableType, squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { GAME_TOB, MAZE_ENTRY_COUNT, MAZE_ENTRY_SIZE, MAZE_MAX_DIM } from "../../core/Game.js";
@@ -87,7 +87,7 @@ import {
 	Verbal,
 } from "../../core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
-import { IF, SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
+import { IF, SCR, Scriptable, TRAP } from "../../core/Scriptable/Scriptable.js";
 import { resolveSpellNameFromNumber } from "../../core/Spell.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
@@ -2368,6 +2368,16 @@ function actorOf(gs, globalID) {
 		: (game.findPC?.(globalID) ?? null);
 }
 
+/** The area's info point by name (GUIScript.cpp's `map->TMap->GetInfoPoint(ieVariable)`). */
+function findInfoPoint(gs, name) {
+	const wanted = String(name ?? "").toLowerCase();
+	for (const ip of gs.game?.currentArea?.tileMap?.getInfoPoints?.() ?? []) {
+		const ipName = String(ip.Name ?? ip.getScriptName?.() ?? "").toLowerCase();
+		if (ipName === wanted) return ip;
+	}
+	return null;
+}
+
 /** GUIScript.cpp's `rhstore` static (the two-window container view's second store). */
 let rhStore = null;
 
@@ -3513,6 +3523,76 @@ export const PY_BINDINGS = Object.freeze({
 		si.PurchasedAmount = amount & 0xffff;
 		if (amount) si.Flags |= IE_INV_ITEM.SELECTED;
 		else si.Flags &= ~IE_INV_ITEM.SELECTED;
+		return null;
+	},
+
+	/* ---- the area setters the GUIScripts drive (GUIScript.cpp:4700–4900) ---- */
+	/** SetMapDoor (GUIScript.cpp:4780–4795) — the door looks the name up in the area. */
+	SetMapDoor: (gs, name, state) => {
+		const map = gs.game?.currentArea;
+		const door =
+			map?.tileMap
+				?.getDoors?.()
+				.find(
+					(d) =>
+						String(d.DoorName ?? d.getScriptName?.() ?? "").toLowerCase() ===
+						String(name).toLowerCase(),
+				) ?? null;
+		if (!door) return scriptError("SetMapDoor", "no such door", String(name));
+		door.setDoorOpen(state, 0, 0);
+		return null;
+	},
+	/** SetMapExit (GUIScript.cpp:4800–4830) — an exit is a ST_TRAVEL info point; no
+	 * area deactivates it, an area re-points it and optionally its entrance. */
+	SetMapExit: (gs, name, newArea = null, newEntrance = null) => {
+		const ip = findInfoPoint(gs, name);
+		if (!ip || ip.Type !== ScriptableType.ST_TRAVEL)
+			return scriptError("SetMapExit", "no such exit", String(name));
+		if (newArea === null) {
+			ip.Flags |= TRAP.DEACTIVATED;
+		} else {
+			ip.Flags &= ~TRAP.DEACTIVATED;
+			ip.Destination = String(newArea);
+			if (newEntrance !== null) ip.EntranceName = String(newEntrance);
+		}
+		return null;
+	},
+	/** SetMapRegion (GUIScript.cpp:4840–4860) — a region's trap script; no script
+	 * deactivates it. */
+	SetMapRegion: (gs, name, trapScript = null) => {
+		const ip = findInfoPoint(gs, name);
+		if (!ip) return null; // upstream ignores an unknown region (:4844)
+		if (trapScript === null) ip.Flags |= TRAP.DEACTIVATED;
+		else {
+			ip.Flags &= ~TRAP.DEACTIVATED;
+			ip.setScript(String(trapScript), 0);
+		}
+		return null;
+	},
+	/** SetMapnote (GUIScript.cpp:4870–4895) — empty text removes the note at the
+	 * point, anything else adds it. */
+	SetMapnote: (gs, x, y, color = 0, text = null) => {
+		const map = gs.game?.currentArea;
+		if (!map?.addMapNote) return scriptError("SetMapnote", "no map");
+		const point = { x, y };
+		if (text) map.addMapNote(point, color, String(text));
+		else map.removeMapNote(point);
+		return null;
+	},
+	/** SetMapAnimation (GUIScript.cpp:4900–4925) — the defaults are the C++'s own
+	 * (flags 0x19, height 0x1e, appearance "every hour"). */
+	SetMapAnimation: (gs, x, y, resref, flags = 0x19, cycle = 0, height = 0x1e) => {
+		const map = gs.game?.currentArea;
+		if (!map?.addAnimation) return scriptError("SetMapAnimation", "no map");
+		map.addAnimation({
+			Pos: { x, y },
+			appearance: 0xffffffff,
+			Name: String(resref),
+			BAM: String(resref),
+			flags,
+			sequence: cycle,
+			height,
+		});
 		return null;
 	},
 

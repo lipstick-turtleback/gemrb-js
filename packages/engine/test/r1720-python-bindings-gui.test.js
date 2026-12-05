@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { ScriptableType } from "../src/core/Core.js";
 import { MAZE_DATA_SIZE, MAZE_MAX_DIM } from "../src/core/Game.js";
 import {
 	ControlAction,
@@ -25,7 +26,7 @@ import {
 	setQuestsIni,
 } from "../src/core/Interface.js";
 import { IE_INV_ITEM, SLOT_EFFECT } from "../src/core/Inventory.js";
-import { IF, SCR } from "../src/core/Scriptable/Scriptable.js";
+import { IF, SCR, TRAP } from "../src/core/Scriptable/Scriptable.js";
 import { TABLE_NPOS, Table } from "../src/core/Table.js";
 import { IE } from "../src/includes/ie_stats.js";
 import {
@@ -927,4 +928,74 @@ test("the store bindings read the current store through Interface", () => {
 		resetEventFlag(EventFlags.OPENSTORE);
 		resetEventFlag(EventFlags.PORTRAIT);
 	}
+});
+
+test("the area setters reach the map's doors, exits, regions and notes", () => {
+	const door = {
+		DoorName: "DOOR01",
+		open: null,
+		setDoorOpen(state) {
+			this.open = state;
+		},
+	};
+	const exit = {
+		Name: "EXIT01",
+		Type: ScriptableType.ST_TRAVEL,
+		Flags: 0,
+		Destination: "AR0602",
+		EntranceName: "START",
+	};
+	const region = { Name: "REGION01", Type: ScriptableType.ST_TRIGGER, Flags: 0, setScript() {} };
+	const notes = [];
+	const animations = [];
+	const map = {
+		tileMap: { getDoors: () => [door], getInfoPoints: () => [exit, region] },
+		addMapNote: (p, color, text) => notes.push(["add", p.x, p.y, color, text]),
+		removeMapNote: (p) => notes.push(["remove", p.x, p.y]),
+		addAnimation: (a) => animations.push(a),
+	};
+	const svc = facade({ game: { currentArea: map } });
+
+	svc.SetMapDoor("door01", 1);
+	assert.equal(door.open, 1);
+	assert.equal(svc.SetMapDoor("NOPE", 1), null, "an unknown door is a logged refusal");
+
+	svc.SetMapExit("EXIT01", null, null);
+	assert.ok(exit.Flags & TRAP.DEACTIVATED);
+	svc.SetMapExit("EXIT01", "AR0700", "ENTRY2");
+	assert.equal(exit.Flags & TRAP.DEACTIVATED, 0);
+	assert.equal(exit.Destination, "AR0700");
+	assert.equal(exit.EntranceName, "ENTRY2");
+	// a non-travel info point is not an exit
+	assert.equal(svc.SetMapExit("REGION01", "AR0700"), null);
+
+	svc.SetMapRegion("REGION01", "TRAPSCRIPT");
+	assert.equal(region.Flags & TRAP.DEACTIVATED, 0);
+	const scripted = region.setScript;
+	assert.equal(typeof scripted, "function");
+	svc.SetMapRegion("REGION01", null);
+	assert.ok(region.Flags & TRAP.DEACTIVATED);
+	assert.equal(svc.SetMapRegion("NOPE", "X"), null, "unknown regions are ignored like :4844");
+
+	svc.SetMapnote(10, 20, 5, "hello");
+	svc.SetMapnote(10, 20);
+	assert.deepEqual(notes, [
+		["add", 10, 20, 5, "hello"],
+		["remove", 10, 20],
+	]);
+
+	svc.SetMapAnimation(5, 6, "torch1");
+	svc.SetMapAnimation(7, 8, "torch2", 2, 3, 4);
+	assert.deepEqual(animations[0], {
+		Pos: { x: 5, y: 6 },
+		appearance: 0xffffffff,
+		Name: "torch1",
+		BAM: "torch1",
+		flags: 0x19,
+		sequence: 0,
+		height: 0x1e,
+	});
+	assert.equal(animations[1].flags, 2);
+	assert.equal(animations[1].sequence, 3);
+	assert.equal(animations[1].height, 4);
 });
