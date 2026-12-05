@@ -684,3 +684,13 @@ THAC0Bonus = -THAC0Bonus;` (`Actor.cpp:6993–6996`), which the port already had
   rows flagged in `PCStats->ExtraSettings`), so a BG2:EE actor arriving in its first area never
   received its scripted feats or persistent feat spells. Both calls are in, in upstream's order,
   and `r1714-actor-setmap-first-area.test.js` pins the once-only behaviour (`IF_GOTAREA`).
+
+## 2026-12-05 · r1715 — the text exclusion advance is one line, not a row skip
+
+- `TextSpan::LayoutContents` (`TextContainer.cpp:100–145`) trims the line against the parent's
+  content regions and, when nothing is left, sets `newline` and jumps to the `newline:` label —
+  which starts the next line one `lineheight` lower and ends the layout after two character-less
+  lines (`:199–202`). The port also advanced `lineRgn.y` to the exclusion's bottom, so a blocked
+  line was placed below the obstruction where upstream leaves it where it is (or gives up).
+  The skip is gone; `r1715-textcontainer-exclusion.test.js` pins the two-blocked-line layout
+  (rows 0 and 10, zero width) and fails if the row skip returns.

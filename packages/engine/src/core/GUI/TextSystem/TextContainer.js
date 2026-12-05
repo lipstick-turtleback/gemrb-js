@@ -204,10 +204,12 @@ export class TextSpan extends Content {
 						);
 						newline = true;
 						jumped = true;
-						// Skip rows fully covered by this existing rectangle. Keep the
-						// empty-line bound for providers that never make vertical progress.
-						lineRgn.y = Math.max(lineRgn.y, excluded.y + excluded.h - lineheight);
-						break; // goto newline (:141–145)
+						// goto newline (:140–144) — upstream only starts the NEXT line there
+						// (`lineRgn.y += lineheight` on the next pass); it never skips rows
+						// covered by an exclusion. The port jumped past them, leaving blank
+						// rows upstream fills (wave-13 S5-08). The empty-line bound below is
+						// what keeps a never-progressing provider from spinning.
+						break;
 					}
 				}
 

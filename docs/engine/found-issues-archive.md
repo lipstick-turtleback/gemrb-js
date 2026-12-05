@@ -1,5 +1,13 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-05 · r1715 — parity wave 13 fix (batch 6: text exclusion advance)
+
+Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+
+| #     | Sev | Port                                         | Oracle                      | Finding                                                | Status      |
+| ----- | --- | -------------------------------------------- | --------------------------- | ------------------------------------------------------ | ----------- |
+| S5-08 | P2  | core/GUI/TextSystem/TextContainer.js:205–212 | `TextContainer.cpp:199–214` | exclusion zones: port jumps rows upstream leaves blank | fixed r1715 |
+
 ## 2026-12-05 · r1714 — parity wave 13 fix (batch 5: the first-area feats)
 
 Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
