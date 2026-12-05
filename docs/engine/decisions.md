@@ -1126,3 +1126,47 @@ player to build. They are now real ports, one module per upstream file:
   forever (`:113–121`) and now logs and returns; `Interface::PlayingMovie` called a non-existent
   `isPlaying()` (the port's `IsPlaying` is `isPlayingNow`, since `isPlaying` is the boolean
   member) and now reads it (Interface.cpp:4277–4281).
+
+## 2026-12-05 · r1747 (audit only) — parity wave 14: six-auditor re-verification, 61 rows recorded
+
+Second full 1:1 verification sweep (wave 13 closed its 97 rows through r1746). Six auditors on the
+same disjoint scopes, but **scoped against wave 13's own blind spots**: each slice had to re-verify
+its wave-13 fixes in code _and_ in the pinning test, deep-read every file wave 13 marked
+`mechanical only`, sweep the siblings of each fix, and cover the remainder no report had named.
+Reports: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) (+ six slice
+reports); rows in [`found-issues.md`](found-issues.md). **No engine, test, ledger or doc code was
+changed by the wave** — this entry records the sweep and its method, not a fix batch.
+
+Decisions taken (and why):
+
+- **The audit is verification-only.** Wave 13's fix batches are 1–3 rows each because a parity fix
+  needs its own oracle limb and pin; a 61-row audit cannot carry them. The rows stay `open` with a
+  batch order in the report's §10, so the next rounds drain them the way wave 13's were drained.
+- **`Actor` got the dedicated second pass wave 13 asked for.** Census in three dimensions is now
+  complete (294/294 `Actor::` names, 51/51 `post_change_functions` indices, 256/256
+  `maximum_values` values — the last two value-diffed, not name-grepped), and ~35 % of the lines
+  were read function by function. The named residual risks (`performAttack`, the sound bank,
+  `useItem*`, `tryToHide*`, `applyClab*`) stay declared blind spots rather than being called clean.
+- **The defect family has shifted from record to wiring.** Eight rows are a correctly ported law
+  handed to a provider that does not exist (`avBase`/`avPrefix`/`avStance` read as instance fields,
+  `this.skillstats`, `svc().hasEffectWithParam`, `setBaseAPRandAB`, `services.isReceivingEvents`,
+  `pointerOverWorld`, 43 `runtime.*` seams, three dead `initAudio*` wrappers). The lesson is
+  structural: a DI default that is not the actor's own law (S1-04's `hasPlayerClass: () => false`)
+  makes the harness silently skip the very law the test claims to pin. Fixes must delegate to the
+  owning method, and pins must not stub the method under test (S1-01) — both are recorded in the
+  report's §4 tally.
+- **The Python-surface claim is restated, not glossed.** Three wave-13 rows (S5-01/02/03) assert
+  278/278 bound `GemRB` names; the table holds 211, and the "oracle-gated" test filters to exactly
+  the families where the 67 are missing. Two slices found it independently (S5 from the table, S6
+  from the test). Wave 15 either aliases the 67 names or restates the contract as "control/table
+  half name-for-name, engine half reachable under the port's camelCase seam" — and drops the test
+  filter so the claim is enforceable (rows S5-02/S5-03/S6-02/S6-07).
+- **Two upstream-faithful shapes are nonetheless filed under rule 21** (`Rest|HealAll`'s unbounded
+  loop, S3-01) and rule 12 (`fxSetDiseased`'s `gameTime ?? 0`, S4-05): an upstream hang or silence
+  does not license a JS hang or a silent law change; both need the port's usual bounded-with-a-log
+  treatment.
+- **Oracle-snapshot fact worth recording:** this pinned GemRB snapshot has **no** `core/Journal.cpp`,
+  `LevelUp.cpp`, `Rest.cpp`, `Spawn.cpp`, `Searchmap.cpp`, `VarFile.cpp`, `DualClass.cpp`,
+  `CharGen.cpp` or `Table.cpp`. The port's same-named modules are folds with cites
+  (`Journal` → `Game.cpp:1009–1127`, `Rest` → `Game.cpp:2014–2134`, `Spawn` → `Map.cpp:49–84`,
+  `Table` → `TableMgr.h`), so a future file-level census must not read those as invented modules.
