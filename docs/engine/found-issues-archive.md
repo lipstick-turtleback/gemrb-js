@@ -1,5 +1,13 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-05 · r1718 — parity wave 13 fix (batch 9: the Interface destructor)
+
+Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+
+| #     | Sev | Port                   | Oracle | Finding                                                                                                                                                                                                            | Status                                                                                                                                                                                                                                               |
+| ----- | --- | ---------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1-01 | P2  | core/Interface.js:4435 | ``     | `destroyInterface` omits two `~Interface` resets: `Spellbook::ReleaseMemory` and the two `WindowManager` cursor statics (oracle: core/Interface.cpp:676–699 (:678–679 the two cursor statics, :694 the spellbook)) | fixed r1718 — `destroyInterface` clears `WindowManager.CursorMouseUp/Down` and calls the already-ported `Spellbook.releaseMemory()` in upstream order; `r1718-destroy-interface-dtor.test.js` pins both (and that a reboot re-reads the book rules). |
+
 ## 2026-12-05 · r1717 — parity wave 13 fix (batch 8: the map-load referee refresh)
 
 Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).

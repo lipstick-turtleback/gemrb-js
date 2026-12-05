@@ -69,6 +69,7 @@ import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
 import { CFGCache, Verbal } from "./Scriptable/Actor.js";
 import { SCR, Scriptable, TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
+import { Spellbook } from "./Spellbook.js";
 import { StreamError } from "./Streams/DataStream.js";
 import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
 import { FileStream } from "./Streams/FileStream.js";
@@ -4479,6 +4480,14 @@ export function writeCharacter(
  * precedes `new Interface`.
  */
 export function destroyInterface() {
+	// ~Interface (Interface.cpp:676–699) destroys the highest objects of the hierarchy first.
+	// The cursor sprites live in two WindowManager statics (:678–679) which the destructor
+	// clears so a reboot cannot draw the previous boot's cursor.
+	WindowManager.CursorMouseUp = null;
+	WindowManager.CursorMouseDown = null;
+	// :691–692 — Spellbook::ReleaseMemory resets the static init latch "so globals can get
+	// regenerated"; a reboot must re-read the game's book rules (IWD2Style/NUM_BOOK_TYPES).
+	Spellbook.releaseMemory();
 	// ~Interface deletes the AudioDriver, whose destructor (~SDLAudioBackend) closes the mixer
 	// and shuts down ChannelManager's process statics; dropping the reference alone left the
 	// next boot's ChannelManager.init refused (already initialized) on the old SDL.
