@@ -12,6 +12,7 @@ import {
 	controlActionKey,
 	INVALID_VALUE,
 } from "../src/core/GUI/Control.js";
+import { SLOT_EFFECT } from "../src/core/Inventory.js";
 import { IF, SCR } from "../src/core/Scriptable/Scriptable.js";
 import { TABLE_NPOS, Table } from "../src/core/Table.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -614,4 +615,107 @@ test("the flow/modal/debug bindings keep upstream's guards", () => {
 	assert.equal(getGameTypeHint(), "bg2");
 	svc2.AddGameTypeHint("pst", 50);
 	assert.equal(getGameTypeHint(), "pst");
+});
+
+test("game-state, slot and exploration bindings forward to the engine law", () => {
+	const calls = [];
+	const area = {
+		explored: null,
+		fillExplored(flag) {
+			this.explored = flag;
+		},
+		exploreMapChunk(pos, range, los) {
+			calls.push(["chunk", pos.x, pos.y, range, los]);
+			return true;
+		},
+	};
+	const game = {
+		reputation: 10,
+		setReputation(r) {
+			this.reputation = r;
+		},
+		setPartySize(n) {
+			calls.push(["partySize", n]);
+		},
+		setProtagonistMode(mode) {
+			calls.push(["protagonist", mode]);
+		},
+		setControlStatus(bits, op) {
+			calls.push(["controlStatus", bits, op]);
+			return true;
+		},
+		currentArea: area,
+	};
+	const gameControl = {
+		last: undefined,
+		setLastActor(a) {
+			this.last = a;
+		},
+	};
+	const data = {
+		getReputationMod: (which) => (which === 8 ? 100 : which === 4 ? 2 : 0),
+		checkSpecialSpell: (ref, actor) => (ref === "SPWISH01" && actor ? 1 : 0),
+		getItem: (ref) => (ref === "SW1H01" ? { resref: ref } : null),
+	};
+	const actor = fakeActor({
+		validTarget: (flags, self) => flags === 7 && self === actor,
+		inventory: {
+			getEquippedSlot: () => 5,
+			changeItemFlag: (slot, flags, mode) => slot === 111 && mode === 9, // QuerySlot(11)
+		},
+	});
+	const slots = {
+		querySlot: (idx) => idx + 100,
+		querySlotEffects: () => SLOT_EFFECT.MISSILE,
+		findSlot: (idx) => idx + 1,
+	};
+	Object.assign(game, {
+		slotTable: slots,
+		findPC: () => actor,
+		getActorByGlobalID: () => actor,
+	});
+	const svc = facade({
+		game,
+		gameData: data,
+		gameControl,
+		itemTypes: { canUseItemType: (...args) => (calls.push(["canUse", ...args]), 1) },
+	});
+
+	svc.GameSetReputation(18);
+	assert.equal(game.reputation, 18);
+	// a donation below the threshold buys nothing (GUIScript.cpp:10713–10716)
+	assert.equal(svc.IncreaseReputation(50), 0);
+	assert.equal(svc.IncreaseReputation(200), 2);
+	assert.equal(game.reputation, 20);
+	svc.GameSetPartySize(6);
+	svc.GameSetProtagonistMode(0x1ff);
+	assert.deepEqual(calls.slice(0, 2), [
+		["partySize", 6],
+		["protagonist", 0xff],
+	]);
+	assert.equal(svc.GameSetScreenFlags(4, 2), true);
+
+	svc.GameControlLocateActor(1);
+	assert.equal(gameControl.last, actor);
+	svc.GameControlLocateActor(-1);
+	assert.equal(gameControl.last, null);
+
+	assert.equal(svc.GetEquippedAmmunition(1), 6, "findSlot(equipped) of the missile slot");
+	assert.equal(svc.CanUseItemType(2, "MISSING"), 0);
+	const canUse = svc.CanUseItemType(2, "SW1H01", 1, 1);
+	assert.equal(canUse, 1);
+	assert.deepEqual(calls.at(-1).slice(0, 3), ["canUse", 2, { resref: "SW1H01" }]);
+
+	assert.equal(svc.ChangeItemFlag(1, 11, 0, 9), 1);
+	assert.equal(svc.CheckSpecialSpell(1, "SPWISH01"), 1);
+	assert.equal(svc.ValidTarget(1, 7), true);
+	svc.RevealArea(10, 20, 30, 1);
+	assert.deepEqual(
+		calls.filter((c) => c[0] === "chunk"),
+		[["chunk", 10, 20, 30, 1]],
+	);
+	svc.ExploreArea(1);
+	assert.equal(area.explored, true);
+	svc.ExploreArea();
+	assert.equal(area.explored, false);
 });

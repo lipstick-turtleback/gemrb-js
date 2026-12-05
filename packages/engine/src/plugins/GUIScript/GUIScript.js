@@ -3043,6 +3043,122 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
+	/* ---- game state, slots and exploration (GUIScript.cpp:4000–11500) ---- */
+	/** GameSetReputation (GUIScript.cpp:4832–4842). */
+	GameSetReputation: (gs, reputation) => {
+		if (!gs.game) return scriptError("GameSetReputation", "no game");
+		gs.game.setReputation(reputation >>> 0);
+		return null;
+	},
+	/** IncreaseReputation (GUIScript.cpp:10706–10730) — a donation below the
+	 * reputation table's threshold buys nothing (:10713–10716). */
+	IncreaseReputation: (gs, donation) => {
+		const game = gs.game;
+		const data = gs.gameData;
+		if (!game || !data) return scriptError("IncreaseReputation", "no game");
+		const limit = data.getReputationMod(8);
+		if (limit > donation) return 0;
+		const increase = data.getReputationMod(4);
+		if (increase) game.setReputation(game.reputation + increase);
+		return increase;
+	},
+	/** GameSetPartySize (GUIScript.cpp:5000–5010). */
+	GameSetPartySize: (gs, flags) => {
+		if (!gs.game) return scriptError("GameSetPartySize", "no game");
+		gs.game.setPartySize(flags);
+		return null;
+	},
+	/** GameSetProtagonistMode (GUIScript.cpp:5030–5040). */
+	GameSetProtagonistMode: (gs, mode) => {
+		if (!gs.game) return scriptError("GameSetProtagonistMode", "no game");
+		gs.game.setProtagonistMode(mode & 0xff);
+		return null;
+	},
+	/** GameSetScreenFlags (GUIScript.cpp:5020) — Game::SetControlStatus returns the
+	 * changed flag. */
+	GameSetScreenFlags: (gs, flags, operation) => {
+		if (!gs.game) return scriptError("GameSetScreenFlags", "no game");
+		return gs.game.setControlStatus(flags, operation);
+	},
+	/** GameControlLocateActor (GUIScript.cpp:3211–3229) — id -1 clears the last
+	 * actor, anything else makes it the sender for the next SetGlobal. */
+	GameControlLocateActor: (gs, globalID = -1) => {
+		const gc = gs.gameControl;
+		if (!gc?.setLastActor) return scriptError("GameControlLocateActor", "no game control");
+		if (globalID === -1) {
+			gc.setLastActor(null);
+			return null;
+		}
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GameControlLocateActor", "actor not found", String(globalID));
+		gc.setLastActor(actor);
+		return null;
+	},
+	/** GetEquippedAmmunition (GUIScript.cpp:5700–5715) — the inventory slot index of
+	 * the equipped missile, or -1 when the equipped slot is not a missile. */
+	GetEquippedAmmunition: (gs, globalID) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.inventory)
+			return scriptError("GetEquippedAmmunition", "actor not found", String(globalID));
+		const slots = gs.game?.slotTable;
+		if (!slots) return scriptError("GetEquippedAmmunition", "no slot table");
+		const equipped = actor.inventory.getEquippedSlot();
+		return slots.querySlotEffects(equipped) === SLOT_EFFECT.MISSILE ? slots.findSlot(equipped) : -1;
+	},
+	/** CanUseItemType (GUIScript.cpp:3288–3310) — the slot type law; a missing item
+	 * reads 0 with the logged refusal (:3300–3303). */
+	CanUseItemType: (gs, slotType, resref, globalID = 0, equipped = 0) => {
+		if (!resref) return 0;
+		const item = gs.gameData?.getItem?.(resref, true);
+		if (!item) {
+			Log(LogLevel.MESSAGE, "GUIScript", "CanUseItemType: no ITM {}", resref);
+			return 0;
+		}
+		let actor = null;
+		if (globalID) {
+			actor = actorOf(gs, globalID);
+			if (!actor) return scriptError("CanUseItemType", "actor not found", String(globalID));
+		}
+		if (!gs.itemTypes?.canUseItemType) return scriptError("CanUseItemType", "no slot-type law");
+		return gs.itemTypes.canUseItemType(slotType, item, actor, false, equipped !== 0);
+	},
+	/** ChangeItemFlag (GUIScript.cpp:5706?) — Inventory::ChangeItemFlag at the resolved
+	 * Interface slot. */
+	ChangeItemFlag: (gs, globalID, slot, flags, mode) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.inventory)
+			return scriptError("ChangeItemFlag", "actor not found", String(globalID));
+		const slots = gs.game?.slotTable;
+		if (!slots) return scriptError("ChangeItemFlag", "no slot table");
+		return actor.inventory.changeItemFlag(slots.querySlot(slot), flags, mode) ? 1 : 0;
+	},
+	/** CheckSpecialSpell (GUIScript.cpp:5860–5872) — GameData::CheckSpecialSpell. */
+	CheckSpecialSpell: (gs, globalID, resref) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("CheckSpecialSpell", "actor not found", String(globalID));
+		return gs.gameData?.checkSpecialSpell?.(resref, actor) ?? 0;
+	},
+	/** ValidTarget (GUIScript.cpp:11740–11752) — the actor against itself. */
+	ValidTarget: (gs, globalID, flags) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("ValidTarget", "actor not found", String(globalID));
+		return actor.validTarget(flags, actor);
+	},
+	/** RevealArea (GUIScript.cpp:11344–11360) — ExploreMapChunk at the searchmap point. */
+	RevealArea: (gs, x, y, radius, value) => {
+		const map = gs.game?.currentArea;
+		if (!map?.exploreMapChunk) return scriptError("RevealArea", "no map");
+		map.exploreMapChunk({ x, y }, radius, value);
+		return null;
+	},
+	/** ExploreArea (GUIScript.cpp:11362–11375) — FillExplored(true|false). */
+	ExploreArea: (gs, explored = false) => {
+		const map = gs.game?.currentArea;
+		if (!map?.fillExplored) return scriptError("ExploreArea", "no map");
+		map.fillExplored(explored ? true : false);
+		return null;
+	},
+
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */
 	LoadWindow: "loadWindow",
 	GetView: "getView",
