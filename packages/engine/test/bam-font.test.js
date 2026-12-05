@@ -53,6 +53,17 @@ test("loadBamFont: NORMAL font glyphs + string width", { skip }, async () => {
 	assert.equal(cached.getGlyph(65).size.w, factory.getFrame(0, 64).Frame.w);
 });
 
+/** Read one glyph out of its atlas page (rows are `glyph.pitch` pixels apart). */
+function glyphRows(glyph, inverted = false) {
+	const pixels = inverted ? glyph.invertedPixels : glyph.pixels;
+	const out = new Uint8Array(glyph.size.w * glyph.size.h * 4);
+	for (let row = 0; row < glyph.size.h; row++) {
+		const src = row * glyph.pitch * 4;
+		out.set(pixels.subarray(src, src + glyph.size.w * 4), row * glyph.size.w * 4);
+	}
+	return out;
+}
+
 test("BAM fonts use the frame lookup for metrics, glyphs and aliases", () => {
 	const sprites = [
 		new Sprite2D(new Region(0, 2, 5, 4)),
@@ -88,7 +99,8 @@ test("BAM state font corrects icon anchors without mutating the shared sprite", 
 	const factory = new AnimationFactory("STATES", [sprite], cycles, [0]);
 	const font = loadBamFontFromFactory(factory, "STATES");
 	assert.equal(font.findGlyph(255).pos.y, -2);
-	assert.deepEqual(font.findGlyph(255).pixels, Uint8Array.of(10, 20, 30, 0));
+	// the glyph pixels now live in the atlas page, so read them through its stride
+	assert.deepEqual(glyphRows(font.findGlyph(255)), Uint8Array.of(10, 20, 30, 0));
 	assert.equal(sprite.Frame.y, 0);
 	assert.deepEqual(sprite.pixels, pixels);
 });
@@ -105,13 +117,14 @@ test("BAM background fonts carry the inverted glyph sheet for the fg add-blit", 
 	);
 	const factory = new AnimationFactory("GRBTESTBG", [sprite], [new CycleEntry(1, 0)], [0]);
 	const plain = loadBamFontFromFactory(factory, "GRBTESTBG", false);
-	assert.ok(plain.glyphs.get(48).sprite);
-	assert.equal(plain.glyphs.get(48).spriteInverted, null);
+	const plainGlyph = plain.findGlyph(48);
+	assert.ok(plainGlyph?.page, "the glyph is packed into an atlas page");
+	assert.equal(plainGlyph.invertedPixels, undefined, "a normal font has no inverted sheet");
 	const bg = loadBamFontFromFactory(factory, "GRBTESTBG", true);
-	const glyph = bg.glyphs.get(48);
+	const glyph = bg.findGlyph(48);
 	// Font.cpp:139–149 law: palette r/g/b flipped, alpha kept; index 1 is not the color key
-	assert.deepEqual(Array.from(glyph.spriteInverted.pixels.slice(0, 4)), [55, 155, 205, 255]);
-	assert.notEqual(glyph.spriteInverted, glyph.sprite);
+	assert.deepEqual(Array.from(glyphRows(glyph, true).slice(0, 4)), [55, 155, 205, 255]);
+	assert.notDeepEqual(glyphRows(glyph, true), glyphRows(glyph));
 });
 
 test("the font sheet preserves the authored grayscale ramp and keys index zero", () => {
@@ -130,11 +143,11 @@ test("the font sheet preserves the authored grayscale ramp and keys index zero",
 	const factory = new AnimationFactory("RAMP", [sprite], [new CycleEntry(1, 0)], [0]);
 	const glyph = loadBamFontFromFactory(factory, "RAMP", true).findGlyph(48);
 	assert.deepEqual(
-		glyph.sprite.pixels,
+		glyphRows(glyph),
 		Uint8Array.of(255, 255, 255, 0, 128, 128, 128, 255, 0, 0, 0, 255),
 	);
 	assert.deepEqual(
-		glyph.spriteInverted.pixels,
+		glyphRows(glyph, true),
 		Uint8Array.of(0, 0, 0, 0, 127, 127, 127, 255, 255, 255, 255, 255),
 	);
 });

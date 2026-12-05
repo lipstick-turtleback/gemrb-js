@@ -69,12 +69,17 @@ test("Font: NORMAL BAM font glyph decodes", { skip }, async () => {
 	const frame = eng.cache.peekBamFactory("NORMAL").getFrame(0, code - 1);
 	const glyph = eng.getFont("NORMAL").getGlyph(code);
 	assert.ok(frame.pixels.includes(0) && frame.pixels.includes(255));
+	// The glyph now lives in an atlas page: its rows are `glyph.pitch` pixels apart, so the
+	// per-pixel comparison walks the page with that stride (S5-06).
 	for (const [i, index] of frame.pixels.entries()) {
 		const { r, g, b, a } = frame.getPalette().colors[index];
 		const alpha = index === 0 ? 0 : a;
-		assert.deepEqual([...glyph.pixels.subarray(4 * i, 4 * i + 4)], [r, g, b, alpha]);
+		const row = Math.trunc(i / frame.Frame.w);
+		const col = i % frame.Frame.w;
+		const at = (row * glyph.pitch + col) * 4;
+		assert.deepEqual([...glyph.pixels.subarray(at, at + 4)], [r, g, b, alpha]);
 		assert.deepEqual(
-			[...glyph.spriteInverted.pixels.subarray(4 * i, 4 * i + 4)],
+			[...glyph.invertedPixels.subarray(at, at + 4)],
 			[255 - r, 255 - g, 255 - b, alpha],
 		);
 	}

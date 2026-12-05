@@ -1,5 +1,13 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-06 · r1745 — parity wave 13 fixes (batch 21: the glyph atlas)
+
+Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+
+| #     | Sev | Port                        | What                                                         | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----- | --- | --------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S5-06 | P3  | core/GUI/TextSystem/Font.js | glyph atlas not ported (oracle: Font.cpp:68,114,124,169,182) | fixed r1745 — `GlyphAtlasPage` (AddGlyph/GlyphForChr/Draw/DumpToScreen, Font.cpp:36–181) and `Font::CreateGlyphIndex`/dense `AtlasIndex` are ported, `BlitGlyphToCanvas` (:20–61) places glyphs in the page, and a glyph draws as one sheet segment instead of a per-glyph sprite. Deviations (RGBA pages, rectified segment rows) are in `decisions.md`; the drawing law is unchanged and still pinned, with the font tests moved onto the page stride. |
+
 ## 2026-12-06 · r1744 — parity wave 13 fixes (batch 20: CHU contests, draw branch, script tables)
 
 Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).

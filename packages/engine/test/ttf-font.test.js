@@ -33,7 +33,13 @@ test("TTFFont caches rasterized glyphs and keeps the font's baseline and spacing
 	assert.equal(font.getGlyph(9).size.w, 16);
 	const glyph = font.getGlyph(65);
 	assert.equal(glyph.pos.y, 2);
-	assert.deepEqual(glyph.pixels, Uint8Array.of(64, 64, 64, 128, 255, 255, 255, 255));
+	// the glyph pixels live in the atlas page now, so read the one-row glyph with its stride
+	const rows = Array.from({ length: glyph.size.h * glyph.size.w * 4 }, (_, i) => {
+		const row = Math.trunc(i / (glyph.size.w * 4));
+		const col = i % (glyph.size.w * 4);
+		return glyph.pixels[row * glyph.pitch * 4 + col];
+	});
+	assert.deepEqual(rows, [64, 64, 64, 128, 255, 255, 255, 255]);
 	assert.equal(font.getGlyph(65), glyph);
 	assert.equal(reads, 1);
 	assert.equal(font.getGlyph(999), font.getGlyph(32));

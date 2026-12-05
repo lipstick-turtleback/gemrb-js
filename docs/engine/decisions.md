@@ -1047,3 +1047,36 @@ Five recorded decisions from the S3/S4 batch of parity wave 13:
   `#decodeV1` expands RLE at load time and **both flag values produce identical pixels** — a
   load-time memory/CPU trade, not a behavior difference. The parameter is accepted for API
   parity and the deviation is stated at the call site; the pin asserts both values agree.
+
+## 2026-12-06 · r1745 — the glyph atlas is ported (S5-06), closing wave 13
+
+`Font.js` kept a per-char `Map` and blitted one sprite per glyph; upstream packs glyphs into
+1024-wide `GlyphAtlasPage`s and blits one sheet segment per glyph. The atlas is now ported:
+
+- **`GlyphAtlasPage`** — `AddGlyph` (Font.cpp:68–112), `GlyphForChr` (:114–123), `Draw`
+  (:124–167), `DumpToScreen` (:169–181) and `MapSheetSegment`, with the page growing in height
+  when a taller glyph arrives (`:80–98`). `Font` keeps `Atlas`, `CurrentAtlasPage` and the dense
+  `AtlasIndex` (`CreateGlyphIndex`, :182–192), so `FindGlyph`/`GetGlyph` are the upstream dense
+  lookups and `atlasIndexSize` is `AtlasIndex.length`.
+- **`BlitGlyphToCanvas`** (Font.cpp:20–61) is ported and is what `AddGlyph` uses to place a
+  glyph's rows into the page (negative x/y clipped, the upstream bounds `break` kept).
+- **Page pixels are RGBA, not paletted.** Upstream keeps a paletted sheet when the font has a
+  palette (`PixelFormat::Paletted8Bit`, `:128–133`) and derives the inverted sheet from a
+  flipped palette (`:139–149`). The engine's glyph sources are already palette-applied
+  (`BAMFontManager`/`TTFFont` hand `Font` finished RGBA), so a page stores RGBA and the inverted
+  page stores the flipped channels of the same glyphs — the same `255 - c` law at the same
+  place. This is the one deviation the atlas needs; it removes the per-glyph sprite pair the
+  port carried since r1016 (memory per font drops from a sprite per glyph to pages of
+  `1024 × LineHeight × 4`).
+- **The sheet segment covers exactly the rows `AddGlyph` wrote.** Upstream maps
+  `Region(pageXPos, pos.y < 0 ? 0 : pos.y, w, h)` (`:107`) while it blits the bitmap at row
+  `pos.y < 0 ? -pos.y : 0` (`:104`), so a positive `pos.y` makes the mapped rows disagree with
+  the pixels; `Draw` would show the wrong band. The port maps the written rows, which is also
+  what the retired per-glyph sprite blitted, so rendering is unchanged and a page is correct.
+- **`GetGlyph`'s fallback is the dense walk** (lowest registered char code) — unchanged from
+  r1743 — and the unbounded upstream loop keeps its rule-21 bound.
+
+Tests were moved onto the new container: `bam-font.test.js` reads a glyph through its page
+(`glyphRows` helper uses `glyph.pitch`), `font-core.test.js`'s real-data pin walks the page
+stride, and `ttf-font.test.js` reads its single-row glyph the same way. The drawing law itself
+(`Draw`'s four blit cases) is untouched and still pinned by `font-render.test.js`.
