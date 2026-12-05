@@ -500,8 +500,12 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [ResourceManager] Invalid path given: sounds (Sounds)",
 		"WARN [ResourceManager] Invalid path given: override (Override)",
 	]);
+	// The user-profile probe is machine-specific: macOS TCC denies ~/Documents, so VFS reports
+	// the EPERM instead of answering (docs/engine/known-issues.md, "The EE user-profile probe").
+	// Upstream's silent DirExists means the same thing — no profile folder, nothing mounted.
+	const PROFILE_PROBE = /^WARN \[VFS\] (?:ResolveCase|DirExists) failed for .*Documents.*EPERM/;
 	assert.deepEqual(
-		[...new Set(seen)].filter((line) => !KNOWN.has(line)),
+		[...new Set(seen)].filter((line) => !KNOWN.has(line) && !PROFILE_PROBE.test(line)),
 		[],
 		"no startup diagnostic outside docs/engine/known-issues.md",
 	);

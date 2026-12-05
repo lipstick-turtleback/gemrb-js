@@ -48,6 +48,22 @@ Pinned in `packages/engine/test/ee-real-data.test.js` (the accepted-line set) an
 `r1639-services-rows.test.js`; recorded in `found-issues.md` r1639 (w9-SERVICES-6 /
 wave-6 W6-5 — the port had passed `RM_SILENT` everywhere, hiding them).
 
+### The EE user-profile probe (home arm)
+
+`AddGameOverrides(true)` looks for `<UserProfilePath>/<engine_name from engine.lua>`
+(`Interface.cpp:216–253`, `VFS.cpp:523–560`). `UserProfilePath()` is `~/Documents` on macOS and
+Windows, and macOS **TCC denies `~/Documents` to a process without Full Disk Access**, so a
+harness run reports the probe instead of answering it (rule 12; upstream's `DirExists` is silent):
+
+- `WARN [VFS] ResolveCase failed for <home>/Documents/<engine_name>: EPERM: operation not permitted, scandir '<home>/Documents'`
+- `WARN [VFS] DirExists failed for <home>/Documents/<engine_name>: EPERM: …`
+
+Both mean "no profile folder", which is exactly what upstream's silent `DirExists` returns on
+this machine, so the home arm mounts nothing and the boot continues. A machine that _has_ the
+profile folder (or grants Full Disk Access) mounts the five home sources instead — see
+`r1709-profile-sources-real.test.js`. The test's accepted-line set allows these two lines by
+pattern because the path is machine-specific.
+
 ## Missing resources / tables (all absent from BG2:EE data — verified via key census)
 
 Upstream logs the same "Couldn't find" (`ResourceManager.cpp:180`) and falls back:

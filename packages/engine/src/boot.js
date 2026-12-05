@@ -1909,7 +1909,11 @@ export async function bootEngine({
 	hasFeature,
 	logger = mainLogger,
 	getMilliseconds = () => Date.now(),
-	userProfilePath = "",
+	// VFS UserProfilePath (VFS.cpp:523–560): the host filesystem supplies it (node: HOME /
+	// XDG / App Store container; web: none). AddGameOverrides(true) mounts from here
+	// (Interface.cpp:216–253), so a host that can name the EE profile folder gets the user's
+	// own portraits/characters/sounds/override.
+	userProfilePath = filesystem?.userProfilePath?.() ?? "",
 	writeCharacterFile = null,
 	runCharacterExport = (write) => write(),
 }) {

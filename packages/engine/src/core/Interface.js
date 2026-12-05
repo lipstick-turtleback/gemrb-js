@@ -386,21 +386,73 @@ export function getResourceDirectory(
 	return dirIt;
 }
 
-/** AddGameOverrides(home=false) (Interface.cpp:205–279). */
-function addGameOverrides(rm, config) {
-	const basePath = config.GamePath;
-	// Interface.cpp:221–224: `flags` is 0 for the game folders and RM_SILENT only for the
-	// home/profile arm. Every source here used to pass RM_SILENT unconditionally, so
-	// upstream's "Invalid path"/"Empty directory" warnings never appeared (wave-6 W6-5 /
-	// w9-SERVICES-6) — a missing override or sounds folder was completely invisible.
-	const flags = 0;
-	rm.addSource(
-		pathJoin(basePath, config.GameLanguagePath, config.GameMoviesPath),
-		"Movies i18n",
-		() => new DirectoryImporter(),
-		0, // Interface.cpp:255 — no flags at all for the i18n sources
-		true,
-	);
+/**
+ * engine.lua's `engine_name` (Interface.cpp:232–242) — the EE profile folder name, read with
+ * upstream's token walk: the first line containing `engine_name`, the first quote at or after
+ * column 11, then the value between that quote and the last-but-one character.
+ * @param {?string} text engine.lua content (the file lives in the game folder, not a BIF)
+ * @returns {string} the profile name, "" when the file names none
+ */
+export function readEngineName(text) {
+	if (!text) return "";
+	for (const line of String(text).split(/\r?\n/)) {
+		if (!line.includes("engine_name")) continue;
+		const quote = line.indexOf('"', 11);
+		if (quote < 0) {
+			// Upstream's substr would throw here (npos); report and keep the default (rule 12).
+			Log(LogLevel.WARNING, "Interface", "engine.lua engine_name line has no quoted value");
+			return "";
+		}
+		return line.substr(quote + 1, line.length - quote - 2);
+	}
+	return "";
+}
+
+/**
+ * AddGameOverrides (Interface.cpp:208–283) — one function with upstream's `home` flag.
+ *
+ * `home` mounts the user-profile copies of the same folders *before* the game-side ones: EE
+ * installs keep the player's own portraits, characters, sounds and overrides there, and the
+ * profile folder name comes from `<GamePath>/engine.lua`'s `engine_name` (:232–253), falling
+ * back to GemRB's literal when the file names none. The call itself sets
+ * `config.GameProfile`, which `getResourceDirectory(..., profile=true)` later reads
+ * (Interface.cpp:2273).
+ *
+ * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {import("./InterfaceConfig.js").CoreSettings} config
+ * @param {boolean} home home/profile arm (:216–253) vs the game arm (:255–282)
+ * @param {{ userProfilePath?: string, engineLuaText?: ?string, dirExists?: (p: string) => boolean, makeDirectory?: (p: string) => boolean }} [deps]
+ */
+export function addGameOverrides(rm, config, home = false, deps = {}) {
+	let basePath = config.GamePath;
+	let flags = 0;
+	if (home) {
+		flags = RM_SILENT;
+		basePath = deps.userProfilePath ?? "";
+		if (basePath === "") return; // :221 — no home directory, nothing to mount
+		// :226–227 — a game folder without engine.lua is not an EE install
+		if (deps.engineLuaText === null || deps.engineLuaText === undefined) return;
+		let profile = readEngineName(deps.engineLuaText);
+		if (profile === "") {
+			profile = "Infinity Engine - Enhanced Edition"; // :245–247
+			basePath = pathJoin(basePath, profile);
+			if (!deps.makeDirectory?.(basePath)) return;
+		} else {
+			basePath = pathJoin(basePath, profile); // :249
+		}
+		if (!deps.dirExists?.(basePath)) return; // :252
+		config.GameProfile = profile; // :253
+	}
+	if (!home) {
+		// :255–257 — the localized movie folder exists only under GamePath
+		rm.addSource(
+			pathJoin(basePath, config.GameLanguagePath, config.GameMoviesPath),
+			"Movies i18n",
+			() => new DirectoryImporter(),
+			0,
+			true,
+		);
+	}
 	rm.addSource(
 		pathJoin(basePath, config.GameMoviesPath),
 		"Movies",
@@ -414,13 +466,16 @@ function addGameOverrides(rm, config) {
 		() => new CachedDirectoryImporter(),
 		flags,
 	);
-	rm.addSource(
-		pathJoin(basePath, config.GameLanguagePath, config.GameSoundsPath),
-		"Sounds i18n",
-		() => new DirectoryImporter(),
-		0, // Interface.cpp:269 — same as Movies i18n
-		true,
-	);
+	if (!home) {
+		// :269–271 — same for the localized sounds
+		rm.addSource(
+			pathJoin(basePath, config.GameLanguagePath, config.GameSoundsPath),
+			"Sounds i18n",
+			() => new DirectoryImporter(),
+			0,
+			true,
+		);
+	}
 	rm.addSource(
 		pathJoin(basePath, config.GameSoundsPath),
 		"Sounds",
@@ -2351,24 +2406,15 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 			"shared GemRB Override",
 			() => new StaticDirectoryImporter(vendored.sharedOverride),
 		);
-	// AddGameOverrides(true) precedes the game directories (Interface.cpp:262–263,352–354).
-	const profile = pathJoin(vendored.userProfilePath ?? "", config.GameProfile ?? "");
-	if (profile) {
-		rm.addSource(
-			pathJoin(profile, config.GamePortraitsPath),
-			"Profile portraits",
-			() => new CachedDirectoryImporter(),
-			RM_SILENT,
-		);
-		// The profile script directory also participates in CHR_SCRIPTS (Interface.cpp:274–275).
-		rm.addSource(
-			pathJoin(profile, config.GameScriptsPath),
-			"Profile scripts",
-			() => new CachedDirectoryImporter(),
-			RM_SILENT,
-		);
-	}
-	addGameOverrides(rm, config);
+	// AddGameOverrides(true) precedes the game directories (Interface.cpp:353–354), and sets
+	// config.GameProfile from the profile folder it mounts.
+	addGameOverrides(rm, config, true, {
+		userProfilePath: vendored.userProfilePath ?? "",
+		engineLuaText: vendored.engineLuaText ?? null,
+		dirExists: vendored.dirExists,
+		makeDirectory: vendored.makeDirectory,
+	});
+	addGameOverrides(rm, config, false);
 	// Interface.cpp:357 — upstream passes no flags, so a missing data/ folder warns.
 	rm.addSource(
 		pathJoin(config.GamePath, config.GameDataPath),

@@ -139,6 +139,10 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(video.init(), 0);
 	assert.equal(video.createDisplay({ w: 1024, h: 768 }, 32, false, "CHU test", false), 0);
 	const exports = new MemoryFilesystem();
+	// The EE profile folder is named by the install's engine.lua (Interface.cpp:226–253), and
+	// AddGameOverrides(true) makes it config.GameProfile — so the profile folders live under
+	// this name, not under GemRB's "gemrb" default (InterfaceConfig.h:66).
+	const PROFILE = "Baldur's Gate II - Enhanced Edition";
 	const customPortrait = await encodePng({
 		width: 2,
 		height: 1,
@@ -150,12 +154,12 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		rgba: Uint8Array.of(123, 90, 78, 255),
 	});
 	exports.addFile("portraits/TESTPORT.png", customPortrait);
-	exports.addFile("test-profile/gemrb/portraits/CUSTOMM.png", customPortrait);
-	exports.addFile("test-profile/gemrb/portraits/CUSTOMS.png", customSmall);
+	exports.addFile(`test-profile/${PROFILE}/portraits/CUSTOMM.png`, customPortrait);
+	exports.addFile(`test-profile/${PROFILE}/portraits/CUSTOMS.png`, customSmall);
 	const install = new NodeFilesystem(path);
 	const stockScript = install.openSync("scripts/aGen.BS");
 	exports.addFile(
-		"test-profile/gemrb/scripts/TESTAI.bs",
+		`test-profile/${PROFILE}/scripts/TESTAI.bs`,
 		stockScript.readSync(0, stockScript.size),
 	);
 	await stockScript.close();
@@ -469,7 +473,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	click(scripts, 5);
 	assert.equal(mage.getScript(SCR.CLASS, true), "", "confirming None clears the AI slot");
 	click(customize, 7);
-	const exportDir = "test-profile/gemrb/characters";
+	const exportDir = `test-profile/${PROFILE}/characters`;
 	const exportName = "MageHero";
 	const exportPath = `${exportDir}/${exportName}`;
 	const exportCharacter = () => {
