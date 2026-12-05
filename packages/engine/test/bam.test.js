@@ -8,7 +8,7 @@ import { UnsupportedFormatError } from "../src/core/errors.js";
 import { GameData } from "../src/core/GameData.js";
 import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
 import { SClassID } from "../src/includes/SClassID.js";
-import { parseBam } from "../src/plugins/BAMImporter/BAMImporter.js";
+import { parseBam, parseBamSync } from "../src/plugins/BAMImporter/BAMImporter.js";
 
 const compression = { inflate: async (bytes) => new Uint8Array(inflateSync(bytes)) };
 
@@ -295,4 +295,27 @@ test("an FLT hole (0xffff = AnimationFactory::InvalidIndex) decodes to null, not
 	new DataView(broken.buffer).setUint16(fltOff + 2, 9, true); // maps to a frame that isn't there
 	const bad = await parseBam({ name: "fltbroken", bytes: broken });
 	assert.throws(() => bad.decodeFrameIndices(1), /No frame 1/);
+});
+
+test("BAM importer introspection: getCycleCount, getPalette and allowCompression (S5-12)", () => {
+	const bam = parseBamSync({ name: "CAROT", bytes: load("carot.bam") });
+	// BAMImporter.h:47 — GetCycleCount is `cycles.size()`
+	assert.equal(bam.getCycleCount(), bam.cycles.length);
+	assert.ok(bam.getCycleCount() > 0);
+	// BAMImporter.cpp:278–289 — 256 palette indices as a 16×16 paletted sprite
+	const pal = bam.getPalette();
+	assert.ok(pal, "a V1 BAM carries its palette");
+	assert.equal(pal.Frame.w, 16);
+	assert.equal(pal.Frame.h, 16);
+	assert.equal(pal.pixels.length, 256);
+	assert.deepEqual([pal.pixels[0], pal.pixels[1], pal.pixels[255]], [0, 1, 255]);
+	// The RLE expansion happens at load time in the port, so both flag values agree; the
+	// parameter exists for API parity (decisions.md r1744 S5-12).
+	const eager = bam.getAnimationFactory({ allowCompression: false });
+	const deferred = bam.getAnimationFactory({ allowCompression: true });
+	assert.equal(eager.getFrameCount(), deferred.getFrameCount());
+	assert.deepEqual(
+		[...(eager.getFrame(0, 0)?.pixels ?? [])],
+		[...(deferred.getFrame(0, 0)?.pixels ?? [])],
+	);
 });

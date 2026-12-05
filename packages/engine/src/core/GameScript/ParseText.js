@@ -173,6 +173,11 @@ export class ParseText {
 			cursor.pos++;
 		}
 		if (cursor.peek() === undefined) return null;
+		// ParseText.cpp:288–296 — the merged ("s:context,s:name") form fills a 40-byte
+		// StringParam: 6 '*' bytes from the context, then up to 40 name bytes, so upstream
+		// writes 46 bytes into 40 and corrupts the first 6 bytes of string1Parameter.
+		// 34 is the largest name that fits the buffer; reproducing the overflow is UB, so
+		// the port truncates there (wave-13 S6-07 — do not "fix" this back to 40).
 		const value = cursor.text.slice(start, cursor.pos).slice(0, merge ? 34 : 40);
 		if (action && (cursor.peek() === '"' || cursor.peek() === "#")) cursor.pos++;
 		if (!merge) {

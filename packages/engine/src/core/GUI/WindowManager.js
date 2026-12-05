@@ -454,9 +454,10 @@ export class WindowManager {
 	 * DrawMouse (WindowManager.cpp:476–497). The hint and the cursor are one decision:
 	 * the arrow is drawn only while the tooltip has no text (or the game shows text
 	 * on-screen, PST), so a hint is never overdrawn by the pointer it sits on
-	 * (:492–495 — the only DrawCursor call site; on BG2 the unrolling scroll
-	 * `TooltipBackground` is the pointer visual while the hint is up). The PST
-	 * overhead lift needs GameControl::IsOverLastActor/GetOverheadOffset, both ported.
+	 * (:493–495 — the only `DrawCursor(cursorPos)` call site, inside DrawMouse :478–497;
+	 * on BG2 the unrolling scroll `TooltipBackground` is the pointer visual while the
+	 * hint is up). The PST overhead lift needs
+	 * GameControl::IsOverLastActor/GetOverheadOffset, both ported.
 	 */
 	drawMouse(video) {
 		if (this.cursorFeedback === CursorFeedback.MOUSE_NONE) return;
@@ -480,7 +481,8 @@ export class WindowManager {
 	}
 
 	/**
-	 * DrawCursor (WindowManager.cpp:499–527) — the cursor draw priority is gamewin
+	 * DrawCursor (WindowManager.cpp:499–527, MOUSE_NO_CURSOR guard :501–503) — the
+	 * cursor draw priority is gamewin
 	 * (its View::cursor, what Interface installs for drag items), then hoverwin
 	 * (Window::Cursor, which falls through to the hovered view), then the pressed or
 	 * released default pair. `assert(cur)` (:519) becomes a logged refusal: a host may

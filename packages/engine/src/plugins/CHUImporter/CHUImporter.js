@@ -197,11 +197,20 @@ function readControlBody(s, type) {
 			};
 		case CHU_CONTROL.TEXTAREA:
 			return {
+				// 0x0e/0x16 — GemRB reads fontResRef first and passes it as TextArea's
+				// textFont, then the second as initialsFont (CHUImporter.cpp:267–281), i.e.
+				// 0x0e is the MAIN font. IESDP chu_v1 labels the two the other way round;
+				// GemRB wins (AGENTS.md), and the contest is in decisions.md (r1744 S5-14).
 				fontMain: readResRef(s), // 0x0e (CHUImporter.cpp:267–270)
 				fontInitials: readResRef(s), // 0x16
 				textColour: s.readDword(), // 0x1e
 				initialsColour: s.readDword(), // 0x22
 				backgroundColour: s.readDword(), // 0x26
+				// 0x2a — IESDP chu_v1 type 5 says a dword control id, GemRB reads a WORD
+				// (CHUImporter.cpp:283 `str->ReadWord(scrollbarID)`). The port follows IESDP
+				// here; the outcome is identical because the 0xffff sentinel is matched with
+				// `(id & 0xffff) === 0xffff` (getLinkedControl below). Contest recorded in
+				// docs/engine/decisions.md (r1744 S5-13).
 				scrollbarId: s.readDword(), // 0x2a
 			};
 		case CHU_CONTROL.LABEL:
@@ -222,6 +231,7 @@ function readControlBody(s, type) {
 				frameDownPressed: s.readWord(), // 0x1e
 				frameTrough: s.readWord(), // 0x20
 				frameSlider: s.readWord(), // 0x22
+				// 0x24 — same contest as scrollbarId above (CHUImporter.cpp:345 reads a word).
 				textareaId: s.readDword(), // 0x24
 			};
 		default:

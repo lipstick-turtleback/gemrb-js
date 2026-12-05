@@ -67,6 +67,26 @@ test("every upstream GameScript.cpp link symbol resolves to an engine link (r133
 	assert.deepEqual(missing, [], `unregistered upstream symbols: ${missing.join(" ")}`);
 });
 
+// Port-only action names, each a recorded deviation (docs/engine/decisions.md r1744 S6-02):
+// GemRB leaves these EE actions unbound (Actions.cpp:7884–7890,7947–7952 print "Couldn't
+// assign function"); the port binds them so BG2:EE scripts load without that warning.
+const PORT_ONLY_LINKS = new Set([
+	"continuegame", // IESDP: clears the Last Save in baldur.lua — host menu state
+	"disableai", // IESDP: toggles creature scripts; cutscenes already suppress them
+	"waitforvoicechannel", // no voice channel is modelled (audio is a host seam)
+	"playsoundthroughvoice", // through the speaker's voice channel = speech playback
+	"playdeadinterruptible", // upstream registers only the "playdeadinterruptable" spelling
+]);
+
+test("no port-only link names beyond the documented allow-list (S6-09 reverse census)", () => {
+	const upstream = upstreamLinkNames();
+	const engine = engineLinkNames();
+	const extra = [...engine].filter((n) => !upstream.has(n) && !PORT_ONLY_LINKS.has(n)).sort();
+	assert.deepEqual(extra, [], `port-only symbols: ${extra.join(" ")}`);
+	// and the allow-list stays honest: each entry must still be registered
+	for (const name of PORT_ONLY_LINKS) assert.ok(engine.has(name), `${name} still registered`);
+});
+
 test("engine registers the ordinal/Player template families the header declares (GameScript.h)", () => {
 	const engine = engineLinkNames();
 	for (const ord of [
@@ -122,4 +142,33 @@ test("GameScript class methods live in GameScript.js (ScriptRuntime) / ParseBCS.
 	for (const m of ["readResponseBlock", "readResponseSet", "readResponse"]) {
 		assert.match(parse, new RegExp(`\\b${m}\\b`), `ParseBCS.js: ${m}`);
 	}
+});
+
+test("a fresh ScriptRuntime rolls for StartRandomTimer / SetGlobalRandom (S6-04)", async () => {
+	const { ScriptRuntime } = await import("../src/core/GameScript/GameScript.js");
+	const { roll: coreRoll } = await import("../src/core/RNG.js");
+	const runtime = new ScriptRuntime({});
+	// core->Roll is a constructor default now (Interface.cpp:2250–2265), so a runtime
+	// built outside boot still has the dice limb instead of silently producing 0.
+	assert.equal(runtime.roll, coreRoll);
+	const timers = [];
+	const sender = { startTimer: (id, value) => timers.push([id, value]) };
+	const actions = new Map(
+		[...actionLinks, ...actionLinksBatch].map((entry) => [entry[0], entry[1]]),
+	);
+	// StartRandomTimer(1, 3, 7) → Roll(1, 7 - 3, 7 - 1) ∈ [1..4] + 6
+	for (let i = 0; i < 24; i++) {
+		actions.get("startrandomtimer")(
+			sender,
+			{ int0Parameter: 1, int1Parameter: 3, int2Parameter: 7 },
+			runtime,
+		);
+	}
+	assert.equal(timers.length, 24);
+	for (const [id, value] of timers) {
+		assert.equal(id, 1);
+		assert.ok(value >= 7 && value <= 10, `StartRandomTimer rolled ${value}`);
+	}
+	const values = new Set(timers.map(([, value]) => value));
+	assert.ok(values.size > 1, "the roll is not a constant");
 });

@@ -11,7 +11,6 @@ import { BitOp, GFFlags, setBits } from "../globals.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Color } from "../RGBAColor.js";
-import { roll } from "../RNG.js";
 import { AF_MERGESTRINGS, TF_MERGESTRINGS } from "./ScriptFlags.js";
 
 const equal = (a, b) => a === b;
@@ -118,11 +117,7 @@ export const variableActionLinks = [
 			const max = action.int1Parameter - action.int0Parameter + 1;
 			let value = 0;
 			if (action.int2Parameter) {
-				value = (runtime.roll ?? roll)(
-					action.int0Parameter,
-					action.int1Parameter,
-					action.int2Parameter,
-				);
+				value = runtime.roll(action.int0Parameter, action.int1Parameter, action.int2Parameter);
 			} else if (max > 0) {
 				value = (runtime.randomNumValue % max) + action.int0Parameter;
 			}

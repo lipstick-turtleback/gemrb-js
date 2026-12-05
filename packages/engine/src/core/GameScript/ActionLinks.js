@@ -805,8 +805,10 @@ export const actionLinksBatch = [
 	],
 	// EE-only actions GemRB leaves as TODO stubs (Actions.cpp:7884–7890,7947–7952: no function is
 	// bound, so its action table logs "Couldn't assign function"). We bind them so EE area/script
-	// loading is warning-free (documented deviation). FollowPath() is an unused EE id (37).
-	["followpath", () => {}, 0],
+	// loading is warning-free — the documented deviation in docs/engine/decisions.md (r1744
+	// S6-02). FollowPath (action 37, IESDP `unknown: true`) is NOT bound: upstream has no
+	// implementation and neither do we, so it keeps upstream's unbound warning instead of
+	// silently swallowing the action.
 	// IESDP: ContinueGame clears the "Last Save" in baldur.lua — host/menu state, nothing in-engine.
 	["continuegame", () => {}, 0],
 	// IESDP: DisableAI toggles creature scripts for the target; cutscene logic already
@@ -5202,9 +5204,11 @@ export const actionLinksBatch = [
 	[
 		"startrandomtimer",
 		(sender, action, runtime) => {
-			const value =
-				runtime.roll?.(1, action.int2Parameter - action.int1Parameter, action.int2Parameter - 1) ??
-				0;
+			const value = runtime.roll(
+				1,
+				action.int2Parameter - action.int1Parameter,
+				action.int2Parameter - 1,
+			);
 			sender.startTimer(action.int0Parameter, value);
 		},
 		0,

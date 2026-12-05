@@ -499,6 +499,10 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [ResourceManager] Invalid path given: portraits (Portraits)",
 		"WARN [ResourceManager] Invalid path given: sounds (Sounds)",
 		"WARN [ResourceManager] Invalid path given: override (Override)",
+		// r1744 (wave-13 S6-02): FollowPath (action 37) is unbound in GemRB too — IESDP marks
+		// it `unknown: true` and Actions.cpp has no entry, so a BG2:EE script that issues it
+		// logs the same line upstream. Recorded in docs/engine/known-issues.md.
+		"WARN [GameScript] Couldn't assign function to action: 37 followpath()",
 	]);
 	// The user-profile probe is machine-specific: macOS TCC denies ~/Documents, so VFS reports
 	// the EPERM instead of answering (docs/engine/known-issues.md, "The EE user-profile probe").

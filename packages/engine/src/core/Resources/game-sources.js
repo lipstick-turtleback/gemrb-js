@@ -130,6 +130,18 @@ export class ResourceBytes {
  * @param {import("./contracts.js").GameFilesystem} filesystem
  * @param {import("./contracts.js").GameConfig} config
  */
+/**
+ * The port's detection of GemRB's game type. Upstream ships eight `GUIScripts/Autodetect*.py`
+ * modules whose `CheckFiles` probes START.CHU/STARTPOS.2DA/KITLIST.2DA/SONGLIST.2DA (and the
+ * demo's `benevent`/`feine22` TTFs) and adds a priority-90 hint; the port has no Autodetect
+ * module at all and treats "an `engine.lua` next to the data" as the EE marker, with
+ * `config.gameType` as the explicit override (the counterpart of GemRB's `GameType` config).
+ * Recorded deviation: docs/engine/decisions.md (r1744 S6-08). Keep every downstream branch
+ * data-driven so IWD2/PST slot in as `detectGameType` grows (AGENTS.md rule 15).
+ * @param {{ existsSync?: (path: string) => boolean }} [filesystem]
+ * @param {{ gameType?: string }} [config]
+ * @returns {string}
+ */
 export function detectGameType(filesystem, config = {}) {
 	if (config.gameType) return config.gameType;
 	return filesystem?.existsSync?.("engine.lua") ? "bg2ee" : "bg2";

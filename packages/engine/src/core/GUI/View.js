@@ -834,7 +834,12 @@ export class View {
 
 		this.invalidateDirtySubviewRegions();
 		const needsDraw = this.needsDraw(); // before willDraw, else an animation update gets missed (View.cpp:252 comment)
-		// notify subclasses that drawing is about to happen
+		// Notify subclasses that drawing is about to happen. WillDraw returns void upstream
+		// (View.cpp:237–252), so there is no cancel protocol there; the `false` answer is a
+		// marked rule-21 port extension used only by Window.willDraw, which returns false when
+		// the platform refused to allocate the back buffer (Window.js, Window.cpp:170–179
+		// assumes a VideoDriver that always succeeds). Without it the draw would land in the
+		// wrong target and DidDraw would pop a buffer that was never pushed.
 		if (this.willDraw(video, drawFrame, intersect) === false) {
 			video.setScreenClip(clip);
 			return false;

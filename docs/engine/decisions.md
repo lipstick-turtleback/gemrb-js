@@ -979,3 +979,71 @@ Five recorded decisions from the S3/S4 batch of parity wave 13:
 - **`registerHotKeyCallback` logs its refusal.** `EventMgr.cpp:328–332` rejects keys below
   `0x20` silently; rule 12 requires a line, so the refusal is a marked port addition
   (`WARNING [EventMgr] RegisterHotKeyCallback: key N below 0x20 refused`).
+
+## 2026-12-06 · r1744 — wave-13 batch 20: CHU contests, dead draw branch, script-table deviations
+
+- **CHU textarea/scrollbar link ids are read as dwords here, words upstream (S5-13).**
+  `CHUImporter.cpp:283,345` read the two linked-control ids as `ieWord`; IESDP `chu_v1` types 5
+  and 7 declare dwords, and the port reads dwords. The contest is invisible on every shipped
+  pack because the sentinel is matched with `(id & 0xffff) === 0xffff` in `getLinkedControl`,
+  so the low word decides. Recorded rather than "fixed": a real pack with id bits above
+  0xffff would distinguish them, and then GemRB's word read is the law we follow.
+- **CHU textarea font order: 0x0e is the MAIN font (S5-14).** `CHUImporter.cpp:267–281` reads
+  the first resref as `textFont` and the second as `initialsFont`; IESDP labels 0x0e as the
+  initials font. The port follows GemRB. A later IESDP-driven "fix" must not swap them.
+- **`View::Draw`'s cancel branch is a marked port extension (S5-15).** Upstream `WillDraw`
+  returns `void` (`View.cpp:237–252`) and assumes a `VideoDriver` that always allocates;
+  `Window::WillDraw` (`Window.cpp:170–179`) has no failure path. The port's platform buffers can
+  refuse an allocation, and `Window.willDraw` then answers `false` so `View::Draw` restores the
+  clip and skips the draw instead of painting into the wrong target and letting `DidDraw` pop a
+  buffer that was never pushed. The branch is now commented as exactly that extension (it is
+  pinned by `gui-window-buffers.test.js`), and no other override may use it.
+- **`ViewInterfaces.h`'s two protocols are folded, not missing (S5-16).** `Scrollable` lives in
+  `ScrollView`'s ContentView (`canLockFocus() → false`, ScrollView.h:29) and `ActionResponder<T>`
+  in `Control` (`controlActionKey` = `ControlActionKey::BuildKeyValue`, `ACTION_DEFAULT_KEY`,
+  `responderStack`, `PerformAction`) with `Window` consuming `Responder`/
+  `isExecutingResponseHandler` (Window.cpp:363–367,383–385,621). JS needs no vtable, so the
+  interfaces have no file of their own; `ViewInterfaces.js` now says where each fold lives.
+- **Cursor-comment line windows (S5-18) and `Console::Console` (S5-19) corrected.**
+  `DrawCursor` is `WindowManager.cpp:499–527` (MOUSE_NO_CURSOR guard :501–503) and its only call
+  site is `:494` inside `DrawMouse` (:478–497); `Console`'s `TextEdit(frame, -1, Point(3, 3))`
+  is the ctor initializer at `Console.cpp:14` (ctor :13), not `:98` (which is `HistoryBack`).
+- **Six script-table names are port additions (S6-02), and the census now guards both
+  directions (S6-09).** GemRB leaves `continuegame`, `disableai`, `waitforvoicechannel`,
+  `playsoundthroughvoice` and `playdeadinterruptible` unbound — `Actions.cpp:7884–7890,
+7947–7952` are comment-only TODOs, so its table logs "Couldn't assign function". The port
+  binds them (four as logged no-ops with the reason, one as speech playback) so BG2:EE scripts
+  load without that warning; upstream registers only the `playdeadinterruptable` spelling, which
+  the alias map also keeps. `followpath` (IESDP action 37, `unknown: true`) is **removed**: it has
+  no implementation anywhere, so it keeps upstream's unbound warning instead of swallowing the
+  action. `r1336-gamescript-links-census.test.js` now asserts the reverse direction too, with
+  those five names as the explicit allow-list.
+- **`ScriptRuntime` declares `core->Roll` (S6-04).** The dice limb (`Interface.cpp:2250–2265`)
+  was patched onto the runtime by boot only, and the two callers used `runtime.roll?.(…) ?? 0`,
+  so a runtime built anywhere else silently rolled 0. `roll` is a constructor default (the
+  shared `RNG.roll`) and both callers call it directly; the pin builds a bare `ScriptRuntime` and
+  checks `StartRandomTimer`'s dice range.
+- **`ParseText`'s merged-string cap is documented (S6-07).** Upstream writes 6 `*` bytes plus up
+  to 40 name bytes into a 40-byte `StringParam` (`ParseText.cpp:288–296`), i.e. a 6-byte
+  overflow; the port keeps the 34-byte name cap and the comment now says why, so a future
+  "fix" to 40 does not look correct.
+- **Game-type detection replaces `Autodetect*.py` (S6-08).** Upstream's eight Autodetect modules
+  probe START.CHU/STARTPOS.2DA/KITLIST.2DA/SONGLIST.2DA (plus the demo's TTFs) and register a
+  priority-90 hint; the port has no such module, and `detectGameType` treats an `engine.lua`
+  beside the data as the EE marker with `config.gameType` as the explicit override. The code
+  now cites this entry, and every consumer stays data-driven so IWD2/PST slot in later.
+
+## 2026-12-06 · r1744 (cont.) — BAM importer: the three missing limbs (S5-12)
+
+`BAMImporter` was missing two accessors and the `allowCompression` parameter:
+
+- **`GetCycleCount()`** (`BAMImporter.h:47`) — `cycles.size()`, what `BAMFontManager` asks for.
+- **`GetPalette()`** (`BAMImporter.cpp:278–289`) — the debug accessor returning the 256 palette
+  indices as a 16×16 paletted sprite. Upstream calls `VideoDriver->CreateSprite`; here the sprite
+  is a `Sprite2D` with the paletted format, so no video driver is needed to inspect it.
+- **`GetAnimationFactory(resref, allowCompression = true)`** (`.h:52`, cpp `:250–274`) — the
+  parameter only decides whether an RLE frame stays compressed inside the sprite
+  (`frameInfo.RLE && allowCompression`, `:258`). The port's blit path takes explicit pixels, so
+  `#decodeV1` expands RLE at load time and **both flag values produce identical pixels** — a
+  load-time memory/CPU trade, not a behavior difference. The parameter is accepted for API
+  parity and the deviation is stated at the call site; the pin asserts both values agree.

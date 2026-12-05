@@ -22,7 +22,7 @@ import { Journal } from "../Journal.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { defaultRuntimeLog, log as Log, logData } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
-import { RAND } from "../RNG.js";
+import { roll as coreRoll, RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
 import { defineStringUnion } from "./ActionParams.js";
 import { paramCopyNoOverride, ScriptVariables } from "./GSUtils.js";
@@ -199,6 +199,11 @@ export class ScriptRuntime {
 		triggerFlags = [],
 		hasFeature = () => false,
 		rand = RAND,
+		// core->Roll(dice, size, add) (Interface.cpp:2250–2265) — the dice limb used by
+		// StartRandomTimer (Actions.cpp:132–136) and SetGlobalRandom (:113–125). Declared
+		// here so a runtime that is not the booted one still rolls instead of silently
+		// falling back to 0 (wave-13 S6-04); boot overwrites it with Interface::roll.
+		roll = coreRoll,
 		log = defaultRuntimeLog,
 		getTriggerName = () => "",
 		getActionName = () => "",
@@ -244,6 +249,7 @@ export class ScriptRuntime {
 		this.triggerFlags = triggerFlags;
 		this.hasFeature = hasFeature;
 		this.rand = rand;
+		this.roll = roll;
 		this.log = log;
 		this.getTriggerName = getTriggerName;
 		this.getActionName = getActionName;
