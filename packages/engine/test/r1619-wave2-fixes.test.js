@@ -194,6 +194,17 @@ test('r1619 A6: the anisndex row key space-pads like fmt::format("0x{:4X}")', ()
 
 // ---------- A7: BufferCache Lookup is const (no touch); SetAt evicts once, duplicate no-op ----------
 
+test("r1738 S1-04: AudioBufferCache is the generic LRUCache, not a second implementation", async () => {
+	const { LRUCache } = await import("../src/core/LRUCache.js");
+	const cache = new AudioBufferCache(3);
+	assert.ok(cache.cache instanceof LRUCache, "the cache law lives in core/LRUCache.js");
+	assert.equal(cache.setAt("a", { disposable: () => true }, 7).length, 7);
+	assert.equal(cache.lookup("a").length, 7);
+	// the generic class is the one that evicts: drive it directly
+	cache.cache.evict();
+	assert.equal(cache.lookup("a"), null, "evict() comes from LRUCache");
+});
+
 test("r1619 A7: AudioBufferCache lookup does not refresh recency; setAt evicts once, duplicate no-op", () => {
 	// BufferInUse (BufferCache.h:23–27) = handle->Disposable(); OpenALAudio.cpp:144–150:
 	// Disposable() is true when alDeleteBuffers SUCCEEDS, i.e. the buffer is NOT

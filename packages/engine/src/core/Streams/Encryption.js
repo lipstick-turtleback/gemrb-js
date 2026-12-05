@@ -24,12 +24,20 @@
  * and shrinks the logical size by 2, i.e. the body starts right after the
  * magic and the key stream starts at logical position 0).
  *
- * Port-level deviation: GemRB calls `CheckEncrypted` inside each importer's
- * `Open()`, so decryption is per-importer; we apply it once at the
- * `ResourceScheduler` byte boundary (see `Streams/Scheduler.js`), which
- * gives every consumer (text and binary alike) the same transparent view.
- * No real IE format starts with `0xFF FF` at offset 0, so the marker is
- * unambiguous — exactly the assumption GemRB makes.
+ * Where the port applies it: GemRB calls `CheckEncrypted` inside each text
+ * importer's `Open()` — `IDSImporter.cpp:15` and `2DAImporter.cpp:21` are the
+ * only two call sites in the tree — so decryption is per-importer there. The
+ * port keeps the same two formats and the same boundary: the resource-source
+ * byte read (`core/Resources/game-sources.js` `getBytesSync`) runs
+ * `decryptIfEncrypted` only when the requested type is `IE_2DA` or `IE_IDS`,
+ * which is exactly the pair of importers upstream decrypts in. Binary
+ * resources are never touched, and no real IE format starts with `0xFF FF` at
+ * offset 0, so the marker is unambiguous — the assumption GemRB makes.
+ *
+ * The stream classes also keep upstream's per-stream path
+ * (`DataStream.checkEncrypted`/`readDecrypted`, `DataStream.cpp:23–39`,
+ * mirrored by `MemoryStream`/`SlicedStream`/`FileStream`), so a caller that
+ * drives a stream directly still gets GemRB's behaviour.
  */
 
 /** @type {Uint8Array} `DataStream.cpp:11` GEM_ENCRYPTION_KEY (matches IESDP encryption.txt byte-for-byte) */

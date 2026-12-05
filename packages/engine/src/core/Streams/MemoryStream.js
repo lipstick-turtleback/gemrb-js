@@ -37,12 +37,11 @@ export class MemoryStream extends DataStream {
 		this.filename = String(name).split("/").pop() ?? "";
 	}
 
-	/** Clone (MemoryStream.cpp:25–30) — deep copy. */
+	/** Clone (MemoryStream.cpp:25–30) — deep copy of the bytes; upstream's new
+	 * MemoryStream keeps the ctor defaults, so Encrypted/IsDataBigEndian are NOT
+	 * carried over (the clone is a plain stream). */
 	clone() {
-		const copy = new MemoryStream(this.originalfile, this.data.slice(), this.size);
-		copy.Encrypted = this.Encrypted;
-		copy.IsDataBigEndian = this.IsDataBigEndian;
-		return copy;
+		return new MemoryStream(this.originalfile, this.data.slice(), this.size);
 	}
 
 	/** Read (MemoryStream.cpp:32–46) — no partial reads; +2 offset if encrypted. */

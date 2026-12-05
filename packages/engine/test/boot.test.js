@@ -1026,10 +1026,10 @@ test("bootEngine loads a real area with actors (AR0601)", {
 	});
 	// Area floor + searchmap first (the host composes before getMap so the Map gets tileProps).
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0601", logger: quiet });
-	assert.ok(area.canvas.width > 0 && area.canvas.height > 0, "floor canvas has dimensions");
+	assert.ok(area.surface.width > 0 && area.surface.height > 0, "floor canvas has dimensions");
 	assert.equal(
-		area.canvas.data.length,
-		area.canvas.width * area.canvas.height * 4,
+		area.surface.data.length,
+		area.surface.width * area.surface.height * 4,
 		"floor is a full RGBA buffer",
 	);
 	eng.cache.setSearchmap("AR0601", area.searchmap);

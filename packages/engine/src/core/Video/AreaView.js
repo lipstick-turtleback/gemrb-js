@@ -22,7 +22,7 @@ import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { TYPE_BY_EXT } from "../Resources/resource-types.js";
 import { createTilesetLoader } from "../Resources/tilesets.js";
 import { parseSearchmap, readPathFinderCosts } from "../Searchmap.js";
-import { RgbaCanvas } from "./RgbaCanvas.js";
+import { RgbaSurface } from "./RgbaSurface.js";
 
 /** GemRB: HALFTRANS — overlay water draws at half opacity on BG2. */
 const OVERLAY_ALPHA = 0.5;
@@ -31,7 +31,7 @@ const OVERLAY_ALPHA = 0.5;
  * @typedef {object} AreaView
  * @property {import("../formats/are.js").Are} are
  * @property {import("../formats/wed.js").Wed} wed
- * @property {RgbaCanvas} canvas floor + overlay layers, wed.width*64 × wed.height*64
+ * @property {RgbaSurface} surface floor + overlay layers, wed.width*64 × wed.height*64
  * @property {ReturnType<typeof parseAreEntities>} entities decoded ARE entity sections
  * @property {{cells: Array<{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null}>}>, tiles: Map<number, Uint8Array>, water: Map<number, Uint8Array[]>}} anim
  *   animated water cells (see composeAreaView) — host recomposites them at 15 fps
@@ -119,7 +119,7 @@ export async function composeAreaView({
 			night: nightMode,
 			are,
 			wed,
-			canvas: null,
+			surface: null,
 			entities,
 			searchmap,
 			doorArt: [],
@@ -296,7 +296,7 @@ export async function composeAreaView({
 	/** @type {Array<{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null}>}>} */
 	const animCells = [];
 
-	const canvas = new RgbaCanvas(wed.width * TILE_SIZE, wed.height * TILE_SIZE);
+	const surface = new RgbaSurface(wed.width * TILE_SIZE, wed.height * TILE_SIZE);
 	let blankBaseTiles = 0;
 	for (let y = 0; y < wed.height; y++) {
 		for (let x = 0; x < wed.width; x++) {
@@ -309,7 +309,7 @@ export async function composeAreaView({
 			if (indices.length > 0) {
 				const rgba = await tileRgba(baseTisName, indices[0]);
 				if (rgba) {
-					canvas.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy);
+					surface.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy);
 				} else {
 					blankBaseTiles++;
 				}
@@ -342,7 +342,7 @@ export async function composeAreaView({
 					if (water) {
 						const rgba = await tileRgba(water.tis, water.index);
 						if (rgba) {
-							canvas.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy, {
+							surface.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy, {
 								alpha: OVERLAY_ALPHA,
 							});
 						}
@@ -352,7 +352,7 @@ export async function composeAreaView({
 					if (cell.secondary !== 0xffff) {
 						const rgba = await tileRgba(baseTisName, cell.secondary);
 						if (rgba) {
-							canvas.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy);
+							surface.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy);
 						}
 					}
 				}
@@ -374,8 +374,8 @@ export async function composeAreaView({
 		"ARE",
 		"composed {}: {}×{} px floor, {} active overlay layer(s) of {}, searchmap {}",
 		ref,
-		canvas.width,
-		canvas.height,
+		surface.width,
+		surface.height,
 		activeOverlays.filter((o) => o !== null).length,
 		wed.overlays.length - 1,
 		searchmap ? "loaded" : "absent",
@@ -385,7 +385,7 @@ export async function composeAreaView({
 		night: nightMode,
 		are,
 		wed,
-		canvas,
+		surface,
 		entities,
 		searchmap,
 		doorArt,

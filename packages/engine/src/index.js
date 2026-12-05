@@ -1003,7 +1003,7 @@ export {
 	srcRGBA,
 	tintDst,
 } from "./core/Video/Pixels.js";
-export { RgbaCanvas } from "./core/Video/RgbaCanvas.js";
+export { RgbaSurface } from "./core/Video/RgbaSurface.js";
 export { Direction, decodeRLEData, findRLEPos, RLEIterator } from "./core/Video/RLE.js";
 export {
 	applyFlagsForColor,

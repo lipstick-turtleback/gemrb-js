@@ -2,7 +2,7 @@
 // `docs/engine/audit-wave9-report.md` L-5). Each module here carries real behavior
 // and was reachable from the engine with nothing pinning it:
 //   core/ServiceCache.js    memoSvc — the Scriptable svc() memoiser every actor uses
-//   core/Video/RgbaCanvas.js the software RGBA blitter (host-independent reference)
+//   core/Video/RgbaSurface.js the software RGBA blitter (host-independent reference)
 //   core/VarFile.js         var.var record decode (LoadInitialValues input)
 //   core/Audio/PlaybackConfig.js AudioPoint/AudioPlaybackConfig defaults
 //   GUIScripts/BGCommon.js  SetReputation (starting reputation by alignment)
@@ -17,7 +17,7 @@ import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { memoSvc } from "../src/core/ServiceCache.js";
 import { parseVar, VAR_RECORD_SIZE } from "../src/core/VarFile.js";
-import { RgbaCanvas } from "../src/core/Video/RgbaCanvas.js";
+import { RgbaSurface } from "../src/core/Video/RgbaSurface.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 // ── core/ServiceCache.js ────────────────────────────────────────────────────
@@ -55,27 +55,27 @@ test("r1632 L-5: memoSvc rebuilds only when the services map changes (identity o
 	assert.equal(builds, 6, "a new base layer rebuilds");
 });
 
-// ── core/Video/RgbaCanvas.js ────────────────────────────────────────────────
+// ── core/Video/RgbaSurface.js ────────────────────────────────────────────────
 
-test("r1632 L-5: RgbaCanvas rejects a degenerate size and blits source-over", () => {
-	assert.throws(() => new RgbaCanvas(0, 4), TypeError);
-	assert.throws(() => new RgbaCanvas(4.5, 4), TypeError);
-	const canvas = new RgbaCanvas(2, 1);
-	canvas.data.set([10, 20, 30, 255, 40, 50, 60, 255]);
+test("r1632 L-5: RgbaSurface rejects a degenerate size and blits source-over", () => {
+	assert.throws(() => new RgbaSurface(0, 4), TypeError);
+	assert.throws(() => new RgbaSurface(4.5, 4), TypeError);
+	const surface = new RgbaSurface(2, 1);
+	surface.data.set([10, 20, 30, 255, 40, 50, 60, 255]);
 	// an opaque 1x1 pixel overwrites the first destination pixel
-	canvas.blit({ width: 1, height: 1, rgba: new Uint8Array([200, 100, 50, 255]) }, 0, 0);
-	assert.deepEqual([...canvas.data.slice(0, 4)], [200, 100, 50, 255]);
+	surface.blit({ width: 1, height: 1, rgba: new Uint8Array([200, 100, 50, 255]) }, 0, 0);
+	assert.deepEqual([...surface.data.slice(0, 4)], [200, 100, 50, 255]);
 	// a fully transparent source leaves the destination untouched
-	canvas.blit({ width: 1, height: 1, rgba: new Uint8Array([1, 2, 3, 0]) }, 1, 0);
-	assert.deepEqual([...canvas.data.slice(4, 8)], [40, 50, 60, 255]);
+	surface.blit({ width: 1, height: 1, rgba: new Uint8Array([1, 2, 3, 0]) }, 1, 0);
+	assert.deepEqual([...surface.data.slice(4, 8)], [40, 50, 60, 255]);
 	// alpha 0 disables the whole blit
-	canvas.blit({ width: 1, height: 1, rgba: new Uint8Array([9, 9, 9, 255]) }, 0, 0, { alpha: 0 });
-	assert.deepEqual([...canvas.data.slice(0, 4)], [200, 100, 50, 255]);
-	// off-canvas draws are clipped, never thrown
-	canvas.blit({ width: 1, height: 1, rgba: new Uint8Array([1, 1, 1, 255]) }, 10, 10);
-	assert.deepEqual([...canvas.data.slice(0, 1)], [200]);
+	surface.blit({ width: 1, height: 1, rgba: new Uint8Array([9, 9, 9, 255]) }, 0, 0, { alpha: 0 });
+	assert.deepEqual([...surface.data.slice(0, 4)], [200, 100, 50, 255]);
+	// off-surface draws are clipped, never thrown
+	surface.blit({ width: 1, height: 1, rgba: new Uint8Array([1, 1, 1, 255]) }, 10, 10);
+	assert.deepEqual([...surface.data.slice(0, 1)], [200]);
 	// a half-transparent source blends toward the source
-	const blended = new RgbaCanvas(1, 1);
+	const blended = new RgbaSurface(1, 1);
 	blended.data.set([0, 0, 0, 255]);
 	blended.blit({ width: 1, height: 1, rgba: new Uint8Array([255, 255, 255, 255]) }, 0, 0, {
 		alpha: 0.5,

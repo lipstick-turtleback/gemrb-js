@@ -23,6 +23,8 @@
 // template aliases collapse). CaseSensitive defaults to the non-WIN32 value
 // (true). GemRBPath (GemDataPath()) is host-resolved.
 
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { StringMap } from "./Strings/StringMap.js";
 
 // MAX_CD (InterfaceConfig.h:24).
@@ -199,6 +201,13 @@ export function loadFromDictionary(cfg, services = {}) {
 	let gameFound = true;
 	let testPath = pathJoin(config.GamePath, "chitin.key");
 	if (!fileExists(testPath)) {
+		// :254–257 — the invalid configured path is reported before guessing
+		Log(
+			LogLevel.WARNING,
+			"Interface",
+			"Invalid GamePath detected ({}), guessing from the current dir!",
+			testPath,
+		);
 		testPath = pathJoin("..", "chitin.key");
 		if (fileExists(testPath)) {
 			config.GamePath = "..";
@@ -209,6 +218,7 @@ export function loadFromDictionary(cfg, services = {}) {
 		}
 	}
 	if (!gameFound) {
+		Log(LogLevel.WARNING, "Interface", "Invalid GamePath detected, looking for the GemRB demo!"); // :270
 		testPath = pathJoin("..", "demo", "chitin.key");
 		if (fileExists(testPath)) {
 			config.GamePath = pathJoin("..", "demo");
@@ -325,11 +335,19 @@ export function loadFromArgs(argv, services = {}) {
 	return loadFromDictionary(settings, services);
 }
 
-/** SanityCheck (InterfaceConfig.cpp:35–40) — core/caller version must match. */
+/**
+ * SanityCheck (InterfaceConfig.cpp:35–40) — the caller's version must match the core's.
+ * Upstream logs an ERROR and keeps going (it does not throw); the port does the same,
+ * so a mismatched caller still boots exactly like GemRB does.
+ */
 export function sanityCheck(ver, expected) {
 	if (ver !== expected) {
-		throw new Error(
-			`Version check failed: core version ${expected} doesn't match caller's version ${ver}!`,
-		);
+		Log(
+			LogLevel.ERROR,
+			"Core",
+			"Version check failed: core version {} doesn't match caller's version {}!",
+			expected,
+			ver,
+		); // :37–39
 	}
 }

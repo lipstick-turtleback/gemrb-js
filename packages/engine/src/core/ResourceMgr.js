@@ -12,11 +12,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // These are abstract loader interfaces (Plugin/ImporterBase subclasses). The
-// concrete decode paths are already ported byte-exact in @grb/core (the
-// importer plugins); these base classes express the loader contract the
-// engine's resource layer fulfills. Abstract methods throw until a concrete
-// importer overrides them. ItemMgr is the only one with data members (the
-// tooltip/itemexcl/itemdial AutoTables, ItemMgr.cpp:14–19).
+// concrete decode paths are the importer plugins in this same package
+// (`packages/engine/src/plugins/*`), one GemRB module each; these base classes
+// express the loader contract the engine's resource layer fulfills. Abstract
+// methods throw until a concrete importer overrides them. ItemMgr is the only
+// one with data members (the tooltip/itemexcl/itemdial AutoTables,
+// ItemMgr.cpp:14–19).
 
 /** ImporterBase / Plugin base (Plugin.h) — the loader root. */
 export class ImporterBase {

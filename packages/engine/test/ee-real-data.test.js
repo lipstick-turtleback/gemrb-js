@@ -1020,7 +1020,7 @@ test("an EE area floor composes with no compression service passed (PVRZ pages v
 		0,
 		`no PVRZ page may fail to decode: ${seen.filter((l) => l.includes("PVRZ")).join(" | ")}`,
 	);
-	const px = view.canvas.data;
+	const px = view.surface.data;
 	let nonBlack = 0;
 	for (let i = 0; i < px.length; i += 4) if (px[i] || px[i + 1] || px[i + 2]) nonBlack++;
 	assert.ok(

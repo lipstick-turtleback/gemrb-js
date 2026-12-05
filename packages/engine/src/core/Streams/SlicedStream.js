@@ -80,13 +80,23 @@ export function sliceStream(str, startpos, size, preservepos = false) {
 		let oldpos = 0;
 		if (preservepos) oldpos = str.getPos();
 		str.seek(startpos, GEM_STREAM_START);
-		const data = str.read(size);
+		let data = str.read(size);
 		if (preservepos) str.seek(oldpos, GEM_STREAM_START);
-		return new MemoryStream(
-			str.originalfile,
-			data === StreamError ? new Uint8Array(0) : data,
-			size,
-		);
+		if (data === StreamError) {
+			// Upstream is silent here: Read fills what it can of the malloc'd `size` buffer
+			// (the rest stays zeroed) and MemoryStream still claims `size` bytes. Keep that
+			// observable shape — a full-size, zero-filled body — but log it (rule 12), so a
+			// short parent read is never mistaken for a valid small resource.
+			Log(
+				LogLevel.ERROR,
+				"Streams",
+				"SliceStream: {} bytes at {} are not available",
+				size,
+				startpos,
+			); // port addition
+			data = new Uint8Array(size);
+		}
+		return new MemoryStream(str.originalfile, data, size);
 	}
 	return new SlicedStream(str, startpos, size);
 }

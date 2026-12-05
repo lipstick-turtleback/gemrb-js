@@ -161,6 +161,20 @@ test("SliceStream factory: ≤16384 → MemoryStream, larger → SlicedStream", 
 	assert.equal(big.getPos(), 500);
 });
 
+test("SliceStream logs a short parent read and keeps the full-size zero body (r1738, S1-03)", () => {
+	// upstream malloc's `size` and reads what it can: the stream still claims `size`
+	// bytes; the port only adds the rule-12 log instead of silently returning less.
+	const short = new MemoryStream("short", new Uint8Array(8).fill(7));
+	const slice = sliceStream(short, 4, 20); // 16 bytes past the stream end
+	assert.ok(slice instanceof MemoryStream);
+	assert.equal(slice.size, 20, "the claimed size matches the request");
+	// the whole request failed, so the body is the zeroed buffer upstream would hand over
+	assert.deepEqual([...slice.read(4)], [0, 0, 0, 0]);
+	slice.seek(0, GEM_STREAM_START);
+	assert.equal(slice.read(20).length, 20, "still a full-size stream");
+	assert.equal(short.getPos(), 4, "the failed read leaves the source at the slice start");
+});
+
 test("Clone deep-copies (MemoryStream.cpp:25–30)", () => {
 	const s = mem(1, 2, 3);
 	const c = s.clone();
@@ -168,6 +182,13 @@ test("Clone deep-copies (MemoryStream.cpp:25–30)", () => {
 	assert.deepEqual([...s.read(1)], [1], "original untouched");
 	c.seek(0, GEM_STREAM_START);
 	assert.deepEqual([...c.read(1)], [9]);
+	// upstream's Clone constructs a NEW MemoryStream: the encryption/big-endian flags
+	// are the ctor defaults, not the source's (r1738, S1-10)
+	s.Encrypted = true;
+	s.IsDataBigEndian = true;
+	const plain = s.clone();
+	assert.equal(plain.Encrypted, false);
+	assert.equal(plain.IsDataBigEndian, false);
 });
 
 test("WriteFilling chunks zero bytes and always performs the final write (DataStream.cpp:62–74)", () => {

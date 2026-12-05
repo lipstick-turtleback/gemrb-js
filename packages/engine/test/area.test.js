@@ -141,10 +141,10 @@ test("composeAreaView AR0100: floor reconstructs from WED tilemap + TIS", async 
 	const filesystem = new NodeFilesystem(DEMO.pathname);
 	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
 
-	const { wed, canvas, searchmap } = await composeAreaView({ scheduler, name: "AR0100" });
-	assert.equal(canvas.width, wed.width * TILE_SIZE);
-	assert.equal(canvas.height, wed.height * TILE_SIZE);
-	assert.equal(`${canvas.width}x${canvas.height}`, "1600x1152");
+	const { wed, surface, searchmap } = await composeAreaView({ scheduler, name: "AR0100" });
+	assert.equal(surface.width, wed.width * TILE_SIZE);
+	assert.equal(surface.height, wed.height * TILE_SIZE);
+	assert.equal(`${surface.width}x${surface.height}`, "1600x1152");
 	// The demo fixture ships no AR0100SR.bmp — the contract is an explicit
 	// null (walk-sim disabled), not a crash. Real-decode coverage lives in
 	// searchmap.test.js (synthetic + gated real-disc AR0601SR).
@@ -157,15 +157,15 @@ test("composeAreaView AR0100: floor reconstructs from WED tilemap + TIS", async 
 	const cx = 5 * TILE_SIZE + 31;
 	const cy = 5 * TILE_SIZE + 31;
 	for (let c = 0; c < 4; c++) {
-		const got = canvas.data[(cy * canvas.width + cx) * 4 + c];
+		const got = surface.data[(cy * surface.width + cx) * 4 + c];
 		const want = tileRgba[(31 * TILE_SIZE + 31) * 4 + c];
 		assert.equal(got, want, `channel ${c} at tile(5,5) center`);
 	}
 
 	// The floor must not be blank anywhere.
 	let opaque = 0;
-	for (let i = 3; i < canvas.data.length; i += 4) if (canvas.data[i] > 0) opaque++;
-	assert.ok(opaque > canvas.width * canvas.height * 0.9);
+	for (let i = 3; i < surface.data.length; i += 4) if (surface.data[i] > 0) opaque++;
+	assert.ok(opaque > surface.width * surface.height * 0.9);
 });
 
 test("composeAreaView AR0100: doorArt pairs WED doors with their open variant", async () => {
@@ -332,5 +332,5 @@ test("composeAreaView night mode: day-only areas stay day; extended-night swaps 
 	const night = await composeAreaView({ scheduler: forced, name: "AR0100", night: true });
 	assert.ok(asked.includes("AR0100N"), "extended-night area asks for the N tilemap");
 	assert.equal(night.night, true);
-	assert.equal(night.canvas.width, night.wed.width * TILE_SIZE, "falls back to the day tilemap");
+	assert.equal(night.surface.width, night.wed.width * TILE_SIZE, "falls back to the day tilemap");
 });

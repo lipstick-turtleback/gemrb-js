@@ -14,12 +14,17 @@
 // Recency is pure insertion order (Lookup is const upstream); SetAt evicts once
 // before insert and ignores duplicate keys (LRUCache.h:72–103).
 
+import { LRUCache } from "../LRUCache.js";
+
 /** BufferCacheEntry (BufferCache.h:14–21). */
 export class BufferCacheEntry {
 	constructor(handle, length) {
 		this.handle = handle; // :15
 		this.length = length; // :16
 	}
+
+	/** evictionNotice (BufferCache.h:19) — `/* No need. *\/` upstream. */
+	evictionNotice() {}
 }
 
 /** BufferInUse predicate (BufferCache.h:23–27): entry.handle->Disposable(). */
@@ -27,54 +32,43 @@ function bufferInUse(entry) {
 	return entry?.handle?.disposable?.() === true;
 }
 
-/** AudioBufferCache (BufferCache.h:29). */
+/**
+ * AudioBufferCache (BufferCache.h:29) = `LRUCache<BufferCacheEntry, BufferInUse>`.
+ * r1738 (wave-13 S1-04): the generic port in core/LRUCache.js is the implementation —
+ * this class is the typed wrapper only (capacity 40 for AudioPlayback, 60 for
+ * AmbientMgr), so the cache law has one home.
+ */
 export class AudioBufferCache {
 	constructor(capacity = 40) {
-		this.capacity = capacity;
-		this.entries = new Map();
+		this.cache = new LRUCache(capacity, bufferInUse);
 	}
 
-	/** Lookup (LRUCache.h:105–112) — CONST upstream: does NOT refresh recency.
-	 * (Recency is insertion order only; Touch exists but Playback/AmbientMgr
-	 * never call it — Playback.cpp:190/208, AmbientMgr.cpp:291/309.) */
+	/** Lookup (LRUCache.h:84–90) — CONST upstream: does NOT refresh recency. */
 	lookup(resource) {
-		return this.entries.get(resource) ?? null;
+		return this.cache.lookup(resource);
 	}
 
-	/** Touch (LRUCache.h:114–125) — move to back. */
+	/** Touch (LRUCache.h:92–103) — move to back. */
 	touch(resource) {
-		const entry = this.entries.get(resource);
-		if (!entry) return false;
-		this.entries.delete(resource);
-		this.entries.set(resource, entry);
-		return true;
+		return this.cache.touch(resource);
 	}
 
-	/** Remove (LRUCache.h:127–141). */
+	/** Remove (LRUCache.h:105–118). */
 	remove(resource) {
-		return this.entries.delete(resource);
+		return this.cache.remove(resource);
 	}
 
-	/** evict (LRUCache.h:143–158) — ONE eviction: scan from the front for the
-	 * first DISPOSABLE entry (BufferInUse predicate = handle->Disposable(), true when
-	 * free); if none is disposable, evict the back (last). */
-	#evict() {
-		const keys = [...this.entries.keys()];
-		for (let i = 0; i < keys.length; i++) {
-			const key = keys[i];
-			if (i === keys.length - 1 || bufferInUse(this.entries.get(key))) {
-				this.entries.delete(key);
-				return;
-			}
-		}
-	}
-
-	/** SetAt (LRUCache.h:72–103) — evict once BEFORE insert when full; a duplicate
-	 * key is a no-op (emplace fails → return, old value and position kept). */
+	/** SetAt (LRUCache.h:55–82) — evict once BEFORE the insert when full; a
+	 * duplicate key is a no-op that keeps the incumbent value and position. */
 	setAt(resource, handle, length) {
-		if (this.entries.size === this.capacity) this.#evict();
-		if (this.entries.has(resource)) return this.entries.get(resource); // insertion.second == false
-		this.entries.set(resource, new BufferCacheEntry(handle, length));
-		return this.entries.get(resource);
+		const existing = this.cache.lookup(resource);
+		if (existing) {
+			// the upstream emplace refuses the duplicate AFTER the capacity eviction;
+			// keep that side effect by running the same pre-insert eviction path
+			this.cache.setAt(resource, existing);
+			return this.cache.lookup(resource);
+		}
+		this.cache.setAt(resource, new BufferCacheEntry(handle, length));
+		return this.cache.lookup(resource);
 	}
 }

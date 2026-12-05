@@ -787,3 +787,24 @@ by their unit tests.
 - **Audio driver failures are logged, not thrown, at boot.** Upstream's `InitAudio` throws
   on a missing/failed driver; boot keeps the rule-12 log and continues with a null driver so
   the headless harness still boots. The law itself (`initAudioDriver`) still throws.
+
+## 2026-12-06 · r1738 — one cache law, one pixel-buffer name, no silent short reads
+
+Four small wave-13 P3s shared one theme: a second implementation or a stale description of
+a law that already had a home.
+
+- **`AudioBufferCache` is `LRUCache<BufferCacheEntry, BufferInUse>`, not a copy.** The
+  generic `core/LRUCache.js` (LRUCache.h) was ported but unused while `BufferCache.js`
+  hand-wrote the same map + recency queue + evict. The class is now a typed wrapper
+  (`lookup`/`touch`/`remove`/`setAt`), `BufferCacheEntry.evictionNotice()` is what the
+  generic evict calls (upstream `/* No need. */`), and `AudioPlayback`/`AmbientMgr` keep
+  their capacities 40/60. One law, one home.
+- **`RgbaCanvas` → `RgbaSurface`, `AreaView.canvas` → `AreaView.surface`.** AGENTS rule 14
+  forbids browser vocabulary in the engine; the software RGBA pixel buffer we draw terrain,
+  doors and overlays into is a surface, not a DOM canvas. Only the engine-side name changed
+  — the hosts' real DOM canvases in `@grb/platform-web` keep their own names.
+- **`sliceStream` keeps upstream's full-size stream on a short parent read.** GemRB
+  `malloc`s `size`, reads what it can and still hands a `size`-byte `MemoryStream` to the
+  caller (SlicedStream.cpp:82–99). The port now reproduces that observable shape with a
+  zero-filled body and logs the shortfall (rule 12) instead of returning a smaller stream
+  silently.
