@@ -21,7 +21,7 @@ import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
 import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { TYPE_BY_EXT } from "../Resources/resource-types.js";
 import { createTilesetLoader } from "../Resources/tilesets.js";
-import { parseSearchmap } from "../Searchmap.js";
+import { parseSearchmap, readPathFinderCosts } from "../Searchmap.js";
 import { RgbaCanvas } from "./RgbaCanvas.js";
 
 /** GemRB: HALFTRANS — overlay water draws at half opacity on BG2. */
@@ -62,6 +62,7 @@ export async function composeAreaView({
 	compression,
 	floor = true,
 	hasFeature = () => false,
+	loadTable = null,
 }) {
 	const ref = name.toUpperCase();
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
@@ -101,7 +102,15 @@ export async function composeAreaView({
 		throw new Error(`WED ${wedName} has no overlay layers`);
 	}
 
-	const searchmap = loadAreaSearchmap({ scheduler, ref, wedName, wed, nightMode, logger });
+	const searchmap = loadAreaSearchmap({
+		scheduler,
+		ref,
+		wedName,
+		wed,
+		nightMode,
+		logger,
+		loadTable,
+	});
 
 	// `floor: false` — the engine draws the terrain from its TileMap (WEDImporter::GetTileMap,
 	// draw-move milestone 4); the host only needs the records, walls and searchmap.
@@ -406,6 +415,7 @@ export function loadAreaSearchmap({
 	wed = null,
 	nightMode = false,
 	logger = mainLogger,
+	loadTable = null,
 }) {
 	// MakeTileProps (AREImporter.cpp:222–227) sizes the grid from the WED's tile
 	// extent — `mapPixels = tm->GetMapSize()`, then
@@ -506,9 +516,12 @@ export function loadAreaSearchmap({
 	}
 
 	try {
+		// PathFinderCosts (AREImporter.cpp:60–111): the SR palette index is a terrain id and
+		// the flag comes from terrain.2da, not from the built-in fallback array.
+		const terrainTable = readPathFinderCosts(loadTable).passable;
 		searchmap = parseSearchmap(
 			{ name: srName, bytes: srBytes },
-			{ size, elevation: heightmap, lighting: lm },
+			{ terrainTable, size, elevation: heightmap, lighting: lm },
 		);
 		if (lm) searchmap.lightPalette = lm.palette;
 	} catch (err) {

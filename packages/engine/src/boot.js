@@ -1439,6 +1439,10 @@ export function createResourceCache(
 						ref: key,
 						wedName: record.header.wedResRef || key,
 						logger,
+						// PathFinderCosts (AREImporter.cpp:60–111): terrain.2da through the boot's
+						// own table cache. `gameData` is constructed later in boot (const TDZ) and
+						// this cache populates the starting area before that line runs.
+						loadTable: (name) => loadTable(name),
 					})
 				: null;
 			searchmaps.set(key, sm);
@@ -5809,9 +5813,11 @@ export async function bootEngine({
 		 * Cutscene }. ErrorMsg is a StrRef; the caller displays it. */
 		restParty: (flags, dream, hp) => restPartyScript(flags, dream, hp),
 		runRestScripts: () => guiRunRestScripts(guiScript),
-		/** GemRB.DisplayString (GUIScript.cpp:12033–12064): strref + color → the
-		 * message window (MenuWindow.py:331 passes ColorRed). */
-		displayString: (ref, color) => displaymsg.displayStringRef(ref, color),
+		/** GemRB.DisplayString (GUIScript.cpp:12033–12067): strref + Color → the
+		 * message window with STRING_FLAGS::SOUND (:12064), the colour arriving
+		 * through ColorFromPy (PythonConversions.cpp:16–39; the ported scripts hold
+		 * Color constants, MenuWindow.py:331 passes ColorRed). */
+		displayString: (ref, color) => displaymsg.displayStringRef(ref, color, STRING_FLAGS.SOUND),
 		/** Interface::GetKeyMap (Interface.h:490) — the installation keymap the
 		 * GUIScripts' SetHotKey(name) resolves (GUIScript.cpp:2972). Declared below;
 		 * the getter runs only after boot. */

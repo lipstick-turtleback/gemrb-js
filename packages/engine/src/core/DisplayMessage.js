@@ -310,10 +310,14 @@ export class DisplayMessage {
 		this.displayStringName(this.services.getString?.(str, flags) ?? "", color, speaker);
 	}
 
-	/** DisplayString(stridx, color, flags) (DisplayMessage.cpp:194–198). */
+	/** DisplayString(stridx, color, flags) (DisplayMessage.cpp:194–198, 262–265): the
+	 * GUIColors overload resolves the enum through GetColor (:264) and delegates to the
+	 * Color overload. Every script call site passes the enum (Actions.cpp:305, 2632), so
+	 * without the conversion `format()` would call `packed()` on a number. */
 	displayStringRef(stridx, color, flags = 0) {
 		if (stridx === STRREF_INVALID) return;
-		this.displayString(this.services.getString?.(stridx, flags) ?? "", color, null);
+		const resolved = typeof color === "number" ? this.getColor(color) : color;
+		this.displayString(this.services.getString?.(stridx, flags) ?? "", resolved, null);
 	}
 
 	/** DisplayConstantString (DisplayMessage.cpp:186–192). */

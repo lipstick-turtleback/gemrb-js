@@ -10,6 +10,10 @@ Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc30
 Branch: `truthfulness-sweep`. **No engine, test or ledger file was modified by this wave** —
 it is a verification wave; fixes are scoped in [§8](#8-recommended-fix-order).
 
+**Fix status (updated as work lands):** `S3-01` (P0) and `S2-12` (P1) are fixed in r1709; rows move
+to [`found-issues-archive.md`](found-issues-archive.md) as they close. The table in §5 and the
+per-slice reports stay as the audit snapshot.
+
 ## 1. Verdict
 
 **The ported machinery is essentially complete; the record of it is not truthful everywhere.**

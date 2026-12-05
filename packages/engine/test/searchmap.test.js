@@ -6,15 +6,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
 import {
+	DEFAULT_PATH_COSTS,
 	DEFAULT_TERRAIN_FLAGS,
 	PATH_MAP_FLAGS,
 	parseSearchmap,
+	readPathFinderCosts,
 	SEARCHMAP_TILE_DIAGONAL,
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 } from "../src/core/Searchmap.js";
 import { ByteWriter } from "../src/core/Streams/ByteWriter.js";
 import { loadAreaSearchmap } from "../src/core/Video/AreaView.js";
+import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/bg2ee.js";
+import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 
 /** Minimal 8bpp BI_RGB BMP (bottom-up), like the area SR/HT/LM files. */
 function synthBmp({ width, height, indices, palette = [] }) {
@@ -291,4 +295,96 @@ test("AR0601SR (real disc) decodes to a 160×160 terrain grid", { skip }, async 
 	let passable = 0;
 	for (const f of sm.flags) if (f & PATH_MAP_FLAGS.PASSABLE) passable++;
 	assert.ok(passable > 1000, `expected walkable ground, got ${passable} cells`);
+});
+
+// PathFinderCosts (AREImporter.cpp:60–111) — the SR palette index → PathMapFlags table
+// comes from terrain.2da; the built-in array is only the fallback when it is missing.
+test("readPathFinderCosts: '*' keeps the built-in flag, numbers override it (:100–102)", () => {
+	const rows = [
+		["*", "1", "0", "*", "8", "1", "1", "1", "0", "1", "8", "1", "0", "8", "3", "1"],
+		["*", "7"],
+	];
+	const table = { queryField: (row, col) => rows[row]?.[col] ?? "" };
+	const costs = readPathFinderCosts(() => table);
+	assert.deepEqual(costs.passable, [
+		4, // kept: the default NO_SEE
+		1,
+		0, // overridden
+		1, // kept
+		8,
+		1,
+		1,
+		1,
+		0,
+		1,
+		8,
+		1,
+		0,
+		8,
+		3,
+		1,
+	]);
+	assert.equal(costs.normalCost, DEFAULT_PATH_COSTS.normalCost, "'*' keeps 10");
+	assert.equal(costs.additionalCost, 7, "a number replaces 4");
+});
+
+test("readPathFinderCosts: a missing table answers the C++ initialiser (:61–80)", () => {
+	const costs = readPathFinderCosts(() => null);
+	assert.deepEqual(costs.passable, [...DEFAULT_TERRAIN_FLAGS]);
+	assert.deepEqual(
+		{ normalCost: costs.normalCost, additionalCost: costs.additionalCost },
+		{ ...DEFAULT_PATH_COSTS },
+	);
+	// and without a loader at all (rule-12 logged)
+	assert.deepEqual(readPathFinderCosts(null).passable, [...DEFAULT_TERRAIN_FLAGS]);
+});
+
+test("the shipped bg2ee terrain.2da differs from the fallback exactly at ids 0, 11 and 13", () => {
+	const text = UNHARDCODED_BG2EE["terrain.2da"];
+	assert.ok(text, "the vendored table exists");
+	const table = parse2da(text, "terrain.2da");
+	const costs = readPathFinderCosts(() => table);
+	assert.deepEqual(costs.passable, [8, 1, 1, 1, 1, 1, 1, 1, 0, 1, 8, 1, 0, 8, 3, 1]);
+	const differing = costs.passable
+		.map((flag, id) => (flag === DEFAULT_TERRAIN_FLAGS[id] ? null : id))
+		.filter((id) => id !== null);
+	assert.deepEqual(differing, [0, 11, 13], "the three ids the fallback gets wrong");
+	assert.equal(costs.normalCost, 10);
+	assert.equal(costs.additionalCost, 4);
+});
+
+test("loadAreaSearchmap maps SR terrain through terrain.2da, not the fallback", () => {
+	const ids = [0, 11, 13, 0];
+	const sr = synthBmp({ width: 2, height: 2, indices: ids });
+	const resources = { AR0610SR: sr.bytes };
+	const scheduler = {
+		getBytesSync: (ref, type) => (type === TYPE_BY_EXT.bmp ? resources[ref] : null),
+	};
+	const logger = { error() {}, warning() {}, message() {} };
+	const table = parse2da(UNHARDCODED_BG2EE["terrain.2da"], "terrain.2da");
+
+	const fallback = loadAreaSearchmap({ scheduler, ref: "AR0610", wedName: "AR0610", logger });
+	assert.deepEqual(
+		Array.from(fallback.flags),
+		ids.map((id) => DEFAULT_TERRAIN_FLAGS[id]),
+		"no loader → the C++ fallback (NO_SEE, IMPASSABLE, IMPASSABLE)",
+	);
+
+	const fromTable = loadAreaSearchmap({
+		scheduler,
+		ref: "AR0610",
+		wedName: "AR0610",
+		logger,
+		loadTable: () => table,
+	});
+	assert.deepEqual(
+		Array.from(fromTable.flags),
+		[
+			PATH_MAP_FLAGS.SIDEWALL,
+			PATH_MAP_FLAGS.PASSABLE,
+			PATH_MAP_FLAGS.SIDEWALL,
+			PATH_MAP_FLAGS.SIDEWALL,
+		],
+		"terrain.2da's PASSABLE row (8,1,…,8 at 11 and 13)",
+	);
 });

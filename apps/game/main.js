@@ -705,6 +705,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				night: !eng.game.isDay(),
 				compression: webCompression,
 				floor: false, // the engine draws the terrain (TileMap)
+				loadTable: (name) => eng.gameData.loadTable(name),
 			});
 			eng.cache.setSearchmap(key, view.searchmap);
 			if (!(await eng.cache.prefetchArea(key))) throw new Error(`missing area ${key}`);
@@ -1058,6 +1059,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		night: !eng.game.isDay(),
 		compression: webCompression,
 		floor: false, // the engine draws the terrain (TileMap)
+		loadTable: (name) => eng.gameData.loadTable(name),
 	});
 	eng.cache.setSearchmap(areaName, area.searchmap);
 	await eng.cache.prefetchArea(areaName);
