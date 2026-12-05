@@ -808,3 +808,22 @@ a law that already had a home.
   caller (SlicedStream.cpp:82–99). The port now reproduces that observable shape with a
   zero-filled body and logs the shortfall (rule 12) instead of returning a smaller stream
   silently.
+
+## 2026-12-06 · r1739 — the memo layer is bounded, and music reads survive a dead file
+
+Two wave-13 P3s on the port-invented resource layer (no upstream counterpart, so both are
+recorded port additions):
+
+- **Every resource memo map is capped.** GemRB keeps one Interface per process and never
+  evicts, which is safe for a C++ lifetime but not for a long browser session: `boot.js`
+  memoises every parsed ITM/SPL/CRE/STO/EFF/DLG/BCS/VVC/BAM and searchmap it has ever
+  touched. `remember()` now evicts the oldest key past 512 entries (256 for 2DA/IDS
+  tables), logging the eviction at DEBUG. The loaders are pure over the resource bytes, so
+  an eviction costs one re-read, never correctness — the S1-19 finding named exactly this
+  unbounded growth.
+- **A music file that cannot be opened is a logged miss.** The filesystem adapter contract
+  throws ENOENT (`@grb/platform-node/filesystem.js:142–151`), and `MUSImporter`'s `getSound`
+  seam called `openSync` unguarded between `existsSync` and the read: one vanished track
+  aborted the whole playlist load. `readMusicBytes()` (exported, unit-tested) catches,
+  logs `open music file <path>: <err>` and reports a miss, which the importer treats like
+  upstream's failed `GetResourceHolder` (MUSImporter.cpp:265–270).

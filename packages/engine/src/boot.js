@@ -1047,6 +1047,27 @@ export function logStoreSession(logger, ref, session) {
 }
 
 /**
+ * Read one music file through the filesystem adapter. The adapter contract throws ENOENT
+ * (`@grb/platform-node/filesystem.js`), so an unreadable track must be a logged miss, never
+ * an exception that aborts the track load (r1739, wave-13 S1-20; rule 12).
+ * @returns {Uint8Array|null} the file's bytes, or null when it could not be read
+ */
+export function readMusicBytes(filesystem, logger, path) {
+	try {
+		const f = filesystem.openSync(path);
+		return f.readSync(0, f.size); // the FILE's size, not the VFS's
+	} catch (err) {
+		logTo(
+			logger,
+			LOG_LEVEL.ERROR,
+			"MUSImporter",
+			`open music file ${path}: ${err?.message ?? err}`,
+		);
+		return null;
+	}
+}
+
+/**
  * Parsed-resource cache over the synchronous ResourceManager facade. GemRB reads every
  * resource on first use (GameData::GetResourceStream → ResourceManager::GetResourceStream,
  * ResourceManager.cpp:166) and keeps parsed objects in GameData's caches (ItemCache/SpellCache…);
@@ -1089,6 +1110,23 @@ export function createResourceCache(
 	const typeDlg = extToType("dlg");
 	const typeVvc = extToType("vvc");
 
+	/**
+	 * Port addition (memory law, decisions.md r1622/r1739): every memo map is bounded.
+	 * GemRB keeps one Interface per process with no eviction; a long session here would
+	 * hold every area's parsed objects forever. Each map evicts its oldest key past the
+	 * cap — the same object is simply re-read on the next miss (the loaders are pure
+	 * over the resource bytes, so an eviction costs one read, never correctness).
+	 */
+	const MEMO_LIMIT = 512;
+	function remember(map, key, value, limit = MEMO_LIMIT) {
+		map.set(key, value);
+		if (map.size <= limit) return value;
+		const oldest = map.keys().next().value;
+		map.delete(oldest);
+		logger.debug("Boot", "memo: evicted {} (limit {})", String(oldest), limit);
+		return value;
+	}
+
 	/** Memoised sync load; a throwing loader logs once and caches null. */
 	function memo(map, key, what, load, silent = false) {
 		if (map.has(key)) return map.get(key);
@@ -1115,7 +1153,7 @@ export function createResourceCache(
 				`Couldn't find ${what} '${String(key).replace(/^[a-z0-9]+:/, "")}'.`,
 			);
 		}
-		map.set(key, entry);
+		remember(map, key, entry, what === "table" || what === "IDS" ? 256 : MEMO_LIMIT);
 		return entry;
 	}
 	const isNone = (key) => !key || key === "NONE";
@@ -1430,7 +1468,7 @@ export function createResourceCache(
 				m.clear();
 			avatarRows = null;
 		},
-		setSearchmap: (ref, sm) => searchmaps.set(upper(ref), sm ?? null),
+		setSearchmap: (ref, sm) => remember(searchmaps, upper(ref), sm ?? null),
 		// The host may install the searchmap it composed with the floor (night variant);
 		// otherwise it is read on first use like AREImporter::GetMap does (day map).
 		peekSearchmap: (ref) => {
@@ -1449,7 +1487,7 @@ export function createResourceCache(
 						loadTable: (name) => loadTable(name),
 					})
 				: null;
-			searchmaps.set(key, sm);
+			remember(searchmaps, key, sm);
 			return sm;
 		},
 		prefetchItem: async (ref) => loadItem(ref),
@@ -3200,8 +3238,8 @@ export async function bootEngine({
 						for (const ext of MUSIC_SOUND_EXTS) {
 							const p = `music/${fName}.${ext}`;
 							if (!filesystem.existsSync?.(p)) continue;
-							const f = filesystem.openSync(p);
-							const bytes = f.readSync(0, f.size); // the FILE's size, not the VFS's
+							const bytes = readMusicBytes(filesystem, logger, p);
+							if (!bytes) continue;
 							// A failed import is logged by createSoundMgr; MUSImporter then
 							// stops like upstream's failed GetResourceHolder (MUSImporter.cpp:265–270).
 							return createSoundMgr(bytes, p);

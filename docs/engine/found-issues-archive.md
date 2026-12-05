@@ -1,5 +1,14 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-06 · r1739 — parity wave 13 fixes (batch 15: the memo layer)
+
+Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+
+| #     | Sev | Port              | What                                                                                                                                                                                                                                          | Status                                                                                                                                                                                                                                                                                                      |
+| ----- | --- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1-19 | P3  | boot.js:1058–1105 | resource-cache memo maps have no bound (each entry bounded by content, not by count) (oracle: n/a — the port-invented cache layer)                                                                                                            | fixed r1739 — every memo map in `boot.js` is bounded by `remember()` (512 entries, 256 for 2DA/IDS tables), evicting the oldest key with a DEBUG log; the loaders are pure so a re-read is the only cost. Pinned by `r1739-memo-bounds.test.js` (the 257th table evicts the first, and a peek re-reads it). |
+| S1-20 | P3  | boot.js:3177      | one uncaught `filesystem.openSync` on the music path can abort a track load (oracle: n/a (adapter contract): openSync is documented to _throw_ ENOENT (platform-node/filesystem.js:142–151), unlike the other three call sites which wrap it) | fixed r1739 — the music `getSound` seam reads through the exported `readMusicBytes()`, which catches the adapter's ENOENT, logs `open music file <path>: <err>` and reports a miss instead of aborting the track load. Pinned by `r1739-memo-bounds.test.js`.                                               |
+
 ## 2026-12-06 · r1738 — parity wave 13 fixes (batch 14: streams, config, cache, vocabulary)
 
 Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
