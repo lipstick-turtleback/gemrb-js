@@ -40,7 +40,8 @@ import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
 import { importCreature, putActor } from "../CREImporter/CREImporter.js";
 import { decodeCreEffect, importEffect, putEffectV2 } from "../EFFImporter/EFFImporter.js";
-import { serializeAre } from "./AREFormat.js";
+import { getDoorIndices } from "../WEDImporter/WEDImporter.js";
+import { ARE_V1_0, serializeAre } from "./AREFormat.js";
 
 /**
  * GetMap (AREImporter.cpp) — build an engine Map from a parsed ARE record
@@ -248,6 +249,9 @@ export function importArea(record, deps = {}) {
 		Log(LogLevel.ERROR, "AREImporter", "No tile map available.");
 	}
 	const map = new AreaMap(name, tileMap, services);
+	// AREImporter.cpp:1487 — `map->LastSaveTime = LastSave`, the header dword the parser used
+	// to read and drop. A library area keeps its own stamp (PutHeader :1812 writes it back).
+	map.LastSaveTime = header.lastSave >>> 0;
 
 	// AREImporter.cpp:1518–1523,1601 — reverb id read after the song block; 0 → invalid
 	// (area-type heuristic); then map->SetAmbients(ambients, reverbID)
@@ -364,6 +368,20 @@ export function importArea(record, deps = {}) {
 		if (e.dialog) door.setDialog(e.dialog);
 		if (e.script && e.script.toUpperCase() !== "NONE" && map.services.scriptRuntime)
 			door.setScript(e.script, 0);
+		// AREImporter.cpp:912–916 — GetDoorIndices(shortName, baseClosed): the door's
+		// overlay-0 cells and which run is the closed art, then PST flips the base state.
+		// Upstream reads the WED before the door table (:370–431); a caller that has no
+		// WED yet (the boot resolves everything in one load) leaves the defaults in place.
+		const wed = deps.wed ?? map.services.wed;
+		if (wed) {
+			const indices = getDoorIndices(wed, e.shortName);
+			if (indices) {
+				door.setTiles([...indices.tiles]);
+				door.closedIndex = Number(
+					indices.baseClosed !== Boolean(hasFeature?.(GFFlags.REVERSE_DOOR)),
+				);
+			}
+		}
 		tileMap?.addDoor(door);
 	}
 
@@ -402,7 +420,14 @@ export function importArea(record, deps = {}) {
 		actor.maxWalkDistance = ent.maxDistance ?? 0;
 		actor.Spawned = ent.spawned ?? 0;
 		actor.appearance = ent.schedule ?? actor.appearance;
-		if (ent.flags & 8 /* AF_NAME_OVERRIDE, AREImporter.cpp:1133 */) actor.setScriptName(ent.name);
+		// AREImporter.cpp:1131–1136 — AF_NAME_OVERRIDE (== AF_ENABLED, reused by IWD2) or
+		// IWD2_SCRIPTNAME: the area entry's variable becomes the scripting name, and the
+		// name the CRE carried is kept for the save writer (ignoredFields.origScriptName).
+		if (ent.flags & 8 /* AF_NAME_OVERRIDE */ || hasFeature?.(GFFlags.IWD2_SCRIPTNAME)) {
+			actor.ignoredFields ??= {};
+			actor.ignoredFields.origScriptName = ent.name;
+			actor.setScriptName(ent.name);
+		}
 		actor.setOrientation(clampToOrientation(ent.orientation), false);
 		actor.TalkCount = ent.talkCount ?? actor.TalkCount;
 		if (ent.removalTime !== undefined) actor.Timers.removalTime = ent.removalTime;
@@ -410,7 +435,11 @@ export function importArea(record, deps = {}) {
 		actor.ignoredFields ??= {};
 		actor.ignoredFields.difficultyMargin = ent.difficultyMargin ?? 0;
 		actor.ignoredFields.maybeStar = ent.maybeStar ? ent.maybeStar.charCodeAt(0) : 0;
-		if (ent.altName) actor.ignoredFields.altName = ent.altName;
+		// AREImporter.cpp:1163–1166 — a V1.0 area stores the alt name unconditionally (the
+		// ARE writer emits it again at :2276); an EE V9.1 area has no such field.
+		if ((map.version ?? header.version) === ARE_V1_0) {
+			actor.ignoredFields.altName = ent.altName ?? "";
+		}
 		if (ent.dialog) actor.setDialog(ent.dialog); // AREImporter.cpp:1170 SetDialog
 		if (actor.services.scriptRuntime) {
 			for (const [kind, slot] of Object.entries(scriptSlots)) {
@@ -543,6 +572,9 @@ const bbox = (r) => ({ x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0 })
  */
 export function exportArea(map, services = {}) {
 	const hasFeature = services.hasFeature ?? map.services.hasFeature ?? (() => false);
+	// core->config.UseAsLibrary (AREImporter.cpp:1812): a library area keeps its own
+	// LastSaveTime instead of the running game's clock.
+	const useAsLibrary = services.useAsLibrary ?? map.services.useAsLibrary ?? false;
 	const header = map.services.area ?? {};
 	const loaded = map.services.areaEntities ?? {};
 	const writeActor = services.putActor ?? ((actor) => putActor(actor, { ...services, hasFeature }));
@@ -831,7 +863,12 @@ export function exportArea(map, services = {}) {
 		hasAutomapIni: hasFeature(GFFlags.AUTOMAP_INI),
 		hasInfopointDialogs: hasFeature(GFFlags.INFOPOINT_DIALOGS),
 		wedResRef: header.wedResRef ?? map.WEDResRef ?? "",
-		lastSave: (services.game ?? map.services.game)?.gameTime >>> 0,
+		// AREImporter.cpp:1812 — UseAsLibrary keeps the area's own stamp; a game save
+		// stamps the current GameTime.
+		lastSave:
+			(useAsLibrary
+				? (map.LastSaveTime ?? 0)
+				: ((services.game ?? map.services.game)?.gameTime ?? 0)) >>> 0,
 		areaFlags: map.AreaFlags >>> 0,
 		areaType: map.AreaType,
 		rainProbability: header.rainProbability ?? 0,
@@ -859,6 +896,18 @@ export function exportArea(map, services = {}) {
 				: new Uint8Array(),
 			doors: doorRecords,
 			animations,
+			// PutTiles (AREImporter.cpp:2492–2506) — every tiled object of the area's
+			// TileMap, in registry order. The two tile-index dwords are written as 0
+			// (:2498,2501 "can't write tiles"), so only the counts travel.
+			tiles: Array.from({ length: tileMap?.getTileCount?.() ?? 0 }, (_, i) => tileMap.getTile(i))
+				.filter(Boolean)
+				.map((t) => ({
+					name: t.name ?? "",
+					tileset: t.tileset ?? "",
+					flags: t.flags ?? 0,
+					openCount: t.openCount ?? 0,
+					closedCount: t.closedCount ?? 0,
+				})),
 			songs: loaded.songs ?? null,
 			restHeader: map.restHeader ?? null,
 			notes,

@@ -18,6 +18,7 @@ import { WallPolygon } from "../../core/Polygon.js";
 import { Point, Region } from "../../core/Region.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { stricmp } from "../../core/Strings/CString.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -316,6 +317,29 @@ export function readDoor(wed, index) {
 }
 
 /**
+ * GetDoorIndices (WEDImporter.cpp:219–252) — the WED entry matching an ARE door's short
+ * name: its overlay-0 tile cells and `BaseClosed` (`DoorClosed != 0`). The name scan reads
+ * only the 0x1A-byte headers (:229–235); a door with no WED entry logs upstream's ERROR
+ * (:236–238) and yields null, so the caller keeps the door without cells.
+ *
+ * @param {Wed} wed
+ * @param {string} resref door short name (ARE door's ID)
+ * @returns {{ tiles: Uint16Array, baseClosed: boolean }|null}
+ */
+export function getDoorIndices(wed, resref) {
+	const reader = new MemoryStream(wed.name, wed.bytes);
+	for (let i = 0; i < (wed.doorsCount ?? 0); i++) {
+		reader.seek(wed.doorsOffset + i * DOOR_ENTRY_SIZE, GEM_STREAM_START);
+		if (stricmp(reader.readResRef(), resref) !== 0) continue;
+		const entry = readDoor(wed, i);
+		return { tiles: entry.tiles, baseClosed: entry.closed };
+	}
+	// WEDImporter.cpp:236 — "The door has no representation in the WED file".
+	Log(LogLevel.ERROR, "WEDImporter", "Found door without WED entry!");
+	return null;
+}
+
+/**
  * Wall polygon groups (spatial buckets for occlusion checks) —
  * WEDImporter::GetWallGroups. Each group maps to PLT entries which are
  * polygon indices; resolved here into plain index arrays.
@@ -363,7 +387,11 @@ export function readWallGroups(wed) {
  */
 /** Build one WallPolygon from a readPolygon record (null for degenerate slots). */
 export function wallPolygonFromRecord(p, pstStateFlags = false) {
-	if (!p || p.points.length < 3) return null; // null slot / degenerate hover polygon
+	// The < 3 vertex rule is upstream's check on the AUTHORED count (WEDImporter.cpp:306–310),
+	// which readPolygon already applied; a HOVER polygon that passes it then loses its two
+	// leading baseline vertices (:314–320) and legitimately ends up with fewer, so no second
+	// length test here (a 4-vertex HOVER polygon is a real 2-vertex wall).
+	if (!p) return null;
 	let wp;
 	try {
 		// ReadWallPolygons passes the authored WED bounds to WallPolygon
@@ -371,6 +399,9 @@ export function wallPolygonFromRecord(p, pstStateFlags = false) {
 		wp = new WallPolygon(
 			p.points.map((pt) => new Point(pt.x, pt.y)),
 			new Region(p.rect.x, p.rect.y, p.rect.w, p.rect.h),
+			// a hover-decomposed wall can end up with two vertices; upstream's three-vertex
+			// assertion is debug-only (Polygon.cpp:18) and such a wall is baseline-only.
+			{ rasterize: p.points.length >= 3 },
 		);
 	} catch (err) {
 		// Port addition (rule 12): upstream ignores invalid, zero-area polygons.

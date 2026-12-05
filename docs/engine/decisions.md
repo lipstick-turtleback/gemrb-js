@@ -871,3 +871,22 @@ skipping!")`, attaching upstream's color-free `createStreamLogWriter` (Stdio.cpp
   reads it before updating the timers, then stores the fresh one, which also makes the
   headless loop's `updateTimers` cadence match GemRB's instead of using a clock that advanced
   mid-frame.
+
+## 2026-12-06 · r1741 — the two `Game.js` rest/load additions, recorded
+
+Wave-13 S2-16 named two port additions in `core/Game.js` that had no entry here. Both are
+observable-equivalence choices, not behavior changes:
+
+- **A cache-hit `LoadMap` re-attaches pending persistents** (`Game.js`, `LoadMap`). Upstream's
+  `Game::LoadMap` (Game.cpp:685–715) always rebuilds the area through `GetArea`, so a party
+  transfer that started while the destination was resident is picked up by that construction.
+  The port keeps resident areas in memory and returns them from the LRU, so nothing rebuilt
+  them and a transfer began after the load never landed. The extra `placePersistents(map, name)`
+  call is the same pass the rebuild would have run, on the map that already exists.
+- **Rest-until-healed uses a private flag, not dictionary 99.** `Game::RestParty`
+  (Game.cpp:1927–1950) signals the repeat loop by temporarily storing 99 in the
+  `Heal Party on Rest` dictionary entry and restores the old value in a `finally`-equivalent
+  path. The port instead sets `#restHealOnly` and keeps `=== 99` as an _additional_ accepted
+  input (a script may still set it), so a host reading the dictionary never sees the transient
+  99 and an interrupted rest cannot leave it behind. The time-transition replay
+  (`GameTime -= 8 * hour_size; AdvanceTime(...)`) is ported as-is.

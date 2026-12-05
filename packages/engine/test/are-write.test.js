@@ -250,3 +250,106 @@ test("PutTraps writes dormant projectile traps and GetTrap restores them", () =>
 	assert.equal(made[0].queue.list[0].Parameter1, 7);
 	assert.ok(made.every((p) => p.area === back && back.projectiles.includes(p)));
 });
+
+test("Map::LastSaveTime is decoded and written back for a library area (AREImporter.cpp:285, :1487, :1812)", () => {
+	const { header, map } = load();
+	assert.equal(
+		map.LastSaveTime,
+		header.lastSave >>> 0,
+		"importArea keeps the header value (:1487)",
+	);
+	map.LastSaveTime = 4242;
+
+	const game = { gameTime: 123456 };
+	const saved = parseAre({ name: "AR0100", bytes: putArea(map, { game }) });
+	assert.equal(saved.lastSave, 123456, "a game save stamps the running GameTime (:1812)");
+
+	const library = parseAre({ name: "AR0100", bytes: putArea(map, { game, useAsLibrary: true }) });
+	assert.equal(library.lastSave, 4242, "UseAsLibrary writes the area's own stamp");
+});
+
+test("AF_NAME_OVERRIDE keeps the area variable as origScriptName (AREImporter.cpp:1131–1136)", () => {
+	const { header, entities } = load();
+	const stub = entities.actors[0];
+	stub.flags |= 8; // AF_NAME_OVERRIDE
+	stub.name = "OverrideName";
+	const tileMap = new TileMap({});
+	const map = importArea(
+		{ name: "AR0100", header, entities },
+		{
+			tileMap,
+			hasFeature: () => false,
+			gameData: {
+				getCreature: () =>
+					importCreature(parseCre({ name: "STUB", bytes: serializeCre(new Cre()) })),
+			},
+		},
+	);
+	const actor = map.getActor(0, false);
+	assert.equal(actor.getScriptName(), "OverrideName", "SetScriptName(defaultName)");
+	assert.equal(
+		actor.ignoredFields.origScriptName,
+		"OverrideName",
+		"the save writer emits it (:2227)",
+	);
+	// and it round-trips: PutActors writes ignoredFields.origScriptName as the name
+	const written = parseAreEntities(putArea(map), parseAre({ name: "AR0100", bytes: putArea(map) }));
+	assert.equal(written.actors[0].name.replace(/\0+$/, ""), "OverrideName");
+});
+
+test("a V1.0 area stores ignoredFields.altName even when empty (AREImporter.cpp:1163–1166)", () => {
+	const { header, entities } = load();
+	assert.equal(header.version, "AREAV1.0");
+	const stub = entities.actors[0];
+	stub.altName = "";
+	const tileMap = new TileMap({});
+	const map = importArea(
+		{ name: "AR0100", header, entities },
+		{
+			tileMap,
+			hasFeature: () => false,
+			gameData: {
+				getCreature: () =>
+					importCreature(parseCre({ name: "STUB", bytes: serializeCre(new Cre()) })),
+			},
+		},
+	);
+	const actor = map.getActor(0, false);
+	assert.equal("altName" in actor.ignoredFields, true, "stored unconditionally for V1_0");
+	assert.equal(actor.ignoredFields.altName, "");
+});
+
+test("PutTiles writes the area's tiled objects (AREImporter.cpp:2492–2506)", () => {
+	const { header, entities } = load();
+	const tileMap = new TileMap({});
+	const map = importArea(
+		{ name: "AR0100", header, entities },
+		{
+			tileMap,
+			hasFeature: () => false,
+			gameData: {
+				getCreature: () =>
+					importCreature(parseCre({ name: "STUB", bytes: serializeCre(new Cre()) })),
+			},
+		},
+	);
+	// upstream keeps tiled objects on the TileMap; add one after the import
+	tileMap.addTile("TIS0001", "TileObject", 3, [10, 11], 2, [20, 21], 2);
+	const out = putArea(map);
+	const afterHeader = parseAre({ name: "AR0100", bytes: out });
+	assert.equal(afterHeader.tileCount, 1, "TileCount = TMap->GetTileCount() (:1790)");
+	// PutTiles writes 0x6c records with all-dword counts and 0 in the two tile-index slots
+	// (:2494–2503), which the disc reader's 0x68 layout does not mirror — assert the bytes.
+	const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+	const o = afterHeader.tileOffset;
+	const name = new TextDecoder().decode(out.subarray(o, o + 32)).replace(/\0+$/, "");
+	const tileset = new TextDecoder().decode(out.subarray(o + 32, o + 40)).replace(/\0+$/, "");
+	assert.equal(name, "TileObject");
+	assert.equal(tileset, "TIS0001");
+	assert.equal(dv.getUint32(o + 40, true), 3, "flags");
+	assert.equal(dv.getUint32(o + 44, true), 2, "openCount");
+	assert.equal(dv.getUint32(o + 48, true), 0, "open tile index is not written (:2498)");
+	assert.equal(dv.getUint32(o + 52, true), 2, "closedCount");
+	assert.equal(dv.getUint32(o + 56, true), 0, "closed tile index is not written (:2501)");
+	assert.equal(dv.getUint32(o + 60, true), 0, "the 48-byte filling starts here");
+});

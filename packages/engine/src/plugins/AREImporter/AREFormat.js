@@ -47,8 +47,8 @@ const __readText = (ms, n) => {
 // docs/engine/specs/containers.md for the container/pile semantics.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-const ARE_V1_0 = "AREAV1.0";
-const ARE_V9_1 = "AREAV9.1";
+export const ARE_V1_0 = "AREAV1.0";
+export const ARE_V9_1 = "AREAV9.1";
 
 // MapEnv bitmask (GemRB Map.h) — a flag space, not a linear enum
 export const AREA_TYPE = Object.freeze({
@@ -79,6 +79,8 @@ export class Are {
 		this.version = header.version;
 		/** @type {string} 8-char WED resref (tilemap + walls) */
 		this.wedResRef = header.wedResRef;
+		/** Header LastSave (AREImporter.cpp:285) → Map::LastSaveTime (:1487). */
+		this.lastSave = header.lastSave ?? 0;
 		this.areaFlags = header.areaFlags;
 		this.areaType = header.areaType;
 		this.rainProbability = header.rainProbability;
@@ -161,7 +163,7 @@ export function parseAre(resource, options = {}) {
 
 	const header = { version };
 	header.wedResRef = reader.readResRef();
-	header.lastSave = reader.readDword(); // read to advance; unused
+	header.lastSave = reader.readDword(); // AREImporter.cpp:285 → Map::LastSaveTime (:1487)
 	header.areaFlags = reader.readDword();
 	// BG1 area-connection fields are set but unused by the engine
 	reader.seek(0x48, GEM_STREAM_START);
@@ -508,7 +510,9 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const closedFirstImpeded = rd.readDword();
 		const hp = rd.readWord();
 		const ac = rd.readWord();
-		const openSound = rd.readResRef(); // openResRef (empty ⇒ default sound, unported)
+		// openResRef — an empty value falls back to defsound.2da DEF_OPEN/DEF_HOPEN in
+		// importArea (AREImporter.cpp:970–983).
+		const openSound = rd.readResRef();
 		const closeSound = rd.readResRef();
 		const cursor = rd.readDword();
 		const trapDetectionDifficulty = rd.readWord();
@@ -1247,10 +1251,13 @@ export function serializeAre(input) {
 		// all-dword writer layout; the disc/reader stride is 0x68, see the reader above).
 		fixed(w, t.name ?? "", 32); // WriteVariable: 32-byte name
 		w.resRef(t.tileset ?? "");
+		// WriteDword(flags), WriteDword(openCount), WriteDword(0), WriteDword(closedCount),
+		// WriteDword(0) — "can't write tiles, otherwise now we should write a tile index"
+		// (:2496–2502). The index fields are dropped, not relocated.
 		w.u32(t.flags ?? 0)
 			.u32(t.openCount ?? 0)
-			.u32(t.openIndex ?? 0);
-		w.u32(t.closedCount ?? 0).u32(t.closedIndex ?? 0);
+			.u32(0);
+		w.u32(t.closedCount ?? 0).u32(0);
 		w.pad(48);
 	}
 	at("songs", off.song);

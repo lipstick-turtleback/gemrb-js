@@ -682,7 +682,7 @@ import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
 import { TlkOverride } from "./plugins/TLKImporter/TlkOverride.js";
 import { loadTtfFont } from "./plugins/TTFImporter/TTFFontManager.js";
-import { getTileMap, parseWed, readDoor } from "./plugins/WEDImporter/WEDImporter.js";
+import { getDoorIndices, getTileMap, parseWed } from "./plugins/WEDImporter/WEDImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
@@ -4223,22 +4223,16 @@ export async function bootEngine({
 		map.DayNight = day;
 		tm.updateDoors();
 		// door tiles: each door's WED entry names its tile cells and which slot is closed
-		const wedDoors = new Map();
-		for (let i = 0; i < (wed.doorsCount ?? 0); i++) {
-			const d = readDoor(wed, i);
-			wedDoors.set(d.name.toUpperCase(), d);
-		}
+		// (WEDImporter::GetDoorIndices, WEDImporter.cpp:219–252 — the miss logs the ERROR).
 		for (const door of tm.getDoors()) {
-			const d = wedDoors.get(String(door.ID ?? "").toUpperCase());
-			if (!d) {
-				logTo(logger, LOG_LEVEL.ERROR, "WEDImporter", `Found door without WED entry! (${door.ID})`);
-				continue;
-			}
+			const d = getDoorIndices(wed, String(door.ID ?? ""));
+			if (!d) continue;
 			const oldOpen = door.isOpen();
 			door.setTiles([...d.tiles]);
 			// GetDoor (AREImporter.cpp:913–916) reverses the base state for PST.
 			// ChangeMap (AREImporter.cpp:423–429) only replaces tile indices.
-			if (!keepDoorState) door.closedIndex = Number(d.closed !== Boolean(hf(GFFlags.REVERSE_DOOR)));
+			if (!keepDoorState)
+				door.closedIndex = Number(d.baseClosed !== Boolean(hf(GFFlags.REVERSE_DOOR)));
 			// reset the open state to the one in the old wed (AREImporter.cpp:424–428)
 			if (keepDoorState) door.setDoorOpen(oldOpen, false, 0);
 		}
@@ -4248,6 +4242,21 @@ export async function bootEngine({
 
 	/** The area load's terrain (AREImporter::GetMap): the night WED at night in an
 	 * extended-night area, then the walls. */
+	/**
+	 * The WED an area's doors resolve against. AREImporter.cpp:370–431 loads the tile map
+	 * before the door table, so `GetDoorIndices` (:913) can fill each door's overlay cells
+	 * and base state; an extended-night area at night reads the `{wed:.7}N` replacement.
+	 * loadAreaTerrain reuses the same memoized parse for the overlays/TIS.
+	 */
+	function preloadWed(record, name) {
+		// importArea tolerates a missing area record; a missing WED then simply leaves the
+		// doors unresolved (importArea's `wed` seam is optional).
+		if (!record?.header) return null;
+		const wedName = record.header.wedResRef || name;
+		const night = Boolean(record.header.isExtendedNight) && !(game.isDay?.() ?? true);
+		return (night ? cache.peekWed(`${wedName.slice(0, 7)}N`) : null) ?? cache.peekWed(wedName);
+	}
+
 	function loadAreaTerrain(map, record) {
 		const wedName = record.header.wedResRef || map.getScriptName?.();
 		map.WEDResRef = wedName;
@@ -4329,8 +4338,11 @@ export async function bootEngine({
 		forgetMapResources: (map) => cache.forgetMapTerrain(map),
 		loadMapResource: (name) => {
 			const record = cache.peekArea(name);
+			// AREImporter.cpp:370–431 — the WED before the doors (GetDoorIndices :913).
+			const doorWed = preloadWed(record, name);
 			const map = importArea(record, {
 				gameData,
+				wed: doorWed,
 				actorServices,
 				game,
 				hasFeature: hf,
