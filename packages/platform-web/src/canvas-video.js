@@ -26,6 +26,7 @@ import {
 	VideoBuffer,
 } from "@grb/engine";
 import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";
+import { driverSeams } from "./video-driver-seams.js";
 
 const F = BlitFlags;
 
@@ -479,6 +480,37 @@ export function createCanvasVideo(canvas, opts = {}) {
 		 * frames from requestAnimationFrame at 60 Hz, so an engine-side sleep
 		 * would only block the UI thread. Deviation recorded with r1193. */
 		wait: (_ms) => {},
+
+		/** Init (Video.h:118; SDL20VideoDriver::Init) — allocate/finalize the driver. The
+		 * canvas driver is built around a live stage canvas and creates its display
+		 * eagerly, so Init only guarantees the display exists for the canvas' current size
+		 * and answers 0 (success), the value CreateDisplay checks. */
+		init() {
+			if (!video.display) {
+				video.createDisplay({ w: canvas.width, h: canvas.height }, 32, false, "", false);
+			}
+			return 0;
+		},
+
+		/** BlitVideoBufferFully (SDL20Video.cpp:454–458) — blit the whole buffer (its own
+		 * Rect) onto the drawing buffer's Rect. Window.cpp:208 calls this for every window
+		 * that owns a scaleBuffer, so without it scaled windows never composite. */
+		blitVideoBufferFully(buf, flags = 0, tint = null) {
+			if (!buf || !buf.canvas) return;
+			const t = target();
+			if (buf === t) return;
+			const src = buf.rect ?? new Region(0, 0, buf.canvas.width, buf.canvas.height);
+			const dst = t.rect ?? new Region(0, 0, t.canvas.width, t.canvas.height);
+			withClip(t.ctx, () => {
+				t.ctx.globalAlpha = blitAlpha(flags, tint);
+				t.ctx.globalCompositeOperation = compositeOp(flags);
+				drawMirrored(t.ctx, buf.canvas, src, dst, flags);
+			});
+			t.version++;
+		},
+
+		// The adapter-level Video.h seams (title/grab/text/touch/pointer/gamma/raw).
+		...driverSeams({ canvas }),
 
 		/** BlitSpriteNativeClipped (SDL20Video.cpp:380–441). */
 		blitSpriteNativeClipped(spr, src, dst, flags, tint) {

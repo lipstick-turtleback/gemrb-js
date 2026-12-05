@@ -555,3 +555,26 @@ method names. Ledger rows 109–113.
 - **Coverage.** The report's evidence table classifies all 437 engine files; the 23 code
   modules that had neither audit nor test evidence were read against the oracle (one fix,
   GUICG7's kit value; 13 utilities pinned in `r1708-utility-pins.test.js`).
+
+## 2026-12-05 · r1709 — parity wave 13 fixes; the browser Video driver seams
+
+- **Wave 13 batch 1a (S3-01, S2-12).** `DisplayMessage::DisplayString(stridx, GUIColors, flags)`
+  is a separate upstream overload that resolves the enum through `GetColor` before delegating
+  (`DisplayMessage.cpp:262–265`); the port only had the `Color` arm, so every script call site
+  (`Actions.cpp:305,314,323,330,2632`) threw inside `ProcessActions` once the MsgSys window
+  resolved. `displayStringRef` now mirrors `:264`, and the `GemRB.DisplayString` boot seam passes
+  the `STRING_FLAGS::SOUND` it had dropped (`GUIScript.cpp:12064`). `PathFinderCosts`
+  (`AREImporter.cpp:60–111`) reads `terrain.2da` with upstream's `*` = keep-default rule; the
+  built-in array stays as the _fallback_, not the law (it disagrees at terrain ids 0, 11, 13).
+- **One home for the browser driver seams.** The 33 `Video` driver seam names are dispatched by
+  `Video#host`; the canvas backend was missing 12 of them (S1-14), which silently voided
+  `blitVideoBufferFully` — `Window.cpp:208` composits every scaled window through it — and the
+  text-input trio. Both browser backends now spread `packages/platform-web/src/video-driver-seams.js`,
+  and `canvas-video.test.js` pins the full seam list so a future removal fails loudly instead of
+  logging "Missing video driver seam".
+- **Recorded adapter deviations** (browser has no equivalent; the seam exists, the behaviour is
+  minimal and logged once under rule 12): `configurePointer` (SDL relative-mouse speed /
+  acceleration / dead zones) is a no-op; `startTextInput`/`inTextInput` report the field state but
+  the canvas backend has no hidden `<input>` — CHU text controls still receive characters through
+  the host's key events. `setGamma` applies SDL's own multipliers
+  (`SDL20Video.cpp:1071–1076`: `1 + b*0.0015`, `1 + c*0.05`) as CSS filters.

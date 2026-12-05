@@ -49,6 +49,7 @@ import {
 } from "@grb/engine";
 import { blitAlpha, loadFontFace, paletteToRGBA, shadeRGBA } from "./canvas-video.js";
 import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";
+import { driverSeams } from "./video-driver-seams.js";
 
 const F = BlitFlags;
 
@@ -765,6 +766,10 @@ export async function createPixiVideo(canvas, opts = {}) {
 		 * frames from requestAnimationFrame at 60 Hz, so an engine-side sleep
 		 * would only block the UI thread. Deviation recorded with r1193. */
 		wait: (_ms) => {},
+
+		// The adapter-level Video.h seams (title/grab/text/touch/pointer/gamma/raw) —
+		// one home for both browser backends (video-driver-seams.js, wave-13 S1-14).
+		...driverSeams({ canvas }),
 
 		blitSpriteNativeClipped: toBuf("blitSprite"),
 		/** BlitVideoBuffer (SDL20Video.cpp:443–452). */
