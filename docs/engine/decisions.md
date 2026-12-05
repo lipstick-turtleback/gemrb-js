@@ -578,3 +578,53 @@ method names. Ledger rows 109–113.
   the canvas backend has no hidden `<input>` — CHU text controls still receive characters through
   the host's key events. `setGamma` applies SDL's own multipliers
   (`SDL20Video.cpp:1071–1076`: `1 + b*0.0015`, `1 + c*0.05`) as CSS filters.
+
+## 2026-12-05 · r1710 — core globals are Interface's, not per-object services
+
+- `Highlightable::TryUnlock` reads `core->CheckItemType` (`Highlightable.cpp:118`) and
+  `Inventory`'s bag search does the same (`Inventory.cpp:286`) — both are **core globals**, not
+  members of the object. Doors and containers are not `Actor`s, so no map/door/container services
+  bundle ever carried a `checkItemType` seam: the port's `Highlightable.tryUnlock` reported
+  "missing gameData/checkItemType" and refused every key, so AR0602 Cell01's cell door never
+  opened for a player holding MISC4B, and a container's `CountItems`/bag search could not see
+  bags. The canonical home for a `core->` global in the port is `core/Interface.js`, exactly as
+  `GSUtils::HasItemCore` already reads it; both call sites now fall back to
+  `Interface.checkItemType`, and `AreaMap` still lets a bundle override the seam. Pinned by
+  `r1710-core-checkitemtype-doors.test.js` (a live door/container bundle with no seam, the key
+  check, and the bag search).
+
+## 2026-12-05 · r1709 (cont.) — the EE user-profile arm, and absolute host paths
+
+- **S1-11: `AddGameOverrides(home=true)` replaced a stand-in.** The port had two hand-made
+  sources (`Profile portraits`, `Profile scripts`) under `<UserProfilePath>/<GameProfile>` with
+  `GameProfile` left at GemRB's `gemrb` default (`InterfaceConfig.h:66`), and never read
+  `engine.lua`. A stock BG2:EE install keeps the player's own files in
+  `~/Documents/Baldur's Gate II - Enhanced Edition/` — the name in `engine.lua` — so nothing the
+  player dropped there was visible, and `GetResourceDirectory(..., true)`
+  (`Interface.cpp:2273`), `WriteCharacter` (`:3791`) and the character lookup
+  (`GameData.cpp:68`) pointed at a folder that does not exist. One faithful
+  `addGameOverrides(rm, config, home, deps)` now ports `Interface.cpp:208–283` whole: the seven
+  sources and their upstream flags (`RM_SILENT` on the home arm, 0 on the game arm; the two i18n
+  sources exist only on the game arm), `readEngineName` with upstream's quote-at-column-11 token
+  walk (`:232–242`), the `"Infinity Engine - Enhanced Edition"` fallback with its `MakeDirectory`
+  (`:245–247`), a missing folder mounting nothing (`:252`), and the home arm running before the
+  game arm (`:353–354`) so a profile drop-in wins. Both arms append rather than replace on a
+  duplicate description — `ResourceManager::AddSource` only replaces with
+  `RM_REPLACE_SAME_SOURCE` (`ResourceManager.cpp:93–102`), which neither arm passes.
+- **One `CoreSettings`, as upstream.** `AddGameOverrides(true)` sets `config.GameProfile`
+  (`:253`) and three other modules read it back; the port's `createGameSources` builds its own
+  `settings`, so it now publishes the resolved name to the caller's config. Without this,
+  `bootEngine`'s `characterConfig` kept `gemrb` and the CHU portrait/script pickers listed the
+  wrong folder (the host test `apps/game/hud-entergame.test.js` caught it).
+- **Absolute host paths are a real seam.** The profile folder lives outside the install root, so
+  `NodeFilesystem` resolves both forms through every read/list/write method (`#locate` splits a
+  POSIX or Windows absolute path into root + parts; the listing cache is keyed by absolute
+  directory). GemRB's VFS takes any OS path and its directory sources list and open files there,
+  so a read seam that only knew the install root could not serve `~/Documents/...`.
+  `resolveSync`/`resolve` now return absolute paths; `open`, `exists`, `list`, `stat` and the
+  write seams consume them unchanged.
+- **Accepted log lines.** On a host where macOS TCC denies `~/Documents`, the profile probe
+  reports `ResolveCase`/`DirExists` `EPERM` warnings (rule 12; upstream's `DirExists` is silent
+  and returns false). Recorded in `known-issues.md` ("The EE user-profile probe"); the
+  `ee-real-data.test.js` accepted-line set allows them by pattern because the path is
+  machine-specific.

@@ -36,7 +36,7 @@ import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
 import { BitOp, GFFlags, WB } from "./globals.js";
 import { IniSpawn } from "./IniSpawn.js";
-import { AUTOPAUSE, getConfig } from "./Interface.js";
+import { AUTOPAUSE, getConfig, checkItemType as interfaceCheckItemType } from "./Interface.js";
 import { ASI, IE_INV_ITEM } from "./Inventory.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
@@ -1860,6 +1860,10 @@ export class AreaMap extends Scriptable {
 			game: this.services.game,
 			hasFeature: this.services.hasFeature,
 			gameData,
+			// core->CheckItemType (Inventory.cpp:286) — the container's own inventory
+			// (bag search, CountItems) reads it, and containers are not Actors, so no
+			// services bundle ever supplied it (the seam defaulted to "never a bag").
+			checkItemType: this.services.checkItemType ?? interfaceCheckItemType,
 			// Inventory::CalculateWeight and SanitizeItem use gamedata (Inventory.cpp:147–155).
 			getItem: (ref, silent) => gameData?.getItem?.(ref, silent) ?? null,
 			freeItem: (item, ref, free) => gameData?.freeItem?.(item, ref, free),

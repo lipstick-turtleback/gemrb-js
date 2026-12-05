@@ -15,7 +15,7 @@ import { SFXChannel } from "../Audio/AudioSettings.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { hasItemCore, removeStoreItem } from "../GameScript/GSUtils.js";
 import { GFFlags } from "../globals.js";
-import { getAudioPlayback } from "../Interface.js";
+import { getAudioPlayback, checkItemType as interfaceCheckItemType } from "../Interface.js";
 import { SLOT } from "../Inventory.js";
 import { ieStrRef, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -300,13 +300,14 @@ export class Highlightable extends Scriptable {
 		if (!this.KeyResRef) return false;
 		const s = this.svc();
 		const gameData = s.gameData ?? s.game?.services?.gameData;
-		const checkItemType = s.checkItemType ?? s.game?.services?.checkItemType;
-		if (!gameData || !checkItemType) {
-			Log(
-				LogLevel.ERROR,
-				"Highlightable",
-				`TryUnlock ${this.KeyResRef}: missing gameData/checkItemType`,
-			);
+		// core->CheckItemType (Highlightable.cpp:118) is a core global; its canonical
+		// home is Interface's item-type table, exactly as GSUtils::HasItemCore reads it.
+		// Highlightables are not Actors, so no map/door/container services bundle ever
+		// carried the seam: in the live game the key check always refused (r1710 —
+		// AR0602 Cell01's MISC4B key could not open the cell door).
+		const checkItemType = s.checkItemType ?? interfaceCheckItemType;
+		if (!gameData) {
+			Log(LogLevel.ERROR, "Highlightable", `TryUnlock ${this.KeyResRef}: missing gameData`);
 			return false;
 		}
 		const hasItem = (a) =>
