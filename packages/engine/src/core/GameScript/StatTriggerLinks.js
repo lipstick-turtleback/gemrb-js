@@ -848,11 +848,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NumCreatures / NumCreaturesLT / NumCreaturesGT (Triggers.cpp:2406–2470).
-	["numcreatures", numCreaturesEqual, 0],
-	["numcreatureslt", numCreaturesLT, 0],
-	["numcreaturesgt", numCreaturesGT, 0],
-	// Singular NumCreature aliases (GameScript.cpp:314–316) — verified, unit-tested.
+	// NumCreatures / NumCreaturesLT / NumCreaturesGT (Triggers.cpp:2406–2470) are registered
+	// under the singular names only (GameScript.cpp:314–316). r1708: the plural spellings were
+	// port inventions that upstream's FindLink would report as unknown.
 	["numcreature", numCreaturesEqual, 0],
 	// NumCreatureLT — verified, unit-tested.
 	["numcreaturelt", numCreaturesLT, 0],

@@ -3841,8 +3841,9 @@ export const actionLinksBatch = [
 		0,
 	],
 	// SetArmourLevel (Actions.cpp:5720–5729) — upstream uses Sender (quirk kept); verified (2026-11-20 sweep):
+	// registered as "vequip" (GameScript.cpp:1109); r1708 dropped the invented "setarmourlevel".
 	[
-		"setarmourlevel",
+		"vequip",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (tar?.Type !== ST_ACTOR) return;
@@ -6843,9 +6844,10 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetApparentName (Actions.cpp:3993–4001) — verified (2026-11-20 sweep; SetName maps here):
+	// SetApparentName (Actions.cpp:3993–4001), registered as "setname" (GameScript.cpp:982).
+	// r1708: it lived under an invented "setapparentname" name that no IDS file carries.
 	[
-		"setapparentname",
+		"setname",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
@@ -6859,9 +6861,10 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetRegularName (Actions.cpp:4003–4011) — verified (2026-11-20 sweep):
+	// SetRegularName (Actions.cpp:4003–4011), registered as "setregularnamestrref"
+	// (GameScript.cpp:993); r1708 dropped the invented "setregularname" name.
 	[
-		"setregularname",
+		"setregularnamestrref",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
@@ -6898,9 +6901,7 @@ export const actionLinksBatch = [
 		0,
 	],
 	// Synonyms from the actionnames table (GameScript.cpp); verified against the actionnames table (2026-11-21 sweep):
-	["setname", (s, a, r) => lookupActionHandler("setapparentname")?.(s, a, r), 0],
-	["setapparentnamestrref", (s, a, r) => lookupActionHandler("setapparentname")?.(s, a, r), 0],
-	["setregularnamestrref", (s, a, r) => lookupActionHandler("setregularname")?.(s, a, r), 0],
+	["setapparentnamestrref", (s, a, r) => lookupActionHandler("setname")?.(s, a, r), 0],
 	["setcorpseenabled", (s, a, r) => lookupActionHandler("ambientactivate")?.(s, a, r), 0],
 	["fadefromblack", (s, a, r) => lookupActionHandler("fadefromcolor")?.(s, a, r), 0],
 	["fadetoblack", (s, a, r) => lookupActionHandler("fadetocolor")?.(s, a, r), 0],
@@ -6925,7 +6926,6 @@ export const actionLinksBatch = [
 		(s, a, r) => lookupActionHandler("movetosavedlocation")?.(s, a, r),
 		AF_MERGESTRINGS | AF_BLOCKING,
 	],
-	["vequip", (s, a, r) => lookupActionHandler("setarmourlevel")?.(s, a, r), 0],
 	// SetWorldmap (Actions.cpp:7857–7860) — verified (2026-11-20 sweep):
 	[
 		"setworldmap",

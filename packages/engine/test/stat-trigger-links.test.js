@@ -370,13 +370,13 @@ test("timeofday: day/dusk/night/morning bands", () => {
 
 // --- NumCreatures ---
 
-test("numcreatures/lt/gt compare the object count", () => {
+test("numcreature/lt/gt compare the object count (GameScript.cpp:314–316)", () => {
 	const sender = mkSender();
-	assert.equal(handlers.numcreatures(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 1);
-	assert.equal(handlers.numcreatures(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 0);
-	assert.equal(handlers.numcreatureslt(sender, trig({ int0Parameter: 4 }), rt({ count: 3 })), 1);
-	assert.equal(handlers.numcreaturesgt(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 1);
-	assert.equal(handlers.numcreaturesgt(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 0);
+	assert.equal(handlers.numcreature(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 1);
+	assert.equal(handlers.numcreature(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 0);
+	assert.equal(handlers.numcreaturelt(sender, trig({ int0Parameter: 4 }), rt({ count: 3 })), 1);
+	assert.equal(handlers.numcreaturegt(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 1);
+	assert.equal(handlers.numcreaturegt(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 0);
 });
 
 // --- integration through the runtime dispatch ---
