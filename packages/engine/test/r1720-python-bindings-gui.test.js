@@ -391,3 +391,40 @@ test("the GUI/Table half of the oracle method table is covered (oracle-gated)", 
 		assert.ok(name in PY_BINDINGS, `${name} has no counterpart in PY_BINDINGS`);
 	}
 });
+
+test("the already-ported script helpers are reachable under their upstream names", () => {
+	const svc = facade();
+	// aliased straight onto the ported export (same `(gs, ...)` convention)
+	for (const name of [
+		"ChangeContainerItem",
+		"ConsolidateLoot",
+		"DispelEffect",
+		"DragItem",
+		"DropDraggedItem",
+		"GetContainer",
+		"GetContainerItem",
+		"GetEffects",
+		"GetInventoryInfo",
+		"GetKnownSpell",
+		"IsDraggingItem",
+		"LeaveParty",
+		"MemorizeSpell",
+		"PrepareSpontaneousCast",
+		"RemoveSpell",
+		"RunRestScripts",
+		"SetEquippedQuickSlot",
+		"SetupQuickSlot",
+		"UnmemorizeSpell",
+		"UseItem",
+		"TextArea_ListResources",
+		"TextArea_SetChapterText",
+		"TextArea_SetOptions",
+	]) {
+		assert.equal(typeof svc[name], "function", `${name} missing`);
+	}
+	// the journal bindings take the game from the facade, like upstream's GET_GAME()
+	const game = { getJournalCount: () => 0 };
+	const installed = facade({ getGame: () => game });
+	assert.equal(typeof installed.GetJournalSize, "function");
+	assert.equal(installed.GetJournalSize(1), 0);
+});
