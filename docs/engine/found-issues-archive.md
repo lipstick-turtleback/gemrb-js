@@ -1,5 +1,13 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-05 · r1716 — parity wave 13 fix (batch 7: spontaneous casting)
+
+Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+
+| #     | Sev | Port                                  | Oracle                                                                               | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Status      |
+| ----- | --- | ------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| S6-05 | P2  | GUIScripts/ActionsWindow.js:1090-1107 | `plugins/GUIScript/GUIScript.cpp:11148-11172, GUIScripts/ActionsWindow.py:1110-1122` | The BG2:EE shift-cast / spontaneous casting path is missing: GemRB.PrepareSpontaneousCast has no engine implementation, so a shift-click on a spell button falls back to a plain SpellPressed. Upstream depletes the memorised slot (UnmemorizeSpell(spell, true, 2)), rebuilds spellinfo for the requested book type (SetCustomSpellInfo(…, 1 << type)) and returns the replacement spell's index (FindSpellInfo(…) - 1), which ActionsWindow.py:1117-1122 then casts with the shifted level. | fixed r1716 |
+
 ## 2026-12-05 · r1715 — parity wave 13 fix (batch 6: text exclusion advance)
 
 Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).

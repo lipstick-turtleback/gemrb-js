@@ -646,6 +646,7 @@ import {
 	getGameString as guiGetGameString,
 	getPlayerStat as guiGetPlayerStat,
 	getSystemVariable as guiGetSystemVariable,
+	prepareSpontaneousCast as guiPrepareSpontaneousCast,
 	runRestScripts as guiRunRestScripts,
 	setCreatureStat as guiSetCreatureStat,
 	spellCast as guiSpellCast,
@@ -7015,6 +7016,11 @@ export async function bootEngine({
 			);
 			return known ? book.memorizeSpell(known, usable) : false;
 		},
+		/** GemRB.PrepareSpontaneousCast (GUIScript.cpp:11148–11169) — ActionsWindow's
+		 * shift-cast: deplete the memorized copy, rebuild spellinfo for the book type and
+		 * report the replacement's index. */
+		prepareSpontaneousCast: (pc, ref, type, level, replacement) =>
+			guiPrepareSpontaneousCast(null, pc, ref, type, level, replacement),
 		/** Remove one memorized copy of `ref` at (type, level); depleted copies go first. */
 		unmemorizeSpell: (pc, type, level, ref) => {
 			const sm = pc.spellbook?.spells[type]?.[level];

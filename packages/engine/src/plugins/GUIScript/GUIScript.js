@@ -2090,6 +2090,18 @@ export function unmemorizeSpell(gs, actor, spellType, level, index, onlyDepleted
 		: actor.spellbook.unmemorizeKnownSpell(ms);
 }
 
+/** GemRB.PrepareSpontaneousCast (GUIScript.cpp:11148–11169) — deplete the memorized
+ * copy (`UnmemorizeSpell(resref, true, 2)`: only the non-depleted one, flagged spent),
+ * rebuild `spellinfo` from every known spell of `type`, and return the replacement's
+ * spellinfo index minus one — `ActionsWindow.py:1117–1122` then casts that index.
+ * Useful only immediately before a cast, exactly as upstream documents. */
+export function prepareSpontaneousCast(gs, actor, spellRef, type, level, replacementSpell) {
+	actor.spellbook.unmemorizeSpell(spellRef, true, 2);
+	actor.spellbook.setCustomSpellInfo([], "", 1 << type);
+	// FindSpellInfo(header, name, 1 << type) is 1-based; the binding reports index - 1
+	return actor.spellbook.findSpellInfoByName(replacementSpell, 1 << type).index - 1;
+}
+
 /** GemRB.HasSpecialSpell (GUIScript.cpp:11729–11752) — memorized spell whose splspec.2da
  * row carries the requested flag bit (`useup` rides into Spellbook::HaveSpell as flags). */
 export function hasSpecialSpell(gs, actor, specialType, useup = 0) {

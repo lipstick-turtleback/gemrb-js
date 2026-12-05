@@ -1383,6 +1383,7 @@ export {
 export {
 	createPlayer,
 	GTV,
+	prepareSpontaneousCast,
 	setAnimation,
 	setBAM,
 	setCreatureStat,

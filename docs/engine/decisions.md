@@ -694,3 +694,19 @@ THAC0Bonus = -THAC0Bonus;` (`Actor.cpp:6993–6996`), which the port already had
   line was placed below the obstruction where upstream leaves it where it is (or gives up).
   The skip is gone; `r1715-textcontainer-exclusion.test.js` pins the two-blocked-line layout
   (rows 0 and 10, zero width) and fails if the row skip returns.
+
+## 2026-12-05 · r1716 — spontaneous casting (PrepareSpontaneousCast) is ported
+
+- `GemRB.PrepareSpontaneousCast(globalID, spell, type, level, spell2)` (`GUIScript.cpp:11148–11169`)
+  depletes the memorized copy with `UnmemorizeSpell(resref, true, 2)`, rebuilds `spellinfo` from
+  every _known_ spell of the book type (`SetCustomSpellInfo(data, ResRef(), 1 << type)`) and
+  returns `FindSpellInfo(header, replacement, 1 << type) - 1`. All three Spellbook primitives
+  already existed; only the binding was missing, so `ActionsWindow.SpellShiftPressed` fell back to
+  a plain cast and BG2:EE's shift-cast (cure/harm conversion) did nothing. The binding is
+  `GUIScript.prepareSpontaneousCast`, exposed to the scripts as the `svc.prepareSpontaneousCast`
+  seam, and the action bar now ports the Python flow: class row → `clskills.SPONCAST`, a `*`
+  table means "as if nothing happened", the alignment picks column 0/1 (`alignment % 16 == 3` is
+  the harm column), the replacement comes from row `level - 1`, and a differing replacement is
+  cast through the new index. Pinned by `r1716-prepare-spontaneous-cast.test.js` (depletion flag,
+  rebuilt spellinfo order, the 1-based-minus-one index, an unknown replacement → -1, the column
+  choice).
