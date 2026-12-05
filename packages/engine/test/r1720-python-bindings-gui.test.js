@@ -1041,3 +1041,57 @@ test("the feat/record bindings read the actor and the ability tables", () => {
 	// GetRumour's percent gate: 0% can never pass
 	assert.equal(svc.GetRumour(0, "RUMOUR1"), -1);
 });
+
+test("item and rest bindings use the inventory and the rest law", () => {
+	const calls = [];
+	const inventory = {
+		findItem: (ref, flags) => (calls.push(["find", ref, flags]), 7),
+		unEquipItem: (slot, curse) => calls.push(["unequip", slot, curse]),
+		removeItem: (slot, count) => (calls.push(["remove", slot, count]), slot === 111 ? {} : null),
+	};
+	const actor = fakeActor({ inventory });
+	const game = {
+		slotTable: { querySlot: (slot) => slot + 100 },
+		findPC: () => actor,
+		getActorByGlobalID: () => actor,
+		rest: [],
+		canRest: true,
+		canPartyRest(flags, error) {
+			if (!this.canRest) {
+				error.reason = 12345;
+				return false;
+			}
+			return true;
+		},
+		restParty(flags, dream, hp) {
+			this.rest.push([flags, dream, hp]);
+		},
+	};
+	const sprite = { Frame: { w: 1 } };
+	const svc = facade({
+		game,
+		gameData: {
+			getBAMSprite: (ref, cycle, frame) => (ref === "MBAM" ? { ...sprite, cycle, frame } : null),
+		},
+	});
+
+	assert.equal(svc.FindItem(1, "POTN52"), 7);
+	assert.deepEqual(calls[0][0], "find");
+	assert.equal(calls[0][1], "POTN52");
+	// RemoveItem resolves the Interface slot, unequips, then removes
+	assert.equal(svc.RemoveItem(1, 11), 1);
+	assert.deepEqual(calls.slice(1), [
+		["unequip", 111, false],
+		["remove", 111, 0],
+	]);
+	assert.equal(svc.RemoveItem(1, 12), 0);
+
+	assert.deepEqual(svc.GetSprite("MBAM", -1, 2, 3), { ...sprite, cycle: 2, frame: 3 });
+	assert.equal(svc.GetSprite("NOPE"), null);
+
+	assert.deepEqual(svc.RestParty(1, 0, 0), { Error: false, ErrorMsg: -1, Cutscene: false });
+	assert.deepEqual(game.rest, [[1, 0, 0]]);
+	game.canRest = false;
+	assert.deepEqual(svc.RestParty(1, 0, 0), { Error: true, ErrorMsg: 12345, Cutscene: false });
+	assert.equal(game.rest.length, 1, "a refused rest does not rest");
+});

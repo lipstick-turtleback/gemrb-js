@@ -3657,6 +3657,52 @@ export const PY_BINDINGS = Object.freeze({
 		return Array.from({ length: GUIBT_COUNT }, (_, i) => row?.[i] ?? 0);
 	},
 
+	/* ---- items and resting (GUIScript.cpp:5100–5600, 10100–10180) ---- */
+	/** FindItem (GUIScript.cpp:5150–5165) — Inventory::FindItem with the
+	 * UNDROPPABLE mask upstream passes. */
+	FindItem: (gs, globalID, resref) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.inventory) return scriptError("FindItem", "actor not found", String(globalID));
+		return actor.inventory.findItem(resref, IE_INV_ITEM.UNDROPPABLE);
+	},
+	/** RemoveItem (GUIScript.cpp:5490–5520) — unequip, then remove; the boolean is
+	 * "an item was there". */
+	RemoveItem: (gs, globalID, slot, count = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.inventory) return scriptError("RemoveItem", "actor not found", String(globalID));
+		const slots = gs.game?.slotTable;
+		if (!slots) return scriptError("RemoveItem", "no slot table");
+		const real = slots.querySlot(slot);
+		actor.inventory.unEquipItem(real, false);
+		return actor.inventory.removeItem(real, count) ? 1 : 0;
+	},
+	/** GetSprite (GUIScript.cpp:5650–5700) — a BAM resref (or a sprite) plus the
+	 * palette/cycle/frame arguments; a missing BAM reads as None. */
+	GetSprite: (gs, source, palidx = -1, cycle = 0, frame = 0) => {
+		if (typeof source !== "string") return source ?? null;
+		if (palidx !== -1)
+			Log(LogLevel.MESSAGE, "GUIScript", "GetSprite: palette {} is a port no-op", palidx);
+		return gs.gameData?.getBAMSprite?.(source, cycle, frame, true) ?? null;
+	},
+	/** RestParty (GUIScript.cpp:10100–10180) — CanPartyRest first, with the generic
+	 * "you may not rest" StrRef when the check gives no reason (:10119–10127). */
+	RestParty: (gs, flags, dream, hp) => {
+		const game = gs.game;
+		if (!game?.canPartyRest) return scriptError("RestParty", "no game");
+		const error = {};
+		const cannotRest = !game.canPartyRest(flags, error);
+		const dict = { Error: cannotRest };
+		if (cannotRest) {
+			dict.ErrorMsg = error.reason ?? ieStrRef.INVALID;
+			dict.Cutscene = false;
+		} else {
+			dict.ErrorMsg = -1;
+			dict.Cutscene = false;
+			game.restParty?.(flags, dream, hp);
+		}
+		return dict;
+	},
+
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */
 	LoadWindow: "loadWindow",
 	GetView: "getView",
