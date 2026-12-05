@@ -43,17 +43,21 @@ import { BitOp, GFFlags, validSignedNumber } from "../../core/globals.js";
 import {
 	applyTooltipDelay,
 	canMoveItem,
+	closeCurrentStore,
 	dragItem as coreDragItem,
 	EventFlags,
 	enableCheatKeys,
 	getBeastsIni,
 	getConfig,
+	getCurrentStore,
 	getDraggedItem,
 	getMessageLabel,
 	getPartyIni,
 	getQuestsIni,
 	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
+	resetEventFlag,
+	setCurrentStore,
 	setEventFlag,
 	setMouseScrollSpeed,
 	setTimer,
@@ -2364,6 +2368,9 @@ function actorOf(gs, globalID) {
 		: (game.findPC?.(globalID) ?? null);
 }
 
+/** GUIScript.cpp's `rhstore` static (the two-window container view's second store). */
+let rhStore = null;
+
 /** A DataView over the game's maze buffer (Game.h:138–179), or null when no maze
  * has been set up (SetupMaze / the GAM importer allocate it). */
 function mazeView(gs) {
@@ -3400,6 +3407,112 @@ export const PY_BINDINGS = Object.freeze({
 			view.setUint32(i * MAZE_ENTRY_SIZE + 4, used ? 1 : 0, true); // valid
 			view.setUint32(i * MAZE_ENTRY_SIZE + 8, used ? 1 : 0, true); // accessible
 		}
+		return null;
+	},
+
+	/* ---- the store window's store access (GUIScript.cpp:6800–7600) ---- */
+	/** GetStoreCure (GUIScript.cpp:6900–6925) — the cure plus its TLK description. */
+	GetStoreCure: (gs, index) => {
+		const store = getCurrentStore();
+		if (!store) return scriptError("GetStoreCure", "no current store");
+		if (index >= store.CuresCount) return null;
+		const cure = store.getCure(index);
+		if (!cure) return null;
+		const desc = gs.gameData?.getSpell?.(cure.CureResRef, true)?.SpellDesc ?? -1;
+		return { CureResRef: cure.CureResRef, Price: cure.Price, Description: desc };
+	},
+	/** GetStoreDrink (GUIScript.cpp:6927–6950). */
+	GetStoreDrink: (_gs, index) => {
+		const store = getCurrentStore();
+		if (!store) return scriptError("GetStoreDrink", "no current store");
+		if (index >= store.DrinksCount) return null;
+		const drink = store.getDrink(index);
+		if (!drink) return null;
+		return { DrinkName: drink.DrinkName, Price: drink.Price, Strength: drink.Strength };
+	},
+	/** GetStoreItem (GUIScript.cpp:6952–7010) — the STO record plus the item's
+	 * name/description and the sell price with the store's markup. */
+	GetStoreItem: (gs, index, rh = 0, rhstore = null) => {
+		const store = rh ? rhstore : getCurrentStore();
+		if (!store) return scriptError("GetStoreItem", "no current store");
+		if (index >= store.getRealStockSize()) {
+			Log(LogLevel.WARNING, "GUIScript", "GetStoreItem: item {} is not available", index);
+			return null;
+		}
+		const si = store.getItem(index, true);
+		if (!si) {
+			Log(LogLevel.WARNING, "GUIScript", "GetStoreItem: item {} is not available", index);
+			return null;
+		}
+		const item = gs.gameData?.getItem?.(si.ItemResRef, true);
+		if (!item) {
+			Log(LogLevel.WARNING, "GUIScript", "GetStoreItem: no ITM {}", si.ItemResRef);
+			return null;
+		}
+		const identified = (si.Flags & IE_INV_ITEM.IDENTIFIED) !== 0;
+		let price = Math.trunc((item.Price * store.SellMarkup) / 100);
+		price *= si.Usages[0];
+		if (price < 1) price = 1; // :7002 "is this correct?"
+		return {
+			ItemResRef: si.ItemResRef,
+			Usages0: si.Usages[0],
+			Usages1: si.Usages[1],
+			Usages2: si.Usages[2],
+			Flags: si.Flags,
+			Purchased: si.PurchasedAmount,
+			Amount: si.InfiniteSupply === -1 ? -1 : si.AmountInStock,
+			ItemName: item.getItemName?.(identified) ?? ieStrRef.INVALID,
+			ItemDesc: item.getItemDesc?.(identified) ?? ieStrRef.INVALID,
+			Price: price,
+		};
+	},
+	/** FindStoreItem (GUIScript.cpp:7012–7045) — 0 when absent, infinite or gone. */
+	FindStoreItem: (_gs, resref) => {
+		const store = getCurrentStore();
+		if (!store) return scriptError("FindStoreItem", "no current store");
+		const slot = store.findItem(resref, false);
+		if (slot === -1) return 0;
+		const si = store.getItem(slot, true);
+		if (!si) return 0;
+		return si.InfiniteSupply === -1 ? 0 : si.AmountInStock;
+	},
+	/** EnterStore (GUIScript.cpp:7047–7060) — SetCurrentStore + EF_OPENSTORE. */
+	EnterStore: (gs, resref) => {
+		setCurrentStore(resref, 0, { gamedata: gs.gameData, game: gs.game });
+		setEventFlag(EventFlags.OPENSTORE);
+		return null;
+	},
+	/** LeaveStore (GUIScript.cpp:7062–7075) — CloseCurrentStore, then the portrait
+	 * update the store window leaves behind. */
+	LeaveStore: (gs) => {
+		closeCurrentStore({ saveStore: (store) => gs.gameData?.saveStore?.(store) });
+		resetEventFlag(EventFlags.OPENSTORE);
+		setEventFlag(EventFlags.PORTRAIT);
+		return null;
+	},
+	/** LoadRighthandStore (GUIScript.cpp:7077–7090) — the two-window container view's
+	 * second store (upstream's `rhstore` static). */
+	LoadRighthandStore: (gs) => {
+		rhStore = gs.gameData?.getStore?.(gs.game?.currentArea?.TextScreen ?? "") ?? rhStore;
+		return null;
+	},
+	/** CloseRighthandStore (GUIScript.cpp:7092–7100). */
+	CloseRighthandStore: () => {
+		rhStore = null;
+		return null;
+	},
+	/** SetPurchasedAmount (GUIScript.cpp:7102–7130) — clamped to the stock, and the
+	 * SELECTED flag follows a non-zero amount. */
+	SetPurchasedAmount: (_gs, slot, tmp, type = 0) => {
+		const store = type ? rhStore : getCurrentStore();
+		if (!store) return scriptError("SetPurchasedAmount", "no current store");
+		const si = store.getItem(slot, true);
+		if (!si) return scriptError("SetPurchasedAmount", "store item not found", String(slot));
+		let amount = tmp >>> 0;
+		if (si.InfiniteSupply !== -1 && si.AmountInStock < amount) amount = si.AmountInStock;
+		si.PurchasedAmount = amount & 0xffff;
+		if (amount) si.Flags |= IE_INV_ITEM.SELECTED;
+		else si.Flags &= ~IE_INV_ITEM.SELECTED;
 		return null;
 	},
 

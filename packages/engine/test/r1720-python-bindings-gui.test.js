@@ -13,8 +13,18 @@ import {
 	controlActionKey,
 	INVALID_VALUE,
 } from "../src/core/GUI/Control.js";
-import { setBeastsIni, setPartyIni, setQuestsIni } from "../src/core/Interface.js";
-import { SLOT_EFFECT } from "../src/core/Inventory.js";
+import {
+	closeCurrentStore,
+	EventFlags,
+	getCurrentStore,
+	getEventFlag,
+	resetEventFlag,
+	setBeastsIni,
+	setCurrentStore,
+	setPartyIni,
+	setQuestsIni,
+} from "../src/core/Interface.js";
+import { IE_INV_ITEM, SLOT_EFFECT } from "../src/core/Inventory.js";
 import { IF, SCR } from "../src/core/Scriptable/Scriptable.js";
 import { TABLE_NPOS, Table } from "../src/core/Table.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -839,4 +849,82 @@ test("the maze bindings read and write the GAM importer's stride layout", () => 
 	svc.SetMazeData(9, 4);
 	assert.equal(svc.GetMazeHeader().Inited, 4);
 	assert.equal(svc.SetMazeData(12, 1), null, "an unknown header field is refused");
+});
+
+test("the store bindings read the current store through Interface", () => {
+	const store = {
+		Type: 0,
+		SellMarkup: 150,
+		CuresCount: 1,
+		DrinksCount: 1,
+		items: [
+			{
+				ItemResRef: "POTN52",
+				Usages: [1, 0, 0],
+				Flags: 0,
+				PurchasedAmount: 0,
+				InfiniteSupply: 3,
+				AmountInStock: 4,
+			},
+			{ ItemResRef: "SW1H01", Usages: [0, 0, 0], Flags: 0, InfiniteSupply: -1, AmountInStock: 0 },
+		],
+		cures: [{ CureResRef: "SPWI101", Price: 20 }],
+		drinks: [{ DrinkName: 42, Price: 5, Strength: 3 }],
+		getRealStockSize() {
+			return this.items.length;
+		},
+		getCure(i) {
+			return this.cures[i];
+		},
+		getDrink(i) {
+			return this.drinks[i];
+		},
+		getItem(i) {
+			return this.items[i];
+		},
+		findItem(ref) {
+			return this.items.findIndex((it) => it.ItemResRef === ref);
+		},
+	};
+	const items = {
+		POTN52: { Price: 10, getItemName: () => 100, getItemDesc: () => 101 },
+		SW1H01: { Price: 4, getItemName: () => 102, getItemDesc: () => 103 },
+	};
+	const svc = facade({
+		gameData: {
+			getItem: (ref) => items[ref] ?? null,
+			getSpell: () => ({ SpellDesc: 555 }),
+		},
+		game: { currentArea: { TextScreen: "AR0602" } },
+	});
+	setCurrentStore("store1", 0, { gamedata: { getStore: () => store } });
+	try {
+		assert.deepEqual(svc.GetStoreCure(0), { CureResRef: "SPWI101", Price: 20, Description: 555 });
+		assert.equal(svc.GetStoreCure(3), null);
+		assert.deepEqual(svc.GetStoreDrink(0), { DrinkName: 42, Price: 5, Strength: 3 });
+		const first = svc.GetStoreItem(0);
+		assert.equal(first.ItemResRef, "POTN52");
+		assert.equal(first.Price, 15, "Price * SellMarkup / 100 * Usages[0]");
+		assert.equal(first.Amount, 4);
+		assert.equal(first.ItemName, 100);
+		assert.equal(svc.GetStoreItem(9), null);
+		assert.equal(svc.GetStoreItem(1).Amount, -1, "infinite supply reads -1");
+		assert.equal(svc.FindStoreItem("POTN52"), 4);
+		assert.equal(svc.FindStoreItem("SW1H01"), 0, "infinite supply reads 0 here");
+		assert.equal(svc.FindStoreItem("NOPE"), 0);
+		// SetPurchasedAmount clamps to the stock and drives SELECTED (:7120–7126)
+		svc.SetPurchasedAmount(0, 99);
+		assert.equal(store.items[0].PurchasedAmount, 4);
+		assert.ok(store.items[0].Flags & IE_INV_ITEM.SELECTED);
+		svc.SetPurchasedAmount(0, 0);
+		assert.equal(store.items[0].Flags & IE_INV_ITEM.SELECTED, 0);
+		svc.EnterStore("store1");
+		assert.equal(getEventFlag() & EventFlags.OPENSTORE, EventFlags.OPENSTORE);
+		svc.LeaveStore();
+		assert.equal(getCurrentStore(), null);
+	} finally {
+		closeCurrentStore();
+		resetEventFlag(EventFlags.OPENSTORE);
+		resetEventFlag(EventFlags.PORTRAIT);
+	}
 });
