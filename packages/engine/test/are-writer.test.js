@@ -14,6 +14,7 @@ import {
 	parseAreEntities,
 	serializeAre,
 } from "../src/plugins/AREImporter/AREFormat.js";
+import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
 import { Cre, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 
 /** Helper: one full decode pass over serialized bytes. */
@@ -371,4 +372,50 @@ test("ARE: PST's AUTOMAP_INI dword and V9.1's OrigAreaDifficulty are real header
 	nv.setUint32(0x54, 0x0003_0002, true);
 	const big = parseAre({ name: "ar4000", bytes: nine });
 	assert.equal(big.origAreaDifficulty, 0x0003_0002, "OrigAreaDifficulty is parsed, not discarded");
+	// wave-13 S2-02 — a short header has no such dword, so it must stay undefined: coercing it
+	// to 0 made the importer treat every ARE V1.0 area as a V9.1 one (AreaDifficulty 1).
+	assert.equal(classic.origAreaDifficulty, undefined, "V1.0 header has no difficulty dword");
+});
+
+test("AreaDifficulty: 0 for ARE V1.0, 1/2/4 for V9.1 (AREImporter.cpp:301–320,1482)", () => {
+	// avg party level = 12/2 = 6
+	const game = { getPartySize: () => 2, getTotalPartyLevel: () => 12, masterArea: () => null };
+	const deps = { game, hasFeature: () => false };
+	const shortHeader = importArea(
+		{ name: "ARV10", header: { areaType: 0 }, entities: { actors: [], entrances: [] } },
+		deps,
+	);
+	assert.equal(shortHeader.AreaDifficulty, 0, ":301 resets it and only the V9_1 branch sets it");
+	assert.equal(shortHeader.origAreaDiff, 0, "the Map keeps the header's OrigAreaDifficulty (0)");
+
+	const v91 = (orig) =>
+		importArea(
+			{
+				name: "ARV91",
+				header: { origAreaDifficulty: orig },
+				entities: { actors: [], entrances: [] },
+			},
+			deps,
+		);
+	assert.equal(v91(0).AreaDifficulty, 1, "a V9.1 area with no thresholds allows the base block");
+	assert.equal(
+		v91(0x0000_0005).AreaDifficulty,
+		2,
+		"the low byte is a level threshold (avg 6 >= 5)",
+	);
+	assert.equal(v91(0x0000_0009).AreaDifficulty, 1, "an unmet low threshold keeps 1");
+	// upstream compares the UNSHIFTED high mask (0x0500 = 1280), so only a huge party reaches 4
+	assert.equal(v91(0x0000_0500).AreaDifficulty, 1);
+	const huge = importArea(
+		{
+			name: "ARV91H",
+			header: { origAreaDifficulty: 0x0000_0500 },
+			entities: { actors: [], entrances: [] },
+		},
+		{
+			hasFeature: () => false,
+			game: { getPartySize: () => 1, getTotalPartyLevel: () => 2000, masterArea: () => null },
+		},
+	);
+	assert.equal(huge.AreaDifficulty, 4, "0x0500 & 0xff00 = 1280 <= avg level");
 });

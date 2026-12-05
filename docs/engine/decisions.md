@@ -628,3 +628,32 @@ method names. Ledger rows 109–113.
   and returns false). Recorded in `known-issues.md` ("The EE user-profile probe"); the
   `ee-real-data.test.js` accepted-line set allows them by pattern because the path is
   machine-specific.
+
+## 2026-12-05 · r1710 — `core->CheckItemType` for non-Actor scriptables; the trace's exact buffer
+
+Live AR0602 console: `error [other:Highlightable] TryUnlock MISC4B: missing gameData/checkItemType`
+— the opening cell's door (ARE door `Cell01`, key `MISC4B`) refused to open for a party holding
+the key, because the thieving key check read `checkItemType` from a **services bundle**. That seam
+only ever existed on `actorServices` (boot), so every Door/Container refused forever; the message
+named the missing half honestly, which is how the round found it. Upstream calls a core global
+(`Highlightable.cpp:118`), and the port already had that global's canonical home —
+`Interface.checkItemType` (`Interface.cpp:3011–3014`), which `GSUtils::HasItemCore` imports
+directly. `Highlightable.tryUnlock` now does the same (seam still wins when a test injects one),
+and `Map::AddContainer` hands the same function to the container's `Inventory`, whose bag test
+(`Inventory.cpp:286`) had silently answered "never a bag" through the seam default `() => 0`.
+
+- **Rule 11 reading.** A `core->` singleton is ported as its engine home, not invented as a
+  per-object service: only the genuinely platform-bound DI seams (`core->` video/audio/input/fs/
+  time) belong in a services bundle. Non-Actor scriptables never get the Actor bundle, so any
+  further `core->` read placed there fails the same way.
+- **The ACTIONS trace now prints upstream's buffer** (`GameScript.cpp:2175–2178` `PrintAction` +
+  `:2276–2281`): `Action: {id} {ids value}` / `Sender: {script name}`. The port had dropped the
+  `Action:` prefix and fell back to the numeric `Type` for an empty script name; the documented
+  deviations (MESSAGE level, once per action start) stand.
+- **Data-true lines are not bugs.** `Couldn't find 'ERROR02'... Tried ERROR02.wav` is
+  `dialog.tlk` 16485 ("This door is locked.") pointing at a sound BG2:EE does not ship (only
+  `ERROR01`/`ERROR10` have audio). Recorded in `known-issues.md`; upstream logs and drops it too.
+
+Pins: `r1710-core-checkitemtype-doors.test.js` (live door bundle unlocks + consumes the key; a
+container keeps it; the heap's bag test is the Interface matrix), `log-sites.test.js` (trace
+message shape).

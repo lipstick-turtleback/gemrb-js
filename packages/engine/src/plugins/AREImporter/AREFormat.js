@@ -114,8 +114,11 @@ export class Are {
 		this.tileOffset = header.tileOffset;
 		this.songHeader = header.songHeader;
 		this.restHeader = header.restHeader;
-		// AREImporter.cpp:301–320 — V9.1 only; the Map ctor derives AreaDifficulty from it
-		this.origAreaDifficulty = header.origAreaDifficulty ?? 0;
+		// AREImporter.cpp:301–320 — V9.1 only. Anything else leaves it undefined: the importer
+		// resets AreaDifficulty to 0 for a short header (:301) and only the V9_1 branch reads a
+		// difficulty dword, so a `?? 0` here made every ARE V1.0 area look like a V9.1 area whose
+		// thresholds were unmet (AreaDifficulty 1 instead of 0 — wave-13 S2-02).
+		this.origAreaDifficulty = header.origAreaDifficulty;
 		this.noteOffset = header.noteOffset;
 		this.noteCount = header.noteCount;
 		this.trapOffset = header.trapOffset;

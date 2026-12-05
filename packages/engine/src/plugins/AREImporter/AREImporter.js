@@ -229,10 +229,11 @@ export function importArea(record, deps = {}) {
 		// byte threshold reached, 4 = the high byte reached). The inverted trigger and
 		// IniSpawn.2da's difficulty switch both read it, and the port never supplied it, so
 		// every V9.1 area behaved like difficulty 0 (nothing gated, nothing selected).
-		...(header.origAreaDifficulty !== undefined && {
-			origAreaDiff: header.origAreaDifficulty,
-			AreaDifficulty: areaDifficulty(header.origAreaDifficulty, game),
-		}),
+		// A short header has no such dword: upstream resets AreaDifficulty to 0 (:301) and
+		// never touches it again, so ARE V1.0 areas must stay at 0 (wave-13 S2-02).
+		origAreaDiff: header.origAreaDifficulty ?? 0,
+		AreaDifficulty:
+			header.origAreaDifficulty === undefined ? 0 : areaDifficulty(header.origAreaDifficulty, game),
 		AreaType: header.areaType ?? 0,
 		// GetSongs (AREImporter.cpp:483–520) builds the main-ambient list; the ARE
 		// ambient records (GetAmbient :1225–1262) are appended after them (:1598–1601)

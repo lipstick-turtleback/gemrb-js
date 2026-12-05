@@ -73,6 +73,9 @@ test("ACTIONS trace: one MESSAGE GameScript line per action start, only with the
 	assert.equal(e.levelName, "message");
 	assert.equal(e.owner, "GameScript");
 	assert.equal(e.category, "script");
+	// PrintAction's buffer (GameScript.cpp:2175–2178, :2278–2281) verbatim: the
+	// action id and its ids value, then the sender's script name.
+	assert.equal(e.message, "Action: 1 MoveToPoint(P:Point*)\nSender: THIEF");
 	assert.equal(e.data.action, "MoveToPoint(P:Point*)");
 	assert.deepEqual(e.data.point, [4, 5]);
 	assert.equal(e.data.int[0], 12);

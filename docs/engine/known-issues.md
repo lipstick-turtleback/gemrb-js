@@ -74,6 +74,7 @@ Upstream logs the same "Couldn't find" (`ResourceManager.cpp:180`) and falls bac
 - `Couldn't find BCS 'KBARCH01'` / `Script file "KBARCH01" not found` — referenced by an AR0602 actor, absent from EE data.
 - `missing stats table CHMB2.2da (requested by … Actor.getSoundFrom2DA …)` — the selection-sound path loads the animation prefix as a 2DA (`Actor.cpp:8912`, a non-silent `LoadTable`), and most EE animation prefixes ship no sound table; upstream logs its own "Couldn't find" (`GameData.cpp:119`) and returns false the same way. Seen in AR0601 on the debug party's first selection (2026-12-02).
 - `Nonexistent random item (bad table entry) detected: RNDMAG03` — verbatim upstream `Interface.cpp:3427`; an AR0602 CRE references random table RNDMAG03, which doesn't exist in EE (only RNDMAGIC.2da / RNDMAG01.bcs).
+- `Couldn't find 'ERROR02'... Tried ERROR02.wav` — `dialog.tlk` strref 16485 ("This door is locked.") carries the sound `ERROR02`, and BG2:EE ships audio for only `ERROR01` and `ERROR10` (`strings chitin.key | grep ^ERROR`, 2026-12-05). `TLKImporter.cpp:401–415` plays an entry's sound whenever the caller asks for `SOUND` (`ERROR*` → narrator channel, `:405`), so the miss is data-true: upstream's `ResourceManager` logs the same line and plays nothing. Seen when a locked door reports the message (AR0602 Cell01, 2026-12-05).
 
 ## Boot-time informational messages
 

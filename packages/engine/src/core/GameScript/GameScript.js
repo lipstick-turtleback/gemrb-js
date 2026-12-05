@@ -523,13 +523,17 @@ export class ScriptRuntime {
 		const firstDispatch =
 			(sender.CurrentAction !== action || !sender.CurrentActionTicks) && !QUIET_ACTIONS.has(verb);
 		if (firstDispatch && inDebugMode(DebugMode.ACTIONS)) {
+			// GameScript.cpp:2175–2178 (PrintAction: "Action: {id} {ids value}") and
+			// :2276–2281 ("Sender: {script name}") — the buffer's exact shape, so a
+			// trace reads the same as upstream's.
 			logData(
 				LogLevel.MESSAGE,
 				"GameScript",
 				actionLogData(actionName, sender, action),
-				"{} Sender: {}",
+				"Action: {} {}\nSender: {}",
+				id,
 				actionName,
-				sender.getScriptName?.() || sender.Type,
+				sender.getScriptName?.() ?? "",
 			);
 		}
 		// Port addition (owner request: no silent target failures): an action whose
