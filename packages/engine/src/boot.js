@@ -5308,6 +5308,8 @@ export async function bootEngine({
 				coreGameControl.setTargetMode(mode);
 				coreGameControl.targetTypes = GA.SELECT | GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
 			},
+			/** GemRB.GameControlGetTargetMode (GUIScript.cpp:3231–3241). */
+			gameControlGetTargetMode: () => coreGameControl.getTargetMode(),
 			/** GemRB.GetGUIFlags (GUIScript.cpp:3989–3994) — `game->ControlStatus`, the
 			 * GS_ screen bits MenuWindow's AI toggle and CommonWindow's pane probes read
 			 * (MenuWindow.py:290, CommonWindow.py:14,36). */

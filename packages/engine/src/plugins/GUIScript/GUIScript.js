@@ -64,7 +64,7 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { Point } from "../../core/Region.js";
 import { ColorBlack } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
-import { UI_FAKE, UI_NOAURA, UI_SILENT } from "../../core/Scriptable/Actor.js";
+import { UI_FAKE, UI_NOAURA, UI_SILENT, Verbal } from "../../core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
 import { resolveSpellNameFromNumber } from "../../core/Spell.js";
@@ -2336,6 +2336,16 @@ function loadSymbol(gs, resref) {
 	return table;
 }
 
+/** GET_ACTOR_GLOBAL (GUIScript.cpp:1180–1200): ids above the PC range are global
+ * actor ids, the rest are party slots. */
+function actorOf(gs, globalID) {
+	const game = gs.game ?? gs.getGame?.();
+	if (!game) return null;
+	return globalID > 1000
+		? (game.getActorByGlobalID?.(globalID) ?? null)
+		: (game.findPC?.(globalID) ?? null);
+}
+
 /** Window::ShowModal shadow enum (Window.h) — DisplayModal's argument. */
 const ModalShadow = Object.freeze({ None: 0, Grey: 1, Black: 2 });
 
@@ -2684,6 +2694,177 @@ export const PY_BINDINGS = Object.freeze({
 		getJournalEntry(gs.getGame?.(), chapter, index, section),
 	/** SetJournalEntry (GUIScript.cpp:10104) — game comes from the facade. */
 	SetJournalEntry: (gs, ...rest) => setJournalEntry(gs.getGame?.() ?? gs, ...rest),
+
+	/* ---- the player / party readouts (GUIScript.cpp:4775–6261, 9769–12310) ---- */
+	/** GetPlayerLevel (GUIScript.cpp:5422–5432). */
+	GetPlayerLevel: (gs, globalID, classis) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetPlayerLevel", "actor not found", String(globalID));
+		return actor.getClassLevel(classis);
+	},
+	/** GetPlayerName (GUIScript.cpp:5452–5477) — 0 short, 1 long, 2 script, else
+	 * the default name (the one the records/death windows show). */
+	GetPlayerName: (gs, globalID, which = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetPlayerName", "actor not found", String(globalID));
+		if (which === 1) return actor.getLongName();
+		if (which === 2) return actor.getScriptName();
+		if (which === 0) return actor.getShortName();
+		return actor.getDefaultName();
+	},
+	/** GetPlayerScript (GUIScript.cpp:6203–6215) — an empty slot reads as None. */
+	GetPlayerScript: (gs, globalID, index = SCR.CLASS) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetPlayerScript", "actor not found", String(globalID));
+		const script = actor.getScript(index);
+		return script ? script : null;
+	},
+	/** GetPlayerSound (GUIScript.cpp:5612–5623). */
+	GetPlayerSound: (gs, globalID, flag = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetPlayerSound", "actor not found", String(globalID));
+		return actor.getSoundFolder(flag !== 0);
+	},
+	/** GetPlayerStates (GUIScript.cpp:5367–5377) — PCStats::GetStateString. */
+	GetPlayerStates: (gs, globalID) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.PCStats) return scriptError("GetPlayerStates", "actor has no PCStats");
+		return actor.PCStats.getStateString();
+	},
+	/** GetPlayerString (GUIScript.cpp:6090–6104) — the verbal-constant StrRef. */
+	GetPlayerString: (gs, globalID, index) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetPlayerString", "actor not found", String(globalID));
+		if (!(index < Verbal.count))
+			return scriptError("GetPlayerString", "string slot out of range", String(index));
+		return actor.StrRefs[index] ?? 0;
+	},
+	/** SetPlayerName (GUIScript.cpp:5497–5512) — upstream also sets MC_EXPORTABLE. */
+	SetPlayerName: (gs, globalID, name, which = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("SetPlayerName", "actor not found", String(globalID));
+		actor.setName(String(name ?? ""), which);
+		actor.setBase?.(IE.IE_MC_FLAGS, (actor.getBase?.(IE.IE_MC_FLAGS) ?? 0) | IE.MC_EXPORTABLE);
+		return null;
+	},
+	/** SetPlayerScript (GUIScript.cpp:6235–6248) — SetScript(ref, Index, true). */
+	SetPlayerScript: (gs, globalID, resref, index = SCR.CLASS) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("SetPlayerScript", "actor not found", String(globalID));
+		actor.setScript(String(resref ?? ""), index, true);
+		return null;
+	},
+	/** SetPlayerSound (GUIScript.cpp:5585–5598). */
+	SetPlayerSound: (gs, globalID, sound) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("SetPlayerSound", "actor not found", String(globalID));
+		actor.setSoundFolder(String(sound ?? ""));
+		return null;
+	},
+	/** SetPlayerString (GUIScript.cpp:5552–5570). */
+	SetPlayerString: (gs, globalID, index, ref) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("SetPlayerString", "actor not found", String(globalID));
+		if (!(index < Verbal.count))
+			return scriptError("SetPlayerString", "string slot out of range", String(index));
+		actor.StrRefs[index] = ref >>> 0;
+		return null;
+	},
+	/** SetPlayerDialog (GUIScript.cpp:6261–6272). */
+	SetPlayerDialog: (gs, globalID, resref) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("SetPlayerDialog", "actor not found", String(globalID));
+		actor.setDialog(String(resref ?? ""));
+		return null;
+	},
+	/** GetSelectedActors (GUIScript.cpp:12310–12324) — global ids, in order. */
+	GetSelectedActors: (gs) => (gs.game?.selected ?? []).map((actor) => actor.getGlobalID()),
+	/** GetSelectedSize (GUIScript.cpp:12292–12300). */
+	GetSelectedSize: (gs) => gs.game?.selected?.length ?? 0,
+	/** GameGetPartyGold (GUIScript.cpp:4877–4887). */
+	GameGetPartyGold: (gs) => gs.game?.partyGold ?? 0,
+	/** GameSetPartyGold (GUIScript.cpp:4900–4915) — flag adds instead of assigning. */
+	GameSetPartyGold: (gs, gold, flag = 0) => {
+		if (!gs.game) return scriptError("GameSetPartyGold", "no game");
+		if (flag) gs.game.addGold?.(gold);
+		else gs.game.partyGold = gold | 0;
+		return null;
+	},
+	/** GameGetFormation (GUIScript.cpp:4931–4953) — no index reads the selected
+	 * formation index, an index reads Formations[Which]. */
+	GameGetFormation: (gs, which = -1) => {
+		if (!gs.game) return scriptError("GameGetFormation", "no game");
+		if (which < 0) return gs.game.whichFormation ?? 0;
+		if (which > 4) return null;
+		return gs.game.formations?.[which] ?? 0;
+	},
+	/** GameSetFormation (GUIScript.cpp:4966–4990). */
+	GameSetFormation: (gs, formation, which = -1) => {
+		if (!gs.game) return scriptError("GameSetFormation", "no game");
+		if (which < 0) gs.game.whichFormation = formation & 0xffff;
+		else if (which <= 4) gs.game.formations[which] = formation & 0xffff;
+		return null;
+	},
+	/** GameGetExpansion (GUIScript.cpp:3076–3086). */
+	GameGetExpansion: (gs) => gs.game?.expansion ?? 0,
+	/** GameGetFirstSelectedActor (GUIScript.cpp:5961–5977) — the party slot when the
+	 * actor is a PC, else its global id; 0 with nothing selected. */
+	GameGetFirstSelectedActor: (gs) => {
+		const actor = gs.game?.selected?.[0];
+		if (!actor) return 0;
+		return actor.InParty ? actor.InParty : actor.getGlobalID();
+	},
+	/** GetCurrentArea (GUIScript.cpp:8027–8037). */
+	GetCurrentArea: (gs) => gs.game?.currentArea ?? "",
+	/** GetGameTime (GUIScript.cpp:4775–4787) — game time in seconds. */
+	GetGameTime: (gs) => {
+		const game = gs.game;
+		if (!game) return 0;
+		return Math.trunc(game.gameTime / (game.time?.defaultTicksPerSec ?? 15));
+	},
+	/** GetGameVar (GUIScript.cpp:4175–4187) — an unknown variable reads 0. */
+	GetGameVar: (gs, name) => (gs.game ? gs.game.getGlobal(String(name ?? ""), 0) >>> 0 : 0),
+	/** GetMaxEncumbrance (GUIScript.cpp:10337–10347). */
+	GetMaxEncumbrance: (gs, globalID) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetMaxEncumbrance", "actor not found", String(globalID));
+		return actor.getMaxEncumbrance();
+	},
+	/** GetDamageReduction (GUIScript.cpp:12201–12224) — missile or crushing. */
+	GetDamageReduction: (gs, globalID, enchantment, missile = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetDamageReduction", "actor not found", String(globalID));
+		return actor.getDamageReduction(
+			missile ? IE.IE_RESISTMISSILE : IE.IE_RESISTCRUSHING,
+			enchantment,
+		);
+	},
+	/** GetAvatarsValue (GUIScript.cpp:9769–9785) — the armour-level resref. */
+	GetAvatarsValue: (gs, globalID, col) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetAvatarsValue", "actor not found", String(globalID));
+		return actor.getAnims().getArmourLevel(col);
+	},
+	/** IsDualWielding (GUIScript.cpp:12269–12280). */
+	IsDualWielding: (gs, globalID) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("IsDualWielding", "actor not found", String(globalID));
+		return actor.isDualWielding();
+	},
+	/** GetSpellFailure (GUIScript.cpp:12233–12258) — `cleric` flips the arcane flag
+	 * (the C++ passes !cleric), plus the separate armour/shield penalties. */
+	GetSpellFailure: (gs, globalID, cleric = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetSpellFailure", "actor not found", String(globalID));
+		const penalties = actor.getArmorFailure() ?? { armor: 0, shield: 0 };
+		return {
+			Total: actor.getSpellFailure(!cleric),
+			Armor: penalties.armor ?? 0,
+			Shield: penalties.shield ?? 0,
+		};
+	},
+	/** GameControlGetTargetMode (GUIScript.cpp:3231–3241). */
+	GameControlGetTargetMode: "gameControlGetTargetMode",
 
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */
 	LoadWindow: "loadWindow",

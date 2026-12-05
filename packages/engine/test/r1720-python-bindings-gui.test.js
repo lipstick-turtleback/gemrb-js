@@ -12,11 +12,19 @@ import {
 	controlActionKey,
 	INVALID_VALUE,
 } from "../src/core/GUI/Control.js";
+import { SCR } from "../src/core/Scriptable/Scriptable.js";
 import { TABLE_NPOS, Table } from "../src/core/Table.js";
+import { IE } from "../src/includes/ie_stats.js";
 import { installPythonBindings, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 const arm = "2DA V1.0\n0\n        A       B\nROW1    1       2\nROW2    3       4\n";
-const facade = (extra = {}) => installPythonBindings({ loadWindow() {}, getView() {}, ...extra });
+const facade = (extra = {}) =>
+	installPythonBindings({
+		loadWindow() {},
+		getView() {},
+		gameControlGetTargetMode: () => 0,
+		...extra,
+	});
 
 test("the GUI/Table bindings are installed under their upstream names", () => {
 	const svc = facade();
@@ -427,4 +435,120 @@ test("the already-ported script helpers are reachable under their upstream names
 	const installed = facade({ getGame: () => game });
 	assert.equal(typeof installed.GetJournalSize, "function");
 	assert.equal(installed.GetJournalSize(1), 0);
+});
+
+function fakeActor(over = {}) {
+	return {
+		StrRefs: new Array(100).fill(0),
+		InParty: 1,
+		getGlobalID: () => 33333,
+		getClassLevel: (c) => 4 + c,
+		getShortName: () => "short",
+		getLongName: () => "long",
+		getScriptName: () => "script",
+		getDefaultName: () => "default",
+		getScript: () => "CLASS",
+		getSoundFolder: (full) => (full ? "full" : "short"),
+		PCStats: { getStateString: () => "state" },
+		setName(name, which) {
+			this.named = [name, which];
+		},
+		setScript(ref, index, ai) {
+			this.scripted = [ref, index, ai];
+		},
+		setSoundFolder(s) {
+			this.sound = s;
+		},
+		setDialog(ref) {
+			this.dialog = ref;
+		},
+		getBase: () => 0,
+		setBase(stat, value) {
+			this.base = [stat, value];
+		},
+		getMaxEncumbrance: () => 500,
+		getDamageReduction: (stat) => stat,
+		getAnims: () => ({ getArmourLevel: (col) => `armour${col}` }),
+		isDualWielding: () => 1,
+		getSpellFailure: (arcane) => (arcane ? 10 : 20),
+		getArmorFailure: () => ({ armor: 5, shield: 2 }),
+		...over,
+	};
+}
+
+test("the player/party readouts follow the oracle's index and slot laws", () => {
+	const pc = fakeActor();
+	const game = {
+		selected: [pc],
+		partyGold: 100,
+		whichFormation: 2,
+		formations: [10, 11, 12, 13, 14],
+		expansion: 1,
+		currentArea: "AR0602",
+		gameTime: 300,
+		time: { defaultTicksPerSec: 15 },
+		vars: { CHAPTER: 3 },
+		getGlobal: (name, fallback) => game.vars[name] ?? fallback,
+		findPC: (id) => (id === 1 ? pc : null),
+		getActorByGlobalID: (id) => (id === 33333 ? pc : null),
+		addGold(g) {
+			this.partyGold += g;
+		},
+	};
+	const svc = facade({ game, getGame: () => game });
+
+	assert.equal(svc.GetPlayerLevel(1, 2), 6);
+	assert.equal(svc.GetPlayerName(1), "short");
+	assert.equal(svc.GetPlayerName(1, 1), "long");
+	assert.equal(svc.GetPlayerName(1, 2), "script");
+	assert.equal(svc.GetPlayerName(1, -1), "default");
+	assert.equal(svc.GetPlayerScript(1), "CLASS");
+	assert.equal(svc.GetPlayerSound(1), "short");
+	assert.equal(svc.GetPlayerSound(1, 1), "full");
+	assert.equal(svc.GetPlayerStates(1), "state");
+	assert.equal(svc.GetPlayerString(1, 7), 0);
+	assert.equal(svc.GetPlayerString(1, 200), null, "an out-of-range verbal slot is a refusal");
+
+	svc.SetPlayerName(1, "Minsc", 1);
+	assert.deepEqual(pc.named, ["Minsc", 1]);
+	assert.deepEqual(pc.base, [IE.IE_MC_FLAGS, IE.MC_EXPORTABLE]);
+	svc.SetPlayerScript(33333, "MYSCRIPT");
+	assert.deepEqual(pc.scripted, ["MYSCRIPT", SCR.CLASS, true]);
+	svc.SetPlayerSound(1, "MINSCH");
+	assert.equal(pc.sound, "MINSCH");
+	svc.SetPlayerDialog(1, "MINSCD");
+	assert.equal(pc.dialog, "MINSCD");
+	svc.SetPlayerString(1, 3, 42);
+	assert.equal(pc.StrRefs[3], 42);
+
+	assert.deepEqual(svc.GetSelectedActors(), [33333]);
+	assert.equal(svc.GetSelectedSize(), 1);
+	assert.equal(svc.GameGetPartyGold(), 100);
+	svc.GameSetPartyGold(50, 1);
+	assert.equal(svc.GameGetPartyGold(), 150);
+	svc.GameSetPartyGold(7);
+	assert.equal(svc.GameGetPartyGold(), 7);
+	assert.equal(svc.GameGetFormation(), 2);
+	assert.equal(svc.GameGetFormation(1), 11);
+	assert.equal(svc.GameGetFormation(9), null);
+	svc.GameSetFormation(12, 1);
+	assert.equal(game.formations[1], 12);
+	svc.GameSetFormation(0x10003);
+	assert.equal(game.whichFormation, 3);
+	assert.equal(svc.GameGetExpansion(), 1);
+	assert.equal(svc.GameGetFirstSelectedActor(), 1);
+	assert.equal(svc.GetCurrentArea(), "AR0602");
+	assert.equal(svc.GetGameTime(), 20);
+	assert.equal(svc.GetGameVar("CHAPTER"), 3);
+	assert.equal(svc.GetGameVar("NOPE"), 0);
+
+	assert.equal(svc.GetMaxEncumbrance(1), 500);
+	assert.equal(svc.GetDamageReduction(1, 2), IE.IE_RESISTCRUSHING, "crushing is the default stat");
+	assert.equal(svc.GetDamageReduction(1, 2, 1), IE.IE_RESISTMISSILE);
+	assert.equal(svc.GetAvatarsValue(1, 3), "armour3");
+	assert.equal(svc.IsDualWielding(1), 1);
+	assert.deepEqual(svc.GetSpellFailure(1), { Total: 10, Armor: 5, Shield: 2 });
+	assert.deepEqual(svc.GetSpellFailure(1, 1), { Total: 20, Armor: 5, Shield: 2 });
+	// a missing actor is a logged refusal, not a TypeError
+	assert.equal(svc.GetPlayerLevel(9, 0), null);
 });
