@@ -59,7 +59,9 @@ test("ACTIONS trace: one MESSAGE GameScript line per action start, only with the
 	const move = makeAction(1);
 	setDebugMode(DebugMode.NONE, BitOp.SET);
 	runtime.executeAction(s, move);
-	const traced = () => lines.filter((l) => l.owner === "GameScript");
+	// the ACTIONS trace is the MESSAGE line (DebugMode.ACTIONS); other GameScript-owner lines
+	// (e.g. the port's DEBUG note about absent core seams, wave-14 S6-03) are not the trace
+	const traced = () => lines.filter((l) => l.owner === "GameScript" && l.levelName === "message");
 	assert.equal(traced().length, 0, "no trace without DebugMode.ACTIONS");
 
 	setDebugMode(DebugMode.ACTIONS, BitOp.SET);

@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { skillStatsTable } from "../src/core/Scriptable/Actor.js";
 import { Actor, IE, raceID2Name } from "../src/index.js";
 
 test("GetHighestLevel max of warrior levels (Actor.cpp:2469–2477)", () => {
@@ -38,12 +38,21 @@ test("GetCGGender illusionary master lookup (Actor.cpp:2491–2501)", () => {
 });
 
 test("GetSkillStat skill table lookup (Actor.cpp:2503–2507)", () => {
+	// `skillstats` is the InitActorTables file-static (Actor.cpp:72–73, 2168–2190), i.e. the
+	// module table — the instance field this test used to set was never assigned by any code
+	// (wave-14 S1-02).
 	const a = new Actor();
-	assert.equal(a.getSkillStat(0), -1, "no skillstats");
-	a.skillstats = [[IE.IE_STR], [IE.IE_DEX]];
-	assert.equal(a.getSkillStat(0), IE.IE_STR);
-	assert.equal(a.getSkillStat(1), IE.IE_DEX);
-	assert.equal(a.getSkillStat(5), -1, "out of range");
+	const saved = skillStatsTable.slice();
+	try {
+		assert.equal(a.getSkillStat(0), -1, "empty table");
+		skillStatsTable.push([IE.IE_STR], [IE.IE_DEX]);
+		assert.equal(a.getSkillStat(0), IE.IE_STR);
+		assert.equal(a.getSkillStat(1), IE.IE_DEX);
+		assert.equal(a.getSkillStat(5), -1, "out of range");
+	} finally {
+		skillStatsTable.length = 0;
+		for (const row of saved) skillStatsTable.push(row);
+	}
 });
 
 // ── caster level (round 496) ────────────────────────────────────────────────

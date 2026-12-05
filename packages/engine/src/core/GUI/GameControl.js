@@ -2762,7 +2762,10 @@ export class GameControl extends View {
 	 * The scale screen-clip is the host's (it scales the world buffer).
 	 */
 	willDraw() {
-		if (this.pointerOverWorld) this.updateCursor();
+		// WillDraw calls UpdateCursor() unconditionally (GameControl.cpp:419). Gating it on the
+		// host's pointerOverWorld flag — whose only writer sets it true — froze the cursor for any
+		// host that ever set it (wave-14 S5-07).
+		this.updateCursor();
 		const updateScripts = !(this.getDialogueFlags() & DF.FREEZE_SCRIPTS);
 		// keep the actor in the spotlight, but only when unpaused
 		if (this.screenFlags & (1 << ScreenFlags.AlwaysCenter) && updateScripts) {
@@ -2775,7 +2778,9 @@ export class GameControl extends View {
 			}
 		}
 		// prevent key scrolling from continuing when another window opens
-		if (this.scrollKeysActive && !(this.services.isReceivingEvents?.() ?? true)) {
+		// (GameControl.cpp:431–435 calls the inherited View::IsReceivingEvents; routing it through a
+		// service key nothing provides made the guard dead — wave-14 S5-01)
+		if (this.scrollKeysActive && !this.isReceivingEvents()) {
 			this.scrollKeysDown = 0;
 			this.scrollKeysActive = 0;
 			this.vpVector = new Point(0, 0);

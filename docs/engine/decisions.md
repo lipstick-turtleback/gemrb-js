@@ -1170,3 +1170,47 @@ Decisions taken (and why):
   `CharGen.cpp` or `Table.cpp`. The port's same-named modules are folds with cites
   (`Journal` → `Game.cpp:1009–1127`, `Rest` → `Game.cpp:2014–2134`, `Spawn` → `Map.cpp:49–84`,
   `Table` → `TableMgr.h`), so a future file-level census must not read those as invented modules.
+
+## 2026-12-06 · r1749 — wave-14 batch B1: the dead DI wiring comes back to life
+
+The nine rows of batch B1 (`audit-parity-wave14-2026-12-05.md` §10) shared one shape: a law ported
+correctly, handed to a provider that does not exist, with a pin that could not see it. Each is now
+wired to its owner, and each pin exercises the real body.
+
+- **`Actor`'s `avprefix.2da` statics (S1-01, P2).** Upstream keeps `avBase`, `avStance` and
+  `avPrefix` as _file-statics_ (`Actor.cpp:252–259`) filled once by `InitActorTables`
+  (`:2247–2270`). The port read them as instance fields nothing assigned, so `newAnimID` was
+  always 0 and `UpdateAnimationID` returned 1 on its first guard — the sex-change avatar bump and
+  `GemRB.FillPlayerInfo`'s `-1/-2/-3` error arms were unreachable. They are module state again
+  (`applyAvatarTables`, one pass from boot right after `skillsta`) and the pin drives the real
+  table shape instead of injecting fields. Lesson for the rest of the wave: a DI default that is
+  not the owning law, and a pin that stubs the method it verifies, both hide exactly this.
+- **`getSkillStat` / `pcf_stat` / `hasPlayerClass` / `SetBaseAPRandAB` (S1-02…S1-05).** The first
+  reads the module `skillStatsTable`; the second asks the EffectQueue's own
+  `hasEffectWithParam` instead of a `svc()` key that never existed; the third and fourth now
+  delegate to the actor, like every sibling gate in the same literal.
+- **`GSUpdate` has no "advanced" without a clock (S2-04).** `timer?.update?.() ?? true` reported
+  success when the seam was absent, so `UpdateScripts` ran on frozen time and began the next
+  round. A missing seam now logs and returns `false` (upstream cannot reach the state at all).
+- **`InitAudio`'s steps are live laws (S2-07).** Boot had three of the five inline: it called
+  `readSoundChannelsTable` directly, built the `MUSImporter` and called `setMusicMgr` itself, and
+  parsed `resdata.ini` in place. All three now go through their law —
+  `initAudioSoundChannels`, `initAudioMusicManager({ makeMusicMgr })` (the `MUSImporter` _is_ the
+  MusicMgr upstream, `MUSImporter.h:29`, so the holder is real) and `initAudioResdata`. The split
+  of `InitAudio` across boot phases stays the recorded r1185 deviation; what changed is that every
+  step is reachable. Port addition: the resdata INI holder is a small object whose `data` is the
+  parsed INI (C++ keeps a `DataFileMgr*`), and `initAudioResdata` now reads `seams.hasFeature`
+  like its siblings so it can be driven by injection.
+- **`GameControl` obeys its own view law (S5-01, S5-07).** Key-scroll cancellation asks the
+  inherited `View::IsReceivingEvents` (not a service key nobody supplies), and `UpdateCursor` runs
+  unconditionally as `WillDraw` does (`GameControl.cpp:419`).
+- **Runtime core seams are filled and reported (S6-03).** `ScriptRuntime` now calls the new
+  `fillCoreSeams`, which copies the `core->` stand-ins the game's service bag can answer
+  (`displaymsg`, `gameData`, `gameControl`, `timer`, `dialogHandler`, `ambientManager`,
+  `autopause`, `checkItemType`, `generateAction`, `timeStruct`, `playDefaultSound`) and logs the
+  ones still absent once per construction (rule 12). `addXPCore` no longer drops the experience
+  line silently when `displaymsg` is missing — it logs a WARNING naming the strref.
+- Two pins were rewritten rather than patched, because they asserted the dead shape:
+  `r1575-actor-updanimationid` (instance fields) and `batch62`'s `GetSkillStat` (same field), and
+  `log-sites`' ACTIONS filter now matches its own name (the MESSAGE line) so the new DEBUG
+  seam note is not counted as a trace.

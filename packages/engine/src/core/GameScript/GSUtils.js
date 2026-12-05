@@ -2017,12 +2017,21 @@ export function addXPCore(action, runtime, divide) {
 	// the strref goes through the TLK and the colour/flag constants, not a literal. The former
 	// single-argument `runtime.displayString?.()` made the host print "Experience: <strref>"
 	// (wave-13 S6-03).
-	if (action.int0Parameter > 0 && (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true))
-		runtime.displaymsg?.displayStringRef(
-			action.int0Parameter,
-			GUIColors.XPCHANGE,
-			STRING_FLAGS.SOUND,
-		);
+	if (action.int0Parameter > 0 && (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true)) {
+		const msg = runtime.displaymsg;
+		if (msg?.displayStringRef) {
+			msg.displayStringRef(action.int0Parameter, GUIColors.XPCHANGE, STRING_FLAGS.SOUND);
+		} else {
+			// Upstream's `core->GetDisplayMessage()` always exists; the port's runtime seam is
+			// boot-patched, and the optional call dropped the XP line silently (wave-14 S6-03).
+			Log(
+				LogLevel.WARNING,
+				"GameScript",
+				"AddXP: no displaymsg seam — the experience message is dropped (strref {})",
+				action.int0Parameter,
+			);
+		}
+	}
 	if (!xptable) {
 		Log(LogLevel.ERROR, "GameScript", "Can't perform AddXP2DA/AddXPVar!"); // GSUtils.cpp:2533
 		return;

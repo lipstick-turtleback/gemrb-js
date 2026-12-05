@@ -140,6 +140,9 @@ import {
 	ItemTypeTable,
 	initAudioDriver,
 	initAudioMusicList,
+	initAudioMusicManager,
+	initAudioResdata,
+	initAudioSoundChannels,
 	initializeVarsWithINI,
 	initVideo,
 	applyEffect as interfaceApplyEffect,
@@ -216,7 +219,6 @@ import {
 	setGetStringSeams,
 	setGlobalScript,
 	setGuiScriptEngine,
-	setIniResdata,
 	setItemTypeTable,
 	setMasterScript,
 	setMusicLoop,
@@ -300,6 +302,7 @@ import { SaveGameAREExtractor } from "./core/SaveGameAREExtractor.js";
 import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
 	Actor,
+	applyAvatarTables,
 	applyDamageTable,
 	applyMaximumValues,
 	babClassMap,
@@ -3191,8 +3194,10 @@ export async function bootEngine({
 	// Interface::InitAudio's channel-table step (Interface.cpp:1136–1140): boot's
 	// audio setup happens before GameData exists, so the sndchann read runs here
 	// (deviation recorded r1185 — same law, later tick).
-	if (!readSoundChannelsTable({ loadTable: (ref) => gameData.loadTable(ref, true), audioSettings }))
-		logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to read channel table."); // :1138–1140
+	initAudioSoundChannels({
+		loadTable: (ref) => gameData.loadTable(ref, true),
+		audioSettings,
+	});
 	audioSettings.setScreenSize(engineScreenSize()); // :1142
 	// Interface setup ReadResRefTable("defsound") (Interface.cpp:543–545): upstream
 	// throws; boot logs the failure loudly instead (headless harness tolerance —
@@ -3250,55 +3255,56 @@ export async function bootEngine({
 	if (audioBackend) {
 		const musicLoop = new MusicLoop();
 		setMusicLoop(musicLoop);
-		setMusicMgr(
-			new MUSImporter({
-				gamePath: config.GamePath ?? "",
-				services: {
-					musicLoop,
-					audioDriverName: config.AudioDriverName ?? "openal",
-					openPlaylist: (name) => {
-						const path = `music/${name}`;
-						try {
-							const file = filesystem.openSync(path);
-							const bytes = file.readSync(0, file.size);
-							// r1626 MP-D7: DataStream::ReadLine breaks on \n, \r\n AND a lone
-							// \r (DataStream.cpp:120–139) — split on all three.
-							const lines = new TextDecoder("latin1").decode(bytes).split(/\r\n|\r|\n/);
-							let i = 0;
-							return {
-								readLine: () => (i < lines.length ? lines[i++] : null),
-							};
-						} catch (err) {
-							logTo(
-								logger,
-								LOG_LEVEL.ERROR,
-								"MUSImporter",
-								`open playlist ${path}: ${err?.message ?? err}`,
-							); // rule 12
+		initAudioMusicManager({
+			makeMusicMgr: () =>
+				new MUSImporter({
+					gamePath: config.GamePath ?? "",
+					services: {
+						musicLoop,
+						audioDriverName: config.AudioDriverName ?? "openal",
+						openPlaylist: (name) => {
+							const path = `music/${name}`;
+							try {
+								const file = filesystem.openSync(path);
+								const bytes = file.readSync(0, file.size);
+								// r1626 MP-D7: DataStream::ReadLine breaks on \n, \r\n AND a lone
+								// \r (DataStream.cpp:120–139) — split on all three.
+								const lines = new TextDecoder("latin1").decode(bytes).split(/\r\n|\r|\n/);
+								let i = 0;
+								return {
+									readLine: () => (i < lines.length ? lines[i++] : null),
+								};
+							} catch (err) {
+								logTo(
+									logger,
+									LOG_LEVEL.ERROR,
+									"MUSImporter",
+									`open playlist ${path}: ${err?.message ?? err}`,
+								); // rule 12
+								return null;
+							}
+						},
+						getSound: (fName) => {
+							// music/<plName>/<file> through the SoundMgr resource types
+							// (GetResourceHolder<SoundMgr>, MUSImporter.cpp:265): ACMReader
+							// registers acm+wav, OGGReader ogg (ACMReader.cpp:130–131,
+							// OGGReader.cpp:163). BG2 music is .acm; BG2:EE's .acm files hold Ogg
+							// bytes, which the OGGReader (also registered for acm) reads.
+							for (const ext of MUSIC_SOUND_EXTS) {
+								const p = `music/${fName}.${ext}`;
+								if (!filesystem.existsSync?.(p)) continue;
+								const bytes = readMusicBytes(filesystem, logger, p);
+								if (!bytes) continue;
+								// A failed import is logged by createSoundMgr; MUSImporter then
+								// stops like upstream's failed GetResourceHolder (MUSImporter.cpp:265–270).
+								return createSoundMgr(bytes, p);
+							}
+							logTo(logger, LOG_LEVEL.WARNING, "MUSImporter", `music file not found: ${fName}`); // rule 12
 							return null;
-						}
+						},
 					},
-					getSound: (fName) => {
-						// music/<plName>/<file> through the SoundMgr resource types
-						// (GetResourceHolder<SoundMgr>, MUSImporter.cpp:265): ACMReader
-						// registers acm+wav, OGGReader ogg (ACMReader.cpp:130–131,
-						// OGGReader.cpp:163). BG2 music is .acm; BG2:EE's .acm files hold Ogg
-						// bytes, which the OGGReader (also registered for acm) reads.
-						for (const ext of MUSIC_SOUND_EXTS) {
-							const p = `music/${fName}.${ext}`;
-							if (!filesystem.existsSync?.(p)) continue;
-							const bytes = readMusicBytes(filesystem, logger, p);
-							if (!bytes) continue;
-							// A failed import is logged by createSoundMgr; MUSImporter then
-							// stops like upstream's failed GetResourceHolder (MUSImporter.cpp:265–270).
-							return createSoundMgr(bytes, p);
-						}
-						logTo(logger, LOG_LEVEL.WARNING, "MUSImporter", `music file not found: ${fName}`); // rule 12
-						return null;
-					},
-				},
-			}),
-		);
+				}),
+		});
 	} else {
 		// M5 (r1625, rule 12): without a host audio service the Map/Game audio call
 		// sites (playAreaSong, updateSoundEffects, ambients) must not fail silently
@@ -3563,6 +3569,14 @@ export async function bootEngine({
 			skillStatsTable[i] = row;
 		}
 	}
+	// avprefix.2da → the derived-animation-id statics (Actor.cpp:2247–2270): avBase/avStance
+	// and the per-row sub-tables whose TranslateStat'd column feeds UpdateAnimationID
+	// (:11515–11545). Without this pass the chain was dead (wave-14 S1-01).
+	applyAvatarTables(
+		gameData.loadTable("avprefix", true),
+		(ref) => gameData.loadTable(ref, true),
+		(raw) => translateStat(raw, { loadSymbol: (n) => idsAdapter(cache.peekIds(n)) }),
+	);
 	// damage.2da MAIN/SPARKS/GRADIENT/BLEND → the damage animation statics (Actor.cpp:1785–1803)
 	applyDamageTable(gameData.loadTable("damage"));
 	// InitActorTables clamp mutation (Actor.cpp:1772–1781): ability max from the
@@ -3601,19 +3615,29 @@ export async function bootEngine({
 			}
 		}
 	}
-	// Interface.cpp:1127–1136: resdata.ini (PST) or sounds.ini (IWD family) → GetResDataINI,
-	// consumed by PlayHitSound / GetVerbalConstantSound (Actor.cpp:4679, 9075)
-	if (hf(GFFlags.RESDATA_INI) || hf(GFFlags.SOUNDS_INI)) {
-		const resName = hf(GFFlags.RESDATA_INI) ? "resdata" : "sounds";
-		const resText = scheduler.getTextSync(`${resName}.ini`, extToType("ini"));
-		if (resText) {
-			const iniResdata = parseIni(resText);
-			setIniResdata(iniResdata); // Interface::INIresdata (Interface.cpp:1130) — canonical GetResDataINI home
-			actorServices.getResDataINI = () => iniResdata; // Interface::GetResDataINI (Interface.h:473–476)
-		} else {
-			logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to load resource data."); // Interface.cpp:1135
-		}
-	}
+	// Interface::InitAudio's resdata/sounds step (Interface.cpp:1124–1133) through its law:
+	// resdata.ini (PST) or sounds.ini (IWD family) → GetResDataINI, consumed by PlayHitSound /
+	// GetVerbalConstantSound (Actor.cpp:4679, 9075). Upstream keeps a DataFileMgr* in the
+	// Interface; the port's mapping is a small holder whose `data` is the parsed INI (the parse
+	// itself is the JS stand-in for the C++ INI plugin).
+	const iniResdataFile = {
+		data: null,
+		open(stream) {
+			if (!stream?.text) return false;
+			this.data = parseIni(stream.text);
+			// Interface::GetResDataINI (Interface.h:473–476)
+			actorServices.getResDataINI = () => this.data;
+			return true;
+		},
+	};
+	initAudioResdata({
+		hasFeature: hf,
+		getResourceStream: (ref) => {
+			const text = scheduler.getTextSync(`${ref}.ini`, extToType("ini"));
+			return text ? { text } : null;
+		},
+		makeIniDataFile: () => iniResdataFile,
+	});
 	// InitActorTables splstate sizing (Actor.cpp:2290–2302): the spell-state bitfield
 	// capacity follows splstate.ids' highest value — IWD/IWD2/BG:EE ship the symbol
 	// (BG2:EE reaches SS_DISEASED=250 → 8 words); iwd1's practically empty ids keeps

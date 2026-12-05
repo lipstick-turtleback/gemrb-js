@@ -930,8 +930,11 @@ export function initAudioMusicList(seams = {}) {
 
 /** Interface::InitAudio's resdata/sounds INI step (Interface.cpp:1124–1133). */
 export function initAudioResdata(seams = {}) {
-	const resdata = hasFeature(GFFlags.RESDATA_INI); // :1124
-	if (resdata || hasFeature(GFFlags.SOUNDS_INI)) {
+	// the sibling steps read `seams.hasFeature`; reading the module flag made this step
+	// undrivable by injection (wave-14 S2-07)
+	const hf = seams.hasFeature ?? hasFeature;
+	const resdata = hf(GFFlags.RESDATA_INI); // :1124
+	if (resdata || hf(GFFlags.SOUNDS_INI)) {
 		Log(LogLevel.MESSAGE, "Core", "Loading resource data File..."); // :1126
 		const dataMgr = seams.makeIniDataFile?.() ?? null; // :1127 MakePluginHolder<DataFileMgr>
 		const stream = seams.getResourceStream?.(resdata ? "resdata" : "sounds"); // :1128–1129
@@ -2083,7 +2086,16 @@ export function isFreezed() {
 
 /** GSUpdate (Interface.cpp:2466–2473) — run the timer only while unpaused. */
 export function gsUpdate(update, timer) {
-	if (update) return timer?.update?.() ?? true;
+	if (update) {
+		// Upstream cannot reach this state (the GlobalTimer is a member object), so a missing
+		// seam must be loud: answering "the clock advanced" ran UpdateScripts on frozen time and
+		// began the next round (wave-14 S2-04, rule 12).
+		if (!timer?.update) {
+			Log(LogLevel.WARNING, "Core", "GSUpdate: no timer seam — the clock cannot advance");
+			return false;
+		}
+		return timer.update();
+	}
 	timer?.freeze?.();
 	return false;
 }

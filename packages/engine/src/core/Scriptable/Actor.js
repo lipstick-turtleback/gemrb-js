@@ -656,6 +656,47 @@ export function applyDamageTable(tm) {
 const armorTypes = ["BN", "CH", "CL", "LR", "ML", "MM", "MS", "PT"];
 const dmgTypes = ["PC", "SL", "BL", "ML", "RK"];
 
+// --- avprefix statics (Actor.cpp:252–259), filled by applyAvatarTables ---
+// The derived-animation-id chain lives in three *file-statics* upstream (`static int avBase,
+// avStance; static std::vector<avType> avPrefix;`), read by UpdateAnimationID
+// (Actor.cpp:11515–11545) and filled once by InitActorTables (:2247–2270). The port read them
+// as instance fields nothing ever assigned, so `newAnimID` was always 0 and the first guard
+// returned 1 every time: the sex-change avatar bump and `GemRB.FillPlayerInfo`'s -1/-2/-3 error
+// arms were unreachable (wave-14 S1-01).
+let avBase = 0;
+let avStance = 0;
+/** @type {Array<{ avresref: string, avtable: object|null, stat: number }>} */
+const avPrefix = [];
+
+/** The `avprefix.2da` pass of InitActorTables (Actor.cpp:2247–2270).
+ * `loadTable(ref)` resolves an `avType.avresref` to a table; `translateStat(name)` is
+ * `core->TranslateStat` (`GameData.js:254`). */
+export function applyAvatarTables(tm, loadTable, translateStat) {
+	avBase = 0;
+	avPrefix.length = 0;
+	if (!tm) return;
+	const avpCount = tm.getRowCount();
+	if (!(avpCount > 0 && avpCount < 8)) return; // Actor.cpp:2252
+	const fields = avPrefix;
+	avBase = tm.queryFieldSigned(0, 0);
+	const poi = String(tm.queryField(0, 1) ?? "");
+	avStance = poi.startsWith("*") ? -1 : tm.queryFieldSigned(0, 1);
+	for (let i = 0; i < avpCount - 1; i++) {
+		const avresref = String(tm.queryField(i + 1, 0) ?? "");
+		const avtable = loadTable ? loadTable(avresref) : null;
+		fields.push({
+			avresref,
+			avtable,
+			stat: avtable && translateStat ? translateStat(avtable.queryField(0, 0)) : 0,
+		});
+	}
+}
+
+/** The module-level avprefix state, for the tests and for `FillPlayerInfo`. */
+export function getAvatarTables() {
+	return { avBase, avStance, avPrefix };
+}
+
 // --- InitActorTables statics (Actor.cpp:72–93), filled by boot.js ---
 // featStats/featMax (Actor.cpp:78–79) from featreq.2da cols 0–1 (Actor.cpp:1874–1891).
 export const featStats = new Array(Feat.count).fill(0);
@@ -1778,10 +1819,14 @@ export class Actor extends Movable {
 		return gender;
 	}
 
-	/** GetSkillStat (Actor.cpp:10391–10395) — the stat backing an IWD2 skill. */
+	/** GetSkillStat (Actor.cpp:10391–10395) — the stat backing an IWD2 skill.
+	 * `skillstats` is the InitActorTables file-static, i.e. the module table (Actor.cpp:72–73,
+	 * 2168–2190). Reading `this.skillstats` (never assigned) made this return -1 always, which
+	 * broke IWDOpcodes' skill-penalty walk at iteration 0 (wave-14 S1-02). */
 	getSkillStat(skill) {
-		if (!this.skillstats || skill >= this.skillstats.length) return -1;
-		return this.skillstats[skill][0];
+		const skillstats = skillStatsTable;
+		if (!skillstats || skill >= skillstats.length) return -1;
+		return skillstats[skill][0];
 	}
 
 	/** GetBaseCasterLevel (Actor.cpp:5218–5247) — class level by spell type. */
@@ -2163,7 +2208,9 @@ export class Actor extends Movable {
 		let bonus = 0;
 		const s = this.services;
 		if (this.third) {
-			base = s.setBaseAPRandAB?.(this, true) ?? 0;
+			// SetBaseAPRandAB(true) is the actor's own law (Actor.cpp:6694–6698); the seam's
+			// missing provider made `third` APR the bonus alone (wave-14 S1-05).
+			base = s.setBaseAPRandAB?.(this, true) ?? this.setBaseAPRandAB(true);
 			// effects are stored with double values.
 			const modified = this.getStat(IE.IE_NUMBEROFATTACKS);
 			if (modified > base) base = modified;
@@ -2950,7 +2997,10 @@ export class Actor extends Movable {
 			// lay-on-hands pool / a barbarian's movement bonus never applied (W10-SCR-3).
 			getPaladinLevel: (actor) => actor.getPaladinLevel(),
 			getBarbarianLevel: (actor) => actor.getBarbarianLevel(),
-			hasPlayerClass: () => false,
+			// Actor.cpp:2808–2810 asks the actor's own HasPlayerClass (:11742–11749). The former
+			// `() => false` was the one gate default that was not the law, so every `{}`-services
+			// actor silently skipped RefreshPCStats/RefreshHP (wave-14 S1-04).
+			hasPlayerClass: (actor) => actor.hasPlayerClass(),
 			// The 3ed save path asks for these three (Actor.cpp:3300–3341) and the seam
 			// carried none of them, so every IWD2 poison/fortitude bonus read `undefined`
 			// (W10-SCR-4). Same rule as the rest: the default IS the actor's own law.
@@ -10124,15 +10174,17 @@ export class Actor extends Movable {
 		this.updateModalState(game.gameTime);
 	}
 
-	/** UpdateAnimationID (Actor.cpp:11514–11543) — verified, unit-tested (r1575-actor-updanimationid.test.js). */
+	/** UpdateAnimationID (Actor.cpp:11514–11543) — verified, unit-tested (r1575-actor-updanimationid.test.js).
+	 * The chain rides the module-level `avprefix.2da` statics (Actor.cpp:252–259, applyAvatarTables);
+	 * reading them as instance fields made this method a permanent no-op (wave-14 S1-01). */
 	updateAnimationID(derived) {
 		// the base animation id
-		let newAnimID = this.avBase ?? 0;
-		const curAnimID = derived ? this.getSafeStat(IE.IE_ANIMATION_ID) : (this.avBase ?? 0);
+		let newAnimID = avBase;
+		const curAnimID = derived ? this.getSafeStat(IE.IE_ANIMATION_ID) : avBase;
 		if (newAnimID === 0 || curAnimID < newAnimID || curAnimID > newAnimID + 0x1000) return 1; // no change
 		if (!this.InParty) return 1; // too many bugs caused by buggy game data, we change only PCs
 		// tables for additive modifiers of the animation id (race, gender, class)
-		for (const av of this.avPrefix ?? []) {
+		for (const av of avPrefix) {
 			const tm = av.avtable;
 			if (!tm) return -3;
 			const animModStat = derived ? this.getSafeStat(av.stat) : this.getBase(av.stat);
@@ -10143,7 +10195,7 @@ export class Actor extends Movable {
 		if (!derived) {
 			this.setAnimationID(newAnimID);
 			// setting PST's starting stance to 18 (IE_ANI_PST_START)
-			if (this.avStance !== -1 && this.avStance != null) this.setStance(this.avStance);
+			if (avStance !== -1) this.setStance(avStance);
 		}
 		return 0;
 	}
@@ -10814,11 +10866,14 @@ export function pcf_morale_break(actor, oldValue, newValue) {
 /** pcf_stat (Actor.cpp:1196–1207) — death-on-zero-stat or floor 1. */
 export function pcf_stat(actor, newValue, stat) {
 	if ((newValue | 0) <= 0) {
-		const { hasFeature, hasEffectWithParam } = actor.svc();
-		if (
-			hasFeature(GFFlags.DEATH_ON_ZERO_STAT) &&
-			!hasEffectWithParam?.(actor, "MinimumBaseStats", 1)
-		) {
+		const { hasFeature } = actor.svc();
+		// HasEffectWithParam is EffectQueue's own law (EffectQueue.js:487, EffectQueue.cpp:1790);
+		// asking svc() for it read a key no services object has, so `!undefined` made every actor
+		// mortal under DEATH_ON_ZERO_STAT (wave-14 S1-03).
+		const protectedByMinimumBaseStats = Boolean(
+			actor.fxqueue?.hasEffectWithParam?.("MinimumBaseStats", 1),
+		);
+		if (hasFeature(GFFlags.DEATH_ON_ZERO_STAT) && !protectedByMinimumBaseStats) {
 			actor.die(null);
 		} else {
 			actor.Modified[stat] = 1;

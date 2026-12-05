@@ -191,6 +191,41 @@ function actionLogData(name, sender, action) {
 }
 
 /** The game-wide state and dispatch services used by GameScript.cpp:2020–2316. */
+/**
+ * Fill the `core->` seams a runtime built outside `boot.js` lacks, from the game's service bag
+ * (port addition, wave-14 S6-03). Upstream's runtime *is* `core->`, so every field exists by
+ * construction; the port's stand-ins are boot-patched, and an optional call then dropped the AddXP
+ * line and its sound with no trace. Remaining absences are logged once per construction (rule 12).
+ * @param {object} runtime the runtime instance being constructed
+ * @returns {string[]} the names still absent after the fill
+ */
+export function fillCoreSeams(runtime) {
+	const services = runtime.variables?.game?.services ?? {};
+	const candidates = {
+		gameData: () => services.gameData ?? services.gameDataMgr ?? null,
+		displaymsg: () => services.displayMessage ?? services.displaymsg ?? null,
+		gameControl: () => services.gameControl ?? null,
+		timer: () => services.timer ?? services.globalTimer ?? null,
+		dialogHandler: () => services.dialogHandler ?? null,
+		ambientManager: () => services.ambientManager ?? null,
+		autopause: () => services.autopause ?? null,
+		checkItemType: () => services.checkItemType ?? null,
+		generateAction: () => services.generateAction ?? null,
+		timeStruct: () => services.timeStruct ?? null,
+		playDefaultSound: () => services.playDefaultSound ?? null,
+	};
+	const missing = [];
+	for (const [name, resolve] of Object.entries(candidates)) {
+		if (runtime[name] != null) continue;
+		const value = resolve();
+		if (value == null) missing.push(name);
+		else runtime[name] = value;
+	}
+	if (missing.length)
+		Log(LogLevel.DEBUG, "GameScript", "core seams absent for this runtime: {}", missing.join(", "));
+	return missing;
+}
+
 export class ScriptRuntime {
 	constructor({
 		triggers = [],
@@ -288,6 +323,12 @@ export class ScriptRuntime {
 		// above silently dropped every other option the caller supplied — that is how
 		// `switchPlayList` (StartSong, Actions.cpp:1884) vanished while boot passed it.
 		Object.assign(this, extraOptions);
+		// Port addition (rule 1/12): upstream's runtime *is* `core->`, so every seam exists by
+		// construction; a runtime built outside boot.js (a harness, a unit test) got none of the
+		// boot-patched ones and `this.displaymsg?.…` then dropped the XP line and its sound with
+		// no trace (wave-14 S6-03). Fill what the game's own services can answer, and say once
+		// which core seams are still absent.
+		fillCoreSeams(this);
 		this.setCutSceneRunner = setCutSceneRunner;
 		this.getCutSceneRunner = getCutSceneRunner;
 		this.setCutSceneMode = setCutSceneMode;
