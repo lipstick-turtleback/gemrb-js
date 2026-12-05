@@ -1095,3 +1095,62 @@ test("item and rest bindings use the inventory and the rest law", () => {
 	assert.deepEqual(svc.RestParty(1, 0, 0), { Error: true, ErrorMsg: 12345, Cutscene: false });
 	assert.equal(game.rest.length, 1, "a refused rest does not rest");
 });
+
+test("SaveGame_* readers and GetPCStats expose the slot and PCStats data", () => {
+	const slot = {
+		getDate: () => "2026-12-05 10:00",
+		getGameDate: () => "1 Mirtul 1369",
+		getName: () => "quick save",
+		getPortrait: (i) => ({ index: i }),
+		getPreview: () => ({ preview: true }),
+		getSaveID: () => 42,
+	};
+	const svc = facade();
+	assert.equal(svc.SaveGame_GetDate(slot), "2026-12-05 10:00");
+	assert.equal(svc.SaveGame_GetGameDate(slot), "1 Mirtul 1369");
+	assert.equal(svc.SaveGame_GetName(slot), "quick save");
+	assert.deepEqual(svc.SaveGame_GetPortrait(slot, 2), { index: 2 });
+	assert.deepEqual(svc.SaveGame_GetPreview(slot), { preview: true });
+	assert.equal(svc.SaveGame_GetSaveID(slot), 42);
+
+	const pcStats = {
+		BestKilledName: 111,
+		BestKilledXP: 1200,
+		AwayTime: 0,
+		JoinDate: 1,
+		KillsChapterXP: 300,
+		KillsChapterCount: 3,
+		KillsTotalXP: 900,
+		KillsTotalCount: 9,
+		FavouriteSpells: [
+			{ first: "SPWI304", second: 1 },
+			{ first: "SPWI305", second: 7 },
+			{ first: "", second: 0 },
+		],
+		FavouriteWeapons: [{ first: "SW1H01", second: 5 }],
+		QuickSpells: ["SPWI101", ""],
+		QuickSpellBookType: [1, 0xff],
+		QuickItemSlots: [3, 0xffff],
+		QuickItemHeaders: [0, 0xffff],
+		QuickWeaponSlots: [4, 0xffff],
+		QuickWeaponHeaders: [1, 0xffff],
+	};
+	const pc = fakeActor({ PCStats: pcStats, getFavoredPenalties: () => 0 });
+	const game = { findPC: (id) => (id === 1 ? pc : null), getActorByGlobalID: () => pc };
+	const installed = facade({
+		game,
+		gameData: {
+			getSpell: (ref) => (ref === "SPWI305" ? { SpellName: "Favourite spell" } : null),
+			getItem: (ref) => (ref === "SW1H01" ? { getItemName: () => 777 } : null),
+		},
+	});
+	const stats = installed.GetPCStats(1);
+	assert.equal(stats.KillsTotalCount, 9);
+	assert.equal(stats.FavouriteSpell, "Favourite spell", "the most-cast spell, not the first");
+	assert.equal(stats.FavouriteWeapon, 777);
+	assert.deepEqual(stats.QuickSpells, ["SPWI101", ""]);
+	assert.equal(stats.QuickSpellsBookType[0], 1, "the C++ key is QuickSpellsBookType");
+	assert.deepEqual(stats.QuickWeaponSlots, [4, 0xffff]);
+	assert.equal(installed.GetPCStats(9), null, "a missing PC reads as None");
+	assert.equal(installed.GetMultiClassPenalty(1), 0, "a single-class actor has no xp penalty");
+});

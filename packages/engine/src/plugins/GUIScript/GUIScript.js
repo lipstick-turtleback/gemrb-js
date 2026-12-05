@@ -3703,6 +3703,63 @@ export const PY_BINDINGS = Object.freeze({
 		return dict;
 	},
 
+	/* ---- the load/save window's slot readers (GUIScript.cpp:2000–2400) ---- */
+	/** SaveGame_GetDate (GUIScript.cpp:2072–2082) — the real-world save date. */
+	SaveGame_GetDate: (_gs, slot) => slot?.getDate?.() ?? "",
+	/** SaveGame_GetGameDate (GUIScript.cpp:2084–2094) — the in-game date string. */
+	SaveGame_GetGameDate: (_gs, slot) => slot?.getGameDate?.() ?? "",
+	/** SaveGame_GetName (GUIScript.cpp:2096–2106) — the save's display name. */
+	SaveGame_GetName: (_gs, slot) => slot?.getName?.() ?? "",
+	/** SaveGame_GetPortrait (GUIScript.cpp:2108–2118) — the party member's portrait. */
+	SaveGame_GetPortrait: (_gs, slot, index) => slot?.getPortrait?.(index) ?? null,
+	/** SaveGame_GetPreview (GUIScript.cpp:2120–2130) — the screenshot preview. */
+	SaveGame_GetPreview: (_gs, slot) => slot?.getPreview?.() ?? null,
+	/** SaveGame_GetSaveID (GUIScript.cpp:2132–2142) — the slot's numeric id. */
+	SaveGame_GetSaveID: (_gs, slot) => slot?.getSaveID?.() ?? 0,
+	/** GetMultiClassPenalty (GUIScript.cpp:12797–12808) — Actor::GetFavoredPenalties
+	 * (the IWD2 third-edition xp penalty). */
+	GetMultiClassPenalty: (gs, globalID) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.getFavoredPenalties)
+			return scriptError("GetMultiClassPenalty", "actor not found", String(globalID));
+		return actor.getFavoredPenalties();
+	},
+
+	/** GetPCStats (GUIScript.cpp:12660–12730) — the record window's PCStats dict:
+	 * the kill counters, the favourite spell/weapon names, and the quick-slot
+	 * tables (the C++ spells a few keys "QuickSpellsBookType" — kept verbatim). */
+	GetPCStats: (gs, partyID) => {
+		const actor = gs.game?.findPC?.(partyID);
+		if (!actor?.PCStats) return null;
+		const ps = actor.PCStats;
+		const data = gs.gameData;
+		const favourite = (list) => {
+			let best = list?.[0] ?? { first: "", second: 0 };
+			for (const entry of list ?? []) if ((entry.second ?? 0) > (best.second ?? 0)) best = entry;
+			return best.first ?? "";
+		};
+		const favSpell = data?.getSpell?.(favourite(ps.FavouriteSpells), true) ?? null;
+		const favWeapon = data?.getItem?.(favourite(ps.FavouriteWeapons), true) ?? null;
+		return {
+			BestKilledName: ps.BestKilledName,
+			BestKilledXP: ps.BestKilledXP,
+			AwayTime: ps.AwayTime,
+			JoinDate: ps.JoinDate,
+			KillsChapterXP: ps.KillsChapterXP,
+			KillsChapterCount: ps.KillsChapterCount,
+			KillsTotalXP: ps.KillsTotalXP,
+			KillsTotalCount: ps.KillsTotalCount,
+			FavouriteSpell: favSpell?.SpellName ?? -1,
+			FavouriteWeapon: favWeapon?.getItemName?.(true) ?? -1,
+			QuickSpells: [...ps.QuickSpells],
+			QuickSpellsBookType: [...ps.QuickSpellBookType],
+			QuickItemSlots: [...ps.QuickItemSlots],
+			QuickItemHeaders: [...ps.QuickItemHeaders],
+			QuickWeaponSlots: [...ps.QuickWeaponSlots],
+			QuickWeaponHeaders: [...ps.QuickWeaponHeaders],
+		};
+	},
+
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */
 	LoadWindow: "loadWindow",
 	GetView: "getView",
