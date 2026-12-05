@@ -25,7 +25,7 @@ import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { GAME_TOB, MAZE_ENTRY_COUNT, MAZE_ENTRY_SIZE, MAZE_MAX_DIM } from "../../core/Game.js";
 import { translateStat } from "../../core/GameData.js";
-import { createItemCore } from "../../core/GameScript/GSUtils.js";
+import { createItemCore, diffCore } from "../../core/GameScript/GSUtils.js";
 import { Button, ButtonFlags, ButtonImage, ButtonState } from "../../core/GUI/Button.js";
 import {
 	Control,
@@ -37,10 +37,11 @@ import {
 import { GEM_MB } from "../../core/GUI/EventMgr.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
 import { SpriteAnimation } from "../../core/GUI/GUIAnimation.js";
-import { getGuiDictionary } from "../../core/GUI/GUIScriptInterface.js";
+import { getGuiDictionary, registerScriptableControl } from "../../core/GUI/GUIScriptInterface.js";
 import { LabelFlags } from "../../core/GUI/Label.js";
 import { COLOR_TYPE } from "../../core/GUI/TextArea.js";
 import { ViewFlags } from "../../core/GUI/View.js";
+import { Window, WindowFlags } from "../../core/GUI/Window.js";
 import { BitOp, GFFlags, validSignedNumber } from "../../core/globals.js";
 import {
 	applyTooltipDelay,
@@ -77,10 +78,10 @@ import {
 	SLOT_EFFECT,
 	SLOT_ONLYINVENTORY,
 } from "../../core/Inventory.js";
-import { ieStrRef, RESREF_SIZE } from "../../core/ie_types.js";
+import { DiffMode, ieStrRef, RESREF_SIZE } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { Point } from "../../core/Region.js";
+import { Point, Region } from "../../core/Region.js";
 import { ColorBlack } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import {
@@ -92,15 +93,25 @@ import {
 	Verbal,
 } from "../../core/Scriptable/Actor.js";
 import { ACT, GUIBT_COUNT, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
-import { CT, IF, SCR, Scriptable, TRAP } from "../../core/Scriptable/Scriptable.js";
+import {
+	CT,
+	IF,
+	SCR,
+	Scriptable,
+	TRAP,
+	TRIGGER,
+	TriggerEntry,
+} from "../../core/Scriptable/Scriptable.js";
 import { resolveSpellNameFromNumber } from "../../core/Spell.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { StoreActionFlags, StoreActionType, StoreType } from "../../core/Store.js";
+import { StoreSession } from "../../core/StoreSession.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
 import { DirectoryIterator } from "../../core/System/VFS.js";
 import { TABLE_NPOS } from "../../core/Table.js";
 import { VideoDriver } from "../../core/Video/Video.js";
 import { WMPAreaEntry, WMPAreaLink, WMPDirection } from "../../core/WorldMap.js";
+import { createView as createGuiView } from "../../GUIScripts/GUIClasses.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
@@ -2474,6 +2485,41 @@ const storeActionBits = {
 /** GUIScript.cpp's `rhstore` static (the two-window container view's second store). */
 let rhStore = null;
 
+/** RectFromPy (GUIScript.cpp) — a (x, y, w, h) tuple or {x,y,w,h} record. */
+function regionFromRect(r) {
+	if (Array.isArray(r)) return new Region(r[0] ?? 0, r[1] ?? 0, r[2] ?? 0, r[3] ?? 0);
+	if (r && typeof r === "object")
+		return new Region(r.x ?? 0, r.y ?? 0, r.w ?? r.width ?? 0, r.h ?? r.height ?? 0);
+	return new Region();
+}
+
+/** GetView (GUIScript.cpp:1984's GetView<…>): a scripting ref resolves to its object. */
+function scriptingViewOf(pyView) {
+	if (!pyView) return null;
+	const view = pyView.getObject?.() ?? pyView;
+	return typeof view?.removeScriptingRef === "function" ? view : null;
+}
+
+/** RemoveView's `PyObject_SetAttrString(pyView, "ID", -1)` — invalidate the handle. */
+function invalidateViewRef(ref) {
+	if (ref && typeof ref === "object" && "Id" in ref) ref.Id = -1;
+}
+
+/** A StoreSession over `store` with the services the GUIScript bindings use
+ * (ChangeStoreItem / IsValidStoreItem) — the host's own transaction session
+ * (boot's openStoreSession) stays the one the shop window drives. */
+function storeSessionFor(gs, store) {
+	return new StoreSession(store, {
+		game: gs.getGame?.() ?? gs.game,
+		services: {
+			getItem: (ref) => gs.gameData?.getItem?.(ref, true) ?? null,
+			getStore: (name) => gs.gameData?.getStore?.(name) ?? null,
+			hasFeature: gs.hasFeature,
+			querySlot: (slot) => gs.getGame?.()?.slotTable?.querySlot?.(slot) ?? slot,
+		},
+	});
+}
+
 /** A DataView over the game's maze buffer (Game.h:138–179), or null when no maze
  * has been set up (SetupMaze / the GAM importer allocate it). */
 function mazeView(gs) {
@@ -3616,6 +3662,181 @@ export const PY_BINDINGS = Object.freeze({
 		si.PurchasedAmount = amount & 0xffff;
 		if (amount) si.Flags |= IE_INV_ITEM.SELECTED;
 		else si.Flags &= ~IE_INV_ITEM.SELECTED;
+		return null;
+	},
+
+	/** ChangeStoreItem (GUIScript.cpp:7444–7609) — the Select bit toggles a stock/slot
+	 * entry, everything else is a store transaction (StoreSession.changeStoreItem).
+	 * `rhstore` is the container view's second store, as upstream's static. */
+	ChangeStoreItem: (gs, globalID, slot, actint) => {
+		const store = getCurrentStore();
+		if (!store) return scriptError("ChangeStoreItem", "No current store!");
+		const game = gs.getGame?.() ?? gs.game;
+		const actor = globalID > 1000 ? game?.getActorByGlobalID(globalID) : game?.findPC(globalID);
+		if (!actor) return scriptError("ChangeStoreItem", "Actor not found", String(globalID));
+		const action = actint >>> 0;
+		const session = storeSessionFor(gs, store);
+		const res =
+			action & StoreActionFlags.Select
+				? session.changeSelectedStoreItem(actor, slot, action ^ StoreActionFlags.Select, rhStore)
+				: session.changeStoreItem(actor, slot, action, rhStore);
+		return res; // null = upstream's RuntimeError, already logged by the session
+	},
+	/** IsValidStoreItem (GUIScript.cpp:7218–7300) — the action bitfield for slot `Slot`
+	 * of the PC ("type" 0), the store (1) or the rhstore (2). */
+	IsValidStoreItem: (gs, globalID, slot, type = 0) => {
+		const store = getCurrentStore();
+		if (!store) return scriptError("IsValidStoreItem", "No current store!");
+		const game = gs.getGame?.() ?? gs.game;
+		const actor = globalID > 1000 ? game?.getActorByGlobalID(globalID) : game?.findPC(globalID);
+		if (!actor) return scriptError("IsValidStoreItem", "Actor not found", String(globalID));
+		let si = null;
+		if (type) {
+			if (type !== 2) si = store.getItem(slot, true);
+			else if (rhStore) si = rhStore.getItem(slot, true);
+		} else {
+			si = actor.inventory.getSlotItem(game.slotTable.querySlot(slot));
+		}
+		if (!si) return 0;
+		const session = storeSessionFor(gs, store);
+		return session.isValidStoreItem(actor, si, type, rhStore) | 0;
+	},
+	/** StealFailed (GUIScript.cpp:11996–12031) — the reputation hit, the owner's
+	 * StealFailed trigger and (bg2) the owner turning on the thief. */
+	StealFailed: (gs) => {
+		const store = getCurrentStore();
+		if (!store) return scriptError("StealFailed", "No store loaded!");
+		const game = gs.getGame?.() ?? gs.game;
+		const map = game?.currentArea;
+		const ownerId = store.getOwnerID();
+		const owner = map?.getActorByGlobalID?.(ownerId) ?? game?.getActorByGlobalID?.(ownerId);
+		if (!owner) {
+			Log(LogLevel.WARNING, "GUIScript", "No owner found!"); // :12008–12010
+			return null;
+		}
+		const attacker = game?.findPC?.(game.getSelectedPCSingle?.());
+		if (!attacker) {
+			Log(LogLevel.WARNING, "GUIScript", "No thief found!"); // :12012–12014
+			return null;
+		}
+		const repmod = gs.gameData?.getReputationMod?.(2) ?? 0;
+		if (repmod) game.setReputation(game.reputation + repmod);
+		if (gs.hasFeature?.(GFFlags.STEAL_IS_ATTACK)) owner.attackedBy?.(attacker);
+		owner.addTrigger(new TriggerEntry(TRIGGER.stealfailed, attacker.getGlobalID()));
+		return null;
+	},
+
+	/** WorldMap_GetDestinationArea (GUIScript.cpp:4614–4730) — the WorldMap control's
+	 * pointed entry as the travel dictionary; the law lives on the control. */
+	WorldMap_GetDestinationArea: (_gs, wmc, evalEncounter = 0) => {
+		if (!wmc?.getDestinationArea) {
+			Log(LogLevel.ERROR, "GUIScript", "WorldMap_GetDestinationArea: not a WorldMapControl");
+			return null;
+		}
+		return wmc.getDestinationArea(Boolean(evalEncounter));
+	},
+	/** CheckFeatCondition (GUIScript.cpp:13084–13136) — stat pairs against the PC, or
+	 * the "Feats" module's Check_<callback> when a callback name is given. */
+	CheckFeatCondition: (gs, pc, callback, ...rest) => {
+		const game = gs.getGame?.() ?? gs.game;
+		const actor = pc > 1000 ? game?.getActorByGlobalID(pc) : game?.findPC(pc);
+		if (!actor) return scriptError("CheckFeatCondition", "Actor not found!");
+		if (typeof callback === "string" && callback) {
+			// GUIScript.cpp:13106–13119: params are p0 then p3..p12
+			const fn = gs.feats?.[`Check_${callback}`];
+			if (!fn) return scriptError("CheckFeatCondition", "Callback failed", callback);
+			return fn(pc, ...rest.slice(1, 11));
+		}
+		const num = (v) => Number(v) | 0;
+		const mode = (v) => num(v) || DiffMode.GREATER_OR_EQUALS;
+		const s1 = Number(callback) | 0;
+		const [v1, s2, v2, s3, v3, s4, v4, op1, op2, op3, op4] = rest.map(num);
+		let ret = true;
+		if (s1 || v1) ret = diffCore(actor.getBase(s1), v1, mode(op1));
+		if (s2 || v2) ret = ret || diffCore(actor.getBase(s2), v2, mode(op2));
+		if (!ret) return 0;
+		if (s3 || v3) ret = diffCore(actor.getBase(s3), v3, mode(op3));
+		if (s4 || v4) ret = ret || diffCore(actor.getBase(s4), v4, mode(op4));
+		return ret ? 1 : 0;
+	},
+
+	/** CreateView (GUIScript.cpp:1984–2116) — build a control/window at runtime and
+	 * alias it under `id`; returns its scripting ref (the port's view handle). The
+	 * per-type constructors are GUIClasses.createView's, as the window scripts use. */
+	CreateView: (gs, id, type, rect, constructArgs = null) => {
+		if (type > ControlType.INVALID) return scriptError("CreateView", "type is out of range.");
+		const frame = regionFromRect(rect);
+		const services = {
+			getFont: (ref) => gs.getFont?.(ref) ?? null,
+			getButtonFont: () => gs.getButtonFont?.() ?? null,
+			getAnimationFactory: (ref) => gs.cache?.peekBamFactory?.(ref) ?? null,
+			getScrollbarTemplate: () => gs.cache?.peekScrollbarTemplate?.() ?? null,
+			getGame: () => gs.getGame?.() ?? gs.game,
+			getWorldMap: (area) => gs.getWorldMap?.(area) ?? null,
+		};
+		const a = Array.isArray(constructArgs) ? constructArgs : (constructArgs ?? []);
+		let view = null;
+		if (type === ControlType.INVALID) {
+			// :2100–2102 — IE_GUI_INVALID creates a real managed window
+			view = gs.windowManager?.createWindow(id, frame) ?? null;
+			if (!view) return scriptError("CreateView", "no window manager");
+		} else if (type === ControlType.LABEL) {
+			view = createGuiView(id, type, frame, services, {
+				font: services.getFont(a[0]),
+				text: a[1] ?? "",
+				alignment: a[2] ?? 0,
+			});
+		} else if (type === ControlType.SCROLLBAR) {
+			view = createGuiView(id, type, frame, services, { bam: a[0], frames: a[1] ?? [] });
+			if (!view) return scriptError("CreateView", `${a[0]} BAM not found!`);
+		} else if (type === ControlType.MAP) {
+			view = createGuiView(id, type, frame, services, { label: a[0] ?? null });
+		} else if (type === ControlType.WORLDMAP) {
+			view = createGuiView(id, type, frame, services, {
+				font: services.getFont(a[0]),
+				anim: a[1] ?? null,
+				normal: a[2],
+				selected: a[3],
+				notVisited: a[4],
+			});
+		} else if (type === ControlType.CONSOLE) {
+			view = createGuiView(id, type, frame, services, { textArea: a[0] ?? null });
+		} else {
+			view = createGuiView(id, type, frame, services, { font: services.getFont(a[0]) });
+		}
+		if (!view) return scriptError("CreateView", "no view", String(type));
+		// :2106–2114 — controls go into their window's group, windows under "VIEW"
+		if (type < ControlType.VIEW) registerScriptableControl(view, id);
+		else view.assignScriptingRef(id, "VIEW");
+		return view.scriptingRefs?.[view.scriptingRefs.length - 1] ?? null;
+	},
+	/** RemoveView (GUIScript.cpp:1905–1949) — close a window, or delete a control
+	 * (del) / detach its alias and return the tombstone ref (the group-delete path). */
+	RemoveView: (gs, pyView, del = 1) => {
+		const view = scriptingViewOf(pyView);
+		if (!view) return scriptError("RemoveView", "Invalid view");
+		if (view instanceof Window) {
+			view.close();
+			if (view.flags & WindowFlags.DestroyOnClose) invalidateViewRef(pyView);
+			return null;
+		}
+		if (del) {
+			invalidateViewRef(pyView);
+			view.removeFromSuperview?.();
+			view.clearScriptingRefs?.(); // ~View (View.cpp:35–47)
+			return null;
+		}
+		// return a new ref for a deleted group
+		const delref = view.removeScriptingRef(pyView);
+		if (!delref) return scriptError("RemoveView", "no scripting ref");
+		view.removeFromSuperview?.();
+		return delref;
+	},
+	/** RemoveScriptingRef (GUIScript.cpp:1951–1963) — tombstone one alias. */
+	RemoveScriptingRef: (_gs, ref) => {
+		if (!ref?.getObject) return scriptError("RemoveScriptingRef", "Invalid scripting ref");
+		const delref = ref.getObject().removeScriptingRef(ref);
+		if (!delref) return scriptError("RemoveScriptingRef", "no scripting ref");
 		return null;
 	},
 

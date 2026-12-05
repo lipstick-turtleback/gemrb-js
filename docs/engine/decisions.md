@@ -730,3 +730,37 @@ THAC0Bonus = -THAC0Bonus;` (`Actor.cpp:6993–6996`), which the port already had
   but appeared in no ledger row (S3-10). It is now a `splitTargets` entry under
   `core/Game.cpp` (the sanctioned place for a port module that shares an upstream source), which
   is what the ledger's own `port-metadata.test.js` checks.
+
+## 2026-12-06 · r1735 — the Python module surface: names kept, interpreter not ported
+
+GemRB's GUI is a Python plugin (`plugins/GUIScript`), and every window/BAM script in the
+original game reaches the engine through the `GemRB` module: 278 `GemRB_*` functions bound
+in `GUIScript.cpp:12811–13136`, plus the `guiscript_svc` helpers they call.
+
+- **What is ported 1:1 — the module surface.** `PY_BINDINGS`
+  (`packages/engine/src/plugins/GUIScript/GUIScript.js`) holds one entry per bound
+  function, under its exact upstream name, and `installPythonBindings(svc)` installs them
+  on the port's facade (`boot.js` builds the svc, then returns the installed object). Each
+  entry is either the ported body or the name of an existing camelCase seam, so callers
+  written against the real module (our JS GUIScripts, hosts, tests) resolve the same
+  names, arguments and return shapes. Coverage is **278/278**: ChangeStoreItem /
+  IsValidStoreItem / StealFailed (the store transaction law now lives in
+  `StoreSession.changeStoreItem` / `changeSelectedStoreItem`, GUIScript.cpp:7441–7609),
+  CreateView / RemoveView / RemoveScriptingRef (the runtime control factory over
+  `GUIClasses.createView` and the `ViewScriptingRef` registry), CheckFeatCondition (stat
+  pairs through `diffCore`, plus the `Feats.Check_<cb>` seam) and
+  WorldMap_GetDestinationArea (the control's own `getDestinationArea`).
+- **The deviation: no interpreter.** We do not embed Python, and there is no `Feats`
+  module: the port's GUIScripts are plain JS modules (`packages/engine/src/GUIScripts/*`),
+  and the game's own `.py` files are never executed. This is the AGENTS.md-sanctioned
+  replacement ("no Python GUI"), and it is why `CreateView` returns the port's
+  `ViewScriptingRef` object directly instead of a Python proxy, and why
+  `CheckFeatCondition(callback)` looks for `svc.feats.Check_<callback>` and logs a refusal
+  when the module has no such check. Anything a Python script could only reach through
+  the interpreter (undefined globals, `import` inside a callback) has no counterpart.
+- **The name contract is a test, not a promise.** `r1720-python-bindings-gui.test.js`
+  ("the GUI/Table half of the oracle method table is covered") parses
+  `GUIScript.cpp:12811–13136` out of the oracle backup and fails when a bound name has no
+  `PY_BINDINGS` entry or when an entry names a `guiScriptSvc` seam that does not exist.
+  A new upstream binding therefore cannot be forgotten silently; the test skips only when
+  the read-only oracle checkout is absent.

@@ -48,6 +48,7 @@ export function createScrollbarTemplate(getAnimationFactory) {
  * concrete control takes (getFont/getAnimationFactory/getGame/getWorldMap/…).
  * `args` names the per-type constructor arguments:
  *   TEXTAREA  { font }
+ *   LABEL     { font, text, alignment }
  *   MAP       { label }              — the linked note TextEdit
  *   WORLDMAP  { font, anim, normal, selected, notVisited }
  *   CONSOLE   { textArea, consoleServices } — the history area + Console services
@@ -66,6 +67,13 @@ export function createView(id, type, frame, services = {}, args = {}) {
 			// GUIScript.cpp:2005 → TextArea.cpp:224 → ScrollView.cpp:99,114–118 (SBGLOB).
 			view = new TextArea(frame, args.font ?? null, null, services.getScrollbarTemplate?.());
 			break;
+		case ViewType.LABEL: {
+			// GUIScript.cpp:2011–2019 — Label(rgn, font, text) then SetAlignment.
+			const lbl = new Label(frame, args.font ?? null, args.text ?? "");
+			lbl.setAlignment(args.alignment ?? 0);
+			view = lbl;
+			break;
+		}
 		case ViewType.SCROLLBAR: {
 			// GUIScript.cpp:2021–2044 — six frames of the named BAM, by index list.
 			const af = services.getAnimationFactory?.(args.bam) ?? null;

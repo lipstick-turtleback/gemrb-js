@@ -1280,3 +1280,173 @@ test("Window_SetupEquipmentIcons fills the use-item bar", () => {
 	assert.equal(buttons[1].tooltip, "");
 	assert.ok(calls.some((c) => c[0] === "bind" && c[1] === 0 && c[3] === 0));
 });
+
+test("ChangeStoreItem / IsValidStoreItem / StealFailed reach the store through Interface", () => {
+	const slots = [];
+	const store = {
+		Name: "STORE1",
+		Type: 0,
+		Flags: StoreActionFlags.Buy | StoreActionFlags.Sell | StoreActionFlags.Steal,
+		Capacity: 0,
+		items: [
+			{
+				ItemResRef: "SW1H01",
+				Usages: [0, 0, 0],
+				Flags: 0,
+				PurchasedAmount: 0,
+				InfiniteSupply: 0,
+				AmountInStock: 2,
+			},
+		],
+		getRealStockSize() {
+			return this.items.length;
+		},
+		getItem(i, resolve = false) {
+			if (resolve) return this.items[i] ?? null;
+			return this.items[i] ?? null;
+		},
+		removeItem(si) {
+			const i = this.items.indexOf(si);
+			if (i === -1) return false;
+			this.items.splice(i, 1);
+			return true;
+		},
+		addItem(ci) {
+			this.items.push({ ...ci, AmountInStock: 1, InfiniteSupply: 0, PurchasedAmount: 0 });
+			return true;
+		},
+		acceptableItemType: () => StoreActionFlags.Sell | StoreActionFlags.Buy,
+		isBag: () => false,
+		getOwnerID: () => 2,
+		removeScriptableStock() {},
+	};
+	const actor = fakeActor({
+		globalID: 12,
+		inventory: {
+			storeCalls: [],
+			getSlotItem: (i) => slots[i] ?? null,
+			removeItem: (i) => slots.splice(i, 1)[0] ?? null,
+			addStoreItem(item, action) {
+				this.storeCalls.push([item, action]);
+				// Inventory::AddStoreItem moves PurchasedAmount copies and keeps the
+				// remainder in PurchasedAmount (Inventory.cpp:676–709)
+				const moved = item.PurchasedAmount;
+				if (item.InfiniteSupply !== -1) item.AmountInStock -= moved;
+				item.PurchasedAmount = 0;
+			},
+		},
+	});
+	const triggers = [];
+	let hostile = 0;
+	const owner = {
+		addTrigger(t) {
+			triggers.push(t);
+		},
+		attackedBy() {
+			hostile++;
+		},
+	};
+	const game = {
+		reputation: 10,
+		setReputation(v) {
+			this.reputation = v;
+		},
+		findPC: (id) => (id === 1 ? actor : null),
+		getActorByGlobalID: (id) => (id === 2 ? owner : null),
+		getSelectedPCSingle: () => 1,
+		slotTable: { querySlot: (s) => s + 100 },
+	};
+	const svc = facade({
+		game,
+		getGame: () => game,
+		hasFeature: (f) => f === 49, // GFFlags.STEAL_IS_ATTACK
+		gameData: {
+			getItem: () => ({ Price: 10, ItemType: 5, MaxStackAmount: 0, extHeaders: [] }),
+			getReputationMod: () => -2,
+			getStore: () => store,
+		},
+	});
+	setCurrentStore("STORE1", 0, { gamedata: { getStore: () => store } });
+	try {
+		// IsValidStoreItem reports the stock entry's bits (:7220–7284)
+		assert.ok(svc.IsValidStoreItem(1, 0, 1) & StoreActionFlags.Sell);
+		assert.equal(svc.IsValidStoreItem(1, 9, 1), 0);
+		// the Select bit toggles PurchasedAmount and answers ASI_SUCCESS
+		assert.equal(svc.ChangeStoreItem(1, 0, StoreActionFlags.Buy | StoreActionFlags.Select), 2);
+		assert.equal(store.items[0].PurchasedAmount, 1);
+		// ... then the actual buy moves the copy with no gold involved
+		const gold = 500;
+		game.partyGold = gold;
+		assert.equal(svc.ChangeStoreItem(1, 0, StoreActionFlags.Buy), 2);
+		assert.equal(actor.inventory.storeCalls.at(-1)[1], StoreActionType.BuySell);
+		assert.equal(game.partyGold, gold);
+		assert.equal(store.items[0].AmountInStock, 1);
+		// no current store: the binding refuses and returns null
+		closeCurrentStore();
+		assert.equal(svc.ChangeStoreItem(1, 0, StoreActionFlags.Buy), null);
+		assert.equal(svc.IsValidStoreItem(1, 0, 1), null);
+		assert.equal(svc.StealFailed(), null);
+		setCurrentStore("STORE1", 0, { gamedata: { getStore: () => store } });
+		// StealFailed: reputation hit, the owner's trigger and the attack
+		svc.StealFailed();
+		assert.equal(game.reputation, 8);
+		assert.equal(hostile, 1);
+		assert.equal(triggers.length, 1);
+	} finally {
+		closeCurrentStore();
+	}
+});
+
+test("CheckFeatCondition compares stat pairs; WorldMap_GetDestinationArea delegates", () => {
+	const actor = fakeActor({
+		globalID: 3,
+		getBase: (stat) => ({ 1: 12, 2: 5 })[stat] ?? 0,
+	});
+	const game = { findPC: (id) => (id === 3 ? actor : null), getActorByGlobalID: () => null };
+	const svc = facade({ game, getGame: () => game });
+	// (a|b) & (c|d) over base stats, ops defaulting to GREATER_OR_EQUALS
+	assert.equal(svc.CheckFeatCondition(3, 1, 10), 1, "12 >= 10");
+	assert.equal(svc.CheckFeatCondition(3, 1, 40), 0);
+	assert.equal(svc.CheckFeatCondition(3, 1, 40, 2, 1), 1, "the pair is OR-ed");
+	assert.equal(svc.CheckFeatCondition(3, 1, 10, 0, 0, 2, 9), 0, "(c|d) is AND-ed over it");
+	assert.equal(svc.CheckFeatCondition(99, 1, 10), null, "no actor");
+	assert.equal(svc.CheckFeatCondition(3, "Feat", 0), null, "no Feats module: logged refusal");
+	const wmc = {
+		getDestinationArea: (evaluate) => ({ Target: "AR0300", Distance: evaluate ? 7 : 3 }),
+	};
+	assert.deepEqual(svc.WorldMap_GetDestinationArea(wmc), { Target: "AR0300", Distance: 3 });
+	assert.deepEqual(svc.WorldMap_GetDestinationArea(wmc, 1), { Target: "AR0300", Distance: 7 });
+	assert.equal(svc.WorldMap_GetDestinationArea(null), null);
+});
+
+test("CreateView builds a control at runtime; RemoveView/RemoveScriptingRef tombstone it", () => {
+	const svc = facade({ getFont: () => null });
+	const ref = svc.CreateView(710, ControlType.LABEL, [1, 2, 30, 10], ["FONTN", "Hi", 0]);
+	assert.ok(ref?.getObject, "CreateView returns the scripting ref");
+	const label = ref.getObject();
+	assert.equal(label.text, "Hi");
+	assert.equal(label.frame.x, 1);
+	assert.equal(label.frame.w, 30);
+	assert.equal(ref.Id, 710);
+	// RemoveScriptingRef replaces the alias with a "__DEL__" tombstone (View.cpp:962–966)
+	svc.RemoveScriptingRef(ref);
+	assert.equal(label.scriptingRefs[0].scriptingGroup(), "__DEL__", "the alias is a tombstone");
+	// RemoveView(del) clears the refs and drops the view from its superview
+	const view = svc.CreateView(711, ControlType.VIEW, { x: 0, y: 0, w: 10, h: 10 });
+	const obj = view.getObject();
+	let removed = 0;
+	obj.removeFromSuperview = () => {
+		removed++;
+	};
+	assert.equal(svc.RemoveView(view, 1), null);
+	assert.equal(removed, 1);
+	assert.equal(obj.scriptingRefs.length, 0);
+	// RemoveView(del=0) detaches one alias and hands back the tombstone ref
+	const second = svc.CreateView(712, ControlType.VIEW, [0, 0, 4, 4]);
+	second.getObject().removeFromSuperview = () => {};
+	const delref = svc.RemoveView(second, 0);
+	assert.ok(delref && delref !== second);
+	assert.equal(svc.RemoveView(null), null, "invalid view is a logged refusal");
+	// out-of-range types are refused
+	assert.equal(svc.CreateView(713, 300, [0, 0, 1, 1]), null);
+});

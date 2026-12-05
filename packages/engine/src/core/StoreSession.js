@@ -363,6 +363,122 @@ export class StoreSession {
 		return ASI.SUCCESS;
 	}
 
+	/**
+	 * ChangeSelectedStoreItem (GUIScript.cpp:7441–7490) — the Select-bit branch of
+	 * GemRB.ChangeStoreItem: toggle IE_INV_ITEM_SELECTED and keep PurchasedAmount in
+	 * step for the store-side (Buy/Steal) and bag-side (Sell/ID) entries. Returns null
+	 * for upstream's RuntimeError (the caller logs the script error).
+	 */
+	changeSelectedStoreItem(pc, slot, action, rhstore = null) {
+		const F = StoreActionFlags;
+		switch (action) {
+			case F.Buy:
+			case F.Steal: {
+				const si = this.store.getItem(slot, true);
+				if (!si) return this.#missing("Store item not found!");
+				si.Flags ^= IE_INV_ITEM.SELECTED;
+				si.PurchasedAmount = si.Flags & IE_INV_ITEM.SELECTED ? 1 : 0;
+				return ASI.SUCCESS;
+			}
+			case F.Sell:
+			case F.ID: {
+				if (!rhstore) {
+					const si = pc.inventory.getSlotItem(this.sv.querySlot?.(slot) ?? slot);
+					if (!si) return this.#missing("Item not found!");
+					si.Flags ^= IE_INV_ITEM.SELECTED;
+				} else {
+					const si = rhstore.getItem(slot, true);
+					if (!si) return this.#missing("Bag item not found!");
+					si.Flags ^= IE_INV_ITEM.SELECTED;
+					si.PurchasedAmount = si.Flags & IE_INV_ITEM.SELECTED ? 1 : 0;
+				}
+				return ASI.SUCCESS;
+			}
+			default:
+				return ASI.FAILED;
+		}
+	}
+
+	/**
+	 * ChangeStoreItem (GUIScript.cpp:7493–7603) — the transfer itself, without gold or
+	 * the shop's Buy/Sell flag gate (GUISTORE.py has already priced and gated it).
+	 * Buy/Steal move `PurchasedAmount` copies into the pc pack (or the rhstore) and
+	 * drop the stock entry; ID marks the entry identified; Sell moves the pc's slot
+	 * item into the store when it is still resellable.
+	 */
+	changeStoreItem(pc, slot, action, rhstore = null) {
+		const F = StoreActionFlags;
+		switch (action) {
+			case F.Steal:
+			case F.Buy: {
+				const si = this.store.getItem(slot, true);
+				if (!si) return this.#missing("Store item not found!");
+				// always stealing only one item (GUIScript.cpp:7502–7504)
+				if (action === F.Steal) si.PurchasedAmount = 1;
+				if (!rhstore) {
+					// AddStoreItem adjusts AmountInStock/PurchasedAmount (:7506–7509)
+					pc.inventory.addStoreItem(
+						si,
+						action === F.Steal ? StoreActionType.Steal : StoreActionType.BuySell,
+					);
+				} else {
+					this.sellBetweenStores(si, action, rhstore); // :7511
+				}
+				// was not able to buy it due to lack of space (:7513–7517)
+				if (si.PurchasedAmount) return ASI.FAILED;
+				// if no item remained, remove it (:7519–7525)
+				if (si.AmountInStock) si.Flags &= ~IE_INV_ITEM.SELECTED;
+				else this.store.removeItem(si);
+				// (the IS_DROP sound of :7527–7531 needs the audio seam; skipped with movies/sounds)
+				return ASI.SUCCESS;
+			}
+			case F.ID: {
+				if (!rhstore) {
+					const si = pc.inventory.getSlotItem(this.sv.querySlot?.(slot) ?? slot);
+					if (!si) return this.#missing("Item not found!");
+					si.Flags |= IE_INV_ITEM.IDENTIFIED;
+				} else {
+					const si = rhstore.getItem(slot, true);
+					if (!si) return this.#missing("Bag item not found!");
+					si.Flags |= IE_INV_ITEM.IDENTIFIED;
+				}
+				return ASI.SUCCESS;
+			}
+			case F.Sell: {
+				// store/bag is at full capacity (:7562–7566)
+				if (this.store.Capacity && this.store.Capacity <= this.store.getRealStockSize()) {
+					Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
+					return ASI.FAILED;
+				}
+				if (rhstore) {
+					const si = rhstore.getItem(slot, true);
+					if (!si) return this.#missing("Bag item not found!");
+					const res = this.sellBetweenStores(si, action, this.store);
+					// if no item remained, remove it (:7584–7590)
+					if (si.AmountInStock) si.Flags &= ~IE_INV_ITEM.SELECTED;
+					else rhstore.removeItem(si);
+					return res;
+				}
+				// this is removeitem, because the item leaves our inventory (:7592–7605)
+				const si = pc.inventory.removeItem(this.sv.querySlot?.(slot) ?? slot);
+				if (!si) return this.#missing("Item not found!");
+				if (!si.Expired && si.Flags & IE_INV_ITEM.RESELLABLE) {
+					si.Flags &= ~IE_INV_ITEM.SELECTED;
+					this.store.addItem(si);
+				}
+				return ASI.SUCCESS;
+			}
+			default:
+				return ASI.FAILED;
+		}
+	}
+
+	/** Upstream's RuntimeError("…") in the ChangeStoreItem helpers: log, report null. */
+	#missing(what) {
+		Log(LogLevel.ERROR, "GUIScript", what);
+		return null;
+	}
+
 	/** IsValidStoreItem (GUIScript.cpp:7248–7251), stock-side eligibility — the
 	 * store Steal flag, the item's Steal bit, and the thief's base pickpocket > 0
 	 * (`if (actor->GetBase(IE_PICKPOCKET) <= 0) ret &= ~Steal`, GUIScript.cpp:7252–7254). */
