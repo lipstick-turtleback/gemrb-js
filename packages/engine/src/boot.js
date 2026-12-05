@@ -138,7 +138,10 @@ import {
 	handleGUIBehaviour,
 	hasFeedback,
 	ItemTypeTable,
+	initAudioDriver,
+	initAudioMusicList,
 	initializeVarsWithINI,
+	initVideo,
 	applyEffect as interfaceApplyEffect,
 	applyEffectQueueAt as interfaceApplyEffectQueueAt,
 	applySpell as interfaceApplySpell,
@@ -190,7 +193,6 @@ import {
 	QuitFlags,
 	quitGame,
 	readItemServices,
-	readMusicTable,
 	readSoundChannelsTable,
 	resetDictionaries,
 	saveConfig,
@@ -2050,10 +2052,22 @@ export async function bootEngine({
 	interfaceGetAudioDrv()?.destructor?.();
 	setAudioDriver(null);
 	if (audio) {
-		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Starting up the Sound Driver..."); // :1097
-		const driver = new SDLAudioBackend(audio);
-		if (driver.init()) audioBackend = driver;
-		else logTo(logger, LOG_LEVEL.ERROR, "Core", "Failed to initialize sound driver."); // :1103–1104
+		// Interface::InitAudio's driver step (:1097–1106) — the same law initAudio runs.
+		// Deviation: upstream throws; the headless-tolerant boot logs and carries on.
+		try {
+			audioBackend = initAudioDriver({
+				config,
+				getAudioDriverImpl: () => new SDLAudioBackend(audio),
+			});
+		} catch (err) {
+			audioBackend = null;
+			logTo(
+				logger,
+				LOG_LEVEL.ERROR,
+				"Core",
+				`Failed to initialize sound driver: ${err?.message ?? err}`,
+			);
+		}
 	} else {
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Audio Driver Available (headless harness).");
 	}
@@ -2063,7 +2077,9 @@ export async function bootEngine({
 	// missing driver; the headless harness has no video plugin yet, so boot logs a
 	// WARNING instead (recorded deviation — rule 12 keeps it loud).
 	if (video) {
-		setVideoDriver(video);
+		// Interface::InitVideo (:1083–1092) is the live law: the driver is picked through
+		// the seam and Init() must succeed (upstream throws, and so do we).
+		initVideo({ config, getDriver: () => video });
 	} else {
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Video Driver Available (headless harness).");
 	}
@@ -3135,12 +3151,12 @@ export async function bootEngine({
 	// getMusicPlaylist/DisableMusicPlaylist (Interface.cpp:981–992) and therefore
 	// StartSong and Map::PlayAreaSong read it. Inside `if (audioBackend)` the list
 	// stayed empty in a headless boot and every song index resolved to "*" (IsStar).
-	const musicOk = readMusicTable(
-		hf(GFFlags.HAS_SONGLIST) ? "songlist" : "music",
-		hf(GFFlags.HAS_SONGLIST) ? 1 : 0,
-		{ loadTable: (ref) => gameData.loadTable(ref, true) },
-	);
-	if (!musicOk) logTo(logger, LOG_LEVEL.WARNING, "Core", "Didn't find music list."); // :1117
+	// Interface::InitAudio's music-list step (:1114–1122) — the same law, same table.
+	initAudioMusicList({
+		config,
+		hasFeature: hf,
+		loadTable: (ref) => gameData.loadTable(ref, true),
+	});
 	// MusicLoop + MUSImporter (Interface.cpp:1109 holder, :1147–1148 loop store).
 	// Upstream's MusicLoop thread runs as tick() per boot frame (deviation r1190);
 	// playlist files and sound decode are platform seams (rule 14).

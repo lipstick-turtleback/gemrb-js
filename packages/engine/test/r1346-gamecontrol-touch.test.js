@@ -60,6 +60,7 @@ function setup() {
 		game,
 		getCurrentArea: () => area,
 		video: {
+			init: () => 0,
 			startTextInput: () => videoCalls.push("start"),
 			stopTextInput: () => videoCalls.push("stop"),
 			inTextInput: () => videoCalls.includes("start") && !videoCalls.includes("stop"),

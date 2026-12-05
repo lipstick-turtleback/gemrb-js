@@ -764,3 +764,26 @@ in `GUIScript.cpp:12811–13136`, plus the `guiscript_svc` helpers they call.
   `PY_BINDINGS` entry or when an entry names a `guiScriptSvc` seam that does not exist.
   A new upstream binding therefore cannot be forgotten silently; the test skips only when
   the read-only oracle checkout is absent.
+
+## 2026-12-06 · r1736 — InitVideo/InitAudio: the ctor laws are the live path
+
+Wave-13 S1-15 found `Interface.initVideo`/`initAudio` ported but dead: `bootEngine`
+hand-rolled a weaker copy (video driver set without `Init()`, audio driver built inline,
+music list read inline with its own feature check), so the ported laws were only exercised
+by their unit tests.
+
+- **The laws are split, not duplicated.** `initAudio` keeps upstream's call order
+  (Interface.cpp:1097–1148) but delegates to the same exported steps the early boot uses:
+  `initAudioDriver` (:1097–1106), `initAudioMusicManager` (:1108–1112),
+  `initAudioMusicList` (:1114–1122), `initAudioResdata` (:1124–1133),
+  `initAudioSoundChannels` (:1136–1140). Boot calls the first driver step and the music-list
+  step where its own ordering needs them (audio precedes GameData — the r1185 deviation),
+  then the members later; `initAudio` remains runnable as a whole for other hosts.
+- **Video Init is mandatory now.** `bootEngine` runs `initVideo({ config, getDriver })`,
+  which requires the driver's `Init()` to answer `GEM_OK` — the video seam is the same
+  contract GemRB's `Video` plugin has. Headless test stubs answer `init: () => 0`
+  explicitly instead of relying on boot to skip the call. The no-driver branch keeps its
+  logged WARNING (headless harness deviation, rule 12).
+- **Audio driver failures are logged, not thrown, at boot.** Upstream's `InitAudio` throws
+  on a missing/failed driver; boot keeps the rule-12 log and continues with a null driver so
+  the headless harness still boots. The law itself (`initAudioDriver`) still throws.

@@ -59,7 +59,7 @@ test("first map load after the HUD panes appends the load hint to MsgSys", {
 		compression: nodeCompression,
 		config: { gamePath: path },
 		// Interface::LoadProgress (Interface.cpp:3116–3133) swaps the video buffers.
-		video: { swapBuffers: () => swaps++ },
+		video: { init: () => 0, swapBuffers: () => swaps++ },
 		logger: quiet,
 	});
 	let now = 0;

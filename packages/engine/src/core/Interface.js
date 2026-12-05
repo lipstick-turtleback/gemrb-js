@@ -876,24 +876,59 @@ export function setupInputStatics(config = getConfig()) {
  */
 export function initAudio(seams = {}) {
 	const config = seams.config ?? getConfig();
+	initAudioDriver(seams); // :1097–1106
+	initAudioMusicManager(seams); // :1108–1112
+	initAudioMusicList(seams); // :1114–1122
+	initAudioResdata(seams); // :1124–1133
+	initAudioSoundChannels(seams); // :1136–1140
+
+	getAudioSettings()?.setScreenSize?.({ width: config?.Width ?? 0, height: config?.Height ?? 0 }); // :1142
+
+	ambientManager = seams.makeAmbientManager?.() ?? null; // :1144
+	audioPlayback = seams.makeAudioPlayback?.(seams.defaultSounds ?? null) ?? null; // :1145
+	audioSpatialMonitor = seams.makeSpatialMonitor?.() ?? null; // :1146
+	musicLoop = seams.makeMusicLoop?.() ?? null; // :1147–1148
+}
+
+/**
+ * Interface::InitAudio's sound-driver step (Interface.cpp:1097–1106): pick the
+ * driver by config name, throw when there is none or Init fails, then publish it
+ * as the Interface's AudioDriver. Split out (port addition) because boot's
+ * audio happens before GameData exists — the same step runs early, the rest of
+ * InitAudio later (deviation r1185).
+ */
+export function initAudioDriver(seams = {}) {
+	const config = seams.config ?? getConfig();
 	Log(LogLevel.MESSAGE, "Core", "Starting up the Sound Driver..."); // :1097
 	const driver = seams.getAudioDriverImpl?.(String(config?.AudioDriverName ?? "")) ?? null; // :1098–1100
 	if (!driver) throwException("Failed to load sound driver."); // :1101–1103
 	if (!driver.init?.()) throwException("Failed to initialize sound driver."); // :1104–1106
 	setAudioDriver(driver);
+	return driver;
+}
 
+/** Interface::InitAudio's MusicMgr holder step (Interface.cpp:1108–1112). */
+export function initAudioMusicManager(seams = {}) {
 	Log(LogLevel.MESSAGE, "Core", "Initializing Music Manager..."); // :1108
 	const music = seams.makeMusicMgr?.() ?? null; // :1109 MakePluginHolder<MusicMgr>
 	if (!music) throwException("Failed to load Music Manager."); // :1110–1112
 	musicHolder = music;
+	return music;
+}
 
+/** Interface::InitAudio's music-list step (Interface.cpp:1114–1122). */
+export function initAudioMusicList(seams = {}) {
 	Log(LogLevel.MESSAGE, "Core", "Loading music list..."); // :1114
 	// bg1/pst have no songlist .2da — an override `music` table supplies it (:1116–1118)
-	const ret = hasFeature(GFFlags.HAS_SONGLIST)
+	const ret = (seams.hasFeature ?? hasFeature)(GFFlags.HAS_SONGLIST)
 		? readMusicTable("songlist", 1, seams) // :1115
 		: readMusicTable("music", 0, seams); // :1118
 	if (!ret) Log(LogLevel.WARNING, "Core", "Didn't find music list."); // :1120–1122
+	return ret;
+}
 
+/** Interface::InitAudio's resdata/sounds INI step (Interface.cpp:1124–1133). */
+export function initAudioResdata(seams = {}) {
 	const resdata = hasFeature(GFFlags.RESDATA_INI); // :1124
 	if (resdata || hasFeature(GFFlags.SOUNDS_INI)) {
 		Log(LogLevel.MESSAGE, "Core", "Loading resource data File..."); // :1126
@@ -905,19 +940,17 @@ export function initAudio(seams = {}) {
 			iniResdata = dataMgr;
 		}
 	}
+}
 
+/** Interface::InitAudio's SFX channel table step (Interface.cpp:1136–1140). */
+export function initAudioSoundChannels(seams = {}) {
 	Log(LogLevel.MESSAGE, "Core", "Setting up SFX channels..."); // :1136
 	if (!readSoundChannelsTable(seams)) {
 		// :1137
 		Log(LogLevel.WARNING, "Core", "Failed to read channel table."); // :1138–1140
+		return false;
 	}
-
-	getAudioSettings()?.setScreenSize?.({ width: config?.Width ?? 0, height: config?.Height ?? 0 }); // :1142
-
-	ambientManager = seams.makeAmbientManager?.() ?? null; // :1144
-	audioPlayback = seams.makeAudioPlayback?.(seams.defaultSounds ?? null) ?? null; // :1145
-	audioSpatialMonitor = seams.makeSpatialMonitor?.() ?? null; // :1146
-	musicLoop = seams.makeMusicLoop?.() ?? null; // :1147–1148
+	return true;
 }
 
 // Interface::itemTypeTable (Interface.h) — InitItemTypes' ItemTypeTable, the

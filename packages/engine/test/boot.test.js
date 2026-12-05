@@ -228,7 +228,7 @@ test("Game.loadMap uses the injected HUD window services for the authored load s
 	const eng = await bootEngine({
 		filesystem,
 		logger: quiet,
-		video: { swapBuffers: () => swaps.push(true) },
+		video: { init: () => 0, swapBuffers: () => swaps.push(true) },
 	});
 	Object.assign(win, {
 		getControl: (id) => controls[id] ?? null,
