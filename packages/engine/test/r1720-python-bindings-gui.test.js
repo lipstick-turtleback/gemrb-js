@@ -28,6 +28,7 @@ import {
 import { IE_INV_ITEM, SLOT_EFFECT } from "../src/core/Inventory.js";
 import { GUIBT_COUNT } from "../src/core/Scriptable/PCStatStruct.js";
 import { IF, SCR, TRAP } from "../src/core/Scriptable/Scriptable.js";
+import { StoreActionFlags, StoreActionType, StoreType } from "../src/core/Store.js";
 import { TABLE_NPOS, Table } from "../src/core/Table.js";
 import { IE } from "../src/includes/ie_stats.js";
 import {
@@ -1153,4 +1154,52 @@ test("SaveGame_* readers and GetPCStats expose the slot and PCStats data", () =>
 	assert.deepEqual(stats.QuickWeaponSlots, [4, 0xffff]);
 	assert.equal(installed.GetPCStats(9), null, "a missing PC reads as None");
 	assert.equal(installed.GetMultiClassPenalty(1), 0, "a single-class actor has no xp penalty");
+});
+
+test("GetStore reports the STO record and its per-type button tuple", () => {
+	const store = {
+		Type: StoreType.Store,
+		StoreName: 1234,
+		DrinksCount: 1,
+		CuresCount: 2,
+		Capacity: 0,
+		Flags: StoreActionFlags.Buy | StoreActionFlags.Sell | StoreActionFlags.ID,
+		AvailableRooms: 0b0101,
+		RoomPrices: [10, 20, 30, 40],
+		RumoursTavern: "TAV1",
+		RumoursTemple: "TEM1",
+		IDPrice: 100,
+		Lore: 15,
+		getRealStockSize: () => 4,
+		getOwnerID: () => 99,
+	};
+	const svc = facade();
+	setCurrentStore("store1", 0, { gamedata: { getStore: () => store } });
+	try {
+		const info = svc.GetStore();
+		assert.equal(info.StoreType, StoreType.Store);
+		assert.equal(info.StoreItemCount, 4);
+		assert.equal(info.StoreOwner, 99);
+		assert.deepEqual(info.StoreRoomPrices, [10, null, 30, null]);
+		// buy/sell always shows; identify survives because its flag is set; the rest
+		// of the optional buttons are dropped (GUIScript.cpp:7144–7158)
+		assert.deepEqual(info.StoreButtons, [
+			StoreActionType.BuySell,
+			StoreActionType.Identify,
+			StoreActionType.None,
+			StoreActionType.None,
+			StoreActionType.None,
+			StoreActionType.None,
+			StoreActionType.None,
+		]);
+		assert.equal(info.IDPrice, 100);
+		// an out-of-range type is clamped to the bag
+		store.Type = 99;
+		assert.equal(svc.GetStore().StoreType, StoreType.Bag);
+		store.Type = StoreType.Tavern;
+		assert.equal(svc.GetStore().StoreButtons[0], StoreActionType.Drink);
+	} finally {
+		closeCurrentStore();
+	}
+	assert.equal(svc.GetStore(), null, "no store reads as None");
 });

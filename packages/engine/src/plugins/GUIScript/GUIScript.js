@@ -56,6 +56,7 @@ import {
 	getPartyIni,
 	getQuestsIni,
 	getRumour,
+	getWorldMap,
 	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
 	resetEventFlag,
@@ -63,6 +64,7 @@ import {
 	setEventFlag,
 	setMouseScrollSpeed,
 	setTimer,
+	updateWorldMap,
 } from "../../core/Interface.js";
 import {
 	ASI,
@@ -89,9 +91,10 @@ import {
 	Verbal,
 } from "../../core/Scriptable/Actor.js";
 import { GUIBT_COUNT, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
-import { IF, SCR, Scriptable, TRAP } from "../../core/Scriptable/Scriptable.js";
+import { CT, IF, SCR, Scriptable, TRAP } from "../../core/Scriptable/Scriptable.js";
 import { resolveSpellNameFromNumber } from "../../core/Spell.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
+import { StoreActionFlags, StoreActionType, StoreType } from "../../core/Store.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
 import { DirectoryIterator } from "../../core/System/VFS.js";
 import { TABLE_NPOS } from "../../core/Table.js";
@@ -2380,6 +2383,93 @@ function findInfoPoint(gs, name) {
 	return null;
 }
 
+/** StoreActionType::Optional (Store.h:44) — the button table's "only if the store
+ * allows it" marker. */
+/** storebuttons (GUIScript.cpp:7047–7089) — the per-store-type button order, before
+ * the Optional filtering. Values are StoreActionType. */
+const storeButtonTable = [
+	// Store
+	[
+		StoreActionType.BuySell,
+		StoreActionType.Identify | StoreActionType.Optional,
+		StoreActionType.Steal | StoreActionType.Optional,
+		StoreActionType.Donate | StoreActionType.Optional,
+		StoreActionType.Cure | StoreActionType.Optional,
+		StoreActionType.Drink | StoreActionType.Optional,
+		StoreActionType.RoomRent | StoreActionType.Optional,
+	],
+	// Tavern
+	[
+		StoreActionType.Drink,
+		StoreActionType.BuySell | StoreActionType.Optional,
+		StoreActionType.Identify | StoreActionType.Optional,
+		StoreActionType.Steal | StoreActionType.Optional,
+		StoreActionType.Donate | StoreActionType.Optional,
+		StoreActionType.Cure | StoreActionType.Optional,
+		StoreActionType.RoomRent | StoreActionType.Optional,
+	],
+	// Inn
+	[
+		StoreActionType.RoomRent,
+		StoreActionType.BuySell | StoreActionType.Optional,
+		StoreActionType.Drink | StoreActionType.Optional,
+		StoreActionType.Steal | StoreActionType.Optional,
+		StoreActionType.Identify | StoreActionType.Optional,
+		StoreActionType.Donate | StoreActionType.Optional,
+		StoreActionType.Cure | StoreActionType.Optional,
+	],
+	// Temple
+	[
+		StoreActionType.Cure,
+		StoreActionType.Donate | StoreActionType.Optional,
+		StoreActionType.BuySell | StoreActionType.Optional,
+		StoreActionType.Identify | StoreActionType.Optional,
+		StoreActionType.Steal | StoreActionType.Optional,
+		StoreActionType.Drink | StoreActionType.Optional,
+		StoreActionType.RoomRent | StoreActionType.Optional,
+	],
+	// BG2 container
+	[
+		StoreActionType.BuySell,
+		StoreActionType.None,
+		StoreActionType.None,
+		StoreActionType.None,
+		StoreActionType.None,
+		StoreActionType.None,
+		StoreActionType.None,
+	],
+	// IWD2 container
+	[
+		StoreActionType.BuySell,
+		StoreActionType.Identify | StoreActionType.Optional,
+		StoreActionType.Drink | StoreActionType.Optional,
+		StoreActionType.Cure | StoreActionType.Optional,
+		StoreActionType.None,
+		StoreActionType.None,
+		StoreActionType.None,
+	],
+	// Bag / GemRB temple2 (steal instead of identify)
+	[
+		StoreActionType.BuySell,
+		StoreActionType.Steal | StoreActionType.Optional,
+		StoreActionType.Donate | StoreActionType.Optional,
+		StoreActionType.Cure | StoreActionType.Optional,
+		StoreActionType.None,
+		StoreActionType.None,
+		StoreActionType.None,
+	],
+];
+/** storeBits (GUIScript.cpp:7098–7099) — the Flag each optional button needs. */
+const storeActionBits = {
+	[StoreActionType.BuySell]: StoreActionFlags.Buy | StoreActionFlags.Sell,
+	[StoreActionType.Identify]: StoreActionFlags.ID,
+	[StoreActionType.Steal]: StoreActionFlags.Steal,
+	[StoreActionType.Cure]: StoreActionFlags.Cure,
+	[StoreActionType.Donate]: StoreActionFlags.Donate,
+	[StoreActionType.Drink]: StoreActionFlags.Drink,
+	[StoreActionType.RoomRent]: StoreActionFlags.Rent,
+};
+
 /** GUIScript.cpp's `rhstore` static (the two-window container view's second store). */
 let rhStore = null;
 
@@ -3758,6 +3848,72 @@ export const PY_BINDINGS = Object.freeze({
 			QuickWeaponSlots: [...ps.QuickWeaponSlots],
 			QuickWeaponHeaders: [...ps.QuickWeaponHeaders],
 		};
+	},
+
+	/** GetStore (GUIScript.cpp:7101–7175) — the whole STO record the store window
+	 * reads. `rh` selects the righthand store (the container view). The button tuple
+	 * follows the C++'s per-type table (`storebuttons`, :7047–7089) and drops the
+	 * optional actions the store's Flags do not allow. */
+	GetStore: (_gs, rh = 0) => {
+		const store = rh ? rhStore : getCurrentStore();
+		if (!store) return null;
+		// :7115–7117 — an out-of-range type is clamped to the bag
+		if (store.Type > StoreType.Bag) store.Type = StoreType.Bag;
+		const buttons = [
+			StoreActionType.None,
+			StoreActionType.None,
+			StoreActionType.None,
+			StoreActionType.None,
+			StoreActionType.None,
+			StoreActionType.None,
+			StoreActionType.None,
+		];
+		let n = 0;
+		for (const bit of storeButtonTable[store.Type] ?? []) {
+			const type = bit & ~StoreActionType.Optional;
+			if (bit & StoreActionType.Optional) {
+				if (!(store.Flags & (storeActionBits[type] ?? 0))) continue;
+			} else if (type === StoreActionType.None) continue;
+			buttons[n++] = type;
+		}
+		const rooms = [0, 1, 2, 3].map((i) =>
+			store.AvailableRooms & (1 << i) ? store.RoomPrices[i] : null,
+		);
+		return {
+			StoreType: store.Type,
+			StoreName: store.StoreName,
+			StoreDrinkCount: store.DrinksCount,
+			StoreCureCount: store.CuresCount,
+			StoreItemCount: store.getRealStockSize(),
+			StoreCapacity: store.Capacity,
+			StoreOwner: store.getOwnerID?.() ?? 0,
+			StoreRoomPrices: rooms,
+			StoreButtons: buttons,
+			StoreFlags: store.Flags,
+			TavernRumour: store.RumoursTavern,
+			TempleRumour: store.RumoursTemple,
+			IDPrice: store.IDPrice,
+			Lore: store.Lore,
+		};
+	},
+	/** CreateMovement (GUIScript.cpp:5330–5360) — Map::MoveToNewArea with the
+	 * feature-selected travel mode (TEAM_MOVEMENT → CT_WHOLE, else CT_GO_CLOSER). */
+	CreateMovement: (gs, area, entrance, direction = 0) => {
+		const map = gs.game?.currentArea;
+		if (!map?.moveToNewArea) return scriptError("CreateMovement", "no map");
+		const everyone = gs.hasFeature?.(GFFlags.TEAM_MOVEMENT) ? CT.WHOLE : CT.GO_CLOSER;
+		map.moveToNewArea(String(area), String(entrance), direction, everyone, null, gs.game);
+		return null;
+	},
+	/** UpdateWorldMap (GUIScript.cpp:4320–4345) — with a second resref, the update is
+	 * skipped when the current world map already knows that area. */
+	UpdateWorldMap: (gs, wmResRef, areaResRef = null) => {
+		const wm = getWorldMap();
+		let update = true;
+		if (areaResRef !== null) update = !wm?.getWorldMap?.(0)?.getArea?.(String(areaResRef));
+		if (!update) return null;
+		updateWorldMap(String(wmResRef), gs.worldMapSeams ?? {});
+		return null;
 	},
 
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */
