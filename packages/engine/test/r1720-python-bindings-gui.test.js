@@ -12,10 +12,14 @@ import {
 	controlActionKey,
 	INVALID_VALUE,
 } from "../src/core/GUI/Control.js";
-import { SCR } from "../src/core/Scriptable/Scriptable.js";
+import { IF, SCR } from "../src/core/Scriptable/Scriptable.js";
 import { TABLE_NPOS, Table } from "../src/core/Table.js";
 import { IE } from "../src/includes/ie_stats.js";
-import { installPythonBindings, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
+import {
+	getGameTypeHint,
+	installPythonBindings,
+	PY_BINDINGS,
+} from "../src/plugins/GUIScript/GUIScript.js";
 
 const arm = "2DA V1.0\n0\n        A       B\nROW1    1       2\nROW2    3       4\n";
 const facade = (extra = {}) =>
@@ -551,4 +555,63 @@ test("the player/party readouts follow the oracle's index and slot laws", () => 
 	assert.deepEqual(svc.GetSpellFailure(1, 1), { Total: 20, Armor: 5, Shield: 2 });
 	// a missing actor is a logged refusal, not a TypeError
 	assert.equal(svc.GetPlayerLevel(9, 0), null);
+});
+
+test("the flow/modal/debug bindings keep upstream's guards", () => {
+	const svc = facade();
+	// Roll: Dice d Size + Add, every die in 1…Size
+	const rolls = new Set();
+	for (let i = 0; i < 40; i++) rolls.add(svc.Roll(1, 6, 0));
+	for (const r of rolls) assert.ok(r >= 1 && r <= 6, `roll ${r} out of range`);
+	assert.equal(svc.Roll(0, 6, 3), 3);
+	assert.equal(svc.Roll(3, 1, 0), 3);
+	// SetGamma refuses out-of-range values before touching the driver
+	assert.equal(svc.SetGamma(-1, 0), null, "a refusal reads as None");
+	// ClearActions: IF_NOINT refuses, an idle actor refuses, a moving one stops
+	const logs = [];
+	const noInt = {
+		getInternalFlag: () => IF.NOINT,
+		stop: () => logs.push("stop"),
+		setModal: (m) => logs.push(["modal", m]),
+	};
+	svc.ClearActions(noInt, 1);
+	assert.deepEqual(logs, [], "IF_NOINT must not break the action");
+	const idle = {
+		getInternalFlag: () => 0,
+		hasMovementInProgress: () => false,
+		modal: { State: 0 },
+		objects: {},
+		stop: () => logs.push("stop"),
+	};
+	const busy = {
+		getInternalFlag: () => 0,
+		hasMovementInProgress: () => true,
+		modal: { State: 0 },
+		objects: {},
+		stop: () => logs.push("stop"),
+		setModal: (m) => logs.push(["modal", m]),
+	};
+	const gs = { game: { findPC: () => busy, getActorByGlobalID: () => busy } };
+	const installed = facade(gs);
+	installed.ClearActions(busy, 1);
+	assert.deepEqual(logs, ["stop", ["modal", 0]]);
+	// Get/SetModalState ride Actor::Modal
+	const modalActor = {
+		modal: { State: 2, Spell: "SPWISH01" },
+		setModal: (s) => (modalActor.modal.State = s),
+		setModalSpell: (s, spell) => (modalActor.modal.Spell = spell),
+		modalSpellSkillCheck: () => false,
+		applyModal: () => logs.push("applied"),
+	};
+	const svc2 = facade({ game: { findPC: () => modalActor, getActorByGlobalID: () => modalActor } });
+	assert.equal(svc2.GetModalState(1), 2);
+	svc2.SetModalState(1, 3, "SPDETECT");
+	assert.equal(modalActor.modal.State, 3);
+	assert.equal(modalActor.modal.Spell, "SPDETECT");
+	// AddGameTypeHint keeps the heaviest hint
+	svc2.AddGameTypeHint("bg2", 10);
+	svc2.AddGameTypeHint("iwd2", 5);
+	assert.equal(getGameTypeHint(), "bg2");
+	svc2.AddGameTypeHint("pst", 50);
+	assert.equal(getGameTypeHint(), "pst");
 });

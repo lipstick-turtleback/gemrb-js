@@ -41,12 +41,17 @@ import { COLOR_TYPE } from "../../core/GUI/TextArea.js";
 import { ViewFlags } from "../../core/GUI/View.js";
 import { BitOp, GFFlags, validSignedNumber } from "../../core/globals.js";
 import {
+	applyTooltipDelay,
 	canMoveItem,
 	dragItem as coreDragItem,
+	enableCheatKeys,
+	getConfig,
 	getDraggedItem,
 	getMessageLabel,
 	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
+	setMouseScrollSpeed,
+	setTimer,
 } from "../../core/Interface.js";
 import {
 	ASI,
@@ -64,14 +69,22 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { Point } from "../../core/Region.js";
 import { ColorBlack } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
-import { UI_FAKE, UI_NOAURA, UI_SILENT, Verbal } from "../../core/Scriptable/Actor.js";
+import {
+	Actor,
+	Modal,
+	UI_FAKE,
+	UI_NOAURA,
+	UI_SILENT,
+	Verbal,
+} from "../../core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
-import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
+import { IF, SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
 import { resolveSpellNameFromNumber } from "../../core/Spell.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
 import { DirectoryIterator } from "../../core/System/VFS.js";
 import { TABLE_NPOS } from "../../core/Table.js";
+import { VideoDriver } from "../../core/Video/Video.js";
 import { WMPAreaEntry, WMPAreaLink, WMPDirection } from "../../core/WorldMap.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
@@ -2346,6 +2359,16 @@ function actorOf(gs, globalID) {
 		: (game.findPC?.(globalID) ?? null);
 }
 
+/** GameTypeHint state (GUIScript.cpp:344–357) — the heaviest hint wins; the host
+ * reads it through `getGameTypeHint()`. */
+let gameTypeHint = "";
+let gameTypeHintWeight = 0;
+
+/** The winning game-type hint (GUIScript.cpp:344–357). */
+export function getGameTypeHint() {
+	return gameTypeHint;
+}
+
 /** Window::ShowModal shadow enum (Window.h) — DisplayModal's argument. */
 const ModalShadow = Object.freeze({ None: 0, Grey: 1, Black: 2 });
 
@@ -2865,6 +2888,160 @@ export const PY_BINDINGS = Object.freeze({
 	},
 	/** GameControlGetTargetMode (GUIScript.cpp:3231–3241). */
 	GameControlGetTargetMode: "gameControlGetTargetMode",
+
+	/* ---- flow / modal / debug controls (GUIScript.cpp:3136–12000) ---- */
+	/** ClearActions (GUIScript.cpp:3136–3175) — IF_NOINT refuses to break, and an
+	 * actor with nothing pending has nothing to break (:3157–3162). */
+	ClearActions: (gs, globalID) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("ClearActions", "actor not found", String(globalID));
+		if (actor.getInternalFlag() & IF.NOINT) {
+			Log(LogLevel.MESSAGE, "GUIScript", "ClearActions: cannot break action");
+			return null;
+		}
+		const lastPos = actor.objects?.LastTargetPos;
+		const idle =
+			!actor.hasMovementInProgress?.() &&
+			!actor.modal?.State &&
+			!actor.objects?.LastTarget &&
+			(!lastPos || lastPos.isInvalid?.()) &&
+			!actor.objects?.LastSpellTarget;
+		if (idle) {
+			Log(LogLevel.MESSAGE, "GUIScript", "ClearActions: no breakable action");
+			return null;
+		}
+		actor.stop?.();
+		actor.setModal(Modal.None);
+		return null;
+	},
+	/** SetDefaultActions (GUIScript.cpp:3120–3130) — Actor::SetDefaultActions is a
+	 * static upstream, so the module-level default-button table is written here. */
+	SetDefaultActions: (_gs, qslot, slot1, slot2, slot3) => {
+		Actor.prototype.setDefaultActions.call(
+			null,
+			qslot !== 0,
+			slot1 & 0xff,
+			slot2 & 0xff,
+			slot3 & 0xff,
+		);
+		return null;
+	},
+	/** GetModalState (GUIScript.cpp:11887–11898). */
+	GetModalState: (gs, globalID) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetModalState", "actor not found", String(globalID));
+		return actor.modal?.State ?? 0;
+	},
+	/** SetModalState (GUIScript.cpp:11900–11930) — the skill-checked modal applies
+	 * immediately (:11917–11919). */
+	SetModalState: (gs, globalID, state, spell = "") => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("SetModalState", "actor not found", String(globalID));
+		actor.setModal(state, false);
+		actor.setModalSpell?.(state, spell ?? "");
+		if (actor.modalSpellSkillCheck?.()) actor.applyModal(actor.modal.Spell);
+		return null;
+	},
+	/** DumpActor (GUIScript.cpp:4001–4012) — Actor::dump writes the debug block. */
+	DumpActor: (gs, globalID) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("DumpActor", "actor not found", String(globalID));
+		actor.dump();
+		return null;
+	},
+	/** Log (GUIScript.cpp:11987–11997) — the Python level, owner and message are
+	 * passed through unchanged. */
+	Log: (_gs, level, owner, message) => {
+		Log(level, owner, "{0}", String(message ?? ""));
+		return null;
+	},
+	/** Roll (GUIScript.cpp:4118–4128) — core->Roll: `Dice` rolls of `Size`, plus
+	 * `Add` (dice are 1-based, so RAND(1, Size)). */
+	Roll: (_gs, dice, size, add) => {
+		let total = add;
+		for (let i = 0; i < dice; i++) total += RAND(1, size);
+		return total;
+	},
+	/** SetTimer (GUIScript.cpp:12458–12478) — Interface::SetTimer (Interface.cpp:4232). */
+	SetTimer: (_gs, handler, interval = 0, repeats = -1) => {
+		if (typeof handler !== "function")
+			return scriptError("SetTimer", "the handler is not callable");
+		setTimer(handler, interval, repeats);
+		return null;
+	},
+	/** EnableCheatKeys (GUIScript.cpp:11400–11410) — the Interface config flag. */
+	EnableCheatKeys: (_gs, flag) => {
+		enableCheatKeys(getConfig(), flag);
+		return null;
+	},
+	/** AddGameTypeHint (GUIScript.cpp:344–357) — the heaviest hint wins, so the
+	 * facade can report one game-type guess to the host. */
+	AddGameTypeHint: (_gs, type, weight, _flags = 0) => {
+		if (weight > gameTypeHintWeight) {
+			gameTypeHintWeight = weight;
+			gameTypeHint = String(type);
+		}
+		return null;
+	},
+	/** SetGlobal (GUIScript.cpp:3800–3840) — MYAREA/LOCALS resolve against the last
+	 * actor (or the current area), everything else is the game variable. */
+	SetGlobal: (gs, variable, context, value) => {
+		const name = String(variable ?? "");
+		const ctx = String(context ?? "");
+		const vars = gs.getGame?.()?.variables ?? gs.variables;
+		if (!vars?.setVariable) return scriptError("SetGlobal", "no variable store");
+		let sender = null;
+		if (ctx === "MYAREA" || ctx === "LOCALS") {
+			sender = gs.gameControl?.getLastActor?.() ?? gs.game?.currentArea ?? null;
+			if (!sender) return scriptError("SetGlobal", "no sender for MYAREA");
+		}
+		vars.setVariable(sender, name, value, ctx);
+		return null;
+	},
+	/** UpdateTooltipDelay (GUIScript.cpp:1309? Interface::ApplyTooltipDelay) — the
+	 * tooltip delay the GUIOPT window sets from its slider. */
+	UpdateTooltipDelay: () => {
+		applyTooltipDelay();
+		return null;
+	},
+	/** SetMouseScrollSpeed (GUIScript.cpp:11559–11569) — Interface::SetMouseScrollSpeed
+	 * stores half the value (Interface.cpp:2356). */
+	SetMouseScrollSpeed: (_gs, speed) => {
+		setMouseScrollSpeed(speed);
+		return null;
+	},
+	/** SetGamma (GUIScript.cpp:10930–10950) — brightness 0–40, contrast 0–5. */
+	SetGamma: (_gs, brightness, contrast) => {
+		if (brightness < 0 || brightness > 40)
+			return scriptError("SetGamma", "brightness must be 0-40");
+		if (contrast < 0 || contrast > 5) return scriptError("SetGamma", "contrast must be 0-5");
+		if (!VideoDriver) return scriptError("SetGamma", "no video driver");
+		VideoDriver.setGamma(brightness, contrast);
+		return null;
+	},
+	/** GetGamePreview (GUIScript.cpp:5084–5097) — the window manager's scaled
+	 * screenshot; no manager (headless) reads as None. */
+	GetGamePreview: (gs) => {
+		const wm = gs.windowManager;
+		if (!wm?.getScreenshotPreview) return null;
+		if (!VideoDriver) return null;
+		return wm.getScreenshotPreview(VideoDriver);
+	},
+	/** SoftEndPL (GUIScript.cpp:12900–12906) — MusicMgr::End. Audio is the port's
+	 * no-op seam (boot-plan: sounds skipped), so the request is logged, not played. */
+	SoftEndPL: () => {
+		Log(LogLevel.MESSAGE, "GUIScript", "SoftEndPL: music is a no-op seam in this port");
+		return null;
+	},
+	/** VerbalConstant (GUIScript.cpp:6035–6069) — the sound-set entry to speak;
+	 * out-of-range slots are refused (:6050–6052). */
+	VerbalConstant: (gs, globalID, index) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("VerbalConstant", "actor not found", String(globalID));
+		if (!(index < Verbal.count)) return scriptError("VerbalConstant", "sound-set entry too large");
+		actor.verbalConstant(index);
+		return null;
+	},
 
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */
 	LoadWindow: "loadWindow",
