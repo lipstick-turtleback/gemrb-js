@@ -860,10 +860,14 @@ export function flagsFor(up, js, upRawBody = null) {
 	// to the twin that actually implements this body.
 	// A cite-linked match already proved which upstream body the JS mirrors
 	// (`removeItemByRef` drops the C++ out-parameter, so its arity differs by one),
-	// so only a name-only pairing can be an overload artifact.
+	// so only a name-only pairing can be an overload artifact. The same proof is a
+	// cite **inside** the row's span: a port that merges an overload by arity
+	// (`weaponImmunity(a, b, c)` serving both `WeaponImmunity` forms) names both
+	// bodies in its doc block, and that merge is the port, not an artifact (r1820).
 	if (
 		up.overloaded &&
 		!js.byCite &&
+		(js.citesInside ?? 0) === 0 &&
 		js.paramCount != null &&
 		up.paramCount != null &&
 		js.paramCount !== up.paramCount
@@ -1025,10 +1029,13 @@ function fallbackScans(name) {
  * `updateVVCells` (7 LOC), a helper whose doc merely cites a DrawMap line (D-3).
  *
  * @param {object[]} functions upstream functions, in file order
- * @param {{rel: string, className: string, targets: string[], scans: Map<string, object>}} ctx
+ * @param {{rel: string, className: string, targets: string[], scans: Map<string, object>, citeScans?: Map<string, object>}} ctx
+ * `citeScans` is the search space for the cite fallback: it defaults to `scans` and the
+ * caller widens it with the modules the port relocated the law into (a ledger target can
+ * hold half of an upstream file; the other half is reached by relocation).
  * @returns {{up: object, folded: string|null, resolved: object|null}[]} one entry per function
  */
-export function planResolutions(functions, { rel, className, targets, scans }) {
+export function planResolutions(functions, { rel, className, targets, scans, citeScans = scans }) {
 	// Overload families are marked before resolution so every consumer (this pass,
 	// the flags, the report) sees the same `overloaded` bit; censusFile's own count
 	// runs after this returns and is idempotent.
@@ -1038,6 +1045,11 @@ export function planResolutions(functions, { rel, className, targets, scans }) {
 	const claimed = new Set();
 	const reserved = new Set();
 	const planned = [];
+	// Modules reached only by relocation (`resolveElsewhere`), remembered so the
+	// cite search can see them too: a renamed overload twin (`RemoveAllEffects` →
+	// `removeAllEffectsBySource`) lives in one of those, and a search limited to
+	// the ledger targets would report its row UNCITED forever (r1820).
+	const discovered = new Map();
 	for (const up of functions) {
 		let folded = FOLDED[`${rel}:${up.name}`];
 		// A C++ constructor is a JS `constructor` (port-methods resolves it the
@@ -1059,7 +1071,10 @@ export function planResolutions(functions, { rel, className, targets, scans }) {
 			// module actually defines the name
 			const extra = fallbackScans(up.name);
 			if (extra.size) {
-				for (const scan of extra.values()) scan.upstreamFile = rel;
+				for (const [path, scan] of extra) {
+					scan.upstreamFile = rel;
+					if (!discovered.has(path)) discovered.set(path, scan);
+				}
 				resolved = resolveJsName(up.name, targets, new Map([...scans, ...extra]), up);
 				if (resolved && !resolved.relocated) resolved = null;
 			}
@@ -1067,13 +1082,19 @@ export function planResolutions(functions, { rel, className, targets, scans }) {
 		if (resolved) reserved.add(resolved.definition);
 		planned.push({ up, folded: folded ?? null, resolved });
 	}
+	const citeSearch = discovered.size ? new Map([...citeScans, ...discovered]) : citeScans;
 	for (const entry of planned) {
 		// The port's own cite outranks the name: an overload renamed in JS
 		// (`removeItemByRef`) is the one citing this body's lines.
 		if (!entry.folded && (!entry.resolved || entry.resolved.score === 0)) {
-			const byCite = bestCiteMatch(entry.up, scans, new Set([...claimed, ...reserved]));
+			const byCite = bestCiteMatch(entry.up, citeSearch, new Set([...claimed, ...reserved]));
 			if (byCite) {
-				entry.resolved = { ...byCite, score: 1, relocated: false, byCite: true };
+				entry.resolved = {
+					...byCite,
+					score: 1,
+					relocated: !targets.includes(byCite.path),
+					byCite: true,
+				};
 			}
 		}
 		if (entry.resolved) claimed.add(entry.resolved.definition);

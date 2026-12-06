@@ -244,11 +244,13 @@ export function isRemovable(timingmode) {
 	if (timingmode >= MAX_TIMING_MODE) return true;
 	return fx_removable[timingmode];
 }
+/** IsLive (EffectQueue.cpp:1300–1304) — the fx_live row, masked to ieByte (line 21). */
 export function isLive(timingmode) {
 	const t = timingmode & 0xff;
 	if (t >= MAX_TIMING_MODE) return false;
 	return fx_live[t];
 }
+/** TriggeredEffect (EffectQueue.cpp:301–305) — the fx_triggered row, masked to ieByte. */
 export function triggeredEffect(timingmode) {
 	const t = timingmode & 0xff;
 	if (t >= MAX_TIMING_MODE) return false;
@@ -439,7 +441,8 @@ export class EffectQueue {
 		return createEffect(op, param1, param2, timing);
 	}
 
-	/** CreateEffectCopy (EffectQueue.cpp:369–379), including EffectRef overload. */
+	/** CreateEffectCopy (EffectQueue.cpp:369–379,381–388) — the second span is the
+	 * EffectRef overload. */
 	createEffectCopy(oldfx, opcode, param1, param2) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op === 0xffffffff || op < 0) return null;
@@ -457,7 +460,8 @@ export class EffectQueue {
 
 	// --- query family (MATCH_OPCODE + MATCH_LIVE_FX [+ params]) ---
 
-	/** HasOpcode (EffectQueue.cpp:1731–1740). */
+	/** HasOpcode (EffectQueue.cpp:1731–1740,1751–1760) — the const and non-const twins are
+	 * the same scan; JS has no const overload, so one body serves both. */
 	hasOpcode(opcode) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -467,7 +471,8 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** HasEffect (EffectQueue.cpp:1742–1749) — EffectRef or opcode. */
+	/** HasEffect (EffectQueue.cpp:1742–1749,1762–1769) — EffectRef or opcode (const and
+	 * non-const twins share this body). */
 	hasEffect(ref) {
 		const opcode = this.svc().resolveEffect(ref);
 		if (opcode < 0) return null;
@@ -485,6 +490,8 @@ export class EffectQueue {
 		return null;
 	}
 
+	/** HasEffectWithParam (EffectQueue.cpp:1784–1791) — resolve the ref, then
+	 * hasOpcodeWithParam (delegation upstream does too). */
 	hasEffectWithParam(ref, param2) {
 		const opcode = this.svc().resolveEffect(ref);
 		if (opcode < 0) return null;
@@ -865,7 +872,8 @@ export class EffectQueue {
 		}
 	}
 
-	/** CountEffects (EffectQueue.cpp:2211–2234) — EffectRef overload and wildcards. */
+	/** CountEffects (EffectQueue.cpp:326–335,2211–2227) — wildcard parameters and
+	 * resource/source filters; the first span is the EffectRef overload. */
 	countEffects(opcode, param1 = 0xffffffff, param2 = 0xffffffff, resource = "", source = "") {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return 0;
@@ -1515,7 +1523,8 @@ export class EffectQueue {
 		return -1;
 	}
 
-	/** BonusForParam2 (EffectQueue.cpp:1942–1952) — sum Parameter1 of matching live effects. */
+	/** BonusForParam2 (EffectQueue.cpp:1942–1952,1954–1961) — sum Parameter1 of the
+	 * matching live effects; the second span is the EffectRef overload. */
 	bonusForParam2(opcode, param2) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return 0;
@@ -1532,7 +1541,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * MaxParam1 (EffectQueue.cpp:1963–1977 / 1979–1986) — extreme signed Parameter1 of the
+	 * MaxParam1 (EffectQueue.cpp:1963–1977,1979–1986) — extreme signed Parameter1 of the
 	 * matching live effects; the EffectRef overload resolves the reference then delegates.
 	 * Verified, unit-tested (r1608-effectqueue-queries.test.js).
 	 */
@@ -1549,7 +1558,8 @@ export class EffectQueue {
 		return max;
 	}
 
-	/** BonusAgainstCreature (EffectQueue.cpp:1890–1930) — ids-targeted bonus sum. */
+	/** BonusAgainstCreature (EffectQueue.cpp:1890–1931,1933–1940) — ids-targeted bonus
+	 * sum; the second span is the EffectRef overload. */
 	bonusAgainstCreature(opcode, actor) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return 0;

@@ -1,5 +1,28 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-06 · r1820 — the two census defects behind item 1.6's flags
+
+Report: [`audit-effectqueue-2026-12-06.md`](audit-effectqueue-2026-12-06.md) §6.2–§6.3. Both are _measurement_
+defects in `scripts/port-depth.mjs`, not engine behaviour; the round's engine finding (EQ-1, verified clean) stays
+in [`found-issues.md`](found-issues.md).
+
+**EQ-2 — the cite search could not reach a relocated module.** `planResolutions`' pass 2 (pair a renamed overload by
+the port's own cite) searched only the ledger _target_ modules. A ledger target can hold half of an upstream file —
+`core/EffectQueue.cpp`'s target is `OpcodeRegistry.js`, while the queue laws live in `EffectQueue.js`, reached by
+relocation — so the rescue could never fire there: `RemoveAllEffects(const ResRef&)` (`:1421–1470`) stayed UNCITED
+against the opcode form's body and `AddEffect`'s 158-LOC dispatch (`:458–650`) read as an OVERLOAD artifact against
+the 12-LOC insert helper. Fixed by remembering the modules `fallbackScans` discovered and offering them to
+`bestCiteMatch` (`citeScans`); rows now pair to `removeAllEffectsBySource`, `removeAllEffectsByResource` and
+`addEffectToTarget`. EffectQueue 52.8 → 58.3 %. Pinned by `port-depth.test.js` "a renamed overload twin in a
+relocated module pairs by its cite".
+
+**D-4b — bare `:NNN` cite continuations.** The port wrote long spans as one full cite plus bare continuations;
+`extractCites` only read `File.cpp:NNN`, so those halves counted as no cite (24 rows in `EffectQueue.cpp`) and the
+cite-based pairing could not see them. The continuation shipped in r1817 (`File.cpp:A–B,C–D`); the per-row
+verification this row asked for is the r1820 EffectQueue pass, which is the file the row's note was about: 0 flags,
+0 unpaired rows, and the one direction it moved elsewhere that _lowered_ a number was the honest one
+(`SDLVideo::BlitSprite`, see `decisions.md` 2026-12-06).
+
 ## 2026-12-06 · r1787 — FX matrix: the 76 `UNCITED` rows (all closed, cite hygiene)
 
 Report: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) §2.2. Every

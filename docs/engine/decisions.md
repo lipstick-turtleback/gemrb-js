@@ -1498,3 +1498,58 @@ Banter needed no new work: `game-banter.test.js` (round 936) already pins `Check
 `r1594-game-rest-cluster.test.js`. The PST maze stays deferred to §11 by the plan's own text.
 
 **Item 1.5 closes**: census 10 flags / 0 unresolved / depth 52.4 %, all compact-body or overload artifacts.
+
+## 2026-12-06 — r1820: Phase-1 item 1.6 closes — the census learns where relocated laws live
+
+(The r1819 heading above reads 2026-12-07; that commit is `2f8a6a18`, 2026-12-06 18:12 EET. This log is
+append-only, so the correction is recorded here instead of edited in.)
+
+`core/EffectQueue.cpp` is the first audited file whose _ledger target_ holds only half of it: the opcode
+registry (`Init`, `FindEffect`, `ResolveEffectRefImp`, `RegisterOpcodes`) lives in `OpcodeRegistry.js`, while
+every queue law lives in `EffectQueue.js`, which the census reaches by **relocation**. r1776 had already seen
+the symptom (`AddEffect 458–650` paired with the 12-LOC insert helper, D-4c) and attributed it to the bare-cite
+defect D-4b. It was two defects: D-4b hid the spans, and pass 2 — the "pair a renamed overload by the port's
+own cite" rescue — searched only the target modules, so no amount of correct citing in `EffectQueue.js` could
+ever pair `removeAllEffectsBySource` with `RemoveAllEffects(const ResRef&)`.
+
+The fix keeps the resolver's design and widens its search: `planResolutions` remembers the modules
+`fallbackScans` discovered and hands them to `bestCiteMatch` (`citeScans`, defaulting to `scans` so existing
+callers and tests are unchanged). Nothing is fetched beyond what pass 1 already read, so the rule-21 retention
+is the same scans the census already held. `RemoveAllEffects` now splits onto its two twins and `AddEffect`'s
+dispatch lands on `addEffectToTarget`; EffectQueue depth rose 52.8 → 58.3 % on that change alone.
+
+The second change is a flag refinement. OVERLOAD means "the name match landed on the wrong overload", and it
+existed because a name-only pairing cannot tell a stub from a mis-pair. When the port merges two overloads on
+purpose (`weaponImmunity(a, b, c)` serves both `WeaponImmunity` forms) and its doc block names both spans, the
+row's own cite is that same proof — so `flagsFor` now requires `citesInside === 0` for OVERLOAD, exactly as it
+already required `!byCite`. A cite inside the span is a claim by the port about what it mirrors; the census
+should hear it.
+
+Two truths came out of the read that the numbers had hidden. First, **the depth percentage has a ceiling per
+file**: `depthPercent` divides by the file's LOC, but only function _bodies_ can score, and `EffectQueue.cpp`
+spends 999 of its 2521 lines on comments, includes, the `fx_*` tables and the `MATCH_*` macros. The best
+possible score is 60.4 %, so 58.3 % is 96.6 % of the reachable depth. Later audits must report that ceiling next
+to the percentage, or "58 %" reads as "42 % missing" when it is 3 % missing. Second, `CountEffects`' opcode
+form ends at `:2227`, not `:2234` — the old cite silently spanned `GetEffectOrder`. Corrected, with the twin
+spans filled in for the other nine bodies whose only cite sat in a doc block the span check could not read in
+the form written (`:1963–1977 / :1979–1986` is not a list `extractCites` reads; `:1963–1977,1979–1986` is).
+
+No engine behaviour changed this round: the flags that remained were presentation, every residual size gap was
+read branch by branch (the audit §6.4 names each), and the laws the new doc cites describe — an unresolvable
+EffectRef yields the neutral value — are now pinned by
+`packages/engine/test/r1820-effectqueue-ref-overloads.test.js`, mutation-checked against four deleted guards.
+The `FOLDED` entry for `DecreaseEffect` was re-pointed (`EffectQueue.js:1948` → `:1964`) because the doc cites
+moved it; a stale line in a registry is a trap for the next reader.
+
+**Item 1.6 closes**: 102 functions, 0 flags, 0 unresolved, 1 folded, depth 58.3 % (ceiling 60.4 %), 96.6 % of
+reachable depth.
+
+Re-baseline note (same round, from the tool fix): `npm run port:ledger` moved two other records, and both moves are
+cite-backed rather than accidental. `core/Interface.cpp` went **46.1 → 49.8 %** — six rows that pass 2 could not place
+because their bodies live in relocated modules now pair by their own cites (`ItemDragOp`, `GetWorldMap` ×2,
+`QuerySlottip`, `ApplyEffectQueue`, `Interface` itself → `boot.js`), all at ratio 1.00. `plugins/SDLVideo/SDLVideo.cpp`
+went **58.7 → 58.5 %**, a _decrease_, and it is the honest number: `SDLVideo::BlitSprite` (`:368–374`, the three-line
+"subtract the frame origin, then `BlitSpriteClipped`") used to pair by name with the 15-line `Video::BlitSprite`
+convenience (`Video.cpp:178–202`), inflating the file; it now measures `blitSpriteRegion` (`Video.js:415`), the body
+whose doc names that span. This is the D-4b warning made concrete — cite pairing moves files in both directions — and
+the direction that lowers a number can be the correction.

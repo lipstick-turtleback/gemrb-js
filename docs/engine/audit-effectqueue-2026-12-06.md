@@ -79,3 +79,98 @@ macro family and `check_type`, plus D-4's per-row resolution.
 
 Pins: `port-depth.test.js` (40 — two new for the forwarder rule); the engine-side laws were already
 pinned by `effectqueue.test.js`.
+
+## 6. r1820 — item 1.6 closed: 0 flags, and the file's depth ceiling measured
+
+`port-depth core/EffectQueue.cpp` was **52.8 % / 17 flags / 1 folded** before this slice and reads
+**58.3 % / 0 flags / 0 unresolved / 1 folded** after it. Nothing was loosened: two census defects were
+fixed, one cite was corrected against the oracle, and the remaining 17 flags all turned out to be
+pairing or presentation artifacts — the audit below names the evidence for each.
+
+### 6.1 The depth number is capped by the file's own layout
+
+`depthPercent` weights each function by `min(1, jsBranches / upBranches) × upLoc` and divides by the
+_file_ LOC. `EffectQueue.cpp` is 2521 lines but only **1522** of them are function-body LOC; the rest
+are the `EffectDesc`-era comment blocks, includes, the `fx_*` tables and the `MATCH_*` macro
+definitions. So the best any port of this file can score is `1522 / 2521 = 60.4 %`, and the measured
+58.3 % is **96.6 % of the reachable depth**. The residual 3.4 % is the six rows in §6.4. Every later
+file audit should report this ceiling next to the percentage — a 58 % file is not 42 % missing.
+
+### 6.2 Two census defects, both fixed with tests
+
+1. **The cite search could not reach a relocated module.** `planResolutions`' pass 2 (pair a renamed
+   overload by the port's own cite) searched only the ledger _target_ modules. `EffectQueue.cpp`'s
+   target is `OpcodeRegistry.js` (the opcode registry half of the file), while the queue laws live in
+   `EffectQueue.js`, reached by relocation — so the rescue could never fire there.
+   `RemoveAllEffects(const ResRef&)` (`:1421–1470`) reported UNCITED/SHALLOW against
+   `removeAllEffects` (the opcode form, `:1321–1329`), and `AddEffect(fx, self, pretarget, dest)`
+   (`:458–650`, 158 LOC) reported OVERLOAD against the 12-LOC `addEffect` insert helper.
+   Fix: `planResolutions` remembers the modules `fallbackScans` discovered and offers them to
+   `bestCiteMatch` (`citeScans` option). Rows now pair to `removeAllEffectsBySource`,
+   `removeAllEffectsByResource` and `addEffectToTarget`, and depth rose 52.8 → 58.3 on that change
+   alone. Pinned by `port-depth.test.js` "a renamed overload twin in a relocated module pairs by its
+   cite (r1820)".
+2. **A cite-proven merge was still called an overload artifact.** The OVERLOAD flag exists for a
+   name-only pairing whose arity differs (`GetWeaponSlot(int)` → the zero-arg sibling). When the port
+   merges two C++ overloads on purpose (`weaponImmunity(a, b, c)` serving the 3-arg and the 2-arg
+   `WeaponImmunity`) and its doc block names _both_ spans, the arity differs for the right reason.
+   `flagsFor` now treats a cite inside the row's span (`citesInside > 0`) as that proof, like
+   `byCite`. Pinned by "flagsFor: a cite inside the span clears the overload pairing artifact".
+
+### 6.3 The cite correction (truthfulness)
+
+`countEffects` cited `EffectQueue.cpp:2211–2234`; the opcode form ends at **2227** (`GetEffectOrder`
+starts at 2229), so the old span silently covered a different function. It now reads
+`(EffectQueue.cpp:326–335,2211–2227)` — both halves of the family, with the body's real end — and the
+remaining missing doc cites were filled with the twin spans they mirror (`isLive`, `triggeredEffect`,
+`hasOpcode`, `hasEffect`, `hasEffectWithParam`, `bonusForParam2`, `bonusAgainstCreature`, `maxParam1`,
+`createEffectCopy`, and `OpcodeRegistry.resolveEffect`). Note the `extractCites` syntax requirement:
+a second range is only read as a continuation when it follows the number directly
+(`:1963–1977,1979–1986`), not as `:1963–1977 / :1979–1986` or `at :1979`.
+
+### 6.4 The residual rows, read branch by branch
+
+- **`AddEffect(fx, self, pretarget, dest)` `:458–650` (158/40 vs 97/34, 0.85)** — the `FX_TARGET_*`
+  dispatch. All ten arms of the C++ `switch` are present in `addEffectToTarget` in the same order with
+  the same fan-out lists (`getActors(true)` for ORIGINAL/ALL, `getActors(false)` for OWN_SIDE/
+  OTHER_SIDE/ALL_BUT_PARTY, `getParty()` for PARTY), the same reverse walk (r1648), the same
+  container-target hack (`:467–469`), the same `CasterLevel` fallback (`:478–486`) and the same
+  `OWN_SIDE/OTHER_SIDE → PARTY` rewrite (`:489–492`). The branch deficit is the eight `assert(...)`
+  calls (assert is not a runtime branch in JS) plus the per-arm `applyEffect + TimingMode check +
+addEffect` triplet that the port factors into one `applyAndKeep` helper — the duplication removed,
+  not the law.
+- **`Cleanup` `:446–455` (7/1 vs 1/0)** — upstream erases while iterating; the port filters. Same
+  result, same order, no early exit.
+- **`CheckProbability` `:737–744` (4/2 vs 1/1)** — `!(rv < min || rv > max)` is the upstream
+  `if (… ) return false; return true;` folded; the negated `||` is counted as one branch, not two.
+- **`RemoveBonusMemorizations` `:1346–1392` (37/9 vs 31/8)** — all three modes (param2 0 / 0x200 /
+  mask) match line for line, including the `Math.min(Parameter1, levelCount)` clamp and the
+  `level > count → return` guard. The port resolves the two EffectRefs per call instead of caching
+  them in function statics (no observable difference).
+- **One-line `...OfEffect`/`HasEffectWith*` ref wrappers (5 rows at 0.5)** — the LOC ratio is the pair
+  of braces upstream uses for a two-line body; the delegation is identical.
+- **`DecreaseEffect` `:764–771`** — the one folded row: the closure inside
+  `EffectQueue.resolveEffect`'s immunity chain, already recorded in `FOLDED`. §1 above cites
+  `EffectQueue.js:1948`, the line as it stood in r1776; the r1820 doc cites moved it to **`:1964`**,
+  and the `FOLDED` entry was updated with it.
+
+### 6.5 Behaviour re-checked this slice (no gap found)
+
+`TriggeredEffect` / `IsLive` mask to `ieByte` exactly as the C++ parameter type does;
+`HasOpcode`/`HasEffect`/`HasEffectWithParam` return the first live match and `null` on an
+unresolvable ref; `BonusAgainstCreature` keeps the r1703 `default: break` fall-through (an ids > 9
+effect still adds its bonus); `BonusForParam2` accumulates with the signed wrap of `int sum`;
+`MaxParam1` starts at 0 and compares signed; `CreateEffectCopy` clones through the copy ctor port
+(`Effect.clone`, `Effect.cpp:26–88`, `unknown2` skipped) and clears both the `0xffffffff` and the
+unresolvable-ref cases; `ResolveEffect` returns the `-2` sentinel like upstream's
+`ResolveEffectRefImp`. No found-issues row is warranted: the two defects in §6.2 were census
+artifacts, not engine behaviour, and the behaviour itself verified clean.
+
+### 6.6 Pins and ledger
+
+New: `packages/engine/test/r1820-effectqueue-ref-overloads.test.js` (4 tests — the neutral value of
+every EffectRef& twin, each with a positive control; mutation-checked by deleting the `op < 0` guards
+in `hasEffect`, `countEffects`, `removeAllEffects` and `createEffectCopy`, each of which fails the
+suite). `scripts/port-depth.test.js`: 46 → 48 tests, plus the pre-existing overload-artifact test
+extended with the cite case. D-4 (bare-cite continuation) is closed for this file: the list-form cites
+`extractCites` gained in r1817 are what the pairing and the flag table read today.

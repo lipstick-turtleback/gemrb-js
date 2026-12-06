@@ -157,8 +157,9 @@ export class OpcodeRegistry {
 	}
 
 	/**
-	 * ResolveEffect — convenience: accept a name, an EffectRef, or a numeric
-	 * opcode; return the bound opcode (or -1/-2 when unresolvable).
+	 * ResolveEffect (EffectQueue.cpp:2265–2269) — resolve the reference in place and
+	 * return its opcode (-1/-2 when unresolvable). The port also accepts a bare name
+	 * or number so the opcode-dispatch callers can pass either.
 	 */
 	resolveEffect(ref) {
 		if (typeof ref === "number") return ref;

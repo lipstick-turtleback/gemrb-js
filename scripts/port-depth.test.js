@@ -462,19 +462,23 @@ test("parameter counts see nested types and treat (void) as zero", () => {
 test("an overload whose JS twin was renamed reports OVERLOAD, not STUB", () => {
 	const overloaded = upFunction({ loc: 2, branches: 3, paramCount: 1, overloaded: true });
 	// the name matched the zero-arg sibling, whose body is a constant
+	// the sibling's doc block cites nothing inside this row's span
 	const sibling = jsFunction({
 		loc: 1,
 		branches: 0,
 		paramCount: 0,
 		byCite: false,
+		citesInside: 0,
 		body: "\treturn 0;",
 	});
 	assert.deepEqual(flagsFor(overloaded, sibling), ["OVERLOAD"]);
 	// a cite-linked match has already proved identity, so arity may differ
 	assert.notDeepEqual(flagsFor(overloaded, { ...sibling, byCite: true }), ["OVERLOAD"]);
+	// so has a cite inside the span: that is the port naming both bodies it merges
+	assert.notDeepEqual(flagsFor(overloaded, { ...sibling, citesInside: 1 }), ["OVERLOAD"]);
 	// matched arity: the normal rules apply — this body really is a constant, so
 	// STUB is the right answer here and only the mis-paired case is exempt
-	assert.deepEqual(flagsFor(overloaded, { ...sibling, paramCount: 1 }), ["STUB"]);
+	assert.deepEqual(flagsFor(overloaded, { ...sibling, paramCount: 1, citesInside: 1 }), ["STUB"]);
 });
 
 // --- JS side -------------------------------------------------------------
@@ -1067,6 +1071,107 @@ test("planResolutions keeps a definition for the row that owns it by name (D-3)"
 		{ name: "gammaHelper", byCite: true },
 		"the other row falls back, never onto beta",
 	);
+});
+
+test("a renamed overload twin in a relocated module pairs by its cite (r1820)", () => {
+	// `EffectQueue::RemoveAllEffects(const ResRef&)` is a different law from the
+	// opcode form, and the port splits it by name (`removeAllEffectsBySource`).
+	// The name match lands on the opcode form's body; the twin's own doc cite is
+	// the only thing that says which body mirrors the resource form — and it lives
+	// in a module the ledger resolves by relocation, so a cite search limited to
+	// the target module never sees it (r1820: 9 rows reported UNCITED for this).
+	const up = (paramCount, startLine, endLine) => ({
+		name: "RemoveAllEffects",
+		qualified: "EffectQueue::RemoveAllEffects",
+		file: "EffectQueue.cpp",
+		loc: endLine - startLine,
+		branches: 2,
+		branchParts: { if: 2, case: 0, ternary: 0, and: 0, or: 0 },
+		features: { flags: [], hasFeature: 0, gameType: 0, isIWD2: 0, pstflags: 0 },
+		paramCount,
+		startLine,
+		endLine,
+		signatureLine: startLine,
+		bodyStart: 0,
+		bodyEnd: 0,
+	});
+	const functions = [up(1, 1321, 1329), up(1, 1421, 1470)];
+	const target = [
+		"export class EffectQueue {",
+		"\t/** RemoveAllEffects (EffectQueue.cpp:1321–1329). */",
+		"\tremoveAllEffects(opcode) {",
+		"\t\tif (opcode < 0) return;",
+		"\t}",
+		"}",
+	].join("\n");
+	const relocated = [
+		"export class EffectQueue {",
+		"\tremoveAllEffects(opcode) {",
+		"\t\tif (opcode < 0) return;",
+		"\t}",
+		"\t/**",
+		"\t * RemoveAllEffects(resource) (EffectQueue.cpp:1421–1470) — expire by source.",
+		"\t */",
+		"\tremoveAllEffectsBySource(removed) {",
+		"\t\tif (!removed) return;",
+		"\t}",
+		"}",
+	].join("\n");
+	const targetScan = scanJsFunctions(target);
+	const relocatedScan = scanJsFunctions(relocated);
+	const planned = planResolutions(functions, {
+		rel: "core/EffectQueue.cpp",
+		className: "EffectQueue",
+		targets: ["packages/engine/src/core/OpcodeRegistry.js"],
+		scans: new Map([["packages/engine/src/core/OpcodeRegistry.js", targetScan]]),
+		citeScans: new Map([
+			["packages/engine/src/core/OpcodeRegistry.js", targetScan],
+			["packages/engine/src/core/EffectQueue.js", relocatedScan],
+		]),
+	});
+	const [opcodeForm, resourceForm] = planned;
+	assert.equal(
+		opcodeForm.resolved.definition.name,
+		"removeAllEffects",
+		"the cite owner keeps its body",
+	);
+	assert.equal(resourceForm.resolved.definition.name, "removeAllEffectsBySource");
+	assert.equal(resourceForm.resolved.byCite, true, "paired by the row's own cite, not by name");
+	assert.equal(resourceForm.resolved.relocated, true, "the body sits outside the ledger target");
+});
+
+test("flagsFor: a cite inside the span clears the overload pairing artifact (r1820)", () => {
+	// `WeaponImmunity` has a 3-arg and a 2-arg C++ form; the port merges them by
+	// arity in one body that names both spans, so the arity mismatch is the merge,
+	// not a pairing artifact. Without the cite it still is one.
+	const up = {
+		name: "WeaponImmunity",
+		qualified: "EffectQueue::WeaponImmunity",
+		file: "EffectQueue.cpp",
+		loc: 5,
+		branches: 1,
+		branchParts: { if: 1, case: 0, ternary: 0, and: 0, or: 0 },
+		features: { flags: [], hasFeature: 0, gameType: 0, isIWD2: 0, pstflags: 0 },
+		paramCount: 2,
+		startLine: 2011,
+		endLine: 2018,
+		signatureLine: 2011,
+		bodyStart: 0,
+		bodyEnd: 0,
+		overloaded: true,
+	};
+	const js = (citesInside) => ({
+		loc: 8,
+		branches: 3,
+		body: "if (a) return true;",
+		rawBody: "",
+		cites: 1,
+		citesInside,
+		paramCount: 3,
+		byCite: false,
+	});
+	assert.deepEqual(flagsFor(up, js(0)), ["OVERLOAD"], "a cite-less arity mismatch is the artifact");
+	assert.deepEqual(flagsFor(up, js(1)), [], "the port's own cite proves the merge");
 });
 
 test("a one-line forwarding shim is followed to the body it calls", () => {
