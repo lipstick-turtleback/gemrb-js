@@ -574,6 +574,170 @@ function itemInfoStrRefs(svc, item) {
 	return [11973, 14133, 11960, 19392, 17104, item.DialogName, 17108];
 }
 
+/** GemRB Table_GetValue flags (GUIScript.cpp:608–611). */
+const GTV = Object.freeze({ STR: 0, INT: 1, STAT: 2, REF: 3 });
+
+/** TableMgr's `valid_signednumber` (globals.cpp): a fully numeric cell, else no number. */
+function numericCell(raw) {
+	const text = String(raw ?? "");
+	return /^-?\d+$/.test(text.trim()) ? Number(text.trim()) : null;
+}
+
+/**
+ * Table.GetValue(row, col[, type]) — the GUIScript binding (GUIScript.cpp:628–675):
+ * GTV_STR answers the raw cell, GTV_REF expands the strref through core->GetString, and
+ * the default (no type) answers a NUMBER for a numeric cell and the string otherwise.
+ */
+function tableGetValue(svc, table, row, col, type) {
+	const raw = table.queryField(row, col);
+	if (type === GTV.STR) return raw;
+	const value = numericCell(raw);
+	if (type === GTV.REF) return svc.getString(value ?? 0);
+	return value ?? raw;
+}
+
+/** The lazily loaded aligstan table (InventoryCommon.py:280–282 keeps it in a global). */
+let alignmentStancesTable = null;
+
+/**
+ * GetIWD2RestrictedAlignmentsAndStances (InventoryCommon.py:277–298) — the alignment and
+ * stance rows of aligstan whose USABILITY bit is set in `mask`, one name per line.
+ */
+function getIWD2RestrictedAlignmentsAndStances(svc, mask) {
+	if (!alignmentStancesTable) alignmentStancesTable = svc.gs.gameData.loadTable("aligstan");
+	const table = alignmentStancesTable;
+	if (!table) {
+		Log(LogLevel.WARNING, "InventoryCommon", "GetItemDescription: aligstan is missing");
+		return "";
+	}
+	let text = "";
+	const count = table.getRowCount();
+	for (let i = 0; i < count; i++) {
+		const rowName = table.getRowName(i);
+		const useMask = tableGetValue(svc, table, rowName, "USABILITY") | 0;
+		if (useMask & mask) {
+			const nameRef = tableGetValue(svc, table, rowName, "NAME_REF");
+			text += `${svc.getString(nameRef)}\n  `;
+		}
+	}
+	return text;
+}
+
+/**
+ * GetIWD2RestrictedRaces (InventoryCommon.py:286–308) — racetext's NAME (already expanded
+ * by GTV_REF) for every racedata USABILITY bit the item sets. Upstream's
+ * `0x7FFFFFFF → 0x80000000` fixup covers the signed read of the top bit.
+ */
+function getIWD2RestrictedRaces(svc, mask) {
+	const tables = getCommonTables();
+	if (!tables) return "";
+	let text = "";
+	const count = tables.Races.getRowCount();
+	for (let i = 0; i < count; i++) {
+		const rowName = tables.Races.getRowName(i);
+		let raceMask = tableGetValue(svc, tables.RaceData, rowName, "USABILITY") | 0;
+		if (raceMask === 0x7fffffff) raceMask = 0x80000000;
+		if (mask & raceMask) {
+			text += `${tableGetValue(svc, tables.Races, rowName, "NAME", GTV.REF)}\n  `;
+		}
+	}
+	return text;
+}
+
+/** The kit masks per parent class (InventoryCommon.py:313–330 caches them in a global). */
+let classKitUsability = null;
+
+/** PrepareClassKitUsabilityMasks (InventoryCommon.py:313–330). */
+function prepareClassKitUsabilityMasks(tables) {
+	classKitUsability = new Map();
+	const count = tables.Classes.getRowCount();
+	for (let i = 0; i < count; i++) {
+		const rowName = tables.Classes.getRowName(i);
+		const parentClass =
+			tableGetValue({ getString: () => "" }, tables.Classes, rowName, "CLASS") | 0;
+		if (parentClass === 0) continue;
+		const mask = classKitUsability.get(parentClass) ?? 0;
+		classKitUsability.set(
+			parentClass,
+			mask | (tableGetValue({ getString: () => "" }, tables.Classes, rowName, "USABILITY") | 0),
+		);
+	}
+}
+
+/**
+ * GetIWD2RestrictedClassesAndKits (InventoryCommon.py:332–368) — every base class whose
+ * USABILITY bit is set, or whose kits' bits are all named individually when the item
+ * excludes only some of them (the inner loop lists the matching kit rows).
+ */
+function getIWD2RestrictedClassesAndKits(svc, classesMask, kitsMask) {
+	const tables = getCommonTables();
+	if (!tables) return "";
+	if (!classKitUsability) prepareClassKitUsabilityMasks(tables);
+	let text = "";
+	const count = tables.Classes.getRowCount();
+	for (let i = 0; i < count; i++) {
+		const rowName = tables.Classes.getRowName(i);
+		const parentClass = tableGetValue(svc, tables.Classes, rowName, "CLASS") | 0;
+		if (parentClass !== 0) continue;
+		const mask = tableGetValue(svc, tables.Classes, rowName, "USABILITY") | 0;
+		const kitMask = classKitUsability.get(i + 1) ?? 0;
+		if (!(classesMask & mask) && !(kitMask && kitsMask & kitMask)) continue;
+		if (kitMask && (kitsMask & kitMask) !== kitMask) {
+			// some kits of this class are excluded: name just those (upstream also reads
+			// the class's own LOWER before the inner loop, but only the kits reach the text)
+			for (let j = 0; j < count; j++) {
+				const kitName = tables.Classes.getRowName(j);
+				const kitParent = tableGetValue(svc, tables.Classes, kitName, "CLASS") | 0;
+				const kitTypeMask = tableGetValue(svc, tables.Classes, kitName, "USABILITY") | 0;
+				if (kitParent !== i + 1) continue;
+				if (kitsMask & kitTypeMask) {
+					text += `${svc.getString(tableGetValue(svc, tables.ClassText, kitName, "LOWER"))}\n  `;
+				}
+			}
+		} else {
+			text += `${svc.getString(tableGetValue(svc, tables.ClassText, rowName, "LOWER"))}\n  `;
+		}
+	}
+	return text;
+}
+
+/**
+ * GetItemDescription (InventoryCommon.py:243–274) — the item's description strref, plus
+ * the two game-specific decorations: IWD2 lists the usability restrictions the item
+ * carries (the 31530 header over the alignment/stance, race and class/kit tables), and
+ * PST highlights its `NOTE:`-style leading paragraphs in white.
+ *
+ * The caller passes `identified` where upstream passes `itemtype & 2`; `SetText` expands
+ * the strref upstream, so this returns text.
+ * — verified, unit-tested (r1888-item-description.test.js).
+ */
+export function getItemDescription(svc, item, identified) {
+	let text = svc.getString(item.getItemDesc(identified));
+	if (isIWD2(svc)) {
+		// The C++ field is an unsigned dword, so the top bit must stay a magnitude
+		// (`> 0` is the gate) — `| 0` would make 0x80000000 negative and skip the listing.
+		const usabilityMask = item.UsabilityBitmask >>> 0;
+		// :250 — only an item that actually restricts something gets the listing.
+		if (usabilityMask > 0) {
+			text = `${text}\n\n[color=ffff00ff]${svc.getString(31530)}[/color]\n  `;
+			if (usabilityMask & 0x3f000)
+				text += getIWD2RestrictedAlignmentsAndStances(svc, usabilityMask);
+			if (usabilityMask & 0x3f800000) text += getIWD2RestrictedRaces(svc, usabilityMask);
+			if (usabilityMask & 0xfff) {
+				text += getIWD2RestrictedClassesAndKits(svc, usabilityMask, item.KitUsability | 0);
+			}
+		}
+	}
+	if (!isPST(svc)) return text;
+	// :267–274 — PST hardcodes "NOTE:" handling (see string 49156); translated versions
+	// exist (the Czech POZN), so the law is the four-uppercase-letter prefix, not "NOTE".
+	// Python's re.sub replaces EVERY match, hence the `g` flag.
+	return text.replace(
+		/^([A-Z][A-Z][A-Z][A-Z]+[: ]..[a-z"].*?($|\r?\n(\r?\n)?))/gm,
+		"[color=ffffff]$1[/color]",
+	);
+}
+
 /** ItemPress (InventoryCommon.py:363–368) — run the action, then close the window. */
 function itemPress(window, action) {
 	return () => {
@@ -626,7 +790,7 @@ export function openItemInfoWindow(svc, button, ground) {
 	icon.setState(ButtonState.LOCKED);
 	setItemIcon(gs, icon, entry.ItemResRef);
 	const description = window.getControl(5);
-	description.setText(svc.getString(item.getItemDesc(identified)));
+	description.setText(getItemDescription(svc, item, identified));
 	// :410–413 — only BG2 and its EE editions recolour the description's initials.
 	if (isBG2OrEE(svc)) description.setColor(COLOR_WHITISH, COLOR_TYPE.INITIALS);
 	window.setEventProxy(description);

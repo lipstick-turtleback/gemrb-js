@@ -1856,3 +1856,37 @@ A test-harness fact worth keeping: `logMsg` shows a message when `msg.level >= L
 `withDebug`, assert WARNING/ERROR lines outside it. The Logger itself does not exist until `toggleLogging(true)`
 runs, so a test that wants any line at all must call it (r1886 only saw lines because a boot path had already
 created one).
+
+## 2026-12-07 — GetItemDescription: three 2DA walks and a regex that is not a paragraph match (INV-16, INV-17, r1888)
+
+`GetItemDescription` (`InventoryCommon.py:243–274`) is the last piece of the item-info window and lives
+apart from it, which is why the r1887 slice could not close it: the description control received
+`item.getItemDesc(identified)` directly, so the two decorations never ran. Both are now in
+`getItemDescription` (`InventoryCommon.js`), and the window calls it.
+
+**The IWD2 listing is three independent mask windows**, not one test: alignment/stance `0x3F000`, race
+`0x3F800000`, classes `0xFFF` (`:261–265`). Each has its own table walk, and the class one has the
+kit-exception inner loop that names individual kits when the item excludes only some of a class's kits.
+Two details are worth carrying forward:
+
+- **`UsabilityBitmask` is an unsigned dword.** The gate is `usabilityMask > 0`, so reading the field
+  through `| 0` makes an item that restricts only the top race bit (`0x80000000`) read as negative and
+  silently skip the whole listing. The port uses `>>> 0`. The same trap exists at the _row_ level, where
+  upstream compensates explicitly: a racedata `USABILITY` of `0x7FFFFFFF` is turned back into
+  `0x80000000` before testing (`:304–306`).
+- **`Table.GetValue` has three shapes** (`GUIScript.cpp:628–675`): no type answers a _number_ for a
+  numeric cell and the string otherwise, `GTV_REF` expands the strref through `core->GetString` (so the
+  racetext name arrives as text, not as a ref), and `GTV_STR` returns the raw cell. `tableGetValue` mirrors
+  all three because the walks depend on which shape each column has.
+
+**The PST block is a line match wearing a paragraph's clothes.** The regex
+(`:269`) is `^([A-Z][A-Z][A-Z][A-Z]+[: ]..[a-z"].*?($|\r?\n(\r?\n)?))` with `MULTILINE | DOTALL`, and the
+`$` alternative matches at the first line end, so the coloured span ends with the prefixed _line_ — the
+blank line below it stays outside the tags. The port keeps the upstream regex verbatim (four capitals, not
+the literal "NOTE", because translations such as the Czech `POZN` are covered by the same law) and uses a
+global replace, because Python's `re.sub` replaces every match. Both are pinned by
+`r1888-item-description.test.js`, whose fixtures are synthetic 2DA text so each mask row is deliberate.
+
+`getItemDescription` is exported (the window and the tests share it) and carries a verified marker;
+verified **925 → 926**. INV-15 — the IWD2 identify-feedback rolls, which need GemRB's patched
+`str.format` on TLK strings — is the only row still open in this file.

@@ -49,8 +49,17 @@ correctly today, and every finding is invisible until a non-BG2 family is exerci
 
 INV-10, INV-11, INV-12, INV-13, INV-14, INV-18 (found while fixing INV-13: the dropped
 `UseItem` header/`force`) and INV-19 (also found while fixing: `ItemPress` order) are **fixed**
-and pinned by `packages/engine/test/r1887-item-info-window.test.js` (10 tests). INV-15, INV-16
-and INV-17 stay **open** (the `GetItemDescription` builders and the IWD2 feedback rolls).
+and pinned by `packages/engine/test/r1887-item-info-window.test.js` (10 tests).
+
+**r1888** then closed INV-16 and INV-17: `getItemDescription` (`InventoryCommon.js`) ports
+`GetItemDescription` with its three IWD2 table walks (`aligstan`, racetext/racedata,
+classes/clastext kit masks) and the PST four-capital prefix recolouring, pinned by
+`r1888-item-description.test.js` (10 tests). Two port details the tests pin: the ITEM's
+`UsabilityBitmask` is an unsigned dword (`>>> 0`) or the top-bit-only item would fail the
+`> 0` gate, and `re.MULTILINE`'s `$` stops the PST match at the first line end, so only the
+prefixed LINE is wrapped — not the paragraph.
+
+Only INV-15 (the IWD2 identify-feedback rolls) stays open.
 
 ## Fix order
 
