@@ -333,6 +333,11 @@ test("ARE writer: real fixture ar0100 survives serialize → re-decode unchanged
 		entities,
 	});
 	const back = parseAreEntities(bytes, parseAre({ name: "ar0100rt", bytes }));
+	// r1750 (wave-14 S3-04): PutRestHeader's 0xe4 block is written unconditionally
+	// (AREImporter.cpp:1696–1697), so an area that had none comes back with an empty one.
+	assert.ok(back.restHeader, "the always-written rest block");
+	assert.equal(back.restHeader.enabled, 0);
+	back.restHeader = entities.restHeader;
 	assert.deepEqual(back, entities);
 });
 

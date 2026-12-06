@@ -16,9 +16,9 @@ reports in [`audit-parity-wave14-2026-12-05/`](audit-parity-wave14-2026-12-05/).
 auditors on disjoint scopes, scoped against wave 13's own blind spots (Actor deep read, spine,
 map/persistence, effects/rules, GUI/render, script layer + GUIScripts), oracle
 `_blobs_/gemrb-master/gemrb/` @ `cf82209`. Batches landed: **B1 (dead DI wiring) and B2 (the Python surface) in r1749, B3 (the two
-gameplay P2s) in r1750, B4 (the rule-21/12 debt) in r1751**; the remaining rows are `open`, batch order in the report's §10.
+gameplay P2s) in r1750, B4 (the rule-21/12 debt) in r1751, B5 (the ARE writer) in r1752**; the remaining rows are `open`, batch order in the report's §10.
 
-Headline: **61 findings — 0 P0 · 0 P1 · 9 P2 · 52 P3**; **22 fixed and archived** (batches B1+B2 in r1749, B3 in r1750, B4 in r1751); kinds `BUG` 20 · `STALE` 18 · `TEST-GAP` 6
+Headline: **61 findings — 0 P0 · 0 P1 · 9 P2 · 52 P3**; **25 fixed and archived** (batches B1+B2 in r1749, B3 in r1750, B4 in r1751, B5 in r1752); kinds `BUG` 20 · `STALE` 18 · `TEST-GAP` 6
 · `DEVIATION-UNDOCUMENTED` 6 · `MISSING-FEATURE` 5 · `SILENT-FAILURE` 3 · `LOOP-OOM` 3 · `GAP` 1 ·
 `HOST-LEAK` 1. The machinery is complete (132/132 `core/*.cpp` homed, 46/47 plugin dirs, 98.2 %
 method names outside the link tables, 426/629/139/14 script names exact, 375/113/25 opcodes bound);
@@ -40,10 +40,7 @@ weak**. Gate: `npm test` 5991 passed / 0 failed / 211 skipped, 17 309 cites clea
 | S2-11 | P3  | `SlicedStream.js:88–97` + decisions                                        | the fix comment says a short-read tail "stays zeroed"; `SlicedStream.cpp:82–99` is uninitialized                                                                                          | open   |
 | S2-12 | P3  | `Audio/Playback.js:250–254`                                                | `housekeeping` copies the live-source set on every play (`Playback.cpp:211–220`)                                                                                                          | open   |
 | S3-02 | P3  | `AREFormat.js:927,950–1032`; `AREImporter.js:862`                          | writer emits an `AREAV9.1` signature over a V1.0 body — no `origAreaDiff` block, no V9.1 actor stub, no `FixIWD2DoorFlags` (`AREImporter.cpp:1688,1805–1832,2272–2281,1893–1896`)         | open   |
-| S3-03 | P3  | `AREFormat.js:1027–1032`                                                   | the `AUTOMAP_INI` `0xffffffff` dword (52-byte fill) is never written (`AREImporter.cpp:1869–1874`) → PST area cannot round-trip                                                           | open   |
-| S3-04 | P3  | `AREFormat.js:1010–1032`                                                   | `InfoPointsOffset`/`VerticesOffset`/`RestHeader` written as 0 for empty sections, no rest block when `restHeader` is null (`AREImporter.cpp:1730–1746,1861–1868`)                         | open   |
 | S3-05 | P3  | `AREImporter.js:287–294,333–338`                                           | ARE outlines with <3 vertices or a zero-extent bbox are dropped (`AREImporter.cpp:755–775,887–910`, `Polygon.cpp:16–32`); WED sibling got `{rasterize:false}` in r1741, no decision entry | open   |
-| S3-06 | P3  | `AREImporter.js:656–658`                                                   | door-sound sanitising blanks against the whole `defsound.2da` instead of `DEF_OPEN/HOPEN`, `DEF_CLOSE/HCLOSE` (`AREImporter.cpp:1955–1974`)                                               | open   |
 | S3-07 | P3  | `PathFinder.js:332,365`                                                    | `TODO(unverified)` and JSDoc still claim "request-local search arrays" while the code uses module-scope stamped `searchState` (`PathFinder.cpp:100–131`)                                  | open   |
 | S3-08 | P3  | `AREFormat.js:880–889`                                                     | writer header still claims "V1.0 only" and "tile objects as zeros" though it emits tiles, note ids and V9.1 (`AREImporter.cpp:2558–2614`)                                                 | open   |
 | S3-09 | P3  | `test/are-write.test.js`                                                   | no pin exercises the V9.1 branch, the `AUTOMAP_INI` dword or the empty-section offsets (`AREImporter.cpp:1805–1832,1869–1874,2272–2281`)                                                  | open   |

@@ -652,10 +652,21 @@ export function exportArea(map, services = {}) {
 		};
 	});
 
-	// PutDoors (:1885–1974). Sanitized default sounds go back to empty.
+	// PutDoors (:1885–1974). The sounds are "reverted to empty if we sanitized them"
+	// (:1930–1941): only the four door rows of defsound.2da count — DEF_HOPEN/DEF_OPEN for the
+	// open sound, DEF_HCLOSE/DEF_CLOSE for the close one (defsound.h rows 0–3), not any default
+	// sound the table happens to hold (wave-14 S3-06).
 	const defaults = services.defaultSounds ?? [];
-	const sound = (ref) =>
-		!ref || defaults.some((d) => d && d.toUpperCase() === ref.toUpperCase()) ? "" : ref;
+	const sound = (ref, hiddenRow, plainRow) => {
+		const value = String(ref ?? "");
+		if (!value) return "";
+		const key = value.toUpperCase();
+		for (const row of [hiddenRow, plainRow]) {
+			const fallback = defaults[row];
+			if (fallback && String(fallback).toUpperCase() === key) return "";
+		}
+		return ref;
+	};
 	const doorRecords = doors.map((d, i) => {
 		const v = doorOutlines[i];
 		return {
@@ -674,8 +685,8 @@ export function exportArea(map, services = {}) {
 			closedFirstImpeded: at(v.closedIb),
 			hp: d.hp,
 			ac: d.ac,
-			openSound: sound(d.OpenSound),
-			closeSound: sound(d.CloseSound),
+			openSound: sound(d.OpenSound, 2 /* DEF_HOPEN */, 0 /* DEF_OPEN */),
+			closeSound: sound(d.CloseSound, 3 /* DEF_HCLOSE */, 1 /* DEF_CLOSE */),
 			cursor: d.Cursor,
 			trapDetectionDifficulty: d.TrapDetectionDiff,
 			trapRemovalDifficulty: d.TrapRemovalDiff,

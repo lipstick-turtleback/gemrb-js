@@ -1307,3 +1307,28 @@ port's camelCase spelling.
   `fillCoreSeams` keeps its inventory at DEBUG: boot patches the late seams _after_
   construction, and a warning there would fire on every healthy boot — the bodies that actually
   drop behaviour log on their own (as `addXPCore` does since r1749).
+
+## 2026-12-06 · r1752 — wave-14 batch B5 (part 1): the ARE writer's header and door sounds
+
+- **The header layout is `PutHeader`'s, field by field (S3-03, S3-04).** `InfoPointsOffset`,
+  `EntrancesOffset` and `VerticesOffset` are written unconditionally — upstream prints them
+  without a count test (`AREImporter.cpp:1830,1832,1838`) while the counts keep
+  `Count ? Offset : 0` where upstream has it. The `0xe4` RestHeader block likewise always exists:
+  `RestHeader = headersize; headersize += 0xe4` runs before any count is known
+  (`:1696–1697`) and `PutHeader` writes that offset straight through (`:1867–1868`); an area
+  with no rest header gets the zero/`0xffffffff` block a fresh area carries. PST's automap fill
+  is the one feature-gated field: an extra `0xffffffff` dword between RestHeader and the note
+  table, which also shrinks the reserved tail from 56 to 52 bytes (`:1869–1874`). It is written
+  only when the area has `AUTOMAP_INI`, because without the feature the note table follows
+  RestHeader directly — an unconditional write would shift every later offset by four (the
+  first attempt did exactly that and the trap table landed outside the file).
+- **Door sounds are sanitised against the four door rows only (S3-06).** Upstream reverts a
+  written `OpenSound` to empty only when it equals `defaultSounds[DEF_HOPEN]` or
+  `[DEF_OPEN]`, and a `CloseSound` only for `DEF_HCLOSE`/`DEF_CLOSE` (`:1930–1941`). The port
+  blanked any ref that appeared anywhere in defsound.2da, so a door whose sound was a legitimate
+  non-door default lost it on save.
+- **Pins.** `r1752-are-writer.test.js` covers the three laws directly (an empty area's offsets and
+  rest block, the automap dword at header offset `0xc4` with the feature and `noteOffset` 0
+  without it, and the door-sound pair). Two existing pins moved with the law: the ar0100
+  round-trip now expects the always-written empty rest block, and the INFOPOINT_DIALOGS size
+  assertion counts the extra `0xe4`.

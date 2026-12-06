@@ -1442,7 +1442,6 @@ export class GameControl extends View {
 				}
 			}
 			// fallthrough — ctrl-Y also kills the pointed actor (:1087)
-			// biome-ignore lint/suspicious/noFallthroughSwitchClause: upstream falls through on purpose
 			case "y": {
 				if (lastActor) {
 					// using an action so the actor is killed correctly (synchronisation)

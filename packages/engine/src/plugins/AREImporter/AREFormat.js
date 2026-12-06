@@ -990,8 +990,10 @@ export function serializeAre(input) {
 	// SongHeader is ALWAYS the header size (AREImporter.cpp:1689); the block is
 	// SongList*4 + 0x68 = 144 B (PutMapAmbients :2520–2536: ambients + reverb + 60 fill)
 	off.song = place(144);
-	// RestHeader block is 0xe4 = 228 B: 32-byte label + 196 (:1692, PutRestHeader :2538–2566)
-	off.rest = place(e.restHeader ? 228 : 0);
+	// RestHeader block is 0xe4 = 228 B and always exists — `RestHeader = headersize;
+	// headersize += 0xe4` runs unconditionally (AREImporter.cpp:1696–1697), and PutHeader
+	// writes that offset without a count test (:1867–1868; wave-14 S3-04).
+	off.rest = place(228);
 	off.note = place(e.notes.length * 52);
 
 	const w = new ByteWriter();
@@ -1009,12 +1011,14 @@ export function serializeAre(input) {
 	if (w.size !== 0x54) throw new Error(`header cursor drift at ${w.size}`);
 	// empty sections write offset 0 (PutHeader: `Count ? Offset : 0`)
 	w.u32(e.actors.length ? off.actor : 0).u16(e.actors.length);
-	w.u16(e.infoPoints.length).u32(e.infoPoints.length ? off.infoPoint : 0);
+	// InfoPointsOffset/EntrancesOffset/VerticesOffset are written unconditionally
+	// (PutHeader :1830,1832,1838) — unlike the counts that precede/follow them (:1828,1829).
+	w.u16(e.infoPoints.length).u32(off.infoPoint);
 	w.u32(e.spawns.length ? off.spawn : 0).u32(e.spawns.length);
-	w.u32(e.entrances.length ? off.entrance : 0).u32(e.entrances.length);
+	w.u32(off.entrance).u32(e.entrances.length);
 	w.u32(e.containers.length ? off.container : 0).u16(e.containers.length);
 	w.u16(e.items.length).u32(e.items.length ? off.item : 0);
-	w.u32(e.vertices.length ? off.vertex : 0).u16(e.vertices.length);
+	w.u32(off.vertex).u16(e.vertices.length);
 	w.u16(e.ambients.length).u32(e.ambients.length ? off.ambient : 0);
 	w.u32(e.variables.length ? off.variable : 0).u32(e.variables.length);
 	w.u32(0); // unused TiledObjectFlagCount/Offset (reader consumes one dword)
@@ -1024,7 +1028,12 @@ export function serializeAre(input) {
 	w.u32(e.animations.length).u32(e.animations.length ? off.anim : 0);
 	// TileCount/TileOffset — Count ? Offset : 0 (PutHeader :1865–1866)
 	w.u32(e.tiles?.length ?? 0).u32(e.tiles?.length ? off.tiles : 0);
-	w.u32(off.song).u32(e.restHeader ? off.rest : 0); // SongHeader/RestHeader always written (:1867–1868)
+	w.u32(off.song).u32(off.rest); // SongHeader/RestHeader always written (:1867–1868)
+	// PST's automap fill: an extra 0xffffffff dword *before* the note table, which shrinks the
+	// reserved tail to 52 bytes (:1869–1874). Only games with the feature carry it — without one
+	// the notes follow RestHeader directly, so writing it unconditionally would shift them.
+	// Without it a PST area cannot round-trip (wave-14 S3-03).
+	if (writeAutomapIni) w.u32(0xffffffff);
 	w.u32(e.notes.length ? off.note : 0).u32(e.notes.length);
 	w.u32(traps.length ? off.trap : 0).u32(traps.length);
 	fixed(w, input.dream1 ?? "", 8);
@@ -1275,6 +1284,9 @@ export function serializeAre(input) {
 		w.pad(60); // "lots of empty crap (15x4)"
 	}
 	at("restHeader", off.rest);
+	// PutRestHeader always writes the 0xe4 block (:2538–2566); with no rest header the bytes
+	// are the zero/0xffffffff defaults a fresh area carries.
+	if (!e.restHeader) w.pad(228);
 	if (e.restHeader) {
 		w.pad(32); // empty label — "skip the name" on load (:1525, :2540)
 		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(e.restHeader.strrefs[i] ?? 0xffffffff);
