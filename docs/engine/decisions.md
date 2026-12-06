@@ -366,3 +366,35 @@ near-identical per-kind loops. Nothing was missing.
   measured **0 changed rows across all 56 censused files**: relocation still needs the name to appear,
   and the port renamed the work. Reverted rather than shipped as dead machinery; `FOLDED` is the
   mechanism that expresses a consolidation.
+
+## 2026-12-06 · r1774 — item 1.4 (`Map.cpp`), and the resolver's greedy pass (D-3)
+
+Plan §4 item 1.4's first slice, which turned into an instrument fix: the file read 51 % because
+`Map::DrawMap` (189 LOC, 46 branches) was paired with `updateVVCells` (7 LOC) — a helper whose doc
+comment cites `Map.cpp:1100`.
+
+- **The defect (D-3).** `censusFile` resolved rows in one greedy pass: name first, then a cite match,
+  claiming the JS definition as it went. A wide upstream row with no twin could therefore claim a big
+  JS body by score, and the row that owns that body **by name** then fell through to whatever else
+  cited one of its lines. Resolution is now two passes (`planResolutions`): pass 1 resolves every row
+  by name/`FOLDED`/relocation and reserves those definitions; pass 2 gives the remainder a cite match,
+  which may never take a reserved definition. Mutation-checked pin: removing the reserve fails the
+  new test.
+- **Re-baselined, verified against the code.** Map 51 → 56.3 %, SDL20Video 29.6 → 42.6 %,
+  SDLVideo 46.4 → 58.7 %, Actor 61.2 → 60.7 %. The rises are the port's own name matches
+  (`drawMap`, `processEvent`, `blitSpriteClipped`); the fall is rows that had borrowed an unrelated
+  helper losing it — and those became honest renames/closures: `Actor::GetClab` → `getClabForKitRow`,
+  `Actor::OfType` → a local helper, `Actor::GetClabIWD2` → deliberately unported until Phase 7, so it
+  stays unresolved rather than folded.
+- **Two rows folded with reasons** instead of staying "unresolved": `Map::Spawns` →
+  `readSpawnGroups` (`core/Spawn.js:31`) and `MapNote::MapNote` → the `MapNote` class ctor. The spawn
+  reader had no test; it has three now (`r1774-spawngrp.test.js`), pinning upstream's row-count-sized
+  creature vector and the skipped all-default column.
+- **The other 33 flags are read, not closed** ([audit](audit-map-2026-12-06.md) §2): `SelectObject`
+  and `GetScriptableByDialog` are compact (`switch`/table forms with equal or higher branch counts),
+  `GetColor` is a nine-entry table, the UNCITED cluster delegates to `TileProps` helpers whose own
+  bodies cite upstream, the `AddProjectile`/`AddMapNote` OVERLOADs are C++ overloads behind one
+  JS defaulted parameter, and `DrawDebugOverlay`/`DrawWallPolygons` are host raster seams.
+  One false `FEATURE-DROP` remains for the record: `UpdateScripts` reads `RULES_3ED` through
+  `#isThirdEdition` (`Map.js:860`), which a literal flag search cannot see — the same family as
+  r1770's `pst_flags` over-report, so it is a reading rule, not a gap.

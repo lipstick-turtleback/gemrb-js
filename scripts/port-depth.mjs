@@ -843,30 +843,25 @@ function fallbackScans(name) {
 }
 
 /**
- * Depth census for one upstream file.
+ * Resolve every upstream function in one file to a JS definition, in two passes.
  *
- * @param {string} rel upstream path relative to the oracle `gemrb/` dir
- * @param {object} rec ledger record (for `target` and `loc`)
+ * Pass 1 resolves by name (and by `FOLDED`, string-table entries, and relocation
+ * to a module that defines the name). Pass 2 falls back to the port's own cites
+ * for the rows pass 1 could not place, or placed with no citing body — but never
+ * onto a definition that another row owns **by name**. A big composite body cites
+ * many upstream lines, so a single greedy pass lets an earlier row's cite match
+ * steal it: that is how `Map::DrawMap` (189 LOC) was reported against
+ * `updateVVCells` (7 LOC), a helper whose doc merely cites a DrawMap line (D-3).
+ *
+ * @param {object[]} functions upstream functions, in file order
+ * @param {{rel: string, className: string, targets: string[], scans: Map<string, object>}} ctx
+ * @returns {{up: object, folded: string|null, resolved: object|null}[]} one entry per function
  */
-export function censusFile(rel, rec) {
-	const source = readFileSync(join(ORACLE, rel), "utf8");
-	// Opcode plugins register handlers by opcode name, not by function name:
-	// follow the EffectDesc table instead (see censusOpcodes).
-	if (/EffectDesc\s+\w+\s*\[\s*\]\s*=/.test(maskSource(source, "cpp"))) {
-		return censusOpcodes(rel, rec);
-	}
-	const { functions } = scanCppFunctions(source, rel);
-	const targets = (rec.target ?? "").split("+").map((s) => s.trim());
-	const scans = loadJsScans(targets);
-	for (const scan of scans.values()) scan.upstreamFile = rel;
-	const rows = [];
-	const className = classNameFor(rel);
+export function planResolutions(functions, { rel, className, targets, scans }) {
 	const claimed = new Set();
-	const byNameCount = new Map();
-	let rowReason = null;
-	for (const fn of functions) byNameCount.set(fn.name, (byNameCount.get(fn.name) ?? 0) + 1);
+	const reserved = new Set();
+	const planned = [];
 	for (const up of functions) {
-		rowReason = null;
 		let folded = FOLDED[`${rel}:${up.name}`];
 		// A C++ constructor is a JS `constructor` (port-methods resolves it the
 		// same way), and a name that only appears as a quoted string in the port
@@ -892,15 +887,49 @@ export function censusFile(rel, rec) {
 				if (resolved && !resolved.relocated) resolved = null;
 			}
 		}
+		if (resolved) reserved.add(resolved.definition);
+		planned.push({ up, folded: folded ?? null, resolved });
+	}
+	for (const entry of planned) {
 		// The port's own cite outranks the name: an overload renamed in JS
 		// (`removeItemByRef`) is the one citing this body's lines.
-		if (!folded && (!resolved || resolved.score === 0 || claimed.has(resolved.definition))) {
-			const byCite = bestCiteMatch(up, scans, claimed);
+		if (!entry.folded && (!entry.resolved || entry.resolved.score === 0)) {
+			const byCite = bestCiteMatch(entry.up, scans, new Set([...claimed, ...reserved]));
 			if (byCite) {
-				resolved = { ...byCite, score: 1, relocated: false, byCite: true };
+				entry.resolved = { ...byCite, score: 1, relocated: false, byCite: true };
 			}
 		}
-		if (resolved) claimed.add(resolved.definition);
+		if (entry.resolved) claimed.add(entry.resolved.definition);
+	}
+	return planned;
+}
+
+/**
+ * Depth census for one upstream file.
+ *
+ * @param {string} rel upstream path relative to the oracle `gemrb/` dir
+ * @param {object} rec ledger record (for `target` and `loc`)
+ */
+export function censusFile(rel, rec) {
+	const source = readFileSync(join(ORACLE, rel), "utf8");
+	// Opcode plugins register handlers by opcode name, not by function name:
+	// follow the EffectDesc table instead (see censusOpcodes).
+	if (/EffectDesc\s+\w+\s*\[\s*\]\s*=/.test(maskSource(source, "cpp"))) {
+		return censusOpcodes(rel, rec);
+	}
+	const { functions } = scanCppFunctions(source, rel);
+	const targets = (rec.target ?? "").split("+").map((s) => s.trim());
+	const scans = loadJsScans(targets);
+	for (const scan of scans.values()) scan.upstreamFile = rel;
+	const rows = [];
+	const className = classNameFor(rel);
+	const byNameCount = new Map();
+	for (const fn of functions) byNameCount.set(fn.name, (byNameCount.get(fn.name) ?? 0) + 1);
+	const planned = planResolutions(functions, { rel, className, targets, scans });
+	let rowReason = null;
+	for (const { up, folded, resolved: match } of planned) {
+		rowReason = null;
+		let resolved = match;
 		let js = resolved ? jsFunctionMetrics(resolved.scan, resolved.definition, up) : null;
 		// An abstract base (`SaveGameMgr.loadGame` throws "a concrete importer must
 		// override it") is an interface declaration, not this body's port, so it

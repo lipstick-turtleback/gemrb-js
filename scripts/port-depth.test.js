@@ -29,6 +29,7 @@ import {
 	missingFeatureFlags,
 	parseHandlerExpr,
 	parseSignature,
+	planResolutions,
 	scanCppFunctions,
 	scanJsFunctions,
 	scanPortOpcodeTable,
@@ -825,5 +826,62 @@ test("same-named methods in sibling classes resolve first-wins — known limitat
 		scan.all.get("layoutForPointInRegion").length,
 		1,
 		"the collision is invisible in the scan",
+	);
+});
+
+test("planResolutions keeps a definition for the row that owns it by name (D-3)", () => {
+	// Reproduces Map::DrawMap: a wide upstream row with no JS name match used to
+	// take the biggest citing body by score, so the row that *owns* that body by
+	// name fell through to a helper that merely cites one of its lines.
+	const up = (name, startLine, endLine) => ({
+		name,
+		qualified: name,
+		file: "Map.cpp",
+		loc: endLine - startLine,
+		branches: 1,
+		branchParts: { if: 1, case: 0, ternary: 0, and: 0, or: 0 },
+		features: { flags: [], hasFeature: 0, gameType: 0, isIWD2: 0, pstflags: 0 },
+		startLine,
+		endLine,
+		signatureLine: startLine,
+		bodyStart: 0,
+		bodyEnd: 0,
+	});
+	// `Alpha` has no JS twin and spans the whole region, so every cite below is
+	// inside it; `Beta` owns `beta` by name.
+	const functions = [up("Alpha", 10, 200), up("Beta", 100, 200)];
+	const js = [
+		"// Alpha helper (Map.cpp:15)",
+		"function gammaHelper() {",
+		"\treturn 1;",
+		"}",
+		"// Beta (Map.cpp:150)",
+		"function beta() {",
+		"\t// Map.cpp:160",
+		"\treturn 2;",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(js);
+	const planned = planResolutions(functions, {
+		rel: "core/Map.cpp",
+		className: "Map",
+		targets: ["packages/engine/src/core/Map.js"],
+		scans: new Map([["packages/engine/src/core/Map.js", scan]]),
+	});
+	const resolved = Object.fromEntries(
+		planned.map((p) => [
+			p.up.name,
+			p.resolved && { name: p.resolved.definition.name, byCite: !!p.resolved.byCite },
+		]),
+	);
+	assert.deepEqual(
+		resolved.Beta,
+		{ name: "beta", byCite: false },
+		"the owner keeps its own function",
+	);
+	assert.deepEqual(
+		resolved.Alpha,
+		{ name: "gammaHelper", byCite: true },
+		"the other row falls back, never onto beta",
 	);
 });

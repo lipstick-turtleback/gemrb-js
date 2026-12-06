@@ -93,6 +93,16 @@ export const FOLDED = {
 		"inlined in GameScript.executeAction, GameScript.js:544 (GameScript.cpp:2223–2232)",
 	"core/GameScript/GameScript.cpp:CleanupIEScript":
 		"no process-global table exists: initializeIEScript returns them and GC owns them (GameScript.cpp:1314–1321,1738)",
+	"core/Map.cpp:Spawns":
+		"readSpawnGroups, core/Spawn.js:31 — the spawngrp 2DA reader (Map.cpp:59–83)",
+	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:243 (Map.cpp:144–157)",
+	// Renamed: the port returns the out-parameters instead of taking references.
+	// GetClabIWD2 stays deliberately unported until Phase 7 (IWD2), so it is NOT
+	// folded — the census must keep reporting it.
+	"core/Scriptable/Actor.cpp:GetClab":
+		"getClabForKitRow, core/CharGen.js:428 — returns {clab, kitclass} instead of out-references (Actor.cpp:716–732)",
+	"core/Scriptable/Actor.cpp:OfType":
+		"the local ofType helper inside Map::updateScripts' bump check, Actor.js:3560 (Actor.cpp:5521–5537)",
 };
 
 // Every JS module's source, for relocations outside the ledger target.

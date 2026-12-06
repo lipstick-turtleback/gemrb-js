@@ -446,7 +446,7 @@
 				"packages/engine/test/r1605-map-fog-radius.test.js"
 			],
 			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning.",
-			"depthPercent": 51,
+			"depthPercent": 56.3,
 			"portPercent": 90
 		},
 		"core/Map.h": {
@@ -525,7 +525,7 @@
 			],
 			"round": 865,
 			"notes": "stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update + GetNextExplosionState. AddTrail/BendPosition/CreateAnimations/CreateCompositeAnimation/CreateIteration/CreateOrientedAnimations/Draw/DrawChildren/DrawExplosion/DrawLine/DrawPopping/DrawTravel/DrawingRegion/GetPaletteCopy/GetSmokeAnim/GetTarget/ProcessEffects/SecondaryTarget/SetEffectsCopy/SetupPalette/SetupWall/SpawnChild/SpawnFragment mechanically translated (unverified, r680); Setup/DoStep/Payload later stages CENSUS r863 genuine gaps: GetCastingOffset, GetEllipseOffset, GetEllipseSize. r865 mechanical-copy (owner directive, unverified): ported GetStartOffset (Projectile.cpp:2193) and its static helpers GetCastingOffset (2109, GA_BIGBAD hardcoded offsets mirrored across N–S), GetEllipseOffset (2171, 2·sqrt(a·b/(a+b)) int math), GetEllipseSize (2180, circle-size ellipse; touch multiplier is a host input seam, headless 1.1). Replaces the former host-seam stub; sanity-checked across orientations + BIGBAD/PST/null. r920 boot-combat (verified): Setup (215–338, raster/audio limbs as seams), DoStep (681–792, pixel-path stepping + 2× slowdown + interpolation), Payload (411–493, effect application via ProcessEffects + AddAllEffects), ApplyDefault (518–526) ported — the travel/damage state machine is live; services ctor seam added; nextTarget attaches path.currentStep. Pinned end-to-end by boot-combat.test.js (attack projectile flies, fx_damage lands, death finalizes). r924: getNextExplosionState now calls SecondaryTarget (Projectile.cpp:1757) — area projectiles apply effects; nextTarget copies the Destination Point by value. · r922 (draw-move milestone 2): Setup calls CreateAnimations (:45–70); Draw(viewport) phase dispatch (:1409–1441) ported as drawView; the Format().Bpp read fixed. · r935: PTF_LIGHT builds its light via CreateLight (:324); the boot hook was a null stub. · r936: PEF_TINT StaticTint from PAL32, PTF_COLOUR SetupPalette/SetupPaperdollColours, GetPaletteCopy copies, AddTrail PALSIZE 32; GetPalette/GetPalette32 wired. · r937: SetupWall builds GemPolygon (was {verts}, PointIn threw); GetSmokeAnim reaches the avatar statics. · r939: dice-count AoE target count rolls through core->Roll (was 0). · r1203: MissileSound/UpdateSound/ExplosionSound canonical audio path pinned; StopSound fixed to upstream (:528-533 stop-only — pointer and SOUND2 stay).",
-			"depthPercent": 62,
+			"depthPercent": 62.5,
 			"portPercent": 94
 		},
 		"core/Projectile.h": {
@@ -639,7 +639,7 @@
 			"round": 1719,
 			"notes": "Bulk mechanical translation complete (r1604's own note: 'ALL methods now have bodies … unverified'). Not ported yet, so the file is NOT 100%: CheckSilenced, ConcentrationCheck, HandleCastingStance, CureInvisibility, ResetCommentTime, WMLevelMod, the later animation-loading stages and wildSurgeMods/WSTC (the same list Actor.h's active row carries). wave-13 S3-09: the done ledger claimed 'verified 100%' for this target while Actor.h's active row said 68%, so the ledger contradicted itself. Moved back to the active ledger at 95% until those methods land. · r1768 re-audit (plan §3.2): the 'not ported yet' list above is stale — every name resolves: CheckSilenced (Actor.js:2130), ConcentrationCheck (:2143), HandleCastingStance (:2000), CureInvisibility (:2017), ResetCommentTime (:2115), WMLevelMod (field :1377 + the wild-magic roll :7347–7353 vs Actor.cpp:5257–5267) and wildSurgeMods/WSTC (WSTC :490, makeWildSurgeMods :1394). The animation-loading stages exist too: setAnimationID :9159, addAnimation :5006, advanceAnimations :5088, updateAnimationID :10256, playDamageAnimation :8324. The remaining debt is branch depth, not missing methods (measured depth 61.2 %, census r1767). · r1770 (plan §4 item 1.1, report docs/engine/audit-actor-flags-2026-12-06.md): all ten census flags read and closed — GetSavingThrow/ShouldModifyMorale PST branches were present (the tool's flag match now tolerates the port's `pst_flags` spelling), the ctor's GameType guard is boot wiring, InitActorTables' HasFeature reads live where they are consumed (boot.js:3657, Actor.js:1329/7193), PlayHitSound/ChunkActor were upstream's own TODOs, UpdateDrawingState is split into updateVvcCells + tail. NewPath's two LogDebugPathfinder traces are now ported (Job I-4, pinned by r1770-pathfinder-debug-log.test.js).",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
-			"depthPercent": 61.2,
+			"depthPercent": 60.7,
 			"portPercent": 95
 		},
 		"core/Scriptable/Actor.h": {
@@ -1113,7 +1113,7 @@
 				"packages/engine/test/r1695-sdl-proxy-audit.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDL20Video.js",
-			"depthPercent": 29.6,
+			"depthPercent": 42.6,
 			"portPercent": 90
 		},
 		"plugins/SDLVideo/SDLVideo.cpp": {
@@ -1129,7 +1129,7 @@
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDLVideo.js",
-			"depthPercent": 46.4,
+			"depthPercent": 58.7,
 			"portPercent": 90
 		},
 		"plugins/TLKImporter/TlkOverride.cpp": {
