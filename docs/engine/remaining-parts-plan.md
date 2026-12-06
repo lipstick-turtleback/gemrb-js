@@ -792,6 +792,12 @@ then fix and pin with mutation-checked tests. Order by player impact:
    CLERICSPELL over DRUIDSPELL, the per-level class-flag request, a mage base class never touching
    the priest seams, and the rule-12 log when the re-learn seams are missing. No divergence;
    `core/LevelUp.js reactivateBaseClass` now carries a marker naming both suites (verified 938 → 939).
+   **r1896 (`GetNewSpells`).** The spell scan (`LevelUp.py:603–665`) read and pinned
+   (`r1896-levelup-newspells.test.js`, 7 tests): the mage→cleric→druid branch order with the
+   `HaveCleric` gate, the specialist +1 only on levels that already grant a slot, the class flags
+   the later re-learn pass needs, the empty-name sentinel, and a missing table logging and moving
+   on. No divergence; `getNewSpells` exported and marked (verified 939 → 940). Remaining in
+   `LevelUp.js`: `SaveNewSpells`, `HideSkills`/`RedrawSkills` and `OpenLevelUpWindow`'s body.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
    workaround mutated the cached `Color` instead of a copy (`auto pal16 = GetPalette16(...)` copies the
    `ColorPal`, Interface.h:400), so one dark speaker permanently brightened that major colour for every

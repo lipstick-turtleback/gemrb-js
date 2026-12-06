@@ -2126,3 +2126,32 @@ five tests failed first on a literal someone had "remembered".
 A missing `LearnPriestSpells`/`GetClassFlag` pair keeps the slots and logs the gap
 (rule 12), which is the behaviour r1689's comment promised but no test held.
 `reactivateBaseClass` now carries the marker naming both suites; verified **938 → 939**.
+
+## 2026-12-07 — the level-up spell scan (r1896)
+
+`GetNewSpells` (`LevelUp.py:603–665`) is short and decides four numbers the player sees and
+keeps, so it was worth reading arm by arm. It is faithful; the laws now pinned:
+
+- **The branch order is the law.** `if MageTable != "*"` → **elif ClericTable != "_"`→`elif DruidTable != "_": if HaveCleric == 0`. A mage/cleric multi therefore takes the mage
+arm and never touches the cleric table, while a ranger/cleric multi keeps the cleric
+profile only if the cleric was seen first — the port's combined
+`else if (cleric !== "_" || (druid !== "_" && !haveCleric))` reproduces that, and the test
+  asserts the _loads_ (which table was opened) rather than just the totals, because the
+  totals can match while the wrong table was read.
+- **The specialist +1 is conditional** (`if NewWSpells[j] > 0: NewWSpells[j] += Specialist`,
+  `:641–645`): a specialist must never gain a spell level it cannot cast. The test pins a
+  level whose table value is 0 and asserts it stays 0 while its neighbour gains one.
+- **A divine class contributes its class flag even when the mage arm decided the slots**
+  (`:689–701` loops the classes again in `SaveNewSpells`), so `casterFlags` is collected
+  before the branch, not inside the priest arm.
+- `if Classes[i] == 0: break` (`:620`) is a sentinel, not a skip: the scan ends there.
+
+Two test-authoring notes, both now generic: `KitList.GetValue(Kit, 7)` is looked up by the
+**numeric** kit index (`getKitIndex` returns `IE_KIT & 0xfff` for a 0x4xxx kit), so a fixture
+keyed by row name silently answers 0; and `GetColumnCount()` is the table's width — a helper
+that counts the cells a row happens to spell out under-reads a sparse 2DA and hides exactly
+the arm under test.
+
+`getNewSpells` is exported (upstream's module-level function, and now reachable from a test)
+and carries the marker; verified **939 → 940**. `SaveNewSpells` is the next slice: it commits
+the slots and re-learns priest spells, so it needs the same fixtures plus a spellbook.

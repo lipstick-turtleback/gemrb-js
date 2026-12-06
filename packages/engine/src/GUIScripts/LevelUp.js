@@ -304,9 +304,16 @@ function reactivateBaseClass(pc, reactivated, svc) {
 	});
 }
 
-/** GetNewSpells (LevelUp.py:603–665): per-class slot counts at the new level vs the
- * start level, from the MXSPLxxx tables (mage adds +1 per level for specialists). */
-function getNewSpells(pc, classes, services) {
+/**
+ * GetNewSpells (LevelUp.py:603–665): per-class slot counts at the new level vs the start
+ * level, read from the MXSPLxxx tables by the wizard/priest branch order — **mage first**
+ * (`if MageTable != "*"`), then cleric, then druid *only while no cleric has been seen*
+ * (`HaveCleric`, :646–649), so a ranger/cleric multi keeps the cleric profile. Specialist
+ * mages add one slot per level, but only on levels that already grant one (:637–645), and
+ * a divine class always contributes its class flag for the later re-learn pass (:689–701).
+ * — verified, unit-tested (r1896-levelup-newspells.test.js).
+ */
+export function getNewSpells(pc, classes, services) {
 	const out = {
 		deltaW: 0,
 		deltaD: 0,

@@ -9,6 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1896 — the level-up spell scan (verified clean, no rows)
+
+`GetNewSpells` (`LevelUp.py:603–665`) read against `getNewSpells` and pinned by
+`r1896-levelup-newspells.test.js` (7 tests). The branch **order** is the law: mage first
+(its own arm, even when the class also casts priest spells), then cleric, then druid only
+while no cleric has been seen (`HaveCleric`, `:646–649`) — so a ranger/cleric multi keeps
+the cleric profile and a ranger-first multi still reads its druid table. Also pinned: the
+specialist +1 applies only on levels that already grant a slot (`if NewWSpells[j] > 0`,
+`:641`), so a specialist never gains a spell level it should not have; every divine class
+contributes its class flag for the later re-learn pass even when the mage arm decided the
+slots; the first class without a name ends the scan (`if Classes[i] == 0`, `:620`); and a
+missing table is a WARNING with the next class still processed. **No divergence.**
+`getNewSpells` is now exported and carries the marker; verified 939 → 940.
+
 ## 2026-12-07 · r1895 — the base-class reactivation's priest half (verified clean, no rows)
 
 `ReactivateBaseClass` (`LevelUp.py:515–602`) re-read after r1689's first pins, which covered
