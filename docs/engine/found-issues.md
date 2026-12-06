@@ -9,6 +9,38 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1885 — the bag deposit now drives the store session (INV-5 fixed)
+
+**INV-5 · Severity P2 (home-grown mechanism) · `InventoryCommon.js` `onDragItem` bag deposit · fixed r1885.**
+The container branch (`InventoryCommon.py:124–139`) is a store session upstream; the port called
+`putItemInBag`, a helper from the pre-port "Authored BG2 inventory" commit (`1c79ab80`) that replayed the
+outcome by hand (`bag.getBagDepositRefusal`, a manual `removeItem`, the RESELLABLE/Expired vanish rule,
+`bag.addItem`, `saveStore`). Replaced with upstream's five steps driven through the **ported GUIScript
+bindings**: `dropDraggedItem` → `PY_BINDINGS.EnterStore` (GUIScript.cpp:7047–7060 →
+`Interface::SetCurrentStore`) → `PY_BINDINGS.IsValidStoreItem` (:7218–7300) →
+`PY_BINDINGS.ChangeStoreItem(…, StoreActionFlags.Sell)` (:7444–7609 → `StoreSession.changeStoreItem`, which
+owns the capacity check, the removal and the vanish rule) or the refusal message →
+`PY_BINDINGS.LeaveStore` (:7062–7075 → `CloseCurrentStore` + `SaveStore`). The caller passes GemRB's PartyID
+(`pc.InParty`), the id `Game::FindPC` matches.
+
+Two facts the oracle settled while porting:
+
+- **A bag refusal collapses to `None`.** `StoreSession.isValidStoreItem` answers
+  `getBagDepositRefusal(...) ? 0 : Sell` for a container (`StoreSession.js:224–231`), so the `SHOP_FULL` bit
+  the family switch reads is never set for a bag: a full bag always shows **9375**, never IWD's 24893 or
+  ToB's 54692. The port keeps upstream's switch as written and pins that it stays unreachable.
+- **The deposit aborts the rest of the handler upstream.** After the deposit the cursor is empty, and the
+  next line dereferences `GetSlotItem (0,0)` (`:141–143`), which answers `None` once nothing is dragged
+  (GUIScript.cpp:8861–8863) — so upstream raises and the trailing drop and the disguise block never run.
+  The port reproduces that abort with the DEBUG log rule 12 requires (the old early `return` was the same
+  _effect_ with no record).
+
+Pinned by 5 tests in `r1885-bag-deposit.test.js`, driving the real bindings over a real `Store`: an accepted
+deposit (store opened, item removed from the pc slot and added to the bag, `SaveStore` called, the current
+store cleared), the unsellable refusal (9375, nothing moved, store still closed), the full-bag refusal
+through the same path, the family switch's unreachability, and the consumed-cursor abort inside
+`onDragItem` (no disguise write, the log line, the store closed).
+
 ## 2026-12-06 · r1884 — the armour-in-combat block leaked to every game; the dustman robe arm was gone (INV-6, INV-7; INV-5 open)
 
 **INV-6 · Severity P2 (dead PST feature) · `InventoryCommon.js` `onDragItem` · fixed r1884.** After a drop,

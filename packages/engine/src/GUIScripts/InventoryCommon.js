@@ -20,13 +20,14 @@ import { TextEditFlags } from "../core/GUI/TextEdit.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { getDraggedItem } from "../core/Interface.js";
-import { ASI, IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventory.js";
+import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventory.js";
 import { resRefEquals } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region, Size } from "../core/Region.js";
 import { Color, ColorRed, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
 import { LSR_FULL, LSR_KNOWN, LSR_LEVEL, LSR_OK, LSR_STAT } from "../core/Spellbook.js";
+import { StoreActionFlags } from "../core/Store.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import {
@@ -38,6 +39,7 @@ import {
 	hasSpecialItem,
 	hasSpecialSpell,
 	isDraggingItem,
+	PY_BINDINGS,
 	setItemIcon,
 	setSprites,
 	setupQuickItemSlot,
@@ -45,6 +47,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import {
+	hasTOB,
 	isAnyEE,
 	isBG2EE,
 	isBG2OrEE,
@@ -308,16 +311,25 @@ export function onDragItem(svc, btn) {
 		if (slotType.ResRef !== "") {
 			if (slotItem) {
 				const item = svc.gs.gameData.getItem(slotItem.ItemResRef, true);
-				if (
-					item &&
-					svc.gs.itemTypes.checkItemType(item, SLOT.BAG) &&
-					putItemInBag(svc, pc, slot, slotItem)
-				) {
-					svc.refresh();
-					return;
+				// :124–139 — a container slot deposits through the bag's store session.
+				if (item && svc.gs.itemTypes.checkItemType(item, SLOT.BAG)) {
+					putItemInBag(svc, pc, slot, slotItem);
 				}
 			}
 			const dragged = getSlotItem(svc.gs, null, 0);
+			if (!dragged) {
+				// :141–143 — upstream dereferences `GetSlotItem (0,0)` unconditionally, which
+				// answers None once the deposit consumed the cursor (GUIScript.cpp:8861–8863),
+				// so the handler raises and the rest (the trailing drop and the disguise block)
+				// never runs. The port reproduces that abort with the log rule 12 requires.
+				Log(
+					LogLevel.DEBUG,
+					"GUIScript",
+					"OnDragItem: the cursor was consumed before the trailing drop (upstream raises here)",
+				);
+				svc.refresh?.();
+				return;
+			}
 			const itemData = svc.gs.gameData.getItem(dragged.ItemResRef, true);
 			dropDraggedItem(svc.gs, pc, slot);
 			applyDisguiseAfterDrop(svc, slot, dragged, itemData);
@@ -332,46 +344,43 @@ export function onDragItem(svc, btn) {
 	svc.refresh?.();
 }
 
-/** InventoryCommon.py:117–137 and GUIScript.cpp:7206–7289,7558–7594. */
-function putItemInBag(svc, pc, slot, bagItem) {
+/**
+ * The container branch of OnDragItem (InventoryCommon.py:124–139) — a bag is opened as
+ * the **current store** and the deposit goes through the store law, exactly as upstream:
+ * drop the cursor item into the slot, `EnterStore(bag)`, `IsValidStoreItem(pc, slot, 0)`,
+ * `ChangeStoreItem(pc, slot, SHOP_SELL)` (or the 9375/24893/54692 refusal), `LeaveStore`.
+ * Nothing here re-derives the transaction (rule 11): `PY_BINDINGS.IsValidStoreItem` /
+ * `ChangeStoreItem` are the ported GUIScript bindings over `StoreSession`
+ * (GUIScript.cpp:7218–7300, 7444–7609), and `EnterStore`/`LeaveStore` own the
+ * `Interface::SetCurrentStore`/`CloseCurrentStore` pair (GUIScript.cpp:7047–7075).
+ * — verified, unit-tested (r1885-bag-deposit.test.js).
+ */
+export function putItemInBag(svc, pc, slot, bagItem) {
 	const { gs } = svc;
-	const bag = gs.gameData.getStore(bagItem.ItemResRef);
-	if (!bag?.isBag()) return false;
-	const dragged = getSlotItem(gs, null, 0);
-	const item = gs.gameData.getItem(dragged.ItemResRef, true);
-	const reason = bag.getBagDepositRefusal(
-		getDraggedItem(gs.gameData).item,
-		item?.ItemType ?? -1,
-		pc,
-		gs,
-	);
-	if (reason) {
-		gs.displaymsg?.displayStringRef(reason === "bag-full" ? 54692 : 9375, ColorWhite);
+	// GemRB's PartyID (what the Python passes): the store bindings resolve it through
+	// Game::FindPC, which matches `InParty` (Game.js:106–112).
+	const partyID = Number(pc.InParty);
+	dropDraggedItem(gs, pc, slot); // :126 "first swap them"
+	PY_BINDINGS.EnterStore(gs, bagItem.ItemResRef); // :128
+	const ret = PY_BINDINGS.IsValidStoreItem(gs, partyID, slot, 0) | 0; // :130
+	if (ret & StoreActionFlags.Sell) {
+		PY_BINDINGS.ChangeStoreItem(gs, partyID, slot, StoreActionFlags.Sell); // :132
+	} else {
+		// :133–138 — the refusal message by family: IWD1/IWD2 24893, TOB 54692, else 9375.
+		let msg = 9375;
+		if (ret & StoreActionFlags.Capacity) {
+			msg = isIWD1(svc) || isIWD2(svc) ? 24893 : hasTOB(svc) ? 54692 : 9375;
+		}
+		gs.displaymsg?.displayStringRef(msg, ColorWhite);
 		Log(
 			LogLevel.MESSAGE,
 			"GUIScript",
-			"Bag {} refused {} ({})",
-			bag.Name,
-			dragged.ItemResRef,
-			reason,
+			"Bag {} refused the deposit ({:#x})",
+			bagItem.ItemResRef,
+			ret,
 		);
-		return true;
 	}
-	if (dropDraggedItem(gs, pc, slot) !== ASI.SWAPPED) return true;
-	const nativeSlot = gs.getGame().slotTable.querySlot(slot);
-	const stored = pc.inventory.removeItem(nativeSlot);
-	stored.Flags &= ~IE_INV_ITEM.SELECTED;
-	// GUIScript.cpp:7580–7594 ChangeStoreItem pc→bag Sell branch: the vanish rule —
-	// expired / non-resellable items leave the inventory but never enter the bag (F2).
-	if (!stored.Expired && stored.Flags & IE_INV_ITEM.RESELLABLE) {
-		bag.addItem(stored, {
-			getItem: (ref) => gs.gameData.getItem(ref, true),
-			hasFeature: gs.hasFeature,
-		});
-	}
-	dropDraggedItem(gs, pc, slot); // return the bag itself to the slot
-	gs.gameData.saveStore(bag);
-	return true;
+	PY_BINDINGS.LeaveStore(gs); // :139
 }
 
 /**

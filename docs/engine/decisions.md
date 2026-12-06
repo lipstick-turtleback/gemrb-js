@@ -1734,3 +1734,35 @@ found three things in one body.
 call before it needs a live inventory), the way `portraitStateText` was in r1875. Pinned by
 `r1884-dragitem-laws.test.js` (7 tests), including the converse cases: the robe outside slot 2 is not a
 disguise, slot 21+ never clears, and IWD1/IWD2 really install a drag op where BG2 refuses.
+
+## 2026-12-06 — the host-era bag deposit is now a store session (INV-5 closed, r1885)
+
+INV-5 turned out to be a wiring job rather than a rewrite: `Interface::SetCurrentStore`/
+`CloseCurrentStore`, `StoreSession.isValidStoreItem`/`changeStoreItem` and the `PY_BINDINGS`
+`EnterStore`/`IsValidStoreItem`/`ChangeStoreItem`/`LeaveStore` all existed. The only thing missing was
+someone calling them in upstream's order, so `putItemInBag` now does exactly that
+(`InventoryCommon.py:124–139`) and nothing else: drop → enter the bag store → ask the store law → sell into it
+or show the refusal → leave. The hand-rolled fallback (which had its own copy of the capacity check, the
+removal and the RESELLABLE/Expired vanish rule) is gone, so those rules now live in one place,
+`StoreSession.changeStoreItem`.
+
+Two findings to carry forward:
+
+- **A bag is a store with a _shorter_ answer.** `isValidStoreItem`'s bag arm is
+  `getBagDepositRefusal(...) ? None : Sell` (`StoreSession.js:224–231`), so `SHOP_FULL` — which upstream's
+  message switch tests for the IWD 24893 / ToB 54692 strings — is unreachable for a container: a full bag
+  always shows 9375. Keeping the switch as written and pinning the unreachability is the honest port; removing
+  the dead arm would hide that upstream wrote it for stores, not bags.
+- **Upstream's bag deposit throws at the end, and that is the law.** After the deposit the cursor is empty,
+  so `GemRB.GetSlotItem (0,0)` answers `None` and the next line (`item['ItemResRef']`) raises
+  (GUIScript.cpp:8861–8863). Everything after it — the trailing `DropDraggedItem`, the PST disguise block,
+  the berserk drop — never runs for a bag deposit. The port reproduces the abort (no disguise write, no
+  trailing drop) and logs it at DEBUG, which is what rule 12 asks for where upstream dies silently in the
+  handler. **Do not "fix" this into a graceful path**: the observable behaviour of a real game is that a bag
+  deposit ends the handler there.
+
+Pinning notes for the next inventory slice: `putItemInBag` is exported so its five-step sequence can be
+driven against a real `Store` (the test asserts the current store is cleared again, the item leaves the pc
+slot, the bag receives the very CREItem and `SaveStore` sees the bag); the abort case installs a real drag op
+and lets `addSlotItem` succeed so the cursor really empties. `onDragItem` stays unmarked — its monk/offhand
+and berserk arms are still unread.

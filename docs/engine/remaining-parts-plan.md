@@ -692,8 +692,16 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (`r1884-dragitem-laws.test.js`, 7 tests; the disguise arm extracted as `applyDisguiseAfterDrop` so it is
    testable without a live drop). **INV-5 (OPEN)**: the container branch is upstream a store session
    (`EnterStore`/`IsValidStoreItem`/`ChangeStoreItem`/`LeaveStore`) but the port calls the host-era
-   `putItemInBag` (commit 1c79ab80) — next inventory slice, with `StoreSession` pins. Remaining here: the
-   mouse enter/leave tooltips, `inventoryClosed`/`onDropItemToPC`, `openItemInfoWindow`, then `GUIINV`.
+   `putItemInBag` (commit 1c79ab80).
+   **r1885 (inventory, fourth slice — INV-5 fixed):** `putItemInBag` rewritten as upstream's store session
+   (`DropDraggedItem` → `EnterStore` → `IsValidStoreItem` → `ChangeStoreItem(Sell)`/refusal →
+   `LeaveStore`, `InventoryCommon.py:124–139`) driven through the ported `PY_BINDINGS` — the hand-rolled
+   outcome replay is gone. Two oracle facts recorded: a bag refusal collapses to `None` so the
+   `SHOP_FULL` family switch is unreachable (a full bag always shows 9375), and the deposit **aborts the
+   rest of the handler** upstream because `GetSlotItem(0,0)` answers `None` once the cursor empties — the
+   port reproduces the abort with a log. `r1885-bag-deposit.test.js` (5 tests, real `Store`/`StoreSession`).
+   Remaining here: the mouse enter/leave tooltips, `inventoryClosed`/`onDropItemToPC`, `openItemInfoWindow`,
+   `onDragItem`'s monk/berserk arms, then `GUIINV`.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
