@@ -72,3 +72,55 @@ proxy does the work):
 
 The next slice walks these five against the oracle and against `packages/sdl`'s semantics, exactly as
 this one walked the cites and the fullscreen law. No behaviour was changed to fit a host this round.
+
+## 6. r1826 — the row closes, and two instrument defects had made it look open
+
+The five `SHALLOW` rows of §4 were not shallow port gaps. Two measurement faults were hiding the
+truth, and both are general:
+
+1. **A preprocessor directive counted as a branch.** `bodyMetrics` runs over the masked text, and
+   `maskSource` blanks comments and literals but not `#if`/`#ifdef` lines — so every `#if` inside a
+   body was read as an `if`. `CreateSDLDisplay`'s upstream body has nine directives, which is the
+   whole 19-vs-11 branch gap. `selectBranches` now blanks every directive line (it has already chosen
+   the arm, so the line is not code), and `#if USE_OPENGL_BACKEND` stops inflating bodies.
+2. **A build option was counted as a platform fact.** GemRB's default is `OPENGL_BACKEND "None"`
+   (`CMakeLists.txt:53`), but the "keep the first branch" convention kept every `#if
+USE_OPENGL_BACKEND` arm, so `CreateSDLDisplay` measured 98 upstream LOC and `RenderCopyShaded` 92
+   against a port that deliberately builds neither. `BUILD_DEFINES` now decides the build options
+   (`USE_OPENGL_BACKEND`/`USE_OPENGL_API`/`USE_GLES_API`/`USE_TRACY` false, `BAKE_ICON` true —
+   `cmake/Helpers.cmake:601`), alongside the Win32 entries. `CreateSDLDisplay` 98 → 67,
+   `RenderCopyShaded` 92 → 23, both on the same code.
+
+With the numbers honest, the remaining two flags were the small faithful rows: `SwapBuffers`
+(`:293–324`) is the same four SDL calls, and `DrawRawGeometry` (`:613–649`) is the same
+`SDL_RenderGeometryRaw` with the version-conditional cast; their branch deficits were the directives
+themselves. `CreateSprite` (`SDLVideo.cpp:351–366`) is the RLE decode plus the sprite construction —
+`free(pixels)` has no JS counterpart.
+
+## 7. The KMSDRM probe is ported, not skipped
+
+r1825 left the probe unreachable because the proxy's `SDL_GetWindowWMInfo` always returned
+`SDL_FALSE`. That was the proxy's limitation, not the driver's shape, and rule 23 says the proxy is
+what changes. It now fills `info.subsystem` from a host `getWindowWMInfo()` hook (returning
+`SDL_FALSE` when the host has none, exactly as SDL does), with `SDL_SYSWM_KMSDRM` at its ABI value 13
+(`SDL_syswm.h:136–152`, where MIR is kept for compatibility — the enum is _not_ alphabetical). The
+probe block (`SDL20Video.cpp:150–166`) is now ported verbatim into `createSDLDisplay`: measure the
+display through a temporary fullscreen attempt, `CalculateCustomFullscreen`, log, leave fullscreen.
+On the canvas the block is skipped the way `SDL_FALSE` skips it; on a KMSDRM host it runs.
+
+Pinned by `r1825-sdl20-fullscreen.test.js` (6 — + the KMSDRM probe: a host hook reporting 13 against a
+1920×1080 canvas gives 1366×768 and leaves `fullscreen` false; without the hook the size stays
+invalid) and `packages/sdl/test/r1826-sdl-wm-info.test.js` (2 — the enum values, `SDL_FALSE` without a
+hook and the filled struct with one). Mutation-checked: forcing the proxy to answer `SDL_FALSE` and
+inverting the driver's subsystem test each fail the probe pin.
+
+One ordering deviation is now stated in the code: upstream calls `SDL_RenderSetLogicalSize` and
+`SDL_GetRendererInfo` _before_ its null-renderer check (`:197–207`), which dereferences null on
+failure; the port checks first and then makes the same calls.
+
+## 8. Row status
+
+`SDLVideo.cpp` **59.4 %** of a **63.9 %** body-LOC ceiling (93 % of reachable), `SDL20Video.cpp`
+**47.9 %** of **50.2 %** (95.4 %); both files **0 flags, 0 unresolved, 0 cite-outside strays**.
+**Plan §6 row 4 is CLOSED.** The remainder is SDL's own surface: window/renderer creation details,
+`SDL_RenderGeometryRaw`'s C casts, and braces.

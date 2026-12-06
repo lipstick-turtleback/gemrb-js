@@ -676,6 +676,52 @@ export function parseSignature(header) {
  * @param {string} source C++ text
  * @returns {string} same-length text, unselected branches blanked
  */
+/**
+ * Build-configuration macros the census decides up front, so a measurement describes the build this
+ * port actually mirrors instead of "every arm that ever compiles":
+ *
+ * - `WIN32`/`_WIN32` false: the port targets POSIX and the web (rule 14).
+ * - `USE_OPENGL_BACKEND`/`USE_OPENGL_API`/`USE_GLES_API` false: GemRB's default is
+ *   `OPENGL_BACKEND "None"` (CMakeLists.txt:53), the configuration the port documents.
+ * - `USE_TRACY` false: the profiler is an optional build, off by default.
+ * - `BAKE_ICON` **true**: upstream's default build defines it (cmake/Helpers.cmake:601), even though
+ *   this port has no icon asset to bake (the row is folded, not blanked).
+ *
+ * The table is the measurement's stated point of view, not a behaviour switch: another build variant
+ * gets its own entry here and its own re-baseline.
+ */
+export const BUILD_DEFINES = new Map([
+	["WIN32", false],
+	["_WIN32", false],
+	["USE_OPENGL_BACKEND", false],
+	["USE_OPENGL_API", false],
+	["USE_GLES_API", false],
+	["USE_TRACY", false],
+	["BAKE_ICON", true],
+]);
+
+/**
+ * Decide a preprocessor conditional from BUILD_DEFINES: `true` when its own arm is active, `false`
+ * when the arm is not built, `null` when the census cannot tell (a compound expression, an unknown
+ * macro) so the caller falls back to "keep the first branch".
+ * @param {string} word one of if/ifdef/ifndef
+ * @param {string} rest the expression after the directive
+ */
+function decideConditional(word, rest) {
+	const single = /^\s*(?:defined\s*\(\s*(\w+)\s*\)|(\w+))\s*$/.exec(rest);
+	const negated = /^\s*!\s*defined\s*\(\s*(\w+)\s*\)\s*$/.exec(rest);
+	const name = single ? single[1] || single[2] : negated ? negated[1] : null;
+	if (name && BUILD_DEFINES.has(name)) {
+		const on = BUILD_DEFINES.get(name);
+		if (word === "ifndef" || negated) return !on;
+		return on;
+	}
+	// Compound expressions keep the long-standing Win32 rule: an arm that mentions WIN32 is a
+	// Windows arm, and this port does not build Windows.
+	if (/\bWIN32\b|\b_WIN32\b/i.test(rest) && word !== "ifndef") return false;
+	return null;
+}
+
 export function selectBranches(source) {
 	const out = source.split("");
 	const lines = source.split("\n");
@@ -692,25 +738,28 @@ export function selectBranches(source) {
 			const [, word, rest] = directive;
 			if (word === "if" || word === "ifdef" || word === "ifndef") {
 				const parentActive = !inactive();
-				// `#ifdef WIN32` / `#if defined(WIN32)` drops its own arm and keeps the `#else`;
-				// `#ifndef WIN32` is the not-windows arm, so it keeps the `#if` side instead.
-				const dropFirst = /\bWIN32\b|\b_WIN32\b/i.test(rest) && word !== "ifndef";
+				// A conditional BUILD_DEFINES can decide keeps exactly the arm the build has; anything
+				// else keeps its first branch (the documented convention).
+				const decision = decideConditional(word, rest);
 				stack.push({
 					parentActive,
-					keep: parentActive && !dropFirst,
-					keepElse: parentActive && dropFirst,
+					keep: parentActive && (decision === null || decision === true),
+					keepElse: parentActive && decision === false,
 					seenElse: false,
 				});
 			} else if (word === "else" || word === "elif") {
 				const frame = stack[stack.length - 1];
 				if (frame && !frame.seenElse) {
 					frame.seenElse = true;
-					// the `#else` of a dropped WIN32 block is the portable variant; for any
+					// the `#else` of a block the build excludes is the variant we do build; for any
 					// other conditional it is the branch this port does not build
 					frame.keep = frame.keepElse;
 				} else if (frame) frame.keep = false;
 			} else if (word === "endif") stack.pop();
-			// a directive line is never code; maskSource blanks it later either way
+			// A directive line is never code once the branch is chosen: blank it here so it cannot be
+			// mistaken for an `if` by the branch counter (`#if USE_OPENGL_BACKEND` read as a branch
+			// inflated every body that carries one — r1826).
+			for (let k = 0; k < line.length; k++) out[offset + k] = " ";
 		} else blankLine(line);
 		offset += line.length + 1;
 	}

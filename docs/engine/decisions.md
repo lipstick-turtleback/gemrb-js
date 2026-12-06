@@ -1731,3 +1731,42 @@ this port does not carry. Both are folded with those reasons.
 **Row 4 is not closed**: five `SHALLOW` rows remain (`CreateSDLDisplay`, `RenderCopyShaded`,
 `SwapBuffers`, `DrawRawGeometry`, `CreateSprite`). They are the proxy-shaped ones, where the branch
 count lives in `packages/sdl`; that is the next slice, and the audit lists each with its numbers.
+
+## 2026-12-06 — Phase 3 closes: the last two census faults, and the proxy grows WM info (r1826)
+
+The SDL driver row was five `SHALLOW` flags at the end of r1825 and none at the end of r1826, on
+almost the same code. Two measurement faults were carrying the whole story:
+
+- **A directive is not a branch.** `bodyMetrics` counts `if`/`case`/ternary/`&&`/`||` over the masked
+  text, and `maskSource` blanks comments and literals but not `#if` lines — so every `#if` inside a
+  body was counted as an `if`. `CreateSDLDisplay` has nine directives in its body, which is exactly
+  the 19-branch-vs-11 gap that tripped the 60 % SHALLOW rule. `selectBranches` already chose an arm;
+  it now blanks every directive line, so the count is of code.
+- **A build option is not a platform fact.** "Keep the first branch" kept every `#if
+USE_OPENGL_BACKEND` arm, inflating `CreateSDLDisplay` to 98 upstream LOC and `RenderCopyShaded` to
+  92 against a port that builds neither — GemRB's default is `OPENGL_BACKEND "None"`
+  (CMakeLists.txt:53). `BUILD_DEFINES` now states the build under measurement: `USE_OPENGL_BACKEND`,
+  `USE_OPENGL_API`, `USE_GLES_API`, `USE_TRACY` false, `BAKE_ICON` true (upstream's default Linux
+  build defines it, cmake/Helpers.cmake:601), beside the two Win32 entries.
+
+The re-baseline is 5 files (`VFS.cpp` 30.8 → 26.7 and one more function recognised — `readonly_mmap`
+becomes its own row; `Inventory.cpp` 64.8 → 65.5; `Interface.cpp` 49.7 → 49.4; `SDLVideo.cpp` 58.2 →
+59.4; `SDL20Video.cpp` 44.3 → 47.9 mid-round, 43.5 → 47.9 across it). VFS's drop is the same honesty
+in the other direction: directive lines were never body LOC, and its JS is larger than upstream's rows,
+so the per-row cap had been flattering it.
+
+With the measure honest, the last open law could be ported instead of excused. r1825 skipped the
+KMSDRM probe because the proxy's `SDL_GetWindowWMInfo` always answered `SDL_FALSE`; rule 23 says the
+proxy is what changes, so it now reports `info.subsystem` from a host `getWindowWMInfo()` hook and
+answers `SDL_FALSE` when the host has none — the canvas path. `SDL_SYSWM_KMSDRM` is **13**, not the
+fifth value: `SDL_syswm.h` keeps MIR for ABI compatibility, so the enum is not alphabetical (checked
+against the SDL2 header on this machine). The probe block is ported verbatim: measure the display
+through a temporary fullscreen attempt, `CalculateCustomFullscreen`, log, leave fullscreen. One
+ordering deviation is now stated where it happens: upstream calls `SDL_RenderSetLogicalSize` and
+`SDL_GetRendererInfo` before its null-renderer check and would dereference null on failure; the port
+checks first.
+
+**Phase 3 closes** with all four rows done: VFS 30.8 % (1 flagged by design), TlkOverride 0 unresolved
+with compaction recorded, TTF 0 unresolved with the seam contract written down, SDL drivers 0 flags at
+59.4 % and 47.9 % of their ceilings. Next: §7 (verification debt — the 491 markers, starting with the
+21 that name a missing test) and §8 (the engine owns the GUI).

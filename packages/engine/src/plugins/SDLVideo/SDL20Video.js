@@ -17,10 +17,10 @@
 // Deviations:
 // - Window icon (BAKE_ICON, SDL20Video.cpp:20–36) is omitted: the icon array is generated at
 //   configure time from gemrb.png, an asset this port does not carry, and the host owns the
-//   window/page icon. The KMSDRM soft-fullscreen probe (SDL20Video.cpp:154–166) is unreachable
-//   because the SDL proxy's SDL_GetWindowWMInfo never reports KMSDRM — but its size law
-//   (CalculateCustomFullscreen, :259–277) and the SetFullscreenMode branch it feeds are ported,
-//   so a host that does report KMSDRM gets upstream's behaviour (r1825).
+//   window/page icon. The KMSDRM soft-fullscreen probe (SDL20Video.cpp:150–166) IS ported: the
+//   proxy's SDL_GetWindowWMInfo reports a subsystem when the host supplies `getWindowWMInfo`, so a
+//   KMSDRM host gets upstream's measure-then-window behaviour and a canvas host skips it exactly as
+//   SDL_FALSE does (r1826).
 // - Input: ProcessEvent is ported; ProcessControllerEvent (r1337) handles controller
 //   device/axis/button events when config.GamepadSupport is on, incl. the d-pad soft
 //   keyboard during text input. The touch/gesture branches are ported too (r1338:
@@ -350,6 +350,33 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			return GEM_ERROR;
 		}
 
+		// SDL20Video.cpp:150–166 — the KMSDRM soft-fullscreen probe. On a slow device launched from a
+		// TTY, SDL2 does EGL + KMS and a true fullscreen can be painfully slow at high resolutions, so
+		// upstream measures the display once (a fullscreen attempt is what makes SDL learn its size)
+		// and keeps a window at the same aspect instead. That needs `SDL_GetWindowWMInfo` to name the
+		// backend: the SDL proxy reports a subsystem only when the host supplies `getWindowWMInfo`
+		// (packages/sdl/src/index.js), so on the web this block is skipped exactly as SDL's own
+		// SDL_FALSE would skip it.
+		if (this.sdl2_runtime_version >= SDL.SDL_VERSIONNUM(2, 0, 16)) {
+			const wmInfo = { subsystem: SDL.SDL_SYSWM_UNKNOWN };
+			const infoResult = SDL.SDL_GetWindowWMInfo(this.window, wmInfo);
+			if (infoResult && wmInfo.subsystem === SDL.SDL_SYSWM_KMSDRM) {
+				const currentMode = {};
+
+				// SDL won't know the display size until it has tried
+				this.setFullscreenMode(true);
+				if (SDL.SDL_GetCurrentDisplayMode(0, currentMode) === 0) {
+					this.calculateCustomFullscreen(currentMode);
+					Log(
+						LogLevel.MESSAGE,
+						"SDL2",
+						`Will perform a soft-fullscreen to ${this.customFullscreenSize.w}x${this.customFullscreenSize.h}`,
+					);
+				}
+				this.setFullscreenMode(false);
+			}
+		}
+
 		let rendererFlags = SDL.SDL_RENDERER_TARGETTEXTURE | SDL.SDL_RENDERER_ACCELERATED;
 		if (vsync) {
 			rendererFlags |= SDL.SDL_RENDERER_PRESENTVSYNC;
@@ -357,6 +384,10 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 
 		this.renderer = SDL.SDL_CreateRenderer(this.window, -1, rendererFlags);
 
+		// Deviation, ordering only (rule 12): upstream calls SDL_RenderSetLogicalSize and
+		// SDL_GetRendererInfo *before* its null check (SDL20Video.cpp:197–207), which dereferences a
+		// null renderer on failure. The port checks the renderer first and then does the same two
+		// calls, so the successful path is identical and the failing one is a logged error.
 		if (this.renderer === null) {
 			Log(LogLevel.ERROR, "SDL 2 Driver", `couldnt create renderer: ${SDL.SDL_GetError()}`);
 			return GEM_ERROR;

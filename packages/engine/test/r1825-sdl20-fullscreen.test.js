@@ -99,3 +99,26 @@ test("SetFullscreenMode reports false when the host cannot change fullscreen (SD
 	assert.equal(video.setFullscreenMode(true), true);
 	assert.equal(video.fullscreen, true);
 });
+
+test("CreateSDLDisplay runs the KMSDRM probe when the host reports that backend (SDL20Video.cpp:150–166)", () => {
+	// A host that reports KMSDRM makes the probe reachable: SDL_GetWindowWMInfo must fill
+	// `subsystem` (packages/sdl/src/index.js), and the probe measures the display through a
+	// temporary fullscreen attempt, exactly as upstream does.
+	const SDL = createSDL({
+		now: () => 0,
+		log: () => {},
+		setFullscreen: () => true,
+		getWindowWMInfo: () => 13, // SDL_SYSWM_KMSDRM, the ABI enum's value in SDL2's SDL_syswm.h
+		canvas: { width: 1920, height: 1080 },
+	});
+	const video = new SDL20VideoDriver(SDL);
+	assert.equal(video.init(), 0);
+	assert.equal(video.createDisplay({ w: 1024, h: 768 }, 32, false, "test", false), 0);
+	// 1920x1080 display against a 1024x768 screen: 1920*768/1080 = 1365 -> odd -> 1366
+	assert.equal(video.customFullscreenSize.w, 1366);
+	assert.equal(video.customFullscreenSize.h, 768);
+	assert.equal(video.fullscreen, false, "the probe leaves the window unfullscreen");
+	// and without the host capability the same driver leaves the size invalid
+	const plain = driver(1024, 768).video;
+	assert.equal(plain.customFullscreenSize.isInvalid(), true);
+});

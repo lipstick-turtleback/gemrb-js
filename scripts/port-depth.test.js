@@ -14,6 +14,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	BUILD_DEFINES,
 	bareCiteEdits,
 	bodyMetrics,
 	censusFile,
@@ -1491,4 +1492,65 @@ test("a C++ constructor pairs with the port's class constructor by its qualifier
 	assert.equal(planned[0].resolved.definition.name, "constructor", "the (path) ctor is the body");
 	assert.equal(planned[1].folded !== null, true, "the move ctor is folded, not credited twice");
 	assert.match(planned[1].folded, /move constructor/);
+});
+
+// --- build-configuration macros and directive lines (r1826) ----------------
+
+test("selectBranches decides GemRB's build options from BUILD_DEFINES (r1826)", () => {
+	// GemRB's default build is OPENGL_BACKEND=None (CMakeLists.txt:53), so the GL arm is not part
+	// of what this port mirrors; BAKE_ICON is on for that build (cmake/Helpers.cmake:601).
+	assert.equal(BUILD_DEFINES.get("USE_OPENGL_BACKEND"), false);
+	assert.equal(BUILD_DEFINES.get("BAKE_ICON"), true);
+	const source = [
+		"int Create() {",
+		"#if USE_OPENGL_BACKEND",
+		"\tglInit();",
+		"#else",
+		"\tsdlInit();",
+		"#endif",
+		"#ifdef BAKE_ICON",
+		"\ticon();",
+		"#endif",
+		"\treturn 0;",
+		"}",
+	].join("\n");
+	const selected = selectBranches(source);
+	assert.ok(!selected.includes("glInit()"), "the GL arm is not built");
+	assert.ok(selected.includes("sdlInit()"), "its #else is the ported variant");
+	assert.ok(selected.includes("icon()"), "BAKE_ICON is part of the default build");
+	// the #ifndef form is the inverse
+	const inverse = [
+		"int f() {",
+		"#ifndef USE_TRACY",
+		"\tplain();",
+		"#else",
+		"\tprofiled();",
+		"#endif",
+		"}",
+	].join("\n");
+	const inverseSelected = selectBranches(inverse);
+	assert.ok(inverseSelected.includes("plain()"));
+	assert.ok(!inverseSelected.includes("profiled()"));
+});
+
+test("a preprocessor directive is not a branch or a body line (r1826)", () => {
+	// `#if USE_OPENGL_BACKEND` counted as an `if` in every body that carried one, which made
+	// faithful ports look shallow (SDL20Video's CreateSDLDisplay read 19 branches against 11).
+	const source = [
+		"int f(int x) {",
+		"#if defined(SDL_VERSION_ATLEAST)",
+		"\tif (x) {",
+		"\t\treturn 1;",
+		"\t}",
+		"#endif",
+		"\treturn 0;",
+		"}",
+	].join("\n");
+	const fn = scanCppFunctions(source).functions[0];
+	assert.equal(fn.branches, 1, "only the real `if` counts");
+	assert.equal(fn.loc, 4, "the directive line is not body LOC");
+	// and the selected text keeps its offsets, so a cite still lands on the right line
+	const selected = selectBranches(source);
+	assert.equal(selected.length, source.length);
+	assert.equal(selected.split("\n").length, source.split("\n").length);
 });

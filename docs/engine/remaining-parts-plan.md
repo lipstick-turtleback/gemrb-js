@@ -281,7 +281,7 @@ committed, and every row names an existing test.
 
 ---
 
-## 6. Phase 3 — the rest of the must-port partials (small blocks; ~4–6 rounds)
+## 6. Phase 3 — the rest of the must-port partials — **CLOSED r1826**
 
 Row 1 (`core/System/VFS.cpp` + `.h`) is **CLOSED r1822** — see
 [`audit-vfs-2026-12-06.md`](audit-vfs-2026-12-06.md): the pure surface is ported and pinned, the OS
@@ -301,22 +301,20 @@ Row 3 (`plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp`) is **CLOSED r18
 step done once at the TLK boundary), the missing-glyph alias and kerning truncation are fixed and
 pinned, and three stale folds that made the manager read 0 % are gone (0 → 32.8 %).
 
-Row 4 (`plugins/SDLVideo/SDLVideo.cpp`, `SDL20Video.cpp`) had its **first slice in r1825** — see
-[`audit-sdl-drivers-2026-12-06.md`](audit-sdl-drivers-2026-12-06.md): 16 stale cites corrected (whole
-families shifted by a constant, invisible to `check-oracle-cites` because the lines exist),
-`CalculateCustomFullscreen` + the `SetFullscreenMode` branch ported and pinned, and the two
-elsewhere/unbuildable rows folded (`SetSurfacePalette` lives with its caller, `SetWindowIcon` needs a
-configure-time asset). Both files now read 0 unresolved / 0 UNCITED / 0 stray cites: `SDLVideo.cpp`
-58.2 % of 67.3 %, `SDL20Video.cpp` 43.5 % of 61.9 %. **Still open**: the five `SHALLOW` rows
-(`CreateSDLDisplay`, `RenderCopyShaded`, `SwapBuffers`, `DrawRawGeometry`, `CreateSprite`) — rule 23
-territory, next slice.
+Row 4 (`plugins/SDLVideo/SDLVideo.cpp` + `SDL20Video.cpp`) is **CLOSED r1826** — see
+[`audit-sdl-drivers-2026-12-06.md`](audit-sdl-drivers-2026-12-06.md). The r1825 slice fixed 16 wrong
+cites and ported the soft-fullscreen arithmetic; r1826 finished the law (the KMSDRM probe now runs
+through a proxy `SDL_GetWindowWMInfo` host hook) and found the two measurement faults that had made
+five faithful rows read `SHALLOW`: a preprocessor directive counted as a branch, and build options
+counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stray cites**:
+`SDLVideo.cpp` 59.4 % of a 63.9 % body-LOC ceiling, `SDL20Video.cpp` 47.9 % of 50.2 %.
 
-| File                                                                          | Ledger remaining | Work                                                                                                                                                                                                                                                                              |
-| ----------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ~~`core/System/VFS.cpp` + `.h`~~ **CLOSED r1822**                             | 350 + 87         | Done: 30.8 % depth, 0 unresolved, 1 folded, 1 flagged (CFBundle `BundlePath`) — [audit-vfs-2026-12-06.md](audit-vfs-2026-12-06.md). mmap pair stays the recorded r1288 deviation; OS surface is the injected filesystem seam.                                                     |
-| ~~`plugins/TLKImporter/TlkOverride.cpp`~~ **CLOSED r1823**                    | 10               | Done: compaction recorded as the deviation ([audit](audit-tlkoverride-2026-12-06.md)) — no in-place allocator, the compact writer replaces `ClaimFreeSegment`/`ReleaseSegment`, boot opens the save pair for `GetAuxHdr`/`GetAuxTlk`; 0 unresolved, 3 `SHALLOW` rows answered.    |
-| ~~`plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp`~~ **CLOSED r1824** | 50 + 42          | Done: 22.4 % of a 37.2 % body-LOC ceiling and 32.8 % of 49.4 % — the remainder is FreeType/iconv. Seam contract documented, kerning truncation + missing-glyph alias pinned, stale Import/Close/GetFont folds deleted ([audit](audit-ttf-2026-12-06.md)).                         |
-| `plugins/SDLVideo/SDLVideo.cpp`, `SDL20Video.cpp`                             | 50 + 112         | **First slice r1825** ([audit](audit-sdl-drivers-2026-12-06.md)): cites fixed, `CalculateCustomFullscreen` + its branch ported, two rows folded → 58.2 % / 43.5 %, 0 unresolved. **Remaining**: 5 `SHALLOW` rows. See §9.1; rule 23 applies: change `@grb/sdl`, never the driver. |
+| File                                                                          | Ledger remaining | Work                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~`core/System/VFS.cpp` + `.h`~~ **CLOSED r1822**                             | 350 + 87         | Done: 30.8 % at the close (26.7 % after the r1826 honest baseline), 0 unresolved, 1 folded, 1 flagged (CFBundle `BundlePath`) — [audit-vfs-2026-12-06.md](audit-vfs-2026-12-06.md). mmap pair stays the recorded r1288 deviation; OS surface is the injected filesystem seam.                                     |
+| ~~`plugins/TLKImporter/TlkOverride.cpp`~~ **CLOSED r1823**                    | 10               | Done: compaction recorded as the deviation ([audit](audit-tlkoverride-2026-12-06.md)) — no in-place allocator, the compact writer replaces `ClaimFreeSegment`/`ReleaseSegment`, boot opens the save pair for `GetAuxHdr`/`GetAuxTlk`; 0 unresolved, 3 `SHALLOW` rows answered.                                    |
+| ~~`plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp`~~ **CLOSED r1824** | 50 + 42          | Done: 22.4 % of a 37.2 % body-LOC ceiling and 32.8 % of 49.4 % — the remainder is FreeType/iconv. Seam contract documented, kerning truncation + missing-glyph alias pinned, stale Import/Close/GetFont folds deleted ([audit](audit-ttf-2026-12-06.md)).                                                         |
+| ~~`plugins/SDLVideo/SDLVideo.cpp` + `SDL20Video.cpp`~~ **CLOSED r1826**       | 50 + 112         | Done: 59.4 % / 47.9 % of their 63.9 % / 50.2 % ceilings, 0 flags. The KMSDRM probe is ported behind a proxy `getWindowWMInfo` hook; `BUILD_DEFINES` and directive-blanking fixed the census ([audit](audit-sdl-drivers-2026-12-06.md)). Rule 23 held throughout: the proxy changed, never the driver's semantics. |
 
 ---
 

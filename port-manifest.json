@@ -342,7 +342,7 @@
 				"packages/engine/test/r1522-console-gui-wired.test.js",
 				"packages/engine/test/r1615-timestruct-schedule.test.js"
 			],
-			"depthPercent": 49.7,
+			"depthPercent": 49.4,
 			"portPercent": 99
 		},
 		"core/Interface.h": {
@@ -388,7 +388,7 @@
 			],
 			"round": 1607,
 			"notes": "core storage slice (slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, copyFrom) + FistsEquipped/MagicSlotEquipped/GetItemPointer(private #helper)/GetShieldItemType/GetArmorItemType/GetEquipExclusion/ProvidesCriticalAversion/FindStealableItem + launcher/ammunition lookups FindRangedProjectile/FindRangedWeapon/FindSlotRangedWeapon/FindTypedRangedWeapon + GetUsedWeapon/GetEquippedExtHeader + GetEquipmentInfo ported. Equip/weapon slice mechanically translated (unverified, r678): EquipItem/SetEquippedSlot/WhyCantEquip/CanUseShieldSlot, AddSlotEffects/RemoveSlotEffects, CanEquipRanged/EquipBestWeapon, CacheAllWeaponInfo/CacheWeaponInfo/UpdateWeaponAnimation/UpdateShieldAnimation, DropItemAtLocation, BreakItemSlot, EnforceUsability, dump. UnEquipItem (Inventory.cpp:1071, remove-curse aware, r598). AddSlotItemRes/SetSlotItemRes (Inventory.cpp:1638,1659, r645). FindRanged* (Inventory.cpp:1095-1164, r652) on #getItemPointer. GetUsedWeapon({item,slot})/GetEquippedExtHeader + SLOT_EFFECT enum (Inventory.cpp:1561,1387, r667). GetEquipmentInfo (IDReq/pagination/charges) (Inventory.cpp:1828, r668). r854 verifies case-folded item queries and the CanEquipRanged trigger path in stat-trigger-links.test.js. CENSUS r863 genuine gap: InvalidSlot. r926 (verified): EquipItem/AddSlotEffects/RemoveSlotEffects chain wired — svc seams were stubs (equipItem:()=>true); defaults now delegate to the real methods; addSlotEffects passes services to Item.getEffectBlock + idempotency guard (removeEquippingEffects first). SetEquippedSlot unequip tombstones + per-tick Cleanup sweep pinned. r934 (verified): DropItemAtLocation resref overload (842–889) ported — empty resref drops all droppable items + gold; sanitizeItem wired into svc() so ITM flags (MOVABLE) reach the slot and CalculateWeight stops marking everything UNDROPPABLE. · r927 (truthfulness sweep 1): AddSlotItem autoequip calls Owner.getQuickSlot (was a never-defined GetQuickSlot). · r929 (truthfulness sweep 3): CopyFrom takes the source actor (Inventory.cpp:99–128). · r948: DestroyItem ieDword count (~0 = all) + ResRef compare. · r990: CheckExpiry uses BreakItemSlot and releases the replaced ITM. Exact-hour replacement and magic-slot removal are verified. · r1000: GetEquipmentInfo drives the authored action-bar equipment sub-row (Window_SetupEquipmentIcons, GUIScript.cpp:10625–10710) in ActionsWindow.js. · r1128 (verified): slot statics are process-wide — Inventory::Init (Inventory.cpp:70–79) never resets SLOT_HEAD/SLOT_INV and the setters are first-set-wins (1166–1290); Interface's slot loop binds via strtounsigned wrap (PACK row TYPE -1 → 0xFFFFFFFF carries SLOT_ITEM|SLOT_INVENTORY, Interface.cpp:2764). Layout assertions live in inventory-slot-layout.test.js (fresh process). · r1239 (verified): AddStoreItem (Inventory.cpp:677–710) copies/reset expiry/clears selection, handles PST theft flags and finite/infinite stock, and preserves upstream partial-transfer semantics; StoreSession buy/steal delegate to it instead of rolling back. · r1244 (verified): production boot wires Interface::Roll into FindStealableItem's canonical random start-slot law (Inventory.cpp:2095–2122); deterministic inventory tests pin direction and wraparound. r1452: rule-12 — restored the upstream resist/bounce/abandon/CR/steal log lines dropped by the mechanical port. r1455: InvalidSlot census entry confirmed covered (Inventory.js:282 error() mirror). · r1568 (verified, unit-tested): CacheWeaponInfo (Inventory.cpp:1419–1548) pinned — melee/ranged split, launcher vs ammo, header selection, recharge-flag mapping, KEEN critrange · r1588 (verified, unit-tested r1588-inventory-equipitem.test.js): EquipItem/SetEquippedSlot (:923–1064, :1311–1375) — no gaps; ArmorType constants canonicalized; 5 mutants caught · r1589 (verified, unit-tested r1589-inventory-sloteffects-weaponanim.test.js): AddSlotEffects/CacheAllWeaponInfo/UpdateWeaponAnimation (:173–200, :1406–1417, :1936–1988) — no gaps; 5 mutants caught; Inventory.cpp now 0 reviewed markers · r1607 (TryEquipAll SLOT_INV..LAST_INV move/re-stuff/early-return laws; 5 mutants killed)",
-			"depthPercent": 64.8,
+			"depthPercent": 65.5,
 			"portPercent": 68
 		},
 		"core/Inventory.h": {
@@ -943,9 +943,9 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "partial",
-			"notes": "FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem (setPlatformFilesystem); mmap, home/profile paths not ported · r977: MakeDirectory/MakeDirectories/DelTree/UnlinkFile/RemoveDirectory over the optional platform write seam (VFS.cpp:439–498,637–655) · r986: directory rename seam for PruneQuickSave, through Node or the atomic browser overlay. · r1229: FileModificationTime verified over optional host Date/epoch/null metadata; local tm conversion includes corrected southern-hemisphere DST detection, and Node/web/HTTP/import/save-overlay adapters propagate source mtimes. · r1267: PathDelimiterW/BundleDirectory constants and HomePath/UserProfilePath/GemDataPath/BinaryPath/BundlePath host seams verified in batch49-vfs.test.js. · r1279: ResolveCase exact-first recursive walk, ASCII/UTF-8 directory matching, missing-component stop, case-sensitive bypass and absolute-host provider seam verified in batch49-vfs.test.js; native mmap remains unchecked. · r1288: readonly_mmap/munmap relabelled as recorded platform-boundary deviations (decisions.md r1288), not unverified transcriptions. · r1822: census re-read after the preprocessor-branch fix (scripts/port-depth.mjs selectBranches; the braced-both-arms `ResolveCase` had flattened the file to 18.4 %) — 30 functions, 30.8 %, 0 unresolved, 1 folded (move ctor), 1 flagged (BundlePath = CFBundle platform API); `MakeDirectories` now walks PathDelimiter like VFS.cpp:463–478 instead of a literal '/'; seven doc cites re-pointed at their real spans; pins in r1822-vfs-round.test.js (audit-vfs-2026-12-06.md).",
+			"notes": "FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem (setPlatformFilesystem); mmap, home/profile paths not ported · r977: MakeDirectory/MakeDirectories/DelTree/UnlinkFile/RemoveDirectory over the optional platform write seam (VFS.cpp:439–498,637–655) · r986: directory rename seam for PruneQuickSave, through Node or the atomic browser overlay. · r1229: FileModificationTime verified over optional host Date/epoch/null metadata; local tm conversion includes corrected southern-hemisphere DST detection, and Node/web/HTTP/import/save-overlay adapters propagate source mtimes. · r1267: PathDelimiterW/BundleDirectory constants and HomePath/UserProfilePath/GemDataPath/BinaryPath/BundlePath host seams verified in batch49-vfs.test.js. · r1279: ResolveCase exact-first recursive walk, ASCII/UTF-8 directory matching, missing-component stop, case-sensitive bypass and absolute-host provider seam verified in batch49-vfs.test.js; native mmap remains unchecked. · r1288: readonly_mmap/munmap relabelled as recorded platform-boundary deviations (decisions.md r1288), not unverified transcriptions. · r1822: census re-read after the preprocessor-branch fix (scripts/port-depth.mjs selectBranches; the braced-both-arms `ResolveCase` had flattened the file to 18.4 %) — 30 functions, 30.8 % (r1826 re-baseline: 31 functions, 26.7 % once directive lines stopped counting as body LOC/branches), 0 unresolved, 1 folded (move ctor), 1 flagged (BundlePath = CFBundle platform API); `MakeDirectories` now walks PathDelimiter like VFS.cpp:463–478 instead of a literal '/'; seven doc cites re-pointed at their real spans; pins in r1822-vfs-round.test.js (audit-vfs-2026-12-06.md).",
 			"purpose": "filesystem implementation (opendir/readdir, DirExists/FileExists/FileModificationTime, MakeDirectory/DelTree, HomePath/UserProfilePath/GemDataPath/BinaryPath, mmap, DirectoryIterator, ResolveCase) — owned by the @grb/platform-node / @grb/platform-web filesystem adapters; the pure path helpers are ported in System/VFS.js (VFS.h)",
-			"round": 1822,
+			"round": 1826,
 			"target": "packages/engine/src/core/System/VFS.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
@@ -957,7 +957,7 @@
 				"packages/platform-web/test/cache-filesystem.test.js",
 				"packages/platform-web/test/save-filesystem.test.js"
 			],
-			"depthPercent": 30.8,
+			"depthPercent": 26.7,
 			"portPercent": 55
 		},
 		"core/System/VFS.h": {
@@ -1068,16 +1068,18 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
-			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Non-GL branch (OPENGL_BACKEND=None, upstream default) ported: display, buffers, UpdateRenderTarget, BlitSpriteNativeClipped (scratch+stencilAlphaBlender), RenderCopyShaded, SetTextureBlendMode, primitives, DrawRawGeometry, GetScreenshot, gamma/fullscreen/grab/text input. Pending: ProcessEvent/ProcessControllerEvent/GetTouchFingers (host input still feeds EventMgr, r1193), gamepad init, KMSDRM soft fullscreen, GL branch. 2026-11-28 input: ProcessEvent ported (wheel speed/shift swap, text input, window enter/leave, ctrl-v/middle-click paste, redraw requests); ?video=sdl feeds EventMgr only through SDL_PollEvent. Still pending: ProcessControllerEvent, touch/gesture branches, GL branch. 2026-12-02 SDL proxy audit: Init gamepad block (:88–110) and ScaleQuality from core->config (:111) ported; only the KMSDRM probe (:139–169) and BAKE_ICON stay omitted (audit-sdl-proxy-2026-12-02.md). · r1825 (§6 row 4 first slice): 16 stale cites re-pointed (families were shifted by constant offsets; --cite-outside is now 0), CalculateCustomFullscreen (:259–277) and the SetFullscreenMode custom-size branch (:1078–1104) ported and pinned (r1825-sdl20-fullscreen.test.js, 5 tests, mutation-checked three ways), SetWindowIcon folded to the host (BAKE_ICON's gemrb-icon.h is a configure-time asset) — 0 unresolved, 0 UNCITED, 43.5 % of a 61.9 % body-LOC ceiling; five SHALLOW rows remain (CreateSDLDisplay, RenderCopyShaded, SwapBuffers, DrawRawGeometry) for the next slice (audit-sdl-drivers-2026-12-06.md).",
+			"round": 1826,
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Non-GL branch (OPENGL_BACKEND=None, upstream default) ported: display, buffers, UpdateRenderTarget, BlitSpriteNativeClipped (scratch+stencilAlphaBlender), RenderCopyShaded, SetTextureBlendMode, primitives, DrawRawGeometry, GetScreenshot, gamma/fullscreen/grab/text input. Pending: ProcessEvent/ProcessControllerEvent/GetTouchFingers (host input still feeds EventMgr, r1193), gamepad init, KMSDRM soft fullscreen, GL branch. 2026-11-28 input: ProcessEvent ported (wheel speed/shift swap, text input, window enter/leave, ctrl-v/middle-click paste, redraw requests); ?video=sdl feeds EventMgr only through SDL_PollEvent. Still pending: ProcessControllerEvent, touch/gesture branches, GL branch. 2026-12-02 SDL proxy audit: Init gamepad block (:88–110) and ScaleQuality from core->config (:111) ported; only the KMSDRM probe (:139–169) and BAKE_ICON stay omitted (audit-sdl-proxy-2026-12-02.md). · r1825 (§6 row 4 first slice): 16 stale cites re-pointed (families were shifted by constant offsets; --cite-outside is now 0), CalculateCustomFullscreen (:259–277) and the SetFullscreenMode custom-size branch (:1078–1104) ported and pinned (r1825-sdl20-fullscreen.test.js, 5 tests, mutation-checked three ways), SetWindowIcon folded to the host (BAKE_ICON's gemrb-icon.h is a configure-time asset) — 0 unresolved, 0 UNCITED, 43.5 % of a 61.9 % body-LOC ceiling; r1826 (§6 row 4 closed): the five SHALLOW rows were measurement, not gaps — a preprocessor directive counted as a branch and every #if USE_OPENGL_BACKEND arm counted as built (BUILD_DEFINES now decides the build: OPENGL None, TRACY off, BAKE_ICON on), and the KMSDRM probe is ported behind the proxy's new getWindowWMInfo host hook (SDL_SYSWM_KMSDRM = 13) — 0 flags, 0 unresolved, 0 stray cites, 47.9 % of a 50.2 % body-LOC ceiling (audit-sdl-drivers-2026-12-06.md §6–§8).",
 			"tests": [
 				"packages/engine/test/sdl20-video.test.js",
 				"packages/engine/test/sdl20-input.test.js",
 				"packages/sdl/test/sdl-render.test.js",
 				"packages/engine/test/r1825-sdl20-fullscreen.test.js",
+				"packages/sdl/test/r1826-sdl-wm-info.test.js",
 				"packages/engine/test/r1695-sdl-proxy-audit.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDL20Video.js",
-			"depthPercent": 43.5,
+			"depthPercent": 47.9,
 			"portPercent": 90
 		},
 		"plugins/SDLVideo/SDLVideo.cpp": {
@@ -1086,15 +1088,17 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
-			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Init, CreateDriverDisplay, PollEvents loop, CreateSprite (RLE decode), BlitSpriteClipped (SDL2 branch incl. colour-key hack), DrawEllipseImp/DrawCircleImp, CurrentRenderClip ported. Pending: ProcessEvent key/mouse translation, TranslateKeycode, BlocksEvents, ProcessAxisMotion. 2026-11-28 input: ProcessEvent, TranslateKeycode, BlocksEvents ported; pending: ProcessAxisMotion (gamepad). · r1825 (§6 row 4 first slice): four stale cites re-pointed (ConfigurePointer/CurrentRenderClip/DrawEllipseImp/DrawCircleImp, BlitSpriteClipped :406–483) and SetSurfacePalette folded to its port in SDLSurfaceSprite2D.js beside its only caller — 0 unresolved, 0 UNCITED, 0 stray cites, 58.2 % of a 67.3 % body-LOC ceiling; CreateSprite stays SHALLOW (audit-sdl-drivers-2026-12-06.md).",
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Init, CreateDriverDisplay, PollEvents loop, CreateSprite (RLE decode), BlitSpriteClipped (SDL2 branch incl. colour-key hack), DrawEllipseImp/DrawCircleImp, CurrentRenderClip ported. Pending: ProcessEvent key/mouse translation, TranslateKeycode, BlocksEvents, ProcessAxisMotion. 2026-11-28 input: ProcessEvent, TranslateKeycode, BlocksEvents ported; pending: ProcessAxisMotion (gamepad). · r1825 (§6 row 4 first slice): four stale cites re-pointed (ConfigurePointer/CurrentRenderClip/DrawEllipseImp/DrawCircleImp, BlitSpriteClipped :406–483) and SetSurfacePalette folded to its port in SDLSurfaceSprite2D.js beside its only caller — 0 unresolved, 0 UNCITED, 0 stray cites, 58.2 % of a 67.3 % body-LOC ceiling; r1826: CreateSprite, SwapBuffers-family and DrawRawGeometry stopped reading SHALLOW once directives stopped counting as branches — 0 flags, 0 unresolved, 59.4 % of a 63.9 % body-LOC ceiling (audit-sdl-drivers-2026-12-06.md).",
+			"round": 1826,
 			"tests": [
 				"packages/engine/test/sdl20-video.test.js",
 				"packages/engine/test/sdl20-input.test.js",
 				"packages/engine/test/r1825-sdl20-fullscreen.test.js",
+				"packages/sdl/test/r1826-sdl-wm-info.test.js",
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDLVideo.js",
-			"depthPercent": 58.2,
+			"depthPercent": 59.4,
 			"portPercent": 90
 		},
 		"plugins/TLKImporter/TlkOverride.cpp": {
