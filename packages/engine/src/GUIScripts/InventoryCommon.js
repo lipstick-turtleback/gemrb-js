@@ -44,9 +44,19 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG2EE, isBG2OrEE, isGemRBDemo, isIWD1, isIWD2, isPST } from "./GameCheck.js";
+import {
+	isAnyEE,
+	isBG2EE,
+	isBG2OrEE,
+	isBGEE,
+	isGemRBDemo,
+	isIWD1,
+	isIWD2,
+	isPST,
+	isPSTEE,
+} from "./GameCheck.js";
 import { getClassRowName } from "./GUICommon.js";
-import { topWindowClosed } from "./GUICommonWindows.js";
+import { getSelectionChangeHandler, topWindowClosed } from "./GUICommonWindows.js";
 import { cannotLearnSlotSpell, hasSorcererBook, learnFromScroll } from "./Spellbook.js";
 
 /** GUIEnhancements bits (GUIDefines.py:323–331). */
@@ -242,17 +252,41 @@ export function onAutoEquip(svc) {
 	svc.refresh?.();
 }
 
+/**
+ * The PST disguise bookkeeping after a drop (InventoryCommon.py:140–148): the dustman
+ * robe in the armour slot turns the paperdoll into DR and asks the open top window to
+ * repaint it at once; any other animation-typed item below the inventory slots clears
+ * APPEARANCE again. Both writes are GAME GLOBALS (`SetGlobal … "GLOBAL"`), read back by
+ * `UpdateAnimation`'s `GetGameVar` (GUICommonWindows.js:40).
+ * — verified, unit-tested (r1884-dragitem-laws.test.js).
+ */
+export function applyDisguiseAfterDrop(svc, slot, dragged, itemData) {
+	if (slot === 2 && dragged?.ItemResRef === "DUSTROBE") {
+		svc.setGlobal?.("APPEARANCE", "GLOBAL", 2);
+		// GUICommonWindows.SelectionChangeHandler () — the installed handler, not
+		// SelectionChanged(), so only the paperdoll repaint runs.
+		getSelectionChangeHandler()?.();
+	} else if (slot < 21 && itemData?.AnimationType) {
+		svc.setGlobal?.("APPEARANCE", "GLOBAL", 0);
+	}
+}
+
 /** OnDragItem (InventoryCommon.py:80–159): pick up from a slot, or put the cursor item in it. */
 export function onDragItem(svc, btn) {
 	const slot = btn.value;
 	const pc = svc.getPC();
 	const slotItem = getSlotItem(svc.gs, pc, slot);
 	const slotType = getSlotType(svc.gs, slot, pc);
-	// bg2: no armor switching during combat
+	// :91–104 — "no armor switching during combat", but the refusal exists only for the
+	// families that ship a message for it (BG2/EE 62024, BGEE 24169, PSTEE 68554); a
+	// family with no ref (IWD1/IWD2) is allowed to swap, so the drag continues.
 	if (slotType.Type === SLOT.ARMOUR && svc.inCombat?.()) {
-		svc.gs.displaymsg?.displayStringRef(62024, ColorWhite);
-		Log(LogLevel.MESSAGE, "GUIScript", "No armor switching in combat ({})", pc.getScriptName());
-		return;
+		const errorRef = isBG2OrEE(svc) ? 62024 : isBGEE(svc) ? 24169 : isPSTEE(svc) ? 68554 : -1;
+		if (errorRef !== -1) {
+			svc.gs.displaymsg?.displayStringRef(errorRef, ColorWhite);
+			Log(LogLevel.MESSAGE, "GUIScript", "No armor switching in combat ({})", pc.getScriptName());
+			return;
+		}
 	}
 	clearMsgSys();
 	if (!isDraggingItem(svc.gs)) {
@@ -286,7 +320,7 @@ export function onDragItem(svc, btn) {
 			const dragged = getSlotItem(svc.gs, null, 0);
 			const itemData = svc.gs.gameData.getItem(dragged.ItemResRef, true);
 			dropDraggedItem(svc.gs, pc, slot);
-			if (slot < 21 && itemData?.AnimationType) svc.setGlobal?.("APPEARANCE", "GLOBAL", 0);
+			applyDisguiseAfterDrop(svc, slot, dragged, itemData);
 			// drop item if it caused us to disable the inventory view (cursed berserking sword)
 			if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_BERSERK && isDraggingItem(svc.gs)) {
 				dropDraggedItem(svc.gs, pc, -3);

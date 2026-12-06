@@ -103,18 +103,18 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | ---------------------------------------------------------------------------- | ------- | ----- |
 | unchecked (transcribed, never checked)                                       | 0       | 0.0%  |
 | reviewed (code-review proven faithful)                                       | 1       | 0.1%  |
-| verified (named headless test exists)                                        | 917     | 99.9% |
+| verified (named headless test exists)                                        | 918     | 99.9% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0       | —     |
-| **total**                                                                    | **918** | 100%  |
+| **total**                                                                    | **919** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 918 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **918 (100.0%) are proven** (1 code-review,
-   917 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 919 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **919 (100.0%) are proven** (1 code-review,
+   918 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -158,13 +158,13 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | GUIScripts/PortraitWindow.js         | 0         | 0        | 4        |
 | core/CharGen.js                      | 0         | 0        | 4        |
 | plugins/IWDOpcodes/IWDOpcodes.js     | 0         | 0        | 4        |
+| GUIScripts/InventoryCommon.js        | 0         | 0        | 3        |
 | core/Core.js                         | 0         | 0        | 3        |
 | core/GUI/ScrollView.js               | 0         | 0        | 3        |
 | core/GUI/TextSystem/TextContainer.js | 0         | 0        | 3        |
 | core/Scriptable/InfoPoint.js         | 0         | 0        | 3        |
 | core/Scriptable/Scriptable.js        | 0         | 0        | 3        |
 | plugins/ITMImporter/ITMImporter.js   | 0         | 0        | 3        |
-| GUIScripts/InventoryCommon.js        | 0         | 0        | 2        |
 | core/DisplayMessage.js               | 0         | 0        | 2        |
 | core/GameScript/VariableLinks.js     | 0         | 0        | 2        |
 | core/Streams/DataStream.js           | 0         | 0        | 2        |

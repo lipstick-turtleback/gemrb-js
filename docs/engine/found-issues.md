@@ -9,6 +9,38 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1884 — the armour-in-combat block leaked to every game; the dustman robe arm was gone (INV-6, INV-7; INV-5 open)
+
+**INV-6 · Severity P2 (dead PST feature) · `InventoryCommon.js` `onDragItem` · fixed r1884.** After a drop,
+upstream keeps a two-arm disguise branch (`InventoryCommon.py:140–148`): `if slot == 2 and
+item['ItemResRef'] == 'DUSTROBE'` writes `SetGlobal ("APPEARANCE", "GLOBAL", 2)` **and** calls
+`GUICommonWindows.SelectionChangeHandler ()` so the paperdoll repaints at once; `elif slot < 21 and
+itemData['AnimationType'] != ''` clears it. The port kept only the `elif`. Combined with **GA-1** (r1880,
+the reader was on the wrong dictionary), the PST dustman/zombie disguise had no working half at all.
+
+**INV-7 · Severity P2 (generic-engine violation) · `onDragItem` · fixed r1884.** The "no armor switching
+during combat" refusal (`:91–104`) is per family: BG2/BG2EE display **62024**, BGEE **24169**, PSTEE
+**68554**, and `if errorRef != -1:` guards both the message _and_ the return — a family with no ref (IWD1,
+IWD2) may swap armour in combat. The port displayed 62024 and returned for every game, so IWD players could
+not change armour in a fight, with a Baldur's Gate string.
+
+**INV-5 · Severity P2 (home-grown mechanism) · `onDragItem` bag deposit · OPEN.** Upstream's container branch
+is a **store session**: `DropDraggedItem(pc, slot)` → `EnterStore(slot_item["ItemResRef"])` →
+`IsValidStoreItem(pc, slot, 0)` → `ChangeStoreItem(pc, slot, SHOP_SELL)` or the 9375/24893/54692 refusal →
+`LeaveStore()` (`:124–139`). The port instead calls a private `putItemInBag` (from the pre-port "Authored BG2
+inventory" commit 1c79ab80) that reproduces the _outcome_ by hand: `bag.getBagDepositRefusal(...)`,
+`dropDraggedItem`, `pc.inventory.removeItem`, the RESELLABLE/Expired vanish rule, `bag.addItem`,
+`gameData.saveStore`. The engine does have the real machinery (`Interface.setCurrentStore`/
+`closeCurrentStore`, `StoreSession.isValidStoreItem`/`changeStoreItem`), so this is rule 11 (port the upstream
+mechanism, not a substitute) rather than a missing capability — it needs the GUIScript `EnterStore`/
+`IsValidStoreItem`/`ChangeStoreItem`/`LeaveStore` seams wired and the branch replaced, then pinned against
+`StoreSession`. Recorded here and queued as the next inventory slice; not fixed in this round because it
+touches the store session and deserves its own pins.
+
+Pinned by 7 tests in `r1884-dragitem-laws.test.js`: the three family refs and the IWD1/IWD2 pass-through (a
+real drag op is installed), the out-of-combat lift, and the four disguise arms (robe in slot 2 with a
+repaint, another animation item clearing it, slot 21+ untouched, the robe outside slot 2).
+
 ## 2026-12-06 · r1883 — the slot backgrounds and the empty slot's double press were dropped (INV-3, INV-4)
 
 **INV-3 · Severity P3 (missing art, PST/IWD2) · `InventoryCommon.js` `updateSlot` · fixed r1883.** For an

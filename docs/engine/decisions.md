@@ -1701,3 +1701,36 @@ absence is worse than a recorded one.
 
 Pinned by `r1883-inventory-slots.test.js` (9 tests): the IVSLOT/STONSLOT sheets and their cycles, the empty
 slot's `LOCKED` + double press + cleared handlers, the authored background and tip, and the four states.
+
+## 2026-12-06 — a host-era helper is not a port; and a refusal belongs to its family (r1884)
+
+`OnDragItem` (`InventoryCommon.py:80–159`) is the busiest GUI handler in the inventory, and the reading
+found three things in one body.
+
+- **A "looks equivalent" helper that predates the port.** The container branch is a **store session**
+  upstream (`DropDraggedItem` → `EnterStore` → `IsValidStoreItem` → `ChangeStoreItem` → `LeaveStore`,
+  `:124–139`). The port calls a private `putItemInBag` written in the pre-port _"Authored BG2 inventory"_
+  commit (1c79ab80) that replays the outcome by hand: a `bag.getBagDepositRefusal(...)` probe, the drop, a
+  manual `removeItem`, the RESELLABLE/Expired vanish rule, `bag.addItem`, `saveStore`. It happens to match
+  today's observed behaviour, and that is exactly the danger — nothing in it is derived from
+  `IsValidStoreItem`/`ChangeStoreItem`, so every edge case they own (owner restrictions, theft, store-full
+  ordering, the `SHOP_SELL` flag result) can drift independently. Recorded as **INV-5 (open)** and queued:
+  the engine already has `Interface.setCurrentStore`/`closeCurrentStore` and
+  `StoreSession.isValidStoreItem`/`changeStoreItem`, so the fix is wiring, not new machinery. **Prevention:**
+  `git log -S <symbol>` on any suspicious helper — a helper that arrived with a commit titled "Authored …"
+  is host-era code and must be re-derived from the oracle, not trusted because tests pass.
+- **A refusal that is not universal.** "No armor switching during combat" reads as a game rule; upstream
+  implements it as three family-specific strings with `if errorRef != -1:` guarding _both_ the message and
+  the early return (`:91–104`). A family outside that list (IWD1, IWD2) is **allowed** to swap. The port had
+  taken the BG2 arm as the law and returned unconditionally. This is the third instance this session of the
+  same shape (r1882 demo hints, r1883 PST/IWD2 sprites, now IWD armour) — **the BG2 arm of a `GameCheck`
+  chain is one arm, not the law**.
+- **A two-arm branch whose `if` was dropped.** The PST disguise block (`:140–148`) is
+  `if DUSTROBE in slot 2: set 2 + repaint; elif slot < 21 and AnimationType: clear`. The port had only the
+  `elif`, so the dustman robe never applied — and with r1880's reader on the wrong dictionary, neither half
+  of the PST disguise worked. The `if` arm was invisible because its only visible effect is on PST.
+
+`applyDisguiseAfterDrop` was extracted so the arm is pinnable without a real drop (the `dropDraggedItem`
+call before it needs a live inventory), the way `portraitStateText` was in r1875. Pinned by
+`r1884-dragitem-laws.test.js` (7 tests), including the converse cases: the robe outside slot 2 is not a
+disguise, slot 21+ never clears, and IWD1/IWD2 really install a drag op where BG2 refuses.

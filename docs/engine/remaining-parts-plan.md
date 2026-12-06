@@ -683,8 +683,17 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (`:821–826` — PST's `IVSLOT`, IWD2's quiver `STONSLOT` cycle `3 + (id - 15)` for control ids 15/16/17) and
    **INV-4** the empty slot's `OnDoublePress(OpenItemAmountWindow)` (`:849–851`). Both ported;
    `r1883-inventory-slots.test.js` (9 tests) pins them plus the four states. The PST-only `SlotMap` remap
-   (`:760–791`) is recorded in the doc block as the one unported arm. Next in this file: the mouse enter/leave
-   tooltips, `inventoryClosed`/`onDropItemToPC`/`putItemInBag`, `openItemInfoWindow`, then `GUIINV`.
+   (`:760–791`) is recorded in the doc block as the one unported arm.
+   **r1884 (inventory, third slice — `onDragItem`):** read against `InventoryCommon.py:80–159`.
+   **INV-7**: the armour-in-combat refusal is per family (`:91–104` — 62024 BG2/EE, 24169 BGEE, 68554 PSTEE,
+   and no refusal at all for a family without a ref); the port blocked every game with the BG2 string.
+   **INV-6**: the PST disguise block's `if` arm (DUSTROBE in slot 2 → APPEARANCE 2 + a selection-handler
+   repaint, `:140–145`) was missing; only the `elif` survived. Both fixed and pinned
+   (`r1884-dragitem-laws.test.js`, 7 tests; the disguise arm extracted as `applyDisguiseAfterDrop` so it is
+   testable without a live drop). **INV-5 (OPEN)**: the container branch is upstream a store session
+   (`EnterStore`/`IsValidStoreItem`/`ChangeStoreItem`/`LeaveStore`) but the port calls the host-era
+   `putItemInBag` (commit 1c79ab80) — next inventory slice, with `StoreSession` pins. Remaining here: the
+   mouse enter/leave tooltips, `inventoryClosed`/`onDropItemToPC`, `openItemInfoWindow`, then `GUIINV`.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
