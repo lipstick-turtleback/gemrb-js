@@ -339,6 +339,14 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    `ScaleDeltas`/`NormalizeDeltas`/child-blocked/`AdjustPositionX`/`AdjustPositionY` (7), TileProps'
    `QueryMaterial`/`RebindPropPtr` (2). Verified **241 → 290**, unsupported **470 → 421**. Rows MK-1…MK-5.
 
+   **Progress r1829 (second batch, 38 markers).** Re-pointed: FogRenderer 7 (`fog-vertices.test.js` /
+   `fog-bam.test.js`), Inventory 8 (seven suites — the marker names the one that pins it), Container 7
+   (`batch65-container.test.js` …), Movable 7 (`movable.test.js` / `movable-verify.test.js`). Pinned by
+   new tests: `DrawVPBorders` (6, `r1829-fog-borders.test.js`) and the eight ScriptLinks triggers
+   (`r1829-scriptlinks-triggers.test.js`). MK-7 is the lesson: `actionLinks` and `triggerLinks` share
+   names, so an action test looked like a trigger pin — handlers must be looked up in the table the
+   marker documents. Verified **290 → 328**, unsupported **421 → 383**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

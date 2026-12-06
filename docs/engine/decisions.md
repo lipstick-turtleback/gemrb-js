@@ -615,3 +615,33 @@ is record repair, deliberately separated from the code rounds so a future reader
 `verified` markers were earned in which round. The next batch takes the concentrated groups
 (`CharAnimations.js`, `FogRenderer.js`, `ScriptLinks.js`, `Inventory.js`, `Container.js`, `Movable.js`)
 and expects more of the third kind — helpers with real laws and no test.
+
+## 2026-12-06 — §7.1 step 2, second batch: a pin can be faked by a name, not just by a comment (r1829)
+
+Thirty-eight more markers cleared, and this batch produced the sharpest lesson of the phase so far:
+**the same name in two tables reads as a pin.** `ScriptLinks.js` registers both an _action_ `bitglobal`
+and a _trigger_ `bitglobal`; `action-links-bit-verify.test.js` builds its handler map from `actionLinks`
+and asserts the action's SetBits law. A grep for the symbol finds it, a reader nods, and the trigger row
+stays `verified, unit-tested` with nothing behind it. All eight trigger markers in that file were in
+that state (three of them "covered" by action tests). The fix was a new pin file that looks handlers up
+in `triggerLinks` — the table the marker documents — and asserts each trigger's own law, including the
+unsigned `0x80000000` case in `globalbandglobalexact` and `setmarkedspell`'s refusal to overwrite an
+existing mark.
+
+The rest of the batch was ordinary record repair at scale: Inventory's eight markers live across seven
+suites (sanitize/killSlot in `inventory-verify.test.js`, `InvalidSlot`'s FATAL level in
+`r1500-error-sites.test.js`, store adds in `r1538-…`, steal search in `inventory.test.js`, shield and
+dump in `inventory-shield.test.js`), and Container/Movable's fourteen are covered by
+`batch65-container.test.js`, `r1610-container-groundicons.test.js`, `batch63-highlightable.test.js`,
+`movable.test.js` and `movable-verify.test.js`.
+
+One law genuinely had no test: `FogRenderer::DrawVPBorders` (FogRenderer.cpp:343–387). Writing its pin
+also settled a question that would otherwise have become a false found-issue later — its loops bound on
+`r.w`/`r.h` while drawing an 8-pixel strip, which looks like a port bug; upstream does exactly the same
+(`:351,361,369,383`) because the strip is the clip region, not the loop range. `r1829-fog-borders.test.js`
+pins that shape on all four sides plus the missing-video skip.
+
+Count: 290 → **328** verified, 421 → **383** unsupported. Next is `StatTriggerLinks.js` (124 markers):
+its markers sit on individual trigger bodies that were translated in bulk, so it gets a dedicated
+slice — read the bodies against Triggers.cpp, pin by family, and downgrade or reopen what does not
+hold — rather than a re-point pass.

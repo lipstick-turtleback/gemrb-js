@@ -88,7 +88,7 @@ export const actionLinks = [
 
 export const triggerLinks = [
 	["false", falseTrigger, 0],
-	// Said uses False (GameScript.cpp:418) — verified, unit-tested.
+	// Said uses False (GameScript.cpp:418) — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	["said", falseTrigger, 0],
 	["oncreation", (sender) => Number(sender.matchTrigger(TRIGGER.oncreation)), 0], // Triggers.cpp:854
 	["or", (_sender, trigger) => trigger.int0Parameter, 0], // Triggers.cpp:1689
@@ -101,7 +101,7 @@ export const triggerLinks = [
 	// 161–163). Unlike the actions, they never SetVariable — HandleBitMod works
 	// on the local copy and the trigger tests the result against zero. An
 	// invalid variable scope (checkVariable null) fails the trigger.
-	// — verified, unit-tested.
+	// — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"bitglobal",
 		(sender, trigger, runtime) => {
@@ -114,7 +114,7 @@ export const triggerLinks = [
 		TF_MERGESTRINGS,
 	],
 	// GlobalBAndGlobal_Trigger (Triggers.cpp:567–577): AND of two variables is
-	// nonzero. — verified, unit-tested.
+	// nonzero. — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"globalbandglobal",
 		(sender, trigger, runtime) => {
@@ -130,7 +130,7 @@ export const triggerLinks = [
 	// The variables are ieDword, so the comparison is unsigned — bit 31 has to match
 	// (`(v1 & v2) >>> 0 === v2 >>> 0`); the shadowed second copy in VariableLinks.js did
 	// it that way and this canonical one used a signed compare (w10 GS-11 merged the two
-	// copies and kept the unsigned law). — verified, unit-tested.
+	// copies and kept the unsigned law). — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"globalbandglobalexact",
 		(sender, trigger, runtime) => {
@@ -143,7 +143,7 @@ export const triggerLinks = [
 		TF_MERGESTRINGS,
 	],
 	// GlobalBitGlobal_Trigger (Triggers.cpp:591–604): BitOp(value1, value2) is
-	// nonzero; value1 is never written back. — verified, unit-tested.
+	// nonzero; value1 is never written back. — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"globalbitglobal",
 		(sender, trigger, runtime) => {
@@ -159,7 +159,7 @@ export const triggerLinks = [
 	// MarkedSpell trigger family (Triggers.cpp:2343–2370; registered
 	// GameScript.cpp:151,256,424). SetMarkedSpell_Trigger delegates to the same
 	// GSUtils.setMarkedSpell as the action and always returns true.
-	// — verified, unit-tested.
+	// — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"setmarkedspell",
 		(sender, trigger) => {
@@ -169,7 +169,7 @@ export const triggerLinks = [
 		0,
 	],
 	// ForceMarkedSpell_Trigger (Triggers.cpp:2351–2360): unconditional stamp,
-	// 0 for non-actors. — verified, unit-tested.
+	// 0 for non-actors. — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"forcemarkedspell",
 		(sender, trigger) => {
@@ -181,7 +181,7 @@ export const triggerLinks = [
 		0,
 	],
 	// IsMarkedSpell (Triggers.cpp:2362–2370): equality test, actor-only.
-	// — verified, unit-tested.
+	// — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"ismarkedspell",
 		(sender, trigger) => {

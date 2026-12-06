@@ -187,7 +187,7 @@ export function sanitizeItem(item, svc) {
 /**
  * SanitizeCharges (Interface.cpp:3260–3292) — set charge counters for
  * non-rechargeable items whose charge is zero, and for items not using charges;
- * skipped entirely in library mode. — verified, unit-tested.
+ * skipped entirely in library mode. — verified, unit-tested (inventory-verify.test.js).
  */
 function sanitizeCharges(item, itm, useAsLibrary) {
 	if (useAsLibrary) return;
@@ -287,7 +287,7 @@ const _ITM_STEALING = IE_INV_ITEM.UNSTEALABLE | IE_INV_ITEM.MOVABLE | IE_INV_ITE
 
 /** InvalidSlot (Inventory.cpp:46–49) — `error("Inventory", "Invalid slot: {}!", slot)`,
  * i.e. a FATAL log then exit(1) (Logging.h:39–43), mirrored as the port's FATAL log +
- * throw. — verified, unit-tested. */
+ * throw. — verified, unit-tested (r1500-error-sites.test.js). */
 function invalidSlot(slot) {
 	error("Inventory", "Invalid slot: {}!", slot);
 }
@@ -454,7 +454,7 @@ export class Inventory {
 	 * flags are updated here (e.g. unmovable container items are set later).
 	 * Lives on Inventory (which owns CREItem/IE_INV_ITEM) rather than GameData to
 	 * avoid a GameData→Inventory→GSUtils→Scriptable import cycle.
-	 * — verified, unit-tested.
+	 * — verified, unit-tested (inventory-verify.test.js).
 	 */
 	sanitizeItem(item) {
 		sanitizeItem(item, this.svc());
@@ -648,7 +648,7 @@ export class Inventory {
 
 	/** KillSlot (Inventory.cpp:329–474) — vanishing item: quickslot refresh,
 	 * weight, slot-effect removal, quiver re-equip, helmet/armor resets. —
-	 * verified, unit-tested. */
+	 * verified, unit-tested (inventory-verify.test.js). */
 	killSlot(index) {
 		const {
 			querySlotEffects,
@@ -977,7 +977,7 @@ export class Inventory {
 		}
 	}
 
-	/** AddStoreItem (Inventory.cpp:677–711) — verified, unit-tested. */
+	/** AddStoreItem (Inventory.cpp:677–711) — verified, unit-tested (r1538-action-addstoreitem.test.js). */
 	addStoreItem(item, action) {
 		const { hasFeature } = this.svc();
 		let ret = -1;
@@ -1260,7 +1260,7 @@ export class Inventory {
 	 * walk up or down (start odd → +1, even → -1) looking for a stealable
 	 * slot: non-empty, slot flag bit 1, not the wielded/shield weapon, and
 	 * flags MOVABLE without UNSTEALABLE/EQUIPPED (ITM_STEALING, :2094).
-	 * verified, unit-tested.
+	 * verified, unit-tested (inventory.test.js).
 	 */
 	findStealableItem() {
 		const { roll, querySlotFlags, querySlot } = this.svc();
@@ -1992,7 +1992,7 @@ export class Inventory {
 
 	/** UpdateShieldAnimation (Inventory.cpp:1911–1934) — a weapon-type offhand item is 2W unless
 	 * its AnimationType is blank; SetUsedShield only on a changed ref or weapon type.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (inventory-shield.test.js). */
 	updateShieldAnimation(it) {
 		let animationType = "";
 		let weaponType = 0; // IE_ANI_WEAPON_1H
@@ -2072,7 +2072,7 @@ export class Inventory {
 	}
 
 	/** dump (Inventory.cpp:1734–1752) — fmt formats the Usages std::array as "[a, b, c]"
-	 * (fmt/ranges.h, :24) and {:#x} as 0x-prefixed hex. — verified, unit-tested. */
+	 * (fmt/ranges.h, :24) and {:#x} as 0x-prefixed hex. — verified, unit-tested (inventory-shield.test.js). */
 	dump(print = true) {
 		let buffer = "INVENTORY:\n";
 		for (let i = 0; i < this.Slots.length; i++) {

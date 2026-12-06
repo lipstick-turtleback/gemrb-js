@@ -119,7 +119,7 @@ export class Movable extends Selectable {
 		this.maxWalkDistance = 0;
 	}
 
-	/** Movable::~Movable (Movable.cpp:164–169) — cancels a pending path request. — verified, unit-tested. */
+	/** Movable::~Movable (Movable.cpp:164–169) — cancels a pending path request. — verified, unit-tested (movable.test.js). */
 	dispose() {
 		this.cancelPathRequest();
 	}
@@ -173,7 +173,7 @@ export class Movable extends Selectable {
 	getPath() {
 		return this.path;
 	}
-	/** GetNextStep (Movable.h:141 → Path::GetNextStep, PathFinder.h:109–117) — currentStep+offset, zero node past end. — verified, unit-tested. */
+	/** GetNextStep (Movable.h:141 → Path::GetNextStep, PathFinder.h:109–117) — currentStep+offset, zero node past end. — verified, unit-tested (movable-verify.test.js). */
 	getNextStep(offset) {
 		const next = this.currentStep + offset;
 		if (next < this.path.length) return this.path[next];
@@ -217,7 +217,7 @@ export class Movable extends Selectable {
 		return this.randomWalkCounter;
 	}
 
-	/** SetStance (Movable.cpp:49–93) — death override gate, invalid→AWAKE, conjure sound release, random attack ladder, armor sound. — verified, unit-tested. */
+	/** SetStance (Movable.cpp:49–93) — death override gate, invalid→AWAKE, conjure sound release, random attack ladder, armor sound. — verified, unit-tested (movable-verify.test.js). */
 	setStance(arg) {
 		const { rand } = this.svc();
 		if (
@@ -250,7 +250,7 @@ export class Movable extends Selectable {
 		if (actor) this.playArmorSound();
 	}
 
-	/** SetOrientation (Movable.cpp:95–105) — actors announce orientation changes; slow keeps the old facing until movement. — verified, unit-tested. */
+	/** SetOrientation (Movable.cpp:95–105) — actors announce orientation changes; slow keeps the old facing until movement. — verified, unit-tested (movable-verify.test.js). */
 	setOrientation(value, slow) {
 		this.NewOrientation = value;
 		if (this.NewOrientation !== this.Orientation && this.Type === ScriptableType.ST_ACTOR) {
@@ -267,7 +267,7 @@ export class Movable extends Selectable {
 		this.AttackMovements = [...amc];
 	}
 
-	/** GetMostLikelyPosition (Movable.cpp:26–42) — halfway path node (+8,6) or Destination; Pos without a path. — verified, unit-tested. */
+	/** GetMostLikelyPosition (Movable.cpp:26–42) — halfway path node (+8,6) or Destination; Pos without a path. — verified, unit-tested (movable-verify.test.js). */
 	getMostLikelyPosition() {
 		if (this.path.length === 0) return this.Pos;
 		const halfway = Math.trunc(this.path.length / 2);
@@ -335,7 +335,7 @@ export class Movable extends Selectable {
 	 * read on the main thread; WalkTo adds PF_ACTORS_ARE_BLOCKING + the CAN_BUMP
 	 * repath privilege; state becomes FindPathScheduled. Map.runAway migrated to
 	 * the upstream call shape (:2693) — the legacy fifth-slot flags shim is gone.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (movable-verify.test.js). */
 	scheduleFindPath(
 		requestType,
 		source,
@@ -762,7 +762,7 @@ export class Movable extends Selectable {
 	 * old position is passable again (or blocked only by this same actor), else
 	 * re-block and give up after MAX_BUMP_BACK_TRIES near the destination. The
 	 * non-actor/no-area guards are rule-12 additions (upstream :271 is silent).
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (movable-verify.test.js). */
 	bumpBack(game = this.services.game) {
 		if (this.Type !== ScriptableType.ST_ACTOR) {
 			Log(LogLevel.WARNING, "Movable", `BumpBack called on non-actor type ${this.Type}`);
