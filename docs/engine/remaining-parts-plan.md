@@ -466,6 +466,12 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    now has one. The probe walks the raw file text, comment styles included. Verified **604 → 620**,
    unsupported **107 → 91**.
 
+   **Progress r1846 (Door.js closed).** Fifteen markers re-pointed, no code change: fourteen to
+   `door-verify.test.js` (the `DoorTrigger` trio, the ctor, open/locked, cursor, secret detection,
+   `updateDoor`, `blockedOpen`, the trigger-area pair, `impedeBlocks`, `dump`) and `tryBashLock` to
+   `batch67-door.test.js`, because the base `Highlightable` pin cannot witness Door's extra
+   `DOOR_BROKEN` write. Door.js has **0 bare markers**. Verified **620 → 635**, unsupported **91 → 76**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

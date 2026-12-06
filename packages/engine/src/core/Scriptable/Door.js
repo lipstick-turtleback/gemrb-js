@@ -48,7 +48,7 @@ const EF_TARGETMODE = 4096; // Interface.h:165
 const missingStencilReset = new WeakSet();
 const legacyDoorTriggers = new WeakSet();
 
-/** DoorTrigger (Door.cpp:22–50) — open/closed wall groups + trigger polygons; SetState disables the opposite group and forces a stencil refresh (:27–40). — verified, unit-tested. */
+/** DoorTrigger (Door.cpp:22–50) — open/closed wall groups + trigger polygons; SetState disables the opposite group and forces a stencil refresh (:27–40). — verified, unit-tested (door-verify.test.js). */
 export class DoorTrigger {
 	constructor(openTrigger = null, openWalls = [], closedTrigger = null, closedWalls = []) {
 		this.openWalls = openWalls;
@@ -58,7 +58,7 @@ export class DoorTrigger {
 		this.isOpen = false;
 	}
 
-	/** SetState (Door.cpp:27–40) — verified, unit-tested. */
+	/** SetState (Door.cpp:27–40) — verified, unit-tested (door-verify.test.js). */
 	setState(open, map) {
 		this.isOpen = Boolean(open);
 		for (const wall of this.openWalls) wall.setDisabled(!this.isOpen);
@@ -71,14 +71,14 @@ export class DoorTrigger {
 		}
 	}
 
-	/** StatePolygon (Door.cpp:47–50) — open trigger polygon when open, else the closed one. — verified, unit-tested. */
+	/** StatePolygon (Door.cpp:47–50) — open trigger polygon when open, else the closed one. — verified, unit-tested (door-verify.test.js). */
 	statePolygon(open = this.isOpen) {
 		return open ? this.openTrigger : this.closedTrigger;
 	}
 }
 
 export class Door extends Highlightable {
-	/** Door (Door.cpp:52–55) — ST_DOOR Highlightable with overlay + trigger. — verified, unit-tested. */
+	/** Door (Door.cpp:52–55) — ST_DOOR Highlightable with overlay + trigger. — verified, unit-tested (door-verify.test.js). */
 	constructor(services = {}, overlay = null, trigger = null) {
 		super(4, services); // ST_DOOR (Core.js:41)
 		this.LinkedInfo = "";
@@ -126,7 +126,7 @@ export class Door extends Highlightable {
 		return Boolean(this.Flags & (DOOR_CANTCLOSE | DOOR_LOCKED));
 	}
 
-	/** SetDoorOpen (Door.cpp:231–272) — push actors (blocked close refuses), Trapped vs harmless triggers, auto-unlock only past Ticks and outside REVERSE_DOOR/RULES_3ED, ToggleTiles, UpdateDoor, EF_TARGETMODE. No-area guard is a rule-12 addition (:233 assumes area). — verified, unit-tested. */
+	/** SetDoorOpen (Door.cpp:231–272) — push actors (blocked close refuses), Trapped vs harmless triggers, auto-unlock only past Ticks and outside REVERSE_DOOR/RULES_3ED, ToggleTiles, UpdateDoor, EF_TARGETMODE. No-area guard is a rule-12 addition (:233 assumes area). — verified, unit-tested (door-verify.test.js). */
 	setDoorOpen(open, playsound = false, openerID = 0, addTrigger = true) {
 		if (playsound) {
 			const area = this.getCurrentArea();
@@ -175,7 +175,7 @@ export class Door extends Highlightable {
 		this.services.playSound?.(ref, pos, AudioPreset.SPATIAL, SFXChannel.ACTIONS);
 	}
 
-	/** SetDoorLocked (Door.cpp:144–161) — idempotent flag flip; PST REVERSE_DOOR closes on lock; sounds only with playsound + resref. — verified, unit-tested. */
+	/** SetDoorLocked (Door.cpp:144–161) — idempotent flag flip; PST REVERSE_DOOR closes on lock; sounds only with playsound + resref. — verified, unit-tested (door-verify.test.js). */
 	setDoorLocked(locked, playsound = false) {
 		if (locked) {
 			if (this.Flags & DOOR_LOCKED) return;
@@ -206,7 +206,7 @@ export class Door extends Highlightable {
 		);
 	}
 
-	/** GetCursor (Door.cpp:327–350) — invisible doors give the area cursor in None mode (no giveaway) and gray lastCursor otherwise; Pick shows trap/lock/stealth. — verified, unit-tested. */
+	/** GetCursor (Door.cpp:327–350) — invisible doors give the area cursor in None mode (no giveaway) and gray lastCursor otherwise; Pick shows trap/lock/stealth. — verified, unit-tested (door-verify.test.js). */
 	getCursor(targetMode, lastCursor) {
 		if (!this.visible()) {
 			if (targetMode === 0) {
@@ -226,7 +226,7 @@ export class Door extends Highlightable {
 		return this.Cursor;
 	}
 
-	/** TryDetectSecret (Door.cpp:283–296) — secret+undiscovered only; skill strictly above DiscoveryDiff; EE games fire secreddoordetected(GetGlobalID) else detected(actorID). — verified, unit-tested. */
+	/** TryDetectSecret (Door.cpp:283–296) — secret+undiscovered only; skill strictly above DiscoveryDiff; EE games fire secreddoordetected(GetGlobalID) else detected(actorID). — verified, unit-tested (door-verify.test.js). */
 	tryDetectSecret(skill, actorID) {
 		if (this.Type !== 4 || !(this.Flags & DOOR_SECRET)) return;
 		if (this.visible()) return;
@@ -257,7 +257,7 @@ export class Door extends Highlightable {
 
 	/** TryBashLock (Door.cpp:317–324) — HCStrings strref constants, not names
 	 * (DisplayMessage::StrRefs maps HCStrings idx → TLK, :112–118); bashing
-	 * unlocks permanently and marks the door broken. — verified, unit-tested. */
+	 * unlocks permanently and marks the door broken. — verified, unit-tested (batch67-door.test.js). */
 	tryBashLock(actor) {
 		if (!super.tryBashLock(actor, this.LockDifficulty, HCStrings.DoorBashFail)) return;
 		const s = this.svc();
@@ -317,7 +317,7 @@ export class Door extends Highlightable {
 		this.Flags = (this.Flags & ~DOOR_OPEN) | (State === (reverse ? 0 : 1) ? DOOR_OPEN : 0);
 	}
 
-	/** UpdateDoor (Door.cpp:65–101) — trigger state + outline, Pos = outline BBox center, searchmap repaint (transparent door = DOOR_IMPASSABLE only), linked InfoPoint INFO_DOOR toggle. — verified, unit-tested. */
+	/** UpdateDoor (Door.cpp:65–101) — trigger state + outline, Pos = outline BBox center, searchmap repaint (transparent door = DOOR_IMPASSABLE only), linked InfoPoint INFO_DOOR toggle. — verified, unit-tested (door-verify.test.js). */
 	updateDoor() {
 		const area = this.getCurrentArea();
 		const open = Boolean(this.Flags & DOOR_OPEN);
@@ -361,7 +361,7 @@ export class Door extends Highlightable {
 		// was dead code that would also have hidden a genuinely missing renderer refresh.
 	}
 
-	/** BlockedOpen (Door.cpp:201–229) — actor-stamped impeded cells flag DNJ_JUMP actors; DOOR_SLIDE/ForceOpen never block. Missing tile properties log (rule 12). — verified, unit-tested. */
+	/** BlockedOpen (Door.cpp:201–229) — actor-stamped impeded cells flag DNJ_JUMP actors; DOOR_SLIDE/ForceOpen never block. Missing tile properties log (rule 12). — verified, unit-tested (door-verify.test.js). */
 	blockedOpen(open, forceOpen) {
 		const points = open ? this.open_ib : this.closed_ib;
 		let blocked = false;
@@ -388,7 +388,7 @@ export class Door extends Highlightable {
 		return blocked;
 	}
 
-	/** ClosedTriggerArea (Door.cpp:195–198) — DoorTrigger::StatePolygon(false). — verified, unit-tested. */
+	/** ClosedTriggerArea (Door.cpp:195–198) — DoorTrigger::StatePolygon(false). — verified, unit-tested (door-verify.test.js). */
 	closedTriggerArea() {
 		return this.doorTrigger?.statePolygon?.(false) ?? null;
 	}
@@ -410,7 +410,7 @@ export class Door extends Highlightable {
 		return { point: p, distance: dist };
 	}
 
-	/** ImpedeBlocks (Door.cpp:57–63) — clear door bits (NOTDOOR = ACTOR|AREAMASK, TileProps.h:32–40) then paint the requested state. — verified, unit-tested. */
+	/** ImpedeBlocks (Door.cpp:57–63) — clear door bits (NOTDOOR = ACTOR|AREAMASK, TileProps.h:32–40) then paint the requested state. — verified, unit-tested (door-verify.test.js). */
 	impedeBlocks(points, value) {
 		const tileProps = this.getCurrentArea()?.tileProps;
 		if (!tileProps) {
@@ -423,7 +423,7 @@ export class Door extends Highlightable {
 		}
 	}
 
-	/** OpenTriggerArea (Door.cpp:190–193) — DoorTrigger::StatePolygon(true). — verified, unit-tested. */
+	/** OpenTriggerArea (Door.cpp:190–193) — DoorTrigger::StatePolygon(true). — verified, unit-tested (door-verify.test.js). */
 	openTriggerArea() {
 		return this.doorTrigger?.statePolygon?.(true) ?? null;
 	}
@@ -448,7 +448,7 @@ export class Door extends Highlightable {
 		this.tiles = tiles;
 	}
 
-	/** dump (Door.cpp:365–385) — DEBUG one-shot door state (open/locked/trap/secret/script/key/dialog). — verified, unit-tested. */
+	/** dump (Door.cpp:365–385) — DEBUG one-shot door state (open/locked/trap/secret/script/key/dialog). — verified, unit-tested (door-verify.test.js). */
 	dump() {
 		const yesNo = (value) => (value ? "Yes" : "No");
 		let buffer = `Debugdump of Door ${this.getScriptName()}:\n`;

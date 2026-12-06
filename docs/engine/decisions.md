@@ -967,3 +967,17 @@ without a runtime.
 The lesson is now in the round's probe: **walk the raw file text, not doc blocks.** Marker grammar is
 about the phrase on the line, and a `//` comment carries the same weight as a `/** */` block. Verified
 604 → **620**, unsupported 107 → **91**.
+
+## 2026-12-06 — Door.js closes; a base-class pin does not witness the subclass (r1846)
+
+Fifteen markers, no code change, verified 620 → **635**, unsupported 91 → **76**. Fourteen name
+`door-verify.test.js`. The fifteenth is the one worth recording: `Door.tryBashLock` overrides
+`Highlightable.tryBashLock` and adds two writes past the inherited roll — it unlocks permanently _and_
+sets `DOOR_BROKEN` (Door.cpp:317–324). `batch63-highlightable.test.js` asserts the inherited contract on a
+plain Highlightable (roll vs difficulty, the fail strref), which would keep passing if Door's override
+lost its flag write entirely. `batch67-door.test.js:118` is the receipt: it bashes a locked door at
+difficulty 5 and asserts both `DOOR_BROKEN` and the cleared `DOOR_LOCKED`.
+
+A marker on an overridden method must therefore name a test that exercises **that class's** override, not
+any test of the base method — the same rule as r1843's stub: the pin has to reach the body the marker
+sits on.
