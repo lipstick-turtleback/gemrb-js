@@ -873,3 +873,21 @@ names it. Deliberately narrower than "any quoted string": the loose match used b
 Pinned while writing it: `IE_INTOXICATION` carries a PCF, so the timed `IntoxicationModifier` path
 also refreshes `BaseStats` (Actor.cpp:1525–1556) — upstream's own recompute, not a lost write, and
 now commented in the test so a later round does not "fix" it.
+
+## 2026-12-06 · r1795 — Phase 2 pin batch 7: Protection:Spell3 and the morale pair
+
+`Protection:Spell3` (532 uses — the largest row left) is the most layered handler in the family, so
+its four exits are pinned one by one: a failed `CheckIWDTargeting` returns `FX_NOT_APPLIED` without
+touching the effect; a passing one rewrites `fx->Opcode` to `Protection:Spell2` so a lingering copy
+protects silently, and stops there when `Resource != SourceRef`; an equal-Resource copy resolves the
+source to an **item**, then a **spell**, then the EEs' **one-char-shorter resref** (the sunfire-child
+case), sets the `RESOURCE` token and shows `ResResisted`; and the return is always `FX_ABORT` at the
+end, message or not (`FXOpcodes.cpp:8216–8260`).
+
+`Bounce:Projectile` pins that the bit goes in through `STAT_BIT_OR_PCF` (the PCF really runs, which is
+what makes a bounce re-evaluate), and the morale pair pins `MoraleBreakModifier` as another
+base-or-stat row (`FX_PERMANENT`, "permanent morale break doesn't stick") plus `MoraleModifier`'s two
+vetoes — berserk first, then `FIXED_MORALE_OPCODE`'s `BASE_SET(IE_MORALE, 10)` — and that
+`ShouldModifyMorale` is consulted even when it then refuses the write.
+
+Matrix: **195/320 pinned**, 102 used rows left.
