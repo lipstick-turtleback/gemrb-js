@@ -449,6 +449,14 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    `updateTraversabilityCache` — the r1668 scheduler suite stubs that method, so it could not serve as the
    receipt. Map.js has **0 bare markers**. Verified **570 → 588**, unsupported **141 → 123**.
 
+   **Progress r1844 (TraversabilityCache.js closed).** Sixteen markers: seven re-pointed to
+   `batch68-traversability.test.js` (the grid laws), and nine that only `update()` reached got a real pin —
+   new `r1844-traversability-state.test.js` (9 tests) covers `CachedActorsState`
+   (`addCachedActorState` + the null log, `clearOldPosition`, `markNewPosition`/`updateSelf`,
+   `updateNewState`, `clear`, `erase`, `emplaceBack`, `getCellStateFromFlags`, the flag setters). Law
+   recorded: `CELL_STATES[alive*(bumpable+1)]` — dead is token 0 whatever the bumpability.
+   TraversabilityCache.js has **0 bare markers**. Verified **588 → 604**, unsupported **123 → 107**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

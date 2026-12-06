@@ -27,7 +27,7 @@ const CELL_STATES = [EMPTY_ACTOR_TOKEN, SOLID_ACTOR_TOKEN, ACTOR_TOKEN]; // Trav
 const FLAG_BUMPABLE = 1; // TraversabilityCache.h:133
 const FLAG_ALIVE = 2; // TraversabilityCache.h:134
 
-/** ComputeActorFootprint (TraversabilityCache.cpp:36–61) — verified, unit-tested. */
+/** ComputeActorFootprint (TraversabilityCache.cpp:36–61) — verified, unit-tested (batch68-traversability.test.js). */
 export function computeActorFootprint(pos, circleSize, width, height) {
 	const base = Selectable.circleSize2Radius(circleSize);
 	const halfW = base * 4;
@@ -65,7 +65,7 @@ class CachedActorsState {
 		this.sizeCategory = [];
 	}
 
-	// TraversabilityCache.h:159–177 — verified, unit-tested.
+	// TraversabilityCache.h:159–177 — verified, unit-tested (batch68-traversability.test.js).
 	setIsBumpable(index, value) {
 		this.flags[index] =
 			(this.flags[index] & ~(1 << FLAG_BUMPABLE)) | (Number(value) << FLAG_BUMPABLE);
@@ -83,7 +83,7 @@ class CachedActorsState {
 		return Boolean(this.flags[index] & (1 << FLAG_ALIVE));
 	}
 
-	/** AddCachedActorState (TraversabilityCache.cpp:68–84) — verified, unit-tested. */
+	/** AddCachedActorState (TraversabilityCache.cpp:68–84) — verified, unit-tested (r1844-traversability-state.test.js). */
 	addCachedActorState(actor, game) {
 		if (!actor) {
 			Log(LogLevel.ERROR, "TraversabilityCache", "Cannot cache a null actor");
@@ -99,7 +99,7 @@ class CachedActorsState {
 		return index;
 	}
 
-	/** ClearOldPosition (TraversabilityCache.cpp:86–102) — verified, unit-tested. */
+	/** ClearOldPosition (TraversabilityCache.cpp:86–102) — verified, unit-tested (r1844-traversability-state.test.js). */
 	clearOldPosition(index, data, width) {
 		const token = this.getCellStateFromFlags(index);
 		const height = Math.trunc((data.length - 1) / width);
@@ -119,7 +119,7 @@ class CachedActorsState {
 		}
 	}
 
-	/** MarkNewPosition (TraversabilityCache.cpp:104–130) — verified, unit-tested. */
+	/** MarkNewPosition (TraversabilityCache.cpp:104–130) — verified, unit-tested (r1844-traversability-state.test.js). */
 	markNewPosition(index, data, width, updateSelf = false, game) {
 		const addedIndex = this.addCachedActorState(this.actor[index], game);
 		const token = this.getCellStateFromFlags(addedIndex);
@@ -146,7 +146,7 @@ class CachedActorsState {
 		this.erase(addedIndex);
 	}
 
-	/** UpdateNewState (TraversabilityCache.cpp:132–139) — verified, unit-tested. */
+	/** UpdateNewState (TraversabilityCache.cpp:132–139) — verified, unit-tested (r1844-traversability-state.test.js). */
 	updateNewState(index, game) {
 		const addedIndex = this.addCachedActorState(this.actor[index], game);
 		this.flags[index] = this.flags[addedIndex];
@@ -155,7 +155,7 @@ class CachedActorsState {
 		this.erase(addedIndex);
 	}
 
-	/** Clear (TraversabilityCache.cpp:277–283) — verified, unit-tested. */
+	/** Clear (TraversabilityCache.cpp:277–283) — verified, unit-tested (r1844-traversability-state.test.js). */
 	clear() {
 		this.actor.length = 0;
 		this.pos.length = 0;
@@ -163,7 +163,7 @@ class CachedActorsState {
 		this.sizeCategory.length = 0;
 	}
 
-	/** Erase (TraversabilityCache.cpp:285–291) — verified, unit-tested. */
+	/** Erase (TraversabilityCache.cpp:285–291) — verified, unit-tested (r1844-traversability-state.test.js). */
 	erase(index) {
 		this.actor.splice(index, 1);
 		this.pos.splice(index, 1);
@@ -171,7 +171,7 @@ class CachedActorsState {
 		this.sizeCategory.splice(index, 1);
 	}
 
-	/** EmplaceBack (TraversabilityCache.cpp:293–300) — verified, unit-tested. */
+	/** EmplaceBack (TraversabilityCache.cpp:293–300) — verified, unit-tested (r1844-traversability-state.test.js). */
 	emplaceBack(other) {
 		for (const actor of other.actor) this.actor.push(actor);
 		for (const pos of other.pos) this.pos.push(pos);
@@ -179,7 +179,7 @@ class CachedActorsState {
 		for (const size of other.sizeCategory) this.sizeCategory.push(size);
 	}
 
-	/** GetCellStateFromFlags (TraversabilityCache.cpp:302–320) — verified, unit-tested. */
+	/** GetCellStateFromFlags (TraversabilityCache.cpp:302–320) — verified, unit-tested (r1844-traversability-state.test.js). */
 	getCellStateFromFlags(index) {
 		return CELL_STATES[Number(this.getIsAlive(index)) * (Number(this.getIsBumpable(index)) + 1)];
 	}
@@ -199,7 +199,7 @@ export class TraversabilityCache {
 		this.cachedActorsState = new CachedActorsState();
 	}
 
-	/** ValidateTraversabilityCacheSize (TraversabilityCache.cpp:322–332) — +1 dumpster cell; verified, unit-tested. */
+	/** ValidateTraversabilityCacheSize (TraversabilityCache.cpp:322–332) — +1 dumpster cell; verified, unit-tested (batch68-traversability.test.js). */
 	validateTraversabilityCacheSize() {
 		const size = this.map.tileProps.getSize();
 		const expectedSize = size.h * size.w + 1;
@@ -208,7 +208,7 @@ export class TraversabilityCache {
 		}
 	}
 
-	/** Update (TraversabilityCache.cpp:141–260) — verified, unit-tested. */
+	/** Update (TraversabilityCache.cpp:141–260) — verified, unit-tested (batch68-traversability.test.js). */
 	update() {
 		if (this.hasBeenUpdatedThisFrame) return false;
 		this.hasBeenUpdatedThisFrame = true;
@@ -283,22 +283,22 @@ export class TraversabilityCache {
 		return true;
 	}
 
-	/** Size (TraversabilityCache.h:105–108) — verified, unit-tested. */
+	/** Size (TraversabilityCache.h:105–108) — verified, unit-tested (batch68-traversability.test.js). */
 	size() {
 		return this.traversabilityData.length;
 	}
 
-	/** HasUpdatedTraversabilityThisFrame (TraversabilityCache.h:95–98) — verified, unit-tested. */
+	/** HasUpdatedTraversabilityThisFrame (TraversabilityCache.h:95–98) — verified, unit-tested (batch68-traversability.test.js). */
 	hasUpdatedTraversabilityThisFrame() {
 		return this.hasBeenUpdatedThisFrame;
 	}
 
-	/** MarkNewFrame (TraversabilityCache.h:100–103) — Map::UpdateScripts calls it each tick; verified, unit-tested. */
+	/** MarkNewFrame (TraversabilityCache.h:100–103) — Map::UpdateScripts calls it each tick; verified, unit-tested (batch68-traversability.test.js). */
 	markNewFrame() {
 		this.hasBeenUpdatedThisFrame = false;
 	}
 
-	/** GetData (TraversabilityCache.h:90–93) — verified, unit-tested. */
+	/** GetData (TraversabilityCache.h:90–93) — verified, unit-tested (batch68-traversability.test.js). */
 	getData() {
 		return this.traversabilityData;
 	}

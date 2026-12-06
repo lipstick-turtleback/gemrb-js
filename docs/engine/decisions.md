@@ -928,3 +928,25 @@ Map body (Map.cpp:691–694, a one-line forward to `traversabilityCache.update()
 `batch68-traversability.test.js:275`, which calls `AreaMap.prototype.updateTraversabilityCache.call(map)`
 and asserts the forward's return. A test that overrides the method under test is evidence of the
 _caller_, never of the method.
+
+## 2026-12-06 — TraversabilityCache closes, and "covered by update()" is not a pin (r1844)
+
+Sixteen markers, verified 588 → **604**, unsupported 123 → **107**; TraversabilityCache.js has 0 bare
+markers. Seven went to `batch68-traversability.test.js`, which already asserts the grid laws. The other
+nine are `CachedActorsState`'s parallel-vector helpers (`addCachedActorState`, `clearOldPosition`,
+`markNewPosition`, `updateNewState`, `clear`, `erase`, `emplaceBack`, `getCellStateFromFlags`, the flag
+setters), and every one of them is reached by `update()` — which is exactly why the ledger had recorded
+them as tested. They were not: nothing named the branch, so a regression inside a helper would surface
+only as a wrong token somewhere in a grid the suite does not exhaustively compare.
+
+New `r1844-traversability-state.test.js` (9 tests) pins them directly: the two flag bits stay
+independent, `addCachedActorState` asks both `validTarget` questions with the game in hand and snapshots
+a **copy** of `Pos` (a later actor move must not rewrite the cache), the null actor answers -1 with the
+upstream ERROR line (rule 12), mark-then-clear returns the grid to zero while the +1 dumpster cell
+survives untouched, `markNewPosition(updateSelf)` refreshes in place and `updateNewState` does the same
+without touching the grid, and `erase`/`clear`/`emplaceBack` move all four vectors together.
+
+One law fell out of writing it. `getCellStateFromFlags` indexes `CELL_STATES[alive * (bumpable + 1)]`
+(TraversabilityCache.cpp:302–320, h:54–56), so a **dead actor is token 0 even when it is bumpable**;
+15 is only "alive and solid", 1 only "alive and bumpable". The test now states that matrix, because the
+intuitive "dead+bumpable = 15" reading is wrong and a future refactor would happily "fix" it.
