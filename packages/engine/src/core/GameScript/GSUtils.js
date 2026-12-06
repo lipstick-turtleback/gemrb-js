@@ -1031,7 +1031,8 @@ export function clickCore(sender, me, speed, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** PlaySequenceCore (GSUtils.cpp:294–349) — verified: target/animation arm, AWAKE↔EMERGE
+/** PlaySequenceCore (GSUtils.cpp:294–349) — verified, unit-tested (r1853-gsutils-tail.test.js):
+ * target/animation arm, AWAKE↔EMERGE
  * swap, stance set, then the blocking-duration tail (:338–349). */
 export function playSequenceCore(sender, action, value, runtime) {
 	let tar;
@@ -1205,8 +1206,9 @@ export function inspectEdges(vp, currentStep, offset, runtime) {
 	}
 }
 
-/** FindOffScreenPoint (GSUtils.cpp:790–847) — verified: 640x480 centered viewport,
- * random edge walk, passable + walkable-to-goal, phase fallback to center. */
+/** FindOffScreenPoint (GSUtils.cpp:790–847) — unverified: 640x480 centered viewport,
+ * random edge walk, passable + walkable-to-goal, phase fallback to center; the read
+ * and its pin are scheduled for r1854 (audit-gsutils-tail-2026-12-06.md GS-7). */
 export function findOffScreenPoint(sender, flags, phase, runtime) {
 	const vp0 = runtime.gameControl?.getViewport?.() ?? { x: 0, y: 0, w: 640, h: 480 };
 	// aim for 640x480 so large viewports interfere less with scripting
@@ -1585,8 +1587,8 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 }
 
 /** MoveNearerTo point overload (GSUtils.cpp:1648–1682) — verified: walkTo with
- * NORETICLE|RUNNING, NoRelease guard, release when unable to move. Pinned by
- * attack-approach.test.js. Returns the MNT result (GSUtils.cpp:1666–1681):
+ * NORETICLE|RUNNING, NoRelease guard, release when unable to move. — verified,
+ * unit-tested (r1853-gsutils-tail.test.js). Returns the MNT result (GSUtils.cpp:1666–1681):
  * the passed flags when the actor cannot move and NoRelease was asked,
  * MNT.None (0) otherwise; EscapeAreaCore keys off this value (:1014). */
 export function moveNearerToPoint(sender, p, distance, flags, runtime) {
@@ -1660,7 +1662,7 @@ export function setupWishCore(sender, column, picks, runtime) {
 	}
 }
 
-/** AmbientActivateCore (GSUtils.cpp:2130–2152) — verified (2026-11-20 sweep). */
+/** AmbientActivateCore (GSUtils.cpp:2130–2152) — verified, unit-tested (r1853-gsutils-tail.test.js). */
 export function ambientActivateCore(sender, action, flag, runtime) {
 	const map = sender.getCurrentArea();
 	let anim = map?.getAnimation(action.variable0Parameter);
@@ -1694,7 +1696,8 @@ export function getItemDistance(itemres, header, angle, runtime) {
 	return feet2Pixels(dist, angle);
 }
 
-/** InterruptSpellcasting (GSUtils.cpp:2191–2233) — verified: hit disruption +
+/** InterruptSpellcasting (GSUtils.cpp:2191–2233) — verified, unit-tested (r1853-gsutils-tail.test.js):
+ * hit disruption +
  * dead/petrified/frozen target abort unless the spell targets the dead. */
 export function interruptSpellcasting(sender, runtime) {
 	const caster = asActor(sender);
@@ -1729,6 +1732,7 @@ export function interruptSpellcasting(sender, runtime) {
 		}
 		const seh = spl.getExtHeader(0);
 		const invalidTarget = seh && seh.Target !== 3 /* TARGET_DEAD */;
+		gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2226
 		if (!invalidTarget) return false;
 		if (caster.InParty) runtime.autopause?.(AUTOPAUSE.NOTARGET, caster);
 		caster.setStance(IE_ANI.READY);

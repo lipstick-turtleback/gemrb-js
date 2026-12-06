@@ -533,6 +533,15 @@ then fix and pin with mutation-checked tests. Order by player impact:
    The two easy-to-invert laws were re-derived from the oracle and confirmed: a summon keeps
    `EA > GOODCUTOFF` / `< EVILCUTOFF`, an enemy-of-type keeps `EA > EVILCUTOFF` / `< GOODCUTOFF`.
 2. `GSUtils.js`: about 60 `*Core` bodies and about 6,600 lines of action/trigger plumbing.
+   **Progress r1853 (first sweep).** The file is 2,462 lines / 66 exports here; 58 exports are named by a
+   suite and **8 never were** — found by a symbol scan, not by `verify-status` (their markers use the
+   `— verified:` spelling, which the counter does not parse). Read + pinned: `playSequenceCore` (the
+   AWAKE↔EMERGE swap, the animation fallback, the PST non-blocking branch, the wait duration),
+   `ambientActivateCore` (area animation + every frame, the `sound_portal` manager fallback),
+   `interruptSpellcasting` (both message arms, the unsigned state gate, the `invalidTarget` polarity) and
+   `moveNearerToPoint` (all three outcomes). Two findings: **GS-1** the missing `FreeSpell` on the
+   aborted-cast path (rule-21 retention) and **GS-2** a false "pinned by" claim. Deferred to r1854:
+   `findOffScreenPoint`, `scriptTravelPending`, `moveActorWithTravelEffect`, `beginDialog`.
 3. `Actor.js`: about 250 methods outside the stat/damage core (overlaps §4 item 1.2, so do them in
    the same rounds).
 4. `CharAnimations.js` (2,598) and `GameControl.js` (2,833) past their entry points.

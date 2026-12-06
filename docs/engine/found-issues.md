@@ -9,6 +9,23 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1853 — GSUtils tail: a missing FreeSpell, a false doc claim (2 fixed)
+
+[`audit-gsutils-tail-2026-12-06.md`](audit-gsutils-tail-2026-12-06.md) — §7.2 item 2, first sweep.
+`GSUtils.js` has 66 exports; 58 were named by a suite, 8 were not. Four get pinned here, four are
+deferred one round.
+
+| id   | Sev | Port                                 | Finding                                                                                                                                                                                                                                                                                                                                                         | Status                                                                                                                                                                                         |
+| ---- | --- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GS-1 | P3  | `GSUtils.js` `interruptSpellcasting` | The aborted-cast path never released the spell cache reference: upstream calls `gamedata->FreeSpell(spl, Sender->SpellResRef, false)` (GSUtils.cpp:2226) before the `invalidTarget` early return, the port returned without it. Every interrupted cast therefore raised the `SpellCache` refcount and blocked eviction — a rule-21 retention, invisible in play | fixed r1853 — the release restored on both branches; the new pin asserts it (and catches the polarity of upstream's `invalidTarget`, which is the _non_-dead-targeting cast that gets aborted) |
+| GS-2 | P3  | `GSUtils.js` `moveNearerToPoint`     | The doc block claimed "Pinned by attack-approach.test.js", but no suite named the export — that file pins `moveNearerTo` with an object target. A false record of the §7.1 class, and **invisible to `verify-status`** because the line used the `— verified:` spelling instead of `verified, unit-tested`, so `countMarkers` never saw it                      | fixed r1853 — `r1853-gsutils-tail.test.js` pins the three outcomes (non-actor, NoRelease, release) and the marker names it                                                                     |
+
+Recorded, not a divergence: `verify-status` counts **exact phrases**. Doc lines that say `— verified:` or
+`— verified (2026-11-20 sweep)` are prose to the counter, so the "unsupported 0" of r1851 is a statement
+about the `verified, unit-tested` grammar only. The eight exports found this round were found by a
+symbol-name scan, not by the counter. `findOffScreenPoint`'s claim is now `— unverified:` with the read
+scheduled for r1854.
+
 ## 2026-12-06 · r1852 — Matching.js full read: one silent guard (report-before-fix per rule 20)
 
 [`audit-matching-2026-12-06.md`](audit-matching-2026-12-06.md) — §7.2 item 1. 528 port lines vs 772 oracle

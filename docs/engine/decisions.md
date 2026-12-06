@@ -1102,3 +1102,25 @@ rejects null / GLOBAL / ANY (so the port's unconditional `AddTarget(maybeNull, �
 `if (target)`), `FilterObjectRect` keeps the `w/h <= 0` no-op, and the `SetMCFlag(MC_SEENPARTY, NAND)` in
 `XthNearestEnemyOf` acts on `Actor::BaseStats` (Actor.cpp:4093–4098) — which the port writes directly
 through `setBase`.
+
+## 2026-12-06 — GSUtils tail: the counter counts phrases, not claims (r1853)
+
+§7.2 item 2's first sweep found eight exports of `GSUtils.js` that no suite names. They were found by a
+symbol scan, not by `verify-status`, and the reason matters for how the last 24 rounds should be read: the
+counter parses **`verified, unit-tested (<file>)`**, while these doc blocks said `— verified:` or
+`— verified (2026-11-20 sweep)`. To `countMarkers` those are prose. So "unsupported 0" means "zero markers
+in that grammar are unpinned", which is a real and useful statement, but it is not "every verification
+claim has a test behind it". The eight are the proof: they were invisible at 0.
+
+Two findings. **GS-1** is the substantive one: `interruptSpellcasting` abandoned a spell cache reference on
+every aborted cast — upstream calls `FreeSpell` at GSUtils.cpp:2226 before the `invalidTarget` return, and
+the port skipped it, so the `SpellCache` refcount never dropped and eviction was blocked. That is the
+rule-21 failure mode the repository keeps meeting: not a leak of objects, but a refcount a faithful path
+was supposed to decrement. **GS-2** is a record defect of the §7.1 class — "Pinned by
+attack-approach.test.js" on `moveNearerToPoint`, which that suite does not name (it pins the object-target
+overload). Both are fixed, and the four functions now carry the canonical marker naming
+`r1853-gsutils-tail.test.js`.
+
+The four deferred exports (`findOffScreenPoint`, `scriptTravelPending`, `moveActorWithTravelEffect`,
+`beginDialog`) are the next round; `findOffScreenPoint`'s claim is downgraded to `unverified` in the
+meantime rather than left standing.
