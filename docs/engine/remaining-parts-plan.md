@@ -814,11 +814,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    **r1899 (`DumpUnusableItems`, DI-1).** `DualClass.py:126–147` was missing from the port
    entirely — neither `DualClass.js` nor `core/DualClass.js` dumped the gear the new class cannot
    use, so it stayed equipped after a switch. Ported and wired into `dcMainDonePress` (`:238`).
-   The function carries a `reviewed against upstream` marker, **not** `verified`: three arms are
-   pinned (usable item kept, carried inventory never visited, unmatched slot type skipped) and the
-   two that matter (`-3` deposit, `-2` ground fallback) are `todo` — the fixture must drive the
-   real `DragItem`→`DropDraggedItem` chain to `addSlotItem`, which two attempts have not managed
-   yet. Next round: start from a real `Inventory` instance, as r1892 finally did.
+   **r1900 closed the pins**: the blocker was the fixture asking one slot-type law two different
+   questions — the usability test (equipment slot ⇒ unusable ⇒ answer 0) and `DropDraggedItem(-3)`'s
+   own inventory check (answer `SLOT.INVENTORY` or the drop is refused). A fake answering 0 to both
+   made a correct implementation fail. All six arms pass now, the `-2` ground fallback included, and
+   the marker rose from `reviewed` to `verified` (943 → 944).
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
    workaround mutated the cached `Color` instead of a copy (`auto pal16 = GetPalette16(...)` copies the
    `ColorPal`, Interface.h:400), so one dark speaker permanently brightened that major colour for every

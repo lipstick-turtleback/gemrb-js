@@ -101,8 +101,14 @@ function harness({
 			loadTable: () => null,
 			exists: () => false,
 		},
-		// The slot-type law: `usable` decides what the new class may keep.
-		itemTypes: { canUseItemType: () => (usable ? SLOT.INVENTORY : 0), checkItemType: () => false },
+		// The slot-type law serves two callers: the usability test (an equipment slot answers 0
+		// when the new class cannot use the item) and `DropDraggedItem(-3)`'s own check, which
+		// asks for the *inventory* type and would refuse the drop if that answered 0 too.
+		itemTypes: {
+			canUseItemType: (slotType) =>
+				usable || slotType === -1 || slotType & SLOT.INVENTORY ? SLOT.INVENTORY : 0,
+			checkItemType: () => false,
+		},
 		displaymsg: { displayStringRef() {}, displayConstantString() {}, getColor: () => 0 },
 		// CanMoveItem (GUIScript.cpp:9141) asks for the gold check; 0 keeps the item path.
 		hasFeature: () => 0,
@@ -129,19 +135,14 @@ function harness({
 	return { pc, svc, deposits, drops, globals };
 }
 
-// TODO(r1900): these two need a fixture that drives the real `DragItem`/`DropDraggedItem`
-// pair end to end — the dump is faithful to :126–147 (see the marker in DualClass.js) but the
-// drops themselves are not yet pinned. Tracked as DI-1 in found-issues.md.
-test("an equipped item the new class cannot use is pushed into the inventory (:141–144)", {
-	todo: true,
-}, () => {
+test("an equipped item the new class cannot use is pushed into the inventory (:141–144)", () => {
 	const h = harness({ usable: false });
 	dumpUnusableItems(h.pc, h.svc);
 	assert.deepEqual(h.deposits, [["SW1H01", -3]], "one drop at -3, inventory slots only");
 	assert.deepEqual(h.drops, [], "it fit, so nothing went to the ground");
 });
 
-test("a full inventory sends the item to the ground instead (:144–146)", { todo: true }, () => {
+test("a full inventory sends the item to the ground instead (:144–146)", () => {
 	const h = harness({ usable: false, inventoryFull: true });
 	taken();
 	dumpUnusableItems(h.pc, h.svc);
@@ -167,7 +168,7 @@ test("only the twelve equipment types are visited — carried inventory is never
 	assert.deepEqual(carried.deposits, [], "the carried inventory is not in DumpUnusableItems' list");
 });
 
-test("every listed equipment type is visited, quiver included (:129)", { todo: true }, () => {
+test("every listed equipment type is visited, quiver included (:129)", () => {
 	for (const type of [
 		SLOT.ARMOUR,
 		SLOT.SHIELD,

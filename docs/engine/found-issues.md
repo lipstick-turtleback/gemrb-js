@@ -16,20 +16,18 @@ press calls it (`:238`) after the new THAC0/saves land. `DualClass.js` had no co
 all — neither in the GUI file nor in `core/DualClass.js` — so after a dual-class switch the
 old class's gear stayed equipped and kept granting its bonuses.
 
-| id   | Sev | Port                                            | Oracle             | Finding                                                                                                                | Status                                                                                                                          |
-| ---- | --- | ----------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| DI-1 | P2  | `DualClass.js` (no function; `dcMainDonePress`) | `:126–147`, `:238` | `DumpUnusableItems` was never ported and the Done press never called it, so unusable equipped gear survived the switch | **fixed r1899** (`dumpUnusableItems` ported and called from `dcMainDonePress`); **drop-fallback pins still `todo`** — see below |
+| id   | Sev | Port                                            | Oracle             | Finding                                                                                                                | Status                                                                                                                                                 |
+| ---- | --- | ----------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| DI-1 | P2  | `DualClass.js` (no function; `dcMainDonePress`) | `:126–147`, `:238` | `DumpUnusableItems` was never ported and the Done press never called it, so unusable equipped gear survived the switch | **fixed r1900** (`dumpUnusableItems` ported, called from `dcMainDonePress`, all six arms pinned — incl. the `-3` deposit and the `-2` ground fallback) |
 
-**The pin is partial, and says so.** `dumpUnusableItems` now carries a `reviewed against
-upstream` marker, not a `verified` one: three of its arms are pinned (a usable item stays
-equipped, the carried inventory is never visited, and a slot type matching none of the twelve
-masks is skipped), while the two that matter most — the `-3` deposit and its `-2` ground
-fallback — are `todo` in `r1899-dualclass-dump.test.js`. The blocker is the fixture, not the
-code: driving `dumpUnusableItems` needs the real `DragItem` → `tryToUnequip` → `DropDraggedItem`
-chain to reach `addSlotItem`, and the first two attempts (r1892's shape reused) had the drop
-refused before it got there, which is exactly the shape of failure that made r1892's first
-attempt prove nothing. Next round picks this up with a fixture that starts from a real
-`Inventory` instance instead of a stub, the way r1892 finally did.
+**r1900 closes the pins.** The blocker was the fixture, and the diagnosis is worth keeping:
+`dumpUnusableItems` asks the slot-type law **twice**, for two different questions — once as
+`CanUseItemType(slottype, resref, pc)` (may the new class use this equipment?) and once inside
+`DropDraggedItem(-3)` (may the item go into the _inventory_?). A fake that answered 0 to both,
+to express "unusable", refused the drop before `addSlotItem` was ever reached — so two tests
+failed against a **correct** implementation. The fake now answers 0 for the equipment slot and
+`SLOT.INVENTORY` for `-3`; all six arms pass, the full-inventory `-2` ground fallback included.
+`dumpUnusableItems` carries a `verified` marker; verified 943 → 944.
 
 ## 2026-12-07 · r1898 — the level-up window's two redraw laws (LV-1 deviation recorded)
 

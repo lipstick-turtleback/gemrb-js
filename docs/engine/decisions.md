@@ -2247,3 +2247,31 @@ Recorded facts from the attempt, worth keeping:
 
 Next: the fixture starts from a real `Inventory` instance (r1892's eventual shape), then the
 two `todo` tests become real ones and this marker can rise to `verified`.
+
+## 2026-12-07 — DI-1's fixture: one slot-type law, two questions (r1900)
+
+r1899 left `DumpUnusableItems` `reviewed` rather than `verified` because two of its arms — the
+`-3` deposit and the `-2` ground fallback — would not fire in the fixture. The cause was not
+the port. `dumpUnusableItems` asks the slot-type law **twice**, for two different questions:
+
+1. `CanUseItemType(slottype, resref, pc)` — _may the new class use this equipment?_ Answer 0
+   means "no", and that is precisely the case the dump exists for.
+2. `DropDraggedItem(-3)` internally — _may the item go into the inventory?_ Here the law is
+   asked about the **inventory** type, and 0 would mean the drop itself is refused.
+
+The fixture expressed "the new class cannot use it" by making the fake answer 0 to everything,
+which also refused the drop at step 2 — so `addSlotItem` was never reached and the two asserts
+failed against a **correct** implementation. This is the same class of error as r1875/r1879's
+"the fixture encoded the misunderstanding" lesson, in a new disguise: a _stub_ that serves two
+callers with one answer cannot express a two-question law.
+
+The fake now answers: 0 for the equipment slot under test, `SLOT.INVENTORY` for `-1`/inventory
+slot types (and for everything when the item _is_ usable). With that, all six arms pass — the
+deposit at `-3`, the full-inventory fallback to the pile at `-2` with its rule-12 message, the
+usable item left alone, the carried inventory never visited, each of the twelve equipment masks
+visited in turn (quiver included), and an unmatched slot type skipped without touching the
+actor.
+
+`dumpUnusableItems`'s marker rises from `reviewed against upstream` to
+`verified, unit-tested (r1899-dualclass-dump.test.js)`; verified **943 → 944**. DI-1 is closed
+with its pins in place, which is what r1899 deliberately deferred rather than faked.

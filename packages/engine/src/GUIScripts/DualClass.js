@@ -93,8 +93,9 @@ function canDualInto(index, pc, svc) {
  * **pickup sound** resref (`GUIScript.cpp:9351–9355`), and sound is a no-op seam here, so the
  * port's call carries no sound. The usability test is `GemRB.CanUseItemType(slottype, resref, pc)`
  * — the **resref** form (`GUIScript.cpp:3288–3310`), not the `item` form the drop path uses.
- * — reviewed against upstream (r1899); the two drop-fallback pins are `todo` in
- * r1899-dualclass-dump.test.js (finding DI-1), so this is deliberately NOT a `verified` marker.
+ * — verified, unit-tested (r1899-dualclass-dump.test.js). The two drop arms need a slot-type
+ * fake that answers the *inventory* type for `-3` while answering 0 for the equipment slot the
+ * dump is testing; a fake that answers 0 to both makes the drop refuse before it is reached.
  */
 export function dumpUnusableItems(pc, svc) {
 	const { gs } = svc;
