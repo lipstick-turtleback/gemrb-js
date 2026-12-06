@@ -1293,3 +1293,28 @@ Row notes worth keeping:
   one-expression approximation (the first pin attempt got exactly that wrong).
 
 Matrix: **274/274 used rows pinned**; Phase 2 `CLOSED` in [`remaining-parts-plan.md`](remaining-parts-plan.md) §5.
+
+## 2026-12-06 · r1811 — Phase 1 item 1.1 opens: the Actor.cpp audit and its first verdict
+
+Phase 2 is closed (r1810), so the plan's next item is Phase 1 #1.1 — `core/Scriptable/Actor.cpp` →
+`Actor.js`, the largest remaining hub and the file the boot → play loop touches every frame. The audit
+is [`audit-actor-2026-12-06.md`](audit-actor-2026-12-06.md), opened before any fix (rule 20).
+
+Census (`scripts/port-depth.mjs core/Scriptable/Actor.cpp`): 11,905 upstream LOC, 376 functions,
+**60.7 % depth**, 40 flagged (2 `FEATURE-DROP`, 6 `SHALLOW`, 32 `UNCITED`, 3 `OVERLOAD`) and **one
+unresolved** row.
+
+That unresolved row is settled by reading, not by code: `GetClabIWD2` (`:687–712`) **is** folded into
+`applyKit` (`Actor.js:5231–5236`) and behaves identically — `GetIWD2KitIndex` already selects by bit
+membership and returns the entry's row, and because `indices`/`ids`/`clabs` are pushed together from
+one `kitlist` pass, reversing the row through `indices.indexOf` lands on the same kidx; the `!kit`
+"pure class" case falls through `indexOf(-1) === -1` to `entry.clab`, which is upstream's
+`class2kits[baseclass].clab`. Recorded as `FOLDED` so the next census run clears it.
+
+The flagged rows are ranked in the audit: **A1 `InitActorTables`** (522 upstream LOC vs 105 JS LOC and
+eight feature flags absent from the body) first, then `ChunkActor` (28/2, no cite), `OverrideVVC`,
+`UpdateDrawingState`, `GetSoundFolder`, `pcf_reputation`, `CheckConfusionOverride`, the `Actor`
+constructor's `GameType` drop, and `GetArmorSkillPenalty`'s overload. The 32 `UNCITED` rows are cite
+hygiene, the same shape as the FXOpcodes wave r1787.
+
+No code change in r1811 — the next round starts A1.
