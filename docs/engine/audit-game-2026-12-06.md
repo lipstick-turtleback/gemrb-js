@@ -78,3 +78,30 @@ teleport, fatigue timers, `ChangeMap` + the daylight movie). Remaining: `Game::U
 branches and reputation/XP edge cases, in a later slice.
 
 Pins: `r1775-restmov-arrays.test.js`, `r1775-getpc-alive-slot.test.js`.
+
+## 6. r1818 — the small accessors are a compact-body cluster, and GM-1 is disproven
+
+The r1775 slice left `Game.cpp`'s census at 51.2 %. Re-running it after the r1813–r1817 tooling fixes gives
+**52.4 % · 21 flags · 0 unresolved**, and the whole flag list is the roster accessors:
+
+| row                                                                                                                                                           | verdict                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GetPC`, `DelPC`, `DelNPC`, `GetGlobalActorByGlobalID`, `GetPartySize` (SHALLOW)                                                                              | **faithful, compact** — the C++ spends 11–13 lines on bounds checks and loops the port writes in 1–4 lines with the same law (`getPC`'s `onlyAlive` keeps the raw slot, `delPC` keeps the selection pass, `delNPC` has none) |
+| `GetPC` specifically                                                                                                                                          | **GM-1 is disproven** — see below                                                                                                                                                                                            |
+| `FindPC` ×1, `FindNPC` ×2, `GetMap`, `GetSelectedPCSingle` (OVERLOAD)                                                                                         | name/overload pairings, one JS body each                                                                                                                                                                                     |
+| `DelNPC`, `IsTimestopActive`, `SetProtagonistMode`, `AddMap`, `InStore`, `InParty`, `GetActorByGlobalID`, `GetNPC`, `SetPartySize`, `SetMasterArea` (UNCITED) | cite hygiene — trailing `// Game.cpp:NNN` comments sat outside the scanned body or were missing entirely; docs added, plus six bare cites named by `port-depth --fix-bare-cites`                                             |
+
+### 6.1 GM-1, proposed and disproven in the same round
+
+Reading `getPC` against `Game.cpp:222–237` looks like a bug at first: the port returns null when the _indexed_ PC
+is dead, while upstream appears to "walk to the next living PC". It does not. `--slot` sits **outside** the
+`IsAlive` test (`:233`), so the slot is the array position: a dead occupant consumes its own slot and the walk
+runs off the end (unsigned underflow upstream, a negative counter here) — null either way. The port was already
+on the oracle, and `r1694-truthfulness-highs.test.js` pins exactly this ("DISPROVEN: getPC(onlyAlive) indexes the
+array, the dead consume a slot"). The proposed fix was reverted the moment that pin failed; the doc comment now
+carries the reading so the next round does not re-open it. Found-issues row: **GM-1 disproven**.
+
+Census after the cite pass: **10 flags / 0 unresolved / 6 folded / depth 52.4 %** — the ten are the SHALLOW and
+OVERLOAD rows above. Item 1.5's remaining subjects (from r1775) are the rest/dream chain, banter timing, the
+`AdvanceTime` door/tileset/movie triggers and the PST maze (§11 deferral); none of them is a census flag, so they
+are the next round's reading order rather than this one's.

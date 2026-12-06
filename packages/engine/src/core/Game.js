@@ -99,7 +99,8 @@ const AF_DEADMAGIC = 4;
 const PST_REST_PERM = 38587; // ie_types.h:53–54
 const PST_REST_NOT_HERE = 34601;
 const resref = (name) => name.slice(0, RESREF_SIZE).toLowerCase();
-const isAlive = (actor) => !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD); // Game.cpp:145–151
+/** IsAlive (Game.cpp:145–151) — not dead (petrified counts as alive). */
+const isAlive = (actor) => !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
 
 /** FindPC / FindNPC (Game.cpp:171–205). Party positions are one-based. */
 function findRosterActor(actors, selector) {
@@ -251,6 +252,7 @@ export class Game extends Scriptable {
 		return this.pcs.findIndex((actor) => Number(actor.InParty) === partyID);
 	}
 
+	/** InStore (Game.cpp:239–247) — the NPC roster index, or -1. */
 	inStore(actor) {
 		return this.npcs.indexOf(actor);
 	}
@@ -273,6 +275,7 @@ export class Game extends Scriptable {
 		return index;
 	}
 
+	/** DelNPC (Game.cpp:276–290) — no selection pass, unlike DelPC. */
 	delNPC(index) {
 		if (!this.npcs[index]) return -1;
 		this.npcs.splice(index, 1);
@@ -300,6 +303,7 @@ export class Game extends Scriptable {
 		}
 	}
 
+	/** InParty (Game.cpp:249–257) — the party index, or -1. */
 	inParty(actor) {
 		return this.pcs.indexOf(actor);
 	}
@@ -326,6 +330,12 @@ export class Game extends Scriptable {
 	 * `pcs[slot]` when that member is alive, null otherwise. Reading it as "the slot-th
 	 * living member" is the trap — checked against the oracle at r1775, where the
 	 * port's array-index form was verified faithful. */
+	/**
+	 * GetPC (Game.cpp:222–237) — `onlyAlive` does *not* shift the index: upstream
+	 * decrements `slot` outside the `IsAlive` test (`:233`), so the slot is the array
+	 * position and a dead occupant yields null instead of the next living PC. Re-read
+	 * in r1818 (proposed fix GM-1 disproven); pinned in r1694-truthfulness-highs.test.js.
+	 */
 	getPC(slot, onlyAlive = false) {
 		if (!(slot >= 0) || slot >= this.pcs.length) return null;
 		const actor = this.pcs[slot];
@@ -337,6 +347,7 @@ export class Game extends Scriptable {
 		return onlyAlive ? this.pcs.filter(isAlive).length : this.pcs.length;
 	}
 
+	/** GetNPC (Game.cpp:981–987). */
 	getNPC(index) {
 		return this.npcs[index] ?? null;
 	}
@@ -401,6 +412,7 @@ export class Game extends Scriptable {
 		return this.pcs.find(matches) ?? this.npcs.find(matches) ?? null;
 	}
 
+	/** GetActorByGlobalID (Game.cpp:2413–2420) — area actors first, then the rosters. */
 	getActorByGlobalID(id) {
 		const globalID = id >>> 0;
 		for (const map of this.maps) {
@@ -454,10 +466,12 @@ export class Game extends Scriptable {
 		return this.masterAreas.has(resref(name));
 	}
 
+	/** SetMasterArea (Game.cpp:727–731). */
 	setMasterArea(name) {
 		this.masterAreas.add(resref(name));
 	}
 
+	/** AddMap (Game.cpp:733–743) — a master area goes first and shifts the index. */
 	addMap(map) {
 		map.game = this;
 		if (this.masterArea(map.getScriptRef())) {
@@ -680,20 +694,23 @@ export class Game extends Scriptable {
 		this.eventHandler = handler;
 	}
 
+	/** SetProtagonistMode (Game.cpp:1679–1682). */
 	setProtagonistMode(mode) {
 		this.protagonistMode = mode;
 	}
 
+	/** SetPartySize (Game.cpp:1684–1691) — a negative size is ignored. */
 	setPartySize(size) {
 		if (size >= 0) this.partySizeLimit = size;
 	}
 
-	/** TimeStop / TimeStoppedFor (Game.cpp:2137–2152). The map clears the expired owner. */
+	/** TimeStop (Game.cpp:2137–2143). The map clears the expired owner. */
 	timeStop(owner, end) {
 		this.timestopper = owner;
 		this.timestopEnd = end >>> 0;
 	}
 
+	/** TimeStoppedFor (Game.cpp:2144–2153) — a null owner is no timestop at all. */
 	timeStoppedFor(target) {
 		return Boolean(
 			this.timestopper && target !== this.timestopper && !target.getStat(IE.IE_DISABLETIMESTOP),
@@ -705,6 +722,7 @@ export class Game extends Scriptable {
 		return Math.max(0, (this.timestopEnd - this.gameTime) | 0);
 	}
 
+	/** IsTimestopActive (Game.cpp:2437–2440) — the end tick is live until time passes it. */
 	isTimestopActive() {
 		return this.timestopEnd > this.gameTime;
 	}
@@ -908,7 +926,7 @@ export class Game extends Scriptable {
 		const first = this.#restPartyInternal(checks, hp);
 		if (first.slept !== 8) return false;
 		let hours = first.slept;
-		// core->GetDictionary().Get("Heal Party on Rest", 0) (:1927); was an unset service
+		// core->GetDictionary().Get("Heal Party on Rest", 0) (Game.cpp:1927); was an unset service
 		const repeat =
 			hp &&
 			this.services.getDictionary?.("Heal Party on Rest", 0) &&
@@ -926,7 +944,7 @@ export class Game extends Scriptable {
 			this.advanceTime(ticks);
 		}
 		const map = this.getCurrentArea();
-		// "Healing spells cast on rest[ until fully healed]" (:1936–1953); an unset service before
+		// "Healing spells cast on rest[ until fully healed]" (Game.cpp:1936–1953); an unset service before
 		if (!repeat || first.repeat) {
 			const idx = repeat ? HCStrings.HealingRestFull : HCStrings.HealingRest;
 			this.services.displaymsg?.displayConstantString(idx, GUIColors.WHITE);
@@ -1067,7 +1085,7 @@ export class Game extends Scriptable {
 		const c = Math.min(Math.max(cr, 1), MAX_CRLEVEL);
 		Log(LogLevel.MESSAGE, "Game", "Challenge Rating: {}, party level: {}", c, level); // Game.cpp:1222
 		// average of averages; the original halved as a rebalancing tweak.
-		// `crtable[level - 1][c - 1]` (:1225) is a raw array read upstream: a party level past the
+		// `crtable[level - 1][c - 1]` (Game.cpp:1225) is a raw array read upstream: a party level past the
 		// table's own rows, or level 0, is UB there. JS throws instead, so the port clamps into
 		// the table it built (MatchCRTable already clamps every row/col, Game.cpp:1199–1205) and
 		// says so (rule 12, r1705).
@@ -1694,7 +1712,7 @@ export class Game extends Scriptable {
 			const gameData = this.services.gameData;
 			const pos = gameData?.loadCreature?.(newcre, 0, false, act.creVersion) ?? -1;
 			if (pos < 0) {
-				// :937 error() is fatal upstream; the port logs and keeps the old NPC.
+				// Game.cpp:937 error() is fatal upstream; the port logs and keeps the old NPC.
 				Log(
 					LogLevel.ERROR,
 					"Game::CheckForReplacementActor",
@@ -1879,12 +1897,12 @@ export class Game extends Scriptable {
 		const start = gd?.loadTable?.("start");
 		const strta = gd?.loadTable?.("startpos");
 		if (!start || !strta) {
-			// :399–401 error() is fatal upstream; the port logs and leaves the actor.
+			// Game.cpp:399–401 error() is fatal upstream; the port logs and leaves the actor.
 			Log(LogLevel.ERROR, "Game", "Game is missing character start data.");
 			return;
 		}
 		// 0 - single player, 1 - tutorial, 2 - expansion; an unsigned ieDword, so the
-		// -1 pregenerate sometimes leaves behind falls back to 0 (:403–410)
+		// -1 pregenerate sometimes leaves behind falls back to 0 (Game.cpp:403–410)
 		let playmode = (this.services.getDictionary?.("PlayMode", 0) ?? 0) >>> 0;
 		if (playmode >= 3 /* PMODE_COUNT */) playmode = 0;
 		const mode = ["NORMAL", "TUTORIAL", "EXPANSION"];

@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1818 — Game.getPC's onlyAlive walk (disproven)
+
+Phase-1 item 1.5 (Game.cpp audit). A proposed fix, re-checked against the oracle and withdrawn.
+
+| id   | Sev | Port                   | Finding                                                                                                                                                                                                                                                                                                           | Status                                                                                                                       |
+| ---- | --- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| GM-1 | —   | `core/Game.js` `getPC` | Reading `Game.cpp:222–237` suggests `onlyAlive` walks past a dead member; it does not — `--slot` sits outside the `IsAlive` test (`:233`), so the slot is the array position and a dead occupant yields null. The port was already faithful; the r1694 pin failed the moment the "fix" landed and it was reverted | **disproven** — reason recorded in the `getPC` doc comment and audit-game §6.1; pinned by `r1694-truthfulness-highs.test.js` |
+
 ## 2026-12-07 · r1817 — Map's two debug rasters were host seams, not engine code (fixed)
 
 Phase-1 item 1.4 (Map.cpp audit). Found by reading the rows r1774 had deferred as "debug rasters are low

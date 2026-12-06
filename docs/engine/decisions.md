@@ -1454,3 +1454,25 @@ but faithful bodies), so item 1.4 closes. Eleven other `UNCITED` rows were plain
 joined the fold registry with its reason (each Map owns its spawns; there is no singleton).
 
 Found-issues rows: M-1, M-2, M-3.
+
+## 2026-12-07 — r1818: Phase-1 item 1.5 first slice — Game.cpp's roster accessors, and a finding withdrawn
+
+`Game.cpp` re-censused at **52.4 % · 21 flags · 0 unresolved**, and every flag is a roster accessor. Reading them
+one by one against the oracle ends in the same place the Actor and Interface files did: the C++ spends 11–13
+lines on bounds checks and loops that the port writes in 1–4 lines with the same law, and a handful of bodies were
+`UNCITED` only because their `// Game.cpp:NNN` sat at the end of the line (outside the scanned body) or was
+missing. Ten doc cites added, six bare cites named by `port-depth --fix-bare-cites`; census **10 flags / 0
+unresolved / depth 52.4 %**.
+
+The round's real content is a **withdrawal**, and it belongs in the log because the process is the point.
+`getPC(slot, onlyAlive)` reads like a bug: the port returns null when the _indexed_ PC is dead, while upstream
+appears to walk to the next living member. It does not — `--slot` sits **outside** the `IsAlive` test
+(`Game.cpp:233`), so the slot is the array position and a dead occupant ends the walk (unsigned underflow
+upstream, a negative counter here). A fix was written, the focused test immediately disagreed, and the existing
+`r1694-truthfulness-highs.test.js` pin ("DISPROVEN: getPC(onlyAlive) indexes the array, the dead consume a slot")
+was the oracle agreeing with the port. The change was reverted, the doc comment now records the reading, and the
+ledger carries **GM-1 disproven** rather than a silent deletion.
+
+That is the value of a pin per law: the round cost one test run instead of a shipped regression.
+
+Found-issues rows: GM-1 (disproven).
