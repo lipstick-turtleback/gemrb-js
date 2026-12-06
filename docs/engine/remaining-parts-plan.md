@@ -610,6 +610,12 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `payload`/`secondaryTarget`/`processEffects`, `spawnChild`/`spawnChildren`/`spawnFragment`'s remaining
    limbs, `getTarget`, `setupWall`, `checkTrigger`'s neighbours (`calculateTargetFlag` and `moveTo` are
    pinned but unmarked), and the small accessors.
+   **r1872 (second slice):** `payload` (`:411–493`), `failedIDS` (`:388–410`), `setGradient`,
+   `applyDefault`, `isWaitingForTrigger` and `cleanup` read and pinned
+   (`r1872-projectile-payload.test.js`, 22 tests). One finding (**PR-2**, `setGradient` was not a byte
+   write). Remaining in the file: `secondaryTarget`/`processEffects`/`getTarget` (marked but never read in
+   this sweep), `spawnChild`/`spawnChildren`, `setupWall`, `addTrail`, the draw family, and the accessors
+   that still carry no marker (`setCaster`, `getName`, `getType`, `pointInRadius`, `inCone`, …).
 7. 78 of the 82 GUIScript bodies. Read them per window family: HUD and portraits → inventory →
    records/level-up/dual-class → spellbook → store → journal/map → options → chargen. Use
    `npm run chu:interact` from the [CHU audit harness](chu-window-audit-harness.md) as the live

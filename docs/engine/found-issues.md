@@ -9,6 +9,27 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1872 — Projectile Payload/FailedIDS: clean, one byte-truncation slip
+
+§7.2 item 6, second slice. `Payload` (`Projectile.cpp:411–493`) had no marker and no pin — the single
+most consequential unread body in `Projectile.js`, since a wrong branch there is a spell landing on the
+caster instead of the target, or effects applied twice on a repeating projectile. Read and pinned with
+`FailedIDS` (`:388–410`) and the four small accessors by 22 tests
+(`r1872-projectile-payload.test.js`). Verified 881 → 887.
+
+**PR-2 · Severity P3 (type) · `setGradient` (`Projectile.cpp:2071`) · fixed r1872.**
+`memset(Gradients, gradient, 7)` writes a **byte**; the port did `Gradients.fill(gradient)`, so a gradient
+index above 255 stored a number C++ would have truncated (300 → 44). Same family as SA-3: the value is fine
+today because callers pass small indices, and wrong the moment one does not. Now `gradient & 0xff` and
+pinned.
+
+**Laws worth naming.** Payload's early return is `!(effects || successSpell || (!Target && failureSpell))` —
+note that a **failure spell alone** does nothing when a Target is set, because the failure leg needs the
+point overload. The failure leg also requires `FailedIDS(target) && !target->TouchAttack(this)`: a touch
+attack that succeeds sends the projectile down the **success** leg. `FailedIDS`'s second table arms only
+when `IDSType2` is non-zero (`else if (fail && IDSType2)`), and `PEF_BOTH` inverts the _first_ match into a
+second-table question rather than an extra test. Every exit path empties `effects`.
+
 ## 2026-12-06 · r1871 — Projectile Setup/DoStep read and pinned: clean, one silent assert
 
 §7.2 item 6, first slice. `Setup` (`Projectile.cpp:215–338`) and `DoStep` (`:681–792`) were the two

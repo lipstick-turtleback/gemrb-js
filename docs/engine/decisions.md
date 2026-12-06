@@ -1415,3 +1415,15 @@ The same slice re-taught an ordering lesson: `DoStep` repositions the travel sou
 the sprite, so `soundPos` intentionally lags `Pos` by one sub-step. Two `assert.deepEqual` failures in my
 first draft were the test disagreeing with upstream, not the port — read the statement order again before
 "fixing" a value.
+
+## 2026-12-06 — `memset`/`memcpy` are byte writes; `Array.fill` is not (r1872)
+
+`SetGradient` is `memset(Gradients, gradient, 7)` with the upstream comment "gradients are unsigned chars,
+so this works" — i.e. upstream _relies_ on the truncation. The port did `Gradients.fill(gradient)`, which
+stores whatever number it is given (finding PR-2). The fix is `& 0xff`.
+
+Rule for future reads: any upstream `memset`, `memcpy`, `static_cast<ieByte/ieDword>` or assignment into an
+`ieByte` array is a **truncating** write, and JS keeps the wider value. Grep for `fill(` / `Array.from` over
+byte arrays in the port and ask what the C++ type was. This is the third instance of the same family this
+session (SA-3 `bool`, PR-2 `ieByte`, and the `0→255` tint wrap that was already correct), so treat
+"the JS value equals the C++ value for today's callers" as _not verified_.

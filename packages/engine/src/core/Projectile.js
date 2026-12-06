@@ -624,7 +624,10 @@ export class Projectile {
 		return true;
 	}
 
-	/** FailedIDS (Projectile.cpp:388–410). */
+	/** FailedIDS (Projectile.cpp:388–410) — the IDS gate Payload consults: PEF_NOTIDS inverts
+	 * the first table, PEF_BOTH makes the second decide when the first matched, and without it
+	 * the second table is only a fallback (and only when IDSType2 is non-zero).
+	 * — verified, unit-tested (r1872-projectile-payload.test.js). */
 	failedIDS(target) {
 		let fail = !matchIds(target, this.IDSType, this.IDSValue);
 		if (this.ExtFlags & PEF.NOTIDS) fail = !fail;
@@ -640,20 +643,22 @@ export class Projectile {
 		return fail;
 	}
 
-	/** IsWaitingForTrigger (Projectile.cpp:2085–2088). */
+	/** IsWaitingForTrigger (Projectile.cpp:2085–2088) — verified, unit-tested (r1872-projectile-payload.test.js). */
 	isWaitingForTrigger() {
 		return this.state === ProjectileState.AWAITING_TRIGGER;
 	}
 
-	/** Cleanup (Projectile.cpp:2090–2096). */
+	/** Cleanup (Projectile.cpp:2090–2096) — drop the queue, expire. — verified, unit-tested (r1872-projectile-payload.test.js). */
 	cleanup() {
 		this.effects = new EffectQueue();
 		this.state = ProjectileState.EXPIRED;
 	}
 
-	/** SetGradient (Projectile.cpp:2068–2076). */
+	/** SetGradient (Projectile.cpp:2068–2076) — `memset(Gradients, gradient, 7)` writes a
+	 * *byte*, so the value is truncated the way C++ would (a 300 gradient becomes 44).
+	 * — verified, unit-tested (r1872-projectile-payload.test.js). */
 	setGradient(gradient, tinted) {
-		this.Gradients.fill(gradient);
+		this.Gradients.fill(gradient & 0xff);
 		if (tinted) this.ExtFlags |= PEF.TINT;
 		else this.travelData.flags |= PTF.COLOUR;
 	}
@@ -899,7 +904,8 @@ export class Projectile {
 		this.#noAudioSeam(ref);
 	}
 
-	/** ApplyDefault (Projectile.cpp:518–526) — the projectile's namesake spell on the caster. */
+	/** ApplyDefault (Projectile.cpp:518–526) — the projectile's namesake spell on the caster.
+	 * — verified, unit-tested (r1872-projectile-payload.test.js). */
 	applyDefault() {
 		const actor = this.area?.getActorByGlobalID?.(this.Caster);
 		if (actor) {
@@ -908,7 +914,17 @@ export class Projectile {
 		}
 	}
 
-	/** Payload (Projectile.cpp:411–493) — effect application on arrival. */
+	/**
+	 * Payload (Projectile.cpp:411–493) — effect application on arrival: the screen shake, the
+	 * "nothing to do" early return (`effects || successSpell || (!Target && failureSpell)`),
+	 * PEF_CONTINUE discarding the queue it applied while travelling, the three-way target
+	 * resolution (Target → GetTarget, FakeTarget → area then game, else the caster), the
+	 * missing-target drop, the caster-as-owner warning, then the FailedIDS+TouchAttack gate
+	 * choosing the failure spell (actor or point) or the success leg (spell, PEF_RGB tint,
+	 * ProcessEffects → AddAllEffects). The queue is empty on every exit, so a repeating
+	 * projectile cannot apply twice.
+	 * — verified, unit-tested (r1872-projectile-payload.test.js).
+	 */
 	payload() {
 		const s = this.services;
 		if (this.Shake) {
