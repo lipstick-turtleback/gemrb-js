@@ -2096,3 +2096,33 @@ layout family, `View`/`Window`/`EventMgr`'s flagged bodies and `TextContainer` �
 header declarations the note listed. `getLevelUpNews` gained the file's first marker;
 verified **937 → 938**. Item 8's remainder: the rest of `LevelUp.js`/`DualClass.js`, the
 `CREImporter` write path.
+
+## 2026-12-07 — the reactivation's priest half (r1895)
+
+`ReactivateBaseClass` (`LevelUp.py:515–602`) already had r1689's pins for the hi-bit
+proficiencies, the better-of THAC0/saves and the mage slot arm, so the read this round went
+straight at the part nothing named: the **priest** branch (`:580–601`). Three details turned
+into laws:
+
+- **The priest table is indexed by names, both axes.** Wizard slots use
+  `GetValue(Level[1]-1, i)` (two indices); the priest branch uses
+  `GetValue(str(Level[1]), str(i+1), GTV_INT)`, i.e. a row named by the level and a column
+  named by the spell level. The port's `queryFieldSigned(String(level), String(i + 1))` is
+  the same call because `Table.queryField` resolves string names — worth a pin precisely
+  because a numeric rewrite would silently read the wrong row.
+- **CLERICSPELL beats DRUIDSPELL**, and the winner feeds _both_ the slot table and the class
+  flag; a druid-only class goes through `GetPriestSpellTable` first (`:584`).
+- **The class flag is requested once per spell level that has slots**, inside the loop —
+  not once per class. A refactor that hoisted it would still work, but the pin records the
+  upstream call shape, so a future "optimisation" shows up as a test failure and gets
+  decided deliberately.
+
+`IE_SPELL_TYPE_WIZARD` is **1** and `IE_SPELL_TYPE_PRIEST` is **2**? No — the test had to
+stop guessing: the wizard arm's `setMemorizableSpellsCount` receives the exported constant
+verbatim (`IE_SPELL_TYPE_WIZARD` from `core/Spellbook.js`), and the test now asserts against
+the import rather than a literal. That is the general lesson from this file: three of the
+five tests failed first on a literal someone had "remembered".
+
+A missing `LearnPriestSpells`/`GetClassFlag` pair keeps the slots and logs the gap
+(rule 12), which is the behaviour r1689's comment promised but no test held.
+`reactivateBaseClass` now carries the marker naming both suites; verified **938 → 939**.

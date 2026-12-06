@@ -786,6 +786,12 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (`drawDebugOverlay`, `:2095`), and — from §8 item 2 — `TextArea.h`'s five declarations (`InsertText`
    is commented out upstream), `Control.h`'s `QueryText` default, `GUIFactory`'s nonexistent
    `DestroyWindow`, and `GetScriptGroupFromObject` (absent from the oracle too).
+   **r1895 (`ReactivateBaseClass`'s priest half).** r1689 covered the prof hi-bits, the
+   better-of THAC0/saves and the mage slots; this round pinned the priest branch
+   (`LevelUp.py:580–601`, `r1895-levelup-reactivate.test.js`, 5 tests) — the name-indexed table,
+   CLERICSPELL over DRUIDSPELL, the per-level class-flag request, a mage base class never touching
+   the priest seams, and the rule-12 log when the re-learn seams are missing. No divergence;
+   `core/LevelUp.js reactivateBaseClass` now carries a marker naming both suites (verified 938 → 939).
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
    workaround mutated the cached `Color` instead of a copy (`auto pal16 = GetPalette16(...)` copies the
    `ColorPal`, Interface.h:400), so one dark speaker permanently brightened that major colour for every

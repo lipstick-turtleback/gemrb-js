@@ -9,6 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1895 — the base-class reactivation's priest half (verified clean, no rows)
+
+`ReactivateBaseClass` (`LevelUp.py:515–602`) re-read after r1689's first pins, which covered
+the hi-bit proficiencies, the better THAC0 and the better saves plus the mage slot arm. The
+priest half is now pinned too (`r1895-levelup-reactivate.test.js`, 5 tests): the 7-level loop
+indexes the priest table by **names** (`GetValue(str(Level[1]), str(i + 1), GTV_INT)`, i.e.
+`queryFieldSigned(String(level), String(i + 1))`), CLERICSPELL wins over DRUIDSPELL for both
+the table and the class flag, the class flag is asked **once per level that has slots** (not
+once per class), a mage base class never touches the priest seams at all, and a missing
+`LearnPriestSpells`/`GetClassFlag` pair still restores the slots while logging the gap per
+rule 12. **No divergence.** `reactivateBaseClass` now carries the marker naming both suites;
+verified 938 → 939.
+
 ## 2026-12-07 · r1894 — the level-up news (verified clean, no rows)
 
 `GetLevelUpNews` (`LevelUp.py:319–440`) read against `getLevelUpNews` and pinned by

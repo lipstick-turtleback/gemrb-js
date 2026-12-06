@@ -906,3 +906,11 @@ Two verification rounds produced one wrong-law class and one fixture class worth
   (a window closes, a value reaches `setPlayerStat`, a pause call happens) and add the converse case
   where the law says "must not" — both r1880's disguise pins and r1879's `null`-window pin only became
   real evidence once the reverse case was asserted.
+- **Lesson — a doc-tweak one-liner can truncate the file it reads (r1895).** The pattern
+  `open(p, "w").write(open(p).read().replace(a, b))` opens the handle for writing **first**, which
+  truncates the file, and only then reads it — so the "edit" silently blanks the file. It happened to
+  `docs/engine/verification-baseline.json`, which then failed `npm run check` as an unparsable JSON
+  document while every other gate line looked normal. **Prevention:** in a single-shot edit, read into
+  a variable and reopen for writing (`s = open(p).read(); open(p, "w").write(s.replace(...))`), or use
+  the edit tool; after any scripted rewrite of a tracked file, run `git diff --stat` — a diff that shows
+  only deletions is a truncation, not an edit.

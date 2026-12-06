@@ -324,6 +324,7 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
  * base class's abilities come back: the profs stored in the hi-bits of each proficiency stat,
  * the better THAC0 and saves, and the old class's spell slots (plus its re-learnable priest
  * spells).
+ * — verified, unit-tested (r1689-wave10-effects-tail.test.js, r1895-levelup-reactivate.test.js).
  *
  * r1689 W10-ITEM-8: this law existed only in the authored Level Up window
  * (`GUIScripts/LevelUp.js`), so `eng.levelUp` (`levelUpActor`) computed `reactivatedClass` and
