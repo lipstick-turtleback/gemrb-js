@@ -342,7 +342,7 @@
 				"packages/engine/test/r1522-console-gui-wired.test.js",
 				"packages/engine/test/r1615-timestruct-schedule.test.js"
 			],
-			"depthPercent": 49.8,
+			"depthPercent": 49.7,
 			"portPercent": 99
 		},
 		"core/Interface.h": {
@@ -943,20 +943,21 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "partial",
-			"notes": "FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem (setPlatformFilesystem); mmap, home/profile paths not ported · r977: MakeDirectory/MakeDirectories/DelTree/UnlinkFile/RemoveDirectory over the optional platform write seam (VFS.cpp:439–498,637–655) · r986: directory rename seam for PruneQuickSave, through Node or the atomic browser overlay. · r1229: FileModificationTime verified over optional host Date/epoch/null metadata; local tm conversion includes corrected southern-hemisphere DST detection, and Node/web/HTTP/import/save-overlay adapters propagate source mtimes. · r1267: PathDelimiterW/BundleDirectory constants and HomePath/UserProfilePath/GemDataPath/BinaryPath/BundlePath host seams verified in batch49-vfs.test.js. · r1279: ResolveCase exact-first recursive walk, ASCII/UTF-8 directory matching, missing-component stop, case-sensitive bypass and absolute-host provider seam verified in batch49-vfs.test.js; native mmap remains unchecked. · r1288: readonly_mmap/munmap relabelled as recorded platform-boundary deviations (decisions.md r1288), not unverified transcriptions.",
+			"notes": "FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem (setPlatformFilesystem); mmap, home/profile paths not ported · r977: MakeDirectory/MakeDirectories/DelTree/UnlinkFile/RemoveDirectory over the optional platform write seam (VFS.cpp:439–498,637–655) · r986: directory rename seam for PruneQuickSave, through Node or the atomic browser overlay. · r1229: FileModificationTime verified over optional host Date/epoch/null metadata; local tm conversion includes corrected southern-hemisphere DST detection, and Node/web/HTTP/import/save-overlay adapters propagate source mtimes. · r1267: PathDelimiterW/BundleDirectory constants and HomePath/UserProfilePath/GemDataPath/BinaryPath/BundlePath host seams verified in batch49-vfs.test.js. · r1279: ResolveCase exact-first recursive walk, ASCII/UTF-8 directory matching, missing-component stop, case-sensitive bypass and absolute-host provider seam verified in batch49-vfs.test.js; native mmap remains unchecked. · r1288: readonly_mmap/munmap relabelled as recorded platform-boundary deviations (decisions.md r1288), not unverified transcriptions. · r1822: census re-read after the preprocessor-branch fix (scripts/port-depth.mjs selectBranches; the braced-both-arms `ResolveCase` had flattened the file to 18.4 %) — 30 functions, 30.8 %, 0 unresolved, 1 folded (move ctor), 1 flagged (BundlePath = CFBundle platform API); `MakeDirectories` now walks PathDelimiter like VFS.cpp:463–478 instead of a literal '/'; seven doc cites re-pointed at their real spans; pins in r1822-vfs-round.test.js (audit-vfs-2026-12-06.md).",
 			"purpose": "filesystem implementation (opendir/readdir, DirExists/FileExists/FileModificationTime, MakeDirectory/DelTree, HomePath/UserProfilePath/GemDataPath/BinaryPath, mmap, DirectoryIterator, ResolveCase) — owned by the @grb/platform-node / @grb/platform-web filesystem adapters; the pure path helpers are ported in System/VFS.js (VFS.h)",
-			"round": 1279,
+			"round": 1822,
 			"target": "packages/engine/src/core/System/VFS.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
 				"packages/engine/test/batch49-vfs.test.js",
+				"packages/engine/test/r1822-vfs-round.test.js",
 				"packages/engine/test/save-writing.test.js",
 				"packages/platform-node/test/filesystem-write.test.js",
 				"packages/platform-web/test/filesystem.test.js",
 				"packages/platform-web/test/cache-filesystem.test.js",
 				"packages/platform-web/test/save-filesystem.test.js"
 			],
-			"depthPercent": 18.4,
+			"depthPercent": 30.8,
 			"portPercent": 55
 		},
 		"core/System/VFS.h": {
@@ -1075,7 +1076,7 @@
 				"packages/engine/test/r1695-sdl-proxy-audit.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDL20Video.js",
-			"depthPercent": 44.1,
+			"depthPercent": 41.6,
 			"portPercent": 90
 		},
 		"plugins/SDLVideo/SDLVideo.cpp": {
@@ -1091,7 +1092,7 @@
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDLVideo.js",
-			"depthPercent": 58.5,
+			"depthPercent": 58.2,
 			"portPercent": 90
 		},
 		"plugins/TLKImporter/TlkOverride.cpp": {

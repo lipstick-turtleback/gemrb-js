@@ -117,6 +117,8 @@ export const FOLDED = {
 		"getClabForKitRow, core/CharGen.js:428 — returns {clab, kitclass} instead of out-references (Actor.cpp:716–732)",
 	"core/GUI/GameControl.cpp:Formations":
 		"the module-level getFormation reader, core/GUI/GameControl.js (GameControl.cpp:43–77)",
+	"core/System/VFS.cpp:DirectoryIterator#2":
+		"JS has no move constructor: objects are references, so assignment moves the handle and the class re-lists on demand (VFS.cpp:664–676)",
 	"core/EffectQueue.cpp:DecreaseEffect":
 		"the dec closure inside EffectQueue.resolveEffect's immunity chain, core/EffectQueue.js:1964 (EffectQueue.cpp:764–771)",
 	"core/Game.cpp:CastOnRest":

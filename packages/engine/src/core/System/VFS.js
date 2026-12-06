@@ -64,6 +64,7 @@ function exactDirectoryExists(filePath) {
 	return exactPathExists(filePath) && platformFilesystem.isDirectorySync(filePath);
 }
 
+/** FindMatchInDir (VFS.cpp:298–316) — case-insensitive scan of one listing (UTF-8 aware). */
 function findMatchInDir(dir, item) {
 	const multibyte = [...item].some((char) => char.charCodeAt(0) >= 128);
 	// Host seam: the game-root filesystem names GemRB's "." listing with an empty path.
@@ -73,6 +74,7 @@ function findMatchInDir(dir, item) {
 	return null;
 }
 
+/** ResolveCase static walk (VFS.cpp:318–347) — one component per call, recursing on a match. */
 function resolveCaseFrom(path, itemPos) {
 	let filePath = path;
 	const prefix = filePath.slice(0, itemPos);
@@ -94,7 +96,7 @@ function resolveCaseFrom(path, itemPos) {
 	return filePath;
 }
 
-/** ResolveCase (VFS.cpp:318–347 static walk, 349–375 public entry) — verified, unit-tested. */
+/** ResolveCase (VFS.cpp:318–347,349–375) — verified, unit-tested. */
 export function resolveCase(filePath) {
 	if (!vfsConfig.CaseSensitive || filePath === "") return filePath;
 	if (!platformFilesystem) {
@@ -190,7 +192,7 @@ export function setVFSConfig(config) {
 	};
 }
 
-/** DirExists (VFS.cpp:196–200) — true if path is an existing directory. */
+/** DirExists (VFS.cpp:168–194,196–200) — true if path is an existing directory. */
 export function dirExists(path) {
 	if (path === "") return false;
 	if (typeof platformFilesystem?.isDirectorySync !== "function") {
@@ -413,12 +415,20 @@ export function makeDirectory(path) {
 	}
 }
 
-/** MakeDirectories (VFS.cpp:463–478) — mkdir every prefix of the path. */
+/**
+ * MakeDirectories (VFS.cpp:463–478) — create every non-empty component's prefix in order and
+ * stop at the first refusal. Upstream explodes on PathDelimiter and re-creates each prefix from
+ * `path.data()` (VFS.cpp:465–475); this walks the same delimiters instead of hard-coding "/".
+ */
 export function makeDirectories(path) {
-	for (const match of path.matchAll(/[^/]+/g)) {
-		if (!makeDirectory(path.slice(0, match.index + match[0].length))) return false;
+	let from = 0;
+	for (;;) {
+		const at = path.indexOf(PathDelimiter, from);
+		const end = at === -1 ? path.length : at;
+		if (end > from && !makeDirectory(path.slice(0, end))) return false;
+		if (at === -1) return true;
+		from = at + 1;
 	}
-	return true;
 }
 
 /**
@@ -509,6 +519,9 @@ export class DirectoryIterator {
 	static Hidden = 4;
 	static All = -1;
 
+	/** DirectoryIterator::DirectoryIterator (VFS.cpp:657–662) — the move-construction and
+	 * move-assignment overloads have no JS counterpart (no move semantics, folded in
+	 * port-resolve.mjs); Path is FixPath'ed exactly as upstream. */
 	constructor(path) {
 		this.Path = fixPath(path);
 		this.predicate = null;
@@ -531,14 +544,17 @@ export class DirectoryIterator {
 		this.rewind();
 	}
 
+	/** DirectoryIterator::IsDirectory (VFS.cpp:701–704). */
 	isDirectory() {
 		return dirExists(this.getFullPath());
 	}
 
+	/** DirectoryIterator::GetName (VFS.cpp:706–710) — nullopt when past the end. */
 	getName() {
 		return this.entries[this.index] ?? "";
 	}
 
+	/** DirectoryIterator::GetFullPath (VFS.cpp:712–719) — PathAppend(Path, name). */
 	getFullPath() {
 		const name = this.entries[this.index];
 		return name === undefined ? this.Path : pathAppend(this.Path, name);

@@ -283,12 +283,17 @@ committed, and every row names an existing test.
 
 ## 6. Phase 3 — the rest of the must-port partials (small blocks; ~4–6 rounds)
 
-| File                                                     | Ledger remaining | Work                                                                                                                                                                                                                                                                |
-| -------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/System/VFS.cpp` + `.h`                             | 350 + 87         | Native mmap pair (already recorded as a platform deviation, r1288), home/profile paths over the host-path seam (r1267). Reclassify the remaining surface as platform seam per [platform interface](platform-interface.md), or port it over the injected filesystem. |
-| `plugins/TLKImporter/TlkOverride.cpp` (parser)           | 10               | `ClaimFreeSegment`/`ReleaseSegment` free-list law (`TlkOverride.cpp:111–250`). The port compacts on SAV write instead; decide whether to port the segment allocator or record compaction as the deviation.                                                          |
-| `plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp` | 50 + 42          | FreeType hinting parity and missing-glyph coverage over the platform face raster service. Pin with a synthetic face fixture.                                                                                                                                        |
-| `plugins/SDLVideo/SDLVideo.cpp`, `SDL20Video.cpp`        | 50 + 112         | See §9.1. They are driver code, so rule 23 applies: change `@grb/sdl`, never the driver.                                                                                                                                                                            |
+Row 1 (`core/System/VFS.cpp` + `.h`) is **CLOSED r1822** — see
+[`audit-vfs-2026-12-06.md`](audit-vfs-2026-12-06.md): the pure surface is ported and pinned, the OS
+surface is the injected filesystem seam, and the two remaining flags (CFBundle `BundlePath`, native
+mmap) have recorded platform-boundary reasons.
+
+| File                                                     | Ledger remaining | Work                                                                                                                                                                                                                          |
+| -------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~`core/System/VFS.cpp` + `.h`~~ **CLOSED r1822**        | 350 + 87         | Done: 30.8 % depth, 0 unresolved, 1 folded, 1 flagged (CFBundle `BundlePath`) — [audit-vfs-2026-12-06.md](audit-vfs-2026-12-06.md). mmap pair stays the recorded r1288 deviation; OS surface is the injected filesystem seam. |
+| `plugins/TLKImporter/TlkOverride.cpp` (parser)           | 10               | `ClaimFreeSegment`/`ReleaseSegment` free-list law (`TlkOverride.cpp:111–250`). The port compacts on SAV write instead; decide whether to port the segment allocator or record compaction as the deviation.                    |
+| `plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp` | 50 + 42          | FreeType hinting parity and missing-glyph coverage over the platform face raster service. Pin with a synthetic face fixture.                                                                                                  |
+| `plugins/SDLVideo/SDLVideo.cpp`, `SDL20Video.cpp`        | 50 + 112         | See §9.1. They are driver code, so rule 23 applies: change `@grb/sdl`, never the driver.                                                                                                                                      |
 
 ---
 

@@ -38,6 +38,7 @@ import {
 	scanJsFunctions,
 	scanPortOpcodeTable,
 	scanUpstreamOpcodeTable,
+	selectBranches,
 	selectTargets,
 	splitArgs,
 	THRESHOLDS,
@@ -1354,4 +1355,140 @@ test("a forwarding body never takes a definition another row owns by name", () =
 	const shim = planned.find((p) => p.up.name === "shim");
 	assert.equal(shim.resolved.definition.name, "shim", "the reserved body stays with its owner");
 	assert.equal(shim.forwarded, undefined);
+});
+
+// --- preprocessor branch selection (r1822) --------------------------------
+
+test("selectBranches drops a WIN32 arm and keeps its #else (r1822)", () => {
+	// The census-killing shape: `ResolveCase` opens a brace in *both* arms of
+	// `#ifdef WIN32` / `#else`, so a raw brace count swallowed 350 lines and VFS.cpp
+	// read 18.4 % for two rounds. This port never builds Win32 (rule 14), so the
+	// Win32 arm is the one to blank.
+	const source = [
+		"static void ResolveCase(path_t& path) {",
+		"#ifdef WIN32",
+		"\tif (win_path(path)) {",
+		"\t\twide(path);",
+		"\t}",
+		"\treturn;",
+		"#else",
+		"\tif (posix_path(path)) {",
+		"\t\tnarrow(path);",
+		"\t}",
+		"\treturn;",
+		"#endif",
+		"}",
+		"",
+		"static bool next_one(path_t& path) {",
+		"\treturn path.empty();",
+		"}",
+	].join("\n");
+	const selected = selectBranches(source);
+	assert.equal(selected.length, source.length, "the selection keeps every offset");
+	assert.equal(selected.split("\n").length, source.split("\n").length, "and every line number");
+	assert.ok(!selected.includes("wide(path)"), "the WIN32 arm is blanked");
+	assert.ok(selected.includes("narrow(path)"), "the portable #else survives");
+	const scan = scanCppFunctions(source);
+	assert.deepEqual(
+		scan.functions.map((fn) => fn.name),
+		["ResolveCase", "next_one"],
+		"the braced-both-arms body ends where the portable arm closes",
+	);
+	assert.equal(scan.functions[0].branches, 1, "only the portable arm's `if` is counted");
+});
+
+test("selectBranches keeps an #ifndef WIN32 arm and drops its #else (r1822)", () => {
+	const source = [
+		"path_t& ResolveFilePath(path_t& filePath) {",
+		"#ifndef WIN32",
+		"\tif (filePath[0] == '~') {",
+		"\t\tfilePath = HomePath();",
+		"\t}",
+		"#else",
+		"\tif (win32_home(filePath)) {",
+		"\t\tfilePath = WinHome();",
+		"\t}",
+		"#endif",
+		"\treturn FixPath(filePath);",
+		"}",
+	].join("\n");
+	const selected = selectBranches(source);
+	assert.ok(selected.includes("HomePath()"), "the not-windows arm is the one to keep");
+	assert.ok(!selected.includes("WinHome()"), "its #else is the Windows variant");
+	assert.equal(scanCppFunctions(source).functions[0].branches, 1);
+});
+
+test("selectBranches keeps the first branch of any other conditional (r1822)", () => {
+	const source = [
+		"int Scale(int x) {",
+		"#if defined(__APPLE__)",
+		"\treturn mac_scale(x);",
+		"#else",
+		"\treturn generic_scale(x);",
+		"#endif",
+		"}",
+	].join("\n");
+	const selected = selectBranches(source);
+	assert.ok(selected.includes("mac_scale"), "the __APPLE__ branch is the dev host's");
+	assert.ok(!selected.includes("generic_scale"));
+	// nested: a WIN32 conditional inside a kept branch still drops its own arm
+	const nested = [
+		"int Open(const char* p) {",
+		"#ifdef __APPLE__",
+		"#ifdef WIN32",
+		"\treturn win_open(p);",
+		"#else",
+		"\treturn mac_open(p);",
+		"#endif",
+		"#else",
+		"\treturn other_open(p);",
+		"#endif",
+		"}",
+	].join("\n");
+	const nestedSelected = selectBranches(nested);
+	assert.ok(nestedSelected.includes("mac_open"));
+	assert.ok(!nestedSelected.includes("win_open"));
+	assert.ok(!nestedSelected.includes("other_open"));
+});
+
+test("a C++ constructor pairs with the port's class constructor by its qualifier (r1822)", () => {
+	// `DirectoryIterator::DirectoryIterator(path_t)` is the only ctor with a JS
+	// counterpart; the move ctor is FOLDED. Pairing needs the *qualifier*: the file's
+	// class name is `VFS`, so a name-only match can never recognise a class ctor.
+	// (The C++ side is scanned, not hand-built, so `qualifier` is the scanner's own.)
+	const source = [
+		"DirectoryIterator::DirectoryIterator(path_t path) {",
+		"\tPath = FixPath(path);",
+		"}",
+		"",
+		"DirectoryIterator::DirectoryIterator(DirectoryIterator&& other) noexcept {",
+		"\tPath = other.Path;",
+		"}",
+	].join("\n");
+	const { functions } = scanCppFunctions(source, "VFS.cpp");
+	assert.deepEqual(
+		functions.map((fn) => [fn.name, fn.qualifier]),
+		[
+			["DirectoryIterator", "DirectoryIterator"],
+			["DirectoryIterator", "DirectoryIterator"],
+		],
+		"the scanner keeps the class as the qualifier",
+	);
+	const target = [
+		"export class DirectoryIterator {",
+		"\tconstructor(path) {",
+		"\t\tthis.Path = path;",
+		"\t}",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(target);
+	const planned = planResolutions(functions, {
+		rel: "core/System/VFS.cpp",
+		className: "VFS",
+		targets: ["packages/engine/src/core/System/VFS.js"],
+		scans: new Map([["packages/engine/src/core/System/VFS.js", scan]]),
+	});
+	assert.equal(planned[0].resolved.definition.name, "constructor", "the (path) ctor is the body");
+	assert.equal(planned[1].folded !== null, true, "the move ctor is folded, not credited twice");
+	assert.match(planned[1].folded, /move constructor/);
 });

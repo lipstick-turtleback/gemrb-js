@@ -660,6 +660,64 @@ export function parseSignature(header) {
 }
 
 /**
+ * Pick one branch of every preprocessor conditional, as a same-length text with the
+ * unselected branches blanked (newlines kept, so every offset and line number stays).
+ *
+ * Why: a function that braces *both* sides of an `#ifdef`/`#else` (`ResolveCase` opens
+ * `if (...) {` in each alternative, :352–358) cannot be brace-matched from the raw text —
+ * the counter sees two opens and one close, so the body swallowed the next 350 lines and
+ * VFS.cpp read 18.4 % for two rounds. A Win32-only block is not part of this port's build
+ * (it targets POSIX and the web, rule 14), so a `WIN32`/`_WIN32` conditional before its
+ * `#else` is inactive and the `#else` is kept, while an `#ifndef WIN32` keeps its own arm
+ * and drops the `#else`; every other conditional keeps its **first** branch, which is what
+ * `__APPLE__` blocks assume on the macOS dev host. The choice is recorded here so a reader
+ * always knows which variant a measurement describes.
+ *
+ * @param {string} source C++ text
+ * @returns {string} same-length text, unselected branches blanked
+ */
+export function selectBranches(source) {
+	const out = source.split("");
+	const lines = source.split("\n");
+	let offset = 0;
+	const stack = [];
+	const inactive = () => stack.some((frame) => !frame.keep);
+	const blankLine = (line) => {
+		if (!inactive()) return;
+		for (let k = 0; k < line.length; k++) out[offset + k] = " ";
+	};
+	for (const line of lines) {
+		const directive = /^\s*#\s*(\w+)(.*)$/.exec(line);
+		if (directive) {
+			const [, word, rest] = directive;
+			if (word === "if" || word === "ifdef" || word === "ifndef") {
+				const parentActive = !inactive();
+				// `#ifdef WIN32` / `#if defined(WIN32)` drops its own arm and keeps the `#else`;
+				// `#ifndef WIN32` is the not-windows arm, so it keeps the `#if` side instead.
+				const dropFirst = /\bWIN32\b|\b_WIN32\b/i.test(rest) && word !== "ifndef";
+				stack.push({
+					parentActive,
+					keep: parentActive && !dropFirst,
+					keepElse: parentActive && dropFirst,
+					seenElse: false,
+				});
+			} else if (word === "else" || word === "elif") {
+				const frame = stack[stack.length - 1];
+				if (frame && !frame.seenElse) {
+					frame.seenElse = true;
+					// the `#else` of a dropped WIN32 block is the portable variant; for any
+					// other conditional it is the branch this port does not build
+					frame.keep = frame.keepElse;
+				} else if (frame) frame.keep = false;
+			} else if (word === "endif") stack.pop();
+			// a directive line is never code; maskSource blanks it later either way
+		} else blankLine(line);
+		offset += line.length + 1;
+	}
+	return out.join("");
+}
+
+/**
  * Every function definition in a C++ source, with span and body metrics.
  * Nested lambdas belong to their enclosing function's span, so they are not
  * reported separately (the plan's "lambdas assigned to tables" case is covered
@@ -669,7 +727,7 @@ export function parseSignature(header) {
  * @param {string} [file] name for diagnostics
  */
 export function scanCppFunctions(source, file = "<source>") {
-	const masked = maskSource(source, "cpp");
+	const masked = maskSource(selectBranches(source), "cpp");
 	const lines = makeLineIndex(source);
 	const functions = [];
 	const n = masked.length;
@@ -1099,19 +1157,32 @@ export function planResolutions(functions, { rel, className, targets, scans, cit
 	const claimed = new Set();
 	const reserved = new Set();
 	const planned = [];
+	// Which overload of each name this row is (file order), so `FOLDED` can fold one of a
+	// pair — the move constructor of `DirectoryIterator` has no JS counterpart while the
+	// (path) constructor does. Keys are `File.cpp:Name#index`, 1-based; the plain
+	// `File.cpp:Name` key still applies to every overload when no indexed key exists.
+	const overloadIndex = new Map();
+	for (const fn of functions) {
+		const seen = (overloadIndex.get(fn.name) ?? 0) + 1;
+		overloadIndex.set(fn.name, seen);
+		fn.overloadIndex = seen;
+	}
 	// Modules reached only by relocation (`resolveElsewhere`), remembered so the
 	// cite search can see them too: a renamed overload twin (`RemoveAllEffects` →
 	// `removeAllEffectsBySource`) lives in one of those, and a search limited to
 	// the ledger targets would report its row UNCITED forever (r1820).
 	const discovered = new Map();
 	for (const up of functions) {
-		let folded = FOLDED[`${rel}:${up.name}`];
-		// A C++ constructor is a JS `constructor` (port-methods resolves it the
-		// same way), and a name that only appears as a quoted string in the port
-		// is a data-table entry (Actor.cpp's pcf_* name table), not a body.
+		let folded = FOLDED[`${rel}:${up.name}#${up.overloadIndex}`] ?? FOLDED[`${rel}:${up.name}`];
+		// A C++ constructor is a JS `constructor` — the class's own (`up.name ===
+		// up.qualifier`, e.g. `DirectoryIterator::DirectoryIterator`) or the file's
+		// (`GameControl.cpp`), and port-methods resolves it the same way. A name that
+		// only appears as a quoted string in the port is a data-table entry (Actor.cpp's
+		// pcf_* name table), not a body.
+		const isConstructor = up.name === (up.qualifier || className);
 		let resolved = folded
 			? null
-			: resolveJsName(up.name === className ? "constructor" : up.name, targets, scans, up);
+			: resolveJsName(isConstructor ? "constructor" : up.name, targets, scans, up);
 		if (!resolved && !folded) {
 			for (const [path, scan] of scans) {
 				if (new RegExp(`["'\`]${up.name.replace(/[$]/g, "\\$&")}["'\`]`).test(scan.raw)) {

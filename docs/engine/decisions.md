@@ -1605,3 +1605,41 @@ Phase 1's last two files are the cleanest evidence: `EffectQueue.cpp` 58.3 % of 
 flags, 0 unresolved, 1 folded; `GameControl.cpp` 65.8 % of 66.5 % (98.9 %) the same. The remaining
 phases start from §6 (the four must-port partials), then §7 (verification debt) and §8 (the engine owns
 the GUI) — both of which the new instrument feeds directly.
+
+## 2026-12-06 — the census reads one preprocessor arm, and Phase 3 opens with VFS (r1822)
+
+`core/System/VFS.cpp` had read 18.4 % for two rounds on the strength of a 350-LOC `ResolveCase` row.
+It was not a port gap. The function's public entry (`VFS.cpp:349–375`) tests `CaseSensitive` inside
+both arms of `#ifdef WIN32` / `#else` (`:352–356`), and **both arms open a brace**, so a brace match
+saw two opens and one close and swallowed the next ~350 lines — which also produced the four
+unresolved `DirectoryIterator` rows. This port never builds Win32 (rule 14), so the honest
+measurement is one arm.
+
+`scripts/port-depth.mjs` therefore gained `selectBranches(source)`: a same-length text (offsets and
+line numbers preserved) in which a `WIN32`/`_WIN32` conditional's own arm is blanked and its `#else`
+kept, an `#ifndef WIN32` arm is kept and its `#else` blanked, every other conditional keeps its
+**first** branch (what an `__APPLE__` block assumes on the dev host), and nested conditionals obey
+their parent. `scanCppFunctions` masks that text. The whole `--all` blast radius is **4 of 26 files**
+and each move is explainable, so the re-baseline is recorded rather than avoided: `VFS.cpp`
+25.4 → 30.8 %, `Interface.cpp` 49.8 → 49.7, `SDL20Video.cpp` 44.1 → 41.6 (its Win32/SDL1
+`BlitSpriteNativeClipped` body, 41 → 15 upstream LOC, stops counting — depth credits at most `up.loc`
+per row, so a file cannot earn more credit than the built arm is worth) and `SDLVideo.cpp`
+58.5 → 58.2. The two driver drops are the metric telling the truth about code we do not build; they
+are not compensated.
+
+Two pairing gaps fell out of the same read. A C++ constructor is `up.name === (up.qualifier ||
+className)` — `DirectoryIterator::DirectoryIterator` belongs to the class, not to the file `VFS` — and
+`FOLDED` keys accept `File.cpp:Name#index` so the move ctor (no JS counterpart) folds while the path
+ctor keeps its body.
+
+The file itself needed one real fix: `makeDirectories` matched a literal `/[^/]+/`, while
+`MakeDirectories` (`VFS.cpp:463–478`) explodes on `PathDelimiter`, skips empty parts, creates each
+prefix from the start of the string and stops at the first refusal (`:471–473`). Output is identical
+on a POSIX host — which is exactly why it survived — but a hard-coded delimiter in shared engine code
+is the kind of host assumption rule 15 forbids, so it now walks `PathDelimiter`. Seven `UNCITED`
+flags were prose cites (`":318–347 static walk, 349–375 public entry"`) that `extractCites` cannot
+read; the numbers are now in list form. `BundlePath` stays `SHALLOW` on purpose (CFBundle is a macOS
+platform API behind the host seam), and the mmap pair stays the r1288 deviation.
+
+**§6 row 1 closes**: 30 functions, 30.8 %, 0 unresolved, 1 folded, 1 flagged-by-design.
+Pin: `r1822-vfs-round.test.js` (6, mutation-checked) + the four new `port-depth` tests.
