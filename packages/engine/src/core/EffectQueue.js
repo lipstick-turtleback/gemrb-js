@@ -21,6 +21,7 @@
 // IsEquipped take ieWord upstream; only IsLive/TriggeredEffect truncate to ieByte.
 
 import { DAMAGE } from "../includes/damages.js";
+import { Feat } from "../includes/ie_feats.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { eaRelation, withinRange } from "./Core.js";
@@ -1394,7 +1395,10 @@ export class EffectQueue {
 			const roll = s.roll(1, 20, 0);
 			let check = fx.CasterLevel + roll;
 			let penetration = 0;
-			if (caster?.getFeat) penetration = 2 * caster.getFeat("SpellPenetration");
+			// EffectQueue.cpp:973 — `caster->GetFeat(Feat::SpellPenetration)`. The enum, never
+			// a name: `getFeat` compares `idx >= Feat.count` and shifts it, so a string
+			// short-circuits to 0 and the (greater) spell-penetration feat never counted.
+			if (caster?.getFeat) penetration = 2 * caster.getFeat(Feat.SpellPenetration);
 			check += penetration;
 			resisted = (check | 0) < (val | 0);
 			// EffectQueue.cpp:974–977 — the ~Spell Resistance check~ roll line
@@ -1513,7 +1517,9 @@ export class EffectQueue {
 		} else {
 			if (isDamageFx && fx.IsVariable & DamageFlags.FailForHalf)
 				fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
-			if (s.iwd2fx && fx.IsSaveForHalfDamage && actor.hasFeat?.("ImprovedEvasion")) {
+			// EffectQueue.cpp:1071 — `actor->HasFeat(Feat::ImprovedEvasion)`: a string name
+			// makes the bit test read `BaseStats[NaN]`, i.e. the arm was dead.
+			if (s.iwd2fx && fx.IsSaveForHalfDamage && actor.hasFeat?.(Feat.ImprovedEvasion)) {
 				fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
 			}
 		}
@@ -1529,7 +1535,9 @@ export class EffectQueue {
 			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (fx.Parameter2 !== param2) continue;
-			sum += fx.Parameter1;
+			// EffectQueue.cpp:1949 — `int sum` accumulates an `ieDword`, so a negative
+			// Parameter1 (0xfffffff6 = -10) wraps to its signed value; `| 0` is that wrap.
+			sum = (sum + fx.Parameter1) | 0;
 		}
 		return sum;
 	}
