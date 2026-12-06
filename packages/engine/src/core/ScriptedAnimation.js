@@ -202,7 +202,7 @@ export class ScriptedAnimation {
 		return anim;
 	}
 
-	/** LoadAnimationFactory (ScriptedAnimation.cpp:69–171) — BAM expansion. */
+	/** LoadAnimationFactory (ScriptedAnimation.cpp:80–180) — BAM expansion. — verified, unit-tested (r1869-scriptedanimation-factory.test.js). */
 	loadAnimationFactory(af, gettwin = 0) {
 		let twinMode = gettwin; // local copy; upstream mutates the parameter
 		this.ResName = af.resRef;
@@ -256,6 +256,8 @@ export class ScriptedAnimation {
 			}
 			this.anims[p] = af.getCycle(c);
 			if (this.anims[p]) {
+				// port addition: the JS Animation asks its owner for the clock (upstream's
+				// Animation has none); same binding as prepareAnimation does.
 				this.anims[p].getMilliseconds = this.getMilliseconds;
 				this.anims[p].frameIdx = 0;
 				this.anims[p].mirrorAnimation(mirrorFlags);

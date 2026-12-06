@@ -43,8 +43,28 @@ built. It now carries a `// port addition:` comment (rule 1) at the assignment.
 `Animation` object serves all three phases in a fixture, so `endReached` has to be a **getter keyed on the
 current phase** — a plain boolean makes onset-→hold look like a triple expiry.
 
+## Third slice (r1869) — LoadAnimationFactory
+
+`:80–180`, the BAM cycle-type switch. Clean, and now pinned by 11 tests
+(`r1869-scriptedanimation-factory.test.js`). The laws worth naming:
+
+- the cycle count stops at the **first empty cycle** (`:85–88`), and `cCount >= cTypes.size()` collapses
+  to 1 — which is how IWD's `FIREL.BAM` (empty cycles) does not mis-type the whole VEF;
+- `gettwin` 2 rewrites a `Two` type to `One|Double` and resets itself, `gettwin` 1 forces `One|Double`;
+- `Illegal` degrades to a single cycle; `Double` halves the count and strides cycles by 2 (`c <<= 1`,
+  `+1` for the twin), placing by **phase** (`p *= MAX_ORIENT`);
+- `Five`/`Nine` set `NumOrientations` and take `MAX_ORIENT * (type & 3)` cycles, folding through
+  `SixteenToFive`/`SixteenToNine` and mirroring on X from index 5 / 9 respectively;
+- the post-pass moves a missing HOLD entry from the ONSET slot, **and only then** sets `Once` on the
+  onset/release slots — so an entry that was just moved into HOLD escapes `Once`. That is upstream's
+  order (`:141–149`) and the reason a one-cycle VEF loops forever in the hold phase;
+- `SequenceFlags = IE_VVC_BAM | IE_VVC_LOOP`; a twin call returns before spawning another twin and
+  before `SetPhase(P_ONSET)`.
+
+A port addition found and documented in place: the anims built here get `getMilliseconds` bound to the
+VVC (`upstream`'s Animation has no clock) — same binding `prepareAnimation` already carried.
+
 ## Next in item 5
 
-`loadAnimationFactory`'s cycle-type switch (`:69–171`), `loadVVC`'s parser, `updateSound`/`stopSound`, and
-the palette helpers (`getPaletteCopy`, `setFullPalette*`, `setPalette`, `alterPalette`) — then the file is
-read end to end and its marker question settled for good.
+`loadVVC`'s parser (`:416–498`), `updateSound`/`stopSound` and the palette helpers (`getPaletteCopy`,
+`setFullPalette*`, `setPalette`, `alterPalette`) — then the file is read end to end.

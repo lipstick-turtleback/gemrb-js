@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1869 — LoadAnimationFactory read and pinned: clean, cycle-type laws recorded
+
+[`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md) § third slice.
+`LoadAnimationFactory` (`ScriptedAnimation.cpp:80–180`) matches the oracle. Pinned by 11 tests
+(`r1869-scriptedanimation-factory.test.js`): the first-empty-cycle stop, the `gettwin` rewrites, the
+five/nine orientation folds with their mirror thresholds, the Double phase stride and twin spawn, and the
+post-pass order that lets a moved HOLD entry escape `S_ANI_PLAYONCE`. One port addition (`getMilliseconds`
+binding) documented in place. Verified 870 → 871.
+
 ## 2026-12-06 · r1868 — ScriptedAnimation's three bodies: all clean, now pinned
 
 [`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md) § second slice. `UpdatePhase`

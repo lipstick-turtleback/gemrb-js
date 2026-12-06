@@ -1360,3 +1360,22 @@ Both belong to the same family as the earlier `(features & f)` hasFeature mistak
 _plausible_ rather than _modelled_ turns a green suite into a false witness. The rule that catches them:
 when a fixture stands in for a shared collaborator, make it answer per-invocation state (getter, counter),
 and when a number is compared with another, check the unit on both sides before writing the expectation.
+
+## 2026-12-06 — upstream's statement order is part of the law (r1869)
+
+`LoadAnimationFactory`'s post-pass looks like book-keeping and is not:
+
+```cpp
+if (!anims[p_hold]) { anims[p_hold] = anims[p_onset]; anims[p_onset] = nullptr; }  // :141–144
+if (anims[p_onset]) anims[p_onset]->flags |= S_ANI_PLAYONCE;
+if (anims[p_release]) anims[p_release]->flags |= S_ANI_PLAYONCE;
+```
+
+Because the move happens **before** the `Once` flags, the entry that was just promoted into HOLD never
+receives `S_ANI_PLAYONCE` — which is exactly how a one-cycle VEF ends up looping in the hold phase. My
+first pin asserted the opposite ("an onset-moved hold plays once") and failed, so the port is faithful and
+the test was wrong.
+
+Rule for future reads: when a block _moves_ data and then _marks_ it, assert the moved element's flags
+too. Statement order inside one function is observable behaviour, not style — treat a reordering as a
+behaviour change and cite the lines.
