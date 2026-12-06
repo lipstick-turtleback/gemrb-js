@@ -102,3 +102,21 @@ accident because `43 & 53 ≠ 0`. The pin now asserts the two ids independently 
 
 All 31 match the oracle; no code changed. `GameControl.js` now has **zero** prose claims.
 Verified 768 → **799**, prose backlog 97 → **66** (Actor 55, Projectile 11).
+
+## r1861 slice — Projectile, all 11 re-pinned (five needed fresh pins)
+
+`DrawTravel`, `DrawingRegion`, `createAnimations`, `createCompositeAnimation`,
+`createOrientedAnimations` and `Draw` are genuinely pinned by `projectile-draw.test.js` /
+`projectile-composite.test.js` / `final-laws.test.js` (assertions on the flag mapping, the clamp, the
+mirror map and the `animArea` union). The five that were not:
+
+| Method          | Oracle       | What was missing                                                                                                                                                                   | Pin                                                                                                             |
+| --------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `AddTrail`      | `:650–680`   | no test at all: the VEF/single-object early returns, the `PEF_TINT` path (`Tint = palette32[PALSIZE/2]`, `Transparency                                                             | = COLOR_MOD`), the seven gradients at `4 + i*PALSIZE`, and the `GetSequenceDuration(defaultTicksPerSec)` return | `r1861-projectile-prose.test.js` |
+| `DrawChildren`  | `:1455–1461` | only ever reached through `drawExplosion` — and the new explosion pin **stubs** it, which witnesses the caller, not the child loop                                                 | same                                                                                                            |
+| `DrawExplosion` | `:1808–1821` | children-then-sparkle order, the `PAF_FRAGMENT` gate, the viewport-space point and the `(0, ExplColor, SPARKLE_EXPLOSION, pos, FragAnimID, ZPos)` argument order                   | same                                                                                                            |
+| `DrawLine`      | `:1850–1870` | one blit **per path segment**, `pos - vp.origin - (0, ZPos)`, and the timestop rule (`LastFrame` + `GREY` unless `PTF_TIMELESS`)                                                   | same                                                                                                            |
+| `DrawPopping`   | `:1902–1928` | the three-arm pop cycle: timestop blits and returns, the forward pass flips `playReversed`/rewinds/`PEF_UNPOP` at the end, the reversing pass draws the shadow and clears the flag | same                                                                                                            |
+
+All five match the oracle. `Projectile.js` now has **zero** prose claims;
+`811 mechanical ports / 810 verified`, backlog **55** — every one of them in `Actor.js`.

@@ -1242,3 +1242,16 @@ That found five methods with no pin at all behind a "verified" doc-block, all re
 `onMouseUp`/`updateCursor` — precisely the shape that hides. Cheap to fix here, but the general point is
 that indirect reachability is where a false verification claim can survive longest: every caller test
 passes, and the method itself is never named.
+
+## 2026-12-06 — a stub witnesses the caller, so a child loop needs its own pin (r1861)
+
+`DrawChildren` is four lines and is only ever reached through `DrawExplosion`. The new explosion pin stubs
+`drawChildren` to record the call order — which proves the _caller_ (children before the sparkle), not the
+child loop. That is the r1843 rule again, and it is worth restating because the stub felt natural: an
+"indirect" method is exactly where a false verification claim survives, since every test of its callers
+passes without ever running it.
+
+The five Projectile pins therefore follow one shape: read the oracle body, then assert the method's own
+decisions — for `DrawPopping` that is the three-arm pop cycle (timestop returns early, the forward pass
+flips `playReversed`/rewinds/`PEF_UNPOP`, the reversing pass draws the shadow and clears the flag), and for
+`AddTrail` the two palette paths plus the `GetSequenceDuration(defaultTicksPerSec)` return.

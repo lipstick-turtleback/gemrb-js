@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1861 — Projectile's 11 prose claims: five had no pin (all clean vs the oracle)
+
+[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1861 slice. All 11
+`verified rNNNN` doc-blocks in `Projectile.js` re-pinned; no divergence. Five had no test naming them:
+`AddTrail` (`:650–680`), `DrawChildren` (`:1455–1461`), `DrawExplosion` (`:1808–1821`), `DrawLine`
+(`:1850–1870`), `DrawPopping` (`:1902–1928`) — all pinned by `r1861-projectile-prose.test.js` (13
+tests). Verified 799 → 810, backlog 66 → 55, all of it now in `Actor.js`.
+
 ## 2026-12-06 · r1860 — GameControl's 31 prose claims: five methods had no pin behind the claim
 
 [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1860 slice. All 31

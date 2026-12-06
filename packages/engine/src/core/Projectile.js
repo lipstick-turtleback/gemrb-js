@@ -1560,7 +1560,7 @@ export class Projectile {
 		}
 	}
 
-	/** AddTrail (Projectile.cpp:650–680) — verified r1332 (host VEF seam). */
+	/** AddTrail (Projectile.cpp:650–680) — verified, unit-tested (r1861-projectile-prose.test.js). */
 	addTrail(bAM, pal) {
 		const vef = this.services.getVEFObject?.(bAM, false);
 		if (!vef) return 0;
@@ -1618,7 +1618,7 @@ export class Projectile {
 		pos.y = Math.trunc(f(pos.y - f(xVector * lengthOfNormal))) | 0;
 	}
 
-	/** CreateAnimations (Projectile.cpp:45–70) — verified r1332 (host BAM factory). */
+	/** CreateAnimations (Projectile.cpp:45–70) — verified, unit-tested (projectile-draw.test.js, final-laws.test.js). */
 	createAnimations(bam, seq) {
 		const af = this.services.getFactoryResource?.(bam, SClassID.IE_BAM_CLASS_ID);
 		if (!af) return new Array(MAX_ORIENT).fill(null);
@@ -1635,7 +1635,7 @@ export class Projectile {
 		return this.createOrientedAnimations(af, s);
 	}
 
-	/** CreateCompositeAnimation (Projectile.cpp:75–95) — verified r1332. */
+	/** CreateCompositeAnimation (Projectile.cpp:75–95) — verified, unit-tested (projectile-composite.test.js). */
 	createCompositeAnimation(af, seq) {
 		const anims = new Array(MAX_ORIENT).fill(null);
 		for (let cycle = 0; cycle < this.Aim; cycle++) {
@@ -1682,7 +1682,7 @@ export class Projectile {
 		inserted?.update?.();
 	}
 
-	/** CreateOrientedAnimations (Projectile.cpp:99–146) — verified r1332. */
+	/** CreateOrientedAnimations (Projectile.cpp:99–146) — verified, unit-tested (projectile-draw.test.js). */
 	createOrientedAnimations(af, seq) {
 		const anims = new Array(MAX_ORIENT).fill(null);
 		for (let cycle = 0; cycle < MAX_ORIENT; cycle++) {
@@ -1719,7 +1719,7 @@ export class Projectile {
 		return anims;
 	}
 
-	/** Draw (Projectile.cpp:2098–2106) — verified r1332 (host blit). */
+	/** Draw (Projectile.cpp:2098–2106) — verified, unit-tested (projectile-draw.test.js). */
 	draw(spr, p, flags, overrideTint) {
 		const pal = spr?.format?.Bpp === 1 ? this.palette : null; // spr->Format().Bpp
 		let f = flags;
@@ -1774,7 +1774,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawChildren (Projectile.cpp:1455–1461) — verified r1332. */
+	/** DrawChildren (Projectile.cpp:1455–1461) — verified, unit-tested (r1861-projectile-prose.test.js). */
 	drawChildren(vp, flags) {
 		for (const child of this.children) {
 			// regardless of the state, always use this draw method
@@ -1782,7 +1782,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawExplosion (Projectile.cpp:1808–1821) — verified r1332 (host sparkle). */
+	/** DrawExplosion (Projectile.cpp:1808–1821) — verified, unit-tested (r1861-projectile-prose.test.js). */
 	drawExplosion(vp, flags) {
 		this.drawChildren(vp, flags);
 		// draw fragment graphics animation at the explosion center (flames, etc)
@@ -1799,7 +1799,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawLine (Projectile.cpp:1850–1870) — verified r1332 (scorcher / wand of frost). */
+	/** DrawLine (Projectile.cpp:1850–1870) — verified, unit-tested (r1861-projectile-prose.test.js). */
 	drawLine(vp, face, flag) {
 		const game = this.services.getGame?.();
 		let f = flag;
@@ -1817,7 +1817,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawPopping (Projectile.cpp:1902–1928) — verified r1332 (pop in/hold/pop out). */
+	/** DrawPopping (Projectile.cpp:1902–1928) — verified, unit-tested (r1861-projectile-prose.test.js). */
 	drawPopping(face, pos, flags, popTint) {
 		const game = this.services.getGame?.();
 		let f = flags;
@@ -1843,7 +1843,7 @@ export class Projectile {
 		this.draw(frame, pos, f, popTint);
 	}
 
-	/** DrawTravel (Projectile.cpp:1930–2020) — verified r1332 (host blit). */
+	/** DrawTravel (Projectile.cpp:1930–2020) — verified, unit-tested (projectile-draw.test.js). */
 	drawTravel(viewport, flags) {
 		const game = this.services.getGame?.();
 		let f = flags;
@@ -1916,7 +1916,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawingRegion (Projectile.cpp:1363–1407) — verified r1332. */
+	/** DrawingRegion (Projectile.cpp:1363–1407) — verified, unit-tested (projectile-draw.test.js). */
 	drawingRegion(viewPort) {
 		// adjust position for magic missile and the like
 		const pos = { x: this.Pos.x, y: this.Pos.y };
