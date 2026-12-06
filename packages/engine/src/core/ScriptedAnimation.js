@@ -178,7 +178,7 @@ export class ScriptedAnimation {
 		this._videoDriver = v;
 	}
 
-	/** PrepareAnimation (ScriptedAnimation.cpp:43–66). */
+	/** PrepareAnimation (ScriptedAnimation.cpp:54–76) — verified, unit-tested (r1867-scriptedanimation-unmentioned.test.js). */
 	prepareAnimation(af, cycle, i, loop = false) {
 		let c = cycle;
 		if (this.NumOrientations === 16 || this.OrientationFlags & IE_VVC_FACE.FIXED) {
@@ -190,6 +190,8 @@ export class ScriptedAnimation {
 		}
 		const anim = af.getCycle(c);
 		if (anim) {
+			// port addition: upstream's Animation owns no clock; the JS Animation asks the
+			// owning VVC for the current time, so the callback is bound here.
 			anim.getMilliseconds = this.getMilliseconds;
 			anim.mirrorAnimation(this.Transparency & (BlitFlags.MIRRORX | BlitFlags.MIRRORY));
 			anim.frameIdx = 0; // vvcs always start on 0
@@ -559,7 +561,7 @@ export class ScriptedAnimation {
 		}
 	}
 
-	/** IncrementPhase (ScriptedAnimation.cpp:540–548). */
+	/** IncrementPhase (ScriptedAnimation.cpp:553–560) — verified, unit-tested (r1867-scriptedanimation-unmentioned.test.js). */
 	incrementPhase() {
 		if (this.Phase === P_HOLD && this.soundHandle && this.SequenceFlags & IE_VVC.LOOP) {
 			this.soundHandle.stopLooping();

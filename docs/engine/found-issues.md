@@ -9,6 +9,22 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1867 — a wrapped `verified` marker never counted (report grammar)
+
+**SA-1 · Severity P2 (reporting) · `scripts/verify-status-core.mjs` · fixed r1867.** The marker grammar
+allowed a line wrap between the marker's words (`verified,   \n * unit-tested (…)`, pinned in r1827) but
+**not** between `unit-tested` and the open paren. Writing two fresh pins that way made the report print
+"2 unsupported verified markers" — the pins were real, the grammar was blind. Fixed by allowing a
+`*`-prefixed continuation before the paren and pinned in `verify-status-core.test.js`.
+
+Also recorded while reading `ScriptedAnimation.js` (§7.2 item 5, first slice): **a file with no marker at
+all is outside every population** — it contributes 0 to the 868 marked ports, so "unchecked 0, verified
+867" says nothing about the 711 lines there. The report counts _marked doc-blocks_, not methods.
+
+`PrepareAnimation` and `IncrementPhase` were read against `ScriptedAnimation.cpp:54–76` / `:553–560` and
+pinned (`r1867-scriptedanimation-unmentioned.test.js`, 8 tests) — no divergence; one port addition
+(`anim.getMilliseconds = this.getMilliseconds`) now carries its `// port addition:` note.
+
 ## 2026-12-06 · r1866 — CreateDerivedStats and ReinitQuickSlots pinned; the prose sweep is closed
 
 [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1866 slice. The last two

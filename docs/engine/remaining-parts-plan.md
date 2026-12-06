@@ -586,6 +586,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    Still open _beyond_ this item: the two files' bodies past their entry points (item 4's original
    scope) and §7.2 items 5–8.
 5. `ScriptedAnimation.js` (711), which no wave has read.
+   **Progress r1867 (first slice).** `prepareAnimation` (`:54–76`) and `incrementPhase` (`:553–560`) read
+   and pinned — both clean (`r1867-scriptedanimation-unmentioned.test.js`, 8 tests); the first, second and
+   third slices of the file are still to read (`updatePhase`, `updateDrawingState`, `draw`'s tint chain,
+   `loadAnimationFactory`). Note recorded there: the file carries **no marker at all**, so it sits outside
+   every tier of the report — see [`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md).
 6. `Projectile.js` (2,358), which overlaps §4 item 1.8.
 7. 78 of the 82 GUIScript bodies. Read them per window family: HUD and portraits → inventory →
    records/level-up/dual-class → spellbook → store → journal/map → options → chargen. Use

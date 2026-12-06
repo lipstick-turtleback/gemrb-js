@@ -1327,3 +1327,20 @@ Two rules earned their keep and stay in force for any future prose conversion:
 The tracker's own grammar is now the safeguard: `verify-status-core.mjs` counts the prose spelling as its
 own bucket, so a reintroduced `— verified r1234.` shows up as backlog instead of vanishing. Current state:
 866 mechanical ports, 0 unchecked, 1 reviewed, 865 verified, 0 unsupported, **0 prose claims**.
+
+## 2026-12-06 — two ways a real pin can fail to count (r1867)
+
+Both were found by writing a pin rather than by reading code, and both matter because the report is the
+single source of truth:
+
+1. **A wrapped marker.** `/** … — verified, unit-tested` + `* (x.test.js). */` reported as _unsupported_:
+   the grammar allowed a wrap between the marker's words but not between `unit-tested` and the paren.
+   Fixed in `verify-status-core.mjs` and pinned. Until r1867 every marker happened to be one line, so the
+   gap was invisible.
+2. **A file with no marker.** `ScriptedAnimation.js` contributes nothing to the 868 marked ports, so a
+   report of "unchecked 0, verified 867" can be read as "everything is verified" when in fact an
+   unmarked file is simply outside the population. The report's denominator is _marked doc-blocks_, not
+   methods — stated plainly in `audit-scriptedanimation-2026-12-06.md` and in the plan's item 5.
+
+Standing rule from this: a marker is written on one line wherever the grammar allows, and every file
+that gets a first read ends with an explicit statement of what the report does _not_ measure about it.

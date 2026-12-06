@@ -71,8 +71,11 @@ export function countMarkers(txt, exists = testExists) {
 		.length;
 	const unpinned = [];
 	let verified = 0;
+	// The name may wrap onto the next doc-block line ("unit-tested\n * (x.test.js)") — before r1867 the
+	// open paren had to follow on the same line, so a wrapped marker counted as "no test named".
+	const OPEN = `\\s*(?:[*/]+\\s*)?\\(`;
 	for (const m of text.matchAll(
-		new RegExp(`verified,${SEP}unit-tested\\s*(?:\\(\\s*([^)]*?)\\s*\\))?`, "g"),
+		new RegExp(`verified,${SEP}unit-tested(?:${OPEN}\\s*([^)]*?)\\s*\\))?`, "g"),
 	)) {
 		const named = (m[1] ?? "").trim();
 		const files = namedTests(named);

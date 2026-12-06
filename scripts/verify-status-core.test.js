@@ -74,3 +74,21 @@ test("a prose `verified rNNNN` marker is counted in its own bucket, never as ver
 	assert.equal(countMarkers(two).prose, 2);
 	assert.equal(countMarkers("\t/** A — reviewed against upstream. */").prose, 0);
 });
+
+test("a marker whose test name wraps to the next doc-block line still counts (r1867)", () => {
+	// The shape that made two freshly pinned ScriptedAnimation markers read as "no test named":
+	//   /** PrepareAnimation (…:54–76) — verified, unit-tested
+	//    * (r1867-….test.js). */
+	const wrapped =
+		"/** PrepareAnimation (ScriptedAnimation.cpp:54–76) — verified, unit-tested\n\t * (a.test.js). */";
+	assert.equal(countMarkers(wrapped, only("a.test.js")).verified, 1);
+	assert.equal(countMarkers(wrapped, only("a.test.js")).unpinned.length, 0);
+	// a wrap between the words (already supported) and the one-line form keep working
+	assert.equal(
+		countMarkers("verified,   \n * unit-tested (a.test.js)", only("a.test.js")).verified,
+		1,
+	);
+	assert.equal(countMarkers("verified, unit-tested (a.test.js)", only("a.test.js")).verified, 1);
+	// and the missing-test case is still reported, not silently rounded up
+	assert.deepEqual(countMarkers(wrapped, only("b.test.js")).unpinned, [{ named: "a.test.js" }]);
+});
