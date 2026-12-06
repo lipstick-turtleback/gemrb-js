@@ -735,7 +735,7 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `WF_ALPHA_CHANNEL`, the `OnClose` reset, the emergency drop's single-slot `UpdateSlot` redraw (not a
    whole-page refresh) and `DragItemAmount` as its own function. `r1889-amount-window.test.js` (6 tests).
    `onDragItem`'s monk refusal (61355 + cleared `ResRef`) is pinned there; its cursed-berserk drop
-   (`:155–158`) is read-faithful but still unpinned, so `onDragItem` stays unmarked.
+   (`:155–158`) stayed unpinned until r1892 (below), which is what finally let the marker land.
    **r1890 (inventory, ninth slice — the tail):** `ReadItemWindow`/`GetPSTPersonalizedRef`
    (`:897–926`), `AbilitiesItemWindow` (`:1032–1071`) and `SetEncumbranceLabels` (`:1154–1194`).
    **INV-22 (P2)**: every PST branch of the scroll read was missing (50394/50395/4250 plus the
@@ -762,7 +762,18 @@ then fix and pin with mutation-checked tests. Order by player impact:
    item dragged; a berserk state with no live drag drops nothing extra; and a state read
    that answers BERSERK _before_ the deposit does not fire the law. `onDragItem` now carries
    a `verified` marker naming its four tests, verified 932 → 933.
-   Remaining here: `GUIINV` (the file's last unfinished handler set).
+   **r1893 (inventory, twelfth slice — GUIINV closes item 7):** `bg2/GUIINV.py` read line by line.
+   Two gaps fixed: **INV-28 (P2)** `PaperDoll.StanceAnim` did not exist, so `GetActorPaperDoll`'s
+   demo arm (`PaperDoll.py:80–83`) was missing and no pack could name a demo doll — the suffix now
+   lives in PaperDoll.js (`setStanceAnim`) and GUIINV installs `"G11"` on import as the pack does;
+   **INV-29 (P3)** `RefreshInventoryWindow` now re-sets the hp tooltips 17184/17378 (`:170`,`:176`)
+   as well as Init doing it (`:77`,`:81`). Read-as-written trap recorded: only the demo and IWD2
+   arms append `StanceAnim`, `GetActorPaperDoll0` never does, so the BG2 assignment is inert and
+   appending it would break every BG2 doll. `r1893-guiinv-refresh.test.js` (10 tests) also pins the
+   refresh's label set, the BASE-stat swatches, the dead/unselectable shadings, the ground pile's
+   states and handlers, the scrollbar clamp and Init's alias/`ItemButton`/`TopIndex` bindings.
+   Three window handlers plus `getActorPaperDoll` gained markers; verified 933 → 937.
+   **Item 7 (InventoryCommon + GUIINV) is closed.** Next: §8 item 2, the GUI header declarations.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark

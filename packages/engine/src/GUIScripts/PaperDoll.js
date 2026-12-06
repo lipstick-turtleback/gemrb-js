@@ -34,6 +34,21 @@ const COLOR_STATS = [
 	IE.IE_HAIR_COLOR,
 ];
 
+/**
+ * `StanceAnim` (PaperDoll.py:17, `"" until set`) — the paperdoll resref suffix the
+ * **game's** GUIINV.py installs on import: `"G11"` for bg1/bg2/iwd/iwd2 and `"WK"` for
+ * the GemRB demo (`bg2/GUIINV.py:22`, `demo/GUIINV.py:22`). Only `GetActorPaperDoll`'s
+ * demo and IWD2 arms append it — `GetActorPaperDoll0` never does (`:117–141`), so setting
+ * it must stay inert for the BG2 path.
+ */
+let stanceAnim = "";
+export function setStanceAnim(value) {
+	stanceAnim = String(value ?? "");
+}
+export function getStanceAnim() {
+	return stanceAnim;
+}
+
 /** ColorStatsFromPC (:65–74): the seven colour stats of an actor. */
 export function colorStatsFromPC(pc) {
 	const stats = {};
@@ -48,12 +63,22 @@ export function saveStats(stats, pc, hasFeature = null) {
 		setCreatureStat(pc, Number(stat), color, true, hasFeature);
 }
 
-/** GetActorPaperDoll0 (:117–141): the paperdoll BAM resref from race/class/gender
- * and the armour level. The IWD2 branch (:85–115) is pending with that game. */
+/**
+ * GetActorPaperDoll (:76–84): the three-way dispatch — IWD2's table walk (:85–115, a
+ * logged pending branch), the GemRB demo's armour-level resref plus `StanceAnim` (:80–83),
+ * and GetActorPaperDoll0 (:117–141) for every other game. Note that only the demo and
+ * IWD2 arms append `StanceAnim`; the BG2 path must not.
+ * — verified, unit-tested (r1893-guiinv-refresh.test.js) for the demo and BG2 arms.
+ */
 export function getActorPaperDoll(svc, pc) {
 	if (svc.isIWD2) {
 		Log(LogLevel.WARNING, "PaperDoll", "GetActorPaperDoll: the IWD2 branch (:85–115) is pending");
 		return "";
+	}
+	if (svc.isGemRBDemo) {
+		// :80–83 — the demo has no pdolls table: the armour level alone names the doll.
+		const level = pc.getStat(IE.IE_ARMOR_TYPE) || 0;
+		return `${pc.services?.getAvatarStruct?.(pc.getStat(IE.IE_ANIMATION_ID))?.getArmourLevel?.(level) ?? ""}${stanceAnim}`;
 	}
 	let animId = pc.getStat(IE.IE_ANIMATION_ID);
 	if (animId === 0x2000) {
@@ -91,6 +116,8 @@ export function getActorPaperDoll(svc, pc) {
 			);
 		}
 	}
+	// Read as written: GetActorPaperDoll0 never appends `StanceAnim` (:117–141) — only the
+	// demo (:82) and IWD2 (:113) arms do. Appending it here would break every BG2 doll.
 	return doll;
 }
 

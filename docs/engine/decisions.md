@@ -2015,3 +2015,42 @@ happened when `IE_STATE_ID` was read, and a state that answers BERSERK before th
 does **not** fire the law. `onDragItem` now carries the marker naming its four tests
 (r1884 armour-in-combat + disguise, r1885 bag deposit, r1889 amount-window guard + monk
 refusal, r1892 berserk); verified **932 → 933**.
+
+## 2026-12-07 — `StanceAnim`, the demo paperdoll and GUIINV's verified set (r1893)
+
+`PaperDoll.py:17` declares `StanceAnim = ""  # set before use`, and every game pack assigns
+it when its GUIINV module is imported (`bg2/GUIINV.py:22` → `"G11"`, `demo/GUIINV.py:22` →
+`"WK"`). The port had no `StanceAnim` whatsoever, which hid a second gap: `GetActorPaperDoll`
+(`:76–84`) is a three-way dispatch — IWD2's table walk, then **the demo's** armour-level
+resref plus the suffix, then `GetActorPaperDoll0` for everyone else — and the demo arm was
+missing entirely, so the demo pack could only ever fall through to a `pdolls` lookup it has
+no table for.
+
+Both are now in place: `setStanceAnim`/`getStanceAnim` in `PaperDoll.js` and the demo arm
+ahead of `getActorPaperDoll0`, with `GUIINV.js` installing `"G11"` at module scope exactly
+as the pack does on import. Nothing changes for BG2, and that is the point worth recording:
+
+> **`GetActorPaperDoll0` never appends `StanceAnim`.** Only the demo (`:82`) and IWD2
+> (`:113`) arms do. The `"G11"` the BG2 pack installs is therefore inert for the BG2 path,
+> and appending it "for consistency" would break every BG2 paperdoll. The fact is commented
+> at the return site and pinned by a test that sets the suffix and asserts the bare resref.
+
+`GUIINV.js` itself needed only one line-level fix: `RefreshInventoryWindow` re-sets the two
+hp tooltips (`:170`, `:176`) — the port had them in `InitInventoryWindow` only (`:77`,
+`:81`). Everything else in the file was read line by line and matched, so the round's real
+product is its pins. `r1893-guiinv-refresh.test.js` (10 tests) covers both paperdoll arms,
+the refresh's label set (name, class strref, hp pair and their tooltips, gold, encumbrance,
+armour class), the BASE-stat colour swatches (`:182–188` — `GetPlayerStat(…, 1)`, not the
+modified stat), the dead and unselectable shadings (`:191–193`, `:224`), the ground pile's
+three states plus its press handlers (`:196–221`), the scrollbar clamp `max(0, ItemCount-4)`
+with a dead character's empty range (`:107–116`), and `InitInventoryWindow`'s alias/feedback
+/`ItemButton`/`TopIndex` bindings (`:27–100`), including the rule-12 warning for a pack
+without a feedback control. Two fixture facts came out of it and are recorded in the test:
+`GetContainerItem` does not null-check the CREItem it reads, so a container hole must be
+modelled as out-of-range; and `GetSlotType` hides an unassigned quick-weapon slot's resref,
+so a drop fixture must not carry `PCStats` (the same trap that defeated r1892's first try).
+
+`initInventoryWindow`/`updateInventoryWindow`/`refreshInventoryWindow` and
+`getActorPaperDoll` now carry `verified` markers; verified **933 → 937**. Item 7 of the
+remaining-parts plan (InventoryCommon + GUIINV) is closed; the next Phase-5 work is §8
+item 2, the GUI header-declaration gaps.

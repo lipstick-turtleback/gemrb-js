@@ -40,12 +40,23 @@ import {
 	updateInventorySlot,
 	updateSlot,
 } from "./InventoryCommon.js";
-import { selectPickerColor, updatePaperDoll } from "./PaperDoll.js";
+import { selectPickerColor, setStanceAnim, updatePaperDoll } from "./PaperDoll.js";
+
+// bg2/GUIINV.py:22 — `PaperDoll.StanceAnim = "G11"`: the pack installs the paperdoll
+// suffix when it is imported (the sibling packs use "WK" for the demo, "G11" for the
+// rest). Only GetActorPaperDoll's demo/IWD2 arms read it (PaperDoll.py:82,113).
+setStanceAnim("G11");
 
 /** Ground slots: 5, plus 3 on the EEs (GUIINV.py:41). */
 const groundSlots = (svc) => 5 + (svc.isEE ? 3 : 0);
 
-/** InitInventoryWindow (GUIINV.py:23–103). */
+/**
+ * InitInventoryWindow (bg2/GUIINV.py:24–102): alias the window, route feedback to
+ * MsgSys:1 (control 64 on the EEs, the 0x1000003f label otherwise), bind the ground
+ * slots, the two colour pickers, the auto-equip portrait, the encumbrance labels and
+ * every slot button (`SetVarAssoc("ItemButton", slot+1)`), then reset TopIndex.
+ * — verified, unit-tested (r1893-guiinv-refresh.test.js, r1653-wave10-guis2.test.js).
+ */
 export function initInventoryWindow(window, svc) {
 	// GUIINV.py:27 — the inventory window's scripting alias.
 	viewAddAlias(window, "WIN_INV", 0, true);
@@ -128,7 +139,12 @@ export function initInventoryWindow(window, svc) {
 	svc.vars.set("TopIndex", 0);
 }
 
-/** UpdateInventoryWindow (GUIINV.py:105–127): ground scroll range, then every slot. */
+/**
+ * UpdateInventoryWindow (bg2/GUIINV.py:104–122): register InventoryClosed, clamp the
+ * ground scrollbar's TopIndex to `max(0, ItemCount - 4)` (:107–116 — a dead character
+ * gets the empty range), refresh, then repopulate every slot control.
+ * — verified, unit-tested (r1893-guiinv-refresh.test.js, r1653-wave10-guis2.test.js).
+ */
 export function updateInventoryWindow(window, svc) {
 	// bg2/GUIINV.py:106 — Window.OnClose(InventoryCommon.InventoryClosed): the
 	// close hook drops a cursor-held item back into the inventory (then on the
@@ -187,7 +203,14 @@ export function openInventoryWindow(svc, button = null) {
 	)(button);
 }
 
-/** RefreshInventoryWindow (GUIINV.py:132–226): labels and the ground pile, keeping TopIndex. */
+/**
+ * RefreshInventoryWindow (bg2/GUIINV.py:127–225): partial redraw without resetting
+ * TopIndex — name, class title, paper doll, encumbrance, armour class, hp pair (with
+ * their 17184/17378 tooltips, re-set here *and* in Init), gold, the two BASE-stat colour
+ * swatches, the dead/unselectable shading (:191–193, :224) and the ground pile's states,
+ * values and press handlers (:196–221).
+ * — verified, unit-tested (r1893-guiinv-refresh.test.js, r1653-wave10-guis2.test.js).
+ */
 export function refreshInventoryWindow(window, svc) {
 	const pc = svc.getPC();
 	if (!pc) return;
@@ -200,6 +223,10 @@ export function refreshInventoryWindow(window, svc) {
 	displayAC(pc, window, 0x10000038, svc); // bg2/GUIINV.py:164–165
 	set(0x10000039, pc.getStat(IE.IE_HITPOINTS));
 	set(0x1000003a, pc.getStat(IE.IE_MAXHITPOINTS));
+	// :170/:176 — the refresh re-sets both hp tooltips, not just InitInventoryWindow
+	// (:77/:81); a pack whose refresh path runs before the init hook still gets them.
+	setViewTooltip(svc.gs, window.getControl(0x10000039), 17184); // hp current
+	setViewTooltip(svc.gs, window.getControl(0x1000003a), 17378); // hp max
 	set(0x10000040, svc.gs.getGame().partyGold); // party gold
 	// bg2/GUIINV.py:182–188 — the colour swatches read the BASE stat (& 0xFF).
 	for (const [id, stat] of [

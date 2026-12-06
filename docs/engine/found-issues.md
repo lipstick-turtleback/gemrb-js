@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1893 — the inventory window's refresh and the paperdoll stance (INV-28, INV-29)
+
+Item 7's last handler set. Read: `bg2/GUIINV.py` in full against `GUIINV.js`, plus
+`PaperDoll.py`'s `GetActorPaperDoll`/`GetActorPaperDoll0` (`:76–141`) against
+`PaperDoll.js`.
+
+| id     | Sev | Port                     | Oracle                  | Finding                                                                                                                                                                                                                                                                                                                                              | Status                                                                                                                |
+| ------ | --- | ------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| INV-28 | P2  | `getActorPaperDoll`      | `PaperDoll.py:76–84`    | `StanceAnim` did not exist in the port at all, so `GetActorPaperDoll`'s **demo** arm (`elif GameCheck.IsGemRBDemo(): … GetAvatarsValue(pc, level) + StanceAnim`) was missing and the demo pack could never name a doll. The `PaperDoll.StanceAnim = "G11"` assignment every game pack makes on import (`bg2/GUIINV.py:22`) had no counterpart either | **fixed r1893** (`StanceAnim` + `setStanceAnim` in PaperDoll.js, GUIINV installs `"G11"` on import; both arms pinned) |
+| INV-29 | P3  | `refreshInventoryWindow` | `bg2/GUIINV.py:170,176` | The refresh re-sets the two hp tooltips (17184/17378); the port set them in `InitInventoryWindow` only (`:77`,`:81`), so a refresh path that runs before the init hook left the labels bare                                                                                                                                                          | **fixed r1893** (both tooltips set in both handlers, pinned)                                                          |
+
+Read as written (no change): `GetActorPaperDoll0` (`:117–141`) never appends `StanceAnim`
+— only the demo (`:82`) and IWD2 (`:113`) arms do, so the `"G11"` the BG2 pack installs is
+**inert** for the BG2 path. A future "fix" that appends it in `GetActorPaperDoll0` would
+break every BG2 paperdoll; the trap is commented at the return site and pinned by
+`r1893-guiinv-refresh.test.js`. `GetContainerItem` also stays as written: it dereferences
+the CREItem it just read (`GUIScript.cpp:6815–6848`), so a container hole must be modelled
+as out-of-range, which the new fixture does.
+
 ## 2026-12-07 · r1890 — the inventory tail: PST scroll refs, the abilities radio group (INV-22…INV-27)
 
 Item 7, inventory slice nine. Read: `ReadItemWindow`/`GetPSTPersonalizedRef`
