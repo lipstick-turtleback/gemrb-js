@@ -11,6 +11,7 @@
 | How do I verify a rule or cite?              | [Reference sources](reference-sources.md) and [parity audit method](parity-recheck-plan.md)      |
 | Why was a decision made?                     | [Decision log](decisions.md) and [archive](archive/README.md)                                    |
 | Is this console warning already known?       | [Known & accepted issues](known-issues.md) — audited boot log lines, check before re-digging     |
+| What did the last whole-engine audit find?   | [Parity verification wave 13](audit-parity-2026-12-05.md) — 97 findings, six slices, batch plan  |
 | How do I see what a CHU window draws?        | [CHU window audit harness](chu-window-audit-harness.md) — renders every window record to PNG     |
 
 ## JavaScript counterparts

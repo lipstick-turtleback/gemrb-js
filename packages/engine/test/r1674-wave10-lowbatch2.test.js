@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { getPaperdollImages } from "../src/core/CharAnimations.js";
+import { getPolygon2DA, inspectEdges } from "../src/core/GameScript/GSUtils.js";
 import {
 	DF_FREEZE_SCRIPTS,
 	DF_IN_CONTAINER,
@@ -22,8 +23,7 @@ import {
 	DF_POSTPONE_SCRIPTS,
 	DF_TALKCOUNT,
 	DF_UNBREAKABLE,
-} from "../src/core/DialogFlags.js";
-import { getPolygon2DA, inspectEdges } from "../src/core/GameScript/GSUtils.js";
+} from "../src/core/GUI/GameControlDefs.js";
 import {
 	Actor,
 	addLogWriter,
@@ -162,7 +162,8 @@ test("r1674 W10-GS-8: DialogFlags is the complete GameControlDefs.h:9–17 block
 		[1, 2, 4, 8, 16, 32, 64, 128, 256],
 		"bit-exact, in upstream order",
 	);
-	const src = readFileSync(SRC("DialogFlags.js"), "utf8");
+	// r1708: the block now lives in its one canonical home, core/GUI/GameControlDefs.js.
+	const src = readFileSync(SRC("GUI/GameControlDefs.js"), "utf8");
 	assert.match(src, /Upstream: core\/GUI\/GameControlDefs\.h/, "the header cites the owning file");
 	assert.match(src, /GameControlDefs\.h:9–17/, "the block comment is the real range");
 	assert.match(src, /Readiness: 100% \(verified\)/, "nine constants, all present");

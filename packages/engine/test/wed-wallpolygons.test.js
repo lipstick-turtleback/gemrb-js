@@ -92,3 +92,23 @@ test("buildWallPolygons: AR0602 yields wall polygons with baselines", { skip }, 
 	assert.ok(walls.length > 0, "AR0602 has wall polygons");
 	assert.ok(walls.every((w) => typeof w.pointBehind === "function"));
 });
+
+test("a 4-vertex HOVER polygon keeps its two real vertices (WEDImporter.cpp:306–320)", () => {
+	// countVertex = 4 passes upstream's `< 3` test, then the two baseline vertices are read
+	// first and the remaining two become the wall. The port used to drop the whole polygon.
+	const record = {
+		flags: WF.HOVER,
+		rect: { x: 0, y: 0, w: 8, h: 8 },
+		base0: { x: 1, y: 4 },
+		base1: { x: 7, y: 4 },
+		points: [
+			{ x: 2, y: 2 },
+			{ x: 6, y: 6 },
+		],
+	};
+	const wp = wallPolygonFromRecord(record);
+	assert.ok(wp, "the polygon is not dropped");
+	assert.equal(wp.vertices.length, 2, "two real vertices remain after the baseline");
+	assert.equal(wp.wallFlag, WF.BASELINE, "HOVER is stripped, BASELINE promoted");
+	assert.notEqual(wp.pointBehind(new Point(4, 0)), wp.pointBehind(new Point(4, 8)));
+});

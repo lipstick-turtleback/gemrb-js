@@ -85,7 +85,10 @@ export class Mos {
 				const blockIdx = by * cols + bx;
 
 				reader.seek(palOffset + blockIdx * 1024, GEM_STREAM_START);
-				const palette = Palette.fromBGRA(reader.read(1024));
+				// MOSImporter.cpp:137–140 reads the 1024 palette bytes straight into `Color Col[256]`
+				// (a `ieByte r,g,b,a` struct), so the file's first byte IS red — no channel swap. The
+				// former `fromBGRA` swapped R and B, tinting every V1 area page (wave-13 S2-01).
+				const palette = Palette.fromRGBA(reader.read(1024));
 
 				reader.seek(palOffset + rows * cols * 1024 + blockIdx * 4, GEM_STREAM_START);
 				const blockOffset = reader.readDword();

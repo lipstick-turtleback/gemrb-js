@@ -98,6 +98,16 @@ test("Thieving mode clicks a neutral creature and transfers gold through PickPoc
 	map.isExplored = () => true;
 	const gc = eng.control;
 	gc.setScalePercent(100, true);
+	// r1708: act as the host. boot leaves the viewport at 0x7fff×0x7fff until the host sizes
+	// the control to its drawing surface (boot.js gcViewport), so the screen-space clicks
+	// below fell outside the 640×480 control. Size it, then centre on the victim
+	// (GameControl.cpp:1727).
+	gc.setFrameSize(640, 480);
+	gc.moveViewportTo(victim.Pos, true);
+	// Interface.cpp:879 — gamewin->AddSubviewInFrontOfView(gc). Since r1694e the control's
+	// own event gates read `window` (GameControl.cpp:689, 1672), so an unattached control
+	// never records the mouse position.
+	eng.guiHooks.windowManager.gameWin.addSubview(gc);
 	gc.targetTypes = GA.NO_DEAD | GA.NO_SELF | GA.NO_ENEMY | GA.NO_HIDDEN;
 	gc.setTargetMode(TargetMode.Pick);
 	const click = (actor) => {

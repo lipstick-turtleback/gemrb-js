@@ -101,7 +101,7 @@ function itmBytes({
 		d.setUint8(o + 0x11, h.altDiceThrown ?? 0);
 		d.setUint8(o + 0x12, h.speed ?? 0);
 		d.setUint8(o + 0x13, h.altDamageBonus ?? 0);
-		d.setInt16(o + 0x14, h.thac0Bonus ?? 0, true);
+		d.setUint16(o + 0x14, h.thac0Bonus ?? 0, true); // ieWord (Item.h:135)
 		d.setUint16(o + 0x16, h.diceSides ?? 0, true);
 		d.setUint16(o + 0x18, h.diceThrown ?? 0, true);
 		d.setInt16(o + 0x1a, h.damageBonus ?? 0, true);
@@ -138,7 +138,7 @@ test("parseItm reads a full extended header from the V1 layout", () => {
 					target: 1,
 					range: 1,
 					speed: 4,
-					thac0Bonus: -1,
+					thac0Bonus: 1,
 					diceSides: 6,
 					diceThrown: 1,
 					damageBonus: 2,
@@ -178,7 +178,7 @@ test("parseItm reads a full extended header from the V1 layout", () => {
 		altDiceThrown: 0,
 		speed: 4,
 		altDamageBonus: 0,
-		thac0Bonus: -1,
+		thac0Bonus: 1,
 		diceSides: 6,
 		diceThrown: 1,
 		damageBonus: 2,

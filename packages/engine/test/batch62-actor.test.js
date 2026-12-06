@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { skillStatsTable } from "../src/core/Scriptable/Actor.js";
 import { Actor, IE, raceID2Name } from "../src/index.js";
 
 test("GetHighestLevel max of warrior levels (Actor.cpp:2469–2477)", () => {
@@ -38,12 +38,21 @@ test("GetCGGender illusionary master lookup (Actor.cpp:2491–2501)", () => {
 });
 
 test("GetSkillStat skill table lookup (Actor.cpp:2503–2507)", () => {
+	// `skillstats` is the InitActorTables file-static (Actor.cpp:72–73, 2168–2190), i.e. the
+	// module table — the instance field this test used to set was never assigned by any code
+	// (wave-14 S1-02).
 	const a = new Actor();
-	assert.equal(a.getSkillStat(0), -1, "no skillstats");
-	a.skillstats = [[IE.IE_STR], [IE.IE_DEX]];
-	assert.equal(a.getSkillStat(0), IE.IE_STR);
-	assert.equal(a.getSkillStat(1), IE.IE_DEX);
-	assert.equal(a.getSkillStat(5), -1, "out of range");
+	const saved = skillStatsTable.slice();
+	try {
+		assert.equal(a.getSkillStat(0), -1, "empty table");
+		skillStatsTable.push([IE.IE_STR], [IE.IE_DEX]);
+		assert.equal(a.getSkillStat(0), IE.IE_STR);
+		assert.equal(a.getSkillStat(1), IE.IE_DEX);
+		assert.equal(a.getSkillStat(5), -1, "out of range");
+	} finally {
+		skillStatsTable.length = 0;
+		for (const row of saved) skillStatsTable.push(row);
+	}
 });
 
 // ── caster level (round 496) ────────────────────────────────────────────────
@@ -216,7 +225,7 @@ test("GetTHAbilityBonus strength/ranged/finesse (Actor.cpp:2403–2452)", () => 
 test("GetTHAbilityBonus finesse picks higher (Actor.cpp:2414–2425)", () => {
 	const a = new Actor();
 	a.services = { getStrengthBonus: () => 2, getDexterityBonus: () => 5 };
-	a.getFeat = () => 1; // has WeaponFinesse
+	a.hasFeat = () => true; // has WeaponFinesse (HasFeat, :7177)
 	a.getTHAbilityBonus(1 | 32 | 256); // MELEE | USESTRENGTH | FINESS
 	assert.equal(a.ToHit.boni.abilityBonus, -5, "dex 5 > str 2, str discarded");
 });
@@ -315,9 +324,9 @@ test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:11371
 test("GetMaxEncumbrance strength + StrongBack (Actor.cpp:2609–2621)", () => {
 	const a = new Actor();
 	a.services = { getStrengthBonus: () => 100 };
-	a.getFeat = () => 0;
+	a.hasFeat = () => false;
 	assert.equal(a.getMaxEncumbrance(), 100);
-	a.getFeat = () => 1; // StrongBack
+	a.hasFeat = () => true; // StrongBack
 	assert.equal(a.getMaxEncumbrance(), 150, "+50%");
 });
 
@@ -326,7 +335,7 @@ test("GetEncumbranceFactor load bands (Actor.cpp:2623–2641)", () => {
 	let weight = 50;
 	a.inventory = { getWeight: () => weight };
 	a.services = { getStrengthBonus: () => 100 };
-	a.getFeat = () => 0;
+	a.hasFeat = () => false;
 	assert.equal(a.getEncumbranceFactor(), 1, "under limit");
 	weight = 150;
 	assert.equal(a.getEncumbranceFactor(), 2, "half speed");
@@ -435,7 +444,7 @@ test("r1367 GetMaxEncumbrance kit percent is C++ trunc (Actor.cpp:10375)", () =>
 	};
 	a.getStat = (s) => (s === IE.IE_KIT ? 1 : 0);
 	a.getKitName = () => "KIT";
-	a.getFeat = () => 0;
+	a.hasFeat = () => false;
 	// 105 * 150 / 100 = 157.5 -> trunc 157 (C++ int division)
 	assert.equal(a.getMaxEncumbrance(), 157);
 });

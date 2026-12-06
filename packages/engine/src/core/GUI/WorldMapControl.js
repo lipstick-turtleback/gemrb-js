@@ -91,7 +91,11 @@ export class WorldMapControl extends Control {
 		const game = this.game;
 		const worldmap = this.worldMap();
 		this.currentArea = game?.worldMapArea ?? "";
-		const entry = this.services.getGameData?.()?.getAreaAlias?.(this.currentArea) ?? -1;
+		// WorldMapControl.cpp:35 — gamedata->GetAreaAlias. r1708: this read a `getGameData`
+		// seam nothing supplies, so aliased areas never mapped to their world-map entry.
+		const gameData = this.services.getGameData?.() ?? this.services.gameData ?? null;
+		if (!gameData) this.warnOnce(`no GameData for the area alias of ${this.currentArea}`);
+		const entry = gameData?.getAreaAlias(this.currentArea) ?? -1;
 		if (entry >= 0) {
 			const m = worldmap?.getEntry?.(entry) ?? null;
 			if (m) {

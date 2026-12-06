@@ -23,15 +23,15 @@ import { resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 
-export const MAX_SPELL_LEVEL = 16; // Spellbook.h:20
-export const HS_DEPLETE = 1; // Spellbook.h:21
-// LearnSpell flags (Spellbook.h:22–26).
+export const MAX_SPELL_LEVEL = 16; // Spellbook.h:27
+export const HS_DEPLETE = 1; // Spellbook.h:30
+// LearnSpell flags (Spellbook.h:32–37).
 export const LS_ADDXP = 1;
 export const LS_LEARN = 2;
 export const LS_STATS = 4;
 export const LS_MEMO = 8;
 export const LS_NOXP = 16;
-// LearnSpell results (Spellbook.h:27–33).
+// LearnSpell results (Spellbook.h:39–46).
 export const LSR_OK = 0;
 export const LSR_KNOWN = 1;
 export const LSR_INVALID = 2;
@@ -40,12 +40,13 @@ export const LSR_STAT = 4;
 export const LSR_LEVEL = 5;
 export const LSR_FULL = 6;
 
+// ieSpellType — "Keep these synchronized with GUIDefines.py" (Spellbook.h:48–54).
 export const IE_SPELL_TYPE_PRIEST = 0;
 export const IE_SPELL_TYPE_WIZARD = 1;
 export const IE_SPELL_TYPE_INNATE = 2;
 export const IE_SPELL_TYPE_SONG = 3; // not in spellbook
-export const NUM_SPELLTYPES = 3;
-export const NUM_IWD2_SPELLTYPES = 11;
+export const NUM_SPELLTYPES = 3; // Spellbook.h:56
+// ieIWD2SpellType (Spellbook.h:58–70).
 export const IE_IWD2_SPELL_BARD = 0;
 export const IE_IWD2_SPELL_CLERIC = 1;
 export const IE_IWD2_SPELL_DRUID = 2;
@@ -57,6 +58,7 @@ export const IE_IWD2_SPELL_DOMAIN = 7;
 export const IE_IWD2_SPELL_INNATE = 8;
 export const IE_IWD2_SPELL_SONG = 9;
 export const IE_IWD2_SPELL_SHAPE = 10;
+export const NUM_IWD2_SPELLTYPES = 11; // Spellbook.h:72
 
 // spellid→book-type tables (Spellbook.cpp:105–113).
 const SECTIONS = [3, 0, 1, 2, 2];
@@ -103,7 +105,7 @@ let NUM_BOOK_TYPES = NUM_SPELLTYPES;
 let IWD2Style = false;
 let SBInitialized = false;
 
-/** CREKnownSpell (Spellbook.h:60–64). */
+/** CREKnownSpell (Spellbook.h:74–78). */
 export class CREKnownSpell {
 	constructor(resref = "", level = 0, type = 0) {
 		this.SpellResRef = resref;
@@ -112,7 +114,7 @@ export class CREKnownSpell {
 	}
 }
 
-/** CREMemorizedSpell (Spellbook.h:65–68). */
+/** CREMemorizedSpell (Spellbook.h:80–83). */
 export class CREMemorizedSpell {
 	constructor(resref = "", flags = 0) {
 		this.SpellResRef = resref;
@@ -481,7 +483,7 @@ export class Spellbook {
 		return false;
 	}
 
-	/** DepleteLevel (Spellbook.cpp:838–848) — sorcerer page depletion. */
+	/** DepleteLevel (Spellbook.cpp:894–905) — sorcerer page depletion. */
 	depleteLevel(sm, except) {
 		let last = "";
 		for (const cms of sm.memorizedSpells) {
@@ -664,6 +666,20 @@ export class Spellbook {
 		const bonuses = this.services.gameData?.getBonusSpells(abilityLevel) ?? []; // gamedata->GetBonusSpells
 		if (bonuses.length === 0 || bonuses[0] === 0) return;
 		const level = this.getSpellLevelCount(type);
+		// :666 asserts `level <= bonuses.size()` in debug builds only; a narrower mxsplwis row
+		// would read past its end and poison SlotCountWithBonus with undefined → NaN, which then
+		// answers false to every later comparison silently. Fail loudly and stop instead (rule 12).
+		if (level > bonuses.length) {
+			Log(
+				LogLevel.WARNING,
+				"Spellbook",
+				"BonusSpells: type {} has {} levels but the wisdom row has only {} columns",
+				type,
+				level,
+				bonuses.length,
+			);
+			return;
+		}
 		for (let i = 0; i < level; i++) {
 			const sm = this.getSpellMemorization(type, i);
 			// don't grant access to new spell levels through these boni.
@@ -925,7 +941,7 @@ export class Spellbook {
 		this.sorcerer = wikipedia.sorcerer;
 	}
 
-	/** SetCustomSpellInfo (Spellbook.cpp:1077–1098) — custom or known-spell list. */
+	/** SetCustomSpellInfo (Spellbook.cpp:1082–1106) — custom or known-spell list. */
 	setCustomSpellInfo(data, spell, type) {
 		this.clearSpellInfo();
 		if (data.length > 0) {

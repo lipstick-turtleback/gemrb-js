@@ -165,3 +165,19 @@ test("registered journal actions add, solve and erase entries through the script
 	run("EraseJournalEntry(-1)");
 	assert.equal(runtime.journal.getJournalCount(), 0);
 });
+
+// r1742 (wave-13 S3-16): the entry chapter is always the CHAPTER global.
+test("addJournalEntry takes upstream's four arguments and ignores an extra chapter", () => {
+	const game = gameState();
+	const journal = new Journal(game, { getStringSound: () => "", emit: () => {} });
+	game.locals.set("CHAPTER", 3);
+	// upstream Game.cpp:1029 has no fifth parameter; extra arguments must not reach the entry
+	journal.addJournalEntry(31, Unsolved, 5, 0, 9);
+	const entry = journal.entries.find((e) => e.strRef === 31);
+	assert.equal(entry.chapter, 3, "the CHAPTER global, not the caller's extra argument");
+	assert.equal(
+		journal.addJournalEntry.length,
+		3,
+		"strRef, section, group (+ the defaulted feedback)",
+	);
+});

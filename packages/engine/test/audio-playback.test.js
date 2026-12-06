@@ -156,3 +156,25 @@ test("PlaySpeech keeps one persistent source, honours interrupt (:154–186)", (
 	pb.stopSpeech(); // :180–186
 	assert.equal(driver.sources[0].stopped, true);
 });
+
+test("Housekeeping walks the LIVE source set, not a snapshot (Playback.cpp:213–219)", () => {
+	// Upstream walks `activeSources` and erases from it as it goes. Walking a copy would still
+	// drop the finished sources, but silently miss one added during the sweep — and it allocated
+	// an array on every play cycle (wave-14 S2-12).
+	const { pb, driver } = playbackWith(fakeDriver());
+	pb.play("sw01", undefined); // one real source so the set starts non-empty
+	const set = pb.activeSources;
+	const later = { hasFinishedPlaying: () => true };
+	const first = {
+		hasFinishedPlaying: () => {
+			set.delete(first);
+			set.add(later); // appears while the sweep is running
+			return true;
+		},
+	};
+	set.add(first);
+	pb.housekeeping();
+	assert.equal(set.has(first), false, "the finished source is erased");
+	assert.equal(set.has(later), false, "the live walk reaches the source added mid-sweep");
+	assert.equal(set.size, driver.sources.length, "the real source survives");
+});

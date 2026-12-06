@@ -313,7 +313,7 @@ export class WindowManager {
 	 * sized, cleared every frame) takes the modal window and the mouse tooltip.
 	 * The pushed buffers stay on the Video stack; the driver's SwapBuffers
 	 * composites them in push order (SDL20Video.cpp:293–313). The drawFrame flag drives
-	 * DrawWindowFrame (the STON* ornate border sprites, :708–710, 588–618), which lands
+	 * DrawWindowFrame (the STON* ornate border sprites, :708–710, 588–617), which lands
 	 * on the HUD buffer above every window. */
 	drawWindows(video) {
 		if (this.hudVideo !== video) {
@@ -454,9 +454,10 @@ export class WindowManager {
 	 * DrawMouse (WindowManager.cpp:476–497). The hint and the cursor are one decision:
 	 * the arrow is drawn only while the tooltip has no text (or the game shows text
 	 * on-screen, PST), so a hint is never overdrawn by the pointer it sits on
-	 * (:492–495 — the only DrawCursor call site; on BG2 the unrolling scroll
-	 * `TooltipBackground` is the pointer visual while the hint is up). The PST
-	 * overhead lift needs GameControl::IsOverLastActor/GetOverheadOffset, both ported.
+	 * (:493–495 — the only `DrawCursor(cursorPos)` call site, inside DrawMouse :478–497;
+	 * on BG2 the unrolling scroll `TooltipBackground` is the pointer visual while the
+	 * hint is up). The PST overhead lift needs
+	 * GameControl::IsOverLastActor/GetOverheadOffset, both ported.
 	 */
 	drawMouse(video) {
 		if (this.cursorFeedback === CursorFeedback.MOUSE_NONE) return;
@@ -480,10 +481,11 @@ export class WindowManager {
 	}
 
 	/**
-	 * DrawCursor (WindowManager.cpp:499–527) — the cursor draw priority is gamewin
+	 * DrawCursor (WindowManager.cpp:499–529, MOUSE_NO_CURSOR guard :501–503) — the
+	 * cursor draw priority is gamewin
 	 * (its View::cursor, what Interface installs for drag items), then hoverwin
 	 * (Window::Cursor, which falls through to the hovered view), then the pressed or
-	 * released default pair. `assert(cur)` (:519) becomes a logged refusal: a host may
+	 * released default pair. `assert(cur)` (:520) becomes a logged refusal: a host may
 	 * boot without cursor art (Interface::LoadSprites is what fills the pair).
 	 */
 	drawCursor(video, pos) {
@@ -588,7 +590,7 @@ export class WindowManager {
 	}
 
 	/**
-	 * DrawWindowFrame (WindowManager.cpp:588–618). The window buffers have no room for
+	 * DrawWindowFrame (WindowManager.cpp:588–617). The window buffers have no room for
 	 * the frame and it applies once per frame no matter how many windows ask for it, so
 	 * it is drawn on the current (HUD) buffer above everything else: the four edges
 	 * centered against the screen — left/right vertically centered with the pair
@@ -623,7 +625,7 @@ export class WindowManager {
 		);
 	}
 
-	/** DrawTooltip (WindowManager.cpp:531–585) — delayed, clamped, hover-driven. */
+	/** DrawTooltip (WindowManager.cpp:531–586) — delayed, clamped, hover-driven. */
 	drawTooltip(video, pos) {
 		if (this.cursorFeedback & CursorFeedback.MOUSE_NO_TOOLTIPS) return;
 		const tt = this.tooltip?.tt;

@@ -15,7 +15,7 @@ import { SFXChannel } from "../Audio/AudioSettings.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { hasItemCore, removeStoreItem } from "../GameScript/GSUtils.js";
 import { GFFlags } from "../globals.js";
-import { getAudioPlayback } from "../Interface.js";
+import { getAudioPlayback, checkItemType as interfaceCheckItemType } from "../Interface.js";
 import { SLOT } from "../Inventory.js";
 import { ieStrRef, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -97,31 +97,17 @@ export class Highlightable extends Scriptable {
 	}
 
 	// DisplayMessage.cpp:153–180,194–203,343–348 — boot wires the canonical
-	// displaymsg into actorServices (boot.js:2604); headless hosts without it get
-	// the legacy message seam below plus a WARNING (rule 12), verified r1431.
+	// displaymsg into actorServices; without it the message is dropped with an ERROR
+	// (rule 12). r1708 removed the legacy host message seam (rule 13).
 	#feedback(method, ...args) {
 		const s = this.svc();
 		if (typeof s.displaymsg?.[method] === "function") {
 			s.displaymsg[method](...args);
 			return;
 		}
-		Log(
-			LogLevel.WARNING,
-			"Highlightable",
-			`Missing displaymsg.${method}; using legacy message seam`,
-		);
-		if (method === "displayRollStringName") {
-			s.displayRoll?.(...args);
-			return;
-		}
-		const value = args[0];
-		const text =
-			method === "displayMsgAtLocation"
-				? (s.getHCString?.(value) ?? value)
-				: typeof value === "number"
-					? (s.getString?.(value) ?? value)
-					: value;
-		s.displayMsg?.(text, args[2]);
+		// r1708: the legacy `displayMsg`/`displayRoll` fallbacks were host stand-ins nothing
+		// supplied (rule 13); without displaymsg the message is reported, not invented.
+		Log(LogLevel.ERROR, "Highlightable", `Missing displaymsg.${method}; message dropped`);
 	}
 
 	setCursor(index) {
@@ -314,13 +300,14 @@ export class Highlightable extends Scriptable {
 		if (!this.KeyResRef) return false;
 		const s = this.svc();
 		const gameData = s.gameData ?? s.game?.services?.gameData;
-		const checkItemType = s.checkItemType ?? s.game?.services?.checkItemType;
-		if (!gameData || !checkItemType) {
-			Log(
-				LogLevel.ERROR,
-				"Highlightable",
-				`TryUnlock ${this.KeyResRef}: missing gameData/checkItemType`,
-			);
+		// core->CheckItemType (Highlightable.cpp:118) is a core global; its canonical
+		// home is Interface's item-type table, exactly as GSUtils::HasItemCore reads it.
+		// Highlightables are not Actors, so no map/door/container services bundle ever
+		// carried the seam: in the live game the key check always refused (r1710 —
+		// AR0602 Cell01's MISC4B key could not open the cell door).
+		const checkItemType = s.checkItemType ?? interfaceCheckItemType;
+		if (!gameData) {
+			Log(LogLevel.ERROR, "Highlightable", `TryUnlock ${this.KeyResRef}: missing gameData`);
 			return false;
 		}
 		const hasItem = (a) =>

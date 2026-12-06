@@ -7,6 +7,8 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { LogLevel } from "../../Logging/Logger.js";
+import { log as Log } from "../../Logging/Logging.js";
 import { Point, Region, Size } from "../../Region.js";
 import { ColorBlack, ColorWhite } from "../../RGBAColor.js";
 import { BlitFlags, Sprite2D } from "../../Sprite2D.js";
@@ -38,22 +40,229 @@ export class PrintColors {
 	}
 }
 
+const GLYPH_BPP = 4; // page pixels are RGBA (see GlyphAtlasPage)
+
 /**
- * Wrap RGBA pixels into a Video-compatible sprite. The glyph anchor is baked
- * into `glyph.pos`, so the frame must sit at the origin (blitSpriteRegion
- * subtracts Frame.x/y). Glyph sheets always carry alpha (upstream: BLENDED).
+ * BlitGlyphToCanvas (Font.cpp:20–61) — copy one glyph's rows into a bounded buffer,
+ * clipping whatever falls above/left of the destination. Used by GlyphAtlasPage::AddGlyph
+ * (and by PST's offscreen path upstream, whose `canvas` argument this port keeps as a
+ * parameter so the law stays testable). The origin is `p + glyph.pos` (:30), which is why
+ * AddGlyph subtracts `g.pos.x` from the page cursor: the two offsets cancel there and are
+ * exact everywhere else.
+ *
+ * The negative-origin clip is upstream's, both limbs (:32–37; wave-15 W15-22): the source
+ * start moves by `-blitPoint.y * glyph.size.w` pixels (not whole rows of `pitch`) and the
+ * row count drops by that same *pixel* count, so a glyph wider than one pixel clipped at
+ * the top draws no rows at all. The quirk is kept on purpose; the clip is unreachable from
+ * AddGlyph because `p` already compensates `glyph.pos`, and only PST's offscreen path
+ * could hit it.
+ * @param {Glyph} glyph
+ * @param {Point} p destination origin
+ * @param {Uint8Array} canvas target pixels (RGBA)
+ * @param {Size} size canvas dimensions
  */
-const glyphSprite = (size, pixels) => {
-	if (!pixels) return null;
-	// Font.cpp:128–133 hands the sheet's PixelFormat to CreateSprite; these glyphs are
-	// already palette-applied, so the format is the RGBA byte layout they hold.
-	return new Sprite2D(
-		new Region(0, 0, size.w, size.h),
-		pixels,
-		PixelFormat.rgba32Bit(),
-		size.w * 4,
-	);
-};
+export function blitGlyphToCanvas(glyph, p, canvas, size) {
+	if (!glyph.pixels) return;
+	const src = glyph.pixels;
+	let srcRow = 0;
+	let srcCol = 0;
+	let srcW = glyph.size.w;
+	let srcH = glyph.size.h;
+	const blitPoint = new Point(p.x + glyph.pos.x, p.y + glyph.pos.y); // Font.cpp:30
+	if (blitPoint.y < 0) {
+		// :33–35 — `offset = -blitPoint.y * glyph.size.w` pixels, subtracted from the HEIGHT too
+		const offset = -blitPoint.y * glyph.size.w;
+		srcRow = offset;
+		srcH -= offset;
+		blitPoint.y = 0;
+	}
+	if (blitPoint.x < 0) {
+		srcCol = -blitPoint.x;
+		srcW -= srcCol;
+		blitPoint.x = 0;
+	}
+	for (let row = 0; row < srcH; row++) {
+		const destRow = blitPoint.y + row;
+		if (destRow >= size.h || blitPoint.x + srcW > size.w) break; // the upstream bounds break
+		// src starts `srcRow` pixels (:34) + `srcCol` (:40) in, then steps `pitch` per row (:56)
+		const srcOff = (srcRow + srcCol + row * glyph.pitch) * glyph.bytesPerPx;
+		const destOff = (destRow * size.w + blitPoint.x) * GLYPH_BPP;
+		const rowLen = Math.min(srcW * glyph.bytesPerPx, canvas.length - destOff);
+		if (rowLen <= 0) break;
+		canvas.set(src.subarray(srcOff, srcOff + rowLen), destOff);
+	}
+}
+
+/**
+ * GlyphAtlasPage (Font.cpp:36–181) — one 1024-wide packed page. `AddGlyph` copies a glyph
+ * into `pageData` and records its sheet segment, `GlyphForChr` answers the page-local glyph,
+ * and `Draw` blits the segment. Upstream keeps a paletted sheet when the font has a palette
+ * and builds the inverted sheet from a flipped palette; the port's glyph sources are already
+ * palette-applied RGBA (BAMFontManager/TTFFont hand Font finished pixels), so a page holds
+ * RGBA and the inverted page flips the copied channel values — the same law
+ * (Font.cpp:139–149 `255 - c`), applied where the pixels are.
+ */
+export class GlyphAtlasPage {
+	/** @param {Size} pageSize @param {Font} font */
+	constructor(pageSize, font) {
+		this.font = font;
+		this.SheetRegion = new Size(pageSize.w, pageSize.h);
+		this.pageData = new Uint8Array(this.SheetRegion.w * this.SheetRegion.h * GLYPH_BPP);
+		this.invertedPageData = null;
+		this.Sheet = null;
+		this.invertedSheet = null;
+		this.glyphs = new Map(); // chr -> Glyph
+		this.segments = new Map(); // chr -> Region (MapSheetSegment)
+		this.pageXPos = 0;
+	}
+
+	/** Grow the page height, keeping what is already packed (Font.cpp:80–98). */
+	#grow(height) {
+		const bytes = this.SheetRegion.w * height * GLYPH_BPP;
+		const grown = new Uint8Array(bytes);
+		grown.set(this.pageData.subarray(0, Math.min(this.pageData.length, bytes)));
+		this.pageData = grown;
+		if (this.invertedPageData) {
+			const inv = new Uint8Array(bytes);
+			inv.set(this.invertedPageData.subarray(0, Math.min(this.invertedPageData.length, bytes)));
+			this.invertedPageData = inv;
+		}
+		this.SheetRegion.h = height;
+		// the old sprites wrap the old buffers
+		this.Sheet = null;
+		this.invertedSheet = null;
+	}
+
+	/**
+	 * AddGlyph (Font.cpp:68–112). @returns {boolean} false when the page is full.
+	 *
+	 * Font.cpp:88–91 / :110–112 — "we need to lock/unlock the sprite because we are
+	 * updating its pixels": the sheet is a driver sprite, so UnlockSprite is what makes
+	 * the driver re-upload it. Without it a glyph added *after* the sheet was first drawn
+	 * (every lazily rasterized TTF glyph, TTFFont.cpp:139–151) lands in `pageData` but
+	 * never in the texture and renders as a blank advance.
+	 */
+	addGlyph(chr, g) {
+		const newX = this.pageXPos + g.size.w;
+		if (newX > this.SheetRegion.w) return false;
+		const glyphH = g.size.h + Math.abs(g.pos.y);
+		if (glyphH > this.SheetRegion.h) this.#grow(glyphH);
+		const top = g.pos.y < 0 ? -g.pos.y : 0;
+		if (this.Sheet) this.Sheet.lockSprite?.(); // upstream asserts == pageData
+		// "have to adjust the x because BlitGlyphToCanvas will use g.pos.x"
+		blitGlyphToCanvas(g, new Point(this.pageXPos - g.pos.x, top), this.pageData, this.SheetRegion);
+		const glyph = new Glyph(g.size, g.pos, null, this.SheetRegion.w, g.bytesPerPx);
+		glyph.chr = chr;
+		glyph.page = this;
+		// MapSheetSegment (Font.cpp:100) maps the row the blit actually wrote: the blit origin is
+		// `p + g.pos` (:30) with `p.y = (g.pos.y < 0) ? -g.pos.y : 0` (:99), so the bitmap's first
+		// row lands at `top + g.pos.y` — 0 for a negative pos.y, `g.pos.y` otherwise. Upstream
+		// spells that literal out as `(g.pos.y < 0) ? 0 : g.pos.y`; keeping the expression means
+		// the segment and the pixels agree for both signs (wave-14 S5-05 disproved the old
+		// "they disagree" note).
+		const segmentY = g.pos.y < 0 ? 0 : g.pos.y;
+		glyph.segment = new Region(this.pageXPos, segmentY, g.size.w, g.size.h);
+		this.segments.set(chr, glyph.segment);
+		const view = (this.SheetRegion.w * glyph.segment.y + this.pageXPos) * GLYPH_BPP;
+		glyph.pixels = this.pageData.subarray(view);
+		if (g.invertedPixels) {
+			if (!this.invertedPageData) this.invertedPageData = new Uint8Array(this.pageData.length);
+			const inverted = Object.assign(Object.create(Glyph.prototype), g, {
+				pixels: g.invertedPixels,
+			});
+			blitGlyphToCanvas(
+				inverted,
+				new Point(this.pageXPos - g.pos.x, top),
+				this.invertedPageData,
+				this.SheetRegion,
+			);
+			glyph.invertedPixels = this.invertedPageData.subarray(view);
+		}
+		// the pixels of both pages are written: tell the driver (Font.cpp:110–112)
+		if (this.Sheet) this.Sheet.unlockSprite?.();
+		if (this.invertedSheet) this.invertedSheet.unlockSprite?.();
+		this.glyphs.set(chr, glyph);
+		this.pageXPos = newX;
+		return true;
+	}
+
+	/** GlyphForChr (Font.cpp:114–123) — the page-local glyph or null. */
+	glyphForChr(chr) {
+		return this.glyphs.get(chr) ?? null;
+	}
+
+	/** MapSheetSegment (SpriteSheet) — alias a registered segment onto another char. */
+	mapSheetSegment(chr, segment) {
+		this.segments.set(chr, segment);
+	}
+
+	/**
+	 * Build one sheet over `pixels` the way upstream does — through the video driver
+	 * (Font.cpp:126–149 `Sheet = VideoDriver->CreateSprite(SheetRegion, pageData, fmt)`).
+	 * It matters: a bare engine `Sprite2D` is *adopted* by the SDL driver, which copies it
+	 * into a texture on first use and then cannot see later glyph writes, so `AddGlyph`'s
+	 * Lock/UnlockSprite (:88–91) had nothing to invalidate. A driver sprite re-uploads on
+	 * UnlockSprite. Hosts whose driver draws straight from the pixel buffer keep the plain
+	 * sprite (that is what their `createSprite` returns). Port addition (rule 12): a driver
+	 * that refuses the sprite is named instead of silently drawing over a null sheet.
+	 */
+	#makeSheet(video, pixels) {
+		const rgn = new Region(0, 0, this.SheetRegion.w, this.SheetRegion.h);
+		const fmt = PixelFormat.rgba32Bit();
+		const sheet = video?.createSprite?.(rgn, pixels, fmt) ?? null;
+		if (sheet) return sheet;
+		if (video?.createSprite) {
+			Log(
+				LogLevel.ERROR,
+				"Font",
+				"createSprite refused the {}x{} glyph atlas sheet; drawing through a plain sprite",
+				rgn.w,
+				rgn.h,
+			);
+		}
+		return new Sprite2D(rgn, pixels, fmt, this.SheetRegion.w * GLYPH_BPP);
+	}
+
+	/** Ensure the sheet sprites wrap the current buffers (Font.cpp:126–149). */
+	ensureSheets(video = null) {
+		if (!this.Sheet) this.Sheet = this.#makeSheet(video, this.pageData);
+		if (this.invertedPageData && !this.invertedSheet)
+			this.invertedSheet = this.#makeSheet(video, this.invertedPageData);
+	}
+
+	/** Draw (Font.cpp:124–167) — the color blit law, now one sheet segment per glyph. */
+	draw(chr, dest, colors, video) {
+		this.ensureSheets(video);
+		const segment = this.segments.get(chr);
+		if (!segment || !this.Sheet) return;
+		const F = BlitFlags;
+		if (colors) {
+			if (this.font.background) {
+				video.blitSpriteRegion(this.Sheet, segment, dest, F.BLENDED | F.COLOR_MOD, colors.bg);
+				// adding to black is pointless, so save some blits (Font.cpp:155)
+				if (!colors.fg.equals(ColorBlack) && this.font.palette && this.invertedSheet) {
+					video.blitSpriteRegion(this.invertedSheet, segment, dest, F.ADD | F.COLOR_MOD, colors.fg);
+				}
+			} else {
+				video.blitSpriteRegion(this.Sheet, segment, dest, F.BLENDED | F.COLOR_MOD, colors.fg);
+			}
+		} else {
+			video.blitSpriteRegion(this.Sheet, segment, dest, F.BLENDED, ColorWhite);
+		}
+	}
+
+	/** DumpToScreen (Font.cpp:169–181) — the DebugMode::FONTS page dump. */
+	dumpToScreen(r, video) {
+		this.ensureSheets(video);
+		if (!this.Sheet) return;
+		video.setScreenClip(null);
+		const drawRgn = new Region(0, 0, 1024, this.Sheet.Frame.h);
+		video.drawRect(drawRgn, ColorBlack, true);
+		const rgn = this.Sheet.Frame.intersect(r);
+		video.drawRect(rgn, ColorWhite, false);
+		video.blitSprite(this.Sheet, rgn, drawRgn, BlitFlags.BLENDED);
+	}
+}
 
 /** Glyph (Font.h:40–48) — one character's bitmap + placement. */
 export class Glyph {
@@ -67,18 +276,15 @@ export class Glyph {
 }
 
 /**
- * Font (Font.cpp) — glyph index + text metrics + text drawing. The upstream packs
- * glyphs into 1024-wide atlas pages for OpenGL; the JS port keeps a per-char glyph
- * map (same glyph geometry/metrics, no page packing).
+ * Font (Font.cpp) — glyph index + text metrics + text drawing, on top of the packed
+ * `GlyphAtlasPage`s (Font.cpp:36–181): `AddGlyph` packs each glyph into a 1024-wide page,
+ * `CreateGlyphIndex` (`Font.cpp:182–192`) fills the dense `AtlasIndex`, and a glyph is drawn
+ * as one sheet segment (`GlyphAtlasPage::Draw`) instead of a per-glyph sprite.
  *
- * Port deviation (r1016): each glyph carries its own blittable sprite
- * (`glyph.sprite`, plus the inverted sheet `glyph.spriteInverted` for background
- * fonts, built from the flipped palette — Font.cpp:139–149) instead of a shared
- * GlyphAtlasPage (Font.cpp:36–115); only `atlasIndexSize` growth (Font.cpp:184–186)
- * is tracked, so the renderLine skip keeps the upstream `chr > AtlasIndex.size()`
- * law verbatim. `canvas` (BlitGlyphToCanvas, Font.cpp:169–181) is dropped: no core
- * caller ever passes one (it only served PST's offscreen GUIStore path). `video`
- * is injected as a parameter instead of the global VideoDriver.
+ * Port notes: a page holds RGBA because the engine's glyph sources are already
+ * palette-applied (BAMFontManager/TTFFont); the inverted sheet flips the copied channels
+ * (the same `255 - c` law as Font.cpp:139–149). `video` is injected per call instead of a
+ * global VideoDriver. `GetGlyph`'s fallback walk is bounded (Font.cpp:235–244 has no bound).
  */
 export class Font {
 	constructor(palette, lineheight, baseline, background = false) {
@@ -86,44 +292,73 @@ export class Font {
 		this.background = background;
 		this.LineHeight = lineheight;
 		this.Baseline = baseline;
-		this.glyphs = new Map(); // chr -> Glyph
+		this.Atlas = []; // GlyphAtlasPage[]
+		this.CurrentAtlasPage = null;
+		/** AtlasIndex (Font.h:96) — dense by char code; a hole is `undefined`. */
+		this.AtlasIndex = [];
 		this.kerning = new Map(); // "prev,cur" -> offset
-		// GlyphAtlasPage::AtlasIndex resize target: max(chr+1) ever registered.
-		this.atlasIndexSize = 0;
 	}
 
-	/** CreateGlyphForCharSprite (Font.cpp:193–216) — glyph geometry from a char sprite:
-	 * size = frame w/h, pos = (0, Baseline - frame.y). */
+	/** `AtlasIndex.size()` — the renderLine skip keeps upstream's off-by-one `>` law. */
+	get atlasIndexSize() {
+		return this.AtlasIndex.length;
+	}
+
+	/** CreateGlyphIndex (Font.cpp:182–192) — fill the dense index slot for `chr`. */
+	createGlyphIndex(chr, pageIdx, g) {
+		if (chr >= this.AtlasIndex.length) this.AtlasIndex.length = chr + 1;
+		this.AtlasIndex[chr] = { chr, pageIdx, glyph: g };
+	}
+
+	/** CreateGlyphForCharSprite (Font.cpp:193–216) — pack the glyph into the current page
+	 * (a new page when it is full), then index it. */
 	createGlyphForCharSprite(chr, spr) {
 		const size = new Size(spr.Frame.w, spr.Frame.h);
 		const pos = new Point(0, this.Baseline - spr.Frame.y);
-		const g = new Glyph(size, pos, spr.pixels ?? null, spr.Frame.w, spr.getPalette?.() ? 1 : 4);
-		g.sprite = glyphSprite(size, spr.pixels);
-		g.spriteInverted = glyphSprite(size, spr.invertedPixels);
-		if (chr + 1 > this.atlasIndexSize) this.atlasIndexSize = chr + 1;
-		this.glyphs.set(chr, g);
+		const tmp = new Glyph(size, pos, spr.pixels ?? null, spr.Frame.w, spr.getPalette?.() ? 1 : 4);
+		tmp.invertedPixels = spr.invertedPixels ?? null;
+		if (!this.CurrentAtlasPage || !this.CurrentAtlasPage.addGlyph(chr, tmp)) {
+			// page is full (or none yet), make a new one (Font.cpp:205–213)
+			this.CurrentAtlasPage = new GlyphAtlasPage(
+				new Size(1024, Math.max(1, this.LineHeight)),
+				this,
+			);
+			this.Atlas.push(this.CurrentAtlasPage);
+			this.CurrentAtlasPage.addGlyph(chr, tmp);
+		}
+		const g = this.CurrentAtlasPage.glyphForChr(chr);
+		this.createGlyphIndex(chr, this.Atlas.length - 1, g);
 		return g;
 	}
 
-	/** CreateAliasForChar (Font.cpp:218–229). */
+	/** CreateAliasForChar (Font.cpp:218–229) — index the alias onto the existing page and
+	 * map the same sheet segment for it. */
 	createAliasForChar(chr, alias) {
-		const g = this.glyphs.get(chr);
-		if (g) {
-			if (alias + 1 > this.atlasIndexSize) this.atlasIndexSize = alias + 1;
-			this.glyphs.set(alias, g);
-		}
+		const entry = this.AtlasIndex[chr];
+		if (!entry?.glyph) return;
+		this.createGlyphIndex(alias, entry.pageIdx, entry.glyph);
+		this.Atlas[entry.pageIdx].mapSheetSegment(alias, entry.glyph.segment);
 	}
 
 	/** FindGlyph (Font.cpp:231–234). */
 	findGlyph(chr) {
-		return this.glyphs.get(chr) ?? null;
+		return this.AtlasIndex[chr]?.glyph ?? null;
 	}
 
-	/** GetGlyph (Font.cpp:235–244) — fall back to the first usable glyph. */
+	/**
+	 * GetGlyph (Font.cpp:235–244) — a missing character falls back to the glyph for the
+	 * **lowest registered char code** (upstream walks its dense `AtlasIndex` from 0).
+	 * Port addition (rule 21): upstream's `for (size_t i = 0; !g; i++)` walks past the end
+	 * of `AtlasIndex` when no entry has a glyph — UB that never terminates; we stop at
+	 * `AtlasIndex.length` and return a blank glyph.
+	 */
 	getGlyph(chr) {
 		const g = this.findGlyph(chr);
 		if (g) return g;
-		for (const [, first] of this.glyphs) return first;
+		for (let i = 0; i < this.AtlasIndex.length; i++) {
+			const candidate = this.AtlasIndex[i]?.glyph;
+			if (candidate) return candidate;
+		}
 		return new Glyph(new Size(0, 0), new Point(0, 0), null, 0, 1);
 	}
 
@@ -141,8 +376,14 @@ export class Font {
 		for (; i < string.length; i++) {
 			if (string[i] === "\n") break;
 			const g = this.getGlyph(string.charCodeAt(i));
+			// `ieWord chrW = curGlyph.size.w` (:551) — a 16-bit unsigned advance, so the kerning
+			// subtraction wraps like the C++ and a glyph narrower than its left kerning becomes a
+			// huge step instead of a negative one (the same `& 0xffff` stringSize keeps at :377).
 			let chrW = g.size.w;
-			if (i > 0) chrW -= this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i));
+			if (i > 0) {
+				chrW =
+					(chrW - this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))) & 0xffff;
+			}
 			if (width > 0 && w + chrW >= width) break;
 			w += chrW;
 		}
@@ -169,17 +410,16 @@ export class Font {
 			const end = i === string.length - 1;
 			const space = /[ \t\n\r\v\f]/u.test(ch);
 			if (!space) {
-				// PORT DEVIATION (decisions.md 2026-12-02 · StringSize kerning): upstream kerns
-				// only once lineW > 0 (Font.cpp:589), so a word measured alone (RenderLine's
-				// fit check, :426) misses its inner kerning while RenderLine draws it (:454).
-				// With BG2:EE's kerned TTF fonts the last word then "overflows" a region sized
-				// by the whole-line measure and wraps ("Circus Worker" tooltip). Kern exactly
-				// the pairs RenderLine kerns: the previous char belongs to the same word.
-				const kern =
-					i > 0 && !/[ \t\n\r\v\f]/u.test(string[i - 1])
-						? this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))
-						: 0;
-				const advance = glyphWidth - kern;
+				// Font.cpp:590–593 — `ieWord chrW`; kerning only once the line holds a committed
+				// word (`lineW > 0`), against string[i - 1] whatever it is. r1708 restored this
+				// 1:1 law (rule 13): the 2026-12-02 in-word kerning deviation is retired; upstream
+				// shows the same EE "Circus Worker" tooltip wrap.
+				let advance = glyphWidth;
+				if (lineWidth > 0) {
+					advance =
+						(advance - this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))) &
+						0xffff;
+				}
 				if (
 					lineWidth === 0 &&
 					wordWidth > 0 &&
@@ -187,14 +427,15 @@ export class Font {
 					metrics.forceBreak &&
 					wordWidth <= stop.w
 				) {
-					// With no committed words, a word longer than this line may split mid-word.
+					// the word is longer than the line allows, but we allow a break mid-word
 					forceBreak = true;
 					newline = true;
-					lineWidth += wordWidth;
+					lineWidth = (lineWidth + wordWidth) & 0xffff; // APPEND_TO_LINE(wordW)
 					charCount = i + 1;
 					wordWidth = 0;
 				}
-				wordWidth += advance + spaceWidth;
+				// spaceW is the *cumulative* whitespace between the 2 words (:599–601)
+				wordWidth = (wordWidth + advance + spaceWidth) & 0xffff;
 				spaceWidth = 0;
 			}
 			if (space || end) {
@@ -202,12 +443,12 @@ export class Font {
 					newline = true;
 				} else {
 					if (ch === "\n") {
-						lineWidth += spaceWidth;
+						lineWidth = (lineWidth + spaceWidth) & 0xffff; // always append *everything* on \n
 						newline = true;
 					} else if (space && ch !== "\r") {
-						spaceWidth += glyphWidth;
+						spaceWidth = (spaceWidth + glyphWidth) & 0xffff;
 					}
-					lineWidth += wordWidth;
+					lineWidth = (lineWidth + wordWidth) & 0xffff; // APPEND_TO_LINE(wordW)
 					charCount = i + 1;
 					wordWidth = 0;
 				}
@@ -237,29 +478,14 @@ export class Font {
 	}
 
 	/**
-	 * GlyphAtlasPage::Draw (Font.cpp:124–167) — the color blit law:
-	 * background font: bg blit BLENDED|COLOR_MOD, then (unless fg is black or the
-	 * font is unpalettized) the inverted sheet ADD|COLOR_MOD fg;
-	 * normal font: fg blit BLENDED|COLOR_MOD;
-	 * no colors: plain BLENDED with ColorWhite.
+	 * Draw one glyph through its atlas page (GlyphAtlasPage::Draw, Font.cpp:124–167):
+	 * background font → bg blit BLENDED|COLOR_MOD, then (unless fg is black or the font is
+	 * unpalettized) the inverted sheet ADD|COLOR_MOD fg; normal font → BLENDED|COLOR_MOD fg;
+	 * no colors → plain BLENDED with ColorWhite.
 	 */
 	drawGlyph(glyph, dest, colors, video) {
-		if (!glyph.sprite) return; // pageIdx < Atlas.size() guard (Font.cpp:480)
-		const src = new Region(0, 0, glyph.size.w, glyph.size.h);
-		const F = BlitFlags;
-		if (colors) {
-			if (this.background) {
-				video.blitSpriteRegion(glyph.sprite, src, dest, F.BLENDED | F.COLOR_MOD, colors.bg);
-				// adding to black is pointless, so save some blits (Font.cpp:155)
-				if (!colors.fg.equals(ColorBlack) && this.palette && glyph.spriteInverted) {
-					video.blitSpriteRegion(glyph.spriteInverted, src, dest, F.ADD | F.COLOR_MOD, colors.fg);
-				}
-			} else {
-				video.blitSpriteRegion(glyph.sprite, src, dest, F.BLENDED | F.COLOR_MOD, colors.fg);
-			}
-		} else {
-			video.blitSpriteRegion(glyph.sprite, src, dest, F.BLENDED, ColorWhite);
-		}
+		if (!glyph?.page) return; // pageIdx < Atlas.size() guard (Font.cpp:480)
+		glyph.page.draw(glyph.chr, dest, colors, video);
 	}
 
 	/**

@@ -9,7 +9,7 @@ import { BitOp } from "../core/globals.js";
 import { setTimer } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { isIWD1 } from "./GameCheck.js";
+import { isBG1, isIWD1 } from "./GameCheck.js";
 
 const ROWS = 4;
 const PORTRAITS = 6;
@@ -50,6 +50,7 @@ export function bindLoadWindow(
 		loadWindow,
 		quitGame,
 		loadReplacesSession,
+		formatDate = (date) => date,
 	},
 ) {
 	const cancel = window.getControl(34);
@@ -187,7 +188,7 @@ export function bindLoadWindow(
 			// GUILOAD.py:81–88 Button2 — empty rows cannot be deleted.
 			row.remove.setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 			row.name.setText(save?.getName() ?? "");
-			row.date.setText(save?.getGameDate() ?? "");
+			row.date.setText(save ? formatDate(save.getGameDate()) : ""); // GUILOAD.py:75–78
 			row.preview.setPicture(save?.getPreview() ?? null);
 			for (const [index, portrait] of row.portraits.entries()) {
 				portrait.setPicture(save?.getPortrait(index) ?? null);
@@ -263,6 +264,14 @@ function openLoadMsgWindow(window, save, getString, loadSlot) {
 	window.displayModal(ModalShadow.Gray);
 }
 
+/** ScrollBarUpdated's slot date (GUILOAD.py:75–78): BG1 prefixes the chapter title
+ * (string 16202 + CHAPTER0 token) and ". "; every other game shows the plain date. */
+export function loadSlotDate(svc, date) {
+	if (!isBG1(svc)) return date;
+	const chapter = Math.trunc(Number(svc.getToken?.("CHAPTER0") ?? 0)) || 0;
+	return `${svc.getString(16202 + chapter)}. ${date}`;
+}
+
 /** OnLoad (GUILOAD.py:22–67) — the load screen. No pause and no top-window law:
  * upstream loads the pack window directly (LoadWindow = GemRB.LoadWindow(0,
  * "GUILOAD")), like GUISAVE.py. */
@@ -287,6 +296,7 @@ export function openLoadWindow(svc, { afterGameOver = false } = {}) {
 		// and the GUILOAD:1 prompt window (GemRB.LoadWindow).
 		deleteSaveGame: svc.deleteSaveGame,
 		loadWindow: svc.loadWindow,
+		formatDate: (date) => loadSlotDate(svc, date),
 	});
 	// A host replacing the session retains game over until the save is opened.
 	if (afterGameOver) window.displayModal(ModalShadow.Gray);

@@ -1148,7 +1148,7 @@ export class GameData {
 		return map;
 	}
 
-	/** GetSpecialSpells / ReadSpecialSpells (GameData.cpp:717–748). */
+	/** GetSpecialSpells (GameData.h:208; the table is read in GetSpecialSpell, GameData.cpp:717–747). */
 	getSpecialSpells() {
 		if (this._ignoreSpecial || this.SpecialSpells.length) return this.SpecialSpells;
 		const table = this.loadTable("splspec");
@@ -1167,7 +1167,7 @@ export class GameData {
 		return this.SpecialSpells;
 	}
 
-	/** GetSpecialSpell (GameData.cpp:717–748). */
+	/** GetSpecialSpell (GameData.cpp:717–747). */
 	getSpecialSpell(resref) {
 		if (this._ignoreSpecial) return -1;
 		// ResRef operator== is case-insensitive (strnicmp, GameData.cpp:741)
@@ -1357,7 +1357,7 @@ export class GameData {
 		return af.getFrame?.(frame & 0xffff, cycle & 0xff) ?? null;
 	}
 
-	/** GetColor (GameData.cpp:1010–1017) — the named color, defaulting to red. */
+	/** GetColor (GameData.cpp:564–571) — the named color, defaulting to red. */
 	getColor(row) {
 		return this.colors.get(row) ?? ColorRed;
 	}
@@ -1480,11 +1480,6 @@ export class GameData {
 		return { sound, ok: true };
 	}
 
-	/**
-	 * GetItemUse (GameData.cpp:962–993) — itemuse.2da into {stat, table, mcol,
-	 * vcol, which} usability rows, cached; `which` is clamped to 0/1 (1 = kit).
-	 * Column 0 is a stat name via TranslateStat. Missing table → [] + latch.
-	 */
 	/** ResolveTableValue (Actor.cpp:10117–10166) — translate a stat through a 2da to
 	 * its usability bit. classes/racetext split the lookup across clastext/racedata. */
 	resolveTableValue(resref, stat, mcol, vcol) {
@@ -1516,6 +1511,11 @@ export class GameData {
 		return tm.queryFieldUnsigned(row, vcol) || 0;
 	}
 
+	/**
+	 * GetItemUse (GameData.cpp:962–993) — itemuse.2da into {stat, table, mcol,
+	 * vcol, which} usability rows, cached; `which` is clamped to 0/1 (1 = kit).
+	 * Column 0 is a stat name via TranslateStat. Missing table → [] + latch.
+	 */
 	getItemUse() {
 		if (this._ignoreItemUse) return [];
 		if (this.itemUse.length === 0) {
@@ -1731,7 +1731,7 @@ export class GameData {
 	}
 
 	/**
-	 * ModifyColor (GameData.cpp:1019–1022) — override a GUI color by index; the
+	 * ModifyColor (GameData.cpp:573–577) — override a GUI color by index; the
 	 * name comes from DisplayMessage.GetColorName (injected as getColorName).
 	 */
 	modifyColor(idx, newColor) {
@@ -1740,7 +1740,7 @@ export class GameData {
 	}
 
 	/**
-	 * PreloadColors (GameData.cpp:999–1008) — colors.2da into the name → Color
+	 * PreloadColors (GameData.cpp:554–562) — colors.2da into the name → Color
 	 * map (column 0 is the packed RGBA value).
 	 */
 	preloadColors() {

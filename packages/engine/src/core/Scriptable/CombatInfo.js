@@ -22,7 +22,8 @@
 
 import { IE } from "../../includes/ie_stats.js";
 import { GFFlags } from "../globals.js";
-import { error } from "../Logging/Logging.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { error, log as Log } from "../Logging/Logging.js";
 
 /** ReverseToHit — Actor::IsReverseToHit() (set from gemrb.ini). BG2 = 1. */
 function reverseToHit(actor) {
@@ -204,6 +205,24 @@ export class ArmorClass {
 		if (reverseToHit(this.Owner)) this.SetGenericBonus(-mod, 0);
 		else this.SetGenericBonus(mod, 0);
 	}
+
+	/** dump (CombatInfo.cpp:172–182) — the debugger's AC breakdown, logged at DEBUG. */
+	dump() {
+		const b = this.boni;
+		const buffer =
+			`Debugdump of ArmorClass of ${dumpName(this.Owner)}:\n` +
+			`TOTAL: ${this.total}\n` +
+			`Natural: ${this.natural}\tGeneric: ${b.genericBonus}\tDeflection: ${b.deflectionBonus}\n` +
+			`Armor: ${b.armorBonus}\tShield: ${b.shieldBonus}\n` +
+			`Dexterity: ${b.dexterityBonus}\tWisdom: ${b.wisdomBonus}\n\n`;
+		Log(LogLevel.DEBUG, "ArmorClass", "{}", buffer);
+		return buffer;
+	}
+}
+
+/** GetName for the dump headers (Actor::GetName) — a bare owner has none. */
+function dumpName(owner) {
+	return String(owner?.getName?.() ?? owner?.Name ?? "<unknown>");
 }
 
 /**
@@ -321,6 +340,20 @@ export class ToHitStats {
 
 	SetBABDecrement(decrement) {
 		this.babDecrement = decrement;
+	}
+
+	/** dump (CombatInfo.cpp:312–322) — the debugger's to-hit breakdown, logged at DEBUG. */
+	dump() {
+		const b = this.boni;
+		const base = String(this.base).padStart(2, " ");
+		const buffer =
+			`Debugdump of ToHit of ${dumpName(this.Owner)}:\n` +
+			`TOTAL: ${this.total}\n` +
+			`Base: ${base}\tGeneric: ${b.genericBonus}\tEffect: ${b.fxBonus}\n` +
+			`Armor: ${b.armorBonus}\tShield: ${b.shieldBonus}\n` +
+			`Weapon: ${b.weaponBonus}\tProficiency: ${b.proficiencyBonus}\tAbility: ${b.abilityBonus}\n\n`;
+		Log(LogLevel.DEBUG, "ToHitStats", "{}", buffer);
+		return buffer;
 	}
 
 	/**

@@ -62,3 +62,19 @@ test("r1412 getTileSprite past the data logs the corrupt-WED ERROR and returns t
 		`got: ${JSON.stringify(ok.lines)}`,
 	);
 });
+
+test("r1740 S2-10: the corrupt-tile ERROR is reported once per file, not per tile (TISImporter.cpp:156–162)", () => {
+	const tis = parseTis({ name: "TEST.TIS", bytes: tisBytes(3) });
+	const { lines } = capture(() => {
+		tis.getTileSprite(99);
+		tis.getTileSprite(100);
+		return null;
+	});
+	const corrupt = lines.filter((l) => l.includes("Corrupt WED file encountered"));
+	assert.equal(corrupt.length, 1, `upstream's last_corrupt latch; got ${JSON.stringify(lines)}`);
+	assert.ok(corrupt[0].includes("at tile 99"), "the first offending tile is the one named");
+	// a different file logs its own line
+	const other = parseTis({ name: "OTHER.TIS", bytes: tisBytes(3) });
+	const second = capture(() => other.getTileSprite(42));
+	assert.equal(second.lines.filter((l) => l.includes("Corrupt WED file encountered")).length, 1);
+});

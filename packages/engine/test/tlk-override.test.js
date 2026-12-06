@@ -348,8 +348,13 @@ test("Boot mounts save strings through the live TLK and replaces them when loadi
 	manager.modalWindow().close();
 
 	const broken = await makeArchive([{ name: "default.toh", bytes: Uint8Array.of(0) }]);
-	// A broken TOH costs the save its override table, not the load (TlkOverride.cpp:19–48).
-	assert.equal(await engine.openSaveAux(broken), null);
+	// A broken TOH costs the save its override table, not the load (TlkOverride.cpp:19–48),
+	// and OpenAux closes the previous table first (TLKImporter.cpp:62–70), so the earlier
+	// save's strings are gone too. r1708: this pinned the pre-r1705 contract (null, old
+	// strings kept), which upstream never had.
+	assert.equal(await engine.openSaveAux(broken), false);
+	assert.equal(engine.getString(ref), "");
+	assert.equal(await engine.openSaveAux(withStory), true, "a good save reopens its table");
 	assert.equal(engine.getString(ref), savedText);
 
 	const deferred = Promise.withResolvers();

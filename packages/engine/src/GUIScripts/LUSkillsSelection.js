@@ -438,7 +438,6 @@ export function setupSkillsWindow(
 				.getControl(0x10000000 + offsets.points + i * offsets.labelIncrement)
 				?.setText(String(skillValues[pos] ?? 0));
 		}
-		services.repaint?.();
 		if (oldDirection === direction) {
 			clickCount++;
 			return;

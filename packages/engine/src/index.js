@@ -599,10 +599,16 @@ export {
 	MapReverb,
 } from "./core/MapReverb.js";
 export {
+	createMoviePlayer,
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_MIDDLE,
+	MOVIE_PLAYER_PLUGINS,
 	MoviePlayer,
 	MoviePlayerControls,
+	moviePlayerResourceDescs,
+	moviePlayerTypeFor,
+	movieRefExtension,
+	registerMoviePlayerResource,
 	SubtitleSet,
 } from "./core/MoviePlayer.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
@@ -1003,7 +1009,7 @@ export {
 	srcRGBA,
 	tintDst,
 } from "./core/Video/Pixels.js";
-export { RgbaCanvas } from "./core/Video/RgbaCanvas.js";
+export { RgbaSurface } from "./core/Video/RgbaSurface.js";
 export { Direction, decodeRLEData, findRLEPos, RLEIterator } from "./core/Video/RLE.js";
 export {
 	applyFlagsForColor,
@@ -1348,6 +1354,12 @@ export {
 	BifArchive,
 	openBifArchive,
 } from "./plugins/BIFImporter/BIFImporter.js";
+export {
+	BIK_PLUGIN_ID,
+	BIK_PLUGIN_NAME,
+	BIK_RESOURCE_EXTENSION,
+	BIKPlayer,
+} from "./plugins/BIKPlayer/BIKPlayer.js";
 export { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 export {
 	CHU_CONTROL,
@@ -1383,6 +1395,7 @@ export {
 export {
 	createPlayer,
 	GTV,
+	prepareSpontaneousCast,
 	setAnimation,
 	setBAM,
 	setCreatureStat,
@@ -1404,6 +1417,7 @@ export {
 } from "./plugins/KEYImporter/KEYImporter.js";
 export { Mos, parseMos } from "./plugins/MOSImporter/MOSImporter.js";
 export { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
+export { FrameResult, MVEPlayer } from "./plugins/MVEPlayer/MVEPlayer.js";
 export {
 	CHANNEL_SPLIT_BUFFER_SIZE as OGG_CHANNEL_SPLIT_BUFFER_SIZE,
 	isOggSound,
@@ -1454,7 +1468,12 @@ export {
 	TLKImporter,
 	Tlk,
 } from "./plugins/TLKImporter/TLKImporter.js";
-export { FNT_HEADER_SIZE, parseFnt } from "./plugins/TTFImporter/FNT.js";
+export {
+	getVLCBackend,
+	libvlcState,
+	setVLCBackend,
+	VLCPlayer,
+} from "./plugins/VLCPlayer/VLCPlayer.js";
 export { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
 export {
 	buildWallPolygons,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Round 1059: pin the ornate window frame — WindowManager::DrawWindowFrame and
-// WindowManager::WinFrameEdge (gemrb/core/GUI/WindowManager.cpp:588–618, 764–802) plus the
+// WindowManager::WinFrameEdge (gemrb/core/GUI/WindowManager.cpp:588–617, 764–802) plus the
 // drawFrame decision DrawWindows makes while it walks the stack (:658–690, 708–710).
 
 import assert from "node:assert/strict";

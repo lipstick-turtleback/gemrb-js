@@ -14,7 +14,7 @@ import { Dialog } from "../../core/Dialog.js";
 import { BinaryFormatError } from "./../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
 
-/** GetActionLength (DLGImporter.cpp:222–257). */
+/** GetActionLength (DLGImporter.cpp:222–264). */
 function getActionLength(text, start) {
 	let depth = 0;
 	let quoted = false;
@@ -32,7 +32,7 @@ function getActionLength(text, start) {
 	return text.length - start;
 }
 
-/** GetStrings (DLGImporter.cpp:259–356). Count first, then extract. */
+/** GetStrings (DLGImporter.cpp:267–336). Count first, then extract. */
 export function splitDialogStatements(source) {
 	const text = source.split("\0", 1)[0];
 	let count = 0;
@@ -89,7 +89,7 @@ function compileStatements(text, compile, kind, log) {
 }
 
 /**
- * GetCondition (DLGImporter.cpp:131–145) — `DialogMgr::GetCondition` for a raw trigger
+ * GetCondition (DLGImporter.cpp:131–136) — `DialogMgr::GetCondition` for a raw trigger
  * string: split it into trigger statements, compile each one, warn about the ones that
  * do not compile, and return the Condition the script runtime can evaluate
  * (`GameScript::Condition::Evaluate`). Used by STOImporter for PST conditional stock
@@ -216,7 +216,7 @@ export function parseDlg({ name = "<memory>", bytes } = {}) {
 		throw new BinaryFormatError(`DLG ${name}: truncated header`, { name });
 	}
 	const signature = readAscii(bytes, 0, 8);
-	// strnicmp comparison (DLGImporter.cpp:92).
+	// strnicmp comparison against "DLG V1.0" (DLGImporter.cpp:18).
 	if (signature.toUpperCase() !== SIGNATURE.toUpperCase()) {
 		throw new BinaryFormatError(`DLG ${name}: bad signature "${signature}"`, {
 			name,

@@ -186,8 +186,16 @@ export class TextSpan extends Content {
 					if (!excluded) break;
 					const intersect = excluded.intersect(lineSegment);
 					if (!(intersect.w > 0 && intersect.h > 0)) {
-						log(LogLevel.ERROR, "TextSpan", "Invalid exclusion rectangle — layout stops");
-						return layoutRegions;
+						// Upstream has no such test (TextContainer.cpp:135–145): it would trim against
+						// a degenerate intersection. Port addition (rule 21): report the bad provider
+						// rectangle and lay the line out untrimmed — one unusable exclusion must not
+						// cost the rest of the text its layout (S5-09).
+						log(
+							LogLevel.WARNING,
+							"TextSpan",
+							`Ignoring a degenerate exclusion rectangle (${intersect.w}x${intersect.h})`,
+						);
+						break;
 					}
 					if (intersect.x > lineSegment.x) {
 						lineSegment.w = intersect.x - lineSegment.x; // shrink (:126)
@@ -204,10 +212,12 @@ export class TextSpan extends Content {
 						);
 						newline = true;
 						jumped = true;
-						// Skip rows fully covered by this existing rectangle. Keep the
-						// empty-line bound for providers that never make vertical progress.
-						lineRgn.y = Math.max(lineRgn.y, excluded.y + excluded.h - lineheight);
-						break; // goto newline (:141–145)
+						// goto newline (:140–144) — upstream only starts the NEXT line there
+						// (`lineRgn.y += lineheight` on the next pass); it never skips rows
+						// covered by an exclusion. The port jumped past them, leaving blank
+						// rows upstream fills (wave-13 S5-08). The empty-line bound below is
+						// what keeps a never-progressing provider from spinning.
+						break;
 					}
 				}
 

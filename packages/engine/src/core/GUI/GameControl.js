@@ -44,6 +44,7 @@ import {
 	getWindowManager,
 	getString as interfaceGetString,
 } from "../Interface.js";
+import { CoreSettings } from "../InterfaceConfig.js";
 import { ieStrRef, resRefEquals, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
@@ -69,6 +70,7 @@ import {
 	mouseDown,
 	numFingersDown,
 } from "./EventMgr.js";
+import { DF, ScreenFlags, SK, TargetMode } from "./GameControlDefs.js";
 import { globalColorCycle } from "./GUIAnimation.js";
 import { getWindow } from "./GUIScriptInterface.js";
 import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "./TextSystem/Font.js";
@@ -77,39 +79,8 @@ import { CursorFeedback } from "./WindowManager.js";
 
 export { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 
-// Dialogue flags (GameControlDefs.h:12–20).
-export const DF = Object.freeze({
-	IN_DIALOG: 1,
-	TALKCOUNT: 2,
-	UNBREAKABLE: 4,
-	FREEZE_SCRIPTS: 8,
-	INTERACT: 16,
-	IN_CONTAINER: 32,
-	OPENCONTINUEWINDOW: 64,
-	OPENENDWINDOW: 128,
-	POSTPONE_SCRIPTS: 256,
-});
-
-// Scroll key bits (GameControlDefs.h:7–10).
-export const SK = Object.freeze({ LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8 });
-
-/** ScreenFlags (GameControlDefs.h:27–33). */
-export const ScreenFlags = Object.freeze({
-	CenterOnActor: 0,
-	AlwaysCenter: 1,
-	Cutscene: 2,
-	count: 3,
-});
-
-/** TargetMode (GameControlDefs.h:37–44). */
-export const TargetMode = Object.freeze({
-	None: 0,
-	Talk: 1,
-	Attack: 2,
-	Cast: 3,
-	Defend: 4,
-	Pick: 5,
-});
+// GameControlDefs.h blocks live in their own module (r1708, one home per header).
+export { DF, ScreenFlags, SK, TargetMode };
 
 const EF_RESETTARGET = 2048; // Interface.h:165
 const DNJ_BIRD = 3; // Actor.h:75–78 — DNJ_BIRD = DNJ_FIT(1) | DNJ_UNHINDERED(2)
@@ -252,7 +223,18 @@ export class GameControl extends View {
 		this.spellCount = 0;
 		// GameControl.cpp:105 — the ctor calls ResetTargetMode (:2661–2664)
 		this.resetTargetMode();
-		this.edgeScrollOffset = services.edgeScrollOffset ?? 0; // core->config.EdgeScrollOffset
+	}
+
+	/**
+	 * core->config.EdgeScrollOffset — GameControl.cpp:1683 reads it straight off the config on
+	 * every move (InterfaceConfig.h:79 defaults it to 5), so the port reads boot's live config
+	 * seam each time instead of copying it into the control (wave-15 W15-12: a host wanting a
+	 * different offset changes the config, never the control). A hand-built control falls back
+	 * to the CoreSettings default — `0` would make `mask.expandAllSides(-0)` leave the mask
+	 * equal to the frame, so OnGlobalMouseMove could never set a scroll vector (wave-14 S5-08).
+	 */
+	get edgeScrollOffset() {
+		return this.services.edgeScrollOffset ?? new CoreSettings().EdgeScrollOffset;
 	}
 
 	/**
@@ -1472,7 +1454,6 @@ export class GameControl extends View {
 				}
 			}
 			// fallthrough — ctrl-Y also kills the pointed actor (:1087)
-			// biome-ignore lint/suspicious/noFallthroughSwitchClause: upstream falls through on purpose
 			case "y": {
 				if (lastActor) {
 					// using an action so the actor is killed correctly (synchronisation)
@@ -2274,19 +2255,18 @@ export class GameControl extends View {
 		}
 	}
 
-	/** PerformSelectedAction (GameControl.cpp:2352–2400) — verified r1332.
-	 * The hover self-filter (GameControl.cpp:1334–1336 — lastActor is nulled when the
-	 * hovered actor is the first selected and targetTypes has GA_NO_SELF) is applied to
-	 * the click lookup too: pass the main selected actor as the checker, so a self-click
-	 * is not a valid target and the armed mode (e.g. Pick) is not spent on it. */
+	/** PerformSelectedAction (GameControl.cpp:2352–2400) — verified r1332. The click lookup
+	 * passes GetActor's own arguments only; the hover path's self-filter (:1334–1336) stays on
+	 * the hover path (wave-14 S5-09). */
 	performSelectedAction(p) {
 		const game = this.services.game;
 		const area = game?.getCurrentArea?.();
-		const targetActor = area?.getActorAt?.(
-			p,
-			this.targetTypes & ~GA.NO_HIDDEN,
-			this.getMainSelectedActor(),
-		);
+		// Map::GetActor(const Point&, int flags, const Movable* checker = nullptr)
+		// (Map.cpp:1922) — upstream passes no checker here (GameControl.cpp:2355), so a click on
+		// the main selected actor is a valid target. The port used to pass that actor to keep the
+		// hover self-filter (GameControl.cpp:1334–1336) on the click path as well; that is an
+		// invented behaviour (rule 11), removed in wave-14 S5-09 and recorded in decisions.md.
+		const targetActor = area?.getActorAt?.(p, this.targetTypes & ~GA.NO_HIDDEN);
 		if (targetActor && targetActor.getStat(IE.IE_NOCIRCLE) === 0) {
 			this.performActionOn(targetActor);
 			return;
@@ -2792,7 +2772,10 @@ export class GameControl extends View {
 	 * The scale screen-clip is the host's (it scales the world buffer).
 	 */
 	willDraw() {
-		if (this.pointerOverWorld) this.updateCursor();
+		// WillDraw calls UpdateCursor() unconditionally (GameControl.cpp:419). Gating it on the
+		// host's pointerOverWorld flag — whose only writer sets it true — froze the cursor for any
+		// host that ever set it (wave-14 S5-07).
+		this.updateCursor();
 		const updateScripts = !(this.getDialogueFlags() & DF.FREEZE_SCRIPTS);
 		// keep the actor in the spotlight, but only when unpaused
 		if (this.screenFlags & (1 << ScreenFlags.AlwaysCenter) && updateScripts) {
@@ -2805,7 +2788,9 @@ export class GameControl extends View {
 			}
 		}
 		// prevent key scrolling from continuing when another window opens
-		if (this.scrollKeysActive && !(this.services.isReceivingEvents?.() ?? true)) {
+		// (GameControl.cpp:431–435 calls the inherited View::IsReceivingEvents; routing it through a
+		// service key nothing provides made the guard dead — wave-14 S5-01)
+		if (this.scrollKeysActive && !this.isReceivingEvents()) {
 			this.scrollKeysDown = 0;
 			this.scrollKeysActive = 0;
 			this.vpVector = new Point(0, 0);

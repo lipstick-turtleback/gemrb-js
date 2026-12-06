@@ -21,6 +21,7 @@
 // IsEquipped take ieWord upstream; only IsLive/TriggeredEffect truncate to ieByte.
 
 import { DAMAGE } from "../includes/damages.js";
+import { Feat } from "../includes/ie_feats.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { eaRelation, withinRange } from "./Core.js";
@@ -43,6 +44,7 @@ import { log as Log, error as logError } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
 import { DamageFlags, MOD_TYPE } from "./Scriptable/Actor.js";
 import { memoSvc } from "./ServiceCache.js";
+import { STRING_FLAGS } from "./StringMgr.js";
 
 // Unported-opcode reports are tracked per queue instance (`_unportedOpcodes`, see
 // applyEffect). A module-level Set survived engine rebuilds, so a second boot's first
@@ -337,7 +339,14 @@ export class EffectQueue {
 			opcodeFlags: () => 0,
 			getOpcodeDesc: () => null, // { flags, fn, strref } | null
 			attackedBy: () => {},
-			displayString: () => {},
+			// displaymsg->DisplayStringName(ieStrRef, color, speaker, flags) (DisplayMessage.cpp:343–348)
+			displayStringName: (ref, _color, _speaker, _flags) =>
+				Log(
+					LogLevel.WARNING,
+					"EffectQueue",
+					"Cannot display effect text {}: service unavailable",
+					ref,
+				),
 			// displaymsg->DisplayConstantStringName(ref, color, speaker) (DisplayMessage.cpp:302–316)
 			displayConstantStringName: (ref, _color, _actor) =>
 				Log(LogLevel.WARNING, "EffectQueue", "Cannot display message {}: service unavailable", ref),
@@ -421,7 +430,9 @@ export class EffectQueue {
 	 * first (unresolvable → null), then the static opcode overload. */
 	createEffect(opcode, param1, param2, timing) {
 		let op = opcode;
-		if (op !== null && typeof op === "object") {
+		// A name string is the EffectRef overload too (as in createEffectCopy): only the
+		// ieDword overload takes a number. r1708: PSTOpcodes passes names ("Curse").
+		if (typeof op === "string" || (op !== null && typeof op === "object")) {
 			op = this.svc().resolveEffect(op);
 			if (op < 0) return null;
 		}
@@ -598,7 +609,7 @@ export class EffectQueue {
 		return newfx;
 	}
 
-	/** RollDispelChance (EffectQueue.cpp:2167–2183) — 50% base, +5%/-10% per level. */
+	/** RollDispelChance (EffectQueue.cpp:1713–1729) — 50% base, +5%/-10% per level. */
 	rollDispelChance(casterLevel, level) {
 		let diff = level - casterLevel;
 		if (diff > 0) diff *= 5;
@@ -610,7 +621,7 @@ export class EffectQueue {
 		return false;
 	}
 
-	/** DispelEffects (EffectQueue.cpp:2185–2198). */
+	/** DispelEffects (EffectQueue.cpp:1697–1711). */
 	dispelEffects(dispeller, level) {
 		for (const fx of this.effects) {
 			if (fx === dispeller) continue;
@@ -620,7 +631,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** AffectAllInRange (EffectQueue.cpp:2200–2224) — area effect application. */
+	/** AffectAllInRange (EffectQueue.cpp:2307–2338) — area effect application. */
 	affectAllInRange(map, pos, idstype, idsvalue, range, except) {
 		let cnt = map.getActorCount(true);
 		while (cnt--) {
@@ -633,7 +644,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** GetSavedEffectsCount (EffectQueue.cpp:2226–2234). */
+	/** GetSavedEffectsCount (EffectQueue.cpp:2254–2269). */
 	getSavedEffectsCount() {
 		const gameTime = this.svc().getGameTime();
 		const resolve = (ref) => this.svc().resolveEffect(ref);
@@ -642,7 +653,7 @@ export class EffectQueue {
 		return cnt;
 	}
 
-	/** GetNextSavedEffect (EffectQueue.cpp:2236–2248) — iterator-style scan. */
+	/** GetNextSavedEffect (EffectQueue.cpp:2186–2209) — iterator-style scan. */
 	getNextSavedEffect(startIndex = 0) {
 		const gameTime = this.svc().getGameTime();
 		const resolve = (ref) => this.svc().resolveEffect(ref);
@@ -694,7 +705,10 @@ export class EffectQueue {
 		let remaining = amount >>> 0;
 		if (opcode < 0) return remaining | 0;
 		for (const fx of this.effects) {
-			if (fx.Opcode !== opcode || !isLive(fx.TimingMode) || fx.Parameter2 !== param2) continue;
+			// `fx->Parameter2 != param2` compares ieDwords (EffectQueue.cpp:1850–1883): the PRST
+			// armour block passes -1, which is 0xffffffff in the stored field.
+			if (fx.Opcode !== opcode || !isLive(fx.TimingMode) || fx.Parameter2 >>> 0 !== param2 >>> 0)
+				continue;
 			const available = fx.Parameter3 >>> 0;
 			const absorbed = Math.min(available, remaining);
 			fx.Parameter3 = available - absorbed;
@@ -973,7 +987,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * RemoveLevelEffects (EffectQueue.cpp:1603–1650) — dispel by power level with
+	 * RemoveLevelEffects (EffectQueue.cpp:1655–1695) — dispel by power level with
 	 * school/secondary-type matching, the dispellable filter, and the
 	 * remove-first (one resource) mode. The mschool/msectype feedback rides a seam.
 	 */
@@ -1202,15 +1216,21 @@ export class EffectQueue {
 		}
 
 		if (target && fx.FirstApply) {
-			// Protection:String (EffectQueue.cpp:1242). Retain the injected lookup for hosts.
-			const protection = s.resolveEffect({ name: "Protection:String", opcode: -1 });
-			if (
-				!(
-					protection >= 0 && target.fxqueue?.hasOpcodeWithParamPair(protection, fx.Parameter1, 0)
-				) &&
-				!s.hasEffectWithParamPair(target, fx.Parameter1, 0)
-			) {
-				s.displayString(ed.strref, target);
+			// EffectQueue.cpp:1242 — the ONLY suppressor is the target's own
+			// Protection:String effect with the same Parameter1 (the mass-cure spam guard).
+			// The port used to add a second, host-supplied lookup; an actor passed where an
+			// effect reference belongs made it inert, and a host that supplied the seam would
+			// have swallowed real effect messages (wave-13 S4-09).
+			const suppressed = target.fxqueue?.hasEffectWithParamPair(
+				{ name: "Protection:String", opcode: -1 },
+				fx.Parameter1,
+				0,
+			);
+			if (!suppressed) {
+				// EffectQueue.cpp:1243 — DisplayStringName(ed.Strref, WHITE, target, SOUND): the
+				// speaker-prefixed, white line with the string's sound. r1708: the port emitted the
+				// bare text through a host string seam, dropping the name, colour and sound.
+				s.displayStringName(ed.strref, GUIColors.WHITE, target, STRING_FLAGS.SOUND);
 			}
 		}
 
@@ -1358,7 +1378,10 @@ export class EffectQueue {
 			const roll = s.roll(1, 20, 0);
 			let check = fx.CasterLevel + roll;
 			let penetration = 0;
-			if (caster?.getFeat) penetration = 2 * caster.getFeat("SpellPenetration");
+			// EffectQueue.cpp:973 — `caster->GetFeat(Feat::SpellPenetration)`. The enum, never
+			// a name: `getFeat` compares `idx >= Feat.count` and shifts it, so a string
+			// short-circuits to 0 and the (greater) spell-penetration feat never counted.
+			if (caster?.getFeat) penetration = 2 * caster.getFeat(Feat.SpellPenetration);
 			check += penetration;
 			resisted = (check | 0) < (val | 0);
 			// EffectQueue.cpp:974–977 — the ~Spell Resistance check~ roll line
@@ -1477,7 +1500,9 @@ export class EffectQueue {
 		} else {
 			if (isDamageFx && fx.IsVariable & DamageFlags.FailForHalf)
 				fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
-			if (s.iwd2fx && fx.IsSaveForHalfDamage && actor.hasFeat?.("ImprovedEvasion")) {
+			// EffectQueue.cpp:1071 — `actor->HasFeat(Feat::ImprovedEvasion)`: a string name
+			// makes the bit test read `BaseStats[NaN]`, i.e. the arm was dead.
+			if (s.iwd2fx && fx.IsSaveForHalfDamage && actor.hasFeat?.(Feat.ImprovedEvasion)) {
 				fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
 			}
 		}
@@ -1493,13 +1518,18 @@ export class EffectQueue {
 			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (fx.Parameter2 !== param2) continue;
-			sum += fx.Parameter1;
+			// EffectQueue.cpp:1949 — `int sum` accumulates an `ieDword`, so a negative
+			// Parameter1 (0xfffffff6 = -10) wraps to its signed value; `| 0` is that wrap.
+			sum = (sum + fx.Parameter1) | 0;
 		}
 		return sum;
 	}
 
-	/** MaxParam1 (EffectQueue.cpp:1964–1978) — extreme signed Parameter1 of matching live effects. */
-	/** MaxParam1 (EffectQueue.cpp:1936–1952) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
+	/**
+	 * MaxParam1 (EffectQueue.cpp:1963–1977 / 1979–1986) — extreme signed Parameter1 of the
+	 * matching live effects; the EffectRef overload resolves the reference then delegates.
+	 * Verified, unit-tested (r1608-effectqueue-queries.test.js).
+	 */
 	maxParam1(opcode, positive) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return 0;

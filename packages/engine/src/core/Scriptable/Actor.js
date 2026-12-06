@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 100% (verified) / 68% (partial)
+// Readiness: 95% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -34,7 +34,6 @@ import {
 	withinPersonalRange,
 	withinRange,
 } from "../Core.js";
-import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION, FX_RESIST, FX_TARGET, SF } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
@@ -42,6 +41,7 @@ import { SevenEyes, WS, WSB } from "../GameData.js";
 import { canSee, getHappiness } from "../GameScript/GSUtils.js";
 import { ACF_OVERRIDE, DSF } from "../GameScript/ScriptFlags.js";
 import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../GUI/GameControlDefs.js";
 import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
 import {
 	AUTOPAUSE,
@@ -102,6 +102,8 @@ import {
 import { BlitFlags } from "../Sprite2D.js";
 import { STRING_FLAGS } from "../StringMgr.js";
 import { explode } from "../Strings/String.js";
+import { EndsWithFilter } from "../System/FileFilters.js";
+import { DirectoryIterator, pathJoin } from "../System/VFS.js";
 import { VideoDriver } from "../Video/Video.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
@@ -653,6 +655,47 @@ export function applyDamageTable(tm) {
 // armor_types / dmg_types (Actor.cpp:4785–4786): IWD2 hit-sound name fragments.
 const armorTypes = ["BN", "CH", "CL", "LR", "ML", "MM", "MS", "PT"];
 const dmgTypes = ["PC", "SL", "BL", "ML", "RK"];
+
+// --- avprefix statics (Actor.cpp:252–259), filled by applyAvatarTables ---
+// The derived-animation-id chain lives in three *file-statics* upstream (`static int avBase,
+// avStance; static std::vector<avType> avPrefix;`), read by UpdateAnimationID
+// (Actor.cpp:11515–11545) and filled once by InitActorTables (:2247–2270). The port read them
+// as instance fields nothing ever assigned, so `newAnimID` was always 0 and the first guard
+// returned 1 every time: the sex-change avatar bump and `GemRB.FillPlayerInfo`'s -1/-2/-3 error
+// arms were unreachable (wave-14 S1-01).
+let avBase = 0;
+let avStance = 0;
+/** @type {Array<{ avresref: string, avtable: object|null, stat: number }>} */
+const avPrefix = [];
+
+/** The `avprefix.2da` pass of InitActorTables (Actor.cpp:2247–2270).
+ * `loadTable(ref)` resolves an `avType.avresref` to a table; `translateStat(name)` is
+ * `core->TranslateStat` (`GameData.js:254`). */
+export function applyAvatarTables(tm, loadTable, translateStat) {
+	avBase = 0;
+	avPrefix.length = 0;
+	if (!tm) return;
+	const avpCount = tm.getRowCount();
+	if (!(avpCount > 0 && avpCount < 8)) return; // Actor.cpp:2252
+	const fields = avPrefix;
+	avBase = tm.queryFieldSigned(0, 0);
+	const poi = String(tm.queryField(0, 1) ?? "");
+	avStance = poi.startsWith("*") ? -1 : tm.queryFieldSigned(0, 1);
+	for (let i = 0; i < avpCount - 1; i++) {
+		const avresref = String(tm.queryField(i + 1, 0) ?? "");
+		const avtable = loadTable ? loadTable(avresref) : null;
+		fields.push({
+			avresref,
+			avtable,
+			stat: avtable && translateStat ? translateStat(avtable.queryField(0, 0)) : 0,
+		});
+	}
+}
+
+/** The module-level avprefix state, for the tests and for `FillPlayerInfo`. */
+export function getAvatarTables() {
+	return { avBase, avStance, avPrefix };
+}
 
 // --- InitActorTables statics (Actor.cpp:72–93), filled by boot.js ---
 // featStats/featMax (Actor.cpp:78–79) from featreq.2da cols 0–1 (Actor.cpp:1874–1891).
@@ -1431,8 +1474,7 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** ForceScriptCheck (Actor.cpp:8390–8400). Counts queue checks against the actor's ticks. */
-	/** ForceScriptCheck (Actor.cpp:10626–10636) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js). */
+	/** ForceScriptCheck (Actor.cpp:8390–8400) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js). */
 	forceScriptCheck() {
 		if (!this.Timers.lastScriptCheck) this.Timers.lastScriptCheck = this.Ticks;
 		this.Timers.lastScriptCheck = (this.Timers.lastScriptCheck + 1) >>> 0;
@@ -1647,7 +1689,7 @@ export class Actor extends Movable {
 	}
 
 	/** UpdatePosCounter (Actor.cpp:11844–11851). */
-	/** UpdatePosCounter (Actor.cpp:10537–10544) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
+	/** UpdatePosCounter (Actor.cpp:11844–11851) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	updatePosCounter(increase) {
 		this.Timers.lastPosTicks = increase ? this.Timers.lastPosTicks + 1 : 0;
 	}
@@ -1748,7 +1790,7 @@ export class Actor extends Movable {
 		return time;
 	}
 
-	/** GetHighestLevel (Actor.cpp:2469–2477) — max of the three warrior levels. */
+	/** GetHighestLevel (Actor.cpp:10803–10813) — max of the three warrior levels. */
 	getHighestLevel() {
 		return Math.max(
 			this.BaseStats[IE.IE_LEVEL],
@@ -1757,7 +1799,7 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** GetSubRace (Actor.cpp:2479–2489) — race mangled with subrace for IWD2. */
+	/** GetSubRace (Actor.cpp:11306–11316) — race mangled with subrace for IWD2. */
 	getSubRace() {
 		let lookup = this.Modified[IE.IE_RACE];
 		if (this.third) {
@@ -1767,7 +1809,7 @@ export class Actor extends Movable {
 		return lookup;
 	}
 
-	/** GetCGGender (Actor.cpp:2491–2501) — illusionary gender from the master. */
+	/** GetCGGender (Actor.cpp:2625–2636) — illusionary gender from the master. */
 	getCGGender() {
 		let gender = this.Modified[IE.IE_SEX];
 		if (gender === IE.SEX_ILLUSION) {
@@ -1777,13 +1819,17 @@ export class Actor extends Movable {
 		return gender;
 	}
 
-	/** GetSkillStat (Actor.cpp:2503–2507) — the stat backing an IWD2 skill. */
+	/** GetSkillStat (Actor.cpp:10391–10395) — the stat backing an IWD2 skill.
+	 * `skillstats` is the InitActorTables file-static, i.e. the module table (Actor.cpp:72–73,
+	 * 2168–2190). Reading `this.skillstats` (never assigned) made this return -1 always, which
+	 * broke IWDOpcodes' skill-penalty walk at iteration 0 (wave-14 S1-02). */
 	getSkillStat(skill) {
-		if (!this.skillstats || skill >= this.skillstats.length) return -1;
-		return this.skillstats[skill][0];
+		const skillstats = skillStatsTable;
+		if (!skillstats || skill >= skillstats.length) return -1;
+		return skillstats[skill][0];
 	}
 
-	/** GetBaseCasterLevel (Actor.cpp:2509–2537) — class level by spell type. */
+	/** GetBaseCasterLevel (Actor.cpp:5218–5247) — class level by spell type. */
 	getBaseCasterLevel(spelltype, flags = 0) {
 		const s = this.services;
 		let level = 0;
@@ -1865,7 +1911,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** CastingLevelBonus (Actor.cpp:2539–2556). */
+	/** CastingLevelBonus (Actor.cpp:5276–5294). */
 	castingLevelBonus(level, type) {
 		switch (type) {
 			case IE_SPL.PRIEST:
@@ -1879,13 +1925,13 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** GetCasterLevel (Actor.cpp:2558–2562). */
+	/** GetCasterLevel (Actor.cpp:5296–5300). */
 	getCasterLevel(spelltype) {
 		const level = this.getBaseCasterLevel(spelltype);
 		return level + this.castingLevelBonus(level, spelltype);
 	}
 
-	/** GetStars (Actor.cpp:2564–2569) — proficiency stars, capped. */
+	/** GetStars (Actor.cpp:6852–6857) — proficiency stars, capped. */
 	getStars(proficiency) {
 		let stars = this.getStat(proficiency) & 0x07; // PROFS_MASK
 		if (stars > 3) stars = 3; // STYLE_STAR_MAX
@@ -1914,7 +1960,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** GetArmorWeightClass (Actor.cpp:2571–2585) — IWD2 armor weight class. */
+	/** GetArmorWeightClass (Actor.cpp:11435–11450) — IWD2 armor weight class. */
 	getArmorWeightClass(armorType) {
 		if (!this.third) return 0;
 		const penalty = this.services.getArmorPenalty?.(armorType) ?? 0;
@@ -1924,7 +1970,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetSpellFailure (Actor.cpp:2587–2611) — arcane/priest spell failure %. */
+	/** GetSpellFailure (Actor.cpp:2339–2362) — arcane/priest spell failure %. */
 	getSpellFailure(arcana) {
 		let base = arcana
 			? this.Modified[IE.IE_SPELLFAILUREMAGE]
@@ -2082,7 +2128,8 @@ export class Actor extends Movable {
 	/** CheckSilenced (Actor.cpp:4215–4221) — silence, minus the escape hatches. */
 	checkSilenced() {
 		if (!(this.Modified[IE.IE_STATE_ID] & IE.STATE_SILENCED)) return false;
-		if (this.getFeat?.(Feat.SubvocalCasting)) return false;
+		// HasFeat (Actor.cpp:4218), not GetFeat: a feat whose mapped stat is 0 is still a feat.
+		if (this.hasFeat?.(Feat.SubvocalCasting)) return false;
 		if (this.hasSpellState(OpcodeParams.SS_VOCALIZE)) return false;
 		return true;
 	}
@@ -2107,7 +2154,7 @@ export class Actor extends Movable {
 		const roll = this.luckyRoll(1, 20, 0);
 		const concentration = this.getSkill?.(IE.IE_CONCENTRATION) ?? 0;
 		let bonus = 0;
-		if (this.getFeat?.(Feat.CombatCasting)) bonus += 4;
+		if (this.hasFeat?.(Feat.CombatCasting)) bonus += 4; // HasFeat (Actor.cpp:4186)
 		const spl = this.services.getSpell?.(this.SpellResRef, true) ?? null;
 		if (!spl) return true;
 		const spellLevel = spl.SpellLevel;
@@ -2140,13 +2187,13 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetElevation (Actor.cpp:2613–2616). */
+	/** GetElevation (Actor.cpp:8563–8566). */
 	getElevation() {
 		const area = this.getCurrentArea();
 		return area ? area.getHeight(this.Pos) : 0;
 	}
 
-	/** GetScript (Actor.cpp:2618–2629). */
+	/** GetScript (Actor.cpp:6529–6540). */
 	getScript(scriptIndex, empty = false, skipNone = false) {
 		if (this.Scripts[scriptIndex]) {
 			const scriptRef = this.Scripts[scriptIndex].getName();
@@ -2162,7 +2209,9 @@ export class Actor extends Movable {
 		let bonus = 0;
 		const s = this.services;
 		if (this.third) {
-			base = s.setBaseAPRandAB?.(this, true) ?? 0;
+			// SetBaseAPRandAB(true) is the actor's own law (Actor.cpp:6694–6698); the seam's
+			// missing provider made `third` APR the bonus alone (wave-14 S1-05).
+			base = s.setBaseAPRandAB?.(this, true) ?? this.setBaseAPRandAB(true);
 			// effects are stored with double values.
 			const modified = this.getStat(IE.IE_NUMBEROFATTACKS);
 			if (modified > base) base = modified;
@@ -2182,7 +2231,7 @@ export class Actor extends Movable {
 		return base + bonus;
 	}
 
-	/** GetDexterityAC (Actor.cpp:2364–2388) — dex AC bonus with armor cap. */
+	/** GetDexterityAC (Actor.cpp:2365–2391) — dex AC bonus with armor cap. */
 	getDexterityAC() {
 		const s = this.services;
 		if (!this.third) {
@@ -2199,14 +2248,15 @@ export class Actor extends Movable {
 				if (dexbonus > armor) dexbonus = armor;
 			}
 			// blindness negates the dex bonus.
-			if (this.getStat(IE.IE_STATE_ID) & IE.STATE_BLIND && !this.getFeat?.(Feat.BlindFight)) {
+			if (this.getStat(IE.IE_STATE_ID) & IE.STATE_BLIND && !this.hasFeat?.(Feat.BlindFight)) {
+				// HasFeat (:2386)
 				dexbonus = 0;
 			}
 		}
 		return dexbonus;
 	}
 
-	/** GetWisdomAC (Actor.cpp:2390–2401) — monk wisdom AC bonus. */
+	/** GetWisdomAC (Actor.cpp:2394–2406) — monk wisdom AC bonus. */
 	getWisdomAC() {
 		if (!this.third || !this.getStat(IE.IE_LEVELMONK)) return 0;
 		let bonus = 0;
@@ -2231,7 +2281,8 @@ export class Actor extends Movable {
 		}
 		switch (flags & WEAPON_STYLEMASK) {
 			case WEAPON_MELEE:
-				if (flags & WEAPON_FINESSE && this.getFeat?.(Feat.WeaponFinesse)) {
+				if (flags & WEAPON_FINESSE && this.hasFeat?.(Feat.WeaponFinesse)) {
+					// HasFeat (:7177)
 					if (this.third) dexbonus = this.getAbilityBonus(IE.IE_DEX);
 					else
 						dexbonus =
@@ -2314,7 +2365,7 @@ export class Actor extends Movable {
 				withinPersonalRange(target, this, 2)
 			) {
 				generic -= 4;
-				if (!this.getFeat?.(Feat.PreciseShot)) generic -= 4;
+				if (!this.hasFeat?.(Feat.PreciseShot)) generic -= 4; // HasFeat (:7128)
 			}
 		}
 		generic += this.getStat(IE.IE_HITBONUS);
@@ -2335,7 +2386,7 @@ export class Actor extends Movable {
 		return this.ToHit.GetTotalForAttackNum(attacknum);
 	}
 
-	/** MeleePenalty (Actor.cpp:2529–2534) — unarmed non-monk penalty. */
+	/** MeleePenalty (Actor.cpp:7062–7067) — unarmed non-monk penalty. */
 	meleePenalty() {
 		const s = this.services;
 		if (this.getMonkLevel()) return 0;
@@ -2344,7 +2395,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetRacialEnemyBonus (Actor.cpp:2536–2560) — ranger hated-race bonus. */
+	/** GetRacialEnemyBonus (Actor.cpp:10984–11007) — ranger hated-race bonus. */
 	getRacialEnemyBonus(target) {
 		if (!target) return 0;
 		const s = this.services;
@@ -2413,7 +2464,7 @@ export class Actor extends Movable {
 		return result;
 	}
 
-	/** GetMaxEncumbrance (Actor.cpp:2609–2621) — strength-based weight limit. */
+	/** GetMaxEncumbrance (Actor.cpp:10368–10379) — strength-based weight limit. */
 	getMaxEncumbrance() {
 		const s = this.services;
 		let max = s.getStrengthBonus?.(3, this.getStat(IE.IE_STR), this.getStat(IE.IE_STREXTRA)) ?? 0;
@@ -2425,11 +2476,11 @@ export class Actor extends Movable {
 			// in practice (max >= 0, mod >= -100) but the law is trunc
 			max = Math.trunc((max * (mod + 100)) / 100);
 		}
-		if (this.getFeat?.(Feat.StrongBack)) max += Math.trunc(max / 2); // :10377
+		if (this.hasFeat?.(Feat.StrongBack)) max += Math.trunc(max / 2); // HasFeat (:10377)
 		return max;
 	}
 
-	/** GetEncumbranceFactor (Actor.cpp:2623–2641) — speed divisor by load. */
+	/** GetEncumbranceFactor (Actor.cpp:5313–5331) — speed divisor by load. */
 	getEncumbranceFactor(feedback = false) {
 		const inventory = this.inventory;
 		const encumbrance = inventory?.getWeight?.() ?? 0;
@@ -2461,7 +2512,7 @@ export class Actor extends Movable {
 		this.attackProjectile = null;
 	}
 
-	/** GetArmorFailure (Actor.cpp:2643–2657) — armor/shield spell failure. */
+	/** GetArmorFailure (Actor.cpp:11459–11475) — armor/shield spell failure. */
 	getArmorFailure() {
 		const result = { armor: 0, shield: 0, total: 0 };
 		if (!this.third) return result;
@@ -2477,13 +2528,13 @@ export class Actor extends Movable {
 		return result;
 	}
 
-	/** GetTotalArmorFailure (Actor.cpp:2659–2664). */
+	/** GetTotalArmorFailure (Actor.cpp:11452–11457). */
 	getTotalArmorFailure() {
 		const r = this.getArmorFailure();
 		return r.armor + r.shield;
 	}
 
-	/** GetKitName (Actor.cpp:2666–2679) — kit name from the class/kit table. */
+	/** GetKitName (Actor.cpp:11722–11734) — kit name from the class/kit table. */
 	getKitName(kitID) {
 		const class2kits = this.services.class2kits ?? [];
 		for (const clsKitPair of Object.values(class2kits)) {
@@ -2496,18 +2547,18 @@ export class Actor extends Movable {
 		return "";
 	}
 
-	/** GetClassName (Actor.cpp:2681–2684). */
+	/** GetClassName (Actor.cpp:11716–11719). */
 	getClassName(classID) {
 		const class2kits = this.services.class2kits ?? [];
 		return class2kits[classID]?.className ?? "";
 	}
 
-	/** GetRaceName (Actor.cpp:2686–2693). */
+	/** GetRaceName (Actor.cpp:11835–11842). */
 	getRaceName() {
 		return raceID2Name[this.BaseStats[IE.IE_RACE]] ?? "";
 	}
 
-	/** GetVerbalConstant (Actor.cpp:2695–2716) — single or random-range pick. */
+	/** GetVerbalConstant (Actor.cpp:3553–3560) — single or random-range pick. */
 	getVerbalConstant(index, count = -1) {
 		if (count < 0) {
 			if (index >= 100) return -1; // Verbal.count → ieStrRef.INVALID
@@ -2525,7 +2576,7 @@ export class Actor extends Movable {
 		return -1;
 	}
 
-	/** GetSoundFolder (Actor.cpp:2718–2738) — the sound-set folder path. */
+	/** GetSoundFolder (Actor.cpp:9217–9239) — the sound-set folder path. */
 	getSoundFolder(full = false, overrideSet = "") {
 		const set = overrideSet || this.PCStats?.SoundSet || "";
 		const wSet = this.services.stringFromTLK?.(set) ?? set;
@@ -2536,7 +2587,7 @@ export class Actor extends Movable {
 		return wSet;
 	}
 
-	/** GetAnims (Actor.cpp:2740–2743) — the CharAnimations instance. */
+	/** GetAnims (Actor.cpp:435–438) — the CharAnimations instance. */
 	getAnims() {
 		return this.anims;
 	}
@@ -2930,7 +2981,6 @@ export class Actor extends Movable {
 			IMM_GUARDIAN: 0x80000000, // EffectQueue.h:77 (PST Guardian Mantle)
 			// --- RefreshEffects seams (Actor.cpp:2740–2888) ---
 			// presentation (host view, rule 5): locked palette + overlay VVCs
-			setLockedPalette: null, // (name) → apply fullstone/fullwhite
 			onOverlayChange: null, // ({ actor, overlay, active }) host seam
 			// game + class state the refresh consults (deep slices injected)
 			gameActorByGlobalID: () => null, // game->GetActorByGlobalID
@@ -2950,7 +3000,10 @@ export class Actor extends Movable {
 			// lay-on-hands pool / a barbarian's movement bonus never applied (W10-SCR-3).
 			getPaladinLevel: (actor) => actor.getPaladinLevel(),
 			getBarbarianLevel: (actor) => actor.getBarbarianLevel(),
-			hasPlayerClass: () => false,
+			// Actor.cpp:2808–2810 asks the actor's own HasPlayerClass (:11742–11749). The former
+			// `() => false` was the one gate default that was not the law, so every `{}`-services
+			// actor silently skipped RefreshPCStats/RefreshHP (wave-14 S1-04).
+			hasPlayerClass: (actor) => actor.hasPlayerClass(),
 			// The 3ed save path asks for these three (Actor.cpp:3300–3341) and the seam
 			// carried none of them, so every IWD2 poison/fortitude bonus read `undefined`
 			// (W10-SCR-4). Same rule as the rest: the default IS the actor's own law.
@@ -3240,7 +3293,13 @@ export class Actor extends Movable {
 		if (effinit) {
 			if (this.InternalFlags & IF.GOTAREA) return;
 			this.InternalFlags |= IF.GOTAREA;
-			// ApplyFeats/ApplyExtraSettings are IWD2-only (this.third) — skipped on BG2.
+			// :5106–5110 — apply feats, then the persistent feat spells. Both are generic
+			// (ApplyFeats runs LUCommon.ApplyFeats through the GUI script engine, :6213–6223;
+			// ApplyExtraSettings applies mdfeats spell rows, :6225–6235) — there is no `third`
+			// gate upstream, so skipping them left every first-area actor without its feats
+			// (wave-13 S3-02).
+			this.applyFeats();
+			this.applyExtraSettings();
 			const slotCount = this.inventory.getSlotCount();
 			for (let slot = 0; slot < slotCount; slot++) {
 				const slottype = this.services.querySlotEffects?.(slot) ?? 0;
@@ -3289,15 +3348,28 @@ export class Actor extends Movable {
 	}
 
 	/**
-	 * AddBonusSpells (Actor.cpp:2721–2738) — priest WIS bonus spells. The IWD2
-	 * per-class casting-stat path rides a seam (the class system is a later slice).
+	 * AddBonusSpells (Actor.cpp:2721–2738) — priest WIS bonus spells, or on IWD2 each
+	 * class's casting stat (classskills CASTING column) into its book. r1708: the IWD2 limb
+	 * called an `addBonusSpellsIWD2` seam defined nowhere; every piece it needs is ported.
 	 */
 	applyBonusSpells() {
 		const book = this.spellbook ?? this.services.spellbook;
 		if (!book) return;
-		const s = this.svc();
 		if (book.isIWDSpellBook()) {
-			s.addBonusSpellsIWD2?.(this, book);
+			// check each class separately for the casting stat and booktype (:2725–2733)
+			const castingStat = this.services.castingStat ?? [];
+			const classesiwd2 = this.services.classesiwd2 ?? [];
+			for (let i = 0; i < ISCLASSES; ++i) {
+				const level = this.getClassLevel(i);
+				const booktype = booksiwd2[i]; // ieIWD2SpellType
+				if (!level || booktype === -1) continue;
+				const stat = castingStat[classesiwd2[i]];
+				if (stat === undefined) {
+					Log(LogLevel.ERROR, "Actor", "AddBonusSpells: no CASTING stat for IWD2 class slot {}", i);
+					continue;
+				}
+				book.bonusSpells(booktype, this.Modified[stat]);
+			}
 			return;
 		}
 		const cleric = this.getClericLevel();
@@ -3334,11 +3406,29 @@ export class Actor extends Movable {
 			if (roll > (gameData?.getIntelligenceBonus(0, this.getStat(IE.IE_INT)) ?? 0))
 				return LSR_FAILED;
 		}
-		const mask = bookmask === -1 ? (s.getBookMask?.(this) ?? 0) : bookmask;
+		// Actor.cpp:6443–6446 — only look it up if none was passed. r1708: this read a
+		// `getBookMask` svc seam nothing supplies; the law is the actor's own GetBookMask.
+		const mask = bookmask === -1 ? this.getBookMask() : bookmask;
 		const explev = book.learnSpell(spell, fl & LS_MEMO, mask, kit, level);
-		if (fl & LS_LEARN) s.displayLearnSpell?.(this, spell);
+		// Actor.cpp:6448–6461 — the "gained" feedback. r1708: this called a
+		// `displayLearnSpell` seam defined nowhere, so the message never showed.
+		let message = null;
+		if (fl & LS_LEARN) {
+			this.services
+				.getTokenDictionary?.()
+				?.set("SPECIALABILITYNAME", s.getString?.(spell.SpellName) ?? "");
+			if (spell.SpellType === IE_SPL.INNATE) message = HCStrings.GotAbility;
+			else if (spell.SpellType === IE_SPL.SONG) message = HCStrings.GotSong;
+			else message = HCStrings.GotSpell;
+		}
 		gameData?.freeSpell(spell, spellname, false);
 		if (!explev) return LSR_INVALID;
+		if (message !== null) {
+			// Actor.cpp:6466–6468
+			if (s.displaymsg) s.displaymsg.displayConstantStringName(message, GUIColors.XPCHANGE, this);
+			else
+				Log(LogLevel.WARNING, "Actor", "LearnSpell: no displaymsg for the gained-spell feedback");
+		}
 		if (fl & LS_ADDXP && !(fl & LS_NOXP)) {
 			const xp = gameData?.getXPBonus(2 /* XP_LEARNSPELL */, explev) ?? 0;
 			game?.shareXP(xp, 1 /* SX_DIVIDE */);
@@ -3899,11 +3989,13 @@ export class Actor extends Movable {
 
 	/**
 	 * ModifyDamage (Actor.cpp:7723–7812) — the pre-resistance damage soak layer.
-	 * Guardian Mantle (PST), the stoneskin family (physical damage types only),
-	 * then HandleDamageTypeMods. Returns the resisted amount.
+	 * Guardian Mantle (PST), the PST `spwi102` armor pool, the stoneskin family
+	 * (physical damage types only) and the IWD2 ironskin branch, then
+	 * HandleDamageTypeMods. Returns the resisted amount.
 	 *
-	 * Scope note: the PST spwi102 armor soak and the iwd2 ironskin branch are
-	 * feature-gated off on BG2 and not modeled yet; the stoneskin counters are.
+	 * Scope note: every limb above is ported, including the PST pool's
+	 * `RemoveAllEffects(ResRef)` — the one complete port, removeAllEffectsBySource
+	 * (EffectQueue.cpp:1421–1471, both halves; wave-15 W15-18).
 	 */
 	modifyDamage(hitter, damageIn, damagetype) {
 		const s = this.svc();
@@ -3916,6 +4008,23 @@ export class Actor extends Movable {
 		if (attacker && this.getStat(IE.IE_IMMUNITY) & (s.IMM_GUARDIAN ?? 0)) {
 			if (!attacker.getSavingThrow(0, -4)) {
 				return { damage: 0, resisted: 0 };
+			}
+		}
+
+		// the pst armor spell has a pseudo damage soaking effect: every effect of the
+		// spell is removed once enough damage has been taken, so the armor does not act
+		// like a stoneskin (Actor.cpp:7742–7751). The EffectRefs are upstream's statics
+		// (:7725–7730): StoneSkinModifier, Overlay, ACVsDamageTypeModifier.
+		if (s.pstflags) {
+			const armorRef = { name: "ACVsDamageTypeModifier", opcode: -1 };
+			if (this.fxqueue.hasEffectWithSource(armorRef, "spwi102")) {
+				// DecreaseParam3OfEffect returns the damage it could NOT soak; a non-zero
+				// answer means the pool is exhausted, so the spell dies. Upstream ignores the
+				// returned remainder and leaves `damage` untouched (the quirk is kept).
+				if (this.fxqueue.decreaseParam3OfEffect(armorRef, damage, -1)) {
+					this.fxqueue.removeAllEffectsBySource("spwi102"); // Actor.cpp:7747
+					return { damage, resisted };
+				}
 			}
 		}
 
@@ -6211,8 +6320,7 @@ export class Actor extends Movable {
 		return actor.getScriptName();
 	}
 
-	/** GetArmorCode (Actor.cpp:11751–11763) — verified r1332. */
-	/** GetArmorCode (Actor.cpp:11745–11762) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
+	/** GetArmorCode (Actor.cpp:11751–11763) — verified r1332, unit-tested (r1603-actor-misc-laws.test.js). */
 	getArmorCode() {
 		const mageAnimation = (this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200;
 		// IE_ARMOR_TYPE + 1 is the armor code, but robes have 3 types
@@ -6834,7 +6942,7 @@ export class Actor extends Movable {
 		return this.PCStats.QuickWeaponSlots[slot];
 	}
 
-	/** GetSkill (Actor.cpp:10391–10420) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
+	/** GetSkill (Actor.cpp:10397–10419) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getSkill(skill, ids = false) {
 		// skillstats/stat2skill are the Actor.cpp:72–73 statics (skillsta.2da pass)
 		const skillstats = skillStatsTable;
@@ -7799,7 +7907,7 @@ export class Actor extends Movable {
 		return { damage: dmg, critical: crit };
 	}
 
-	/** PerformAttack (Actor.cpp:7353–7550) — verified r1332; `critical` now follows the ModifyWeaponDamage out-param (Actor.cpp:7646) instead of the stale roll. */
+	/** PerformAttack (Actor.cpp:7353–7668) — verified r1332; `critical` now follows the ModifyWeaponDamage out-param (Actor.cpp:7646) instead of the stale roll. */
 	performAttack(gameTime) {
 		const attackRollDiceSides =
 			this.services.gameData?.getMiscRule?.("ATTACK_ROLL_DICE_SIDES") ?? 20;
@@ -8685,7 +8793,7 @@ export class Actor extends Movable {
 		this.Timers.lastConBonus = bonus;
 	}
 
-	/** RefreshPCStats (Actor.cpp:3031–3174) — verified, unit-tested (r1558-actor-refreshpcstats.test.js). */
+	/** RefreshPCStats (Actor.cpp:3031–3156) — verified, unit-tested (r1558-actor-refreshpcstats.test.js). */
 	refreshPCStats() {
 		this.refreshHP();
 		// handle intoxication
@@ -9360,7 +9468,9 @@ export class Actor extends Movable {
 	setLockedPalette(gradients) {
 		const anims = this.getAnims?.();
 		if (!anims) return; // cannot apply it (yet)
-		anims.LockPalette?.(gradients);
+		// Actor.cpp:2307–2311 — r1708: this called `anims.LockPalette?.()`, a method that does
+		// not exist (CharAnimations.lockPalette), so no palette ever locked.
+		anims.lockPalette(gradients);
 	}
 
 	/** SetMCFlag (Actor.cpp:4093–4098) — verified r1332. */
@@ -9498,14 +9608,21 @@ export class Actor extends Movable {
 			return;
 		}
 		this.PCStats.SoundFolder = soundset;
-		// scan the sounds folder for a "*01" file to derive the soundset prefix
-		const names = this.services.listSoundFolder?.(soundset) ?? [];
-		for (const name of names) {
-			if (!name.endsWith("01")) continue; // EndsWithFilter("01"), Directories flag (Actor.cpp:9200–9201)
-			const end = name.indexOf(".");
+		// Actor.cpp:9199–9214 — DirectoryIterator over <GamePath>/sounds/<folder> with
+		// EndsWithFilter("01") (extension ignored, FileFilters.h:29–50) and the Directories
+		// flag. r1708: this read a `listSoundFolder` seam nothing supplies and matched a raw
+		// `endsWith("01")`, which the extension-bearing names never satisfied.
+		const dirIt = new DirectoryIterator(
+			pathJoin(this.services.gamePath ?? "", "sounds", String(soundset)),
+		);
+		dirIt.setFilterPredicate(new EndsWithFilter("01"));
+		dirIt.setFlags(DirectoryIterator.Directories);
+		for (; dirIt.valid(); dirIt.next()) {
+			const name = dirIt.getName();
+			const end = name.indexOf("."); // FindFirstOf(name, ".")
 			if (end !== -1) {
-				// truncate the "01" from the name, eg. HaFT_01.wav -> HaFT
-				this.PCStats.SoundSet = name.slice(0, end - 2);
+				// truncate the "01" from the name, eg. HaFT_01.wav -> HaFT (:9208–9210)
+				this.PCStats.SoundSet = name.slice(0, Math.max(0, end - 2));
 				break;
 			}
 		}
@@ -10078,15 +10195,17 @@ export class Actor extends Movable {
 		this.updateModalState(game.gameTime);
 	}
 
-	/** UpdateAnimationID (Actor.cpp:11514–11543) — verified, unit-tested (r1575-actor-updanimationid.test.js). */
+	/** UpdateAnimationID (Actor.cpp:11514–11543) — verified, unit-tested (r1575-actor-updanimationid.test.js).
+	 * The chain rides the module-level `avprefix.2da` statics (Actor.cpp:252–259, applyAvatarTables);
+	 * reading them as instance fields made this method a permanent no-op (wave-14 S1-01). */
 	updateAnimationID(derived) {
 		// the base animation id
-		let newAnimID = this.avBase ?? 0;
-		const curAnimID = derived ? this.getSafeStat(IE.IE_ANIMATION_ID) : (this.avBase ?? 0);
+		let newAnimID = avBase;
+		const curAnimID = derived ? this.getSafeStat(IE.IE_ANIMATION_ID) : avBase;
 		if (newAnimID === 0 || curAnimID < newAnimID || curAnimID > newAnimID + 0x1000) return 1; // no change
 		if (!this.InParty) return 1; // too many bugs caused by buggy game data, we change only PCs
 		// tables for additive modifiers of the animation id (race, gender, class)
-		for (const av of this.avPrefix ?? []) {
+		for (const av of avPrefix) {
 			const tm = av.avtable;
 			if (!tm) return -3;
 			const animModStat = derived ? this.getSafeStat(av.stat) : this.getBase(av.stat);
@@ -10097,7 +10216,7 @@ export class Actor extends Movable {
 		if (!derived) {
 			this.setAnimationID(newAnimID);
 			// setting PST's starting stance to 18 (IE_ANI_PST_START)
-			if (this.avStance !== -1 && this.avStance != null) this.setStance(this.avStance);
+			if (avStance !== -1) this.setStance(avStance);
 		}
 		return 0;
 	}
@@ -10768,11 +10887,14 @@ export function pcf_morale_break(actor, oldValue, newValue) {
 /** pcf_stat (Actor.cpp:1196–1207) — death-on-zero-stat or floor 1. */
 export function pcf_stat(actor, newValue, stat) {
 	if ((newValue | 0) <= 0) {
-		const { hasFeature, hasEffectWithParam } = actor.svc();
-		if (
-			hasFeature(GFFlags.DEATH_ON_ZERO_STAT) &&
-			!hasEffectWithParam?.(actor, "MinimumBaseStats", 1)
-		) {
+		const { hasFeature } = actor.svc();
+		// HasEffectWithParam is EffectQueue's own law (EffectQueue.js:487, EffectQueue.cpp:1790);
+		// asking svc() for it read a key no services object has, so `!undefined` made every actor
+		// mortal under DEATH_ON_ZERO_STAT (wave-14 S1-03).
+		const protectedByMinimumBaseStats = Boolean(
+			actor.fxqueue?.hasEffectWithParam?.("MinimumBaseStats", 1),
+		);
+		if (hasFeature(GFFlags.DEATH_ON_ZERO_STAT) && !protectedByMinimumBaseStats) {
 			actor.die(null);
 		} else {
 			actor.Modified[stat] = 1;

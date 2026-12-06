@@ -92,8 +92,7 @@ import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { SPL_FLAGS, getSpellDistance as spellGetSpellDistance } from "../Spell.js";
 import { TABLE_NPOS } from "../Table.js";
 import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
-import { defineStringUnion } from "./ActionParams.js";
-import { dumpAction, dumpObject } from "./GameScript.js";
+import { dumpAction, dumpObject, makeAction } from "./GameScript.js";
 import {
 	addXPCore,
 	ambientActivateCore,
@@ -805,8 +804,10 @@ export const actionLinksBatch = [
 	],
 	// EE-only actions GemRB leaves as TODO stubs (Actions.cpp:7884–7890,7947–7952: no function is
 	// bound, so its action table logs "Couldn't assign function"). We bind them so EE area/script
-	// loading is warning-free (documented deviation). FollowPath() is an unused EE id (37).
-	["followpath", () => {}, 0],
+	// loading is warning-free — the documented deviation in docs/engine/decisions.md (r1744
+	// S6-02). FollowPath (action 37, IESDP `unknown: true`) is NOT bound: upstream has no
+	// implementation and neither do we, so it keeps upstream's unbound warning instead of
+	// silently swallowing the action.
 	// IESDP: ContinueGame clears the "Last Save" in baldur.lua — host/menu state, nothing in-engine.
 	["continuegame", () => {}, 0],
 	// IESDP: DisableAI toggles creature scripts for the target; cutscene logic already
@@ -3841,8 +3842,9 @@ export const actionLinksBatch = [
 		0,
 	],
 	// SetArmourLevel (Actions.cpp:5720–5729) — upstream uses Sender (quirk kept); verified (2026-11-20 sweep):
+	// registered as "vequip" (GameScript.cpp:1109); r1708 dropped the invented "setarmourlevel".
 	[
-		"setarmourlevel",
+		"vequip",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (tar?.Type !== ST_ACTOR) return;
@@ -5201,9 +5203,11 @@ export const actionLinksBatch = [
 	[
 		"startrandomtimer",
 		(sender, action, runtime) => {
-			const value =
-				runtime.roll?.(1, action.int2Parameter - action.int1Parameter, action.int2Parameter - 1) ??
-				0;
+			const value = runtime.roll(
+				1,
+				action.int2Parameter - action.int1Parameter,
+				action.int2Parameter - 1,
+			);
 			sender.startTimer(action.int0Parameter, value);
 		},
 		0,
@@ -6812,9 +6816,10 @@ export const actionLinksBatch = [
 				}
 			}
 			if (count === 1) {
-				// grant the default table item to the Sender in regular games
-				// (keep the string/resref union intact on the cloned record)
-				const granted = defineStringUnion({ ...action });
+				// grant the default table item to the Sender in regular games — a BLANK
+				// Action carrying only the default resref (Actions.cpp:4850–4853), so the
+				// caller's count/objects never leak into CreateItem (wave-15 W15-23)
+				const granted = makeAction();
 				granted.resref0Parameter = tab.queryDefault();
 				lookupActionHandler("createitem")?.(sender, granted, runtime);
 			}
@@ -6843,9 +6848,10 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetApparentName (Actions.cpp:3993–4001) — verified (2026-11-20 sweep; SetName maps here):
+	// SetApparentName (Actions.cpp:3993–4001), registered as "setname" (GameScript.cpp:982).
+	// r1708: it lived under an invented "setapparentname" name that no IDS file carries.
 	[
-		"setapparentname",
+		"setname",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
@@ -6859,9 +6865,10 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetRegularName (Actions.cpp:4003–4011) — verified (2026-11-20 sweep):
+	// SetRegularName (Actions.cpp:4003–4011), registered as "setregularnamestrref"
+	// (GameScript.cpp:993); r1708 dropped the invented "setregularname" name.
 	[
-		"setregularname",
+		"setregularnamestrref",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
@@ -6898,9 +6905,7 @@ export const actionLinksBatch = [
 		0,
 	],
 	// Synonyms from the actionnames table (GameScript.cpp); verified against the actionnames table (2026-11-21 sweep):
-	["setname", (s, a, r) => lookupActionHandler("setapparentname")?.(s, a, r), 0],
-	["setapparentnamestrref", (s, a, r) => lookupActionHandler("setapparentname")?.(s, a, r), 0],
-	["setregularnamestrref", (s, a, r) => lookupActionHandler("setregularname")?.(s, a, r), 0],
+	["setapparentnamestrref", (s, a, r) => lookupActionHandler("setname")?.(s, a, r), 0],
 	["setcorpseenabled", (s, a, r) => lookupActionHandler("ambientactivate")?.(s, a, r), 0],
 	["fadefromblack", (s, a, r) => lookupActionHandler("fadefromcolor")?.(s, a, r), 0],
 	["fadetoblack", (s, a, r) => lookupActionHandler("fadetocolor")?.(s, a, r), 0],
@@ -6925,7 +6930,6 @@ export const actionLinksBatch = [
 		(s, a, r) => lookupActionHandler("movetosavedlocation")?.(s, a, r),
 		AF_MERGESTRINGS | AF_BLOCKING,
 	],
-	["vequip", (s, a, r) => lookupActionHandler("setarmourlevel")?.(s, a, r), 0],
 	// SetWorldmap (Actions.cpp:7857–7860) — verified (2026-11-20 sweep):
 	[
 		"setworldmap",

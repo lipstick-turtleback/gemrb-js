@@ -338,7 +338,7 @@ test("a middle drag pans the viewport; a middle click without moving resets the 
 test("OnGlobalMouseMove takes the position from the engine Event (pos) or the host MouseEvent (x/y)", () => {
 	const { gc } = setup();
 	gc.services.getMouseScrollSpeed = () => 10;
-	gc.edgeScrollOffset = 10; // core->config.EdgeScrollOffset
+	gc.services.edgeScrollOffset = 10; // core->config.EdgeScrollOffset
 	// EventMgr tap shape (EventMgr.js): the Event's position lives in `pos`.
 	gc.onGlobalMouseMove({ type: 0, pos: { x: 100, y: 50 }, buttonStates: 0 });
 	assert.deepEqual([gc.screenMousePos.x, gc.screenMousePos.y], [100, 50]);

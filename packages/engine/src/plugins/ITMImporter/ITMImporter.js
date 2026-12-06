@@ -65,7 +65,12 @@ function importExtHeader(h, itemType = 0, hasFeature = () => false) {
 	if (h.xbow) pq |= PROJ.BOLT;
 	if (h.bullet) pq |= PROJ.BULLET;
 	if (!pq && eh.AttackType === ITEM_AT.BOW) pq |= PROJ.BOLT; // Nordom's crossbow (PST)
-	if (!pq && eh.AttackType === ITEM_AT.PROJECTILE) pq |= (1 << h.projectileType) >> 1; // BG1 practicing arrows
+	// BG1 practicing arrows (ITMImporter.cpp:330–338). Upstream reads the byte into an
+	// uninitialised `ieWord ProjectileType` (:270, :284 `str->Read(&ProjectileType, 1)`), so
+	// its high byte is indeterminate — the port reads the one byte the file actually holds,
+	// which is upstream's behaviour whenever that byte is all the format defines. Deviation
+	// (deterministic, dead-code-free): recorded in docs/engine/decisions.md (r1742 S4-11).
+	if (!pq && eh.AttackType === ITEM_AT.PROJECTILE) pq |= (1 << h.projectileType) >> 1;
 	eh.ProjectileQualifier = pq;
 	eh.features = importFeatures(h.effects); // the ability's feature block
 	return eh;
@@ -350,9 +355,10 @@ export function importItem(
 //   0x1c damageType, 0x1e featureCount, 0x20 featureOffset, 0x22 charges,
 //   0x24 chargeDepletion, 0x26 rechargeFlags, 0x2a projectileAnimation.
 // Fields past 0x2c (melee/missile animation slots) are not sim-consumed.
-// Deviation: GemRB keeps thac0Bonus unsigned (Item.h:135) and negates via the
-// ReverseToHit stat (Actor.cpp:6995); we read it signed so cursed (-to-hit)
-// weapons work without porting that stat — BG2 never sets ReverseToHit.
+// thac0Bonus stays UNSIGNED like upstream's `ieWord THAC0Bonus` (Item.h:135,
+// ITMImporter.cpp:288 ReadWord): the sign comes from the ReverseToHit stat in
+// GetCombatDetails (Actor.cpp:6995, Actor.js getCombatDetails), which BG2 sets.
+// The former signed read negated cursed weapons a second time (wave-13 S4-10).
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -475,12 +481,14 @@ export function parseItm({ bytes, name = "itm" }) {
 			target: ms.readByte(), // 0x0c
 			targetNumber: ms.readByte() || 1, // 0x0d — "0 is one target" (:276)
 			range: ms.readWord(), // 0x0e
+			// 0x10 — upstream's ieWord local keeps an indeterminate high byte
+			// (ITMImporter.cpp:270,284); the format stores one byte, so read one.
 			projectileType: ms.readByte(), // 0x10
 			altDiceThrown: ms.readByte(), // 0x11
 			speed: ms.readByte(), // 0x12
 			altDamageBonus: ms.readByte(), // 0x13
 			// Weapon combat stats (GetWeaponHeaderNumber/GetCombatDetails):
-			thac0Bonus: ms.readWordSigned(), // 0x14 — signed, see header deviation
+			thac0Bonus: ms.readWord(), // 0x14 — ieWord (Item.h:135); the sign is ReverseToHit's
 			diceSides: ms.readWord(), // 0x16
 			diceThrown: ms.readWord(), // 0x18
 			damageBonus: ms.readWordSigned(), // 0x1a — signed (Item.h:138)

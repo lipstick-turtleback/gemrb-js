@@ -107,7 +107,9 @@ test("r1446 targetless opcode without NO_ACTOR logs MESSAGE and returns NOT_APPL
 });
 
 test("r1446 result transitions: ABORT/NOT_APPLIED tombstone; INSTANT_PERMANENT expires on INSERT/PERMANENT; unknown result ERRORs (EffectQueue.cpp:1256–1280)", () => {
-	const target = { fxqueue: { hasOpcodeWithSource: () => false } };
+	const target = {
+		fxqueue: { hasOpcodeWithSource: () => false, hasEffectWithParamPair: () => null },
+	};
 	// ABORT → JUST_EXPIRED
 	let q = mkQueue({ getOpcodeDesc: () => ({ flags: 1, strref: 0, fn: () => FX_RESULT.ABORT }) });
 	let fx = mkFx({ TimingMode: FX_DURATION.ABSOLUTE, Duration: 9999 });
@@ -142,7 +144,9 @@ test("r1446 result transitions: ABORT/NOT_APPLIED tombstone; INSTANT_PERMANENT e
 test("r1446 delayed trigger: Duration>GameTime NOT_APPLIED, then fires and re-arms (EffectQueue.cpp:1198–1208)", () => {
 	let time = 100;
 	const q = mkQueue({ getGameTime: () => time });
-	const target = { fxqueue: { hasOpcodeWithSource: () => false } };
+	const target = {
+		fxqueue: { hasOpcodeWithSource: () => false, hasEffectWithParamPair: () => null },
+	};
 	const fx = mkFx({ TimingMode: FX_DURATION.DELAY_LIMITED, Duration: 150, SecondaryDelay: 0 });
 	// first_apply path prepares: SecondaryDelay=150, PrepareDuration mocked no-op, stays delayed
 	assert.equal(q.applyEffect(target, fx, 1, 0), FX_RESULT.NOT_APPLIED);

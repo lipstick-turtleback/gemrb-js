@@ -388,3 +388,87 @@ test("r1358 FindStoreItem semantics: infinite stock counts 0, duplicate entries 
 	// depreciation uses that count: buy-mode mod = max(50 - 2*10, 20) = 30
 	assert.equal(t.sess.price("buy", "SW1H01", 1, 1), 30);
 });
+
+test("ChangeStoreItem (GUIScript binding law): buy/steal move the selected copies, id marks, sell restocks", () => {
+	const t = make();
+	const entry = t.sess.store.items[0];
+	entry.PurchasedAmount = 2;
+	assert.equal(t.sess.changeStoreItem(t.pc, 0, StoreActionFlags.Buy), ASI.SUCCESS);
+	assert.equal(t.pc.inventory.storeCalls.at(-1)[1], StoreActionType.BuySell);
+	assert.equal(entry.AmountInStock, 0);
+	assert.equal(t.sess.store.items.length, 0, "sold out entry is removed");
+	assert.equal(t.game.partyGold, 1000, "the calling script owns gold accounting");
+
+	// steal forces exactly one copy (GUIScript.cpp:7502–7504)
+	const steal = make();
+	assert.equal(steal.sess.changeStoreItem(steal.pc, 0, StoreActionFlags.Steal), ASI.SUCCESS);
+	assert.equal(steal.pc.inventory.storeCalls.at(-1)[1], StoreActionType.Steal);
+	assert.equal(steal.sess.store.items[0].AmountInStock, 1);
+
+	// a full pack leaves PurchasedAmount set and reports ASI_FAILED
+	const full = make({}, false);
+	full.sess.store.items[0].PurchasedAmount = 1;
+	assert.equal(full.sess.changeStoreItem(full.pc, 0, StoreActionFlags.Buy), ASI.FAILED);
+	assert.equal(full.sess.store.items[0].PurchasedAmount, 1);
+
+	// identify marks the pc's slot item
+	const id = make();
+	id.slots.push({ ItemResRef: "SW1H01", Flags: 0, Usages: [0, 0, 0] });
+	assert.equal(id.sess.changeStoreItem(id.pc, 0, StoreActionFlags.ID), ASI.SUCCESS);
+	assert.ok(id.slots[0].Flags & IE_INV_ITEM.IDENTIFIED);
+
+	// sell removes the pc's item and restocks it only when resellable
+	const sell = make();
+	sell.slots.push({ ItemResRef: "SW1H01", Flags: IE_INV_ITEM.RESELLABLE, Usages: [0, 0, 0] });
+	assert.equal(sell.sess.changeStoreItem(sell.pc, 0, StoreActionFlags.Sell), ASI.SUCCESS);
+	assert.equal(sell.slots.length, 0);
+	assert.equal(sell.sess.store.items.at(-1).ItemResRef, "SW1H01");
+	const vanished = make();
+	vanished.slots.push({ ItemResRef: "SW1H01", Flags: 0, Usages: [0, 0, 0] });
+	assert.equal(vanished.sess.changeStoreItem(vanished.pc, 0, StoreActionFlags.Sell), ASI.SUCCESS);
+	assert.equal(vanished.sess.store.items.length, 1, "not resellable: it just vanishes");
+
+	// upstream RuntimeError -> null (logged), never ASI_SUCCESS
+	const missing = make();
+	assert.equal(missing.sess.changeStoreItem(missing.pc, 9, StoreActionFlags.Buy), null);
+	assert.equal(missing.sess.changeStoreItem(missing.pc, 0, StoreActionFlags.ID), null);
+	assert.equal(missing.sess.changeStoreItem(missing.pc, 0, StoreActionFlags.Donate), ASI.FAILED);
+});
+
+test("ChangeStoreItem's rhstore branch moves copies between the shop and the open container", () => {
+	const t = make();
+	const bag = storeFromRecord(rec({ saleItems: [], capacity: 2 }), "BAG");
+	const entry = t.sess.store.items[0];
+	entry.PurchasedAmount = 2;
+	assert.equal(t.sess.changeStoreItem(t.pc, 0, StoreActionFlags.Steal, bag), ASI.SUCCESS);
+	assert.equal(bag.items.length, 1, "stealing moves exactly one copy");
+	assert.equal(entry.AmountInStock, 1);
+	assert.equal(entry.PurchasedAmount, 0);
+	assert.equal(t.pc.inventory.storeCalls.length, 0, "no pc inventory in the two-window mode");
+	// the bag is full: nothing moves and the entry keeps its remainder
+	const full = make();
+	const small = storeFromRecord(rec({ saleItems: [], capacity: 1 }), "BAG");
+	full.sess.store.items[0].PurchasedAmount = 2;
+	assert.equal(full.sess.changeStoreItem(full.pc, 0, StoreActionFlags.Buy, small), ASI.FAILED);
+	assert.equal(small.items.length, 1);
+});
+
+test("ChangeSelectedStoreItem toggles SELECTED and keeps PurchasedAmount in step", () => {
+	const t = make();
+	const entry = t.sess.store.items[0];
+	assert.equal(t.sess.changeSelectedStoreItem(t.pc, 0, StoreActionFlags.Buy), ASI.SUCCESS);
+	assert.equal(entry.Flags & IE_INV_ITEM.SELECTED, IE_INV_ITEM.SELECTED);
+	assert.equal(entry.PurchasedAmount, 1);
+	assert.equal(t.sess.changeSelectedStoreItem(t.pc, 0, StoreActionFlags.Buy), ASI.SUCCESS);
+	assert.equal(entry.PurchasedAmount, 0);
+	assert.equal(entry.Flags & IE_INV_ITEM.SELECTED, 0);
+	// the pc side toggles the slot item, the bag side also tracks PurchasedAmount
+	t.slots.push({ ItemResRef: "SW1H01", Flags: 0, Usages: [0, 0, 0] });
+	assert.equal(t.sess.changeSelectedStoreItem(t.pc, 0, StoreActionFlags.Sell), ASI.SUCCESS);
+	assert.equal(t.slots[0].Flags & IE_INV_ITEM.SELECTED, IE_INV_ITEM.SELECTED);
+	const bag = storeFromRecord(rec({ saleItems: [] }), "BAG");
+	bag.addItem({ ItemResRef: "SW1H01", Flags: 0, Usages: [0, 0, 0] });
+	assert.equal(t.sess.changeSelectedStoreItem(t.pc, 0, StoreActionFlags.Sell, bag), ASI.SUCCESS);
+	assert.equal(bag.items[0].PurchasedAmount, 1);
+	assert.equal(t.sess.changeSelectedStoreItem(t.pc, 5, StoreActionFlags.Buy), null);
+});

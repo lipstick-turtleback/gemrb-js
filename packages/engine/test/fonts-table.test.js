@@ -104,7 +104,7 @@ test("the preferred font type is tried first and the alternate fills a miss", as
 			reads.push(`ttf:${name}`);
 			return name === "PROBEA" ? Uint8Array.of(1) : null;
 		},
-		video: { loadFontFace: () => ({ baseline: 10, lineHeight: 14 }) },
+		video: { init: () => 0, loadFontFace: () => ({ baseline: 10, lineHeight: 14 }) },
 	});
 	assert.deepEqual(reads, ["ttf:PROBEA", "bam:PROBEB", "ttf:PROBEC", "bam:PROBEC"]);
 	assert.equal(getFont("PROBETTF").LineHeight, 14);

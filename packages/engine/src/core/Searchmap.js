@@ -13,6 +13,8 @@
 // transitionally (BMP absorption follows).
 
 import { decodeBmp } from "../plugins/BMPImporter/BMPImporter.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 // BG2 area search/terrain maps. The per-area `<wedref>SR.bmp` (day) /
 // `…LN/SR` variants hold one pixel per searchmap cell (16×12 px), palette
@@ -41,9 +43,9 @@ export const PATH_MAP_FLAGS = Object.freeze({
 });
 
 /**
- * terrain id (SR palette index) → PathMapFlags; GemRB defaults from
- * PathFinderCosts (AREImporter.cpp:60-75), overridable by `terrain.2da`
- * column 0 (host can pass `terrainTable: string[]` of flag bitmasks).
+ * terrain id (SR palette index) → PathMapFlags: the *fallback* initialiser of
+ * PathFinderCosts (AREImporter.cpp:61–77), used only when `terrain.2da` is absent.
+ * The shipped table overrides ids 0, 11 and 13 — see readPathFinderCosts below.
  */
 export const DEFAULT_TERRAIN_FLAGS = Object.freeze([
 	4, // 0 NO_SEE
@@ -63,6 +65,55 @@ export const DEFAULT_TERRAIN_FLAGS = Object.freeze([
 	3, // 14 PASSABLE|TRAVEL (roads)
 	1, // 15 PASSABLE
 ]);
+
+/** PathFinderCosts' cost defaults (AREImporter.cpp:79–80). No upstream limb reads them
+ * yet — the struct carries them and nothing else does — so they are surfaced for parity
+ * and for the future path cost model. */
+export const DEFAULT_PATH_COSTS = Object.freeze({ normalCost: 10, additionalCost: 4 });
+
+/**
+ * PathFinderCosts (plugins/AREImporter/AREImporter.cpp:60–111) — the SR palette index →
+ * PathMapFlags table, read from `terrain.2da` row 0 (`PASSABLE`) with `*` meaning "keep
+ * the built-in default" (:100–102), plus row 1 (`COST`) for NormalCost/AdditionalCost
+ * (:104–110). The defaults above are the C++ initialiser (:61–80), i.e. the fallback used
+ * only when the table is absent; the shipped `unhardcoded/bg2ee/terrain.2da` overrides
+ * three of them (ids 0, 11 and 13), which is why the table must be consulted.
+ *
+ * @param {?(name: string) => any} loadTable GameData's table loader (null → defaults)
+ * @returns {{ passable: number[], normalCost: number, additionalCost: number }}
+ */
+export function readPathFinderCosts(loadTable) {
+	const costs = {
+		passable: [...DEFAULT_TERRAIN_FLAGS],
+		normalCost: DEFAULT_PATH_COSTS.normalCost,
+		additionalCost: DEFAULT_PATH_COSTS.additionalCost,
+	};
+	if (!loadTable) {
+		// Rule 12: a caller that cannot reach GameData gets the C++ fallback, but says so.
+		Log(LogLevel.DEBUG, "Searchmap", "terrain.2da not consulted: no table loader supplied");
+		return costs;
+	}
+	const tm = loadTable("terrain", true);
+	if (!tm) {
+		Log(LogLevel.DEBUG, "Searchmap", "terrain.2da missing — PathFinderCosts built-in defaults");
+		return costs;
+	}
+	for (let i = 0; i < 16; i++) {
+		const poi = String(tm.queryField(0, i) ?? "");
+		if (poi[0] !== "*") costs.passable[i] = atoi(poi);
+	}
+	const normal = String(tm.queryField(1, 0) ?? "");
+	if (normal[0] !== "*") costs.normalCost = atoi(normal);
+	const additional = String(tm.queryField(1, 1) ?? "");
+	if (additional[0] !== "*") costs.additionalCost = atoi(additional);
+	return costs;
+}
+
+/** C `atoi` (:101–109): parse a leading integer, anything else is 0. */
+function atoi(text) {
+	const n = Number.parseInt(text, 10);
+	return Number.isNaN(n) ? 0 : n;
+}
 
 /** TileProps channel defaults (TileProps.h:36–39) — the out-of-bounds fill AREImporter
  * uses when the shipped bitmaps are a few pixels smaller than the tile extent. */

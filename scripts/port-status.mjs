@@ -167,17 +167,15 @@ const broken = [];
 let archivedSimEntries = 0;
 for (const e of entries) {
 	// Legacy @grb/sim entries are archived hints (_archive_/sim), re-mapped to
-	// engine incrementally (owner directive) — not "broken", just historical.
-	if (/(?:packages\/sim\/|_archive_\/sim\/)/.test(`${e.target} ${(e.tests ?? []).join(" ")}`)) {
-		archivedSimEntries++;
-		continue;
-	}
+	// engine incrementally (owner directive) — historical, but their paths must still
+	// exist: wave-15 W15-33 found 89 rows naming the deleted packages/sim|core.
+	if (e.status === "archived") archivedSimEntries++;
 	for (const t of [e.target, ...(e.tests ?? [])]) {
 		if (!t) continue;
 		// targets/tests may join several paths with " + " and carry annotations;
 		// extract every path-like token (archived ones keep their _archive_/ prefix) and check each.
 		for (const m of String(t).matchAll(
-			/(?:_archive_\/)?(?:packages|apps|e2e)\/[\w./-]+\.(?:jsx|js|mjs|html)/g,
+			/(?:_archive_\/sim|(?:_archive_\/)?(?:packages|apps|e2e))\/[\w./-]+\.(?:jsx|js|mjs|html)/g,
 		)) {
 			if (!existsSync(join(ROOT, m[0])))
 				broken.push(`\`${String(e.source).slice(0, 60)}…\` → ${m[0]}`);

@@ -32,13 +32,24 @@ function rasterX(a, b, y) {
 }
 
 export class GemPolygon {
-	constructor(vertices, bbox = null) {
-		if (vertices.length < 3) throw new RangeError("A polygon needs at least three vertices");
+	/**
+	 * @param {Array<{x: number, y: number}>} vertices
+	 * @param {object|null} [bbox]
+	 * @param {{ rasterize?: boolean }} [options] `rasterize: false` is the release-build shape:
+	 *   upstream only asserts `vertices.size() >= 3` in debug builds (Polygon.cpp:18), and a
+	 *   4-vertex HOVER WED polygon legitimately decomposes to its two real vertices
+	 *   (WEDImporter.cpp:314–320). Such a wall is used through its baseline only, so it needs
+	 *   no trapezoids; every other caller keeps the guard.
+	 */
+	constructor(vertices, bbox = null, { rasterize = true } = {}) {
+		if (vertices.length < 3 && rasterize) {
+			throw new RangeError("A polygon needs at least three vertices");
+		}
 		this.vertices = vertices;
 		this.BBox = bbox ? new Region(bbox) : bounds(vertices);
 		if (this.BBox.size.isInvalid()) throw new RangeError("Invalid polygon bounds");
-		this.rasterData = Array.from({ length: this.BBox.h - 1 }, () => []);
-		this.#rasterize();
+		this.rasterData = rasterize ? Array.from({ length: this.BBox.h - 1 }, () => []) : [];
+		if (rasterize) this.#rasterize();
 	}
 
 	/** ComputeTrapezoids (Polygon.cpp:211–327). */

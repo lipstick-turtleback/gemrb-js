@@ -40,7 +40,7 @@ test("timer_wait frameskip accounting (MoviePlayer.cpp:110–121)", () => {
 
 test("Play loop decodes until end (MoviePlayer.cpp:33–92)", () => {
 	let frames = 0;
-	const mp = new MoviePlayer({ swapBuffers: () => true });
+	const mp = new MoviePlayer({ video: { swapBuffers: () => 0 } });
 	mp.decodeFrame = () => {
 		frames++;
 		return frames < 3; // end on the 3rd
@@ -54,10 +54,10 @@ test("MoviePlayerControls key handling (MoviePlayer.cpp:122–136)", () => {
 	const mp = new MoviePlayer();
 	mp.setSubtitles({});
 	const controls = new MoviePlayerControls(mp);
-	controls.onKeyPress(115); // 's' → toggle subtitles
+	controls.onKeyPress({ keycode: 115 }); // 's' → toggle subtitles
 	assert.equal(mp.subtitlesEnabled(), true);
 	mp.isPlaying = true;
-	controls.onKeyPress(27); // other → stop
+	controls.onKeyPress({ keycode: 27 }); // other → stop
 	assert.equal(mp.isPlayingNow(), false);
 });
 

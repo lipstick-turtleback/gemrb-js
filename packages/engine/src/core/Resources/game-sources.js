@@ -34,7 +34,29 @@ import { LOG_LEVEL, logTo, mainLogger, parseLogLevel } from "../Logging/MainLogg
 import { ResourceManager } from "../ResourceManager.js";
 import { GEM_STREAM_START, StreamError } from "../Streams/DataStream.js";
 import { decryptIfEncrypted } from "../Streams/Encryption.js";
-import { setPlatformFilesystem } from "../System/VFS.js";
+import { dirExists, makeDirectory, setPlatformFilesystem, userProfilePath } from "../System/VFS.js";
+
+/**
+ * Read a small text file straight from the install (engine.lua is not a BIF resource).
+ * Interface.cpp:226–227 tests `FileExists(PathJoin(GamePath, "engine.lua"))`, so a missing
+ * file answers null ("not an EE game") rather than an error.
+ * @param {any} filesystem the host GameFilesystem
+ * @param {string} name path relative to the game root
+ * @param {{ warning: Function }} logger rule-12 sink for an unreadable file
+ * @returns {?string} the text, or null when the install has no such file
+ */
+function readInstallText(filesystem, name, logger) {
+	if (!filesystem?.existsSync?.(name)) return null;
+	try {
+		const file = filesystem.openSync(name);
+		const bytes = file.readSync(0, file.size);
+		file.close?.();
+		return new TextDecoder("windows-1252", { fatal: false }).decode(bytes);
+	} catch (error) {
+		logger.warning("Core", `could not read ${name}: ${error.message}`);
+		return null;
+	}
+}
 
 const WINDOWS_1252 = new TextDecoder("windows-1252", { fatal: false });
 const IE_2DA = 0x3f4;
@@ -108,6 +130,18 @@ export class ResourceBytes {
  * @param {import("./contracts.js").GameFilesystem} filesystem
  * @param {import("./contracts.js").GameConfig} config
  */
+/**
+ * The port's detection of GemRB's game type. Upstream ships eight `GUIScripts/Autodetect*.py`
+ * modules whose `CheckFiles` probes START.CHU/STARTPOS.2DA/KITLIST.2DA/SONGLIST.2DA (and the
+ * demo's `benevent`/`feine22` TTFs) and adds a priority-90 hint; the port has no Autodetect
+ * module at all and treats "an `engine.lua` next to the data" as the EE marker, with
+ * `config.gameType` as the explicit override (the counterpart of GemRB's `GameType` config).
+ * Recorded deviation: docs/engine/decisions.md (r1744 S6-08). Keep every downstream branch
+ * data-driven so IWD2/PST slot in as `detectGameType` grows (AGENTS.md rule 15).
+ * @param {{ existsSync?: (path: string) => boolean }} [filesystem]
+ * @param {{ gameType?: string }} [config]
+ * @returns {string}
+ */
 export function detectGameType(filesystem, config = {}) {
 	if (config.gameType) return config.gameType;
 	return filesystem?.existsSync?.("engine.lua") ? "bg2ee" : "bg2";
@@ -174,14 +208,27 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	// (Interface.cpp:388–399) — "most of the old gemrb override files" that a mod should be
 	// able to shadow. Both sets follow the DETECTED type (rule 15): a non-BG2 install must not
 	// receive BG2's tables through the lowest-priority source (r1693, W10-SVC-27).
+	// AddGameOverrides(true, config) runs before the game directories (Interface.cpp:353–354).
+	// The profile path comes from the host (VFS UserProfilePath, VFS.cpp:523–560); the folder
+	// name from `<GamePath>/engine.lua`'s `engine_name` (:226–253), read here because the file
+	// sits in the install, not in a BIF.
 	const keyed = initializeSearchPath(rm, settings, {
 		gemrbOverride: OVERRIDE_BY_TYPE[settings.GameType] ?? null,
 		sharedOverride: OVERRIDE_SHARED,
 		unhardcoded: UNHARDCODED_BY_TYPE[settings.GameType] ?? null,
 		sharedUnhardcoded: UNHARDCODED_SHARED,
-		userProfilePath: services.userProfilePath,
+		userProfilePath: services.userProfilePath ?? userProfilePath(),
+		engineLuaText: readInstallText(filesystem, "engine.lua", logger),
+		dirExists,
+		makeDirectory,
 		log,
 	});
+
+	// Upstream keeps ONE CoreSettings object (Interface::config): AddGameOverrides(true) sets
+	// config.GameProfile from engine.lua (Interface.cpp:253) and GetResourceDirectory (:2273),
+	// WriteCharacter (:3791) and GameData (:68) read it back. The port's `settings` is that
+	// object for the search path, so publish the name to the caller's config as well.
+	config.GameProfile = settings.GameProfile;
 
 	const keySource = rm.searchPath.find((s) => s.getDescription() === "chitin.key") ?? null;
 	const key = keySource ? keyIndexView(keySource) : null;

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ScriptableType } from "../src/core/Core.js";
 import { FogRenderer } from "../src/core/FogRenderer.js";
+import { addLogWriter, removeLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { AreaMap, AnimationObjectType as OT, selectObject } from "../src/core/Map.js";
 import { Point, Region } from "../src/core/Region.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
@@ -256,7 +257,7 @@ test("DrawMap uses the tile-map extent for the fog viewport border", () => {
 	map.tileMap = new TileMap({ XCellCount: 2, YCellCount: 1 });
 	// Search cells round 64 pixels up to six 12-pixel rows (72 pixels).
 	map.tileProps = { size: { w: 8, h: 6 } };
-	map.services.game = { gameTime: 0, isTimestopActive: () => false };
+	map.services.game = { gameTime: 0, isTimestopActive: () => false, drawWeather: () => {} };
 	map.exploredBitmap = { getAt: () => true };
 	map.visibleBitmap = { getAt: () => true };
 	const fog = new FogRenderer(true, {
@@ -267,4 +268,47 @@ test("DrawMap uses the tile-map extent for the fog viewport border", () => {
 	assert.equal(fog.mapSize.w, 128);
 	assert.equal(fog.mapSize.h, 64);
 	assert.ok(rects.some((r) => r.x === 0 && r.y === 4 && r.w === 64 && r.h === 8));
+});
+
+// wave-15 W15-09/W15-10 — upstream calls the game's weather draw unconditionally
+// (Map.cpp:1153) and always has both fog bitmaps and a renderer (Map.cpp:193–194,1159–1170).
+test("DrawMap reports a missing fog input instead of drawing no fog (W15-09)", () => {
+	const video = recordingVideo();
+	video.drawRect = () => {};
+	video.blitSprite = () => {};
+	const map = mapWith([], video);
+	map.tileMap = new TileMap({ XCellCount: 2, YCellCount: 1 });
+	map.tileProps = { size: { w: 8, h: 6 } };
+	map.services.game = { gameTime: 0, isTimestopActive: () => false, drawWeather: () => {} };
+	map.exploredBitmap = { getAt: () => true };
+	map.visibleBitmap = { getAt: () => true };
+	const lines = [];
+	const writer = {
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	};
+	toggleLogging(true);
+	addLogWriter(writer);
+	try {
+		map.drawMap(new Region(0, 60, 64, 12), null, 0);
+	} finally {
+		removeLogWriter(writer);
+	}
+	assert.equal(
+		lines.filter((l) => l.includes("Cannot draw fog") && l.includes("fog renderer")).length,
+		1,
+	);
+});
+
+test("DrawMap calls game.drawWeather unconditionally — a game without it is a bug, not a no-op (W15-10)", () => {
+	const video = recordingVideo();
+	video.drawRect = () => {};
+	video.blitSprite = () => {};
+	const map = mapWith([], video);
+	map.tileMap = new TileMap({ XCellCount: 2, YCellCount: 1 });
+	map.tileProps = { size: { w: 8, h: 6 } };
+	map.services.game = { gameTime: 0, isTimestopActive: () => false };
+	assert.throws(() => map.drawMap(new Region(0, 60, 64, 12), null, 0), TypeError);
 });

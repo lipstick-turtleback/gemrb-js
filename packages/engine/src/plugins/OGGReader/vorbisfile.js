@@ -14,6 +14,8 @@
 //   left of the current decoded packet, as libvorbisfile does.
 
 import { stbVorbisGetFrameFloat, stbVorbisOpenMemory } from "@modplayjs/stb-vorbis";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log } from "../../core/Logging/Logging.js";
 
 export const OV_FALSE = -1;
 export const OV_EOF = -2;
@@ -53,10 +55,32 @@ export function ov_open(bytes, vf) {
 	let dec = null;
 	try {
 		dec = stbVorbisOpenMemory(bytes, err);
-	} catch {
+	} catch (e) {
+		// Port addition (rule 12): libvorbisfile has no exception path; the JS decoder
+		// can throw on a malformed header, and the reader's own "Couldn't initialize
+		// vorbis!" would otherwise carry no cause.
+		log(
+			LogLevel.ERROR,
+			"OGGReader",
+			"ov_open: the vorbis decoder threw on {} bytes: {}",
+			bytes?.length ?? 0,
+			e?.message ?? e,
+		);
 		dec = null;
 	}
-	if (!dec) return OV_ENOTVORBIS;
+	if (!dec) {
+		// rule 12: name the stb_vorbis error code (VORBIS_* enum) behind the refusal.
+		if (err.v) {
+			log(
+				LogLevel.ERROR,
+				"OGGReader",
+				"ov_open: not a vorbis stream ({} bytes, stb_vorbis error {})",
+				bytes?.length ?? 0,
+				err.v,
+			);
+		}
+		return OV_ENOTVORBIS;
+	}
 	vf.vf = dec;
 	vf.channels = dec.channels;
 	vf.rate = dec.sampleRate;

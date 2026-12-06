@@ -28,7 +28,6 @@ import {
 	getWindowManager,
 	getWindowPack,
 	getWorldMapNames,
-	globalColorCycle,
 	HCStrings,
 	IE,
 	isBG2OrEE,
@@ -705,6 +704,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				night: !eng.game.isDay(),
 				compression: webCompression,
 				floor: false, // the engine draws the terrain (TileMap)
+				loadTable: (name) => eng.gameData.loadTable(name),
 			});
 			eng.cache.setSearchmap(key, view.searchmap);
 			if (!(await eng.cache.prefetchArea(key))) throw new Error(`missing area ${key}`);
@@ -1038,7 +1038,9 @@ async function boot(gameFilesystem, label, source = {}) {
 	// of every position and mask.x + w = frame.right - offset stays right of every
 	// position, i.e. no edge scroll. (A positive offset shifts the mask instead and
 	// makes every position scroll up-left.) Remove when the frame covers the viewport.
-	gc.edgeScrollOffset = -1e7;
+	// The value goes into the config GameControl reads (GameControl.cpp:1683), never
+	// into the control itself (wave-15 W15-12).
+	eng.config.EdgeScrollOffset = -1e7;
 
 	// Interface.cpp:868–874: Game.EnterGame runs MessageWindow.OnLoad (bg2
 	// Game.py:20–24) before ChangeMap loads the protagonist's area, so the HUD
@@ -1058,6 +1060,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		night: !eng.game.isDay(),
 		compression: webCompression,
 		floor: false, // the engine draws the terrain (TileMap)
+		loadTable: (name) => eng.gameData.loadTable(name),
 	});
 	eng.cache.setSearchmap(areaName, area.searchmap);
 	await eng.cache.prefetchArea(areaName);
@@ -1882,7 +1885,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		// authored CHU coords (Window::WillDraw sets each buffer's frame origin).
 		if (hudCanvas) {
 			syncGameWindowInput();
-			globalColorCycle.advanceTime(Date.now());
+			// No colour-cycle step here: the engine tick advances globalColorCycle with
+			// Main's own clock sample (Interface.cpp:1052,1058); a second writer on
+			// Date.now() stepped it on a suspended clock (wave-15 W15-14).
 			hudCanvas.manager.drawWindows(gameVideo);
 		}
 		gameVideo.swapBuffers();
@@ -2110,11 +2115,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (sdlInput || ev.defaultPrevented) return;
 		if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
 		const plain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
-		const functionKey = plain && /^F([1-9]|1[0-2])$/.exec(ev.key);
-		if (functionKey && !ev.repeat && bottomPane?.pressActionButton(Number(functionKey[1]) - 1)) {
-			ev.preventDefault();
-			return;
-		}
+		// F1–F12 are not a host shortcut: keyEventFromDom spells them
+		// GEM_FUNCTIONX(n) (SDLVideo.cpp:118) and the action bar's SetActionIcon
+		// registered those as Button hotkeys (GUIScript.cpp:10563), so
+		// dispatchEngine below reaches them through EventMgr (wave-15 W15-13).
 		// GameControl.cpp:697 resets the row even when a HUD button has focus. The
 		// CHU HUD is part of the canvas, so any non-widget Escape reaches it.
 		if (ev.key === "Escape" && ev.target === canvas && !isWorldInputBlocked()) {
@@ -2142,8 +2146,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		// keymap.ini GUI hotkeys (GUIScript windows): rest, log and the Preact windows.
 		// With the CHU HUD the authored keymap owns these keys (KeyMap → RunFunction →
-		// MenuWindow.RestPress etc.), so the interim host shortcuts stand down.
-		if (guiKey === "l" && plain) {
+		// MenuWindow.RestPress etc.), so the interim host shortcuts stand down —
+		// BG2:EE binds `Quick Load=L` (GUILOAD.QuickLoadPressed), wave-15 W15-11.
+		if (!hudCanvas && guiKey === "l" && plain) {
 			window.dispatchEvent(new Event("grb-toggle-log"));
 			ev.preventDefault();
 			return;

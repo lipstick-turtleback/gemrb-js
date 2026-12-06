@@ -22,6 +22,7 @@ import {
 	stencilChannel,
 	stencilMaskRGBA,
 } from "../src/canvas-video.js";
+import { driverSeams } from "../src/video-driver-seams.js";
 
 test("shadeRGBA: COLOR_MOD multiplies by the tint, alpha untouched", () => {
 	const out = shadeRGBA(new Uint8ClampedArray([200, 100, 50, 77]), F.COLOR_MOD, {
@@ -139,6 +140,7 @@ function fakeCanvas(w, h, log) {
 	const canvas = {
 		width: w,
 		height: h,
+		style: {}, // setGamma writes CSS filters here
 		tag: `canvas${w}x${h}`,
 		getContext(_type, options) {
 			if (!("contextOptions" in canvas)) canvas.contextOptions = options;
@@ -365,4 +367,117 @@ test("driver: BlitVideoBuffer draws at the buffer's own origin plus the offset (
 			[136, 77],
 		],
 	);
+});
+
+// The engine's Video driver contract (core/Video/Video.js #host names, Video.h:118–198).
+// A driver that omits a seam is silently refused by Video#host, which is how the canvas
+// backend lost blitVideoBufferFully (scaled windows never composited) and the text-input
+// trio (r1709, wave-13 S1-14).
+const VIDEO_DRIVER_SEAMS = [
+	"newVideoBuffer",
+	"createDriverDisplay",
+	"setFullscreenMode",
+	"init",
+	"setWindowTitle",
+	"toggleGrabInput",
+	"captureMouse",
+	"startTextInput",
+	"stopTextInput",
+	"inTextInput",
+	"touchInputEnabled",
+	"configurePointer",
+	"setGamma",
+	"createSprite",
+	"blitSpriteNativeClipped",
+	"blitVideoBuffer",
+	"blitVideoBufferScaled",
+	"blitVideoBufferFully",
+	"drawCircleImp",
+	"drawEllipseImp",
+	"drawLineImp",
+	"drawLinesImp",
+	"drawPointImp",
+	"drawPointsImp",
+	"drawPolygonImp",
+	"drawRectImp",
+	"drawRawGeometry",
+	"getDisplayRefreshRate",
+	"getMilliseconds",
+	"getVirtualRefreshCap",
+	"swapBuffersImp",
+	"wait",
+	"pollEvents",
+];
+
+test("the canvas driver supplies every Video driver seam (Video.h contract)", () => {
+	const { video } = driver();
+	const missing = VIDEO_DRIVER_SEAMS.filter((name) => typeof video.services[name] !== "function");
+	assert.deepEqual(missing, [], "no engine call falls through to the missing-seam log");
+});
+
+test("init answers 0 and keeps a display (Video.h:118)", () => {
+	const { video } = driver();
+	assert.equal(video.init(), 0);
+	assert.ok(video.display, "the display survives Init");
+});
+
+test("the text-input trio reports the field state (Video.h:140–142)", () => {
+	const { video } = driver();
+	assert.equal(video.inTextInput(), false);
+	video.startTextInput();
+	assert.equal(video.inTextInput(), true);
+	video.stopTextInput();
+	assert.equal(video.inTextInput(), false);
+});
+
+test("setGamma applies SDL's multipliers as CSS filters (SDL20Video.cpp:1071–1076)", () => {
+	const { video, screen } = driver();
+	video.setGamma(100, 4);
+	assert.equal(screen.style.filter, `brightness(${1 + 100 * 0.0015}) contrast(${1 + 4 * 0.05})`);
+});
+
+test("blitVideoBufferFully composites the whole buffer onto the drawing buffer (SDL20Video.cpp:454–458)", () => {
+	const { video, log } = driver();
+	const buf = video.createBuffer(new Region(0, 0, 320, 200), 32);
+	assert.ok(buf, "a buffer is created");
+	log.length = 0;
+	video.blitVideoBufferFully(buf, 0, null);
+	const draws = log.filter((e) => e[0] === "drawImage");
+	assert.equal(draws.length, 1, "the scaled-window composite reaches the canvas");
+});
+
+test("drawRawGeometry refuses once and canDrawRawGeometry stays false (Video.h:185–189)", () => {
+	const { video } = driver();
+	assert.equal(video.canDrawRawGeometry(), false);
+	video.drawRawGeometry([], [], 0);
+	video.drawRawGeometry([], [], 0);
+	assert.equal(video.canDrawRawGeometry(), false, "the engine keeps using the software path");
+});
+
+test("the shared adapter seams answer the Video.h contract (one home, both backends)", () => {
+	const lines = [];
+	const seams = driverSeams({
+		canvas: { style: {}, requestPointerLock: () => {} },
+		warn: (m) => lines.push(m),
+	});
+	for (const name of [
+		"setWindowTitle",
+		"toggleGrabInput",
+		"startTextInput",
+		"stopTextInput",
+		"inTextInput",
+		"touchInputEnabled",
+		"configurePointer",
+		"setGamma",
+		"drawRawGeometry",
+		"canDrawRawGeometry",
+	]) {
+		assert.equal(typeof seams[name], "function", `${name} is a seam`);
+	}
+	assert.equal(seams.toggleGrabInput(), true, "grab toggles on");
+	assert.equal(seams.toggleGrabInput(), false, "and off");
+	assert.equal(seams.canDrawRawGeometry(), false, "software backends cannot draw raw geometry");
+	seams.configurePointer(1, 1, 0, 0);
+	seams.configurePointer(1, 1, 0, 0);
+	assert.equal(lines.length, 1, "an unsupported capability is logged once (rule 12)");
 });

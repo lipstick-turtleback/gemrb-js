@@ -160,3 +160,34 @@ test("a party kill updates the killer's PCStats kill records (Actor.cpp Die → 
 	assert.equal(p.KillsTotalCount, 1);
 	assert.equal(p.BestKilledName, 77);
 });
+
+// r1742 (wave-13 S3-12): initQuickSlot's unknown-id arm logs at DEBUG (PCStatStruct.cpp:118–119).
+test("initQuickSlot logs an unknown quickslot id at DEBUG", async () => {
+	const { LogLevel } = await import("../src/core/Logging/Logger.js");
+	const { addLogWriter, getMainLogLevel, setMainLogLevel, toggleLogging } = await import(
+		"../src/core/Logging/Logging.js"
+	);
+	const lines = [];
+	toggleLogging(true);
+	const writer = {
+		writeLogMessage(m) {
+			const name = Object.keys(LogLevel).find((k) => LogLevel[k] === m.level) ?? m.level;
+			lines.push(`${name} [${m.owner}] ${m.message}`);
+		},
+		flush() {},
+	};
+	addLogWriter(writer);
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		const p = new PCStatsStruct();
+		p.initQuickSlot(1234, 7, 1);
+	} finally {
+		setMainLogLevel(previous);
+		toggleLogging(true);
+	}
+	assert.ok(
+		lines.some((l) => l === "DEBUG [PCSS] InitQuickSlot: unknown which/slot 1234/7"),
+		`got: ${JSON.stringify(lines)}`,
+	);
+});

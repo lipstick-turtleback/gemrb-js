@@ -68,7 +68,7 @@ test("selection rect is drawn in viewport space (:587–593)", () => {
 	const rects = [];
 	const gc = mkGc({
 		game: { getCurrentArea: () => ({ drawMap: () => {} }) },
-		video: { drawRect: (r, c) => rects.push({ r, c }) },
+		video: { init: () => 0, drawRect: (r, c) => rects.push({ r, c }) },
 	});
 	gc.isSelectionRect = true;
 	gc.selectionRect = () => new Region(40, 60, 30, 20);

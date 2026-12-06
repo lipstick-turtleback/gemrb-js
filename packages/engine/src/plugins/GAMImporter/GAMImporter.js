@@ -21,7 +21,7 @@ import { getBeastsIni } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { clampToOrientation } from "../../core/Orientation.js";
-import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
+import { MAX_QSLOTS, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -382,7 +382,9 @@ export function exportGame(game, services) {
 
 /**
  * PutGame (GAMImporter.cpp:1186–1249). The BG2, ToB and PST layouts are ported; other game
- * families (GemRB's own extended layout, IWD, IWD2) are refused like a failed write.
+ * families (GemRB's own extended layout, IWD, IWD2) are refused like a failed write. Their
+ * *reading* side is ported (r1741: strides and the extended PCStats block, :32–60,347–425),
+ * but the writer still emits only the three classic layouts.
  * @returns {number} 0 on success, -1 on failure
  */
 export function putGame(stream, game, services) {
@@ -414,7 +416,7 @@ function restoreGamActor(actor, record) {
 }
 
 /** GetActor and GetPCStats (GAMImporter.cpp:352–356,423–452,509–532). */
-function readPCStats(record) {
+export function readPCStats(record) {
 	const stats = new PCStatsStruct();
 	if (record.quickData) {
 		const quick = new MemoryStream("GAM quick slots", record.quickData);
@@ -434,10 +436,67 @@ function readPCStats(record) {
 				}
 			}
 		};
-		readSlots(stats.QuickWeaponSlots, stats.QuickWeaponHeaders, 4, "weapon");
-		for (let i = 0; i < 3; i++) stats.QuickSpells[i] = quick.readResRef();
-		// PST keeps five quick-item slots and headers, everything else three (:425–433).
-		readSlots(stats.QuickItemSlots, stats.QuickItemHeaders, record.itemSlots ?? 3, "item");
+		if (record.extended) {
+			// GAMImporter.cpp:358–407 — the extended PCStats block. Weapon slots are read as two
+			// interleaved groups of four (:361–369), all nine quick spells and their book types
+			// follow (:370–375), then three item slots with enablers (:377–387); the fourth and
+			// fifth item headers are reset to "absent" (:388–389).
+			for (let i = 0; i < 4; i++) {
+				stats.QuickWeaponSlots[i] = quick.readWord();
+				stats.QuickWeaponSlots[i + 4] = quick.readWord();
+			}
+			for (let i = 0; i < 4; i++) {
+				for (const slot of [i, i + 4]) {
+					const header = quick.readWord();
+					// SanityCheck (:309–318)
+					if (stats.QuickWeaponSlots[slot] !== 0xffff && header === 0xffff) {
+						Log(LogLevel.ERROR, "GAMImporter", "Invalid Slot Enabler caught: {}!", "weapon");
+						stats.QuickWeaponHeaders[slot] = 0;
+					} else {
+						stats.QuickWeaponHeaders[slot] =
+							stats.QuickWeaponSlots[slot] === 0xffff ? 0xffff : header;
+					}
+				}
+			}
+			for (let i = 0; i < MAX_QSLOTS; i++) stats.QuickSpells[i] = quick.readResRef();
+			quick.read(MAX_QSLOTS); // QuickSpellBookType, 9 bytes (:373)
+			quick.read(1); // the padding byte (:375)
+			for (let i = 0; i < 3; i++) stats.QuickItemSlots[i] = quick.readWord();
+			for (let i = 0; i < 3; i++) {
+				const header = quick.readWord();
+				if (stats.QuickItemSlots[i] !== 0xffff && header === 0xffff) {
+					Log(LogLevel.ERROR, "GAMImporter", "Invalid Slot Enabler caught: {}!", "item");
+					stats.QuickItemHeaders[i] = 0;
+				} else {
+					stats.QuickItemHeaders[i] = stats.QuickItemSlots[i] === 0xffff ? 0xffff : header;
+				}
+			}
+			stats.QuickItemHeaders[3] = 0xffff;
+			stats.QuickItemHeaders[4] = 0xffff;
+			if (record.extended === "iwd2") {
+				// quick innates, then bard songs: a filled slot only lands where the spell list is
+				// still empty, tagged 0xff / 0xfe in QuickSpellBookType (:391–411).
+				for (const bookType of [0xff, 0xfe]) {
+					for (let i = 0; i < MAX_QSLOTS; i++) {
+						const tmp = quick.readResRef();
+						if (tmp && !stats.QuickSpells[i]) {
+							stats.QuickSpells[i] = tmp;
+							stats.QuickSpellBookType[i] = bookType;
+						}
+					}
+				}
+			}
+			// QSlots: the first three are fixed, the rest come from MAX_QSLOTS dwords (:415–425).
+			stats.QSlots[0] = 14; // ACT_DEFEND (PCStatStruct.h:44)
+			stats.QSlots[1] = 16; // ACT_WEAPON1 (:46)
+			stats.QSlots[2] = 17; // ACT_WEAPON2 (:47)
+			for (let i = 0; i < MAX_QSLOTS; i++) stats.QSlots[i + 3] = quick.readDword() & 0xff;
+		} else {
+			readSlots(stats.QuickWeaponSlots, stats.QuickWeaponHeaders, 4, "weapon");
+			for (let i = 0; i < 3; i++) stats.QuickSpells[i] = quick.readResRef();
+			// PST keeps five quick-item slots and headers, everything else three (:425–433).
+			readSlots(stats.QuickItemSlots, stats.QuickItemHeaders, record.itemSlots ?? 3, "item");
+		}
 	}
 	if (record.statistics) {
 		const data = new MemoryStream("GAM actor statistics", record.statistics);
@@ -478,6 +537,18 @@ const ACTOR_NAME_OFFSET = 0xc0; // IESDP GAM V2.0, verified by GAMImporter.cpp:3
 const ACTOR_STATS_OFFSET = 0xe4; // immediately after TalkCount
 const ACTOR_NAME_OFFSET_PST = 0xc8; // five quick-item slots instead of three (:425–433)
 const ACTOR_STATS_OFFSET_PST = 0xec;
+// The extended PCStats block (:361–407): happiness + 24 interact counters, then 8 weapon
+// slots with their enablers, 9 quick spells, 9 spell-book types, a padding byte, 3 quick
+// items with enablers, and MAX_QSLOTS dwords of QSlots — 260 bytes after the 0x2a-byte
+// actor header. IWD2 adds its quick innates and bard songs (2 * 9 resrefs) in between.
+const PCSTATS_HEAD = 0x2a; // selected…modalState
+// 2 happiness + 24*4 interact + 8*2 weapon slots + 8*2 enablers + 9*8 spells + 9 book types
+// + 1 padding + 3*2 item slots + 3*2 enablers + 9*4 QSlots
+const PCSTATS_EXTENDED = 2 + 96 + 16 + 16 + 72 + 9 + 1 + 6 + 6 + 36; // 260
+const ACTOR_NAME_OFFSET_EXT = PCSTATS_HEAD + PCSTATS_EXTENDED; // 0x12e, GAMVersion::GemRB
+const ACTOR_STATS_OFFSET_EXT = ACTOR_NAME_OFFSET_EXT + 36;
+const ACTOR_NAME_OFFSET_IWD2 = ACTOR_NAME_OFFSET_EXT + 144; // innates + bard songs (2*9 resrefs)
+const ACTOR_STATS_OFFSET_IWD2 = ACTOR_NAME_OFFSET_IWD2 + 36;
 const GLOBAL_SIZE = 84; // GAMImporter.cpp:208–217
 const JOURNAL_SIZE = 12; // GAMImporter.cpp:679–693
 const LOCATION_SIZE = 12; // GAMImporter.cpp:707–723
@@ -561,6 +632,24 @@ function actorLayout(gamVersion) {
 			statsOffset: ACTOR_STATS_OFFSET_PST,
 			itemSlots: 5,
 		};
+	// IWD2 (GAMEV2.2) and the GemRB-native GAMEV0.0 use the extended PCStats block; the name
+	// and the statistics follow its extra fields (:347–409).
+	if (gamVersion === GAMVersion.IWD2)
+		return {
+			stride: ACTOR_SIZE_IWD2,
+			nameOffset: ACTOR_NAME_OFFSET_IWD2,
+			statsOffset: ACTOR_STATS_OFFSET_IWD2,
+			itemSlots: 3,
+			extended: "iwd2",
+		};
+	if (gamVersion === GAMVersion.GemRB)
+		return {
+			stride: ACTOR_SIZE,
+			nameOffset: ACTOR_NAME_OFFSET_EXT,
+			statsOffset: ACTOR_STATS_OFFSET_EXT,
+			itemSlots: 3,
+			extended: "gemrb",
+		};
 	// IWD's extra 0x20 bytes are the SoundFolder variable inside the statistics block (:56), which
 	// this importer keeps opaque, so only the stride changes.
 	if (gamVersion === GAMVersion.IWD)
@@ -630,6 +719,8 @@ function readActors(reader, offset, count, encoding = "windows-1252", layout = a
 			quickData,
 			// 3 for BG/ToB/IWD, 5 for PST (:425–433) — readPCStats needs it.
 			itemSlots: layout.itemSlots,
+			// "gemrb"/"iwd2" select GetPCStats' extended branch (:358–425).
+			extended: layout.extended,
 			name,
 			talkCount,
 			statistics,
@@ -821,15 +912,6 @@ export function parseGam(
 	// GAMImporter.cpp:32–60/175–193 — the actor record (stride and PCStats variant) is
 	// version-dependent.
 	const layout = actorLayout(gamVersion);
-	if (gamVersion === GAMVersion.IWD2 || gamVersion === GAMVersion.GemRB) {
-		// Marked port gap: the extended PCStats layout (:370–430: 8 weapon slots, 9 spells, quick
-		// spell book types, QSlots) is not ported, so name and statistics land on the wrong bytes.
-		Log(
-			LogLevel.WARNING,
-			"GAMImporter",
-			"Extended IWD2/GemRB PCStats layout is unported; actor names and statistics will be unreliable",
-		);
-	}
 	const party = readActors(reader, pcOffset, pcCount, encoding, layout);
 	const npcs = readActors(reader, npcOffset, npcCount, encoding, layout);
 	const globals = new Map(

@@ -15,6 +15,8 @@ import {
 	setEventFlag,
 	setNextScript,
 	setQuitFlag,
+	setTimer,
+	setTimerClock,
 } from "../src/core/Interface.js";
 
 test("the tick gate runs GameLoop only once per oneTick (:1054–1060)", () => {
@@ -96,4 +98,24 @@ test("DrawFPS counters (:1066–1074)", () => {
 	assert.equal(fpsState.frame, 0);
 	assert.equal(fpsState.timebase, 1500);
 	assert.equal(fpsState.text, "1.333 fps");
+});
+
+test("r1740 S1-18: the timer sweep uses the previous frame's sample, not a fresh one", () => {
+	let fired = 0;
+	let clockNow = 5000;
+	setTimerClock(() => clockNow);
+	const timer = setTimer(() => fired++, 1000); // fireDate = 6000
+	let now = 9000;
+	const frameClock = { now: 5000 }; // Main's `time` from the previous iteration (:1024 seed)
+	const opts = { getMilliseconds: () => now, frameClock, time: { ticksPerSec: 15 } };
+	mainLoopFrame(opts);
+	assert.equal(fired, 0, "the sweep ran at 5000, before the timer's 6000 fire date");
+	assert.equal(frameClock.now, 9000, "the new sample becomes Main's `time` (:1052)");
+	clockNow = 9200; // so the fire at the next sweep re-arms to 10200
+	mainLoopFrame(opts); // sweep now at 9000 → the timer fires
+	assert.equal(fired, 1);
+	now = 9010;
+	mainLoopFrame(opts);
+	assert.equal(fired, 1, "it re-arms, so it does not fire again yet");
+	timer.invalidate();
 });

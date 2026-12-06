@@ -191,7 +191,7 @@ exists".)
     what upstream does. So:
     - No host stand-in for an upstream mechanism. A native `title=` attribute is not
       our tooltip — `WindowManager::DrawMouse`/`DrawTooltip`
-      (`core/GUI/WindowManager.cpp:476–497, 531–585`) plus `Tooltip`/`TooltipBackground`
+      (`core/GUI/WindowManager.cpp:476–497, 531–586`) plus `Tooltip`/`TooltipBackground`
       (`core/GUI/Tooltip.cpp`) are; a host DOM cursor painter is not our cursor —
       `WindowManager::DrawCursor` (`:499–527`) is. A stand-in hides engine bugs behind
       host behaviour and forks the law the engine is supposed to own.
@@ -237,7 +237,7 @@ exists".)
 > below may **project engine state only**; it must never stand in for a mechanism that
 > exists upstream, and every such stand-in is deleted once its upstream mechanism lands.
 > Two live examples to retire: the native `title=` hint on CHUI buttons (upstream's hint
-> is `WindowManager.cpp:531–585` + `Tooltip.cpp`, drawn centered on the pointer with
+> is `WindowManager.cpp:531–586` + `Tooltip.cpp`, drawn centered on the pointer with
 > `WindowManager.cpp:492–495` hiding the cursor while it is up) and the host's DOM cursor
 > canvas (upstream's cursor is `WindowManager.cpp:499–527`).
 

@@ -79,7 +79,13 @@ test("a group cast repeats while anyone is injured — the void cast result is i
 		},
 	});
 	const [actor] = party(game, [10]);
-	actor.spellbook = { haveSpell: () => true };
+	// r1750 (wave-14 S3-01): the HealAll arm is bounded by the memorized copies it counts, so
+	// the stub carries the book surface a real Spellbook has (getTypes/countSpells).
+	actor.spellbook = {
+		haveSpell: () => true,
+		getTypes: () => 1,
+		countSpells: () => 2,
+	};
 	// 10 needed, 8 per cast: cast #1 → 2 still needed → cast #2 → -6 → nobody injured → stop
 	assert.equal(game.castOnRest(), false);
 	assert.equal(calls, 2);

@@ -30,13 +30,32 @@ import { MemoryStream } from "./MemoryStream.js";
  * so RAM stays flat and the "disk" absorbs the bytes; the port has no disk cache, so the map
  * is bounded by a byte budget instead — eviction is safe because every open MemoryStream
  * keeps its own reference to the bytes (GC frees them when the stream closes). */
-export const cacheDirectory = new Map();
-
 /** Byte budget for the in-memory cache directory (deviation from upstream's disk spill,
  * which has no limit). 1 GiB keeps a full-size inflated data BIF resident (the BG2 demo's
  * alone is ~304 MB) while still bounding a full BG2:EE session. */
 export const CACHE_BYTE_BUDGET = 1024 * 1024 * 1024;
 let cacheBytes = 0;
+
+/**
+ * CachePath's directory. The byte counter is a property of the whole directory, and
+ * `Interface.cpp:305–312` empties it on every boot (`cacheDirectory.clear()`), so a plain
+ * `Map` let the counter keep counting bytes that no longer exist: after one reboot the stale
+ * total exceeded the budget and `close()` evicted every other entry, making `openCacheFile`
+ * answer null for files that were still reachable (wave-15 W15-06). Clearing resets it.
+ */
+class CacheDirectory extends Map {
+	clear() {
+		super.clear();
+		cacheBytes = 0;
+	}
+}
+
+export const cacheDirectory = new CacheDirectory();
+
+/** Bytes currently held by the cache directory (diagnostics + the W15-06 pin). */
+export function cacheByteCount() {
+	return cacheBytes;
+}
 
 /** Evict oldest entries (Map insertion order) until under budget. The newest entry
  * (the back) is never evicted: BIFImporter.decompressBIFC does `out.close()` then

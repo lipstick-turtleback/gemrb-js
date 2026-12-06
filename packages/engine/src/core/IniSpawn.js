@@ -244,7 +244,9 @@ export class IniSpawn {
 		this.game = services.game ?? null;
 		this.timeStruct = services.timeStruct ?? bg2TimeStruct();
 		// IniSpawn.cpp:48 — "Detail Level" from the dictionary, default 0
-		this.detail_level = services.getDictionary?.()?.Get?.("Detail Level", 0) ?? 0;
+		// r1708: the dictionary is a Map, so the old `.Get?.()` was always undefined and every
+		// spawn read detail level 0 regardless of the player's setting.
+		this.detail_level = services.getDictionary?.()?.get?.("Detail Level") ?? 0;
 		this.NamelessVar = [];
 		this.Locals = [];
 		this.NamelessSpawnPoint = new Point(0, 0);
@@ -302,8 +304,9 @@ export class IniSpawn {
 				this.eventspawns.push(entry);
 			}
 		}
-		// :119 — InitialSpawn() at the end of the constructor
-		if (services.callInitialSpawn) this.initialSpawn();
+		// :119 — InitialSpawn() at the end of the constructor, unconditionally. r1708: this
+		// sat behind a `callInitialSpawn` opt-in nothing set, so an area's enter spawns never ran.
+		this.initialSpawn();
 	}
 
 	/** GetDiffMode (IniSpawn.cpp:123). */

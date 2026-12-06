@@ -59,7 +59,9 @@ test("ACTIONS trace: one MESSAGE GameScript line per action start, only with the
 	const move = makeAction(1);
 	setDebugMode(DebugMode.NONE, BitOp.SET);
 	runtime.executeAction(s, move);
-	const traced = () => lines.filter((l) => l.owner === "GameScript");
+	// the ACTIONS trace is the MESSAGE line (DebugMode.ACTIONS); other GameScript-owner lines
+	// (e.g. the port's DEBUG note about absent core seams, wave-14 S6-03) are not the trace
+	const traced = () => lines.filter((l) => l.owner === "GameScript" && l.levelName === "message");
 	assert.equal(traced().length, 0, "no trace without DebugMode.ACTIONS");
 
 	setDebugMode(DebugMode.ACTIONS, BitOp.SET);
@@ -73,6 +75,9 @@ test("ACTIONS trace: one MESSAGE GameScript line per action start, only with the
 	assert.equal(e.levelName, "message");
 	assert.equal(e.owner, "GameScript");
 	assert.equal(e.category, "script");
+	// PrintAction's buffer (GameScript.cpp:2175–2178, :2278–2281) verbatim: the
+	// action id and its ids value, then the sender's script name.
+	assert.equal(e.message, "Action: 1 MoveToPoint(P:Point*)\nSender: THIEF");
 	assert.equal(e.data.action, "MoveToPoint(P:Point*)");
 	assert.deepEqual(e.data.point, [4, 5]);
 	assert.equal(e.data.int[0], 12);

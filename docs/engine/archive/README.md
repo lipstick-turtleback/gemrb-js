@@ -28,6 +28,10 @@ decision log is [decisions.md](../decisions.md).
 - [Decision log 2026-11-21, action and effect rules](decisions-2026-11-21-action-and-effect-rules.md)
 
 - [Decision log 2026-11-21, save writing, authored GUI and boot](decisions-2026-11-21-save-gui-and-boot.md)
+- [Decision log 2026-11-25 to 2026-11-27](decisions-2026-11-25-to-27.md)
+- [Decision log 2026-11-28 to 2026-11-29](decisions-2026-11-28-to-29.md)
+- [Decision log 2026-11-30 to 2026-12-03](decisions-2026-11-30-to-12-03.md)
+- [Decision log 2026-12-03 to 2026-12-06 (through r1748)](decisions-2026-12-03-to-2026-12-06.md)
 
 - [Decision log 2026-11-22, authored GUIW panel, options windows and proficiency flow](decisions-2026-11-22-authored-guiw-and-windows.md)
 - [Decision log rounds 1101–1124, export window, dialogue law, hotkeys, spellbook and options](decisions-rounds-1101-1124.md)

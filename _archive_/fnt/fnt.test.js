@@ -1,3 +1,5 @@
+// ARCHIVED (r1743, wave-13 S5-04) with FNT.js — the module has no GemRB counterpart and no
+// runtime consumer, so it left the engine; the codec pins stay here as reference.
 // FNT (EE bitmap font) codec: header counts drive the section layout; char codes,
 // size metrics, glyph metrics, kerning, and coordinate tables read per IESDP
 // fnt_v1.txt.

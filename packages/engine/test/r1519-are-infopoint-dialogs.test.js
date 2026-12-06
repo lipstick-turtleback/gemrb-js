@@ -86,7 +86,14 @@ test("r1519/r1622 IA-1: INFOPOINT_DIALOGS fields are read after the 36 reserved 
 	// The stride is still 0xC4; the always-written 144-byte song block follows it
 	// (SongHeader is never 0: AREImporter.cpp:1689, PutMapAmbients :2520–2536).
 	assert.equal(are.infoPointsOffset + 0xc4, are.songHeader, "one record is exactly 0xC4 bytes");
-	assert.equal(bytes.length, are.songHeader + 144, "song block is SongList*4 + 0x68 = 144 B");
+	assert.equal(
+		bytes.length,
+		are.songHeader + 144 + 0xe4,
+		"song block 144 B + the always-written rest block",
+	);
+	// r1750 (wave-14 S3-04): RestHeader = headersize; headersize += 0xe4, unconditionally
+	// (AREImporter.cpp:1696–1697, :1867–1868).
+	assert.equal(are.restHeader, are.songHeader + 144);
 });
 
 test("r1519: without the feature the tail stays unread and the stride is unchanged", () => {

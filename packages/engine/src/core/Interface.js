@@ -40,6 +40,7 @@ import {
 	getScriptingView,
 	getViews,
 	getWindow,
+	setLabelFeatureProvider,
 	viewAddAlias,
 } from "./GUI/GUIScriptInterface.js";
 import { Tooltip } from "./GUI/Tooltip.js";
@@ -69,6 +70,7 @@ import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
 import { CFGCache, Verbal } from "./Scriptable/Actor.js";
 import { SCR, Scriptable, TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
+import { Spellbook } from "./Spellbook.js";
 import { StreamError } from "./Streams/DataStream.js";
 import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
 import { FileStream } from "./Streams/FileStream.js";
@@ -386,21 +388,73 @@ export function getResourceDirectory(
 	return dirIt;
 }
 
-/** AddGameOverrides(home=false) (Interface.cpp:205–279). */
-function addGameOverrides(rm, config) {
-	const basePath = config.GamePath;
-	// Interface.cpp:221–224: `flags` is 0 for the game folders and RM_SILENT only for the
-	// home/profile arm. Every source here used to pass RM_SILENT unconditionally, so
-	// upstream's "Invalid path"/"Empty directory" warnings never appeared (wave-6 W6-5 /
-	// w9-SERVICES-6) — a missing override or sounds folder was completely invisible.
-	const flags = 0;
-	rm.addSource(
-		pathJoin(basePath, config.GameLanguagePath, config.GameMoviesPath),
-		"Movies i18n",
-		() => new DirectoryImporter(),
-		0, // Interface.cpp:255 — no flags at all for the i18n sources
-		true,
-	);
+/**
+ * engine.lua's `engine_name` (Interface.cpp:232–242) — the EE profile folder name, read with
+ * upstream's token walk: the first line containing `engine_name`, the first quote at or after
+ * column 11, then the value between that quote and the last-but-one character.
+ * @param {?string} text engine.lua content (the file lives in the game folder, not a BIF)
+ * @returns {string} the profile name, "" when the file names none
+ */
+export function readEngineName(text) {
+	if (!text) return "";
+	for (const line of String(text).split(/\r?\n/)) {
+		if (!line.includes("engine_name")) continue;
+		const quote = line.indexOf('"', 11);
+		if (quote < 0) {
+			// Upstream's substr would throw here (npos); report and keep the default (rule 12).
+			Log(LogLevel.WARNING, "Interface", "engine.lua engine_name line has no quoted value");
+			return "";
+		}
+		return line.substr(quote + 1, line.length - quote - 2);
+	}
+	return "";
+}
+
+/**
+ * AddGameOverrides (Interface.cpp:208–283) — one function with upstream's `home` flag.
+ *
+ * `home` mounts the user-profile copies of the same folders *before* the game-side ones: EE
+ * installs keep the player's own portraits, characters, sounds and overrides there, and the
+ * profile folder name comes from `<GamePath>/engine.lua`'s `engine_name` (:232–253), falling
+ * back to GemRB's literal when the file names none. The call itself sets
+ * `config.GameProfile`, which `getResourceDirectory(..., profile=true)` later reads
+ * (Interface.cpp:2273).
+ *
+ * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {import("./InterfaceConfig.js").CoreSettings} config
+ * @param {boolean} home home/profile arm (:216–253) vs the game arm (:255–282)
+ * @param {{ userProfilePath?: string, engineLuaText?: ?string, dirExists?: (p: string) => boolean, makeDirectory?: (p: string) => boolean }} [deps]
+ */
+export function addGameOverrides(rm, config, home = false, deps = {}) {
+	let basePath = config.GamePath;
+	let flags = 0;
+	if (home) {
+		flags = RM_SILENT;
+		basePath = deps.userProfilePath ?? "";
+		if (basePath === "") return; // :221 — no home directory, nothing to mount
+		// :226–227 — a game folder without engine.lua is not an EE install
+		if (deps.engineLuaText === null || deps.engineLuaText === undefined) return;
+		let profile = readEngineName(deps.engineLuaText);
+		if (profile === "") {
+			profile = "Infinity Engine - Enhanced Edition"; // :245–247
+			basePath = pathJoin(basePath, profile);
+			if (!deps.makeDirectory?.(basePath)) return;
+		} else {
+			basePath = pathJoin(basePath, profile); // :249
+		}
+		if (!deps.dirExists?.(basePath)) return; // :252
+		config.GameProfile = profile; // :253
+	}
+	if (!home) {
+		// :255–257 — the localized movie folder exists only under GamePath
+		rm.addSource(
+			pathJoin(basePath, config.GameLanguagePath, config.GameMoviesPath),
+			"Movies i18n",
+			() => new DirectoryImporter(),
+			0,
+			true,
+		);
+	}
 	rm.addSource(
 		pathJoin(basePath, config.GameMoviesPath),
 		"Movies",
@@ -414,13 +468,16 @@ function addGameOverrides(rm, config) {
 		() => new CachedDirectoryImporter(),
 		flags,
 	);
-	rm.addSource(
-		pathJoin(basePath, config.GameLanguagePath, config.GameSoundsPath),
-		"Sounds i18n",
-		() => new DirectoryImporter(),
-		0, // Interface.cpp:269 — same as Movies i18n
-		true,
-	);
+	if (!home) {
+		// :269–271 — same for the localized sounds
+		rm.addSource(
+			pathJoin(basePath, config.GameLanguagePath, config.GameSoundsPath),
+			"Sounds i18n",
+			() => new DirectoryImporter(),
+			0,
+			true,
+		);
+	}
 	rm.addSource(
 		pathJoin(basePath, config.GameSoundsPath),
 		"Sounds",
@@ -688,7 +745,12 @@ export function getMusicMgr() {
 export function getIniResdata() {
 	return iniResdata;
 }
-/** Interface::GetResDataINI store (Interface.h:473–476, loaded at Interface.cpp:1127–1136). */
+/**
+ * Test/host injection for the Interface::INIresdata member (read by GetResDataINI,
+ * Interface.h:473–476). Upstream has no setter: the canonical writer is
+ * `initAudioResdata` (Interface.cpp:1124–1133), which boot calls; this seam only lets a
+ * harness install a parsed INI without a resource stream (wave-15 W15-32).
+ */
 export function setIniResdata(ini) {
 	iniResdata = ini ?? null;
 }
@@ -820,26 +882,64 @@ export function setupInputStatics(config = getConfig()) {
  */
 export function initAudio(seams = {}) {
 	const config = seams.config ?? getConfig();
+	initAudioDriver(seams); // :1097–1106
+	initAudioMusicManager(seams); // :1108–1112
+	initAudioMusicList(seams); // :1114–1122
+	initAudioResdata(seams); // :1124–1133
+	initAudioSoundChannels(seams); // :1136–1140
+
+	getAudioSettings()?.setScreenSize?.({ width: config?.Width ?? 0, height: config?.Height ?? 0 }); // :1142
+
+	ambientManager = seams.makeAmbientManager?.() ?? null; // :1144
+	audioPlayback = seams.makeAudioPlayback?.(seams.defaultSounds ?? null) ?? null; // :1145
+	audioSpatialMonitor = seams.makeSpatialMonitor?.() ?? null; // :1146
+	musicLoop = seams.makeMusicLoop?.() ?? null; // :1147–1148
+}
+
+/**
+ * Interface::InitAudio's sound-driver step (Interface.cpp:1097–1106): pick the
+ * driver by config name, throw when there is none or Init fails, then publish it
+ * as the Interface's AudioDriver. Split out (port addition) because boot's
+ * audio happens before GameData exists — the same step runs early, the rest of
+ * InitAudio later (deviation r1185).
+ */
+export function initAudioDriver(seams = {}) {
+	const config = seams.config ?? getConfig();
 	Log(LogLevel.MESSAGE, "Core", "Starting up the Sound Driver..."); // :1097
 	const driver = seams.getAudioDriverImpl?.(String(config?.AudioDriverName ?? "")) ?? null; // :1098–1100
 	if (!driver) throwException("Failed to load sound driver."); // :1101–1103
 	if (!driver.init?.()) throwException("Failed to initialize sound driver."); // :1104–1106
 	setAudioDriver(driver);
+	return driver;
+}
 
+/** Interface::InitAudio's MusicMgr holder step (Interface.cpp:1108–1112). */
+export function initAudioMusicManager(seams = {}) {
 	Log(LogLevel.MESSAGE, "Core", "Initializing Music Manager..."); // :1108
 	const music = seams.makeMusicMgr?.() ?? null; // :1109 MakePluginHolder<MusicMgr>
 	if (!music) throwException("Failed to load Music Manager."); // :1110–1112
 	musicHolder = music;
+	return music;
+}
 
+/** Interface::InitAudio's music-list step (Interface.cpp:1114–1122). */
+export function initAudioMusicList(seams = {}) {
 	Log(LogLevel.MESSAGE, "Core", "Loading music list..."); // :1114
 	// bg1/pst have no songlist .2da — an override `music` table supplies it (:1116–1118)
-	const ret = hasFeature(GFFlags.HAS_SONGLIST)
+	const ret = (seams.hasFeature ?? hasFeature)(GFFlags.HAS_SONGLIST)
 		? readMusicTable("songlist", 1, seams) // :1115
 		: readMusicTable("music", 0, seams); // :1118
 	if (!ret) Log(LogLevel.WARNING, "Core", "Didn't find music list."); // :1120–1122
+	return ret;
+}
 
-	const resdata = hasFeature(GFFlags.RESDATA_INI); // :1124
-	if (resdata || hasFeature(GFFlags.SOUNDS_INI)) {
+/** Interface::InitAudio's resdata/sounds INI step (Interface.cpp:1124–1133). */
+export function initAudioResdata(seams = {}) {
+	// the sibling steps read `seams.hasFeature`; reading the module flag made this step
+	// undrivable by injection (wave-14 S2-07)
+	const hf = seams.hasFeature ?? hasFeature;
+	const resdata = hf(GFFlags.RESDATA_INI); // :1124
+	if (resdata || hf(GFFlags.SOUNDS_INI)) {
 		Log(LogLevel.MESSAGE, "Core", "Loading resource data File..."); // :1126
 		const dataMgr = seams.makeIniDataFile?.() ?? null; // :1127 MakePluginHolder<DataFileMgr>
 		const stream = seams.getResourceStream?.(resdata ? "resdata" : "sounds"); // :1128–1129
@@ -849,19 +949,17 @@ export function initAudio(seams = {}) {
 			iniResdata = dataMgr;
 		}
 	}
+}
 
+/** Interface::InitAudio's SFX channel table step (Interface.cpp:1136–1140). */
+export function initAudioSoundChannels(seams = {}) {
 	Log(LogLevel.MESSAGE, "Core", "Setting up SFX channels..."); // :1136
 	if (!readSoundChannelsTable(seams)) {
 		// :1137
 		Log(LogLevel.WARNING, "Core", "Failed to read channel table."); // :1138–1140
+		return false;
 	}
-
-	getAudioSettings()?.setScreenSize?.({ width: config?.Width ?? 0, height: config?.Height ?? 0 }); // :1142
-
-	ambientManager = seams.makeAmbientManager?.() ?? null; // :1144
-	audioPlayback = seams.makeAudioPlayback?.(seams.defaultSounds ?? null) ?? null; // :1145
-	audioSpatialMonitor = seams.makeSpatialMonitor?.() ?? null; // :1146
-	musicLoop = seams.makeMusicLoop?.() ?? null; // :1147–1148
+	return true;
 }
 
 // Interface::itemTypeTable (Interface.h) — InitItemTypes' ItemTypeTable, the
@@ -1993,7 +2091,16 @@ export function isFreezed() {
 
 /** GSUpdate (Interface.cpp:2466–2473) — run the timer only while unpaused. */
 export function gsUpdate(update, timer) {
-	if (update) return timer?.update?.() ?? true;
+	if (update) {
+		// Upstream cannot reach this state (the GlobalTimer is a member object), so a missing
+		// seam must be loud: answering "the clock advanced" ran UpdateScripts on frozen time and
+		// began the next round (wave-14 S2-04, rule 12).
+		if (!timer?.update) {
+			Log(LogLevel.WARNING, "Core", "GSUpdate: no timer seam — the clock cannot advance");
+			return false;
+		}
+		return timer.update();
+	}
 	timer?.freeze?.();
 	return false;
 }
@@ -2249,6 +2356,11 @@ export function getDisplayMessage() {
 	null;
 
 export function setWindowManager(wm) {
+	// core->HasFeature is a live global (Label.cpp:39,61), so the active WindowManager's
+	// service bag publishes it for controls created before they are parented (r1743 S5-10).
+	setLabelFeatureProvider(
+		typeof wm?.services?.hasFeature === "function" ? (flag) => wm.services.hasFeature(flag) : null,
+	);
 	windowManagerInstance = wm;
 }
 
@@ -2351,24 +2463,15 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 			"shared GemRB Override",
 			() => new StaticDirectoryImporter(vendored.sharedOverride),
 		);
-	// AddGameOverrides(true) precedes the game directories (Interface.cpp:262–263,352–354).
-	const profile = pathJoin(vendored.userProfilePath ?? "", config.GameProfile ?? "");
-	if (profile) {
-		rm.addSource(
-			pathJoin(profile, config.GamePortraitsPath),
-			"Profile portraits",
-			() => new CachedDirectoryImporter(),
-			RM_SILENT,
-		);
-		// The profile script directory also participates in CHR_SCRIPTS (Interface.cpp:274–275).
-		rm.addSource(
-			pathJoin(profile, config.GameScriptsPath),
-			"Profile scripts",
-			() => new CachedDirectoryImporter(),
-			RM_SILENT,
-		);
-	}
-	addGameOverrides(rm, config);
+	// AddGameOverrides(true) precedes the game directories (Interface.cpp:353–354), and sets
+	// config.GameProfile from the profile folder it mounts.
+	addGameOverrides(rm, config, true, {
+		userProfilePath: vendored.userProfilePath ?? "",
+		engineLuaText: vendored.engineLuaText ?? null,
+		dirExists: vendored.dirExists,
+		makeDirectory: vendored.makeDirectory,
+	});
+	addGameOverrides(rm, config, false);
 	// Interface.cpp:357 — upstream passes no flags, so a missing data/ folder warns.
 	rm.addSource(
 		pathJoin(config.GamePath, config.GameDataPath),
@@ -2404,6 +2507,14 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 	const languageDataPath = pathJoin(config.GamePath, config.GameLanguagePath, "data");
 	if (dirExists(languageDataPath)) rm.addPathToSource(languageDataPath, "chitin.key");
 	mountUnhardcoded(rm, config.GameType, vendored);
+	// Interface.cpp:424–425 — "Purposely add the font directory last since we will only ever
+	// need it at engine load time": a plain (uncached) directory source, so a TTF the game
+	// names but ships only in the system font dir still resolves (wave-14 S2-06). Upstream
+	// passes no RM_SILENT, so a missing directory warns rather than staying quiet. The
+	// source type is PLUGIN_RESOURCE_DIRECTORY, so the "Empty directory given" refusal
+	// applies too (ResourceManager.cpp:81–87): `isPlainDirectory = true` (wave-15 W15-20).
+	if (config.CustomFontPath?.[0])
+		rm.addSource(config.CustomFontPath, "CustomFonts", () => new DirectoryImporter(), 0, true);
 	return true;
 }
 
@@ -3742,11 +3853,13 @@ export function applyTooltipDelay(hasFeatureFn = hasFeature, dictionary = getGui
 /** PlayingMovie (Interface.cpp:4278–4282) — verified, unit-tested. */
 export function playingMovie(moviePlayer) {
 	if (!moviePlayer) return false;
-	if (typeof moviePlayer.isPlaying !== "function") {
-		Log(LogLevel.ERROR, "Interface", "PlayingMovie: movie state seam unavailable");
-		return false;
-	}
-	return moviePlayer.isPlaying();
+	// Interface::PlayingMovie (Interface.cpp:4278–4282) — `moviePlayer->IsPlaying()`.
+	// MoviePlayer::IsPlaying (MoviePlayer.cpp:36–39) is `isPlayingNow` here, because the C++
+	// member `isPlaying` is the boolean the port kept under that name.
+	if (typeof moviePlayer.isPlayingNow === "function") return moviePlayer.isPlayingNow();
+	if (typeof moviePlayer.isPlaying === "boolean") return moviePlayer.isPlaying;
+	Log(LogLevel.ERROR, "Interface", "PlayingMovie: movie state seam unavailable");
+	return false;
 }
 
 /** PlayMovie (Interface.cpp:2107–2248): the full law. `*` refuses (:2109); the
@@ -3792,6 +3905,16 @@ export function playMovie(movieRef, seams = {}) {
 	}
 
 	const moviePlayer = seams.makeMoviePlayer?.(actualMovieRef) ?? null; // :2140
+	if (moviePlayer) {
+		// r1740 (wave-13 S1-07): upstream's get_current_time is steady_clock::now()
+		// (MoviePlayer.cpp:102–105), i.e. the platform time boundary. The engine owns that
+		// seam, so the player gets it here — a host's makeMoviePlayer never has to remember
+		// it, and a player constructed without one still refuses loudly (W10-SVC-10).
+		moviePlayer.services ??= {};
+		if (typeof moviePlayer.services.getMicroseconds !== "function" && seams.getMicroseconds) {
+			moviePlayer.services.getMicroseconds = seams.getMicroseconds;
+		}
+	}
 	if (!moviePlayer) {
 		Log(LogLevel.ERROR, "Interface", `PlayMovie: cannot open movie '${actualMovieRef}'`); // :2141–2143
 		return -1;
@@ -4316,12 +4439,17 @@ export function updateTimers(time = Date.now()) {
  *   flagsSeams?: object, guiSeams?: object, gameLoopSeams?: object,
  *   drawWindows?: Function|null, drawFPS?: Function|null,
  *   fpsState?: { frame: number, timebase: number, frames: number, text: string }|null,
- *   time?: { ticksPerSec: number }|null }} opts
+ *   time?: { ticksPerSec: number }|null,
+ *   frameClock?: { now?: number }} opts — Main's own `time` variable across frames
  * @returns {boolean} whether the game state updated this frame
  */
 export function mainLoopFrame(opts = {}) {
-	const now = opts.getMilliseconds?.() ?? Date.now();
-	updateTimers(now); // :1029–1039
+	// Interface::Main keeps `time` across iterations: it is seeded once at :1024 and only
+	// refreshed at :1052, AFTER the timer sweep. So the sweep (:1029–1039) runs on the
+	// sample taken at the end of the previous frame — not on a fresh one (r1740, S1-18).
+	const clock = opts.frameClock ?? {};
+	const previous = clock.now ?? opts.getMilliseconds?.() ?? Date.now(); // :1024 seed
+	updateTimers(previous); // :1029–1039
 
 	// don't change scripts when quitting is pending (:1041–1043)
 	while (quitFlag && quitFlag !== QuitFlags.KILL) {
@@ -4335,6 +4463,7 @@ export function mainLoopFrame(opts = {}) {
 	}
 
 	const time = opts.getMilliseconds?.() ?? Date.now(); // :1052
+	clock.now = time; // Main's `time` for the next iteration
 	const ticksPerSec = opts.time?.ticksPerSec ?? 15; // Time.ticksPerSec (Core.js:225)
 	const oneTick = Math.trunc(1000 / ticksPerSec); // :1054
 	const doGameStateUpdate = time - (opts.lastGameUpdate ?? 0) >= oneTick;
@@ -4342,6 +4471,12 @@ export function mainLoopFrame(opts = {}) {
 		gameLoop(opts.gameLoopSeams ?? {}); // :1056
 		globalColorCycle.advanceTime?.(time); // :1058 — animations sync with the game
 		opts.lastGameUpdate = time; // :1060 lastGameUpdate = time
+		// `lastGameUpdate = time` is Main's OWN sample (:1052) — the one that decided this
+		// tick. A driver that re-read the clock after the frame instead (the old boot loops
+		// did) measures the next gate from a later instant, so a tick can slide by a frame
+		// whenever the second sample crosses a boundary. `frameClock` is the driver's shared
+		// frame state; writing it here is the faithful hand-off (wave-14 S2-05).
+		if (opts.frameClock) opts.frameClock.lastGameUpdate = time;
 	}
 
 	opts.drawWindows?.(); // :1065 winmgr->DrawWindows()
@@ -4421,4 +4556,90 @@ export function writeCharacter(
 		}
 	}
 	return 0;
+}
+
+/**
+ * ~Interface (Interface.cpp:676–699) — GemRB has one `core` per process and deletes it
+ * before a new one is constructed, freeing every member. The port keeps those members as
+ * module stores, so a second `bootEngine` in one process kept the previous boot's Game (and
+ * its area, tiles, sprites and palettes) alive through `gameHolder`, `textCursorSource` and
+ * friends until each store happened to be overwritten (r1708, found-issues row 114). This
+ * returns every store to its constructed state; `bootEngine` calls it first, as `delete core`
+ * precedes `new Interface`.
+ */
+export function destroyInterface() {
+	// ~Interface (Interface.cpp:676–699) destroys the highest objects of the hierarchy first.
+	// The cursor sprites live in two WindowManager statics (:678–679) which the destructor
+	// clears so a reboot cannot draw the previous boot's cursor.
+	WindowManager.CursorMouseUp = null;
+	WindowManager.CursorMouseDown = null;
+	// :691–692 — Spellbook::ReleaseMemory resets the static init latch "so globals can get
+	// regenerated"; a reboot must re-read the game's book rules (IWD2Style/NUM_BOOK_TYPES).
+	Spellbook.releaseMemory();
+	// ~Interface deletes the AudioDriver, whose destructor (~SDLAudioBackend) closes the mixer
+	// and shuts down ChannelManager's process statics; dropping the reference alone left the
+	// next boot's ChannelManager.init refused (already initialized) on the old SDL.
+	audioDriver?.destructor?.();
+	globalScript = "BALDUR";
+	worldMapNames = ["WORLDMAP", ""];
+	worldMapInstance = null;
+	pluginFlags = new Map();
+	audioDriver = null;
+	audioSettings = null;
+	ambientManager = null;
+	audioPlayback = null;
+	strrefHandle = null;
+	musicHolder = null;
+	iniResdata = null;
+	audioSpatialMonitor = null;
+	musicLoop = null;
+	partyIni = null;
+	beastsIni = null;
+	questsIni = null;
+	gameHolder = null;
+	itemTypeTableStore = null;
+	varsStore.clear();
+	varsStore.set("Keyboard Scroll Speed", 64);
+	tokensStore.clear();
+	currentContainer = null;
+	useContainer = false;
+	projectileServer = null;
+	guiScriptEngine = null;
+	listsStore.clear();
+	deathVarFormat = "SPRITE_IS_DEAD{}";
+	currentStore = null;
+	saveGameIterator = null;
+	cutSceneRunner = null;
+	slotTypesStore = [];
+	getStringSeams = null;
+	symbols.length = 0;
+	updateScriptsValue = false;
+	configInstance = null;
+	fogRendererInstance = null;
+	gameControlInstance = null;
+	displaymsgInstance = null;
+	windowManagerInstance = null;
+	scrollCursorBam = "ScrollCursorBAM";
+	iniConfig = "baldur.ini";
+	textCursorResRef = "";
+	spellCoreStore = null;
+	gameFeatures = new Set();
+	musiclist.length = 0;
+	loadedFonts.clear();
+	textFontResRef = "";
+	buttonFontResRef = "";
+	movieFontResRef = "";
+	cursors.length = 0;
+	textCursorSource = null;
+	groundCircleBam.fill(null);
+	groundCircleScale.fill(0);
+	for (const row of groundCircles) row.fill(null);
+	itemDragDummy = null;
+	quitFlag = QuitFlags.NORMAL;
+	nextScript = "";
+	gameToLoad = { save: null, versionOverride: GAMVersion.GemRB };
+	tooltipFontResRef = "TooltipFont";
+	tooltipBackgroundStore = null;
+	timers.length = 0;
+	setTimerClock(null);
 }

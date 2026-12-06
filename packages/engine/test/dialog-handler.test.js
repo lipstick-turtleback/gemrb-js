@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ACF_REALLOW_SCRIPTS } from "../src/core/GameScript/ScriptFlags.js";
 import {
 	DF_FREEZE_SCRIPTS,
 	DF_IN_DIALOG,
@@ -11,8 +12,7 @@ import {
 	DF_POSTPONE_SCRIPTS,
 	DF_TALKCOUNT,
 	DF_UNBREAKABLE,
-} from "../src/core/DialogFlags.js";
-import { ACF_REALLOW_SCRIPTS } from "../src/core/GameScript/ScriptFlags.js";
+} from "../src/core/GUI/GameControlDefs.js";
 import {
 	Actor,
 	Dialog,

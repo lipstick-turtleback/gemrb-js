@@ -17,24 +17,50 @@ import {
 	readTileIndices,
 	TILE_SIZE,
 } from "../../plugins/WEDImporter/WEDImporter.js";
+import { GFFlags } from "../globals.js";
 import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
 import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { TYPE_BY_EXT } from "../Resources/resource-types.js";
 import { createTilesetLoader } from "../Resources/tilesets.js";
-import { parseSearchmap } from "../Searchmap.js";
-import { RgbaCanvas } from "./RgbaCanvas.js";
+import { parseSearchmap, readPathFinderCosts } from "../Searchmap.js";
+import { RgbaSurface } from "./RgbaSurface.js";
 
-/** GemRB: HALFTRANS — overlay water draws at half opacity on BG2. */
+/**
+ * TileOverlay::DrawOverlay (TileOverlay.cpp:74–75) — the water layer draws with
+ * BlitFlags::HALFTRANS only when the game has GFFlags::LAYERED_WATER_TILES (BG2/EE);
+ * BG1/IWD/PST draw it opaque. The port's HALFTRANS equivalent is 0.5 alpha.
+ */
 const OVERLAY_ALPHA = 0.5;
+
+/**
+ * The two decisions TileOverlay::DrawOverlay makes for one overlay cell, as a pure
+ * projection so both branches are testable without a baked surface: the water's alpha
+ * (`HALFTRANS` only with LAYERED_WATER_TILES, :75) and the index of the tile blended over
+ * the water afterwards — the tile's own secondary animation with the feature (:81–87),
+ * the base animation without it (:88–92).
+ *
+ * @param {boolean} layeredWater GFFlags::LAYERED_WATER_TILES
+ * @param {{secondary: number}} cell the WED tile cell
+ * @param {number[]} indices the cell's base tile indices
+ * @returns {{alpha: number, maskIndex: number|null}}
+ */
+export function overlayCellBlend(layeredWater, cell, indices) {
+	const maskIndex = layeredWater ? cell.secondary : (indices[0] ?? 0xffff);
+	return {
+		alpha: layeredWater ? OVERLAY_ALPHA : 1,
+		maskIndex: maskIndex === undefined || maskIndex === 0xffff ? null : maskIndex,
+	};
+}
 
 /**
  * @typedef {object} AreaView
  * @property {import("../formats/are.js").Are} are
  * @property {import("../formats/wed.js").Wed} wed
- * @property {RgbaCanvas} canvas floor + overlay layers, wed.width*64 × wed.height*64
+ * @property {RgbaSurface} surface floor + overlay layers, wed.width*64 × wed.height*64
  * @property {ReturnType<typeof parseAreEntities>} entities decoded ARE entity sections
- * @property {{cells: Array<{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null}>}>, tiles: Map<number, Uint8Array>, water: Map<number, Uint8Array[]>}} anim
- *   animated water cells (see composeAreaView) — host recomposites them at 15 fps
+ * @property {{cells: Array<{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null,alpha:number}>}>, tiles: Map<number, Uint8Array>, water: Map<number, Uint8Array[]>}} anim
+ *   animated water cells (see composeAreaView) — host recomposites them at 15 fps; each
+ *   layer carries the feature-gated mask tile and overlay alpha (overlayCellBlend)
  * @property {?ReturnType<typeof parseSearchmap>} searchmap PathMapFlags grid (null when the area ships no SR.bmp)
  * @property {Array<{name: string, closed: boolean, cells: Array<{x: number, y: number, secondary?: Uint8Array}>}>} doorArt
  *   WED door entries: `name` upper-case short name (ARE doors match on it,
@@ -62,6 +88,7 @@ export async function composeAreaView({
 	compression,
 	floor = true,
 	hasFeature = () => false,
+	loadTable = null,
 }) {
 	const ref = name.toUpperCase();
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
@@ -101,7 +128,15 @@ export async function composeAreaView({
 		throw new Error(`WED ${wedName} has no overlay layers`);
 	}
 
-	const searchmap = loadAreaSearchmap({ scheduler, ref, wedName, wed, nightMode, logger });
+	const searchmap = loadAreaSearchmap({
+		scheduler,
+		ref,
+		wedName,
+		wed,
+		nightMode,
+		logger,
+		loadTable,
+	});
 
 	// `floor: false` — the engine draws the terrain from its TileMap (WEDImporter::GetTileMap,
 	// draw-move milestone 4); the host only needs the records, walls and searchmap.
@@ -110,7 +145,7 @@ export async function composeAreaView({
 			night: nightMode,
 			are,
 			wed,
-			canvas: null,
+			surface: null,
 			entities,
 			searchmap,
 			doorArt: [],
@@ -188,6 +223,9 @@ export async function composeAreaView({
 		}
 	}
 	/** @type {Array<import("../formats/wed.js").WedOverlay | null>} */
+	// TileOverlay::DrawOverlay gates BOTH the half-transparent water and the secondary
+	// blend mask on this feature (:75, :81); the alternative (BG1) path blends the base.
+	const layeredWater = Boolean(hasFeature(GFFlags.LAYERED_WATER_TILES));
 	const activeOverlays = [null];
 	{
 		let mask = 2;
@@ -287,7 +325,7 @@ export async function composeAreaView({
 	/** @type {Array<{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null}>}>} */
 	const animCells = [];
 
-	const canvas = new RgbaCanvas(wed.width * TILE_SIZE, wed.height * TILE_SIZE);
+	const surface = new RgbaSurface(wed.width * TILE_SIZE, wed.height * TILE_SIZE);
 	let blankBaseTiles = 0;
 	for (let y = 0; y < wed.height; y++) {
 		for (let x = 0; x < wed.width; x++) {
@@ -300,7 +338,7 @@ export async function composeAreaView({
 			if (indices.length > 0) {
 				const rgba = await tileRgba(baseTisName, indices[0]);
 				if (rgba) {
-					canvas.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy);
+					surface.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy);
 				} else {
 					blankBaseTiles++;
 				}
@@ -308,12 +346,15 @@ export async function composeAreaView({
 
 			// Overlay layers (water and friends) gated by the tile's mask bits.
 			if (cell.overlayMask === 0) continue;
-			/** @type {{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null}>}|null} */
+			/** @type {{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null,alpha:number}>}|null} */
 			let animCell = null;
 			let mask = 2;
 			for (let z = 1; z < activeOverlays.length; z++) {
 				if (activeOverlays[z] && cell.overlayMask & mask) {
 					const water = overlayTiles[z];
+					// One feature-gated law for the static blit and the animated contract
+					// (TileOverlay.cpp:74–92): the mask tile and the overlay's HALFTRANS alpha.
+					const blend = overlayCellBlend(layeredWater, cell, indices);
 					if (waterFrames.has(z)) {
 						if (!animCell) {
 							animCell = { x, y, base: indices.length > 0 ? indices[0] : null, layers: [] };
@@ -323,27 +364,31 @@ export async function composeAreaView({
 								if (b) animTiles.set(animCell.base, b);
 							}
 						}
-						const maskIdx = cell.secondary !== 0xffff ? cell.secondary : null;
+						// LAYERED_WATER_TILES picks anim[1] (the secondary) as the mask,
+						// otherwise anim[0] — BG1's own terrain tile (TileOverlay.cpp:81–92);
+						// the overlay frame is HALFTRANS only with the feature (:75, W15-16).
+						const maskIdx = blend.maskIndex;
 						if (maskIdx !== null && !animTiles.has(maskIdx)) {
 							const m = await tileRgba(baseTisName, maskIdx);
 							if (m) animTiles.set(maskIdx, m);
 						}
-						animCell.layers.push({ z, mask: maskIdx });
+						animCell.layers.push({ z, mask: maskIdx, alpha: blend.alpha });
 					}
 					if (water) {
 						const rgba = await tileRgba(water.tis, water.index);
 						if (rgba) {
-							canvas.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy, {
-								alpha: OVERLAY_ALPHA,
-							});
+							surface.blit(
+								{ width: TILE_SIZE, height: TILE_SIZE, rgba },
+								dx,
+								dy,
+								blend.alpha === 1 ? {} : { alpha: blend.alpha },
+							);
 						}
 					}
-					// BG2 (LAYERED_WATER_TILES): the tile's own secondary index
-					// is the blend mask drawn over the water.
-					if (cell.secondary !== 0xffff) {
-						const rgba = await tileRgba(baseTisName, cell.secondary);
+					if (blend.maskIndex !== null) {
+						const rgba = await tileRgba(baseTisName, blend.maskIndex);
 						if (rgba) {
-							canvas.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy);
+							surface.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy);
 						}
 					}
 				}
@@ -365,8 +410,8 @@ export async function composeAreaView({
 		"ARE",
 		"composed {}: {}×{} px floor, {} active overlay layer(s) of {}, searchmap {}",
 		ref,
-		canvas.width,
-		canvas.height,
+		surface.width,
+		surface.height,
 		activeOverlays.filter((o) => o !== null).length,
 		wed.overlays.length - 1,
 		searchmap ? "loaded" : "absent",
@@ -376,7 +421,7 @@ export async function composeAreaView({
 		night: nightMode,
 		are,
 		wed,
-		canvas,
+		surface,
 		entities,
 		searchmap,
 		doorArt,
@@ -406,6 +451,7 @@ export function loadAreaSearchmap({
 	wed = null,
 	nightMode = false,
 	logger = mainLogger,
+	loadTable = null,
 }) {
 	// MakeTileProps (AREImporter.cpp:222–227) sizes the grid from the WED's tile
 	// extent — `mapPixels = tm->GetMapSize()`, then
@@ -506,9 +552,12 @@ export function loadAreaSearchmap({
 	}
 
 	try {
+		// PathFinderCosts (AREImporter.cpp:60–111): the SR palette index is a terrain id and
+		// the flag comes from terrain.2da, not from the built-in fallback array.
+		const terrainTable = readPathFinderCosts(loadTable).passable;
 		searchmap = parseSearchmap(
 			{ name: srName, bytes: srBytes },
-			{ size, elevation: heightmap, lighting: lm },
+			{ terrainTable, size, elevation: heightmap, lighting: lm },
 		);
 		if (lm) searchmap.lightPalette = lm.palette;
 	} catch (err) {

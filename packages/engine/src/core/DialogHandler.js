@@ -19,6 +19,10 @@ import {
 	DLG_TR_UNSOLVED,
 } from "../plugins/DLGImporter/DLGImporter.js";
 import { ScriptableType } from "./Core.js";
+import { GUIColors } from "./DisplayMessage.js";
+import { GAME_TOB } from "./Game.js";
+import { ACF_REALLOW_SCRIPTS } from "./GameScript/ScriptFlags.js";
+import { ControlAction } from "./GUI/Control.js";
 import {
 	DF_FREEZE_SCRIPTS,
 	DF_IN_DIALOG,
@@ -28,11 +32,7 @@ import {
 	DF_POSTPONE_SCRIPTS,
 	DF_TALKCOUNT,
 	DF_UNBREAKABLE,
-} from "./DialogFlags.js";
-import { GUIColors } from "./DisplayMessage.js";
-import { GAME_TOB } from "./Game.js";
-import { ACF_REALLOW_SCRIPTS } from "./GameScript/ScriptFlags.js";
-import { ControlAction } from "./GUI/Control.js";
+} from "./GUI/GameControlDefs.js";
 import { COLOR_TYPE } from "./GUI/TextArea.js";
 import { BitOp, GFFlags } from "./globals.js";
 import { EventFlags } from "./Interface.js";

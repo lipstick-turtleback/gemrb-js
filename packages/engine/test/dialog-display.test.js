@@ -9,8 +9,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DF_IN_DIALOG } from "../src/core/DialogFlags.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
+import { DF_IN_DIALOG } from "../src/core/GUI/GameControlDefs.js";
 import { ieStrRef } from "../src/core/ie_types.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { STRING_FLAGS } from "../src/core/StringMgr.js";

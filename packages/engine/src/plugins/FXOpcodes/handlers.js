@@ -1,14 +1,16 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 99% (partial)
+// Readiness: 56% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of the first batch of GemRB plugins/FXOpcodes handlers
-// (round 329, wave 3). These are the foundational stat-modifier opcodes that
-// ride the Actor NewStat/NewBase engine + the OpcodeRegistry dispatch.
+// Faithful 1:1 port of GemRB plugins/FXOpcodes handlers (round 329, wave 3, extended every
+// wave since). Every active EffectDesc row in FXOpcodes.cpp is registered here under the same
+// handler name (375/375, 0 missing — wave-14 census §4.1), riding the Actor NewStat/NewBase
+// engine + the OpcodeRegistry dispatch; the file's other declared functions (the helper limb:
+// GetEffect/ResolveEffect-style statics) are what the ledger's 375/666 partial figure counts.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The EffectFunction signature is (Owner, target, fx) → FX_RESULT (EffectQueue.h:
@@ -17,10 +19,7 @@
 // captured by buildFxOpcodes — keeping the 3-arg dispatch signature faithful.
 //
 // STAT_MOD/BASE_MOD/STAT_BIT_OR macros (EffectQueue.h:87–118) map to the Actor
-// methods. Handlers return FX_RESULT values. This batch: the 6 main-ability
-// modifiers (with HandleMainStatBonus 3ed rule), fx_generic_effect,
-// fx_protection_opcode, fx_stealth_modifier, and the 4 per-damage-type AC
-// modifiers. The remaining ~366 handlers land in subsequent slices.
+// methods. Handlers return FX_RESULT values.
 
 import { AV_BUFFET_IMMUNITY } from "../../core/CharAnimations.js";
 import {
@@ -155,8 +154,8 @@ function handleBonus(target, stat, mod, timingMode, ctx) {
 export function handlePercentageDamage(fx, target, ctx) {
 	let damage = 0;
 	if (fx.Parameter2 === OpcodeParams.RPD_PERCENT && fx.FirstApply) {
-		const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
-		const gameTime = ctx.game?.gameTime ?? 0;
+		const ticksPerSec = ticksPerSecond(ctx);
+		const gameTime = coreGameTime(ctx);
 		// FXOpcodes.cpp:963–964 — ieDword sub wraps mod 2^32; stat_t*ieDword product wraps before the unsigned /100
 		const seconds = Math.trunc(((fx.Duration - gameTime) >>> 0) / ticksPerSec);
 		damage = Math.trunc(((target.getStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) >>> 0) / 100);
@@ -274,6 +273,44 @@ function chrPre(target, fx, ctx) {
 // BG2 ReverseToHit=1 → SUB arms (round-308 dig); mask 0 generic + mask 16 cap
 // are the ArmorClass-object paths (Actor AC slice, later) — here only the
 // per-type bits, which write the modifier stats directly.
+/**
+ * `core->Time.defaultTicksPerSec` (FXOpcodes.cpp:3080–3083 and seven sibling sites). Upstream
+ * reads a member of the Core object; a context without one is a boot bug, so the BG2 value is
+ * the fallback but the refusal is named once (rule 12; wave-14 S4-05).
+ */
+let warnedTicksPerSec = false;
+function ticksPerSecond(ctx) {
+	const ticks = ctx.time?.defaultTicksPerSec;
+	if (typeof ticks === "number" && ticks > 0) return ticks;
+	if (!warnedTicksPerSec) {
+		warnedTicksPerSec = true;
+		log(
+			LogLevel.WARNING,
+			"FXOpcodes",
+			"no Time.defaultTicksPerSec seam: timing effects with BG2's 15 ticks/s (FXOpcodes.cpp:3080–3083)",
+		);
+	}
+	return 15;
+}
+
+/** `core->GetGame()->GameTime` (FXOpcodes.cpp:3078–3083). A missing game clock makes the
+ * `GameTime % period` gates always fire, i.e. tick damage every cycle: name it once instead
+ * of damaging silently (rule 12; wave-14 S4-05). */
+let warnedGameTime = false;
+function coreGameTime(ctx) {
+	const time = ctx.game?.gameTime;
+	if (typeof time === "number") return time;
+	if (!warnedGameTime) {
+		warnedGameTime = true;
+		log(
+			LogLevel.WARNING,
+			"FXOpcodes",
+			"no Game::GameTime seam: timed effect damage fires every cycle (FXOpcodes.cpp:3078–3083)",
+		);
+	}
+	return 0;
+}
+
 const AC_TYPE_BITS = [
 	[1, IE.IE_ACCRUSHINGMOD],
 	[2, IE.IE_ACMISSILEMOD],
@@ -284,12 +321,14 @@ function fxAcVsDamageTypePerType(_owner, target, fx, ctx) {
 	// fx_ac_vs_damage_type_modifier (FXOpcodes.cpp:980–1035)
 	if (fx.IsVariable) {
 		// has a second weapon or shield — cannot deflect arrows
-		const shield = target.inventory?.getShieldSlot?.() ?? 0;
+		// FXOpcodes.cpp:983–991 calls these unconditionally — an Actor always owns its
+		// inventory, and the optional chains hid a stub target instead of failing (wave-14 S4-04).
+		const shield = target.inventory.getShieldSlot();
 		if (shield > 0 && !target.inventory.isSlotEmpty(shield)) return FX_RESULT.APPLIED;
 		// has a two-handed weapon equipped
 		const wslot = Inventory.getWeaponSlot();
 		if (wslot > 0) {
-			const item = target.inventory?.getSlotItem?.(wslot);
+			const item = target.inventory.getSlotItem(wslot);
 			if (item && item.Flags & IE_INV_ITEM.TWOHANDED) return FX_RESULT.APPLIED;
 		}
 	}
@@ -788,8 +827,8 @@ function fxSetDiseased(owner, target, fx, ctx) {
 
 	let damage = 0;
 	let damageType = DAMAGE.DAMAGE_POISON;
-	const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
-	const gameTime = ctx.game?.gameTime ?? 0;
+	const ticksPerSec = ticksPerSecond(ctx);
+	const gameTime = coreGameTime(ctx);
 	// Parameter4 is an optional frequency multiplier
 	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
 	handlePercentageDamage(fx, target, ctx);
@@ -884,8 +923,8 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 
 	let damage = 0;
 	let tmp = fx.Parameter1;
-	const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
-	const gameTime = ctx.game?.gameTime ?? 0;
+	const ticksPerSec = ticksPerSecond(ctx);
+	const gameTime = coreGameTime(ctx);
 	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
 	const timeStep = target.getAdjustedTime(aRound);
 	const totalDamage = handlePercentageDamage(fx, target, ctx);
@@ -999,8 +1038,8 @@ function fxSetHasted(_o, target, fx, ctx) {
 // latch; no heal on first apply (anti cheat-heal) or for freshly-created actors.
 function fxSetRegenerating(_o, target, fx, ctx) {
 	let tmp = fx.Parameter1;
-	const gameTime = ctx.game?.gameTime ?? 0;
-	const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
+	const gameTime = coreGameTime(ctx);
+	const ticksPerSec = ticksPerSecond(ctx);
 	const roundSec = ctx.time?.round_sec ?? 0;
 	const roundsPerTurn = ctx.time?.rounds_per_turn ?? 0;
 	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
@@ -1056,8 +1095,8 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 // BlindFight feat), and the iwd2 50% concealment miss chance.
 function fxSetBlind(_o, target, fx, ctx) {
 	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
-	const gameTime = ctx.game?.gameTime ?? 0;
-	const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
+	const gameTime = coreGameTime(ctx);
+	const ticksPerSec = ticksPerSecond(ctx);
 	// pst power word blind projectile support
 	if (fx.Parameter2 === 1) {
 		fx.Parameter2 = 0;
@@ -1079,7 +1118,8 @@ function fxSetBlind(_o, target, fx, ctx) {
 	if (!target.stateGet(IE.STATE_BLIND)) {
 		target.stateSet(IE.STATE_BLIND);
 		// the feat normally exists only in IWD2, but won't hurt
-		if (!(target.getFeat?.(Feat.BlindFight) ?? 0)) {
+		// target->HasFeat(Feat::BlindFight) (:3093) — the bit, not the mapped stat.
+		if (!target.hasFeat?.(Feat.BlindFight)) {
 			target.addPortraitIcon(PI.BLIND);
 			if (reverse) {
 				// BG2
@@ -1199,8 +1239,8 @@ function fxSetUnconscious(owner, target, fx, ctx) {
 	// elven progeny is immune in iwd2
 	const race = target.getStat(IE.IE_RACE);
 	if (ctx.hasFeature(GFFlags.RULES_3ED) && (race === 2 || race === 3)) return FX_RESULT.NOT_APPLIED;
-	const gameTime = ctx.game?.gameTime ?? 0;
-	const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
+	const gameTime = coreGameTime(ctx);
+	const ticksPerSec = ticksPerSecond(ctx);
 	if (fx.FirstApply) {
 		target.applyEffectCopy(fx, "AnimationStateChange", owner, 0, IE_ANI.SLEEP);
 		const stanceOp = ctx.resolveEffect("AnimationStateChange");
@@ -1674,7 +1714,7 @@ function fxPowerWordSleep(owner, target, fx, ctx) {
 	let x = fx.Parameter2 >> 16; // rounds
 	if (!x) x = 5;
 	if (stat > limit) return FX_RESULT.NOT_APPLIED;
-	const gameTime = ctx.game?.gameTime ?? 0;
+	const gameTime = coreGameTime(ctx);
 	const roundSize = ctx.time?.round_size ?? 0;
 	fx.Duration = gameTime + x * roundSize;
 	fx.TimingMode = FX_DURATION.ABSOLUTE;
@@ -1727,7 +1767,7 @@ function fxPowerWordStun(owner, target, fx, ctx) {
 	// delay is 1dx/2dx/3dx depending on the current stat
 	stat = Math.trunc((stat * 3 + limit - 1) / limit);
 	stat = ctx.roll(stat, x ? x : 4, 0) * (ctx.time?.round_size ?? 0);
-	fx.Duration = (ctx.game?.gameTime ?? 0) + stat;
+	fx.Duration = coreGameTime(ctx) + stat;
 	fx.TimingMode = FX_DURATION.ABSOLUTE;
 	fx.Opcode = ctx.resolveEffect("State:Stun");
 	return fxSetStun(owner, target, fx, ctx);
@@ -2343,6 +2383,27 @@ function fxSetStat(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// FXOpcodes.cpp:860–874 — the plugin's own gradients (distinct from Actor.cpp's petrify
+// STONE_GRADIENT 93) and SetGradient. r1708: the handlers passed the strings
+// "fullstone"/"fullwhite" to setLockedPalette, and stoneskin skipped SetGradient's
+// IE_COLORS writes, so neither the stat colours nor the locked palette ever changed.
+const FX_STONE_GRADIENT = 14; // for stoneskin, not petrification
+const FX_ICE_GRADIENT = 71;
+const fxFullstone = Object.freeze(new Array(7).fill(FX_STONE_GRADIENT));
+const fxFullwhite = Object.freeze(new Array(7).fill(FX_ICE_GRADIENT));
+
+/** SetGradient (FXOpcodes.cpp:864–874): replicate each gradient into all four colour
+ * bytes of IE_COLORS+i, then lock the animation palette to the gradients. */
+function setGradient(target, gradients) {
+	for (let i = 0; i < 7; i++) {
+		let gradient = gradients[i];
+		gradient |= gradient << 16;
+		gradient |= gradient << 8;
+		STAT_SET(target, IE.IE_COLORS + i, gradient >>> 0);
+	}
+	target.setLockedPalette(gradients);
+}
+
 // fx_set_sanctuary_state (op 0x99, FXOpcodes.cpp:4991) — the sanctuary overlay;
 // the locked-palette presentation rides a seam.
 function fxSetSanctuary(_o, target, fx, ctx) {
@@ -2350,7 +2411,7 @@ function fxSetSanctuary(_o, target, fx, ctx) {
 	if (!fx.Parameter2) fx.Parameter2 = 1;
 	STAT_SET(target, IE.IE_SANCTUARY, fx.Parameter2);
 	// bg2 gives more than iwd2, so the EE flag gates the locked palette
-	if (!ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.setLockedPalette?.("fullwhite");
+	if (!ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.setLockedPalette(fxFullwhite); // :5007
 	return FX_RESULT.APPLIED;
 }
 
@@ -2425,12 +2486,12 @@ function fxStoneskin(_o, target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
 		if (fx.Parameter2) fx.Parameter1 = ctx.roll(fx.DiceThrown, fx.DiceSides, fx.Parameter1);
 		target.setSpellState(OpcodeParams.SS_STONESKIN);
-		target.setLockedPalette?.("fullstone");
+		setGradient(target, fxFullstone); // SetGradient(target, fullstone)
 	} else if (fx.Parameter2) {
 		target.setSpellState(OpcodeParams.SS_IRONSKIN); // iwds differentiate iron skins
 	} else {
 		target.setSpellState(OpcodeParams.SS_STONESKIN);
-		target.setLockedPalette?.("fullstone");
+		setGradient(target, fxFullstone); // SetGradient(target, fullstone)
 	}
 	STAT_SET(target, IE.IE_STONESKINS, fx.Parameter1);
 	target.addPortraitIcon(PI.STONESKIN);
@@ -3377,7 +3438,7 @@ function fxGolemStoneskin(_o, target, fx, ctx) {
 	}
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	STAT_SET(target, IE.IE_STONESKINSGOLEM, fx.Parameter1);
-	target.setLockedPalette?.("fullstone");
+	setGradient(target, fxFullstone); // SetGradient(target, fullstone)
 	return FX_RESULT.APPLIED;
 }
 
@@ -3729,9 +3790,9 @@ function fxApplyEffectRepeat(_o, target, fx, ctx) {
 	const newfx =
 		ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
 	if (!newfx) return FX_RESULT.NOT_APPLIED;
-	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * (ctx.time?.defaultTicksPerSec ?? 0);
+	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSecond(ctx);
 	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
-	const gameTime = (ctx.game ?? target.services.game)?.gameTime ?? 0;
+	const gameTime = coreGameTime({ game: ctx.game ?? target.services.game });
 	const adjusted = (t) => target.getAdjustedTime?.(t) ?? t;
 	switch (fx.Parameter2) {
 		case 0: // once per second
@@ -4115,7 +4176,7 @@ function fxCastingGlow(owner, target, fx, ctx) {
 		sca.YOffset += offset.y;
 		sca.ZOffset = heightmod;
 		sca.setBlend();
-		const gameTime = ctx.game?.gameTime ?? 0;
+		const gameTime = coreGameTime(ctx);
 		sca.setDefaultDuration(fx.Duration ? fx.Duration - gameTime : 10000);
 		sca.SequenceFlags |= IE_VVC.STATIC;
 		target.addVVCell(sca);
@@ -4127,7 +4188,7 @@ function fxCastingGlow(owner, target, fx, ctx) {
 		target.applyEffectCopy(fx, ctx.resolveEffect("Sparkle"), owner, fx.Parameter2, 3);
 	}
 	// Resource holds the termination sound when used from GameScript::SpellCastEffect
-	if (fx.Duration - (ctx.game?.gameTime ?? 0) === 1 && fx.Resource) {
+	if (fx.Duration - coreGameTime(ctx) === 1 && fx.Resource) {
 		ctx.playSound?.(fx.Resource, target);
 	}
 	return FX_RESULT.NOT_APPLIED;
@@ -4434,7 +4495,7 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 			condition = false;
 	}
 	const roundSize = ctx.time?.round_size ?? 0;
-	const gameTime = ctx.game?.gameTime ?? 0;
+	const gameTime = coreGameTime(ctx);
 	if (perRound) {
 		// a 4xxx trigger, only checked every round (against AdjustedTicks, as the original)
 		if (owner.Type !== ScriptableType.ST_ACTOR) {
@@ -4448,7 +4509,7 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 		// a normal trigger gets a single opportunity every frame
 		condition = entry !== null && entry !== undefined;
 		// don't apply once per tick to the same target (two fire-shielded mages)
-		const halfSecond = Math.trunc((ctx.time?.defaultTicksPerSec ?? 15) / 2);
+		const halfSecond = Math.trunc(ticksPerSecond(ctx) / 2);
 		if (entry && actor.getGlobalID() === fx.Parameter4 && gameTime - fx.Parameter5 < halfSecond) {
 			condition = false;
 			fx.Parameter4 = 0;
@@ -5350,7 +5411,7 @@ function powerWordStunIwd2(target, fx, ctx) {
 	else stuntime = ctx.roll(4, 4, 0);
 	fx.Parameter2 = 0;
 	fx.TimingMode = FX_DURATION.ABSOLUTE;
-	fx.Duration = stuntime * (ctx.time?.round_size ?? 0) + (ctx.game?.gameTime ?? 0);
+	fx.Duration = stuntime * (ctx.time?.round_size ?? 0) + coreGameTime(ctx);
 	target.stateSet(IE.STATE_STUNNED);
 	target.setStat(IE.IE_HELD, 1, 0); // STAT_SET(IE_HELD, 1)
 	target.addPortraitIcon(PI.STUN_IWD);

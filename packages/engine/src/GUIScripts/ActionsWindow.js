@@ -46,7 +46,9 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton } from "./Clock.js";
+import { getCommonTables } from "./CommonTables.js";
 import { isIWD2 } from "./GameCheck.js";
+import { getClassRowName } from "./GUICommon.js";
 import { openMageSpellInfoWindow } from "./GUIMG.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
 import { getKnownSpells } from "./Spellbook.js";
@@ -1091,19 +1093,55 @@ export function bindActionsWindow(win, svc) {
 		return true;
 	}
 
-	/** SpellShiftPressed (ActionsWindow.py:1074–1127) — spontaneous casting converts
-	 * the memorized spell into the cure/harm spell of the caster's alignment column
-	 * via GemRB.PrepareSpontaneousCast (GUIScript.cpp:10585–10620), which the port does
-	 * not carry yet. Until it does, the row takes upstream's own "no spontaneous
-	 * casting table" arm (:1091–1094): proceed as if nothing happened and cast, with
-	 * the missing seam named in the log (rule 12). */
+	/** SpellShiftPressed (ActionsWindow.py:1074–1127) — spontaneous casting turns a
+	 * memorized spell into its cure/harm counterpart: look up the class's SPONCAST
+	 * table (clskills), pick the column by alignment (evil = 1, else 0), take the
+	 * replacement for the spell's level, and let PrepareSpontaneousCast deplete the
+	 * memorized copy and return the replacement's spellinfo index
+	 * (GUIScript.cpp:11148–11169) before casting it. */
 	function spellShiftPressed(pc, spell) {
-		Log(
-			LogLevel.DEBUG,
-			"GUI",
-			"Action bar: shift-cast of {} falls back to SpellPressed (PrepareSpontaneousCast not ported)",
-			spell.resref,
-		);
+		const tables = getCommonTables();
+		const classRow = getClassRowName(pc, -1, tables);
+		const sponCastName = tables?.ClassSkills?.queryField(classRow, "SPONCAST");
+		if (!sponCastName || sponCastName === "*") {
+			// :1090–1094 — no spontaneous casting for this class: as if nothing happened
+			return spellPressed(pc, spell.type, spell.index);
+		}
+		const sponCast = gs.gameData.loadTable(sponCastName, true);
+		if (!sponCast) {
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"SpellShiftPressed: skipping, non-existent spontaneous casting table used! ResRef: {}",
+				sponCastName,
+			);
+			return spellPressed(pc, spell.type, spell.index);
+		}
+		// :1095–1099 — the alignment's column: evil is the harm one
+		const cureOrHarm = pc.getStat(IE.IE_ALIGNMENT) % 16 === 3 ? 1 : 0;
+		const level = spell.spellLevel + 1; // Spell['SpellLevel'] is 1-based in the spellinfo row
+		const replacement = String(sponCast.queryField(level - 1, cureOrHarm) ?? "").toUpperCase();
+		if (replacement && replacement !== spell.resref.toUpperCase()) {
+			// `PrepareSpontaneousCast` takes the book-type *index* and shifts it itself
+			// (GUIScript.cpp:11148–11172: `1 << type`); Python passed `Spell['BookType']`, which
+			// ActionsWindow.py:1670–1671 set from UnshiftBookType(Type). The row's `type` is
+			// already the mask for spellPressed, so hand this call the index (wave-14 S6-01).
+			const index = svc.prepareSpontaneousCast?.(
+				pc,
+				spell.resref,
+				spell.bookType,
+				level,
+				replacement,
+			);
+			if (index >= 0) return spellPressed(pc, spell.type, index);
+			Log(
+				LogLevel.ERROR,
+				"GUI",
+				"SpellShiftPressed: {} did not resolve to a {} spellinfo row",
+				replacement,
+				spell.resref,
+			);
+		}
 		return spellPressed(pc, spell.type, spell.index);
 	}
 

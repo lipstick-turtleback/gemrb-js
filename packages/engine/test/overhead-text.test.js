@@ -36,7 +36,10 @@ function svc({ gameTime = 0, features = [], viewport = new Region(0, 0, 0, 0) } 
 		game: { gameTime },
 		time: { ticksPerSec: 15, defaultTicksPerSec: 15, ticks2Ms: (t) => t },
 		hasFeature: (f) => features.includes(f),
-		video: { drawRect: (rgn, color, fill, flags) => rects.push({ rgn, color, fill, flags }) },
+		video: {
+			init: () => 0,
+			drawRect: (rgn, color, fill, flags) => rects.push({ rgn, color, fill, flags }),
+		},
 		getTextFont: () => font,
 		displaymsg: {
 			getColor: (idx) =>

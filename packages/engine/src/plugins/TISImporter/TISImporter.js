@@ -184,12 +184,17 @@ export class Tis {
 		}
 		const end = this.headerShift + (index + 1) * TILE_PALLETED_SECTION;
 		if (index < 0 || end > this.data.length) {
-			Log(
-				LogLevel.ERROR,
-				"TISImporter",
-				"Corrupt WED file encountered; couldn't find any more tiles at tile {}",
-				index,
-			); // TISImporter.cpp:160
+			// TISImporter.cpp:156–162 — "try to only report error once per file": upstream keeps a
+			// static last_corrupt pointer per importer instance and logs only the transition.
+			if (!this.corruptReported) {
+				this.corruptReported = true;
+				Log(
+					LogLevel.ERROR,
+					"TISImporter",
+					"Corrupt WED file encountered; couldn't find any more tiles at tile {}",
+					index,
+				); // TISImporter.cpp:160
+			}
 			this.badTile ??= new Sprite2D(
 				new Region(0, 0, TILE_SIZE, TILE_SIZE),
 				new Uint8Array(TILE_SIZE * TILE_SIZE),

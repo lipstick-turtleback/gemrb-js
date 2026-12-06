@@ -363,7 +363,11 @@ export class EventMgr {
 	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (EventMgr.cpp:328–354):
 	 * keys below 0x20 are refused (only some non-printables are allowed upstream). */
 	registerHotKeyCallback(cb, key, mod = 0) {
-		if (key < 0x20) return false;
+		if (key < 0x20) {
+			// EventMgr.cpp:328–332 refuses these silently; rule 12 requires a line
+			Log(LogLevel.WARNING, "EventMgr", `RegisterHotKeyCallback: key ${key} below 0x20 refused`);
+			return false;
+		}
 		const flags = (mod << 16) | key;
 		if (!this.hotKeys.has(flags)) this.hotKeys.set(flags, []);
 		this.hotKeys.get(flags).push(cb);

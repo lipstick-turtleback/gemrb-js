@@ -162,13 +162,13 @@ export class PCStatsStruct {
 		this.KillsChapterCount++;
 	}
 
-	/** SetQuickItemSlot (PCStatStruct.cpp:33–40). */
+	/** SetQuickItemSlot (PCStatStruct.cpp:33–39). */
 	setQuickItemSlot(idx, slot, headerindex) {
 		if (slot >= 0) this.QuickItemSlots[idx] = slot & 0xffff;
 		this.QuickItemHeaders[idx] = headerindex & 0xffff;
 	}
 
-	/** InitQuickSlot (PCStatStruct.cpp:42–124). */
+	/** InitQuickSlot (PCStatStruct.cpp:41–128). */
 	initQuickSlot(which, slot, headerIndex) {
 		if (!which) {
 			for (let i = 0; i < MAX_QUICKITEMSLOT; i++) {
@@ -244,11 +244,13 @@ export class PCStatsStruct {
 				this.QuickWeaponHeaders[7] = header;
 				break;
 			default:
-				break; // Log(DEBUG) upstream
+				// PCStatStruct.cpp:125–126 — an unknown quickslot id is not fatal here, but it
+				// must be visible (rule 12): "InitQuickSlot: unknown which/slot {}/{}".
+				Log(LogLevel.DEBUG, "PCSS", "InitQuickSlot: unknown which/slot {}/{}", which, slot);
 		}
 	}
 
-	/** GetSlotAndIndex (PCStatStruct.cpp:127–163) — returns {slot, headerindex}. */
+	/** GetSlotAndIndex (PCStatStruct.cpp:131–168) — returns {slot, headerindex}. */
 	getSlotAndIndex(which) {
 		let idx;
 		switch (which) {
@@ -283,9 +285,9 @@ export class PCStatsStruct {
 		return { slot: this.QuickItemSlots[idx], headerindex: this.QuickItemHeaders[idx] };
 	}
 
-	/** GetHeaderForSlot (PCStatStruct.cpp:167–178). */
+	/** GetHeaderForSlot (PCStatStruct.cpp:172–182). */
 	getHeaderForSlot(slot) {
-		// PCStatStruct.cpp:167–178 — the header is ieWordSigned, so a stored
+		// PCStatStruct.cpp:172–182 — the header is ieWordSigned, so a stored
 		// 0xffff sign-extends to -1 (not 65535).
 		const se16 = (x) => (x << 16) >> 16;
 		for (let i = 0; i < MAX_QUICKITEMSLOT; i++) {
@@ -297,7 +299,7 @@ export class PCStatsStruct {
 		return -1;
 	}
 
-	/** RegisterFavourite (PCStatStruct.cpp:218–229). */
+	/** RegisterFavourite (PCStatStruct.cpp:225–236). */
 	registerFavourite(fav, what) {
 		switch (what) {
 			case Favourite.Spell:
@@ -312,7 +314,7 @@ export class PCStatsStruct {
 		}
 	}
 
-	/** GetStateString (PCStatStruct.cpp:231–241) — enabled icons as chars (state+66). */
+	/** GetStateString (PCStatStruct.cpp:238–248) — enabled icons as chars (state+66). */
 	getStateString() {
 		let str = "";
 		for (const state of this.States) {
@@ -321,7 +323,7 @@ export class PCStatsStruct {
 		return str;
 	}
 
-	/** EnableState (PCStatStruct.cpp:243–254). */
+	/** EnableState (PCStatStruct.cpp:250–262). */
 	enableState(icon) {
 		for (const state of this.States) {
 			if (state.state === INVALID_STATE) {
@@ -335,7 +337,7 @@ export class PCStatsStruct {
 		}
 	}
 
-	/** DisableState (PCStatStruct.cpp:256–263). */
+	/** DisableState (PCStatStruct.cpp:264–272). */
 	disableState(icon) {
 		for (const state of this.States) {
 			if (state.state === icon) {
@@ -359,7 +361,7 @@ const sameResRef = (a, b) =>
 		.toUpperCase()
 		.slice(0, 8);
 
-/** RegisterFavorite (PCStatStruct.cpp:186–216) — the least-favourite swap logic. */
+/** RegisterFavorite (PCStatStruct.cpp:192–223) — the least-favourite swap logic. */
 function registerFavorite(favorites, fav) {
 	let minpos = 0;
 	const mincnt = favorites[0].second;
@@ -376,7 +378,7 @@ function registerFavorite(favorites, fav) {
 			}
 			return;
 		}
-		// PCStatStruct.cpp:196–213 — mincnt is never reassigned (fixed at
+		// PCStatStruct.cpp:196–216 — mincnt is never reassigned (fixed at
 		// favorites[0].second), so minpos is the LAST slot below that bound.
 		if (pair.second < mincnt) {
 			minpos = i;

@@ -5,9 +5,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { storeFromRecord } from "../src/core/StoreSession.js";
 import {
 	parseSto,
+	putStore,
 	STO_V1,
+	STO_V9,
 	STORE_FLAGS,
 	STORE_TYPE,
 } from "../src/plugins/STOImporter/STOImporter.js";
@@ -123,4 +126,74 @@ test("parseSto rejects a bad signature", () => {
 	const bytes = buildSto({});
 	bytes[0] = 0x58; // corrupt 'S'
 	assert.throws(() => parseSto({ bytes }), /Unsupported STO version/);
+});
+
+/**
+ * Build a STORV9.0 (IWD/IWD2) store: the 156-byte header, then the capacity dword and the
+ * 80 filler bytes (STOImporter.cpp:94–99), then the sections.
+ */
+function buildStoV9({ sale = [], capacity = 300 } = {}) {
+	const headerSize = 156 + 84;
+	const saleOffset = headerSize;
+	const size = saleOffset + sale.length * 28;
+	const buf = new ArrayBuffer(size);
+	const dv = new DataView(buf);
+	writeAscii(dv, 0, STO_V9, 8);
+	dv.setUint32(0x08, STORE_TYPE.TAVERN, true);
+	dv.setUint16(0x20, 25, true); // steal fail
+	dv.setUint16(0x22, 0xffff, true); // capacity word: overwritten for V9.0 (:70)
+	dv.setUint32(0x2c, saleOffset, true); // purchased offset (empty section)
+	dv.setUint32(0x30, 0, true);
+	dv.setUint32(0x34, saleOffset, true); // items offset
+	dv.setUint32(0x38, sale.length, true);
+	dv.setUint32(0x4c, saleOffset, true); // drinks offset (empty)
+	dv.setUint32(0x50, 0, true);
+	dv.setUint32(0x70, saleOffset, true); // cures offset (empty)
+	dv.setUint32(0x74, 0, true);
+	for (let i = 0; i < 36; i++) dv.setUint8(0x78 + i, 0);
+	dv.setUint32(0x9c, capacity, true); // the real capacity dword
+	for (let i = 0; i < 80; i++) dv.setUint8(0xa0 + i, (i * 7 + 1) & 0xff);
+	sale.forEach((it, i) => {
+		const o = saleOffset + i * 28;
+		writeAscii(dv, o, it.resref, 8);
+		dv.setUint32(o + 0x10, 1, true);
+		dv.setUint32(o + 0x14, it.stock ?? 3, true);
+	});
+	return new Uint8Array(buf);
+}
+
+test("parseSto reads STORV9.0 (IWD) stores: capacity dword + 80 fillers", () => {
+	const bytes = buildStoV9({ sale: [{ resref: "SW1H01", stock: 4 }], capacity: 300 });
+	const s = parseSto({ bytes, name: "TAV01" });
+	assert.equal(s.version, STO_V9);
+	// STOImporter.cpp:96–97 — `s->Capacity = (ieWord) tmp` overrides the header word
+	assert.equal(s.capacity, 300);
+	assert.equal(s.unknown3.length, 80);
+	assert.equal(s.unknown3[0], 1);
+	assert.equal(s.unknown3[79], (79 * 7 + 1) & 0xff);
+	assert.equal(s.saleItems.length, 1);
+	assert.equal(s.saleItems[0].resref, "SW1H01");
+	assert.equal(s.saleItems[0].stock, 4);
+});
+
+test("STORV9.0 round-trips through storeFromRecord + putStore without moving sections", () => {
+	const bytes = buildStoV9({ sale: [{ resref: "SW1H01", stock: 4 }], capacity: 300 });
+	const rec = parseSto({ bytes, name: "TAV01" });
+	const store = storeFromRecord(rec, "TAV01");
+	// config.SaveAsOriginal preserves the file version, so a V9.0 store saves as V9.0
+	assert.equal(store.version, 90);
+	const out = putStore(store);
+	// CalculateStoredFileSize (STOImporter.cpp:228–230) — header 156 + 84
+	assert.equal(store.DrinksOffset, 240);
+	assert.equal(out.length, 240 + 28);
+	assert.equal(String.fromCharCode(...out.subarray(0, 8)), STO_V9);
+	const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+	assert.equal(dv.getUint16(0x22, true), 0); // PutHeader (:296–303) writes 0 for V9.0
+	assert.equal(dv.getUint32(0x9c, true), 300);
+	assert.equal(dv.getUint8(0xa0), 1);
+	// and the re-parsed store still carries the capacity + fillers
+	const again = parseSto({ bytes: out, name: "TAV01" });
+	assert.equal(again.capacity, 300);
+	assert.deepEqual(again.unknown3, rec.unknown3);
+	assert.equal(again.saleItems[0].resref, "SW1H01");
 });

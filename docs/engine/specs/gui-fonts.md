@@ -145,13 +145,42 @@ getKerningOffset(prev, cur)` **before** the glyph (Font.cpp:454 — the table
      (r1016): `applyPalette` against the palette with `255−rgb` flipped, alpha
      kept, and index zero transparent on both sheets (Font.cpp:129–149).
 
+## The glyph atlas and its upload law (r1755, fixed r1762)
+
+`GlyphAtlasPage` is ported (Font.cpp:36–181): a page is 1024 px wide and starts
+`LineHeight` tall, `AddGlyph` packs each glyph to the right of the previous one
+(`pageXPos`), grows the page when the glyph needs more rows (`:80–98`), maps its
+sheet segment (`:100`) and records the page-local `Glyph`. A glyph that does not
+fit the width makes `CreateGlyphForCharSprite` start a new page
+(`Font.cpp:203–213`).
+
+Two halves of that machinery are invisible headlessly and each cost a live bug:
+
+1. **The sheet is a driver sprite.** `Sheet = VideoDriver->CreateSprite(SheetRegion,
+pageData, fmt)` (`Font.cpp:126–149`, and the inverted copy at `:131–148`). A bare
+   engine `Sprite2D` handed to the SDL driver is _adopted_: the driver copies it into a
+   texture on first use (`SDLTextureSprite2D.forSprite`, SDLSurfaceSprite2D.cpp:14–37)
+   and can never see later writes into `pageData`.
+2. **`AddGlyph` re-uploads it.** Before the copy upstream locks the sheet and asserts the
+   lock returns the page buffer itself — `const void* pixels = Sheet->LockSprite();
+assert(pixels == pageData)` (`:88–91`) — and after it `Sheet->UnlockSprite()` (`:110–112`),
+   which in the SDL driver is `Invalidate()` → re-upload on the next `GetTexture`
+   (SDLSurfaceSprite2D.cpp:85–94, :310–326).
+
+Only a lazily built font exercises them: BAM fonts add every glyph before the first draw
+(`BAMFontManager`), but `TTFFont::GetGlyph` rasterizes on demand (`TTFFont.cpp:139–151`),
+so pages keep growing after the driver already copied them. Drop either half and every
+later glyph draws as a blank advance — the "missing letters" seen in the web host, where
+BG2:EE's `FLAGS=0` rows (NORMAL, FLOATTXT, REALMS, STONEBIG, TOOLTIP, …) really do load as
+TTF. The headless harness has no face driver (`video.loadFontFace` is absent outside the
+web driver), so there it loads BAM fonts for the same rows and never reproduced the bug.
+
+Pins: `packages/engine/test/font-atlas-upload.test.js` (sheet comes from `createSprite`
+over the live buffer, lock/unlock around a late glyph, no lock before a sheet exists, the
+inverted sheet too, growth rebuilding the sheet).
+
 ## Draw-layer deviations (also in decisions.md, 2026-11-23)
 
-- **No glyph atlas**: upstream packs glyphs into `GlyphAtlasPage`s
-  (Font.cpp:52–216); we keep one sprite (+ inverted sprite) per glyph. The
-  atlas only fed `Draw`'s src rect and the `AtlasIndex.size()` bound — both
-  replaced by the per-glyph `sprite`/`atlasIndexSize` (max char+1 ever
-  registered, aliases included).
 - **Canvas out-buffer omitted**: `Print`'s `ieByte** canvas` mode (grow +
   memcpy for offscreen text containers) has no caller in our port yet; when
   one appears, the thin seam goes where the caller is.

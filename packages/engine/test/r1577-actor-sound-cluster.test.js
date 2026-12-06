@@ -16,6 +16,7 @@ import {
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
+import { getPlatformFilesystem, setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { Actor, IE } from "../src/index.js";
 
 function captureLogs(fn) {
@@ -51,7 +52,6 @@ function mkActor({
 		gameData: { loadTable: (ref) => tables[ref] ?? null },
 		getResDataINI: () => ini,
 		roll: (n, d, b) => b + 1, // Roll(1, count, -1) → 0 (first element)
-		listSoundFolder: () => [],
 	});
 	a.getAnims = () => anims;
 	a.svc = () => ({ iwdSound });
@@ -249,27 +249,41 @@ test("r1577: SetSoundFolder — no SOUNDFOLDERS → SoundSet; else folder scan w
 	assert.equal(a.PCStats.SoundSet, "HaFT");
 	assert.equal(a.PCStats.SoundFolder, "", "no SoundFolder without the feature");
 
-	const b = mkActor({
-		features: [GFFlags.SOUNDFOLDERS],
-	});
-	// upstream: EndsWithFilter("01") + Directories, and the chosen name must contain a '.';
-	// SoundSet = name[0 .. dot−2] (truncating the "01"), e.g. "HaFT_0.01" → "HaFT"
-	b.services.listSoundFolder = () => ["readme.txt", "HaFT_01", "HaFT_0.01"];
-	b.setSoundFolder("HaFT");
-	assert.equal(b.PCStats.SoundFolder, "HaFT");
-	assert.equal(
-		b.PCStats.SoundSet,
-		"HaFT",
-		"first 01-suffixed name containing a dot, minus 2 before the dot (:9208–9212, r1577 fix)",
-	);
+	// r1708: the scan is upstream's own DirectoryIterator over <GamePath>/sounds/<folder>
+	// (Actor.cpp:9199–9214) through the VFS host filesystem: EndsWithFilter("01") ignores
+	// the extension (FileFilters.h:29–50) and the Directories flag lists directories only.
+	const tree = {
+		"sounds/HaFT": {
+			"readme.txt": false,
+			"HaFT_01.wav": false,
+			"HaFT_01.d": true,
+			"zz_01.x": true,
+		},
+		"sounds/2df": { "2df_007.wav": false, "2df_007.d": true },
+	};
+	const isDir = (p) => {
+		if (tree[p]) return true;
+		const cut = p.lastIndexOf("/");
+		return tree[p.slice(0, cut)]?.[p.slice(cut + 1)] === true;
+	};
+	const previous = getPlatformFilesystem();
+	setPlatformFilesystem({ isDirectorySync: isDir, listSync: (p) => Object.keys(tree[p] ?? {}) });
+	try {
+		const b = mkActor({ features: [GFFlags.SOUNDFOLDERS] });
+		b.setSoundFolder("HaFT");
+		assert.equal(b.PCStats.SoundFolder, "HaFT");
+		// the files are skipped (Directories flag); the first 01-suffixed directory with a dot
+		// gives name[0 .. dot−2]: "HaFT_01.d" → "HaFT_" (the `{:.{}}` precision, :9210)
+		assert.equal(b.PCStats.SoundSet, "HaFT_");
 
-	const c = mkActor({ features: [GFFlags.SOUNDFOLDERS] });
-	c.services.listSoundFolder = () => ["HaFT_01"]; // ends with 01 but no dot → skipped (FindFirstOf npos)
-	c.setSoundFolder("HaFT");
-	assert.equal(c.PCStats.SoundSet, "", "01-name without a dot → SoundSet untouched (:9206–9211)");
+		const d = mkActor({ features: [GFFlags.SOUNDFOLDERS] });
+		d.setSoundFolder("2df");
+		assert.equal(d.PCStats.SoundSet, "", "no 01-suffixed directory → SoundSet untouched");
 
-	const d = mkActor({ features: [GFFlags.SOUNDFOLDERS] });
-	d.services.listSoundFolder = () => ["zzz.txt", "2df_007.wav"]; // neither ends with 01
-	d.setSoundFolder("2df");
-	assert.equal(d.PCStats.SoundSet, "", "no 01-suffixed name → untouched (r1577 fix: the filter)");
+		const e = mkActor({ features: [GFFlags.SOUNDFOLDERS] });
+		e.setSoundFolder("NOPE");
+		assert.equal(e.PCStats.SoundSet, "", "a missing folder lists nothing");
+	} finally {
+		setPlatformFilesystem(previous);
+	}
 });

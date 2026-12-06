@@ -45,3 +45,14 @@ test("r1433 CreateTouchEvent over FINGER_MAX logs with owner EventManager (Event
 	assert.ok(ok.result, "event created");
 	assert.deepEqual(ok.lines, []);
 });
+
+test("r1743 S5-11: RegisterHotKeyCallback refuses keys below 0x20 with a log line", () => {
+	// EventMgr.cpp:328–332 rejects these silently; rule 12 requires a line naming the refusal.
+	const mgr = new EventMgr();
+	const { lines, result } = capture(() => mgr.registerHotKeyCallback(() => {}, 0x10, 0));
+	assert.equal(result, false);
+	assert.deepEqual(lines, ["WARNING [EventMgr] RegisterHotKeyCallback: key 16 below 0x20 refused"]);
+	const ok = capture(() => mgr.registerHotKeyCallback(() => {}, 0x41, 0));
+	assert.equal(ok.result, true, "a normal key registers");
+	assert.deepEqual(ok.lines, []);
+});

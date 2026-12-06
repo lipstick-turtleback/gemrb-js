@@ -778,3 +778,70 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 - **Follow the value into its math.** Before trusting a new `config.X ??` read, grep the
   consumers: a zero there usually means "mute", "nothing found" or a divide-by-zero, not
   "unset" — and the failure is silent, which is why rule 12 logs never fired for it.
+
+## Lesson 46 — an optional call to a misspelt or unsupplied name is a silently dead law (r1708)
+
+- **`obj.name?.()` cannot fail, so it cannot tell you it is wrong.** r1708 found eight
+  families of it, among them `anims.LockPalette?.()` (the method is `lockPalette`: no
+  palette ever locked, despite a "verified" marker), `svc.displayLearnSpell?.()`,
+  `svc.cantUseSpellbook?.()`, `stream.tell?.()` (the method is `getPos`) and
+  `dictionary.Get?.()` on a `Map`. Each looked like a port and did nothing.
+- **Seams must reach the consumer that reads them.** r1456 wired the IWD effect seams onto
+  `fxServices`, but the handlers read a _copy_ of `fxctx` taken at registration. Before
+  marking a seam fixed, follow the object the consumer actually holds, not the one with a
+  similar name.
+- **Prevention.** Call engine-owned objects directly (a missing method then throws in the
+  unit test). Keep `?.()` for host-optional seams only, and log their absence (rule 12).
+  Periodically run the "optional call to a name defined nowhere" scan from the r1708
+  report: any hit is either a documented fallback or a bug.
+- **Pass data, not names, where upstream passes data.** `setLockedPalette("fullstone")`
+  handed a string to code that indexes seven gradients. When upstream passes a
+  `static const` array, port the array, and check which file's constant it is:
+  FXOpcodes' stone gradient is 14, Actor's is 93.
+
+## Lesson 47 — a seam's failure signal is the law; a wrapper must never answer success for it (r1759b)
+
+- **The wrapper invented the success, the host was right.** `GameFilesystem.writeFileSync` /
+  `appendFileSync` answer `false` on a refusal, but `VFS.js` called them and returned `true`
+  regardless. `openLogFileSink` therefore believed its `fopen("wb")` had succeeded on a read-only
+  installation: upstream's CachePath fallback and the final
+  `Could not create a log file, skipping!` became dead code, and a sink was kept for a file that
+  never opened. Each flush then failed for real and the adapter's `appendFile refused` line was
+  the only trace — one error per log message, behind a "working" log file.
+- **A discarded return is a dead `else`.** Any seam that reports failure by return value must have
+  that value relayed by every wrapper it passes through, or the caller's failure branch can never
+  run. Grep the wrapper, not the caller: `PosixFile.openNew` tested the adapter correctly while
+  the VFS wrapper it also used did not.
+- **`!== false` is the relay shape, not a truthiness read.** Adapters that return nothing are not
+  refusals (`undefined` = success), a `false` is, and a throw is logged and becomes `false`.
+  Pin all three arms; a `Promise`-free seam makes this a one-line test.
+- **Retry buffers need a ceiling even when they are correct** (rule 21): keeping a refused chunk
+  for the next flush is right, keeping every chunk since boot is a session-sized leak. Cap it,
+  drop the oldest deterministically, and name the loss once through a logger that does not
+  re-enter the buffer being flushed.
+- **Refusal levels carry meaning.** Outside a writable subtree a refusal is the read-only mount
+  doing its job (warning); inside it, a refusal is a broken pipeline (error). Logging both at
+  `error` trains readers to ignore the console, which is how a real save failure gets missed.
+
+## Lesson 48 — a sprite the driver copied is a snapshot: mutate it only through the driver's invalidate path (r1762)
+
+- **The renderer is a mirror, not a view.** The engine hands the SDL driver sprites; a _driver_
+  sprite (`SDLTextureSprite2D`) re-uploads on `UnlockSprite`, but a bare engine `Sprite2D` is only
+  _adopted_ — copied into a texture once, at first use. Every later write into its pixels is
+  invisible. The glyph atlas did exactly that: `AddGlyph` grew `pageData` after the first draw and
+  nothing told the driver, so lazily rasterized TTF glyphs drew as blank advances (missing letters
+  in the message pane).
+- **Port the driver-side half of the mechanism, not only the data structure.** Upstream's
+  `Font.cpp` has three pieces that only make sense together: `Sheet =
+VideoDriver->CreateSprite(...)` (:126), `Sheet->LockSprite()` before the copy (:88–91) and
+  `Sheet->UnlockSprite()` after it (:110–112). Port the sheet-building without the lock/unlock
+  (or build the sprite by hand) and the mechanism only works for fonts whose glyphs all exist
+  before the first draw — i.e. never for TTF.
+- **Prevention.** Whenever engine code writes into a sprite's pixels _after_ it may have been
+  drawn, ask what upstream calls to publish the change (`Lock/UnlockSprite`, `Invalidate`,
+  `UpdatePalette`, `SetPalette`) and route it through the driver seam. Pin it with a fake driver
+  that counts the calls; a pixel comparison against a software backend cannot see this class at
+  all, because both its surface and the texture share one buffer.
+- **Same trap, other direction:** a headless-only divergence is a _harness_ fact, not a port law.
+  Here the web was right (TTF for `fonts.2da FLAGS=0`) and Node was the fallback; verify font
+  selection against `ResourceManager.cpp:194–213` before "fixing" the host that disagrees.

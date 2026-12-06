@@ -80,13 +80,24 @@ export function sliceStream(str, startpos, size, preservepos = false) {
 		let oldpos = 0;
 		if (preservepos) oldpos = str.getPos();
 		str.seek(startpos, GEM_STREAM_START);
-		const data = str.read(size);
+		let data = str.read(size);
 		if (preservepos) str.seek(oldpos, GEM_STREAM_START);
-		return new MemoryStream(
-			str.originalfile,
-			data === StreamError ? new Uint8Array(0) : data,
-			size,
-		);
+		if (data === StreamError) {
+			// Upstream is silent here: `malloc(size)` + `Read` fills what it can and MemoryStream
+			// still claims `size` bytes, so the unread tail is *uninitialized* (SlicedStream.cpp:86–95
+			// uses malloc, not calloc). DEVIATION: the port zero-fills that tail instead of leaking
+			// heap bytes — deterministic for callers and for tests — and logs the short read
+			// (rule 12) so it is never mistaken for a valid small resource.
+			Log(
+				LogLevel.ERROR,
+				"Streams",
+				"SliceStream: {} bytes at {} are not available",
+				size,
+				startpos,
+			); // port addition
+			data = new Uint8Array(size);
+		}
+		return new MemoryStream(str.originalfile, data, size);
 	}
 	return new SlicedStream(str, startpos, size);
 }

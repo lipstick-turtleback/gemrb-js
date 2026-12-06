@@ -2,7 +2,7 @@
 // NodeFilesystem's write seam (VFS.cpp:439–498,637–655 over node:fs).
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import fsSync, { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -51,4 +51,32 @@ test("NodeFilesystem reports case-insensitive file modification times", (t) => {
 	utimesSync(abs, date, date);
 	assert.equal(fs.modificationTimeSync("SAVE/baldur.BMP"), date.getTime());
 	assert.equal(fs.modificationTimeSync("save/missing.bmp"), null);
+});
+
+test("isDirectorySync logs a stat failure that is not ENOENT (wave-15 W15-08, rule 12)", (t) => {
+	const root = mkdtempSync(join(tmpdir(), "grb-fs-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const lines = [];
+	const fs = new NodeFilesystem(root, { log: (level, msg) => lines.push([level, msg]) });
+	assert.equal(fs.makeDirectorySync("Override"), true);
+	assert.equal(fs.isDirectorySync("override"), true);
+	assert.equal(lines.length, 0);
+
+	const real = fsSync.statSync;
+	t.after(() => {
+		fsSync.statSync = real;
+	});
+	fsSync.statSync = () => {
+		throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+	};
+	assert.equal(fs.isDirectorySync("override"), false);
+	assert.equal(lines.length, 1, "an EACCES stat is reported");
+	assert.equal(lines[0][0], "WARNING");
+	assert.match(lines[0][1], /isDirectorySync override: EACCES/);
+
+	fsSync.statSync = () => {
+		throw Object.assign(new Error("gone"), { code: "ENOENT" });
+	};
+	assert.equal(fs.isDirectorySync("override"), false);
+	assert.equal(lines.length, 1, "a vanished entry stays a plain no");
 });

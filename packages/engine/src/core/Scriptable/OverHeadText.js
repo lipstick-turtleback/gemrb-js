@@ -147,7 +147,7 @@ export class OverHeadText {
 		};
 	}
 
-	/** GetText (OverHeadText.cpp:18–21). */
+	/** GetText (OverHeadText.cpp:15–19). */
 	getText(idx = 0) {
 		return this.messages[idx].text;
 	}
@@ -162,7 +162,7 @@ export class OverHeadText {
 		return this.displaying; // GemRB member isDisplaying
 	}
 
-	/** SetText (OverHeadText.cpp:25–72). */
+	/** SetText (OverHeadText.cpp:21–62). */
 	setText(newText, display = true, append = true, newColor = ColorBlack) {
 		const s = this.svc();
 		let idx = 0;
@@ -209,7 +209,7 @@ export class OverHeadText {
 		}
 	}
 
-	/** Display (OverHeadText.cpp:74–98). */
+	/** Display (OverHeadText.cpp:64–87). */
 	display(show, idx = 0) {
 		const s = this.svc();
 		if (show) {
@@ -232,12 +232,12 @@ export class OverHeadText {
 		return false;
 	}
 
-	/** FixPos (OverHeadText.cpp:101–104) — follow the owner's position. */
+	/** FixPos (OverHeadText.cpp:89–92) — follow the owner's position. */
 	fixPos(pos, idx = 0) {
 		this.messages[idx].pos = pos;
 	}
 
-	/** GetHeightOffset (OverHeadText.cpp:106–114). */
+	/** GetHeightOffset (OverHeadText.cpp:94–101). */
 	getHeightOffset() {
 		if (this.owner.Type === ST_ACTOR) return (this.owner.circleSize ?? 0) * 50;
 		return 100;

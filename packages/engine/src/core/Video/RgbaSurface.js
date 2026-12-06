@@ -1,4 +1,5 @@
-// Software RGBA canvas: the dependency-free renderer primitive.
+// Software RGBA surface: the dependency-free renderer primitive (a plain pixel
+// buffer — no platform drawing API is involved).
 // Hosts (any GPU or CPU raster backend) may swap in hardware
 // blitters behind the same semantics; this one always works and is fully
 // deterministic, which makes it the reference for pixel tests.
@@ -10,14 +11,14 @@
  * Straight (non-premultiplied) RGBA framebuffer, row-major, 4 bytes/px.
  * Coordinates mirror the engine: x grows right, y grows down, in pixels.
  */
-export class RgbaCanvas {
+export class RgbaSurface {
 	/**
 	 * @param {number} width
 	 * @param {number} height
 	 */
 	constructor(width, height) {
 		if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
-			throw new TypeError(`Invalid canvas size ${width}x${height}`);
+			throw new TypeError(`Invalid surface size ${width}x${height}`);
 		}
 		this.width = width;
 		this.height = height;
@@ -31,7 +32,7 @@ export class RgbaCanvas {
 	 * globalAlpha (what HALFTRANS reduces to for sprites without their own
 	 * translucency: 0.5).
 	 *
-	 * Pixels outside the canvas are clipped; fully transparent source
+	 * Pixels outside the surface are clipped; fully transparent source
 	 * pixels leave the destination untouched (matching the engine's
 	 * color-key → alpha 0 convention).
 	 *

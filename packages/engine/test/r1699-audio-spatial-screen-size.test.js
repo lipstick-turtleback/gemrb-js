@@ -51,12 +51,12 @@ async function bootScreenSize({ config = {}, video } = {}) {
 
 test("bootEngine seeds AudioSettings' screen size from the host's display, never 0×0", async () => {
 	// apps/game: a partial config (no Width/Height) + the display it created (1024x768).
-	const host = await bootScreenSize({ video: { screenSize: { w: 1024, h: 768 } } });
+	const host = await bootScreenSize({ video: { init: () => 0, screenSize: { w: 1024, h: 768 } } });
 	assert.deepEqual(host.size, { width: 1024, height: 768 });
 	// A GemRB.cfg resolution wins, exactly like InterfaceConfig.cpp:170/:158.
 	const configured = await bootScreenSize({
 		config: { Width: 800, Height: 600 },
-		video: { screenSize: { w: 1024, h: 768 } },
+		video: { init: () => 0, screenSize: { w: 1024, h: 768 } },
 	});
 	assert.deepEqual(configured.size, { width: 800, height: 600 });
 	// Headless harness without a video driver: CoreSettings' own defaults

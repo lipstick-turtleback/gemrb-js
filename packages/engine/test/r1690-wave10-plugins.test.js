@@ -106,7 +106,9 @@ test("W10-PLG-4: the WAV reader streams samples (WAVReader.cpp:44–110)", () =>
 	stereo.import(frames);
 	const left = new Int16Array(16);
 	const right = new Int16Array(16);
-	assert.equal(stereo.readSamplesIntoChannels(left, right, 4), 4);
+	// upstream seeds totalSamples with the first chunk and then adds it again inside the
+	// loop (WAVReader.cpp:94–99), so a 4-frame stream reports 8 (r1740, S1-16)
+	assert.equal(stereo.readSamplesIntoChannels(left, right, 4), 8);
 	assert.deepEqual([...left.subarray(0, 4)], [10, 20, 30, 40]);
 	assert.deepEqual([...right.subarray(0, 4)], [11, 21, 31, 41]);
 

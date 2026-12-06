@@ -254,7 +254,7 @@ export class Item {
 		return this.ItemDescIdentified;
 	}
 
-	/** GetWieldedGradient (Item.h:189–192). */
+	/** GetWieldedGradient (Item.h:224–227). */
 	getWieldedGradient() {
 		return this.WieldColor;
 	}

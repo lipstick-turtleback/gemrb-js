@@ -370,7 +370,14 @@ export class SaveFilesystem {
 	// VFS write operations (VFS.cpp:439–498,637–655) are limited to a save in progress.
 	#rejectWrite(op, path) {
 		this.rejectedWrites = (this.rejectedWrites ?? 0) + 1;
-		this.log(this.draft ? "warning" : "error", `${op} refused: ${path}`, {
+		// Inside the save tree a write outside a draft is a broken save pipeline — an error.
+		// Everywhere else the installation is read-only by design (GemRB.log, gemrb.ini,
+		// character exports), so the refusal is a read-only mount doing its job: a warning, so
+		// the console is not red at boot for the engine's expected log-file fallback (r1759b,
+		// Logging.cpp:100–117 ends at "Could not create a log file, skipping!").
+		const inSaveTree = lower(path).split("/")[0] === "save";
+		const level = this.draft || !inSaveTree ? "warning" : "error";
+		this.log(level, `${op} refused: ${path}`, {
 			reason: this.draft ? "invalid target" : "no save in progress",
 		});
 		return false;
@@ -395,6 +402,20 @@ export class SaveFilesystem {
 			bytes: new Uint8Array(bytes),
 			mtime: Date.now(),
 		});
+		return true;
+	}
+
+	/** fwrite at the file position (fopen "wb" already created the file): the GemRB.log
+	 * sink appends its flushed chunks instead of rewriting the session (Logging.cpp:98–118). */
+	appendFileSync(path, bytes) {
+		if (!this.draft || this.isDirectorySync(path)) return this.#rejectWrite("appendFile", path);
+		const key = lower(path);
+		const existing = this.draft.files.get(key);
+		if (!existing) return this.writeFileSync(path, bytes);
+		const merged = new Uint8Array(existing.bytes.length + bytes.length);
+		merged.set(existing.bytes, 0);
+		merged.set(bytes, existing.bytes.length);
+		this.draft.files.set(key, { path: existing.path, bytes: merged, mtime: Date.now() });
 		return true;
 	}
 

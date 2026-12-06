@@ -4,6 +4,7 @@
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
+import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -12,7 +13,7 @@ import { ColorRed } from "../core/RGBAColor.js";
 import { setKeymapHotKey, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton, makeDialRefresher } from "./Clock.js";
 import { isIWD2, isPST } from "./GameCheck.js";
-import { selectAllOnPress } from "./GUICommon.js";
+import { cantUseSpellbookWindow, selectAllOnPress } from "./GUICommon.js";
 
 // Game.h:68 GS_PARTYAI — the party-AI game flag (the port maps GS_* onto the
 // game control-status bits, PortraitWindow.js:11).
@@ -199,8 +200,22 @@ export function realRestPress(svc) {
 	const info = svc.restParty?.({ checks: 15, dream: bg2 ? 0 : 2, hp: 1 });
 	if (!info?.Error) return;
 	if (svc.isPST) {
-		// MenuWindow.py:321–329 — PST opens window 25 with the error text.
-		svc.openRestError?.({ message: info.ErrorMsg });
+		// MenuWindow.py:321–329 — PST opens window 25 of the window pack with the error
+		// text. r1708: this called an `openRestError` seam nothing supplies.
+		const win = svc.loadWindow?.(
+			25,
+			svc.getWindowPack?.() ?? "",
+			WindowPosition.Bottom | WindowPosition.Hmid,
+		);
+		if (!win) {
+			Log(LogLevel.ERROR, "MenuWindow", "RealRestPress: PST rest-error window 25 is unavailable");
+			return;
+		}
+		win.getControl(0xfffffff)?.setText(info.ErrorMsg); // -1 in the CHU
+		const button = win.getControl(1);
+		button?.setText(svc.getString?.(1403) ?? "");
+		button?.setAction(ControlAction.Click, () => win.close());
+		win.displayModal(ModalShadow.Gray);
 	} else {
 		// MenuWindow.py:331 DisplayString(info["ErrorMsg"], ColorRed).
 		svc.displayString?.(info.ErrorMsg, ColorRed);
@@ -265,8 +280,14 @@ export function updateMenuWindowControls(svc) {
 		button.setState(cant ? ButtonState.FAKEDISABLED : ButtonState.UNPRESSED);
 		button.setFlags(ButtonFlags.SHADE_BASE, cant ? BitOp.OR : BitOp.NAND);
 	};
-	shade(mage, svc.cantUseSpellbook?.(pc));
-	shade(priest, svc.cantUseSpellbook?.(pc, true));
+	// MenuWindow.py:240,248 — GUICommon.CantUseSpellbookWindow. r1708: this called a
+	// `svc.cantUseSpellbook` seam nothing supplies, so the buttons were never shaded.
+	if (!pc) {
+		Log(LogLevel.WARNING, "MenuWindow", "UpdateMenuButtons: no selected PC to gate the spellbooks");
+		return;
+	}
+	shade(mage, cantUseSpellbookWindow(pc, svc));
+	shade(priest, cantUseSpellbookWindow(pc, svc, true));
 }
 
 /**

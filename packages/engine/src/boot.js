@@ -54,12 +54,11 @@ import {
 	withinPersonalRange,
 } from "./core/Core.js";
 import { DebugMode, inDebugMode, setDebugMode } from "./core/Debug.js";
-import { DF_FREEZE_SCRIPTS } from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
 import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
-import { EF_SELECTION, Game, RestChecks } from "./core/Game.js";
+import { EF_SELECTION, Game, JP_INITPOS, RestChecks } from "./core/Game.js";
 import { GameData, translateStat } from "./core/GameData.js";
 import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
 import {
@@ -67,6 +66,7 @@ import {
 	getSpellDistance,
 	displayStringCoreVC as gsDisplayStringCoreVC,
 	storeCountItems as gsStoreCountItems,
+	moveBetweenAreasCore,
 	moveItemCore,
 	seeCore,
 } from "./core/GameScript/GSUtils.js";
@@ -77,6 +77,7 @@ import { partyHasItemCore } from "./core/GameScript/StatTriggerLinks.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { EventMgr } from "./core/GUI/EventMgr.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
+import { DF_FREEZE_SCRIPTS } from "./core/GUI/GameControlDefs.js";
 import {
 	getScriptingView,
 	getWindow as getScriptWindow,
@@ -97,6 +98,7 @@ import {
 	compressSave,
 	createTooltip,
 	cursorAt,
+	destroyInterface,
 	disableMusicPlaylist,
 	EventFlags,
 	gameLoop,
@@ -136,7 +138,13 @@ import {
 	handleGUIBehaviour,
 	hasFeedback,
 	ItemTypeTable,
+	initAudioDriver,
+	initAudioMusicList,
+	initAudioMusicManager,
+	initAudioResdata,
+	initAudioSoundChannels,
 	initializeVarsWithINI,
+	initVideo,
 	applyEffect as interfaceApplyEffect,
 	applyEffectQueueAt as interfaceApplyEffectQueueAt,
 	applySpell as interfaceApplySpell,
@@ -188,7 +196,6 @@ import {
 	QuitFlags,
 	quitGame,
 	readItemServices,
-	readMusicTable,
 	readSoundChannelsTable,
 	resetDictionaries,
 	saveConfig,
@@ -212,7 +219,6 @@ import {
 	setGetStringSeams,
 	setGlobalScript,
 	setGuiScriptEngine,
-	setIniResdata,
 	setItemTypeTable,
 	setMasterScript,
 	setMusicLoop,
@@ -259,7 +265,12 @@ import { ieStrRef, isStar, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
 import { canLevelUp, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
 import { LogLevel } from "./core/Logging/Logger.js";
-import { log as Log, setConsoleWindowLogLevel } from "./core/Logging/Logging.js";
+import {
+	addGemRBLog,
+	log as Log,
+	removeLogWriter,
+	setConsoleWindowLogLevel,
+} from "./core/Logging/Logging.js";
 import {
 	LOG_LEVEL,
 	logTo,
@@ -291,6 +302,7 @@ import { SaveGameAREExtractor } from "./core/SaveGameAREExtractor.js";
 import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
 	Actor,
+	applyAvatarTables,
 	applyDamageTable,
 	applyMaximumValues,
 	babClassMap,
@@ -324,6 +336,7 @@ import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
 import { FileStream } from "./core/Streams/FileStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { STRING_FLAGS } from "./core/StringMgr.js";
+import { appendFileSync, pathJoin, writeFileSync } from "./core/System/VFS.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { TileOverlay } from "./core/TileOverlay.js";
@@ -424,6 +437,7 @@ import * as TextScreenGui from "./GUIScripts/TextScreen.js";
 import { Feat } from "./includes/ie_feats.js";
 import { AcmReader, isAcmSound } from "./plugins/ACMReader/ACMReader.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
+import { NullSound } from "./plugins/NullSound/NullSound.js";
 import { isOggSound, OggReader, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
 import { SDLAudioBackend } from "./plugins/SDLAudio/SDLAudio.js";
 import { parseWavHeader, WavPcmReader } from "./plugins/WAVReader/WAVReader.js";
@@ -522,6 +536,33 @@ const GUI_SCRIPT_MODULES = Object.freeze({
  * (MUSImporter.cpp:265), which tries these. BG2 and BG2:EE music is all .acm.
  */
 export const MUSIC_SOUND_EXTS = Object.freeze(["acm", "wav", "ogg"]);
+
+/**
+ * `GetResourceHolder<SoundMgr>(resref)` for every play-by-resref seam (Playback.cpp:195):
+ * the ResourceManager walks every descriptor registered for SoundMgr — the same
+ * acm/wav/ogg list music uses — type by type, each across the whole search path
+ * (ResourceManager.cpp:206–219), and reports a miss with every name it tried (:220–224).
+ * The port used to ask for `.wav` alone, so an `.acm`/`.ogg`-only sound read as missing
+ * (wave-15 W15-21).
+ *
+ * @param {{ getBytesSync(ref: string, type: number): Uint8Array|null }} scheduler
+ * @param {string} key upper-cased resref
+ * @param {{ warning(owner: string, fmt: string, ...args: unknown[]): void }|null} logger
+ * @returns {Uint8Array|null}
+ */
+export function readSoundBytesSync(scheduler, key, logger) {
+	for (const ext of MUSIC_SOUND_EXTS) {
+		const bytes = scheduler.getBytesSync(key, extToType(ext));
+		if (bytes) return bytes;
+	}
+	logger?.warning(
+		"ResourceManager",
+		"Couldn't find '{}'... Tried {}",
+		key,
+		MUSIC_SOUND_EXTS.map((ext) => `${key}.${ext}`).join(" "), // ResourceManager.js:81 shape
+	);
+	return null;
+}
 
 /** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case.
  *
@@ -644,10 +685,12 @@ import {
 	getGameString as guiGetGameString,
 	getPlayerStat as guiGetPlayerStat,
 	getSystemVariable as guiGetSystemVariable,
+	prepareSpontaneousCast as guiPrepareSpontaneousCast,
 	runRestScripts as guiRunRestScripts,
 	setCreatureStat as guiSetCreatureStat,
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
+	installPythonBindings,
 	pressQuickWeapon,
 	setJournalEntry,
 	updateJournalNote,
@@ -665,11 +708,18 @@ import { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
 import { createSavedResourceSource, parseSav } from "./plugins/SAVImporter/SAVImporter.js";
 import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
+// The movie players (VLC/MVE/BIK) declare their PLUGIN_RESOURCE types when their module is
+// imported — upstream's dynamic plugin load has no dynamic equivalent here, so the shipped
+// players are always present (plugins/VLCPlayer/VLCPlayer.cpp:159–161, MVEPlayer.cpp:447,
+// BIKPlayer.cpp:1467). Their decoders stay lazy: a player only touches the movie on Import.
+import "./plugins/BIKPlayer/BIKPlayer.js";
+import "./plugins/MVEPlayer/MVEPlayer.js";
+import "./plugins/VLCPlayer/VLCPlayer.js";
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
 import { TlkOverride } from "./plugins/TLKImporter/TlkOverride.js";
 import { loadTtfFont } from "./plugins/TTFImporter/TTFFontManager.js";
-import { getTileMap, parseWed, readDoor } from "./plugins/WEDImporter/WEDImporter.js";
+import { getDoorIndices, getTileMap, parseWed } from "./plugins/WEDImporter/WEDImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
@@ -1041,6 +1091,27 @@ export function logStoreSession(logger, ref, session) {
 }
 
 /**
+ * Read one music file through the filesystem adapter. The adapter contract throws ENOENT
+ * (`@grb/platform-node/filesystem.js`), so an unreadable track must be a logged miss, never
+ * an exception that aborts the track load (r1739, wave-13 S1-20; rule 12).
+ * @returns {Uint8Array|null} the file's bytes, or null when it could not be read
+ */
+export function readMusicBytes(filesystem, logger, path) {
+	try {
+		const f = filesystem.openSync(path);
+		return f.readSync(0, f.size); // the FILE's size, not the VFS's
+	} catch (err) {
+		logTo(
+			logger,
+			LOG_LEVEL.ERROR,
+			"MUSImporter",
+			`open music file ${path}: ${err?.message ?? err}`,
+		);
+		return null;
+	}
+}
+
+/**
  * Parsed-resource cache over the synchronous ResourceManager facade. GemRB reads every
  * resource on first use (GameData::GetResourceStream → ResourceManager::GetResourceStream,
  * ResourceManager.cpp:166) and keeps parsed objects in GameData's caches (ItemCache/SpellCache…);
@@ -1083,6 +1154,23 @@ export function createResourceCache(
 	const typeDlg = extToType("dlg");
 	const typeVvc = extToType("vvc");
 
+	/**
+	 * Port addition (memory law, decisions.md r1622/r1739): every memo map is bounded.
+	 * GemRB keeps one Interface per process with no eviction; a long session here would
+	 * hold every area's parsed objects forever. Each map evicts its oldest key past the
+	 * cap — the same object is simply re-read on the next miss (the loaders are pure
+	 * over the resource bytes, so an eviction costs one read, never correctness).
+	 */
+	const MEMO_LIMIT = 512;
+	function remember(map, key, value, limit = MEMO_LIMIT) {
+		map.set(key, value);
+		if (map.size <= limit) return value;
+		const oldest = map.keys().next().value;
+		map.delete(oldest);
+		logger.debug("Boot", "memo: evicted {} (limit {})", String(oldest), limit);
+		return value;
+	}
+
 	/** Memoised sync load; a throwing loader logs once and caches null. */
 	function memo(map, key, what, load, silent = false) {
 		if (map.has(key)) return map.get(key);
@@ -1109,7 +1197,7 @@ export function createResourceCache(
 				`Couldn't find ${what} '${String(key).replace(/^[a-z0-9]+:/, "")}'.`,
 			);
 		}
-		map.set(key, entry);
+		remember(map, key, entry, what === "table" || what === "IDS" ? 256 : MEMO_LIMIT);
 		return entry;
 	}
 	const isNone = (key) => !key || key === "NONE";
@@ -1424,7 +1512,7 @@ export function createResourceCache(
 				m.clear();
 			avatarRows = null;
 		},
-		setSearchmap: (ref, sm) => searchmaps.set(upper(ref), sm ?? null),
+		setSearchmap: (ref, sm) => remember(searchmaps, upper(ref), sm ?? null),
 		// The host may install the searchmap it composed with the floor (night variant);
 		// otherwise it is read on first use like AREImporter::GetMap does (day map).
 		peekSearchmap: (ref) => {
@@ -1437,9 +1525,13 @@ export function createResourceCache(
 						ref: key,
 						wedName: record.header.wedResRef || key,
 						logger,
+						// PathFinderCosts (AREImporter.cpp:60–111): terrain.2da through the boot's
+						// own table cache. `gameData` is constructed later in boot (const TDZ) and
+						// this cache populates the starting area before that line runs.
+						loadTable: (name) => loadTable(name),
 					})
 				: null;
-			searchmaps.set(key, sm);
+			remember(searchmaps, key, sm);
 			return sm;
 		},
 		prefetchItem: async (ref) => loadItem(ref),
@@ -1521,13 +1613,32 @@ export function createResourceCache(
 }
 
 /**
+ * Port addition (memory law, decisions.md r1622/r1739/r1750): the memo maps that live
+ * outside `createResourceCache` get the same bound as its own `remember` — oldest key out
+ * past the cap, and the value is simply recomputed on the next miss (every loader here is
+ * pure over the resource bytes, so an eviction costs one read, never correctness).
+ */
+export function rememberBounded(map, key, value, limit) {
+	map.set(key, value);
+	if (map.size <= limit) return value;
+	const oldest = map.keys().next().value;
+	map.delete(oldest);
+	return value;
+}
+
+/**
  * The injected GameData services, reading synchronously from the cache. loadItem builds
  * an engine Item (importItem) and loadCreature an engine Actor (importCreature); spell /
  * store / effect loaders currently return the parsed resource objects (engine-class
  * importers are the next wiring step).
  */
 export function createGameDataServices(cache, opts = {}) {
+	// One Table wrapper per 2DA, bounded like the parsed tables behind it (256, the cap
+	// `memo` in createResourceCache applies to `tables`): a dropped wrapper only costs one
+	// `peekTable` re-read, while an unbounded map kept every parsed table alive forever
+	// (wave-14 S2-03).
 	const wrapped = new Map();
+	const WRAPPED_TABLE_LIMIT = 256;
 	const warnedTables = new Set();
 	const logger = opts.logger ?? mainLogger;
 	const services = {
@@ -1578,8 +1689,7 @@ export function createGameDataServices(cache, opts = {}) {
 					.join(" <- ");
 				logger.warning("2DA", "missing stats table {}.2da (requested by {})", key, caller);
 			}
-			wrapped.set(key, w);
-			return w;
+			return rememberBounded(wrapped, key, w, WRAPPED_TABLE_LIMIT);
 		},
 		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
 		// SaveStore wrote the STO into CachePath; the next GetStore reads that file
@@ -1890,6 +2000,108 @@ function soundMgrOf(reader) {
 	};
 }
 
+/** The GemRB.log writer of the running boot (replaced on the next boot). */
+let gemrbLogWriter = null;
+
+/**
+ * Port addition (rule 21): the retry buffer is bounded. stdio's FILE* holds one fixed BUFSIZ
+ * and a failed fflush loses the chunk; the port keeps the chunk so a transient refusal is not
+ * lost silently (wave-14 S2-01) — but a host that refuses every append must not accumulate the
+ * whole session in memory. 1 MiB holds ~128 maximum-size lines (`formatMessage` caps one
+ * message at 8192 bytes); past it the oldest chunks go and the first loss is named once.
+ */
+const LOG_PENDING_CAP = 1024 * 1024;
+
+/**
+ * The bytes of a speech sound, or null when the resource is genuinely absent.
+ * `ResourceManager.cpp:176–182` logs a *failed* read; a rejected promise here used to be
+ * collapsed into the same `null` as "no such sound", so an I/O error or a broken cache entry
+ * silenced the speech with no line anywhere (wave-15 W15-05, rule 12). Exported so the law is
+ * pinnable without booting a game.
+ * @param {{getBytes: (ref: string, type: unknown) => Promise<Uint8Array|null>}} scheduler
+ * @param {string} ref upper-cased resref
+ * @param {object|null} logger host logger (logTo-shaped)
+ * @returns {Promise<Uint8Array|null>}
+ */
+export async function readSpeechBytes(scheduler, ref, logger) {
+	try {
+		// GetResourceHolder<SoundMgr> (Playback.cpp:195): the SoundMgr types in
+		// registration order (wave-15 W15-21); a miss is silence, not a failure.
+		for (const ext of MUSIC_SOUND_EXTS) {
+			const bytes = await scheduler.getBytes(ref, extToType(ext));
+			if (bytes) return bytes;
+		}
+		return null;
+	} catch (err) {
+		logTo(logger, LOG_LEVEL.WARNING, "Core", `speech sound ${ref}: ${err?.message ?? err}`);
+		return null;
+	}
+}
+
+/**
+ * `fopen(path, "wb")` for the GemRB.log writer (Logging.cpp:101–117). The host filesystem's
+ * sync write is the platform seam (VFS writeFileSync/appendFileSync → the injected adapter);
+ * creating the file with zero bytes is the "wb" truncation that decides whether the open
+ * succeeded, so a refused path (read-only mount, missing directory) returns null and
+ * addGemRBLog tries CachePath. Chunks wait in `pending` until `flush` writes them at the file
+ * position, exactly like a stdio FILE* (wave-14 S2-01).
+ */
+export function openLogFileSink(path) {
+	// fopen "wb" decides whether the open succeeded (Logging.cpp:100–107). The adapter's
+	// `false` is a refused fopen, so a read-only host never yields a sink that appends nowhere.
+	if (!writeFileSync(path, new Uint8Array(0))) return null;
+	// The stdio `FILE*` of createStreamLogWriter: chunks queue in the C buffer and each
+	// fflush writes only them, at the file position (Logger.cpp:48–60). Keeping the pending
+	// bytes (never the session) is what makes a boot's logging O(n) instead of O(n²)
+	// (wave-14 S2-01).
+	const encoder = new TextEncoder();
+	let pending = [];
+	let pendingBytes = 0;
+	let reportedDrop = false;
+	const sink = (chunk) => {
+		const bytes = encoder.encode(chunk);
+		pending.push(bytes);
+		pendingBytes += bytes.length;
+	};
+	sink.flush = () => {
+		if (!pendingBytes) return;
+		let write = new Uint8Array(pendingBytes);
+		let offset = 0;
+		for (const part of pending) {
+			write.set(part, offset);
+			offset += part.length;
+		}
+		// A refused append keeps the bytes pending for the retry, bounded by LOG_PENDING_CAP
+		// (rule 21). Reported through the host logger, never through Log(): a line logged from
+		// inside a flush would re-enter this same sink.
+		if (!appendFileSync(path, write)) {
+			let dropped = 0;
+			while (pendingBytes > LOG_PENDING_CAP && pending.length > 1) {
+				const oldest = pending.shift();
+				pendingBytes -= oldest.length;
+				dropped += oldest.length;
+			}
+			// One report per sink: a sustained refusal would otherwise log a drop line per
+			// message, which is the noise this fix exists to remove.
+			if (dropped && !reportedDrop) {
+				reportedDrop = true;
+				mainLogger.warning(
+					"Logging",
+					"{}: dropped {} bytes of buffered log text past the {} byte retry cap (reported once)",
+					path,
+					dropped,
+					LOG_PENDING_CAP,
+				);
+			}
+			return;
+		}
+		pending = [];
+		pendingBytes = 0;
+		write = null;
+	};
+	return sink;
+}
+
 export async function bootEngine({
 	filesystem,
 	compression,
@@ -1903,13 +2115,25 @@ export async function bootEngine({
 	hasFeature,
 	logger = mainLogger,
 	getMilliseconds = () => Date.now(),
-	userProfilePath = "",
+	// VFS UserProfilePath (VFS.cpp:523–560): the host filesystem supplies it (node: HOME /
+	// XDG / App Store container; web: none). AddGameOverrides(true) mounts from here
+	// (Interface.cpp:216–253), so a host that can name the EE profile folder gets the user's
+	// own portraits/characters/sounds/override.
+	userProfilePath = filesystem?.userProfilePath?.() ?? "",
 	writeCharacterFile = null,
 	runCharacterExport = (write) => write(),
 }) {
 	// GemRB's global Log() (Logging.js — Scriptable/FXOpcodes/GameScript call sites)
 	// reaches the same filtered console as the injected logger.
 	routeGemRBLog(logger);
+	// `delete core` before `new Interface` (Interface.cpp:676–699): every Interface member of a
+	// previous in-process boot is released first, so its Game/area graph is collectable while
+	// this one builds instead of after (r1708, found-issues row 114).
+	// It runs first, before this boot installs its config and plugins.
+	destroyInterface();
+	// …and the previous boot's resource cache with it (its closures reach that boot's Game).
+	activeResourceCache?.dispose?.();
+	activeResourceCache = null;
 	// PluginLoader: the PNG importer registers itself for IE_PNG_CLASS_ID
 	// (PNGImporter.cpp:198–202 PLUGIN_IE_RESOURCE). Without it IsAvailable(IE_PNG_CLASS_ID)
 	// is false, so the character-portrait directory never offers `.png` files
@@ -1962,6 +2186,17 @@ export async function bootEngine({
 			"game sources opened without chitin.key — using loose data/override sources",
 		);
 	}
+	// Plugins load with the config already parsed: the "tmp/file logger" initializer
+	// always attaches a GemRB.log writer — <GamePath> first, <CachePath> as the fallback,
+	// else the WARNING (Logging.cpp:98–118). A reboot replaces the previous boot's writer
+	// (port addition, rule 21: the sink buffers text, so the old one must not be retained).
+	if (gemrbLogWriter) removeLogWriter(gemrbLogWriter);
+	gemrbLogWriter = addGemRBLog({
+		gamePath: config.GamePath ?? "",
+		cachePath: CachePath,
+		pathJoin,
+		openWrite: openLogFileSink,
+	});
 	// The feature table is read lazily: bootEngine fills the canonical store below, and a host may
 	// inject `hasFeature`, so the cache asks at decode time rather than at construction.
 	const cache = createResourceCache(scheduler, {
@@ -2030,11 +2265,27 @@ export async function bootEngine({
 	interfaceGetAudioDrv()?.destructor?.();
 	setAudioDriver(null);
 	if (audio) {
-		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Starting up the Sound Driver..."); // :1097
-		const driver = new SDLAudioBackend(audio);
-		if (driver.init()) audioBackend = driver;
-		else logTo(logger, LOG_LEVEL.ERROR, "Core", "Failed to initialize sound driver."); // :1103–1104
+		// Interface::InitAudio's driver step (:1097–1106) — the same law initAudio runs.
+		// Deviation: upstream throws; the headless-tolerant boot logs and carries on.
+		try {
+			audioBackend = initAudioDriver({
+				config,
+				getAudioDriverImpl: () => new SDLAudioBackend(audio),
+			});
+		} catch (err) {
+			audioBackend = null;
+			logTo(
+				logger,
+				LOG_LEVEL.ERROR,
+				"Core",
+				`Failed to initialize sound driver: ${err?.message ?? err}`,
+			);
+		}
 	} else {
+		// No audio device: install GemRB's `none` driver (plugins/NullSound, PLUGIN_DRIVER
+		// (NullSound, "none"), NullSound.cpp:29) instead of a bare null, so every audio call
+		// keeps upstream's "accepts and drops" contract (wave-13 S1-09).
+		audioBackend = new NullSound();
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Audio Driver Available (headless harness).");
 	}
 	setAudioDriver(audioBackend);
@@ -2043,7 +2294,9 @@ export async function bootEngine({
 	// missing driver; the headless harness has no video plugin yet, so boot logs a
 	// WARNING instead (recorded deviation — rule 12 keeps it loud).
 	if (video) {
-		setVideoDriver(video);
+		// Interface::InitVideo (:1083–1092) is the live law: the driver is picked through
+		// the seam and Init() must succeed (upstream throws, and so do we).
+		initVideo({ config, getDriver: () => video });
 	} else {
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Video Driver Available (headless harness).");
 	}
@@ -2149,11 +2402,8 @@ export async function bootEngine({
 			play: (path, config) => {
 				if (audioPlaybackRef) return audioPlaybackRef.play(upper(path), config);
 				const key = upper(path);
-				const bytes = scheduler.getBytesSync(key, extToType("wav"));
-				if (!bytes) {
-					logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
-					return null;
-				}
+				const bytes = readSoundBytesSync(scheduler, key, logger);
+				if (!bytes) return null;
 				const ms = soundDurationMs(bytes);
 				logTo(
 					logger,
@@ -2166,11 +2416,8 @@ export async function bootEngine({
 			playSpeech: (path, config, interrupt) => {
 				if (audioPlaybackRef) return audioPlaybackRef.playSpeech(upper(path), config, interrupt);
 				const key = upper(path);
-				const bytes = scheduler.getBytesSync(key, extToType("wav"));
-				if (!bytes) {
-					logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
-					return 0;
-				}
+				const bytes = readSoundBytesSync(scheduler, key, logger);
+				if (!bytes) return 0;
 				const ms = soundDurationMs(bytes);
 				logTo(
 					logger,
@@ -2457,7 +2704,9 @@ export async function bootEngine({
 		},
 		getParty: () => gameRef.game?.pcs ?? [],
 		attackedBy: (target, attacker) => target.attackedBy?.(attacker),
-		displayString: (strref, target) => emitString(getString(strref), target),
+		// EffectQueue.cpp:1243 — displaymsg->DisplayStringName(ed.Strref, WHITE, target, SOUND)
+		displayStringName: (ref, color, speaker, flags) =>
+			displaymsg.displayStringNameRef(ref, color, speaker, flags),
 		// EffectQueue.cpp:986,1052,1057 — displaymsg->DisplayConstantStringName(ref, color, actor);
 		// the seam keeps upstream's argument order so a call site cannot drop one silently.
 		displayConstantStringName: (ref, color, actor) =>
@@ -2527,11 +2776,8 @@ export async function bootEngine({
 	const playSoundRes = (ref, opts = {}) => {
 		if (!ref) return 0;
 		const key = upper(ref);
-		const bytes = scheduler.getBytesSync(key, extToType("wav"));
-		if (!bytes) {
-			logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
-			return 0;
-		}
+		const bytes = readSoundBytesSync(scheduler, key, logger);
+		if (!bytes) return 0;
 		// opts carries Pos/preset/channel from the engine call site: AudioPlayback::Play
 		// (Playback.cpp:61–87) — with a position the by-channel/spatial-voice preset,
 		// otherwise the named preset.
@@ -2577,7 +2823,8 @@ export async function bootEngine({
 		);
 		const soundRef = getSoundRef(strref);
 		if (!soundRef || upper(soundRef) === "NONE") return;
-		const bytes = await scheduler.getBytes(upper(soundRef), extToType("wav")).catch(() => null);
+		// A rejected read is a failure, not an absent sound (readSpeechBytes logs it).
+		const bytes = await readSpeechBytes(scheduler, upper(soundRef), logger);
 		if (!bytes) return;
 		const ms = soundDurationMs(bytes);
 		if (ms > 0 && target?.setWait) {
@@ -3066,8 +3313,10 @@ export async function bootEngine({
 	// Interface::InitAudio's channel-table step (Interface.cpp:1136–1140): boot's
 	// audio setup happens before GameData exists, so the sndchann read runs here
 	// (deviation recorded r1185 — same law, later tick).
-	if (!readSoundChannelsTable({ loadTable: (ref) => gameData.loadTable(ref, true), audioSettings }))
-		logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to read channel table."); // :1138–1140
+	initAudioSoundChannels({
+		loadTable: (ref) => gameData.loadTable(ref, true),
+		audioSettings,
+	});
 	audioSettings.setScreenSize(engineScreenSize()); // :1142
 	// Interface setup ReadResRefTable("defsound") (Interface.cpp:543–545): upstream
 	// throws; boot logs the failure loudly instead (headless harness tolerance —
@@ -3079,14 +3328,11 @@ export async function bootEngine({
 	// reader (ACM/OGG/WAV) that the driver's LoadSound decodes synchronously.
 	const loadSoundResource = (ref) => {
 		const key = upper(ref);
-		const bytes = scheduler.getBytesSync(key, extToType("wav"));
-		if (!bytes) {
-			// AudioPlayback::GetBuffer → core->GetResourceMgr()->GetResourceStream (Playback.cpp:188–209)
-			// is where upstream reports a missing sound; without this the failure only reached the
-			// DEBUG buffer log and sounded exactly like "played nothing" (rule 12).
-			logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
-			return null;
-		}
+		// AudioPlayback::GetBuffer → GetResourceHolder<SoundMgr> (Playback.cpp:188–209) is where
+		// upstream reports a missing sound; readSoundBytesSync logs it with every name tried
+		// (rule 12) — without it the failure sounded exactly like "played nothing".
+		const bytes = readSoundBytesSync(scheduler, key, logger);
+		if (!bytes) return null;
 		return createSoundMgr(bytes, key); // GetResourceHolder<SoundMgr> (Playback.cpp:195)
 	};
 	audioPlaybackRef = new AudioPlayback(gameData.defaultSounds, {
@@ -3113,67 +3359,68 @@ export async function bootEngine({
 	// getMusicPlaylist/DisableMusicPlaylist (Interface.cpp:981–992) and therefore
 	// StartSong and Map::PlayAreaSong read it. Inside `if (audioBackend)` the list
 	// stayed empty in a headless boot and every song index resolved to "*" (IsStar).
-	const musicOk = readMusicTable(
-		hf(GFFlags.HAS_SONGLIST) ? "songlist" : "music",
-		hf(GFFlags.HAS_SONGLIST) ? 1 : 0,
-		{ loadTable: (ref) => gameData.loadTable(ref, true) },
-	);
-	if (!musicOk) logTo(logger, LOG_LEVEL.WARNING, "Core", "Didn't find music list."); // :1117
+	// Interface::InitAudio's music-list step (:1114–1122) — the same law, same table.
+	initAudioMusicList({
+		config,
+		hasFeature: hf,
+		loadTable: (ref) => gameData.loadTable(ref, true),
+	});
 	// MusicLoop + MUSImporter (Interface.cpp:1109 holder, :1147–1148 loop store).
 	// Upstream's MusicLoop thread runs as tick() per boot frame (deviation r1190);
 	// playlist files and sound decode are platform seams (rule 14).
 	if (audioBackend) {
 		const musicLoop = new MusicLoop();
 		setMusicLoop(musicLoop);
-		setMusicMgr(
-			new MUSImporter({
-				gamePath: config.GamePath ?? "",
-				services: {
-					musicLoop,
-					audioDriverName: config.AudioDriverName ?? "openal",
-					openPlaylist: (name) => {
-						const path = `music/${name}`;
-						try {
-							const file = filesystem.openSync(path);
-							const bytes = file.readSync(0, file.size);
-							// r1626 MP-D7: DataStream::ReadLine breaks on \n, \r\n AND a lone
-							// \r (DataStream.cpp:120–139) — split on all three.
-							const lines = new TextDecoder("latin1").decode(bytes).split(/\r\n|\r|\n/);
-							let i = 0;
-							return {
-								readLine: () => (i < lines.length ? lines[i++] : null),
-							};
-						} catch (err) {
-							logTo(
-								logger,
-								LOG_LEVEL.ERROR,
-								"MUSImporter",
-								`open playlist ${path}: ${err?.message ?? err}`,
-							); // rule 12
+		initAudioMusicManager({
+			makeMusicMgr: () =>
+				new MUSImporter({
+					gamePath: config.GamePath ?? "",
+					services: {
+						musicLoop,
+						audioDriverName: config.AudioDriverName ?? "openal",
+						openPlaylist: (name) => {
+							const path = `music/${name}`;
+							try {
+								const file = filesystem.openSync(path);
+								const bytes = file.readSync(0, file.size);
+								// r1626 MP-D7: DataStream::ReadLine breaks on \n, \r\n AND a lone
+								// \r (DataStream.cpp:120–139) — split on all three.
+								const lines = new TextDecoder("latin1").decode(bytes).split(/\r\n|\r|\n/);
+								let i = 0;
+								return {
+									readLine: () => (i < lines.length ? lines[i++] : null),
+								};
+							} catch (err) {
+								logTo(
+									logger,
+									LOG_LEVEL.ERROR,
+									"MUSImporter",
+									`open playlist ${path}: ${err?.message ?? err}`,
+								); // rule 12
+								return null;
+							}
+						},
+						getSound: (fName) => {
+							// music/<plName>/<file> through the SoundMgr resource types
+							// (GetResourceHolder<SoundMgr>, MUSImporter.cpp:265): ACMReader
+							// registers acm+wav, OGGReader ogg (ACMReader.cpp:130–131,
+							// OGGReader.cpp:163). BG2 music is .acm; BG2:EE's .acm files hold Ogg
+							// bytes, which the OGGReader (also registered for acm) reads.
+							for (const ext of MUSIC_SOUND_EXTS) {
+								const p = `music/${fName}.${ext}`;
+								if (!filesystem.existsSync?.(p)) continue;
+								const bytes = readMusicBytes(filesystem, logger, p);
+								if (!bytes) continue;
+								// A failed import is logged by createSoundMgr; MUSImporter then
+								// stops like upstream's failed GetResourceHolder (MUSImporter.cpp:265–270).
+								return createSoundMgr(bytes, p);
+							}
+							logTo(logger, LOG_LEVEL.WARNING, "MUSImporter", `music file not found: ${fName}`); // rule 12
 							return null;
-						}
+						},
 					},
-					getSound: (fName) => {
-						// music/<plName>/<file> through the SoundMgr resource types
-						// (GetResourceHolder<SoundMgr>, MUSImporter.cpp:265): ACMReader
-						// registers acm+wav, OGGReader ogg (ACMReader.cpp:130–131,
-						// OGGReader.cpp:163). BG2 music is .acm; BG2:EE's .acm files hold Ogg
-						// bytes, which the OGGReader (also registered for acm) reads.
-						for (const ext of MUSIC_SOUND_EXTS) {
-							const p = `music/${fName}.${ext}`;
-							if (!filesystem.existsSync?.(p)) continue;
-							const f = filesystem.openSync(p);
-							const bytes = f.readSync(0, f.size); // the FILE's size, not the VFS's
-							// A failed import is logged by createSoundMgr; MUSImporter then
-							// stops like upstream's failed GetResourceHolder (MUSImporter.cpp:265–270).
-							return createSoundMgr(bytes, p);
-						}
-						logTo(logger, LOG_LEVEL.WARNING, "MUSImporter", `music file not found: ${fName}`); // rule 12
-						return null;
-					},
-				},
-			}),
-		);
+				}),
+		});
 	} else {
 		// M5 (r1625, rule 12): without a host audio service the Map/Game audio call
 		// sites (playAreaSong, updateSoundEffects, ambients) must not fail silently
@@ -3438,6 +3685,14 @@ export async function bootEngine({
 			skillStatsTable[i] = row;
 		}
 	}
+	// avprefix.2da → the derived-animation-id statics (Actor.cpp:2247–2270): avBase/avStance
+	// and the per-row sub-tables whose TranslateStat'd column feeds UpdateAnimationID
+	// (:11515–11545). Without this pass the chain was dead (wave-14 S1-01).
+	applyAvatarTables(
+		gameData.loadTable("avprefix", true),
+		(ref) => gameData.loadTable(ref, true),
+		(raw) => translateStat(raw, { loadSymbol: (n) => idsAdapter(cache.peekIds(n)) }),
+	);
 	// damage.2da MAIN/SPARKS/GRADIENT/BLEND → the damage animation statics (Actor.cpp:1785–1803)
 	applyDamageTable(gameData.loadTable("damage"));
 	// InitActorTables clamp mutation (Actor.cpp:1772–1781): ability max from the
@@ -3476,19 +3731,29 @@ export async function bootEngine({
 			}
 		}
 	}
-	// Interface.cpp:1127–1136: resdata.ini (PST) or sounds.ini (IWD family) → GetResDataINI,
-	// consumed by PlayHitSound / GetVerbalConstantSound (Actor.cpp:4679, 9075)
-	if (hf(GFFlags.RESDATA_INI) || hf(GFFlags.SOUNDS_INI)) {
-		const resName = hf(GFFlags.RESDATA_INI) ? "resdata" : "sounds";
-		const resText = scheduler.getTextSync(`${resName}.ini`, extToType("ini"));
-		if (resText) {
-			const iniResdata = parseIni(resText);
-			setIniResdata(iniResdata); // Interface::INIresdata (Interface.cpp:1130) — canonical GetResDataINI home
-			actorServices.getResDataINI = () => iniResdata; // Interface::GetResDataINI (Interface.h:473–476)
-		} else {
-			logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to load resource data."); // Interface.cpp:1135
-		}
-	}
+	// Interface::InitAudio's resdata/sounds step (Interface.cpp:1124–1133) through its law:
+	// resdata.ini (PST) or sounds.ini (IWD family) → GetResDataINI, consumed by PlayHitSound /
+	// GetVerbalConstantSound (Actor.cpp:4679, 9075). Upstream keeps a DataFileMgr* in the
+	// Interface; the port's mapping is a small holder whose `data` is the parsed INI (the parse
+	// itself is the JS stand-in for the C++ INI plugin).
+	const iniResdataFile = {
+		data: null,
+		open(stream) {
+			if (!stream?.text) return false;
+			this.data = parseIni(stream.text);
+			// Interface::GetResDataINI (Interface.h:473–476)
+			actorServices.getResDataINI = () => this.data;
+			return true;
+		},
+	};
+	initAudioResdata({
+		hasFeature: hf,
+		getResourceStream: (ref) => {
+			const text = scheduler.getTextSync(`${ref}.ini`, extToType("ini"));
+			return text ? { text } : null;
+		},
+		makeIniDataFile: () => iniResdataFile,
+	});
 	// InitActorTables splstate sizing (Actor.cpp:2290–2302): the spell-state bitfield
 	// capacity follows splstate.ids' highest value — IWD/IWD2/BG:EE ship the symbol
 	// (BG2:EE reaches SS_DISEASED=250 → 8 words); iwd1's practically empty ids keeps
@@ -3759,6 +4024,14 @@ export async function bootEngine({
 				},
 				get dialogHandler() {
 					return dialogHandler;
+				},
+				// core->config.EdgeScrollOffset (GameControl.cpp:1683; InterfaceConfig.h:79 default 5),
+				// read live like upstream's config member (wave-15 W15-12). The host config is
+				// partial, so the CoreSettings default stands in — the same shape engineScreenSize
+				// uses for Width/Height (wave-14 S5-08: without it the engine's value was 0, the
+				// edge mask never shrank, and edge scrolling could not fire).
+				get edgeScrollOffset() {
+					return config.EdgeScrollOffset ?? new CoreSettings().EdgeScrollOffset;
 				},
 				puppetRef: { name: "PuppetMarker", opcode: -1 },
 				// GameControl.cpp:1791 — core->GetAudioSpatialMonitor().UpdateSoundEffects()
@@ -4033,6 +4306,39 @@ export async function bootEngine({
 	actorServices.getCutsceneRunner = () => gameControl.getCutSceneRunner();
 	actorServices.getFirstSelectedPC = (forced) => gameRef.game?.getFirstSelectedPC(forced) ?? null;
 
+	/** The services IniSpawn reads (IniSpawn.cpp: GetIniFile, core->, gamedata->). */
+	function iniSpawnServices() {
+		return {
+			get game() {
+				return gameRef.game;
+			},
+			timeStruct,
+			getDictionary: () => dictionary,
+			// GetIniFile (IniSpawn.cpp:30–49): a missing INI is normal, so it stays silent.
+			openIni: (ref) => {
+				const bytes = scheduler.getBytesSync(ref, extToType("ini"));
+				return bytes ? parseIni(new TextDecoder("windows-1252").decode(bytes), ref) : null;
+			},
+			checkVariable: (sender, name, context) =>
+				script?.runtime?.variables?.checkVariable(sender, name, context) ?? 0,
+			setVariable: (sender, name, value, context) =>
+				script?.runtime?.variables?.setVariable(sender, name, value, context),
+			checkPointVariable: (sender, name, context) =>
+				script?.runtime?.variables?.checkPointVariable(sender, name, context),
+			setPointVariable: (sender, name, point, context) =>
+				script?.runtime?.variables?.setPointVariable(sender, name, point, context),
+			getObjectCount: (sender, object, anyone) =>
+				script?.runtime?.matching?.getObjectCount(sender, object, anyone) ?? 0,
+			getCreature: (ref) => gameData.getCreature(ref),
+			moveBetweenAreasCore: (actor, area, position, face, adjust) =>
+				moveBetweenAreasCore(gameRef.game, actor, area, position, face, adjust),
+			runFunction: (module, fn) => guiScriptEngine.runFunction(module, fn),
+			JP_INITPOS,
+			SELECT_NORMAL: 0,
+			changeMap: (pc, forced) => gameControl.changeMap(pc, forced),
+		};
+	}
+
 	// GetMap -> Game.LoadMap -> the ARE importer over prefetched resources.
 	/**
 	 * The area's terrain, as AREImporter::GetMap/ChangeMap build it (AREImporter.cpp:
@@ -4072,22 +4378,16 @@ export async function bootEngine({
 		map.DayNight = day;
 		tm.updateDoors();
 		// door tiles: each door's WED entry names its tile cells and which slot is closed
-		const wedDoors = new Map();
-		for (let i = 0; i < (wed.doorsCount ?? 0); i++) {
-			const d = readDoor(wed, i);
-			wedDoors.set(d.name.toUpperCase(), d);
-		}
+		// (WEDImporter::GetDoorIndices, WEDImporter.cpp:219–252 — the miss logs the ERROR).
 		for (const door of tm.getDoors()) {
-			const d = wedDoors.get(String(door.ID ?? "").toUpperCase());
-			if (!d) {
-				logTo(logger, LOG_LEVEL.ERROR, "WEDImporter", `Found door without WED entry! (${door.ID})`);
-				continue;
-			}
+			const d = getDoorIndices(wed, String(door.ID ?? ""));
+			if (!d) continue;
 			const oldOpen = door.isOpen();
 			door.setTiles([...d.tiles]);
 			// GetDoor (AREImporter.cpp:913–916) reverses the base state for PST.
 			// ChangeMap (AREImporter.cpp:423–429) only replaces tile indices.
-			if (!keepDoorState) door.closedIndex = Number(d.closed !== Boolean(hf(GFFlags.REVERSE_DOOR)));
+			if (!keepDoorState)
+				door.closedIndex = Number(d.baseClosed !== Boolean(hf(GFFlags.REVERSE_DOOR)));
 			// reset the open state to the one in the old wed (AREImporter.cpp:424–428)
 			if (keepDoorState) door.setDoorOpen(oldOpen, false, 0);
 		}
@@ -4097,6 +4397,21 @@ export async function bootEngine({
 
 	/** The area load's terrain (AREImporter::GetMap): the night WED at night in an
 	 * extended-night area, then the walls. */
+	/**
+	 * The WED an area's doors resolve against. AREImporter.cpp:370–431 loads the tile map
+	 * before the door table, so `GetDoorIndices` (:913) can fill each door's overlay cells
+	 * and base state; an extended-night area at night reads the `{wed:.7}N` replacement.
+	 * loadAreaTerrain reuses the same memoized parse for the overlays/TIS.
+	 */
+	function preloadWed(record, name) {
+		// importArea tolerates a missing area record; a missing WED then simply leaves the
+		// doors unresolved (importArea's `wed` seam is optional).
+		if (!record?.header) return null;
+		const wedName = record.header.wedResRef || name;
+		const night = Boolean(record.header.isExtendedNight) && !(game.isDay?.() ?? true);
+		return (night ? cache.peekWed(`${wedName.slice(0, 7)}N`) : null) ?? cache.peekWed(wedName);
+	}
+
 	function loadAreaTerrain(map, record) {
 		const wedName = record.header.wedResRef || map.getScriptName?.();
 		map.WEDResRef = wedName;
@@ -4178,8 +4493,11 @@ export async function bootEngine({
 		forgetMapResources: (map) => cache.forgetMapTerrain(map),
 		loadMapResource: (name) => {
 			const record = cache.peekArea(name);
+			// AREImporter.cpp:370–431 — the WED before the doors (GetDoorIndices :913).
+			const doorWed = preloadWed(record, name);
 			const map = importArea(record, {
 				gameData,
+				wed: doorWed,
 				actorServices,
 				game,
 				hasFeature: hf,
@@ -4192,6 +4510,10 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					// Map::LoadIniSpawn → new IniSpawn(map, ref) (Map.cpp:2809–2817; IniSpawn.cpp)
+					// — the core->/gamedata-> reach of the PST/IWD spawn.ini law. r1708: this
+					// bundle did not exist, so SPAWN_INI areas never spawned anything.
+					iniSpawnServices: iniSpawnServices(),
 					// Map.cpp:2747–2761 — SetAmbients builds the area's EFX reverb from the
 					// ARE's numeric reverb id, or from the WED ref through reverbs.2da
 					// (MapReverb.cpp:23–27, 75–99). Without this seam Map.reverb stays null
@@ -4302,6 +4624,81 @@ export async function bootEngine({
 	// BG2:EE precisely because its effects.ids has none of them.
 	// r1650 W10-OPC-5: PSTOpcodes was exported but never registered, so every
 	// PST-only effect (bless/curse/embalm/…) resolved to "no handler".
+	// r1708 (V12-7): IWDOpcodes and PSTOpcodes reach GemRB core through ctx seams, and both
+	// builders copy fxctx at registration. r1456 put the IWD seams on fxServices (the
+	// per-queue EffectQueue services), which the handlers never see, so every one of them
+	// fell back to its `() => 0/null/{}` stub. Hand over fxServices' canonical
+	// implementations for every key fxctx lacks, then add the PST-only seams. Each line
+	// names the call the oracle makes.
+	for (const key of [
+		"createEffect", // EffectQueue::CreateEffect(EffectRef, …) (EffectQueue.cpp:307–330)
+		"createEffectCopy", // EffectQueue::CreateEffectCopy (:369–379)
+		"createUnsummonEffect", // EffectQueue::CreateUnsummonEffect (:572–590)
+		"checkIWDTargeting", // EffectQueue::CheckIWDTargeting
+		"getGame", // core->GetGame()
+		"getGameTime", // core->GetGame()->GameTime
+		"defaultTicksPerSec", // core->Time.defaultTicksPerSec
+		"roundSec", // core->Time.round_sec
+		"turnSec", // core->Time.turn_sec
+		"useAsLibrary", // core->UseAsLibrary
+		"loadTable", // gamedata->LoadTable
+		"getSpell", // gamedata->GetSpell
+		"getSpellDistance", // GetSpellDistance (GSUtils.cpp)
+		"seeCore", // SeeCore (GSUtils.cpp)
+		"getDictionaryValue", // core->GetDictionary().Get
+		"setDictionaryValue", // core->GetDictionary().Set
+		"makeQueue", // EffectQueue construction for GetEffectBlock
+		"applyEffectQueue", // core->ApplyEffectQueue
+		"displayRollStringName", // displaymsg->DisplayRollStringName
+	]) {
+		if (fxctx[key] === undefined) {
+			if (fxServices[key] === undefined) {
+				Log(LogLevel.ERROR, "Boot", "effect ctx seam {} has no fxServices implementation", key);
+				continue;
+			}
+			fxctx[key] = fxServices[key];
+		}
+	}
+	const fxWindowManager = () => {
+		const wm = guiHooks.windowManager ?? null;
+		if (!wm) Log(LogLevel.WARNING, "PSTOpcodes", "FadeColor: no WindowManager attached yet");
+		return wm;
+	};
+	// SetVariable (GSUtils.cpp:1753) through the script runtime's variable store.
+	fxctx.setVariable = (target, name, value, context) => {
+		const variables = script?.runtime?.variables;
+		if (!variables) {
+			Log(LogLevel.ERROR, "PSTOpcodes", "SetVariable {}: no script runtime", name);
+			return;
+		}
+		variables.setVariable(target, name, value, context);
+	};
+	// gamedata->GetScriptedAnimation / GetVEFObject (GameData.cpp:239–280)
+	fxctx.getScriptedAnimation = (ref, doublehint) => gameData.getScriptedAnimation(ref, doublehint);
+	fxctx.getVEFObject = (ref, doublehint) => gameData.getVEFObject(ref, doublehint);
+	fxctx.randWord = () => RAND(0, 0xfffe); // RAND<ieWord>() (RNG.h:70, PSTOpcodes.cpp:300)
+	fxctx.hourSec = timeStruct.hour_sec; // core->Time.hour_sec
+	// core->GetWindowManager()->FadeColor (PSTOpcodes.cpp:383, 474, 494, 544)
+	fxctx.getFadeColor = () => fxWindowManager()?.fadeColor ?? null;
+	fxctx.setFadeColor = (color) => {
+		const wm = fxWindowManager();
+		if (wm) wm.fadeColor = color;
+	};
+	fxctx.addFadeColor = (step) => {
+		const wm = fxWindowManager();
+		if (wm) wm.fadeColor = wm.fadeColor.add(step); // Color::operator+=
+	};
+	// core->timer.SetFadeToColor / SetFadeFromColor (GlobalTimer.cpp:229–256)
+	fxctx.setFadeToColor = (count, factor = 1) => timer.setFadeToColor(count, factor);
+	fxctx.setFadeFromColor = (count, factor = 1) => timer.setFadeFromColor(count, factor);
+	// core->GetAudioPlayback().Play(ref, AudioPreset::ScreenAction, SFXChannel::Hits) (:498)
+	fxctx.playScreenAction = (ref) => {
+		if (!audioPlaybackRef) {
+			Log(LogLevel.WARNING, "PSTOpcodes", "ScreenAction sound {}: no audio playback", ref);
+			return;
+		}
+		audioPlaybackRef.playPreset(ref, AudioPreset.SCREEN_ACTION, SFXChannel.HITS);
+	};
 	registry.registerOpcodes(buildIwdOpcodes(fxctx));
 	registry.registerOpcodes(buildPstOpcodes(fxctx));
 	const effectsIds = cache.peekIds("effects");
@@ -4795,14 +5192,23 @@ export async function bootEngine({
 	 * GameCheck.IsTOB (:65–66) compares `GetVar("oldgame") == 0` — mapping None to 0
 	 * there would report TOB on a fresh boot (W10-GUISC3-5). Resource probes are
 	 * memoized per ref because MWinBG/SetMWSize ask on every redraw. */
+	// Bounded like every other memo (rule 21): `MWinBG`/`SetMWSize` probe on every redraw, a
+	// long session would otherwise keep one boolean per ref it ever asked about. A dropped
+	// entry is re-probed on the next ask — the probe is pure (wave-14 S2-03).
 	const guiFamilyProbeCache = new Map();
+	const GUI_FAMILY_PROBE_LIMIT = 256;
 	const guiFamilyFlagsProbe = () => ({
 		gameType,
 		getVar: (name) => dictionary.get(name) ?? null,
 		hasResource: (ref, type, silent) => {
 			const key = `${type ?? ""}:${String(ref).toUpperCase()}`;
 			if (!guiFamilyProbeCache.has(key))
-				guiFamilyProbeCache.set(key, guiHasResource(gameData, ref, type, silent));
+				rememberBounded(
+					guiFamilyProbeCache,
+					key,
+					guiHasResource(gameData, ref, type, silent),
+					GUI_FAMILY_PROBE_LIMIT,
+				);
 			return guiFamilyProbeCache.get(key);
 		},
 	});
@@ -5034,6 +5440,8 @@ export async function bootEngine({
 				music: getMusicMgr(),
 				ambientManager: getAmbientManager(),
 				makeMoviePlayer,
+				// the platform time seam (rule 14): MoviePlayer's steady_clock stand-in
+				getMicroseconds: () => Math.round(getMilliseconds() * 1000),
 				gameControl: coreGameControl,
 				windowManager: guiHooks.windowManager,
 				video,
@@ -5051,7 +5459,7 @@ export async function bootEngine({
 	}
 
 	function guiScriptSvc() {
-		return {
+		const svc = {
 			...dialogGuiSvc(),
 			/** GemRB.LoadWindow (GUIScript.cpp:520–529): WindowManager::LoadWindow
 			 * (WindowManager.cpp:87–100, the AlphaChannel flag folded in at
@@ -5174,6 +5582,8 @@ export async function bootEngine({
 				coreGameControl.setTargetMode(mode);
 				coreGameControl.targetTypes = GA.SELECT | GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
 			},
+			/** GemRB.GameControlGetTargetMode (GUIScript.cpp:3231–3241). */
+			gameControlGetTargetMode: () => coreGameControl.getTargetMode(),
 			/** GemRB.GetGUIFlags (GUIScript.cpp:3989–3994) — `game->ControlStatus`, the
 			 * GS_ screen bits MenuWindow's AI toggle and CommonWindow's pane probes read
 			 * (MenuWindow.py:290, CommonWindow.py:14,36). */
@@ -5368,6 +5778,9 @@ export async function bootEngine({
 				return coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS ? 1 : 0;
 			},
 		};
+		// The Python module surface the C++ method table registers
+		// (GUIScript.cpp:12811–13136): every binding is reachable under its own name.
+		return installPythonBindings(svc);
 	}
 
 	/**
@@ -5426,11 +5839,17 @@ export async function bootEngine({
 		// HandleFlags detached it. This port retains the boot-owned control.
 		startGameControl(() => coreGameControl, config.Width ?? 0, config.Height ?? 0);
 		guiScriptEngine.runFunction("Game", "EnterGame"); // :868–869
-		if (!guiHooks.enterGame) {
-			Log(LogLevel.ERROR, "Core", "EnterGame: the host has no game window to enter");
-			return;
-		}
-		guiHooks.enterGame(game.getFirstSelectedPC(true), runningSave !== null); // :871–878
+		// r1708: a missing host hook no longer skips the attach below. Upstream's gamewin
+		// attach (:877–881) is unconditional engine work; returning early left the control
+		// registered but detached and the game window hidden.
+		if (guiHooks.enterGame)
+			guiHooks.enterGame(game.getFirstSelectedPC(true), runningSave !== null); // :871–878
+		else
+			Log(
+				LogLevel.ERROR,
+				"Core",
+				"EnterGame: the host has no enterGame hook (ChangeMap/zoom skipped)",
+			);
 		// Interface.cpp:879–882 — `gamewin->AddSubviewInFrontOfView(gc)`, `SetDisabled(false)`,
 		// `SetVisible(true)`, `Focus()`. Without it `gc.window` stayed null and the
 		// GameControl's own event gates (GameControl.cpp:689, 1672) could not be evaluated at
@@ -5679,9 +6098,11 @@ export async function bootEngine({
 		 * Cutscene }. ErrorMsg is a StrRef; the caller displays it. */
 		restParty: (flags, dream, hp) => restPartyScript(flags, dream, hp),
 		runRestScripts: () => guiRunRestScripts(guiScript),
-		/** GemRB.DisplayString (GUIScript.cpp:12033–12064): strref + color → the
-		 * message window (MenuWindow.py:331 passes ColorRed). */
-		displayString: (ref, color) => displaymsg.displayStringRef(ref, color),
+		/** GemRB.DisplayString (GUIScript.cpp:12033–12067): strref + Color → the
+		 * message window with STRING_FLAGS::SOUND (:12064), the colour arriving
+		 * through ColorFromPy (PythonConversions.cpp:16–39; the ported scripts hold
+		 * Color constants, MenuWindow.py:331 passes ColorRed). */
+		displayString: (ref, color) => displaymsg.displayStringRef(ref, color, STRING_FLAGS.SOUND),
 		/** Interface::GetKeyMap (Interface.h:490) — the installation keymap the
 		 * GUIScripts' SetHotKey(name) resolves (GUIScript.cpp:2972). Declared below;
 		 * the getter runs only after boot. */
@@ -5818,7 +6239,7 @@ export async function bootEngine({
 
 	/** Interface.cpp:1029–1083 — one canonical Main frame: timers, flag drain,
 	 * events + GUI behaviour, tick-gated GameLoop, color-cycle sync. */
-	const frameState = { lastGameUpdate: 0 };
+	const frameState = { lastGameUpdate: 0, now: undefined };
 	/**
 	 * Interface::Main before StartGameControl (Interface.cpp:1029–1083,1892–1912):
 	 * the same frame — timer sweep, HandleFlags drain, GameLoop — with no
@@ -5826,7 +6247,7 @@ export async function bootEngine({
 	 * runs without script updates. Character generation runs on this loop.
 	 */
 	function updatePregameLoop() {
-		const advanced = mainLoopFrame({
+		mainLoopFrame({
 			getMilliseconds,
 			gameControl: null,
 			flagsSeams: {
@@ -5841,8 +6262,8 @@ export async function bootEngine({
 			gameLoopSeams: { game, gameControl: null, timer },
 			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
 			lastGameUpdate: frameState.lastGameUpdate,
+			frameClock: frameState, // the tick writes its own :1052 sample back
 		});
-		if (advanced) frameState.lastGameUpdate = getMilliseconds();
 		return getQuitFlag() !== QuitFlags.KILL;
 	}
 
@@ -5865,8 +6286,8 @@ export async function bootEngine({
 			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
 			// Interface.cpp:1060 lastGameUpdate = time when the tick fired
 			lastGameUpdate: frameState.lastGameUpdate,
+			frameClock: frameState, // the tick writes its own :1052 sample back
 		});
-		if (advanced) frameState.lastGameUpdate = getMilliseconds();
 		// AmbientMgr::Play (:159–169) runs as a thread upstream; JS hosts tick it
 		// from the frame loop instead (deviation r1188 — same Tick law).
 		getAmbientManager()?.tick(getMilliseconds());
@@ -6875,6 +7296,11 @@ export async function bootEngine({
 			);
 			return known ? book.memorizeSpell(known, usable) : false;
 		},
+		/** GemRB.PrepareSpontaneousCast (GUIScript.cpp:11148–11169) — ActionsWindow's
+		 * shift-cast: deplete the memorized copy, rebuild spellinfo for the book type and
+		 * report the replacement's index. */
+		prepareSpontaneousCast: (pc, ref, type, level, replacement) =>
+			guiPrepareSpontaneousCast(null, pc, ref, type, level, replacement),
 		/** Remove one memorized copy of `ref` at (type, level); depleted copies go first. */
 		unmemorizeSpell: (pc, type, level, ref) => {
 			const sm = pc.spellbook?.spells[type]?.[level];

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB port metadata (generated)
-// Upstream: plugins/TTFImporter/TTFFontManager.cpp (FNT BAM-font)
-// Purpose: FNT (BAM-font) decode in the engine TTFImporter plugin (GemRB shape).
-// Readiness: 100% (ported)
-// Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
-// End GemRB port metadata
+// ARCHIVED (r1743, parity wave 13 row S5-04) — reference only, not built or tested.
+//
+// This decoder has NO GemRB counterpart: `grep -ri fnt gemrb/` finds no parser and no
+// plugin registration for IE_FNT_CLASS_ID (0x00000400, includes/SClassID.h:35). GemRB
+// reads bitmap fonts through plugins/BAMImporter/BAMFontManager.cpp only, and nothing in
+// the engine ever called this module. Keeping an invented parser inside the faithful port
+// with a false `Upstream: TTFFontManager.cpp` claim is exactly the
+// "stay close to the GemRB sources" violation AGENTS.md rule 11 forbids, so it moved here
+// as reference. The FNT format itself is real (IESDP file_formats/ie_formats/fnt_v1.txt);
+// re-enter it only if a target game actually ships .fnt fonts and GemRB grows a reader for
+// them. See docs/engine/decisions.md (r1743).
 
 // --- Phase 2 (core-mirror-gemrb): moved from @grb/core formats/fnt.js ---
 import { BinaryFormatError } from "./../../core/errors.js";

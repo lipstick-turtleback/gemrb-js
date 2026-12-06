@@ -32,6 +32,9 @@ const protectionStats = [
 	IE.IE_ALIGNMENT,
 ]; // Matching.cpp:128
 
+/** Senders already reported by getAllActors' map-less refusal (rule 12, logged once). */
+const mapLessSendersLogged = new WeakSet();
+
 /** ReturnScriptableAsTarget (Matching.cpp:23–29). */
 function returnScriptableAsTarget(scriptable) {
 	if (!scriptable) return null;
@@ -292,8 +295,21 @@ export class Matching {
 	getAllActors(sender, flags) {
 		const targets = new Targets();
 		const map = sender.getCurrentArea();
-		// Global ActionOverride senders can lack a map. Treat the list as empty.
-		if (!map) return targets;
+		// Global ActionOverride senders can lack a map (Matching.cpp:145–147); upstream
+		// would dereference null here. The port answers an empty list and, as a marked
+		// rule-12 addition, says so once per sender (WeakSet: no retention).
+		if (!map) {
+			if (!mapLessSendersLogged.has(sender)) {
+				mapLessSendersLogged.add(sender);
+				Log(
+					LogLevel.WARNING,
+					"GameScript",
+					"GetAllActors: sender {} has no current area; no targets",
+					sender.getScriptName?.() ?? sender.Type,
+				);
+			}
+			return targets;
+		}
 		targets.AddTarget(sender, 0, flags);
 		for (let i = map.getActorCount(true) - 1; i >= 0; i--) {
 			const actor = map.getActor(i, true);

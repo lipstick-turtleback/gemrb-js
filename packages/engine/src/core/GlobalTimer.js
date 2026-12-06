@@ -16,7 +16,7 @@
 // fade-alpha math keeps the upstream double-precision expression.
 
 import { distance } from "./Core.js";
-import { DF_FREEZE_SCRIPTS } from "./DialogFlags.js";
+import { DF_FREEZE_SCRIPTS } from "./GUI/GameControlDefs.js";
 import { Point, Region } from "./Region.js";
 import { RandomPoint } from "./RNG.js";
 

@@ -169,7 +169,35 @@ test("LoadFromArgs -c loads CFG (InterfaceConfig.cpp:380–384)", () => {
 	assert.equal(cfg.Width, 320);
 });
 
-test("SanityCheck version match (InterfaceConfig.cpp:35–40)", () => {
+test("a bad GamePath is reported before the guess (InterfaceConfig.cpp:254–257, :270)", async () => {
+	const { addLogWriter, toggleLogging, setMainLogLevel, getMainLogLevel } = await import(
+		"../src/core/Logging/Logging.js"
+	);
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push(String(m?.message ?? m));
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(-1);
+	try {
+		loadFromDictionary(cfgOf({ GamePath: "nowhere", GemRBPath: "." }), {
+			fileExists: () => false,
+		});
+	} finally {
+		setMainLogLevel(previous);
+	}
+	assert.ok(
+		lines.some((l) => l.includes("Invalid GamePath detected")),
+		`expected the upstream warning, got ${JSON.stringify(lines.slice(0, 4))}`,
+	);
+});
+
+test("SanityCheck logs a version mismatch and keeps going (InterfaceConfig.cpp:35–40)", () => {
 	assert.doesNotThrow(() => sanityCheck("0.9.0", "0.9.0"));
-	assert.throws(() => sanityCheck("0.8.0", "0.9.0"), /Version check failed/);
+	// upstream calls error() and returns (:37–39) — no exception, the boot continues
+	assert.doesNotThrow(() => sanityCheck("0.8.0", "0.9.0"));
 });

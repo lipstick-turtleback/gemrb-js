@@ -14,8 +14,7 @@ function writeAscii(dv, o, text, len) {
 const AREA_SIZE = 240; // 80 B fields + 4 direction pairs (32) + 128 skip
 const LINK_SIZE = 216;
 
-function buildWmp({ areas = [], links = [] } = {}) {
-	const mapsOffset = 16;
+function buildWmp({ areas = [], links = [], mapsOffset = 16, mapName = "WMPAM1" } = {}) {
 	const areaOffset = mapsOffset + 184;
 	const linkOffset = areaOffset + areas.length * AREA_SIZE;
 	const size = linkOffset + links.length * LINK_SIZE;
@@ -26,7 +25,7 @@ function buildWmp({ areas = [], links = [] } = {}) {
 	dv.setUint32(12, mapsOffset, true);
 	// map entry
 	let o = mapsOffset;
-	writeAscii(dv, o, "WMAP1", 8);
+	writeAscii(dv, o, mapName, 8);
 	o += 8;
 	dv.setUint32(o, 800, true);
 	o += 4; // width
@@ -121,7 +120,7 @@ test("parseWmp reads maps, area entries and links", () => {
 	assert.equal(w.version, WMP_V1);
 	assert.equal(w.maps.length, 1);
 	const m = w.maps[0];
-	assert.equal(m.mapResRef, "WMAP1");
+	assert.equal(m.mapResRef, "WMPAM1");
 	assert.equal(m.width, 800);
 	assert.equal(m.height, 600);
 	assert.equal(m.areaNameStrRef, 42);
@@ -150,4 +149,20 @@ test("parseWmp rejects a bad signature", () => {
 	const bytes = buildWmp({});
 	bytes[0] = 0x58;
 	assert.throws(() => parseWmp({ bytes }), /Unsupported WMP version/);
+});
+
+test("the second stream's map 0 is read at the first stream's offset (WMPImporter.cpp:86–94)", () => {
+	const first = buildWmp({ mapsOffset: 16, mapName: "FIRSTMAP" });
+	const second = buildWmp({ mapsOffset: 32, mapName: "SECONDMAP" });
+	const w = parseWmp({ bytes: first, bytes2: second });
+	assert.equal(w.maps.length, 2);
+	assert.equal(w.maps[0].mapResRef, "FIRSTMAP", "the first file's map decodes normally");
+	// `if (index && str == str2)` needs a non-zero index, so i == 0 falls through to
+	// WorldMapsOffset1 and reads the second buffer at the first file's offset.
+	assert.notEqual(
+		w.maps[1].mapResRef,
+		"SECONDMAP",
+		"upstream's malformed first entry, ported verbatim",
+	);
+	assert.equal(w.maps[1].mapResRef, "", "the wrong offset sees the buffer's zero padding");
 });

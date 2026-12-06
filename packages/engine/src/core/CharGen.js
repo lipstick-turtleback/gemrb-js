@@ -7,7 +7,7 @@
 // laws (ability rolls, class pick, portrait) stays a host concern. What lives
 // here is the numeric machinery, cited to its upstream law:
 //
-//  - InitActorTables (Actor.cpp:1977–2060, BG2 branch): the classes.2da +
+//  - InitActorTables (Actor.cpp:1654–2305; the BG2 class system is the :1977–2060 pass): the classes.2da +
 //    clastext.2da class system (levelStats / className2ID / multiclassIDs /
 //    maxLevelForHpRoll / classesiwd2 / xpCap). The r863 census flagged this as a
 //    genuine gap; getClassLevel/getFighterLevel/GetHpAdjustment all ride on it.
@@ -56,7 +56,8 @@ export const ISCLASS = Object.freeze({
 export const ISCLASSES = 13;
 
 /**
- * The clskills.2da/clswpbon.2da pass of InitActorTables (Actor.cpp:1676–1768): per class row,
+ * The clskills.2da/clswpbon.2da pass of InitActorTables (Actor.cpp:1654–2305, this pass :1676–1768):
+ * per class row,
  * the isclass bitmasks (which classes cast druid/cleric/mage spells, use bard/thief skills,
  * lay on hands, hate races, train as monks), TURNLEVEL, BOOKTYPE, the 3ed CASTING/SPLTYPE and
  * the ZERO_SKILL_THAC0 non-proficiency penalty.
@@ -433,7 +434,7 @@ export function getClabForKitRow(class2kits, row) {
 }
 
 /**
- * InitActorTables (Actor.cpp:1977–2060, BG2 branch) — build the class system
+ * InitActorTables (Actor.cpp:1654–2305; the BG2 class-system pass is :1977–2060) — build the class system
  * from classes.2da + clastext.2da + xpcap.2da. Returns the tables the Actor
  * class-level services consume (levelStats et al.). clastext may come from the
  * vendored GemRB fallback when the install lacks it (the demo does).

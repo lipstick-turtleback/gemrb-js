@@ -26,7 +26,6 @@ import {
 	withinAudibleRange,
 	withinRange,
 } from "./Core.js";
-import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
 import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FogMapData, FogPoint } from "./FogRenderer.js";
@@ -34,8 +33,10 @@ import { RestChecks, SELECT_QUIET } from "./Game.js";
 import { MAX_VISIBILITY } from "./GameData.js";
 import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
 import { BitOp, GFFlags, WB } from "./globals.js";
-import { AUTOPAUSE, getConfig } from "./Interface.js";
+import { IniSpawn } from "./IniSpawn.js";
+import { AUTOPAUSE, getConfig, checkItemType as interfaceCheckItemType } from "./Interface.js";
 import { ASI, IE_INV_ITEM } from "./Inventory.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
@@ -365,7 +366,7 @@ export class AreaMap extends Scriptable {
 		return this.tileMap?.getMapSize?.() ?? null;
 	}
 
-	/** HasActor (Map.cpp:250–258). */
+	/** HasActor (Map.cpp:2578–2586). */
 	hasActor(actor) {
 		return this.actors.includes(actor);
 	}
@@ -390,7 +391,7 @@ export class AreaMap extends Scriptable {
 		this.actors.splice(idx, 1); // :1793 remove from the area's list
 	}
 
-	/** CountSummons (Map.cpp:260–272). */
+	/** CountSummons (Map.cpp:1644–1657). */
 	countSummons(flags, sex) {
 		let count = 0;
 		for (const actor of this.actors) {
@@ -409,7 +410,7 @@ export class AreaMap extends Scriptable {
 		return this.projectiles.length;
 	}
 
-	/** IsProjectileUnique (Map.cpp:280–290). */
+	/** IsProjectileUnique (Map.cpp:862–872). */
 	isProjectileUnique(proType) {
 		for (const pro of this.projectiles) {
 			if (pro.getType() === proType) return false;
@@ -459,7 +460,7 @@ export class AreaMap extends Scriptable {
 		return this.mapnotes[i];
 	}
 
-	/** MapNoteAtPoint (Map.cpp:292–301). */
+	/** MapNoteAtPoint (Map.cpp:2797–2806). */
 	mapNoteAtPoint(point, radius) {
 		for (let i = this.mapnotes.length - 1; i >= 0; i--) {
 			if (distance(point, this.mapnotes[i].Pos) < radius) return this.mapnotes[i];
@@ -467,7 +468,7 @@ export class AreaMap extends Scriptable {
 		return null;
 	}
 
-	/** MarkVisited (Map.cpp:303–313). */
+	/** MarkVisited (Map.cpp:1731–1740). */
 	markVisited(actor) {
 		const hasFeature = this.services.hasFeature ?? this.services.game?.services.hasFeature;
 		if (actor.InParty && hasFeature?.(GFFlags.AREA_VISITED_VAR)) {
@@ -476,7 +477,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetActorByResource (Map.cpp:315–323). */
+	/** GetActorByResource (Map.cpp:2174–2182). */
 	getActorByResource(resref) {
 		for (const actor of this.actors) {
 			if (actor.getScriptName().startsWith(resref)) return actor; // temporarily!
@@ -533,7 +534,7 @@ export class AreaMap extends Scriptable {
 		return list;
 	}
 
-	/** GetAllActorsInRadius (Map.cpp:339–358) — verified, unit-tested (r1605-map-fog-radius.test.js). */
+	/** GetAllActorsInRadius (Map.cpp:1948–1967) — verified, unit-tested (r1605-map-fog-radius.test.js). */
 	getAllActorsInRadius(p, flags, radius, see = null) {
 		const neighbours = [];
 		for (const actor of this.actors) {
@@ -548,7 +549,7 @@ export class AreaMap extends Scriptable {
 		return neighbours;
 	}
 
-	/** GetScriptablesInRect (Map.cpp:360–378) — doors/containers/infopoints. */
+	/** GetScriptablesInRect (Map.cpp:1899–1920) — doors/containers/infopoints. */
 	getScriptablesInRect(p, radius) {
 		const neighbours = [];
 		const rect = new Region(p, new Size(0, 0));
@@ -588,7 +589,7 @@ export class AreaMap extends Scriptable {
 		return WMPDirection.WEST;
 	}
 
-	/** AnyPCSeesEnemy (Map.cpp:404–415) — a visible scheduled enemy exists. */
+	/** AnyPCSeesEnemy (Map.cpp:1755–1766) — a visible scheduled enemy exists. */
 	anyPCSeesEnemy() {
 		const game = this.game ?? this.services.game;
 		const gametime = game?.gameTime ?? 0;
@@ -600,7 +601,7 @@ export class AreaMap extends Scriptable {
 		return false;
 	}
 
-	/** GetRandomEnemySeen (Map.cpp:417–438) — a random visible enemy of origin. */
+	/** GetRandomEnemySeen (Map.cpp:3492–3514) — a random visible enemy of origin. */
 	getRandomEnemySeen(origin) {
 		const type = getGroup(origin);
 		if (type === GroupType.Neutral) return null; // no enemies
@@ -643,7 +644,7 @@ export class AreaMap extends Scriptable {
 		return container;
 	}
 
-	/** AddItemToLocation (Map.cpp:459–463) — drop an item into the ground pile. */
+	/** AddItemToLocation (Map.cpp:3256–3260) — drop an item into the ground pile. */
 	addItemToLocation(position, item) {
 		const container = this.getPile(position);
 		container?.addItem?.(item);
@@ -661,11 +662,11 @@ export class AreaMap extends Scriptable {
 		return this.tileProps?.queryLighting?.(tilePos) ?? new Color(255, 255, 255, 255);
 	}
 
-	/** GetLightLevel (Map.cpp:477–486) — perceived brightness (0-100). Upstream returns
+	/** GetLightLevel (Map.cpp:3436–3445) — perceived brightness (0-100). Upstream returns
 	 * unsigned int with C++ truncating division: Math.trunc + >>> 0, not Math.floor. */
 	getLightLevel(p) {
 		const c = this.getLighting(p);
-		const tint = this.services.game?.getGlobalTint?.();
+		const tint = this.services.game?.getGlobalTint();
 		if (tint) {
 			return (
 				Math.trunc(((c.r - tint.r) * 114 + (c.g - tint.g) * 587 + (c.b - tint.b) * 299) / 2550) >>>
@@ -1038,7 +1039,7 @@ export class AreaMap extends Scriptable {
 		this.entrances.push({ name, pos: new Point(pos.x, pos.y), face: face & 0xffff });
 	}
 
-	/** GetEntrance (Map.cpp:2566–2574) + Map.h:505 index overload — names compare
+	/** GetEntrance (Map.cpp:2568–2576) + Map.h:505 index overload — names compare
 	 * case-insensitively (ieVariable ==). — verified, unit-tested. */
 	getEntrance(nameOrIndex) {
 		if (typeof nameOrIndex === "number") return this.entrances[nameOrIndex] ?? null;
@@ -1475,7 +1476,7 @@ export class AreaMap extends Scriptable {
 		return true;
 	}
 
-	/** ExploreTile (Map.cpp:3019–3030) — verified, unit-tested (r1605-map-fog-radius.test.js). */
+	/** ExploreTile (Map.cpp:3017–3030) — verified, unit-tested (r1605-map-fog-radius.test.js). */
 	exploreTile(point, fogOnly) {
 		if (!this.exploredBitmap?.size.pointInside(point)) return false;
 		this.exploredBitmap.setPoint(point, true);
@@ -1859,6 +1860,10 @@ export class AreaMap extends Scriptable {
 			game: this.services.game,
 			hasFeature: this.services.hasFeature,
 			gameData,
+			// core->CheckItemType (Inventory.cpp:286) — the container's own inventory
+			// (bag search, CountItems) reads it, and containers are not Actors, so no
+			// services bundle ever supplied it (the seam defaulted to "never a bag").
+			checkItemType: this.services.checkItemType ?? interfaceCheckItemType,
 			// Inventory::CalculateWeight and SanitizeItem use gamedata (Inventory.cpp:147–155).
 			getItem: (ref, silent) => gameData?.getItem?.(ref, silent) ?? null,
 			freeItem: (item, ref, free) => gameData?.freeItem?.(item, ref, free),
@@ -2180,7 +2185,7 @@ export class AreaMap extends Scriptable {
 			if (timestop) flags |= BlitFlags.GREY;
 			let tint = new Color(0xff, 0xff, 0xff, 0xff);
 			if (anim.flags & AreaAnimationFlags.NoShadow) tint = this.getLighting(anim.Pos);
-			({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+			({ tint, flags } = game.applyGlobalTint(tint, flags));
 			anim.draw(viewport, tint, flags);
 			anim.update(masterAreaAnimation);
 			if (!masterAreaAnimation && anim.flags & AreaAnimationFlags.Sync) masterAreaAnimation = anim;
@@ -2236,7 +2241,7 @@ export class AreaMap extends Scriptable {
 							if (game.timeStoppedFor?.(actor)) flags |= BlitFlags.GREY;
 							const baseTint = this.getLighting(actor.Pos);
 							let tint = new Color(baseTint.r, baseTint.g, baseTint.b, baseTint.a);
-							({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+							({ tint, flags } = game.applyGlobalTint(tint, flags));
 							actor.draw(viewport, baseTint, tint, flags | BlitFlags.BLENDED);
 						}
 					}
@@ -2259,7 +2264,7 @@ export class AreaMap extends Scriptable {
 							BlitFlags.BLENDED;
 						if (timestop) flags |= BlitFlags.GREY;
 						let tint = this.getLighting(pile.Pos);
-						({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+						({ tint, flags } = game.applyGlobalTint(tint, flags));
 						pile.draw(
 							Boolean(pile.Highlight || this.debugFlags & DEBUG_SHOW_CONTAINERS),
 							viewport,
@@ -2290,7 +2295,7 @@ export class AreaMap extends Scriptable {
 							0,
 						);
 						if (timestop) flags |= BlitFlags.GREY;
-						({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+						({ tint, flags } = game.applyGlobalTint(tint, flags));
 						sca.draw(viewport, tint, 0, flags);
 						scaidx++;
 					}
@@ -2324,12 +2329,29 @@ export class AreaMap extends Scriptable {
 
 		// 6. weather, debug overlays, fog (Map.cpp:1145–1170)
 		const updateScripts = ((gc?.getDialogueFlags?.() ?? 0) & DF_FREEZE_SCRIPTS) === 0;
-		game.drawWeather?.(viewport, updateScripts);
+		game.drawWeather(viewport, updateScripts); // Map.cpp:1153 — unconditional (W15-10)
 		// Map.cpp:1155–1157 — the debug overlay gate (was missing; r1332)
 		if (dFlags & DEBUG_SHOW_MAPS_ALL) {
 			this.drawDebugOverlay?.(viewport, dFlags);
 		}
-		if (this.exploredBitmap && this.visibleBitmap && fogRenderer) {
+		if (!this.exploredBitmap || !this.visibleBitmap || !fogRenderer) {
+			// Upstream has no such state: both bitmaps are members built in the
+			// constructor (Map.cpp:193–194) and the renderer is a reference
+			// (Map.cpp:1159–1170). Report it instead of drawing no fog (rule 12, W15-09).
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"Cannot draw fog for {}: {} missing",
+				this.getScriptName(),
+				[
+					!this.exploredBitmap && "explored bitmap",
+					!this.visibleBitmap && "visible bitmap",
+					!fogRenderer && "fog renderer",
+				]
+					.filter(Boolean)
+					.join(", "),
+			);
+		} else {
 			const exploredBits = dFlags & DEBUG_SHOW_FOG_UNEXPLORED ? null : this.exploredBitmap;
 			const visibleBits = dFlags & DEBUG_SHOW_FOG_INVISIBLE ? null : this.visibleBitmap;
 			const mapSize = this.getSize(); // Map.cpp:1162–1170; TileMap.cpp:357–359
@@ -2598,7 +2620,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/**
-	 * GetCursor (Map.cpp:1090–1102) — the cursor for a point: invalid when
+	 * GetCursor (Map.cpp:3277–3290) — the cursor for a point: invalid when
 	 * unexplored, else blocked/walk/travel from the searchmap passable|travel bits.
 	 */
 	getCursor(p) {
@@ -2613,7 +2635,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetDoorByGlobalID (Map.cpp:1825–1834) — door lookup by global ID. */
+	/** GetDoorByGlobalID (Map.cpp:1823–1833) — door lookup by global ID. */
 	getDoorByGlobalID(objectID) {
 		return objectID
 			? (this.tileMap?.getDoors().find((d) => d.getGlobalID() === objectID) ?? null)
@@ -2855,23 +2877,28 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** LoadIniSpawn (Map.cpp:2809–2817) — reviewed r1332: NOT-PORTED-BUT-OK for BG2 —
-	 * the only caller is gated on GFFlags::SPAWN_INI ("pst, iwd, iwd2", globals.h:72;
-	 * Game.cpp:893–897, mirrored at Game.js:1768–1771), so BG2 never reaches it. For a
-	 * future PST/IWD port the engine's own IniSpawn (core/IniSpawn.js) must parse the
-	 * INI here; until then a missing hook is reported once (rule 12). */
+	/** LoadIniSpawn (Map.cpp:2809–2817) — the only caller is gated on GFFlags::SPAWN_INI
+	 * ("pst, iwd, iwd2", globals.h:72; Game.cpp:893–897), so BG2 never reaches it. */
 	loadIniSpawn() {
-		if (typeof this.services.loadIniSpawn === "function") {
-			this.services.loadIniSpawn(this);
-		} else if (!this.#iniSpawnWarned) {
-			this.#iniSpawnWarned = true;
-			log(
-				LogLevel.WARNING,
-				"Map",
-				"LoadIniSpawn: SPAWN_INI area {} has no host spawn.ini seam (PST/IWD only)",
-				this.getScriptName?.() ?? "?",
-			);
+		// Map.cpp:2809–2817 — the ref is the script name under RESDATA_INI, else the WED.
+		// r1708: this was a host hook nothing supplied; the IniSpawn law is engine code.
+		const services = this.services.iniSpawnServices;
+		if (!services) {
+			if (!this.#iniSpawnWarned) {
+				this.#iniSpawnWarned = true;
+				log(
+					LogLevel.WARNING,
+					"Map",
+					"LoadIniSpawn: {} has no IniSpawn services",
+					this.getScriptName?.() ?? "?",
+				);
+			}
+			return;
 		}
+		const ref = this.services.hasFeature?.(GFFlags.RESDATA_INI)
+			? this.getScriptName().slice(0, RESREF_SIZE)
+			: this.WEDResRef;
+		this.INISpawn = new IniSpawn(this, ref, services);
 	}
 
 	/** MoveVisibleGroundPiles (Map.cpp:3195–3240) — merge every explored pile into
@@ -3091,7 +3118,7 @@ export class AreaMap extends Scriptable {
 		return buffer;
 	}
 
-	/** RemoveMapNote (Map.cpp:284–292) — drop the first editable note at the point. */
+	/** RemoveMapNote (Map.cpp:2787–2795) — drop the first editable note at the point. */
 	removeMapNote(point) {
 		for (let i = 0; i < this.mapnotes.length; i++) {
 			const note = this.mapnotes[i];

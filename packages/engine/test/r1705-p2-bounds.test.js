@@ -224,7 +224,8 @@ test("the channel split reads 4096 bytes per chunk at either depth (WAVReader.cp
 	const left = new Int16Array(frames);
 	const right = new Int16Array(frames);
 	const total = reader.readSamplesIntoChannels(left, right, frames);
-	assert.equal(total, frames);
+	// upstream's double-counted total (WAVReader.cpp:94–99): 1024 seeded + 1024 + 1024
+	assert.equal(total, 3072);
 	assert.equal(left[0], 0);
 	assert.equal(right[299], -299);
 	assert.equal(left[1024], 1024 % 300, "the second chunk starts after exactly 1024 frames");

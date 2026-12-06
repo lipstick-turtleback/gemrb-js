@@ -54,13 +54,18 @@ function readFixed(ms, n) {
 export function parseWmp({ bytes, name = "wmp", bytes2 = null, name2 = `${name}2` }) {
 	const all = parseWmpFile(bytes, name);
 	if (bytes2) {
-		const second = parseWmpFile(bytes2, name2);
+		// WMPImporter.cpp:86–90 — `if (index && str == str2) WorldMapsOffset = WorldMapsOffset2;
+		// else WorldMapsOffset = WorldMapsOffset1;`. The guard needs a NON-zero index, so the
+		// second stream's map 0 is decoded at the FIRST stream's WorldMapsOffset (:94), i.e.
+		// from the wrong place in its own bytes. Ported verbatim (rule 11): a caller comparing
+		// GetWorldMapArray() against GemRB sees the same malformed first entry.
+		const second = parseWmpFile(bytes2, name2, { firstMapOffset: all.mapsOffset });
 		all.maps.push(...second.maps);
 	}
 	return all;
 }
 
-function parseWmpFile(bytes, name) {
+function parseWmpFile(bytes, name, { firstMapOffset = null } = {}) {
 	const ms = new MemoryStream(name, bytes);
 	const version = readFixed(ms, 8);
 	if (version !== WMP_V1) {
@@ -74,7 +79,11 @@ function parseWmpFile(bytes, name) {
 	const mapsOffset = ms.readDword();
 	const maps = [];
 	for (let i = 0; i < mapCount; i++) {
-		ms.seek(mapsOffset + i * MAP_ENTRY_SIZE, GEM_STREAM_START);
+		// the second stream's map 0 uses the first stream's offset (see parseWmp)
+		ms.seek(
+			(i === 0 && firstMapOffset !== null ? firstMapOffset : mapsOffset) + i * MAP_ENTRY_SIZE,
+			GEM_STREAM_START,
+		);
 		const map = {
 			mapResRef: readResRef(ms),
 			width: ms.readDword(),
@@ -132,7 +141,7 @@ function parseWmpFile(bytes, name) {
 		}
 		maps.push(map);
 	}
-	return { version, maps };
+	return { version, mapsOffset, maps };
 }
 
 /**

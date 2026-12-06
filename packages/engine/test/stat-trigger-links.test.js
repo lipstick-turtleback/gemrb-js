@@ -370,13 +370,13 @@ test("timeofday: day/dusk/night/morning bands", () => {
 
 // --- NumCreatures ---
 
-test("numcreatures/lt/gt compare the object count", () => {
+test("numcreature/lt/gt compare the object count (GameScript.cpp:314–316)", () => {
 	const sender = mkSender();
-	assert.equal(handlers.numcreatures(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 1);
-	assert.equal(handlers.numcreatures(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 0);
-	assert.equal(handlers.numcreatureslt(sender, trig({ int0Parameter: 4 }), rt({ count: 3 })), 1);
-	assert.equal(handlers.numcreaturesgt(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 1);
-	assert.equal(handlers.numcreaturesgt(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 0);
+	assert.equal(handlers.numcreature(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 1);
+	assert.equal(handlers.numcreature(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 0);
+	assert.equal(handlers.numcreaturelt(sender, trig({ int0Parameter: 4 }), rt({ count: 3 })), 1);
+	assert.equal(handlers.numcreaturegt(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 1);
+	assert.equal(handlers.numcreaturegt(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 0);
 });
 
 // --- integration through the runtime dispatch ---
@@ -1439,11 +1439,50 @@ test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/Kn
 	const anyBook = { haveSpell: (ref) => ref === "" };
 	const anyActor = mkActor({}, { spellbook: anyBook });
 	assert.equal(handlers.haveanyspells(anyActor, trig({})), 1, "path works when book reports any");
-	// HasInnateAbility on an object
-	const target = mkActor({}, { spellbook: book });
+	// HasInnateAbility is GameScript::HaveSpell (GameScript.cpp:187: "these must be the same"),
+	// so it reads the SENDER's spellbook — NOT the trigger's object parameter —
+	// and honours LastMarkedSpell. Triggers.cpp:1260's HasInnateAbility is never registered.
+	const target = mkActor({}, { spellbook: { haveSpell: () => true, haveSpellById: () => true } });
 	const r = rt({ target });
+	actor.objects.LastMarkedSpell = 3101; // the shared guard is open
 	assert.equal(handlers.hasinnateability(actor, trig({ resref0Parameter: "SPIN101" }), r), 1);
 	assert.equal(handlers.hasinnateability(actor, trig({ int0Parameter: 3101 }), r), 1);
+	assert.equal(handlers.hasinnateability(actor, trig({ resref0Parameter: "SPWI999" }), r), 0);
+	// the object parameter is ignored: an actor without any spell still answers 0
+	const bare = mkActor({}, { spellbook: { haveSpell: () => false, haveSpellById: () => false } });
+	bare.objects.LastMarkedSpell = 1;
+	assert.equal(handlers.hasinnateability(bare, trig({ resref0Parameter: "SPIN101" }), r), 0);
+	// …even when the trigger NAMES a different actor that does know the spell: HaveSpell reads the
+	// Sender (Triggers.cpp:1274–1291), not GetScriptableFromObject (:1262 is HasInnateAbility, which
+	// GameScript.cpp:187 never binds). Both directions, so a future "resolve the object" refactor
+	// fails instead of silently switching the trigger's meaning.
+	const knows = mkActor({}, { spellbook: { haveSpell: () => true, haveSpellById: () => true } });
+	assert.equal(
+		handlers.hasinnateability(bare, trig({ resref0Parameter: "SPIN101" }), rt({ target: knows })),
+		0,
+		"the sender's empty book decides, not the named object",
+	);
+	const senderKnows = mkActor(
+		{},
+		{ spellbook: { haveSpell: () => true, haveSpellById: () => true } },
+	);
+	senderKnows.objects.LastMarkedSpell = 1; // open the shared guard (:1281–1283)
+	const targetBare = mkActor(
+		{},
+		{ spellbook: { haveSpell: () => false, haveSpellById: () => false } },
+	);
+	assert.equal(
+		handlers.hasinnateability(
+			senderKnows,
+			trig({ resref0Parameter: "SPIN101" }),
+			rt({ target: targetBare }),
+		),
+		1,
+		"and a sender that knows the spell answers 1 whatever the object is",
+	);
+	// and the shared LastMarkedSpell gate applies to it too (:1281–1283)
+	const gated = mkActor({}, { spellbook: book });
+	assert.equal(handlers.hasinnateability(gated, trig({ resref0Parameter: "SPIN101" }), r), 0);
 	// KnowSpell
 	assert.equal(handlers.knowspell(actor, trig({ resref0Parameter: "SPWI112" })), 1);
 	assert.equal(handlers.knowspell(actor, trig({ int0Parameter: 2112 })), 1);

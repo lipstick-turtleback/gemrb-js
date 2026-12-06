@@ -15,14 +15,14 @@ import { SClassID } from "../../includes/SClassID.js";
 import { RCCache } from "../Cache.js";
 import { bg2TimeStruct, ScriptableType } from "../Core.js";
 import { DebugMode, inDebugMode } from "../Debug.js";
-import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
+import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../GUI/GameControlDefs.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { Journal } from "../Journal.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { defaultRuntimeLog, log as Log, logData } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
-import { RAND } from "../RNG.js";
+import { roll as coreRoll, RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
 import { defineStringUnion } from "./ActionParams.js";
 import { paramCopyNoOverride, ScriptVariables } from "./GSUtils.js";
@@ -190,6 +190,45 @@ function actionLogData(name, sender, action) {
 	};
 }
 
+/**
+ * Fill the `core->` seams a runtime built outside `boot.js` lacks, from the game's service bag
+ * (port addition, wave-14 S6-03). Upstream's runtime *is* `core->`, so every field exists by
+ * construction; the port's stand-ins are boot-patched, and an optional call then dropped the AddXP
+ * line and its sound with no trace. Remaining absences are logged once per construction (rule 12).
+ * @param {object} runtime the runtime instance being constructed
+ * @returns {string[]} the names still absent after the fill
+ */
+export function fillCoreSeams(runtime) {
+	const services = runtime.variables?.game?.services ?? {};
+	const candidates = {
+		gameData: () => services.gameData ?? services.gameDataMgr ?? null,
+		displaymsg: () => services.displayMessage ?? services.displaymsg ?? null,
+		gameControl: () => services.gameControl ?? null,
+		timer: () => services.timer ?? services.globalTimer ?? null,
+		dialogHandler: () => services.dialogHandler ?? null,
+		ambientManager: () => services.ambientManager ?? null,
+		autopause: () => services.autopause ?? null,
+		checkItemType: () => services.checkItemType ?? null,
+		generateAction: () => services.generateAction ?? null,
+		timeStruct: () => services.timeStruct ?? null,
+		playDefaultSound: () => services.playDefaultSound ?? null,
+	};
+	const missing = [];
+	for (const [name, resolve] of Object.entries(candidates)) {
+		if (runtime[name] != null) continue;
+		const value = resolve();
+		if (value == null) missing.push(name);
+		else runtime[name] = value;
+	}
+	if (missing.length)
+		// DEBUG: boot builds the runtime before it patches the late seams, so an inventory of
+		// what is still absent is normal there and must not read as a failure. The bodies that
+		// drop behaviour log on their own when it matters (addXPCore's message/sound, wave-14
+		// S6-03); this line is how a harness sees what it never supplied.
+		Log(LogLevel.DEBUG, "GameScript", "core seams absent for this runtime: {}", missing.join(", "));
+	return missing;
+}
+
 /** The game-wide state and dispatch services used by GameScript.cpp:2020–2316. */
 export class ScriptRuntime {
 	constructor({
@@ -199,6 +238,11 @@ export class ScriptRuntime {
 		triggerFlags = [],
 		hasFeature = () => false,
 		rand = RAND,
+		// core->Roll(dice, size, add) (Interface.cpp:2250–2265) — the dice limb used by
+		// StartRandomTimer (Actions.cpp:132–136) and SetGlobalRandom (:113–125). Declared
+		// here so a runtime that is not the booted one still rolls instead of silently
+		// falling back to 0 (wave-13 S6-04); boot overwrites it with Interface::roll.
+		roll = coreRoll,
 		log = defaultRuntimeLog,
 		getTriggerName = () => "",
 		getActionName = () => "",
@@ -236,14 +280,33 @@ export class ScriptRuntime {
 		readScriptStream = () => null,
 		parser,
 		timeStruct,
+		// The `core->` seams the action/trigger bodies read unconditionally (wave-14 S6-03).
+		// Declared so the contract is visible instead of arriving only through the
+		// `Object.assign(this, extraOptions)` below; `fillCoreSeams` fills them from the
+		// game's services and names the ones still absent.
+		gameData = null,
+		displaymsg = null,
+		hasFeedback = null,
+		gameControl = null,
+		timer = null,
+		playDefaultSound = null,
 		...extraOptions
 	} = {}) {
 		this.triggers = triggers;
 		this.actions = actions;
 		this.actionFlags = actionFlags;
 		this.triggerFlags = triggerFlags;
+		// Explicit fields for the declared core seams, so a runtime built outside boot.js
+		// reads `null` (and fillCoreSeams/log below say so) instead of `undefined`.
+		this.gameData = gameData;
+		this.displaymsg = displaymsg;
+		this.hasFeedback = hasFeedback;
+		this.gameControl = gameControl;
+		this.timer = timer;
+		this.playDefaultSound = playDefaultSound;
 		this.hasFeature = hasFeature;
 		this.rand = rand;
+		this.roll = roll;
 		this.log = log;
 		this.getTriggerName = getTriggerName;
 		this.getActionName = getActionName;
@@ -282,6 +345,12 @@ export class ScriptRuntime {
 		// above silently dropped every other option the caller supplied — that is how
 		// `switchPlayList` (StartSong, Actions.cpp:1884) vanished while boot passed it.
 		Object.assign(this, extraOptions);
+		// Port addition (rule 1/12): upstream's runtime *is* `core->`, so every seam exists by
+		// construction; a runtime built outside boot.js (a harness, a unit test) got none of the
+		// boot-patched ones and `this.displaymsg?.…` then dropped the XP line and its sound with
+		// no trace (wave-14 S6-03). Fill what the game's own services can answer, and say once
+		// which core seams are still absent.
+		fillCoreSeams(this);
 		this.setCutSceneRunner = setCutSceneRunner;
 		this.getCutSceneRunner = getCutSceneRunner;
 		this.setCutSceneMode = setCutSceneMode;
@@ -377,12 +446,23 @@ export class ScriptRuntime {
 			return 0;
 		}
 		const evaluate = this.triggers[id];
+		// :2074–2077 — the name is looked up for every trigger, handled or not, because the
+		// TRIGGERS trace below names it too (wave-15 W15-24)
+		const name = this.getTriggerName(id) || this.getTriggerName(id | 0x4000);
 		if (!evaluate) {
 			this.triggers[id] = falseTrigger;
-			const name = this.getTriggerName(id) || this.getTriggerName(id | 0x4000);
 			this.log("warning", `Unhandled trigger code: 0x${id.toString(16)} ${name}`);
 			return 0;
 		}
+		// :2084 ScriptDebugLog(DebugMode::TRIGGERS, …)
+		scriptDebugLog(
+			DebugMode.TRIGGERS,
+			"Executing trigger code: {} {} (Sender: {} / {})",
+			`0x${id.toString(16)}`,
+			name,
+			sender?.getScriptName?.() ?? sender?.scriptName ?? "",
+			sender?.getName?.() ?? "",
+		);
 		const result = evaluate(sender, trigger, this) | 0;
 		return trigger.flags & TF_NEGATE ? Number(!result) : result;
 	}
@@ -523,13 +603,17 @@ export class ScriptRuntime {
 		const firstDispatch =
 			(sender.CurrentAction !== action || !sender.CurrentActionTicks) && !QUIET_ACTIONS.has(verb);
 		if (firstDispatch && inDebugMode(DebugMode.ACTIONS)) {
+			// GameScript.cpp:2175–2178 (PrintAction: "Action: {id} {ids value}") and
+			// :2276–2281 ("Sender: {script name}") — the buffer's exact shape, so a
+			// trace reads the same as upstream's.
 			logData(
 				LogLevel.MESSAGE,
 				"GameScript",
 				actionLogData(actionName, sender, action),
-				"{} Sender: {}",
+				"Action: {} {}\nSender: {}",
+				id,
 				actionName,
-				sender.getScriptName?.() || sender.Type,
+				sender.getScriptName?.() ?? "",
 			);
 		}
 		// Port addition (owner request: no silent target failures): an action whose

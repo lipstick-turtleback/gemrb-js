@@ -12,6 +12,7 @@
 // Scriptable); AREA_TYPE lives here so Scriptable->AREA_TYPE does not cycle through
 // Map. Core primitives imported transitionally; DataStream transport follows.
 
+import { AreaAnimationFlags } from "../../core/AreaAnimation.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
@@ -47,8 +48,8 @@ const __readText = (ms, n) => {
 // docs/engine/specs/containers.md for the container/pile semantics.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-const ARE_V1_0 = "AREAV1.0";
-const ARE_V9_1 = "AREAV9.1";
+export const ARE_V1_0 = "AREAV1.0";
+export const ARE_V9_1 = "AREAV9.1";
 
 // MapEnv bitmask (GemRB Map.h) — a flag space, not a linear enum
 export const AREA_TYPE = Object.freeze({
@@ -63,10 +64,52 @@ export const AREA_TYPE = Object.freeze({
 	CAN_REST_INDOORS: 0x80,
 });
 
-// Door.h DOOR_* flag bit used at area load (AREImporter.cpp:827): outdoor
-// areas force every door transparent. The full flag space lives with the
-// Door model (sim/doors.js).
-const DOOR_TRANSPARENT = 512; // <<9
+// Door.h DOOR_* flags: DOOR_TRANSPARENT forces outdoor doors see-through at area load
+// (AREImporter.cpp:845); the rest feed FixIWD2DoorFlags below. Their one home is the Door
+// model (core/Scriptable/Door.js:38–47). They are restated here, not imported, because
+// Scriptable.js imports AREA_TYPE from this module: importing Door.js back closes the cycle
+// Scriptable → AREFormat → Door → Highlightable → Scriptable and throws a TDZ error for
+// every entry point but boot (wave-15 W15-31). door-flag-parity in r1763-wave15-rest pins
+// the two copies equal.
+export const DOOR_TRANSPARENT = 512; // <<9
+// Door.h:22–35 — the iwd2-only door flags and their GemRB meanings.
+export const DOOR_KEY = 1024;
+export const DOOR_SLIDE = 2048;
+export const DOOR_USEUPKEY = 0x4000;
+export const DOOR_LOCKEDINFOTEXT = 0x8000;
+export const DOOR_WARNINGINFOTEXT = 0x10000;
+// AREImporter.cpp:434–455 — FixIWD2DoorFlags: IWD2's V9.1 door bits mean different things
+// (DOOR_TRANSPARENT is its LOCKEDINFOTEXT, DOOR_KEY its SEETHROUGH, …). The reader remaps them
+// into GemRB's meanings (`reverse == false`) and the writer maps back (`reverse == true`).
+const GEMRB_DOOR_FLAGS = [
+	DOOR_TRANSPARENT,
+	DOOR_KEY,
+	DOOR_SLIDE,
+	DOOR_USEUPKEY,
+	DOOR_LOCKEDINFOTEXT,
+	DOOR_WARNINGINFOTEXT,
+];
+const IWD2_DOOR_FLAGS = [
+	DOOR_LOCKEDINFOTEXT,
+	DOOR_TRANSPARENT,
+	DOOR_WARNINGINFOTEXT,
+	DOOR_KEY,
+	0,
+	0,
+];
+function fixIwd2DoorFlags(flags, reverse) {
+	let maskOff = 0;
+	let maskOn = 0;
+	for (let i = 0; i < 6; i++) {
+		const bit = reverse ? IWD2_DOOR_FLAGS[i] : GEMRB_DOOR_FLAGS[i];
+		const otherbit = reverse ? GEMRB_DOOR_FLAGS[i] : IWD2_DOOR_FLAGS[i];
+		if (bit && flags & bit) {
+			maskOff |= bit;
+			maskOn |= otherbit;
+		}
+	}
+	return ((flags & ~maskOff) | maskOn) >>> 0;
+}
 
 /**
  * Parsed area header. Offsets/counts are raw section pointers for later
@@ -79,6 +122,8 @@ export class Are {
 		this.version = header.version;
 		/** @type {string} 8-char WED resref (tilemap + walls) */
 		this.wedResRef = header.wedResRef;
+		/** Header LastSave (AREImporter.cpp:285) → Map::LastSaveTime (:1487). */
+		this.lastSave = header.lastSave ?? 0;
 		this.areaFlags = header.areaFlags;
 		this.areaType = header.areaType;
 		this.rainProbability = header.rainProbability;
@@ -114,8 +159,11 @@ export class Are {
 		this.tileOffset = header.tileOffset;
 		this.songHeader = header.songHeader;
 		this.restHeader = header.restHeader;
-		// AREImporter.cpp:301–320 — V9.1 only; the Map ctor derives AreaDifficulty from it
-		this.origAreaDifficulty = header.origAreaDifficulty ?? 0;
+		// AREImporter.cpp:301–320 — V9.1 only. Anything else leaves it undefined: the importer
+		// resets AreaDifficulty to 0 for a short header (:301) and only the V9_1 branch reads a
+		// difficulty dword, so a `?? 0` here made every ARE V1.0 area look like a V9.1 area whose
+		// thresholds were unmet (AreaDifficulty 1 instead of 0 — wave-13 S2-02).
+		this.origAreaDifficulty = header.origAreaDifficulty;
 		this.noteOffset = header.noteOffset;
 		this.noteCount = header.noteCount;
 		this.trapOffset = header.trapOffset;
@@ -133,6 +181,19 @@ export class Are {
 	get embeddedCreOffset() {
 		return this.exploredBitmapOffset + this.exploredBitmapSize;
 	}
+}
+
+/** AdjustPSTFlags (AREImporter.cpp:1637–1676) — PST map-animation flags mean something else
+ * entirely (the comment there says mixing them "even tends to break things, like stopping
+ * early, hiding under FoW"): clear everything, always sync, keep Active, and map PST's
+ * BLEND (GemRB's Background bit) to BlendBlack and PST's NO_WALL (GemRB's Once bit) to
+ * NoWall. `originalFlags` stays on the record because PutAnimations resaves it. */
+function adjustPstFlags(originalFlags) {
+	let flags = AreaAnimationFlags.Sync; // A_ANI_SYNC is default-on
+	flags |= originalFlags & AreaAnimationFlags.Active;
+	if (originalFlags & AreaAnimationFlags.Background) flags |= AreaAnimationFlags.BlendBlack;
+	if (originalFlags & AreaAnimationFlags.Once) flags |= AreaAnimationFlags.NoWall;
+	return flags >>> 0;
 }
 
 /**
@@ -158,7 +219,7 @@ export function parseAre(resource, options = {}) {
 
 	const header = { version };
 	header.wedResRef = reader.readResRef();
-	header.lastSave = reader.readDword(); // read to advance; unused
+	header.lastSave = reader.readDword(); // AREImporter.cpp:285 → Map::LastSaveTime (:1487)
 	header.areaFlags = reader.readDword();
 	// BG1 area-connection fields are set but unused by the engine
 	reader.seek(0x48, GEM_STREAM_START);
@@ -289,8 +350,11 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const creResRef = rd.readResRef();
 		const creOffset = rd.readDword();
 		const creSize = rd.readDword();
-		const altName = rd.readRTrimString(32); // iwd2: SCR_AREA slot instead
-		rd.seek(rd.Pos + 96, GEM_STREAM_START); // reserved (V1.0)
+		// AREImporter.cpp:1090–1099 — iwd2's V9.1 stub carries the area script (SCR_AREA) and a
+		// 120-byte tail; everywhere else the slot is the alternate name (32 B) + 96 reserved.
+		const altName = are.version === ARE_V9_1 ? "" : rd.readRTrimString(32);
+		const areaScript = are.version === ARE_V9_1 ? rd.readResRef() : "";
+		rd.seek(rd.Pos + (are.version === ARE_V9_1 ? 120 : 96), GEM_STREAM_START);
 		const embedded = creOffset !== 0 && (flags & AF_CRE_NOT_LOADED) === 0;
 		return {
 			name,
@@ -319,6 +383,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 			creOffset, // absolute file offset when embedded
 			creSize,
 			altName,
+			...(areaScript ? { areaScript } : {}),
 			embedded,
 		};
 	});
@@ -485,6 +550,8 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const longName = rd.readRTrimString(32); // ieVariable (scripting name)
 		const shortName = rd.readResRef(); // "ID" (display name)
 		let flags = rd.readDword(); // doorFlags, Door.h DOOR_*
+		// AREImporter.cpp:842–844 — a V9.1 file stores iwd2's bit meanings.
+		if (are.version === ARE_V9_1) flags = fixIwd2DoorFlags(flags, false);
 		// AREImporter.cpp:827: outdoor areas force DOOR_TRANSPARENT (512)
 		// ("actually true only for fog-of-war, excluding other actors").
 		if (are.areaType & AREA_TYPE.OUTDOOR) flags |= DOOR_TRANSPARENT;
@@ -505,7 +572,9 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const closedFirstImpeded = rd.readDword();
 		const hp = rd.readWord();
 		const ac = rd.readWord();
-		const openSound = rd.readResRef(); // openResRef (empty ⇒ default sound, unported)
+		// openResRef — an empty value falls back to defsound.2da DEF_OPEN/DEF_HOPEN in
+		// importArea (AREImporter.cpp:970–983).
+		const openSound = rd.readResRef();
 		const closeSound = rd.readResRef();
 		const cursor = rd.readDword();
 		const trapDetectionDifficulty = rd.readWord();
@@ -648,7 +717,9 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const bamResRef = rd.readResRef();
 		const sequence = rd.readWord();
 		const frame = rd.readWord();
-		const flags = rd.readDword();
+		const originalFlags = rd.readDword();
+		// AREImporter.cpp:1215–1222 — PST remaps the map-animation bits on load.
+		const flags = hasFeature(GFFlags.AUTOMAP_INI) ? adjustPstFlags(originalFlags) : originalFlags;
 		const height = rd.readWordSigned();
 		const transparency = rd.readWord();
 		const startFrameRange = rd.readWord();
@@ -664,6 +735,8 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 			sequence,
 			frame,
 			flags,
+			// only a remapped (PST) record needs the raw bits kept for the resave merge
+			...(flags !== originalFlags ? { originalFlags } : {}),
 			height,
 			transparency,
 			startFrameRange,
@@ -709,7 +782,21 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 	});
 
 	// Automap notes (GetAutomapNotes BG2 path, AREImporter.cpp:1262) — 52 B.
-	const notes = section(are.noteOffset, are.noteCount, 52, (rd) => {
+	// The AUTOMAP_INI (PST) record is 532 B in small-map space with 500 B of text
+	// (:1283–1313); it needs the map's SmallMap frame, so it is not decoded here yet —
+	// refused with a line instead of being misread as 52-B records (wave-15 W15-17,
+	// known-issues.md "PST automap notes").
+	const pstNotes = hasFeature(GFFlags.AUTOMAP_INI);
+	if (pstNotes && are.noteCount > 0) {
+		Log(
+			LogLevel.WARNING,
+			"AREImporter",
+			"{}: {} PST automap note(s) skipped — the 532-byte AUTOMAP_INI record is not ported yet",
+			are.name ?? "area",
+			are.noteCount,
+		);
+	}
+	const notes = section(are.noteOffset, pstNotes ? 0 : are.noteCount, 52, (rd) => {
 		const point = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		const strref = rd.readDword();
 		const location = rd.readWord(); // 0=external (TOH/TOT), 1=internal (TLK)
@@ -868,16 +955,17 @@ export function actorCreBytes(bytes, actor) {
 	return bytes.subarray(actor.creOffset, actor.creOffset + actor.creSize);
 }
 
-// ARE V1.0 writer — the mirror of parseAre/parseAreEntities. Round-tripping
-// decoded entities byte-for-byte is what lets the savegame exporter (phase
-// 9) re-emit ARE files and what makes the entity decoder testable against a
-// synthetic fixture. Only V1.0/BG2 is supported; original layout quirks
-// (garbage fields, max-corner bboxes, dword enums) are re-encoded exactly.
+// ARE writer — the mirror of parseAre/parseAreEntities (PutArea, AREImporter.cpp:1655–2614).
+// Round-tripping decoded entities is what lets the savegame exporter re-emit ARE files and what
+// makes the entity decoder testable against a synthetic fixture. Original layout quirks (garbage
+// fields, max-corner bboxes, dword enums) are re-encoded exactly.
 //
-// Unused-by-decode fields (variable types, note ids, tile objects) are emitted as zeros with zero counts; a later phase that
-// decodes them will extend this writer in lockstep with the reader so
-// decode(encode(x)) == x keeps holding. Doors (0xC8 records) landed in
-// lockstep with their reader (round 69).
+// Both formats upstream writes are supported: `AREAV1.0` (BG/PST) and the V9.1/IWD2 body, whose
+// header is 16 bytes longer and whose actor-stub tail and door flags differ (:1690, :1825–1830,
+// :2272–2280, :1893–1896). Tiles, notes, variables, doors, traps, ambients, songs, the rest
+// header and the explored bitmap are all written; the two tile *index* fields stay 0 exactly as
+// PutTiles writes them (:2493–2506). Every section the reader decodes is written back, so
+// decode(encode(x)) == x holds for the fields the port models.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /** Max-corner bbox → the stored (x, y, maxX, maxY) region form. */
@@ -889,7 +977,7 @@ const region = (w, bbox) => {
 };
 
 /**
- * Serialize a V1.0 ARE (empty tiles).
+ * Serialize an ARE (V1.0 or V9.1 — see the class comment; `version` picks the body).
  *
  * @param {object} input
  * @param {string} [input.name] logical resource name
@@ -909,7 +997,7 @@ const region = (w, bbox) => {
  * @returns {Uint8Array}
  */
 export function serializeAre(input) {
-	const e = input.entities;
+	let e = input.entities;
 	// GetInfoPoint's INFOPOINT_DIALOGS tail (AREImporter.cpp:2149–2160) exists only for games that
 	// set the feature (PST, BG2:EE); the caller passes it in (top-level or under entities).
 	const writeInfopointDialogs =
@@ -940,7 +1028,11 @@ export function serializeAre(input) {
 
 	// Layout: header (0x11c, incl. 56 B reserved tail), then sections in
 	// order; section offsets computed here and patched into the header after.
-	const HEADER = 0x11c; // 0xe4 offset table + 56 reserved = observed actorStubOffset
+	// AREImporter.cpp:1690 — `headersize = static_cast<int>(map->version) + 0x11c`:
+	// AREVersion::V9_1 is 16, so an IWD2 header carries 16 extra bytes (the OrigAreaDifficulty
+	// dword + 12 fill, PutHeader :1825–1830) and every section moves down by them.
+	const writeV91 = areVersion === ARE_V9_1;
+	const HEADER = 0x11c + (writeV91 ? 16 : 0);
 	const off = {};
 	let p = HEADER;
 	const place = (size) => {
@@ -983,8 +1075,23 @@ export function serializeAre(input) {
 	// SongHeader is ALWAYS the header size (AREImporter.cpp:1689); the block is
 	// SongList*4 + 0x68 = 144 B (PutMapAmbients :2520–2536: ambients + reverb + 60 fill)
 	off.song = place(144);
-	// RestHeader block is 0xe4 = 228 B: 32-byte label + 196 (:1692, PutRestHeader :2538–2566)
-	off.rest = place(e.restHeader ? 228 : 0);
+	// RestHeader block is 0xe4 = 228 B and always exists — `RestHeader = headersize;
+	// headersize += 0xe4` runs unconditionally (AREImporter.cpp:1696–1697), and PutHeader
+	// writes that offset without a count test (:1867–1868; wave-14 S3-04).
+	off.rest = place(228);
+	// PutMapnotes' AUTOMAP_INI record is 0x214 B (:1796, :2376–2399) and is not ported yet
+	// (wave-15 W15-17): a PST area's notes are dropped with a line rather than written as
+	// BG2 records that PST would misread.
+	if (writeAutomapIni && e.notes.length) {
+		Log(
+			LogLevel.WARNING,
+			"AREImporter",
+			"{}: {} PST automap note(s) not written — the 532-byte AUTOMAP_INI record is not ported yet",
+			input.name ?? "area",
+			e.notes.length,
+		);
+		e = { ...e, notes: [] };
+	}
 	off.note = place(e.notes.length * 52);
 
 	const w = new ByteWriter();
@@ -1000,14 +1107,24 @@ export function serializeAre(input) {
 	w.u16(input.lightningProbability ?? 0);
 	w.u16(0); // wind speed
 	if (w.size !== 0x54) throw new Error(`header cursor drift at ${w.size}`);
+	if (writeV91) {
+		// PutHeader :1825–1830 — iwd2's OrigAreaDifficulty then 12 reserved bytes.
+		w.u32(input.origAreaDiff ?? 0);
+		w.pad(12); // WriteFilling(12), PutHeader :1830
+	}
 	// empty sections write offset 0 (PutHeader: `Count ? Offset : 0`)
 	w.u32(e.actors.length ? off.actor : 0).u16(e.actors.length);
-	w.u16(e.infoPoints.length).u32(e.infoPoints.length ? off.infoPoint : 0);
+	// InfoPointsOffset/EntrancesOffset/VerticesOffset are written unconditionally
+	// (PutHeader :1830,1832,1838) — unlike the counts that precede/follow them (:1828,1829).
+	// The written EntrancesOffset is still the computed value, and CalculateHeaderSize
+	// computes it as `EntrancesCount ? headersize : 0` (:1786–1788), so an area without
+	// entrances stores 0 there (wave-15 W15-15).
+	w.u16(e.infoPoints.length).u32(off.infoPoint);
 	w.u32(e.spawns.length ? off.spawn : 0).u32(e.spawns.length);
 	w.u32(e.entrances.length ? off.entrance : 0).u32(e.entrances.length);
 	w.u32(e.containers.length ? off.container : 0).u16(e.containers.length);
 	w.u16(e.items.length).u32(e.items.length ? off.item : 0);
-	w.u32(e.vertices.length ? off.vertex : 0).u16(e.vertices.length);
+	w.u32(off.vertex).u16(e.vertices.length);
 	w.u16(e.ambients.length).u32(e.ambients.length ? off.ambient : 0);
 	w.u32(e.variables.length ? off.variable : 0).u32(e.variables.length);
 	w.u32(0); // unused TiledObjectFlagCount/Offset (reader consumes one dword)
@@ -1017,7 +1134,12 @@ export function serializeAre(input) {
 	w.u32(e.animations.length).u32(e.animations.length ? off.anim : 0);
 	// TileCount/TileOffset — Count ? Offset : 0 (PutHeader :1865–1866)
 	w.u32(e.tiles?.length ?? 0).u32(e.tiles?.length ? off.tiles : 0);
-	w.u32(off.song).u32(e.restHeader ? off.rest : 0); // SongHeader/RestHeader always written (:1867–1868)
+	w.u32(off.song).u32(off.rest); // SongHeader/RestHeader always written (:1867–1868)
+	// PST's automap fill: an extra 0xffffffff dword *before* the note table, which shrinks the
+	// reserved tail to 52 bytes (:1869–1874). Only games with the feature carry it — without one
+	// the notes follow RestHeader directly, so writing it unconditionally would shift them.
+	// Without it a PST area cannot round-trip (wave-14 S3-03).
+	if (writeAutomapIni) w.u32(0xffffffff);
 	w.u32(e.notes.length ? off.note : 0).u32(e.notes.length);
 	w.u32(traps.length ? off.trap : 0).u32(traps.length);
 	fixed(w, input.dream1 ?? "", 8);
@@ -1057,8 +1179,15 @@ export function serializeAre(input) {
 			.u32(creSize ? nextCre : a.creOffset)
 			.u32(creSize || a.creSize);
 		nextCre += creSize;
-		fixed(w, a.altName ?? "", 32);
-		w.pad(96);
+		if (writeV91) {
+			// AREImporter.cpp:2272–2276 — iwd2 writes the area script then 120 reserved bytes,
+			// in the slot that is the alternate name elsewhere (:2277–2280).
+			w.resRef(a.areaScript ?? "");
+			w.pad(120);
+		} else {
+			fixed(w, a.altName ?? "", 32);
+			w.pad(96);
+		}
 	}
 	at("infoPoints", off.infoPoint);
 	for (const ip of e.infoPoints) {
@@ -1186,7 +1315,10 @@ export function serializeAre(input) {
 	for (const d of e.doors) {
 		// 0xC8 record, the exact mirror of GetDoor (AREImporter.cpp:802–993).
 		fixed(w, d.longName ?? "", 32); // ieVariable longName
-		w.resRef(d.shortName ?? "").u32(d.flags ?? 0);
+		// AREImporter.cpp:1893–1896 — a V9.1 door stores iwd2's bit meanings.
+		w.resRef(d.shortName ?? "").u32(
+			(writeV91 ? fixIwd2DoorFlags(d.flags >>> 0, true) : (d.flags ?? 0)) >>> 0,
+		);
 		w.u32(d.openFirstVertex ?? 0)
 			.u16(d.openVerticesCount ?? 0)
 			.u16(d.closedVerticesCount ?? 0)
@@ -1244,10 +1376,13 @@ export function serializeAre(input) {
 		// all-dword writer layout; the disc/reader stride is 0x68, see the reader above).
 		fixed(w, t.name ?? "", 32); // WriteVariable: 32-byte name
 		w.resRef(t.tileset ?? "");
+		// WriteDword(flags), WriteDword(openCount), WriteDword(0), WriteDword(closedCount),
+		// WriteDword(0) — "can't write tiles, otherwise now we should write a tile index"
+		// (:2496–2502). The index fields are dropped, not relocated.
 		w.u32(t.flags ?? 0)
 			.u32(t.openCount ?? 0)
-			.u32(t.openIndex ?? 0);
-		w.u32(t.closedCount ?? 0).u32(t.closedIndex ?? 0);
+			.u32(0);
+		w.u32(t.closedCount ?? 0).u32(0);
 		w.pad(48);
 	}
 	at("songs", off.song);
@@ -1265,6 +1400,9 @@ export function serializeAre(input) {
 		w.pad(60); // "lots of empty crap (15x4)"
 	}
 	at("restHeader", off.rest);
+	// PutRestHeader always writes the 0xe4 block (:2538–2566); with no rest header the bytes
+	// are the zero/0xffffffff defaults a fresh area carries.
+	if (!e.restHeader) w.pad(228);
 	if (e.restHeader) {
 		w.pad(32); // empty label — "skip the name" on load (:1525, :2540)
 		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(e.restHeader.strrefs[i] ?? 0xffffffff);

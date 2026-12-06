@@ -59,7 +59,7 @@ test("first map load after the HUD panes appends the load hint to MsgSys", {
 		compression: nodeCompression,
 		config: { gamePath: path },
 		// Interface::LoadProgress (Interface.cpp:3116–3133) swaps the video buffers.
-		video: { swapBuffers: () => swaps++ },
+		video: { init: () => 0, swapBuffers: () => swaps++ },
 		logger: quiet,
 	});
 	let now = 0;
@@ -139,6 +139,10 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(video.init(), 0);
 	assert.equal(video.createDisplay({ w: 1024, h: 768 }, 32, false, "CHU test", false), 0);
 	const exports = new MemoryFilesystem();
+	// The EE profile folder is named by the install's engine.lua (Interface.cpp:226–253), and
+	// AddGameOverrides(true) makes it config.GameProfile — so the profile folders live under
+	// this name, not under GemRB's "gemrb" default (InterfaceConfig.h:66).
+	const PROFILE = "Baldur's Gate II - Enhanced Edition";
 	const customPortrait = await encodePng({
 		width: 2,
 		height: 1,
@@ -150,12 +154,12 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		rgba: Uint8Array.of(123, 90, 78, 255),
 	});
 	exports.addFile("portraits/TESTPORT.png", customPortrait);
-	exports.addFile("test-profile/gemrb/portraits/CUSTOMM.png", customPortrait);
-	exports.addFile("test-profile/gemrb/portraits/CUSTOMS.png", customSmall);
+	exports.addFile(`test-profile/${PROFILE}/portraits/CUSTOMM.png`, customPortrait);
+	exports.addFile(`test-profile/${PROFILE}/portraits/CUSTOMS.png`, customSmall);
 	const install = new NodeFilesystem(path);
 	const stockScript = install.openSync("scripts/aGen.BS");
 	exports.addFile(
-		"test-profile/gemrb/scripts/TESTAI.bs",
+		`test-profile/${PROFILE}/scripts/TESTAI.bs`,
 		stockScript.readSync(0, stockScript.size),
 	);
 	await stockScript.close();
@@ -433,6 +437,10 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	const advancedRow = scriptTable.getRowIndex("aGen");
 	const advancedTitle = eng.getString(scriptTable.queryFieldAsStrRef(advancedRow, 0));
 	assert.ok(advancedTitle, "the install defines an Advanced AI title");
+	// GUIRECCommon.py:241 — the list loop sets the <script> token to the matched row
+	// name before GetString resolves the description, so its "(<script>)" reads
+	// "(aGen)"; set the same token here before computing the expected text.
+	eng.guiScript.setToken("script", scriptTable.getRowName(advancedRow));
 	const description = eng.getString(scriptTable.queryFieldAsStrRef(advancedRow, 1)).trimEnd();
 	let scripts = openScriptPicker();
 	const aiRows = scripts.getControl(2).selectOptions?.spans ?? [];
@@ -465,7 +473,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	click(scripts, 5);
 	assert.equal(mage.getScript(SCR.CLASS, true), "", "confirming None clears the AI slot");
 	click(customize, 7);
-	const exportDir = "test-profile/gemrb/characters";
+	const exportDir = `test-profile/${PROFILE}/characters`;
 	const exportName = "MageHero";
 	const exportPath = `${exportDir}/${exportName}`;
 	const exportCharacter = () => {
@@ -754,9 +762,19 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		noteRows(page)
 			.map((row) => row.text())
 			.join("\n");
+	// Game::AddJournalEntry stamps every entry's chapter from the CHAPTER global
+	// (Game.cpp:1042–1045,1057–1060) and GemRB.GetJournalSize pages by that field
+	// (GUIScript.cpp:5013–5017), so the note written while chapter two was current shows on
+	// chapter two even though the SetJournalEntry call named chapter one (that argument only
+	// becomes the entry's Group, GUIScript.cpp:5123).
+	assert.match(notes(journal), /Chapter one user note/);
 	assert.match(notes(journal), /Chapter two user note/);
 	key(GEM_KEY.LEFT);
-	assert.match(notes(journal), /Chapter one user note/);
+	assert.equal(
+		journal.getControl(1).selectOptions,
+		null,
+		"chapter one holds no entries: both notes carry the campaign chapter",
+	);
 	click(journal, 4);
 	assert.match(notes(journal), /Chapter two user note/);
 	click(journal, 10);
@@ -817,8 +835,14 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "Filed in chapter one" } });
 	click(earlierEditor, 1);
 	const earlierNote = eng.game.getJournalEntry(journalCount + 1);
-	assert.equal(earlierNote.chapter, 1, "the note goes into the chapter being viewed");
+	assert.equal(
+		earlierNote.chapter,
+		2,
+		"the entry's chapter is the CHAPTER global; the viewed chapter is only its group",
+	);
+	assert.equal(earlierNote.group, 1, "SetJournalEntry passes the viewed chapter as the group");
 	assert.equal(eng.game.locals.get("CHAPTER"), 2, "browsing keeps the campaign chapter");
+	click(journal, 4); // the note was filed under the campaign chapter, so page one is empty
 	assert.match(notes(journal), /Filed in chapter one/);
 	hud.closeTop();
 	click(hud.menuWin, 2);

@@ -2,19 +2,19 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 80% (partial)
+// Readiness: 57% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of the first slice of GemRB plugins/PSTOpcodes/PSTOpcodes.cpp
-// (round 433, wave 3 — partial). The PST-specific effect opcodes: fx_bless (82),
-// fx_curse (cb), fx_embalm (ce). These ride the Actor state/stat engine + the
-// OpcodeRegistry dispatch, following the FXOpcodes handler pattern.
+// Faithful 1:1 port of GemRB plugins/PSTOpcodes/PSTOpcodes.cpp (round 433, wave 3, extended
+// since): every active EffectDesc row is registered (25/25, 0 missing — wave-14 census §4.1),
+// e.g. fx_bless (82), fx_curse (cb), fx_embalm (ce). They ride the Actor state/stat engine +
+// the OpcodeRegistry dispatch, following the FXOpcodes handler pattern.
 //
-// The EffectFunction signature is (Owner, target, fx) → FX_RESULT; global reads
-// arrive via the ctx captured by buildPstOpcodes (the 3-arg dispatch is kept).
-// The remaining PST handlers land in subsequent slices.
+// The EffectFunction signature is (Owner, target, fx) → FX_RESULT; global reads arrive via the
+// ctx captured by buildPstOpcodes (the 3-arg dispatch is kept). The file's other declared
+// functions (PST's helper limb) are what the ledger's 25/44 partial figure counts.
 import { personalDistance, ScriptableType } from "../../core/Core.js";
 import { FX_DURATION, FX_RESIST, FX_TARGET } from "../../core/Effect.js";
 import {

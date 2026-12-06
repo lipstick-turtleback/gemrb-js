@@ -26,12 +26,12 @@ import {
 	withinRange,
 } from "../Core.js";
 import { DebugMode, inDebugMode } from "../Debug.js";
-import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { GAME_TOB } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
+import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../GUI/GameControlDefs.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { AUTOPAUSE, checkItemType } from "../Interface.js";
 import { ASI, CREItem, SLOT, SLOT_ONLYINVENTORY } from "../Inventory.js";
@@ -51,6 +51,7 @@ import {
 	resolveSpellNameFromNumber,
 	SPL_FLAGS,
 } from "../Spell.js";
+import { STRING_FLAGS } from "../StringMgr.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
 import { AC, ACTION_DEFERRED, BD, CC, DSF, RunAway, SC } from "./ScriptFlags.js";
@@ -2012,8 +2013,25 @@ export function addXPCore(action, runtime, divide) {
 	const xptable = gameData?.loadTable(
 		runtime.hasFeature(GFFlags.HAS_EXPTABLE) ? "exptable" : "xplist",
 	);
-	if (action.int0Parameter > 0 && (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true))
-		runtime.displayString?.(action.int0Parameter); // XPCHANGE feedback
+	// GSUtils.cpp:2529–2531 — DisplayString(ieStrRef, GUIColors::XPCHANGE, STRING_FLAGS::SOUND):
+	// the strref goes through the TLK and the colour/flag constants, not a literal. The former
+	// single-argument `runtime.displayString?.()` made the host print "Experience: <strref>"
+	// (wave-13 S6-03).
+	if (action.int0Parameter > 0 && (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true)) {
+		const msg = runtime.displaymsg;
+		if (msg?.displayStringRef) {
+			msg.displayStringRef(action.int0Parameter, GUIColors.XPCHANGE, STRING_FLAGS.SOUND);
+		} else {
+			// Upstream's `core->GetDisplayMessage()` always exists; the port's runtime seam is
+			// boot-patched, and the optional call dropped the XP line silently (wave-14 S6-03).
+			Log(
+				LogLevel.WARNING,
+				"GameScript",
+				"AddXP: no displaymsg seam — the experience message is dropped (strref {})",
+				action.int0Parameter,
+			);
+		}
+	}
 	if (!xptable) {
 		Log(LogLevel.ERROR, "GameScript", "Can't perform AddXP2DA/AddXPVar!"); // GSUtils.cpp:2533
 		return;

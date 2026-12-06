@@ -9,6 +9,7 @@
 
 import { BitOp, GFFlags } from "../globals.js";
 import { Control, ControlType } from "./Control.js";
+import { labelFeature } from "./GUIScriptInterface.js";
 import {
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_MIDDLE,
@@ -83,7 +84,12 @@ export class Label extends Control {
 
 	#lowerForFeature() {
 		if (this.alignment !== IE_FONT_ALIGN_CENTER) return;
-		if (!this.window?.manager?.services?.hasFeature?.(GFFlags.LOWER_LABEL_TEXT)) return;
+		// core->HasFeature (Label.cpp:39,61) — the live global, so the constructor's pass
+		// counts too; the window's service bag stays as a last-resort fallback.
+		const hasFeature =
+			this.window?.manager?.services?.hasFeature?.bind(this.window.manager.services) ??
+			labelFeature;
+		if (!hasFeature(GFFlags.LOWER_LABEL_TEXT)) return;
 		this.text = this.text.toLowerCase();
 	}
 

@@ -90,7 +90,7 @@ const ITM_EXT_FIELDS = [
 	[0x11, 1, false, 2, "altDiceThrown"],
 	[0x12, 1, false, 5, "speed"],
 	[0x13, 1, false, 1, "altDamageBonus"],
-	[0x14, 2, true, -2, "thac0Bonus"], // signed
+	[0x14, 2, false, 2, "thac0Bonus"], // ieWord, unsigned (Item.h:135)
 	[0x16, 2, false, 8, "diceSides"],
 	[0x18, 2, false, 1, "diceThrown"],
 	[0x1a, 2, true, -3, "damageBonus"], // signed (Item.h:138)
@@ -130,10 +130,18 @@ test("ITM extended header: combat stats read at their NearInfinity/IESDP offsets
 	}
 });
 
-test("ITM extended header: thac0Bonus/damageBonus are signed", () => {
+test("ITM extended header: only damageBonus is signed (thac0Bonus is an ieWord)", () => {
 	const h = parseItm({ bytes: buildItm(), name: "SW1H01" }).extHeaders[0];
-	assert.equal(h.thac0Bonus, -2);
-	assert.equal(h.damageBonus, -3);
+	assert.equal(h.thac0Bonus, 2);
+	assert.equal(h.damageBonus, -3, "Item.h:138 — this must be signed");
+});
+
+test("ITM extended header: a THAC0Bonus with bit 15 set stays positive", () => {
+	// ITMImporter.cpp:288 ReadWord into `ieWord THAC0Bonus` (Item.h:135); the sign comes from
+	// GetCombatDetails' ReverseToHit negation (Actor.cpp:6995), not from the file read.
+	const bytes = buildItm();
+	new DataView(bytes.buffer).setUint16(0x72 + 0x14, 0xffff, true);
+	assert.equal(parseItm({ bytes, name: "SW1H01" }).extHeaders[0].thac0Bonus, 65535);
 });
 
 // ── SPL header + extended header (40 B) ──────────────────────────────────────

@@ -11,6 +11,41 @@ import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
+const APP_STORE_CONTAINERS = [
+	"com.beamdog.baldursgateenhancededition",
+	"com.beamdog.baldursgateIIenhancededition",
+	"com.overhaulgames.iwdee-macos",
+	"com.beamdog.planescapetormentenhancededition",
+];
+
+/** HomePath (VFS.cpp:498–521) over an injected environment. */
+export function homePathFromEnv(env = {}) {
+	if (env.HOME) return env.HOME;
+	if (env.HOMEDRIVE && env.HOMEPATH) return `${env.HOMEDRIVE}${env.HOMEPATH}`;
+	return "";
+}
+
+/**
+ * UserProfilePath (VFS.cpp:523–560) over an injected environment and directory test.
+ * @param {Record<string, string|undefined>} env
+ * @param {(p: string) => boolean} isDir
+ * @param {string} [platform] process.platform override (tests)
+ */
+export function userProfilePathFromEnv(env = {}, isDir = () => false, platform = process.platform) {
+	const home = homePathFromEnv(env);
+	if (!home) return "";
+	if (platform === "win32") return path.join(home, "Documents");
+	if (platform === "darwin") {
+		for (const app of APP_STORE_CONTAINERS) {
+			const container = path.join(home, "Library", "Containers", app, "Data", "Documents");
+			if (isDir(container)) return container;
+		}
+		return path.join(home, "Documents");
+	}
+	// XDG_DATA_HOME, with the standard ~/.local/share fallback
+	return env.XDG_DATA_HOME ? env.XDG_DATA_HOME : path.join(home, ".local", "share");
+}
+
 /** @implements {import("@grb/engine").RandomAccessFile} */
 class NodeRandomAccessFile {
 	/**
@@ -77,6 +112,15 @@ class NodeRandomAccessFile {
 	}
 }
 
+/**
+ * Listing-cache key: the absolute directory, normalized and case-folded. Absolute, not
+ * root-relative, because a host path outside the install root (the EE user profile folder,
+ * VFS.cpp:523–560) is listed through the same seam.
+ */
+function cacheKey(absDir) {
+	return path.normalize(absDir).toLowerCase();
+}
+
 /** @implements {import("@grb/engine").GameFilesystem} */
 export class NodeFilesystem {
 	/** @param {string} root absolute or relative installation directory */
@@ -92,86 +136,113 @@ export class NodeFilesystem {
 		this.listingCache = new Map();
 	}
 
+	/**
+	 * Absolute path for a host path: a path inside the install is resolved against the root, an
+	 * absolute one is used as given. GemRB's VFS takes any OS path (VFS.cpp:441–460 creates the
+	 * profile folder, :523–560 locates it) and its resource sources list and open files there, so
+	 * every seam below accepts both forms.
+	 * @returns {{ base: string, parts: string[] }}
+	 */
+	#locate(posix) {
+		if (!path.isAbsolute(posix)) {
+			return { base: this.root, parts: posix.split("/").filter(Boolean) };
+		}
+		const base = path.parse(posix).root;
+		return { base, parts: posix.slice(base.length).split(/[\\/]/).filter(Boolean) };
+	}
+
 	/** @private */
-	async #listing(dirRel) {
-		const cacheKey = dirRel.toLowerCase();
-		const cached = this.listingCache.get(cacheKey);
+	async #listing(absDir) {
+		const key = cacheKey(absDir);
+		const cached = this.listingCache.get(key);
 		if (cached) return cached;
-		const dirAbs = path.join(this.root, ...dirRel.split("/").filter(Boolean));
 		let names;
 		try {
-			names = await fs.readdir(dirAbs);
+			names = await fs.readdir(absDir);
 		} catch (err) {
 			if (err.code === "ENOENT" || err.code === "ENOTDIR") names = [];
 			else throw err;
 		}
 		const map = new Map(names.map((n) => [n.toLowerCase(), n]));
-		this.listingCache.set(cacheKey, map);
+		this.listingCache.set(key, map);
 		return map;
 	}
 
 	/** Sync twin of #listing (GemRB DirectoryIterator is synchronous). */
-	#listingSync(dirRel) {
-		const cacheKey = dirRel.toLowerCase();
-		const cached = this.listingCache.get(cacheKey);
+	#listingSync(absDir) {
+		const key = cacheKey(absDir);
+		const cached = this.listingCache.get(key);
 		if (cached) return cached;
-		const dirAbs = path.join(this.root, ...dirRel.split("/").filter(Boolean));
 		let names;
 		try {
-			names = fsSync.readdirSync(dirAbs);
+			names = fsSync.readdirSync(absDir);
 		} catch (err) {
 			if (err.code === "ENOENT" || err.code === "ENOTDIR") names = [];
 			else throw err;
 		}
 		const map = new Map(names.map((n) => [n.toLowerCase(), n]));
-		this.listingCache.set(cacheKey, map);
+		this.listingCache.set(key, map);
 		return map;
 	}
 
-	/** Synchronous ResolveFilePath (System/VFS.cpp): actual-case path or null. */
-	resolveSync(relPosix) {
-		const out = [];
-		for (const part of relPosix.split("/").filter(Boolean)) {
-			const actual = this.#listingSync(out.join("/")).get(part.toLowerCase());
+	/**
+	 * Synchronous ResolveFilePath (System/VFS.cpp): actual-case ABSOLUTE path or null.
+	 * @param {string} posix path inside the install root, or an absolute host path
+	 */
+	resolveSync(posix) {
+		const { base, parts } = this.#locate(posix);
+		let cur = base;
+		for (const part of parts) {
+			const actual = this.#listingSync(cur).get(part.toLowerCase());
 			if (actual === undefined) return null;
-			out.push(actual);
+			cur = path.join(cur, actual);
 		}
-		return out.join("/");
+		return cur;
 	}
 
-	openSync(relPosix) {
-		const actual = this.resolveSync(relPosix);
-		if (actual === null) {
-			const err = new Error(`No such file: ${relPosix} (under ${this.root})`);
+	openSync(posix) {
+		const abs = this.resolveSync(posix);
+		if (abs === null) {
+			const err = new Error(`No such file: ${posix} (under ${this.root})`);
 			err.code = "ENOENT";
 			throw err;
 		}
-		const abs = path.join(this.root, ...actual.split("/"));
-		return new NodeRandomAccessFile(abs, fsSync.statSync(abs).size, actual);
+		return new NodeRandomAccessFile(abs, fsSync.statSync(abs).size, posix);
 	}
 
-	existsSync(relPosix) {
-		return this.resolveSync(relPosix) !== null;
+	existsSync(posix) {
+		return this.resolveSync(posix) !== null;
 	}
 
 	/** stat().isDirectory() after case-insensitive resolution (VFS DirExists). */
-	isDirectorySync(relPosix) {
-		const actual = this.resolveSync(relPosix);
-		if (actual === null) return false;
-		return fsSync
-			.statSync(path.join(this.root, ...actual.split("/").filter(Boolean)))
-			.isDirectory();
-	}
-
-	listSync(relDir) {
-		return [...this.#listingSync(relDir).values()];
-	}
-
-	modificationTimeSync(relPosix) {
-		const actual = this.resolveSync(relPosix);
-		if (actual === null) return null;
+	isDirectorySync(posix) {
+		const abs = this.resolveSync(posix);
+		if (abs === null) return false;
 		try {
-			return fsSync.statSync(path.join(this.root, ...actual.split("/"))).mtimeMs;
+			return fsSync.statSync(abs).isDirectory();
+		} catch (err) {
+			// A vanished entry is a plain "no"; anything else (EACCES, EIO) is a
+			// failure the caller would otherwise read as "no such directory" (rule 12).
+			if (err?.code !== "ENOENT") {
+				this.log?.(
+					"WARNING",
+					`isDirectorySync ${posix}: ${err?.code ?? ""} ${err?.message ?? err}`,
+				);
+			}
+			return false;
+		}
+	}
+
+	listSync(dirPosix) {
+		const { base, parts } = this.#locate(dirPosix);
+		return [...this.#listingSync(path.join(base, ...parts)).values()];
+	}
+
+	modificationTimeSync(posix) {
+		const abs = this.resolveSync(posix);
+		if (abs === null) return null;
+		try {
+			return fsSync.statSync(abs).mtimeMs;
 		} catch (err) {
 			if (err.code === "ENOENT") return null;
 			throw err;
@@ -183,24 +254,26 @@ export class NodeFilesystem {
 	 * reads, and the leaf keeps an existing entry's case or the requested one.
 	 * @returns {{ abs: string, parent: string } | null} null when the parent is missing
 	 */
-	#writeTarget(relPosix) {
-		const parts = relPosix.split("/").filter(Boolean);
+	#writeTarget(posix) {
+		const { base, parts } = this.#locate(posix);
 		const name = parts.pop();
 		if (!name) return null;
-		const parent = this.resolveSync(parts.join("/"));
+		const parent = this.resolveSync(path.join(base, ...parts));
 		if (parent === null) return null;
 		const leaf = this.#listingSync(parent).get(name.toLowerCase()) ?? name;
-		return { abs: path.join(this.root, ...parent.split("/").filter(Boolean), leaf), parent };
+		return { abs: path.join(parent, leaf), parent };
 	}
 
-	/** Forget the cached listings a write changed. */
+	/** Forget the cached listings a write changed (both keyed absolutely, see cacheKey). */
 	#touched(parent, abs) {
-		this.listingCache.delete(parent.toLowerCase());
-		this.listingCache.delete(path.relative(this.root, abs).split(path.sep).join("/").toLowerCase());
+		this.listingCache.delete(cacheKey(parent));
+		this.listingCache.delete(cacheKey(abs));
 	}
 
 	/** mkdir; true when created or already present (VFS.cpp:439–456). */
 	makeDirectorySync(relPosix) {
+		// Absolute paths (the EE profile folder outside the install, Interface.cpp:245–247) go
+		// through the same case-resolving write target as everything else.
 		const target = this.#writeTarget(relPosix);
 		if (!target) return false;
 		try {
@@ -247,6 +320,21 @@ export class NodeFilesystem {
 			fsSync.writeFileSync(target.abs, bytes);
 		} catch (err) {
 			this.log?.("ERROR", `writeFileSync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`);
+			return false;
+		}
+		this.#touched(target.parent, target.abs);
+		return true;
+	}
+
+	/** fwrite at the file position: the GemRB.log sink's flushed chunks
+	 * (Logging.cpp:98–118) — `fs.appendFileSync`, so a flush never rewrites the file. */
+	appendFileSync(relPosix, bytes) {
+		const target = this.#writeTarget(relPosix);
+		if (!target) return false;
+		try {
+			fsSync.appendFileSync(target.abs, bytes);
+		} catch (err) {
+			this.log?.("ERROR", `appendFileSync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`);
 			return false;
 		}
 		this.#touched(target.parent, target.abs);
@@ -310,46 +398,70 @@ export class NodeFilesystem {
 	}
 
 	/**
-	 * Resolve a case-insensitive relative path to a path that exists.
-	 * @param {string} relPosix
-	 * @returns {Promise<string|null>} actual-case relative path or null
+	 * Resolve a case-insensitive path to a path that exists.
+	 * @param {string} posix path inside the install root, or an absolute host path
+	 * @returns {Promise<string|null>} actual-case absolute path or null
 	 */
-	async resolve(relPosix) {
-		const parts = relPosix.split("/").filter(Boolean);
-		const out = [];
-		for (let i = 0; i < parts.length; i++) {
-			const listing = await this.#listing(out.join("/"));
-			const actual = listing.get(parts[i].toLowerCase());
+	async resolve(posix) {
+		const { base, parts } = this.#locate(posix);
+		let cur = base;
+		for (const part of parts) {
+			const listing = await this.#listing(cur);
+			const actual = listing.get(part.toLowerCase());
 			if (actual === undefined) return null;
-			out.push(actual);
+			cur = path.join(cur, actual);
 		}
-		return out.join("/");
+		return cur;
 	}
 
-	async open(relPosix) {
-		const actual = await this.resolve(relPosix);
-		if (actual === null) {
-			const err = new Error(`No such file: ${relPosix} (under ${this.root})`);
+	async open(posix) {
+		const abs = await this.resolve(posix);
+		if (abs === null) {
+			const err = new Error(`No such file: ${posix} (under ${this.root})`);
 			err.code = "ENOENT";
 			throw err;
 		}
-		const abs = path.join(this.root, ...actual.split("/"));
 		const { size } = await fs.stat(abs);
-		return new NodeRandomAccessFile(abs, size, actual);
+		return new NodeRandomAccessFile(abs, size, posix);
 	}
 
-	async exists(relPosix) {
-		return (await this.resolve(relPosix)) !== null;
+	async exists(posix) {
+		return (await this.resolve(posix)) !== null;
 	}
 
 	/** Names of entries directly inside a directory ([] when missing). */
-	async list(relDir) {
-		const listing = await this.#listing(relDir);
+	async list(dirPosix) {
+		const { base, parts } = this.#locate(dirPosix);
+		const listing = await this.#listing(path.join(base, ...parts));
 		return [...listing.values()];
 	}
 
 	/** Drop cached directory listings (after external modifications). */
 	invalidate() {
 		this.listingCache.clear();
+	}
+
+	/**
+	 * HomePath (VFS.cpp:498–521) — `HOME`, else `HOMEDRIVE` + `HOMEPATH` on Windows.
+	 * Supplied to the engine's `homePath()` (System/VFS.js), which the save/profile paths use.
+	 */
+	homePath() {
+		return homePathFromEnv(process.env);
+	}
+
+	/**
+	 * UserProfilePath (VFS.cpp:523–560) — the per-OS documents folder the EE games keep their
+	 * `characters/`, `portraits/`, `sounds/` and `override/` folders in. macOS probes the four
+	 * App Store containers first and falls back to `~/Documents`; other platforms use
+	 * `XDG_DATA_HOME` or `~/.local/share`.
+	 */
+	userProfilePath() {
+		return userProfilePathFromEnv(process.env, (p) => {
+			try {
+				return fsSync.statSync(p).isDirectory();
+			} catch {
+				return false;
+			}
+		});
 	}
 }

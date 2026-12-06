@@ -4,14 +4,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { GFFlags } from "../src/core/globals.js";
 import {
+	getAudioDrv,
 	getAudioSpatialMonitor,
 	getMusicLoop,
 	getMusicMgr,
 	getVideoDriver,
 	initAudio,
+	initAudioDriver,
+	initAudioMusicList,
 	initVideo,
 	setAudioSettings,
 	setGameFeatures,
@@ -109,4 +113,43 @@ test("audio members are constructed (:1144–1148)", () => {
 	assert.equal(getAudioSpatialMonitor().kind, "spatial");
 	assert.equal(getMusicLoop().kind, "loop");
 	setAudioSettings(null);
+});
+
+test("the split InitAudio steps are the live law: boot runs them, not a hand-rolled copy", () => {
+	// r1736 (wave-13 S1-15): InitVideo/InitAudio were dead code while boot hand-rolled a
+	// weaker version. The driver/music-list steps are now shared, and boot must call them.
+	const src = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	for (const call of [
+		"initVideo({ config, getDriver: () => video })",
+		"initAudioDriver({",
+		"initAudioMusicList({",
+	]) {
+		assert.ok(src.includes(call), `boot.js must run the ported law: ${call}`);
+	}
+	assert.ok(
+		!/readMusicTable\(\s*hf\(GFFlags/.test(src),
+		"boot must not hand-roll the music-list read",
+	);
+	// the driver step publishes the Interface AudioDriver and returns it (:1097–1106)
+	const driver = { init: () => true };
+	assert.equal(initAudioDriver({ config: {}, getAudioDriverImpl: () => driver }), driver);
+	assert.equal(getAudioDrv(), driver);
+	assert.throws(
+		() => initAudioDriver({ config: {}, getAudioDriverImpl: () => ({ init: () => false }) }),
+		/Failed to initialize sound driver/,
+	);
+	// the music-list step dispatches on HAS_SONGLIST (:1114–1122), through the seam
+	const reads = [];
+	const table = {
+		loadTable: (ref) => {
+			reads.push(ref);
+			return null;
+		},
+	};
+	setGameFeatures(new Set());
+	initAudioMusicList({ ...table, hasFeature: () => false });
+	assert.deepEqual(reads, ["music"], "no songlist feature reads the music table col 0");
+	reads.length = 0;
+	initAudioMusicList({ ...table, hasFeature: (flag) => flag === GFFlags.HAS_SONGLIST });
+	assert.deepEqual(reads, ["songlist"]);
 });

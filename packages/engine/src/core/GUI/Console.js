@@ -48,8 +48,8 @@ export class Console extends TextEdit {
 	 * @param {{ gamePath?: string, runFunction?: (moduleName: string, functionName: string, params: unknown[]) => { isNull?: () => boolean }|null }} [services]
 	 */
 	constructor(frame, textArea = null, services = {}) {
-		// Console.cpp:98 — TextEdit(frame, -1, Point(3, 3)); -1 is the unsigned
-		// short 65535 (effectively unlimited).
+		// Console.cpp:14 — the ctor at :13 opens `TextEdit(frame, -1, Point(3, 3))`; -1 is
+		// the unsigned short 65535 (effectively unlimited).
 		super(frame, -1, new Point(3, 3));
 		this.services = services;
 		/** History buffer (Console.h:34) — one command string per entry. */

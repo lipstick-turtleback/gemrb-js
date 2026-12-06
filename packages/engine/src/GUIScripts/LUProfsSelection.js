@@ -302,7 +302,6 @@ export function setupProfsWindow(
 				star?.setFlags(ButtonFlags.NO_IMAGE, r && r.current > j ? BitOp.NAND : BitOp.OR);
 			}
 		}
-		svc.repaint?.();
 		return skipProfs.length ? topIndex + skipProfs[skipProfs.length - 1] + 1 : topIndex;
 	};
 

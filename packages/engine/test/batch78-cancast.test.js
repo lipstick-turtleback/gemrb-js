@@ -111,7 +111,7 @@ test("CanCast: silence gate + escape hatches (Scriptable.cpp:1127–1135)", () =
 	assert.equal(special.actor.canCast("SPWI304"), 1, "speldesc Silence special");
 	const subvocal = mkCaster();
 	subvocal.actor.Modified[IE.IE_STATE_ID] |= IE.STATE_SILENCED;
-	subvocal.actor.getFeat = (f) => (f === Feat.SubvocalCasting ? 1 : 0);
+	subvocal.actor.hasFeat = (f) => f === Feat.SubvocalCasting;
 	assert.equal(subvocal.actor.canCast("SPWI304"), 1, "Subvocal Casting feat");
 });
 
@@ -152,9 +152,9 @@ test("CheckSilenced: state + feat + vocalize spell state (Actor.cpp:4215–4221)
 	assert.equal(a.checkSilenced(), false);
 	a.Modified[IE.IE_STATE_ID] |= IE.STATE_SILENCED;
 	assert.equal(a.checkSilenced(), true);
-	a.getFeat = (f) => (f === Feat.SubvocalCasting ? 1 : 0);
+	a.hasFeat = (f) => f === Feat.SubvocalCasting;
 	assert.equal(a.checkSilenced(), false, "SubvocalCasting");
-	a.getFeat = () => 0;
+	a.hasFeat = () => false;
 	a.spellStates[OpcodeParams.SS_VOCALIZE >> 5] |= 1 << (OpcodeParams.SS_VOCALIZE & 31);
 	assert.equal(a.checkSilenced(), false, "SS_VOCALIZE");
 });
@@ -195,7 +195,7 @@ test("ConcentrationCheck: gates and the d20 roll (Actor.cpp:11582–11619)", () 
 	// Combat Casting +4 turns 15 into 19 >= 18 → success, party logs ROLL3
 	const win = mk();
 	win.a.InParty = true;
-	win.a.getFeat = (f) => (f === Feat.CombatCasting ? 1 : 0);
+	win.a.hasFeat = (f) => f === Feat.CombatCasting; // HasFeat (Actor.cpp:4186)
 	assert.equal(win.a.concentrationCheck(), true);
 	assert.deepEqual(win.calls[0], [ieStrRef.ROLL3, GUIColors.LIGHTGREY, win.a, 15, 18, 4]);
 	// no spell loaded → pass

@@ -54,8 +54,11 @@ function copyConfig(config) {
 function setChannelPosition(listenerPos, config, channel) {
 	const p1 = new Point(listenerPos.x, listenerPos.y); // :24 static_cast<Point>
 	const p2 = new Point(config.position.x, config.position.y); // :25
-	// :27 int16_t(AngleFromPoints(p1, p2) * 180 / M_PI + 90): float × int, then double
-	let angle = Math.trunc(Math.fround(angleFromPoints(p1, p2) * 180) / Math.PI + 90);
+	// :27 int16_t(AngleFromPoints(p1, p2) * 180 / M_PI + 90): AngleFromPoints returns
+	// float_t, so `* 180` is a float multiply (rounded), then `/ M_PI + 90` is double and
+	// the int16_t assignment truncates toward zero (the wrap below is the int16 store).
+	const af = Math.fround(angleFromPoints(p1, p2));
+	let angle = Math.trunc(Math.fround(af * 180) / Math.PI + 90);
 	angle = (angle << 16) >> 16;
 	// :28–29 "for unknown reasons, if the hardware reports only 2 channels, the angle
 	// needs to be shifted by 180°" (SDL_mixer swaps L/R past 180°, SDL_mixer.js)

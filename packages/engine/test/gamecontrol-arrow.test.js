@@ -20,6 +20,7 @@ function mkServices() {
 	const calls = { push: 0, pop: 0, blits: [] };
 	const services = {
 		video: {
+			init: () => 0,
 			pushDrawingBuffer: () => (calls.push += 1),
 			popDrawingBuffer: () => (calls.pop += 1),
 			blitGameSprite: (sprite, pos, flags, color) =>

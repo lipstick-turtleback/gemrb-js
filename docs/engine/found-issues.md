@@ -9,6 +9,128 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1762 — live report: runs of letters missing from the web host's text
+
+Two rows (AT-01, AT-02) found by reproducing an owner screenshot in Chromium and bisecting the
+glyph-atlas upload path; **both fixed in r1762** and moved to
+[`found-issues-archive.md`](found-issues-archive.md#2026-12-06--r1762--live-report-runs-of-letters-missing-from-the-web-hosts-text).
+Font _selection_ on the web (TTF for `FLAGS=0` rows, BAM elsewhere) was checked against
+`ResourceManager.cpp:194–213` and is upstream's own order — recorded there as verified-clean.
+
+## 2026-12-06 · code review wave 15 — 39 rows (verification-only)
+
+Report: [`audit-code-review-wave15-2026-12-06.md`](audit-code-review-wave15-2026-12-06.md) with six
+per-slice reports in [`audit-code-review-wave15-2026-12-06/`](audit-code-review-wave15-2026-12-06/).
+**All 39 rows closed** — r1759b (W15-04, W15-39), r1760 (W15-01–03, W15-38), r1761 (W15-05, W15-06)
+and r1763 (the other 31: 30 fixed, W15-17 closed as a PST:EE known issue in
+[`known-issues.md`](known-issues.md)). Every row is in
+[`found-issues-archive.md`](found-issues-archive.md) with its pin.
+
+## 2026-12-05 · parity wave 14 — six-auditor 1:1 re-verification (61 rows, verification-only)
+
+Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) with six per-slice
+reports in [`audit-parity-wave14-2026-12-05/`](audit-parity-wave14-2026-12-05/). Six parallel
+auditors on disjoint scopes, scoped against wave 13's own blind spots (Actor deep read, spine,
+map/persistence, effects/rules, GUI/render, script layer + GUIScripts), oracle
+`_blobs_/gemrb-master/gemrb/` @ `cf82209`. Batches landed: **B1 (dead DI wiring) and B2 (the Python surface) in r1749, B3 (the two
+gameplay P2s) in r1750, B4 (the rule-21/12 debt) in r1751, B5 (the ARE writer) in r1752 and the V9.1/PST half in r1753, B6 (the stale-cite/deviation drain) in r1754 and the font/GameControl/GUI half in r1755**; **no rows remain open** — the wave-14 ledger is drained, batch order in the report's §10.
+
+Headline: **61 findings — 0 P0 · 0 P1 · 9 P2 · 52 P3**; **61 closed** (batches B1+B2 in r1749, B3 in r1750, B4 in r1751, B5 in r1752–r1753, B6 in r1754–r1755, B8 in r1756–r1757, the closure pin pass in r1758); 59 fixed, 2 disproven; kinds `BUG` 20 · `STALE` 18 · `TEST-GAP` 6
+· `DEVIATION-UNDOCUMENTED` 6 · `MISSING-FEATURE` 5 · `SILENT-FAILURE` 3 · `LOOP-OOM` 3 · `GAP` 1 ·
+`HOST-LEAK` 1. The machinery is complete (132/132 `core/*.cpp` homed, 46/47 plugin dirs, 98.2 %
+method names outside the link tables, 426/629/139/14 script names exact, 375/113/25 opcodes bound);
+the dominant class this wave is **wiring** — a correct law handed to a provider that does not exist.
+Wave-13 fix audit: **91 rows re-checked, 84 correct, 5 present-but-wrong/overstated, 9 pins too
+weak**. Gate: `npm test` 5991 passed / 0 failed / 211 skipped, 17 309 cites clean, purity 0/0.
+
+| #   | Sev | Port | What (oracle) | Status |
+| --- | --- | ---- | ------------- | ------ |
+
+**Verified clean this pass (do not re-audit blindly):** `Actor`'s whole stat/get/set/clamp family,
+`NewStat`/`NewBase`, `Damage`, `ModifyDamage`/`HandleDamageTypeMods`, `GetDefense`, `GetToHit`,
+`GetSavingThrow`, `LuckyRoll`, `InitRound`, `BAB2APR`, `AddExperience`, `Die`, `GetHit`,
+`UpdateActorState`, the 256-entry `maximum_values` table and all 51 live `post_change_functions`
+(S1); the `Main`→`GSUpdate`→`GlobalTimer`→`Game::UpdateScripts` loop, `Timer`, `GFFlags`, `RNG`,
+`Cache`/`LRUCache`, `NullSound`, `addGameOverrides`, `ResourceManager` (S2); the whole pathfinder
+stack + `Map::Update*` order + the ARE V1.0 writer + WED/TIS/WMP/GAM readers (S3); 375/113/25
+opcode registrations with no ignored argument over 462 pairs, 35 handler bodies, `Projectile`'s
+travel/explosion machine, `StorePricing`/`StoreSession`, `Inventory.addSlotItem` (S4);
+`GameControl`'s input law, `CharAnimations`' animation/z-order/paperdoll laws, `Font`'s atlas and
+render, `WindowManager`'s draw order, `Orientation`/`Geometry`/`KeyMap` (S5); 426/629/139/14 script
+names with zero missing and zero flag mismatches, `Dialog`/`Journal`/`DisplayMessage`,
+`GUISTORE`'s store-button table and price chain (S6).
+
+## 2026-12-05 · r1710 — live-log triage (AR0602): verified-clean lines
+
+Three console lines from a live AR0602 session. The `TryUnlock` ERROR was a real defect and its
+two related fixes are rows R1–R3 in the [archive](found-issues-archive.md). The other two lines
+are **not** defects and are recorded here so a later round does not re-dig them:
+
+- `warning [resource:ResourceManager] Couldn't find 'ERROR02'... Tried ERROR02.wav` — data-true.
+  `dialog.tlk` strref 16485 ("This door is locked.") carries sound `ERROR02`; BG2:EE ships audio
+  for only `ERROR01` and `ERROR10` (`strings chitin.key | grep ^ERROR`, 2026-12-05).
+  `TLKImporter.cpp:401–415` plays an entry's sound when the caller asks for `SOUND`, so upstream's
+  `ResourceManager` logs the same line and plays nothing. Details in
+  [`known-issues.md`](known-issues.md).
+- `message [script:GameScript] nidspecial9() Sender: None` (now `Action: 78 nidspecial9()` /
+  `Sender: None`) — data-true trace: `action.ids` row 78 is literally lower-case `nidspecial9()`
+  in BG2:EE, `NIDSpecial9` is the ported `ToggleDoor` override (`Actions.cpp`), and "None" is the
+  sender's CRE script name. The trace fires because `DebugMode.ACTIONS` is on (host debug mode).
+
+## 2026-12-05 · parity wave 13 — six-auditor 1:1 verification sweep (97 rows, verification-only)
+
+Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md) with six per-slice reports in
+[`audit-parity-2026-12-05/`](audit-parity-2026-12-05/). Six parallel auditors on disjoint
+directory scopes (spine/platform, game/map/persistence, scriptable entities, effects/rules/items,
+GUI/render, script layer + GUIScripts), oracle `_blobs_/gemrb-master/gemrb/` @ `cf82209`.
+**No fix landed in the audit wave** — the rows were written `open`; batch order is in the report's
+§8. **All 97 are now fixed and archived** (the P0 and the three P1s first, then the P2/P3 batches
+through r1746); each row sits verbatim in
+[`found-issues-archive.md`](found-issues-archive.md) with its fix, pinning test and commit. Nothing
+of this wave stays open here.
+Gate at the time of audit: `npm test` 5828 passed / 0 failed / 211 skipped, cites clean,
+purity clean.
+
+Headline: the machinery is essentially complete (132/132 `core/*.cpp` have a JS home, 98.0 %
+method-name coverage outside the three link-table files, 629/426/139/14 script names exact); the
+largest defect family is truthfulness (`STALE` 32 + `DEVIATION-UNDOCUMENTED` 14 = 47 % of rows).
+One P0: S3-01.
+
+| #   | Sev | Port | What (oracle) | Status |
+| --- | --- | ---- | ------------- | ------ |
+
+**Verified clean this pass (do not re-audit blindly):** `Interface` construction/source ordering and
+the whole stream/string/KEY/BIF surface (S1); `Game::UpdateScripts`/`AdvanceTime`/`DelMap`,
+`Map::UpdateScripts`, travel/entrance, the spawn + rest-interrupt law, and the GAM/SAV/WMP/WED/TIS/
+PVRZ/ARE byte layouts (S2); `Scriptable.h`'s `SF/TRAP/IF/CT/SCR` blocks bit-for-bit, `Movable`,
+`Door`, `Container`, `InfoPoint`, `Highlightable`, `CombatInfo`, `PCStatStruct`, `DialogHandler`,
+`Journal`, `DLGImporter`, and `Actor`'s stat/damage core (S3); 513/513 opcode names + flags,
+247/247 `opcode_params`, 301/301 vendored unhardcoded + 16/16 override files byte-identical (S4);
+`WindowManager`/`EventMgr`/`View`/`Window`/`Font` metrics/`CHUImporter`/`BAMImporter` (S5); the
+629-action / 426-trigger / 139-selector / 14-IDS name tables with zero missing names and zero flag
+mismatches, plus `GSUtils`, `Matching`, `Targets`, `ParseBCS`, `ParseText`, `ScriptEngine` (S6).
+
+## 2026-12-04 · r1708 — whole-engine validation pass (wave 12)
+
+Report: [`audit-engine-validation-2026-12-04.md`](audit-engine-validation-2026-12-04.md).
+Never-audited files read function-by-function (Targets, DialogLinks, BucketPriorityQueue,
+opcode_params, ScriptEngine, GUICG2/4/22, SDLAudio; Matching re-read) plus whole-engine
+censuses (stub seams vs `boot.js`, silent `catch`, unbounded loops, RNG/clock bypass,
+purity, stale cites, method names). Rows 91–95 are
+archived with their pins (`r1708-validation-pins.test.js`, `hud-entergame.test.js`), and
+open rows 7, 8, 12 and 13 of the 2026-12-02 CHU audit were closed alongside. Owner decision D-1 (the StringSize
+kerning deviation) was resolved toward 1:1 in the second pass.
+
+Second pass (same round): rows 11 and 96 are closed, D-1 is resolved toward 1:1 (the kerning
+deviation retired), and rows 97–106 record the new findings, all fixed and archived. Row 15
+is narrowed (the 640×480 window is the authored loading screen).
+
+Verified clean this pass (do not re-audit blindly): `GameScript/Targets.js`,
+`GameScript/Matching.js`, `GameScript/DialogLinks.js`, `BucketPriorityQueue.js`,
+`includes/opcode_params.js` (174/174 constants by script), the `ScriptEngine.js` registry,
+`GUICG2.js`, `GUICG22.js`, `GUICG4.js` (BG2 path), `plugins/SDLAudio/SDLAudio.js`; the
+15 stub keys `boot.js` never names are wired elsewhere, redundant, or PST/IWD-only.
+
 ## 2026-12-03 · r1707 — behavioural-gap sweep: Inventory / GameData+Game / Map+Scriptable
 
 Three read-only slices compared the oracle function-by-function (every branch, constant and DI
@@ -59,7 +181,7 @@ port's own import+draw path and swept with input (`npm run chu:gallery` /
 Baseline: 476/476 records, 4 449/4 449 controls, 0 exceptions.
 Round 1700 fixed rows 1–6 and 10. The scripted follow-up also fixed the
 records dialogs, missing map resources, the overlapping journal captions and
-wrong-pack store dialogs. See the [decision and test references](decisions.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input).
+wrong-pack store dialogs. See the [decision and test references](archive/decisions-2026-11-30-to-12-03.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input).
 
 **Re-verification (same day, after the live pass).** Rows 1–6 and 10 are re-checked
 against the code and archived; row 2 gained a pin (`gui-store-rent.test.js`) and row
@@ -71,17 +193,11 @@ caster with `classId 5`, a BARD on BG2:EE (`CLASS.IDS`: 1 MAGE, 2 FIGHTER, 3 CLE
 `CLERICSPELL` are both `*`), so the priest window was legitimately `Disabled`; with
 `classId 3` the level tabs work. The fixture is fixed (the priest panel now reports 7
 changed clicks, not 0) and the trap itself is pinned by `chu-classskill-gate.test.js`.
-Row 14 is disproven as parity. Rows 7–8, 11–12 and 15 remain.
+Row 14 is disproven as parity. Rows 7, 8, 11, 12, 13 and 15 were closed by the 2026-12-04 validation pass and moved to the archive under its r1708 heading.
 
-| #   | Sev | Port                                                                    | Oracle                                                     | Finding                                                                                                                                                                                                                                                                                   | Status |
-| --- | --- | ----------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 7   | P3  | `core/GUI/TextSystem/Font.js:156–181`                                   | `Font.cpp:585–591` vs `RenderLine:454`                     | `stringSize` kerns inside a word; upstream kerns only once `lineW > 0`, so wrap decisions can differ. Inert here: with no face-raster driver all 14 `fonts.2da` rows are BAM fonts with an empty kerning table (0 offsets measured).                                                      | open   |
-| 8   | P3  | `core/GUI/WindowManager.js:326–330`; `core/GUI/View.js:731–741,769–776` | `WindowManager.cpp:53,629–655`; `View.cpp:106–119,162–185` | `drawWindows` re-derives the screen size and re-frames the game window every frame (a resize then reallocates its buffers mid-frame), and the dirty-region walk is O(n²) per draw on a 98-control window (allocates regions, retains none). Rule 21 only; steady-state frames unaffected. | open   |
-| 11  | P3  | `GUIScripts/MessageWindow.js:103–119`                                   | `GUIScripts/MessageWindow.py` (`MWinBG`)                   | `mwBG` recurses with `pack: "GUIW08"` and then fails to find that pack's message-window background (`SetMWSize 0: no message window`); no BG2:EE effect (the EE ladder never selects GUIW08) but the fallback leaves the message window unbacked.                                         | open   |
-| 12  | P3  | `GUIScripts/GUILOAD.js:150`                                             | `GUILOAD.py:75–78`                                         | On **BG1** data the load-slot date lacks the chapter-title prefix (the correct law already exists in `GUISAVE.js:75–88`). BG2:EE unaffected.                                                                                                                                              | open   |
+| #   | Sev | Port | Oracle | Finding | Status |
+| --- | --- | ---- | ------ | ------- | ------ |
 
-| 15 | **P1** | host `apps/game/main.js` (`drawWorld`) + `core/GUI/WindowManager.js` | `Interface.cpp:2226` (one `DrawWindows` per frame); `WindowManager.cpp:624–727` | **Owner report: the party portrait pane is drawn twice, side by side, in the live host.** Browser boot (`?game=/game&hero=random`, 1024×768) shows two adjacent 80×768 portrait strips and an extra 640×480 window with id 0 at `(192,144)` on the engine stack, while the HUD panes are `id 1 @944,0 80×768` and `id 0 @0,0 80×768`; `getWindowPack` correctly returns `GUIW10` at this size, so a 640×480 classic pack window is not what the ladder asked for. Same boot logs the pre-HUD window requests failing for lack of a manager: `LoadWindow(0, console): no window manager attached`, `LoadWindow(12, ): no window manager attached`, `MessageWindow.OnLoad: no mounted MSGWIN`, `detachGameControl: no game window`, `attachGameControl: no game control`. Probe `grb-tmp/probe-host-double.mjs`; the WebGL canvas capture came out black, so the pixel evidence is the owner's screenshot plus the stack dump. | Startup failures fixed. One portrait pane observed in playable AR0601 and one instance of each gameplay pane verified in the random-hero transition. The exact visual report could not be reproduced during the AR0602 cutscene. |
-| 13 | P2 | `core/GUI/Window.js:700–742` (dispatch) | `Window.cpp:404–419`; `View.cpp:153–160` | **Deviation removed; the reported symptom is disproven.** The harness fixture built the caster with `classId 5`, a BARD on BG2:EE, so the book window was legitimately `Disabled` and the manager would deliver nothing; with a real cleric (`classId 3`) the level tabs flip the page (`PriestSpellLevel` 0→2) even on the old dispatch code (probe `grb-tmp/probe-priest-oldcode.mjs`). The port _did_ however gate the release on `tracking.isReceivingEvents()`/`isDisabled()`, which `Window::DispatchMouseUp` never does: a tracked control under a `Disabled` ancestor lost its release and stayed pressed. Dispatch now follows upstream only (`tracking == target || tracking.tracksMouseDown()`), pinned by `gui-control-window.test.js`. | open (deviation removed; symptom disproven) |
 | 14 | P3 | `GUIScripts/GUIPR.js` memorised-slot block | `GUIPR.py:52–68` | **Disproven (parity).** The twelve memorised slots move to `y = 644` on BG2:EE and the `Memorized` label keeps its authored mid-page position in `GUIPR.CHU`; upstream relocates only the buttons and never touches the label, so GemRB draws the same stray label on this data. Data authoring, not a port divergence. | disproven |
 Verified clean, or data facts rather than bugs (do not re-audit blindly):
 

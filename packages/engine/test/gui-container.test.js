@@ -6,10 +6,10 @@ import test from "node:test";
 
 import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
-import { DF_IN_CONTAINER } from "../src/core/DialogFlags.js";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { DF_IN_CONTAINER } from "../src/core/GUI/GameControlDefs.js";
 import { LabelFlags } from "../src/core/GUI/Label.js";
 import { COLOR_TYPE } from "../src/core/GUI/TextArea.js";
 import {

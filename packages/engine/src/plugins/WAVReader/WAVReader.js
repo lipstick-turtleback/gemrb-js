@@ -2,8 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/WAVReader/WAVReader.cpp plugins/WAVReader/WAVReader.h
 // Purpose: WAVReader implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported) — header + RawPCMReader sample streaming
-// (r1690 W10-PLG-4: `read_samples`/`ReadSamplesIntoChannels` were unported)
+// Readiness: 100% (verified) / 100% (ported)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -173,6 +172,13 @@ export class RawPcmReader {
 	readSamplesIntoChannels(channel1, channel2, numSamples) {
 		// 4096 bytes per read, whatever the depth (r1705): `str->Read(buffer, 4096)` divided by
 		// bytesPerSample, where a frame is 2 samples (WAVReader.cpp:81–89).
+		// DEVIATION (wave-14 S2-09): upstream's split copies RAW bytes — `str->Read(buffer.data(),
+		// CHANNEL_SPLIT_BUFFER_SIZE)` (WAVReader.cpp:81–110) — and OpenAL is then always asked for
+		// 16-bit samples (OpenALAudio.cpp:617–625 alBufferData(..., GetFormatEnum(1, 16), ...)).
+		// For a 16-bit WAV the two are identical; for an 8-bit WAV upstream reinterprets raw bytes
+		// as 16-bit samples (audible garbage — its own defect), while the port runs the documented
+		// ReadSamples conversion (:57–76) so the split is decoded rather than reinterpreted. The
+		// chunk geometry is upstream's in both cases.
 		const perChunk = channelSplitFrames(this.is16bit) * 2;
 		const scratch = new Int16Array(perChunk);
 		let samplesRead = Math.floor(this.readSamples(scratch, perChunk) / 2);
@@ -185,8 +191,12 @@ export class RawPcmReader {
 				channel2[z] = scratch[i * 2 + 1];
 				z += 1; // one frame per interleaved pair
 			}
+			// :99 — upstream adds the chunk it just copied a SECOND time (totalSamples was
+			// already seeded with the first read at :94–96), so the returned count overstates
+			// the frames written by one chunk. Kept verbatim: r1740 (wave-13 S1-16) replaced
+			// the port's undocumented correction with GemRB's own accounting.
+			totalSamples += samplesRead;
 			samplesRead = Math.floor(this.readSamples(scratch, perChunk) / 2);
-			if (samplesRead > 0) totalSamples += samplesRead;
 		} while (samplesRead > 0 && totalSamples <= numSamples);
 		return totalSamples;
 	}

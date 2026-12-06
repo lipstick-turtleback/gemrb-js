@@ -394,11 +394,25 @@ for (const [edition, install, env] of [
 		eng.game.joinParty(pc);
 		const said = [];
 		pc.svc().displaymsg.displayConstantStringName = (idx) => said.push(idx);
+		const named = [];
+		pc.svc().displaymsg.displayStringName = (text) => named.push(text);
 		pc.damage(1, 0, null, 0, 0, 0);
-		// both lines go through the engine displaymsg: the damage counter (Actor.cpp:4633) and
-		// the autopause notice (Interface.cpp:4088). The damage line used to be swallowed by a
-		// transposed actor-services seam (r1478).
-		assert.deepEqual(said, [HCStrings.Damage1, HCStrings.ApUnusable + AUTOPAUSE.HIT]);
+		// both lines go through the engine displaymsg. Classic BG2 has no DamageDetail1 and this
+		// hit has no damager, so the damage line is the bg1/iwd branch, DisplayStringName of
+		// "<Damage1> (1)" (Actor.cpp:4642–4648); the autopause notice is
+		// DisplayConstantStringName (Interface.cpp:4088). r1708: the test pinned the IWD2
+		// detailed branch (:4633), which classic BG2 never takes.
+		// EE carries DamageDetail1, so it takes the detailed branch (:4608–4633), which with no
+		// damager shifts to Damage1 through DisplayConstantStringName; classic BG2 has no
+		// detailed strings and takes the bg1/iwd branch above.
+		if (pc.svc().hasStringReference?.(HCStrings.DamageDetail1)) {
+			assert.deepEqual(said, [HCStrings.Damage1, HCStrings.ApUnusable + AUTOPAUSE.HIT]);
+			assert.equal(named.length, 0);
+		} else {
+			assert.equal(named.length, 1, "one damage line");
+			assert.match(named[0], / \(1\)$/);
+			assert.deepEqual(said, [HCStrings.ApUnusable + AUTOPAUSE.HIT]);
+		}
 		assert.equal(eng.isPaused(), true);
 		eng.setPause(false, { forced: true, quiet: true });
 		pc.setBase(IE.IE_HITPOINTS, 3);

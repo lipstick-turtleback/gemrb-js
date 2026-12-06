@@ -17,7 +17,7 @@ import {
 	ViewFlags,
 } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
-import { DF_IN_DIALOG } from "../src/core/DialogFlags.js";
+import { DF_IN_DIALOG } from "../src/core/GUI/GameControlDefs.js";
 import { WindowPosition } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { GetContinueWindow } from "../src/GUIScripts/GUIWORLD.js";

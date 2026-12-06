@@ -270,8 +270,7 @@ export class Door extends Highlightable {
 				GUIColors.XPCHANGE,
 			);
 		} else {
-			Log(LogLevel.WARNING, "Door", "TryBashLock: missing displaymsg; using legacy message seam");
-			s.displayMsg?.(HCStrings.DoorBashDone, actor);
+			Log(LogLevel.WARNING, "Door", "TryBashLock: missing displaymsg; bash message dropped");
 		}
 		this.setDoorLocked(false, true);
 		this.Flags |= DOOR_BROKEN;

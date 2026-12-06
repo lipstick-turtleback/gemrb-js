@@ -437,5 +437,4 @@ async function dcMainDonePress() {
 	}
 	flow.window?.close();
 	flow = null;
-	svc.repaint?.();
 }

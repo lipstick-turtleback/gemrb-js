@@ -206,8 +206,44 @@ export class Bam {
 		return { w, h, x, y, rgba };
 	}
 
-	/** BAMImporter.cpp:250–274 — decode physical frames once, then keep the original FLT. */
-	getAnimationFactory({ logger = mainLogger, getMilliseconds, getAnimationFPS } = {}) {
+	/** GetCycleCount (BAMImporter.h:47) — `cycles.size()`, used by BAMFontManager. */
+	getCycleCount() {
+		return this.cycles.length;
+	}
+
+	/**
+	 * GetPalette (BAMImporter.cpp:278–289) — the debug accessor: 256 palette indices laid out
+	 * as a 16×16 paletted sprite (VideoDriver::CreateSprite becomes a Sprite2D, the video seam's
+	 * own container). Returns null when the file carries no V1 palette.
+	 * @returns {import("../../core/Sprite2D.js").Sprite2D|null}
+	 */
+	getPalette() {
+		if (!this.palette) return null;
+		const indices = new Uint8Array(256);
+		for (let i = 0; i < 256; i++) indices[i] = i;
+		return new Sprite2D(
+			new Region(0, 0, 16, 16),
+			indices,
+			// PixelFormat::Paletted8Bit(palette) — the defaults (no colour key, key 0), NOT the
+			// frame path's (true, CompressedColorIndex) (:286 vs :170).
+			PixelFormat.paletted8Bit(this.palette),
+			16,
+		);
+	}
+
+	/**
+	 * BAMImporter.cpp:250–274 — decode physical frames once, then keep the original FLT.
+	 * `allowCompression` (the `.h:52` default is true) only decides whether an RLE frame stays
+	 * compressed inside the sprite; the port's blit path takes explicit pixels, so `#decodeV1`
+	 * expands RLE at load time and both flag values yield the same sprite. The parameter is
+	 * kept for callers (and documented as a deviation in docs/engine/decisions.md, r1744 S5-12).
+	 */
+	getAnimationFactory({
+		logger = mainLogger,
+		getMilliseconds,
+		getAnimationFPS,
+		allowCompression = true,
+	} = {}) {
 		const cycles = this.cycles.map((cycle) => new CycleEntry(cycle.framesCount, cycle.firstFrame));
 		const frames = this.frames.map((frame, index) => {
 			const bounds = new Region(frame.x, frame.y, frame.w, frame.h);

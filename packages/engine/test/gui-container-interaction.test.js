@@ -16,10 +16,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
-import { DF_IN_CONTAINER } from "../src/core/DialogFlags.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction, controlActionKey, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_MB, mouseDown } from "../src/core/GUI/EventMgr.js";
+import { DF_IN_CONTAINER } from "../src/core/GUI/GameControlDefs.js";
 import { setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";

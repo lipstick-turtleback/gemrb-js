@@ -91,6 +91,19 @@ export class Logger {
 		this.writers.push(writer);
 	}
 
+	/**
+	 * Port addition (rule 21, r1740): drop a writer. Upstream never unloads a plugin, so
+	 * Logger.h:88's writer vector only ever grows; the in-process reboot harness registers
+	 * the GemRB.log writer once per boot (Logging.cpp:98–118) and must release the previous
+	 * one, or every boot's buffered sink stays reachable for the life of the process.
+	 */
+	removeLogWriter(writer) {
+		const index = this.writers.indexOf(writer);
+		if (index === -1) return false;
+		this.writers.splice(index, 1);
+		return true;
+	}
+
 	/** LogMsg (Logger.cpp:66–84) — FATAL now, else queue + process. */
 	logMsg(levelOrMsg, owner, message, format) {
 		const msg =
