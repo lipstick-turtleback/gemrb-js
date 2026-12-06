@@ -1591,3 +1591,17 @@ ceiling — 98.9 % of reachable (`OnMouseOver` reads 12/15 because its lambda bo
 pin-able). Two Phase-1 files are now measurably at their ceiling (EffectQueue 96.6 %,
 GameControl 98.9 %), which is what "the file has no room left" looks like in this instrument; the
 remaining flags elsewhere are documentation questions first, engine gaps second.
+
+## 2026-12-06 — Phase 1 closes with r1821 (items 1.1–1.14)
+
+Fourteen files, each closed the same way: a whole-file census, every residual row read branch by
+branch, every cite checked against the oracle, and a pin for whatever moved. What the phase learned is
+now in the tools, not in a habit: the census can reach a law the ledger places in another module
+(r1820) and it can ask where a cite points (r1821). It also learned to distrust its own percentage —
+each audit now reports the file's _body-LOC ceiling_ next to the depth, because a 58 % file with a
+60.4 % ceiling is 96.6 % done, and saying "42 % missing" about it wastes a round.
+
+Phase 1's last two files are the cleanest evidence: `EffectQueue.cpp` 58.3 % of 60.4 % (96.6 %) with 0
+flags, 0 unresolved, 1 folded; `GameControl.cpp` 65.8 % of 66.5 % (98.9 %) the same. The remaining
+phases start from §6 (the four must-port partials), then §7 (verification debt) and §8 (the engine owns
+the GUI) — both of which the new instrument feeds directly.

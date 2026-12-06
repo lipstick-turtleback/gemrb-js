@@ -183,7 +183,15 @@ Interface-hub helpers that resolve only in `boot.js`/`index.js` (§1.2) are chec
 
 ---
 
-## 4. Phase 1 — BG2:EE-live core depth (highest player impact; ~15–25 rounds)
+## 4. Phase 1 — BG2:EE-live core depth (highest player impact; ~15–25 rounds) — **CLOSED r1821**
+
+Every row below (1.1–1.14) is done, each closed with a whole-file census, its residual rows read, its
+cites checked against the oracle and a pin for whatever moved. Two lessons the phase produced are now
+part of the instrument rather than habits: the census can reach a **relocated** law (r1820, `citeScans`)
+and it can ask **where a cite points** (r1821, `--cite-outside`, ledger CIT-1). The last two closures —
+`EffectQueue.cpp` (0 flags, 96.6 % of its reachable depth) and `GameControl.cpp` (0 flags, 98.9 %) — are
+the template: a file is not done at "0 flags" but at "every row read, every flag explained, every real
+gap pinned". Next phase: §6.
 
 Order (re-sorted after the r1767 depth census, plan §3.4): the same three impact tiers as before —
 files the boot → play loop runs every frame, then files reached by common actions, then rare paths —
