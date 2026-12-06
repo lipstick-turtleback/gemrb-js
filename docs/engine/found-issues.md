@@ -9,6 +9,27 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1873 — Projectile's AOE target pass: four bodies read, all clean
+
+§7.2 item 6, third slice. `GetTarget` (`Projectile.cpp:340–380`), `ProcessEffects` (`:495–516`),
+`SecondaryTarget` (`:1189–1300`) and `SpawnChild` (`:1560–1672`) read against the oracle. **No
+divergence.** They carried markers pointing at `projectile-cluster.test.js`, and that file's pins are
+genuine — they assert the immunity gate, the preset/original routing, the cone geometry and the
+AFFECT_ONE/COUNT_HD budget. Nine tests in `r1873-projectile-targets.test.js` close the branches those
+pins left alone, so the claims are now checkable from both directions:
+
+- `SecondaryTarget`'s **wall pass** — `extensionExplosionCount++` runs for _every_ candidate that clears
+  the IDS/cone gates (before the polygon test), `wall.PointIn` decides who spawns, and only a real hit is
+  stamped into `lineTargets`, which is what `HasBeenHitRecently` then reads back;
+- the wall radius is `max(ExplosionRadius, TriggerRadius) / 8`, not the `/16` every other projectile uses;
+- `SpawnChild`'s **SPCCOLDL fan** — four recursive followers spawn _before_ the parent's own child, and all
+  five get `Aim = 5`; a later explosion replays the `APF_FILL` spot from `childLocations` instead of rolling
+  a new one, and only the first explosion records;
+- `GetTarget`'s empty-payload check against a **real** `EffectQueue` (the cluster pin used a stub with an
+  `effects` array, i.e. the port's internal shape rather than the queue's own API).
+
+No fix was needed and none was invented. Recorded so a later round does not re-audit these four blindly.
+
 ## 2026-12-06 · r1872 — Projectile Payload/FailedIDS: clean, one byte-truncation slip
 
 §7.2 item 6, second slice. `Payload` (`Projectile.cpp:411–493`) had no marker and no pin — the single

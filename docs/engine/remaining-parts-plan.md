@@ -616,6 +616,9 @@ then fix and pin with mutation-checked tests. Order by player impact:
    write). Remaining in the file: `secondaryTarget`/`processEffects`/`getTarget` (marked but never read in
    this sweep), `spawnChild`/`spawnChildren`, `setupWall`, `addTrail`, the draw family, and the accessors
    that still carry no marker (`setCaster`, `getName`, `getType`, `pointInRadius`, `inCone`, …).
+   **r1873 (third slice):** `getTarget`, `processEffects`, `secondaryTarget` and `spawnChild` read — all
+   clean, and the cluster pins' claims hold. `r1873-projectile-targets.test.js` closes the branches they
+   left alone (the wall pass, the SPCCOLDL fan, the APF_FILL spot replay, the missing-default refusal).
 7. 78 of the 82 GUIScript bodies. Read them per window family: HUD and portraits → inventory →
    records/level-up/dual-class → spellbook → store → journal/map → options → chargen. Use
    `npm run chu:interact` from the [CHU audit harness](chu-window-audit-harness.md) as the live

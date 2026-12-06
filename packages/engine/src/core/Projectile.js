@@ -2252,7 +2252,7 @@ export class Projectile {
 	 * explosion circle (or cone); SPCCOLDL fans four followers; FILL children get a speed and
 	 * delay spread and replay their first-explosion spots. C++ int division truncates the cone
 	 * offset toward zero; `degree` is 32-bit float_t; RandomFlip is the RNG global (RNG.h:96–99).
-	 * — verified, unit-tested (projectile-cluster.test.js). */
+	 * — verified, unit-tested (projectile-cluster.test.js, r1873-projectile-targets.test.js). */
 	spawnChild(idx, firstExplosion, offset) {
 		const apFlags = this.Extension.APFlags;
 		let tmp = this.Extension.Spread;
