@@ -404,6 +404,12 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    answer). **The file has no bare marker left** — 108 → 0 over seven rounds, 8 new pin files, one P1
    (ST-1) and one disproven finding (ST-2). Verified **431 → 436**, unsupported **280 → 275**.
 
+   **Progress r1838 (Video.js closed).** All 37 markers re-pointed in one pass: `batch52-video.test.js`
+   already calls the drawing wrappers (all seven), the window-title/grab/text/gamma/refresh forwards,
+   buffers, clips and fullscreen; three live elsewhere (`setFullscreenMode`, `blitGameSpriteWithPalette`,
+   `drawRect`). The probe now asks "does a test call `.method(`", which is what a class marker needs.
+   Video.js has **0 bare markers**. Verified **436 → 473**, unsupported **275 → 238**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

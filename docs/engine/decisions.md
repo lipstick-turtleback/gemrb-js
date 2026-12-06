@@ -838,3 +838,22 @@ suite caught it, and `ST-2` is recorded `disproven` rather than deleted.
 Count: 425 → **436** verified, 280 → **275** unsupported. Next: `Video.js` (37), `Interface.js` (31),
 `Scriptable/Actor.js` (24) and `Projectile.js` (22) — starting with Video.js, whose markers are mostly
 thin forwarding methods over the platform seam.
+
+## 2026-12-06 — Video.js closes in one pass, and the probe's unit is the call site (r1838)
+
+`Video.js` carried 37 bare markers and closed without writing a single test: `batch52-video.test.js` (24
+tests) already exercises the forwarding laws — the drawing-wrappers test calls all seven `draw*` methods
+and asserts the colour flags and geometry, the input/refresh test calls `setWindowTitle`, `toggleGrabInput`,
+`captureMouse`, the three text-input forwards, `configurePointer`, `setGamma` and both refresh getters
+against a recording host, and buffer/clip/fullscreen each have their own case. Three methods are pinned
+outside it (`setFullscreenMode` in r1825's fullscreen pin, `blitGameSpriteWithPalette` in `video-blit`,
+`drawRect` in `video-raster`), which is exactly why a marker should name the suite rather than a file.
+
+The reusable lesson is the probe. r1830 asked whether a trigger's _name_ appeared in test text; for a class
+the right question is whether a test **calls `.method(`** — the documented name is `DrawRect`, the call is
+`drawRect`, and a name search over C++ spellings finds neither. With the call-site probe, the 37 markers
+were verified one by one and re-pointed, and the file closed with no behaviour to change.
+
+Count: 436 → **473** verified, 275 → **238** unsupported. The remaining concentrated groups are
+`Interface.js` (31), `Scriptable/Actor.js` (24), `Projectile.js` (22) and `GameScript/GSUtils.js` (21) —
+boot-sequence and combat code where the same call-site rule applies but the stubs will be heavier.

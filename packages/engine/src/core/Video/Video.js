@@ -47,7 +47,7 @@ const gammaCurves = () => ({
 	gamma22toGamma10: Array.from({ length: 256 }, (_, i) => Math.floor(0.5 + (i / 255) ** 2.2 * 255)),
 });
 
-/** ApplyFlagsForColor (Video.cpp:270–296) — verified, unit-tested. Upstream's
+/** ApplyFlagsForColor (Video.cpp:270–296) — verified, unit-tested (batch52-video.test.js). Upstream's
  * GREY and SEPIA branches (`:284–287`) are empty comment-only stubs (the colour
  * pipelines they name are commented out), so the port omits them, which is why
  * the census counts two branches fewer — no behaviour is dropped. */
@@ -139,7 +139,7 @@ export const BufferFormat = Object.freeze({
 export class Video extends Plugin {
 	static ID = new TypeID("Video");
 
-	/** Video (Video.cpp:17–24) — verified, unit-tested. */
+	/** Video (Video.cpp:17–24) — verified, unit-tested (batch52-video.test.js). */
 	constructor(services = {}) {
 		super();
 		this.services = services;
@@ -182,7 +182,7 @@ export class Video extends Plugin {
 		}
 	}
 
-	/** Video::~Video (Video.cpp:26–29) — verified, unit-tested. */
+	/** Video::~Video (Video.cpp:26–29) — verified, unit-tested (batch52-video.test.js). */
 	dispose() {
 		this.destroyBuffers();
 	}
@@ -202,7 +202,7 @@ export class Video extends Plugin {
 		return r;
 	}
 
-	/** CreateBuffer (Video.cpp:71–82) — verified, unit-tested. */
+	/** CreateBuffer (Video.cpp:71–82) — verified, unit-tested (batch52-video.test.js). */
 	createBuffer(r, fmt = BufferFormat.DISPLAY) {
 		const buf = this.#host("newVideoBuffer", r, fmt);
 		if (buf) {
@@ -212,7 +212,7 @@ export class Video extends Plugin {
 		return null;
 	}
 
-	/** DestroyBuffer (Video.cpp:84–97) — verified, unit-tested. */
+	/** DestroyBuffer (Video.cpp:84–97) — verified, unit-tested (batch52-video.test.js). */
 	destroyBuffer(buffer) {
 		let i = this.drawingBuffers.indexOf(buffer);
 		if (i !== -1) this.drawingBuffers.splice(i, 1);
@@ -239,7 +239,7 @@ export class Video extends Plugin {
 		this.stencilBuffer = stencil;
 	}
 
-	/** DestroyBuffers (Video.cpp:31–37) — verified, unit-tested. */
+	/** DestroyBuffers (Video.cpp:31–37) — verified, unit-tested (batch52-video.test.js). */
 	destroyBuffers() {
 		for (const buffer of this.buffers) this.#destroyVideoBuffer(buffer);
 		this.buffers.length = 0;
@@ -262,7 +262,7 @@ export class Video extends Plugin {
 		return ret;
 	}
 
-	/** SetScreenClip (Video.cpp:148–158, Video.h:193–196) — verified, unit-tested. */
+	/** SetScreenClip (Video.cpp:148–158, Video.h:193–196) — verified, unit-tested (batch52-video.test.js). */
 	setScreenClip(clip, toScreen = true) {
 		this.screenClip = new Region(0, 0, this.screenSize.w, this.screenSize.h);
 		if (clip) {
@@ -270,7 +270,7 @@ export class Video extends Plugin {
 		}
 	}
 
-	/** GetScreenClip (Video.h:196) — verified, unit-tested. */
+	/** GetScreenClip (Video.h:196) — verified, unit-tested (batch52-video.test.js). */
 	getScreenClip() {
 		return this.screenClip;
 	}
@@ -280,7 +280,7 @@ export class Video extends Plugin {
 		return this.setFullscreenMode(!this.fullscreen);
 	}
 
-	/** SetFullscreenMode (Video.h:123–125, SDL20Video.cpp:1078–1100) — verified, unit-tested. */
+	/** SetFullscreenMode (Video.h:123–125, SDL20Video.cpp:1078–1100) — verified, unit-tested (r1825-sdl20-fullscreen.test.js). */
 	setFullscreenMode(set) {
 		const enabled = Boolean(set);
 		if (this.#host("setFullscreenMode", enabled) !== true) {
@@ -297,12 +297,12 @@ export class Video extends Plugin {
 		return this.fullscreen;
 	}
 
-	/** SetEventMgr (Video.cpp:166–170) — verified, unit-tested. */
+	/** SetEventMgr (Video.cpp:166–170) — verified, unit-tested (batch52-video.test.js). */
 	setEventMgr(evnt) {
 		this.EvntManager = evnt;
 	}
 
-	/** Init (Video.h:118) — verified, unit-tested. */
+	/** Init (Video.h:118) — verified, unit-tested (batch52-video.test.js). */
 	init() {
 		const result = this.#host("init");
 		if (!Number.isInteger(result) || result === GEM_ERROR) {
@@ -312,52 +312,52 @@ export class Video extends Plugin {
 		return result;
 	}
 
-	/** SetWindowTitle (Video.h:121) — verified, unit-tested. */
+	/** SetWindowTitle (Video.h:121) — verified, unit-tested (batch52-video.test.js). */
 	setWindowTitle(title) {
 		this.#host("setWindowTitle", title);
 	}
 
-	/** ToggleGrabInput (Video.h:133–134) — verified, unit-tested. */
+	/** ToggleGrabInput (Video.h:133–134) — verified, unit-tested (batch52-video.test.js). */
 	toggleGrabInput() {
 		return this.#host("toggleGrabInput") ?? false;
 	}
 
-	/** CaptureMouse (Video.h:135) — verified, unit-tested. */
+	/** CaptureMouse (Video.h:135) — verified, unit-tested (batch52-video.test.js). */
 	captureMouse(enabled) {
 		this.#host("captureMouse", enabled);
 	}
 
-	/** StartTextInput (Video.h:140) — verified, unit-tested. */
+	/** StartTextInput (Video.h:140) — verified, unit-tested (batch52-video.test.js). */
 	startTextInput() {
 		this.#host("startTextInput");
 	}
 
-	/** StopTextInput (Video.h:141) — verified, unit-tested. */
+	/** StopTextInput (Video.h:141) — verified, unit-tested (batch52-video.test.js). */
 	stopTextInput() {
 		this.#host("stopTextInput");
 	}
 
-	/** InTextInput (Video.h:142) — verified, unit-tested. */
+	/** InTextInput (Video.h:142) — verified, unit-tested (batch52-video.test.js). */
 	inTextInput() {
 		return this.#host("inTextInput") ?? false;
 	}
 
-	/** TouchInputEnabled (Video.h:144) — verified, unit-tested. */
+	/** TouchInputEnabled (Video.h:144) — verified, unit-tested (batch52-video.test.js). */
 	touchInputEnabled() {
 		return this.#host("touchInputEnabled") ?? false;
 	}
 
-	/** ConfigurePointer (Video.h:146) — verified, unit-tested. */
+	/** ConfigurePointer (Video.h:146) — verified, unit-tested (batch52-video.test.js). */
 	configurePointer(pointerSpeed, pointerAccel, deadZoneL, deadZoneR) {
 		this.#host("configurePointer", pointerSpeed, pointerAccel, deadZoneL, deadZoneR);
 	}
 
-	/** SetGamma (Video.h:198) — verified, unit-tested. */
+	/** SetGamma (Video.h:198) — verified, unit-tested (batch52-video.test.js). */
 	setGamma(brightness, contrast) {
 		this.#host("setGamma", brightness, contrast);
 	}
 
-	/** SpriteGetPixelSum (Video.cpp:243–265) — verified, unit-tested. */
+	/** SpriteGetPixelSum (Video.cpp:243–265) — verified, unit-tested (batch52-video.test.js). */
 	spriteGetPixelSum(sprite, xbase, ybase, ratio) {
 		if (!Number.isInteger(ratio) || ratio <= 0) {
 			Log(LogLevel.ERROR, "Video", `SpriteGetPixelSum: invalid ratio ${ratio}`);
@@ -385,7 +385,7 @@ export class Video extends Plugin {
 		);
 	}
 
-	/** CreateSprite (Video.h:148) — verified, unit-tested. */
+	/** CreateSprite (Video.h:148) — verified, unit-tested (batch52-video.test.js). */
 	createSprite(rgn, pixels, fmt) {
 		return this.#host("createSprite", rgn, pixels, fmt) ?? null;
 	}
@@ -446,7 +446,7 @@ export class Video extends Plugin {
 		this.#host("blitSpriteNativeClipped", spr, src, dst, f, tint);
 	}
 
-	/** BlitVideoBuffer (Video.h:162–163) — verified, unit-tested. */
+	/** BlitVideoBuffer (Video.h:162–163) — verified, unit-tested (batch52-video.test.js). */
 	blitVideoBuffer(buf, p, flags, tint = new Color()) {
 		this.#host("blitVideoBuffer", buf, p, flags, tint);
 	}
@@ -461,12 +461,12 @@ export class Video extends Plugin {
 		this.#host("blitVideoBufferScaled", buf, src, dst, flags, tint);
 	}
 
-	/** BlitVideoBufferFully (Video.h:164–165) — verified, unit-tested. */
+	/** BlitVideoBufferFully (Video.h:164–165) — verified, unit-tested (batch52-video.test.js). */
 	blitVideoBufferFully(buf, flags, tint = new Color()) {
 		this.#host("blitVideoBufferFully", buf, flags, tint);
 	}
 
-	/** BlitGameSpriteWithPalette (Video.cpp:204–215) — verified, unit-tested. */
+	/** BlitGameSpriteWithPalette (Video.cpp:204–215) — verified, unit-tested (video-blit.test.js). */
 	blitGameSpriteWithPalette(spr, pal, p, flags, tint = new Color()) {
 		if (pal) {
 			const oldpal = spr.getPalette?.();
@@ -509,55 +509,55 @@ export class Video extends Plugin {
 		this.blitSpriteRegion(spr, src, fClip, flags | BlitFlags.BLENDED);
 	}
 
-	/** DrawCircle (Video.cpp:316–320, Video.h:177) — verified, unit-tested. */
+	/** DrawCircle (Video.cpp:316–320, Video.h:177) — verified, unit-tested (batch52-video.test.js). */
 	drawCircle(origin, r, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawCircleImp", origin, r, c.color, c.flags);
 	}
 
-	/** DrawEllipse (Video.cpp:322–326, Video.h:179) — verified, unit-tested. */
+	/** DrawEllipse (Video.cpp:322–326, Video.h:179) — verified, unit-tested (batch52-video.test.js). */
 	drawEllipse(rect, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawEllipseImp", rect, c.color, c.flags);
 	}
 
-	/** DrawLine (Video.cpp:334–338, Video.h:183) — verified, unit-tested. */
+	/** DrawLine (Video.cpp:334–338, Video.h:183) — verified, unit-tested (batch52-video.test.js). */
 	drawLine(p1, p2, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawLineImp", p1, p2, c.color, c.flags);
 	}
 
-	/** DrawLines (Video.cpp:340–344, Video.h:184) — verified, unit-tested. */
+	/** DrawLines (Video.cpp:340–344, Video.h:184) — verified, unit-tested (batch52-video.test.js). */
 	drawLines(points, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawLinesImp", points, c.color, c.flags);
 	}
 
-	/** DrawPoint (Video.cpp:304–308, Video.h:173) — verified, unit-tested. */
+	/** DrawPoint (Video.cpp:304–308, Video.h:173) — verified, unit-tested (batch52-video.test.js). */
 	drawPoint(p, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawPointImp", p, c.color, c.flags);
 	}
 
-	/** DrawPoints (Video.cpp:310–314, Video.h:174) — verified, unit-tested. */
+	/** DrawPoints (Video.cpp:310–314, Video.h:174) — verified, unit-tested (batch52-video.test.js). */
 	drawPoints(points, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawPointsImp", points, c.color, c.flags);
 	}
 
-	/** DrawPolygon (Video.cpp:328–332, Video.h:181) — verified, unit-tested. */
+	/** DrawPolygon (Video.cpp:328–332, Video.h:181) — verified, unit-tested (batch52-video.test.js). */
 	drawPolygon(poly, origin, color, fill = false, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawPolygonImp", poly, origin, c.color, fill, c.flags);
 	}
 
-	/** DrawRect (Video.cpp:298–302, Video.h:171) — verified, unit-tested. */
+	/** DrawRect (Video.cpp:298–302, Video.h:171) — verified, unit-tested (video-raster.test.js). */
 	drawRect(rgn, color, fill = true, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawRectImp", rgn, c.color, fill, c.flags);
 	}
 
-	/** DrawRawGeometry (Video.h:185–189) — verified, unit-tested. */
+	/** DrawRawGeometry (Video.h:185–189) — verified, unit-tested (batch52-video.test.js). */
 	drawRawGeometry(vertices, colors, blitFlags) {
 		// Video.h:185–189 defaults to a no-op; report a missing host seam (port addition).
 		this.#host("drawRawGeometry", vertices, colors, blitFlags);
@@ -602,12 +602,12 @@ export class Video extends Plugin {
 		return shot;
 	}
 
-	/** GetDisplayRefreshRate (Video.h:137) — verified, unit-tested. */
+	/** GetDisplayRefreshRate (Video.h:137) — verified, unit-tested (batch52-video.test.js). */
 	getDisplayRefreshRate() {
 		return this.#host("getDisplayRefreshRate") ?? 0;
 	}
 
-	/** GetVirtualRefreshCap (Video.h:138) — verified, unit-tested. */
+	/** GetVirtualRefreshCap (Video.h:138) — verified, unit-tested (batch52-video.test.js). */
 	/** GetMilliseconds (globals.h:160–165) — truncates the host clock to integer ms. */
 	getMilliseconds() {
 		return Math.trunc(this.#host("getMilliseconds") ?? 0);
@@ -617,7 +617,7 @@ export class Video extends Plugin {
 		return this.#host("getVirtualRefreshCap") ?? 0;
 	}
 
-	/** SwapBuffers (Video.cpp:121–146, Video.h:128) — verified, unit-tested. */
+	/** SwapBuffers (Video.cpp:121–146, Video.h:128) — verified, unit-tested (batch52-video.test.js). */
 	swapBuffers(fpscap = 30) {
 		this.#host("swapBuffersImp", this.drawingBuffers);
 		this.drawingBuffers.length = 0;
