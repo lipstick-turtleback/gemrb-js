@@ -398,6 +398,20 @@ export class SaveFilesystem {
 		return true;
 	}
 
+	/** fwrite at the file position (fopen "wb" already created the file): the GemRB.log
+	 * sink appends its flushed chunks instead of rewriting the session (Logging.cpp:98–118). */
+	appendFileSync(path, bytes) {
+		if (!this.draft || this.isDirectorySync(path)) return this.#rejectWrite("appendFile", path);
+		const key = lower(path);
+		const existing = this.draft.files.get(key);
+		if (!existing) return this.writeFileSync(path, bytes);
+		const merged = new Uint8Array(existing.bytes.length + bytes.length);
+		merged.set(existing.bytes, 0);
+		merged.set(bytes, existing.bytes.length);
+		this.draft.files.set(key, { path: existing.path, bytes: merged, mtime: Date.now() });
+		return true;
+	}
+
 	unlinkSync(path) {
 		if (!this.draft) return this.#deleteOutsideDraft("unlink", path);
 		if (this.isDirectorySync(path)) return this.#rejectWrite("unlink", path);

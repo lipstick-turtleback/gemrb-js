@@ -368,6 +368,27 @@ export function writeFileSync(path, bytes) {
 	}
 }
 
+/** The append half of the stdio stream the GemRB.log writer needs. Upstream opens the log
+ * with `fopen(path, "wb")` and every `fwrite` lands at the current file position, so a flushed
+ * chunk is appended, never rewritten (Logging.cpp:98–118, Logger.cpp:48–60). DEVIATION: the
+ * platform filesystem contract exposes whole-file writes, so the streaming writer asks for an
+ * `appendFileSync` operation; a host without one refuses with a logged WARNING (rule 12) and
+ * the caller keeps the text pending instead of losing it silently (wave-14 S2-01). */
+export function appendFileSync(path, bytes) {
+	const fs = platformFilesystem;
+	if (!fs?.appendFileSync) {
+		Log(LogLevel.WARNING, "VFS", "AppendFile: the host filesystem cannot append: {}", path);
+		return false;
+	}
+	try {
+		fs.appendFileSync(path, bytes);
+		return true;
+	} catch (error) {
+		Log(LogLevel.WARNING, "VFS", "AppendFile failed: {} ({})", path, error.message);
+		return false;
+	}
+}
+
 /** MakeDirectory (VFS.cpp:439–461) — mkdir, true when made or already there. */
 export function makeDirectory(path) {
 	if (typeof platformFilesystem?.makeDirectorySync !== "function") {

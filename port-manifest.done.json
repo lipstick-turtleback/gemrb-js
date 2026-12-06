@@ -1976,7 +1976,8 @@
 				"packages/engine/test/batch8-logging.test.js",
 				"packages/engine/test/logging.test.js",
 				"packages/engine/test/log-sites.test.js",
-				"packages/engine/test/r1740-gemrblog.test.js"
+				"packages/engine/test/r1740-gemrblog.test.js",
+				"packages/engine/test/r1750-wave14-b4.test.js"
 			],
 			"round": 384,
 			"notes": "main gate msg.level>=LL kept verbatim (contest vs console <=); console sink injected Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from the archived @grb/core (absorbed into packages/engine) logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed. 2026-11-19 logging: Log() is routed into the host-facing createLogger (MainLogger.js routeGemRBLog → a LogWriter, Logging.cpp:77); logData() port addition carries a structured payload on LogMessage. One LogEvent shape + fixed categories derived from the owner (specs/logging.md). · 2026-12-02 diagnostic memory sweep: format and snapshot budgets limit graph traversal, and sinks only receive detached snapshots. · r1740 (wave-13 S1-17): addGemRBLog (Logging.cpp:98–118) is ported — <GamePath>/GemRB.log, <CachePath>/GemRB.log fallback, else Log(WARNING,\"Logger\",\"Could not create a log file, skipping!\"), attaching createStreamLogWriter(ANSIColor::None); boot.js runs it at plugin load with the host openWrite seam (VFS writeFileSync). Port additions for the reboot harness: Logger.removeLogWriter / Logging.removeLogWriter, so a new boot releases the previous boot's buffered sink (rule 21).",

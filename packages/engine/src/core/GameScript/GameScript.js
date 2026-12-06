@@ -222,6 +222,10 @@ export function fillCoreSeams(runtime) {
 		else runtime[name] = value;
 	}
 	if (missing.length)
+		// DEBUG: boot builds the runtime before it patches the late seams, so an inventory of
+		// what is still absent is normal there and must not read as a failure. The bodies that
+		// drop behaviour log on their own when it matters (addXPCore's message/sound, wave-14
+		// S6-03); this line is how a harness sees what it never supplied.
 		Log(LogLevel.DEBUG, "GameScript", "core seams absent for this runtime: {}", missing.join(", "));
 	return missing;
 }
@@ -276,12 +280,30 @@ export class ScriptRuntime {
 		readScriptStream = () => null,
 		parser,
 		timeStruct,
+		// The `core->` seams the action/trigger bodies read unconditionally (wave-14 S6-03).
+		// Declared so the contract is visible instead of arriving only through the
+		// `Object.assign(this, extraOptions)` below; `fillCoreSeams` fills them from the
+		// game's services and names the ones still absent.
+		gameData = null,
+		displaymsg = null,
+		hasFeedback = null,
+		gameControl = null,
+		timer = null,
+		playDefaultSound = null,
 		...extraOptions
 	} = {}) {
 		this.triggers = triggers;
 		this.actions = actions;
 		this.actionFlags = actionFlags;
 		this.triggerFlags = triggerFlags;
+		// Explicit fields for the declared core seams, so a runtime built outside boot.js
+		// reads `null` (and fillCoreSeams/log below say so) instead of `undefined`.
+		this.gameData = gameData;
+		this.displaymsg = displaymsg;
+		this.hasFeedback = hasFeedback;
+		this.gameControl = gameControl;
+		this.timer = timer;
+		this.playDefaultSound = playDefaultSound;
 		this.hasFeature = hasFeature;
 		this.rand = rand;
 		this.roll = roll;

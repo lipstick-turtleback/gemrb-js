@@ -1268,3 +1268,42 @@ port's camelCase spelling.
   only place the mechanism is live), so `r1750-s6-01-shift-cast.test.js` boots the real action bar
   and installs the minimal `clskills`/`clastext`/`sponcast` set in-process. The pin fails on the
   old code (`actual: 1`, the priest mask) and passes on the index.
+
+## 2026-12-06 · r1751 — wave-14 batch B4: the rule-21/12 debt
+
+- **The GemRB.log sink is a real stdio stream (S2-01).** Upstream opens `fopen(path,"wb")` and
+  every `fwrite` lands at the file position, so `fflush` writes only the pending buffer
+  (`Logging.cpp:98–118`, `Logger.cpp:48–60`). The port kept the whole session in one string and
+  re-wrote the file on every message — O(n²) sync I/O and an unbounded retention. The sink now
+  queues the pending chunks and flushes them through a new platform operation,
+  `appendFileSync` (`core/System/VFS.js` + `MemoryFilesystem` + `platform-node` +
+  `platform-web/save-filesystem`), so the file is written once at open and then appended.
+  Deviation: `fwrite` is a libc call upstream, while the port's filesystem contract had only
+  whole-file writes; the append is the thinnest seam that plays `FILE*`. A host without it logs
+  the refusal and the bytes stay pending for the next flush (rule 12).
+- **Every memo map outside the resource cache is bounded (S2-03).** `wrapped` (one `Table`
+  wrapper per 2DA, 256) and the GUI family-probe cache (256) go through the new
+  `rememberBounded`. Evicting a wrapper is safe because `peekTable` re-reads and re-parses on a
+  miss: an eviction costs one read, never correctness — the same argument the resource cache's
+  `remember` makes. Without the bound the wrapper map also defeated the parsed-table cap by
+  keeping evicted tables reachable.
+- **The `Rest|HealAll` loop's progress is the copies it casts (S3-01).** Upstream's
+  `DirectlyCastSpell` spends one memorized copy per cast, which is what makes `HaveSpell` go
+  false; the port trusted the injected cast seam to do that, so a `splspec.2da` row with a 0
+  heal estimate could spin forever. The arm now counts the copies across the book's types (the
+  same `CountSpells` the single-target branch reads) and stops there, logging when copies are
+  still held (rule 12).
+- **`fx_ac_vs_damage_type_modifier` reads the inventory unconditionally (S4-04).** As
+  `FXOpcodes.cpp:983–991` does: the optional chains turned a stub target into a silent
+  generic-AC bonus. The pin also records that the two-handed arm is _dead upstream_ — `SLOT_MELEE`
+  is -1 (`Inventory.cpp:31`), so `slot > 0` never holds — rather than "fixing" it.
+- **The two mandatory core globals are named when absent (S4-05).** `Time.defaultTicksPerSec`
+  and `Game::GameTime` still fall back to 15 and 0, but `ticksPerSecond`/`coreGameTime` log once
+  what that means (a missing clock makes tick damage fire every cycle). Nine sites in the
+  FXOpcodes handlers now go through them.
+- **`ScriptRuntime` declares the seams its bodies read (S6-03).** `gameData`, `displaymsg`,
+  `hasFeedback`, `gameControl`, `timer` and `playDefaultSound` are constructor options with
+  explicit fields, so a runtime built outside `boot.js` reads `null` instead of `undefined`.
+  `fillCoreSeams` keeps its inventory at DEBUG: boot patches the late seams _after_
+  construction, and a warning there would fire on every healthy boot — the bodies that actually
+  drop behaviour log on their own (as `addXPCore` does since r1749).

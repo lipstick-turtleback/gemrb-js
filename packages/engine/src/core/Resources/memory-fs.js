@@ -65,6 +65,19 @@ export class MemoryFilesystem {
 		return true;
 	}
 
+	/** fwrite at the file position — the GemRB.log sink appends its flushed chunks
+	 * (Logging.cpp:98–118); a missing file is created like fopen "wb" did. */
+	appendFileSync(path, bytes) {
+		const key = normalizePath(path).toLowerCase();
+		const existing = this.files.get(key);
+		if (!existing) return this.writeFileSync(path, bytes);
+		const merged = new Uint8Array(existing.bytes.length + bytes.length);
+		merged.set(existing.bytes, 0);
+		merged.set(bytes, existing.bytes.length);
+		this.addFile(existing.path, merged);
+		return true;
+	}
+
 	unlinkSync(path) {
 		const key = normalizePath(path).toLowerCase();
 		if (this.isDirectorySync(key) && !this.files.has(key)) return false;

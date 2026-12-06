@@ -318,6 +318,21 @@ export class NodeFilesystem {
 		return true;
 	}
 
+	/** fwrite at the file position: the GemRB.log sink's flushed chunks
+	 * (Logging.cpp:98–118) — `fs.appendFileSync`, so a flush never rewrites the file. */
+	appendFileSync(relPosix, bytes) {
+		const target = this.#writeTarget(relPosix);
+		if (!target) return false;
+		try {
+			fsSync.appendFileSync(target.abs, bytes);
+		} catch (err) {
+			this.log?.("ERROR", `appendFileSync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`);
+			return false;
+		}
+		this.#touched(target.parent, target.abs);
+		return true;
+	}
+
 	/** unlink; a missing file counts as removed (VFS.cpp:637–645). */
 	unlinkSync(relPosix) {
 		const target = this.#writeTarget(relPosix);

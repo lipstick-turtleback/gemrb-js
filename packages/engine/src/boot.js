@@ -336,7 +336,7 @@ import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
 import { FileStream } from "./core/Streams/FileStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { STRING_FLAGS } from "./core/StringMgr.js";
-import { pathJoin, writeFileSync } from "./core/System/VFS.js";
+import { appendFileSync, pathJoin, writeFileSync } from "./core/System/VFS.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { TileOverlay } from "./core/TileOverlay.js";
@@ -1586,13 +1586,32 @@ export function createResourceCache(
 }
 
 /**
+ * Port addition (memory law, decisions.md r1622/r1739/r1750): the memo maps that live
+ * outside `createResourceCache` get the same bound as its own `remember` — oldest key out
+ * past the cap, and the value is simply recomputed on the next miss (every loader here is
+ * pure over the resource bytes, so an eviction costs one read, never correctness).
+ */
+export function rememberBounded(map, key, value, limit) {
+	map.set(key, value);
+	if (map.size <= limit) return value;
+	const oldest = map.keys().next().value;
+	map.delete(oldest);
+	return value;
+}
+
+/**
  * The injected GameData services, reading synchronously from the cache. loadItem builds
  * an engine Item (importItem) and loadCreature an engine Actor (importCreature); spell /
  * store / effect loaders currently return the parsed resource objects (engine-class
  * importers are the next wiring step).
  */
 export function createGameDataServices(cache, opts = {}) {
+	// One Table wrapper per 2DA, bounded like the parsed tables behind it (256, the cap
+	// `memo` in createResourceCache applies to `tables`): a dropped wrapper only costs one
+	// `peekTable` re-read, while an unbounded map kept every parsed table alive forever
+	// (wave-14 S2-03).
 	const wrapped = new Map();
+	const WRAPPED_TABLE_LIMIT = 256;
 	const warnedTables = new Set();
 	const logger = opts.logger ?? mainLogger;
 	const services = {
@@ -1643,8 +1662,7 @@ export function createGameDataServices(cache, opts = {}) {
 					.join(" <- ");
 				logger.warning("2DA", "missing stats table {}.2da (requested by {})", key, caller);
 			}
-			wrapped.set(key, w);
-			return w;
+			return rememberBounded(wrapped, key, w, WRAPPED_TABLE_LIMIT);
 		},
 		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
 		// SaveStore wrote the STO into CachePath; the next GetStore reads that file
@@ -1957,21 +1975,44 @@ function soundMgrOf(reader) {
 
 /**
  * `fopen(path, "wb")` for the GemRB.log writer (Logging.cpp:101–117). The host filesystem's
- * sync write is the platform seam (VFS writeFileSync → the injected adapter); creating the file
- * with zero bytes is the "wb" truncation that decides whether the open succeeded, so a refused
- * path (read-only mount, missing directory) returns null and addGemRBLog tries CachePath.
- * Bytes are buffered until the writer flushes, exactly like a stdio FILE*.
+ * sync write is the platform seam (VFS writeFileSync/appendFileSync → the injected adapter);
+ * creating the file with zero bytes is the "wb" truncation that decides whether the open
+ * succeeded, so a refused path (read-only mount, missing directory) returns null and
+ * addGemRBLog tries CachePath. Chunks wait in `pending` until `flush` writes them at the file
+ * position, exactly like a stdio FILE* (wave-14 S2-01).
  */
 /** The GemRB.log writer of the running boot (replaced on the next boot). */
 let gemrbLogWriter = null;
 
-function openLogFileSink(path) {
+export function openLogFileSink(path) {
+	// fopen "wb" decides whether the open succeeded (Logging.cpp:100–107).
 	if (!writeFileSync(path, new Uint8Array(0))) return null;
-	let text = "";
+	// The stdio `FILE*` of createStreamLogWriter: chunks queue in the C buffer and each
+	// fflush writes only them, at the file position (Logger.cpp:48–60). Keeping the pending
+	// bytes (never the session) is what makes a boot's logging O(n) instead of O(n²)
+	// (wave-14 S2-01).
+	const encoder = new TextEncoder();
+	let pending = [];
+	let pendingBytes = 0;
 	const sink = (chunk) => {
-		text += chunk;
+		const bytes = encoder.encode(chunk);
+		pending.push(bytes);
+		pendingBytes += bytes.length;
 	};
-	sink.flush = () => writeFileSync(path, new TextEncoder().encode(text));
+	sink.flush = () => {
+		if (!pendingBytes) return;
+		let write = new Uint8Array(pendingBytes);
+		let offset = 0;
+		for (const part of pending) {
+			write.set(part, offset);
+			offset += part.length;
+		}
+		// A refused append keeps the bytes pending (VFS logs the refusal, rule 12).
+		if (!appendFileSync(path, write)) return;
+		pending = [];
+		pendingBytes = 0;
+		write = null;
+	};
 	return sink;
 }
 
@@ -5068,14 +5109,23 @@ export async function bootEngine({
 	 * GameCheck.IsTOB (:65–66) compares `GetVar("oldgame") == 0` — mapping None to 0
 	 * there would report TOB on a fresh boot (W10-GUISC3-5). Resource probes are
 	 * memoized per ref because MWinBG/SetMWSize ask on every redraw. */
+	// Bounded like every other memo (rule 21): `MWinBG`/`SetMWSize` probe on every redraw, a
+	// long session would otherwise keep one boolean per ref it ever asked about. A dropped
+	// entry is re-probed on the next ask — the probe is pure (wave-14 S2-03).
 	const guiFamilyProbeCache = new Map();
+	const GUI_FAMILY_PROBE_LIMIT = 256;
 	const guiFamilyFlagsProbe = () => ({
 		gameType,
 		getVar: (name) => dictionary.get(name) ?? null,
 		hasResource: (ref, type, silent) => {
 			const key = `${type ?? ""}:${String(ref).toUpperCase()}`;
 			if (!guiFamilyProbeCache.has(key))
-				guiFamilyProbeCache.set(key, guiHasResource(gameData, ref, type, silent));
+				rememberBounded(
+					guiFamilyProbeCache,
+					key,
+					guiHasResource(gameData, ref, type, silent),
+					GUI_FAMILY_PROBE_LIMIT,
+				);
 			return guiFamilyProbeCache.get(key);
 		},
 	});
