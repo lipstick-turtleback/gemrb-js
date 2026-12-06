@@ -808,3 +808,26 @@ not `deepEqual` a plain object literal under `assert/strict`.
 Matrix: **170/320 pinned**, 126 used rows left. Also fixed this round: the pin scanner now reads hex
 `Opcode: 0xac` literals and `findEffect("Name")` lookups, so two long-standing pins
 (`Spell:Remove`, r1688's W10 rows) finally count.
+
+## 2026-12-06 · r1792 — Phase 2 pin batch 4: PlaySound, Stat:SetStat, the two Disable opcodes
+
+`PlaySound` is the matrix's most-used row (3,365 records) and turned out to be a pure seam call:
+`Spatial` + `Hits` at the target's own `Pos` when there is a target, `ScreenAction` when there is
+none, and a silent return for `STATE_DEAD` (`FXOpcodes.cpp:5299–5316`). The pin asserts the
+argument order the port's `playSound` seam actually uses (`resref, pos, preset, channel`) rather than
+the order the C++ call happens to spell, and that the effect returns `FX_NOT_APPLIED` so a sound never
+lingers in the queue.
+
+`Stat:SetStat` pins the `ieWord` split (`type << 16 | stat`), the `256–386` rejection window, the
+`400 → IE_ENCUMBRANCE` alias and the `387+ → DamageBonusModifier2` rewrite with
+`damage_mod_map = {4,2,9,3,1,8,6,5,10,7,11,12,13}` (`FXOpcodes.cpp:8128–8155`). `DisableButton` and
+`DisableCasting` pin both spellbook flavours — the BG2 six-entry `dsc_bits` table and the IWD2 one,
+the IWD2 `< 6` button limit, `tmp >= 7` writing nothing, and the `FirstApply && EA < EA_CONTROLLABLE`
+event-flag/warning branch.
+
+Trap recorded: **EA is not ordered by friendliness for that test.** `EA_ENEMY` is 255 and
+`EA_CONTROLLABLE` is 15, so the C++ `GetStat(IE_EA) < EA_CONTROLLABLE` is a numeric comparison that
+a party member (EA 2) satisfies and an enemy does not. A pin written with `EA_ENEMY` "to be
+uncontrollable" silently exercises nothing — that cost one cycle here and now has a comment.
+
+Matrix: **174/320 pinned**, 122 used rows left.
