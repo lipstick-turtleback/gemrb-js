@@ -1009,3 +1009,37 @@ The dispel family is one law with five entry points, so it is pinned together:
 
 Matrix: **217/320 pinned**, 82 used rows left. Test harness note for later batches: `EffectQueue.createEffect`
 only builds the effect (`EffectQueue.cpp:356–363`), it does not enqueue it — a stub row must be pushed.
+
+## 2026-12-06 · r1801 — Phase 2 pin batch 13: the state/overlay rows
+
+Nine rows that each write one state bit, one spell state or one stat, pinned with their vetoes:
+`State:Blur` (65), `State:Confused` (128), `Overlay:Entangle` (154), `Overlay:MinorGlobe` (155),
+`Overlay:ShieldGlobe` (156), `Overlay:Grease` (158), `FreeAction` (163), `DisableOverlay` (291),
+`Protection:Backstab` (292).
+
+Two behaviours the pins had to express exactly, because a naive fixture reads them as bugs:
+
+- **`SetStat` clamps to `maximum_values[stat]` before writing** (`Actor.cpp:2524–2543`). `IE_ENTANGLE`
+  (62), `IE_DISABLEOVERLAY` (174) and `IE_DISABLEBACKSTAB` (175) all carry a maximum of **1**, so
+  `Overlay:Entangle` with `Parameter2 = 3` and `Protection:Backstab`/`DisableOverlay` with
+  `Parameter2 = 2`/`3` land 1. The pins assert the table maximum first, then the clamped value, so
+  the clamp is recorded as the law rather than as an unexplained 1.
+- **`STAT_BIT_OR_PCF` is `NewStat(…, MOD_TYPE_BITOR)`, and BITOR or-ises against the _base_ stat,
+  not the current modified value** (`Actor.cpp:3418–3450`). `Overlay:MinorGlobe` therefore has to be
+  pinned on an actor whose _base_ `IE_MINORGLOBE` already carries the resisted-level bits (bits 2+):
+  base `0b1100` → `0b1101`, which is exactly the split the comment at `FXOpcodes.cpp:5027` describes.
+  Setting the modified stat instead would have hidden the base/modified split.
+
+`FreeAction` (163) is `RemoveAllEffects(fx_movement_modifier_ref)` with the ref's own name
+`MovementRateModifier2` = 0xb0 (`FXOpcodes.cpp:819`), and `RemoveAllEffects` **expires** rows
+(`TimingMode = JUST_EXPIRED`) rather than splicing them out — the pin asserts the expired timing and
+that an unrelated opcode row is untouched, which is what a later "why is this still in the array"
+question needs.
+
+Also pinned: the three-game flagging in `Protection:Backstab` (`IE_DISABLEBACKSTAB` + `EXTSTATE_NO_BACKSTAB`
+
+- `SS_NOBACKSTAB`, `FXOpcodes.cpp:7720–7731`), the PST non-cumulative blur branch removing by **source**
+  and only for `SourceType == 2` (`:2814–2822`), and the `ENHANCED_EFFECTS` portrait icons
+  (`PI.BLUR` 109, `PI.CONFUSED` 3).
+
+Matrix: **226/320 pinned**, 73 used rows left.
