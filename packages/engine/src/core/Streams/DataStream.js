@@ -139,7 +139,7 @@ export class DataStream {
 	}
 
 	/** WriteFilling (DataStream.cpp:62–74) — write len zero bytes in 256-byte
-	 * chunks (save-file padding). verified, unit-tested. */
+	 * chunks (save-file padding). verified, unit-tested (streams.test.js). */
 	writeFilling(len) {
 		const zerobuf = new Uint8Array(256);
 		let ret = 0;
@@ -304,7 +304,7 @@ export class DataStream {
 	}
 
 	/** NeedEndianSwap (DataStream.cpp:13–16) — host byte order differs from the
-	 * data's declared order. verified, unit-tested. */
+	 * data's declared order. verified, unit-tested (streams.test.js). */
 	needEndianSwap() {
 		return isBigEndian() !== this.IsDataBigEndian;
 	}

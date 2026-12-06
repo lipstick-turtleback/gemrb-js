@@ -1058,3 +1058,26 @@ test, and the three files are a useful cross-section of what the phase keeps fin
   ABILITY.2DA assignment end to end.
 
 Twenty-two markers remain across thirteen files — the last small groups and a set of single-marker tails.
+
+## 2026-12-06 — §7.1 closes: 470 unsupported markers become 0 (r1851)
+
+The last twenty-two markers land across thirteen files, and with them the whole unsupported-marker
+ledger: **verified 241 → 711, unsupported 470 → 0** over r1828–r1851 (24 rounds). That is the honest
+reading of the phase: 470 markers carried no test name, but only a handful carried no test. Round after
+round the same three causes repeated:
+
+1. the suite existed and the marker never named it (the majority — VFS, Video, Interface, Actor,
+   Projectile, GSUtils, Map, Door, DialogLinks, ActionLinks, ScriptFlags, CharGen, Highlightable, TileMap,
+   and most of this round's tails);
+2. the marker named the wrong _kind_ of evidence — a comment, an import, an IDS/2DA fixture, a stub of
+   the method (r1843), a stub of a collaborator (r1848), or a base-class pin for an override (r1846);
+3. the law was genuinely unexercised (9 TraversabilityCache helpers, `HasDLC`, `CharName`, `GetCreature`,
+   `UpgradeRandomItem`, `SetGlobalRandom`, the SaveGameIterator slot filters) — about 8 % of the total,
+   and the reason the sweep was worth doing rather than bulk-renaming markers.
+
+The marker grammar settled along the way and now lives in `lessons-learned.md`: the suite name sits on
+the `unit-tested` line; a class marker needs a `.method(` call, not the C++ name in a comment; a function
+marker matches on its doc-block head lower-cased; a constant needs a test that asserts its _value_; a
+private helper may be exported as a test seam; and a `//` table comment is a marker exactly like a
+`/** */` block. `verify-status --strict` now ratchets against `verified: 711, unsupported: 0`, so the next
+false record fails `npm run check` instead of accumulating silently.

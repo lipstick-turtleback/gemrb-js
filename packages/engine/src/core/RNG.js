@@ -211,7 +211,7 @@ export function RAND(min = 0, max = 0x7ffffffe) {
 
 /**
  * Roll (Interface.cpp:2250–2265) — dice/size guards, the >100-dice shortcut,
- * then sum of RAND(1,size) — verified, unit-tested.
+ * then sum of RAND(1,size) — verified, unit-tested (rng.test.js).
  */
 export function roll(dice, size, add) {
 	if (dice < 1) return add;

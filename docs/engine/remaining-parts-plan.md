@@ -320,7 +320,7 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
 
 ## 7. Phase 4 — verification debt (runs alongside Phases 1–3; ~8–12 rounds)
 
-### 7.1 The 491 unsupported `verified` markers
+### 7.1 The 491 unsupported `verified` markers — **CLOSED r1851 (0 left)**
 
 1. Group the markers by file using the table `verify-status.mjs` generates. The biggest groups are
    in `CharAnimations.js`, `CharGen.js`, `FogRenderer.js`, `Game.js`, `EffectQueue.js` and
@@ -500,6 +500,18 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    `action-links-bit-verify.test.js` (the five variable-bit actions), `game-script.test.js` (the five
    `ScriptFlags` constants, asserted by value) and `boot-chargen.test.js` (the four ability-rolling laws).
    All three files have **0 bare markers**. Verified **675 → 689**, unsupported **36 → 22**.
+
+   **Progress r1850 (ActionLinks + ScriptFlags + CharGen closed).** Fourteen markers, all re-points
+   (see above).
+
+   **Progress r1851 (§7.1 CLOSED).** The last 22 markers, thirteen files. Twenty-one were already pinned
+   (`inventory-slot-borders`, `charanimations-palette-verify` ×3, `batch35-displaymessage`,
+   `r1518-gam-pst-maze`, `script-tables`, `boot` for `SetGlobalTint`, `interface-gemrbini`, `rng`,
+   `info-point` ×3, `movable-verify`, `scriptable`, `streams` ×2, `fxopcodes`, `itm-decode` ×3); only
+   `SetGlobalRandom` had no receipt — its two limbs (dice `Roll(int0,int1,int2)` vs
+   `(randomNumValue % max) + int0`) are now pinned in `r1336-gamescript-links-census.test.js`.
+   **Unsupported markers 22 → 0.** The §7.1 ledger is empty: verified **711**, unsupported **0** (from
+   241/470 at r1828 — 470 false records, not 470 missing laws).
 
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),

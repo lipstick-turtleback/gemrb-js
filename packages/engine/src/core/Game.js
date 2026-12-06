@@ -1584,7 +1584,7 @@ export class Game extends Scriptable {
 	/** AllocateMazeData (Game.cpp:2422–2429) — a fresh MAZE_DATA_SIZE buffer; JS GC replaces
 	 * free/malloc. Upstream sizes it by the in-memory structs (Game.h:160–164), which the GAM
 	 * importer and the maze bindings index by MAZE_ENTRY_SIZE; 1720 is only the packed GAM
-	 * record (MAZE_DATA_SIZE_HARDCODED, GAMImporter.cpp:623,1155). — verified, unit-tested. */
+	 * record (MAZE_DATA_SIZE_HARDCODED, GAMImporter.cpp:623,1155). — verified, unit-tested (r1518-gam-pst-maze.test.js). */
 	allocateMazeData() {
 		this.mazedata = new Uint8Array(MAZE_DATA_SIZE);
 		return this.mazedata;

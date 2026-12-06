@@ -409,7 +409,7 @@ export class Scriptable {
 		this.area = map;
 	}
 
-	/** SetScript (Scriptable.cpp:120–138) — running script gets dead, not reset; NONE inert unless library mode; ai only at AI_SCRIPT_LEVEL. — verified, unit-tested. */
+	/** SetScript (Scriptable.cpp:120–138) — running script gets dead, not reset; NONE inert unless library mode; ai only at AI_SCRIPT_LEVEL. — verified, unit-tested (movable-verify.test.js). */
 	setScript(name, index, ai = false) {
 		if (!Number.isInteger(index) || index < 0 || index >= MAX_SCRIPTS) {
 			// Scriptable.cpp:122–124: error() aborts. JS safety addition: a negative
@@ -790,7 +790,7 @@ export class Scriptable {
 
 	// --- action queue (Scriptable.cpp:371–505) ---
 	/** AddAction (Scriptable.cpp:377–411). */
-	/** AddAction(string) (Scriptable.cpp:371–375) — GenerateAction then AddAction(holder); seam failures logged (rule 12). — verified, unit-tested. */
+	/** AddAction(string) (Scriptable.cpp:371–375) — GenerateAction then AddAction(holder); seam failures logged (rule 12). — verified, unit-tested (scriptable.test.js). */
 	addActionString(actStr) {
 		const s = this.svc();
 		const generateAction = s.generateAction ?? s.scriptRuntime?.generateAction;

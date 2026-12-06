@@ -170,7 +170,7 @@ export class DisplayMessage {
 		return this.SRefs.get(idx, speaker);
 	}
 
-	/** ResolveStringRef (DisplayMessage.cpp:37–45) — GetString with RESOLVE_TAGS; verified, unit-tested. */
+	/** ResolveStringRef (DisplayMessage.cpp:37–45) — GetString with RESOLVE_TAGS; verified, unit-tested (batch35-displaymessage.test.js). */
 	resolveStringRef(stridx) {
 		return this.services.getString?.(stridx, STRING_FLAGS.RESOLVE_TAGS) ?? "";
 	}

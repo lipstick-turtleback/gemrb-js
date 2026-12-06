@@ -779,7 +779,7 @@ function setButtonAnchor(svc, button, x = 4, y = 4) {
 }
 
 /**
- * UpdateInventorySlot (InventoryCommon.py:1074–1152) — verified, unit-tested
+ * UpdateInventorySlot (InventoryCommon.py:1074–1152) — verified, unit-tested (inventory-slot-borders.test.js)
  * (inventory-slot-borders.test.js): icon, stack count, tooltip and the three overlay
  * borders — 0 unidentified (blue), 1 learnable scroll (green, GE_MARK_SCROLLS), 2 unusable
  * (red) or use-magic-device (yellow) from CanUseItemType(SLOT_ALL, item, pc, Equipped).

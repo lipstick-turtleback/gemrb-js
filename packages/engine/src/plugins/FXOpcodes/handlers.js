@@ -5154,7 +5154,7 @@ function fxCrash() {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_unknown (FXOpcodes.cpp:8667–8671) — verified, unit-tested. */
+/** fx_unknown (FXOpcodes.cpp:8667–8671) — verified, unit-tested (fxopcodes.test.js). */
 function fxUnknown(_owner, _target, fx) {
 	log(
 		LogLevel.ERROR,

@@ -83,7 +83,7 @@ function importExtHeader(h, itemType = 0, hasFeature = () => false) {
 let proficiencyRows = [];
 let proficiencyLoader = null;
 
-/** GetProficiency (ITMImporter.cpp:63–73) — lazy proftype.2da fallback; verified, unit-tested. */
+/** GetProficiency (ITMImporter.cpp:63–73) — lazy proftype.2da fallback; verified, unit-tested (itm-decode.test.js). */
 function getProficiency(itemType, loadTable) {
 	if (proficiencyRows.length === 0 || proficiencyLoader !== loadTable) {
 		proficiencyLoader = loadTable;
@@ -214,7 +214,7 @@ function stampSources(features, name) {
 	}
 }
 
-/** GetItem (ITMImporter.cpp:130–235) — build an engine Item from a parsed ITM; verified, unit-tested. */
+/** GetItem (ITMImporter.cpp:130–235) — build an engine Item from a parsed ITM; verified, unit-tested (itm-decode.test.js). */
 export function importItem(
 	parsed,
 	{
@@ -366,7 +366,7 @@ export function importItem(
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-/** ReadRTrimString (DataStream.h:142–146) over a fixed-width byte field; verified, unit-tested. */
+/** ReadRTrimString (DataStream.h:142–146) over a fixed-width byte field; verified, unit-tested (itm-decode.test.js). */
 function readRTrimString(ms, length) {
 	const bytes = ms.read(length);
 	let end = bytes.indexOf(0);

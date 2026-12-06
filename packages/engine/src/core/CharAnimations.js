@@ -190,7 +190,7 @@ export function setupGlobalRGBModification(src, mod) {
  * SetupRGBModification (CharAnimations.cpp:2855–2908) — apply the per-part
  * ColorMods (8 RGBModifiers per PaletteType) across the palette's gradient ranges,
  * copying the transparency/shadow (0–3) and 0xA8–0xAF blocks unchanged.
- * — verified, unit-tested.
+ * — verified, unit-tested (charanimations-palette-verify.test.js).
  */
 export function setupRGBModification(src, mods, type) {
 	const pal = new Palette();
@@ -230,7 +230,7 @@ export function setupRGBModification(src, mods, type) {
  * leather/armor/hair) selected by a type-dependent byte shift, then the 8-color
  * minor/major/metal/leather/skin blocks copied into their palette slots, and the
  * shadow color. getPalette16 is the injected gradient lookup (core->GetPalette16).
- * — verified, unit-tested.
+ * — verified, unit-tested (charanimations-palette-verify.test.js).
  */
 export function setupPaperdollColours(colors, type, getPalette16) {
 	const s = Math.min(Math.max(8 * type, 0), 31); // Clamp(8*type, 0, 8*sizeof(ieDword)-1)
@@ -2496,7 +2496,7 @@ export class CharAnimations {
 
 	/** LockPalette (CharAnimations.cpp:439–452) — PST anims never lock; forces
 	 * color+animation init; locks only once a MAIN palette exists. —
-	 * verified, unit-tested. */
+	 * verified, unit-tested (charanimations-palette-verify.test.js). */
 	lockPalette(gradients) {
 		if (this.paletteLocked) return;
 		// cannot lock colors for PST animations

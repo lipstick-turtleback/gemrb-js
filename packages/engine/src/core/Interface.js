@@ -2676,7 +2676,7 @@ export function loadGemRBFeatures(ini) {
 }
 
 /**
- * The scalar half of LoadGemRBINI (Interface.cpp:1529–1600) — verified, unit-tested
+ * The scalar half of LoadGemRBINI (Interface.cpp:1529–1600) — verified, unit-tested (interface-gemrbini.test.js)
  * (interface-gemrbini.test.js). Runs after the feature flags are installed (:1584–1591), as
  * upstream does. Applies: FistStat → Actor::SetFistStat (:1530), StepTime → SetStepTime
  * (:1558, default 566), GroundCircleBAM1..3 with the optional "/N" scale-down (:1560–1574),

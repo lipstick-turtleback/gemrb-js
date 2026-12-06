@@ -138,10 +138,10 @@ export class InfoPoint extends Highlightable {
 		return this.Flags & this.usePointFlag;
 	}
 
-	/** TryBashLock (InfoPoint.h:32) — regions have no lock, so this is an intentional no-op. — verified, unit-tested. */
+	/** TryBashLock (InfoPoint.h:32) — regions have no lock, so this is an intentional no-op. — verified, unit-tested (info-point.test.js). */
 	tryBashLock(_actor) {}
 
-	/** TryPickLock (InfoPoint.h:33) — regions have no lock, so this is an intentional no-op. — verified, unit-tested. */
+	/** TryPickLock (InfoPoint.h:33) — regions have no lock, so this is an intentional no-op. — verified, unit-tested (info-point.test.js). */
 	tryPickLock(_actor) {}
 
 	/** CheckTravel (InfoPoint.cpp:62–87). */
@@ -238,7 +238,7 @@ export class InfoPoint extends Highlightable {
 		return true;
 	}
 
-	/** dump (InfoPoint.cpp:213–256) — verified, unit-tested. */
+	/** dump (InfoPoint.cpp:213–256) — verified, unit-tested (info-point.test.js). */
 	dump() {
 		const yesNo = (value) => (value ? "Yes" : "No");
 		const point = (p) => `(${p.x}, ${p.y})`; // Region.h:259–262 Point formatter
