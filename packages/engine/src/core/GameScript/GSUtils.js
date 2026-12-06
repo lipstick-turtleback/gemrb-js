@@ -115,7 +115,8 @@ function prepareMovementEffect(game, actor, area, face) {
 	};
 }
 
-/** Async resource seam for synchronous GetMap in GSUtils.cpp:1382–1395. */
+/** Async resource seam for synchronous GetMap in GSUtils.cpp:1382–1395 — verified,
+ * unit-tested (r1854-gsutils-travel-dialog.test.js). */
 export function scriptTravelPending(game, actor, area) {
 	return Boolean(
 		area &&
@@ -130,7 +131,7 @@ export function scriptTravelPending(game, actor, area) {
  * Port seam for Actions.cpp:732–743,2671–2684,3194–3235. GemRB can load the
  * direct destination synchronously (GSUtils.cpp:1382–1395). A host resource cache
  * miss holds the action and its followers until the destination is prepared.
- * Returns true only for a successful direct move.
+ * Returns true only for a successful direct move. — verified, unit-tested (r1854-gsutils-travel-dialog.test.js).
  */
 export function moveActorWithTravelEffect(
 	game,
@@ -1206,9 +1207,9 @@ export function inspectEdges(vp, currentStep, offset, runtime) {
 	}
 }
 
-/** FindOffScreenPoint (GSUtils.cpp:790–847) — unverified: 640x480 centered viewport,
- * random edge walk, passable + walkable-to-goal, phase fallback to center; the read
- * and its pin are scheduled for r1854 (audit-gsutils-tail-2026-12-06.md GS-7). */
+/** FindOffScreenPoint (GSUtils.cpp:790–847) — verified, unit-tested (r1854-gsutils-travel-dialog.test.js):
+ * 640x480 centered viewport, random edge walk,
+ * passable + walkable-to-goal, phase fallback to center. */
 export function findOffScreenPoint(sender, flags, phase, runtime) {
 	const vp0 = runtime.gameControl?.getViewport?.() ?? { x: 0, y: 0, w: 640, h: 480 };
 	// aim for 640x480 so large viewports interfere less with scripting
@@ -2323,7 +2324,9 @@ function face(actor, other) {
 	return true;
 }
 
-/** BeginDialog (GSUtils.cpp:1109–1361). Approach branches retain the blocking action. */
+/** BeginDialog (GSUtils.cpp:1109–1361). Approach branches retain the blocking action.
+ * The refusal arms and the end-to-end flow are pinned by r1854-gsutils-travel-dialog.test.js
+ * and dialog-links.test.js. — verified, unit-tested (r1854-gsutils-travel-dialog.test.js). */
 export function beginDialog(sender, action, flags, runtime) {
 	const handler = runtime.dialogHandler;
 	const gameControl = handler?.gameControl;

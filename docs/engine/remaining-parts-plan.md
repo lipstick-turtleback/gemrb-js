@@ -541,7 +541,10 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `interruptSpellcasting` (both message arms, the unsigned state gate, the `invalidTarget` polarity) and
    `moveNearerToPoint` (all three outcomes). Two findings: **GS-1** the missing `FreeSpell` on the
    aborted-cast path (rule-21 retention) and **GS-2** a false "pinned by" claim. Deferred to r1854:
-   `findOffScreenPoint`, `scriptTravelPending`, `moveActorWithTravelEffect`, `beginDialog`.
+   `findOffScreenPoint`, `scriptTravelPending`, `moveActorWithTravelEffect`, `beginDialog` — **all four
+   closed r1854** (`r1854-gsutils-travel-dialog.test.js`, 5 tests): the 640×480 centred box and its two
+   fallbacks, the pending-prepare seam with the same-area direct move, and `beginDialog`'s six refusal
+   arms. **§7.2 item 2's first sweep is done — 8/8 exports carry a naming suite.**
 3. `Actor.js`: about 250 methods outside the stat/damage core (overlaps §4 item 1.2, so do them in
    the same rounds).
 4. `CharAnimations.js` (2,598) and `GameControl.js` (2,833) past their entry points.

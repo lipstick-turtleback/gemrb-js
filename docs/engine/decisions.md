@@ -1124,3 +1124,24 @@ overload). Both are fixed, and the four functions now carry the canonical marker
 The four deferred exports (`findOffScreenPoint`, `scriptTravelPending`, `moveActorWithTravelEffect`,
 `beginDialog`) are the next round; `findOffScreenPoint`'s claim is downgraded to `unverified` in the
 meantime rather than left standing.
+
+## 2026-12-06 — GSUtils' eight exports all have a receipt (r1854)
+
+The four deferred exports close the first sweep: `findOffScreenPoint`, `scriptTravelPending`,
+`moveActorWithTravelEffect`, `beginDialog`. Verified 715 → **719**, unsupported 0 again — these were never
+in the counter's view, which is the point r1853 recorded.
+
+What the reads settled, in order of how likely each was to be wrong:
+
+- `findOffScreenPoint` centres a **640×480 box inside the viewport** (`x + trunc((w−640)/2)`), not a
+  640×480 viewport at the origin — and its random offset is `RAND(0, max(w,h))`, i.e. the restart offset
+  can equal the width, which is why the walk is a `do…while` over four sides rather than a one-shot pick.
+  The `CC.OBJECT` flag switches the walkable goal from the box centre to the sender. Both fallbacks are
+  now pinned (`{0,0}`, and the centre only when `phase` is set).
+- `scriptTravelPending` demands all four conditions: a different area, a `prepareScriptTravel` seam, no
+  loaded map, and the literal answer `"pending"`. Anything else falls through to the synchronous
+  `MoveBetweenAreasCore`, so a host that cannot prepare still moves when the map is there.
+- `beginDialog`'s order of refusals is load-bearing: source → visibility → target-is-actor → dead speaker
+  → distance → `GameControl` → already-in-dialog. Each has its own message (or, for the invisible source,
+  deliberately none), and the pin asserts the release call on every one — upstream leaks the action
+  otherwise.

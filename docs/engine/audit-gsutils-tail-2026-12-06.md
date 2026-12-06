@@ -30,5 +30,6 @@ cache reference**, and the three `MoveNearerTo` outcomes.
 
 ## Open
 
-Nothing. GS-1 and GS-2 are fixed and pinned; GS-7 and GS-8 are scheduled into r1854, which is where the
-next report will close §7.2 item 2's first sweep.
+Nothing. GS-1/GS-2 were fixed in r1853 and GS-7/GS-8 in r1854; all eight exports of the sweep now name a
+suite. §7.2 item 2's first sweep is closed — the remaining GSUtils work is §7.2's own broader read (the
+`*Core` bodies that are already pinned by `gsutils-cores.test.js` and friends), not a missing receipt.

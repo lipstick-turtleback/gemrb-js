@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1854 — the four deferred GSUtils exports are pinned (719 verified)
+
+| id   | Sev | Port                                                                                              | Finding                                                                                                                                                                                                                                                                                                                                                                                        | Status                                                                                                                                                    |
+| ---- | --- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GS-3 | P3  | `GSUtils.js` `findOffScreenPoint`/`scriptTravelPending`/`moveActorWithTravelEffect`/`beginDialog` | The r1853 sweep deferred four exports; none had a test naming it, and `findOffScreenPoint` still carried a `— verified:` claim. Read against GSUtils.cpp:790–847 (the 640×480 centred box, the inclusive restart offset, `PASSABLE`, the `CC.OBJECT` walkable goal, the two fallbacks), :1382–1417 (the pending-prepare seam and `MoveBetweenAreasCore`) and :1109–1361 (the six refusal arms) | fixed r1854 — new `r1854-gsutils-travel-dialog.test.js` (5 tests); all four markers now name it. §7.2 item 2's first sweep is closed (8/8 exports pinned) |
+
+Result: **verified 715 → 719**, unsupported **0** (twice in a row — the ledger was already clean; these
+are claims the counter could not see, found by the symbol scan of r1853).
+
 ## 2026-12-06 · r1853 — GSUtils tail: a missing FreeSpell, a false doc claim (2 fixed)
 
 [`audit-gsutils-tail-2026-12-06.md`](audit-gsutils-tail-2026-12-06.md) — §7.2 item 2, first sweep.
