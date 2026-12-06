@@ -2365,7 +2365,24 @@ function fxBonusPriestSpells(_o, target, fx) {
 // fx_scripting_state (op 0x11a, FXOpcodes.cpp:7603) — only positive indices <= 100.
 function fxScriptingState(_o, target, fx) {
 	if (fx.Parameter2 > 100) return FX_RESULT.NOT_APPLIED;
-	STAT_SET(target, IE.IE_SCRIPTINGSTATE1 + fx.Parameter2, fx.Parameter1);
+	// Port addition (rule 12): FXOpcodes.cpp:7613 writes IE_SCRIPTINGSTATE1 + Parameter2
+	// straight into Modified[], so Parameter2 100 addresses index 256 — one past the
+	// MAX_STATS-sized array (Actor.h:41). Upstream writes out of bounds there; the port's
+	// SetStat guard drops it, which would otherwise be silent. Still FX_APPLIED, because
+	// upstream's return value does not depend on the write.
+	const stat = IE.IE_SCRIPTINGSTATE1 + fx.Parameter2;
+	if (stat >= MAX_STATS) {
+		log(
+			LogLevel.WARNING,
+			"FXOpcodes",
+			"ScriptingState: index {} (IE_SCRIPTINGSTATE1 + {}) is past MAX_STATS {}; write dropped (FXOpcodes.cpp:7613 writes out of bounds)",
+			stat,
+			fx.Parameter2,
+			MAX_STATS,
+		);
+		return FX_RESULT.APPLIED;
+	}
+	STAT_SET(target, stat, fx.Parameter1);
 	return FX_RESULT.APPLIED;
 }
 

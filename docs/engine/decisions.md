@@ -788,3 +788,23 @@ guard:
 Matrix: **163/320 pinned**, 133 used rows left. Two expectation traps worth remembering: the
 `value |= value << 16` chain yields `0x5A5A5A5A` (four bytes, not three), and `Color` instances do
 not `deepEqual` a plain object literal under `assert/strict`.
+
+## 2026-12-06 · r1791 — Phase 2 pin batch 3, and the immunity clamp is real
+
+`Icon:Remove` (563), `Protection:SpellLevelDec` (413), `ScriptingState` (395) and
+`Protection:SpellLevel` (303) are pinned. Two results worth keeping:
+
+- **The `IE_IMMUNITY` 255 cap is upstream's own.** `Actor::maximum_values[IE_IMMUNITY]` is 255
+  (`Actor.cpp:1504–1524`), so `STAT_BIT_OR(IE_IMMUNITY, IMM_LEVEL_DEC)` — 0x400 — is clamped by
+  `SetStat` (`Actor.cpp:2516–2518`) in GemRB exactly as in the port. `Protection:SpellLevelDec`
+  therefore protects nothing through that bit in either engine; the pin asserts the 255 result so a
+  future "obvious fix" would fail instead of silently diverging. Both `maximum_values` tables were
+  compared entry by entry (256/256 equal).
+- **`fx_scripting_state` had a silent drop.** `Parameter2 = 100` is inside upstream's `> 100` guard
+  but addresses index 256, one past `MAX_STATS`; upstream writes out of bounds, the port's `SetStat`
+  guard refused — silently, which rule 12 forbids. Now logged as a marked port addition and still
+  returning `FX_APPLIED`, because upstream's return value never depended on the write.
+
+Matrix: **170/320 pinned**, 126 used rows left. Also fixed this round: the pin scanner now reads hex
+`Opcode: 0xac` literals and `findEffect("Name")` lookups, so two long-standing pins
+(`Spell:Remove`, r1688's W10 rows) finally count.

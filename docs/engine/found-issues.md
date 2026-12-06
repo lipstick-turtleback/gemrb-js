@@ -9,6 +9,22 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1791 — pin batch 3: one rule-12 gap, one verified-clean table
+
+Plan §5.2 batch 3 (`Icon:Remove` 563 · `Protection:SpellLevelDec` 413 · `ScriptingState` 395 ·
+`Protection:SpellLevel` 303). Reading `fx_scripting_state` against `FXOpcodes.cpp:7603–7615`:
+
+| id    | Sev | Port                                               | Finding                                                                                                                                                                 | Status                                                                                |
+| ----- | --- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| FX-11 | P4  | `plugins/FXOpcodes/handlers.js` `fxScriptingState` | `Parameter2 = 100` addresses index 256 — one past `MAX_STATS` (Actor.h:41). Upstream writes out of bounds; the port's `SetStat` guard dropped it **silently** (rule 12) | fixed r1791 — logged (marked port addition), still `FX_APPLIED` like upstream, pinned |
+
+**Verified clean, same round:** `Actor.MAXIMUM_VALUES` against `Actor.cpp:1504–1524`
+`maximum_values` — all 256 entries match (the only textual differences are the `MAX_LEVEL` symbol,
+which the port spells as its value). That matters because it makes `IE_IMMUNITY`'s 255 cap
+**faithful**: `STAT_BIT_OR(IE_IMMUNITY, IMM_LEVEL_DEC = 0x400)` is clamped away by `SetStat`
+(Actor.cpp:2516–2518) in GemRB too, so `Protection:SpellLevelDec` cannot store the level-decrement
+bit in either engine. Pinned so a later round does not "fix" it into a divergence.
+
 ## 2026-12-06 · r1789 — op 321 dropped upstream's `ieByte` truncation (fixed; pin added)
 
 Plan §5.2 pin batch 1 (protection family). Reading `fx_remove_effects` against
