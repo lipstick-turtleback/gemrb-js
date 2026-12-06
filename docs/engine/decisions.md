@@ -1374,3 +1374,27 @@ Census after both: 8 flags, 0 `UNCITED`, depth 60.9 %. The remaining rows are th
 `OVERLOAD` pairings; nothing is unresolved except the documented `GetClabIWD2` fold.
 
 Found-issues rows: AC-2, AC-3.
+
+## 2026-12-07 — r1815: the Actor audit closes — A5–A9 are folds, overloads and two fidelity edits
+
+Reading the last rows of the `Actor.cpp` census produced no new defect, which is the expected end state of an
+audit: the flags that remained after r1813/r1814 were either structural folds or the census pairing the wrong
+twin of an overload.
+
+- **A5 `GetSoundFolder`** was already faithful (its four branches are pinned in `batch62-actor.test.js`); the
+  one edit is fidelity to the port's own path model — the join now uses `PathDelimiterW` (`System/VFS.js:22`,
+  modelling `VFS.h:54`) instead of a hardcoded `"/"`.
+- **A6 `pcf_reputation`** matches `:905–931`, including the `fallen.2da` kit exception and both hood removals.
+  Upstream's function-static cut-off is recomputed per call here; that cannot differ after load.
+- **A7 `CheckConfusionOverride`** matches the action table; the DEBUG line at `:3991` was missing and is now
+  there (rule 12's spirit: upstream's own trace should not be lost in the port).
+- **A8** the ctor's `GameType` block is a **structural fold**: upstream lazily calls `InitActorTables()` when the
+  game type changes; the port initialises at boot and injects the tables (A1's map), so no actor body reads a
+  game type. Everything else in the ctor is ported.
+- **A9 `GetArmorSkillPenalty`** is an **OVERLOAD artifact**: the flag pairs the 1-arg wrapper with the ref
+  overload; the body (`getArmorSkillPenaltyParts`) matches the C++ line for line. Same story for
+  `GetVerbalConstant` and `InvalidSpellTarget` — one merged JS function each, verified against both upstream
+  bodies. The verbal bound now reads `Verbal.count` instead of a literal `100`.
+
+Census at close: 8 flags, 0 `UNCITED`, depth 60.9 %, one documented fold unresolved (`GetClabIWD2`). Phase-1
+item 1.1 is done; the audit doc's §8 is the record.

@@ -187,6 +187,24 @@ Census after both rounds: **8 flags, 0 UNCITED, depth 60.9 %** (from 40 flags / 
 - r1814: **AC-2** found and fixed (the ability-score PCF second halves) with its pin. Verified clean
   while reading: A2 `ChunkActor`/`chunkActor`, `CanGetChunked`, A3 `OverrideVVC`, A4
   `UpdateDrawingState` — all faithful (line/flag counting, not behaviour, drove those flags).
-- Next: A5 `GetSoundFolder` (18 up LOC vs 7), A6 `pcf_reputation`, A7 `CheckConfusionOverride`,
-  A8 the ctor `GameType` drop, A9 `GetArmorSkillPenalty`, plus the two `OVERLOAD` rows
-  (`GetVerbalConstant`, `InvalidSpellTarget`).
+- r1815: A5–A9 read and closed; three small fidelity edits (below), no behaviour change.
+
+## 8. A5–A9 (r1815) — verdicts, with the two overload merges
+
+| row                         | oracle         | verdict                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A5 `GetSoundFolder`         | `:9217–9239`   | **faithful** — the four branches (SOUNDFOLDERS on/off × full/path) match and are already pinned in `batch62-actor.test.js`. One fidelity edit: the join used a hardcoded `"/"`; it now uses `PathDelimiterW` (`System/VFS.js:22`, the port's model of `VFS.h:54`), so the cite is exact and a Windows host would not need an edit                                                                                           |
+| A6 `pcf_reputation`         | `:905–931`     | **faithful** — the cut-off (`10 × REPUTATION_FALL_CUT_OFF`), ranger/paladin match, the `fallen.2da` kit exception and both hood removals are present. Only difference: upstream caches the cut-off in a function-static; the port recomputes it per call, which cannot differ after load                                                                                                                                    |
+| A7 `CheckConfusionOverride` | `:3968–3994`   | **faithful** — the `RAND(1,3)` action table, the `HAS_EE_EFFECTS` branch and `forceOverrideAction`. The DEBUG line upstream prints (`:3991`) was missing; added                                                                                                                                                                                                                                                             |
+| A8 ctor `GameType` drop     | `:261–290`     | **structural fold** — the census flags the ctor for `CFGCache.currentGameType != core->config.GameType → InitActorTables()`, a lazy once-per-game-type init. The port initialises the tables at boot and injects them as actor services (A1's map), so no actor body reads a game type. The rest of the ctor (`HATEDRACE2..+6 = 0xff`, `RollSaves`, `spellStates.resize`, path-try reset) is ported at `Actor.js:1337–1441` |
+| A9 `GetArmorSkillPenalty`   | `:11380–11427` | **faithful, OVERLOAD artifact** — the flag pairs the 1-arg JS wrapper (1 line) with the ref overload (39 lines); the body is `getArmorSkillPenaltyParts` and matches line for line (third-only, proficiency gate, magical −1 on both armour and shield, `HasFeat(ShieldProf)`, negated total)                                                                                                                               |
+
+Two more `OVERLOAD` rows closed the same way: `GetVerbalConstant` (`:3553–3560` + the range overload at
+`:3562`) and `InvalidSpellTarget` (`:11256–11261` + the spell overload at `:11263`) are each one merged JS
+function that dispatches on its arguments — verified against both bodies. The verbal bound now reads
+`Verbal.count` (the port's `count: 100`, `Actor.h:437`) instead of a literal `100`.
+
+**With that, every flagged row on this file is either fixed, verified clean, or a documented structural
+fold.** Census: 8 flags / 0 `UNCITED` / depth 60.9 %, and the only `unresolved` row is `GetClabIWD2`
+(folded, §2). The Phase-1 item 1.1 audit is closed; the remaining Phase-1 items are 1.2 `Interface`,
+1.4 `Map`, 1.5 `Game`, 1.6 `EffectQueue`, 1.7 `GameControl`.

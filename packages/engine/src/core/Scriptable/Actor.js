@@ -105,7 +105,7 @@ import { BlitFlags } from "../Sprite2D.js";
 import { STRING_FLAGS } from "../StringMgr.js";
 import { explode } from "../Strings/String.js";
 import { EndsWithFilter } from "../System/FileFilters.js";
-import { DirectoryIterator, pathJoin } from "../System/VFS.js";
+import { DirectoryIterator, PathDelimiterW, pathJoin } from "../System/VFS.js";
 import { VideoDriver } from "../Video/Video.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
@@ -2589,7 +2589,7 @@ export class Actor extends Movable {
 	/** GetVerbalConstant (Actor.cpp:3553–3560) — single or random-range pick. */
 	getVerbalConstant(index, count = -1) {
 		if (count < 0) {
-			if (index >= 100) return -1; // Verbal.count → ieStrRef.INVALID
+			if (index >= Verbal.count) return -1; // ieStrRef.INVALID
 			return this.StrRefs[index] ?? -1;
 		}
 		// find the first INVALID in [index, index+count), then pick at random.
@@ -2610,7 +2610,8 @@ export class Actor extends Movable {
 		const wSet = this.services.stringFromTLK?.(set) ?? set;
 		if (this.services.hasFeature?.(GFFlags.SOUNDFOLDERS)) {
 			const folder = this.PCStats?.SoundFolder ?? "";
-			return full ? `${folder}/${wSet}` : folder;
+			// Actor.cpp:9231 — PathDelimiterW, the platform's path separator.
+			return full ? `${folder}${PathDelimiterW}${wSet}` : folder;
 		}
 		return wSet;
 	}
@@ -3689,6 +3690,14 @@ export class Actor extends Movable {
 				break;
 		}
 		this.forceOverrideAction(actionString, runtime);
+		// Actor.cpp:3991 — the debug line upstream prints for every override.
+		Log(
+			LogLevel.DEBUG,
+			"Actor",
+			"Confusion: added {} at {}",
+			actionString,
+			Math.trunc(this.svc().game?.gameTime ?? 0),
+		);
 		return true;
 	}
 
