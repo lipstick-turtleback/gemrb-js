@@ -16,6 +16,7 @@ import test from "node:test";
 import {
 	bodyMetrics,
 	censusFile,
+	citeCoversSpan,
 	countParams,
 	depthPercent,
 	docBlockStart,
@@ -621,12 +622,37 @@ test("docBlockStart includes the JSDoc above a method, where ports put their cit
 	assert.equal(src.slice(docStart, docStart + 3), "\t/*");
 });
 
-test("extractCites reads File.cpp:NNN including ranges", () => {
-	const cites = extractCites("// Actor.cpp:123 and Actor.cpp:2000–2010\n// Map.java:5");
+test("extractCites reads File.cpp:NNN including range ends", () => {
+	const cites = extractCites(
+		"// Actor.cpp:123 and Actor.cpp:2000–2010\n// Map.java:5\n// Actor.cpp:7-9",
+	);
 	assert.deepEqual(cites, [
-		{ file: "Actor.cpp", line: 123 },
-		{ file: "Actor.cpp", line: 2000 },
+		{ file: "Actor.cpp", line: 123, endLine: 123 },
+		{ file: "Actor.cpp", line: 2000, endLine: 2010 },
+		{ file: "Actor.cpp", line: 7, endLine: 9 },
 	]);
+});
+
+test("a range cite that overlaps a span counts even when its start is above it", () => {
+	// The live case: chunkActor documents `Actor.cpp:4240–4280` while the
+	// scanned body starts at :4241 (the `// NOTE:` comment above the signature).
+	// A start-only test called that body UNCITED.
+	const [cite] = extractCites("/** ChunkActor (Actor.cpp:4240–4280) */");
+	assert.equal(citeCoversSpan(cite, "Actor.cpp", 4241, 4280), true);
+	// A start before and an end before the span does not.
+	assert.equal(citeCoversSpan(cite, "Actor.cpp", 4270, 4300), true);
+	assert.equal(citeCoversSpan(cite, "Actor.cpp", 4300, 4400), false);
+	// A single-line cite must land inside.
+	assert.equal(
+		citeCoversSpan({ file: "Actor.cpp", line: 4250, endLine: 4250 }, "Actor.cpp", 4241, 4280),
+		true,
+	);
+	assert.equal(
+		citeCoversSpan({ file: "Actor.cpp", line: 4240, endLine: 4240 }, "Actor.cpp", 4241, 4280),
+		false,
+	);
+	// Another file never counts, whatever the line.
+	assert.equal(citeCoversSpan(cite, "Map.cpp", 4241, 4280), false);
 });
 
 // --- opcode tables -------------------------------------------------------

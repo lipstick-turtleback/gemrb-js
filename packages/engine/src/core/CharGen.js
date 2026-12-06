@@ -144,7 +144,14 @@ function classNamesFor(iwd2class) {
 	names[ISCLASS.THIEF] = "ROGUE";
 	return names;
 }
-const isClassFromNameIn = (names, name) => names.indexOf(name); // Actor.cpp:1561–1568
+/**
+ * IsClassFromName (Actor.cpp:1561–1568) — the index of `name` in the class-name
+ * table, or -1. `names` is the swapped table for iwd2 (see `classNamesFor`); the
+ * default is the stock BG2 list.
+ */
+export function isClassFromName(name, names = ISCLASS_NAMES) {
+	return names.indexOf(name);
+}
 
 /** GemRB.Roll(rolls, sides, bonus) — the engine RAND is uniform(min,max), not dice. */
 const rollDice = (rolls, sides, bonus = 0) => {
@@ -456,7 +463,7 @@ export function getClabForKitRow(class2kits, row) {
 export function initActorTables(gameData) {
 	// Actor.cpp:1664–1668 — the iwd2 class-name swap; `isClassFromName` reads it below.
 	const classNames = classNamesFor(gameData.hasFeature?.(GFFlags.LEVELSLOT_PER_CLASS));
-	const isClassFromName = (name) => isClassFromNameIn(classNames, name);
+	const resolveClass = (name) => isClassFromName(name, classNames);
 	const classes = gameData.loadTable("classes", true);
 	if (!classes) {
 		// Actor.cpp:1900 is error() (FATAL/exit) — same marked deviation as kitlist
@@ -507,7 +514,7 @@ export function initActorTables(gameData) {
 		const conBonLevel = classes.queryFieldSigned(classname, "CONBONLVL");
 		if (!tmpclass) {
 			// single classes only worry about IE_LEVEL
-			const classis = isClassFromName(classname);
+			const classis = resolveClass(classname);
 			if (classis >= 0) {
 				classesiwd2[classis] = tmpindex + 1;
 				levelStats[tmpindex][classis] = IE.IE_LEVEL;
@@ -526,7 +533,7 @@ export function initActorTables(gameData) {
 			if (!((1 << j) & tmpclass)) continue;
 			const currentname = id2ClassName[j + 1];
 			if (!currentname) continue;
-			const classis = isClassFromName(currentname);
+			const classis = resolveClass(currentname);
 			if (classis < 0) continue;
 			const k = classnames.indexOf(currentname);
 			if (k >= 0) {

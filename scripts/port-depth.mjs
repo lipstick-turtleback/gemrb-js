@@ -28,7 +28,8 @@
 //                when the upstream body has 10+ LOC.
 //   FEATURE-DROP an upstream `HasFeature`/game-type check whose flag name never
 //                appears in the JS body.
-//   UNCITED      the JS body cites no upstream line inside the function's span.
+//   UNCITED      the JS body cites no upstream line inside the function's span
+//                (a range cite counts when it overlaps the span at all).
 //   STUB         the body only logs/returns a constant, or says TODO /
 //                "not implemented".
 // A flag is cleared by a human/agent read plus a pinning test, never by
@@ -337,12 +338,31 @@ export function bodyMetrics(masked, from, to) {
 	return { body, loc, branches, parts, features };
 }
 
-/** `File.cpp:1234` / `File.cpp:1234–1250` cites inside a JS body. */
+/**
+ * `File.cpp:1234` / `File.cpp:1234–1250` cites inside a JS body. A range keeps
+ * its end (`endLine`) because the span accounting is an *overlap* test: the
+ * port habitually cites the whole upstream block, whose first line can sit just
+ * above the function's signature line (a comment or an opening brace), and a
+ * start-only test then reports the body as UNCITED even though the cite names
+ * it exactly.
+ */
 export function extractCites(body) {
 	const cites = [];
-	const re = /([A-Za-z0-9_]+\.cpp):(\d+)/g;
-	for (const m of body.matchAll(re)) cites.push({ file: m[1], line: Number(m[2]) });
+	const re = /([A-Za-z0-9_]+\.cpp):(\d+)(?:\s*[–-]\s*(\d+))?/g;
+	for (const m of body.matchAll(re)) {
+		const line = Number(m[2]);
+		cites.push({ file: m[1], line, endLine: m[3] ? Number(m[3]) : line });
+	}
 	return cites;
+}
+
+/**
+ * Does this cite document the given upstream span? Overlap, not containment of
+ * the start line: `Actor.cpp:4240–4280` documents the body spanning :4241–4280.
+ */
+export function citeCoversSpan(cite, file, spanStart, spanEnd) {
+	if (basename(cite.file, ".cpp") !== basename(file ?? "", ".cpp")) return false;
+	return cite.line <= spanEnd && cite.endLine >= spanStart;
 }
 
 /** Case- and underscore-insensitive form, for the port's spelling of a flag. */
@@ -734,11 +754,8 @@ export function jsFunctionMetrics(jsScan, definition, upstream) {
 	const rawDoc = jsScan.raw.slice(definition.docStart ?? definition.bodyStart, definition.bodyEnd);
 	const cites = extractCites(rawDoc);
 	const inside = upstream
-		? cites.filter(
-				(cite) =>
-					basename(cite.file, ".cpp") === basename(upstream.file ?? "", ".cpp") &&
-					cite.line >= upSpanStart(upstream) &&
-					cite.line <= upstream.endLine,
+		? cites.filter((cite) =>
+				citeCoversSpan(cite, upstream.file, upSpanStart(upstream), upstream.endLine),
 			).length
 		: cites.length;
 	return {
@@ -850,11 +867,8 @@ export function resolveJsName(name, targets, scans, upstream = null) {
 						definition.docStart ?? definition.bodyStart,
 						definition.bodyEnd,
 					);
-					cites = extractCites(raw).filter(
-						(cite) =>
-							basename(cite.file, ".cpp") === basename(upstream.file ?? "", ".cpp") &&
-							cite.line >= upSpanStart(upstream) &&
-							cite.line <= upstream.endLine,
+					cites = extractCites(raw).filter((cite) =>
+						citeCoversSpan(cite, upstream.file, upSpanStart(upstream), upstream.endLine),
 					).length;
 					rank += cites;
 				}
@@ -897,11 +911,8 @@ function bestCiteMatch(up, scans, claimed) {
 			for (const definition of candidates) {
 				if (claimed.has(definition)) continue;
 				const raw = scan.raw.slice(definition.docStart ?? definition.bodyStart, definition.bodyEnd);
-				const score = extractCites(raw).filter(
-					(cite) =>
-						basename(cite.file, ".cpp") === basename(up.file ?? "", ".cpp") &&
-						cite.line >= upSpanStart(up) &&
-						cite.line <= up.endLine,
+				const score = extractCites(raw).filter((cite) =>
+					citeCoversSpan(cite, up.file, upSpanStart(up), up.endLine),
 				).length;
 				if (score > bestScore) {
 					best = { path, scan, definition, score };
