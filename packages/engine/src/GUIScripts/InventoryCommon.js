@@ -93,26 +93,90 @@ function markAsIdentified(pc, nativeSlot, slotItem) {
 	identifiedItems.add(String(slotItem.ItemResRef).toUpperCase());
 }
 
-/** TryAutoIdentification (InventoryCommon.py:595–630). The BG2/EE law is the lore
- * check; the persistent-identification enhancement bit rides GUIEnhancements. The
- * IWD2 arcana/alchemy roll-feedback branch (:612–630) is pending (ledger). */
-function tryAutoIdentification(svc, pc, item, nativeSlot, slotItem, enabled = true) {
+/**
+ * `GemRB.GetString(ref).format(a, b, c)` — the IWD2 roll-feedback strings (:621–624,
+ * :634–637, :647–650). Their placeholders are old-style `%d`; the port substitutes both
+ * styles in argument order so the shipped TLK text and str.format agree. Recorded in
+ * decisions.md (2026-12-07).
+ */
+export function formatRollFeedback(text, ...args) {
+	let i = 0;
+	const next = () => String(args[i++] ?? "");
+	if (String(text).includes("{}")) return String(text).replace(/\{\}/g, next);
+	return String(text).replace(/%[ds]/g, next);
+}
+
+/** GetAbilityBonus (GUICommon.py:95–97) — `GetPlayerStat(Actor, Stat)//2 - 5`. */
+function abilityBonus(pc, stat) {
+	return Math.floor(pc.getStat(stat) / 2) - 5;
+}
+
+/**
+ * TryAutoIdentification (InventoryCommon.py:594–651). The BG2/EE law is the lore check;
+ * the persistent-identification enhancement rides GUIEnhancements. IWD2 replaces the
+ * single check with three rolls — knowledge arcana, then alchemy for potions (item type
+ * 9), then bardic lore — each reporting its two feedback strings when
+ * `EnableRollFeedback` is set.
+ * — verified, unit-tested (r1891-identify-feedback.test.js).
+ */
+export function tryAutoIdentification(
+	svc,
+	pc,
+	item,
+	nativeSlot,
+	slotItem,
+	enabled = true,
+	feedback = false,
+) {
 	if (!enabled || slotItem.Flags & IE_INV_ITEM.IDENTIFIED) return false;
 	const enhancements = svc.gs.getVar?.("GUIEnhancements") ?? 0;
-	if (enhancements & GUI_ENHANCEMENTS.PERSISTENT_IDENTIFICATION) {
-		if (identifiedItems.has(String(slotItem.ItemResRef).toUpperCase())) {
-			markAsIdentified(pc, nativeSlot, slotItem);
-			return true;
-		}
-	}
-	if (isIWD2(svc)) {
-		Log(LogLevel.DEBUG, "GUIScript", "TryAutoIdentification: IWD2 arcana/alchemy branch pending");
-	}
-	if (item.LoreToID <= pc.getStat(IE.IE_LORE)) {
+	if (
+		enhancements & GUI_ENHANCEMENTS.PERSISTENT_IDENTIFICATION &&
+		identifiedItems.has(String(slotItem.ItemResRef).toUpperCase())
+	) {
 		markAsIdentified(pc, nativeSlot, slotItem);
 		return true;
 	}
-	return false;
+	if (!isIWD2(svc)) {
+		// :602–607 — every other game is the plain lore comparison.
+		if (item.LoreToID <= pc.getStat(IE.IE_LORE)) {
+			markAsIdentified(pc, nativeSlot, slotItem);
+			return true;
+		}
+		return false;
+	}
+	// :612–614 — the IWD2 feedback rolls are optional (EnableRollFeedback).
+	const rolls = Boolean(feedback) && Boolean(svc.gs.getVar?.("EnableRollFeedback") ?? 0);
+	const lore = pc.getStat(IE.IE_LORE);
+	const intBon = abilityBonus(pc, IE.IE_INT); // already included in lore
+	const itemIdDC = item.LoreToID;
+	let success = lore >= itemIdDC;
+	// GemRB.GetView ("MsgSys") — the svc seam first (the hosts and tests supply it), then
+	// the engine registry, the way every other script reaches a view.
+	const msgArea = svc.getView?.("MsgSys", 0) ?? getScriptingView("MsgSys", 0);
+	const report = (ref, ...args) =>
+		msgArea?.append?.(`${formatRollFeedback(svc.getString(ref), ...args)}\n`);
+	if (success) markAsIdentified(pc, nativeSlot, slotItem);
+	if (rolls) report(39263 + Number(success), lore, intBon, itemIdDC);
+	if (success) return true;
+
+	// :628–639 — potions get a second chance through alchemy.
+	if (item.ItemType === 9) {
+		const alchemy = pc.getStat(IE.IE_ALCHEMY);
+		success = alchemy >= itemIdDC;
+		if (success) markAsIdentified(pc, nativeSlot, slotItem);
+		if (rolls) report(39262 - Number(success), alchemy, intBon, itemIdDC);
+		if (success) return true;
+	}
+
+	// :641–650 — and a bard's lore is a third.
+	const bardLevel = pc.getStat(IE.IE_LEVELBARD);
+	if (bardLevel > 0) {
+		success = bardLevel + intBon >= itemIdDC;
+		if (success) markAsIdentified(pc, nativeSlot, slotItem);
+		if (rolls) report(39259 + Number(success), bardLevel, itemIdDC, intBon);
+	}
+	return success;
 }
 
 /** IdentifyUseSpell / IdentifyUseScroll (InventoryCommon.py:970–994): identify with a
@@ -823,7 +887,9 @@ export function openItemInfoWindow(svc, button, ground) {
 	let identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED);
 	const nativeSlot = ground ? -1 : gs.getGame().slotTable.querySlot(slot);
 	// OpenItemInfoWindow (InventoryCommon.py:571–582): auto-identify before the display.
-	if (!ground && tryAutoIdentification(svc, pc, item, nativeSlot, entry)) {
+	// OpenItemInfoWindow (:581) passes TryAutoIdentification(…, True, True): the IWD2
+	// roll feedback is on for the details window.
+	if (!ground && tryAutoIdentification(svc, pc, item, nativeSlot, entry, true, true)) {
 		identified = true;
 		svc.refresh();
 	}

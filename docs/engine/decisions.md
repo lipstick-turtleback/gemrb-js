@@ -1946,3 +1946,35 @@ divisor that upstream never checks.
 
 Verified **927 → 931** (`readItemWindow`, `scrollFailureRef`, `openAbilitiesWindow`,
 `setEncumbranceLabels`). Item 7 now has one missing arm left, **INV-15** (the IWD2 identify-feedback rolls).
+
+## 2026-12-07 — TryAutoIdentification's three IWD2 rolls (INV-15 closed, r1891)
+
+The last open inventory row was the one every slice kept deferring: IWD2 does not use the single lore
+comparison the other games use. `TryAutoIdentification` (`InventoryCommon.py:594–651`) runs **three** rolls
+in a fixed order — knowledge arcana (`lore >= item["LoreToID"]`), then alchemy for potions (item type 9),
+then bardic lore (`bardLevel + intBon >= LoreToID`) — and each one prints a _pair_ of messages, selected by
+`39263 + success` / `39262 - success` / `39259 + success`, when `EnableRollFeedback` is on. The port had a
+logged "pending" stub in its place, and the caller (`openItemInfoWindow`) was passing no feedback flag at
+all, where upstream passes `True, True`.
+
+Two details worth keeping:
+
+- **The return value is the LAST roll's outcome, not "any success".** Each successful roll returns `True`
+  immediately; the function's tail returns `success`, which by then holds the bardic-lore result or the
+  failed arcana/alchemy result. A port that accumulates `||=` answers `true` for a character whose alchemy
+  saved the item but whose bard roll would have been reported last.
+- **`GetAbilityBonus` is a formula, not an actor method** (`GUICommon.py:95–97`: `GetPlayerStat//2 - 5`).
+  The ability bonus is _already_ part of `GetPlayerStat(pc, IE_LORE)` — upstream says so in a comment — but
+  it is printed separately in the message, which is why the same number appears twice in the arcana line.
+
+**A placeholder contest, recorded per rule 11.** The feedback strings are fetched with `GemRB.GetString()`
+and formatted with `str.format(...)`, but the TLK text carries old-style `%d` specifiers — upstream's own
+comment (`:610–612`) says its tokenizer rewrites them to fmt-compatible `{}`. The C++ binding does no such
+rewriting (`GUIScript.cpp:470–478` returns the text verbatim), so which form a given install's TLK holds is
+a data question the port cannot answer at build time. `formatRollFeedback` therefore substitutes **both**
+forms in argument order: `{}` when the string has any, `%d`/`%s` otherwise. That keeps the shipped text and
+the Python call agreeing without inventing numbers or dropping the message.
+
+`tryAutoIdentification` is exported and carries a verified marker; verified **931 → 932**. Item 7's last
+open behaviour is now the cursed-berserk drop pin (a headless equip chain), after which the remaining
+inventory work is `GUIINV`.

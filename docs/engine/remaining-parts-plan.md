@@ -746,7 +746,14 @@ then fix and pin with mutation-checked tests. Order by player impact:
    BG2-only and an empty header clears its icon; **INV-27**: the encumbrance ratio is divided with no guard
    upstream, so the port holds `ratio = 0` and logs instead of letting `NaN` pick a branch.
    `r1890-inventory-tail.test.js` (8 tests), verified 927 → 931.
-   Remaining here: **INV-15** (the IWD2 identify-feedback rolls) and the cursed-berserk pin, then `GUIINV`.
+   **r1891 (inventory, tenth slice — INV-15 closed):** `TryAutoIdentification` (`:594–651`) rewritten as
+   upstream's three IWD2 rolls — knowledge arcana, then alchemy for potions (item type 9), then bardic
+   lore, each printing its pair of 39259–39264 messages when `EnableRollFeedback` is set, with the caller
+   passing `feedback = True` as `OpenItemInfoWindow` does (`:581`). `GetAbilityBonus` (`GUICommon.py:95–97`)
+   came with it. One contest recorded: the feedback strings' placeholders are old-style `%d` (the upstream
+   comment claims its tokenizer rewrote them to `{}`), so `formatRollFeedback` substitutes both forms in
+   argument order. `r1891-identify-feedback.test.js` (9 tests), verified 931 → 932.
+   Remaining here: the cursed-berserk pin, then `GUIINV` (the file's last unfinished handler set).
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
