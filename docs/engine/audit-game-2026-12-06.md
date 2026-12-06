@@ -105,3 +105,32 @@ Census after the cite pass: **10 flags / 0 unresolved / 6 folded / depth 52.4 %*
 OVERLOAD rows above. Item 1.5's remaining subjects (from r1775) are the rest/dream chain, banter timing, the
 `AdvanceTime` door/tileset/movie triggers and the PST maze (§11 deferral); none of them is a census flag, so they
 are the next round's reading order rather than this one's.
+
+## 7. r1819 — AdvanceTime pinned, banter re-confirmed, item 1.5 closes
+
+`advanceTime` (`Game.cpp:1429–1513`) was read section by section in r1818 and **matched the oracle**: the hour
+bucket and the `GameTime` update, the `healOnly` suppression, the weather/clock/item-expiry block, the day/night
+song (`IsDay(before) != IsDay(after)`), the `add >= hour_size` pass (comment reset, regeneration via the
+`State:Regenerating` effect or the constitution rate, `AutoLockDoors`, the familiar move in `AT_DAYNIGHT` areas),
+the fatigue timers under `!fatigue`, and the `ChangeMap(IsDay())` tileset swap with its transition movie. Two
+details are worth writing down because they read as bugs and are not:
+
+- **`healOnly`** is upstream's `GetDictionary().Get("Heal Party on Rest", 0) == 99` (`:1436`), a value `RestParty`
+  writes into the shared dictionary around its repeat loop (`:1942`, `:1947`). The port's `getDictionary` service
+  is a getter seam with no writer, so `RestParty` sets a private `#restHealOnly` flag and `advanceTime` consults
+  both. Nothing else reads that key, so the two forms are equivalent; the deviation is now stated at the flag.
+- **The transition movie's table is named for the state it leaves**: `IsDay()` false selects `daymovies`
+  (`:1507–1511`), i.e. entering night plays the _day_ clip. A test written the intuitive way round fails, and did.
+
+New pins (`r1819-game-advancetime.test.js`, six tests): hour-bucket gating, heal-only suppression, regeneration
+vs constitution-rate healing, the fatigue timers, the tileset movie (real change only, and never for a scripted
+change), and the familiar move gated on `AT_DAYNIGHT`.
+
+Banter was already pinned (round 936, `game-banter.test.js`): `CheckBored`'s threshold/reset, `CheckAreaComment`'s
+600-tick and 16 % gates, and `CheckPartyBanter`'s block flag/time, combat, `size < 2`, `banttimg` frequency and
+probability, the originator's map and the exportable-target filter — so the plan's `game-banter.test.js` /
+`game-time.test.js` deliverable for this item is met. The rest/dream chain has its own pins
+(`r1594-game-rest-cluster.test.js`). The PST maze stays deferred to §11 by the plan.
+
+**Item 1.5 closes**: census 10 flags / 0 unresolved / depth 52.4 %, every flag a compact-body or overload
+artifact; `AdvanceTime`, banter and the rest chain each carry their pins.

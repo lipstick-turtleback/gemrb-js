@@ -1476,3 +1476,25 @@ ledger carries **GM-1 disproven** rather than a silent deletion.
 That is the value of a pin per law: the round cost one test run instead of a shipped regression.
 
 Found-issues rows: GM-1 (disproven).
+
+## 2026-12-07 — r1819: Phase-1 item 1.5 closes — AdvanceTime pinned, and the two readings that look like bugs
+
+`AdvanceTime` (`Game.cpp:1429–1513`) is the one time path every rest, wish and scripted wait goes through, and
+r1818's section-by-section read found the port faithful. This round turns that read into the pin file the plan
+asked for (`r1819-game-advancetime.test.js`, six tests: hour-bucket gating, the heal-only suppression,
+regeneration vs the constitution rate, the fatigue timers, the tileset movie — real change only, never for a
+scripted one — and the familiar move gated on `AT_DAYNIGHT`).
+
+Two readings are recorded because both look wrong at first glance and are not. First, `healOnly` is upstream's
+_dictionary_ value 99: `RestParty` writes it around its repeat loop (`:1942`, `:1947`) and `AdvanceTime` reads it
+(`:1436`). The port's `getDictionary` seam is a getter with no writer, so `RestParty` keeps a private
+`#restHealOnly` flag instead and `advanceTime` consults both; nothing else reads that key, so the forms are
+equivalent, and the deviation is now stated at the flag rather than left to be re-derived. Second, the transition
+movie table is named for the state being _left_: entering night plays `daymovies` (`:1507–1511`). The first
+version of the test asserted the intuitive way round and failed — the oracle won, as it should.
+
+Banter needed no new work: `game-banter.test.js` (round 936) already pins `CheckBored`, `CheckAreaComment` and
+`CheckPartyBanter` across their block flags, timers and target filters, and the rest/dream chain has
+`r1594-game-rest-cluster.test.js`. The PST maze stays deferred to §11 by the plan's own text.
+
+**Item 1.5 closes**: census 10 flags / 0 unresolved / depth 52.4 %, all compact-body or overload artifacts.

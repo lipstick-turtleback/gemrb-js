@@ -121,6 +121,13 @@ export const MAZE_DATA_SIZE = MAZE_ENTRY_COUNT * MAZE_ENTRY_SIZE + MAZE_HEADER_S
 export const MAZE_DATA_SIZE_HARDCODED = 1720;
 
 export class Game extends Scriptable {
+	/**
+	 * The rest-until-healed marker. Upstream writes 99 into the shared dictionary and
+	 * restores it after the loop (`Game.cpp:1942`, `:1947`), so AdvanceTime's
+	 * `healOnly` (:1436) reads it from there. The port's `getDictionary` service is a
+	 * getter seam (key, default) with no writer, so the marker lives in this flag and
+	 * `advanceTime` consults both. Nothing else reads the key (only `:1436` does).
+	 */
 	#restHealOnly = false;
 	#dreamWithoutAreaWarned = false;
 
