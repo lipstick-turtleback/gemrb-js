@@ -9,6 +9,16 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1857 — GameControl's six unmentioned methods: all clean (735 verified)
+
+[`audit-gamecontrol-unmentioned-2026-12-06.md`](audit-gamecontrol-unmentioned-2026-12-06.md) — §7.2 item 4,
+first slice. 105 methods, 99 named by a suite, six not: `getMainSelectedActor`, `getTalkInitiator`,
+`commandSelectedMovement`, `flagsChanged`, `getTargetActionCursor`, `scaleViewport`. **No divergence** —
+every branch matches the oracle, including `CommandSelectedMovement`'s party-then-summons order, its
+`Stop()`-only-without-append rule, the `IF_PST_WMAPPING` write and the `NIDSpecial2()` travel tail.
+
+`r1857-gamecontrol-unmentioned.test.js` (7 tests) pins them. Verified **729 → 735**, unsupported **0**.
+
 ## 2026-12-06 · r1856 — Actor.js: the nine methods no test named (one silent guard fixed)
 
 [`audit-actor-unmentioned-2026-12-06.md`](audit-actor-unmentioned-2026-12-06.md) — §7.2 item 3, first slice.

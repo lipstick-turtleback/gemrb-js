@@ -553,6 +553,12 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (`r1856-actor-unmentioned.test.js`, 8 tests). One finding (**A-1**): `forceOverrideAction`'s null-action
    guard was silent; now a rule-12 WARNING. Verified **720 → 729**.
 4. `CharAnimations.js` (2,598) and `GameControl.js` (2,833) past their entry points.
+   **Progress r1857 (GameControl's unmentioned six).** 105 methods, 99 named by a suite, six not
+   (`getMainSelectedActor`, `getTalkInitiator`, `commandSelectedMovement`, `flagsChanged`,
+   `getTargetActionCursor`, `scaleViewport`) — read and pinned, **all clean**
+   (`r1857-gamecontrol-unmentioned.test.js`, 7 tests). Remaining in item 4: `CharAnimations` (three
+   unmentioned: `copy8`, `addLRSuffix2`, `addMMR2Suffix`) and the two files' bodies beyond their entry
+   points.
 5. `ScriptedAnimation.js` (711), which no wave has read.
 6. `Projectile.js` (2,358), which overlaps §4 item 1.8.
 7. 78 of the 82 GUIScript bodies. Read them per window family: HUD and portraits → inventory →

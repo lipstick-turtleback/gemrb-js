@@ -341,13 +341,15 @@ export class GameControl extends View {
 		this.viewport.y = cy - Math.trunc(this.viewport.h / 2);
 	}
 
-	/** GetMainSelectedActor (GameControl.cpp:83–88): the first selected PC, else the first selected. */
+	/** GetMainSelectedActor (GameControl.cpp:83–88): the first selected PC, else the first selected.
+	 * — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	getMainSelectedActor() {
 		const game = this.services.game;
 		return game?.getFirstSelectedPC?.(false) ?? game?.selected?.[0] ?? null;
 	}
 
-	/** GetTalkInitiator (GameControl.cpp:2531–2550): only party members and familiars start talks. */
+	/** GetTalkInitiator (GameControl.cpp:2531–2550): only party members and familiars start talks.
+	 * — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	getTalkInitiator() {
 		const game = this.services.game;
 		if (this.services.hasFeature?.(GFFlags.PROTAGONIST_TALKS))
@@ -601,7 +603,8 @@ export class GameControl extends View {
 		}
 	}
 
-	/** CommandSelectedMovement (GameControl.cpp:2402–2452) — verified r1332 (sorted party movement). */
+	/** CommandSelectedMovement (GameControl.cpp:2402–2452) — sorted party movement.
+	 * — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	commandSelectedMovement(p, formation, append, tryToRun) {
 		const game = this.services.game;
 		// construct a sorted party: first from the actual party
@@ -1014,7 +1017,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** FlagsChanged (GameControl.cpp:2766–2773) — verified r1332. */
+	/** FlagsChanged (GameControl.cpp:2766–2773) — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	flagsChanged(_oldflags) {
 		if (this.flags & ViewFlags.IgnoreEvents) {
 			this.clearMouseState();
@@ -1102,7 +1105,7 @@ export class GameControl extends View {
 		return formation;
 	}
 
-	/** GetTargetActionCursor (GameControl.cpp:1256–1282) — verified r1332. */
+	/** GetTargetActionCursor (GameControl.cpp:1256–1282) — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	getTargetActionCursor(mode) {
 		let curIdx = -1;
 		switch (mode) {
@@ -2421,7 +2424,8 @@ export class GameControl extends View {
 		this.setTargetMode(TargetMode.None);
 	}
 
-	/** ScaleViewport (GameControl.cpp:2476–2489): Region::Unscale / Scale keep the centre. */
+	/** ScaleViewport (GameControl.cpp:2476–2489): Region::Unscale / Scale keep the centre.
+	 * — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	scaleViewport(lastScale) {
 		// reset to 100% first
 		if (lastScale !== 100) this.viewport.unscale(lastScale);

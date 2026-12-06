@@ -1180,3 +1180,18 @@ Worth recording from the pass: the 3E spell-book mask uses `IE_SPELL_TYPE_WIZARD
 `IE_SPELL_TYPE_PRIEST = 0`, so the shifts are `1 << 1` and `1 << 0` — reading the code you would guess 2
 and 1 as the _book_ ids and be off by a bit in the first case. `IE_IWD2_SPELL_SHAPE` is 10. The pins state
 the constants explicitly for that reason.
+
+## 2026-12-06 — GameControl's unmentioned six are all clean (r1857)
+
+The symbol scan applied to `GameControl.js` leaves six of 105 methods with no suite naming them, and this
+time the read found nothing wrong. Worth recording anyway, because the six include the two places where a
+plausible mistake would have been invisible in play:
+
+- `commandSelectedMovement` builds the party **by roster index first**, then appends non-party selections
+  — so a summoned creature always moves last and a modded roster order is respected. It also stops actors
+  only when the click is not an `append`, and writes `IF_PST_WMAPPING` on every actor when the first one
+  triggers the world map, with the `NIDSpecial2()` tail gated on the travel cursor. All pinned.
+- `getTargetActionCursor`'s ids are the cursor-table indices (18/12/20/16/40), not the `TargetMode`
+  numbers (1–5) — an easy swap that would still render _a_ cursor.
+
+No code changed. Verified 729 → **735**.
