@@ -9,6 +9,34 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1875 — portrait pane: the effect-glyph label lost its leading row
+
+§7.2 item 7, portrait family, second slice. `SetIcons`' effect grouping (`PortraitWindow.py:344–362`) and
+`SnapPortraitWindow` (`:400–443`) read against the oracle; the snap law is clean, the grouping was not.
+
+**PW-2 · Severity P3 (layout) · `PortraitWindow.js` refresh loop · fixed r1875.** Upstream builds the label
+by appending `'\n'` on the _first_ iteration of its second loop (`:355`), which runs even when the effect
+count divides evenly into the column count. So a member with exactly 4 (BG2:EE/IWD2) or 3 (classic) effect
+icons gets a **leading blank row** and their glyphs sit one row lower than a member with a partial first
+row. The port joined its row array without that empty first row, so every "exact-multiple" portrait drew
+its icons one row too high — and it could never have been noticed without both a full row of states and a
+reference capture.
+
+Extracted as `portraitStateText(states, columns)` (a module function, exported for the pin the way
+`getPortraitButtons` is) and fixed; 11 tests in `r1875-portrait-states.test.js` pin the four shapes (empty,
+partial row, exact multiple, multi-row) at both column counts.
+
+**Clean while reading.** `SnapPortraitWindow`'s `max(6, partySize)` space reservation, the
+`space > portWinFrame.y - topWinFrame.y` lift, `SetFrame` then `SetPos` on the unsnap and the Python `//`
+floor (a 701-tall window at 600 centres on -51, not -50) all match. `SetupPortraitButton` matches too
+(`:183–219`), including the `pcID == 10 → '0'` hotkey override; the one deviation is the port's existing
+BG2:EE HP label.
+
+**A pin that passed for the wrong reason (recorded).** My first "unsnap before any snap is a no-op" test
+used a window at x=600 that a _wrong_ restore would also have placed at `800 - 200 = 600`. Rebuilt with
+distinctive geometry (x=50, w=300 → a restore would answer 500) and moved to run before any successful
+snap sets the module's `OriginalH`. A pin whose expected value coincides with the buggy value is not a pin.
+
 ## 2026-12-06 · r1874 — §7.2 item 7 opens: GetPortraitButtons' generation path was missing
 
 **PW-1 · Severity P2 (missing feature) · `GUIScripts/PortraitWindow.js` · fixed r1874.** The port

@@ -630,6 +630,12 @@ then fix and pin with mutation-checked tests. Order by player impact:
    reachable — now ported, with `mode` ("horizontal" from PartyReform) and 9 tests. Next in this family:
    `SetupPortraitButton`/`OpenPortraitWindow`/`UpdatePortraitWindow`/`SnapPortraitWindow` and
    `GUICommonWindows.js`.
+   **r1875 (portraits, second slice):** the effect-glyph grouping and `SnapPortraitWindow` read.
+   **PW-2**: upstream opens the label with a newline on the first full row, so an exact-multiple effect
+   count draws one row lower — the port dropped that row. Fixed as `portraitStateText` +
+   `r1875-portrait-states.test.js` (11 tests). `SetupPortraitButton` and `SnapPortraitWindow` are clean.
+   Next: `UpdatePortraitWindow`'s remaining visibility/border laws, `bindPortraitWindow`'s HOW/IWD control
+   branches, then `GUICommonWindows.js`.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark

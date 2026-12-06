@@ -1446,3 +1446,30 @@ Two smaller things from the same slice. Upstream's out-of-room branch is `raise 
 down the GUI script; the port logs the same numbers and keeps its buttons, because throwing across the host
 seam would kill the frame, not the script. And the reclaim pass iterates `partySize - 1` entries, so it
 moves a freshly _generated_ slot as well — my first pin asserted otherwise and the port was right.
+
+## 2026-12-06 — a Python loop's _first_ iteration is part of the layout (r1875)
+
+The portrait label is built like this:
+
+```python
+idx = numEffects % numCols
+states = bytearray(effects[0:idx])
+for x in range(idx, numEffects):
+    if (x - idx) % numCols == 0:
+        states.append('\n')      # :355 — runs at x == idx, always
+    states.append(effects[x])
+```
+
+Reading it as "rows joined by newlines" is right for the _partial_ first row and wrong for the rest: the
+newline before the first full row is emitted unconditionally, so a count that divides evenly starts with a
+blank line. The port reproduced the grouping and silently lost that row — a one-line layout divergence
+(findings PW-2) that no behavioural test would catch, only a reference capture.
+
+Rule for future reads: when a Python loop appends a separator under a modulus condition, check the **first**
+iteration explicitly. `(x - idx) % cols == 0` at `x == idx` means "before the first full row", not
+"between rows", and the difference is exactly one empty row/column of layout.
+
+And a testing rule from the same slice: my first "unsnap before any snap" pin asserted `x == 600` on a
+window whose _buggy_ restore path also produced 600 (`screenW - width`), so it passed while proving nothing.
+Choose fixture geometry where the wrong answer is visibly different, and make a module-global-dependent
+test run before anything that mutates that global.

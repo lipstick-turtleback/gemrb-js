@@ -46,6 +46,27 @@ export function minimizePortraits(svc) {
 	svc.setGUIFlags?.(GS_PORTRAITPANE, BitOp.OR);
 }
 
+/**
+ * SetIcons' effect-glyph grouping (PortraitWindow.py:344–362) — the label text the States font
+ * draws over a portrait. Upstream opens the first row *before* the full ones (`states.append('\n')`
+ * runs on the first loop iteration, including when the count divides evenly), so a party member
+ * with exactly `columns` effect icons gets a leading blank row and the glyphs sit one row lower.
+ * `columns` is 4 for IWD2 and BG2:EE, 3 otherwise (:346).
+ * — verified, unit-tested (r1875-portrait-states.test.js).
+ */
+export function portraitStateText(states, columns) {
+	const rows = [];
+	if (!states) return "";
+	const extra = states.length % columns;
+	if (extra) {
+		rows.push(states.slice(0, extra));
+	} else {
+		rows.push(""); // :355 — the first full row is always opened with a newline
+	}
+	for (let i = extra; i < states.length; i += columns) rows.push(states.slice(i, i + columns));
+	return rows.join("\n");
+}
+
 /** PortraitWindow.py:16–19 — the States BAM font, per game family. */
 function statesFontRef(svc) {
 	return svc.isIWD1 || svc.isIWD2 ? "STATES" : "STATES2";
@@ -581,10 +602,6 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			// :352–362 SetIcons — effect glyphs as the button label, in rows of four
 			// (BG2EE/IWD2) or three; DrawLabel prints them in the States font.
 			const columns = isIWD2 || isEE ? 4 : 3;
-			const rows = [];
-			const extra = states.length % columns;
-			if (extra) rows.push(states.slice(0, extra));
-			for (let i = extra; i < states.length; i += columns) rows.push(states.slice(i, i + columns));
 			button.portrait = {
 				actor,
 				ref: portrait,
@@ -597,7 +614,7 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				name,
 				flag,
 			};
-			button.setText(rows.join("\n")); // Button.SetText (Button.cpp:549–557)
+			button.setText(portraitStateText(states, columns)); // Button.SetText (Button.cpp:549–557)
 			// :349–350 FlagLabel.SetText — the label carries the icon glyph string.
 			win.getControl(199 + pcID)?.setText(flag);
 			// EnablePortrait (:376–378): SetIcons, then SetupDamageInfo.
@@ -636,6 +653,8 @@ let originalH;
  * it to the right border. Unsnapping before any snap is a no-op (the upstream NameError
  * catch). GUICommonWindows.SnapPortraitWindow applies the prerequisites (:275–286).
  * `svc`: { getSystemVariable(SV), getPartySize(), getView?(alias) }.
+ * — verified, unit-tested (r1875-portrait-states.test.js): the `max(6, partySize)` space
+ * reservation, the lift rule and the `//` floor in the restore.
  */
 export function snapPortraitWindow(snap, svc) {
 	const view = (alias) => getScriptingView(alias, 0) ?? svc?.getView?.(alias, 0) ?? null;
