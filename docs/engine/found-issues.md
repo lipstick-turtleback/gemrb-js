@@ -9,6 +9,21 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1894 — the level-up news (verified clean, no rows)
+
+`GetLevelUpNews` (`LevelUp.py:319–440`) read against `getLevelUpNews` and pinned by
+`r1894-levelup-news.test.js` (10 tests): the 5259/5261 header pair, the proficiency and
+skill-point lines, the five saving throws including the **non-contiguous** refs (5277/5278/
+5279, then **5282** for breath and **5292** for spell) with only improvements shown and one
+blank line after the block, 5305 THAC0, the two spell blocks with one 61269 line per level
+that gained a slot and the LEVEL token set before each, 5375 backstab (thief only, and only
+when the current multiplier is above 1), 5376 lay on hands (gated on the CLAB innate
+SPCL211), 5293 hp — reported on any change, upward or down — and 5377 lore. **No
+divergence.** One structure note recorded in the code: upstream compares the class **id**
+(`Classes[i] == 4`), while the port round-trips through `clastext.CLASSID` because it
+carries row names; equivalent while CLASSID is unique, but handing the id in the entry is
+the better shape.
+
 ## 2026-12-07 · r1893 — the inventory window's refresh and the paperdoll stance (INV-28, INV-29)
 
 Item 7's last handler set. Read: `bg2/GUIINV.py` in full against `GUIINV.js`, plus

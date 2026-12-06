@@ -40,7 +40,19 @@ import {
 	learnPriestSpells,
 } from "./Spellbook.js";
 
-/** GetLevelUpNews (LevelUp.py:319–440) — stat improvements gained on level up. */
+/**
+ * GetLevelUpNews (LevelUp.py:319–440) — the "what you gained" text: the 5259 header (or
+ * 5261 for a reactivated base class), proficiency/skill points, the five saving throws
+ * (refs 5277/5278/5279 then **5282** for breath and **5292** for spell), THAC0, the two
+ * spell blocks (5373/5374 with one 61269 line per level that gained a slot, the LEVEL
+ * token set before each), backstab, lay on hands, hp and lore.
+ *
+ * Port note: upstream tests `Classes[i] == 4` on the class **id** it already holds; this
+ * port carries row names, so the thief test round-trips through `clastext.CLASSID`. That
+ * is equivalent only while CLASSID is unique per row — preferred future shape: hand the
+ * class id in the entry.
+ * — verified, unit-tested (r1894-levelup-news.test.js).
+ */
 export function getLevelUpNews(
 	pc,
 	old,

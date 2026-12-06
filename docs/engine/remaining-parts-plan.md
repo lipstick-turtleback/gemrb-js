@@ -776,6 +776,16 @@ then fix and pin with mutation-checked tests. Order by player impact:
    **Item 7 (InventoryCommon + GUIINV) is closed.** Next: §8 item 2, the GUI header declarations.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
+   **r1894 (`GetLevelUpNews`).** `LevelUp.js` carried **no marker at all**, so the whole file sat
+   outside every tier of the report; the level-up news law (`LevelUp.py:319–440`) is now read and
+   pinned (`r1894-levelup-news.test.js`, 10 tests) — the 5259/5261 header pair, prof/skill lines, the
+   five saves with their non-contiguous refs (5282 breath, 5292 spell), THAC0, the two spell blocks
+   with the LEVEL token, backstab, lay on hands, hp (any change, up or down) and lore. **No
+   divergence**; one structure note recorded (upstream compares the class **id**, the port round-trips
+   `clastext.CLASSID`). Also confirmed already done, not missing: the `Map.js` debug rasters
+   (`drawDebugOverlay`, `:2095`), and — from §8 item 2 — `TextArea.h`'s five declarations (`InsertText`
+   is commented out upstream), `Control.h`'s `QueryText` default, `GUIFactory`'s nonexistent
+   `DestroyWindow`, and `GetScriptGroupFromObject` (absent from the oracle too).
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
    workaround mutated the cached `Color` instead of a copy (`auto pal16 = GetPalette16(...)` copies the
    `ColorPal`, Interface.h:400), so one dark speaker permanently brightened that major colour for every

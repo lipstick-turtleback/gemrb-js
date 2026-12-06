@@ -2054,3 +2054,45 @@ so a drop fixture must not carry `PCStats` (the same trap that defeated r1892's 
 `getActorPaperDoll` now carry `verified` markers; verified **933 → 937**. Item 7 of the
 remaining-parts plan (InventoryCommon + GUIINV) is closed; the next Phase-5 work is §8
 item 2, the GUI header-declaration gaps.
+
+## 2026-12-07 — the level-up news, and four §8/§7.2 notes that were already done (r1894)
+
+`LevelUp.js` (383 lines) carried **no `verified` marker at all**, so the whole file sat
+outside every tier of the report — the same shape as `ScriptedAnimation.js` before r1867.
+The first slice is `GetLevelUpNews` (`LevelUp.py:319–440`), the text the level-up screen
+shows, read arm by arm against `getLevelUpNews` and pinned by
+`r1894-levelup-news.test.js` (10 tests). It is faithful, and the arms worth knowing:
+
+- **The saving-throw refs are not contiguous.** The five stats are
+  `IE_SAVEVSDEATH…IE_SAVEVSSPELL` (9–13) but the strings are 5277/5278/5279, then
+  **5282** for breath and **5292** for spell (:359–362). A `5277 + i` loop is right by
+  accident on three and wrong on two.
+- **Only improvements count** for saves (`CurrentSave < OldSaves[i]`), one blank line
+  follows the block if anything improved, and THAC0 also needs a _drop_. The hp arm is the
+  odd one: `OldHPMax != new` prints the difference **even when it is negative**, which the
+  test pins as `-1`.
+- **The spell blocks** print a 61269 line only for levels that actually gained a slot, with
+  `SetToken("LEVEL", i+1)` immediately before each — so the token is per line, not per block.
+- **Backstab** needs a thief (`Classes[i] == 4`) _and_ a current multiplier above 1; **lay
+  on hands** needs the CLAB innate `SPCL211` before the class row's `LAYHANDS` table is even
+  opened. Both are gated upstream and both gates are pinned.
+- One structure note recorded in the code: upstream compares the class **id**, while the port
+  round-trips through `clastext.CLASSID` because it carries row names — equivalent while
+  CLASSID is unique per row, and a future entry shape can just carry the id.
+
+**Four notes from the plan turned out to be already done**, and were read rather than
+assumed:
+
+| note                                                                                                                | verdict                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| §8 item 2 — `TextArea.h` `SetFont`/`ClearText`/`MarkDialogStart`/`TextHeight`/`InsertText`, the `SelectOption` pair | all five exist (`TextArea.js:388,340,378,517,645`) and `InsertText` is **commented out upstream** (`TextArea.h:144`) — nothing to port |
+| §8 item 2 — `Control.h` `QueryText` default                                                                         | present (`Control.js:293`, "the base is empty")                                                                                        |
+| §8 item 2 — `GUIFactory` `DestroyWindow` path                                                                       | the oracle has **no** `DestroyWindow` anywhere in `core/`; `GUIFactory` is `CreateWindow` only and is complete                         |
+| §8 item 2 — `GUIScriptInterface` `GetScriptGroupFromObject`                                                         | does not exist in the oracle either; `ScriptingClass()` remains a recorded deviation (there is no Python proxy class to name)          |
+| §7.2 item 8 — `Map.js` debug rasters                                                                                | already ported (`drawDebugOverlay`, `Map.js:2095`, with the three palettes built once at `:165–205`)                                   |
+
+That is the value of a "confirm the note" pass: the remaining §8 surface is `TextArea`'s
+layout family, `View`/`Window`/`EventMgr`'s flagged bodies and `TextContainer` — not the
+header declarations the note listed. `getLevelUpNews` gained the file's first marker;
+verified **937 → 938**. Item 8's remainder: the rest of `LevelUp.js`/`DualClass.js`, the
+`CREImporter` write path.
