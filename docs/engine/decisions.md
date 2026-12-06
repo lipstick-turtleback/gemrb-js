@@ -1074,3 +1074,33 @@ Harness note (cost me two red runs): FXOpcodes handlers receive their ctx throug
 `ctx`. Mutating the object after the build has no effect, so each ctx variant needs its own registry.
 
 Matrix: **232/320 pinned**, 67 used rows left.
+
+## 2026-12-06 · r1803 — Phase 2 pin batch 15: the top of the remaining work list
+
+Five rows, all faithful on first read: `ApplyEffectCurse` (283), `AnimationIDModifier` (53),
+`Disintegrate` (238), `Item:RemoveInventory` (123), `WildSurgeModifier` (281).
+
+- **`AnimationIDModifier` is a three-mode switch on `Parameter2`, not a modifier** (`:2525–2547`).
+  Mode 0 (`default`) sets the _modified_ `IE_ANIMATION_ID` and returns `FX_APPLIED`; mode 1 and mode 2
+  both `RemoveAllEffects` the opcode itself — which, because the current effect is appended _after_ the
+  handler returns, expires only the _previous_ transient changes. Mode 2 additionally writes the
+  **base** stat, and `Parameter1 == 0` writes `IE_AVATARREMOVAL = 1` instead ("avoid crashing").
+  The pin asserts stat vs base separately, because that split is the whole point of the mode.
+- **`ApplyEffectCurse` is the "apply a file effect in place of this one" row** (`:7618–7650`): on a
+  `match_ids` hit it fetches the EFF by `(Resource, Power, Pos)`, copies `RandomValue`, `TimingMode`,
+  `Duration`, `CasterID`, forces `FX_TARGET_PRESET` and applies it with the _incoming_ `FirstApply`;
+  the **return value is the inner effect's**, so an inner `FX_ABORT` kills the curse too. Three
+  negative paths are pinned (no target, ids miss, unresolvable resource) because each must skip the
+  `GetEffect` lookup rather than apply something.
+- **`Disintegrate` rewrites itself into `Death` with `Parameter2 = 0x200`** (`:6899–6914`) — the
+  chunky-death bit — after `IE_DISABLECHUNKING` and `match_ids(target, Parameter2, Parameter1)`
+  pass. `0x200` looks arbitrary but is the effect's own death type, so the pin states it.
+- `Item:RemoveInventory` is `DestroyItem(Resource, Parameter2 ? Parameter1 : 0, 0)` — the third
+  argument is a literal 0 (`:4015–4024`), and the Parameter1/Parameter2 pair is gemrb's selective
+  destruction extension.
+
+Test-harness detail worth keeping: `match_ids` treats `value == 0` as _always match_, so the
+"matches" fixtures use `Parameter1 = 0` and the "miss" fixtures use a real value against a zero
+faction.
+
+Matrix: **237/320 pinned**, 62 used rows left.
