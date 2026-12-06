@@ -9,6 +9,23 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1779 — Inventory slice (1.9): 13 cite rows + D-5, file done
+
+Report: [`audit-inventory-2026-12-06.md`](audit-inventory-2026-12-06.md). Plan §4 item 1.9.
+16 census flags → 4, all recorded artifacts (`Init` and `HasItemInSlot` are faithful
+compactions, `GetWeaponSlot` is the r1769 overload pair, `GetEquipExclusion` now states its
+`FreeItem` deviation at the body). Twelve rows were cite hygiene — two ranges started on the
+blank line above the signature (`InvalidSlot` 45→46, `RemoveSlotEffects` 203→206) and ten
+accessors had no cite at all — and **D-5** was a masking defect that hid every `${ … }`
+expression from the census. All fourteen rows are in
+[`found-issues-archive.md`](found-issues-archive.md#2026-12-06--r1779--inventory-slice-19-thirteen-cite-rows--d-5-14-rows-all-closed).
+
+**Verified clean this round (census + branch granularity — do not re-audit blindly):**
+`core/Inventory.cpp` — 91 rows, 0 unresolved, 4 artifact flags; `WhyCantEquip` (two-handed /
+shield exclusion, IWD2 parity-bit offhand), the three cursed-item sites (`:1081`, `:1767`,
+`:1807`), the `SLOT_EFFECT_*` pair and the magic-weapon slot priority were read against their
+spans.
+
 ## 2026-12-06 · r1778 — Projectile slice (1.8): six rows closed, file verified clean
 
 Report: [`audit-projectile-2026-12-06.md`](audit-projectile-2026-12-06.md). Plan §4 item 1.8.

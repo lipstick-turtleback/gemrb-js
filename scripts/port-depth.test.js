@@ -504,6 +504,40 @@ test("JS scan finds class methods, private methods, module functions and const a
 	assert.equal(definitions.get("helper").startLine, 8);
 });
 
+test("a template expression is code, not literal text (D-5)", () => {
+	// `${ … }` holds branches and calls; blanking it like the literal around it
+	// under-counted every template-heavy body (`Inventory::dump`'s
+	// `Usages[0] && MaxStackAmount` vanished, reading as 2 branches against 4).
+	const src = ["function f(a, b) {", "\treturn `${a && b ? 1 : 2}`;", "}"].join("\n");
+	const scan = scanJsFunctions(src);
+	const def = scan.definitions.get("f");
+	const measured = bodyMetrics(scan.masked, def.bodyStart, def.bodyEnd);
+	assert.deepEqual(
+		{ and: measured.parts.and, ternary: measured.parts.ternary },
+		{ and: 1, ternary: 1 },
+		"the expression's branches survive the mask",
+	);
+	// a literal `}` inside the expression must not end it early, and neither
+	// must a string, a comment or a nested template
+	const tricky = [
+		"function g(a) {",
+		'\treturn `${a ? "}" : `${a || 0}`} tail`;',
+		"\t// } comment",
+		"}",
+	].join("\n");
+	const scanG = scanJsFunctions(tricky);
+	assert.equal(scanG.definitions.get("g").endLine, 4);
+	const gMetrics = bodyMetrics(
+		scanG.masked,
+		scanG.definitions.get("g").bodyStart,
+		scanG.definitions.get("g").bodyEnd,
+	);
+	assert.deepEqual(
+		{ ternary: gMetrics.parts.ternary, or: gMetrics.parts.or },
+		{ ternary: 1, or: 1 },
+	);
+});
+
 test("a factory-built const handler resolves to the factory body, not the call line", () => {
 	const src = [
 		"const eyeHandler = (state, ext, index) => (target, fx) => {",

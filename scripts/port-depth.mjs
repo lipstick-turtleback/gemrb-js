@@ -131,8 +131,17 @@ export function maskSource(src, lang = "cpp") {
 		const end = src.indexOf(close, i + 1);
 		return end < 0 ? n : end + close.length;
 	};
+	// Template literals: blank the literal chunks only. A `${ … }` expression is
+	// code — it holds branches, calls and nested literals — so blanking it (as
+	// this used to) under-counted every template-heavy body: `Inventory::dump`'s
+	// `Usages[0] && MaxStackAmount` vanished, reading as 2 branches against
+	// upstream's 4 (found-issues D-5). The `${` and the matching `}` are blanked
+	// so the brace count stays balanced; strings and comments inside the
+	// expression are blanked as usual. Returns the offset just past the closing
+	// backtick, having already blanked everything it owns.
 	const skipTemplate = (start) => {
 		let i = start + 1;
+		let chunk = start;
 		let exprDepth = 0;
 		while (i < n) {
 			const c = src[i];
@@ -141,21 +150,59 @@ export function maskSource(src, lang = "cpp") {
 				continue;
 			}
 			if (exprDepth === 0) {
-				if (c === "`") return i + 1;
+				if (c === "`") {
+					blank(chunk, i + 1);
+					return i + 1;
+				}
 				if (c === "$" && src[i + 1] === "{") {
+					blank(chunk, i + 2);
 					exprDepth = 1;
 					i += 2;
+					chunk = i;
 					continue;
 				}
 				i++;
 				continue;
 			}
+			// inside ${ … }: keep the code, blank any nested literal
 			if (c === "`") {
-				i = skipTemplate(i); // nested literal inside ${ … }
+				i = skipTemplate(i);
 				continue;
 			}
-			if (c === "{") exprDepth++;
-			else if (c === "}") exprDepth--;
+			if (c === "/" && src[i + 1] === "/") {
+				const from = i;
+				while (i < n && src[i] !== "\n") i++;
+				blank(from, i);
+				continue;
+			}
+			if (c === "/" && src[i + 1] === "*") {
+				const from = i;
+				i += 2;
+				while (i < n && !(src[i] === "*" && src[i + 1] === "/")) i++;
+				i = Math.min(n, i + 2);
+				blank(from, i);
+				continue;
+			}
+			if (c === '"' || c === "'") {
+				const from = i;
+				i = skipQuoted(i, c);
+				blank(from, i);
+				continue;
+			}
+			if (c === "{") {
+				exprDepth++;
+				i++;
+				continue;
+			}
+			if (c === "}") {
+				exprDepth--;
+				i++;
+				if (exprDepth === 0) {
+					blank(i - 1, i); // the `${`'s own closing brace
+					chunk = i;
+				}
+				continue;
+			}
 			i++;
 		}
 		return n;
@@ -194,9 +241,8 @@ export function maskSource(src, lang = "cpp") {
 			continue;
 		}
 		if (lang === "js" && c === "`") {
-			const start = i;
-			i = skipTemplate(start);
-			blank(start, i);
+			// skipTemplate blanks its own literal chunks and keeps `${ … }` code
+			i = skipTemplate(i);
 			continue;
 		}
 		i++;

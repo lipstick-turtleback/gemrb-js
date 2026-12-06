@@ -285,7 +285,7 @@ export class ItemExtHeader {
 
 const _ITM_STEALING = IE_INV_ITEM.UNSTEALABLE | IE_INV_ITEM.MOVABLE | IE_INV_ITEM.EQUIPPED;
 
-/** InvalidSlot (Inventory.cpp:45–49) — `error("Inventory", "Invalid slot: {}!", slot)`,
+/** InvalidSlot (Inventory.cpp:46–49) — `error("Inventory", "Invalid slot: {}!", slot)`,
  * i.e. a FATAL log then exit(1) (Logging.h:39–43), mirrored as the port's FATAL log +
  * throw. — verified, unit-tested. */
 function invalidSlot(slot) {
@@ -313,12 +313,15 @@ export class Inventory {
 		SLOT_LEFT = SLOT_ARMOR = -1;
 		IWD2 = hasFeature(GFFlags.HAS_WEAPON_SETS);
 	}
+	/** SetHeadSlot (Inventory.cpp:1166–1169). */
 	static setHeadSlot(arg) {
 		SLOT_HEAD = arg;
 	}
+	/** SetFistSlot (Inventory.cpp:1170–1173). */
 	static setFistSlot(arg) {
 		SLOT_FIST = arg;
 	}
+	/** SetMagicSlot (Inventory.cpp:1174–1177). */
 	static setMagicSlot(arg) {
 		SLOT_MAGIC = arg;
 	}
@@ -386,6 +389,8 @@ export class Inventory {
 	static getShieldSlotStatic() {
 		return SLOT_LEFT;
 	}
+	/** GetWeaponQuickSlot (Inventory.cpp:1250–1255) — IWD2 packs two weapon sets per
+	 * quick slot, so the offset halves before it is returned. */
 	static getWeaponQuickSlot(weaponslot) {
 		let slot = weaponslot - SLOT_MELEE;
 		if (IWD2 && slot >= 0 && slot <= 7) slot = Math.trunc(slot / 2);
@@ -455,6 +460,7 @@ export class Inventory {
 		sanitizeItem(item, this.svc());
 	}
 
+	/** SetInventoryType (Inventory.cpp:217–220). */
 	setInventoryType(arg) {
 		this.InventoryType = arg;
 	}
@@ -467,12 +473,15 @@ export class Inventory {
 	getWeight() {
 		return this.Weight;
 	}
+	/** GetEquipped (Inventory.cpp:1376–1379). */
 	getEquipped() {
 		return this.Equipped;
 	}
+	/** GetEquippedHeader (Inventory.cpp:1381–1384). */
 	getEquippedHeader() {
 		return this.EquippedHeader;
 	}
+	/** SetEquipped (Inventory.cpp:1399–1404) — `CacheAllWeaponInfo` runs at the callers. */
 	setEquipped(slot, header) {
 		this.Equipped = slot;
 		this.EquippedHeader = header;
@@ -1214,7 +1223,7 @@ export class Inventory {
 		return ptr.item.ItemType;
 	}
 
-	/** GetEquipExclusion (Inventory.cpp:1896–1910). */
+	/** GetEquipExclusion (Inventory.cpp:1896–1909). */
 	getEquipExclusion(index) {
 		if (index < 0) return this.ItemExcl;
 		const ptr = this.#getItemPointer(index);
@@ -1366,7 +1375,7 @@ export class Inventory {
 		if (this.Owner?.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** RemoveSlotEffects (Inventory.cpp:203–212) — drop a slot's equipping effects. */
+	/** RemoveSlotEffects (Inventory.cpp:206–215) — drop a slot's equipping effects. */
 	removeSlotEffects(index) {
 		if (this.Owner?.fxqueue?.removeEquippingEffects(index)) {
 			this.Owner.refreshEffectsNow();

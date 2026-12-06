@@ -509,3 +509,34 @@ file exposed.
 - **Pins.** Two `scripts/port-depth.test.js` tests replace the old test that _expected_ the D-1
   limitation: one asserts both sibling candidates and their `className` resolution, one the
   constructor-by-class-name case. Suite count 40 → 41.
+
+## 2026-12-06 · r1779 — item 1.9 (`Inventory.cpp`) closed, and a template expression is code (D-5)
+
+Plan §4 item 1.9, continuing from r1769's equip/slot read. The file closes with **91 rows, 0
+unresolved, 64.8 % depth** and four flags, each a recorded artifact: `Init` (the slot statics are
+module constants now and the resets are chained assignments), `HasItemInSlot` (equal branch count,
+the C++ just spells the last step `if / return false`), `GetWeaponSlot` (the r1769 overload pair),
+`GetEquipExclusion` (now states at the body why the port has no `FreeItem`).
+
+- **D-5: `maskSource` treated `${ … }` as literal text.** The JS masker blanked the whole template
+  literal, interpolations included, so every branch, call and nested literal inside `${ … }` was
+  invisible to `bodyMetrics`. That is why `Inventory::dump` read 2 JS branches against upstream's 4
+  and was flagged `SHALLOW` while being faithful. The masker now blanks only the literal chunks and
+  keeps the expression as code — nested templates, strings and comments inside it handled — blanking
+  the `${`/`}` delimiters so the brace count stays balanced. This is a measurement change only: no
+  engine code moved, and every affected file moved **up** (`Inventory` 64.5 → 64.8, `Game`
+  51.9 → 52.4, `GameScript` 17.9 → 18.2, `EffectQueue` 52.7 → 52.8).
+- **Twelve cite rows.** Two ranges started on the blank line above the signature
+  (`Inventory.cpp:45` for `:46`, `:203` for `:206` — the same off-by-N family r1778 found in
+  `Projectile.js`), and ten accessors carried no cite at all (`setInventoryType`, the three static
+  slot setters, `getWeaponQuickSlot`, `getEquipped`, `getEquippedHeader`, `setEquipped`,
+  `getEquipExclusion`'s stale end line). Rule 1 wants the cite at the body; they now have it.
+- **The laws the plan names read clean:** `WhyCantEquip` is line-for-line (IWD2's
+  `LAST_MELEE + 1` shield adjacency and its parity-bit `NotInOffhand`, non-IWD2 `SLOT_LEFT`, the
+  magic-weapon priority before the shield loop, `CanUseShieldSlot` → `IsSlotBlocked` →
+  `OffhandUsed`), and the cursed-item guards exist at all three upstream sites (`:1081` unequip
+  gate, `:1767` weapon switch, `:1807` drop) with the same `removecurse` / `QuerySlotEffects`
+  conditions.
+- **Pin.** `port-depth.test.js` "a template expression is code, not literal text (D-5)" — the
+  interpolation's `&&`/`?:` survive, and a literal `}`, a string `"}"`, a comment and a nested
+  template inside it do not end the literal early. Suite 41 → 42.
