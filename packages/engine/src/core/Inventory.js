@@ -322,50 +322,64 @@ export class Inventory {
 	static setMagicSlot(arg) {
 		SLOT_MAGIC = arg;
 	}
+	/** SetWeaponSlot (Inventory.cpp:1178–1184) — first set wins. */
 	static setWeaponSlot(arg) {
 		if (SLOT_MELEE === -1) SLOT_MELEE = arg;
 		LAST_MELEE = arg;
 	}
+	/** SetRangedSlot (Inventory.cpp:1187–1194). */
 	static setRangedSlot(arg) {
 		if (SLOT_RANGED === -1) SLOT_RANGED = arg;
 		LAST_RANGED = arg;
 	}
+	/** SetQuickSlot (Inventory.cpp:1196–1202). */
 	static setQuickSlot(arg) {
 		if (SLOT_QUICK === -1) SLOT_QUICK = arg;
 		LAST_QUICK = arg;
 	}
+	/** SetInventorySlot (Inventory.cpp:1204–1210). */
 	static setInventorySlot(arg) {
 		if (SLOT_INV === -1) SLOT_INV = arg;
 		LAST_INV = arg;
 	}
+	/** SetArmorSlot (Inventory.cpp:1212–1217). */
 	static setArmorSlot(arg) {
 		if (SLOT_ARMOR === -1) SLOT_ARMOR = arg;
 	}
+	/** SetShieldSlot (Inventory.cpp:1221–1228). */
 	static setShieldSlot(arg) {
 		if (SLOT_LEFT !== -1) return;
 		SLOT_LEFT = arg;
 	}
+	/** GetHeadSlot (Inventory.cpp:1230–1233). */
 	static getHeadSlot() {
 		return SLOT_HEAD;
 	}
+	/** GetFistSlot (Inventory.cpp:1235–1238). */
 	static getFistSlot() {
 		return SLOT_FIST;
 	}
+	/** GetMagicSlot (Inventory.cpp:1240–1243). */
 	static getMagicSlot() {
 		return SLOT_MAGIC;
 	}
+	/** GetWeaponSlot() (Inventory.cpp:1245–1248) — the base weapon slot. */
 	static getWeaponSlot() {
 		return SLOT_MELEE;
 	}
+	/** GetRangedSlot (Inventory.h:349) — declared upstream, never defined; the accessor is a port addition. */
 	static getRangedSlot() {
 		return SLOT_RANGED;
 	}
+	/** GetQuickSlot (Inventory.cpp:1263–1266). */
 	static getQuickSlot() {
 		return SLOT_QUICK;
 	}
+	/** GetInventorySlot (Inventory.cpp:1268–1271). */
 	static getInventorySlot() {
 		return SLOT_INV;
 	}
+	/** GetArmorSlot (Inventory.cpp:1273–1276). */
 	static getArmorSlot() {
 		return SLOT_ARMOR;
 	}
@@ -1046,7 +1060,7 @@ export class Inventory {
 		}
 	}
 
-	/** FindCandidateSlot (Inventory.cpp ~1900). */
+	/** FindCandidateSlot (Inventory.cpp:1604–1636) — first empty or stackable slot. */
 	findCandidateSlot(slottype, first_slot, resref = "") {
 		const { querySlotType } = this.svc();
 		if (first_slot >= this.Slots.length) return -1;
@@ -1075,7 +1089,7 @@ export class Inventory {
 		return !this.isSlotEmpty(otherslot);
 	}
 
-	/** GetShieldSlot (Inventory.cpp:1278–1293). */
+	/** GetShieldSlot (Inventory.cpp:1279–1293) — IWD2 derives it from the equipped pair. */
 	getShieldSlot() {
 		if (IWD2) {
 			if (this.Equipped === IW_NO_EQUIPPED) return SLOT_MELEE + 1;

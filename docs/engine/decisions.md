@@ -215,3 +215,37 @@ drifted (§1.2's evidence). No engine behavior changed.
   and are linked from the header and the archive index (owner directive, round 864).
 - **Deviations.** None. The only new behavior is tooling: the ledger's `depthPercent` field, the
   report section and the report-only check.
+
+## 2026-12-06 · r1769 — §4 re-sorted on measured depth, and the Inventory slot slice read clean
+
+Plan: [remaining-parts-plan.md](remaining-parts-plan.md) §3.4 exit criterion and §4 item 1.9 (the
+slice the plan calls the equip/weapon cluster). Report first, per rule 20:
+[audit-inventory-equip-2026-12-06.md](audit-inventory-equip-2026-12-06.md).
+
+- **§4's order now follows the census.** The three impact tiers stay (every frame → common actions →
+  rare paths) and inside each tier the rows are ordered by measured remaining depth (upstream LOC the
+  JS does not mirror). Two moves the measurement forced, both recorded as _claims to test_, not
+  conclusions: `GameScript.cpp` from the last tier to the first (the ledger says only debug dumps
+  remain; the census sees a fraction of upstream's branch shape, and §7.2 already lists the module as
+  never read in full), and `Interface.cpp` from sixth to second (largest remaining hub after
+  `Actor.cpp`, and its old note had never been ranked on real work). The figures stay in
+  [port status](port-status.md) — the plan carries order, not numbers.
+- **The slice was scheduled as an exception, and it is written down as one.** §15's round C named the
+  Inventory equip/slot slice before the re-sort; after the re-sort it is 1.9. It was still the right
+  first slice because its fixtures and pins already exist and the census's flags there are exactly the
+  equip/slot law, so the round read it and reported. Later rounds take §4 top down.
+- **The slot cluster is faithful.** Read branch by branch against the oracle: `HasItemInSlot`,
+  `IsSlotEmpty`, `GetShieldSlot` (IWD2 ladder), `FindCandidateSlot` (STACKED/stack-amount law),
+  `GetEquipExclusion`, `GetWeaponQuickSlot` (C++ truncating division preserved with `Math.trunc`), and
+  the `Set*Slot` first-set-wins setters. Two census flags were false positives and are explained in
+  the report: `hasItemInSlot`'s `SHALLOW` is a LOC artifact (four branches on both sides), and
+  `Init`'s `SHALLOW` cannot see that the slot statics became module constants (r1128).
+- **Three findings, all closed** (rows in [found issues](found-issues-archive.md)): `GetRangedSlot` is
+  declared at `Inventory.h:349` and defined nowhere upstream, so the port's accessor is a recorded
+  addition; two stale cites plus ten uncited slot accessors got exact spans (that is what `UNCITED`
+  was reporting, so the flag now reads 10 instead of 25); and the census's `STUB` on `getWeaponSlot`
+  was an overload pairing artifact — an overload crossed with a different JS arity now reports
+  `OVERLOAD` instead of the size flags, while a cite-linked match (which proves identity) is exempt.
+  Pinned in `scripts/port-depth.test.js` (29 tests).
+- **Deviations.** `GetEquipExclusion` does not call `gamedata->FreeItem`: the port holds plain objects
+  and `freeItem` is the documented no-op seam — recorded in the report next to its upstream body.

@@ -16,6 +16,7 @@ import test from "node:test";
 import {
 	bodyMetrics,
 	censusFile,
+	countParams,
 	depthPercent,
 	docBlockStart,
 	extractCites,
@@ -359,6 +360,39 @@ test("depthPercent weights each function by its upstream size and caps at 1", ()
 	// (0.5×100 + 1×100) / 2000 = 7.5 %
 	assert.equal(depthPercent(rows, 2000), 7.5);
 	assert.equal(depthPercent(rows, 0), null);
+});
+
+test("parameter counts see nested types and treat (void) as zero", () => {
+	assert.equal(countParams("void F() ", 6), 0);
+	assert.equal(countParams("void F(void) ", 6), 0);
+	assert.equal(countParams("void F(int a, int b) ", 6), 2);
+	assert.equal(countParams("void F(std::function<void()> cb, int x) ", 6), 2);
+	assert.equal(countParams("void F(const ResRef& r, unsigned f, CREItem** out, int n) ", 6), 4);
+	const { functions } = scanCppFunctions(
+		["void One(int a)", "{", "}", "void Two()", "{", "}"].join("\n"),
+	);
+	assert.deepEqual(
+		functions.map((f) => f.paramCount),
+		[1, 0],
+	);
+});
+
+test("an overload whose JS twin was renamed reports OVERLOAD, not STUB", () => {
+	const overloaded = upFunction({ loc: 2, branches: 3, paramCount: 1, overloaded: true });
+	// the name matched the zero-arg sibling, whose body is a constant
+	const sibling = jsFunction({
+		loc: 1,
+		branches: 0,
+		paramCount: 0,
+		byCite: false,
+		body: "\treturn 0;",
+	});
+	assert.deepEqual(flagsFor(overloaded, sibling), ["OVERLOAD"]);
+	// a cite-linked match has already proved identity, so arity may differ
+	assert.notDeepEqual(flagsFor(overloaded, { ...sibling, byCite: true }), ["OVERLOAD"]);
+	// matched arity: the normal rules apply — this body really is a constant, so
+	// STUB is the right answer here and only the mis-paired case is exempt
+	assert.deepEqual(flagsFor(overloaded, { ...sibling, paramCount: 1 }), ["STUB"]);
 });
 
 // --- JS side -------------------------------------------------------------

@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1769 — Inventory equip/slot slice (3 rows, all closed)
+
+Report: [`audit-inventory-equip-2026-12-06.md`](audit-inventory-equip-2026-12-06.md). Three rows: one
+recorded port addition (the upstream-declared, never-defined `Inventory::GetRangedSlot`), one
+cite-hygiene fix, and one **disproven** engine finding (the census's `STUB` on `getWeaponSlot` was an
+overload pairing artifact; the tool now reports `OVERLOAD`). All three are in
+[`found-issues-archive.md`](found-issues-archive.md#2026-12-06--r1769--inventory-equipslot-slice-3-rows-all-closed).
+The slot cluster's laws themselves were verified clean — see the report's §1 table.
+
 ## 2026-12-06 · parity wave 16 — six-auditor 1:1 re-verification (48 rows, all closed)
 
 Report: [`audit-parity-wave16-2026-12-06.md`](audit-parity-wave16-2026-12-06.md). Three rows closed in r1764

@@ -371,6 +371,16 @@ const CONTROL = new Set([
 	"delete",
 ]);
 
+/** Number of parameters in a signature's `( … )` (`,`-separated, top level). */
+export function countParams(text, openParen) {
+	const close = matchDelimiter(text, openParen, "(", ")");
+	if (text[close] !== ")") return 0;
+	const inner = text.slice(openParen + 1, close);
+	if (!inner.trim() || inner.trim() === "void") return 0;
+	const { args } = splitArgs(text, openParen);
+	return args.filter(([a, b]) => text.slice(a, b).trim()).length;
+}
+
 /** Where does the header before this `{` start? (`;`, `{`, `}` or a directive) */
 function headerStartFor(masked, braceIdx) {
 	const floor = Math.max(0, braceIdx - THRESHOLDS.headerWalkCap);
@@ -420,6 +430,7 @@ export function parseSignature(header) {
 		qualified,
 		qualifier: segments.length > 1 ? segments.slice(0, -1).join("::") : "",
 		nameOffset: p + 1,
+		paramCount: countParams(header, open),
 	};
 }
 
@@ -451,6 +462,7 @@ export function scanCppFunctions(source, file = "<source>") {
 			name: signature.name,
 			qualified: signature.qualified,
 			qualifier: signature.qualifier,
+			paramCount: signature.paramCount,
 			startLine: nameLine,
 			signatureLine: nameLine,
 			endLine: lineAt(lines, end),
@@ -545,6 +557,7 @@ export function scanJsFunctions(source) {
 			const endOffset = semi < 0 ? close + 1 : semi;
 			remember(name, {
 				name,
+				paramCount: countParams(masked, open),
 				startLine: lineAt(lines, m.index),
 				endLine: lineAt(lines, endOffset),
 				docStart: docBlockStart(source, lines, m.index),
@@ -556,6 +569,7 @@ export function scanJsFunctions(source) {
 		const end = matchDelimiter(masked, bodyOpen, "{", "}");
 		remember(name, {
 			name,
+			paramCount: countParams(masked, open),
 			startLine: lineAt(lines, m.index),
 			endLine: lineAt(lines, end),
 			docStart: docBlockStart(source, lines, m.index),
@@ -580,6 +594,7 @@ export function scanJsFunctions(source) {
 		const endOffset = semi < 0 ? close + 1 : semi;
 		remember(name, {
 			name,
+			paramCount: 0,
 			factory,
 			startLine: lineAt(lines, m.index),
 			endLine: target ? target.endLine : lineAt(lines, endOffset),
@@ -615,6 +630,7 @@ export function jsFunctionMetrics(jsScan, definition, upstream) {
 		branchParts: metrics.parts,
 		cites: cites.length,
 		citesInside: inside,
+		paramCount: definition.paramCount ?? null,
 		factory: definition.factory ?? null,
 		body: metrics.body,
 		rawBody,
@@ -634,6 +650,23 @@ function upSpanStart(fn) {
 export function flagsFor(up, js) {
 	const flags = [];
 	if (!js) return flags;
+	// A C++ overload whose JS twin was renamed (`GetWeaponSlot(int)` →
+	// `getWeaponSlotFromQuick`) has no name to pair with, so the name match lands
+	// on the sibling (`getWeaponSlot()`), whose body is legitimately smaller. That
+	// is a pairing artifact, not a stub: report OVERLOAD and leave the size flags
+	// to the twin that actually implements this body.
+	// A cite-linked match already proved which upstream body the JS mirrors
+	// (`removeItemByRef` drops the C++ out-parameter, so its arity differs by one),
+	// so only a name-only pairing can be an overload artifact.
+	if (
+		up.overloaded &&
+		!js.byCite &&
+		js.paramCount != null &&
+		up.paramCount != null &&
+		js.paramCount !== up.paramCount
+	) {
+		return ["OVERLOAD"];
+	}
 	if (up.loc >= THRESHOLDS.minUpstreamLoc) {
 		const branchRatio = up.branches > 0 ? js.branches / up.branches : 1;
 		const locRatio = js.loc / Math.max(1, up.loc);
@@ -787,6 +820,8 @@ export function censusFile(rel, rec) {
 	const rows = [];
 	const className = classNameFor(rel);
 	const claimed = new Set();
+	const byNameCount = new Map();
+	for (const fn of functions) byNameCount.set(fn.name, (byNameCount.get(fn.name) ?? 0) + 1);
 	for (const up of functions) {
 		let folded = FOLDED[`${rel}:${up.name}`];
 		// A C++ constructor is a JS `constructor` (port-methods resolves it the
@@ -823,6 +858,8 @@ export function censusFile(rel, rec) {
 		}
 		if (resolved) claimed.add(resolved.definition);
 		const js = resolved ? jsFunctionMetrics(resolved.scan, resolved.definition, up) : null;
+		if (js) js.byCite = resolved.byCite === true;
+		if (byNameCount.get(up.name) > 1) up.overloaded = true;
 		const row = {
 			name: up.name,
 			qualified: up.qualified,
