@@ -859,3 +859,18 @@ a `/** */` line directly above another, and a doc whose span names a _different_
 span, confirm the span's owner is the function being annotated, and prefer the r1821 instrument
 (`port-depth --cite-outside`) over trusting a copied line number. `check-oracle-cites` cannot see this
 class: it proves the cited line exists, not that it belongs to the same body.
+
+## Marker grammar: the suite name must sit on the `unit-tested` line (r1835)
+
+`verify-status-core.countMarkers` reads `verified,\s+(?:[*/]+\s+)?unit-tested\s*\(([^)]*)\)` — the
+parenthesised suite may follow on the same line or after the comment's `*` prefix, but a marker written as
+
+```js
+// … then log and fail. — verified, unit-tested
+// (r1835-area-counter-triggers.test.js).
+```
+
+counts as **unpinned**, because the `//` between `unit-tested` and `(` is not part of the accepted
+separator. Two rules follow: put `— verified, unit-tested (<file>).` on one line (wrapped prose goes
+above it), and when a batch re-point reports fewer markers than expected, check that the edit did not
+wrap the suite onto a new comment line before assuming the law is unpinned.

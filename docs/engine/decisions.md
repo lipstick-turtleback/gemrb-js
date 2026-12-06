@@ -759,3 +759,30 @@ assertions are exact rather than inferred from an emission-side test (MK-10's cl
 
 Count: 403 → **413** verified, 308 → **298** unsupported. A sweep of every `isOpen()` comparison in
 `core/` found no other unnormalised site.
+
+## 2026-12-06 — area/counter laws, and a signed format where C++ sees an unsigned field (r1835)
+
+Twelve more StatTriggerLinks markers. The batch pinned `AreaCheckObject`, `CurrentAreaIs`,
+`AreaCheckAllegiance`, the `NumKilledByParty` trio (which reads `GetPC(0, false)->PCStats`, not the
+sender), the `NumTimesInteractedObject` trio (a `LOCALS` variable named by the _target's_ script name,
+actor senders only), `OwnsFloaterMessage`, `CheckDoorFlags`, and the two EE weapon TODOs that must log
+and fail once both sides are actors.
+
+`CurrentAreaIs` produced a finding I have to record against myself. The port formats `int0` sign-aware
+(`-1` → `ar-001`); reading `ResRef::Format("AR{:04d}", parameters->int0Parameter)` I concluded the field
+was an ieDword and "fixed" it to an unsigned format (`-1` → `ar429496`). It is not: `Trigger::int0Parameter`
+is a plain **`int`** (GameScript.h:148), so upstream formats `AR-001`, exactly what the port did, and
+`area-xp-triggers.test.js` already pinned it with a real `AreaMap("AR-001")`. The full suite failed on
+that test within the round, which is the whole argument for running the gate before committing: the
+change was reverted, the header cite written into the comment, and **ST-2 is marked `disproven`** in
+found-issues rather than deleted.
+
+The batch also caught a _tooling_ subtlety worth the lessons-learned entry: my first re-point attached
+the suite to a second comment line, and `countMarkers` reads the parenthesised file only directly after
+`unit-tested` (allowing whitespace and `*`, not a fresh `//`). The marker stayed unpinned and the count
+came out one short — a reminder that the record has a grammar, and a re-point batch must verify its own
+number instead of trusting the edit.
+
+Count: 413 → **425** verified, 298 → **286** unsupported. StatTriggerLinks is down to 11 markers
+(`help`/`helpex`, `assaltedby`, `hasitemcategory`, `canturn`, `isanimationid`, `buttondisabled`,
+`canequipranged`, `currentammo`, `anypcseesenemy`, `ini`).

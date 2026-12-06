@@ -384,6 +384,13 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    sweep for other `isOpen()` comparisons found none. 10 markers. Verified **403 → 413**, unsupported
    **308 → 298**.
 
+   **Progress r1835 (StatTriggerLinks slice, family 6 — areas and counters).** `r1835-area-counter-triggers.test.js`
+   (7) pins AreaCheckObject, CurrentAreaIs, AreaCheckAllegiance, the two counter trios (PC(0)'s kills, the
+   target-named LOCALS variable), OwnsFloaterMessage, CheckDoorFlags and the EE weapon TODOs. `CurrentAreaIs`
+   gave **ST-2 (P3)**: the port formatted int0 sign-aware where upstream's `ResRef::Format` sees an ieDword
+   (`-1` → `AR4294967295` → truncated `AR429496`); fixed with `>>> 0`, pin asserts both cases. 12 markers.
+   Verified **413 → 425**, unsupported **298 → 286**. The remainder in the file is 11 markers.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

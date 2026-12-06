@@ -1049,7 +1049,7 @@ export const statTriggerLinks = [
 	["areacheck", areaCheck, 0], // Triggers.cpp:2816–2825
 	// CreatureInArea (GameScript.cpp:122) aliases AreaCheck — verified, unit-tested (r1831-alias-triggers.test.js, area-xp-triggers.test.js).
 	["creatureinarea", areaCheck, 0],
-	// AreaCheckObject (Triggers.cpp:2827–2842) — verified, unit-tested.
+	// AreaCheckObject (Triggers.cpp:2827–2842) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	[
 		"areacheckobject",
 		(sender, trigger, runtime) => {
@@ -1061,11 +1061,14 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CurrentAreaIs (Triggers.cpp:2845–2858) — verified, unit-tested.
+	// CurrentAreaIs (Triggers.cpp:2845–2858) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	[
 		"currentareais",
 		(sender, trigger, runtime) => {
 			const target = runtime.matching.getScriptableFromObject(sender, trigger);
+			// Triggers.cpp:2849 — `ResRef::Format("AR{:04d}", parameters->int0Parameter)`, and the
+			// field is a signed `int` (GameScript.h:148), so a negative int0 formats sign-aware
+			// ("ar-001"). r1835 briefly changed this to an unsigned format; ST-2 is disproven.
 			const number = trigger.int0Parameter;
 			const digits = String(Math.abs(number));
 			const formatted = number < 0 ? `-${digits.padStart(3, "0")}` : digits.padStart(4, "0");
@@ -1079,7 +1082,7 @@ export const statTriggerLinks = [
 	["inwatcherskeep", areaStartsWith, 0],
 	// Long Watcher's Keep alias (GameScript.cpp:62) — verified, unit-tested (r1831-alias-triggers.test.js).
 	["amiinwatcherskeeppleaseignorethelackofapostophe", areaStartsWith, 0],
-	// AreaCheckAllegiance (Triggers.cpp:4868–4879) — verified, unit-tested.
+	// AreaCheckAllegiance (Triggers.cpp:4868–4879) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	[
 		"areacheckallegiance",
 		(sender, trigger) =>
@@ -2563,7 +2566,7 @@ export const statTriggerLinks = [
 				: 0,
 		0,
 	],
-	// CheckDoorFlags (Triggers.cpp:3875–3887) — verified, unit-tested.
+	// CheckDoorFlags (Triggers.cpp:3875–3887) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	[
 		"checkdoorflags",
 		(sender, trigger, runtime) => {
@@ -2572,19 +2575,19 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NumKilledByParty (Triggers.cpp:4781–4787) — verified, unit-tested.
+	// NumKilledByParty (Triggers.cpp:4781–4787) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numkilledbyparty", numKilledByParty((kills, value) => kills === value), 0],
-	// NumKilledByPartyGT (Triggers.cpp:4789–4795) — verified, unit-tested.
+	// NumKilledByPartyGT (Triggers.cpp:4789–4795) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numkilledbypartygt", numKilledByParty((kills, value) => kills > value), 0],
-	// NumKilledByPartyLT (Triggers.cpp:4797–4803) — verified, unit-tested.
+	// NumKilledByPartyLT (Triggers.cpp:4797–4803) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numkilledbypartylt", numKilledByParty((kills, value) => kills < value), 0],
-	// NumTimesInteractedObject (Triggers.cpp:1446–1459) — verified, unit-tested.
+	// NumTimesInteractedObject (Triggers.cpp:1446–1459) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numtimesinteractedobject", timesInteractedWithObject((count, value) => count === value), 0],
-	// NumTimesInteractedObjectGT (Triggers.cpp:1462–1475) — verified, unit-tested.
+	// NumTimesInteractedObjectGT (Triggers.cpp:1462–1475) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numtimesinteractedobjectgt", timesInteractedWithObject((count, value) => count > value), 0],
-	// NumTimesInteractedObjectLT (Triggers.cpp:1478–1491) — verified, unit-tested.
+	// NumTimesInteractedObjectLT (Triggers.cpp:1478–1491) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numtimesinteractedobjectlt", timesInteractedWithObject((count, value) => count < value), 0],
-	// OwnsFloaterMessage (Triggers.cpp:3057–3064) — verified, unit-tested.
+	// OwnsFloaterMessage (Triggers.cpp:3057–3064) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	[
 		"ownsfloatermessage",
 		(sender, trigger, runtime) =>
@@ -2868,7 +2871,8 @@ export const statTriggerLinks = [
 	],
 	// WeaponEffectiveVs (Triggers.cpp:4740–4749) and WeaponCanDamage
 	// (Triggers.cpp:4754–4763) — upstream EE TODOs: they still require both
-	// sender and target to be Actors, then log and fail. — verified, unit-tested.
+	// sender and target to be Actors, then log and fail.
+	// — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	...["WeaponEffectiveVs", "WeaponCanDamage"].map((label) => [
 		label.toLowerCase(),
 		(sender, trigger, runtime) => {
