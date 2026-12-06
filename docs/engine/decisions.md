@@ -857,3 +857,22 @@ were verified one by one and re-pointed, and the file closed with no behaviour t
 Count: 436 → **473** verified, 275 → **238** unsupported. The remaining concentrated groups are
 `Interface.js` (31), `Scriptable/Actor.js` (24), `Projectile.js` (22) and `GameScript/GSUtils.js` (21) —
 boot-sequence and combat code where the same call-site rule applies but the stubs will be heavier.
+
+## 2026-12-06 — Interface.js closes by naming the suites that already exist (r1839)
+
+Thirty markers, zero code changes. `Interface.js` is the boot-sequence module, and its verification debt
+was purely record-keeping: `interface-itemtype.test.js` already walks the item-type matrix and its eight
+accessors (`getArmorFailure`, the two penalties, the critical multiplier/range, `checkItemType`,
+`canUseItemType`), `interface-small-laws.test.js` covers the save-config / maximum-ability / tooltip-delay
+/ movie / console / message-label / load-progress / game-control-disable group, `interface-music-sound`
+covers the mouse-scroll and music/sound tables, and `compressSave` is exercised through
+`save-pipeline.test.js` (three call sites, including the running-save override).
+
+Two markers needed the grammar fix from r1835 rather than new evidence: the `InitItemTypes` constructor
+marker had lost its parenthesised suite entirely, and `GetMessageTextArea`'s prose wrapped `verified,
+unit-tested.` onto its own line — a marker whose suite is not directly after `unit-tested` counts as
+unpinned, which is exactly the trap the lessons-learned entry records. Both now read on one line.
+
+Count: 473 → **503** verified, 238 → **208** unsupported. Three files have closed this phase by
+re-pointing alone (VFS/TlkOverride in r1828, Video in r1838, Interface here), which is the pattern to
+expect from boot-sequence and platform-forwarding modules: the tests exist, the markers never named them.

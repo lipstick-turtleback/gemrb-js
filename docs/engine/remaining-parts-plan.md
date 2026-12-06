@@ -410,6 +410,13 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    `drawRect`). The probe now asks "does a test call `.method(`", which is what a class marker needs.
    Video.js has **0 bare markers**. Verified **436 → 473**, unsupported **275 → 238**.
 
+   **Progress r1839 (Interface.js closed).** Thirty markers re-pointed with no code change — every law was
+   already pinned by `interface-itemtype.test.js`, `interface-small-laws.test.js`,
+   `interface-music-sound.test.js`, `interface-lists.test.js`, `gui-cursor.test.js`,
+   `interface-handleflags.test.js` or `save-pipeline.test.js` (`compressSave`). Two format fixes: the
+   `InitItemTypes` ctor marker had lost its suite, and `GetMessageTextArea`'s suite moved onto the
+   `unit-tested` line. Interface.js has **0 bare markers**. Verified **473 → 503**, unsupported **238 → 208**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

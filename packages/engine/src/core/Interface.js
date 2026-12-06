@@ -196,7 +196,7 @@ const IDT_CRITMULTI = 2;
 const IDT_SKILLPENALTY = 3;
 
 export class ItemTypeTable {
-	/** InitItemTypes' item-type half (Interface.cpp:2676–2727) — verified, unit-tested.
+	/** InitItemTypes' item-type half (Interface.cpp:2676–2727) — verified, unit-tested (interface-itemtype.test.js).
 	 * @param itemtype itemtype.2da; @param itemdata itemdata.2da (optional, IWD2) */
 	constructor(itemtype, itemdata = null) {
 		const count = itemtype.getRowCount();
@@ -232,32 +232,32 @@ export class ItemTypeTable {
 		}
 	}
 
-	/** GetArmorFailure (Interface.cpp:2869–2876) — verified, unit-tested. */
+	/** GetArmorFailure (Interface.cpp:2869–2876) — verified, unit-tested (interface-itemtype.test.js). */
 	getArmorFailure(itemtype) {
 		return this.#typeData(itemtype, SLOT.ARMOUR, IDT_FAILURE, 0);
 	}
 
-	/** GetShieldFailure (Interface.cpp:2878–2885) — verified, unit-tested. */
+	/** GetShieldFailure (Interface.cpp:2878–2885) — verified, unit-tested (interface-itemtype.test.js). */
 	getShieldFailure(itemtype) {
 		return this.#typeData(itemtype, SLOT.SHIELD, IDT_FAILURE, 0);
 	}
 
-	/** GetArmorPenalty (Interface.cpp:2887–2894) — verified, unit-tested. */
+	/** GetArmorPenalty (Interface.cpp:2887–2894) — verified, unit-tested (interface-itemtype.test.js). */
 	getArmorPenalty(itemtype) {
 		return this.#typeData(itemtype, SLOT.ARMOUR, IDT_SKILLPENALTY, 0);
 	}
 
-	/** GetShieldPenalty (Interface.cpp:2896–2903) — verified, unit-tested. */
+	/** GetShieldPenalty (Interface.cpp:2896–2903) — verified, unit-tested (interface-itemtype.test.js). */
 	getShieldPenalty(itemtype) {
 		return this.#typeData(itemtype, SLOT.SHIELD, IDT_SKILLPENALTY, 0);
 	}
 
-	/** GetCriticalMultiplier (Interface.cpp:2906–2913) — verified, unit-tested. */
+	/** GetCriticalMultiplier (Interface.cpp:2906–2913) — verified, unit-tested (interface-itemtype.test.js). */
 	getCriticalMultiplier(itemtype) {
 		return this.#typeData(itemtype, SLOT.WEAPON, IDT_CRITMULTI, 2);
 	}
 
-	/** GetCriticalRange (Interface.cpp:2915–2922) — verified, unit-tested. */
+	/** GetCriticalRange (Interface.cpp:2915–2922) — verified, unit-tested (interface-itemtype.test.js). */
 	getCriticalRange(itemtype) {
 		return this.#typeData(itemtype, SLOT.WEAPON, IDT_CRITRANGE, 20);
 	}
@@ -268,13 +268,13 @@ export class ItemTypeTable {
 		return fallback;
 	}
 
-	/** CheckItemType (Interface.cpp:3019–3022) — verified, unit-tested. */
+	/** CheckItemType (Interface.cpp:3019–3022) — verified, unit-tested (interface-itemtype.test.js). */
 	checkItemType(item, slotType) {
 		return (this.slotmatrix[item.ItemType] ?? 0) & slotType;
 	}
 
 	/**
-	 * CanUseItemType (Interface.cpp:2926–3017) — verified, unit-tested.
+	 * CanUseItemType (Interface.cpp:2926–3017) — verified, unit-tested (interface-itemtype.test.js).
 	 * @returns {number} usable slot bits (0 = no). With `feedback`, reports why via `say`.
 	 */
 	canUseItemType(slottype, item, actor = null, feedback = false, equipped = false, say = () => {}) {
@@ -1517,7 +1517,7 @@ export function writeWorldMap(folder, services) {
 	return 0;
 }
 
-/** CompressSave (Interface.cpp:3895–3948) — verified, unit-tested. */
+/** CompressSave (Interface.cpp:3895–3948) — verified, unit-tested (save-pipeline.test.js). */
 /**
  * CompressSave — pack the cached .ARE/.STO/.WMP files, then .TOT/.TOH, into
  * <GameNameResRef>.sav in folder.
@@ -1696,7 +1696,7 @@ export function writeGame(folder, game, services) {
 	return 0;
 }
 
-/** SaveConfig (Interface.cpp:2384–2425) — verified, unit-tested. */
+/** SaveConfig (Interface.cpp:2384–2425) — verified, unit-tested (interface-small-laws.test.js). */
 export function saveConfig({
 	config,
 	dictionary = getGuiDictionary(),
@@ -2414,12 +2414,12 @@ export function getScrollCursorSprite(orient, spriteNum, gamedata) {
 // SetMouseScrollSpeed before the first frame.
 let mouseScrollSpeedValue = 10;
 
-/** SetMouseScrollSpeed (Interface.cpp:3541–3544) — verified, unit-tested. */
+/** SetMouseScrollSpeed (Interface.cpp:3541–3544) — verified, unit-tested (interface-music-sound.test.js). */
 export function setMouseScrollSpeed(speed) {
 	mouseScrollSpeedValue = speed * 2;
 }
 
-/** GetMouseScrollSpeed (Interface.cpp:3546–3549) — verified, unit-tested. */
+/** GetMouseScrollSpeed (Interface.cpp:3546–3549) — verified, unit-tested (interface-music-sound.test.js). */
 export function getMouseScrollSpeed() {
 	return mouseScrollSpeedValue;
 }
@@ -2714,7 +2714,7 @@ export function loadGemRBINIScalars(ini, { gameData, features, config = null }) 
 	}
 }
 
-/** GetMaximumAbility (Interface.cpp:3950–3953) — verified, unit-tested. */
+/** GetMaximumAbility (Interface.cpp:3950–3953) — verified, unit-tested (interface-small-laws.test.js). */
 export function getMaximumAbility() {
 	return maximumAbility;
 }
@@ -2856,7 +2856,7 @@ export function hasFeature(flag) {
 // Interface::musiclist (Interface.h:376), appended by ReadMusicTable in table order.
 const musiclist = [];
 
-/** ReadMusicTable (Interface.cpp:924–935) — verified, unit-tested. */
+/** ReadMusicTable (Interface.cpp:924–935) — verified, unit-tested (interface-music-sound.test.js). */
 export function readMusicTable(tableName, column, { loadTable } = {}) {
 	if (typeof loadTable !== "function") {
 		Log(LogLevel.ERROR, "Interface", "ReadMusicTable {}: no table loader", tableName);
@@ -2873,19 +2873,19 @@ export function readMusicTable(tableName, column, { loadTable } = {}) {
 	return true;
 }
 
-/** GetMusicPlaylist (Interface.cpp:981–985) — verified, unit-tested. */
+/** GetMusicPlaylist (Interface.cpp:981–985) — verified, unit-tested (interface-music-sound.test.js). */
 export function getMusicPlaylist(songType) {
 	const index = songType >>> 0;
 	return index < musiclist.length ? musiclist[index] : "*";
 }
 
-/** DisableMusicPlaylist (Interface.cpp:987–992) — verified, unit-tested. */
+/** DisableMusicPlaylist (Interface.cpp:987–992) — verified, unit-tested (interface-music-sound.test.js). */
 export function disableMusicPlaylist(songType) {
 	const index = songType >>> 0;
 	if (index < musiclist.length) musiclist[index] = "*";
 }
 
-/** ReadSoundChannelsTable (Interface.cpp:957–978) — verified, unit-tested. */
+/** ReadSoundChannelsTable (Interface.cpp:957–978) — verified, unit-tested (interface-music-sound.test.js). */
 export function readSoundChannelsTable({ loadTable, audioSettings } = {}) {
 	if (typeof loadTable !== "function") {
 		Log(LogLevel.ERROR, "Interface", "ReadSoundChannelsTable: no table loader");
@@ -2916,7 +2916,7 @@ export function readSoundChannelsTable({ loadTable, audioSettings } = {}) {
 	return true;
 }
 
-/** GetResRefFrom2DA (Interface.cpp:4108–4126) — verified, unit-tested. */
+/** GetResRefFrom2DA (Interface.cpp:4108–4126) — verified, unit-tested (interface-lists.test.js). */
 export function getResRefFrom2DA(resref, { loadTable } = {}) {
 	const resources = ["", "", ""];
 	if (typeof loadTable !== "function") {
@@ -3095,7 +3095,7 @@ export function cursorAt(index) {
 	return cursors[index] ?? null;
 }
 
-/** GetCursorSprite (Interface.cpp:3611–3614) — verified, unit-tested. The text caret
+/** GetCursorSprite (Interface.cpp:3611–3614) — verified, unit-tested (gui-cursor.test.js). The text caret
  * for editable controls: frame 0, palette 0 of `TextCursorBam` (upstream takes no
  * argument; the cursor table above is the separate `Cursors` member). */
 export function getCursorSprite() {
@@ -3800,7 +3800,7 @@ export function createTooltip(displaymsg) {
 	return new Tooltip("", getFont(tooltipFontResRef), colors, bg);
 }
 
-/** SetNextScript (Interface.cpp:4238–4242) — verified, unit-tested. */
+/** SetNextScript (Interface.cpp:4238–4242) — verified, unit-tested (interface-handleflags.test.js). */
 export function setNextScript(script) {
 	nextScript = String(script);
 	quitFlag |= QuitFlags.CHANGESCRIPT;
@@ -3839,7 +3839,7 @@ export function applyMaximumFrameRate(time, dictionary = getDictionary()) {
 	return true;
 }
 
-/** ApplyTooltipDelay (Interface.cpp:4259–4276) — verified, unit-tested. */
+/** ApplyTooltipDelay (Interface.cpp:4259–4276) — verified, unit-tested (interface-small-laws.test.js). */
 export function applyTooltipDelay(hasFeatureFn = hasFeature, dictionary = getGuiDictionary()) {
 	if (typeof hasFeatureFn !== "function" || typeof dictionary?.get !== "function") {
 		Log(LogLevel.ERROR, "Interface", "ApplyTooltipDelay: feature or dictionary seam unavailable");
@@ -3856,7 +3856,7 @@ export function applyTooltipDelay(hasFeatureFn = hasFeature, dictionary = getGui
 	WindowManager.setTooltipDelay(delay);
 }
 
-/** PlayingMovie (Interface.cpp:4278–4282) — verified, unit-tested. */
+/** PlayingMovie (Interface.cpp:4278–4282) — verified, unit-tested (interface-small-laws.test.js). */
 export function playingMovie(moviePlayer) {
 	if (!moviePlayer) return false;
 	// Interface::PlayingMovie (Interface.cpp:4278–4282) — `moviePlayer->IsPlaying()`.
@@ -4066,7 +4066,7 @@ export function waitForDisc(discNumber, path, seams = {}) {
 	} while (seams.swapBuffers?.() === GEM_OK); // Interface.cpp:4229
 }
 
-/** IsConsoleWindowOpen (Interface.cpp:4284–4289) — verified, unit-tested. */
+/** IsConsoleWindowOpen (Interface.cpp:4284–4289) — verified, unit-tested (interface-music-sound.test.js). */
 export function isConsoleWindowOpen() {
 	const consoleWindow = getWindow(0, "WIN_CON");
 	if (!consoleWindow) return false;
@@ -4101,7 +4101,7 @@ export function toggleViewsEnabled(enabled, group) {
 	setGroupViewFlags(getViews(group), ViewFlags.Disabled, enabled ? BitOp.NAND : BitOp.OR);
 }
 
-/** LoadInitialValues (Interface.cpp:1855–1885) — verified, unit-tested. */
+/** LoadInitialValues (Interface.cpp:1855–1885) — verified, unit-tested (interface-small-laws.test.js). */
 export function loadInitialValues(name, map, { config } = {}) {
 	if (config?.GamePath == null) {
 		Log(LogLevel.ERROR, "Interface", "LoadInitialValues: GamePath is unavailable");
@@ -4161,20 +4161,20 @@ function getScriptingControl(group, id, controlType = null) {
 	return view;
 }
 
-/** GetMessageLabel (Interface.cpp:3024–3027) — verified, unit-tested. */
+/** GetMessageLabel (Interface.cpp:3024–3027) — verified, unit-tested (interface-small-laws.test.js). */
 /** GetMessageLabel (Interface.cpp:3024–3027). */
 export function getMessageLabel() {
 	return getScriptingControl("MsgSys", 1, ControlType.LABEL);
 }
 
 /** GetMessageTextArea (Interface.cpp:3029–3032, default `which = 0`, Interface.h:426) —
- * verified, unit-tested. */
+ * verified, unit-tested (interface-small-laws.test.js). */
 /** GetMessageTextArea (Interface.cpp:3029–3032). */
 export function getMessageTextArea(which = 0) {
 	return getScriptingControl("MsgSys", which, ControlType.TEXTAREA);
 }
 
-/** LoadProgress (Interface.cpp:3116–3133) — verified, unit-tested. The cursor
+/** LoadProgress (Interface.cpp:3116–3133) — verified, unit-tested (interface-small-laws.test.js). The cursor
  * feedback is saved and restored around one DrawWindows, LOAD_PROG alias 0 is read as a
  * `Control` (a non-Control alias is a miss), and 100 disables it so the EndLoadScreen
  * callback fires only once per started load screen. */
@@ -4210,7 +4210,7 @@ export function loadProgress(percent, { useAsLibrary = false, winmgr = null, vid
 	video.swapBuffers(0);
 }
 
-/** DisableGameControl (Interface.cpp:3625–3629) — verified, unit-tested. */
+/** DisableGameControl (Interface.cpp:3625–3629) — verified, unit-tested (interface-small-laws.test.js). */
 export function disableGameControl(disable, { gameControl = null, inCutSceneMode = false } = {}) {
 	if (!gameControl || inCutSceneMode) {
 		Log(LogLevel.DEBUG, "Interface", "DisableGameControl: no editable game control");
@@ -4244,7 +4244,7 @@ export function protectedExtension(filename) {
 	return protectedExtensions.includes(filename.slice(pos).toLowerCase());
 }
 
-/** StupidityDetector (Interface.cpp:3084–3114) — verified, unit-tested. A cache
+/** StupidityDetector (Interface.cpp:3084–3114) — verified, unit-tested (interface-small-laws.test.js). A cache
  * candidate must hold no subdirectory and no executable/library file. Upstream's
  * "cannot open" is `!dir`, i.e. `Entry == nullptr` (VFS.h:179); POSIX readdir always
  * yields the self entries "." and "..", so that state only ever means `opendir` failed
