@@ -9,6 +9,30 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1830 — the StatTriggerLinks slice opens: the count family (328 → 339)
+
+Plan §7.1 step 2, now on the largest remaining file. `StatTriggerLinks.js` carries 108 bare markers,
+but they are not one batch: each sits on an _individual trigger body_, and many bodies are thin rows over
+shared helpers. That shape decides the method — read the bodies against Triggers.cpp family by family,
+pin what holds, and treat "the helper is tested somewhere" as no evidence at all.
+
+| id    | Sev | Port                                  | Finding                                                                                                                                                                                                                                                                                                                                                            | Status                                                                                                                                                                                                                                                                                                                                          |
+| ----- | --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MK-10 | P3  | `core/GameScript/StatTriggerLinks.js` | Eleven count/morale markers (`numcreaturelt`, `numcreaturegt`, the three `*mylevel`, the three `numcreaturevsparty*`, the three `partylevelvs*` aliases) named no suite. The three `*mylevel` triggers were the risky ones: they read `GetXPLevel(true)` and switch the count source on `int0Parameter` (Triggers.cpp:2416–2479), and nothing asserted either half | fixed r1830 — new `r1830-count-triggers.test.js` (5) pins the LT/GT compares, both count sources of the `*mylevel` trio with the non-actor gate, the party-size subtraction (Triggers.cpp:2481–2500), the alias identities (GameScript.cpp:384–386) and the morale trio's `IE_MORALEBREAK` compare + LastTrigger mark; all eleven markers named |
+
+Verified clean: the port's count arithmetic matches Trigger.cpp line for line — `NumCreaturesVsParty`
+subtracts `GetPartySize(true)` _before_ comparing, `NumCreaturesAtMyLevel` uses `int0Parameter` only as
+the count-source switch (never as the compared value), and `NumCreatureLT/GT` ignore LastTrigger exactly
+as upstream's NOTE says they can.
+
+Also recorded, because it cost a false lead: a test that _emits_ a trigger (`matchTrigger(TRIGGER.spellcast)`)
+does not pin the trigger's handler — the handler reads `trigger.objectParameter`/`int0Parameter` and is a
+different law. Ten of the file's remaining markers looked "mentioned" for that reason; only `areacheck`
+turned out to be a real handler pin (it has no marker of its own — its row is a fold).
+
+Result: **verified 328 → 339**, unsupported **383 → 372**. The family slices continue: items
+(`objitemcount*`/`partyitemcount*`/`hasitem*`/`checkitemslot`), events, state/time, then the remainder.
+
 ## 2026-12-06 · r1829 — §7.1 step 2, second batch: 38 markers, and a name collision that faked a pin (290 → 328)
 
 Plan §7.1 step 2 ([plan](remaining-parts-plan.md)). Same evidence rule as r1828: a test must name the

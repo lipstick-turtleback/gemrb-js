@@ -645,3 +645,31 @@ Count: 290 → **328** verified, 421 → **383** unsupported. Next is `StatTrigg
 its markers sit on individual trigger bodies that were translated in bulk, so it gets a dedicated
 slice — read the bodies against Triggers.cpp, pin by family, and downgrade or reopen what does not
 hold — rather than a re-point pass.
+
+## 2026-12-06 — the StatTriggerLinks slice: a file of 108 markers is a family list, not a batch (r1830)
+
+`StatTriggerLinks.js` is where the verification debt concentrates (108 bare markers, more than the next
+three files together), and it does not fit the re-point shape that closed 87 markers in r1828/r1829. Its
+markers sit on the registration rows of individual triggers — `["numcreaturelt", numCreaturesLT, 0]` —
+and most rows are thin wrappers over shared closures. So the file is being read as a family list, one
+family per round, with the body checked against Triggers.cpp before any marker is touched.
+
+The count family came first because it has the only real arithmetic in the file: the `*MyLevel` trio
+reads `GetXPLevel(true)` and switches between `GetObjectCount` and `GetObjectLevelCount` on
+`int0Parameter` (Triggers.cpp:2416–2479), and `NumCreatureVsParty` subtracts the party size _before_
+comparing (:2481–2500). The port matches all of it, including `NumCreatureLT/GT` deliberately ignoring
+LastTrigger — upstream's own NOTE says no caller relies on it. Eleven markers now name
+`r1830-count-triggers.test.js`, which asserts both count sources and the non-actor gate rather than only
+the happy path.
+
+The slice also produced a second fake-pin class, sharper than r1829's table collision: **a producer-side
+test is not a handler pin.** `event-triggers.test.js` emits `TRIGGER.triggerclick` and
+`batch69-scriptable-casting.test.js` emits `TRIGGER.spellcast`; both looked like coverage of the
+`triggerclick`/`spellcast` rows, but the emission tests prove the _event_ arrives, while the handler law
+is what it does with `trigger.objectParameter`. Ten markers in this file read as mentioned for that
+reason; none of them is pinned. Only `areacheck` was a genuine handler test — and it turned out to have
+no marker of its own.
+
+Count: 328 → **339** verified, 383 → **372** unsupported. Next: the item family
+(`objitemcount*`/`partyitemcount*`/`hasitem*`/`checkitemslot`/`hasitemequiped*`), which needs real
+inventories and item headers, then events and the state/time block.

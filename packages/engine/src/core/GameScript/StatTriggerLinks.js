@@ -852,27 +852,27 @@ export const statTriggerLinks = [
 	// under the singular names only (GameScript.cpp:314–316). r1708: the plural spellings were
 	// port inventions that upstream's FindLink would report as unknown.
 	["numcreature", numCreaturesEqual, 0],
-	// NumCreatureLT — verified, unit-tested.
+	// NumCreatureLT — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturelt", numCreaturesLT, 0],
-	// NumCreatureGT — verified, unit-tested.
+	// NumCreatureGT — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturegt", numCreaturesGT, 0],
-	// NumCreaturesAtMyLevel (Triggers.cpp:2416–2431) — verified, unit-tested.
+	// NumCreaturesAtMyLevel (Triggers.cpp:2416–2431) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturesatmylevel", numCreaturesAtLevel((count, level) => count === level), 0],
-	// NumCreaturesLTMyLevel (Triggers.cpp:2440–2455) — verified, unit-tested.
+	// NumCreaturesLTMyLevel (Triggers.cpp:2440–2455) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturesltmylevel", numCreaturesAtLevel((count, level) => count < level), 0],
-	// NumCreaturesGTMyLevel (Triggers.cpp:2464–2479) — verified, unit-tested.
+	// NumCreaturesGTMyLevel (Triggers.cpp:2464–2479) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturesgtmylevel", numCreaturesAtLevel((count, level) => count > level), 0],
-	// NumCreatureVsParty (Triggers.cpp:2481–2486) — verified, unit-tested.
+	// NumCreatureVsParty (Triggers.cpp:2481–2486) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturevsparty", numCreaturesVsPartyEqual, 0],
-	// NumCreatureVsPartyGT (Triggers.cpp:2488–2493) — verified, unit-tested.
+	// NumCreatureVsPartyGT (Triggers.cpp:2488–2493) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturevspartygt", numCreaturesVsPartyGT, 0],
-	// NumCreatureVsPartyLT (Triggers.cpp:2495–2500) — verified, unit-tested.
+	// NumCreatureVsPartyLT (Triggers.cpp:2495–2500) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturevspartylt", numCreaturesVsPartyLT, 0],
-	// PartyLevelVs aliases NumCreatureVsParty (GameScript.cpp:384–386) — verified, unit-tested.
+	// PartyLevelVs aliases NumCreatureVsParty (GameScript.cpp:384–386) — verified, unit-tested (r1830-count-triggers.test.js).
 	["partylevelvs", numCreaturesVsPartyEqual, 0],
-	// PartyLevelVsGT — verified, unit-tested.
+	// PartyLevelVsGT — verified, unit-tested (r1830-count-triggers.test.js).
 	["partylevelvsgt", numCreaturesVsPartyGT, 0],
-	// PartyLevelVsLT — verified, unit-tested.
+	// PartyLevelVsLT — verified, unit-tested (r1830-count-triggers.test.js).
 	["partylevelvslt", numCreaturesVsPartyLT, 0],
 	// Morale / MoraleGT / MoraleLT (Triggers.cpp:2502–2545) — IE_MORALEBREAK, signed.
 	["morale", moraleCompare((a, b) => a === b), 0],

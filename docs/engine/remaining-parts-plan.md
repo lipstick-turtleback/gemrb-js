@@ -347,6 +347,13 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    names, so an action test looked like a trigger pin — handlers must be looked up in the table the
    marker documents. Verified **290 → 328**, unsupported **421 → 383**.
 
+   **Progress r1830 (StatTriggerLinks slice, family 1 — counts).** The file's 108 markers are per-trigger
+   bodies, not a batch: read each family against Triggers.cpp, pin what holds. `r1830-count-triggers.test.js`
+   (5) pins the LT/GT compares, both `*mylevel` count sources + non-actor gate (Triggers.cpp:2416–2479), the
+   party-size subtraction (:2481–2500), the `partylevelvs*` alias identities and the morale trio. 11 markers
+   named. MK-10 also records the second fake-pin class: a test that _emits_ a trigger does not pin its
+   handler. Verified **328 → 339**, unsupported **383 → 372**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,
