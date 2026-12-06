@@ -642,7 +642,7 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `WINHEAL` temple escape, and the `SelectionChangeHandler` vs `GameIsPCSelected` split. **PW-4**: the port
    lit a yellow `FRAME_PC_TARGET` border for the current target, which nothing in GemRB ever enables —
    removed.
-   **r1878 (`GUICommonWindows.js` top-window lifecycle):** `closeTopWindow`, `topWindowClosed`,
+   **r1879 (`GUICommonWindows.js` top-window lifecycle):** `closeTopWindow`, `topWindowClosed`,
    `defaultWinPos`, `createTopWinLoader` and `setTopWindow` read against `GUICommonWindows.py:130–268` —
    all faithful, no finding. `r1879-topwindow-lifecycle.test.js` (11 tests) adds what the wide
    `gui-common-windows` pin left alone: `SetTopWindow` as its own law (same-window no-op, previous closes
@@ -654,8 +654,15 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `GE_SNAP_PORTWIN` bit gating snapping only, the `<=800` screen). Also checked: `HasFocus` is a
    per-`GetView` snapshot (`GUIScript.cpp:13529`), so the port's live `hasFocus()` read is equivalent, and
    `Window` is a `ScrollView`, so `removeSubview` correctly forwards to `contentView`
-   (`ScrollView.cpp:278–280`, port `ScrollView.js:283–285`). Next in item 7: `selectionChanged`,
-   `updateAnimation`, then the inventory family.
+   (`ScrollView.cpp:278–280`, port `ScrollView.js:283–285`).
+   **r1880 (`updateAnimation` + the marker sweep):** `UpdateAnimation` (`GUICommonWindows.py:31–65`) read
+   and pinned (`r1880-updateanim.test.js`, 7 tests) — it had no pin at all. **GA-1**: `disguise` was read
+   with `svc.getVar("APPEARANCE")`, the **GUI dictionary**, while upstream's `GemRB.GetGameVar` is the
+   **game-global** store (`GUIScript.cpp:4053–4065` vs `:4175–4182`) and the writers are `SetGlobal`
+   calls — so the PST dustman/zombie branch could never fire. Fixed; two rule-12 logs added for the silent
+   table refusals, and `selectionChanged` plus the eleven already-pinned neighbours now carry markers.
+   Still unread in this file: `getActorPortrait`, `returnToStart`, `openInventoryWindowClick`,
+   `openWaitForDiscWindow`, `openPSTDeathWindow`. Next in item 7: those five, then the inventory family.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark

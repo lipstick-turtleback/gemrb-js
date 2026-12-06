@@ -1582,3 +1582,35 @@ outgoing window restores the pause before the incoming one queries it, so the ne
 pre-restore state), the IWD2 `MsgSys` swap, the `IsGameGUIHidden` gate on both halves, the unfocused
 `CloseTopWindow`, and `SnapPortraitWindow`'s prerequisites (PST/IWD2 never, `GE_SNAP_PORTWIN` gating
 snapping only, `<= 800` px pointless).
+
+## 2026-12-06 — two dictionaries, one name: GetVar is not GetGameVar (r1880)
+
+`GUICommonWindows.UpdateAnimation` (`:40`) reads the PST disguise with
+`GemRB.GetGameVar ("APPEARANCE")`, and the port read `svc.getVar("APPEARANCE")`. GemRB has **two**
+independent stores behind near-identical names: `GemRB.GetVar` is the GUI dictionary
+(`core->GetDictionary()`, GUIScript.cpp:4053–4065) and `GemRB.GetGameVar` is the game-global table
+(`game->GetGlobal`, GUIScript.cpp:4175–4182). Both return an int, both accept a bare name, and neither
+fails when the key is absent — `GetVar` answers `None`, `GetGameVar` answers 0. `APPEARANCE` is written
+by `SetGlobal` (InventoryCommon.py:111, 148, 153) and so lives only in the second one, which means the
+one wrong reader was invisible: no error, no log, just a disguise branch that could never be taken.
+
+Standing rules from this round:
+
+- **Match the store, not the shape of the call.** When porting a `GemRB.*` accessor, read which store it
+  touches in `GUIScript.cpp` before wiring a seam — `GetVar`/`SetVar` are the GUI dictionary,
+  `GetGameVar`/`SetGlobal` are the game globals, and the port has separate seams for them
+  (`getVar`/`setVar` vs `getGameVar`/`setGlobal`, boot.js:6036). A seam that "looks the same" is the
+  easiest way to fork a law, because nothing raises.
+- **Read the writers before trusting the reader.** The three `GetGameVar` names the GUIScripts use
+  (`CHAPTER`, `completed`, `APPEARANCE`) are a closed list; grepping `SetGlobal` for each one is a
+  one-minute check that the two halves agree. Three of the four call sites were already right, which is
+  also why the odd one out was findable.
+- **`assert`-silent early returns get a log.** Upstream returns silently when BIOS has no row for
+  `Specific` or ANIMS answers a negative cell (`:56–63`); both limbs now log at DEBUG as marked port
+  additions (rule 12), so a broken table shows up in the dev console instead of as an animation that
+  simply never changes.
+
+Pinned by `r1880-updateanim.test.js` (7 tests): the ANIMS gate, the `DR`/`ZO` disguise rows, the
+quick-slot `AnimationType` row and the `"*"` fallback, the negative-cell refusal, the no-selection guard,
+and — the point of the round — that a GUI-dictionary `APPEARANCE` is _not_ a disguise while a global one
+is.

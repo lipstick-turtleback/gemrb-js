@@ -104,7 +104,8 @@ export function getActorPortrait(actor, which, svc) {
 }
 
 /** UpdateAnimation (GUICommonWindows.py:31–65) — the EF_UPDATEANIM callback (PST):
- * recompute the actor's ANIMATION_ID from its quick-slot weapon and Specific. */
+ * recompute the actor's ANIMATION_ID from its quick-slot weapon and Specific.
+ * — verified, unit-tested (r1880-updateanim.test.js). */
 export function updateAnimation(svc) {
 	if (!svc.hasResource?.("ANIMS", RES_2DA, true)) {
 		// FIXME upstream: make a simpler version for non-pst too
@@ -116,7 +117,12 @@ export function updateAnimation(svc) {
 		Log(LogLevel.WARNING, "GUICommonWindows", "UpdateAnimation without a single selection");
 		return;
 	}
-	const disguise = svc.getVar?.("APPEARANCE") ?? 0;
+	// GUICommonWindows.py:40 — GemRB.GetGameVar ("APPEARANCE"), i.e. the GAME
+	// GLOBAL dictionary (GemRB_GetGameVar → game->GetGlobal, GUIScript.cpp:4175–4182),
+	// not the GUI dictionary GetVar reads (GUIScript.cpp:4053–4065). The writers are
+	// GemRB.SetGlobal calls (InventoryCommon.py:111, 148), so a GetVar read here
+	// would never see a disguise at all.
+	const disguise = svc.getGameVar?.("APPEARANCE") ?? 0;
 	let animId = "";
 	if (disguise === 2)
 		animId = "DR"; // dustman
@@ -133,13 +139,27 @@ export function updateAnimation(svc) {
 	const bios = svc.gameData?.loadTable?.("BIOS") ?? null;
 	const specific = pc.getStat(IE.IE_SPECIFIC) ?? 0;
 	const avatarName = bios?.getRowName?.(specific) ?? "";
+	const row = animId === "" ? "*" : animId; // :58–59 — an empty type is the "*" row
 	const anims = svc.gameData?.loadTable?.("ANIMS") ?? null;
-	if (!anims || !avatarName) return;
-	const row = animId === "" ? "*" : animId;
+	if (!anims || !avatarName) {
+		// Port addition (rule 12): upstream dereferences both tables unconditionally.
+		Log(
+			LogLevel.DEBUG,
+			"GUICommonWindows",
+			"UpdateAnimation: no ANIMS row for {} (avatar {})",
+			row,
+			avatarName,
+		);
+		return;
+	}
 	// GUICommonWindows.py:60 — GetValue(animid, AvatarName, GTV_INT): row=animid,
 	// col=AvatarName, SIGNED (the <0 refusal is real upstream)
 	const value = tableIntSigned(anims, anims.getRowIndex?.(row) ?? -1, avatarName);
-	if (value < 0) return;
+	if (value < 0) {
+		// :62–63 upstream is silent; a marked port addition (rule 12).
+		Log(LogLevel.DEBUG, "GUICommonWindows", "UpdateAnimation: no ANIMS value for {}", row);
+		return;
+	}
 	svc.setPlayerStat?.(pc, IE.IE_ANIMATION_ID, value);
 }
 
@@ -152,7 +172,8 @@ function commonTables(caller) {
 }
 
 /** GetActorRaceTitle (GUICommonWindows.py:68–72) — IWD2 race upper-case strref
- * from CommonTables.Races (racetext, CommonTables.py:28). */
+ * from CommonTables.Races (racetext, CommonTables.py:28).
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function getActorRaceTitle(actor, svc) {
 	const raceName = svc.getRaceRowName?.(actor) ?? "";
 	const races = commonTables("GetActorRaceTitle")?.Races ?? null;
@@ -160,7 +181,8 @@ export function getActorRaceTitle(actor, svc) {
 }
 
 /** GetKitIndex (GUICommonWindows.py:75–93) — IWD2 kit row for a primary class,
- * over CommonTables.ClassText (= Classes on IWD2, CommonTables.py:50–53). */
+ * over CommonTables.ClassText (= Classes on IWD2, CommonTables.py:50–53).
+ * — verified, unit-tested (gui-common-classes.test.js). */
 export function getKitIndex(actor, classIndex) {
 	const kit = actor.getStat(IE.IE_KIT) ?? 0;
 	const tables = commonTables("GetKitIndex");
@@ -187,7 +209,8 @@ export function getKitIndex(actor, classIndex) {
 	return kitIndex === -1 ? 0 : kitIndex;
 }
 
-/** GetActorClassTitle (GUICommonWindows.py:95–110) — IWD2 class title. */
+/** GetActorClassTitle (GUICommonWindows.py:95–110) — IWD2 class title.
+ * — verified, unit-tested (gui-common-classes.test.js). */
 export function getActorClassTitle(actor, classIndex) {
 	const classTitle = actor.getStat(IE.IE_TITLE1) ?? 0;
 	if (classTitle) return classTitle;
@@ -206,7 +229,8 @@ export function getActorClassTitle(actor, classIndex) {
 /** SetSelectionChangeHandler (GUICommonWindows.py:112–128) — switching from a
  * walking to a non-walking environment keeps the first selected PC as the
  * single selection. (The upstream commented-out guard is a no-op condition;
- * the enabled line is the `not current and new` transition below.) */
+ * the enabled line is the `not current and new` transition below.)
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function setSelectionChangeHandler(handler, svc) {
 	if (!selectionChangeHandler && handler) {
 		const sel = svc.gameGetFirstSelectedPC?.();
@@ -397,7 +421,7 @@ export function setTopWindow(window, selectionHandler = null, svc) {
 }
 
 /** OpenWindowOnce (GUICommonWindows.py:270–277) — focus an already open window,
- * otherwise load it. */
+ * otherwise load it. — verified, unit-tested (gui-common-windows.test.js). */
 export function openWindowOnce(id, pack, pos = WINDOW_CENTER, svc) {
 	const window = getView(pack, id, svc);
 	if (window) {
@@ -408,7 +432,8 @@ export function openWindowOnce(id, pack, pos = WINDOW_CENTER, svc) {
 }
 
 /** ToggleWindow (GUICommonWindows.py:279–291) — close the open window (refreshing
- * the pause dial), otherwise load it; a store blocks toggling anything else. */
+ * the pause dial), otherwise load it; a store blocks toggling anything else.
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function toggleWindow(id, pack, pos = WINDOW_CENTER, svc) {
 	// do nothing while in a store
 	if (getView("WIN_STORE", 0, svc)) return null;
@@ -440,14 +465,15 @@ export function openInventoryWindowClick(btn, svc) {
 	else Log(LogLevel.WARNING, "GUICommonWindows", "OpenInventoryWindow is not wired");
 }
 
-/** ButtonDragSourceHandler (GUICommonWindows.py:312–314). */
+/** ButtonDragSourceHandler (GUICommonWindows.py:312–314).
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function buttonDragSourceHandler(btn) {
 	dragButton = btn;
 }
 
 /** ButtonDragDestHandler (GUICommonWindows.py:315–329) — portrait-to-portrait
  * drops swap party order; a drag with no source dropped on a portrait hands the
- * dragged item to that PC. */
+ * dragged item to that PC. — verified, unit-tested (gui-common-windows.test.js). */
 export function buttonDragDestHandler(btn, svc) {
 	const pcID = controlValue(btn);
 	// DragButton is null for item drags started by clicking (not dragging) an item
@@ -461,9 +487,10 @@ export function buttonDragDestHandler(btn, svc) {
 	dragButton = null;
 }
 
-/** PortraitButtonOnPress (GUICommonWindows.py:331–348) — with a target mode
+/** PortraitButtonOnPress (GUICommonWindows.py:331–344) — with a target mode
  * active the press acts on the PC; otherwise it selects (a top window's handler
- * narrows it to a single selection, and re-clicking centers the view). */
+ * narrows it to a single selection, and re-clicking centers the view).
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function portraitButtonOnPress(btn, svc) {
 	const pcID = controlValue(btn);
 	if ((svc.gameControl?.getTargetMode?.() ?? TARGET_MODE_NONE) !== TARGET_MODE_NONE) {
@@ -479,7 +506,8 @@ export function portraitButtonOnPress(btn, svc) {
 }
 
 /** PortraitButtonOnShiftPress (GUICommonWindows.py:350–359) — shift-click
- * toggles the PC in the selection (single selection while a top window runs). */
+ * toggles the PC in the selection (single selection while a top window runs).
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function portraitButtonOnShiftPress(btn, svc) {
 	const pcID = controlValue(btn);
 	if (!selectionChangeHandler) {
@@ -491,7 +519,10 @@ export function portraitButtonOnShiftPress(btn, svc) {
 
 /** SelectionChanged (GUICommonWindows.py:361–379) — run by the Game class when
  * the PC selection changes: reset the action bar, refresh the portraits, close
- * the container window, then the open top window's own handler and the menu. */
+ * the container window, then the open top window's own handler and the menu.
+ * — verified, unit-tested (gui-common-windows.test.js) for the branch split and
+ * the call order (the action bar and menu refreshes are module-level and have no
+ * harness-visible effect without an engine). */
 export function selectionChanged(svc) {
 	setActionLevel(UAW_STANDARD);
 	if (!selectionChangeHandler) {
@@ -539,7 +570,8 @@ export function openWaitForDiscWindow(discNum, svc) {
 	label?.setText?.(text);
 }
 
-/** ToggleAlwaysRun (GUICommonWindows.py:388–389). */
+/** ToggleAlwaysRun (GUICommonWindows.py:388–389).
+ * — verified, unit-tested (r1496-guicommon-bindings.test.js). */
 export function toggleAlwaysRun(svc) {
 	svc.gameControlToggleAlwaysRun?.();
 }

@@ -874,3 +874,35 @@ counts as **unpinned**, because the `//` between `unit-tested` and `(` is not pa
 separator. Two rules follow: put `— verified, unit-tested (<file>).` on one line (wrapped prose goes
 above it), and when a batch re-point reports fewer markers than expected, check that the edit did not
 wrap the suite onto a new comment line before assuming the law is unpinned.
+
+## Round refresh (r1879–r1880): the store behind an accessor, and the view hierarchy a window hides
+
+Two verification rounds produced one wrong-law class and one fixture class worth a generic rule each.
+
+- **Lesson — the store behind a `GemRB.*` accessor is part of the port (r1880).** GemRB has two
+  int-returning dictionaries with near-identical names: `GetVar`/`SetVar` are the GUI dictionary
+  (`core->GetDictionary()`, GUIScript.cpp:4053–4065) and `GetGameVar`/`SetGlobal` are the game globals
+  (`game->GetGlobal`, GUIScript.cpp:4175–4182). Both answer a number for a missing key, so a port that
+  wires the wrong one has no failure signal at all — `UpdateAnimation` read `APPEARANCE` from the GUI
+  dictionary while `InventoryCommon` wrote it with `SetGlobal`, and the PST disguise branch was dead for
+  the whole life of the port. **Prevention:** before wiring a `GemRB.*` value seam, read the C++ the
+  Python name resolves to and match the _store_; then grep the writers (`SetGlobal`, `SetVar`, `SetMapVar`)
+  and confirm reader and writer agree. The GUIScripts' whole `GetGameVar` surface is three names
+  (`CHAPTER`, `completed`, `APPEARANCE`), so this audit is minutes, not hours.
+- **Lesson — a `Window` is a `ScrollView`: its children are the `ContentView`'s (r1879).** Upstream
+  forwards `AddSubviewInFrontOfView`/`RemoveSubview`/`SubviewAt` into the content view
+  (ScrollView.cpp:273–280), and the port's `ScrollView` does the same (`ScrollView.js:279–285`), so a
+  window's own `subViews` holds only the content view and the bars. A fixture asserting
+  `window.subViews.includes(child)` therefore fails against a _correct_ engine; use
+  `containsView`/`getControl`, and remember `removeSubview` on a window is a content-view removal.
+- **Lesson — an accessor may be a snapshot, not a live read (r1879).** `View.HasFocus` in GUIScript is a
+  bool written into the Python wrapper on every `GetView` (`GUIScript.cpp:13529`), not a method call, so
+  upstream's guard reads the focus state _at that GetView_. The port's live `hasFocus()` agrees only
+  because it asks the manager at the same moment. When a Python script reads an attribute that C++ fills
+  during object construction, check whether the port's equivalent is live or captured before "fixing" a
+  difference.
+- **Prevention for the pin-integrity class (r1875, r1879):** a fixture that builds its own scene can
+  encode the same misunderstanding as the bug it is meant to catch. Assert the _effect_ upstream names
+  (a window closes, a value reaches `setPlayerStat`, a pause call happens) and add the converse case
+  where the law says "must not" — both r1880's disguise pins and r1879's `null`-window pin only became
+  real evidence once the reverse case was asserted.

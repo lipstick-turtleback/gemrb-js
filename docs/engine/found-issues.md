@@ -9,6 +9,26 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1880 — the PST disguise read the GUI dictionary, not the game globals (GA-1)
+
+**GA-1 · Severity P2 (dead feature, PST-only) · `GUICommonWindows.js` `updateAnimation` · fixed r1880.**
+Upstream `UpdateAnimation` reads `disguise = GemRB.GetGameVar ("APPEARANCE")` (`GUICommonWindows.py:40`).
+`GemRB_GetGameVar` answers from the **game global** store (`game->GetGlobal`, GUIScript.cpp:4175–4182),
+while the port read `svc.getVar("APPEARANCE")` — `GemRB.GetVar`, the **GUI dictionary**
+(GUIScript.cpp:4053–4065). The writers are `GemRB.SetGlobal ("APPEARANCE", "GLOBAL", …)`
+(InventoryCommon.py:111 for the reset, :148 for the dustman robe, :153 for a normal animation), which the
+port itself already mirrors as `svc.setGlobal(...)` (`InventoryCommon.js:264`, `:289`). So the reader and
+the writers sat in different stores and the disguise branch could never fire: equipping `DUSTROBE` left
+the dustman/zombie animation id unapplied, and the code silently fell back to the quick-slot item.
+
+Fixed by reading `svc.getGameVar?.("APPEARANCE")`, with the two store citations in the comment. The
+sibling `GetGameVar` call sites were already right (`GUIJRNL.js:155`, `GUISAVE.js:77`,
+`TextScreen.js:115`, `:178`), and those three names — `CHAPTER`, `completed`, `APPEARANCE` — are the whole
+`GetGameVar` surface the GUIScripts use, so the family is now closed. Two rule-12 logs were added for the
+silent early returns upstream takes when the BIOS/ANIMS tables answer nothing. Pinned by 7 tests in
+`r1880-updateanim.test.js`, including the converse case (a `getVar` value must **not** count as a
+disguise, a global one must).
+
 ## 2026-12-06 · r1879 — verified clean: the GUICommonWindows top-window lifecycle
 
 `closeTopWindow`, `topWindowClosed`, `defaultWinPos`, `createTopWinLoader`, `setTopWindow` and
