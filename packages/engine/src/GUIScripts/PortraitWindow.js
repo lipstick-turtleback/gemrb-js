@@ -467,14 +467,15 @@ export function bindRevealDetails(win, svc) {
  * (PortraitWindow.py:316–397). `needcontrols` selects the main-game binding
  * (AI, Select All, rest/minimize) instead of the framed-view portrait list.
  * — verified, unit-tested (r1876-portrait-branches.test.js) for the flags at :263 and the
- * control-8/6/7 branches; the refresh laws are pinned through the booted gui-hud path.
+ * control-8/6/7 branches, and (r1877-portrait-visibility.test.js) for the refresh loop's
+ * visibility rules and the FRAME_PC_SELECTED-only border law.
  */
 export function bindPortraitWindow(win, svc, needcontrols = 1) {
 	viewAddAlias(win, "PORTWIN"); // PortraitWindow.py:262
 	// :263 — Window.SetFlags(WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS, OP_OR): the pane draws no
 	// ornate frame and never takes events itself (its portrait buttons still do).
 	win.setFlags(ViewFlags.IgnoreEvents | WindowFlags.Borderless, BitOp.OR);
-	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont, getTarget, getSingleSelection } = svc;
+	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont, getSingleSelection } = svc;
 	const statesFont = isIWD1 || isIWD2 ? "STATES" : "STATES2"; // :16–19
 
 	// :250–293 — the extra controls of the main game pane.
@@ -551,7 +552,6 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 	function refresh() {
 		let changed = false;
 		const single = getSingleSelection();
-		const target = getTarget();
 		const size = partySize();
 		const views = windowViews();
 		for (const button of buttons) {
@@ -583,7 +583,6 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				: Boolean(
 						svc.gameIsPCSelected ? svc.gameIsPCSelected(pcID) : svc.game?.selected?.includes(actor),
 					);
-			const targetHere = target === actor;
 			// :325–351 SetIcons — the status-flag label (dialog / shopping / level-up).
 			const flag = portraitFlagText(pcID, svc, views);
 			const old = button.portrait;
@@ -599,7 +598,6 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				old.maxHP === maxHP &&
 				old.dead === dead &&
 				old.selected === selected &&
-				old.target === targetHere &&
 				old.states === states &&
 				old.name === name &&
 				old.flag === flag
@@ -616,7 +614,6 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				maxHP,
 				dead,
 				selected,
-				target: targetHere,
 				states,
 				name,
 				flag,
@@ -626,8 +623,12 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			win.getControl(199 + pcID)?.setText(flag);
 			// EnablePortrait (:376–378): SetIcons, then SetupDamageInfo.
 			setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2);
+			// :386–391 — EnablePortrait sets FRAME_PC_SELECTED and nothing else. Border 1
+			// (FRAME_PC_TARGET) is only ever *SetBorder* in SetupButtonBorders, and neither the
+			// Python nor the C++ ever enables it on a portrait (GameControl.cpp:1317 enables
+			// border 0 for the hover pulse). The port used to light it for the current target —
+			// a yellow frame upstream never draws (PW-4, r1877).
 			button.enableBorder(FRAME_PC_SELECTED, selected);
-			button.enableBorder(FRAME_PC_TARGET, targetHere);
 			changed = true;
 		}
 		return changed;

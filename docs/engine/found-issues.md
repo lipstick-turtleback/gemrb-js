@@ -9,6 +9,33 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1877 — portrait pane: an invented target border, and the refresh laws pinned
+
+§7.2 item 7, portrait family, fourth slice — the family is now read end to end.
+
+**PW-4 · Severity P3 (invented behaviour) · `PortraitWindow.js` refresh loop · fixed r1877.** The port
+lighted `FRAME_PC_TARGET` (border 1, yellow) on the portrait of the current target. Nothing in GemRB does:
+`PortraitWindow.py` only ever `SetBorder`s that frame (disabled) in `SetupButtonBorders`, `EnableBorder`
+is called with index 0 only, and the C++ enables border **0** for the hover pulse
+(`GameControl.cpp:1317` — `if (!selected) btn->EnableBorder(0, enable)`). So the yellow frame was ours, not
+upstream's — exactly the "host convenience standing in for an engine mechanism" AGENTS.md rule 13 forbids.
+Removed, with the evidence in place; `FRAME_PC_TARGET`'s `setBorder` stays (that part is upstream's).
+
+Note for whoever adds a target indicator later: do it as a _deliberate_ deviation with a recorded reason and
+a seam, not by turning on a border the oracle never turns on.
+
+**Pinned while reading (5 tests, `r1877-portrait-visibility.test.js`).** The four visibility rules —
+`pcID > partySize` hides, an open bag hides everyone but the single selection, the dead hide in a store
+**unless `WINHEAL` is open** (the temple escape, which was never tested), and the border law itself: with a
+top window's `SelectionChangeHandler` installed only `pc == pcID` gets the green frame, without it every
+`GameIsPCSelected` PC does. Also pinned that _no_ indexed border other than 0 is ever enabled, which is the
+assertion that would have caught PW-4.
+
+**Fixture traps recorded.** The selection handler is a **module global** in `GUICommonWindows`
+(`setSelectionChangeHandler`), not an `svc` field — a stub that provides `getSelectionChangeHandler` on svc
+tests nothing. `STATE_DEAD` is `0x800` and `IE_STATE_ID` is `206` (ie_stats.js:102, :517) — my first stub
+used `0x1000`/`0x20` and the "dead in a shop" case silently passed as _visible_.
+
 ## 2026-12-06 · r1876 — portrait pane: the window flags were never applied
 
 §7.2 item 7, portrait family, third slice. `OpenPortraitWindow` (`PortraitWindow.py:255–304`) read against

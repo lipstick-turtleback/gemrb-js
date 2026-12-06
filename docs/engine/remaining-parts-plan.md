@@ -636,9 +636,13 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `r1875-portrait-states.test.js` (11 tests). `SetupPortraitButton` and `SnapPortraitWindow` are clean.
    **r1876 (portraits, third slice):** `OpenPortraitWindow`'s branches read and pinned
    (`r1876-portrait-branches.test.js`, 6 tests). **PW-3**: the `WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS`
-   flags (`:263`) were never applied — now they are. Next in item 7: `UpdatePortraitWindow`'s remaining
-   visibility/border laws, then `GUICommonWindows.js`'s bigger bodies (`createTopWinLoader`, `setTopWindow`,
-   `topWindowClosed`, `selectionChanged`) and the inventory family.
+   flags (`:263`) were never applied — now they are.
+   **r1877 (portraits, fourth slice — family CLOSED):** `UpdatePortraitWindow`'s visibility and border laws
+   read and pinned (`r1877-portrait-visibility.test.js`, 5 tests) — the four hide rules including the
+   `WINHEAL` temple escape, and the `SelectionChangeHandler` vs `GameIsPCSelected` split. **PW-4**: the port
+   lit a yellow `FRAME_PC_TARGET` border for the current target, which nothing in GemRB ever enables —
+   removed. Next in item 7: `GUICommonWindows.js`'s bigger bodies (`createTopWinLoader`, `setTopWindow`,
+   `topWindowClosed`, `selectionChanged`, `updateAnimation`), then the inventory family.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark

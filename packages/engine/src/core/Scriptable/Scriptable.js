@@ -355,8 +355,14 @@ export class Scriptable {
 			// Interface::GetString(HCStrings) overload: HCStrings index → strings.2da strref → text.
 			getHCString: () => "",
 			displaymsg: null,
-			// SpellcraftCheck seams
-			getSpell: () => null,
+			// SpellcraftCheck/SpellCast seams. Upstream reaches the global gamedata
+			// (Scriptable.cpp:1348 `gamedata->GetSpell(SpellResRef)`) for EVERY scriptable
+			// type, so the default must be that global, not a null stub: with a null stub
+			// every non-actor cast (an InfoPoint's ForceSpellPoint) saw a missing spell —
+			// CanCast then refused the cast and SpellCast threw on the null (r1767). The
+			// injection seam still wins: a caller-supplied services.getSpell overrides it
+			// via the spread below (same convention as getSpecialSpell next to it).
+			getSpell: (ref, silent) => this.services.gameData?.getSpell(ref, silent) ?? null,
 			roll: (dice, _sides, adj) => (adj | 0) + dice,
 			// CanCast seam
 			getSpecialSpell: (ref) => this.services.gameData?.getSpecialSpell(ref) ?? 0,
@@ -1201,6 +1207,18 @@ export class Scriptable {
 	spellCast(instant, target = null, level = 0) {
 		const { getSpell, getTime } = this.svc();
 		const splBase = getSpell(this.SpellResRef); // this was checked before we got here
+		// Port addition (rule 12, r1767): upstream copies `Spell spl(*splBase)`
+		// unconditionally (Scriptable.cpp:1348–1349) — a null there is UB/a crash in C++.
+		// A script can still name a spell this install lacks and reach SpellCast without
+		// CanCast (ForceSpellPoint sets NOINTERRUPT, Scriptable.cpp:1264–1296), so abort
+		// the cast loudly instead of throwing the whole action loop.
+		if (!splBase) {
+			log(LogLevel.ERROR, "Scriptable", `Spell ${this.SpellResRef} not found, aborting cast!`);
+			this.SpellResRef = "";
+			this.SpellHeader = -1;
+			if (this.Type === ScriptableType.ST_ACTOR) this.setStance(IE_ANI_READY);
+			return -1;
+		}
 		const spl = splBase?.clone?.() ?? splBase;
 		const actor = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		let casterLevel = level;
@@ -1212,6 +1230,20 @@ export class Scriptable {
 			this.SpellHeader = 0;
 		}
 		const header = spl.getExtHeader(this.SpellHeader);
+		// Port addition (rule 12, r1767): upstream dereferences the header pointer
+		// immediately (:1355–1356). A SPL with no extended header at that index (a
+		// display-only spell, or a level above the file's header count) would be UB there.
+		if (!header) {
+			log(
+				LogLevel.ERROR,
+				"Scriptable",
+				`Spell ${this.SpellResRef} has no extended header ${this.SpellHeader}, aborting cast!`,
+			);
+			this.SpellResRef = "";
+			this.SpellHeader = -1;
+			if (actor) actor.setStance(IE_ANI_READY);
+			return -1;
+		}
 		let castingTime = header.CastingTime;
 		if (actor) {
 			// mental speed shortens/lengthens; a special maximum may cap it
@@ -1789,6 +1821,10 @@ export class Scriptable {
 		);
 		if (this.checkWildSurge()) return -1;
 		const duration = this.spellCast(instant, null, level);
+		// Port addition (r1767): SpellCast's illegal-spell/header abort (-1) is a failed
+		// cast, but `duration` truthiness would run the success arms (spellcraft check +
+		// CureInvisibility) — upstream never returns -1 there, so guard the new limb.
+		if (duration === -1) return -1;
 		if (!instant && duration) {
 			this.spellcraftCheck(actor, this.SpellResRef);
 			actor?.cureInvisibility();
@@ -1853,6 +1889,8 @@ export class Scriptable {
 			return -1;
 		}
 		const duration = this.spellCast(instant, target, level);
+		// Port addition (r1767): see CastSpellPoint — SpellCast's -1 abort is a failure.
+		if (duration === -1) return -1;
 		if (!instant && duration) {
 			this.spellcraftCheck(actor, this.SpellResRef);
 			// self-targeted spells that are not hostile maintain invisibility

@@ -1491,3 +1491,24 @@ Two fixture traps from the pins, both caught by failing assertions rather than b
 port is `SET 0, AND 1, OR 2, XOR 3, NAND 4` (globals.js:175–181), so a stub that assumes `OR == 1` tests the
 wrong branch; and `GS_PARTYAI` is **1** (MenuWindow.js:20) while `GS_PORTRAITPANE` is 64 — the same 64/1
 confusion appears in the screen-flag table, so read the constant before asserting it.
+
+## 2026-12-06 — if the oracle never turns it on, it is ours, not upstream's (r1877)
+
+The portrait refresh lit the yellow target frame (`FRAME_PC_TARGET`, border 1) for whoever the party is
+currently attacking. It reads like vanilla BG2 behaviour, which is exactly why it survived: nobody questions
+a HUD detail that matches their memory of the game. But the port's whole premise is GemRB parity, and GemRB
+never enables border 1 anywhere — the Python only `SetBorder`s it (disabled) and the C++ enables border **0**
+for the hover pulse (`GameControl.cpp:1317`). That makes the yellow frame a port invention, the same class of
+thing AGENTS.md rule 13 forbids: a host-side improvement standing where the engine's mechanism should be
+(finding PW-4, removed in r1877).
+
+Two rules from the removal:
+
+- An "improvement" that matches the player's memory of the original engine is the _hardest_ kind to spot,
+  because it looks correct. Audit against the oracle's calls, not against recollection — `EnableBorder`
+  appears in exactly one place in the C++ and twice per game in the Python, and reading them settles it.
+- When a pin asserts _what_ a law does, also assert what it must never do. The r1877 test asserts that no
+  indexed border other than 0 is ever enabled; that single assertion encodes PW-4 and would have caught it.
+
+If a target indicator is wanted later, it goes in as a deliberate, recorded deviation with its own seam and
+decision entry — not by flipping a border the oracle leaves dark.

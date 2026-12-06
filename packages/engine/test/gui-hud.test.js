@@ -464,16 +464,21 @@ for (const [edition, install, env, packs] of [
 			true,
 			"a second selected PC is marked too",
 		);
-		assert.equal(portraits.getControl(1).portrait.target, true);
-		// selection/target now ride engine Button borders (SetupButtonBorders)
+		// The target frame is authored but never enabled: EnablePortrait sets border 0 only, and the
+		// C++ enables border 0 for the hover pulse (GameControl.cpp:1317) — nothing in GemRB ever
+		// lights border 1 (PW-4, r1877). The port used to, for the current target.
 		assert.equal(b0.borders[0].enabled, true);
 		assert.equal(b0.borders[1].enabled, false);
+		assert.equal(
+			[0, 1, 2, 3, 4, 5].some((i) => portraits.getControl(i)?.borders?.[1]?.enabled),
+			false,
+			"no portrait ever shows the yellow target frame",
+		);
 		assert.equal(
 			portraits.getControl(1).borders[0].enabled,
 			true,
 			"the green frame is per PC, not per single selection",
 		);
-		assert.equal(portraits.getControl(1).borders[1].enabled, true);
 		assert.equal(portraits.getControl(2).borders[0].enabled, false, "unselected PCs stay unmarked");
 		// A top window's handler narrows the frame to the single selection (:387).
 		setSelectionChangeHandler(() => {}, svc);
