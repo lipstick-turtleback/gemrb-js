@@ -1104,3 +1104,34 @@ Test-harness detail worth keeping: `match_ids` treats `value == 0` as _always ma
 faction.
 
 Matrix: **237/320 pinned**, 62 used rows left.
+
+## 2026-12-06 · r1804 — Phase 2 pin batch 16: spell drain/restore, map notes, bounce bit, alignment
+
+Five rows, all faithful: `DrainSpells` (244), `RestoreSpells` (261), `RemoveMapNote` (254),
+`Bounce:SpellLevel` (199), `DetectAlignment` (115).
+
+- **`DrainSpells` is upstream's `ieDword i = Parameter1; while (i--)`** (`:6989–6997`) — an
+  adversarial `Parameter1 = 0xffffffff` is only bounded by `DepleteSpell` running dry. The pin feeds
+  exactly that (0xffffffff against a book that fails on the third call) and asserts three calls, so
+  the rule-21 termination argument is _tested_, not just asserted in a comment. Spell types are
+  `PRIEST = 0` / `WIZARD = 1` (`Spellbook.h:50–51`) and `Parameter2` selects, with 0 = wizard.
+- **`DetectAlignment`'s alignment table is the interesting part** (`:3789–3850`): `Parameter2` 0–2
+  masks the G/E nibble (`AL_GE_MASK` 3) and 3–5 the L/C nibble (`AL_LC_MASK` 0x30), against the
+  static `ge[] = {AL_EVIL 3, AL_GE_NEUTRAL 2, AL_GOOD 1, AL_CHAOTIC 0x30, AL_LC_NEUTRAL 0x20,
+AL_LAWFUL 0x10}`; `ColorBlack` is the "use the alignment's own colour" sentinel, `a` is forced to
+  0xff, and the 30-frame glow is `RGBModifier::ADD` with the alignment colour. Out-of-range
+  `Parameter2` indexes `ge[]` unchecked upstream; JS reads `undefined`, which no masked nibble
+  equals, so it lands on `FX_NOT_APPLIED` — pinned so the difference stays visible as a no-op rather
+  than a crash.
+- `RemoveMapNote` returns **`FX_APPLIED` when there is no map** — that is the "delay effect" idiom
+  (`:7129–7137`), so the pin asserts the delay rather than a silent drop; the marker is
+  `target ? target : Owner`.
+- `Bounce:SpellLevel` or-ises `BNC_LEVEL` (4) into `IE_BOUNCE` through `STAT_BIT_OR_PCF`, i.e. against
+  the **base** stat, and adds `PI.BOUNCE2` every time; the pin checks both the bitfield and the icon
+  being re-added (upstream does not guard it).
+
+Harness note: `Scriptable.setMap` rejects a map whose `getCurrentArea()` is not itself
+(`Scriptable.cpp:108–115`), so map-note pins pass a minimal `{ getCurrentArea }` marker instead of
+building an Actor+Map.
+
+Matrix: **242/320 pinned**, 57 used rows left.
