@@ -9,6 +9,21 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1797 — two PST de-dup call sites called the wrong queue overload (fixed)
+
+Pin batch 9 (`Usability:ItemUsability` 123 · `PauseTarget` 90 · `State:Blur` 86 ·
+`Item:Remove` 82). Writing the `State:Blur` pin exposed a real defect that had been invisible because
+the branch only runs on PST flags:
+
+| id    | Sev | Port                                                  | Finding                                                                                                                                                                                                                               | Status                                                                                  |
+| ----- | --- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| FX-13 | P2  | `plugins/FXOpcodes/handlers.js` `fxSetBlur`, `chrPre` | `target.fxqueue.removeAllEffects(tmp)` — `tmp` is a **ResRef**, but `removeAllEffects` is the _opcode_ overload; it resolved the resref as an effect name, got `-1` and returned, so PST's non-stacking de-dup never removed anything | fixed r1797 — both sites call `removeAllEffectsBySource` (EffectQueue.cpp:1421), pinned |
+
+Upstream calls `RemoveAllEffects(ResRef)` at both sites (`FXOpcodes.cpp:1272–1276` for
+`fx_charisma_modifier`, `:2818–2822` for `fx_set_blur_state`), which is the source-removal overload
+with the SPECIAL_UNDO walk — not the opcode one. The pins assert the previously applied spell's
+effect goes `JUST_EXPIRED` and that the temporarily blanked `SourceRef` is restored.
+
 ## 2026-12-06 · r1794 — pin batch 6: the resistance family (16 rows, one law) verified clean
 
 Plan §5.2 batch 6. All sixteen `makeBaseOrStatModifier` rows — the ten elemental/physical

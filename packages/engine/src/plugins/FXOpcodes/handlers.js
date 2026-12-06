@@ -273,9 +273,13 @@ function dexPre(target, fx, ctx) {
 // fx_charisma_modifier quirk (pst non-stacking + diced Friends).
 function chrPre(target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.PST_STATE_FLAGS) && fx.SourceType === 2) {
+		// FXOpcodes.cpp:1272–1276 calls RemoveAllEffects(ResRef), i.e. the SOURCE removal
+		// (EffectQueue.cpp:1421) that also walks the spell's SPECIAL_UNDO features — not the
+		// opcode overload. Passing the ResRef to removeAllEffects() resolved it as an effect
+		// name, found nothing (-1) and returned, so the PST de-dup was dead.
 		const tmp = fx.SourceRef;
 		fx.SourceRef = "";
-		target.fxqueue.removeAllEffects(tmp);
+		target.fxqueue.removeAllEffectsBySource(tmp);
 		fx.SourceRef = tmp;
 	}
 	if (fx.FirstApply === 1 && fx.Parameter1 === 0 && fx.Parameter2 === 0) {
@@ -2417,9 +2421,11 @@ function fxSetBlur(_o, target, fx, ctx) {
 		target.stateGet(IE.STATE_BLUR) &&
 		fx.SourceType === 2
 	) {
+		// FXOpcodes.cpp:2818–2822 — again RemoveAllEffects(ResRef), the source overload
+		// (EffectQueue.cpp:1421), not the opcode one.
 		const tmp = fx.SourceRef;
 		fx.SourceRef = "";
-		target.fxqueue.removeAllEffects(tmp);
+		target.fxqueue.removeAllEffectsBySource(tmp);
 		fx.SourceRef = tmp;
 	}
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_BLUR);
@@ -5259,7 +5265,12 @@ function fxRemoveItem(_o, target, fx, ctx) {
 			"AMB_D02B",
 			fx.Resource2,
 		][fx.Parameter1];
-		if (sound) ctx.playSound?.(sound, target);
+		// GemRB's three arms are `PlayDefaultSound(DS_ITEM_GONE, GUI)` and two
+		// `Play(…, AudioPreset::ScreenAction, SFXChannel::GUI)` calls (:3750–3756), so the
+		// seam gets the channel too — the GUI channel is what keeps the blip out of the
+		// positional mix. An empty Resource2 (Parameter1 2 with no resref) plays nothing,
+		// exactly like GemRB's Play("") resolves to silence.
+		if (sound) ctx.playSound?.(sound, undefined, fx.Parameter1 ? "screenaction" : undefined, "gui");
 	}
 	return FX_RESULT.NOT_APPLIED;
 }

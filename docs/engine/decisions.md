@@ -908,3 +908,28 @@ pin fails if someone "harmonises" it. `HideInShadows`/`DetectIllusions` (275/276
 `makeStatModApplied` body: plain STAT_MOD, `FX_APPLIED`, no saved-base variant.
 
 Matrix: **196/320 pinned**, 101 used rows left.
+
+## 2026-12-06 · r1797 — Phase 2 pin batch 9: a dead queue overload, and the GUI channel
+
+Pinning `State:Blur` (86 uses) paid for the round. Its PST non-stacking branch calls
+`RemoveAllEffects(ResRef)` upstream (`FXOpcodes.cpp:2818–2822`), which is the **source** overload —
+`EffectQueue::RemoveAllEffects(const ResRef&)`, the one that also walks the spell's SPECIAL_UNDO
+features. The port passed the ResRef to `removeAllEffects()`, which is the _opcode_ overload: it
+resolved the resref as an effect name, got `-1` and returned. So the PST de-dup silently did nothing,
+both here and at the identical site in `chrPre` (`State:Blur`'s twin for `CharismaModifier`,
+`FXOpcodes.cpp:1272–1276`). Both now call `removeAllEffectsBySource`, and both are pinned with the
+observable law (the previous copy goes `JUST_EXPIRED`, the blanked `SourceRef` is restored). Recorded
+as found-issues FX-13.
+
+The lesson generalises: the queue has **one removal per upstream overload**
+(`removeAllEffects(opcode)`, `removeAllEffectsBySource(resref)`, `removeAllEffectsByResource(resref,
+timing)`, `removeAllEffectsWithParam`, `removeAllEffectsWithProjectile`,
+`removeAllEffectsWithResource`). A call site whose argument is a string must use a `…BySource`/`…Resource`
+name; `removeAllEffects("SPWI216")` cannot work by construction.
+
+Also fixed in passing: `Item:Remove` fed the seam `(sound, target)` and dropped the channel. Upstream's
+three arms are `PlayDefaultSound(DS_ITEM_GONE, GUI)` and two `Play(…, ScreenAction, GUI)` calls, so the
+call now passes `("gui")` and `ScreenAction` where upstream does — pinned by argument, including the
+empty-`Resource2` case that stays silent.
+
+Matrix: **199/320 pinned**, 98 used rows left.
