@@ -1639,3 +1639,36 @@ getControl(-1) ?? getControl(0x0fffffff)` covers the id spelled at 32, 8 or 28 b
 select-then-open order, the PST-only death window with the `48155`/`1403` strings and the `EndCredits()`
 press, and the two `ReturnToStart` paths (host seam, then `QuitGame` + `SetNextScript ("Start")`), plus the
 logged refusal when neither exists.
+
+## 2026-12-06 — a missing parameter is a missing capability, not a shorter call (r1882)
+
+The inventory icon law is one branch in Python and was one call in the port, which hid two things at once.
+`UpdateInventorySlot`'s tail (`InventoryCommon.py:1145–1152`) sets `IE_GUI_BUTTON_HORIZONTAL` and stacks a
+shimmer over a **magical** item's icon on IWD2, and clears that flag everywhere else. The port kept only
+the else-branch expression (`SetItemIcon(resref, 1 if IsAnyEE() and scroll else 0)`), so:
+the flag was never set _or_ cleared, `magical` was never computed, and the shimmer never drew.
+
+The more interesting half is why it could not have drawn even if the caller had been ported:
+`GemRB.Button.SetItemIcon` takes **seven** arguments (`GUIScript.cpp:6513`), the seventh being a `bam3ResRef`
+that is stacked over the picture _after_ the tooltip (`:6585–6588`). The port's binding carried six, so a
+faithful caller would have had nowhere to pass "STORTIN3". Porting the caller first would have produced a
+call with a trailing ignored argument — a silent no-op that looks correct in review.
+
+Standing rules from this round:
+
+- **A binding's arity is part of its law.** When a GUIScript function is ported, diff its parameter list
+  against the C++ signature (`PARSE_ARGS`'s format string) rather than against the call sites that happen
+  to exist. A dropped trailing argument is invisible until someone needs it, and then it is a capability
+  gap blamed on the caller. `setItemIcon`'s `bam3ResRef`, `item2ResRef` and `tooltip` were all in this
+  class; only the last two had a caller.
+- **Port the whole branch, not the winning expression.** Both `updateInventorySlot` divergences (`:1092–1097`
+  demo hints, `:1145–1152` IWD2 icons) are game-family branches whose BG2 arm was right, so the BG2:EE
+  target never showed them. The generic-engine rule (AGENTS.md 15) says to keep the family dispatch even
+  when the current target always takes one arm — and here two arms had been deleted instead of kept.
+- **Demo-only strings are still strings.** The GemRB demo (`GameCheck.IsGemRBDemo`) is a real installation
+  the harness can boot; its 82/83 hints were dropped because the stock pair "looked" universal. When a
+  strref pair sits next to a `GameCheck` call, port the call.
+
+Pinned by `r1882-inventory-icons.test.js` (7 tests) — including the converse arms: the container type has no
+hint in either family, BG2 never stacks the shimmer at any enchantment, and a non-magical IWD2 icon clears a
+stale `OP_SET` horizontal flag.

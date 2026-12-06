@@ -9,6 +9,27 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1882 — the inventory slot dropped the demo hints and the IWD2 magical icon (INV-1, INV-2)
+
+**INV-1 · Severity P3 (wrong text, GemRB demo only) · `InventoryCommon.js` `updateInventorySlot` · fixed
+r1882.** Upstream picks the empty-slot hints per game family (`InventoryCommon.py:1092–1097`): the stock
+12013/12011, but **82/83** for the GemRB demo. The port hard-coded the stock pair, so the demo showed
+BG2's strings (or nothing) on every empty inventory and ground slot.
+
+**INV-2 · Severity P3 (wrong icon, IWD2) · `updateInventorySlot` tail + `GUIScript.setItemIcon` · fixed
+r1882.** Upstream's icon block (`:1145–1152`) is a branch, not one call: a **magical** item on IWD2 gets
+`IE_GUI_BUTTON_HORIZONTAL` **set** and `SetItemIcon(resref, 0, 0, 0, "", "STORTIN3")` — the shimmer stacked
+over the icon — while every other game **clears** that flag and uses `1 if IsAnyEE() and scroll else 0`.
+The port had only the plain call: no `magical` read, no flag either way, no shimmer. The shimmer was also
+impossible to express: `setItemIcon` (`GUIScript.cpp:6513–6590`) takes a **`bam3ResRef`** seventh argument
+and stacks that BAM after the picture and tooltip (`:6585–6588`); the port had dropped the parameter, so the
+capability was missing at the binding, not just at the caller. Both ported.
+
+Pinned by 7 tests in `r1882-inventory-icons.test.js`: the stock and demo hint pairs per slot type, the
+container's empty hint in both families, the IWD2 shimmer + flag on a magical item, the flag cleared and no
+shimmer on a plain one (a stale OP_SET flag is reset), BG2 never stacking it at any enchantment, the
+`bam3ResRef` stack order at the binding, and the unknown-item refusal.
+
 ## 2026-12-06 · r1880 — the PST disguise read the GUI dictionary, not the game globals (GA-1)
 
 **GA-1 · Severity P2 (dead feature, PST-only) · `GUICommonWindows.js` `updateAnimation` · fixed r1880.**

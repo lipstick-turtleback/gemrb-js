@@ -102,22 +102,22 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | --- | --- | --- |
 | unchecked (transcribed, never checked) | 0 | 0.0% |
 | reviewed (code-review proven faithful) | 1 | 0.1% |
-| verified (named headless test exists) | 915 | 99.9% |
+| verified (named headless test exists) | 916 | 99.9% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
-| **total** | **916** | 100% |
+| **total** | **917** | 100% |
 
 **Realistic working parity — two separate gaps:**
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 916 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **916 (100.0%) are proven** (1 code-review,
-   915 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 917 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **917 (100.0%) are proven** (1 code-review,
+   916 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Per-file marker counts (53 files)</summary>
+<summary>Per-file marker counts (54 files)</summary>
 
 | File | unchecked | reviewed | verified |
 | --- | --- | --- | --- |
@@ -174,6 +174,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/Spellbook.js | 0 | 0 | 1 |
 | core/Strings/Format.js | 0 | 1 | 0 |
 | plugins/FXOpcodes/handlers.js | 0 | 0 | 1 |
+| plugins/GUIScript/GUIScript.js | 0 | 0 | 1 |
 
 </details>
 

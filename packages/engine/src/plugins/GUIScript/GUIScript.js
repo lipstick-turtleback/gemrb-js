@@ -1370,6 +1370,10 @@ function getUsedWeaponIcon(gs, item, which) {
 	return gs.gameData.getAnySprite(ieh ? ieh.UseIcon : item.ItemIcon, -1, which, true);
 }
 
+/** GemRB_Button_SetItemIcon (GUIScript.cpp:6513–6590) — the item icon in its cycle
+ * (`which`), optional tooltip/hotkey and the stacked second/third icons.
+ * — verified, unit-tested (r1882-inventory-icons.test.js) for the `bam3ResRef`
+ * third icon (:6585–6588); the `which` cycles are pinned by the GUI window suites. */
 export function setItemIcon(
 	gs,
 	btn,
@@ -1378,6 +1382,7 @@ export function setItemIcon(
 	tooltip = 0,
 	functionKey = 0,
 	item2ResRef = "",
+	bam3ResRef = "",
 ) {
 	if (!btn) return scriptError("SetItemIcon", "no button");
 	if (!itemResRef) {
@@ -1428,6 +1433,12 @@ export function setItemIcon(
 		// GUIScript.cpp:6579 — SetHotKey(GEM_FUNCTIONX(Function), 0, true), only
 		// with a tooltip (w8 V3).
 		btn.setHotKey?.(0x8f + functionKey, 0, true);
+	}
+	// GUIScript.cpp:6585–6588 — the optional third icon stacked over the item icon
+	// (the IWD2 magical shimmer, "STORTIN3" in UpdateInventorySlot).
+	if (bam3ResRef) {
+		const picture3 = gs.gameData.getAnySprite(bam3ResRef, -1, 0, true);
+		if (picture3) btn.stackPicture(picture3);
 	}
 	return item;
 }

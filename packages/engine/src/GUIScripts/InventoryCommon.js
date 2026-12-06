@@ -779,10 +779,13 @@ function setButtonAnchor(svc, button, x = 4, y = 4) {
 }
 
 /**
- * UpdateInventorySlot (InventoryCommon.py:1074–1152) — verified, unit-tested (inventory-slot-borders.test.js)
- * (inventory-slot-borders.test.js): icon, stack count, tooltip and the three overlay
- * borders — 0 unidentified (blue), 1 learnable scroll (green, GE_MARK_SCROLLS), 2 unusable
- * (red) or use-magic-device (yellow) from CanUseItemType(SLOT_ALL, item, pc, Equipped).
+ * UpdateInventorySlot (InventoryCommon.py:1074–1152): icon, stack count, tooltip and the
+ * three overlay borders — 0 unidentified (blue), 1 learnable scroll (green,
+ * GE_MARK_SCROLLS), 2 unusable (red) or use-magic-device (yellow) from
+ * CanUseItemType(SLOT_ALL, item, pc, Equipped).
+ * — verified, unit-tested (inventory-slot-borders.test.js) for the borders, and
+ * (r1882-inventory-icons.test.js) for the empty-slot tooltips (the GemRB-demo pair) and
+ * the IWD2 magical-icon branch (:1145–1152).
  */
 export function updateInventorySlot(svc, button, slot, type, pc = null, equipped = false) {
 	button.font = svc.getFont("NUMBER");
@@ -801,7 +804,11 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 	);
 	if (!slot) {
 		button.setFlags(ButtonFlags.PICTURE, BitOp.NAND);
-		setViewTooltip(svc.gs, button, { inventory: 12013, ground: 12011, container: "" }[type]);
+		// :1092–1097 — the GemRB demo ships its own empty-slot strings.
+		const tooltips = isGemRBDemo(svc)
+			? { inventory: 82, ground: 83, container: "" }
+			: { inventory: 12013, ground: 12011, container: "" };
+		setViewTooltip(svc.gs, button, tooltips[type]);
 		button.enableBorder(0, false);
 		button.enableBorder(1, false);
 		button.enableBorder(2, false);
@@ -814,6 +821,7 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 		return;
 	}
 	let identified = Boolean(slot.Flags & IE_INV_ITEM.IDENTIFIED);
+	const magical = (item.Enchantment ?? 0) > 0; // :1101
 
 	// gemrb extension based on ImprovedGUI - mark scrolls that the pc hasn't learned yet
 	let scroll = false;
@@ -856,8 +864,15 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 		button.setBorder(2, colorUnusable, true, true);
 		button.enableBorder(1, false);
 	}
-	// non-IWD2: plain icon; EE scrolls use the second icon cycle (:1147–1152)
-	setItemIcon(svc.gs, button, slot.ItemResRef, isAnyEE(svc) && scroll ? 1 : 0);
+	// :1145–1152 — IWD2 stacks a shimmer over every magical item's icon; every other
+	// game clears the horizontal flag and uses the EE scroll's second icon cycle.
+	if (magical && isIWD2(svc)) {
+		button.setFlags(ButtonFlags.HORIZONTAL, BitOp.OR);
+		setItemIcon(svc.gs, button, slot.ItemResRef, 0, 0, 0, "", "STORTIN3");
+	} else {
+		button.setFlags(ButtonFlags.HORIZONTAL, BitOp.NAND);
+		setItemIcon(svc.gs, button, slot.ItemResRef, isAnyEE(svc) && scroll ? 1 : 0);
+	}
 }
 
 /** UpdateSlot (InventoryCommon.py:753–863), non-PST. `slot` is 0-based. */

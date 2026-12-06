@@ -670,6 +670,15 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `48155`/`1403` strings and `EndCredits()` press, and both `ReturnToStart` paths. Every export this file
    can pin now carries a marker (24 in the file). Next in item 7: the inventory family
    (`InventoryCommon.js`, `GUIINV`, `GUIPR`/`GUIMG`).
+   **r1882 (inventory, first slice — `updateInventorySlot`):** the slot law read against
+   `InventoryCommon.py:1074–1152`. Two game-family arms were missing, both invisible on BG2:EE:
+   **INV-1** the GemRB-demo empty-slot hints (82/83 vs the stock 12013/12011, `:1092–1097`) and
+   **INV-2** the IWD2 magical-icon branch (`:1145–1152`) — `IE_GUI_BUTTON_HORIZONTAL` set for a magical
+   item with `SetItemIcon(…, "STORTIN3")`, cleared otherwise. INV-2 was unportable at the caller because
+   `setItemIcon` itself lacked the `bam3ResRef` seventh argument (`GUIScript.cpp:6513`, stacked at
+   `:6585–6588`); both are ported now. `r1882-inventory-icons.test.js` (7 tests) pins the hints per family
+   and the icon/flag arms, both directions. Next in this file: `updateSlot`, the mouse enter/leave tooltips,
+   `inventoryClosed`/`onDropItemToPC`/`putItemInBag`, then `GUIINV`.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
