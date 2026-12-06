@@ -9,6 +9,31 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1876 — portrait pane: the window flags were never applied
+
+§7.2 item 7, portrait family, third slice. `OpenPortraitWindow` (`PortraitWindow.py:255–304`) read against
+the oracle; the control-8/6/7 branches match (IWD's rest vs BG2's hide strip, HOW's two created buttons at
+`h-37`/`h-74`, the framed view's control 6, the AI and Select All bindings), but one line was missing.
+
+**PW-3 · Severity P3 (presentation) · `PortraitWindow.js` · fixed r1876.** `:263` sets
+`Window.SetFlags(WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS, OP_OR)` on the pane: no ornate frame, and the
+window itself never takes events (its portrait buttons still do). The port applied neither. In practice the
+frame was mostly masked by `Window`'s constructor rule (a window created while an area exists is borderless
+by default, Window.cpp:24–27), which is exactly why nobody noticed — but the flag was absent for the
+construction orders that skip that rule, and `IgnoreEvents` was absent entirely, so the pane could take
+focus/events it should have let fall through. Now applied with the cite, and the pattern matches
+`Console.js:72`'s faithful `ViewFlags.Invisible | WindowFlags.Borderless | …`.
+
+Six tests (`r1876-portrait-branches.test.js`) pin the flags plus the four control branches, which until now
+were only ever exercised by the booted `gui-hud` path (BG2 main game) — IWD's rest binding, HOW's created
+buttons at `CreateButton(8, 6, h-37, 55, 37)` / `(6, 6, h-74, 27, 36)`, the framed view's Reject branch for
+IWD2, and `AIPress(0)` storing `GS_PARTYAI` (1) into the `AI` var.
+
+**Two constants worth remembering.** `BitOp` is `SET 0, AND 1, OR 2, XOR 3, NAND 4` (globals.js:175–181) —
+not the usual bit-op numbering, so a stub that maps `OR → 1` reads the wrong branch. And `GS_PARTYAI` is
+**1**, not 4 (MenuWindow.js:20), though `GS_PORTRAITPANE` is 64. Both caught by failing pins rather than by
+reading.
+
 ## 2026-12-06 · r1875 — portrait pane: the effect-glyph label lost its leading row
 
 §7.2 item 7, portrait family, second slice. `SetIcons`' effect grouping (`PortraitWindow.py:344–362`) and

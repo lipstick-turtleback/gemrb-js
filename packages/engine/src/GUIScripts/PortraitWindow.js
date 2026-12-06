@@ -14,6 +14,8 @@ import {
 	IE_FONT_ALIGN_TOP,
 	IE_FONT_SINGLE_LINE,
 } from "../core/GUI/TextSystem/Font.js";
+import { ViewFlags } from "../core/GUI/View.js";
+import { WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -464,9 +466,14 @@ export function bindRevealDetails(win, svc) {
  * OpenPortraitWindow (PortraitWindow.py:242–304) + UpdatePortraitWindow
  * (PortraitWindow.py:316–397). `needcontrols` selects the main-game binding
  * (AI, Select All, rest/minimize) instead of the framed-view portrait list.
+ * — verified, unit-tested (r1876-portrait-branches.test.js) for the flags at :263 and the
+ * control-8/6/7 branches; the refresh laws are pinned through the booted gui-hud path.
  */
 export function bindPortraitWindow(win, svc, needcontrols = 1) {
 	viewAddAlias(win, "PORTWIN"); // PortraitWindow.py:262
+	// :263 — Window.SetFlags(WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS, OP_OR): the pane draws no
+	// ornate frame and never takes events itself (its portrait buttons still do).
+	win.setFlags(ViewFlags.IgnoreEvents | WindowFlags.Borderless, BitOp.OR);
 	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont, getTarget, getSingleSelection } = svc;
 	const statesFont = isIWD1 || isIWD2 ? "STATES" : "STATES2"; // :16–19
 

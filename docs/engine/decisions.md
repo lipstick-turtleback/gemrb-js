@@ -1473,3 +1473,21 @@ And a testing rule from the same slice: my first "unsnap before any snap" pin as
 window whose _buggy_ restore path also produced 600 (`screenW - width`), so it passed while proving nothing.
 Choose fixture geometry where the wrong answer is visibly different, and make a module-global-dependent
 test run before anything that mutates that global.
+
+## 2026-12-06 — a missing flag can hide behind a constructor default (r1876)
+
+`OpenPortraitWindow` sets `WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS` on the pane (`PortraitWindow.py:263`),
+and the port set neither. The borderless half was masked by `Window`'s own constructor rule — a window
+created while a current area exists is borderless by default (`Window.cpp:24–27`) — so the missing OR looked
+harmless in the booted game; the `IgnoreEvents` half was simply absent, and the pane could take focus and
+events it should have let fall through (finding PW-3).
+
+Rule: when upstream sets flags _after_ loading a view, diff them against what the port's constructor
+already ORs. A default that happens to cover today's call order is not the same as the flag being ported,
+and the difference shows up the day the construction order changes (a window built before the area loads,
+a re-created pane, a headless harness).
+
+Two fixture traps from the pins, both caught by failing assertions rather than by reading: `BitOp` in this
+port is `SET 0, AND 1, OR 2, XOR 3, NAND 4` (globals.js:175–181), so a stub that assumes `OR == 1` tests the
+wrong branch; and `GS_PARTYAI` is **1** (MenuWindow.js:20) while `GS_PORTRAITPANE` is 64 — the same 64/1
+confusion appears in the screen-flag table, so read the constant before asserting it.

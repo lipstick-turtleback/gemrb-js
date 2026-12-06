@@ -634,8 +634,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    **PW-2**: upstream opens the label with a newline on the first full row, so an exact-multiple effect
    count draws one row lower — the port dropped that row. Fixed as `portraitStateText` +
    `r1875-portrait-states.test.js` (11 tests). `SetupPortraitButton` and `SnapPortraitWindow` are clean.
-   Next: `UpdatePortraitWindow`'s remaining visibility/border laws, `bindPortraitWindow`'s HOW/IWD control
-   branches, then `GUICommonWindows.js`.
+   **r1876 (portraits, third slice):** `OpenPortraitWindow`'s branches read and pinned
+   (`r1876-portrait-branches.test.js`, 6 tests). **PW-3**: the `WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS`
+   flags (`:263`) were never applied — now they are. Next in item 7: `UpdatePortraitWindow`'s remaining
+   visibility/border laws, then `GUICommonWindows.js`'s bigger bodies (`createTopWinLoader`, `setTopWindow`,
+   `topWindowClosed`, `selectionChanged`) and the inventory family.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
