@@ -110,6 +110,7 @@ export class Highlightable extends Scriptable {
 		Log(LogLevel.ERROR, "Highlightable", `Missing displaymsg.${method}; message dropped`);
 	}
 
+	/** SetCursor (Highlightable.cpp:47–50). */
 	setCursor(index) {
 		this.Cursor = index & 0xff;
 	}
@@ -118,6 +119,7 @@ export class Highlightable extends Scriptable {
 		return true;
 	}
 
+	/** PossibleToSeeTrap (Highlightable.cpp:240–243). */
 	possibleToSeeTrap() {
 		return this.canDetectTrap();
 	}

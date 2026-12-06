@@ -47,6 +47,7 @@ const ARE_TYPES = [
 const toPoint = (p) => new Point(p?.x ?? -1, p?.y ?? -1);
 
 export class InfoPoint extends Highlightable {
+	/** InfoPoint (InfoPoint.cpp:24–40). */
 	constructor(services = {}) {
 		super(ScriptableType.ST_TRIGGER, services);
 		this.Flags = 0;
@@ -132,6 +133,7 @@ export class InfoPoint extends Highlightable {
 		if (this.services.gameData?.exists(name, SClassID.IE_WAV_CLASS_ID, true)) this.EnterWav = name;
 	}
 
+	/** GetUsePoint (InfoPoint.cpp:54–57). */
 	getUsePoint() {
 		return this.Flags & this.usePointFlag;
 	}
@@ -168,6 +170,7 @@ export class InfoPoint extends Highlightable {
 		return this.Flags & TRAP.RESET;
 	}
 
+	/** CanDetectTrap (InfoPoint.cpp:96–101). */
 	canDetectTrap() {
 		return Boolean(this.Flags & TRAP.DETECTABLE) && !(this.Flags & TRAP.DEACTIVATED);
 	}
@@ -176,6 +179,7 @@ export class InfoPoint extends Highlightable {
 		return this.Type === ScriptableType.ST_PROXIMITY && this.canDetectTrap();
 	}
 
+	/** IsPortal (InfoPoint.cpp:105–110). */
 	isPortal() {
 		return (
 			this.Type === ScriptableType.ST_TRAVEL &&
@@ -184,6 +188,7 @@ export class InfoPoint extends Highlightable {
 		);
 	}
 
+	/** GetCursor (InfoPoint.cpp:113–127). */
 	getCursor(targetMode) {
 		if (targetMode === 5) return this.visibleTrap() ? Cursor.Trap : Cursor.Stealth | Cursor.Gray; // GameControlDefs.h:37–44
 		return this.Type === ScriptableType.ST_PROXIMITY ? Cursor.Walk : this.Cursor;

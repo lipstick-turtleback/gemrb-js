@@ -52,14 +52,14 @@ export class Container extends Highlightable {
 		return this.Flags & CONT_RESET;
 	}
 
-	/** CanDetectTrap (Container.cpp). */
+	/** CanDetectTrap (Container.cpp:175–178). */
 	canDetectTrap() {
 		return Boolean(
 			this.Trapped && (this.svc().hasFeature(GFFlags.RULES_3ED) || this.TrapDetectionDiff !== 0),
 		);
 	}
 
-	/** SetContainerLocked (Container.cpp). */
+	/** SetContainerLocked (Container.cpp:83–90). */
 	setContainerLocked(lock) {
 		if (lock) this.Flags |= CONT_LOCKED;
 		else this.Flags &= ~CONT_LOCKED;
@@ -77,7 +77,7 @@ export class Container extends Highlightable {
 		return ASI.SUCCESS; // Container.cpp:112 (was 0 = ASI_FAILED in the port)
 	}
 
-	/** RemoveItem (Container.cpp). */
+	/** RemoveItem (Container.cpp:93–101). */
 	removeItem(idx, count) {
 		const ret = this.inventory.removeItem(idx, count);
 		if (this.containerType === IE_CONTAINER_PILE && idx < MAX_GROUND_ICON_DRAWN) {

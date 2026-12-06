@@ -603,3 +603,30 @@ now `FOLDED` entries with their homes named, so the file reads **0 unresolved**.
   the doc named only the first span; the census reads a range's **first** number, so every later
   overload row stayed `UNCITED`. Every span is now spelled out with its file name (the r1781
   convention), plus `CalculateLineEnd`'s off-by-one start and a missing `blocks` cite.
+
+## 2026-12-06 · r1783 — item 1.13 (the small Scriptable family) closed: two debug gaps
+
+Plan §4 item 1.13, six files (Container, Door, Highlightable, InfoPoint, Movable, Scriptable):
+159 rows, **0 unresolved**, 35 flags → 5 (four merged-overload `OVERLOAD`s and two faithful
+compactions with equal branch counts), and 45 doc lines/cites corrected. Most of the family's flags
+were one class of debt: a doc that names `File.cpp` without a line, which the census cannot read.
+
+Two findings were real, both on the DEBUG channel:
+
+- **MV-1, `MoveTag` and its traces.** `Movable.cpp:21–24` defines the `[t=<ticks>] <script name>`
+  prefix that all 19 of the file's `LogDebugPathfinder` lines carry. The port had neither the
+  helper nor the lines. `moveTag(who)`, the "request ID completed" trace (`:342–344`) and the
+  "vanished from the scheduler without a result" trace (`:348–350`) now exist — the second matters
+  because that branch is where the port resolves a stranded `FindPathScheduled` state. The other
+  **17 sites are recorded open** with their line numbers, to port in one pass.
+- **S-2, `SetLastTrigger`.** Upstream resolves the target scriptable's name and emits a
+  `ScriptDebugLog(DebugMode::TRIGGERS, …)` line before storing the id (`:649–655`), and asserts the
+  id is below `MAX_TRIGGERS` (`:644`). The port stored the id and stopped. The trace is now emitted
+  with upstream's text and the guard logs an ERROR instead of asserting — a caller bug must not
+  crash a running game (rule 12). Porting it forced `ScriptDebugLog` out of `GameScript.js`:
+  `Scriptable` importing that module closes a cycle (`GameScript.js:26` reaches `Scriptable` for
+  `IF`) that left `Selectable` uninitialized at eval time. The helper is a leaf module
+  (`core/GameScript/ScriptDebugLog.js`) that `GameScript.js` re-exports, so no caller changed.
+- **Pins.** `r1783-movable-movetag-lasttrigger.test.js` (4): the tag format and the null-game zero,
+  the saved-trigger store with its exact TRIGGERS text, the bit gate, and the out-of-range refusal.
+  A test that started failing mid-round was the cycle; the leaf-module move is what fixed it.

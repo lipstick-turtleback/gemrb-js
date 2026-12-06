@@ -24,15 +24,18 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import { ScriptableType } from "../Core.js";
+import { DebugMode } from "../Debug.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_TARGET } from "../Effect.js";
 import { SpecialSpell } from "../GameData.js";
+import { scriptDebugLog } from "../GameScript/ScriptDebugLog.js";
 import {
 	ACF_OVERRIDE,
 	AF_DLG_INSTANT,
 	AF_IWD2_OVERRIDE,
 	AF_SCR_INSTANT,
 	AF_SCRIPTLEVEL,
+	MAX_TRIGGERS,
 } from "../GameScript/ScriptFlags.js";
 import { DF_POSTPONE_SCRIPTS } from "../GUI/GameControlDefs.js";
 import { GFFlags, setBits, strtosigned } from "../globals.js";
@@ -380,6 +383,7 @@ export class Scriptable {
 	setScriptName(text) {
 		this.scriptName = makeVariable(text);
 	}
+	/** GetScriptName (Scriptable.cpp:90–93). */
 	getScriptName() {
 		return this.scriptName;
 	}
@@ -392,6 +396,7 @@ export class Scriptable {
 		return this.Dialog;
 	}
 
+	/** GetCurrentArea (Scriptable.cpp:102–106). */
 	getCurrentArea() {
 		return this.area;
 	}
@@ -435,10 +440,12 @@ export class Scriptable {
 		this.SpellResRef = resref;
 	}
 
+	/** DrawingRegion (Scriptable.cpp:145–148). */
 	drawingRegion() {
 		return this.BBox;
 	}
 
+	/** ImmediateEvent (Scriptable.cpp:150–153). */
 	immediateEvent() {
 		this.InternalFlags |= IF.FORCEUPDATE;
 	}
@@ -632,9 +639,11 @@ export class Scriptable {
 		if (actor) this.idleActions(this.CurrentAction !== null); // act->IdleActions (Scriptable.cpp:367)
 	}
 
+	/** SetWait (Scriptable.cpp:567–570). */
 	setWait(time) {
 		this.WaitCounter = time;
 	}
+	/** GetWait (Scriptable.cpp:572–575). */
 	getWait() {
 		return this.WaitCounter;
 	}
@@ -643,32 +652,41 @@ export class Scriptable {
 	leftDialog() {
 		this.addTrigger(new TriggerEntry(TRIGGER.wasindialog));
 	}
+	/** Hide (Scriptable.cpp:582–585). */
 	hide() {
 		this.InternalFlags &= ~IF.VISIBLE;
 	}
+	/** Unhide (Scriptable.cpp:587–590). */
 	unhide() {
 		this.InternalFlags |= IF.VISIBLE;
 	}
+	/** Interrupt (Scriptable.cpp:592–595). */
 	interrupt() {
 		this.InternalFlags &= ~IF.NOINT;
 	}
+	/** NoInterrupt (Scriptable.cpp:597–600). */
 	noInterrupt() {
 		this.InternalFlags |= IF.NOINT;
 	}
+	/** Deactivate (Scriptable.cpp:603–606). */
 	deactivate() {
 		this.InternalFlags &= ~(IF.ACTIVE | IF.IDLE);
 	}
+	/** Activate (Scriptable.cpp:608–612). */
 	activate() {
 		this.InternalFlags |= IF.ACTIVE;
 		this.InternalFlags &= ~IF.IDLE;
 	}
+	/** PartyRested (Scriptable.cpp:614–617). */
 	partyRested() {
 		this.addTrigger(new TriggerEntry(TRIGGER.partyrested));
 	}
 
+	/** GetInternalFlag (Scriptable.cpp:619–622). */
 	getInternalFlag() {
 		return this.InternalFlags;
 	}
+	/** SetInternalFlag (Scriptable.cpp:624–627). */
 	/** SetInternalFlag (Scriptable.h) — SetBits (globals.h:228–250) leaves the flags
 	 * untouched and returns false on an unknown mode; logged (rule 12). */
 	setInternalFlag(value, mode) {
@@ -692,12 +710,37 @@ export class Scriptable {
 		this.immediateEvent();
 		this.setLastTrigger(copy.triggerID, copy.param1);
 	}
+	/**
+	 * SetLastTrigger (Scriptable.cpp:642–657) — only triggers flagged `TF_SAVED`
+	 * record a last trigger, and the name of the scriptable is resolved for the
+	 * TRIGGERS debug line before the id is stored. Upstream asserts the id is
+	 * below MAX_TRIGGERS; a JS throw would turn a caller bug into a crash, so the
+	 * guard logs and refuses (rule 12).
+	 */
 	setLastTrigger(triggerID, scriptableID) {
-		const { triggerSaved } = this.svc();
-		if (triggerSaved(triggerID)) {
-			this.objects.LastTrigger = scriptableID;
+		if (triggerID >= MAX_TRIGGERS) {
+			log(LogLevel.ERROR, "Scriptable", `SetLastTrigger: trigger ${triggerID} is out of range`);
+			return;
 		}
+		const { triggerSaved } = this.svc();
+		if (!triggerSaved(triggerID)) return;
+		let name = "none";
+		const area = this.area;
+		if (area) {
+			const scr = area.getScriptableByGlobalID?.(scriptableID);
+			if (scr) name = scr.getScriptName();
+		}
+		scriptDebugLog(
+			DebugMode.TRIGGERS,
+			"{}: Added LastTrigger: {} ({}) for trigger {}",
+			this.scriptName,
+			scriptableID,
+			name,
+			triggerID,
+		);
+		this.objects.LastTrigger = scriptableID;
 	}
+	/** MatchTrigger (Scriptable.cpp:659–670). */
 	matchTrigger(id, param = 0) {
 		for (const trigger of this.triggers) {
 			if (trigger.triggerID !== id) continue;
@@ -718,6 +761,7 @@ export class Scriptable {
 		}
 		return false;
 	}
+	/** GetMatchingTrigger (Scriptable.cpp:684–693). */
 	getMatchingTrigger(id, notflags = 0) {
 		for (const trigger of this.triggers) {
 			if (trigger.triggerID !== id) continue;
@@ -798,12 +842,15 @@ export class Scriptable {
 	getCurrentAction() {
 		return this.CurrentAction;
 	}
+	/** GetNextAction (Scriptable.cpp:423–427). */
 	getNextAction() {
 		return this.actionQueue.length ? this.actionQueue[0] : null;
 	}
+	/** PopNextAction (Scriptable.cpp:429–436). */
 	popNextAction() {
 		return this.actionQueue.length ? this.actionQueue.shift() : null;
 	}
+	/** ReleaseCurrentAction (Scriptable.cpp:494–504). */
 	releaseCurrentAction() {
 		this.CurrentAction = null;
 		this.CurrentActionState = 0;
@@ -860,6 +907,7 @@ export class Scriptable {
 			this.noInterrupt();
 		}
 	}
+	/** Stop (Scriptable.cpp:489–492). */
 	stop(flags = 0) {
 		this.clearActions(flags);
 	}
@@ -921,6 +969,7 @@ export class Scriptable {
 		if (t === undefined) return false;
 		return t > this.svc().getGameTime();
 	}
+	/** TimerExpired (Scriptable.cpp:1663–1675). */
 	timerExpired(ID) {
 		const t = this.scriptTimers.get(ID >>> 0);
 		if (t === undefined) return false;
@@ -930,6 +979,7 @@ export class Scriptable {
 		}
 		return false;
 	}
+	/** StartTimer (Scriptable.cpp:1677–1686). */
 	startTimer(ID, expiration) {
 		const { getGameTime, defaultTicksPerSec } = this.svc();
 		const newTime = (getGameTime() + Math.imul(expiration, defaultTicksPerSec)) >>> 0;

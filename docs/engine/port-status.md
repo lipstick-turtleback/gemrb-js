@@ -75,10 +75,10 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `core/Map.cpp`                           | **56.3%**      | 90%              | 3,518  |
 | `plugins/SDLVideo/SDLVideo.cpp`          | **58.7%**      | 90%              | 499    |
 | `core/Scriptable/Actor.cpp`              | **60.7%**      | 95%              | 11,905 |
-| `core/Scriptable/Movable.cpp`            | **60.8%**      | 95%              | 994    |
-| `core/Scriptable/Scriptable.cpp`         | **61.1%**      | 97%              | 1,688  |
+| `core/Scriptable/Movable.cpp`            | **60.9%**      | 95%              | 994    |
 | `core/GameData.cpp`                      | **61.3%**      | 70%              | 1,115  |
 | `core/Scriptable/Highlightable.cpp`      | **61.3%**      | 87%              | 320    |
+| `core/Scriptable/Scriptable.cpp`         | **61.6%**      | 97%              | 1,688  |
 | `core/Inventory.cpp`                     | **64.8%**      | 68%              | 2,237  |
 | `core/Projectile.cpp`                    | **64.8%**      | 94%              | 2,258  |
 | `core/Spellbook.cpp`                     | **64.8%**      | 92%              | 1,157  |

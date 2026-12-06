@@ -62,11 +62,12 @@ const QUIET_ACTIONS = new Set([
 	"cutsceneid",
 ]);
 
-/** ScriptDebugLog (GameScript.h:342–348) — a DEBUG "GameScript" line gated by a DebugMode bit. */
-export function scriptDebugLog(bit, message, ...args) {
-	if (!inDebugMode(bit)) return;
-	Log(LogLevel.DEBUG, "GameScript", message, ...args);
-}
+// ScriptDebugLog lives in its own leaf module so `Scriptable` can use it without
+// closing an import cycle through this file (see ScriptDebugLog.js). Imported for
+// local use as well: a bare re-export creates no binding here.
+import { scriptDebugLog } from "./ScriptDebugLog.js";
+
+export { scriptDebugLog };
 
 /** Object (GameScript.h:121–139) — verified, unit-tested. */
 export function makeObject() {

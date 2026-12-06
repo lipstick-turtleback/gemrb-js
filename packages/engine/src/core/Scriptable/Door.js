@@ -71,7 +71,7 @@ export class DoorTrigger {
 		}
 	}
 
-	/** StatePolygon (Door.cpp:42–50) — open trigger polygon when open, else the closed one. — verified, unit-tested. */
+	/** StatePolygon (Door.cpp:47–50) — open trigger polygon when open, else the closed one. — verified, unit-tested. */
 	statePolygon(open = this.isOpen) {
 		return open ? this.openTrigger : this.closedTrigger;
 	}
@@ -109,7 +109,7 @@ export class Door extends Highlightable {
 		return this.BBox;
 	}
 
-	/** IsOpen (Door.cpp) — REVERSE_DOOR (pst) inverts the flag. */
+	/** IsOpen (Door.cpp:163–170) — REVERSE_DOOR (pst) inverts the flag. */
 	isOpen() {
 		let ret = this.svc().hasFeature(GFFlags.REVERSE_DOOR) ? 1 : 0;
 		if (this.Flags & DOOR_OPEN) ret = ret ? 0 : 1;
@@ -190,7 +190,7 @@ export class Door extends Highlightable {
 		}
 	}
 
-	/** CanDetectTrap / TrapResets (Door.cpp / Door.h). */
+	/** CanDetectTrap / TrapResets (Door.cpp:137–142 / Door.h). */
 	canDetectTrap() {
 		return Boolean(this.Flags & DOOR_DETECTABLE && this.Trapped);
 	}
@@ -199,7 +199,7 @@ export class Door extends Highlightable {
 		return this.Flags & DOOR_RESET;
 	}
 
-	/** Visible (Door.cpp) — secret doors hide until found. */
+	/** Visible (Door.cpp:299–302) — secret doors hide until found. */
 	visible() {
 		return Boolean(
 			(!(this.Flags & DOOR_SECRET) || this.Flags & DOOR_FOUND) && !(this.Flags & DOOR_HIDDEN),
@@ -241,7 +241,7 @@ export class Door extends Highlightable {
 		}
 	}
 
-	/** HitTest (Door.cpp) — state polygon or the open/closed bbox. */
+	/** HitTest (Door.cpp:172–188) — state polygon or the open/closed bbox. */
 	hitTest(p) {
 		if (this.Flags & DOOR_HIDDEN) return false;
 		const poly = this.doorTrigger?.statePolygon?.(Boolean(this.Flags & DOOR_OPEN));
@@ -286,7 +286,7 @@ export class Door extends Highlightable {
 		this.setDoorLocked(false, true);
 	}
 
-	/** TryUnlock (Door.cpp) — pst never removes the key. */
+	/** TryUnlock (Door.cpp:274–281) — pst never removes the key. */
 	tryUnlock(actor) {
 		if (!(this.Flags & DOOR_LOCKED)) return true;
 		const removekey = !this.svc().hasFeature(GFFlags.REVERSE_DOOR) && this.Flags & DOOR_KEY;

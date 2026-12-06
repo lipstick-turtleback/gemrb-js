@@ -821,7 +821,7 @@
 			"round": 1612,
 			"notes": "full movement state machine: walk/run/randomWalk/doStep/bumpAway + private advancePastReachedStep/trimStaleLeadingSteps/findBumpSpot/isOutOfTheWayOf/bumpBack + path scheduling; all upstream methods ported CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r929 (truthfulness sweep 3): GetRandomWalkCounter added. · r938: HandleAnkhegStance reads GetAnims()->GetAnimType(). · r1197: DoStep polling (:341-355) and OnPathCalculated RemoveFoundPath (:707) ported faithfully. r1452: rule-12 — restored the upstream resist/bounce/abandon/CR/steal log lines dropped by the mechanical port. · r1595 (verified, unit-tested r1595-movable-movement-cluster.test.js, 8/8 mutants caught): WalkTo/OnPathCalculated/DoStep/RandomWalk movement cluster (Movable.cpp:319–546, 699–779, 783–845, 855–928) audited branch-for-branch — 1:1, no gaps; markers flipped. · r1606 (TrimStaleLeadingSteps pinned via OnPathCalculated: source==Pos no-op, behind-node dot<0 walkable drop, 2-node guard, first-leg reorient; 5 mutants killed) · r1612 (BumpAway/FindBumpSpot/IsOutOfTheWayOf pinned: scoring, side penalty, passable + clearance vetoes, zero-heading fallback; 9 mutants killed)",
 			"purpose": "Actor route requests, movement steps, collision, and orientation.",
-			"depthPercent": 60.8,
+			"depthPercent": 60.9,
 			"portPercent": 95
 		},
 		"core/Scriptable/Movable.h": {
@@ -869,7 +869,7 @@
 			"round": 1607,
 			"notes": "Essentially complete: state/triggers/timers/action queue/script scheduling + the full spell-cast pipeline (CanCast/SpellCast/CastSpell/CastSpellPoint/CastSpell*End/DirectlyCast*/CreateProjectile/ModifyProjectile/CheckWildSurge/HandleHardcodedSurge incl. case-3 recursive reroll/DisplaySpellCastMessage/SpellcraftCheck/SendTriggerToAll/ResetCastingState). Remaining: AddAction(string) overload (delegates to GameScript generateAction) + destructor semantics. r852 pins unsigned param2 matching and the zero wildcard (Scriptable.cpp:672–682). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r924: LastTargetPos assignments copy the Point by value (ResetCastingState invalidate was corrupting live target positions). · r938: ClearActions resets the attack projectile and dialog target; boredom reads Modal.State. · r1128 (verified): SetMap guard law (Scriptable.cpp:108–115) — a real map points to itself; anything else aborts via error(). AreaMap's ctor assigns area=this directly (Map.cpp:197), bypassing the guard; the missing-accessor TODO is gone and stub areas in tests carry the self-reference. r1455: globalActorCounter wrap to 0 now error()s 'GlobalID overflowed, quitting due to too many actors.' (:46–48) like upstream. · r1607 (LeftDialog trigger_wasindialog (0xa5); 5 mutants killed)",
 			"purpose": "Common world-object state, action queues, triggers, and script ticks.",
-			"depthPercent": 61.1,
+			"depthPercent": 61.6,
 			"portPercent": 97
 		},
 		"core/Scriptable/Scriptable.h": {
@@ -1401,6 +1401,12 @@
 				"core/GameScript/Triggers.cpp"
 			],
 			"purpose": "Shared BCS object, target and parameter helpers for the action/trigger links."
+		},
+		"packages/engine/src/core/GameScript/ScriptDebugLog.js": {
+			"sources": [
+				"core/GameScript/GameScript.h"
+			],
+			"purpose": "ScriptDebugLog — the DebugMode-gated DEBUG channel shared by the script engine and Scriptable; a leaf module because Scriptable importing GameScript.js closes an import cycle."
 		}
 	},
 	"meta": {

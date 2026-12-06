@@ -29,7 +29,7 @@ import { angleFromPoints, squaredDistance } from "../Geometry.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { getNextFace as getNextFaceOrient, getOrient, Orient } from "../Orientation.js";
-import { PF, scaleDeltas } from "../PathFinder.js";
+import { logDebugPathfinder, PF, scaleDeltas } from "../PathFinder.js";
 import {
 	FindPathRequest,
 	FindPathRequestPriority,
@@ -50,6 +50,16 @@ import { IF } from "./Scriptable.js";
 import { Selectable } from "./Selectable.js";
 
 export { IE_ANI, MAX_ANIMS };
+
+/**
+ * MoveTag (Movable.cpp:21–24) — upstream's diagnostics prefix for every
+ * `LogDebugPathfinder` line in this file: `[t=<game ticks>] <script name>`.
+ * `core->GetGame()` may be null before a game exists, so the tick reads 0.
+ */
+export function moveTag(who) {
+	const game = who.svc?.().game;
+	return `[t=${game?.Ticks ?? 0}] ${who.getScriptName()}`;
+}
 
 export const MAX_PATH_TRIES = 8; // Actor.h:80
 const MAX_BUMP_BACK_TRIES = 16; // Actor.h:81
@@ -126,6 +136,7 @@ export class Movable extends Selectable {
 		);
 	}
 
+	/** SetMovementState (Movable.cpp:141–147). */
 	setMovementState(newState) {
 		if (this.movementState === newState) return;
 		this.movementState = newState;
@@ -251,6 +262,7 @@ export class Movable extends Selectable {
 		this.setOrientation(getOrient(from, to), slow);
 	}
 
+	/** SetAttackMoveChances (Movable.cpp:112–115). */
 	setAttackMoveChances(amc) {
 		this.AttackMovements = [...amc];
 	}
@@ -266,7 +278,7 @@ export class Movable extends Selectable {
 		return this.Destination;
 	}
 
-	/** WalkTo (Movable.cpp:781–847) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
+	/** WalkTo (Movable.cpp:783–847) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	walkTo(destination, minDistance = 0, repath = false) {
 		if (this.movementState === MovementState.FindPathScheduled) return;
 		if (
@@ -367,7 +379,7 @@ export class Movable extends Selectable {
 		this.pathRequestMap = null;
 	}
 
-	/** TrimStaleLeadingSteps (Movable.cpp:577–615). */
+	/** TrimStaleLeadingSteps (Movable.cpp:585–615). */
 	#trimStaleLeadingSteps(path, source) {
 		if (this.Pos.equals(source)) return path;
 		let dropped = 0;
@@ -433,7 +445,7 @@ export class Movable extends Selectable {
 		}
 	}
 
-	/** MoveLine (Movable.cpp:117–130). */
+	/** MoveLine (Movable.cpp:118–130). */
 	moveLine(steps, orientation) {
 		if (this.hasMovementInProgress() || !steps) return;
 		const step = this.getCurrentArea()?.getLineEnd(this.Pos, steps, orientation);
@@ -523,10 +535,24 @@ export class Movable extends Selectable {
 			const scheduler = area.getPathFinderScheduler();
 			// Movable.cpp:341–355 — IsPathCalculated first, then take both halves
 			if (scheduler.isPathCalculated(this.pathRequestId)) {
+				// Movable.cpp:342–344
+				logDebugPathfinder(
+					"Movable::DoStep",
+					"{}: request ID={} completed, taking calculated path from the scheduler",
+					moveTag(this),
+					this.pathRequestId,
+				);
 				const newPath = scheduler.takeCalculatedPath(this.pathRequestId);
 				const pathRequest = scheduler.takeCompletedRequest(this.pathRequestId);
 				this.onPathCalculated(newPath, pathRequest);
 			} else if (!scheduler.isRequestLive(this.pathRequestId)) {
+				// Movable.cpp:348–350
+				logDebugPathfinder(
+					"Movable::DoStep",
+					"{}: request ID={} vanished from the scheduler without a result",
+					moveTag(this),
+					this.pathRequestId,
+				);
 				this.pathRequestId = NULL_PATH_REQUEST_ID;
 				this.pathRequestMap = null;
 				this.setMovementState(this.path.length ? MovementState.Moving : MovementState.NoMovement);
@@ -667,7 +693,7 @@ export class Movable extends Selectable {
 		}
 	}
 
-	/** BumpAway + FindBumpSpot + IsOutOfTheWayOf (Movable.cpp:189–268) — verified, unit-tested (r1612-movable-bumpaway.test.js). */
+	/** BumpAway + FindBumpSpot + IsOutOfTheWayOf (Movable.cpp:246–268) — verified, unit-tested (r1612-movable-bumpaway.test.js). */
 	bumpAway(bumper, dx, dy) {
 		const area = this.getCurrentArea();
 		area.clearSearchMapFor(this);
@@ -684,6 +710,7 @@ export class Movable extends Selectable {
 		if (this.blocksSearchMap()) area.blockSearchMapFor(this);
 	}
 
+	/** FindBumpSpot (Movable.cpp:203–244). */
 	#findBumpSpot(area, bumper, dx, dy) {
 		const tileX = f(dx / W);
 		const tileY = f(dy / H);
@@ -719,6 +746,7 @@ export class Movable extends Selectable {
 		return best;
 	}
 
+	/** IsOutOfTheWayOf (Movable.cpp:188–199). */
 	#isOutOfTheWayOf(bumper, point) {
 		const clearance = Math.max(1, this.circleSize - 1);
 		let from = bumper.Pos;
@@ -772,7 +800,7 @@ export class Movable extends Selectable {
 		}
 	}
 
-	/** MoveTo (Movable.cpp:931–941). */
+	/** MoveTo (Movable.cpp:932–941). */
 	moveTo(point) {
 		const area = this.getCurrentArea();
 		// rule-12 hardening: upstream dereferences the area unconditionally (audit F2)

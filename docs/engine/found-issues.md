@@ -9,6 +9,29 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1783 — Scriptable family slice (1.13): MoveTag + the TRIGGERS line
+
+Report: [`audit-scriptable-family-2026-12-06.md`](audit-scriptable-family-2026-12-06.md).
+Plan §4 item 1.13 (Container, Door, Highlightable, InfoPoint, Movable, Scriptable): 159 rows,
+0 unresolved, flags 35 → 5 (four `OVERLOAD` merges and two faithful compactions), 45 cite
+lines corrected.
+
+| id   | severity | subsystem        | port location                                    | oracle cite                                                   | finding                                                                                                                                                                                                                                                                                                                                                                                                               | status                                                                                                                                                                                                                                                                                                                  |
+| ---- | -------- | ---------------- | ------------------------------------------------ | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MV-1 | low      | scriptable/debug | `core/Scriptable/Movable.js`                     | `core/Scriptable/Movable.cpp:21–24` + 17 sites                | `MoveTag(who)` — the `[t=<ticks>] <script name>` prefix — was not ported, and neither were the `LogDebugPathfinder` lines it prefixes, so the census lost the name entirely. The helper and the two scheduler traces (`:342–344`, `:348–350`) are ported; **17 sites remain**: `:265`, `:301`, `:370`, `:404`, `:460`, `:466`, `:483`, `:489`, `:511`, `:609`, `:694`, `:701`, `:796`, `:817`, `:829`, `:839`, `:952` | open — the helper + two traces land in r1783 (pin `r1783-movable-movetag-lasttrigger.test.js`); the remaining traces are DEBUG-only, so play is unaffected. Next round ports them in one pass with upstream's format strings                                                                                            |
+| S-2  | low      | scriptable/debug | `core/Scriptable/Scriptable.js` `setLastTrigger` | `core/Scriptable/Scriptable.cpp:642–657` (`:649–655`, `:644`) | the port stored `objects.LastTrigger` and dropped the rest: upstream resolves the target scriptable's name and emits `ScriptDebugLog(DebugMode::TRIGGERS, …)`, and asserts the id is below `MAX_TRIGGERS`                                                                                                                                                                                                             | fixed r1783 — the TRIGGERS line is emitted with upstream's text, the out-of-range id logs an ERROR and refuses instead of asserting (rule 12). `ScriptDebugLog` moved to the leaf `GameScript/ScriptDebugLog.js` (re-exported) to break the import cycle. Pin: `r1783-movable-movetag-lasttrigger.test.js` (3 of its 4) |
+
+The other 29 flags read: `Container`, `Highlightable` and most of `Door`/`Scriptable`/`Movable`
+were **cite hygiene** (bare `File.cpp` mentions the census cannot read, plus exact spans);
+`InfoPoint::GetCursor`/`TriggerTrap` are faithful compactions with equal branch counts;
+`Door::StatePolygon`, `Movable::SetOrientation` and `Scriptable::AddAction` are merged overloads.
+
+**Verified clean this round (census + branch granularity — do not re-audit blindly):**
+the six files' accessor/flag clusters (Container's lock/trap/locked-reset trio, Door's
+open/visible/hit-test/unlock set, Highlightable's cursor and trap visibility, InfoPoint's
+use-point/portal/trap pair, Movable's `SetMovementState`/`MoveLine`/`TrimStaleLeadingSteps`/
+`FindBumpSpot`/`BumpAway`/`WalkTo`/`MoveTo`, Scriptable's trigger trio and timer pair).
+
 ## 2026-12-06 · r1782 — PathFinder slice (1.12): three folds + a missing radius-0 branch
 
 Report: [`audit-pathfinder-2026-12-06.md`](audit-pathfinder-2026-12-06.md). Plan §4 item 1.12.
