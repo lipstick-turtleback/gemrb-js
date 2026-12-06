@@ -102,17 +102,17 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | --- | --- | --- |
 | unchecked (transcribed, never checked) | 0 | 0.0% |
 | reviewed (code-review proven faithful) | 1 | 0.1% |
-| verified (named headless test exists) | 910 | 99.9% |
+| verified (named headless test exists) | 915 | 99.9% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
-| **total** | **911** | 100% |
+| **total** | **916** | 100% |
 
 **Realistic working parity — two separate gaps:**
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 911 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **911 (100.0%) are proven** (1 code-review,
-   910 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 916 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **916 (100.0%) are proven** (1 code-review,
+   915 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -130,8 +130,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/Video/Video.js | 0 | 0 | 37 |
 | core/GameScript/GSUtils.js | 0 | 0 | 32 |
 | core/Interface.js | 0 | 0 | 31 |
+| GUIScripts/GUICommonWindows.js | 0 | 0 | 24 |
 | core/Map.js | 0 | 0 | 22 |
-| GUIScripts/GUICommonWindows.js | 0 | 0 | 19 |
 | core/TraversabilityCache.js | 0 | 0 | 16 |
 | core/Inventory.js | 0 | 0 | 15 |
 | core/Scriptable/Door.js | 0 | 0 | 15 |

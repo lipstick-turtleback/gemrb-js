@@ -90,17 +90,34 @@ function tableIntSigned(table, row, col) {
 	return c < 0 ? 0 : (table.queryFieldSigned(row, c) ?? 0);
 }
 
-/** GetActorPortrait (GUICommonWindows.py:21–29) — PST only: the Pdolls column. */
+/** GetActorPortrait (GUICommonWindows.py:21–29) — PST only: the Pdolls column
+ * (CommonTables.Pdolls, keyed by the "0x%02X" one-byte animation id).
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function getActorPortrait(actor, which, svc) {
 	// only the lowest byte is meaningful here (OneByteAnimID)
 	const animId = (actor.getStat(IE.IE_ANIMATION_ID) ?? 0) & 255;
 	const row = `0x${animId.toString(16).toUpperCase().padStart(2, "0")}`;
 	const pdolls = svc.gameData?.loadTable?.("Pdolls") ?? null;
 	const index = pdolls?.getRowIndex?.(row) ?? -1;
-	// GUICommonWindows.py:29 — GetValue(row, which) returns the resref STRING cell
-	if (!pdolls || index < 0) return "";
+	// GUICommonWindows.py:29 — GetValue(row, which) returns the resref STRING cell.
+	// Port addition (rule 12): upstream would raise on a missing table/row instead of
+	// answering an empty resref, so both refusals name what was missing.
+	if (!pdolls || index < 0) {
+		Log(
+			LogLevel.DEBUG,
+			"GUICommonWindows",
+			"GetActorPortrait: no Pdolls row {} (which {})",
+			row,
+			which,
+		);
+		return "";
+	}
 	const c = pdolls.getColumnIndex(which);
-	return c < 0 ? "" : (pdolls.queryField(index, c) ?? "");
+	if (c < 0) {
+		Log(LogLevel.DEBUG, "GUICommonWindows", 'GetActorPortrait: Pdolls has no "{}" column', which);
+		return "";
+	}
+	return pdolls.queryField(index, c) ?? "";
 }
 
 /** UpdateAnimation (GUICommonWindows.py:31–65) — the EF_UPDATEANIM callback (PST):
@@ -251,7 +268,10 @@ export function closeTopWindow(svc) {
 	}
 }
 
-/** GUIOPT.py:475–476 and GUISAVE.py:315–317 — leave the running campaign. */
+/** GUIOPT.py:475–476 and GUISAVE.py:315–317 — leave the running campaign (the same
+ * QuitGame + SetNextScript ("Start") pair; `svc.returnToStart` is an optional host
+ * seam, which boot does not supply).
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function returnToStart(svc) {
 	if (svc.returnToStart) {
 		svc.returnToStart();
@@ -458,7 +478,9 @@ export function snapPortraitWindow(snap, svc) {
 	portraitSnapPortraitWindow(snap, svc); // import PortraitWindow; PortraitWindow.SnapPortraitWindow (:285–286)
 }
 
-/** OpenInventoryWindowClick (GUICommonWindows.py:306–309). */
+/** OpenInventoryWindowClick (GUICommonWindows.py:288–291) — select the PC, then open
+ * the inventory window.
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function openInventoryWindowClick(btn, svc) {
 	svc.gameSelectPC?.(controlValue(btn), true, SELECT_REPLACE);
 	if (svc.openInventoryWindow) svc.openInventoryWindow();
@@ -551,8 +573,9 @@ export function selectionChanged(svc) {
 	updateMenuWindowControls(svc);
 }
 
-/** OpenWaitForDiscWindow (GUICommonWindows.py:381–402) — PST's insert-disc box
- * (a second call closes it). */
+/** OpenWaitForDiscWindow (GUICommonWindows.py:365–379) — PST's insert-disc box
+ * (a second call closes it).
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function openWaitForDiscWindow(discNum, svc) {
 	if (discWindow) {
 		discWindow.close();
@@ -577,7 +600,8 @@ export function toggleAlwaysRun(svc) {
 }
 
 /** OpenPSTDeathWindow (GUICommonWindows.py:391–407) — PST's finale death screen
- * reuses the main error window; the confirm button runs EndCredits(). */
+ * reuses the main error window; the confirm button runs EndCredits().
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function openPSTDeathWindow(svc) {
 	if (!svc.isPST) return;
 	const window = svc.loadWindow?.(25, svc.getWindowPack?.(), WINDOW_CENTER) ?? null;

@@ -661,8 +661,15 @@ then fix and pin with mutation-checked tests. Order by player impact:
    **game-global** store (`GUIScript.cpp:4053–4065` vs `:4175–4182`) and the writers are `SetGlobal`
    calls — so the PST dustman/zombie branch could never fire. Fixed; two rule-12 logs added for the silent
    table refusals, and `selectionChanged` plus the eleven already-pinned neighbours now carry markers.
-   Still unread in this file: `getActorPortrait`, `returnToStart`, `openInventoryWindowClick`,
-   `openWaitForDiscWindow`, `openPSTDeathWindow`. Next in item 7: those five, then the inventory family.
+   **r1881 (`GUICommonWindows.js` tail — file CLOSED):** the last five bodies read —
+   `GetActorPortrait` (:23–29), `OpenInventoryWindowClick` (:288–291), `OpenWaitForDiscWindow`
+   (:365–379), `ToggleAlwaysRun` (:388–389), `OpenPSTDeathWindow` (:392–407) — plus the shared
+   `ReturnToStart` helper, all faithful. The two silent `GetActorPortrait` refusals now log (rule 12).
+   `r1881-guicommonwindows-tail.test.js` (8 tests): the `0x%02X` Pdolls key with the low-byte mask, the
+   insert-disc label + close-on-second-call, select-then-open, the PST-only death window with its
+   `48155`/`1403` strings and `EndCredits()` press, and both `ReturnToStart` paths. Every export this file
+   can pin now carries a marker (24 in the file). Next in item 7: the inventory family
+   (`InventoryCommon.js`, `GUIINV`, `GUIPR`/`GUIMG`).
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark

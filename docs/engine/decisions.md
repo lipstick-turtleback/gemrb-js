@@ -1614,3 +1614,28 @@ Pinned by `r1880-updateanim.test.js` (7 tests): the ANIMS gate, the `DR`/`ZO` di
 quick-slot `AnimationType` row and the `"*"` fallback, the negative-cell refusal, the no-selection guard,
 and — the point of the round — that a GUI-dictionary `APPEARANCE` is _not_ a disguise while a global one
 is.
+
+## 2026-12-06 — GUICommonWindows is closed: the tail bodies were law, the helper has a cite gap (r1881)
+
+The five `GUICommonWindows.py` bodies the sweep had left unread — `GetActorPortrait` (:23–29),
+`OpenInventoryWindowClick` (:288–291), `OpenWaitForDiscWindow` (:365–379), `ToggleAlwaysRun` (:388–389),
+`OpenPSTDeathWindow` (:392–407) — plus the shared `ReturnToStart` helper are faithful. Between this round
+and r1879–r1880 the file now carries a marker on every exported body it can pin, and the item-7 queue moves
+to the inventory family.
+
+Two notes for later rounds:
+
+- **`OpenPSTDeathWindow` reads control `0xfffffff` and the port tries three spellings.** Upstream's
+  `Window.GetControl (0xfffffff)` is the CHU's "-1" id; the port's `getControl(0xffffffff) ??
+getControl(-1) ?? getControl(0x0fffffff)` covers the id spelled at 32, 8 or 28 bits. Keep the fallback
+  chain when a CHU dump disagrees — it costs one lookup and pins what upstream assumed.
+- **The two refusals in `GetActorPortrait` were silent.** Upstream raises (`AttributeError` on a missing
+  Pdolls table) rather than answering `""`, so the port's empty-resref answer is a robustness choice, and
+  it now names the row and the column it could not find (rule 12). Same shape as `UpdateAnimation`'s two
+  table refusals in r1880: port additions are logged, never quiet.
+
+`r1881-guicommonwindows-tail.test.js` (8 tests) pins the `0x%02X` Pdolls key with the low-byte mask
+(`0x10A` reads the `0x0A` row), the three-field insert-disc label and its close-on-second-call, the
+select-then-open order, the PST-only death window with the `48155`/`1403` strings and the `EndCredits()`
+press, and the two `ReturnToStart` paths (host seam, then `QuitGame` + `SetNextScript ("Start")`), plus the
+logged refusal when neither exists.
