@@ -543,3 +543,44 @@ wave-14 ledger was drained.
 - **Pins:** `r1761-wave15-b2.test.js` (4 tests: rejection logged once and named, absence silent,
   clear resets the total, replacement keeps it honest). Mutation-checked: deleting the
   `cacheBytes = 0` line turns two red.
+
+## 2026-12-06 · r1762 — the glyph atlas goes back through the driver, so late glyphs reach the texture
+
+Live report (web host, BG2:EE, Chateau Irenicus): message-pane and overhead text render with
+**runs of letters missing**, the advance still there — "Imoen" as "moen", "FIGHTER" as "F G",
+"Inventory" as "In entory".
+
+- **What it was.** Two halves of `GlyphAtlasPage` were ported as engine-only plumbing.
+  `ensureSheets` built the page sheet as a bare core `Sprite2D`, and `AddGlyph` wrote the page
+  buffer without telling anyone. The SDL driver _adopts_ a bare sprite — one texture copy on
+  first use (`SDLTextureSprite2D.forSprite`) — and a copy cannot see later writes. Upstream does
+  neither: the sheet is `VideoDriver->CreateSprite(SheetRegion, pageData, fmt)`
+  (`Font.cpp:126–149`) and `AddGlyph` brackets its copy with `Sheet->LockSprite()` /
+  `Sheet->UnlockSprite()` (`:88–91`, `:110–112`), which in the SDL driver is the re-upload
+  trigger (SDLSurfaceSprite2D.cpp:85–94, :310–326).
+- **Why it only shows on the web.** `AddGlyph` after a draw only happens for a _lazily_ built
+  font: `TTFFont::GetGlyph` rasterizes on demand (`TTFFont.cpp:139–151`) while BAM fonts pack
+  every glyph before the first draw. BG2:EE's `fonts.2da` marks its UI fonts `FLAGS=0`, i.e.
+  TTF-preferred, and the web driver is the only host with a face rasterizer
+  (`video.loadFontFace`), so the browser loads NORMAL/FLOATTXT/REALMS/STONEBIG/TOOLTIP as TTF
+  while every headless harness falls back to BAM fonts. The browser loader was right; the
+  atlas upload path was missing.
+- **The fix, at the upstream seam.** `Font`'s atlas pages now create their sheets with
+  `video.createSprite(...)` (the same host seam `Video::CreateSprite` already is; a driver that
+  draws straight from pixels still returns its own plain sprite, and a refusal is logged and
+  falls back to a plain sprite — rule 12). `AddGlyph` locks before writing and unlocks after,
+  for both the normal and the inverted page, exactly where upstream does. Nothing else in the
+  draw layer changed.
+- **Evidence.** Web host, same boot, same panel: `FIGHTER → "F G"`, `QUICK WEAPONS → "Qui   E  ON"`,
+  `GROUND → "R"` before; all complete after — captured by driving headless Chromium against the
+  dev server (`?game=/game&hero=random&area=AR0601&debug=1`) and calling the ported `GUIINV`
+  page, then re-running the same capture with `Font.js` stashed (screenshots under `grb-tmp/`,
+  not committed). Message pane: `about.` was `"a o t."` and is now whole.
+- **Pins:** `packages/engine/test/font-atlas-upload.test.js` (6 tests) — the sheet comes from
+  `createSprite` over the live page buffer, a late glyph locks/unlocks it, no lock before a
+  sheet exists, the inverted sheet is invalidated too, growth rebuilds the sheet over the grown
+  buffer, and a refusing driver is logged instead of drawn into. Five of the six fail on the
+  pre-fix code.
+- **Docs:** the atlas law and its two invisible halves are written up in
+  [`specs/gui-fonts.md`](specs/gui-fonts.md) § "The glyph atlas and its upload law" (which also
+  drops the stale r1016 "no glyph atlas" note).

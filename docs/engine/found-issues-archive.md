@@ -1,5 +1,24 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-06 · r1762 — live report: runs of letters missing from the web host's text
+
+Live report from the browser host (BG2:EE, Chateau Irenicus): the message pane and the overhead
+labels lose runs of letters while the advances stay, so `Imoen` draws as `moen`, `FIGHTER` as
+`F G`, `Inventory` as `In entory`, `weapon's` as `weapon s`. Reproduced headlessly in Chromium
+against the dev server (`?game=/game&hero=random&area=AR0601&debug=1`), bisected to the atlas
+upload path, and confirmed fixed on the same boot.
+
+| #     | Sev | Port                                         | What (oracle)                                                                                                                                                                                                                                                                                                                                       | Status                                                                                                                                                                                                                                                                                                   |
+| ----- | --- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AT-01 | P1  | `core/GUI/TextSystem/Font.js` `ensureSheets` | the page sheet is `VideoDriver->CreateSprite(SheetRegion, pageData, fmt)` (`Font.cpp:126–149`), but the port built a bare `Sprite2D`; the SDL driver adopts that as a one-time texture copy (`SDLTextureSprite2D.forSprite`), so it can never see the page grow                                                                                     | fixed r1762 — sheets (normal and inverted) are created through `video.createSprite`, so the driver owns a sprite that re-uploads; a driver that draws from pixels keeps its plain sprite and a refusal is logged (rule 12). Pin: `font-atlas-upload.test.js` (sheet identity/buffer, refusing driver).   |
+| AT-02 | P1  | `core/GUI/TextSystem/Font.js` `addGlyph`     | `AddGlyph` brackets its copy with `Sheet->LockSprite()` / `Sheet->UnlockSprite()` (`Font.cpp:88–91`, `:110–112`) — the SDL driver's re-upload trigger (`SDLSurfaceSprite2D.cpp:85–94`, `:310–326`); the port wrote `pageData` silently, so glyphs rasterized after the first draw never reached the texture (TTF fonts only: `TTFFont.cpp:139–151`) | fixed r1762 — lock before the copy, unlock after, both pages. Evidence: `FIGHTER → "F G"`, `QUICK WEAPONS → "Qui   E  ON"`, `GROUND → "R"` before; complete after. Pins: `font-atlas-upload.test.js` (late glyph locks/unlocks, nothing before a sheet exists, inverted sheet too). 5 of 6 fail pre-fix. |
+
+Also recorded as verified-clean while bisecting: the web host's font _selection_ is right —
+BG2:EE `fonts.2da` marks NORMAL/FLOATTXT/REALMS/STONEBIG/TOOLTIP `FLAGS=0` (TTF-preferred) and
+the browser is the only host with a face rasterizer, so TTF there is upstream's own order
+(`ResourceManager.cpp:194–213`); the headless harness' BAM fonts for the same rows are the
+harness difference, not a port deviation.
+
 ## 2026-12-06 · r1761 — code review wave 15 (batch B2, part 1: speech reads and the cache budget)
 
 Report: [`audit-code-review-wave15-2026-12-06.md`](audit-code-review-wave15-2026-12-06.md) §5 B2.

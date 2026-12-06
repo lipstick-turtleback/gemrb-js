@@ -822,3 +822,26 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 - **Refusal levels carry meaning.** Outside a writable subtree a refusal is the read-only mount
   doing its job (warning); inside it, a refusal is a broken pipeline (error). Logging both at
   `error` trains readers to ignore the console, which is how a real save failure gets missed.
+
+## Lesson 48 — a sprite the driver copied is a snapshot: mutate it only through the driver's invalidate path (r1762)
+
+- **The renderer is a mirror, not a view.** The engine hands the SDL driver sprites; a _driver_
+  sprite (`SDLTextureSprite2D`) re-uploads on `UnlockSprite`, but a bare engine `Sprite2D` is only
+  _adopted_ — copied into a texture once, at first use. Every later write into its pixels is
+  invisible. The glyph atlas did exactly that: `AddGlyph` grew `pageData` after the first draw and
+  nothing told the driver, so lazily rasterized TTF glyphs drew as blank advances (missing letters
+  in the message pane).
+- **Port the driver-side half of the mechanism, not only the data structure.** Upstream's
+  `Font.cpp` has three pieces that only make sense together: `Sheet =
+VideoDriver->CreateSprite(...)` (:126), `Sheet->LockSprite()` before the copy (:88–91) and
+  `Sheet->UnlockSprite()` after it (:110–112). Port the sheet-building without the lock/unlock
+  (or build the sprite by hand) and the mechanism only works for fonts whose glyphs all exist
+  before the first draw — i.e. never for TTF.
+- **Prevention.** Whenever engine code writes into a sprite's pixels _after_ it may have been
+  drawn, ask what upstream calls to publish the change (`Lock/UnlockSprite`, `Invalidate`,
+  `UpdatePalette`, `SetPalette`) and route it through the driver seam. Pin it with a fake driver
+  that counts the calls; a pixel comparison against a software backend cannot see this class at
+  all, because both its surface and the texture share one buffer.
+- **Same trap, other direction:** a headless-only divergence is a _harness_ fact, not a port law.
+  Here the web was right (TTF for `fonts.2da FLAGS=0`) and Node was the fallback; verify font
+  selection against `ResourceManager.cpp:194–213` before "fixing" the host that disagrees.

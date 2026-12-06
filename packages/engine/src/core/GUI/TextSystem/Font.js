@@ -7,6 +7,8 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { LogLevel } from "../../Logging/Logger.js";
+import { log as Log } from "../../Logging/Logging.js";
 import { Point, Region, Size } from "../../Region.js";
 import { ColorBlack, ColorWhite } from "../../RGBAColor.js";
 import { BlitFlags, Sprite2D } from "../../Sprite2D.js";
@@ -127,13 +129,22 @@ export class GlyphAtlasPage {
 		this.invertedSheet = null;
 	}
 
-	/** AddGlyph (Font.cpp:68–112). @returns {boolean} false when the page is full. */
+	/**
+	 * AddGlyph (Font.cpp:68–112). @returns {boolean} false when the page is full.
+	 *
+	 * Font.cpp:88–91 / :110–112 — "we need to lock/unlock the sprite because we are
+	 * updating its pixels": the sheet is a driver sprite, so UnlockSprite is what makes
+	 * the driver re-upload it. Without it a glyph added *after* the sheet was first drawn
+	 * (every lazily rasterized TTF glyph, TTFFont.cpp:139–151) lands in `pageData` but
+	 * never in the texture and renders as a blank advance.
+	 */
 	addGlyph(chr, g) {
 		const newX = this.pageXPos + g.size.w;
 		if (newX > this.SheetRegion.w) return false;
 		const glyphH = g.size.h + Math.abs(g.pos.y);
 		if (glyphH > this.SheetRegion.h) this.#grow(glyphH);
 		const top = g.pos.y < 0 ? -g.pos.y : 0;
+		if (this.Sheet) this.Sheet.lockSprite?.(); // upstream asserts == pageData
 		// "have to adjust the x because BlitGlyphToCanvas will use g.pos.x"
 		blitGlyphToCanvas(g, new Point(this.pageXPos - g.pos.x, top), this.pageData, this.SheetRegion);
 		const glyph = new Glyph(g.size, g.pos, null, this.SheetRegion.w, g.bytesPerPx);
@@ -163,6 +174,9 @@ export class GlyphAtlasPage {
 			);
 			glyph.invertedPixels = this.invertedPageData.subarray(view);
 		}
+		// the pixels of both pages are written: tell the driver (Font.cpp:110–112)
+		if (this.Sheet) this.Sheet.unlockSprite?.();
+		if (this.invertedSheet) this.invertedSheet.unlockSprite?.();
 		this.glyphs.set(chr, glyph);
 		this.pageXPos = newX;
 		return true;
@@ -178,29 +192,43 @@ export class GlyphAtlasPage {
 		this.segments.set(chr, segment);
 	}
 
+	/**
+	 * Build one sheet over `pixels` the way upstream does — through the video driver
+	 * (Font.cpp:126–149 `Sheet = VideoDriver->CreateSprite(SheetRegion, pageData, fmt)`).
+	 * It matters: a bare engine `Sprite2D` is *adopted* by the SDL driver, which copies it
+	 * into a texture on first use and then cannot see later glyph writes, so `AddGlyph`'s
+	 * Lock/UnlockSprite (:88–91) had nothing to invalidate. A driver sprite re-uploads on
+	 * UnlockSprite. Hosts whose driver draws straight from the pixel buffer keep the plain
+	 * sprite (that is what their `createSprite` returns). Port addition (rule 12): a driver
+	 * that refuses the sprite is named instead of silently drawing over a null sheet.
+	 */
+	#makeSheet(video, pixels) {
+		const rgn = new Region(0, 0, this.SheetRegion.w, this.SheetRegion.h);
+		const fmt = PixelFormat.rgba32Bit();
+		const sheet = video?.createSprite?.(rgn, pixels, fmt) ?? null;
+		if (sheet) return sheet;
+		if (video?.createSprite) {
+			Log(
+				LogLevel.ERROR,
+				"Font",
+				"createSprite refused the {}x{} glyph atlas sheet; drawing through a plain sprite",
+				rgn.w,
+				rgn.h,
+			);
+		}
+		return new Sprite2D(rgn, pixels, fmt, this.SheetRegion.w * GLYPH_BPP);
+	}
+
 	/** Ensure the sheet sprites wrap the current buffers (Font.cpp:126–149). */
-	ensureSheets() {
-		if (!this.Sheet) {
-			this.Sheet = new Sprite2D(
-				new Region(0, 0, this.SheetRegion.w, this.SheetRegion.h),
-				this.pageData,
-				PixelFormat.rgba32Bit(),
-				this.SheetRegion.w * GLYPH_BPP,
-			);
-		}
-		if (this.invertedPageData && !this.invertedSheet) {
-			this.invertedSheet = new Sprite2D(
-				new Region(0, 0, this.SheetRegion.w, this.SheetRegion.h),
-				this.invertedPageData,
-				PixelFormat.rgba32Bit(),
-				this.SheetRegion.w * GLYPH_BPP,
-			);
-		}
+	ensureSheets(video = null) {
+		if (!this.Sheet) this.Sheet = this.#makeSheet(video, this.pageData);
+		if (this.invertedPageData && !this.invertedSheet)
+			this.invertedSheet = this.#makeSheet(video, this.invertedPageData);
 	}
 
 	/** Draw (Font.cpp:124–167) — the color blit law, now one sheet segment per glyph. */
 	draw(chr, dest, colors, video) {
-		this.ensureSheets();
+		this.ensureSheets(video);
 		const segment = this.segments.get(chr);
 		if (!segment || !this.Sheet) return;
 		const F = BlitFlags;
@@ -221,7 +249,7 @@ export class GlyphAtlasPage {
 
 	/** DumpToScreen (Font.cpp:169–181) — the DebugMode::FONTS page dump. */
 	dumpToScreen(r, video) {
-		this.ensureSheets();
+		this.ensureSheets(video);
 		if (!this.Sheet) return;
 		video.setScreenClip(null);
 		const drawRgn = new Region(0, 0, 1024, this.Sheet.Frame.h);

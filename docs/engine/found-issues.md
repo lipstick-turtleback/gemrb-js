@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1762 — live report: runs of letters missing from the web host's text
+
+Two rows (AT-01, AT-02) found by reproducing an owner screenshot in Chromium and bisecting the
+glyph-atlas upload path; **both fixed in r1762** and moved to
+[`found-issues-archive.md`](found-issues-archive.md#2026-12-06--r1762--live-report-runs-of-letters-missing-from-the-web-hosts-text).
+Font _selection_ on the web (TTF for `FLAGS=0` rows, BAM elsewhere) was checked against
+`ResourceManager.cpp:194–213` and is upstream's own order — recorded there as verified-clean.
+
 ## 2026-12-06 · code review wave 15 — 39 rows (verification-only)
 
 Report: [`audit-code-review-wave15-2026-12-06.md`](audit-code-review-wave15-2026-12-06.md) with six
