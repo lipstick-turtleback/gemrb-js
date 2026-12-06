@@ -199,9 +199,6 @@ button {
 	border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 	background: color-mix(in srgb, var(--accent) 10%, var(--bg-raised));
 }
-.toolbar kbd {
-	margin-left: 2px;
-}
 button:disabled,
 select:disabled,
 input:disabled {
@@ -255,6 +252,10 @@ kbd {
 	border-radius: 4px;
 }
 
+.toolbar kbd {
+	margin-left: 2px;
+}
+
 /* View & sound popover */
 .menu {
 	position: relative;
@@ -288,16 +289,6 @@ kbd {
 	min-height: 34px;
 	font-size: 13px;
 	color: var(--muted);
-}
-.popover .row select {
-	grid-column: 2 / -1;
-	width: 100%;
-	min-width: 0;
-	height: 28px;
-	padding: 0 8px;
-	background: var(--bg-input);
-	border: 1px solid var(--border);
-	border-radius: 5px;
 }
 .popover output {
 	min-width: 38px;
@@ -464,6 +455,17 @@ input[type="range"] {
 	background: var(--bg-input);
 	border: 1px solid var(--border);
 	border-radius: 6px;
+}
+
+.popover .row select {
+	grid-column: 2 / -1;
+	width: 100%;
+	min-width: 0;
+	height: 28px;
+	padding: 0 8px;
+	background: var(--bg-input);
+	border: 1px solid var(--border);
+	border-radius: 5px;
 }
 .dd-pane #lab-action {
 	font-family: var(--mono);
