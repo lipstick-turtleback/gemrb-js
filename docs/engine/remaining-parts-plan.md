@@ -736,8 +736,17 @@ then fix and pin with mutation-checked tests. Order by player impact:
    whole-page refresh) and `DragItemAmount` as its own function. `r1889-amount-window.test.js` (6 tests).
    `onDragItem`'s monk refusal (61355 + cleared `ResRef`) is pinned there; its cursed-berserk drop
    (`:155–158`) is read-faithful but still unpinned, so `onDragItem` stays unmarked.
-   Remaining here: **INV-15** (the IWD2 identify-feedback rolls), the berserk pin,
-   `readItemWindow`/`openAbilitiesWindow`/`setEncumbranceLabels`, then `GUIINV`.
+   **r1890 (inventory, ninth slice — the tail):** `ReadItemWindow`/`GetPSTPersonalizedRef`
+   (`:897–926`), `AbilitiesItemWindow` (`:1032–1071`) and `SetEncumbranceLabels` (`:1154–1194`).
+   **INV-22 (P2)**: every PST branch of the scroll read was missing (50394/50395/4250 plus the
+   `GetPSTPersonalizedRef` 35645/35629 pair and the `GetString(ref, 2)` sound flag); **INV-23 (P2)**: the
+   72xxx/48806 refs are gated on `HasTOB()`, not on the BG2 family; **INV-25 (P2)**: the abilities buttons
+   are a radio group bound to the GUI dictionary (`RADIOBUTTON` + `SetVarAssoc("Ability", i)` + the opening
+   `SetVar`), which the port had replaced with a local `selected`; **INV-24/26**: the `GUIBTBUT` frame is
+   BG2-only and an empty header clears its icon; **INV-27**: the encumbrance ratio is divided with no guard
+   upstream, so the port holds `ratio = 0` and logs instead of letting `NaN` pick a branch.
+   `r1890-inventory-tail.test.js` (8 tests), verified 927 → 931.
+   Remaining here: **INV-15** (the IWD2 identify-feedback rolls) and the cursed-berserk pin, then `GUIINV`.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark

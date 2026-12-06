@@ -33,6 +33,7 @@ import { StoreActionFlags } from "../core/Store.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import {
+	controlSetVarAssoc,
 	dragItem,
 	dropDraggedItem,
 	getContainerItem,
@@ -1044,34 +1045,87 @@ export function itemFunction(gs, item) {
 	return { function: function_, spell };
 }
 
-/** ReadItemWindow (InventoryCommon.py:897–945), BG2/EE branches. The failures are
- * soft — the scroll is not destroyed; only a successful learn consumes one copy. */
-function readItemWindow(svc, pc, entry, slot, spellRef) {
+/** The PST per-party-member strref offsets (InventoryCommon.py:920–926). */
+const SPEC2OFFSET = [0, 7, 5, 6, 4, 3, 2, 1];
+
+/**
+ * GetPSTPersonalizedRef (InventoryCommon.py:918–926) — the base strref shifted by the
+ * party member's SPECIFIC stat (TNO, Morte, Annah, Dakkon, FFG, Nordom, Ignus, Vhailor).
+ * Python indexes the list with no check, so an out-of-range SPECIFIC is an IndexError
+ * upstream; the port keeps the base ref and logs the refusal (rule 12).
+ */
+export function getPSTPersonalizedRef(pc, baseRef) {
+	const index = Number(pc.getStat(IE.IE_SPECIFIC)) - 2;
+	const offset = SPEC2OFFSET.at(index);
+	if (offset === undefined) {
+		Log(
+			LogLevel.WARNING,
+			"GUIScript",
+			"GetPSTPersonalizedRef: SPECIFIC {} has no offset, using the base ref {}",
+			pc.getStat(IE.IE_SPECIFIC),
+			baseRef,
+		);
+		return baseRef;
+	}
+	return baseRef + offset;
+}
+
+/**
+ * `GemRB.GetString(strref, 2)` — the PST calls fetch a string with its attached sound
+ * played. Sounds are the documented no-op seam, so the request is logged instead.
+ */
+function playAttachedStringSound(strref) {
+	Log(LogLevel.DEBUG, "GUIScript", "GetString({}, 2): the attached sound is a no-op seam", strref);
+}
+
+/**
+ * ReadItemWindow (InventoryCommon.py:897–945). The failures are soft — the scroll is not
+ * destroyed; only a successful learn consumes one copy. PST has its own refs and its
+ * per-member variant, and TOB (not the BG2 family) gates the three 72xxx/48806 strings.
+ * — verified, unit-tested (r1890-inventory-tail.test.js).
+ */
+export function readItemWindow(svc, pc, entry, slot, spellRef) {
 	const ret = cannotLearnSlotSpell(svc, pc, spellRef);
 	if (ret) {
-		svc.playSound?.("EFF_M10"); // failure!
+		svc.playSound?.("EFF_M10"); // :918 failure!
 		openErrorWindow(svc, scrollFailureRef(svc, ret));
 		return;
 	}
 	const learned = learnFromScroll(svc, pc, slot, entry.ItemResRef, spellRef);
 	if (learned === LSR_OK) {
 		svc.playSound?.("GAM_44"); // success!
+		if (isPST(svc)) {
+			const strref = getPSTPersonalizedRef(pc, 35645); // :929 "Spell has been copied"
+			playAttachedStringSound(strref);
+			openErrorWindow(svc, strref);
+			return;
+		}
 		openErrorWindow(svc, 10830);
-	} else {
-		svc.playSound?.("EFF_M10"); // failure!
-		openErrorWindow(svc, 10831);
+		return;
 	}
+	svc.playSound?.("EFF_M10"); // failure!
+	if (isPST(svc)) {
+		const strref = getPSTPersonalizedRef(pc, 35629); // :936 "Spell has failed…"
+		playAttachedStringSound(strref);
+		openErrorWindow(svc, strref);
+		return;
+	}
+	openErrorWindow(svc, 10831);
 }
 
-/** The strref table of ReadItemWindow (:901–915). BG2:EE ships Throne of Bhaal, so
- * HasTOB's branches apply; the PST/demo strrefs (:910–911, :924–928) land with those
- * games (ledger pending). Default 10831 = "You failed to learn this spell!". */
-function scrollFailureRef(svc, ret) {
-	const tob = isBG2OrEE(svc);
-	if (ret === LSR_KNOWN && tob) return 72873;
-	if (ret === LSR_STAT && tob) return 72874; // your spell school does not permit you to learn
-	if (ret === LSR_LEVEL && tob) return 48806; // inadequate intelligence (good approximation)
+/**
+ * The strref table of ReadItemWindow's soft failures (:901–917). The order is upstream's:
+ * the TOB refs first, then PST's pair, then PST's generic 4250, then 10831.
+ * — verified, unit-tested (r1890-inventory-tail.test.js).
+ */
+export function scrollFailureRef(svc, ret) {
+	if (ret === LSR_KNOWN && hasTOB(svc)) return 72873;
+	if (ret === LSR_KNOWN && isPST(svc)) return 50394;
+	if (ret === LSR_STAT && hasTOB(svc)) return 72874; // your spell school does not permit you
+	if (ret === LSR_LEVEL && hasTOB(svc)) return 48806; // inadequate intelligence (approximation)
 	if (ret === LSR_FULL && isBG2OrEE(svc)) return 32097;
+	if (ret === LSR_FULL && isPST(svc)) return 50395;
+	if (isPST(svc)) return 4250;
 	return 10831;
 }
 
@@ -1094,7 +1148,11 @@ function dialogItemWindow(svc, pc, dialogRef) {
 	}
 }
 
-/** AbilitiesItemWindow (InventoryCommon.py:1032–1071), SetupQuickItemSlot (GUIScript.cpp:10899–10919). */
+/**
+ * AbilitiesItemWindow (InventoryCommon.py:1032–1071), SetupQuickItemSlot
+ * (GUIScript.cpp:10899–10919).
+ * — verified, unit-tested (r1890-inventory-tail.test.js).
+ */
 export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	// InventoryCommon.py:1037 — the abilities window lives in the GUIINV pack.
 	const window = svc.loadWindow(6, "GUIINV");
@@ -1110,15 +1168,28 @@ export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 				.setState(i === selected ? ButtonState.SELECTED : ButtonState.UNPRESSED);
 		}
 	};
+	// :1039 — SetVar("Ability", slot_item["Header"]): the radio group's dictionary value.
+	svc.setVar?.("Ability", selected);
+	svc.gs?.setVar?.("Ability", selected);
 	for (let i = 0; i < 3; i++) {
 		const button = window.getControl(i + 1);
 		const header = headers[i];
-		window.getControl(0x10000003 + i)?.setText(header ? svc.getString(header.Tooltip) : "");
+		// :1041–1042 — the GUIBTBUT frame only exists in the BG2 family.
+		if (isBG2OrEE(svc)) setSprites(svc.gs, button, "GUIBTBUT", i, 0, 1, 2, 0);
+		// :1043–1044 — the three buttons are one radio group bound to "Ability".
+		button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
+		controlSetVarAssoc(svc.gs, button, "Ability", i);
+		const text = window.getControl(0x10000003 + i);
+		// `Tips = item["Tooltips"]` (:1036) and `if i < len(Tips)` (:1046): the item's own
+		// tooltip array, which the port's GetItem surfaces through each header.
+		text?.setText(header ? svc.getString(header.Tooltip) : "");
 		if (!header) {
+			// :1052–1055 — an empty slot clears its icon (`SetItemIcon("", 3)`), the text
+			// and disables the button; upstream does all three.
+			setItemIcon(svc.gs, button, "", 3);
 			button.setState(ButtonState.DISABLED);
 			continue;
 		}
-		setSprites(svc.gs, button, "GUIBTBUT", i, 0, 1, 2, 0);
 		setItemIcon(svc.gs, button, entry.ItemResRef, i + 6);
 		button.setAction(ControlAction.Click, () => {
 			selected = i;
@@ -1140,9 +1211,12 @@ export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	window.setFocused(window.getControl(7));
 }
 
-/** SetEncumbranceLabels (InventoryCommon.py:1154–1194). PST uses one button,
- * IWD2 one label, everything else two labels. `ctx` carries the GameCheck
- * family probes plus GetString and Control.SetColor for the colour branches. */
+/**
+ * SetEncumbranceLabels (InventoryCommon.py:1154–1194). PST uses one button, IWD2 one
+ * label, everything else two labels. `ctx` carries the GameCheck family probes plus
+ * GetString and Control.SetColor for the colour branches.
+ * — verified, unit-tested (r1890-inventory-tail.test.js).
+ */
 export function setEncumbranceLabels(window, controlId, control2Id, pc, getFont, ctx = {}) {
 	const encumbrance = pc.getStat(IE.IE_ENCUMBRANCE);
 	const maxEncumb = pc.getMaxEncumbrance();
@@ -1168,7 +1242,11 @@ export function setEncumbranceLabels(window, controlId, control2Id, pc, getFont,
 		}
 		window.getControl(control2Id)?.setText(`${maxEncumb}:`);
 	}
-	const ratio = encumbrance / maxEncumb;
+	// :1190 — upstream divides with no guard; a character with no maximum encumbrance
+	// would raise (or, in JS, produce NaN). Hold the lowest state and log it (rule 12).
+	let ratio = 0;
+	if (maxEncumb > 0) ratio = encumbrance / maxEncumb;
+	else Log(LogLevel.WARNING, "GUIScript", "SetEncumbranceLabels: maxEncumbrance is 0");
 	if (ctx.isIWD2 || ctx.isPST) {
 		const color = ratio > 1.0 ? ColorRed : ratio > 0.8 ? ColorYellow : ColorWhite;
 		ctx.setColor?.(control, color);

@@ -1915,3 +1915,34 @@ test that opens the split dialog closes it.
 `openItemAmountWindow` carries a verified marker; verified **926 → 927**. `onDragItem` stays unmarked: its
 monk refusal is pinned here, the bag deposit in r1885 and the disguise block in r1884, but the
 cursed-berserk trailing drop (`:155–158`) still needs a headless equip chain to prove.
+
+## 2026-12-07 — the inventory tail: PST's scroll refs and a radio group the port never bound (INV-22…INV-27, r1890)
+
+Three handlers were "ported" in the sense that they existed, and all three had the same shape of gap: the
+BG2:EE arm was right and the rest was not.
+
+`ReadItemWindow` was a good example of a _guard_ being mistaken for a _family_. Its three 72xxx/48806
+strings are gated on `GameCheck.HasTOB()` — a resource probe (`worldm25`) — and the port had substituted
+`isBG2OrEE`, which is true for a classic BG2 install that has no Throne of Bhaal. The distinction matters
+because the port's own `hasTOB` already existed and was already used elsewhere in the same file; the
+helper was simply not called. The PST half was missing entirely, including `GetPSTPersonalizedRef`, whose
+one subtlety is that Python resolves a _negative_ index happily (`SPECIFIC` 0 → offset 2) and raises only
+past the table's far end. The port mirrors the negative case and holds the base ref with a WARNING for the
+rest, which is the rule-12 version of an `IndexError`.
+
+`AbilitiesItemWindow` was the round's real find. Its three buttons are a **radio group bound to the GUI
+dictionary** (`SetVarAssoc("Ability", i)`, with the opening `SetVar("Ability", slot_item["Header"])`), and
+the port had replaced the whole mechanism with a local `selected` variable. The visible behaviour on BG2:EE
+is identical — the radio look comes from the flag, and clicking a button repaints — but nothing was
+written to the dictionary, so any other script reading `Ability` saw a stale value, and the port's Done
+path had grown its own copy of the selection. `controlSetVarAssoc` (GUIScript.js, the ported
+`Control_SetVarAssoc`) had existed all along; the same "helper exists, caller doesn't use it" pattern as
+the TOB guard above. The `GUIBTBUT` frame is BG2-family only, and an empty header also clears its icon.
+
+`SetEncumbranceLabels` needed one line: upstream divides by the maximum with no guard. In C++/Python that
+raises; in JS it produces `NaN`, and `NaN` compares false against both thresholds, so the label silently
+takes the lowest branch. The port now holds `ratio = 0` and logs — the hold-state rule applied to a
+divisor that upstream never checks.
+
+Verified **927 → 931** (`readItemWindow`, `scrollFailureRef`, `openAbilitiesWindow`,
+`setEncumbranceLabels`). Item 7 now has one missing arm left, **INV-15** (the IWD2 identify-feedback rolls).

@@ -9,6 +9,27 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1890 — the inventory tail: PST scroll refs, the abilities radio group (INV-22…INV-27)
+
+Item 7, inventory slice nine. Read: `ReadItemWindow`/`GetPSTPersonalizedRef`
+(`InventoryCommon.py:897–926`), `AbilitiesItemWindow` (`:1032–1071`) and
+`SetEncumbranceLabels` (`:1154–1194`) against the port's three handlers in
+`InventoryCommon.js`.
+
+| id     | Sev | Port                   | Oracle            | Finding                                                                                                                                                                                                                                                                                                           | Status                                                                                                                                                                  |
+| ------ | --- | ---------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV-22 | P2  | `readItemWindow`       | `:901–945`        | Every PST branch was missing: LSR_KNOWN → 50394, LSR_FULL → 50395, any other PST soft failure → 4250, and the success/failure strings are `GetPSTPersonalizedRef(pc, 35645/35629)` fetched with `GetString(ref, 2)` (the attached sound). `GetPSTPersonalizedRef` itself (the SPECIFIC offset table) was unported | **fixed r1890** (table exported and pinned, including Python's negative indexing and a logged hold for an out-of-range SPECIFIC; the sound flag is the documented seam) |
+| INV-23 | P2  | `scrollFailureRef`     | `:903–911`        | The three 72xxx/48806 refs are gated on `HasTOB()`, not on the BG2 family: the port tested `isBG2OrEE`, so classic BG2 without Throne of Bhaal showed TOB strings                                                                                                                                                 | **fixed r1890** (`hasTOB(svc)`; the `LSR_FULL` arm keeps `IsBG2OrEE`, as upstream)                                                                                      |
+| INV-24 | P3  | `openAbilitiesWindow`  | `:1041–1042`      | `SetSprites("GUIBTBUT", …)` is BG2-family only upstream; the port painted the frame for every game                                                                                                                                                                                                                | **fixed r1890**                                                                                                                                                         |
+| INV-25 | P2  | `openAbilitiesWindow`  | `:1039,1043–1044` | The three buttons are one radio group: `SetFlags(RADIOBUTTON, OP_OR)` + `SetVarAssoc("Ability", i)`, and opening sets `SetVar("Ability", slot_item["Header"])`. The port had an internal `selected` only, so nothing bound the group to the dictionary                                                            | **fixed r1890** (`controlSetVarAssoc` + the initial `SetVar`, both directions pinned)                                                                                   |
+| INV-26 | P3  | `openAbilitiesWindow`  | `:1052–1055`      | An empty header must clear the ICON (`SetItemIcon("", 3)`) as well as the text and state; the port left the previous icon                                                                                                                                                                                         | **fixed r1890**                                                                                                                                                         |
+| INV-27 | P3  | `setEncumbranceLabels` | `:1190–1194`      | `ratio = encumbrance / maxEncumb` has no guard upstream (a zero maximum raises); in JS it yields `NaN`, which then falls through the colour/font branches silently                                                                                                                                                | **fixed r1890** (held at the lowest state, logged once per rule 12)                                                                                                     |
+
+Read as written (no change): `Tips = item["Tooltips"]` (`:1036`) is the ITM's per-header
+tooltip array, which the port's `GetItem` surfaces as `header.Tooltip` — the port has no
+`Tooltips` key yet, noted here for the GetItem slice; and the PST arm of
+`SetEncumbranceLabels` sets the text on the FIRST label only, colouring both.
+
 ## 2026-12-07 · r1889 — the split dialog's module state (INV-20, INV-21)
 
 Item 7, inventory slice eight. Read: `OpenItemAmountWindow` / `DragItemAmount` /
