@@ -9,6 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1802 — ScreenShake built its vector unsigned (fixed)
+
+Pin batch 14 (`ModifyGlobalVariable` 265 · `ModifyLocalVariable` 309 · `WisdomModifier` 49 ·
+`AttackSpeedModifier` 190 · `ForceVisible` 136 · `ScreenShake` 269).
+
+| id    | Sev | Port                                            | Finding                                                                                                                                                                                                                                                                                                                                                                                             | Status                          |
+| ----- | --- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| FX-14 | P3  | `plugins/FXOpcodes/handlers.js` `fxScreenShake` | the shake vector was passed as raw `ieDword`s; upstream stores into a `Point` (`int x, y`, `Region.h:28–60`), so `Parameter1 = 0xffffffff` reaches the timer as **-1**, not 4294967295. Mode 2 had the mirrored bug: `fx->Parameter1 >> 16` is the _unsigned_ shift on an ieDword (0x80000000 → 32768), the port used JS `>>` (→ -32768). `count` also needed the ieDword subtract → int assignment | fixed r1802 — axes go through ` | 0`, mode 2 through `>>> 16`, count through `(… >>> 0) | 0`; pinned in `r1802-fx-pins-vars-and-seams.test.js` |
+
+The mode-0/1 axis values are the visible half; the mode-2 shift direction is the one a
+16-bit-high Parameter1 exposes only at `0x8000_0000`. Both are pinned.
+
 ## 2026-12-06 · r1797 — two PST de-dup call sites called the wrong queue overload (fixed)
 
 Pin batch 9 (`Usability:ItemUsability` 123 · `PauseTarget` 90 · `State:Blur` 86 ·

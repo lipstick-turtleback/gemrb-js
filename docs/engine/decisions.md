@@ -1043,3 +1043,34 @@ Also pinned: the three-game flagging in `Protection:Backstab` (`IE_DISABLEBACKST
   (`PI.BLUR` 109, `PI.CONFUSED` 3).
 
 Matrix: **226/320 pinned**, 73 used rows left.
+
+## 2026-12-06 · r1802 — Phase 2 pin batch 14: the variable rows and four small seams
+
+Six rows: `ModifyGlobalVariable` (265), `ModifyLocalVariable` (309), `WisdomModifier` (49),
+`AttackSpeedModifier` (190), `ForceVisible` (136), `ScreenShake` (269).
+
+Pinning `ScreenShake` found a real defect, **FX-14** (`found-issues.md`): upstream builds a
+`Point` — `int x, y` (`Region.h:28–60`) — from `ieDword` effect fields, so `Parameter1 = 0xffffffff`
+reaches the timer as −1; the port handed over 4294967295. Mode 2 had the mirror image: on an
+ieDword, `fx->Parameter1 >> 16` is a **logical** shift (0x8000_0000 → 32768), while JS `>>` is
+arithmetic (→ −32768). `count` went through the same ieDword-subtract-then-int-assignment shape.
+Fixed in place; all three conversions are pinned, including the mode-2 edge that only shows above
+`0x8000_0000`.
+
+The other five carry two laws worth remembering:
+
+- **`ModifyGlobalVariable`'s IWD hack rewrites `VariableName`, not the key.** `if (fx->Resource.IsEmpty())`
+  sets `VariableName = "RETURN_TO_LONELYWOOD"` _after_ the `IsVariable` conversion, but the write still
+  uses `ieVariable key { fx->Resource }` — the empty string (`:7295–7322`). Pinned as the trap it is.
+- **`IsVariable` is a one-shot memo**: the four 8-byte resource fields are folded into `VariableName`
+  once, and a later change to `Resource2` is ignored because the flag short-circuits the rebuild.
+- `ForceVisible` (`:4461–4493`) is three mechanisms in one row: the base-state cure (PST bit vs plain),
+  `RemoveAllEffectsWithParam(State:Invisible, 0)` plus the `RULES_3ED` extra `2`, and the mislead-puppet
+  fix that reaches into _another_ actor's `PuppetMarker`. All three are pinned with a game-shaped stub,
+  including the non-puppet pass-through.
+
+Harness note (cost me two red runs): FXOpcodes handlers receive their ctx through `wrap()`
+(`handlers.js:5843`), which closes over the object `buildFxOpcodes` **created** — a copy of the passed
+`ctx`. Mutating the object after the build has no effect, so each ctx variant needs its own registry.
+
+Matrix: **232/320 pinned**, 67 used rows left.

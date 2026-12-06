@@ -2952,23 +2952,30 @@ function fxScreenShake(_o, target, fx, ctx) {
 	const game = ctx.game ?? target?.services?.game;
 	// FXOpcodes.cpp:7356 — `fx->TimingMode != FX_PERMANENT` where FX_PERMANENT is the
 	// return-code constant 2 (EffectQueue.h:34), i.e. timing mode 2, not 1.
+	// `count` is an int fed from ieDword arithmetic (unsigned subtract, then the
+	// int assignment), so the difference wraps mod 2^32 before it is read signed.
 	const count =
-		fx.TimingMode !== 2 ? fx.Duration - (game?.gameTime ?? 0) : (ctx.time?.round_size ?? 0);
+		fx.TimingMode !== 2
+			? ((fx.Duration - (game?.gameTime ?? 0)) >>> 0) | 0
+			: (ctx.time?.round_size ?? 0);
+	// The shake vector is a `Point` — `int x, y` (Region.h:28–60) — so every
+	// ieDword assignment converts to int32 (FXOpcodes.cpp:7361–7375). Mode 2's
+	// `fx->Parameter1 >> 16` is the *unsigned* shift on an ieDword, not a signed one.
 	let x;
 	let y;
 	switch (fx.Parameter2) {
 		default:
 		case 0:
-			x = fx.Parameter1;
-			y = fx.Parameter1;
+			x = fx.Parameter1 | 0;
+			y = fx.Parameter1 | 0;
 			break;
 		case 1:
-			x = fx.Parameter1;
-			y = -(fx.Parameter1 | 0);
+			x = fx.Parameter1 | 0;
+			y = -(fx.Parameter1 | 0) | 0; // -signed(fx->Parameter1), int32 wrap on INT_MIN
 			break;
 		case 2: // gemrb addition
 			x = fx.Parameter1 & 0xffff;
-			y = fx.Parameter1 >> 16;
+			y = (fx.Parameter1 >>> 0) >>> 16;
 			break;
 	}
 	ctx.setScreenShake?.(x, y, count);
