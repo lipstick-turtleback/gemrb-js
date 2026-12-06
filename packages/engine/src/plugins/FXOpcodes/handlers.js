@@ -3662,7 +3662,15 @@ function fxResistSpellDec(_o, target, fx, ctx) {
 // fx_remove_effects (op 0x141 "RemoveEffectsByResource", FXOpcodes.cpp:8197) —
 // remove by source resource with the timing-mode parameter.
 function fxRemoveEffects(_o, target, fx) {
-	target.fxqueue.removeAllEffectsByResource(fx.Resource, MAX_TIMING_MODE + fx.Parameter2);
+	// FXOpcodes.cpp:8199 passes the sum to `RemoveAllEffects(const ResRef&, ieByte
+	// timing)`, and `ieByte` is `unsigned char` (ie_types.h:26), so the sum is
+	// TRUNCATED to 8 bits before the sane-timing test (EffectQueue.cpp:1477). Without
+	// the mask a crafted/other-game Parameter2 >= 244 lands in the mode branch
+	// instead of wrapping into a sane timing mode. Shipped BG2:EE data only uses 0
+	// and 2 (2,020 records), so this changes no retail behaviour — it keeps the
+	// intake law exact.
+	const timing = (MAX_TIMING_MODE + fx.Parameter2) & 0xff;
+	target.fxqueue.removeAllEffectsByResource(fx.Resource, timing);
 	return FX_RESULT.NOT_APPLIED;
 }
 

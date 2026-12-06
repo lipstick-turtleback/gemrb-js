@@ -9,6 +9,22 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1789 — op 321 dropped upstream's `ieByte` truncation (fixed; pin added)
+
+Plan §5.2 pin batch 1 (protection family). Reading `fx_remove_effects` against
+`FXOpcodes.cpp:8197–8201` while writing its pin turned up a fidelity gap: upstream passes
+`MAX_TIMING_MODE + fx->Parameter2` to `RemoveAllEffects(const ResRef&, ieByte timing)`, and
+`ieByte` is `unsigned char` (`includes/ie_types.h:26`), so the sum is **truncated to 8 bits**
+before the sane-timing test (`EffectQueue.cpp:1477–1480`). The port kept the full integer, so a
+`Parameter2 >= 244` landed in the mode branch instead of wrapping into a sane timing mode.
+
+| id    | Sev | Port                                              | Finding                                                                          | Status                                                                          |
+| ----- | --- | ------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| FX-10 | P4  | `plugins/FXOpcodes/handlers.js` `fxRemoveEffects` | mode sum not masked to `ieByte`; `Parameter2` 245 read as mode 245, not timing 1 | fixed r1789 — `& 0xff` + `r1789-fx-pins-protections.test.js` (fails without it) |
+
+Shipped BG2:EE data only uses `Parameter2` 0 and 2 for op 321 (2,020 records measured), so no
+retail behaviour changes — the fix keeps GemRB's intake law exact for crafted/other-game data.
+
 ## 2026-12-06 · r1788 — FX matrix: 139 used rows carry no direct test pin (open, verification debt)
 
 Report: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) §1/§4 (plan §5

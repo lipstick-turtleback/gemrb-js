@@ -748,3 +748,23 @@ used rows have no direct pin — recorded as found-issues FX-9 and ordered most-
 §4 (`PlaySound` 3365, `Color:SetPalette` 2549, `Protection:String` 2334, `RemoveEffectsByResource`
 2020, `State:Set` 1204). Pinning is by family batch: the text search is evidence of a direct pin,
 never of full coverage, because a test can also reach a handler through an authored spell or item.
+
+## 2026-12-06 · r1789 — Phase 2 pin batch 1: the protection family's top rows
+
+The matrix's §4 work list starts at `Protection:String` (2,334 uses) and `RemoveEffectsByResource`
+(2,020). Both bodies are faithful — the first is upstream's three lines, the second delegates to
+`EffectQueue::RemoveAllEffects(ResRef, ieByte)` which the port already mirrors (sane timing
+`< MAX_TIMING_MODE`, modes 1/2 from `Parameter2`) — so the round's main product is the pin, plus one
+fidelity fix the pin exposed:
+
+- `fxRemoveEffects` passed `MAX_TIMING_MODE + fx.Parameter2` unmasked. Upstream's parameter is
+  `ieByte` = `unsigned char` (`includes/ie_types.h:26`), so the sum truncates to 8 bits before
+  `EffectQueue.cpp:1477`'s sane-timing test: `Parameter2 = 245` means **timing 1**, not mode 245.
+  Masked with `& 0xff`; `r1789-fx-pins-protections.test.js` pins the wrap and fails without it
+  (verified by reverting the mask for one run). Shipped data only uses 0/2, so no retail change.
+- `Protection:String` pins upstream's `Parameter2 = 0` marker plus `FX_APPLIED`, and the queue
+  modes 0/1/2 are each pinned against `EffectQueue.cpp:1478–1490` so a later queue refactor cannot
+  silently turn "equipping only" into "everything".
+
+Matrix after the batch: **159/320 pinned, 137 used rows left**. Pinning proceeds family by family,
+highest-use first (§4) — `Color:SetPalette` (2,549) and `State:Set` (1,204) are the next two.
