@@ -1293,3 +1293,16 @@ The lesson is about _where_ verification effort pays: a method that is "obviousl
 pass is exactly the one where a released-handle line goes missing. Every future prose conversion keeps
 the rule that made this visible — read the oracle body line by line, including its frees, and assert the
 side effects rather than only the returned value.
+
+## 2026-12-06 — a module-private helper is observed through what it prints (r1865)
+
+`TryToHideIWD2` fails through `hideFailed`, a module-private function that is not a seam and cannot be
+stubbed. Rather than widen the API for a test, the pin sets `third` on the context and asserts the
+3rd-edition message `hideFailed` prints — `ROLL8` ("you were seen") for reason 1, `ROLL7` ("you were
+heard") for reason 2 — including the `skill, targetDC, roll` argument order, which is the part a port can
+get wrong. The successful check keeps its own line (`ROLL2`/`ROLL0` in `LIGHTGREY`), so the two paths are
+distinguished by the string reference alone.
+
+Rule of thumb this reinforces: when the oracle's side effect lives in a private helper, pin the
+_observable_ consequence (the message, the cursor, the log line) instead of adding a seam that GemRB does
+not have.

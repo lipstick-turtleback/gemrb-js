@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1865 — TouchAttack and TryToHideIWD2: both clean, both now pinned
+
+[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1865 slice. The last two
+stealth/attack rolls were read against `Actor.cpp:11853–11897` and `:11171–11243` and pinned by
+`r1865-actor-stealth-touch.test.js` (12 tests) — **no divergence**. `hideFailed` is module-private, so the
+two failure arms are observed through the messages it prints (`ROLL8`/`ROLL7`) with `third` set; the
+success path asserts `ROLL2`/`ROLL0` in `LIGHTGREY`. Verified 861 → 863 of 864.
+
 ## 2026-12-06 · r1864 — `Actor.getItemSlotInfo` never released the Item upstream frees on both exits
 
 **A-2 · Severity P2 (resource retention) · `core/Scriptable/Actor.js` `getItemSlotInfo` · fixed r1864.**

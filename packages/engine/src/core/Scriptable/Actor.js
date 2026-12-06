@@ -9883,7 +9883,7 @@ export class Actor extends Movable {
 		if (this.InParty) this.svc().autopause?.(AUTOPAUSE.NOTARGET, this);
 	}
 
-	/** TouchAttack (Actor.cpp:11853–11897) — verified r1332 (touch attack roll vs defense). */
+	/** TouchAttack (Actor.cpp:11853–11897) — verified, unit-tested (r1865-actor-stealth-touch.test.js). */
 	touchAttack(pro) {
 		if (!(pro.ExtFlags & 0x1000000)) return false; // PEF_TOUCH (Projectile.h:91)
 		const caster = this.services.game?.getActorByGlobalID?.(pro.getCaster?.());
@@ -9980,7 +9980,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** TryToHideIWD2 (Actor.cpp:11171–11243) — verified r1332 (hide + move silently checks). */
+	/** TryToHideIWD2 (Actor.cpp:11171–11243) — verified, unit-tested (r1865-actor-stealth-touch.test.js). */
 	tryToHideIWD2() {
 		let flags = GA.NO_DEAD | GA.NO_NEUTRAL | GA.NO_SELF | GA.NO_UNSCHEDULED;
 		const ea = this.getSafeStat(IE.IE_EA);

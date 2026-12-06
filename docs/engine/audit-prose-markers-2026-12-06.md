@@ -172,3 +172,17 @@ exit and none when `GetItem` failed.
 
 Verified 858 → **861** of 862; 4 claims left (`CreateDerivedStats`, `ReinitQuickSlots`, `TouchAttack`,
 `TryToHideIWD2`).
+
+## r1865 slice — TouchAttack and TryToHideIWD2
+
+Both are single-purpose rolls and both match the oracle exactly; neither had a test naming it.
+
+| Method          | Oracle         | Laws pinned                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TouchAttack`   | `:11853–11897` | the `PEF_TOUCH` and caster guards; the natural-1 failure; the crit-success window `roll >= sides - CRITICALHITBONUS` closed by `STATE_CRIT_PROT`; the attack type from `pro.form` (`MELEE` 1, even 2 = ranged, else 0 = fist); and both comparison directions (`fail = toHit + roll < defense`, reversed by `IsReverseToHit`)                                                                                          |
+| `TryToHideIWD2` | `:11171–11243` | the `GA_NO_*` query with the EA side bit added (`EA_EVILCUTOFF` → `NO_ENEMY`, `EA_GOODCUTOFF` → `NO_ALLY`) at `GetVisualRange()/2`; the `STATE_CANTSEE` and observer-half-range skips; the seen arm (`hideFailed` reason 1 → ROLL8, skill/DC/roll); the stationary early return; the move-silently loop with the deaf/`CANTLISTEN` skips and the heard arm (reason 2 → ROLL7); the `ROLL2` success line in `LIGHTGREY` |
+
+`hideFailed` is module-private, so both failure arms are observed through the 3rd-edition message it
+prints (`ROLL8` / `ROLL7`) rather than through a stub — which is also why the pins set `third`.
+
+Verified 861 → **863** of 864; two claims left (`CreateDerivedStats`, `ReinitQuickSlots`).
