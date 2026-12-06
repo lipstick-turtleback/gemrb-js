@@ -9,6 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1879 — verified clean: the GUICommonWindows top-window lifecycle
+
+`closeTopWindow`, `topWindowClosed`, `defaultWinPos`, `createTopWinLoader`, `setTopWindow` and
+`snapPortraitWindow` read against `GUICommonWindows.py:130–286` — **no divergence**. Both mechanics the
+reading had to establish are upstream facts, not port choices: `HasFocus` is a per-`GetView` snapshot
+(`GUIScript.cpp:13529`) that the port's live `hasFocus()` answers identically, and a `Window` is a
+`ScrollView`, so child membership is `contentView` (`ScrollView.cpp:273–280`); the port's
+`ScrollView.removeSubview` already forwards (`ScrollView.js:283–285`), so `TopWindowClosed`'s IWD2
+`RemoveSubview(InvFeedback)` (`:160`) works. Pinned by 11 tests in `r1879-topwindow-lifecycle.test.js`
+(the order laws, the pause hand-off between nested pausing top windows, the IWD2 and
+`IsGameGUIHidden` branches, the focus gate, and the snap prerequisites).
+
 ## 2026-12-06 · r1878 — a crash report: non-actor casts never saw the gamedata (SC-1, SC-2)
 
 Reported from a live session, not from an audit: `Uncaught TypeError: Cannot read properties of null

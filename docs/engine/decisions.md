@@ -1551,3 +1551,34 @@ Verification stayed on the real install rather than on stubs: an AR0602 InfoPoin
 `SPPR103` returns real durations (27/45 ticks) and reaches `CastSpellPointEnd` (completion sound
 `CAS_M06`), a bogus ref returns `-1` with `Spell ZZNOPE01 not found, aborting cast!`, and the four pins in
 `r1767-nonactor-cast-getspell.test.js` hold the fallback, the seam precedence and both failure limbs.
+
+## 2026-12-06 — a Window is a ScrollView: children live in its content view (r1879)
+
+`GUICommonWindows.js`'s top-window lifecycle (`closeTopWindow`, `topWindowClosed`, `createTopWinLoader`,
+`setTopWindow`, `defaultWinPos`, `snapPortraitWindow`) was read against `GUICommonWindows.py:130–286` and
+came out faithful — no divergence. The round's value is the pin set and two mechanics that will bite the
+next window family, both established from the oracle rather than guessed:
+
+- **`HasFocus` is a per-`GetView` snapshot, not a live method.** `GUIScript::AssignViewAttributes`
+  (`GUIScript.cpp:13529`) writes `obj.HasFocus = win->HasFocus()` into the Python wrapper every time a
+  view object is constructed, so `GemRB.GetView("WIN_TOP").HasFocus` answers the focus state _at that
+  call_. The port's `getView(...).hasFocus()` is the live equivalent because `hasFocus()` reads the
+  manager's focus window (`Window.js:391–393`), so the two agree at every point upstream reads it. Worth
+  knowing because `CloseTopWindow` (`:133`) and `CreateTopWinLoader`'s guard (`:179`) both read it, and a
+  future "why does this guard behave differently" question starts here.
+- **A `Window` is a `ScrollView`: its children belong to the `ContentView`, not to its own `subViews`.**
+  Upstream forwards both directions (`ScrollView.cpp:273–280`, port `ScrollView.js:279–285`), so
+  `addSubview`/`removeSubview`/`subviewAt` on a window address the content view. A membership check must
+  go through `containsView`, not `window.subViews` — a fixture that asserted `subViews.includes(child)`
+  was the only "failure" this round produced, and the port was right. `TopWindowClosed`'s IWD2
+  `RemoveSubview(InvFeedback)` (`:160`) travels exactly this path.
+
+The pins are `r1879-topwindow-lifecycle.test.js` (11 tests): `SetTopWindow` as its own law (same-window
+no-op, previous window closed _before_ the alias, `SetSelectionChangeHandler`'s first-selected
+single-select, the preserved selection last, `null` closing the open top window and installing no handler),
+the `setFlags → initer → selectionHandler → SetTopWindow` order with `WF_ALPHA_CHANNEL` already cleared for
+the initer and the `OnFocus` re-arm, the pause bookkeeping of a _replacing_ pausing top window (the
+outgoing window restores the pause before the incoming one queries it, so the new window captures the
+pre-restore state), the IWD2 `MsgSys` swap, the `IsGameGUIHidden` gate on both halves, the unfocused
+`CloseTopWindow`, and `SnapPortraitWindow`'s prerequisites (PST/IWD2 never, `GE_SNAP_PORTWIN` gating
+snapping only, `<= 800` px pointless).

@@ -216,7 +216,9 @@ export function setSelectionChangeHandler(handler, svc) {
 }
 
 /** CloseTopWindow (GUICommonWindows.py:130–135) — only the focused top window
- * may be closed; the pause dial is refreshed afterwards. */
+ * may be closed; the pause dial is refreshed afterwards.
+ * — verified, unit-tested (r1879-topwindow-lifecycle.test.js) for the focus gate
+ * both ways (HasFocus is a per-GetView snapshot, GUIScript.cpp:13529). */
 export function closeTopWindow(svc) {
 	const window = getView("WIN_TOP", 0, svc);
 	if (window?.hasFocus?.()) {
@@ -242,7 +244,11 @@ export function returnToStart(svc) {
 /** TopWindowClosed (GUICommonWindows.py:137–167) — the close half of the
  * top-window law: unpress the remembered option button, press Return-to-Game,
  * restore the pause state, re-enable GAMEWIN, show the action/message bars,
- * un-snap the portrait pane, drop the selection handler and refresh the HUD. */
+ * un-snap the portrait pane, drop the selection handler and refresh the HUD.
+ * — verified, unit-tested (r1879-topwindow-lifecycle.test.js) for the IWD2
+ * MsgSys swap (:158–161), the IsGameGUIHidden gate (:155) and the pause restore
+ * (:163–165); the OPTBTN/Return-to-Game half is pinned by
+ * gui-common-windows.test.js. */
 export function topWindowClosed(window, svc) {
 	const optwin = getView("OPTWIN", 0, svc);
 	const btnId = svc.getVar?.("OPTBTN") ?? 0;
@@ -271,7 +277,8 @@ export function topWindowClosed(window, svc) {
 }
 
 /** DefaultWinPos (GUICommonWindows.py:169–174) — IWD2 and small PST screens
- * pin the top windows to the top center; everything else centers them. */
+ * pin the top windows to the top center; everything else centers them.
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function defaultWinPos(svc) {
 	if (svc.isIWD2) return WINDOW_TOP | WINDOW_HCENTER;
 	if (svc.isPST && (svc.getSystemVariable?.(SV_HEIGHT) ?? 0) < 480 + 73)
@@ -285,6 +292,11 @@ export function defaultWinPos(svc) {
  * closure takes the pressed option button (or null) and honors the top-window
  * focus guard, the WF_ALPHA_CHANNEL reset, the initer, the WIN_TOP alias, the
  * pause bookkeeping, the option-button pressed state and the HUD decluttering.
+ * — verified, unit-tested (r1879-topwindow-lifecycle.test.js) for the
+ * setFlags→initer→selectionHandler→SetTopWindow order (:184–196), the OnFocus
+ * re-arm (:190–192) and the pause capture (:203–207); the option button, the
+ * GAMEWIN disable and the HUD declutter are pinned by
+ * gui-common-windows.test.js.
  */
 export function createTopWinLoader(
 	svc,
@@ -352,7 +364,10 @@ export function createTopWinLoader(
 
 /** SetTopWindow (GUICommonWindows.py:231–268) — make `window` the WIN_TOP,
  * closing the previous one (which runs its TopWindowClosed), then alias, focus,
- * snap the portrait pane and install the selection handler. */
+ * snap the portrait pane and install the selection handler.
+ * — verified, unit-tested (r1879-topwindow-lifecycle.test.js): the same-window
+ * no-op (:232–234), close-then-alias ordering, the first-selected single-select
+ * from SetSelectionChangeHandler (:266) and the preserved selection last (:268). */
 export function setTopWindow(window, selectionHandler = null, svc) {
 	const topwin = getView("WIN_TOP", 0, svc);
 	if (topwin === window) return;
@@ -407,8 +422,10 @@ export function toggleWindow(id, pack, pos = WINDOW_CENTER, svc) {
 	return svc.loadWindow?.(id, pack, pos) ?? null;
 }
 
-/** SnapPortraitWindow (GUICommonWindows.py:293–304) — PST/IWD2 and <=800-px
- * screens never snap; the GUIEnhancements GE_SNAP_PORTWIN bit gates it on. */
+/** SnapPortraitWindow (GUICommonWindows.py:275–286) — PST/IWD2 and <=800-px
+ * screens never snap; the GUIEnhancements GE_SNAP_PORTWIN bit gates snapping
+ * (an unsnap always goes through).
+ * — verified, unit-tested (r1879-topwindow-lifecycle.test.js). */
 export function snapPortraitWindow(snap, svc) {
 	if (svc.isPST || svc.isIWD2) return; // not using a vertical window
 	if (((svc.getVar?.("GUIEnhancements") ?? 0) & GE_SNAP_PORTWIN) === 0 && snap) return;
