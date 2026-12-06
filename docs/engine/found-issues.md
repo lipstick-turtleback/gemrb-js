@@ -9,6 +9,23 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1832 — StatTriggerLinks family 3: the stat comparisons, and 14 markers that had a pin all along (359 → 390)
+
+| id    | Sev | Port                                  | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                  | Status                                                                                                                                                                                                                                                                                                                          |
+| ----- | --- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MK-12 | P3  | `core/GameScript/StatTriggerLinks.js` | Seventeen stat-comparison markers with no suite: `internal`/GT/LT, the six `classlevel`/`levelinclass` spellings, the `unselectablevariable` trio, the `movementrate` trio and `combatcountergt`/`lt`. The six class spellings are the risk — `ClassLevel` takes class in `int0`/value in `int1` while `LevelInClass` swaps them (Triggers.cpp:2698–2787), so one shared compare with the wrong operand order would invert both silently | fixed r1832 — new `r1832-statcompare-triggers.test.js` (5) pins both operand orders per comparator, Internal's `int0 > 15` bound and signed stat read (:3145–3188), UnselectableVariable's non-actor acceptance (:2789–2814), MovementRate's immobile→0 collapse (:4341–4384) and CombatCounter's unsigned compare (:3292–3305) |
+| MK-13 | P3  | `core/GameScript/StatTriggerLinks.js` | Fourteen markers had a real handler pin in `stat-trigger-links-verify.test.js` (and `istouchgui` in `touch-static-parity.test.js`) that the marker simply did not name — the same record gap as MK-4, found only after switching the probe from "the key is mentioned somewhere" to "a test calls `handlers.<key>(`"                                                                                                                     | fixed r1832 — markers name the suites; no code change                                                                                                                                                                                                                                                                           |
+
+The probe change matters for the rest of the slice: searching for the trigger _name_ in test text found
+16 markers; requiring an actual `handlers.<key>(` call found 14 that the name search had missed (the
+verify suite spells several of them only inside test titles and local helpers). The remaining ~46 have
+no handler call anywhere and are the genuine debt.
+
+Verified clean: every stat comparator matches its oracle arm, including `LevelInClassGT/LT`'s swapped
+operands and `Internal`'s `int0 >>> 0` read that turns `-1` into an out-of-range index.
+
+Result: **verified 359 → 390**, unsupported **352 → 321**.
+
 ## 2026-12-06 · r1831 — StatTriggerLinks slice, family 2: alias rows and three small laws (339 → 359)
 
 Plan §7.1 step 2. The alias rows have a law of their own — the row must hand the canonical handler to

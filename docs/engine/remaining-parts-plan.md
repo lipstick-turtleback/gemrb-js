@@ -361,6 +361,14 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    equality with the `ar30` default — upstream's own quirk, pinned as a non-match for "AR3000"). 20 markers
    named. Verified **339 → 359**, unsupported **372 → 352**.
 
+   **Progress r1832 (StatTriggerLinks slice, family 3 — stat comparisons).** `r1832-statcompare-triggers.test.js`
+   (5) pins both operand orders of `ClassLevel`/`LevelInClass` (Triggers.cpp:2698–2787), Internal's index
+   bound + signed read (:3145–3188), UnselectableVariable's non-actor acceptance, MovementRate's immobile→0
+   collapse (:4341–4384) and the unsigned CombatCounter compare (:3292–3305) — 17 markers. MK-13 also
+   re-pointed 14 markers whose pin existed in `stat-trigger-links-verify.test.js` but was invisible to a
+   name search; the probe now requires a `handlers.<key>(` call. Verified **359 → 390**, unsupported
+   **352 → 321**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

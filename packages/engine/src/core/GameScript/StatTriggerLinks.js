@@ -912,9 +912,9 @@ export const statTriggerLinks = [
 		0,
 	],
 	["combatcounter", combatCounterCompare((counter, value) => counter === value), 0], // Triggers.cpp:3292–3295
-	// CombatCounterGT (Triggers.cpp:3297–3300) — verified, unit-tested.
+	// CombatCounterGT (Triggers.cpp:3297–3300) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["combatcountergt", combatCounterCompare((counter, value) => counter > value), 0],
-	// CombatCounterLT (Triggers.cpp:3302–3305) — verified, unit-tested.
+	// CombatCounterLT (Triggers.cpp:3302–3305) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["combatcounterlt", combatCounterCompare((counter, value) => counter < value), 0],
 	// InMyArea (Triggers.cpp:2921–2932)
 	[
@@ -2356,7 +2356,7 @@ export const statTriggerLinks = [
 	],
 	// Reset (Triggers.cpp:4898–4905) — the trap must be a Highlightable
 	// (Scriptable::As<Highlightable>), then MatchTrigger(trigger_reset, gid).
-	// — verified, unit-tested.
+	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"reset",
 		(sender, trigger, runtime) => {
@@ -2407,11 +2407,11 @@ export const statTriggerLinks = [
 	["modalstate", modalState, 0],
 	// ModalStateObject (GameScript.cpp:292) aliases ModalState — verified, unit-tested (r1831-alias-triggers.test.js).
 	["modalstateobject", modalState, 0],
-	// MovementRate (Triggers.cpp:4341–4354) — verified, unit-tested.
+	// MovementRate (Triggers.cpp:4341–4354) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["movementrate", movementRateCompare((rate, value) => rate === value), 0],
-	// MovementRateGT (Triggers.cpp:4356–4369) — verified, unit-tested.
+	// MovementRateGT (Triggers.cpp:4356–4369) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["movementrategt", movementRateCompare((rate, value) => rate > value), 0],
-	// MovementRateLT (Triggers.cpp:4371–4384) — verified, unit-tested.
+	// MovementRateLT (Triggers.cpp:4371–4384) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["movementratelt", movementRateCompare((rate, value) => rate < value), 0],
 	// IsFacingObject (Triggers.cpp:3378–3393) — verified, unit-tested:
 	[
@@ -2588,29 +2588,29 @@ export const statTriggerLinks = [
 			runtime.matching.getScriptableFromObject(sender, trigger)?.overHead.isDisplaying() ? 1 : 0,
 		0,
 	],
-	// Internal (Triggers.cpp:3145–3158) — verified, unit-tested.
+	// Internal (Triggers.cpp:3145–3158) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["internal", internalStatCompare((stat, value) => stat === value), 0],
-	// InternalGT (Triggers.cpp:3160–3173) — verified, unit-tested.
+	// InternalGT (Triggers.cpp:3160–3173) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["internalgt", internalStatCompare((stat, value) => stat > value), 0],
-	// InternalLT (Triggers.cpp:3175–3188) — verified, unit-tested.
+	// InternalLT (Triggers.cpp:3175–3188) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["internallt", internalStatCompare((stat, value) => stat < value), 0],
-	// ClassLevel (Triggers.cpp:2698–2707) — verified, unit-tested.
+	// ClassLevel (Triggers.cpp:2698–2707) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["classlevel", classLevelCompare((level, value) => level === value), 0],
-	// ClassLevelGT (Triggers.cpp:2734–2743) — verified, unit-tested.
+	// ClassLevelGT (Triggers.cpp:2734–2743) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["classlevelgt", classLevelCompare((level, value) => level > value), 0],
-	// ClassLevelLT (Triggers.cpp:2767–2776) — verified, unit-tested.
+	// ClassLevelLT (Triggers.cpp:2767–2776) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["classlevellt", classLevelCompare((level, value) => level < value), 0],
-	// LevelInClass (Triggers.cpp:2712–2721) — verified, unit-tested.
+	// LevelInClass (Triggers.cpp:2712–2721) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["levelinclass", classLevelCompare((level, value) => level === value, true), 0],
-	// LevelInClassGT (Triggers.cpp:2745–2754) — verified, unit-tested.
+	// LevelInClassGT (Triggers.cpp:2745–2754) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["levelinclassgt", classLevelCompare((level, value) => level > value, true), 0],
-	// LevelInClassLT (Triggers.cpp:2778–2787) — verified, unit-tested.
+	// LevelInClassLT (Triggers.cpp:2778–2787) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["levelinclasslt", classLevelCompare((level, value) => level < value, true), 0],
-	// UnselectableVariable (Triggers.cpp:2789–2796) — verified, unit-tested.
+	// UnselectableVariable (Triggers.cpp:2789–2796) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["unselectablevariable", unselectableCompare((timer, value) => timer === value), 0],
-	// UnselectableVariableGT (Triggers.cpp:2798–2805) — verified, unit-tested.
+	// UnselectableVariableGT (Triggers.cpp:2798–2805) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["unselectablevariablegt", unselectableCompare((timer, value) => timer > value), 0],
-	// UnselectableVariableLT (Triggers.cpp:2807–2814) — verified, unit-tested.
+	// UnselectableVariableLT (Triggers.cpp:2807–2814) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["unselectablevariablelt", unselectableCompare((timer, value) => timer < value), 0],
 	// AnyPCSeesEnemy (Triggers.cpp:4107–4118) — verified, unit-tested.
 	[
@@ -2692,9 +2692,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InCutSceneMode (Triggers.cpp:3066–3069) — verified, unit-tested.
+	// InCutSceneMode (Triggers.cpp:3066–3069) — verified, unit-tested (stat-trigger-links-verify.test.js).
 	["incutscenemode", (sender, trigger, runtime) => (runtime.inCutSceneMode?.() ? 1 : 0), 0],
-	// CheckAreaDiffLevel (Triggers.cpp:3572–3577) — verified, unit-tested.
+	// CheckAreaDiffLevel (Triggers.cpp:3572–3577) — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"checkareadifflevel",
 		(sender, trigger, runtime) => {
@@ -2707,7 +2707,7 @@ export const statTriggerLinks = [
 	// NightmareModeOn (Triggers.cpp:3544–3561); also registered as
 	// isheartoffurymodeon (GameScript.cpp:252). IWD reads the engine dictionary,
 	// IWD2 the party HOFMode; a host without game.version keeps diff 0, matching
-	// upstream on non-IWD games. — verified, unit-tested.
+	// upstream on non-IWD games. — verified, unit-tested (stat-trigger-links-verify.test.js).
 	...["nightmaremodeon", "isheartoffurymodeon"].map((name) => [
 		name,
 		(sender, trigger, runtime) => {
@@ -2735,7 +2735,7 @@ export const statTriggerLinks = [
 	// Bones (Triggers.cpp:3981–3984): Roll of (dice,size)+bonus packed in a dword;
 	// dice law in Interface::Roll (Interface.cpp:2250–2265).
 	// RandomStatCheck (Triggers.cpp:3987–4015) — PST delta.ids mode, not diffmode.ids;
-	// unknown int1 logs and fails like upstream. — verified, unit-tested.
+	// unknown int1 logs and fails like upstream. — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"randomstatcheck",
 		(sender, trigger, runtime) => {
@@ -2767,7 +2767,7 @@ export const statTriggerLinks = [
 	],
 	// Unusable (Triggers.cpp:4120–4139) — sender Actor + item core; the HCStrings
 	// "usable" sentinel (count) means false; the item core is freed either way.
-	// — verified, unit-tested.
+	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"unusable",
 		(sender, trigger, runtime) => {
@@ -2785,7 +2785,7 @@ export const statTriggerLinks = [
 	],
 	// SystemVariable_Trigger (Triggers.cpp:4191–4216; SYSV_* :4183–4186) — gemrb
 	// extension: snapshots a screen/game value into a script variable.
-	// — verified, unit-tested.
+	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"systemvariable",
 		(sender, trigger, runtime) => {
@@ -2818,7 +2818,7 @@ export const statTriggerLinks = [
 	],
 	// UsedExit (Triggers.cpp:4276–4310) — PST protagonist teleport; the area match
 	// is a case-insensitive ResRef compare (Actor.h:494), the exit name is a case-
-	// sensitive ieVariable (Actor.h:493). — verified, unit-tested.
+	// sensitive ieVariable (Actor.h:493). — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"usedexit",
 		(sender, trigger, runtime) => {
@@ -2843,7 +2843,7 @@ export const statTriggerLinks = [
 	// IsTouchGUI (Triggers.cpp:4312–4315) — reads EventMgr::TouchInputEnabled
 	// (EventMgr.cpp:49), latched by Interface::Setup (Interface.cpp:322).
 	// Headless without a video driver the static stays false, matching upstream.
-	// — verified, unit-tested.
+	// — verified, unit-tested (touch-static-parity.test.js).
 	["istouchgui", () => (EventMgr.TouchInputEnabled ? 1 : 0), 0],
 	// Assign (Triggers.cpp:4620–4624) and Eval (Triggers.cpp:4648–4652): upstream
 	// TODO stubs that always return 0; kept as stubs verbatim.
@@ -2905,7 +2905,7 @@ export const statTriggerLinks = [
 	],
 	// IsForcedRandomEncounterActive (Triggers.cpp:4834–4838) — upstream cheat:
 	// true iff the forced random area is present on the world map.
-	// — verified, unit-tested.
+	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"isforcedrandomencounteractive",
 		(sender, trigger, runtime) => {
@@ -2916,7 +2916,7 @@ export const statTriggerLinks = [
 	],
 	// StuffGlobalRandom (Triggers.cpp:3753–3765) — PST: stamps the precomputed
 	// RandomNumValue into a script variable (modulo int0+1); always true.
-	// — verified, unit-tested.
+	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"stuffglobalrandom",
 		(sender, trigger, runtime) => {
@@ -2957,7 +2957,7 @@ export const statTriggerLinks = [
 	...["reserved", "reserved1", "reserved2", "reserved3"].map((name) => [name, null, 0]),
 	// OnIsland (Triggers.cpp:423–434) — PST island-polygon containment; the
 	// ISLANDxx.2da vertex cache is GetPolygon2DA (GSUtils.cpp:2157–2188).
-	// — verified, unit-tested.
+	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"onisland",
 		(sender, trigger, runtime) => {
@@ -2972,7 +2972,7 @@ export const statTriggerLinks = [
 	// IsSpellTargetValid (Triggers.cpp:2305–2338) — MSO flags (GameScript.h:44–49);
 	// the same limbs as the MarkSpellAndObject action (ActionLinks.js), minus the
 	// MSO_IGNORE_SEE / random-spell selection which this trigger does not use.
-	// — verified, unit-tested.
+	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"isspelltargetvalid",
 		(sender, trigger, runtime) => {
@@ -2998,7 +2998,7 @@ export const statTriggerLinks = [
 		0,
 	],
 	// PCInStore (Triggers.cpp:3706–3712) — true while a store screen is open.
-	// — verified, unit-tested.
+	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	["pcinstore", (sender, trigger, runtime) => (runtime.getCurrentStore?.() ? 1 : 0), 0],
 ];
 

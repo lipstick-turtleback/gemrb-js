@@ -694,3 +694,25 @@ instead of silently changing behaviour.
 
 Count: 339 → **359** verified, 372 → **352** unsupported. StatTriggerLinks is down to ~88 bare markers;
 next are the item families that need real inventories, then events, dialogs and the state/time block.
+
+## 2026-12-06 — the probe must ask the right question: "calls the handler", not "mentions the name" (r1832)
+
+Two things came out of the stat-comparison family. The pins first: `Internal`/GT/LT bound `int0` at 15
+before reading `IE_INTERNAL_0 + idx` and compare a _signed_ stat against `int1Parameter`
+(Triggers.cpp:3145–3188); `ClassLevel` and `LevelInClass` deliberately take opposite operand orders
+(:2698–2787) so one shared comparator would invert both if the flag were dropped; `MovementRate`
+collapses to 0 when the actor is immobile (:4341–4384); `UnselectableVariable` accepts non-actors
+(:2789–2814); `CombatCounter` compares unsigned. `r1832-statcompare-triggers.test.js` asserts each of
+those, including the refusal cases, and 17 markers now name it.
+
+The second thing is a method correction. r1830's survey asked whether a trigger's _name_ appeared in any
+test file; that found 16 markers with "evidence" and 61 without. Asking instead whether a test **calls
+`handlers.<key>(`** — the only thing that can pin a handler — found 14 of the 61 already pinned by
+`stat-trigger-links-verify.test.js` (with `istouchgui` in `touch-static-parity.test.js`). The name
+search had missed them because that suite names several triggers only inside test titles and local
+helpers. So the earlier count of "unmentioned" over-reported the debt by ~14: a substring search proves
+nothing either way, while a call-site search is close to proof and a read of the assertion is proof.
+
+Count: 359 → **390** verified, 352 → **321** unsupported. StatTriggerLinks keeps ~46 markers with no
+handler call anywhere — the real remainder, mostly event/casting/item-in-inventory laws that need
+richer stubs.
