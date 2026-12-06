@@ -298,17 +298,31 @@ export function extractCites(body) {
 	return cites;
 }
 
-/** Does a JS body reproduce the given upstream flag names? */
+/** Case- and underscore-insensitive form, for the port's spelling of a flag. */
+function normalizeFlagToken(text) {
+	return text.toLowerCase().replace(/_/g, "");
+}
+
+/**
+ * Does a JS body reproduce the given upstream flag names? The token is compared
+ * exactly first, then modulo case and underscores — the port writes
+ * `this.pst_flags` where upstream's local is `pstflags`, and `gameType` for
+ * `GameType`; those are spellings, not dropped branches.
+ */
 export function missingFeatureFlags(upstreamFeatures, jsBody) {
-	const missing = [...upstreamFeatures.flags].filter((flag) => !jsBody.includes(flag));
-	if (upstreamFeatures.gameType > 0 && !/\bGameType\b|\bgameType\b/.test(jsBody))
-		missing.push("GameType");
-	if (upstreamFeatures.isIWD2 > 0 && !/\bIsIWD2\b|\bisIWD2\b/.test(jsBody)) missing.push("IsIWD2");
-	if (upstreamFeatures.pstflags > 0 && !/\bpstflags\b/.test(jsBody)) missing.push("pstflags");
+	const normalized = normalizeFlagToken(jsBody);
+	const present = (flag) => jsBody.includes(flag) || normalized.includes(normalizeFlagToken(flag));
+	const missing = [...upstreamFeatures.flags].filter((flag) => !present(flag));
+	if (upstreamFeatures.gameType > 0 && !present("GameType")) missing.push("GameType");
+	if (upstreamFeatures.isIWD2 > 0 && !present("IsIWD2")) missing.push("IsIWD2");
+	if (upstreamFeatures.pstflags > 0 && !present("pstflags")) missing.push("pstflags");
 	return missing;
 }
 
-const STUB_WORDS = /\bTODO\b|not implemented|unimplemented|not yet ported/i;
+// `TODO(unverified)` is the port's own record of a deliberate, bounded deviation
+// (rule 21) — a reviewed note, not a missing body. A bare `TODO:` copied from
+// upstream is caught here and then exempted by the upstream-TODO rule below.
+const STUB_WORDS = /\bTODO\b(?!\()|not implemented|unimplemented|not yet ported/i;
 const LOG_CALL = /\b(?:log|logger|logData|Log)\s*\(/;
 
 const LITERAL_RETURN =
@@ -319,13 +333,27 @@ const LITERAL_RETURN =
  * literal return. A one-line accessor (`return this.#slots[i]`) reads state and
  * is real behavior, so it must not flag.
  */
-export function looksStub(body, metrics, rawBody = body, up = null) {
-	if (STUB_WORDS.test(rawBody)) return true;
+export function looksStub(body, metrics, rawBody = body, up = null, upRawBody = null) {
+	const ownDebt = rawBody.match(STUB_WORDS)?.[0];
+	if (ownDebt) {
+		// A TODO the port copied verbatim from the upstream body is upstream's
+		// debt, not a missing port: `PlayHitSound`'s "RE and unhardcode" and
+		// `ChunkActor`'s "play chunky animation" both live in Actor.cpp itself.
+		if (!upRawBody) return true;
+		// Upstream marks its own gaps with TODO/FIXME/"Implement this"; a port that
+		// quotes such a marker ("upstream FIXME: unimplemented body", Interface.cpp:770)
+		// carries upstream's debt, not a missing body.
+		if (/\bFIXME\b|\bTODO\b|unimplement/i.test(upRawBody)) return false;
+		return !upRawBody.includes(ownDebt);
+	}
 	if (metrics.branches > 1 || metrics.loc > 4) return false;
-	// A one-liner that returns a constant is only a *stub* when upstream does
-	// more than that; `Inventory::GetHeadSlot` is `return SLOT_HEAD;` verbatim,
-	// so flagging its port would be noise, not a finding.
+	// A tiny upstream body cannot be judged a stub from size: `Inventory::GetHeadSlot`
+	// is `return SLOT_HEAD;` verbatim, and `LogDebugPathfinder` is one gated log call
+	// on both sides. A stub is a *collapse* of real work, so require upstream to do
+	// more than the JS before flagging.
 	if (up && up.loc <= 2 && up.branches === 0) return false;
+	const thin = (text) => !/\breturn\b/.test(text) && !/[^=!<>]=[^=]/.test(text);
+	if (up && upRawBody && thin(upRawBody) && thin(rawBody)) return false;
 	const statements = body
 		.split(";")
 		.map((s) => s.trim())
@@ -647,7 +675,7 @@ function upSpanStart(fn) {
  * The plan's §3.1 flags for one resolved function. `js` is null when the port
  * has no body (folded or unresolved), which is reported by the caller.
  */
-export function flagsFor(up, js) {
+export function flagsFor(up, js, upRawBody = null) {
 	const flags = [];
 	if (!js) return flags;
 	// A C++ overload whose JS twin was renamed (`GetWeaponSlot(int)` →
@@ -677,7 +705,7 @@ export function flagsFor(up, js) {
 	const dropped = missingFeatureFlags(up.features, js.body);
 	if (dropped.length) flags.push("FEATURE-DROP");
 	if (js.citesInside === 0) flags.push("UNCITED");
-	if (looksStub(js.body, js, js.rawBody, up)) flags.push("STUB");
+	if (looksStub(js.body, js, js.rawBody, up, upRawBody)) flags.push("STUB");
 	return flags;
 }
 
@@ -880,7 +908,11 @@ export function censusFile(rel, rec) {
 			folded: folded ?? null,
 			flags: [],
 		};
-		row.flags = flagsFor(up, js);
+		row.flags = flagsFor(up, js, source.slice(up.bodyStart, up.bodyEnd));
+		// name the dropped flags in the row, so a reader can check the claim
+		if (row.flags.includes("FEATURE-DROP") && js) {
+			row.dropped = missingFeatureFlags(up.features, js.body);
+		}
 		rows.push(row);
 	}
 	const header = rel.endsWith(".h");
@@ -1119,7 +1151,11 @@ export function censusOpcodes(rel, rec) {
 			resolution,
 			flags: [],
 		};
-		row.flags = flagsFor(up ?? { loc: 0, branches: 0, features: row.up.features }, js);
+		row.flags = flagsFor(
+			up ?? { loc: 0, branches: 0, features: row.up.features },
+			js,
+			up ? source.slice(up.bodyStart, up.bodyEnd) : null,
+		);
 		if (!up && js) row.flags.push("NO-UPSTREAM-BODY");
 		rows.push(row);
 	}
@@ -1239,8 +1275,11 @@ export function renderFileReport(census) {
 				: row.folded
 					? `folded: ${row.folded}`
 					: "**no JS body**";
+			const flags = row.dropped?.length
+				? `${row.flags.join(" ")} (${row.dropped.join(", ")})`
+				: row.flags.join(" ");
 			lines.push(
-				`| ${row.flags.join(" ")} | \`${row.name}\` | \`${row.span}\` | ${row.up.loc} / ${row.up.branches} | ${js} |`,
+				`| ${flags} | \`${row.name}\` | \`${row.span}\` | ${row.up.loc} / ${row.up.branches} | ${js} |`,
 			);
 		}
 		lines.push("");

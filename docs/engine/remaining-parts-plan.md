@@ -137,8 +137,12 @@ Permanent tooling with its own `scripts/port-depth.test.js` (rule 8):
      the JS body.
    - `UNCITED`: the JS body cites no line inside the upstream span.
    - `STUB`: the body only logs, returns a constant, or contains `TODO`/`not implemented`.
-     Known live example: `IWDOpcodes.js:1792–1793` `OV_BOUNCE`/`OV_BOUNCE2` "TODO: blur /
-     invisibility".
+     **Correction (r1770):** this clause's original example — `IWDOpcodes.js:1792–1793`
+     `OV_BOUNCE`/`OV_BOUNCE2` "TODO: blur / invisibility" — is upstream's _own_ `TODO`
+     (`IWDOpcodes.cpp:2266–2268`), copied faithfully, so it is upstream's debt and not a stub.
+     The rule now needs the port to _collapse_ upstream work to fire: a `TODO`/`FIXME` marker the
+     upstream body also carries, a `TODO(unverified)` deviation record, and a thin body that matches
+     a thin upstream body are all exempt (see `docs/engine/audit-actor-flags-2026-12-06.md` §3).
 4. **Output:** a per-file table under `grb-tmp/port-depth/` while the tool is being built. Once it
    is stable, add a generated section to `port-status.md`, written by `port-status.mjs` like the
    other generated sections. Compute `depthPercent` = Σ(min(1, JS branches / upstream branches) ×

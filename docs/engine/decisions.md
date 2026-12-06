@@ -249,3 +249,38 @@ slice the plan calls the equip/weapon cluster). Report first, per rule 20:
   Pinned in `scripts/port-depth.test.js` (29 tests).
 - **Deviations.** `GetEquipExclusion` does not call `gamedata->FreeItem`: the port holds plain objects
   and `freeItem` is the documented no-op seam — recorded in the report next to its upstream body.
+
+## 2026-12-06 · r1770 — Actor's ten flags closed, and the pathfinder debug channel comes over
+
+Plan: [remaining-parts-plan.md](remaining-parts-plan.md) §4 item 1.1 (the re-sorted first row, via the
+census) and item 1.10 (`LogDebugPathfinder`). Report first (rule 20):
+[audit-actor-flags-2026-12-06.md](audit-actor-flags-2026-12-06.md). One engine behavior gains a
+missing trace; nothing else changes behavior.
+
+- **Ten flags, ten verdicts** (the report's §1 table has each with its cite). Seven were the tool's
+  over-reporting, now fixed and pinned: `GetSavingThrow`/`ShouldModifyMorale` do carry their PST
+  branches (`Actor.js:3180–3186`, `:1706–1707`) — the match simply did not know the port spells the
+  field `pst_flags`; `PlayHitSound`, `ChunkActor`, IWD's `OV_BOUNCE`/`OV_BOUNCE2` and
+  `Interface::HandleEvents` all quote an **upstream** `TODO`/`FIXME`; `CalculateRandomWalkPoint`'s
+  `TODO(unverified)` is the port's own deviation record (rule 21), not a missing body. Two were
+  explained as structure: the `Actor` ctor's `GameType` guard is the once-per-game
+  `InitActorTables` call, which the port does at boot (`boot.js:3545`), and `InitActorTables`'
+  feature reads live where they are consumed (`boot.js:3657`, `Actor.js:1329`, `:7193`) while the
+  tables themselves come from the vendored 2DAs (rule 2 exception).
+- **The one real gap: `LogDebugPathfinder`.** Upstream's DEBUG channel (`PathFinder.h:31–38`), gated
+  on `DebugMode::PATHFINDER`, was missing entirely, which is why `NewPath` and `FindPath` read
+  `SHALLOW` — most of their bodies are these traces. Ported now at all five sites with upstream's
+  argument order: `Actor::NewPath`'s PATH-TRIES ABANDON line (`:8299–8303`, script name, position,
+  saved destination, tries, max, action id) and re-path line (`:8306–8309`), and `FindPath`'s entry
+  tuple (`:299–302`), `"{} can't fit in destination"` (`:329–332`) and `"Pathing failed for {}"`
+  (`:605–607`). `savedDest` is materialized because upstream's `WalkTo` takes its first argument by
+  reference.
+- **Corrected in the plan itself.** §3.1's "known live `STUB` example" was `IWDOpcodes.js`'s
+  `OV_BOUNCE` note — upstream's own TODO, copied faithfully. The bullet now says what the rule
+  actually needs (the port must _collapse_ upstream work), so a later round cannot cite a faithful
+  copy as evidence of a stub.
+- **Pins.** `r1770-pathfinder-debug-log.test.js` (5): the gate is silent without the bit and speaks
+  with it, both `NewPath` branches carry the right fields in order, the no-op branch logs nothing,
+  and `FindPath`'s can't-fit line appears once. Mutation-checked — dropping the `inDebugMode` guard
+  fails 2 of 5. `scripts/port-depth.test.js` (33) adds the four rule pins: flag spelling, upstream
+  TODO/FIXME, `TODO(unverified)`, and thin-body parity.

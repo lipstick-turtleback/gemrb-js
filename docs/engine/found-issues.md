@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1770 — Actor flag slice (1 row, closed)
+
+Report: [`audit-actor-flags-2026-12-06.md`](audit-actor-flags-2026-12-06.md). Ten census flags on
+`Actor.cpp` read and closed: nine were explained (PST branches present, the ctor's GameType guard is
+boot wiring, `InitActorTables`' feature reads live where they are consumed, two upstream TODOs, one
+split function) and one was a real gap — the pathfinder debug traces — now ported and pinned. The row
+is in [`found-issues-archive.md`](found-issues-archive.md#2026-12-06--r1770--actor-flag-slice--the-pathfinder-traces-1-row).
+
 ## 2026-12-06 · r1769 — Inventory equip/slot slice (3 rows, all closed)
 
 Report: [`audit-inventory-equip-2026-12-06.md`](audit-inventory-equip-2026-12-06.md). Three rows: one

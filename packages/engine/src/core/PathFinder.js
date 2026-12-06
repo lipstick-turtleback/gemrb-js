@@ -12,6 +12,7 @@
 import { GA } from "../includes/ie_stats.js";
 import { BucketPriorityQueue } from "./BucketPriorityQueue.js";
 import { distance, withinRange } from "./Core.js";
+import { DebugMode, inDebugMode } from "./Debug.js";
 import { area2, squaredDistance } from "./Geometry.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log, logData } from "./Logging/Logging.js";
@@ -33,6 +34,18 @@ import {
 import { RAND, RandomFlip } from "./RNG.js";
 import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { circleSpans, MAX_CIRCLESIZE } from "./TileProps.js";
+
+/**
+ * LogDebugPathfinder (PathFinder.h:31–38) — a DEBUG line gated on the PATHFINDER
+ * debug bit, shared by the pathfinder and its scheduler so neither spams a plain
+ * debug build with per-request output. `owner` names the caller ("Actor::NewPath",
+ * "FindPath"), `message` is the format string, and the remaining arguments are the
+ * values it interpolates (the port's `log` takes them variadic, as upstream's
+ * template does).
+ */
+export function logDebugPathfinder(owner, message, ...args) {
+	if (inDebugMode(DebugMode.PATHFINDER)) log(LogLevel.DEBUG, owner, message, ...args);
+}
 
 /** Interface.h:194 — `#define MAX_CIRCLE_SIZE 3` (ground-circle slots), NOT
  * TileProps.h's MAX_CIRCLESIZE (8, the searchmap paint radius cap). ClearSearchMapFor
@@ -370,6 +383,15 @@ export function findPath(
 	{ randomFlip, getMilliseconds } = {},
 ) {
 	const { circleSize, selfBumpable = true } = actorContext;
+	logDebugPathfinder(
+		"FindPath",
+		"caller = {}, source = {}, destination = {}, dist = {}, actorCircleSize = {}",
+		actorContext.scriptName,
+		source,
+		destination,
+		minDistance,
+		circleSize,
+	);
 	const actorsBlock = Boolean(flags & PF.ACTORS_ARE_BLOCKING);
 	const threshold = actorsBlock ? ACTOR_TOKEN : SOLID_ACTOR_TOKEN;
 	const selfToken = selfBumpable ? ACTOR_TOKEN : SOLID_ACTOR_TOKEN;
@@ -392,8 +414,10 @@ export function findPath(
 	if (
 		minDistance < circleSize &&
 		!(getBlockedInRadiusTile(tileProps, goal, circleSize) & (PASSABLE | ACTOR))
-	)
+	) {
+		logDebugPathfinder("FindPath", "{} can't fit in destination", actorContext.scriptName);
 		return [];
+	}
 
 	const { w, h } = tileProps.size;
 	const footprint = computeActorFootprint(src, circleSize, w, h);
@@ -530,6 +554,7 @@ export function findPath(
 			open.push(child, childIndex, (bestDistance + fixedDistance(child, goal, 1.5)) >>> 0);
 		}
 	}
+	logDebugPathfinder("FindPath", "Pathing failed for {}", actorContext.scriptName);
 	return [];
 }
 

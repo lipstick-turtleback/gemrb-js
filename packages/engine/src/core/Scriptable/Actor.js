@@ -67,6 +67,7 @@ import {
 	prevOrientation,
 	randomOrientation,
 } from "../Orientation.js";
+import { logDebugPathfinder } from "../PathFinder.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, Region, SearchmapPoint, Size } from "../Region.js";
 import { Color, ColorBlack } from "../RGBAColor.js";
@@ -1723,12 +1724,37 @@ export class Actor extends Movable {
 
 	newPath() {
 		if (this.Destination.equals(this.Pos)) return;
+		// Actor.cpp:8293–8311 — WalkTo/FindPath take the first argument by
+		// reference, so the debug lines report the saved destination, not a
+		// possibly-mutated one.
+		const savedDest = this.Destination;
 		if (this.pathTries > MAX_PATH_TRIES) {
+			logDebugPathfinder(
+				"Actor::NewPath",
+				"{}: PATH-TRIES ABANDON at {} dest={} after {} tries (max {}), actionID={}",
+				this.getScriptName(),
+				this.Pos,
+				savedDest,
+				this.pathTries,
+				MAX_PATH_TRIES,
+				this.CurrentAction ? this.CurrentAction.actionID | 0 : -1,
+			);
 			this.clearPath(true);
 			this.resetPathTries();
 			return;
 		}
-		this.walkTo(this.Destination, this.InternalFlags, this.pathfindingDistance, true);
+		logDebugPathfinder(
+			"Actor::NewPath",
+			"{}: re-path at {} dest={} minDist={} (requestedDist={}), tries={}, state={}",
+			this.getScriptName(),
+			this.Pos,
+			savedDest,
+			this.pathfindingDistance,
+			this.requestedGoalDistance,
+			this.pathTries,
+			this.getMovementState() | 0,
+		);
+		this.walkTo(savedDest, this.InternalFlags, this.pathfindingDistance, true);
 	}
 
 	/** DoStep (Actor.cpp:6680–6687). */

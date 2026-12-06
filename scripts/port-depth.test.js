@@ -323,6 +323,82 @@ test("FEATURE-DROP fires when an upstream flag name never appears in the JS body
 	);
 });
 
+test("flag names match the port's spelling (pst_flags / gameType), not only upstream's", () => {
+	const features = {
+		flags: ["NO_DROP_CAN_MOVE"],
+		hasFeature: 1,
+		gameType: 1,
+		isIWD2: 0,
+		pstflags: 1,
+	};
+	// the port writes `this.pst_flags` and `gameType`; those are spellings
+	assert.deepEqual(
+		missingFeatureFlags(
+			features,
+			"\tif (this.pst_flags && gameType === 2 && c.hasFeature(NO_DROP_CAN_MOVE)) {}",
+		),
+		[],
+	);
+	// a genuinely absent flag is still reported
+	assert.deepEqual(missingFeatureFlags(features, "\tif (gameType === 2) {}"), [
+		"NO_DROP_CAN_MOVE",
+		"pstflags",
+	]);
+});
+
+test("a TODO copied from upstream is upstream's debt, not a stub", () => {
+	const upRaw = "\t// TODO: play chunky animation\n\twork();";
+	const metrics = { branches: 0, loc: 2 };
+	assert.ok(
+		!looksStub(
+			"\twork();",
+			metrics,
+			"\t// TODO: play chunky animation",
+			upFunction({ loc: 3 }),
+			upRaw,
+		),
+	);
+	// the same words with no upstream counterpart are our debt
+	assert.ok(
+		looksStub(
+			"\twork();",
+			metrics,
+			"\t// TODO: play chunky animation",
+			upFunction({ loc: 3 }),
+			"\twork();",
+		),
+	);
+	// an upstream FIXME quoted by the port is upstream's debt too
+	assert.ok(
+		!looksStub(
+			"\twork();",
+			metrics,
+			"\t// upstream FIXME: unimplemented body",
+			upFunction({ loc: 3 }),
+			"\t// FIXME: Implement this.",
+		),
+	);
+});
+
+test("TODO(unverified) records a deviation and is not a stub word", () => {
+	assert.ok(
+		!looksStub(
+			"\t// TODO(unverified): bounded loop",
+			{ branches: 5, loc: 40 },
+			"\t// TODO(unverified): bounded loop",
+		),
+	);
+	// a bare TODO still is
+	assert.ok(looksStub("\t// TODO: wire this", { branches: 5, loc: 40 }, "\t// TODO: wire this"));
+});
+
+test("a thin body that matches a thin upstream body is not a stub", () => {
+	const upRaw = "\tif (InDebugMode(DebugMode::PATHFINDER)) { Log(DEBUG, owner, message); }";
+	const jsRaw = "\tif (inDebugMode(DebugMode.PATHFINDER)) log(LogLevel.DEBUG, owner, message);";
+	const js = { branches: 1, loc: 1 };
+	assert.ok(!looksStub(jsRaw, js, jsRaw, upFunction({ loc: 5, branches: 1 }), upRaw));
+});
+
 test("UNCITED fires when no cite falls inside the upstream span", () => {
 	const up = upFunction();
 	assert.deepEqual(flagsFor(up, jsFunction({ citesInside: 0 })), ["UNCITED"]);
