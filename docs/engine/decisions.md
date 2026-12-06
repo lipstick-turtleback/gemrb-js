@@ -957,3 +957,23 @@ logs `Invalid effect opcode '2429'`, returning `-2` — which quietly collapses 
 `Icon:Display` 142, …) and passes.
 
 Matrix: **204/320 pinned**, 94 used rows left.
+
+## 2026-12-06 · r1799 — Phase 2 pin batch 11: the remaining plain stat rows
+
+`StrengthBonusModifier` (70), `MiscastMagicModifier` (68), `DamageBonusModifier` (57),
+`MinimumHPModifier` (34) and the three main-stat rows the earlier batch did not reach
+(`DexterityModifier` 66, `ConstitutionModifier` 44, `IntelligenceModifier` 35) are pinned together,
+because they share one law with one or two branches each:
+
+- `StrengthBonusModifier` is the base-or-stat shape on `IE_STREXTRA` but returns **`FX_APPLIED`**,
+  unlike the resistance rows' `FX_PERMANENT` (`FXOpcodes.cpp:3467–3475`) — the pin states both facts
+  so a later "consistency" pass cannot quietly change the queue lifetime.
+- `DamageBonusModifier` writes `IE_DAMAGEBONUS` on BG2 and **forwards to op 74** on IWD2
+  (`:3012–3014`); "the basestat is not saved, so no FX_PERMANENT" is upstream's own comment.
+- `MiscastMagicModifier` is a nine-arm switch: three `(3,4,5)` set dead-magic _and_ add, three
+  `(0,1,2)` only add, three `(6,7,8)` SET the failure and leave dead-magic alone, everything else
+  returns `FX_NOT_APPLIED` (`:2410–2455`). All nine are pinned in one table.
+- `DexterityModifier`'s `Parameter2 == 3` quirk (roll the spell-ability die, reset Parameter2 to 0)
+  is pinned separately, because it changes the effect's own fields before the modifier applies.
+
+Matrix: **211/320 pinned**, 87 used rows left.
