@@ -831,3 +831,21 @@ a party member (EA 2) satisfies and an enemy does not. A pin written with `EA_EN
 uncontrollable" silently exercises nothing — that cost one cycle here and now has a comment.
 
 Matrix: **174/320 pinned**, 122 used rows left.
+
+## 2026-12-06 · r1793 — Phase 2 pin batch 5: item/spell creation and the first resistance row
+
+`Item:CreateMagic` (242), `Spell:Add` (184), `Item:CreateInventory` (183) and
+`ColdResistanceModifier` (160) are pinned. The item handlers touch `Inventory`, so the pins use a
+recording stand-in and assert the **call sequence and arguments** upstream passes rather than
+re-testing the inventory: `SetSlotItemRes` into `Inventory::GetMagicSlot` with Parameter3/4 defaulted
+to the charge count, the two-handed veto when the shield slot is filled (`Parameter2` forces past it),
+the `SetEquippedSlot(slot - weaponSlot, 0, EquippingFeatureCount == 0)` third flag, and
+`addSlotItemRes` into `SLOT_ONLYINVENTORY` for the 1-of-3 dice pick with the familiar handing its item
+to `FindPC(1)`.
+
+`Spell:Add` pins the `Parameter2 | LS_MEMO` intake and the two book masks (BG2
+`1 << IE_SPELL_TYPE_INNATE`, IWD2 `innate | shape`); `ColdResistanceModifier` pins that the return is
+`FX_PERMANENT` — not `FX_APPLIED` — and that `TimingMode == INSTANT_PERMANENT` picks `BASE_MOD` over
+`STAT_MOD`, which decides whether the bonus survives a script refresh.
+
+Matrix: **178/320 pinned**, 118 used rows left.
