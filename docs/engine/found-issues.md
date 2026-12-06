@@ -9,6 +9,28 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1899 — `DumpUnusableItems` was missing from the dual-class Done press (DI-1)
+
+`DualClass.py:126–147` dumps every equipped item the **new** class cannot use, and the Done
+press calls it (`:238`) after the new THAC0/saves land. `DualClass.js` had no counterpart at
+all — neither in the GUI file nor in `core/DualClass.js` — so after a dual-class switch the
+old class's gear stayed equipped and kept granting its bonuses.
+
+| id   | Sev | Port                                            | Oracle             | Finding                                                                                                                | Status                                                                                                                          |
+| ---- | --- | ----------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| DI-1 | P2  | `DualClass.js` (no function; `dcMainDonePress`) | `:126–147`, `:238` | `DumpUnusableItems` was never ported and the Done press never called it, so unusable equipped gear survived the switch | **fixed r1899** (`dumpUnusableItems` ported and called from `dcMainDonePress`); **drop-fallback pins still `todo`** — see below |
+
+**The pin is partial, and says so.** `dumpUnusableItems` now carries a `reviewed against
+upstream` marker, not a `verified` one: three of its arms are pinned (a usable item stays
+equipped, the carried inventory is never visited, and a slot type matching none of the twelve
+masks is skipped), while the two that matter most — the `-3` deposit and its `-2` ground
+fallback — are `todo` in `r1899-dualclass-dump.test.js`. The blocker is the fixture, not the
+code: driving `dumpUnusableItems` needs the real `DragItem` → `tryToUnequip` → `DropDraggedItem`
+chain to reach `addSlotItem`, and the first two attempts (r1892's shape reused) had the drop
+refused before it got there, which is exactly the shape of failure that made r1892's first
+attempt prove nothing. Next round picks this up with a fixture that starts from a real
+`Inventory` instance instead of a stub, the way r1892 finally did.
+
 ## 2026-12-07 · r1898 — the level-up window's two redraw laws (LV-1 deviation recorded)
 
 `HideSkills`/`RedrawSkills` (`LevelUp.py:279–316`) were closures inside `openLevelUpWindow`,

@@ -2215,3 +2215,35 @@ lacks one of a row's controls is a rule-12 guard, recorded in the test.
 
 Both functions carry markers; verified **941 → 943**. `LevelUp.js` now has one unmarked
 piece left: `openLevelUpWindow`'s own body.
+
+## 2026-12-07 — `DumpUnusableItems` lands, its drop pins do not (r1899)
+
+The dual-class Done press had a hole nobody had named: `DualClass.py:126–147` dumps every
+equipped item the **new** class cannot use, and `:238` calls it right after the new THAC0 and
+saves. The port had no `DumpUnusableItems` at all — not in `DualClass.js`, not in
+`core/DualClass.js` — so a fighter→mage switch kept the plate armour equipped and kept its
+bonuses. That is now ported (`dumpUnusableItems`, called from `dcMainDonePress`), faithful to
+the twelve equipment slot types, the resref form of `CanUseItemType`, the drag-then-drop
+`-3`/`-2` pair and the "inventory was probably too full" fallback.
+
+**What did not land is the pin for the drops, and this entry exists to say so plainly.** The
+function carries `reviewed against upstream`, not `verified`: three arms have tests (a usable
+item stays equipped, the carried inventory is never visited, a slot type matching none of the
+twelve masks is skipped), while the `-3` deposit and the `-2` fallback are `todo` in
+`r1899-dualclass-dump.test.js`. Two fixtures failed to reach `addSlotItem`: the drop refused
+before the deposit, which is the same failure shape that made r1892's first berserk pin prove
+nothing. Rather than mark the function verified over unpinned code, the tier was lowered and
+the gap recorded as **DI-1** — the honest trade, and the reason the marker tiers exist.
+
+Recorded facts from the attempt, worth keeping:
+
+- `SLOT.WEAPON` is **256**, not 2 — the slot masks are bit flags (`HELM` 1, `ARMOUR` 2, …
+  `QUIVER`), and `GetSlots` tests `(type & mask) === mask`, so a fixture that sets a slot's
+  type to a small number matches only the small masks. Two of the three failing assertions in
+  the first run were this, not the port.
+- `DropDraggedItem(-2)` needs `actor.getCurrentArea().getPile(actor.Pos)`, and `DragItem`
+  routes gold through `CanMoveItem(goldResRef/hasFeature)` before it ever installs a drag — a
+  fixture that omits `hasFeature` silently takes the gold path and never drags.
+
+Next: the fixture starts from a real `Inventory` instance (r1892's eventual shape), then the
+two `todo` tests become real ones and this marker can rise to `verified`.

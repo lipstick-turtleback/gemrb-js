@@ -101,23 +101,23 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | Tier | Count | Share |
 | --- | --- | --- |
 | unchecked (transcribed, never checked) | 0 | 0.0% |
-| reviewed (code-review proven faithful) | 1 | 0.1% |
-| verified (named headless test exists) | 943 | 99.9% |
+| reviewed (code-review proven faithful) | 2 | 0.2% |
+| verified (named headless test exists) | 943 | 99.8% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
-| **total** | **944** | 100% |
+| **total** | **945** | 100% |
 
 **Realistic working parity — two separate gaps:**
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 944 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **944 (100.0%) are proven** (1 code-review,
+2. **Verification:** the 945 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **945 (100.0%) are proven** (2 code-review,
    943 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Per-file marker counts (58 files)</summary>
+<summary>Per-file marker counts (59 files)</summary>
 
 | File | unchecked | reviewed | verified |
 | --- | --- | --- | --- |
@@ -168,6 +168,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/DisplayMessage.js | 0 | 0 | 2 |
 | core/GameScript/VariableLinks.js | 0 | 0 | 2 |
 | core/Streams/DataStream.js | 0 | 0 | 2 |
+| GUIScripts/DualClass.js | 0 | 1 | 0 |
 | GUIScripts/PaperDoll.js | 0 | 0 | 1 |
 | core/GUI/Control.js | 0 | 0 | 1 |
 | core/GUI/ScrollBar.js | 0 | 0 | 1 |

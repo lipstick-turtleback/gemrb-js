@@ -13,11 +13,20 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { SLOT } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
-import { getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
+import {
+	dragItem,
+	dropDraggedItem,
+	getPlayerPortrait,
+	getSlotItem,
+	getSlots,
+	getSlotType,
+	PY_BINDINGS,
+} from "../plugins/GUIScript/GUIScript.js";
 import { isBG2OrEE } from "./GameCheck.js";
 import { getActorClassTitle, getKitRowName } from "./GUICommon.js";
 import { LUPROFS_TYPE_DUALCLASS, setupProfsWindow } from "./LUProfsSelection.js";
@@ -71,6 +80,64 @@ function canDualInto(index, pc, svc) {
 		}
 	}
 	return true;
+}
+
+/**
+ * DumpUnusableItems (DualClass.py:126–147) — after the switch, every equipped item the **new**
+ * class cannot use is pushed into the inventory, or onto the ground when the inventory is full.
+ * It mimics a drag: lift the slot, drop at `-3` (inventory only) and, when that fails
+ * (`ASI_FAILED`, the "inventory was probably too full" case), drop at `-2` (the pile at the
+ * actor's feet). Only the equipment slot types are visited — the carried inventory is not.
+ *
+ * Port notes: upstream passes `Item["ItemIcon"]` as `DragItem`'s third argument, which is the
+ * **pickup sound** resref (`GUIScript.cpp:9351–9355`), and sound is a no-op seam here, so the
+ * port's call carries no sound. The usability test is `GemRB.CanUseItemType(slottype, resref, pc)`
+ * — the **resref** form (`GUIScript.cpp:3288–3310`), not the `item` form the drop path uses.
+ * — reviewed against upstream (r1899); the two drop-fallback pins are `todo` in
+ * r1899-dualclass-dump.test.js (finding DI-1), so this is deliberately NOT a `verified` marker.
+ */
+export function dumpUnusableItems(pc, svc) {
+	const { gs } = svc;
+	// DualClass.py:129 — the equipment slot types, in upstream's order.
+	const slotTypes = [
+		SLOT.ARMOUR,
+		SLOT.SHIELD,
+		SLOT.HELM,
+		SLOT.RING,
+		SLOT.CLOAK,
+		SLOT.BOOT,
+		SLOT.AMULET,
+		SLOT.GLOVE,
+		SLOT.BELT,
+		SLOT.ITEM,
+		SLOT.WEAPON,
+		SLOT.QUIVER,
+	];
+	for (const slotType of slotTypes) {
+		const slots = getSlots(gs, pc, slotType);
+		if (!slots.length) continue; // nothing there
+		for (const slot of slots) {
+			const type = getSlotType(gs, slot, pc);
+			const ci = getSlotItem(gs, pc, slot);
+			if (!ci) {
+				Log(LogLevel.DEBUG, "DualClass", "DumpUnusableItems: slot {} is empty after all", slot);
+				continue;
+			}
+			// GemRB.CanUseItemType(slottype, resref, pc) (the resref form of the binding):
+			// 0 means the new class cannot use it.
+			if (PY_BINDINGS.CanUseItemType(gs, type.Type, ci.ItemResRef, pc.InParty)) continue;
+			dragItem(gs, pc, slot, 0, 0);
+			if (!dropDraggedItem(gs, pc, -3)) {
+				Log(
+					LogLevel.MESSAGE,
+					"DualClass",
+					"DumpUnusableItems: no free inventory slot for {}; dropping it to the ground",
+					ci.ItemResRef,
+				);
+				dropDraggedItem(gs, pc, -2);
+			}
+		}
+	}
 }
 
 /** DualClassWindow (DualClass.py:40–125): main window, buttons, labels, portrait. */
@@ -435,6 +502,9 @@ async function dcMainDonePress() {
 		learnPriestSpells(pc, 1, flow.newPriestMask, svc); // DualClass.py:525–528
 		pc.spellbook?.setMemorizableSpellsCount(1, IE_SPELL_TYPE_PRIEST, 0);
 	}
+	// DualClass.py:238 — after the new THAC0/saves are in place, every equipped item the new
+	// class cannot use is dumped before the window closes.
+	dumpUnusableItems(pc, svc);
 	flow.window?.close();
 	flow = null;
 }
