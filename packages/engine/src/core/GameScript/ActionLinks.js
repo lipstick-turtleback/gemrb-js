@@ -2616,7 +2616,7 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS,
 	],
 	// GlobalBAnd (Actions.cpp:3511–3517) — registered as "globalband"
-	// (GameScript.cpp:730); bitwise AND with int0. — verified, unit-tested.
+	// (GameScript.cpp:730); bitwise AND with int0. — verified, unit-tested (action-links-bit-verify.test.js).
 	[
 		"globalband",
 		(sender, action, runtime) => {
@@ -2627,7 +2627,7 @@ export const actionLinksBatch = [
 	],
 	// BitGlobal (Actions.cpp:3765–3770) — HandleBitMod/SetBits on int0 with the
 	// int1 BitOp; unknown op leaves the value unchanged (SetVariable still
-	// writes it). — verified, unit-tested.
+	// writes it). — verified, unit-tested (action-links-bit-verify.test.js).
 	[
 		"bitglobal",
 		(sender, action, runtime) => {
@@ -2640,7 +2640,7 @@ export const actionLinksBatch = [
 	],
 	// GlobalBitGlobal (Actions.cpp:3772–3778) — HandleBitMod/SetBits on str0's
 	// value with str1's value as the operand and int1 as the BitOp.
-	// — verified, unit-tested.
+	// — verified, unit-tested (action-links-bit-verify.test.js).
 	[
 		"globalbitglobal",
 		(sender, action, runtime) => {
@@ -5611,7 +5611,7 @@ export const actionLinksBatch = [
 	],
 	// ForceMarkedSpell (Actions.cpp:5678–5685) — unconditional LastMarkedSpell
 	// stamp (no HaveSpell / already-set guard, unlike SetMarkedSpell).
-	// — verified, unit-tested.
+	// — verified, unit-tested (action-links-bit-verify.test.js).
 	[
 		"forcemarkedspell",
 		(sender, action) => {
@@ -5621,7 +5621,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMarkedSpell (Actions.cpp:5687–5703) — verified, unit-tested.
+	// SetMarkedSpell (Actions.cpp:5687–5703) — verified, unit-tested (action-links-bit-verify.test.js).
 	["setmarkedspell", (sender, action) => setMarkedSpell(sender, action.int0Parameter), 0],
 	// MarkSpellAndObject (Actions.cpp:5611–5676) — MSO flags GameScript.h:44–49; verified (2026-11-20 sweep):
 	[

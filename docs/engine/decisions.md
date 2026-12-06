@@ -1044,3 +1044,17 @@ The rule this round settles: a private helper may be exported for its pin. The a
 rejection branches through the public API — would need a filesystem fixture per branch and would still
 only prove the scan's end state, not which gate refused. Exports that exist for a test say so in their
 doc comment.
+
+## 2026-12-06 — ActionLinks, ScriptFlags and CharGen close in one pass (r1850)
+
+Fourteen markers, all re-points, verified 675 → **689**, unsupported 36 → **22**. Nothing needed a new
+test, and the three files are a useful cross-section of what the phase keeps finding:
+
+- **ActionLinks** (5): the variable-bit actions (`globalband`, `bitglobal`, `globalbitglobal`,
+  `forcemarkedspell`, `setmarkedspell`) had a dedicated suite since r1218 and the markers never named it.
+- **ScriptFlags** (5): the constants are pinned _by value_ in `game-script.test.js:90–94`, which is the
+  only kind of receipt a constant can have (the r1842 rule, now applied twice).
+- **CharGen** (4): `boot-chargen.test.js` already drives the rolling, limits, the ±1 budget move and the
+  ABILITY.2DA assignment end to end.
+
+Twenty-two markers remain across thirteen files — the last small groups and a set of single-marker tails.

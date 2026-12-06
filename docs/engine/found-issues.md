@@ -9,6 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1850 — ActionLinks, ScriptFlags and CharGen closed (675 → 689)
+
+| id    | Sev | Port                             | Finding                                                                                                                                                                                                                                                                                                                                                                                         | Status                                               |
+| ----- | --- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| MK-34 | P3  | `core/GameScript/ActionLinks.js` | Five bare markers on the variable-bit action table — `globalband`, `bitglobal`, `globalbitglobal`, `forcemarkedspell`, `setmarkedspell` — every one already asserted by `action-links-bit-verify.test.js` (the `&=` with int0, the `SetBits` op dispatch with the unknown-op no-write, the str1 operand/`int1` op, the unconditional `LastMarkedSpell` stamp vs the `HaveSpell`-guarded setter) | fixed r1850 — markers name the suite; no code change |
+| MK-35 | P3  | `core/GameScript/ScriptFlags.js` | Five bare constant markers (`ACF_FOLLOW_DONE`, `TF_APPLIED`, `TF_ADDED`, `TF_NONE`, `AF_RESTRICTED`). `game-script.test.js:90–94` asserts every value against `GameScript.h`, which is the receipt a constant needs (r1842's rule)                                                                                                                                                              | fixed r1850 — markers name the suite; no code change |
+| MK-36 | P3  | `core/CharGen.js`                | Four bare markers — `getAbilityLimits`, `rollAbilities`, `adjustAbilityPoints`, `applyAbilityRoll` — all asserted by `boot-chargen.test.js` (the range clamp at 1/25, the total-75 reroll, the ±1 budget move, the ABILITY.2DA stat-id assignment plus `IE_STREXTRA`)                                                                                                                           | fixed r1850 — markers name the suite; no code change |
+
+Result: **verified 675 → 689**, unsupported **36 → 22**.
+Remaining: `CharAnimations`/`InfoPoint`/`ITMImporter` (3 each), `VariableLinks`/`Scriptable`/`DataStream`
+(2 each), and seven single-marker tails (`InventoryCommon`, `DisplayMessage`, `Game`, `ScriptTables`,
+`Interface`, `RNG`, `FXOpcodes/handlers`).
+
 ## 2026-12-06 · r1849 — Highlightable, TileMap and SaveGameIterator closed (657 → 675)
 
 | id    | Sev | Port                               | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Status                                                                                                                                                                                                                          |

@@ -103,27 +103,27 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | ---------------------------------------------------------------------------- | ------- | ----- |
 | unchecked (transcribed, never checked)                                       | 0       | 0.0%  |
 | reviewed (code-review proven faithful)                                       | 1       | 0.1%  |
-| verified (named headless test exists)                                        | 675     | 99.9% |
-| unsupported `verified` markers (no test named, or the named file is missing) | 36      | —     |
-| **total**                                                                    | **676** | 100%  |
+| verified (named headless test exists)                                        | 689     | 99.9% |
+| unsupported `verified` markers (no test named, or the named file is missing) | 22      | —     |
+| **total**                                                                    | **690** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 676 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **676 (100.0%) are proven** (1 code-review,
-   675 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
-   36 further `verified` marker(s) name no test that exists, so they are NOT
+2. **Verification:** the 690 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **690 (100.0%) are proven** (1 code-review,
+   689 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+   22 further `verified` marker(s) name no test that exists, so they are NOT
    counted in the proven figure (r1693 W10-SVC-29); see the list below.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Unsupported `verified` markers (36) — add the pinning test or drop the marker</summary>
+<summary>Unsupported `verified` markers (22) — add the pinning test or drop the marker</summary>
 
-36 marker(s) name no test at all;
+22 marker(s) name no test at all;
 0 name a test file that does not exist.
 
 | File                               | Marker names    |
@@ -132,22 +132,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/CharAnimations.js             | (no test named) |
 | core/CharAnimations.js             | (no test named) |
 | core/CharAnimations.js             | (no test named) |
-| core/CharGen.js                    | (no test named) |
-| core/CharGen.js                    | (no test named) |
-| core/CharGen.js                    | (no test named) |
-| core/CharGen.js                    | (no test named) |
 | core/DisplayMessage.js             | (no test named) |
 | core/Game.js                       | (no test named) |
-| core/GameScript/ActionLinks.js     | (no test named) |
-| core/GameScript/ActionLinks.js     | (no test named) |
-| core/GameScript/ActionLinks.js     | (no test named) |
-| core/GameScript/ActionLinks.js     | (no test named) |
-| core/GameScript/ActionLinks.js     | (no test named) |
-| core/GameScript/ScriptFlags.js     | (no test named) |
-| core/GameScript/ScriptFlags.js     | (no test named) |
-| core/GameScript/ScriptFlags.js     | (no test named) |
-| core/GameScript/ScriptFlags.js     | (no test named) |
-| core/GameScript/ScriptFlags.js     | (no test named) |
 | core/GameScript/ScriptTables.js    | (no test named) |
 | core/GameScript/VariableLinks.js   | (no test named) |
 | core/GameScript/VariableLinks.js   | (no test named) |
@@ -168,13 +154,13 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 </details>
 
 <details>
-<summary>Per-file marker counts (39 files)</summary>
+<summary>Per-file marker counts (41 files)</summary>
 
 | File                                 | unchecked | reviewed | verified |
 | ------------------------------------ | --------- | -------- | -------- |
 | core/Scriptable/Actor.js             | 0         | 0        | 131      |
 | core/GameScript/StatTriggerLinks.js  | 0         | 0        | 124      |
-| core/GameScript/ActionLinks.js       | 0         | 0        | 69       |
+| core/GameScript/ActionLinks.js       | 0         | 0        | 74       |
 | core/Video/Video.js                  | 0         | 0        | 37       |
 | core/Interface.js                    | 0         | 0        | 30       |
 | core/GameScript/GSUtils.js           | 0         | 0        | 24       |
@@ -201,6 +187,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/TileMap.js                      | 0         | 0        | 6        |
 | core/CharAnimations.js               | 0         | 0        | 5        |
 | core/GUI/GameControl.js              | 0         | 0        | 5        |
+| core/GameScript/ScriptFlags.js       | 0         | 0        | 5        |
+| core/CharGen.js                      | 0         | 0        | 4        |
 | plugins/IWDOpcodes/IWDOpcodes.js     | 0         | 0        | 4        |
 | core/Core.js                         | 0         | 0        | 3        |
 | core/GUI/ScrollView.js               | 0         | 0        | 3        |

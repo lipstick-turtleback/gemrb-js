@@ -201,7 +201,7 @@ function abilityLimits(tables, index, raceName, kitName) {
 	return { minimum, maximum, add };
 }
 
-/** CalcLimits (GUICG4.py:34–69) — legal ability range and die modifier. verified, unit-tested. */
+/** CalcLimits (GUICG4.py:34–69) — legal ability range and die modifier. verified, unit-tested (boot-chargen.test.js). */
 export function getAbilityLimits(gameData, index, { raceName, className = "", kitName = "" } = {}) {
 	if (!Number.isInteger(index) || index < 0 || index > 5) {
 		Log(LogLevel.ERROR, "CharGen", "Cannot calculate ability limits for invalid index {}.", index);
@@ -223,7 +223,7 @@ export function getAbilityLimits(gameData, index, { raceName, className = "", ki
 /**
  * RollPress (GUICG4.py:96–147) — roll 3d6 within the legal bounds until the set
  * totals at least 75 when the legal maxima permit it; exceptional Strength is
- * one d100 roll made before the ability passes. verified, unit-tested.
+ * one d100 roll made before the ability passes. verified, unit-tested (boot-chargen.test.js).
  */
 export function rollAbilities(
 	gameData,
@@ -288,7 +288,7 @@ export function rollAbilities(
 
 /**
  * PlusPress/MinusPress (GUICG4.py:239–280) — move one point between the available
- * budget and an ability without changing the roll total. verified, unit-tested.
+ * budget and an ability without changing the roll total. verified, unit-tested (boot-chargen.test.js).
  */
 export function adjustAbilityPoints(state, index, change, limit) {
 	if (!Number.isInteger(index) || index < 0 || index >= ABILITY_KEYS.length) {
@@ -356,7 +356,7 @@ export function recallAbilityRoll(state, stored) {
 
 /**
  * NextPress (GUICG4.py:315–340) — assign the six ability vars and exceptional
- * Strength through ABILITY.2DA's stat-id column. verified, unit-tested.
+ * Strength through ABILITY.2DA's stat-id column. verified, unit-tested (boot-chargen.test.js).
  */
 export function applyAbilityRoll(actor, gameData, state) {
 	const table = loadAbilityTable(gameData, "ability");
