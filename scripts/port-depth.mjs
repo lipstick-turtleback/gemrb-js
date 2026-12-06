@@ -349,9 +349,28 @@ export function bodyMetrics(masked, from, to) {
 export function extractCites(body) {
 	const cites = [];
 	const re = /([A-Za-z0-9_]+\.cpp):(\d+)(?:\s*[–-]\s*(\d+))?/g;
+	// A cite names its file once and may continue the list inside the same
+	// parenthesis: `Map.cpp:2210–2219, 2915–2932` is two ranges of Map.cpp. A
+	// continuation counts only when it ends at a closing paren or clause boundary,
+	// so prose after a cite ("6 levels of x") stays out, and the scan resumes right
+	// after the named cite so a second named cite on the same line still matches.
+	const listRe = /^\s*,\s*(\d+)(?:\s*[–-]\s*(\d+))?/;
+	const stopRe = /^(?:\s*[,);.\]]|\s*$)/;
 	for (const m of body.matchAll(re)) {
+		const file = m[1];
 		const line = Number(m[2]);
-		cites.push({ file: m[1], line, endLine: m[3] ? Number(m[3]) : line });
+		cites.push({ file, line, endLine: m[3] ? Number(m[3]) : line });
+		let cursor = (m.index ?? 0) + m[0].length;
+		for (let guard = 0; guard < 8; guard++) {
+			const eol = body.indexOf("\n", cursor);
+			const tail = body.slice(cursor, eol === -1 ? body.length : eol);
+			const next = listRe.exec(tail);
+			if (!next) break;
+			if (!stopRe.test(tail.slice(next[0].length))) break;
+			const contLine = Number(next[1]);
+			cites.push({ file, line: contLine, endLine: next[2] ? Number(next[2]) : contLine });
+			cursor += next[0].length;
+		}
 	}
 	return cites;
 }

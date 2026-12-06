@@ -9,6 +9,17 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1817 — Map's two debug rasters were host seams, not engine code (fixed)
+
+Phase-1 item 1.4 (Map.cpp audit). Found by reading the rows r1774 had deferred as "debug rasters are low
+priority": both were delegations, not ports.
+
+| id  | Sev | Port                             | Finding                                                                                                                                                                                                                                               | Status                                                                                                                                                        |
+| --- | --- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M-1 | P3  | `core/Map.js` `drawDebugOverlay` | `DrawDebugOverlay` (`Map.cpp:1464–1584`) — the searchmap/material/height/light tile raster and the pathfinder waypoints — was a `services.drawDebugOverlay` host seam that logged once when absent, so the engine had no `DEBUG_SHOW_MAPS_ALL` at all | fixed r1817 — ported with the three palettes (SIDEWALL-index, 16-entry material and 254-stop height quirks kept); pinned in `r1817-map-debug-rasters.test.js` |
+| M-2 | P3  | `core/Map.js` `drawWallPolygons` | `DrawWallPolygons` (`Map.cpp:1203–1236`) — disabled/live wall colours, the cover-anims darkening and the magenta baseline — was a host seam for the same reason                                                                                       | fixed r1817 — ported over `wallsIntersectingRegion`; the same test file pins the four colour cases                                                            |
+| M-3 | P4  | `scripts/port-depth.mjs` cites   | A cite list that names its file once (`Map.cpp:2210–2219,2915–2932`) kept only its first range, so `UpdateSpawns` scored `UNCITED` while carrying the exact citation                                                                                  | fixed r1817 — `extractCites` continues the list across comma ranges (guarded against prose); pinned in `scripts/port-depth.test.js`                           |
+
 ## 2026-12-07 · r1816 — Interface.js's bare cites: half a claim with no witness (fixed)
 
 Phase-1 item 1.2 (Interface.cpp audit). 402 cites in `Interface.js` name no file (`// :2813–2818`), which is

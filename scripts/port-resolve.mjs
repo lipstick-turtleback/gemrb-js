@@ -68,6 +68,8 @@ export const FOLDED = {
 		"loadTtfFont builds the palette + TTFFont that GetFont returned (TTFFontManager.cpp:92–151)",
 	"plugins/TTFImporter/TTFFontManager.cpp:Close":
 		"the injected raster face owns the FreeType lifetime; the engine holds no global (TTFFontManager.cpp:92–98)",
+	"core/Map.cpp:Get":
+		"Spawns::Get's function-static singleton has no port: each Map owns its spawns array (spawns are area data, not a global), so there is nothing to fold into — recorded so the row stops pairing with an unrelated `get()` (Map.cpp:52–56)",
 	"core/Interface.cpp:LoadGame":
 		"boot.js + SaveGameAREExtractor: the whole load path is the boot sequence — the two LoadProgress marks, the ARE extractor, the GAM/WMP importers and the ambient reset (Interface.cpp:2507–2621); the SAV/ARE extraction law lives in core/SaveGameAREExtractor.js",
 	"core/Interface.cpp:AbilityTables":

@@ -634,6 +634,25 @@ test("extractCites reads File.cpp:NNN including range ends", () => {
 	]);
 });
 
+test("extractCites continues a cite list that names its file once", () => {
+	// `(Map.cpp:2210–2219,2915–2932)` documents two bodies of Map.cpp; the second
+	// range used to vanish, which left UpdateSpawns UNCITED with a perfectly good cite.
+	assert.deepEqual(extractCites("// (Map.cpp:2210–2219,2915–2932)"), [
+		{ file: "Map.cpp", line: 2210, endLine: 2219 },
+		{ file: "Map.cpp", line: 2915, endLine: 2932 },
+	]);
+	// a plain number list works too, and stops at the clause boundary
+	assert.deepEqual(extractCites("// Map.cpp:5, 6, 7"), [
+		{ file: "Map.cpp", line: 5, endLine: 5 },
+		{ file: "Map.cpp", line: 6, endLine: 6 },
+		{ file: "Map.cpp", line: 7, endLine: 7 },
+	]);
+	// prose after the cite is not a continuation
+	assert.deepEqual(extractCites("// Map.cpp:5, 6 levels of x"), [
+		{ file: "Map.cpp", line: 5, endLine: 5 },
+	]);
+});
+
 test("a range cite that overlaps a span counts even when its start is above it", () => {
 	// The live case: chunkActor documents `Actor.cpp:4240–4280` while the
 	// scanned body starts at :4241 (the `// NOTE:` comment above the signature).

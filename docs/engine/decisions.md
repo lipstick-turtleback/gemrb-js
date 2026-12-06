@@ -1429,3 +1429,28 @@ Actor 8 flags / 0 unresolved / 14 folded. Item 1.2's remaining inch is `InitAudi
 `HAS_SONGLIST` branches, which belong to Phase 3's SDL/audio work, not to this file.
 
 Found-issues row: AC-4.
+
+## 2026-12-07 — r1817: Phase-1 item 1.4 — Map's debug rasters become engine code (and the cite list learns to continue)
+
+Item 1.4's remaining work was two rows the r1774 slice had labelled "debug rasters, low priority". Reading them
+showed the label was wrong in kind: they were not missing rasters but **host seams** — `drawDebugOverlay` and
+`drawWallPolygons` called `services.*` and logged once when the host supplied none. Rule 13's order is port the
+mechanism, make it the visible path, delete the stand-in, so both are ported now: the overlay builds upstream's
+three palettes once and tiles the viewport exactly as `Map.cpp:1464–1584` does (including the `SIDEWALL`-index
+write, the 16-entry material palette and the ramp that stops at 254), and the wall raster draws
+`WallsIntersectingRegion(viewport, true)` with the disabled/live/cover-anims colours and the `WF_BASELINE` line.
+The r1332 pins followed: the gate test now asserts the overlay's own `drawRect`s land between the weather and the
+fog pass, and only `loadIniSpawn` is left as a seam on this draw path.
+
+A tooling finding rode along (M-3). `UpdateSpawns` carries `(Map.cpp:2210–2219,2915–2932)` — a list that names
+its file once — and `extractCites` kept only the first range, so a correctly cited body scored `UNCITED`. Cite
+lists now continue across comma ranges, with the continuation required to end at a paren or clause boundary
+(`Map.cpp:5, 6 levels of x` stays one cite) and the scan resuming after the named cite so a second named cite on
+the same line still matches.
+
+Census: Map **27 flags / 0 unresolved / depth 56.3 %** → **10 flags / 0 unresolved / 4 folded / depth 59.2 %**.
+The ten survivors are measurement artifacts (four overloading JS bodies sharing one definition each, five compact
+but faithful bodies), so item 1.4 closes. Eleven other `UNCITED` rows were plain cite hygiene, and `Spawns::Get`
+joined the fold registry with its reason (each Map owns its spawns; there is no singleton).
+
+Found-issues rows: M-1, M-2, M-3.

@@ -446,7 +446,7 @@
 				"packages/engine/test/r1605-map-fog-radius.test.js"
 			],
 			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning.",
-			"depthPercent": 56.3,
+			"depthPercent": 59.2,
 			"portPercent": 90
 		},
 		"core/Map.h": {
