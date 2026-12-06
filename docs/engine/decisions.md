@@ -950,3 +950,20 @@ One law fell out of writing it. `getCellStateFromFlags` indexes `CELL_STATES[ali
 (TraversabilityCache.cpp:302–320, h:54–56), so a **dead actor is token 0 even when it is bumpable**;
 15 is only "alive and solid", 1 only "alive and bumpable". The test now states that matrix, because the
 intuitive "dead+bumpable = 15" reading is wrong and a future refactor would happily "fix" it.
+
+## 2026-12-06 — the r1837 close was premature: table comments are markers too (r1845)
+
+Sixteen `StatTriggerLinks.js` markers were still unpinned after the file was declared closed at r1837,
+and the reason is a probe bug, not a code fact: that round's sweep read JSDoc **doc blocks**, while this
+file annotates its handler _table_ with line comments (`// AnimState (Triggers.cpp:3250–3259) — verified,
+unit-tested:`). Everything the probe walked was clean; sixteen table entries were invisible to it.
+
+Fifteen of the sixteen were already asserted by `stat-trigger-links-verify.test.js` — the r1837 rounds
+did write those pins — so the damage was confined to the records. `HasDLC` was the exception: no test
+touched it, and its law is a constant (`return 1`, Triggers.cpp:4319–4322), which is precisely the kind
+of "too trivial to test" handler that a rewrite quietly breaks. It now has a two-line pin, with and
+without a runtime.
+
+The lesson is now in the round's probe: **walk the raw file text, not doc blocks.** Marker grammar is
+about the phrase on the line, and a `//` comment carries the same weight as a `/** */` block. Verified
+604 → **620**, unsupported 107 → **91**.

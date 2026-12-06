@@ -457,6 +457,15 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    recorded: `CELL_STATES[alive*(bumpable+1)]` — dead is token 0 whatever the bumpability.
    TraversabilityCache.js has **0 bare markers**. Verified **588 → 604**, unsupported **123 → 107**.
 
+   **Progress r1845 (StatTriggerLinks' table comments).** The r1837 close missed sixteen markers because
+   its probe only read doc blocks: StatTriggerLinks annotates its handler table with `//` comments, and
+   those sixteen (AnimState, AreaFlag, Frame, OnScreen, CalendarDay/GT/LT, Summoned, InMyGroup, Vacant,
+   IsRotation, IsFacingObject, IsExtendedNight, IsWeather, IsCreatureHiddenInShadows,
+   IsPathCriticalObject, HasDLC, Delay) were still bare. Fifteen were already asserted by
+   `stat-trigger-links-verify.test.js`; `HasDLC` (a constant 1, Triggers.cpp:4319–4322) had no pin and
+   now has one. The probe walks the raw file text, comment styles included. Verified **604 → 620**,
+   unsupported **107 → 91**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

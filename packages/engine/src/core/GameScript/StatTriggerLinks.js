@@ -2291,7 +2291,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// AnimState (Triggers.cpp:3250–3259) — verified, unit-tested:
+	// AnimState (Triggers.cpp:3250–3259) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"animstate",
 		(sender, trigger, runtime) => {
@@ -2301,7 +2301,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// AreaFlag (Triggers.cpp:2956–2963) — verified, unit-tested:
+	// AreaFlag (Triggers.cpp:2956–2963) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"areaflag",
 		(sender, trigger) => {
@@ -2311,7 +2311,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Frame (Triggers.cpp:3891–3907) — area animation frame in [int0,int1]; verified, unit-tested:
+	// Frame (Triggers.cpp:3891–3907) — area animation frame in [int0,int1]; verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"frame",
 		(sender, trigger) => {
@@ -2324,7 +2324,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// OnScreen (Triggers.cpp:3717–3725) — verified, unit-tested:
+	// OnScreen (Triggers.cpp:3717–3725) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"onscreen",
 		(sender, trigger, runtime) => {
@@ -2334,7 +2334,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CalendarDay/GT/LT (Triggers.cpp:4237–4265) — verified, unit-tested:
+	// CalendarDay/GT/LT (Triggers.cpp:4237–4265) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "gt" ? (a, b) => a > b : suffix === "lt" ? (a, b) => a < b : (a, b) => a === b;
@@ -2350,7 +2350,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// Summoned (Triggers.cpp:4888–4894) — verified, unit-tested:
+	// Summoned (Triggers.cpp:4888–4894) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"summoned",
 		(sender, trigger, runtime) => {
@@ -2372,7 +2372,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InMyGroup (Triggers.cpp:4088–4104) — same IE_SPECIFIC; verified, unit-tested:
+	// InMyGroup (Triggers.cpp:4088–4104) — same IE_SPECIFIC; verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"inmygroup",
 		(sender, trigger, runtime) => {
@@ -2384,7 +2384,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Vacant (Triggers.cpp:3606–3622) — no extended-party member left on the area; verified, unit-tested:
+	// Vacant (Triggers.cpp:3606–3622) — no extended-party member left on the area; verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"vacant",
 		(sender) => {
@@ -2399,7 +2399,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsRotation (Triggers.cpp:3348–3359) — verified, unit-tested:
+	// IsRotation (Triggers.cpp:3348–3359) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"isrotation",
 		(sender, trigger, runtime) => {
@@ -2419,7 +2419,7 @@ export const statTriggerLinks = [
 	["movementrategt", movementRateCompare((rate, value) => rate > value), 0],
 	// MovementRateLT (Triggers.cpp:4371–4384) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["movementratelt", movementRateCompare((rate, value) => rate < value), 0],
-	// IsFacingObject (Triggers.cpp:3378–3393) — verified, unit-tested:
+	// IsFacingObject (Triggers.cpp:3378–3393) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"isfacingobject",
 		(sender, trigger, runtime) => {
@@ -2431,7 +2431,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsExtendedNight (Triggers.cpp:2943–2953) — verified, unit-tested:
+	// IsExtendedNight (Triggers.cpp:2943–2953) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"isextendednight",
 		(sender) => {
@@ -2441,7 +2441,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsWeather (Triggers.cpp:3945–3953) — GemRB extension; verified, unit-tested:
+	// IsWeather (Triggers.cpp:3945–3953) — GemRB extension; verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"isweather",
 		(sender, trigger, runtime) => {
@@ -2450,7 +2450,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsCreatureHiddenInShadows (Triggers.cpp:3931–3942) — verified, unit-tested:
+	// IsCreatureHiddenInShadows (Triggers.cpp:3931–3942) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"iscreaturehiddeninshadows",
 		(sender) => {
@@ -2460,7 +2460,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsPathCriticalObject (Triggers.cpp:3780–3791) — MC_PLOT_CRITICAL=0x2000; verified, unit-tested:
+	// IsPathCriticalObject (Triggers.cpp:3780–3791) — MC_PLOT_CRITICAL=0x2000; verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"ispathcriticalobject",
 		(sender, trigger, runtime) => {
@@ -2490,7 +2490,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// HasDLC (Triggers.cpp:4319–4322) — always true; verified, unit-tested.
+	// HasDLC (Triggers.cpp:4319–4322) — always true; verified, unit-tested (stat-trigger-links-verify.test.js).
 	["hasdlc", () => 1, 0],
 	// StoryModeOn (Triggers.cpp:3562–3570) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	// A runtime without a game dictionary uses GemRB's default value of zero.
@@ -2728,7 +2728,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	]),
-	// Delay (Triggers.cpp:3955–3963) — ScriptTicks modulo; verified, unit-tested.
+	// Delay (Triggers.cpp:3955–3963) — ScriptTicks modulo; verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"delay",
 		(sender, trigger) => {

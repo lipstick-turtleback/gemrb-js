@@ -805,3 +805,10 @@ test("pcinstore mirrors core->GetCurrentStore()", () => {
 	assert.equal(handlers.pcinstore(null, trig(), rt(null, {}, { getCurrentStore: () => null })), 0);
 	assert.equal(handlers.pcinstore(null, trig(), rt(null)), 0);
 });
+
+// --- HasDLC (Triggers.cpp:4319–4322) ---
+
+test("hasdlc is unconditionally true, with or without a runtime", () => {
+	assert.equal(handlers.hasdlc(null, trig(), rt(null)), 1);
+	assert.equal(handlers.hasdlc(null, trig(), undefined), 1);
+});
