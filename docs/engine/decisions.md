@@ -1145,3 +1145,20 @@ What the reads settled, in order of how likely each was to be wrong:
   → distance → `GameControl` → already-in-dialog. Each has its own message (or, for the invisible source,
   deliberately none), and the pin asserts the release call on every one — upstream leaks the action
   otherwise.
+
+## 2026-12-06 — GetSpeakerColor's palette copy (r1855)
+
+§7.2 item 8's first row. `GetSpeakerColor` reads the speaker's major colour from palette 16 and, when the
+result is too dark, brightens it to `75,75,75` — a workaround for dark horizons' `cmleat4`. In C++ the
+workaround is harmless because `auto pal16 = core->GetPalette16(...)` copies the `ColorPal<16>`
+(`GetPalette16` returns a `const` reference, Interface.h:400). The port took the cached `Color` object and
+wrote through three of its fields.
+
+The failure is a shared-state one: `getSpeakerColor` is called for every name-coloured message, so a single
+dark-major-colour speaker turned that palette entry permanently bright for the rest of the session —
+affecting other speakers sharing the major colour and any other consumer of the same palette, and making
+the colour depend on which message was shown first. It is the kind of defect a 1:1 read catches and play
+does not: the UI still looks plausible, just consistently wrong for one character.
+
+Fixed by copying (`new Color(...)`) before the clamp, with a test that asserts the palette entry is
+unchanged and that each call answers a fresh `Color`. Verified 719 → **720**.

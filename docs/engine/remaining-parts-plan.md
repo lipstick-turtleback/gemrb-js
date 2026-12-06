@@ -556,6 +556,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    check.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
+   **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
+   workaround mutated the cached `Color` instead of a copy (`auto pal16 = GetPalette16(...)` copies the
+   `ColorPal`, Interface.h:400), so one dark speaker permanently brightened that major colour for every
+   later user. Fixed with a `new Color(...)` copy; 5 tests. Verified **719 → 720**. Remaining in item 8:
+   the `LevelUp`/`DualClass` laws, the `CREImporter` write path, the `Map.js` debug rasters.
 
 ### 7.3 Exit criteria
 

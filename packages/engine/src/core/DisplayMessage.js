@@ -201,7 +201,8 @@ export class DisplayMessage {
 	}
 
 	/** GetSpeakerColor (DisplayMessage.cpp:151–192) — the speaker's major color.
-	 * Returns { name, color }. */
+	 * Returns { name, color }; the too-dark fix-up works on a copy (Interface.h:400).
+	 * — verified, unit-tested (r1855-displaymessage-speaker-color.test.js). */
 	getSpeakerColor(speaker) {
 		if (!speaker) return { name: "", color: new Color(0, 0, 0, 0) };
 		let name = "";
@@ -211,7 +212,12 @@ export class DisplayMessage {
 				name = speaker.getDefaultName?.() ?? "";
 				const pal16 = this.services.getPalette16?.(speaker.getBase?.(IE.IE_MAJOR_COLOR));
 				if (pal16) {
-					const c = pal16[4];
+					// A copy, not the cached entry: upstream's `auto pal16 = GetPalette16(...)`
+					// copies the ColorPal (GetPalette16 returns a const reference,
+					// Interface.h:400), so the too-dark fix-up below never touched the palette
+					// cache. Writing through the shared entry brightened it for every later
+					// user of that major color (r1855).
+					const c = new Color(pal16[4].r, pal16[4].g, pal16[4].b, pal16[4].a);
 					// work around too-dark results (dark horizons cmleat4).
 					if (c.r + c.g + c.b < 75) {
 						c.r = 75;
