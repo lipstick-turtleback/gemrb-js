@@ -390,7 +390,19 @@ export function applyDisguiseAfterDrop(svc, slot, dragged, itemData) {
 	}
 }
 
-/** OnDragItem (InventoryCommon.py:80–159): pick up from a slot, or put the cursor item in it. */
+/**
+ * OnDragItem (InventoryCommon.py:80–159): pick up from a slot, or put the cursor item in
+ * it.
+ *
+ * The trailing law (`:155–158`, "drop item if it caused us to disable the
+ * inventory view (example: cursed berserking sword)") is what makes a *swap* safe: the
+ * wielded sword goes into the slot and sets `STATE_BERSERK` while equipping, and the item
+ * it displaced is still on the cursor — a cursor the now-disabled inventory page can no
+ * longer serve. The state is therefore read **after** the drop, and the leftover goes to
+ * `-3` (inventory slots only, never the equippable ones).
+ * — verified, unit-tested (r1884-dragitem-laws.test.js, r1885-bag-deposit.test.js,
+ * r1889-amount-window.test.js, r1892-berserk-drop.test.js).
+ */
 export function onDragItem(svc, btn) {
 	// :83–85 — "don't call when splitting items": the split dialog's own controls are
 	// bound to the same slot buttons, so a drag must not fire while it is open.

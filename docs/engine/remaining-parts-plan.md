@@ -753,7 +753,16 @@ then fix and pin with mutation-checked tests. Order by player impact:
    came with it. One contest recorded: the feedback strings' placeholders are old-style `%d` (the upstream
    comment claims its tokenizer rewrote them to `{}`), so `formatRollFeedback` substitutes both forms in
    argument order. `r1891-identify-feedback.test.js` (9 tests), verified 931 → 932.
-   Remaining here: the cursed-berserk pin, then `GUIINV` (the file's last unfinished handler set).
+   **r1892 (inventory, eleventh slice — the cursed-berserk drop pinned):** the trailing
+   law (`InventoryCommon.py:155–158`) runs headlessly end to end now: `r1892-berserk-drop.test.js`
+   drives the real `onDragItem` → `DropDraggedItem` chain so the taken slot fails the
+   deposit, the swap arm unequips the old item onto the cursor, the retry succeeds and the
+   equip state turns `STATE_BERSERK` on — then the law's third deposit is observed at `-3`
+   (inventory, never the equippable slots). Negatives: no berserk state leaves the swapped
+   item dragged; a berserk state with no live drag drops nothing extra; and a state read
+   that answers BERSERK _before_ the deposit does not fire the law. `onDragItem` now carries
+   a `verified` marker naming its four tests, verified 932 → 933.
+   Remaining here: `GUIINV` (the file's last unfinished handler set).
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark

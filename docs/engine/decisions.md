@@ -1978,3 +1978,40 @@ the Python call agreeing without inventing numbers or dropping the message.
 `tryAutoIdentification` is exported and carries a verified marker; verified **931 → 932**. Item 7's last
 open behaviour is now the cursed-berserk drop pin (a headless equip chain), after which the remaining
 inventory work is `GUIINV`.
+
+## 2026-12-07 — the cursed-berserk drop, pinned through the real binding (r1892)
+
+`InventoryCommon.py:155–158` ends the drag handler with
+
+```python
+if GemRB.GetPlayerStat (pc, IE_STATE_ID) & (STATE_BERSERK) and GemRB.IsDraggingItem ():
+    GemRB.DropDraggedItem (pc, -3)
+```
+
+— "drop item if it caused us to disable the inventory view (example: cursed berserking
+sword)". The port had the law in the right place but carried no pin, and the previous
+attempt to write one failed for an instructive reason worth recording: the chain it drove
+never reached `AddSlotItem`, so `IsDraggingItem()` was true for the wrong reason and the
+test would have passed whether or not the law existed.
+
+Two traps, both now documented in the test:
+
+- **`GetSlotType` hides a quick-weapon slot's resref** when the actor has `PCStats` and the
+  slot is unassigned (`GUIScript.cpp:5680–5690`). `SLOT_MELEE` is `-1` until
+  `Inventory.initSlotTable` runs, so _every_ low slot looks like a weapon slot and gets an
+  empty `ResRef` — which sends `OnDragItem` down its "Slot takes no items" refusal. The
+  fixture therefore omits `PCStats` rather than pretending the actor has none of that
+  state, and the reason is in the test's header.
+- **The law only fires on a _swap_.** `DropDraggedItem` releases the cursor when the item
+  goes in (`GUIScript.cpp:9503–9510`), so a plain deposit leaves nothing dragged and the
+  check is a no-op. The realistic path is: slot taken → deposit fails → `WhyCantEquip`
+  answers `HCStrings.count` → `TryToUnequip` lifts the old item onto the cursor → the retry
+  succeeds → `res = ASI.SWAPPED`, cursor = the displaced item. That is the berserking
+  sword's exact story: it goes in, the state turns on, and the weapon it replaced is
+  stranded on a cursor for a page that is now disabled.
+
+The pin asserts the reading order too: the test's `getStat` records how many deposits had
+happened when `IE_STATE_ID` was read, and a state that answers BERSERK before the deposit
+does **not** fire the law. `onDragItem` now carries the marker naming its four tests
+(r1884 armour-in-combat + disguise, r1885 bag deposit, r1889 amount-window guard + monk
+refusal, r1892 berserk); verified **932 → 933**.

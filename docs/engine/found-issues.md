@@ -45,9 +45,16 @@ Item 7, inventory slice eight. Read: `OpenItemAmountWindow` / `DragItemAmount` /
 Read as written (no change): `OnDragItem`'s monk refusal (`:105–110`, class 20 onto a
 `TYPE_OFFHAND` slot — 61355, `ResRef` cleared so the drop is skipped), the container
 deposit (pinned by r1885) and the PST disguise block (r1884) were already faithful. The
-cursed-berserk trailing drop (`:155–158`) is read and matches, but is **not** pinned: a
-headless drop into a slot needs the whole equip chain, so its proof is the code read plus
-the r1884/r1885 neighbours. `onDragItem` therefore stays unmarked.
+cursed-berserk trailing drop (`:155–158`) was read and matched but left unpinned here.
+
+**Pinned r1892** (`r1892-berserk-drop.test.js`): the whole `onDragItem` →
+`DropDraggedItem` chain now runs headlessly — a taken slot makes the deposit fail, the
+binding's swap arm unequips the old item onto the cursor, the retry succeeds and the
+equip state turns `STATE_BERSERK` on, so the law's third deposit is observed at `-3`.
+Two negatives ride along (no berserk state ⇒ the swapped item stays dragged; berserk
+state with no live drag ⇒ nothing extra dropped), and the read order is pinned: a state
+read that returns BERSERK _before_ the deposit does not fire the law. `onDragItem` now
+carries a `verified` marker naming its four pinning tests.
 
 ## 2026-12-07 · r1887 — the item-info window: family texts and family arms (INV-10…INV-19)
 
