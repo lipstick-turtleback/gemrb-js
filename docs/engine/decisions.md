@@ -1332,3 +1332,31 @@ port's camelCase spelling.
   without it, and the door-sound pair). Two existing pins moved with the law: the ar0100
   round-trip now expects the always-written empty rest block, and the INFOPOINT_DIALOGS size
   assertion counts the extra `0xe4`.
+
+## 2026-12-06 · r1753 — wave-14 batch B5 (part 2): the V9.1 body, PST flags, outline deviation
+
+- **The V9.1 writer writes a V9.1 body (S3-02).** Three differences from V1.0, all read from
+  `GetStoredFileSize`/`PutHeader`/`PutActors`: the header is 16 bytes longer
+  (`headersize = static_cast<int>(map->version) + 0x11c`; `AREVersion::V9_1` is 16,
+  `AREImporter.cpp:1690`) and those bytes hold OrigAreaDifficulty + 12 reserved (`:1825–1830`);
+  an actor stub's tail is the SCR_AREA script + 120 reserved bytes instead of the alternate name
+  - 96 (`:2272–2280`, mirrored on read at `:1090–1099`); and a door's flags are written through
+    `FixIWD2DoorFlags(flags, true)` (`:1893–1896`) to undo the reader's `false` mapping
+    (`:842–844`). The first attempt padded 100 bytes instead of 12 (`ByteWriter.pad` counts bytes,
+    not a target offset) and the probe caught the header at 332 instead of 300.
+- **PST's animation flags are remapped on load (S3-11).** `AdjustPSTFlags`
+  (`AREImporter.cpp:1637–1676`) is a _different_ flag vocabulary, not a tweak — the source
+  comment warns that mixing them "tends to break things (like stopping early, hiding under FoW)".
+  With `AUTOMAP_INI` the parser clears everything, forces `A_ANI_SYNC`, keeps Active and maps
+  PST's BLEND/NO_WALL bits to BlendBlack/NoWall, while the raw value stays in `originalFlags`
+  because `PutAnimations` resaves `(originalFlags & ~Active) | (flags & Active)`
+  (`:2300–2302`) — a merge the export side already had.
+- **Two outlines stay guarded, and now say so (S3-05).** Upstream constructs a `Gem_Polygon` for
+  any non-zero outline count, but the constructor asserts at least three vertices, a valid bbox
+  and `BBox.h >= 1` (`Polygon.cpp:14–25`): malformed retail data would abort it. The port keeps
+  the container/door and drops only the unusable outline — the same `{rasterize:false}`-style
+  shape the WED reader took in r1741 — and both sites now carry the DEVIATION comment.
+- **S3-10 is disproven, not fixed.** `PutTiles` writes `WriteDword(0)` for both tile index fields
+  with the comment "can't write tiles, otherwise now we should write a tile index"
+  (`AREImporter.cpp:2493–2506`), and `GetTile` reads the indices only to discard them
+  (`:1415–1430`). The port's writer matches; the row moves to the archive marked `disproven`.

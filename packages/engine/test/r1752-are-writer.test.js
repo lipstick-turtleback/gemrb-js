@@ -13,7 +13,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { GFFlags } from "../src/core/globals.js";
 import { TileMap } from "../src/core/TileMap.js";
-import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
+import {
+	ARE_V9_1,
+	parseAre,
+	parseAreEntities,
+	serializeAre,
+} from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea, putArea } from "../src/plugins/AREImporter/AREImporter.js";
 
 const HEADER = 0x11c;
@@ -107,4 +112,110 @@ test("door sounds are blanked only for the defsound door rows (S3-06)", () => {
 	const after = parseAreEntities(out, parseAre({ name: "AR0100", bytes: out }));
 	assert.equal(after.doors[0].openSound, "", "DEF_OPEN reverted to empty");
 	assert.equal(after.doors[0].closeSound.toUpperCase(), "OTHER1", "a non-door default is kept");
+});
+
+test("a V9.1 area round-trips: big header, OrigAreaDifficulty, area-script stub (S3-02)", () => {
+	const entities = emptyEntities();
+	entities.actors = [
+		{
+			name: "Actor One",
+			pos: { x: 111, y: 222 },
+			destination: { x: 111, y: 222 },
+			flags: 1, // AF_CRE_NOT_LOADED: loaded by creResRef
+			spawned: 1,
+			maybeStar: "",
+			difficultyMargin: 2,
+			animationID: 1020,
+			orientation: 45,
+			removalTime: 0,
+			maxDistance: 5,
+			schedule: 127,
+			talkCount: 3,
+			dialog: "DLG01",
+			scripts: { override: "", general: "", class: "", race: "", default: "", specifics: "" },
+			creResRef: "FOO",
+			creOffset: 0,
+			creSize: 0,
+			altName: "",
+			areaScript: "AR4000", // iwd2's SCR_AREA slot
+			embedded: false,
+		},
+	];
+	const out = serializeAre({
+		name: "AR4000",
+		wedResRef: "WED",
+		version: ARE_V9_1,
+		origAreaDiff: 0x0003_0002,
+		entities,
+	});
+	const header = parseAre({ name: "AR4000", bytes: out });
+	// AREImporter.cpp:1690 — headersize = version (V9_1 = 16) + 0x11c; the actor stub is the
+	// first section, so its offset is exactly the header end.
+	assert.equal(header.actorStubOffset, 0x11c + 16, "the V9.1 header is 16 bytes bigger");
+	assert.equal(header.origAreaDifficulty, 0x0003_0002, "OrigAreaDifficulty (:302)");
+	const back = parseAreEntities(out, header);
+	assert.equal(back.actors.length, 1);
+	// AREImporter.cpp:1090–1099 — iwd2's stub tail is the area script + 120 reserved bytes
+	assert.equal(back.actors[0].areaScript, "AR4000", "the SCR_AREA slot survives");
+	assert.equal(back.actors[0].altName, "", "no alternate name in a V9.1 stub");
+});
+
+test("iwd2 door flags are remapped in and out of a V9.1 file (S3-02, AREImporter.cpp:434–455)", () => {
+	const bytes = new Uint8Array(
+		readFileSync(new URL("./fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url)),
+	);
+	const header = parseAre({ name: "AR0100", bytes });
+	const entities = parseAreEntities(bytes, header);
+	const creature = () => null;
+	const map = importArea(
+		{ name: "AR0100", header: entities && { ...header, version: ARE_V9_1 }, entities },
+		{ tileMap: new TileMap({}), gameData: { getCreature: creature }, hasFeature: () => false },
+	);
+	const door = map.getTileMap().getDoors()[0];
+	// GemRB's DOOR_TRANSPARENT (512) is iwd2's LOCKEDINFOTEXT; DOOR_KEY (1024) is its
+	// SEETHROUGH. A no-op writer would make the reader map them to 0x8000/512.
+	door.Flags = 512 | 1024;
+	const out = putArea(map, {});
+	const after = parseAreEntities(out, parseAre({ name: "AR0100", bytes: out }));
+	assert.equal((after.doors[0].flags & 512) !== 0, true, "DOOR_TRANSPARENT survives the pair");
+	assert.equal((after.doors[0].flags & 1024) !== 0, true, "DOOR_KEY survives the pair");
+	assert.equal((after.doors[0].flags & 0x8000) === 0, true, "no iwd2 LOCKEDINFOTEXT leaked in");
+});
+
+test("PST map-animation flags are remapped on load and the raw bits kept (S3-11)", () => {
+	const entities = emptyEntities();
+	entities.animations = [
+		{
+			name: "ANIM1",
+			pos: { x: 10, y: 20 },
+			appearance: 0,
+			bamResRef: "BAM1",
+			sequence: 0,
+			frame: 0,
+			// PST: BLEND = GemRB's Background (0x100), NO_WALL = GemRB's Once (8), Active = 1
+			flags: 0x100 | 8 | 1,
+			height: 0,
+			transparency: 0,
+			startFrameRange: 0,
+			startChance: 0,
+			skipCycle: 0,
+			paletteRef: "",
+			unknown48: 0,
+		},
+	];
+	const out = serializeAre({ name: "PST", wedResRef: "WED", entities });
+	const pst = parseAreEntities(out, parseAre({ name: "PST", bytes: out }), {
+		hasFeature: (flag) => flag === GFFlags.AUTOMAP_INI,
+	});
+	const [anim] = pst.animations;
+	// AREImporter.cpp:1637–1676 — Sync is always on, Active kept, BLEND→BlendBlack, NO_WALL→NoWall
+	assert.equal(anim.originalFlags, 0x100 | 8 | 1, "the raw bits are kept for resave");
+	assert.equal(anim.flags & 16, 16, "A_ANI_SYNC is forced on");
+	assert.equal(anim.flags & 1, 1, "Active is copied");
+	assert.equal(anim.flags & 2, 2, "BLEND maps to BlendBlack");
+	assert.equal(anim.flags & 64, 64, "NO_WALL maps to NoWall");
+	assert.equal(anim.flags & 0x100, 0, "the PST-only Background bit is not left set");
+	// without the feature the flags are raw
+	const bg = parseAreEntities(out, parseAre({ name: "PST", bytes: out }));
+	assert.equal(bg.animations[0].flags, 0x100 | 8 | 1, "no remap outside PST");
 });

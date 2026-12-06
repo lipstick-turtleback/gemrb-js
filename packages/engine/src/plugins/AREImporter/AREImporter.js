@@ -282,7 +282,12 @@ export function importArea(record, deps = {}) {
 	// AREImporter.cpp:703–800: containers are scriptables with their own
 	// inventory. The host projects this same inventory for its temporary loot UI.
 	for (const e of entities.containers ?? []) {
-		// GetContainer (AREImporter.cpp:703–800): the outline polygon, when it has vertices
+		// GetContainer (AREImporter.cpp:703–800): the outline polygon, when it has vertices.
+		// DEVIATION (wave-14 S3-05): upstream builds a Gem_Polygon for any non-zero count
+		// (AREImporter.cpp:766–777), but Gem_Polygon asserts >= 3 vertices, a valid bbox and
+		// `BBox.h >= 1` (Polygon.cpp:14–25), i.e. a malformed outline aborts upstream. The port
+		// keeps the container and drops only the unusable outline, matching the WED reader's
+		// r1741 shape; recorded in decisions.md.
 		const outline =
 			e.polygon?.length >= 3 && e.bbox.w > 0 && e.bbox.h > 0
 				? new GemPolygon(
@@ -330,6 +335,8 @@ export function importArea(record, deps = {}) {
 		door.Flags = e.flags;
 		door.BBox = new Region(e.openedBBox.x, e.openedBBox.y, e.openedBBox.w, e.openedBBox.h);
 		door.ClosedBBox = new Region(e.closedBBox.x, e.closedBBox.y, e.closedBBox.w, e.closedBBox.h);
+		// DEVIATION (wave-14 S3-05): same Polygon.cpp:14–25 guard as the container outline —
+		// upstream constructs the trigger area for any count (AREImporter.cpp:887–910).
 		const polygon = (points, bbox) => {
 			if (!points || points.length < 3 || bbox.w <= 0 || bbox.h <= 0) return null;
 			return new GemPolygon(
@@ -464,7 +471,9 @@ export function importArea(record, deps = {}) {
 		anim.sequence = a.sequence;
 		anim.frame = a.frame;
 		anim.flags = a.flags;
-		anim.originalFlags = a.flags;
+		// AdjustPSTFlags keeps the raw bits for resave (PutAnimations :2300–2302), so the record
+		// carries both the raw and the adjusted value (wave-14 S3-11).
+		anim.originalFlags = a.originalFlags ?? a.flags;
 		anim.height = a.height;
 		// AREImporter.cpp:1197–1200 — IMPLICIT_AREAANIM_BACKGROUND: height += ANI_PRI_BACKGROUND, NoWall (IA-10)
 		if (hasFeature(GFFlags.IMPLICIT_AREAANIM_BACKGROUND)) {
