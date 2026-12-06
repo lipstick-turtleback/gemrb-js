@@ -1672,3 +1672,32 @@ Standing rules from this round:
 Pinned by `r1882-inventory-icons.test.js` (7 tests) — including the converse arms: the container type has no
 hint in either family, BG2 never stacks the shimmer at any enchantment, and a non-magical IWD2 icon clears a
 stale `OP_SET` horizontal flag.
+
+## 2026-12-06 — a dropped `elif` is silent; the state law is the visible half (r1883)
+
+`UpdateSlot` (`InventoryCommon.py:753–865`) is one function with three jobs — resolve the slot, paint it,
+decide its state. The port had the resolution and the states right and had lost the **painting** half for
+occupied slots: an `if GameCheck.IsPST(): SetSprites("IVSLOT", …) elif GameCheck.IsIWD2() and ControlID in
+[15, 16, 17]: SetSprites("STONSLOT", …)` pair (`:821–826`) had no port equivalent. On BG2:EE there is no
+symptom at all — the branch is skipped upstream too — which is exactly why a `GameCheck`-guarded `elif` chain
+must be ported in full rather than only where the current target goes.
+
+Two rules from this round:
+
+- **An `elif` on a game family is a law, not an optimisation.** Same family as r1882's two inventory
+  findings: the BG2 arm was right, so nothing failed. The cheap audit for a suspected case is
+  `grep -n 'GameCheck\.' InventoryCommon.py` against the port's `isPST/isIWD2/isBG2` calls in the same
+  function — every oracle line should have a counterpart, and a missing one is either ported or recorded as a
+  documented deviation (the PST `SlotMap` remap here is recorded in the doc block, not dropped silently).
+- **Empty-slot interactions are law too.** `Button.OnDoublePress (OpenItemAmountWindow)` sits at the end of
+  the _empty_ arm (`:849–851`), after the three handlers are cleared — a "there is nothing there" branch that
+  still binds something. The port's shared `bindItemSlotActions` binds double presses only for ground slots,
+  so the inventory arm lost it. When a shared binder is factored out of two branches, diff it against both
+  branches' full action sets, not just the one that looked interesting.
+
+The PST `SlotMap` remap (`:760–791`, including the `using_fists` default-weapon display in slot 10) stays
+unported and is now named as such in the function's doc block — PST is not the current target, and a silent
+absence is worse than a recorded one.
+
+Pinned by `r1883-inventory-slots.test.js` (9 tests): the IVSLOT/STONSLOT sheets and their cycles, the empty
+slot's `LOCKED` + double press + cleared handlers, the authored background and tip, and the four states.

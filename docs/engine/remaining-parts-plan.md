@@ -677,8 +677,14 @@ then fix and pin with mutation-checked tests. Order by player impact:
    item with `SetItemIcon(…, "STORTIN3")`, cleared otherwise. INV-2 was unportable at the caller because
    `setItemIcon` itself lacked the `bam3ResRef` seventh argument (`GUIScript.cpp:6513`, stacked at
    `:6585–6588`); both are ported now. `r1882-inventory-icons.test.js` (7 tests) pins the hints per family
-   and the icon/flag arms, both directions. Next in this file: `updateSlot`, the mouse enter/leave tooltips,
-   `inventoryClosed`/`onDropItemToPC`/`putItemInBag`, then `GUIINV`.
+   and the icon/flag arms, both directions.
+   **r1883 (inventory, second slice — `updateSlot`):** the slot law read against `InventoryCommon.py:753–865`.
+   Two more game-family/interaction arms were missing: **INV-3** the occupied-slot sprite backgrounds
+   (`:821–826` — PST's `IVSLOT`, IWD2's quiver `STONSLOT` cycle `3 + (id - 15)` for control ids 15/16/17) and
+   **INV-4** the empty slot's `OnDoublePress(OpenItemAmountWindow)` (`:849–851`). Both ported;
+   `r1883-inventory-slots.test.js` (9 tests) pins them plus the four states. The PST-only `SlotMap` remap
+   (`:760–791`) is recorded in the doc block as the one unported arm. Next in this file: the mouse enter/leave
+   tooltips, `inventoryClosed`/`onDropItemToPC`/`putItemInBag`, `openItemInfoWindow`, then `GUIINV`.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark

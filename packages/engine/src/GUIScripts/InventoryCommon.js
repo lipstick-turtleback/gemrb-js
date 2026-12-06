@@ -875,7 +875,12 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 	}
 }
 
-/** UpdateSlot (InventoryCommon.py:753–863), non-PST. `slot` is 0-based. */
+/** UpdateSlot (InventoryCommon.py:753–865), non-PST. `slot` is 0-based.
+ * Not ported (PST only, out of the current target): the `SlotMap` remap with its
+ * `using_fists` default-weapon display (:760–791); everything else — the sprite
+ * backgrounds at :821–826, the empty-slot double press at :849–851 and the four
+ * states at :853–865 — is here.
+ * — verified, unit-tested (r1883-inventory-slots.test.js). */
 export function updateSlot(svc, pc, slot) {
 	const window = svc.getWindow();
 	const slotType = getSlotType(svc.gs, slot + 1, pc);
@@ -890,7 +895,6 @@ export function updateSlot(svc, pc, slot) {
 	// handlers exist only for an occupied slot (InventoryCommon.py:806–813).
 	bindItemSlotActions(svc, button, slot, "inventory", Boolean(slotItem));
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
-	// TryAutoIdentification (GE_TRY_IDENTIFY_ON_TRANSFER) is a GemRB GUI enhancement, off by default
 	updateInventorySlot(
 		svc,
 		button,
@@ -912,6 +916,14 @@ export function updateSlot(svc, pc, slot) {
 			button.setPicture(svc.gs.gameData.getAnySprite(slotType.ResRef, 0, 0, true));
 			setViewTooltip(svc.gs, button, slotType.Tip);
 		}
+		// :849–851 — an empty slot's double press still opens the amount window.
+		button.setAction(ControlAction.DoubleClick, () => openItemAmountWindow(svc, button, false));
+	} else if (isPST(svc)) {
+		// :821–823 — PST paints the inventory-bag background behind the item icon.
+		setSprites(svc.gs, button, "IVSLOT", 0, 0, 0, 0, 0);
+	} else if (isIWD2(svc) && (controlId === 15 || controlId === 16 || controlId === 17)) {
+		// :824–826 — only the quiver slots were identified as problematic on IWD2.
+		setSprites(svc.gs, button, "STONSLOT", 3 + (controlId - 15), 0, 1, 2, 3);
 	}
 	const usable = () => {
 		const item = itemname && svc.gs.gameData.getItem(itemname, true);

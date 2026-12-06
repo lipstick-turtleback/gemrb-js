@@ -9,6 +9,26 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1883 — the slot backgrounds and the empty slot's double press were dropped (INV-3, INV-4)
+
+**INV-3 · Severity P3 (missing art, PST/IWD2) · `InventoryCommon.js` `updateSlot` · fixed r1883.** For an
+occupied slot upstream paints a sprite background before the state law (`InventoryCommon.py:821–826`): PST
+always draws `SetSprites ("IVSLOT", 0, 0, 0, 0, 0)` behind the bag icon, and IWD2 draws
+`SetSprites ("STONSLOT", 3 + (ControlID - 15), 0, 1, 2, 3)` for the three quiver slots (control ids 15, 16,
+17 — "only the quiver was identified as problematic"). The port had neither branch, so PST items sat on a
+bare slot and the IWD2 quiver had no backdrop.
+
+**INV-4 · Severity P3 (missing interaction) · `updateSlot` · fixed r1883.** The empty-slot arm ends with
+`Button.OnDoublePress (OpenItemAmountWindow)` (`:849–851`) after clearing the three press handlers; the
+port's `bindItemSlotActions` only bound a double press for **ground** slots, so an empty inventory slot had
+no double-press action at all.
+
+Both ported. Pinned by 9 tests in `r1883-inventory-slots.test.js`: the IVSLOT sheet for PST (cycle 0, four
+frames) and never for BG2, the STONSLOT cycle `3 + (id - 15)` for control ids 15/16/17 and for no other id,
+the empty slot's `LOCKED` state with a double press and without press/right/shift handlers, the authored
+background and tip, the `""` slot's cleared hint, and the four states (occupied inventory, equipment with no
+drag, the equipped quick slot's `FAKEDISABLED`, and a neighbouring slot left alone).
+
 ## 2026-12-06 · r1882 — the inventory slot dropped the demo hints and the IWD2 magical icon (INV-1, INV-2)
 
 **INV-1 · Severity P3 (wrong text, GemRB demo only) · `InventoryCommon.js` `updateInventorySlot` · fixed
