@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1856 — Actor.js: the nine methods no test named (one silent guard fixed)
+
+[`audit-actor-unmentioned-2026-12-06.md`](audit-actor-unmentioned-2026-12-06.md) — §7.2 item 3, first slice.
+340 methods, 331 named by a suite, 9 not.
+
+| id  | Sev | Port                             | Finding                                                                                                                                          | Status                                                                                                  |
+| --- | --- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| A-1 | P4  | `Actor.js` `forceOverrideAction` | The null-action guard returned with no log; upstream asserts (Actor.cpp:3932) and a release build would dereference null. A rule-12 silent guard | fixed r1856 — WARNING naming the action string; `r1856-actor-unmentioned.test.js` asserts both outcomes |
+
+Clean rows, each now pinned: `setFeat` (the `IE_FEATS1 + (feat>>5)` word split, `1 << (feat&31)`, the
+`Feat.count` refusal), `createDerivedStatsIWD2` (the PC guard, `(thief+1)/2`, the summed turn-undead
+offsets), `initStatsOnLoad` (all four stance branches and the hp composition), `changeSorcererType` (the
+bookTypes matrix with the 3E substitution — `IE_SPELL_TYPE_WIZARD` is 1, `PRIEST` is 0,
+`IE_IWD2_SPELL_SHAPE` is 10), `getShamanLevel` (`ISSHAMAN = 11`), the disarm-id pair (unsigned), the
+projectile reset, and the `#if 0` `dumpMaxValues`.
+
+Result: **verified 720 → 729**, unsupported **0**.
+
 ## 2026-12-06 · r1855 — DisplayMessage's speaker color wrote through the palette cache
 
 | id   | Sev | Port                     | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Status                                                                                                                                                                                                                           |

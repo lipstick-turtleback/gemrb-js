@@ -1589,7 +1589,7 @@ export class Actor extends Movable {
 		else this.InternalFlags &= ~IF.INTRAP;
 	}
 
-	/** Actor.h:1092–1093 and Actor.cpp:11574–11578. */
+	/** Actor.h:1092–1093 and Actor.cpp:11574–11578. — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	setDisarmingTrap(id) {
 		this.disarmTrap = id >>> 0;
 	}
@@ -2535,7 +2535,7 @@ export class Actor extends Movable {
 		return 123456789; // large enough to round to 0 as a divisor
 	}
 
-	/** ResetAttackProjectile (Actor.h:711). */
+	/** ResetAttackProjectile (Actor.h:711) — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	resetAttackProjectile() {
 		this.attackProjectile = null;
 	}
@@ -3169,6 +3169,7 @@ export class Actor extends Movable {
 	getSorcererLevel() {
 		return this.services.getSorcererLevel?.(this) ?? this.getClassLevel(10);
 	}
+	/** GetShamanLevel (Actor.h:1021) — ISSHAMAN = 11. — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	getShamanLevel() {
 		return this.services.getShamanLevel?.(this) ?? this.getClassLevel(11);
 	}
@@ -3639,10 +3640,16 @@ export class Actor extends Movable {
 		this.resetCommentTime();
 	}
 
-	/** ForceOverrideAction (Actor.cpp:3929–3936) — clear the queue, stop, queue the action. */
+	/** ForceOverrideAction (Actor.cpp:3929–3936) — clear the queue, stop, queue the action.
+	 * — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	forceOverrideAction(actionString, runtime = this.services.scriptRuntime) {
 		const action = runtime?.generateAction(actionString);
-		if (!action) return;
+		if (!action) {
+			// Upstream asserts here (Actor.cpp:3932) and would dereference null in a
+			// release build; a port logs the unparseable action instead (rule 12).
+			Log(LogLevel.WARNING, "Actor", `ForceOverrideAction: cannot generate '${actionString}'`);
+			return;
+		}
 		this.stop();
 		this.addAction(action, runtime);
 	}
@@ -5370,7 +5377,8 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** ChangeSorcererType (Actor.cpp:1063–1092) — verified r1332 (sorcerer-style book type). */
+	/** ChangeSorcererType (Actor.cpp:1063–1092) — sorcerer-style book type.
+	 * — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	changeSorcererType(classIdx) {
 		let sorcerer = 0;
 		const classcount = this.services.classcount ?? 0;
@@ -5958,7 +5966,8 @@ export class Actor extends Movable {
 		this.BaseStats[IE.IE_LAYONHANDSAMOUNT] = this.getPaladinLevel() * 2;
 	}
 
-	/** CreateDerivedStatsIWD2 (Actor.cpp:10536–10570) — verified r1332 (3rd edition rules). */
+	/** CreateDerivedStatsIWD2 (Actor.cpp:10536–10570) — 3rd edition rules.
+	 * — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	createDerivedStatsIWD2() {
 		const classid = this.BaseStats[IE.IE_CLASS];
 		// this works only for PC classes
@@ -7647,7 +7656,8 @@ export class Actor extends Movable {
 		if (this.attacksperround && this.InParty) this.svc().autopause?.(AUTOPAUSE.ENDROUND, this);
 	}
 
-	/** InitStatsOnLoad (Actor.cpp:6177–6211) — verified r1332 (load-time stat/stance setup). */
+	/** InitStatsOnLoad (Actor.cpp:6177–6211) — load-time stat/stance setup.
+	 * — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	initStatsOnLoad() {
 		const animID = this.BaseStats[IE.IE_ANIMATION_ID];
 		// this is required so the actor has animation already
@@ -9508,7 +9518,7 @@ export class Actor extends Movable {
 		return HCStrings.MagicWeapon;
 	}
 
-	/** SetFeat (Actor.cpp:10001–10011) — verified r1332. */
+	/** SetFeat (Actor.cpp:10001–10011) — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	setFeat(idx, mode) {
 		if (idx >= Feat.count) return;
 		const feat = idx;
@@ -10824,7 +10834,8 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** dumpMaxValues (Actor.cpp:4991–5000, #if 0'd upstream) — verified r1332; logs via Log, not console. */
+	/** dumpMaxValues (Actor.cpp:4991–5000, #if 0'd upstream) — logs via Log, not console.
+	 * — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	dumpMaxValues() {
 		const sym = this.services.loadSymbol?.("stats");
 		if (sym != null && sym !== -1) {

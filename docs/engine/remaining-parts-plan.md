@@ -547,6 +547,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    arms. **§7.2 item 2's first sweep is done — 8/8 exports carry a naming suite.**
 3. `Actor.js`: about 250 methods outside the stat/damage core (overlaps §4 item 1.2, so do them in
    the same rounds).
+   **Progress r1856 (first slice).** 340 methods, 331 named by a suite, **9 not**: `getDisarmingTrap`,
+   `resetAttackProjectile`, `getShamanLevel`, `forceOverrideAction`, `changeSorcererType`,
+   `createDerivedStatsIWD2`, `initStatsOnLoad`, `setFeat`, `dumpMaxValues` — all read and pinned
+   (`r1856-actor-unmentioned.test.js`, 8 tests). One finding (**A-1**): `forceOverrideAction`'s null-action
+   guard was silent; now a rule-12 WARNING. Verified **720 → 729**.
 4. `CharAnimations.js` (2,598) and `GameControl.js` (2,833) past their entry points.
 5. `ScriptedAnimation.js` (711), which no wave has read.
 6. `Projectile.js` (2,358), which overlaps §4 item 1.8.

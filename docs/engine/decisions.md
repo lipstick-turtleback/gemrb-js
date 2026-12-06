@@ -1162,3 +1162,21 @@ does not: the UI still looks plausible, just consistently wrong for one characte
 
 Fixed by copying (`new Color(...)`) before the clamp, with a test that asserts the palette entry is
 unchanged and that each call answers a fresh `Color`. Verified 719 → **720**.
+
+## 2026-12-06 — Actor.js's nine unmentioned methods (r1856)
+
+The first slice of §7.2 item 3 is a symbol scan, not a read order: of Actor's 340 methods, 331 are named
+by some suite and nine are named by none. Those nine turned out to be a fair sample of the file — four
+cast/level laws (`changeSorcererType`, `createDerivedStatsIWD2`, `setFeat`, `initStatsOnLoad`), two
+accessors with a storage contract (`getDisarmingTrap` returns `ieDword`, so `-1` must read as
+`0xffffffff`; `resetAttackProjectile`), one class-index lookup (`ISSHAMAN = 11`), one AI helper
+(`forceOverrideAction`) and one `#if 0` debug dump.
+
+One divergence: `forceOverrideAction`'s guard for an unparseable action string returned silently. Upstream
+asserts there (Actor.cpp:3932), so in a release build the C++ dereferences null; the port's guard is right
+to exist and wrong to be quiet. It now logs the string it could not parse.
+
+Worth recording from the pass: the 3E spell-book mask uses `IE_SPELL_TYPE_WIZARD = 1` and
+`IE_SPELL_TYPE_PRIEST = 0`, so the shifts are `1 << 1` and `1 << 0` — reading the code you would guess 2
+and 1 as the _book_ ids and be off by a bit in the first case. `IE_IWD2_SPELL_SHAPE` is 10. The pins state
+the constants explicitly for that reason.
