@@ -1372,6 +1372,10 @@ upstream's own ARE tile-reader stride quirk.
 
 ## Verified clean in this sweep (no divergence found)
 
+- 2026-12-06 (FX pin batches 12–16, r1800–r1804): dispel cluster + mirror image, the nine
+  state/overlay rows, the two variable rows + `ForceVisible`/`ScreenShake`/`AttackSpeedModifier`/`WisdomModifier`,
+  and `ApplyEffectCurse`/`AnimationIDModifier`/`Disintegrate`/`Item:RemoveInventory`/`WildSurgeModifier` —
+  all faithful except FX-14 (ScreenShake vector signedness, fixed r1802).
 - 2026-11-30 (wave 1): Store/StorePricing/StoreSession/Highlightable/Container/Door/InfoPoint vs oracle (line-level); GameScript census — all 629 actions + 426 triggers resolve; interpreter core, action queue, variable links, matching/targets, parser; combat attack chain, to-hit/AC, damage chain, CombatInfo, projectile hit path; party selection/join/XP/rest/orders/formation/Map lookup (see archive + audit reports).
 - 2026-11-30 (wave 2, per audit reports): SoundMgr/MusicMgr/Audio Playback+Settings+Ambient(Mgr)+SpatialMonitor/MusicLoop/Interface audio init/Map playAreaSong+resolveTerrainSound/Game changeSong+weather; EventMgr dispatch law, NextEventWindow/DispatchEvent, DrawCursor/DrawTooltip chains, Window dispatch, Control action keys, GameControl keys/mouse/cursor, SDL translation + sdl-input adapter, Button hotkeys, TextEdit/TextContainer editing; Logging plumbing (levels, gates, formatting, error()→throw); SaveGameIterator CanSave/slot lifecycle, SaveGameAREExtractor, SAV archive, WMP, GAM parse/write, CRE round-trip, effect serialization V1/V2, versions/CHR; journal, dialog handler/DLG parse, worldmap, spawns, spellbook/Spell/SPL/EFF/PRO importers, inventory equip/loot, chargen/levelup/dual, 2DA/IDS/TLK/WED, timers, fog, VVC/VEF. Detail in each audit's "verified clean" section (session transcripts).
 
