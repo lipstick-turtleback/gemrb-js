@@ -2502,6 +2502,12 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 	const languageDataPath = pathJoin(config.GamePath, config.GameLanguagePath, "data");
 	if (dirExists(languageDataPath)) rm.addPathToSource(languageDataPath, "chitin.key");
 	mountUnhardcoded(rm, config.GameType, vendored);
+	// Interface.cpp:424–425 — "Purposely add the font directory last since we will only ever
+	// need it at engine load time": a plain (uncached) directory source, so a TTF the game
+	// names but ships only in the system font dir still resolves (wave-14 S2-06). Upstream
+	// passes no RM_SILENT, so a missing directory warns rather than staying quiet.
+	if (config.CustomFontPath?.[0])
+		rm.addSource(config.CustomFontPath, "CustomFonts", () => new DirectoryImporter());
 	return true;
 }
 
@@ -4458,6 +4464,12 @@ export function mainLoopFrame(opts = {}) {
 		gameLoop(opts.gameLoopSeams ?? {}); // :1056
 		globalColorCycle.advanceTime?.(time); // :1058 — animations sync with the game
 		opts.lastGameUpdate = time; // :1060 lastGameUpdate = time
+		// `lastGameUpdate = time` is Main's OWN sample (:1052) — the one that decided this
+		// tick. A driver that re-read the clock after the frame instead (the old boot loops
+		// did) measures the next gate from a later instant, so a tick can slide by a frame
+		// whenever the second sample crosses a boundary. `frameClock` is the driver's shared
+		// frame state; writing it here is the faithful hand-off (wave-14 S2-05).
+		if (opts.frameClock) opts.frameClock.lastGameUpdate = time;
 	}
 
 	opts.drawWindows?.(); // :1065 winmgr->DrawWindows()

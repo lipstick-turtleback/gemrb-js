@@ -172,6 +172,13 @@ export class RawPcmReader {
 	readSamplesIntoChannels(channel1, channel2, numSamples) {
 		// 4096 bytes per read, whatever the depth (r1705): `str->Read(buffer, 4096)` divided by
 		// bytesPerSample, where a frame is 2 samples (WAVReader.cpp:81–89).
+		// DEVIATION (wave-14 S2-09): upstream's split copies RAW bytes — `str->Read(buffer.data(),
+		// CHANNEL_SPLIT_BUFFER_SIZE)` (WAVReader.cpp:81–110) — and OpenAL is then always asked for
+		// 16-bit samples (OpenALAudio.cpp:617–625 alBufferData(..., GetFormatEnum(1, 16), ...)).
+		// For a 16-bit WAV the two are identical; for an 8-bit WAV upstream reinterprets raw bytes
+		// as 16-bit samples (audible garbage — its own defect), while the port runs the documented
+		// ReadSamples conversion (:57–76) so the split is decoded rather than reinterpreted. The
+		// chunk geometry is upstream's in both cases.
 		const perChunk = channelSplitFrames(this.is16bit) * 2;
 		const scratch = new Int16Array(perChunk);
 		let samplesRead = Math.floor(this.readSamples(scratch, perChunk) / 2);

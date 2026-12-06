@@ -1519,3 +1519,33 @@ ends spun forever (rule 21). The loop now goes through `swapMovieBuffer()`: it c
 seam's `swapBuffers(0)` and, when the seam has no `swapBuffers`, logs once and returns false. The
 seam lives on `services.video` like the buffers the same loop pushes (`drawingBuffer`,
 `subtitleBuffer`); the movie tests that stubbed a top-level `services.swapBuffers` moved with it.
+
+## 2026-12-06 · r1757 — wave-14 batch B8 (part 3): the last four rows
+
+- **`Main`'s own `time` is the tick stamp (S2-05).** `mainLoopFrame` writes its `:1052` sample
+  into the driver's `frameClock.lastGameUpdate` when the gate fires (`Interface.cpp:1060`), and
+  boot's two loops (`updatePregameLoop`/`updateGameLoop`) no longer re-read the clock after the
+  frame. A driver that re-sampled measured the next gate from a later instant, so a tick could
+  slide a frame whenever the second read crossed a boundary. Pins: the stamp is that frame's
+  value under a per-frame-constant clock, no read happens after the loop, and a frozen frame
+  leaves the stamp alone.
+- **The custom font directory is a search source (S2-06).** `initializeSearchPath` mounts
+  `config.CustomFontPath` as `"CustomFonts"`, last and lowest priority, with a plain
+  `DirectoryImporter` (`Interface.cpp:424–425`, "Purposely add the font directory last since we
+  will only ever need it at engine load time"). A TTF the game names but only the system ships
+  now resolves.
+- **The 8-bit channel split is a recorded deviation (S2-09).** Upstream's
+  `ReadSamplesIntoChannels` copies RAW bytes (`WAVReader.cpp:81–110`) and then asks OpenAL for
+  16-bit samples anyway (`OpenALAudio.cpp:617–625`) — an 8-bit WAV is reinterpreted, which is
+  its own defect. The port decodes through `ReadSamples` (`:57–76`), keeps upstream's chunk
+  geometry and doubled accounting, and now says DEVIATION at the site. Pins cover both depths
+  (8-bit decoded values, 16-bit byte-identical).
+- **S4-07 is disproven, not fixed.** "65 of 498 registered names never named in a test" is a
+  coverage metric, not a behaviour that can break. The laws behind it are already pinned:
+  `r1754-wave14-b6.test.js` counts each plugin's registrations and requires a callable handler
+  per row, and `r1514-iwdopcodes-registration.test.js` binds real names through
+  `OpcodeRegistry.init` over an effects.ids table. Writing 498 per-name tests would add no law;
+  the row moves to the archive marked `disproven` with that reasoning (rule 18 keeps the record).
+- **Wave-14 is drained: 61 of 61 rows.** 59 fixed, 2 disproven (`S3-10`, `S4-07`). Every batch
+  landed with its own pinned tests, a dated entry here, and the row moved to
+  `found-issues-archive.md` with fix, test and commit.

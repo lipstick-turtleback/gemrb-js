@@ -42,6 +42,10 @@ four lines are expected on every boot:
 - `WARN [ResourceManager] Invalid path given: lang/en_US/movies (Movies i18n)`
 - `WARN [ResourceManager] Invalid path given: portraits (Portraits)`
 - `WARN [ResourceManager] Invalid path given: sounds (Sounds)`
+- `WARN [ResourceManager] Invalid path given: /usr/share/fonts/TTF (CustomFonts)` — upstream
+  mounts `config.CustomFontPath` with no `RM_SILENT` (`Interface.cpp:425`), so a machine whose
+  default font directory is absent logs the same warning. Correct on this host; set
+  `CustomFontPath` in the boot config to point it at a real directory. (wave-14 S2-06)
 - `WARN [ResourceManager] Invalid path given: override (Override)` (absent until a mod or
   the game itself creates it; `CACHE`/`data` are always present)
 

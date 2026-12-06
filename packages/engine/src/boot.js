@@ -6169,7 +6169,7 @@ export async function bootEngine({
 	 * runs without script updates. Character generation runs on this loop.
 	 */
 	function updatePregameLoop() {
-		const advanced = mainLoopFrame({
+		mainLoopFrame({
 			getMilliseconds,
 			gameControl: null,
 			flagsSeams: {
@@ -6184,9 +6184,8 @@ export async function bootEngine({
 			gameLoopSeams: { game, gameControl: null, timer },
 			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
 			lastGameUpdate: frameState.lastGameUpdate,
-			frameClock: frameState,
+			frameClock: frameState, // the tick writes its own :1052 sample back
 		});
-		if (advanced) frameState.lastGameUpdate = getMilliseconds();
 		return getQuitFlag() !== QuitFlags.KILL;
 	}
 
@@ -6209,9 +6208,8 @@ export async function bootEngine({
 			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
 			// Interface.cpp:1060 lastGameUpdate = time when the tick fired
 			lastGameUpdate: frameState.lastGameUpdate,
-			frameClock: frameState,
+			frameClock: frameState, // the tick writes its own :1052 sample back
 		});
-		if (advanced) frameState.lastGameUpdate = getMilliseconds();
 		// AmbientMgr::Play (:159–169) runs as a thread upstream; JS hosts tick it
 		// from the frame loop instead (deviation r1188 — same Tick law).
 		getAmbientManager()?.tick(getMilliseconds());

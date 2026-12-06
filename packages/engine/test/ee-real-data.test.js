@@ -503,6 +503,9 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		// it `unknown: true` and Actions.cpp has no entry, so a BG2:EE script that issues it
 		// logs the same line upstream. Recorded in docs/engine/known-issues.md.
 		"WARN [GameScript] Couldn't assign function to action: 37 followpath()",
+		// r1757 (wave-14 S2-06): upstream mounts config.CustomFontPath with no RM_SILENT
+		// (Interface.cpp:425), so a host whose default font directory is absent logs this.
+		"WARN [ResourceManager] Invalid path given: /usr/share/fonts/TTF (CustomFonts)",
 	]);
 	// The user-profile probe is machine-specific: macOS TCC denies ~/Documents, so VFS reports
 	// the EPERM instead of answering (docs/engine/known-issues.md, "The EE user-profile probe").
