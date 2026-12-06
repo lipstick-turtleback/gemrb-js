@@ -288,12 +288,19 @@ Row 1 (`core/System/VFS.cpp` + `.h`) is **CLOSED r1822** — see
 surface is the injected filesystem seam, and the two remaining flags (CFBundle `BundlePath`, native
 mmap) have recorded platform-boundary reasons.
 
-| File                                                     | Ledger remaining | Work                                                                                                                                                                                                                          |
-| -------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ~~`core/System/VFS.cpp` + `.h`~~ **CLOSED r1822**        | 350 + 87         | Done: 30.8 % depth, 0 unresolved, 1 folded, 1 flagged (CFBundle `BundlePath`) — [audit-vfs-2026-12-06.md](audit-vfs-2026-12-06.md). mmap pair stays the recorded r1288 deviation; OS surface is the injected filesystem seam. |
-| `plugins/TLKImporter/TlkOverride.cpp` (parser)           | 10               | `ClaimFreeSegment`/`ReleaseSegment` free-list law (`TlkOverride.cpp:111–250`). The port compacts on SAV write instead; decide whether to port the segment allocator or record compaction as the deviation.                    |
-| `plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp` | 50 + 42          | FreeType hinting parity and missing-glyph coverage over the platform face raster service. Pin with a synthetic face fixture.                                                                                                  |
-| `plugins/SDLVideo/SDLVideo.cpp`, `SDL20Video.cpp`        | 50 + 112         | See §9.1. They are driver code, so rule 23 applies: change `@grb/sdl`, never the driver.                                                                                                                                      |
+Row 2 (`plugins/TLKImporter/TlkOverride.cpp`) is **CLOSED r1823** — see
+[`audit-tlkoverride-2026-12-06.md`](audit-tlkoverride-2026-12-06.md): the segment free list is
+**not** ported; compaction is the recorded deviation (an override lives in memory and the TOT is
+rewritten compact on save, with `INVALID_OFFSET` as the free-list head), the allocator and the two
+cache-file helpers are folded with reasons, and the three `SHALLOW` rows are answered as denser
+representations of the same law.
+
+| File                                                       | Ledger remaining | Work                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ~~`core/System/VFS.cpp` + `.h`~~ **CLOSED r1822**          | 350 + 87         | Done: 30.8 % depth, 0 unresolved, 1 folded, 1 flagged (CFBundle `BundlePath`) — [audit-vfs-2026-12-06.md](audit-vfs-2026-12-06.md). mmap pair stays the recorded r1288 deviation; OS surface is the injected filesystem seam.                                                  |
+| ~~`plugins/TLKImporter/TlkOverride.cpp`~~ **CLOSED r1823** | 10               | Done: compaction recorded as the deviation ([audit](audit-tlkoverride-2026-12-06.md)) — no in-place allocator, the compact writer replaces `ClaimFreeSegment`/`ReleaseSegment`, boot opens the save pair for `GetAuxHdr`/`GetAuxTlk`; 0 unresolved, 3 `SHALLOW` rows answered. |
+| `plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp`   | 50 + 42          | FreeType hinting parity and missing-glyph coverage over the platform face raster service. Pin with a synthetic face fixture.                                                                                                                                                   |
+| `plugins/SDLVideo/SDLVideo.cpp`, `SDL20Video.cpp`          | 50 + 112         | See §9.1. They are driver code, so rule 23 applies: change `@grb/sdl`, never the driver.                                                                                                                                                                                       |
 
 ---
 

@@ -60,6 +60,14 @@ export const FOLDED = {
 		"isVisibleLOS walks the same GridRayCast and returns false on SIDEWALL inline (PathFinder.cpp:816–824)",
 	"core/Interface.cpp:InitItemTypes":
 		"boot.js builds the ItemTypeTable (itemtype + itemdata) instead of Interface::InitItemTypes (Interface.cpp:2676–2700)",
+	"plugins/TLKImporter/TlkOverride.cpp:ClaimFreeSegment":
+		"no in-place allocator: an override is kept in memory and the whole TOT is rewritten compact on save (serializeAux), so a segment is 'claimed' by appending a chain (TlkOverride.cpp:163–189; decisions r1823)",
+	"plugins/TLKImporter/TlkOverride.cpp:ReleaseSegment":
+		"released by dropping the entry's bytes: the compact rewrite leaves no free segment behind and writes INVALID_OFFSET as the free-list head (TlkOverride.cpp:191–203; decisions r1823)",
+	"plugins/TLKImporter/TlkOverride.cpp:GetAuxHdr":
+		"boot reads the save archive's default.toh through the platform filesystem and hands the bytes to Init (TlkOverride.cpp:287–309)",
+	"plugins/TLKImporter/TlkOverride.cpp:GetAuxTlk":
+		"boot reads the save archive's default.tot; Init ports the size validation itself (TlkOverride.cpp:310–337)",
 	"plugins/TTFImporter/TTFFont.cpp:AliasBlank":
 		"TTFFont.getGlyph aliases a missing glyph to char 32 inline (TTFFont.cpp:23–27,79–86)",
 	"plugins/TTFImporter/TTFFontManager.cpp:Import":

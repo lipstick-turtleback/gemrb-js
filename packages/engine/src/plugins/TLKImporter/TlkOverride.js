@@ -26,7 +26,19 @@ const INVALID_OFFSET = 0xffffffff;
 
 /** Save-local talk table. TlkOverride.cpp:19–285. */
 export class TlkOverride {
-	// TODO(unverified): ClaimFreeSegment, ReleaseSegment and GetAuxHdr remain file-stream seams; compact snapshots own allocation and boot supplies bytes (TlkOverride.cpp:163–203,287–309). The GetAuxTlk size validation IS ported (see `init`).
+	/**
+	 * DEVIATION (decisions.md r1823, recorded against TlkOverride.cpp:163–203,287–337): the port keeps
+	 * the live strings in memory and rewrites the TOT **compact** on save (`serializeAux`), instead of
+	 * mutating a cache TOT in place through the segment free list. Why the law is preserved: every
+	 * reader here follows a live entry's next-pointers only, exactly like `GetLength`/`GetString`
+	 * (`:56–109`), and a released segment never sits on a live chain — so a compact file is legal input
+	 * and a GemRB-written file reads identically (free segments are simply never visited). The free-list
+	 * head stays in the TOT's first dword (`:186–187`), INVALID_OFFSET when the file is compact, which
+	 * is what `ClaimFreeSegment` leaves behind when the list is empty. What differs is storage:
+	 * a GemRB cache TOT keeps holes, ours never grows one, and an override lives in memory until the
+	 * save archive is written instead of being flushed to the cache directory (`GetAuxHdr`/`GetAuxTlk`,
+	 * `:287–337` — boot reads the archive's `default.toh`/`default.tot` bytes and Init validates them).
+	 */
 	constructor(toh, tot, { encoding = "windows-1252", combined = false } = {}) {
 		/** `bool CTlkOverride::Init()` result — false leaves an unusable empty table. */
 		this.initialized = this.init(toh, tot, { encoding, combined });

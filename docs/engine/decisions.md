@@ -1643,3 +1643,32 @@ platform API behind the host seam), and the mmap pair stays the r1288 deviation.
 
 **§6 row 1 closes**: 30 functions, 30.8 %, 0 unresolved, 1 folded, 1 flagged-by-design.
 Pin: `r1822-vfs-round.test.js` (6, mutation-checked) + the four new `port-depth` tests.
+
+## 2026-12-06 — TlkOverride: compaction is the deviation, and §6 row 2 closes (r1823)
+
+Plan §6 row 2 asked a question: port the TOT segment free list (`ClaimFreeSegment`/`ReleaseSegment`,
+`TlkOverride.cpp:163–189,191–203`) or record the port's compaction as the deviation. **Recorded.** The
+reason is that compaction is not a shortcut around the law, it is another representation of it. Every
+reader (`GetLength`/`GetString`, `:56–109`) follows a live entry's next-pointers and never visits a
+free segment — `ReleaseSegment` unlinks a chain before pushing it onto the list — so a TOT without
+holes reads identically, and the compact writer keeps the one datum other code knows about: the
+free-list head in the TOT's first dword (`:186–187`), `INVALID_OFFSET` when there is nothing free.
+What genuinely differs is storage: a GemRB cache TOT keeps holes and is flushed to `CachePath` as it
+is edited, while an override here lives in memory until the save archive is written. That is stated at
+the class, with the reason, per rule 1/13 — not left as a `TODO(unverified)`.
+
+`GetAuxHdr`/`GetAuxTlk` (`:287–337`) are the same seam one level up: boot reads the save archive's
+`default.toh`/`default.tot` through the platform filesystem and hands the bytes to `Init`, and `Init`
+ports the size validation itself (W10-PLG-15). Both are folded in `port-resolve.mjs` with that reason,
+so the census stops calling them unresolved.
+
+The three remaining `SHALLOW` rows are answered rather than inflated: `LocateString`'s linear TOH scan
+is a `Map` (first entry wins for a duplicated ref, enforced at load), `ResolveAuxString` returns the
+empty string that upstream malloc's (`:269–284`), and `GetNewStrRef` defers its TOH row to the save
+(`serializeAux` materialises every row). Depth therefore reads **47.2 %**, lower than the 49.9 % the
+census showed while the folded rows were credited to the class doc — the number is smaller because it
+is no longer counting another body's lines.
+
+**§6 row 2 closes**: 13 functions, 0 unresolved, 4 folded, 3 `SHALLOW` with named reasons. Pins were
+already in place (`tlk-override.test.js` 12 tests, `r1690-wave10-plugins.test.js` TOT validation,
+`r1705-p2-bounds.test.js`, `r1405-tlk-rule12-logs.test.js`); this round changed no behaviour.
