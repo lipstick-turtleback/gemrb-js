@@ -17,6 +17,7 @@ import {
 	readTileIndices,
 	TILE_SIZE,
 } from "../../plugins/WEDImporter/WEDImporter.js";
+import { GFFlags } from "../globals.js";
 import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
 import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { TYPE_BY_EXT } from "../Resources/resource-types.js";
@@ -24,8 +25,32 @@ import { createTilesetLoader } from "../Resources/tilesets.js";
 import { parseSearchmap, readPathFinderCosts } from "../Searchmap.js";
 import { RgbaSurface } from "./RgbaSurface.js";
 
-/** GemRB: HALFTRANS — overlay water draws at half opacity on BG2. */
+/**
+ * TileOverlay::DrawOverlay (TileOverlay.cpp:74–75) — the water layer draws with
+ * BlitFlags::HALFTRANS only when the game has GFFlags::LAYERED_WATER_TILES (BG2/EE);
+ * BG1/IWD/PST draw it opaque. The port's HALFTRANS equivalent is 0.5 alpha.
+ */
 const OVERLAY_ALPHA = 0.5;
+
+/**
+ * The two decisions TileOverlay::DrawOverlay makes for one overlay cell, as a pure
+ * projection so both branches are testable without a baked surface: the water's alpha
+ * (`HALFTRANS` only with LAYERED_WATER_TILES, :75) and the index of the tile blended over
+ * the water afterwards — the tile's own secondary animation with the feature (:81–87),
+ * the base animation without it (:88–92).
+ *
+ * @param {boolean} layeredWater GFFlags::LAYERED_WATER_TILES
+ * @param {{secondary: number}} cell the WED tile cell
+ * @param {number[]} indices the cell's base tile indices
+ * @returns {{alpha: number, maskIndex: number|null}}
+ */
+export function overlayCellBlend(layeredWater, cell, indices) {
+	const maskIndex = layeredWater ? cell.secondary : (indices[0] ?? 0xffff);
+	return {
+		alpha: layeredWater ? OVERLAY_ALPHA : 1,
+		maskIndex: maskIndex === undefined || maskIndex === 0xffff ? null : maskIndex,
+	};
+}
 
 /**
  * @typedef {object} AreaView
@@ -197,6 +222,9 @@ export async function composeAreaView({
 		}
 	}
 	/** @type {Array<import("../formats/wed.js").WedOverlay | null>} */
+	// TileOverlay::DrawOverlay gates BOTH the half-transparent water and the secondary
+	// blend mask on this feature (:75, :81); the alternative (BG1) path blends the base.
+	const layeredWater = Boolean(hasFeature(GFFlags.LAYERED_WATER_TILES));
 	const activeOverlays = [null];
 	{
 		let mask = 2;
@@ -339,18 +367,20 @@ export async function composeAreaView({
 						}
 						animCell.layers.push({ z, mask: maskIdx });
 					}
+					const blend = overlayCellBlend(layeredWater, cell, indices);
 					if (water) {
 						const rgba = await tileRgba(water.tis, water.index);
 						if (rgba) {
-							surface.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy, {
-								alpha: OVERLAY_ALPHA,
-							});
+							surface.blit(
+								{ width: TILE_SIZE, height: TILE_SIZE, rgba },
+								dx,
+								dy,
+								blend.alpha === 1 ? {} : { alpha: blend.alpha },
+							);
 						}
 					}
-					// BG2 (LAYERED_WATER_TILES): the tile's own secondary index
-					// is the blend mask drawn over the water.
-					if (cell.secondary !== 0xffff) {
-						const rgba = await tileRgba(baseTisName, cell.secondary);
+					if (blend.maskIndex !== null) {
+						const rgba = await tileRgba(baseTisName, blend.maskIndex);
 						if (rgba) {
 							surface.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy);
 						}

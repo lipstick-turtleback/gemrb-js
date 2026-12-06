@@ -2128,7 +2128,8 @@ export class Actor extends Movable {
 	/** CheckSilenced (Actor.cpp:4215–4221) — silence, minus the escape hatches. */
 	checkSilenced() {
 		if (!(this.Modified[IE.IE_STATE_ID] & IE.STATE_SILENCED)) return false;
-		if (this.getFeat?.(Feat.SubvocalCasting)) return false;
+		// HasFeat (Actor.cpp:4218), not GetFeat: a feat whose mapped stat is 0 is still a feat.
+		if (this.hasFeat?.(Feat.SubvocalCasting)) return false;
 		if (this.hasSpellState(OpcodeParams.SS_VOCALIZE)) return false;
 		return true;
 	}
@@ -2153,7 +2154,7 @@ export class Actor extends Movable {
 		const roll = this.luckyRoll(1, 20, 0);
 		const concentration = this.getSkill?.(IE.IE_CONCENTRATION) ?? 0;
 		let bonus = 0;
-		if (this.getFeat?.(Feat.CombatCasting)) bonus += 4;
+		if (this.hasFeat?.(Feat.CombatCasting)) bonus += 4; // HasFeat (Actor.cpp:4186)
 		const spl = this.services.getSpell?.(this.SpellResRef, true) ?? null;
 		if (!spl) return true;
 		const spellLevel = spl.SpellLevel;
@@ -2247,7 +2248,8 @@ export class Actor extends Movable {
 				if (dexbonus > armor) dexbonus = armor;
 			}
 			// blindness negates the dex bonus.
-			if (this.getStat(IE.IE_STATE_ID) & IE.STATE_BLIND && !this.getFeat?.(Feat.BlindFight)) {
+			if (this.getStat(IE.IE_STATE_ID) & IE.STATE_BLIND && !this.hasFeat?.(Feat.BlindFight)) {
+				// HasFeat (:2386)
 				dexbonus = 0;
 			}
 		}
@@ -2279,7 +2281,8 @@ export class Actor extends Movable {
 		}
 		switch (flags & WEAPON_STYLEMASK) {
 			case WEAPON_MELEE:
-				if (flags & WEAPON_FINESSE && this.getFeat?.(Feat.WeaponFinesse)) {
+				if (flags & WEAPON_FINESSE && this.hasFeat?.(Feat.WeaponFinesse)) {
+					// HasFeat (:7177)
 					if (this.third) dexbonus = this.getAbilityBonus(IE.IE_DEX);
 					else
 						dexbonus =
@@ -2362,7 +2365,7 @@ export class Actor extends Movable {
 				withinPersonalRange(target, this, 2)
 			) {
 				generic -= 4;
-				if (!this.getFeat?.(Feat.PreciseShot)) generic -= 4;
+				if (!this.hasFeat?.(Feat.PreciseShot)) generic -= 4; // HasFeat (:7128)
 			}
 		}
 		generic += this.getStat(IE.IE_HITBONUS);
@@ -2473,7 +2476,7 @@ export class Actor extends Movable {
 			// in practice (max >= 0, mod >= -100) but the law is trunc
 			max = Math.trunc((max * (mod + 100)) / 100);
 		}
-		if (this.getFeat?.(Feat.StrongBack)) max += Math.trunc(max / 2); // :10377
+		if (this.hasFeat?.(Feat.StrongBack)) max += Math.trunc(max / 2); // HasFeat (:10377)
 		return max;
 	}
 
@@ -3986,11 +3989,14 @@ export class Actor extends Movable {
 
 	/**
 	 * ModifyDamage (Actor.cpp:7723–7812) — the pre-resistance damage soak layer.
-	 * Guardian Mantle (PST), the stoneskin family (physical damage types only),
-	 * then HandleDamageTypeMods. Returns the resisted amount.
+	 * Guardian Mantle (PST), the PST `spwi102` armor pool, the stoneskin family
+	 * (physical damage types only) and the IWD2 ironskin branch, then
+	 * HandleDamageTypeMods. Returns the resisted amount.
 	 *
-	 * Scope note: the PST spwi102 armor soak and the iwd2 ironskin branch are
-	 * feature-gated off on BG2 and not modeled yet; the stoneskin counters are.
+	 * Scope note: every limb above is ported. The only piece of the resref-spell
+	 * removal the PST pool triggers that is still open is `RemoveAllEffects(ResRef)`'s
+	 * second half — the "unapply the instant/permanent effects by applying the
+	 * inverse" walk (EffectQueue.cpp:1432–1469) — see removeAllEffectsOfSpell.
 	 */
 	modifyDamage(hitter, damageIn, damagetype) {
 		const s = this.svc();
@@ -4003,6 +4009,23 @@ export class Actor extends Movable {
 		if (attacker && this.getStat(IE.IE_IMMUNITY) & (s.IMM_GUARDIAN ?? 0)) {
 			if (!attacker.getSavingThrow(0, -4)) {
 				return { damage: 0, resisted: 0 };
+			}
+		}
+
+		// the pst armor spell has a pseudo damage soaking effect: every effect of the
+		// spell is removed once enough damage has been taken, so the armor does not act
+		// like a stoneskin (Actor.cpp:7742–7751). The EffectRefs are upstream's statics
+		// (:7725–7730): StoneSkinModifier, Overlay, ACVsDamageTypeModifier.
+		if (s.pstflags) {
+			const armorRef = { name: "ACVsDamageTypeModifier", opcode: -1 };
+			if (this.fxqueue.hasEffectWithSource(armorRef, "spwi102")) {
+				// DecreaseParam3OfEffect returns the damage it could NOT soak; a non-zero
+				// answer means the pool is exhausted, so the spell dies. Upstream ignores the
+				// returned remainder and leaves `damage` untouched (the quirk is kept).
+				if (this.fxqueue.decreaseParam3OfEffect(armorRef, damage, -1)) {
+					this.fxqueue.removeAllEffectsOfSpell("spwi102");
+					return { damage, resisted };
+				}
 			}
 		}
 

@@ -16,9 +16,9 @@ reports in [`audit-parity-wave14-2026-12-05/`](audit-parity-wave14-2026-12-05/).
 auditors on disjoint scopes, scoped against wave 13's own blind spots (Actor deep read, spine,
 map/persistence, effects/rules, GUI/render, script layer + GUIScripts), oracle
 `_blobs_/gemrb-master/gemrb/` @ `cf82209`. Batches landed: **B1 (dead DI wiring) and B2 (the Python surface) in r1749, B3 (the two
-gameplay P2s) in r1750, B4 (the rule-21/12 debt) in r1751, B5 (the ARE writer) in r1752 and the V9.1/PST half in r1753, B6 (the stale-cite/deviation drain) in r1754 and the font/GameControl/GUI half in r1755**; the remaining nine rows (B8) are `open`, batch order in the report's §10.
+gameplay P2s) in r1750, B4 (the rule-21/12 debt) in r1751, B5 (the ARE writer) in r1752 and the V9.1/PST half in r1753, B6 (the stale-cite/deviation drain) in r1754 and the font/GameControl/GUI half in r1755**; the remaining four rows (B8) are `open`, batch order in the report's §10.
 
-Headline: **61 findings — 0 P0 · 0 P1 · 9 P2 · 52 P3**; **52 closed** (batches B1+B2 in r1749, B3 in r1750, B4 in r1751, B5 in r1752–r1753, B6 in r1754–r1755); 51 fixed, 1 disproven; kinds `BUG` 20 · `STALE` 18 · `TEST-GAP` 6
+Headline: **61 findings — 0 P0 · 0 P1 · 9 P2 · 52 P3**; **57 closed** (batches B1+B2 in r1749, B3 in r1750, B4 in r1751, B5 in r1752–r1753, B6 in r1754–r1755, B8 in r1756); 56 fixed, 1 disproven; kinds `BUG` 20 · `STALE` 18 · `TEST-GAP` 6
 · `DEVIATION-UNDOCUMENTED` 6 · `MISSING-FEATURE` 5 · `SILENT-FAILURE` 3 · `LOOP-OOM` 3 · `GAP` 1 ·
 `HOST-LEAK` 1. The machinery is complete (132/132 `core/*.cpp` homed, 46/47 plugin dirs, 98.2 %
 method names outside the link tables, 426/629/139/14 script names exact, 375/113/25 opcodes bound);
@@ -26,17 +26,12 @@ the dominant class this wave is **wiring** — a correct law handed to a provide
 Wave-13 fix audit: **91 rows re-checked, 84 correct, 5 present-but-wrong/overstated, 9 pins too
 weak**. Gate: `npm test` 5991 passed / 0 failed / 211 skipped, 17 309 cites clean, purity 0/0.
 
-| #     | Sev | Port                                               | What (oracle)                                                                                                                                     | Status |
-| ----- | --- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| S1-08 | P3  | `Actor.js:3941–3948,3945–4027`                     | PST `spwi102` `ACVsDamageTypeModifier` soak dropped (`Actor.cpp:7748–7758`); the scope note wrongly calls the IWD2 ironskin arm unmodelled        | open   |
-| S1-09 | P3  | `Actor.js:1942,2086,2111,2203,2235,2318,2390,2429` | eight boolean feat gates use `getFeat()` where upstream uses `HasFeat()` (`Actor.cpp:10442–10452` vs `:10423–10439`)                              | open   |
-| S2-05 | P3  | `boot.js:6093–6106,6115–6129`                      | `lastGameUpdate` re-sampled instead of Main's own `time` (`Interface.cpp:1052,1060`); in-frame write dead                                         | open   |
-| S2-06 | P3  | `InterfaceConfig.js:57,185`                        | `CustomFontPath` parsed, `CustomFonts` search source never added (`Interface.cpp:425`)                                                            | open   |
-| S2-09 | P3  | `WAVReader.js:172–198`                             | 8-bit channel-split converts where upstream copies raw bytes (`WAVReader.cpp:81–110`, `OpenALAudio.cpp:617–625`); undocumented                    | open   |
-| S2-10 | P3  | `MoviePlayer.js:198`                               | `swapBuffers()` loses upstream's `0` (refresh cap → 30) and an absent seam counts as success (`MoviePlayer.cpp:91`, `Video.cpp:121–140`)          | open   |
-| S4-07 | P3  | `test/fxopcodes.test.js` + tree                    | 65 of 498 registered opcode names are never named in any test, incl. BG2-path `Cure:Nondetection`, `Item:CreateMagic`, `Reveal:Tracks`            | open   |
-| S5-11 | P3  | `Video/AreaView.js:28,346`                         | overlay alpha hard-coded to 0.5 and the secondary index always used, where upstream gates both on `LAYERED_WATER_TILES` (`TileOverlay.cpp:75,81`) | open   |
-| S5-13 | P3  | `core/Video/AreaView.js` (540 loc)                 | host raster bake in engine core duplicating `Map.drawMap`/`TileOverlay` order; 27 test consumers, no decision entry                               | open   |
+| #     | Sev | Port                            | What (oracle)                                                                                                                          | Status |
+| ----- | --- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| S2-05 | P3  | `boot.js:6093–6106,6115–6129`   | `lastGameUpdate` re-sampled instead of Main's own `time` (`Interface.cpp:1052,1060`); in-frame write dead                              | open   |
+| S2-06 | P3  | `InterfaceConfig.js:57,185`     | `CustomFontPath` parsed, `CustomFonts` search source never added (`Interface.cpp:425`)                                                 | open   |
+| S2-09 | P3  | `WAVReader.js:172–198`          | 8-bit channel-split converts where upstream copies raw bytes (`WAVReader.cpp:81–110`, `OpenALAudio.cpp:617–625`); undocumented         | open   |
+| S4-07 | P3  | `test/fxopcodes.test.js` + tree | 65 of 498 registered opcode names are never named in any test, incl. BG2-path `Cure:Nondetection`, `Item:CreateMagic`, `Reveal:Tracks` | open   |
 
 **Verified clean this pass (do not re-audit blindly):** `Actor`'s whole stat/get/set/clamp family,
 `NewStat`/`NewBase`, `Damage`, `ModifyDamage`/`HandleDamageTypeMods`, `GetDefense`, `GetToHit`,

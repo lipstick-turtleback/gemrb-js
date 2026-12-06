@@ -223,12 +223,36 @@ export class MoviePlayer {
 						);
 					}
 				}
-			} while (this.services.swapBuffers?.() !== false && this.isPlaying);
+			} while (this.swapMovieBuffer() && this.isPlaying);
 		} finally {
 			// :94 — `delete win->View::RemoveSubview(mpc)`: always removed, also when a decoder
 			// throws, or the overlay would keep eating the next window's keys.
 			if (hasWindow) win.removeSubview(mpc);
 		}
+	}
+
+	/**
+	 * The loop's `VideoDriver->SwapBuffers(0)` (:91). `0` is the "refresh cap" argument
+	 * (Video.cpp:121–140 → GetVirtualRefreshCap), NOT the seam's default 30 — passing no
+	 * argument capped every movie at 30 fps. A driver that is missing is upstream's loud
+	 * driver failure, not "keep playing": the movie stops and says why (rule 12/21), so a
+	 * codec that never ends cannot spin forever.
+	 * @returns {boolean} keep playing
+	 */
+	swapMovieBuffer() {
+		const swap = this.services.video?.swapBuffers;
+		if (typeof swap !== "function") {
+			if (!this.swapSeamMissing) {
+				this.swapSeamMissing = true;
+				Log(
+					LogLevel.ERROR,
+					"MoviePlayer",
+					"play: the video seam has no swapBuffers; stopping instead of spinning (MoviePlayer.cpp:91, Video.cpp:121–140)",
+				);
+			}
+			return false;
+		}
+		return swap.call(this.services.video, 0) !== false;
 	}
 
 	/** DecodeFrame (MoviePlayer.h:89) — codec seam, subclasses/host override. */

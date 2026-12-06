@@ -378,8 +378,11 @@ test("subtitle enable/disable passes through to the base player (MoviePlayer.cpp
 	const { player, backend } = openedPlayer();
 	const rendered = [];
 	const strip = fakeBuffer();
-	player.services.video = { drawingBuffer: fakeBuffer(), subtitleBuffer: strip };
-	player.services.swapBuffers = () => false; // one frame per play
+	player.services.video = {
+		drawingBuffer: fakeBuffer(),
+		subtitleBuffer: strip,
+		swapBuffers: () => false, // one frame per play
+	};
 	player.setSubtitles({
 		renderInBuffer: (buffer, frame) => rendered.push([buffer, frame]),
 	}); // MoviePlayer.cpp:21–24
@@ -411,8 +414,7 @@ test("subtitle enable/disable passes through to the base player (MoviePlayer.cpp
 	const { player: bare, backend: bareBackend } = openedPlayer();
 	bare.setSubtitles({ renderInBuffer: () => {} });
 	bare.enableSubtitles(true);
-	bare.services.video = { drawingBuffer: fakeBuffer() };
-	bare.services.swapBuffers = () => false;
+	bare.services.video = { drawingBuffer: fakeBuffer(), swapBuffers: () => false };
 	bareBackend.state = libvlcState.Playing;
 	const { lines } = captureLogs(() => bare.play({}));
 	assert.match(lines.join("\n"), /pushed no subtitle buffer/);
@@ -424,10 +426,12 @@ test("the frame handoff copies the YV12 planes into the pushed buffer (VLCPlayer
 	const buf = fakeBuffer();
 	const frames = [];
 
-	player.services.video = { drawingBuffer: buf };
-	player.services.swapBuffers = () => {
-		frames.push(buf.copies.length);
-		return frames.length < 2; // two pushes, then the driver ends the loop
+	player.services.video = {
+		drawingBuffer: buf,
+		swapBuffers: () => {
+			frames.push(buf.copies.length);
+			return frames.length < 2; // two pushes, then the driver ends the loop
+		},
 	};
 
 	player.play({});

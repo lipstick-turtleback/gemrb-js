@@ -2273,7 +2273,7 @@ test("State:Blind state+icon+AC penalty / BlindFight feat / iwd2 concealment (FX
 	assert.notEqual(a.AC.GetTotal(), acBefore, "AC penalty applied");
 	// BlindFight feat skips the penalty/icon
 	const b = wiredActor(reg);
-	b.getFeat = () => 1;
+	b.hasFeat = () => true; // BlindFight (HasFeat, Actor.cpp:2386)
 	const bAc = b.AC.GetTotal();
 	buildFxOpcodes(bg2)
 		.find((d) => d.name === "State:Blind")

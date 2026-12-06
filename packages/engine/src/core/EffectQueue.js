@@ -704,7 +704,10 @@ export class EffectQueue {
 		let remaining = amount >>> 0;
 		if (opcode < 0) return remaining | 0;
 		for (const fx of this.effects) {
-			if (fx.Opcode !== opcode || !isLive(fx.TimingMode) || fx.Parameter2 !== param2) continue;
+			// `fx->Parameter2 != param2` compares ieDwords (EffectQueue.cpp:1850–1883): the PRST
+			// armour block passes -1, which is 0xffffffff in the stored field.
+			if (fx.Opcode !== opcode || !isLive(fx.TimingMode) || fx.Parameter2 >>> 0 !== param2 >>> 0)
+				continue;
 			const available = fx.Parameter3 >>> 0;
 			const absorbed = Math.min(available, remaining);
 			fx.Parameter3 = available - absorbed;
@@ -957,6 +960,23 @@ export class EffectQueue {
 				)
 					continue;
 			}
+			if (!resRefEquals(removed, fx.SourceRef)) continue;
+			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+		}
+	}
+
+	/**
+	 * RemoveAllEffects(const ResRef& removed) (EffectQueue.cpp:1421–1471) — expire every
+	 * live effect whose SourceRef is this spell. The second half of upstream's body then
+	 * re-applies the inverse of each instant/permanent `EFFECT_SPECIAL_UNDO` feature so a
+	 * clab's permanent stat mods are undone; that walk needs gamedata->GetSpell and the
+	 * opcode flip loop and is NOT ported yet (documented gap, wave-14 S1-08) — it is
+	 * reached from removal paths the port does not call yet, while the PST `spwi102` pool
+	 * (Actor.cpp:7745–7749) needs exactly this first half.
+	 */
+	removeAllEffectsOfSpell(removed) {
+		for (const fx of this.effects) {
+			if (!isLive(fx.TimingMode)) continue;
 			if (!resRefEquals(removed, fx.SourceRef)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}

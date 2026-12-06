@@ -36,7 +36,7 @@ test("MoviePlayer::Play installs the control overlay and removes it afterwards (
 	const win = new Window(new Region(0, 0, 640, 480));
 	const seen = [];
 	const mp = new CountingMovie({ video: { drawingBuffer: {} } }, 2);
-	mp.services.swapBuffers = () => {
+	mp.services.video.swapBuffers = () => {
 		// Window is a ScrollView: Window::AddSubviewInFrontOfView forwards to the
 		// content view (ScrollView.js:279–281), so the overlay lands there.
 		const overlay = win.contentView.subViews.find((v) => v instanceof MoviePlayerControls);
@@ -70,7 +70,7 @@ test("'s' toggles the subtitles and any other key stops the movie from inside Pl
 	const mp = new CountingMovie({ video: { drawingBuffer: {} } }, 99);
 	mp.setSubtitles({}); // SubtitlesEnabled() also needs a SubtitleSet (MoviePlayer.cpp:31–34)
 	let stillPlaying = null;
-	mp.services.swapBuffers = () => {
+	mp.services.video.swapBuffers = () => {
 		if (mp.frames === 1) win.dispatchEvent(key(115)); // 's'
 		stillPlaying = mp.isPlayingNow();
 		return false; // one frame is enough to prove the arm
@@ -83,7 +83,7 @@ test("'s' toggles the subtitles and any other key stops the movie from inside Pl
 	const win2 = new Window(new Region(0, 0, 320, 200));
 	const mp2 = new CountingMovie({ video: { drawingBuffer: {} } }, 99);
 	let dispatched = false;
-	mp2.services.swapBuffers = () => {
+	mp2.services.video.swapBuffers = () => {
 		if (!dispatched) {
 			dispatched = true;
 			win2.dispatchEvent(key(27)); // ESC/anything else
@@ -104,7 +104,7 @@ test("a mouse press over the movie stops it (MoviePlayer.h:116–120)", () => {
 	const win = new Window(new Region(0, 0, 320, 200));
 	const mp = new CountingMovie({ video: { drawingBuffer: {} } }, 99);
 	let dispatched = false;
-	mp.services.swapBuffers = () => {
+	mp.services.video.swapBuffers = () => {
 		if (!dispatched) {
 			dispatched = true;
 			win.dispatchEvent({
@@ -127,7 +127,7 @@ test("a mouse press over the movie stops it (MoviePlayer.h:116–120)", () => {
 
 test("a windowless play still decodes but logs the unreachable controls (rule 12)", () => {
 	const mp = new CountingMovie({ video: { drawingBuffer: {} } }, 2);
-	mp.services.swapBuffers = () => true; // the decoder ends the loop, not the driver
+	mp.services.video.swapBuffers = () => true; // the decoder ends the loop, not the driver
 	mp.play({}); // the headless host shape: no window at all
 	assert.equal(mp.frames, 2, "frames still decode");
 	assert.equal(mp.isPlayingNow(), false);

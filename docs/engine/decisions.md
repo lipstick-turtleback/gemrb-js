@@ -1464,3 +1464,58 @@ port's camelCase spelling.
   "too annoying to implement"), backed by the port-only `updateJournalNote`
   (`GUIScript.js:2024`) which writes through the engine's journal API — recorded here as a
   documented extension of the GUI script layer, not an engine mechanism.
+
+## 2026-12-06 · r1756 — wave-14 batch B8 (part 1): the PST armour pool, feat gates, overlay blend
+
+- **The PST `spwi102` armour pool is ported (S1-08).** `ModifyDamage` now runs upstream's
+  pseudo-soak between the guardian-mantle block and the weapon-enchantment read
+  (`Actor.cpp:7742–7751`): with `pstflags` and a live `ACVsDamageTypeModifier` whose source is
+  `spwi102`, `DecreaseParam3OfEffect(ref, damage, -1)` consumes the pool; a non-zero remainder
+  means the pool is exhausted, so every effect of the spell is removed and `ModifyDamage`
+  returns with the damage **unchanged** — upstream throws the remainder away
+  (`decreaseParam3OfEffect`'s result is used as a boolean only), a quirk the pin keeps. The
+  resref removal is `EffectQueue.removeAllEffectsOfSpell` (`EffectQueue.cpp:1421–1471`); its
+  second half — re-applying the inverse of each instant/permanent `EFFECT_SPECIAL_UNDO` feature
+  so a clab's permanent stat mods are undone (`:1432–1469`) — is **not** ported yet and is
+  documented in place: no live port path calls that overload, while the PST pool needs exactly
+  the first half. The scope note that claimed the IWD2 ironskin branch was unmodelled (it has
+  been ported since r1045, `:7789–7796`) is corrected.
+- **`DecreaseParam3OfEffect`'s `Parameter2` match is an ieDword compare.** The PST block passes
+  `-1`, which is `0xffffffff` in the stored field; a strict JS `!==` never matched it, so the
+  pool silently never consumed. It now compares `>>> 0`, like the C++.
+- **Boolean feat gates use `HasFeat` (S1-09).** Six sites (`SubvocalCasting`,
+  `CombatCasting`, `BlindFight`, `WeaponFinesse`, `PreciseShot`, `StrongBack`) called
+  `getFeat()`, whose `GetFeat` law answers the _mapped stat_ — 0 for a feat mapped to a stat
+  that happens to be 0, and `-1` (truthy) for an out-of-range index. `HasFeat` is the bitfield
+  (`Actor.cpp:10442–10452`), so the gates now ask for the bit. `ArmoredArcana` and
+  `ArmourProficiency` keep `GetFeat` because upstream compares its numeric answer
+  (`:2354`, `:11389`). Pin: `r1756-wave14-b8.test.js` maps `StrongBack` onto a 0-valued stat
+  and asserts the encumbrance bonus still applies.
+- **The overlay blend is feature-gated, and the decision is a pure projection (S5-11).**
+  `TileOverlay::DrawOverlay` draws the water with `HALFTRANS` only under
+  `LAYERED_WATER_TILES` and then blends the tile's _secondary_ animation over it; without the
+  feature the water is opaque and the _base_ animation is the mask (`TileOverlay.cpp:74–92`).
+  `AreaView` hard-coded 0.5 and always used the secondary index. The branch now lives in
+  `overlayCellBlend(layeredWater, cell, indices)` — a pure function the bake calls — so both
+  arms are pinnable without a baked surface (`r1756-wave14-b8.test.js`).
+- **The `AreaView` host bake is the recorded interim seam (S5-13).** `core/Video/AreaView.js`
+  bakes floor + overlay layers into one `RgbaSurface` for the web host instead of driving
+  `Map::DrawMap`/`TileOverlay`'s per-frame blits, and 27 test files consume it. It is the
+  documented form of the rule-13 problem: the target is the ported `Map.drawMap` →
+  `TileOverlay::Draw` path drawing through the video seam, with `AreaView`'s straight-line bake
+  deleted in the same commit that switches the host over. Until then it stays an engine-owned
+  projector (no host code inside), it keeps citing the oracle at every law it re-implements
+  (overlay gating above, tile-order rules in `renderOrder`), and it must not grow new
+  behaviour that `Map`/`TileOverlay` does not have. Its removal is tracked by S5-13's
+  follow-up, not by a new row: switching the host to the ported raster is the milestone.
+
+### r1756 addendum — the movie loop's `SwapBuffers(0)` (S2-10)
+
+`MoviePlayer::Play`'s loop condition is `SwapBuffers(0) == GEM_OK` (`MoviePlayer.cpp:91`), and `0` is
+the "refresh cap" argument (`Video.cpp:121–140` → `GetVirtualRefreshCap`) — not the seam's default
+30, which is what `this.services.swapBuffers?.()` silently passed, capping every movie at 30 fps.
+It also trusted an absent seam: `undefined !== false` counted as success, so a codec that never
+ends spun forever (rule 21). The loop now goes through `swapMovieBuffer()`: it calls the video
+seam's `swapBuffers(0)` and, when the seam has no `swapBuffers`, logs once and returns false. The
+seam lives on `services.video` like the buffers the same loop pushes (`drawingBuffer`,
+`subtitleBuffer`); the movie tests that stubbed a top-level `services.swapBuffers` moved with it.

@@ -1118,7 +1118,8 @@ function fxSetBlind(_o, target, fx, ctx) {
 	if (!target.stateGet(IE.STATE_BLIND)) {
 		target.stateSet(IE.STATE_BLIND);
 		// the feat normally exists only in IWD2, but won't hurt
-		if (!(target.getFeat?.(Feat.BlindFight) ?? 0)) {
+		// target->HasFeat(Feat::BlindFight) (:3093) — the bit, not the mapped stat.
+		if (!target.hasFeat?.(Feat.BlindFight)) {
 			target.addPortraitIcon(PI.BLIND);
 			if (reverse) {
 				// BG2
