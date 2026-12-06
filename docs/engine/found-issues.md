@@ -9,6 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1836 — StatTriggerLinks family 7: the help/event remainder, 6 markers (425 → 431)
+
+| id    | Sev | Port                                  | Finding                                                                                                                                                                                                                                                                                                                                                          | Status                                                                                                                                                                                                                                                                                                                                                                       |
+| ----- | --- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MK-18 | P3  | `core/GameScript/StatTriggerLinks.js` | Six markers with no handler call: `help`, `helpex`, `assaltedby`, `anypcseesenemy`, `isanimationid`, `buttondisabled`. `HelpEX` is the subtle one — the compared pair is the **resolved object** and _that object's_ `objects.LastHelp` actor, not the sender and the target, and helptype 4 (`IE_CLASS`) compares `GetActiveClass()` rather than the stat table | fixed r1836 — new `r1836-help-misc-triggers.test.js` (6) pins both help laws (helptype 1/3/4, the out-of-range helptypes, the vanishing `LastHelp`), `AttackedBy`'s forwarded `int0` and its no-self-mark rule plus the `AssaltedBy` identity, the descending map scan, the 16-bit `IsAnimationID` mask and `ButtonDisabled`'s BARDSONG remap (10 → bit 20) with the 14 hole |
+
+Recorded, not fixed: `anypcseesenemy` guards the _game_ (`game?.getLoadedMapCount()`) but not the method,
+so a matching stub shaped like a partial game throws instead of answering 0. Real games always expose the
+method, and the test now uses a real shape rather than redefining the deviation — but the guard's intent
+("no game → 0") is not what the code does for a partial object.
+
+Result: **verified 425 → 431**, unsupported **286 → 280**. Five StatTriggerLinks markers remain:
+`hasitemcategory`, `canturn`, `canequipranged`, `currentammo`, `ini`.
+
 ## 2026-12-06 · r1835 — StatTriggerLinks family 6: area/counter laws, twelve markers (413 → 425)
 
 | id    | Sev | Port                                                  | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Status                                                                                                                                                                                                                                                                         |

@@ -786,3 +786,29 @@ number instead of trusting the edit.
 Count: 413 → **425** verified, 298 → **286** unsupported. StatTriggerLinks is down to 11 markers
 (`help`/`helpex`, `assaltedby`, `hasitemcategory`, `canturn`, `isanimationid`, `buttondisabled`,
 `canequipranged`, `currentammo`, `anypcseesenemy`, `ini`).
+
+## 2026-12-06 — the help pair, where the compared actors are not the obvious two (r1836)
+
+Six more StatTriggerLinks markers, and one of them corrected a misreading I had while writing the test.
+`HelpEX` (Triggers.cpp:3440–3497) looks like "compare the sender against the target": it is not.
+`actor` is the **object the trigger resolved**, `help` is the actor stored in _that object's_
+`objects.LastHelp` and looked up in the **sender's** area, and the compared pair is `actor` vs `help`.
+helptype 4 (`IE_CLASS`) then uses `GetActiveClass()` on both, not the stat table. My first draft put the
+stat on the sender and the test failed exactly where the oracle says it should — the pin now records the
+correct pair, plus the two reminders that bite: helptypes outside 1–7 answer 0, and a `LastHelp` that no
+longer resolves answers 0 rather than falling back to the marker.
+
+`Help` is the simpler sibling (`MatchTriggerWithObject(help, objectParameter)` then mark), `AssaltedBy` is
+`AttackedBy`'s PST spelling with the same handler and the "never mark yourself" rule, `AnyPCSeesEnemy`
+walks the loaded maps from the last index down, `IsAnimationID` masks both sides to 16 bits, and
+`ButtonDisabled` remaps button 10 to `ACT_BARDSONG` (20) while treating 14 as a hole and anything outside
+0–31 as 0.
+
+One deviation stays on the record without a fix: `anypcseesenemy` writes `game?.getLoadedMapCount()`, so
+a partial game stub throws a TypeError where the guard's `?? 0` implies it would answer 0. A real game
+always has the method; redefining the deviation to silently swallow a missing method would be the
+convenience rule 13 rejects. The test passes a game-shaped stub, and found-issues notes the gap.
+
+Count: 425 → **431** verified, 286 → **280** unsupported. Five markers left in the file —
+`hasitemcategory`, `canturn`, `canequipranged`, `currentammo` (all needing Inventory/slot-table stubs) and
+`ini` (a module-level stream cache) — then §7.1 moves to `Video.js` (37) and `Interface.js` (31).

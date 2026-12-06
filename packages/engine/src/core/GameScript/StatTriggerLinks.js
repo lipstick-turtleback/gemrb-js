@@ -980,9 +980,9 @@ export const statTriggerLinks = [
 	["partymemberdied", objectEventTrigger(TRIGGER.partymemberdied), 0], // Triggers.cpp:1883
 	["killed", objectEventTrigger(TRIGGER.killed), 0], // Triggers.cpp:1893
 	["attackedby", attackedBy, 0], // Triggers.cpp:3395–3403
-	// PST AssaltedBy alias (GameScript.cpp:72) — verified, unit-tested.
+	// PST AssaltedBy alias (GameScript.cpp:72) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	["assaltedby", attackedBy, 0],
-	// Help (Triggers.cpp:3499–3508) — verified, unit-tested.
+	// Help (Triggers.cpp:3499–3508) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	[
 		"help",
 		(sender, trigger, runtime) => {
@@ -995,7 +995,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// HelpEX (Triggers.cpp:3440–3497) — verified, unit-tested.
+	// HelpEX (Triggers.cpp:3440–3497) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	[
 		"helpex",
 		(sender, trigger, runtime) => {
@@ -2618,7 +2618,7 @@ export const statTriggerLinks = [
 	["unselectablevariablegt", unselectableCompare((timer, value) => timer > value), 0],
 	// UnselectableVariableLT (Triggers.cpp:2807–2814) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["unselectablevariablelt", unselectableCompare((timer, value) => timer < value), 0],
-	// AnyPCSeesEnemy (Triggers.cpp:4107–4118) — verified, unit-tested.
+	// AnyPCSeesEnemy (Triggers.cpp:4107–4118) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	[
 		"anypcseesenemy",
 		(_sender, _trigger, runtime) => {
@@ -2648,7 +2648,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsAnimationID (Triggers.cpp:3236–3248, GameScript.cpp:245) — verified, unit-tested.
+	// IsAnimationID (Triggers.cpp:3236–3248, GameScript.cpp:245) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	[
 		"isanimationid",
 		(sender, trigger, runtime) => {
@@ -2660,7 +2660,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ButtonDisabled (Triggers.cpp:4855–4866) — verified, unit-tested.
+	// ButtonDisabled (Triggers.cpp:4855–4866) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	[
 		"buttondisabled",
 		(sender, trigger) => {

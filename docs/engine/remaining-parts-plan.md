@@ -391,6 +391,13 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    (`-1` → `AR4294967295` → truncated `AR429496`); fixed with `>>> 0`, pin asserts both cases. 12 markers.
    Verified **413 → 425**, unsupported **298 → 286**. The remainder in the file is 11 markers.
 
+   **Progress r1836 (StatTriggerLinks slice, family 7 — help/events).** `r1836-help-misc-triggers.test.js`
+   (6) pins Help and HelpEX (the compared pair is the resolved object and _its_ LastHelp actor; helptype 4
+   uses GetActiveClass), AttackedBy/AssaltedBy (forwarded int0, no self-mark), AnyPCSeesEnemy's descending
+   scan, IsAnimationID's 16-bit mask and ButtonDisabled's BARDSONG remap + 14 hole. 6 markers. Verified
+   **425 → 431**, unsupported **286 → 280**. Five remain in the file: hasitemcategory, canturn,
+   canequipranged, currentammo (Inventory/slot stubs) and ini.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,
