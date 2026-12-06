@@ -348,6 +348,32 @@ L.push(
 	`> **Important:** structural coverage means "has a ported body", not "works". The verification section below separates code-review and test-pinned law from unchecked transcription.`,
 );
 L.push(``);
+// Measured function-body depth (plan §3.1.4). The figure is produced by
+// port-depth.mjs (through port-ledger), never hand-written; this section only
+// renders it, lowest first, because low depth is where reading pays.
+const depthRows = Object.entries(files)
+	.filter(([, r]) => r.status === "partial" && r.depthPercent != null)
+	.sort((a, b) => a[1].depthPercent - b[1].depthPercent);
+if (depthRows.length) {
+	L.push(`### Measured depth (function-body census)`);
+	L.push(``);
+	L.push(
+		`How much of each upstream function body's *shape* the port carries: branch points, LOC and game-type checks per function, weighted by upstream size (\`npm run port:depth\`, produced by \`scripts/port-depth.mjs\` through \`npm run port:ledger\`). **Depth is not parity** — a port can reproduce a law with fewer branches by delegating or reading a table — so this column ranks reading; the hand \`portPercent\` stays the estimate until the census is reviewed function by function.`,
+	);
+	L.push(``);
+	L.push(`| Upstream file | Measured depth | Hand portPercent | LOC |`);
+	L.push(`| --- | --- | --- | --- |`);
+	for (const [rel, r] of depthRows) {
+		L.push(
+			`| ${sourceLink(rel)} | **${r.depthPercent}%** | ${r.portPercent ?? "—"}% | ${r.loc.toLocaleString("en-US")} |`,
+		);
+	}
+	L.push(``);
+	L.push(
+		`Clearing a \`SHALLOW\`/\`FEATURE-DROP\`/\`STUB\` flag is a branch-level read plus a pinning test, never a threshold change (plan §14).`,
+	);
+	L.push(``);
+}
 L.push(`### Effect-queue opcode census (live)`);
 L.push(``);
 L.push(`- **Faithful engine** (\`@grb/engine\`): ${engineLine}`);

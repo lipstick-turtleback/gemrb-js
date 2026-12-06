@@ -16,6 +16,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { loadManifest, saveManifest } from "./manifest-io.mjs";
+import { censusFile } from "./port-depth.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const ORACLE = join(ROOT, "_blobs_/gemrb-master/gemrb");
@@ -275,7 +276,18 @@ const manifest = existsSync(MANIFEST)
 	: { reference: { project: "gemrb" }, entries: [] };
 
 const prev = manifest.files ?? {};
-const durable = new Set(["kind", "wave", "status", "target", "tests", "round", "notes", "purpose"]);
+const durable = new Set([
+	"kind",
+	"wave",
+	"status",
+	"target",
+	"tests",
+	"round",
+	"notes",
+	"purpose",
+	// measured by scripts/port-depth.mjs (plan §3.1.4); a census figure, not a judgement
+	"depthPercent",
+]);
 let preserved = 0;
 for (const [rel, rec] of Object.entries(files)) {
 	const old = prev[rel];
@@ -316,6 +328,30 @@ for (const [rel, rec] of Object.entries(files)) {
 				: 100;
 }
 
+// Measured function-body depth (docs/engine/remaining-parts-plan.md §3.1.4): the
+// census lives in scripts/port-depth.mjs and is the only producer of this field.
+// A C++ header is declarations, so it gets no ratio; opcode plugins and partial
+// .cpp files do. A census failure is logged and leaves the stored figure alone
+// (rule 12) — never a silent zero.
+let depthMeasured = 0;
+let depthFailed = 0;
+for (const [rel, rec] of Object.entries(files)) {
+	if (rec.status !== "partial" || rec.kind !== "port" || !rec.target) continue;
+	if (rel.endsWith(".h")) {
+		delete rec.depthPercent;
+		continue;
+	}
+	try {
+		rec.depthPercent = censusFile(rel, rec).depthPercent;
+		depthMeasured++;
+	} catch (error) {
+		depthFailed++;
+		console.warn(
+			`port-ledger: depth census failed for ${rel}: ${error?.message ?? error} (keeping the previous figure)`,
+		);
+	}
+}
+
 manifest.$comment =
 	"Single source of truth for porting progress. `files` = mechanical completeness ledger (regenerate: npm run port:ledger; report: npm run port:status). File status: not-started | partial (behavioral coverage exists, no 1:1 counterpart) | ported (faithful counterpart) | verified (ported + unit tests). kind: port | parser | seam | replaced. `entries` = curated behavioral source→target mappings. `pending` = prioritized work queue. See docs/engine/full-port-roadmap.md.";
 manifest.files = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
@@ -344,6 +380,7 @@ console.log("LOC by status:", JSON.stringify(locByStatus));
 const kinds = {};
 for (const rec of Object.values(files)) kinds[rec.kind] = (kinds[rec.kind] ?? 0) + 1;
 console.log("kinds:", JSON.stringify(kinds));
+console.log(`depth census: ${depthMeasured} partial .cpp files measured, ${depthFailed} failed`);
 
 if (DRY) {
 	console.log("--dry: manifest not written");

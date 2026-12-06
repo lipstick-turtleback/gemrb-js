@@ -1261,6 +1261,7 @@ function parseArgs(argv) {
 		files: [],
 		all: false,
 		headers: false,
+		check: false,
 		json: false,
 		out: null,
 		top: 25,
@@ -1268,6 +1269,8 @@ function parseArgs(argv) {
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
 		if (arg === "--all") options.all = true;
+		else if (arg === "--headers") options.headers = true;
+		else if (arg === "--check") options.check = true;
 		else if (arg === "--json") options.json = true;
 		else if (arg === "--out") options.out = argv[++i];
 		else if (arg === "--top") options.top = Number(argv[++i]);
@@ -1280,10 +1283,46 @@ function parseArgs(argv) {
 	return options;
 }
 
+/**
+ * Report-only ledger check (plan §3.4): every partial `.cpp` must carry the
+ * depth the census measures today. Drift means the stored figure went stale, so
+ * this prints it and never fails the gate — re-run `npm run port:ledger` to
+ * refresh. Exit 0 either way; a missing figure is reported too.
+ */
+function checkLedger(manifest) {
+	let drift = 0;
+	let missing = 0;
+	let stale = 0;
+	for (const [rel, rec] of Object.entries(manifest.files)) {
+		if (rec.status !== "partial" || rec.kind !== "port" || !rec.target) continue;
+		if (rel.endsWith(".h")) continue;
+		const measured = censusFile(rel, rec).depthPercent;
+		if (rec.depthPercent == null) {
+			missing++;
+			process.stdout.write(
+				`port-depth --check: ${rel} has no stored depthPercent (measured ${measured}%)\n`,
+			);
+		} else if (Math.abs(rec.depthPercent - measured) >= 0.05) {
+			drift++;
+			process.stdout.write(
+				`port-depth --check: ${rel} stored ${rec.depthPercent}% vs measured ${measured}%\n`,
+			);
+		}
+		if (measured == null) stale++;
+	}
+	process.stdout.write(
+		`port-depth --check: ${drift} drifted, ${missing} unmeasured, ${stale} with no ratio (report only; refresh with \`npm run port:ledger\`)\n`,
+	);
+}
+
 function main(argv) {
 	const options = parseArgs(argv);
 	if (!options) return;
 	const manifest = loadManifest();
+	if (options.check) {
+		checkLedger(manifest);
+		return;
+	}
 	const partials = Object.entries(manifest.files).filter(
 		([rel, rec]) =>
 			rec.status === "partial" &&

@@ -49,6 +49,43 @@ All partial files have an assessed faithful-port percentage, so the realistic fi
 
 > **Important:** structural coverage means "has a ported body", not "works". The verification section below separates code-review and test-pinned law from unchecked transcription.
 
+### Measured depth (function-body census)
+
+How much of each upstream function body's _shape_ the port carries: branch points, LOC and game-type checks per function, weighted by upstream size (`npm run port:depth`, produced by `scripts/port-depth.mjs` through `npm run port:ledger`). **Depth is not parity** — a port can reproduce a law with fewer branches by delegating or reading a table — so this column ranks reading; the hand `portPercent` stays the estimate until the census is reviewed function by function.
+
+| Upstream file                            | Measured depth | Hand portPercent | LOC    |
+| ---------------------------------------- | -------------- | ---------------- | ------ |
+| `plugins/TTFImporter/TTFFontManager.cpp` | **0%**         | 75%              | 166    |
+| `core/System/VFS.cpp`                    | **18.4%**      | 55%              | 778    |
+| `core/GameScript/GameScript.cpp`         | **19.1%**      | 91%              | 2,405  |
+| `plugins/TTFImporter/TTFFont.cpp`        | **22.4%**      | 75%              | 199    |
+| `plugins/SDLVideo/SDL20Video.cpp`        | **29.6%**      | 90%              | 1,122  |
+| `core/Video/Video.cpp`                   | **43.7%**      | 96%              | 347    |
+| `core/Interface.cpp`                     | **45.5%**      | 99%              | 4,292  |
+| `core/PathFinder.cpp`                    | **46.2%**      | 85%              | 1,035  |
+| `plugins/SDLVideo/SDLVideo.cpp`          | **46.4%**      | 90%              | 499    |
+| `plugins/FXOpcodes/FXOpcodes.cpp`        | **48.3%**      | 56%              | 8,678  |
+| `core/Scriptable/Container.cpp`          | **48.6%**      | 82%              | 181    |
+| `core/EffectQueue.cpp`                   | **50.7%**      | 95%              | 2,521  |
+| `plugins/IWDOpcodes/IWDOpcodes.cpp`      | **50.8%**      | 50%              | 3,373  |
+| `core/Map.cpp`                           | **51%**        | 90%              | 3,518  |
+| `core/Scriptable/InfoPoint.cpp`          | **51.2%**      | 90%              | 261    |
+| `core/Game.cpp`                          | **51.7%**      | 81%              | 2,622  |
+| `core/TileMap.cpp`                       | **53.7%**      | 92%              | 363    |
+| `core/Scriptable/Door.cpp`               | **54.2%**      | 80%              | 389    |
+| `plugins/PSTOpcodes/PSTOpcodes.cpp`      | **54.3%**      | 57%              | 1,257  |
+| `core/Scriptable/Scriptable.cpp`         | **60%**        | 97%              | 1,688  |
+| `core/Scriptable/Movable.cpp`            | **60.8%**      | 95%              | 994    |
+| `core/Scriptable/Actor.cpp`              | **61.2%**      | 95%              | 11,905 |
+| `core/GameData.cpp`                      | **61.3%**      | 70%              | 1,115  |
+| `core/Scriptable/Highlightable.cpp`      | **61.3%**      | 87%              | 320    |
+| `core/Projectile.cpp`                    | **62%**        | 94%              | 2,258  |
+| `core/Spellbook.cpp`                     | **63.1%**      | 92%              | 1,157  |
+| `core/Inventory.cpp`                     | **64.5%**      | 68%              | 2,237  |
+| `core/GUI/GameControl.cpp`               | **65.1%**      | 98%              | 2,931  |
+
+Clearing a `SHALLOW`/`FEATURE-DROP`/`STUB` flag is a branch-level read plus a pinning test, never a threshold change (plan §14).
+
 ### Effect-queue opcode census (live)
 
 - **Faithful engine** (`@grb/engine`): **324 / 324** BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
