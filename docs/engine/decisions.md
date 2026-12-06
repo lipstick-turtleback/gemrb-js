@@ -1306,3 +1306,24 @@ distinguished by the string reference alone.
 Rule of thumb this reinforces: when the oracle's side effect lives in a private helper, pin the
 _observable_ consequence (the message, the cursor, the log line) instead of adding a seam that GemRB does
 not have.
+
+## 2026-12-06 — the prose sweep is closed: 130 claims converted, 18 first pins, one real bug
+
+Nine rounds (r1858–r1866) turned the invisible claims into counted markers, file by file and only after
+reading the oracle body. The ratio is the argument for having done it: of 130 claims, **112 were honest
+but unpinned-to-a-name** (cheap conversions), **18 methods had no test at all** behind a "verified" doc
+block, and **one was a real divergence** — `Actor::GetItemSlotInfo` releases its cached `Item` on both
+exits and the port released it on neither (A-2).
+
+Two rules earned their keep and stay in force for any future prose conversion:
+
+1. **A name in a test file is not evidence.** The scan must find a call site with the right _receiver_
+   (so `map.addAnimation(` cannot stand in for `Actor.addAnimation`) and a `test()` title naming the law;
+   a title alone can still be a header comment or a sibling class's method.
+2. **Read the oracle line by line, including its frees.** The one real finding was a released-handle line
+   with no visible behaviour — invisible to every caller test, and exactly what a "verified" prose marker
+   invites you to skip.
+
+The tracker's own grammar is now the safeguard: `verify-status-core.mjs` counts the prose spelling as its
+own bucket, so a reintroduced `— verified r1234.` shows up as backlog instead of vanishing. Current state:
+866 mechanical ports, 0 unchecked, 1 reviewed, 865 verified, 0 unsupported, **0 prose claims**.

@@ -9,6 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1866 — CreateDerivedStats and ReinitQuickSlots pinned; the prose sweep is closed
+
+[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1866 slice. The last two
+prose claims read against `Actor.cpp:10586–10647` and `:5993–6099` and pinned by
+`r1866-actor-derived-quickslots.test.js` (13 tests) — **no divergence**. Noted on the way: `IE_CR` and
+`IE_XPVALUE` are the same stat id (43), which silently falsified the first draft of the HoF xp assertion.
+
+**Sweep result (r1858–r1866):** 130 invisible `verified rNNNN` claims found, 130 converted after reading
+each oracle body, **18 methods that had no test at all** now pinned, **1 real divergence fixed** (A-2).
+`verify-status` now reports 866 mechanical ports / 0 unchecked / 1 reviewed / **865 verified** /
+0 unsupported / **0 prose claims**.
+
 ## 2026-12-06 · r1865 — TouchAttack and TryToHideIWD2: both clean, both now pinned
 
 [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1865 slice. The last two

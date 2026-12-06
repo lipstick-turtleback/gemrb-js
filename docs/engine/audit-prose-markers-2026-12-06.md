@@ -186,3 +186,18 @@ Both are single-purpose rolls and both match the oracle exactly; neither had a t
 prints (`ROLL8` / `ROLL7`) rather than through a stub — which is also why the pins set `third`.
 
 Verified 861 → **863** of 864; two claims left (`CreateDerivedStats`, `ReinitQuickSlots`).
+
+## r1866 slice — the last two, and the sweep is closed
+
+| Method               | Oracle         | Laws pinned                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CreateDerivedStats` | `:10586–10647` | `ResetMC` first, then the 3rd-edition or BG derivation; the HoF gate (`!InParty && HOFMode && !(MC_HOF_UPGRADED \| MC_NO_NIGHTMARE_MODS)`); summons `2*hp+20` vs others `3*hp+80`; the BG block (APR +2 half-attacks, `ToHit.HandleFxBonus(5, true)`, `2*xp+1000`, gold +75, levels +12, every save −1) and the IWD2 block (+10 to the seven stats, +12 per class level, `SPECF_DRIVEN`); the zero-value guards |
+| `ReinitQuickSlots`   | `:5993–6099`   | the `!PCStats` no-op; reverse iteration (`while (i--)`); ACT_WEAPON1-4 → `CheckWeaponQuickSlot` and no slot reset; ACT_QSLOT1-5 → `GetQuickSlot()+0..4`; the IWD2 60–64 block; empty → `0xffff/0xffff`, stale slot/header → `(slot, 0)`; the always-present checks 0 and 1, the `weapSlotCount` walk, and the ACT_WEAPON3/4 disable tail                                                                        |
+
+Both match the oracle. One shared-id trap worth recording: `IE_CR` and `IE_XPVALUE` are **both stat 43**
+(`Actor.h`), so a test that presets CHA/CR before the HoF xp block silently changes the xp it measures —
+the first draft of the pin did exactly that (`1018` instead of `1200`).
+
+**Sweep closed.** 130 invisible claims found (r1858), 130 converted, 18 methods given their first pin,
+1 real divergence fixed (A-2). Final `verify-status`: **866 mechanical ports, 0 unchecked, 1 reviewed,
+865 verified, 0 unsupported, 0 prose claims.**

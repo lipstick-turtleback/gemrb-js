@@ -102,23 +102,17 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | --- | --- | --- |
 | unchecked (transcribed, never checked) | 0 | 0.0% |
 | reviewed (code-review proven faithful) | 1 | 0.1% |
-| verified (named headless test exists) | 863 | 99.9% |
+| verified (named headless test exists) | 865 | 99.9% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
-| prose `verified rNNNN` claims (a round tag, no test file — outside the population above) | 2 | — |
-| **total** | **864** | 100% |
-
-**2 method(s) claim verification in prose this report cannot check** (r1858): the marker
-reads `— verified r1332.` instead of naming a test file, so neither the tracker nor a reader saw it.
-Each one is re-pinned to a test (`verified, unit-tested (x.test.js)`) or re-worded to `reviewed
-against upstream` — never silently dropped (`docs/engine/audit-prose-markers-2026-12-06.md`).
+| **total** | **866** | 100% |
 
 **Realistic working parity — two separate gaps:**
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 864 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **864 (100.0%) are proven** (1 code-review,
-   863 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 866 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **866 (100.0%) are proven** (1 code-review,
+   865 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -127,7 +121,7 @@ against upstream` — never silently dropped (`docs/engine/audit-prose-markers-2
 
 | File | unchecked | reviewed | verified |
 | --- | --- | --- | --- |
-| core/Scriptable/Actor.js | 0 | 0 | 193 |
+| core/Scriptable/Actor.js | 0 | 0 | 195 |
 | core/GameScript/StatTriggerLinks.js | 0 | 0 | 124 |
 | core/GameScript/ActionLinks.js | 0 | 0 | 74 |
 | core/GUI/GameControl.js | 0 | 0 | 42 |

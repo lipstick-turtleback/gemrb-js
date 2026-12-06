@@ -575,12 +575,16 @@ then fix and pin with mutation-checked tests. Order by player impact:
    the last four are `CreateDerivedStats`, `ReinitQuickSlots`, `TouchAttack`, `TryToHideIWD2`.
    **r1865:** `TouchAttack` and `TryToHideIWD2` pinned and clean; verified 863 of 864, two left
    (`CreateDerivedStats`, `ReinitQuickSlots`).
-   **Progress r1857 (GameControl's unmentioned six).** 105 methods, 99 named by a suite, six not
-   (`getMainSelectedActor`, `getTalkInitiator`, `commandSelectedMovement`, `flagsChanged`,
-   `getTargetActionCursor`, `scaleViewport`) — read and pinned, **all clean**
-   (`r1857-gamecontrol-unmentioned.test.js`, 7 tests). Remaining in item 4: `CharAnimations` (three
-   unmentioned: `copy8`, `addLRSuffix2`, `addMMR2Suffix`) and the two files' bodies beyond their entry
-   points.
+   **DONE (r1857–r1866).** The "verified rNNNN" prose sweep closed this item and the population gap
+   behind it: 130 doc-blocks carried a verification claim the report could not see (r1858 added the
+   `prose` bucket to `verify-status-core.mjs` + a pin), then every one of them was re-pinned file by
+   file after reading its oracle body — `CharAnimations` 31 (r1858/r1859), `GameControl` 31 (r1860),
+   `Projectile` 11 (r1861), `Actor` 55 (r1862–r1866). 18 methods had **no test behind the claim** and
+   now have one; one **real divergence** came out of it (A-2, `getItemSlotInfo` never released its
+   `Item`). Final state: **prose claims 0, verified 865 of 866**. Details:
+   [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md).
+   Still open _beyond_ this item: the two files' bodies past their entry points (item 4's original
+   scope) and §7.2 items 5–8.
 5. `ScriptedAnimation.js` (711), which no wave has read.
 6. `Projectile.js` (2,358), which overlaps §4 item 1.8.
 7. 78 of the 82 GUIScript bodies. Read them per window family: HUD and portraits → inventory →

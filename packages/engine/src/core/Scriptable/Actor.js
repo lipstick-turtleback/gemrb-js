@@ -5865,7 +5865,7 @@ export class Actor extends Movable {
 		return newActor;
 	}
 
-	/** CreateDerivedStats (Actor.cpp:10586–10647) — verified r1332 (level-derived stats + HoF). */
+	/** CreateDerivedStats (Actor.cpp:10586–10647) — verified, unit-tested (r1866-actor-derived-quickslots.test.js). */
 	createDerivedStats() {
 		this.resetMC();
 		if (this.third) this.createDerivedStatsIWD2();
@@ -9013,7 +9013,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ReinitQuickSlots (Actor.cpp:5993–6099) — verified r1332 (refill/reset quickslots). */
+	/** ReinitQuickSlots (Actor.cpp:5993–6099) — verified, unit-tested (r1866-actor-derived-quickslots.test.js). */
 	reinitQuickSlots() {
 		if (!this.PCStats) return;
 		const Inv = this.inventory.constructor;
