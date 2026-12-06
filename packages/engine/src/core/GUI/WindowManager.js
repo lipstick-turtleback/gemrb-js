@@ -481,11 +481,11 @@ export class WindowManager {
 	}
 
 	/**
-	 * DrawCursor (WindowManager.cpp:499–527, MOUSE_NO_CURSOR guard :501–503) — the
+	 * DrawCursor (WindowManager.cpp:499–529, MOUSE_NO_CURSOR guard :501–503) — the
 	 * cursor draw priority is gamewin
 	 * (its View::cursor, what Interface installs for drag items), then hoverwin
 	 * (Window::Cursor, which falls through to the hovered view), then the pressed or
-	 * released default pair. `assert(cur)` (:519) becomes a logged refusal: a host may
+	 * released default pair. `assert(cur)` (:520) becomes a logged refusal: a host may
 	 * boot without cursor art (Interface::LoadSprites is what fills the pair).
 	 */
 	drawCursor(video, pos) {

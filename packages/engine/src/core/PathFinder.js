@@ -329,7 +329,6 @@ function buildPath(parents, width, start, source, end, walkableFromPixel, flags)
 	});
 }
 
-// TODO(unverified): deferred performance-only divergence: request-local search arrays replace the thread-local generation-stamped SearchState (PathFinder.cpp:100–130,293–610).
 /**
  * FindPath's scratch storage (PathFinder.cpp:101–131). Upstream keeps it in a per-thread
  * `SearchState` "so a search allocates nothing": the open set, the three per-cell arrays and a
@@ -358,7 +357,8 @@ export function getSearchState() {
 	return searchState;
 }
 
-/** FindPath (PathFinder.cpp:293–610), using request-local search arrays. */
+/** FindPath (PathFinder.cpp:293–610) over the reusable generation-stamped `searchState`
+ * (PathFinder.cpp:100–131) — no per-call allocation and no array clearing. */
 export function findPath(
 	traversability,
 	tileProps,

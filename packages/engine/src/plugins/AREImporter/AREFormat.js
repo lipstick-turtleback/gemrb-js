@@ -937,16 +937,17 @@ export function actorCreBytes(bytes, actor) {
 	return bytes.subarray(actor.creOffset, actor.creOffset + actor.creSize);
 }
 
-// ARE V1.0 writer — the mirror of parseAre/parseAreEntities. Round-tripping
-// decoded entities byte-for-byte is what lets the savegame exporter (phase
-// 9) re-emit ARE files and what makes the entity decoder testable against a
-// synthetic fixture. Only V1.0/BG2 is supported; original layout quirks
-// (garbage fields, max-corner bboxes, dword enums) are re-encoded exactly.
+// ARE writer — the mirror of parseAre/parseAreEntities (PutArea, AREImporter.cpp:1655–2614).
+// Round-tripping decoded entities is what lets the savegame exporter re-emit ARE files and what
+// makes the entity decoder testable against a synthetic fixture. Original layout quirks (garbage
+// fields, max-corner bboxes, dword enums) are re-encoded exactly.
 //
-// Unused-by-decode fields (variable types, note ids, tile objects) are emitted as zeros with zero counts; a later phase that
-// decodes them will extend this writer in lockstep with the reader so
-// decode(encode(x)) == x keeps holding. Doors (0xC8 records) landed in
-// lockstep with their reader (round 69).
+// Both formats upstream writes are supported: `AREAV1.0` (BG/PST) and the V9.1/IWD2 body, whose
+// header is 16 bytes longer and whose actor-stub tail and door flags differ (:1690, :1825–1830,
+// :2272–2280, :1893–1896). Tiles, notes, variables, doors, traps, ambients, songs, the rest
+// header and the explored bitmap are all written; the two tile *index* fields stay 0 exactly as
+// PutTiles writes them (:2493–2506). Every section the reader decodes is written back, so
+// decode(encode(x)) == x holds for the fields the port models.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /** Max-corner bbox → the stored (x, y, maxX, maxY) region form. */
@@ -958,7 +959,7 @@ const region = (w, bbox) => {
 };
 
 /**
- * Serialize a V1.0 ARE (empty tiles).
+ * Serialize an ARE (V1.0 or V9.1 — see the class comment; `version` picks the body).
  *
  * @param {object} input
  * @param {string} [input.name] logical resource name

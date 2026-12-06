@@ -2,20 +2,20 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 99% (partial)
+// Readiness: 50% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of the first slice of GemRB plugins/IWDOpcodes/IWDOpcodes.cpp
-// (round 434, wave 3 — partial). The IWD-specific effect opcodes:
-// fx_draw_upon_holy_might (84), fx_ironskins (da), fx_cold_damage (ea),
-// fx_crushing_damage (ed). These ride the Actor state/stat/damage engine + the
-// OpcodeRegistry dispatch, following the FXOpcodes handler pattern.
+// Faithful 1:1 port of GemRB plugins/IWDOpcodes/IWDOpcodes.cpp (round 434, wave 3, extended
+// since): every active EffectDesc row is registered (113/113, 0 missing — wave-14 census §4.1),
+// e.g. fx_draw_upon_holy_might (84), fx_ironskins (da), fx_cold_damage (ea), fx_crushing_damage
+// (ed). They ride the Actor state/stat/damage engine + the OpcodeRegistry dispatch, following
+// the FXOpcodes pattern.
 //
-// The EffectFunction signature is (Owner, target, fx) → FX_RESULT; global reads
-// arrive via the ctx captured by buildIwdOpcodes. The remaining IWD handlers
-// land in subsequent slices.
+// The EffectFunction signature is (Owner, target, fx) → FX_RESULT; global reads arrive via the
+// ctx captured by buildIwdOpcodes. The file's other declared functions (the helper limb) are
+// what the ledger's 113/224 partial figure counts.
 import { personalDistance, withinPersonalRange } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION, FX_TARGET } from "../../core/Effect.js";

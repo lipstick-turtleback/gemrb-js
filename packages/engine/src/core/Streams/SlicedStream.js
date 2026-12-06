@@ -83,10 +83,11 @@ export function sliceStream(str, startpos, size, preservepos = false) {
 		let data = str.read(size);
 		if (preservepos) str.seek(oldpos, GEM_STREAM_START);
 		if (data === StreamError) {
-			// Upstream is silent here: Read fills what it can of the malloc'd `size` buffer
-			// (the rest stays zeroed) and MemoryStream still claims `size` bytes. Keep that
-			// observable shape — a full-size, zero-filled body — but log it (rule 12), so a
-			// short parent read is never mistaken for a valid small resource.
+			// Upstream is silent here: `malloc(size)` + `Read` fills what it can and MemoryStream
+			// still claims `size` bytes, so the unread tail is *uninitialized* (SlicedStream.cpp:86–95
+			// uses malloc, not calloc). DEVIATION: the port zero-fills that tail instead of leaking
+			// heap bytes — deterministic for callers and for tests — and logs the short read
+			// (rule 12) so it is never mistaken for a valid small resource.
 			Log(
 				LogLevel.ERROR,
 				"Streams",

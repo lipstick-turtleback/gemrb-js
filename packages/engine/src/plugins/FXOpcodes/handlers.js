@@ -1,14 +1,16 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 99% (partial)
+// Readiness: 56% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of the first batch of GemRB plugins/FXOpcodes handlers
-// (round 329, wave 3). These are the foundational stat-modifier opcodes that
-// ride the Actor NewStat/NewBase engine + the OpcodeRegistry dispatch.
+// Faithful 1:1 port of GemRB plugins/FXOpcodes handlers (round 329, wave 3, extended every
+// wave since). Every active EffectDesc row in FXOpcodes.cpp is registered here under the same
+// handler name (375/375, 0 missing — wave-14 census §4.1), riding the Actor NewStat/NewBase
+// engine + the OpcodeRegistry dispatch; the file's other declared functions (the helper limb:
+// GetEffect/ResolveEffect-style statics) are what the ledger's 375/666 partial figure counts.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The EffectFunction signature is (Owner, target, fx) → FX_RESULT (EffectQueue.h:
@@ -17,10 +19,7 @@
 // captured by buildFxOpcodes — keeping the 3-arg dispatch signature faithful.
 //
 // STAT_MOD/BASE_MOD/STAT_BIT_OR macros (EffectQueue.h:87–118) map to the Actor
-// methods. Handlers return FX_RESULT values. This batch: the 6 main-ability
-// modifiers (with HandleMainStatBonus 3ed rule), fx_generic_effect,
-// fx_protection_opcode, fx_stealth_modifier, and the 4 per-damage-type AC
-// modifiers. The remaining ~366 handlers land in subsequent slices.
+// methods. Handlers return FX_RESULT values.
 
 import { AV_BUFFET_IMMUNITY } from "../../core/CharAnimations.js";
 import {

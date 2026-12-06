@@ -4711,11 +4711,15 @@
 		"plugins/NullSound/NullSound.cpp": {
 			"loc": 33,
 			"functions": 3,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "done",
-			"notes": "r1740: the `none` driver is ported (NullSound.js: CreatePlaybackSource/CreateStreamable/LoadSound return the null handles) and bootEngine installs it when no audio device exists, so every audio call keeps upstream's accepts-and-drops contract.",
+			"status": "verified",
+			"notes": "r1754 (wave-14 S2-08): this is a real 1:1 port, not a stub replacement. r1740: the `none` driver is ported (NullSound.js: CreatePlaybackSource/CreateStreamable/LoadSound return the null handles) and bootEngine installs it when no audio device exists, so every audio call keeps upstream's accepts-and-drops contract.",
 			"target": "packages/engine/src/plugins/NullSound/NullSound.js",
+			"round": 1754,
+			"tests": [
+				"packages/engine/test/r1740-nullsound.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/NullSound/NullSound.h": {

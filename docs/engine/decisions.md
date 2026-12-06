@@ -1360,3 +1360,42 @@ port's camelCase spelling.
   with the comment "can't write tiles, otherwise now we should write a tile index"
   (`AREImporter.cpp:2493–2506`), and `GetTile` reads the indices only to discard them
   (`:1415–1430`). The port's writer matches; the row moves to the archive marked `disproven`.
+
+## 2026-12-06 · r1754 — wave-14 batch B6: the stale-cite and deviation-record drain
+
+- **The opcode headers describe the real scope, and the ledger follows them (S4-06).** All three
+  plugins registered every active `EffectDesc` row already (`FXOpcodes.cpp` 375, `IWDOpcodes.cpp`
+  113, `PSTOpcodes.cpp` 25 — the wave-14 census §4.1 found 0 missing), but their headers still
+  advertised "the first batch/slice" and "the remaining handlers land in subsequent slices", and
+  the ledger percentages (99/99/80 %) measured the registered rows against _active names_ only.
+  Left alone that reads as "almost done" while a third of each file is unmirrored. The labels now
+  state both facts: registration completeness (375/375, 113/113, 25/25) and the whole-file ratio
+  the percentage means (375/666, 113/224, 25/44 → 56 %, 50 %, 57 %). The realistic LOC-weighted
+  progress figure moved 95.3 % → 91.4 % in the same regeneration: the honest number, not a
+  regression. Pin: `r1754-wave14-b6.test.js` asserts each builder's table size and that every row
+  carries a callable handler — dropping one `makeEffectDesc` line fails it (mutation-checked).
+- **`NullSound` is a port, not a replacement (S2-08).** The `none` audio driver was ported
+  (`CreatePlaybackSource`/`CreateStreamable`/`LoadSound` return the null handles, so every caller
+  keeps upstream's accepts-and-drops contract) and pinned by `r1740-nullsound.test.js`, but the
+  ledger row still said `kind: replaced` — the label was the only defect. It is now
+  `kind: port · status: verified · 100 %`, so `port-files.md` and the module header agree with the
+  code. No behaviour changed.
+- **A short `SliceStream` records its deviation instead of claiming zero-fill is upstream (S2-11).**
+  `SliceStream` `malloc`s `size` bytes and `Read`s what it can, so a short parent leaves the tail
+  _uninitialized_ (`SlicedStream.cpp:86–95`); the old comment claimed upstream "stays zeroed". The
+  port keeps its deterministic zero-fill — and now says DEVIATION out loud — plus the rule-12 log.
+  Pin: `r1754-wave14-b6.test.js` (32-byte slice of an 8-byte parent → full-size zero body and the
+  `SliceStream: 32 bytes at 0 are not available` line; a complete read stays silent).
+- **`FindPath`'s scratch storage is cited where it lives (S3-07).** The `TODO(unverified)` is gone:
+  the module-scope `searchState` is `PathFinder.cpp:100–131`, the per-search reuse
+  (`open.clear()`/`reserve`/generation bump) is `:347–366`. Pin: two searches keep the same
+  `isClosed`/`parents`/`distFromStart`/`genOf`/open-set objects and only bump `searchGen`, so a
+  future "allocate per call" refactor fails instead of quietly re-introducing the clearing.
+- **Three documentation-only rows (S3-08, S5-10, S6-08).** The ARE writer's block comment now
+  describes what it writes (V1.0 + the V9.1 body, tiles/notes/variables/doors/traps/ambients/
+  songs/rest header/explored bitmap, and the two tile-index fields left 0 exactly as `PutTiles`
+  does), `DrawCursor`'s cite spans `WindowManager.cpp:499–529` with `assert(cur)` at `:520`, and
+  the three `GameScript/{Objects,Actions,Triggers}.js` placeholders are redirect stubs that name
+  their real home (`ScriptLinks.js` / `ActionLinks.js` / `StatTriggerLinks.js`). Behaviour for all
+  three was already pinned (`r1752-are-writer.test.js`, the GUI cursor tests, the script-link
+  tables); the defect was the text.
