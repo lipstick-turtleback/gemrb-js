@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Video.cpp core/Video/Video.h
 // Purpose: Video implementation for video and raster services.
-// Readiness: 96% (partial) / 85% (partial)
+// Readiness: 100% (ported) / 85% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -47,7 +47,10 @@ const gammaCurves = () => ({
 	gamma22toGamma10: Array.from({ length: 256 }, (_, i) => Math.floor(0.5 + (i / 255) ** 2.2 * 255)),
 });
 
-/** ApplyFlagsForColor (Video.cpp:270–296) — verified, unit-tested. */
+/** ApplyFlagsForColor (Video.cpp:270–296) — verified, unit-tested. Upstream's
+ * GREY and SEPIA branches (`:284–287`) are empty comment-only stubs (the colour
+ * pipelines they name are commented out), so the port omits them, which is why
+ * the census counts two branches fewer — no behaviour is dropped. */
 export function applyFlagsForColor(inCol, flags) {
 	const outC = new Color(inCol.r, inCol.g, inCol.b, inCol.a);
 	let f = flags;
@@ -294,7 +297,7 @@ export class Video extends Plugin {
 		return this.fullscreen;
 	}
 
-	/** SetEventMgr (Video.cpp:165–170) — verified, unit-tested. */
+	/** SetEventMgr (Video.cpp:166–170) — verified, unit-tested. */
 	setEventMgr(evnt) {
 		this.EvntManager = evnt;
 	}
@@ -481,7 +484,10 @@ export class Video extends Plugin {
 		}
 	}
 
-	/** BlitSprite (Video.cpp:178–202) — clip, then the virtual BlitSprite(src, dst). */
+	/** BlitSprite (Video.cpp:178–202) — clip, then the virtual BlitSprite(src, dst).
+	 * The upstream `assert(src.w == fClip.w && src.h == fClip.h)` (`:195`) is a
+	 * debug-only consistency check that compiles out of a release build, so the
+	 * port does not carry it (that `&&` is the census's one-branch difference). */
 	blitSprite(spr, p, clip = null, flags = BlitFlags.NONE) {
 		const dst = new Region(
 			p.x - spr.Frame.origin.x,

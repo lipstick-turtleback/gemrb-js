@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1784 — TileMap + Video slices (1.14): both flipped to `ported`
+
+Report: [`audit-tilemap-video-2026-12-06.md`](audit-tilemap-video-2026-12-06.md). Plan §4 item
+1.14 predicted "complete engine-side; remaining = host video seam" — the census confirms it:
+**every** row in both files scores full branch credit (`TileMap.cpp` 26/26, `Video.cpp` 27/27), so
+the residual 53.7 % / 44.5 % is comments, declarations and the pure-virtual forwarding the SDL
+drivers own. Both ledger records are `partial` → **`ported`** with that reason recorded.
+
+Fourteen flags read, all artifacts: `TileMap.cpp`'s eleven were **overload spans** (three overloads
+each for `GetDoor`/`GetContainer`/`GetInfoPoint` cited as one range) and are now spelled out;
+`Video.cpp`'s three were the release-only `assert(…) &&` in `BlitSprite`, the **empty**
+GREY/SEPIA stubs in `ApplyFlagsForColor`, and an off-by-N `SetEventMgr` cite. Both artifact causes
+are now stated at the body, so a later round does not re-dig them.
+
+**Verified clean this round (census + branch granularity — do not re-audit blindly):**
+`core/TileMap.cpp` and `core/Video/Video.cpp` in full — every upstream function has a JS body
+scoring equal-or-more branches, and the door/container/infopoint overload semantics plus the
+blit/clip/flag pipeline were read against their spans.
+
 ## 2026-12-06 · r1783 — Scriptable family slice (1.13): MoveTag + the TRIGGERS line
 
 Report: [`audit-scriptable-family-2026-12-06.md`](audit-scriptable-family-2026-12-06.md).

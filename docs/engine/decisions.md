@@ -630,3 +630,27 @@ Two findings were real, both on the DEBUG channel:
 - **Pins.** `r1783-movable-movetag-lasttrigger.test.js` (4): the tag format and the null-game zero,
   the saved-trigger store with its exact TRIGGERS text, the bit gate, and the out-of-range refusal.
   A test that started failing mid-round was the cycle; the leaf-module move is what fixed it.
+
+## 2026-12-06 · r1784 — item 1.14 (`TileMap.cpp`, `Video.cpp`): both flipped to `ported`
+
+Plan §4 item 1.14 wrote its own expected outcome down — "census will probably report complete
+engine-side; remaining = host video seam. If so, flip the files to `ported` with a recorded reason"
+— and that is what the numbers showed. Every row in both files scores **full branch credit**
+(`TileMap.cpp` 26/26, `Video.cpp` 27/27), so `depthPercent`'s residual 53.7 % / 44.5 % is the files'
+own comments, includes, declarations and the pure-virtual forwarding the SDL drivers own. Nothing
+attributable is missing a body. The ledger records now carry that reason and read `ported`; the
+depth-census set falls from 28 partial `.cpp` files to 26.
+
+- **Fourteen flags, all artifacts.** `TileMap.cpp`: the three overload families (`GetDoor`,
+  `GetContainer`, `GetInfoPoint`) were cited as one range each (`:67–104`, `:154–197`, `:270–323`),
+  which the census reads only at its first number — every span is now spelled out, and the four
+  remaining rows are the documented merged pairs. `Video.cpp`: `BlitSprite`'s one-branch gap is
+  upstream's `assert(src.w == fClip.w && src.h == fClip.h)` (`:195`), compiled out of a release
+  build; `ApplyFlagsForColor`'s two-branch gap is GREY and SEPIA branches whose bodies are **empty**
+  (their pipelines are commented out, `:284–287`); `SetEventMgr` cited one line too early. The first
+  two causes are now stated at the body, so no later round re-digs them.
+- **A useful calibration for the plan.** This is the first item where the honest verdict was "the
+  census ratio is not completeness". `depthPercent` weights _upstream_ LOC by _branch_ parity, so a
+  file whose comments and declarations dominate caps well below 100 even at full parity — the
+  verdict has to come from reading the rows' ratios, not from the percentage. Later flips should
+  quote the ratio count (n/n at full credit), as this round does.
