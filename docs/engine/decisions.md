@@ -876,3 +876,21 @@ unpinned, which is exactly the trap the lessons-learned entry records. Both now 
 Count: 473 → **503** verified, 238 → **208** unsupported. Three files have closed this phase by
 re-pointing alone (VFS/TlkOverride in r1828, Video in r1838, Interface here), which is the pattern to
 expect from boot-sequence and platform-forwarding modules: the tests exist, the markers never named them.
+
+## 2026-12-06 — Actor.js closes, and the probe needs the doc-block head (r1840)
+
+Twenty-four markers, zero code changes. Actor's verification debt was the same record gap as Interface's:
+`actor-verify.test.js` already pins the bulk, including the `applyClab` test at `:428` that threads real
+clab tables through `applyClabEntry`/`applyClabInternal` (AP_/GA_/RA_ dispatch, the remove-pass diff
+clamp and the star-cell skip) — so the two functions that looked hardest to pin were the easiest, because
+the orchestrator's test reaches them.
+
+One probe correction: three functions are `export function Name(...)` and their doc-block prose opens with
+the capitalised name, so a scan that starts at the marker line and looks _forward_ for a definition finds
+nothing. Reading the **doc-block head** (the first prose word after `/**`) is the reliable rule, and it
+also explains the earlier misses: `WeaponSlotMatchesHand` versus `weaponSlotMatchesHand` is a case
+difference that a case-sensitive map lookup drops silently. Both now go through a lower-cased head match.
+
+Count: 503 → **527** verified, 208 → **184** unsupported. Four files have now closed by re-pointing alone
+(VFS/TlkOverride r1828, Video r1838, Interface r1839, Actor here): the phase's largest cost is reading,
+not writing tests — and the tests that exist are better than the records said.

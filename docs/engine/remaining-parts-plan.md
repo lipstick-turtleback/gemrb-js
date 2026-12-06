@@ -417,6 +417,13 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    `InitItemTypes` ctor marker had lost its suite, and `GetMessageTextArea`'s suite moved onto the
    `unit-tested` line. Interface.js has **0 bare markers**. Verified **473 → 503**, unsupported **238 → 208**.
 
+   **Progress r1840 (Actor.js closed).** Twenty-four markers re-pointed with no code change: `actor-verify.test.js`
+   carries most (including the `applyClab` test at `:428`, which walks real clab tables through
+   `applyClabEntry`/`applyClabInternal`), plus `actor-saves`, `actor-pcf`, `r1584-actor-calculatespeed`,
+   `gui-partyreform`, `invalid-spell-target`, `actor-constants` and `fx-play-vvc`. Probe correction: match on
+   the doc-block head, lower-cased (the prose says `WeaponSlotMatchesHand`, the function is
+   `weaponSlotMatchesHand`). Actor.js has **0 bare markers**. Verified **503 → 527**, unsupported **208 → 184**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

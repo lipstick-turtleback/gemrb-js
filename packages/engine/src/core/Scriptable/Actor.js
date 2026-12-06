@@ -184,7 +184,7 @@ let debugStanceCounter = 1; // IE_ANI_AWAKE
 let savingThrowDiceSides;
 
 /** VVCSort (Actor.cpp:9246–9249) — depth order for the VVC multiset.
- * — verified, unit-tested. */
+ * — verified, unit-tested (actor-verify.test.js). */
 export function vvcSort(lhs, rhs) {
 	return lhs.YOffset < rhs.YOffset;
 }
@@ -1046,7 +1046,7 @@ const KIT_BARBARIAN = KIT_BASECLASS + 31;
  * spell (or removes its effects), GA_ grants/removes a spell, FA_/FS_ are IWD2
  * innate/song name strrefs, RA_ removes an ability by id (the port's
  * removeSpellById mirrors upstream's numeric RemoveSpell call).
- * — verified, unit-tested.
+ * — verified, unit-tested (actor-verify.test.js).
  */
 function applyClabEntry(actor, res, remove) {
 	const getClabSpellType = (spellRef) => {
@@ -1108,7 +1108,7 @@ function applyClabEntry(actor, res, remove) {
  * ApplyClab_internal (Actor.cpp:586–604) — iterate the clab table's level columns
  * up to maxLevel (minus diff when removing, so unattained levels' non-sticky
  * permanent effects aren't stripped) and apply/remove each non-star cell.
- * — verified, unit-tested.
+ * — verified, unit-tested (actor-verify.test.js).
  */
 function applyClabInternal(actor, clab, level, remove, diff) {
 	const table = actor.services.gameData?.loadTable?.(clab);
@@ -1129,7 +1129,7 @@ function applyClabInternal(actor, clab, level, remove, diff) {
  * WeaponSlotMatchesHand (Actor.cpp:9537–9550) — does an effect's weapon-slot filter
  * match the hitting hand: 0 = current weapon (by SourceRef), 1 = main hand,
  * 2 = off-hand, 3 = all weapons. Exported for the headless pin.
- * — verified, unit-tested.
+ * — verified, unit-tested (actor-verify.test.js).
  */
 export function weaponSlotMatchesHand(slot, wi, fx, leftOrRight) {
 	if (slot === 0 && fx.SourceRef === wi.item?.Name) return true; // current weapon
@@ -1144,7 +1144,7 @@ export function weaponSlotMatchesHand(slot, wi, fx, leftOrRight) {
  * against a target: EnchantmentVsCreatureType overrides it for matching creatures,
  * then EnchantmentBonus adds to it for matching weapon flags (magical/silver/
  * two-handed/cursed/cold-iron and their negations). Exported for the headless pin.
- * — verified, unit-tested.
+ * — verified, unit-tested (actor-verify.test.js).
  */
 export function adjustEnchantment(wielder, target, wi) {
 	let enchantment = wi.enchantment;
@@ -1268,7 +1268,7 @@ export class Actor extends Movable {
 	 * wielder's CastSpellOnCriticalHit / CastSpellOnCriticalMiss spell at the target
 	 * if the weapon qualifies (IsCriticalEffectEligible). Called from the attack-roll
 	 * resolution (Actor.cpp:7618/7660; port: performAttack limbs).
-	 * — verified, unit-tested.
+	 * — verified, unit-tested (actor-verify.test.js).
 	 */
 	static applyCriticalEffect(actor, target, wi, hit) {
 		const ref = hit
@@ -2912,7 +2912,7 @@ export class Actor extends Movable {
 	 * Marked port addition: a missing/zero row falls back to 20 (BG2's row)
 	 * instead of upstream's `RAND(1,0)` assert-abort, so synthetic headless
 	 * actors without the table stay constructible.
-	 * — verified, unit-tested.
+	 * — verified, unit-tested (actor-saves.test.js).
 	 */
 	rollSaves() {
 		const { rand = RAND } = this.svc();
@@ -3151,12 +3151,12 @@ export class Actor extends Movable {
 		return this.services.getRangerLevel?.(this) ?? this.getClassLevel(9);
 	}
 
-	/** IsRunning (Actor.h:789) — verified, unit-tested. */
+	/** IsRunning (Actor.h:789) — verified, unit-tested (actor-verify.test.js). */
 	isRunning() {
 		return Boolean(this.InternalFlags & IF.RUNFLAGS);
 	}
 
-	/** IsWarrior (Actor.h:1024) — verified, unit-tested. */
+	/** IsWarrior (Actor.h:1024) — verified, unit-tested (actor-verify.test.js). */
 	isWarrior() {
 		return Boolean(
 			this.getFighterLevel() ||
@@ -3374,7 +3374,7 @@ export class Actor extends Movable {
 	/** ResetStats (Actor.cpp:2669–2700) — clears effect scratch (color mods, bonus
 	 * spells, bard song, VVC immunity, portrait states, spell states, AC/ToHit),
 	 * snapshots PrevStats and copies BaseStats back into Modified.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (actor-pcf.test.js). */
 	resetStats(init = false) {
 		this.anims?.checkColorMod?.(); // Actor.cpp:2671–2673
 		this.spellbook?.clearBonus();
@@ -4953,7 +4953,7 @@ export class Actor extends Movable {
 	getLongName() {
 		return this.LongName || this.services.getString?.(this.LongStrRef) || this.getScriptName();
 	}
-	/** GetDefaultName (Actor.h:687–690) — verified, unit-tested. */
+	/** GetDefaultName (Actor.h:687–690) — verified, unit-tested (actor-verify.test.js). */
 	getDefaultName() {
 		return this.TalkCount ? this.getLongName() : this.getShortName();
 	}
@@ -4964,7 +4964,7 @@ export class Actor extends Movable {
 	 * Marked port addition: the format keeps every field but drops fmt's width
 	 * padding (debug text only, no behavioral consumer beyond GameControl's
 	 * ActorDump.Stats). `print=false` suppresses the log for capture.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (actor-verify.test.js). */
 	dump(print = true) {
 		const hex = (value) => `0x${(value >>> 0).toString(16)}`;
 		const lines = [
@@ -5100,7 +5100,7 @@ export class Actor extends Movable {
 		this.setBase(xpStat, e);
 	}
 
-	/** AddVVCell (Actor.cpp:9280–9294) — verified, unit-tested. */
+	/** AddVVCell (Actor.cpp:9280–9294) — verified, unit-tested (actor-verify.test.js). */
 	addVVCell(vvc) {
 		vvc.setPos?.(this.Pos);
 		this.vfxDict ??= new Map();
@@ -5333,7 +5333,7 @@ export class Actor extends Movable {
 	}
 
 	/** CalculateSpeed (Actor.cpp:5333–5340) — RESDATA_INI games scale by the avatar, the rest
-	 * by the movement rate. — verified, unit-tested. */
+	 * by the movement rate. — verified, unit-tested (r1584-actor-calculatespeed.test.js). */
 	calculateSpeed(feedback) {
 		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
 			return this.calculateSpeedFromINI(feedback);
@@ -5797,7 +5797,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CopyPortrait (Actor.cpp:6478–6485) — verified, unit-tested. */
+	/** CopyPortrait (Actor.cpp:6478–6485) — verified, unit-tested (gui-partyreform.test.js). */
 	copyPortrait(which) {
 		const portrait = which ? this.SmallPortrait : this.LargePortrait;
 		if (portrait === "none") return null; // skip our fallback
@@ -7556,7 +7556,7 @@ export class Actor extends Movable {
 
 	/** IncrementDeathVariable (Actor.cpp:5924–5934) — ieVariable is FixedSizeString<32>: an
 	 * over-long name logs and is truncated to 32 characters (CString.h:156–165), then still
-	 * increments. — verified, unit-tested. */
+	 * increments. — verified, unit-tested (actor-verify.test.js). */
 	incrementDeathVariable(vars, format, name) {
 		if (name) {
 			let varname = format.replace("{}", name); // ieVariable::Format
@@ -7713,7 +7713,7 @@ export class Actor extends Movable {
 		this.verbalConstant(start, choices, queue ? DSF.QUEUE : 0);
 	}
 
-	/** InvalidSpellTarget (Actor.cpp:11256–11278) — both overloads merged: no spell → dead or sanctuary; with a spell → already affected, uncastable, or out of range. — verified, unit-tested. */
+	/** InvalidSpellTarget (Actor.cpp:11256–11278) — both overloads merged: no spell → dead or sanctuary; with a spell → already affected, uncastable, or out of range. — verified, unit-tested (invalid-spell-target.test.js). */
 	invalidSpellTarget(spellnum, caster, range) {
 		// no-arg overload: dead/sanctuary
 		if (spellnum === undefined) {
@@ -8732,7 +8732,7 @@ export class Actor extends Movable {
 	/** ProcessKillXP (Actor.cpp:5573–5611) — party, controlled-summon and familiar kills share
 	 * the victim's XPVALUE as divided combat XP (CR-resolved only with CHALLENGERATING); PC
 	 * kills also count in the killer's stats; party members and IWD2 kegs grant nothing.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (actor-constants.test.js). */
 	processKillXP(killerActor, grantXP) {
 		if (this.InParty || !grantXP || !killerActor) return false;
 		const race = this.getStat(IE.IE_RACE);
@@ -8772,7 +8772,7 @@ export class Actor extends Movable {
 	/** ReactToDeath (Actor.cpp:3623–3659) — death.2da: 0 → React, 1 → ReactSpecific, else a
 	 * random sound from the Explode list; without the table (IWDs) the SPECIAL_COUNT React.
 	 * Audio is a skipped seam (boot plan): the Dialog preset/Char channel are not modelled.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (actor-verify.test.js). */
 	reactToDeath(deadname) {
 		const tm = this.services.gameData?.loadTable?.("death");
 		if (!tm) {
@@ -9852,7 +9852,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** ShouldStopAttack (Actor.cpp:8476–8479). — verified, unit-tested. */
+	/** ShouldStopAttack (Actor.cpp:8476–8479). — verified, unit-tested (actor-verify.test.js). */
 	shouldStopAttack() {
 		return Boolean(this.InternalFlags & IF.STOPATTACK);
 	}
@@ -10072,7 +10072,7 @@ export class Actor extends Movable {
 	/** Turn (Actor.cpp:5387–5453) — turn undead: paladins only panic under an evil cleric (the
 	 * panic spell when it exists); undead die, or are controlled by evil clerics, past the
 	 * death margin and panic past the panic margin. Spell existence uses IE_SPL_CLASS_ID
-	 * (an unset service field until r1326). — verified, unit-tested. */
+	 * (an unset service field until r1326). — verified, unit-tested (actor-constants.test.js). */
 	turn(cleric, turnlevel) {
 		if (!turnlevel) return;
 		// determine if we see the cleric (distance)
@@ -10143,7 +10143,7 @@ export class Actor extends Movable {
 
 	/** Untargetable (Actor.cpp:11242–11253) — SF_TARGETS_INVISIBLE spells ignore invisibility;
 	 * otherwise IsInvisibleTo(source, 7). The spell cache reference is released on both paths.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (actor-verify.test.js). */
 	untargetable(spellRef, source) {
 		if (spellRef) {
 			const gameData = this.services.gameData;
@@ -10381,7 +10381,7 @@ export class Actor extends Movable {
 		return this._drawingRegion ?? super.drawingRegion();
 	}
 
-	/** Actor::UpdateDrawingState's VVC pass (Actor.cpp:8568–8596) — verified, unit-tested. */
+	/** Actor::UpdateDrawingState's VVC pass (Actor.cpp:8568–8596) — verified, unit-tested (fx-play-vvc.test.js). */
 	updateVvcCells() {
 		const queue = this.vfxQueue ?? [];
 		for (let i = 0; i < queue.length; ) {
@@ -10806,7 +10806,7 @@ export class Actor extends Movable {
 
 	/** WeaponDamageBonus (Actor.cpp:7675–7690) — strength damage: 3rd-edition ability bonus
 	 * (×1.5 two-handed, ×0.5 offhand, C int division truncating toward zero for penalties),
-	 * else the STRMOD table. — verified, unit-tested. */
+	 * else the STRMOD table. — verified, unit-tested (actor-verify.test.js). */
 	weaponDamageBonus(wi) {
 		if (wi.wflags & 32 /* WEAPON_USESTRENGTH */ || wi.wflags & 64 /* WEAPON_USESTRENGTH_DMG */) {
 			if (this.third) {
