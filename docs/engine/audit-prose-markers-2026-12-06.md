@@ -43,13 +43,33 @@ scan is a **pre-filter, not evidence**: the CharAnimations suffix family is exer
 closures defined outside the `test()` blocks, so a name match cannot show that an assertion covers the
 branch — exactly the mistake GS-2 recorded. Each file therefore gets its own read:
 
-| File                     | Plan                                                                                                                                                                                           |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CharAnimations.js` (29) | one read of `charanimations-lrsuffix.test.js` + `r1674-wave10-lowbatch2.test.js` + `r1455-parity-log-gaps.test.js` decides all 29 — the whole suffix/`Get*EquipmentRef` family is pinned there |
-| `Actor.js` (55)          | sliced by cluster (identity/animation, state, palette, quick slots …) against `actor-*.test.js` and the round pins                                                                             |
-| `GameControl.js` (31)    | one read of `gamecontrol-*.test.js`; the six methods with **no** test (`TryToTalk`, `UpdateTargetMode`) are audit work first                                                                   |
-| `Projectile.js` (11)     | four have no test at all (`AddTrail`, `DrawExplosion`, `DrawLine`, `DrawPopping`) — audit then pin                                                                                             |
+| File                  | Plan                                                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `CharAnimations.js`   | **done r1859** — all 29 re-pinned (below)                                                                                    |
+| `Actor.js` (55)       | sliced by cluster (identity/animation, state, palette, quick slots …) against `actor-*.test.js` and the round pins           |
+| `GameControl.js` (31) | one read of `gamecontrol-*.test.js`; the six methods with **no** test (`TryToTalk`, `UpdateTargetMode`) are audit work first |
+| `Projectile.js` (11)  | four have no test at all (`AddTrail`, `DrawExplosion`, `DrawLine`, `DrawPopping`) — audit then pin                           |
 
 The two rules the conversions follow: a marker is re-pointed only after the named test's assertion is
 read in the same session, and a claim that turns out to be false is re-worded to `reviewed against
 upstream` (or dropped) and recorded in `docs/engine/found-issues.md` — never silently deleted.
+
+## r1859 slice — CharAnimations, all 29 re-pinned
+
+One read of `charanimations-lrsuffix.test.js` (361 lines) decided 24 of them: it calls each suffix
+builder through `CharAnimations.prototype.<name>.call(...)` with a fake `this` and asserts the
+`{dest, cycle, equipData}` triple, and covers `getAnimResRef`'s `ONE_FILE`/`BIRD`/`FRAGMENT` arms,
+`getPartPalette`'s four palettes, `getShadowPalette`, the `Get*EquipmentRef` prefix rules and
+`maybeUpdateMainPalette`'s copy-not-reference law.
+
+| Marker                                                                                                                                                                                                                                       | Pinned by                                                 | Note                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AddFF2Suffix`, `AddFFSuffix`, `AddHLSuffix`, `AddLR3Suffix`, `AddLRSuffix`, `AddMHRSuffix`, `AddMMRSuffix`, `AddSixSuffix`, `AddTwoFileSuffix`, `AddTwoFiles5Suffix`, `AddTwoPieceSuffix`, `AddVHR2Suffix`, `AddVHR3Suffix`, `AddVHRSuffix` | `charanimations-lrsuffix.test.js`                         | one or more arms each                                                                                                                                                        |
+| `AddLR2Suffix`                                                                                                                                                                                                                               | `charanimations-lrsuffix.test.js` + `r1859-…-lr2.test.js` | was a **single** ready-orient arm; r1859 added all five cycle blocks and the `g1e` gate (which reads the halved orient: `orient >= 8`, not 4)                                |
+| `AddNFSuffix`                                                                                                                                                                                                                                | `r1674-wave10-lowbatch2.test.js`                          | two stance arms via the shared prefix table                                                                                                                                  |
+| `AddPSTSuffix`                                                                                                                                                                                                                               | `r1455-parity-log-gaps.test.js`                           | the default arm's spliced `stc` prefix + the DEBUG log                                                                                                                       |
+| `GetAnimResRef`, `GetAvatarStruct`, `GetAvatarsCount`, `GetEquipmentResRef`, `GetLREquipmentRef`, `GetMHREquipmentRef`, `GetPartPalette`, `GetShadowAnimation`, `GetShadowPalette`, `GetVHREquipmentRef`, `MaybeUpdateMainPalette`           | `charanimations-lrsuffix.test.js`                         | dispatch + table laws                                                                                                                                                        |
+| `SetHelmetRef`, `SetWeaponRef`, `SetOffhandRef`                                                                                                                                                                                              | `r1859-charanimations-refs-and-lr2.test.js`               | **no test named them at all**; read against `CharAnimations.cpp:407–437` — store ref, `DropAnims()`, null exactly one palette slot on both arrays (the neighbours untouched) |
+
+All 29 match the oracle; no code changed. `CharAnimations.js` now has **zero** prose claims.
+Verified 737 → **768**, prose backlog 128 → **97** (Actor 55, GameControl 31, Projectile 11).

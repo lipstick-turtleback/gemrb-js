@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1859 — CharAnimations' 29 prose claims: all clean, all re-pinned
+
+[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1859 slice. All 29 remaining
+`verified rNNNN` doc-blocks in `CharAnimations.js` read against the oracle and re-pinned to the suite that
+exercises them; **no divergence**. Three had no test at all (`SetHelmetRef`, `SetWeaponRef`,
+`SetOffhandRef` — `CharAnimations.cpp:407–437`, pinned by `r1859-charanimations-refs-and-lr2.test.js`), and
+`AddLR2Suffix` had a single ready-orient arm, now covering all five cycle blocks and the `g1e` gate. The
+file has zero prose claims left; verified 737 → 768, backlog 128 → 97.
+
 ## 2026-12-06 · r1858 — 130 `verified rNNNN` claims were invisible to the progress report
 
 **Severity P2 (reporting) · `scripts/verify-status-core.mjs` · fixed r1858.** The marker grammar knew

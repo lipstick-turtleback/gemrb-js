@@ -1213,3 +1213,16 @@ The general lesson, and why this is a decisions entry rather than a bug fix: **w
 generated status report, the marker grammar is part of the law.** A new spelling invented by hand in a
 doc-block silently leaves the population, so any future marker style must be added to
 `verify-status-core.mjs` (and its test) in the same round it is introduced.
+
+## 2026-12-06 — prose claims are converted a file at a time, with the assertion read first (r1859)
+
+The 130 invisible prose claims from r1858 are being turned into counted markers **one file per round, and
+only after reading the assertion that covers each symbol**. The temptation is to convert on a name scan;
+`CharAnimations.js` shows why that is wrong — its suffix family is called through arrow helpers defined
+_outside_ the `test()` blocks, so a name match says nothing about coverage, and three of its methods
+(`SetHelmetRef`, `SetWeaponRef`, `SetOffhandRef`) had no test naming them at all while their doc-blocks
+said "verified".
+
+Result of the first slice: `CharAnimations.js` has 0 prose claims left (29 re-pinned), verified 737 → 768,
+and only one code-quality gap surfaced, `AddLR2Suffix`'s single-arm pin, which r1859 widened to all five
+cycle blocks plus the `g1e` gate that reads the _halved_ orient (`orient >= 8`).
