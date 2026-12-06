@@ -1986,6 +1986,26 @@ let gemrbLogWriter = null;
 const LOG_PENDING_CAP = 1024 * 1024;
 
 /**
+ * The bytes of a speech sound, or null when the resource is genuinely absent.
+ * `ResourceManager.cpp:176–182` logs a *failed* read; a rejected promise here used to be
+ * collapsed into the same `null` as "no such sound", so an I/O error or a broken cache entry
+ * silenced the speech with no line anywhere (wave-15 W15-05, rule 12). Exported so the law is
+ * pinnable without booting a game.
+ * @param {{getBytes: (ref: string, type: unknown) => Promise<Uint8Array|null>}} scheduler
+ * @param {string} ref upper-cased resref
+ * @param {object|null} logger host logger (logTo-shaped)
+ * @returns {Promise<Uint8Array|null>}
+ */
+export async function readSpeechBytes(scheduler, ref, logger) {
+	try {
+		return await scheduler.getBytes(ref, extToType("wav"));
+	} catch (err) {
+		logTo(logger, LOG_LEVEL.WARNING, "Core", `speech sound ${ref}: ${err?.message ?? err}`);
+		return null;
+	}
+}
+
+/**
  * `fopen(path, "wb")` for the GemRB.log writer (Logging.cpp:101–117). The host filesystem's
  * sync write is the platform seam (VFS writeFileSync/appendFileSync → the injected adapter);
  * creating the file with zero bytes is the "wb" truncation that decides whether the open
@@ -2779,7 +2799,8 @@ export async function bootEngine({
 		);
 		const soundRef = getSoundRef(strref);
 		if (!soundRef || upper(soundRef) === "NONE") return;
-		const bytes = await scheduler.getBytes(upper(soundRef), extToType("wav")).catch(() => null);
+		// A rejected read is a failure, not an absent sound (readSpeechBytes logs it).
+		const bytes = await readSpeechBytes(scheduler, upper(soundRef), logger);
 		if (!bytes) return;
 		const ms = soundDurationMs(bytes);
 		if (ms > 0 && target?.setWait) {
