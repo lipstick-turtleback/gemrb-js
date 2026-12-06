@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1902 (the dual-class sub-windows' Done gates).** `DCProfsRedraw`/`DCSkillsRedraw`
+   (`DualClass.py:491–503`, `:598–608`) hoisted to `dcProfsRedrawWindow`/`dcSkillsRedrawWindow` and
+   pinned (`r1902-dualclass-redraw.test.js`, 4 tests). The law is the asymmetry: proficiencies need
+   an **exactly** zero budget (`== 0`, an over-spend stays locked), skills unlock at `<= 0` (an
+   over-spend still lets the player out). No divergence; verified 945 → 947.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
    workaround mutated the cached `Color` instead of a copy (`auto pal16 = GetPalette16(...)` copies the
    `ColorPal`, Interface.h:400), so one dark speaker permanently brightened that major colour for every

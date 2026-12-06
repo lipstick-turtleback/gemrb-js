@@ -9,6 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1902 — the dual-class sub-windows' Done gates (verified clean, no rows)
+
+`DCProfsRedraw`/`DCSkillsRedraw` (`DualClass.py:491–503`, `:598–608`) were closures over the
+module's `flow` globals; they are now `dcProfsRedrawWindow(window, pointsLeft)` and
+`dcSkillsRedrawWindow(window, pointsLeft)` with the flow wrappers kept, pinned by
+`r1902-dualclass-redraw.test.js` (4 tests). The law worth the round is the **asymmetry** between
+them: proficiencies unlock Done only on an **exactly** zero budget (`== 0`, so an over-spend
+keeps it locked) while skills unlock at zero **or below** (`<= 0`, so an over-spend still lets
+the player leave). Both branches are pinned on both sides of the boundary, plus the two
+distinct Done controls (76 proficiency, 25 skill) and the missing-window/control no-op.
+**No divergence.** Verified 945 → 947.
+
 ## 2026-12-07 · r1901 — `CanDualInto`'s three gates (verified clean, no rows)
 
 `CanDualInto` (`DualClass.py:402–434`) was a closure over the module's `flow` globals, so

@@ -2300,3 +2300,30 @@ where I only meant to add.
 
 Restored from `HEAD` and re-verified: 14 tests across both files, `dumpUnusableItems` back with
 its `verified` marker, and `canDualIntoClass` new with its own. Verified **944 → 945**.
+
+## 2026-12-07 — the dual-class Done gates disagree on purpose (r1902)
+
+`DCProfsRedraw` (`DualClass.py:491–503`) and `DCSkillsRedraw` (`:598–608`) look like twins — both
+read one budget out of the GUI dictionary and enable or disable their sub-window's Done button —
+and they differ in exactly one character that is easy to "unify" away:
+
+```python
+if ProfsPointsLeft == 0:   DCProfsDoneButton.SetState (ENABLED)   # exactly zero
+if DCSkillsLeft <= 0:      DCSkillsDoneButton.SetState (ENABLED)   # zero or below
+```
+
+`== 0` versus `<= 0` is upstream's, and it is not a typo: an over-spent **skill** budget still
+lets the player leave the skill window (you cannot un-spend a thief skill once placed), while an
+over-spent **proficiency** budget leaves Done locked. A future refactor that "fixes the
+inconsistency" would either trap the player in the skill window or let them confirm a
+proficiency allocation the game will reject. The pin therefore asserts **both sides of both
+boundaries**: 0 unlocks both, `+n` locks both, and `-n` unlocks skills while keeping
+proficiencies locked. That third case is the whole point of the round.
+
+Both were closures over `flow`, so they became `dcProfsRedrawWindow(window, pointsLeft)` /
+`dcSkillsRedrawWindow(window, pointsLeft)` with `dcProfsRedraw()`/`dcSkillsRedraw()` kept as the
+flow wrappers — the same seam shape as r1898's `redrawSkillsWindow`. The two Done controls stay
+distinct (76 proficiency, 25 skill) and each redraw is pinned to touch only its own, which is the
+bug a copy-paste between the twins would produce.
+
+No divergence. Verified **945 → 947**.

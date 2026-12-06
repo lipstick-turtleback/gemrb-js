@@ -353,12 +353,18 @@ function dcMainSkillsPress() {
 	flow.profsSel?.redraw();
 }
 
-/** DCProfsRedraw (DualClass.py:495–505): Done unlocks when every point is spent. */
+/**
+ * DCProfsRedraw (DualClass.py:491–503) — Done unlocks when the proficiency budget is **exactly**
+ * zero (`== 0`), so an over-spend keeps it locked.
+ * — verified, unit-tested (r1902-dualclass-redraw.test.js).
+ */
+export function dcProfsRedrawWindow(window, pointsLeft) {
+	window?.getControl(76)?.setState(pointsLeft === 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+}
+
+/** The flow wrapper: `DCProfsRedraw()` over the live proficiency window. */
 function dcProfsRedraw() {
-	const done = flow.profsWindow?.getControl(76);
-	done?.setState(
-		flow.profsSel && flow.profsSel.pointsLeft === 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED,
-	);
+	dcProfsRedrawWindow(flow.profsWindow, flow.profsSel?.pointsLeft ?? -1);
 }
 
 /** DCProfsDonePress (DualClass.py:507–541): spells limb, skills window, Done on main. */
@@ -440,12 +446,22 @@ function openSkillsWindow() {
 	flow.skillsSel?.redraw?.();
 }
 
-/** DCSkillsRedraw (DualClass.py:587–596). */
+/**
+ * DCSkillsRedraw (DualClass.py:598–608) — Done unlocks when the skill budget reaches zero **or
+ * below** (`<= 0`). The asymmetry with DCProfsRedraw's `== 0` is upstream's, and it is the law:
+ * an over-spent skill budget still lets the player leave the window, an over-spent proficiency
+ * budget does not.
+ * — verified, unit-tested (r1902-dualclass-redraw.test.js).
+ */
+export function dcSkillsRedrawWindow(window, pointsLeft) {
+	window?.getControl(25)?.setState(pointsLeft <= 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+}
+
+/** The flow wrapper: `DCSkillsRedraw()` over the live skill window. */
 function dcSkillsRedraw() {
-	const done = flow.skillsWindow?.getControl(25);
-	done?.setState(
-		flow.skillsSel && flow.skillsSel.pointsLeft <= 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED,
-	);
+	// NaN keeps an absent selection's `<= 0` false, i.e. Done disabled — as the Python's
+	// `flow.skillsSel and ...` short-circuit did.
+	dcSkillsRedrawWindow(flow.skillsWindow, flow.skillsSel?.pointsLeft ?? Number.NaN);
 }
 
 /** DCSkillsBackPress (DualClass.py:598–605): nullify the picks, back a step. */
