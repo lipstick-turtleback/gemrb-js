@@ -284,3 +284,30 @@ missing trace; nothing else changes behavior.
   and `FindPath`'s can't-fit line appears once. Mutation-checked — dropping the `inDebugMode` guard
   fails 2 of 5. `scripts/port-depth.test.js` (33) adds the four rule pins: flag spelling, upstream
   TODO/FIXME, `TODO(unverified)`, and thin-body parity.
+
+## 2026-12-06 · r1771 — two resolver defects the Interface read exposed
+
+Continuing §4 item 1.2 (`Interface.cpp`, measured 45.5 %). Reading its flag table turned up two ways
+the census could resolve a row to the wrong JS: both are tool defects, both are now pinned in
+`scripts/port-depth.test.js` (35 tests). No engine change.
+
+- **A call statement was read as a method definition.** `\ttoggleViewsVisible(!active, "HIDE_CUT");`
+  at one-tab indent has exactly a class method's shape, so the scanner recorded it as a definition —
+  `Interface::GSUpdate` and `Interface::ToggleViewsVisible` resolved to their own _call sites_
+  (`Interface.js:1446`, `:1375`) and reported an empty body (`loc 0`), i.e. two false `STUB` rows.
+  A definition always has a body: the brace-less form is now accepted only for the module-scope
+  `const NAME = (…) => expr;` shape. Both rows resolve to their real bodies (`gsUpdate` `:2093`,
+  `toggleViewsVisible` `:4081`) and the file's `STUB` count is 0.
+- **An abstract base was accepted as the port of a body.** `Interface::LoadGame` fell through to the
+  relocation layer, which found `SaveGameMgr.loadGame` — a one-line `throw new Error("abstract — a
+concrete importer must override it")` — and counted the row as covered. An interface declaration is
+  not the port of a 77-LOC body, so a relocated match whose body is only a throw is rejected and the
+  row is reported unresolved with the reason (`LoadGame → only an abstract throw in
+core/SaveGameMgr.js`). The real load path runs through boot's `pumpLoadGame` (`boot.js:5571`), so a
+  later round must decide whether `Interface::LoadGame` gets a named function or a `FOLDED` entry;
+  the census now says which question is open instead of hiding it.
+- **What the rest of the Interface flags are.** `Interface`'s constructor, `LoadGemRBINI`,
+  `InitAudio`, `LoadGame` and `SanitizeItem` are the _hub delegation_ shape: the law lives in the
+  module that owns the data (r1769's canonical-home check), and the census cannot see through a
+  delegation, so their `SHALLOW`/`FEATURE-DROP` rows are structural, not missing work. That is
+  recorded here so a later round does not re-read them as gaps.

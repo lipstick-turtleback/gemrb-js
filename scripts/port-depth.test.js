@@ -21,6 +21,7 @@ import {
 	docBlockStart,
 	extractCites,
 	flagsFor,
+	isAbstractThrowBody,
 	looksStub,
 	makeLineIndex,
 	maskSource,
@@ -515,6 +516,36 @@ test("a factory-built const handler resolves to the factory body, not the call l
 	assert.equal(eye.startLine, 5);
 	// the body span is the factory's, because that is where the behavior lives
 	assert.equal(eye.endLine, definitions.get("eyeHandler").endLine);
+});
+
+test("a call statement is not mistaken for a method definition", () => {
+	// `\tbar(1);` inside a module-level function is shaped exactly like a class
+	// method, which used to make the census resolve an upstream function to a
+	// call site (loc 0, no branches) — e.g. Interface::GSUpdate.
+	const src = [
+		"function outer() {",
+		"\tbar(1);",
+		"\tbaz(2, 3);",
+		"\treturn 4;",
+		"}",
+		"class C {",
+		"\tinner() {",
+		"\t\treturn 5;",
+		"\t}",
+		"}",
+	].join("\n");
+	const { definitions } = scanJsFunctions(src);
+	assert.ok(definitions.has("outer"));
+	assert.ok(definitions.has("inner"));
+	assert.equal(definitions.has("bar"), false);
+	assert.equal(definitions.has("baz"), false);
+});
+
+test("an abstract throw is not accepted as a relocated port", () => {
+	const abstract = jsFunction({ loc: 1, branches: 0, rawBody: '\tthrow new Error("abstract");' });
+	assert.ok(isAbstractThrowBody(abstract));
+	assert.ok(!isAbstractThrowBody(jsFunction({ loc: 6, rawBody: '\tthrow new Error("x");' })));
+	assert.ok(!isAbstractThrowBody(jsFunction({ loc: 1, rawBody: "\treturn 1;" })));
 });
 
 test("JS template literals and regex-free comments do not unbalance the braces", () => {

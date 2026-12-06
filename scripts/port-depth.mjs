@@ -369,6 +369,15 @@ export function looksStub(body, metrics, rawBody = body, up = null, upRawBody = 
 	);
 }
 
+/**
+ * Is this a relocated match for an abstract base — a body that only throws
+ * ("a concrete importer must override it")? An interface declaration cannot be
+ * the port of the upstream body, so the row stays unresolved.
+ */
+export function isAbstractThrowBody(js) {
+	return /^throw\b/.test(js.rawBody.trim()) && js.loc <= 3;
+}
+
 /** One function's depth ratio, capped at 1. */
 export function functionRatio(up, js) {
 	if (!up || !js) return 0;
@@ -581,6 +590,10 @@ export function scanJsFunctions(source) {
 			if (c === ";" || c === "}") break;
 		}
 		if (bodyOpen < 0) {
+			// A call statement at one-tab indent looks exactly like a class method
+			// (`\ttoggleViewsVisible(!active, "HIDE_CUT");`). Only the module-scope
+			// `const NAME = (…) => expr;` form has a body without braces.
+			if (!m[3]) continue;
 			const semi = masked.indexOf(";", close + 1);
 			const endOffset = semi < 0 ? close + 1 : semi;
 			remember(name, {
@@ -849,8 +862,10 @@ export function censusFile(rel, rec) {
 	const className = classNameFor(rel);
 	const claimed = new Set();
 	const byNameCount = new Map();
+	let rowReason = null;
 	for (const fn of functions) byNameCount.set(fn.name, (byNameCount.get(fn.name) ?? 0) + 1);
 	for (const up of functions) {
+		rowReason = null;
 		let folded = FOLDED[`${rel}:${up.name}`];
 		// A C++ constructor is a JS `constructor` (port-methods resolves it the
 		// same way), and a name that only appears as a quoted string in the port
@@ -885,7 +900,16 @@ export function censusFile(rel, rec) {
 			}
 		}
 		if (resolved) claimed.add(resolved.definition);
-		const js = resolved ? jsFunctionMetrics(resolved.scan, resolved.definition, up) : null;
+		let js = resolved ? jsFunctionMetrics(resolved.scan, resolved.definition, up) : null;
+		// An abstract base (`SaveGameMgr.loadGame` throws "a concrete importer must
+		// override it") is an interface declaration, not this body's port, so it
+		// cannot satisfy the row. Only a relocated match can be that unlucky: a
+		// target-file definition with the same name is the port's own choice.
+		if (js && resolved.relocated && isAbstractThrowBody(js)) {
+			rowReason = `only an abstract throw in ${resolved.path}`;
+			resolved = null;
+			js = null;
+		}
 		if (js) js.byCite = resolved.byCite === true;
 		if (byNameCount.get(up.name) > 1) up.overloaded = true;
 		const row = {
@@ -906,6 +930,7 @@ export function censusFile(rel, rec) {
 					}
 				: null,
 			folded: folded ?? null,
+			reason: rowReason,
 			flags: [],
 		};
 		row.flags = flagsFor(up, js, source.slice(up.bodyStart, up.bodyEnd));

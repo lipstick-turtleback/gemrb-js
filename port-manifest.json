@@ -340,7 +340,7 @@
 				"packages/engine/test/r1522-console-gui-wired.test.js",
 				"packages/engine/test/r1615-timestruct-schedule.test.js"
 			],
-			"depthPercent": 45.5,
+			"depthPercent": 45.8,
 			"portPercent": 99
 		},
 		"core/Interface.h": {
