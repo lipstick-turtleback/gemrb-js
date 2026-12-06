@@ -479,6 +479,14 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    the suite gained a test for its byte round-trip (decode via `stringFromTLK`, case-sensitive, no trim,
    non-actor target 0). DialogLinks.js has **0 bare markers**. Verified **635 → 647**, unsupported **76 → 64**.
 
+   **Progress r1848 (GameData.js closed).** Ten markers: eight re-pointed (`gamedata-cores.test.js` for
+   `isBlobSaveItem`/`readItemTable`/`readRandomItems`/`resolveRandomItem`/`resolveStatBonus`,
+   `gamedata.test.js` for the factory trio), and two that no test had ever executed — `GetCreature`
+   (every suite hit was a stub of the seam, so its two WARNING refusals were unverified) and
+   `UpgradeRandomItem` (the IWD `lmrvvvvv` tier walk, unreachable from a BG2:EE fixture). New
+   `r1848-gamedata-creature-upgrade.test.js` (4 tests) pins both; `upgradeRandomItem` is exported as a
+   test seam. GameData.js has **0 bare markers**. Verified **647 → 657**, unsupported **64 → 54**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

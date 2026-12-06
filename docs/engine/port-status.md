@@ -103,27 +103,27 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | ---------------------------------------------------------------------------- | ------- | ----- |
 | unchecked (transcribed, never checked)                                       | 0       | 0.0%  |
 | reviewed (code-review proven faithful)                                       | 1       | 0.2%  |
-| verified (named headless test exists)                                        | 647     | 99.8% |
-| unsupported `verified` markers (no test named, or the named file is missing) | 64      | —     |
-| **total**                                                                    | **648** | 100%  |
+| verified (named headless test exists)                                        | 657     | 99.8% |
+| unsupported `verified` markers (no test named, or the named file is missing) | 54      | —     |
+| **total**                                                                    | **658** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 648 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **648 (100.0%) are proven** (1 code-review,
-   647 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
-   64 further `verified` marker(s) name no test that exists, so they are NOT
+2. **Verification:** the 658 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **658 (100.0%) are proven** (1 code-review,
+   657 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+   54 further `verified` marker(s) name no test that exists, so they are NOT
    counted in the proven figure (r1693 W10-SVC-29); see the list below.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Unsupported `verified` markers (64) — add the pinning test or drop the marker</summary>
+<summary>Unsupported `verified` markers (54) — add the pinning test or drop the marker</summary>
 
-64 marker(s) name no test at all;
+54 marker(s) name no test at all;
 0 name a test file that does not exist.
 
 | File                             | Marker names                  |
@@ -138,16 +138,6 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/CharGen.js                  | (no test named)               |
 | core/DisplayMessage.js           | (no test named)               |
 | core/Game.js                     | (no test named)               |
-| core/GameData.js                 | (no test named)               |
-| core/GameData.js                 | (no test named)               |
-| core/GameData.js                 | (no test named)               |
-| core/GameData.js                 | (no test named)               |
-| core/GameData.js                 | (no test named)               |
-| core/GameData.js                 | (no test named)               |
-| core/GameData.js                 | (no test named)               |
-| core/GameData.js                 | (no test named)               |
-| core/GameData.js                 | (no test named)               |
-| core/GameData.js                 | (no test named)               |
 | core/GameScript/ActionLinks.js   | (no test named)               |
 | core/GameScript/ActionLinks.js   | (no test named)               |
 | core/GameScript/ActionLinks.js   | (no test named)               |
@@ -168,12 +158,22 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/SaveGameIterator.js         | (no test named)               |
 | core/SaveGameIterator.js         | (no test named)               |
 | core/SaveGameIterator.js         | (no test named)               |
-| …                                | 24 more (see the console log) |
+| core/SaveGameIterator.js         | (no test named)               |
+| core/Scriptable/Highlightable.js | (no test named)               |
+| core/Scriptable/Highlightable.js | (no test named)               |
+| core/Scriptable/Highlightable.js | (no test named)               |
+| core/Scriptable/Highlightable.js | (no test named)               |
+| core/Scriptable/Highlightable.js | (no test named)               |
+| core/Scriptable/Highlightable.js | (no test named)               |
+| core/Scriptable/InfoPoint.js     | (no test named)               |
+| core/Scriptable/InfoPoint.js     | (no test named)               |
+| core/Scriptable/InfoPoint.js     | (no test named)               |
+| …                                | 14 more (see the console log) |
 
 </details>
 
 <details>
-<summary>Per-file marker counts (36 files)</summary>
+<summary>Per-file marker counts (37 files)</summary>
 
 | File                                 | unchecked | reviewed | verified |
 | ------------------------------------ | --------- | -------- | -------- |
@@ -191,6 +191,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/DialogLinks.js       | 0         | 0        | 12       |
 | core/Scriptable/Movable.js           | 0         | 0        | 12       |
 | core/Game.js                         | 0         | 0        | 10       |
+| core/GameData.js                     | 0         | 0        | 10       |
 | core/GameScript/GameScript.js        | 0         | 0        | 10       |
 | core/PathFinder.js                   | 0         | 0        | 10       |
 | core/TileProps.js                    | 0         | 0        | 10       |

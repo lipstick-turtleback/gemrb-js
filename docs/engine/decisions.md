@@ -1001,3 +1001,25 @@ name and a non-actor target.
 Corollary for the sweep: "the symbol appears in a test file" is the weakest possible evidence. The
 appearance has to be an invocation whose result is asserted, and an IDS/2DA fixture listing a name is
 neither.
+
+## 2026-12-06 — GameData closes; a stubbed seam is not a tested method (r1848)
+
+Ten markers, verified 647 → **657**, unsupported 64 → **54**. Eight were ordinary re-points. The two
+interesting ones share a failure mode the sweep keeps meeting in a new costume.
+
+`GetCreature` (GameData.cpp:49–58) appeared in eight test files, and every appearance was a _stub_:
+`gameData: { getCreature: () => null }` supplied to some other object. Nothing called the real method, so
+its actual contract — forward `(ref, partySlot)` to the loader, answer null on a missing resref with a
+WARNING, answer null on a load failure with a second WARNING naming the slot — had no receipt. This is
+the r1843 stub rule one level up: there the test overrode the method it meant to test on its own object;
+here the suites override the method on a _collaborator_, which is correct test design and still leaves
+the real body unexecuted.
+
+`UpgradeRandomItem` (Interface.cpp:3359–3400) had no appearance at all. It is IWD-only logic inside a
+BG2:EE-first port: no BG2 random-treasure table ever produces an "UP" cell, so no fixture could reach it
+and the marker was aspirational. It is now exported as a test seam (the same treatment `explodeStar`
+already carries) and pinned directly: the `lmrvvvvv` progression walk, the `1/2/3 → +1/+2/+3` arithmetic,
+the bare-`UP` special case against a longer `…p` cell, the lowercasing of the work resref, and every
+invalid input returning unchanged.
+
+The generic rule: **coverage by collaborator stub does not count, and a game-gated branch needs a seam.**

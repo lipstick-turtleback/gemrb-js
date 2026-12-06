@@ -274,9 +274,11 @@ export function translateStat(raw, svc = null) {
  * UpgradeRandomItem (Interface.cpp:3359–3400) — special IWD logic for random loot
  * "UP" entries: advance the work resref's last character along the tier
  * progression "lmrvvvvv" by an amount read from the picked entry's last char.
- * verified, unit-tested.
+ * verified, unit-tested (r1848-gamedata-creature-upgrade.test.js).
  */
-function upgradeRandomItem(pickedItem, workResRef) {
+// Exported for the headless pin (rule 8): the IWD tier maths is unreachable from a
+// BG2:EE table fixture, so the function is called directly.
+export function upgradeRandomItem(pickedItem, workResRef) {
 	const progression = "lmrvvvvv";
 	const input = workResRef.toLowerCase();
 	const nameLength = input.length;
@@ -422,7 +424,7 @@ export class GameData {
 		};
 	}
 
-	/** GetCreature (GameData.cpp:49–58) — verified, unit-tested. */
+	/** GetCreature (GameData.cpp:49–58) — verified, unit-tested (r1848-gamedata-creature-upgrade.test.js). */
 	getCreature(ref, partySlot = 0) {
 		if (!ref) {
 			Log(LogLevel.WARNING, "GameData", "GetCreature refused an empty resref");
@@ -505,7 +507,7 @@ export class GameData {
 
 	/**
 	 * IsBlobSaveItem (Interface.cpp:3888–3893) — true when the path's first ".blb"
-	 * occurrence is its final 4 characters (an area-blob save). verified, unit-tested.
+	 * occurrence is its final 4 characters (an area-blob save). verified, unit-tested (gamedata-cores.test.js).
 	 */
 	isBlobSaveItem(path) {
 		const idx = path.indexOf(".blb");
@@ -517,7 +519,7 @@ export class GameData {
 	 * RtRows. Row names (or Prefix+NN) key a list of the row's cell resrefs; the
 	 * WeightOdds flag is set when the list length is odd and the first column
 	 * title parses to 2 (ItemList, Interface.h:126–140). Keys are lowercased for
-	 * the case-insensitive ResRefMap. verified, unit-tested.
+	 * the case-insensitive ResRefMap. verified, unit-tested (gamedata-cores.test.js).
 	 */
 	readItemTable(tableName, prefix) {
 		const tab = this.loadTable(tableName);
@@ -544,7 +546,7 @@ export class GameData {
 	/**
 	 * ReadRandomItems (Interface.cpp:3185–3219) — load randitem.2da (rt norm / rt
 	 * fury column selected by the Nightmare Mode dictionary value), set the gold
-	 * resref, then load the referenced treasure table(s). verified, unit-tested.
+	 * resref, then load the referenced treasure table(s). verified, unit-tested (gamedata-cores.test.js).
 	 */
 	readRandomItems() {
 		let difflev = this.svc().getDictionaryValue("Nightmare Mode", 0);
@@ -575,7 +577,7 @@ export class GameData {
 	 * randitem tables: pick from a row (weighted 2dN when WeightOdds), follow "UP"
 	 * upgrades, explode "*N" stacks, treat pure numbers as gold, and resolve table
 	 * references up to 10 hops. Returns false for no_drop / bad entries / loops.
-	 * verified, unit-tested.
+	 * verified, unit-tested (gamedata-cores.test.js).
 	 */
 	resolveRandomItem(itm) {
 		if (this.RtRows.size === 0 || this.svc().useAsLibrary) return true;
@@ -771,7 +773,7 @@ export class GameData {
 	 * stat (0), check column (1) and read column (2). Each subtable maps a stat
 	 * value to a bonus; checkcol -1 selects by row name, else FindTableValue.
 	 * flags&1 keeps the caller-supplied value, otherwise the actor's safe stat is
-	 * re-read per row. npos is -1 here. verified, unit-tested.
+	 * re-read per row. npos is -1 here. verified, unit-tested (gamedata-cores.test.js).
 	 */
 	resolveStatBonus(actor, tableName, flags = 0, value = 0) {
 		const mtm = this.loadTable(tableName, true);
@@ -1368,7 +1370,7 @@ export class GameData {
 		return this.colors.get(row) ?? ColorRed;
 	}
 
-	/** GetFactoryResource (GameData.cpp:310–360) — verified, unit-tested. */
+	/** GetFactoryResource (GameData.cpp:310–360) — verified, unit-tested (gamedata.test.js). */
 	getFactoryResource(resName, type, silent = false) {
 		if (!resName) {
 			Log(LogLevel.WARNING, "GameData", "GetFactoryResource refused an empty resref");
@@ -1421,12 +1423,12 @@ export class GameData {
 		}
 	}
 
-	/** GetFactoryResourceAs (GameData.h:168–173) — verified, unit-tested. */
+	/** GetFactoryResourceAs (GameData.h:168–173) — verified, unit-tested (gamedata.test.js). */
 	getFactoryResourceAs(resName, type, silent = false) {
 		return this.getFactoryResource(resName, type, silent);
 	}
 
-	/** AddFactoryResource (GameData.h:175–182) — verified, unit-tested. */
+	/** AddFactoryResource (GameData.h:175–182) — verified, unit-tested (gamedata.test.js). */
 	addFactoryResource(FactoryClass, ...args) {
 		const object = new FactoryClass(...args);
 		this.factory.addFactoryObject(object);
