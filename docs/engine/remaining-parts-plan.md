@@ -221,19 +221,22 @@ Two order changes the measurement forced. Both are questions to settle by readin
 | 1.13                               | Small Scriptable family                                  | 51+8 · 50+10 · 78+30 · 42+6 · 33+10 · 26+5 | **Done r1783** ([audit](audit-scriptable-family-2026-12-06.md)): six files, 159 rows, 0 unresolved, flags 35 → 5 artifacts, 45 cite lines fixed. Two real debug gaps: `MoveTag` + its scheduler traces (helper + 2 ported, **MV-1 open**: 17 sites listed) and `SetLastTrigger`'s TRIGGERS line + id guard (**S-2 fixed**, `ScriptDebugLog` moved to a leaf module to break an import cycle). Depths: Movable 60.8→60.9, Scriptable 61.1→61.6.                                                                                                                                                                             | existing per-class tests                                        |
 | 1.14                               | `core/TileMap.cpp` + `.h`, `core/Video/Video.cpp` + `.h` | 29+29 · 14+32                              | **Done r1784** ([audit](audit-tilemap-video-2026-12-06.md)): the predicted outcome — every row scores full branch credit (TileMap 26/26, Video 27/27), the residual 53.7 % / 44.5 % is comments, declarations and driver-owned forwarding. Both ledger records flipped `partial` → `ported` with the reason recorded; the depth set drops 28 → 26 partial `.cpp`. Fourteen flags read, all artifacts (overload spans; a release-only `assert`; two empty GREY/SEPIA stubs).                                                                                                                                                | existing                                                        |
 
-## 5. Phase 2 — FXOpcodes depth (largest single block; ~20–30 rounds)
+## 5. Phase 2 — FXOpcodes depth (largest single block; ~20–30 rounds) — **CLOSED r1810**
 
-Snapshot (re-measured r1787): `plugins/FXOpcodes/FXOpcodes.cpp` has 8,678 LOC and **334**
-`EffectDesc` rows, **333 of them bound** to a JS body, at **48.3 %** depth. The flagged work list is
-down to **8 rows / 10 flag instances** — six `SHALLOW` and four `FEATURE-DROP`, all read and all
-artifacts of indirection (r1786, matrix §2.1: factory + `pre` hook, ctx seam, helper, equal branch
-counts). The 76 `UNCITED` rows were cite hygiene and are closed (r1787, matrix §2.2). The matrix is
-committed: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) — §5.1 step 1
-is complete (r1788): **320/334** rows resolve to a BG2:EE `effects.ids` number (GemRB's vendored
-`bg2ee` table), **274** are used by shipped BG2:EE data (2,867 ITM + 1,648 SPL + 559 EFF walked
-through `chitin.key`, 0 parse failures) and **157** name an existing test. The §5.2 exit criterion
-therefore stands at **157/320 pinned**; the 139 used-but-unpinned rows are ordered most-used-first in
-matrix §4 and are the work list (found-issues FX-9).
+`:plugins/FXOpcodes/FXOpcodes.cpp` has 8,678 LOC and **334** `EffectDesc` rows, **333 of them bound**
+to a JS body. The matrix is committed:
+[`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md).
+
+- §5.1 step 1 (r1788): **320/334** rows resolve to a BG2:EE `effects.ids` number (GemRB's vendored
+  `bg2ee` table); **274** are used by shipped BG2:EE data (2,867 ITM + 1,648 SPL + 559 EFF walked
+  through `chitin.key`, 0 parse failures).
+- §5.2 exit criterion: **274/274 used rows name a test** (0 used-but-unpinned, matrix §4). The 21
+  pinned-name gaps left in the matrix are ids the BG2:EE data never resolves (other games' names) and
+  are out of this criterion by definition; they are listed in matrix §4 for the IWD2/PST phases.
+- The flagged list is down to **8 rows / 10 flag instances**, all read and all artifacts of
+  indirection (r1786, matrix §2.1). The 76 `UNCITED` rows were cite hygiene, closed r1787 (§2.2).
+- Rounds r1788–r1810 pinned the 274 rows in 20 batches and found five engine defects on the way:
+  FX-10, FX-13, FX-14, FX-15, FX-16, FX-17 (`found-issues.md`, all fixed with their pins).
 
 ### 5.1 Method
 

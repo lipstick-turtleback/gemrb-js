@@ -1253,3 +1253,43 @@ Worth keeping:
   `IE_AVATARREMOVAL` for `Parameter2 == 1` exactly (`:7394–7404`).
 
 Matrix: **273/320 pinned**, 26 used rows left.
+
+## 2026-12-06 · r1809 — Phase 2 pin batch 21: the nine two-use rows
+
+`BerserkStage2Modifier` (247), `Color:DarkenRGB` (51), `Cure:Defrost` (14), `DamageBonusModifier2` (332),
+`FistDamageModifier` (289), `MagicalRest` (316), `OffscreenAIModifier` (293), `PortraitChange` (107),
+`Reveal:Area` (117). All faithful, no engine change.
+
+Two structural notes: `Color:DarkenRGB` is the same body as `GlowRGB` with `RGBModifier::TINT` instead of
+`BRIGHTEN` (`:2505–2510`) — pinned as the pair, since the two rows differ only in that constant;
+`DamageBonusModifier2` is a 14-arm switch where only `case 0` writes `IE_DAMAGEBONUS` — modes 1–13 are
+the typed damages that GemRB resolves at damage time, so they return `FX_APPLIED` **without touching a
+stat**, and anything ≥ 14 is `FX_NOT_APPLIED`. The pin walks both halves.
+
+## 2026-12-06 · r1810 — Phase 2 pin batch 22: the last seventeen rows; **Phase 2 closed**
+
+`AlwaysBackstab` (303), `CanUseAnyItem` (302), `ChangeName` (103), `ChantBadNonCumulative` (137),
+`DropWeapon` (264), `ExistanceDelayModifier` (294), `FistHitModifier` (288), `Identify` (149),
+`LevelModifier` (96), `LuckNonCumulative` (133), `MeleeDamageModifier` (285), `MeleeHitModifier` (284),
+`MissileDamageModifier` (286), `Reveal:Tracks` (307), `Sparkle` (41), `StoneSkin2Modifier` (314),
+`Unlock` (125). All faithful.
+
+**Phase 2's exit criterion is met: 274/274 BG2:EE-used opcode rows name a test** (matrix §4
+`used-unpinned 0`). The 21 remaining name gaps are ids the BG2:EE data never resolves — other games'
+names, kept in the matrix for the IWD2/PST phases. Found-issues **FX-9 closes** here.
+
+Row notes worth keeping:
+
+- `Unlock` stops at the **first** hit: a door under the effect point ends the handler even when its
+  `LockDifficulty >= 100` (nothing opens, and the container branch is never reached) — pinned, because
+  the "return at once" reads like an early-exit bug but is upstream's shape (`:4060–4085`).
+- `DropWeapon`'s `Resource` short-circuits the mode switch entirely (`:7269–7286`); mode 1 is the
+  _equipped_ slot, not slot 1.
+- `Reveal:Tracks` memoises `Parameter2 = 1` before trying `DisplayTrackString`, and the string taking
+  precedence over the tracker is the part that decides which of the two seams runs (`:7899–7925`).
+- `StoneSkin2Modifier` is the golem row: `Parameter1 == 0` plays `EFF_E02` and expires; a live target
+  gets `IE_STONESKINSGOLEM` plus `setGradient(fullstone)`, whose seven colour slots use the
+  **sequential** `g |= g << 16; g |= g << 8;` fold — pinned against that formula rather than a
+  one-expression approximation (the first pin attempt got exactly that wrong).
+
+Matrix: **274/274 used rows pinned**; Phase 2 `CLOSED` in [`remaining-parts-plan.md`](remaining-parts-plan.md) §5.

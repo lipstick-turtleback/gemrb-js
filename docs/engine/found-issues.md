@@ -127,9 +127,9 @@ data (2,867 ITM + 1,648 SPL + 559 EFF walked through `chitin.key`, 0 parse failu
 rows name an existing test, so **139 used rows have no direct pin** — the §5.2 exit criterion is not
 met yet.
 
-| id   | Sev | Port                                  | Finding                                                                    | Status |
-| ---- | --- | ------------------------------------- | -------------------------------------------------------------------------- | ------ |
-| FX-9 | P3  | `plugins/FXOpcodes/handlers.js` (139) | used by BG2:EE data, no test applies the opcode or looks its descriptor up | open   |
+| id   | Sev | Port                            | Finding                                                                                                       | Status                                                                 |
+| ---- | --- | ------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| FX-9 | P3  | `plugins/FXOpcodes/handlers.js` | 139 opcodes used by BG2:EE data had no test applying or looking up the descriptor; closed by pin batches 1–22 | fixed r1810 — **274/274 used rows pinned** (matrix §4 used-unpinned 0) |
 
 The ordered work list lives in the matrix §4 (most-used first: `PlaySound` 3365, `Color:SetPalette`
 2549, `Protection:String` 2334, `RemoveEffectsByResource` 2020, `State:Set` 1204 …). Note the pin
