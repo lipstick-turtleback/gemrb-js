@@ -4227,7 +4227,7 @@ export const PY_BINDINGS = Object.freeze({
 				return scriptError("Window_SetupEquipmentIcons", "cannot set the right scroll button");
 			setActionIcon(gs, btn, ACT.RIGHT, i + 1, handlers ?? {});
 		}
-		if (!foundAny) gs.resetActionBar?.();
+		if (!foundAny) gs.resetActionBar?.(); // GUIScript.cpp:10723 — supplied by the boot facade
 		return null;
 	},
 

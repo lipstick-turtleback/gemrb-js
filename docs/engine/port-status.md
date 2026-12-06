@@ -69,7 +69,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | unchecked (transcribed, never checked)                                       | 0       | 0.0%  |
 | reviewed (code-review proven faithful)                                       | 1       | 0.4%  |
 | verified (named headless test exists)                                        | 223     | 99.6% |
-| unsupported `verified` markers (no test named, or the named file is missing) | 492     | —     |
+| unsupported `verified` markers (no test named, or the named file is missing) | 491     | —     |
 | **total**                                                                    | **224** | 100%  |
 
 **Realistic working parity — two separate gaps:**
@@ -80,15 +80,15 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 2. **Verification:** the 224 bulk-translated methods all have bodies, but "has a body" ≠
    "works". Only **224 (100.0%) are proven** (1 code-review,
    223 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
-   492 further `verified` marker(s) name no test that exists, so they are NOT
+   491 further `verified` marker(s) name no test that exists, so they are NOT
    counted in the proven figure (r1693 W10-SVC-29); see the list below.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Unsupported `verified` markers (492) — add the pinning test or drop the marker</summary>
+<summary>Unsupported `verified` markers (491) — add the pinning test or drop the marker</summary>
 
-471 marker(s) name no test at all;
+470 marker(s) name no test at all;
 21 name a test file that does not exist.
 
 | File                           | Marker names                                            |
@@ -133,7 +133,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/ActionLinks.js | (no test named)                                         |
 | core/GameScript/ActionLinks.js | (no test named)                                         |
 | core/GameScript/ActionLinks.js | (no test named)                                         |
-| …                              | 452 more (see the console log)                          |
+| …                              | 451 more (see the console log)                          |
 
 </details>
 

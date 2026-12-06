@@ -4737,7 +4737,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "null video source",
+			"notes": "null RESOURCE source (PLUGIN_RESOURCE_NULL, NullSource.h:12, NullSource.cpp:40) that never yields a resource; upstream mounts it only in the GameType == \"auto\" arms of the search path (Interface.cpp:344,397). Not needed: the port always resolves a concrete game type before mounting sources (core/Resources/game-sources.js), so the auto arms never run (wave-16 W16-S1-11).",
 			"target": "packages/engine/src/plugins/NullSource/NullSource.js",
 			"portPercent": 0
 		},

@@ -62,7 +62,8 @@ function indexOracle(dir, root, out = new Map()) {
 		if (entry.isDirectory()) {
 			indexOracle(path, root, out);
 		} else if (/\.(cpp|h|py|mly|ids)$/.test(entry.name)) {
-			const lines = readFileSync(path, "utf8").split("\n").length;
+			const text = readFileSync(path, "utf8").split("\n");
+			const lines = text.length;
 			const rel = relative(root, path).split("\\").join("/");
 			const parts = rel.split("/");
 			// Cites are written both as `core/Foo.cpp:12` and as `gemrb/core/Foo.cpp:12`
@@ -77,7 +78,7 @@ function indexOracle(dir, root, out = new Map()) {
 			}
 			for (const key of keys) {
 				const list = out.get(key) ?? [];
-				list.push({ path, lines });
+				list.push({ path, lines, text });
 				out.set(key, list);
 			}
 		}
@@ -97,7 +98,17 @@ function walk(dir, files = []) {
 
 const oracle = indexOracle(oracleRoot, oracleRoot);
 const problems = [];
+const nameDrift = [];
 let citeCount = 0;
+let namedCount = 0;
+// 3. A NAMED cite — `GetEffectOrder (EffectQueue.cpp:2229–2241)` — must land on lines that
+//    mention the name. Range-only checking let a cite drift onto a neighbouring function
+//    and still pass (wave-16 §11: six EffectQueue cites, four Table cites, three STO cites).
+//    Only the plain `Identifier (File:range)` shape is checked, and the window is the range
+//    plus two lines above it (a signature split over lines, a doc comment's own line).
+const NAMED =
+	/\b([A-Z][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)?) \(([A-Za-z0-9_./-]+\.(?:cpp|h|py)):(\d+)(?:[–-](\d+))?[),;]/g;
+const STRICT_NAMES = process.argv.includes("--strict-names");
 
 for (const scan of SCAN) {
 	let files;
@@ -110,6 +121,20 @@ for (const scan of SCAN) {
 		const text = readFileSync(file, "utf8");
 		const lines = text.split("\n");
 		for (let i = 0; i < lines.length; i++) {
+			for (const match of lines[i].matchAll(NAMED)) {
+				const [, fullName, name, startText, endText = startText] = match;
+				const known = oracle.get(name);
+				if (!known) continue; // reported by the file check below
+				namedCount++;
+				const ident = fullName.split("::").pop();
+				const start = Number(startText);
+				const end = Number(endText);
+				const mentions = known.some((c) =>
+					c.text.slice(Math.max(0, start - 3), end).some((l) => l.includes(ident)),
+				);
+				if (!mentions)
+					nameDrift.push(`${file}:${i + 1} — ${fullName} not in ${name}:${start}–${end}`);
+			}
 			for (const match of lines[i].matchAll(CITE)) {
 				citeCount++;
 				const [, name, ranges] = match;
@@ -138,6 +163,16 @@ for (const scan of SCAN) {
 }
 
 console.log(`check-oracle-cites: ${citeCount} cite(s) in ${SCAN.join(" + ")}`);
+console.log(
+	`check-oracle-cites: ${namedCount} named cite(s), ${nameDrift.length} whose range never mentions the name` +
+		(STRICT_NAMES ? "" : " (report only; --strict-names fails on them)"),
+);
+if (nameDrift.length && (STRICT_NAMES || process.argv.includes("--list-names")))
+	for (const drift of nameDrift) console.error(`  ${drift}`);
+if (STRICT_NAMES && nameDrift.length) {
+	console.error(`check-oracle-cites: ${nameDrift.length} named cite(s) off their function`);
+	process.exit(1);
+}
 if (problems.length) {
 	for (const problem of problems) console.error(`  ${problem}`);
 	console.error(`check-oracle-cites: ${problems.length} stale cite(s)`);

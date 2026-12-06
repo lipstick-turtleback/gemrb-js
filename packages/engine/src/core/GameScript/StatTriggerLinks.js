@@ -2950,10 +2950,11 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// reserved/reserved1–3 (GameScript.cpp:413–416, 898) — upstream link entries
-	// with nullptr handlers; registered as always-false no-ops so IDS dispatch
-	// cannot dereference null. — verified, unit-tested.
-	...["reserved", "reserved1", "reserved2", "reserved3"].map((name) => [name, () => 0, 0]),
+	// reserved/reserved1–3 (GameScript.cpp:413–416) — upstream link entries with nullptr
+	// handlers: the first evaluation logs "Unhandled trigger code" and swaps in False
+	// (:2078–2083). ScriptRuntime.evaluateTrigger does the same for a null handler; the old
+	// always-false stand-ins hid that line (wave-16 W16-S6-05).
+	...["reserved", "reserved1", "reserved2", "reserved3"].map((name) => [name, null, 0]),
 	// OnIsland (Triggers.cpp:423–434) — PST island-polygon containment; the
 	// ISLANDxx.2da vertex cache is GetPolygon2DA (GSUtils.cpp:2157–2188).
 	// — verified, unit-tested.

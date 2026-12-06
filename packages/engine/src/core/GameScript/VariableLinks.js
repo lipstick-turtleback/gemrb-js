@@ -87,14 +87,8 @@ export const variableActionLinks = [
 		},
 		AF_MERGESTRINGS,
 	], // Actions.cpp:3403–3407
-	[
-		"incrementglobal",
-		(sender, action, { variables }) => {
-			const value = variables.checkVariable(sender, action.string0Parameter);
-			variables.setVariable(sender, action.string0Parameter, value + action.int0Parameter);
-		},
-		AF_MERGESTRINGS,
-	], // Actions.cpp:3428–3433
+	// IncrementGlobal (Actions.cpp:3428–3433) lives in ActionLinks.js only: this file's copy was
+	// registered second and never reached (wave-16 W16-S6-04).
 	["incrementglobalonce", incrementOnce, AF_MERGESTRINGS],
 	["incrementglobalonceex", incrementOnce, 0],
 	[

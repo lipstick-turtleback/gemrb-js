@@ -631,3 +631,58 @@ row was re-read against the cited oracle line before it was changed; outcomes an
 - **Pins:** `r1763-wave15-rest.test.js` (12), `apps/game/host-input-law.test.js` (4),
   `map-stencil.test.js` (+2), `platform-node/test/filesystem-write.test.js` (+1),
   `scripts/port-ledger-targets.test.js` (2), plus the amended wave-14 pins.
+
+## 2026-12-06 · r1766 — parity wave 16 closed (45 rows)
+
+Source: [`audit-parity-wave16-2026-12-06.md`](audit-parity-wave16-2026-12-06.md) §10, batches B1–B4.
+Rows and their statuses are in `found-issues-archive.md` (r1766 section).
+
+- **Live laws (B1).** The cache directory owns its byte count (`set`/`delete`/`clear`), so the
+  `LoadGame`/`SwapoutArea` deletes no longer make the budget over-evict (`FileCache.cpp:20–43`).
+  The second speech limb (`resolveSpeech`) is deleted; the voice plays once, inside
+  `DisplayStringCore` (`Actions.cpp:1780`). The actor's `svc()` reads the five `CFGCache` options
+  as live getters (`Actor.cpp:1572–1585`). Existence sounds get the audio listener and Core's
+  `WithinAudibleRange` (`Actor.cpp:3901,3904`). The item ext header keeps its three
+  `MeleeAnimation` words (`ITMImporter.cpp:314–316`), so armed actors stop always jabbing.
+- **Interface-ctor wiring.** Boot now calls `setVFSConfig` (`Interface.cpp:281`), builds the
+  `PathFinderScheduler` from the two pathfinder options (`:673,678`), and offers
+  `registerInterfaceHotKeys`, which binds Ctrl+Space to the console (`:665–671`).
+- **IWD2 and the Python facade (B2).** `GetActor`'s `RULES_3ED` block is ported
+  (`AREImporter.cpp:1138–1161`). The facade gains `getGame`, `feats` (resolves `Feats.<name>`,
+  `GUIScript.cpp:10216–10224`) and `resetActionBar` (`:10723`).
+- **Records with behaviour (B3).** Song-list default 0 (`Map.h:470`). An odd TIS
+  `TilesSectionLen` is warned about, not refused. `SetupHP` reads `hpconbon` row `CON-1` and
+  takes `opts.isBG1` (`LUCommon.py:378,435–436`). `Resurrect` logs an over-long death variable.
+  Each action name has one home. The nine `nullptr` script names are bound to `null`, so they
+  warn once as upstream does. `DataStream.writePoint` and `Tooltip.TextSize` exist. The TTF
+  non-scalable branch calls `setPixelSizes(height, width)` on the chosen strike.
+- **Deviations recorded here (no code change):**
+  - _StupidityDetector (S1-04)._ It vets a cache **directory** before deleting its files
+    (`Interface.cpp:3084–3114`). Our cache is an in-memory map with no directory, so there is
+    nothing to vet. It stays ported and tested for a future disk-backed cache.
+  - _`gemrb_path.txt` (S1-07)._ Upstream writes it so WeiDU can find the game
+    (`Interface.cpp:655–662`). The port mounts game folders read-only and WeiDU never runs
+    against a browser mount, so the file is not written.
+  - _ACM decoder naming (S1-12)._ `ACMReader.js` re-implements `decoder.cpp` and `unpacker.cpp`
+    (23 functions) under its own names, with no entry until now. It decodes the same bit-stream.
+    Re-porting it under upstream's names is a naming task and waits for
+    the audio milestone (sounds are skipped by the boot plan).
+  - _ZLib seek-back (S1-13)._ The web inflater has no `inflateSyncInfo`, so the
+    `Seek(-avail_in)` tail is computed from the bytes `inflate` reports consumed. Every current
+    caller passes exact block lengths, so the branch is latent.
+  - _IWD2/PST unhardcoded tables (S4-02)._ Only bg2/bg2ee/shared are vendored. The IWD2 and PST
+    sets land with their milestones, after BG2:EE (AGENTS.md "Default target and sequencing").
+  - _`ACTION_DEFERRED` (S6-06)._ GemRB reads resources synchronously. On the web host a
+    one-shot action can need a resource the async read path has not prepared yet. The action
+    returns `ACTION_DEFERRED` and stays at the head of its queue until the resource is ready
+    (`GameScript.js:648`; upstream's loop is `Actions.cpp:646–696`). This is the thinnest seam
+    rule 11 allows; the bytes still come through `ResourceManager`'s read path.
+- **Closed without a change.** S2-02 is unreachable: the GAM writer supports only BG2/TOB and
+  PST, where the section cursor is upstream's value. S2-06 is a mislabel: `Readiness:` is a
+  reviewed estimate (README.md:33); `port-methods.mjs` now calls its column `ledger=`. S4-08 is
+  disproven: the auditor skipped the 8-byte replacement resref at 0x10, so the ITM offsets are right.
+- **Tooling (B4).** `mem-guard.mjs` bounds each `ps` snapshot at 5 s. `check-oracle-cites.mjs`
+  adds a report-only named-cite check: `Name (File:a–b)` whose window never mentions the name
+  (`--list-names` lists them, `--strict-names` fails on them).
+- **Pins:** `r1766-wave16-b1.test.js` (5), `r1766-wave16-b2b3.test.js` (11), `ttf-font.test.js`
+  (amended), `stat-trigger-links-verify.test.js` (the reserved names are now `null`).

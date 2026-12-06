@@ -18,8 +18,8 @@
 // variable); JS is single-threaded, so the queue is processed synchronously
 // (the observable level-filtered dispatch is identical). LOG_FMT (fmt::
 // text_style) becomes a plain style descriptor — terminal styling is
-// presentation. The behavioral law is also ported in @grb/core/logging.js
-// (the sim's logger); this is the engine-tree structural counterpart.
+// presentation. This module is the single home of the logger law (the former
+// @grb/core copy was deleted with that package, AGENTS.md rule 4).
 
 import { diagnosticSnapshot } from "../Strings/Format.js";
 

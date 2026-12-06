@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readSoundBytesSync, readSpeechBytes } from "../src/boot.js";
+import { readSoundBytesSync } from "../src/boot.js";
 import { PlaybackHandle } from "../src/core/Audio/Playback.js";
 import { DebugMode, setDebugMode } from "../src/core/Debug.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
@@ -265,13 +265,6 @@ test("W15-21: sounds are looked up through every SoundMgr type, in registration 
 	assert.equal(readSoundBytesSync(none, "NOPE", logger), null);
 	assert.equal(warnings.length, 1);
 	assert.equal(warnings[0][3], "NOPE.acm NOPE.wav NOPE.ogg", "the miss names every file tried");
-
-	seen.length = 0;
-	assert.deepEqual(
-		[...(await readSpeechBytes(scheduler, "OGGSPK", null))],
-		[1],
-		"speech walks the same list",
-	);
 });
 
 test("W15-22: BlitGlyphToCanvas' top clip is upstream's, both limbs (Font.cpp:32–37)", () => {

@@ -85,24 +85,30 @@ test("TTFFontManager: Import/Close/GetFont shape and the white→black alpha pal
 	assert.equal(opened.length, 1);
 });
 
-test("TTFFontManager: non-scalable faces clamp the size to the fixed-size table", async () => {
+test("TTFFontManager: non-scalable faces clamp the index and set the strike's pixel size", async () => {
 	const sizes = [];
 	const face = {
 		baseline: 0,
 		lineHeight: 16,
 		scalable: false,
 		numFixedSizes: 2,
-		async setPixelSize(px) {
-			sizes.push(px);
+		availableSizes: [
+			{ height: 10, width: 8 },
+			{ height: 13, width: 11 },
+		],
+		// FT_Set_Pixel_Sizes(face, available_sizes[i].height, available_sizes[i].width)
+		async setPixelSizes(height, width) {
+			sizes.push([height, width]);
+			return 0;
 		},
 		getGlyph: () => null,
 		getKerningOffset: () => 0,
 	};
 	const mgr = new TTFFontManager(() => face);
 	mgr.import(Uint8Array.of(1));
-	const font = await mgr.getFont(9); // TTFFontManager.cpp:132–146 clamps to num_fixed_sizes - 1
-	assert.deepEqual(sizes, [1]);
-	assert.equal(font.LineHeight, 16);
+	const font = await mgr.getFont(9); // TTFFontManager.cpp:132–133 clamps to num_fixed_sizes - 1
+	assert.deepEqual(sizes, [[13, 11]], "the strike's height/width, not the index (:135–137)");
+	assert.equal(font.LineHeight, 13, "lineHeight = available_sizes[i].height (:148)");
 });
 
 test("TTFFontManager: ttfPalette is the Palette(white, black) ramp with the alpha law", () => {

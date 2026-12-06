@@ -1245,7 +1245,11 @@ export function serializeGam(game) {
 	cursor += journal.length * JOURNAL_SIZE;
 	const familiarOffset = cursor;
 	cursor += FAMILIAR_SIZE + (getBeastsIni() ? BESTIARY_SIZE : 0); // :1164–1182 beasts live inside the familiar block
-	const savedOffset = pst ? 0 : cursor; // PST zeroes SavedLoc (:120–123)
+	// PST zeroes SavedLoc (:120–123). Every other version this writer accepts is BG2/TOB
+	// (checkVersion; putGame refuses BG/IWD/IWD2), where upstream always writes the cursor
+	// (:659–661, :820–824). When the writer grows: IWD2 stores HOFMode here (:655–658) and an
+	// empty BG/IWD save writes 0 (wave-16 W16-S2-02).
+	const savedOffset = pst ? 0 : cursor;
 	if (!pst) cursor += savedLocations.length * LOCATION_SIZE;
 	const planeOffset = planeLocations.length && !pst ? cursor : 0;
 	// PST cannot address its plane locations at all: upstream writes PPLocOffset = 0 (:654–662)

@@ -22,7 +22,7 @@ import {
 	IE_AMBI_NOSAVE,
 } from "../../core/Audio/Ambient.js";
 import { EffectQueue } from "../../core/EffectQueue.js";
-import { GFFlags } from "../../core/globals.js";
+import { BitOp, GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
@@ -435,6 +435,28 @@ export function importArea(record, deps = {}) {
 			actor.ignoredFields.origScriptName = ent.name;
 			actor.setScriptName(ent.name);
 		}
+		// AREImporter.cpp:1137–1161 — IWD2 specific hacks (RULES_3ED). Unported until wave 16
+		// (W16-S2-01): no MC flags, no EA_EVILCUTOFF, and every per-difficulty variant spawned.
+		if (hasFeature?.(GFFlags.RULES_3ED)) {
+			if (ent.flags & 2 /* AF_SEEN_PARTY, Map.h:100 */) actor.setMCFlag(IE.MC_SEENPARTY, BitOp.OR);
+			if (ent.flags & 4 /* AF_INVULNERABLE */) actor.setMCFlag(IE.MC_INVULNERABLE, BitOp.OR);
+			const difficultyMargin = ent.difficultyMargin ?? 0;
+			if (ent.flags & 8 /* AF_ENABLED */) {
+				actor.BaseStats[IE.IE_EA] = IE.EA_EVILCUTOFF;
+				actor.setMCFlag(IE.MC_ENABLED, BitOp.OR);
+			} else if (difficultyMargin && !(difficultyMargin & map.AreaDifficulty)) {
+				// only enable actors that are difficult enough vs the area difficulty (1/2/4)
+				actor.destroySelf();
+			}
+			// "temporary hack while ar6104 causes pathfinding problems" (:1157–1160); ieVariable
+			// and ResRef compare case-insensitively (strnicmp)
+			if (
+				actor.getScriptName().toLowerCase() === "troll_11" &&
+				map.getScriptName().toLowerCase() === "ar6104"
+			) {
+				actor.destroySelf();
+			}
+		}
 		actor.setOrientation(clampToOrientation(ent.orientation), false);
 		actor.TalkCount = ent.talkCount ?? actor.TalkCount;
 		if (ent.removalTime !== undefined) actor.Timers.removalTime = ent.removalTime;
@@ -572,9 +594,9 @@ const bbox = (r) => ({ x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0 })
  * as the record serializeAre lays out, so the ARE layout stays in one writer.
  *
  * The port mounts some area data only on the loaded record the Map keeps
- * (services.area / services.areaEntities): weather, songs, the rest header,
- * ambients (GetSongs/Ambient objects are not ported) and the area script name
- * without a script runtime. Those come from that record; everything the game
+ * (services.area / services.areaEntities): weather, songs, the rest header, the
+ * ambients (read live by the ported ambient path, AREImporter.cpp:483–520, and written back
+ * from the same record) and the area script name without a script runtime. Those come from that record; everything the game
  * changes at runtime comes from the live objects. Writing tiled objects is pending.
  * @param {import("../../core/Map.js").AreaMap} map
  * @param {{ game?: object, hasFeature?: Function, putActor?: Function }} [services]

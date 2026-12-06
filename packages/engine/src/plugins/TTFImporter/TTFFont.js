@@ -15,7 +15,8 @@ import { applyPalette } from "../../core/Palette.js";
  * TTFFont (TTFFont.cpp:24–175). Glyph rasterization is injected by the video driver
  * (`face.getGlyph`), and the manager passes the metrics FreeType reports
  * (`TTFFontManager.cpp:112–151`), exactly as upstream's constructor takes them.
- * Port addition: `zeroSpace` (the FONT.2DA zero-space row) is a fifth argument after
+ * Port addition: `zeroSpace` (gemrb.ini `[encoding] NoSpaces` → `TLKEncoding.zerospace`,
+ * Interface.cpp:1628; read at TTFFont.cpp:187) is a fifth argument after
  * upstream's `(palette, face, lineHeight, baseline)`.
  */
 export class TTFFont extends Font {

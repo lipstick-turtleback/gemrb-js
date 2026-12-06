@@ -850,7 +850,8 @@ export function setupHP(actor, gameData, tables, opts = {}) {
 	const maximumHP = opts.maximumHP ?? Boolean(Number(getVar("Maximum HP") ?? 0));
 	const classes = opts.classes ?? actorClasses(actor, tables);
 	// GameCheck.IsAnyEE — a game-type check upstream, injected here because core/
-	// must not import GUIScripts/ (boot passes `isAnyEE: gameType === "bg2ee"`).
+	// must not import GUIScripts/ (boot passes `isAnyEE: gameType === "bg2ee"`, and
+	// `isBG1: gameType === "bg1"`).
 	const isAnyEE = opts.isAnyEE === true;
 	const dual = actor.isDualClassed?.() === true;
 	const hpclass = gameData.loadTable("hpclass", true);
@@ -862,7 +863,13 @@ export function setupHP(actor, gameData, tables, opts = {}) {
 	if (!conBonTable) {
 		Log(LogLevel.ERROR, "CharGen", "Cannot setup HP minimum roll: hpconbon is unavailable.");
 	}
-	const minRoll = conBonTable?.queryFieldSigned(String(actor.getStat(IE.IE_CON)), "MIN_ROLL") ?? 1;
+	// LUCommon.py:378 — GetValue(CON-1, 2): the row INDEX con-1, column 2 (MIN_ROLL). A row
+	// lookup by the name String(CON) read the next constitution's row whenever the labels
+	// are not 0-based indices, and split from GUIScripts/LUCommon.js (wave-16 W16-S3-03).
+	const minRoll = conBonTable?.queryFieldSigned(actor.getStat(IE.IE_CON) - 1, 2) ?? 1;
+	// GameCheck.IsBG1 (GameCheck.py:30–31), injected like isAnyEE: bg1 chargen (LowLevel 0)
+	// never rolls (LUCommon.py:435–436; wave-16 W16-S3-04).
+	const isBG1 = opts.isBG1 === true;
 	const divisor = classes.length;
 	// LUCommon.py:366–371 — the kit row name stands in for the class row when the
 	// kit is itself a classes.2da row (barbarian/sorcerer/monk kits); only for a
@@ -904,7 +911,7 @@ export function setupHP(actor, gameData, tables, opts = {}) {
 			const bonus = hpTable.queryFieldSigned(level, 2);
 			let added;
 			if (rolls) {
-				if (difficulty >= 3 && !maximumHP && minRoll < sides) {
+				if (difficulty >= 3 && !maximumHP && !(isBG1 && low === 0) && minRoll < sides) {
 					let roll = rollDice(rolls, sides, bonus);
 					if (minRoll > 1 && roll - bonus < minRoll) roll = minRoll + bonus;
 					added = Math.trunc(roll / divisor + 0.5);

@@ -32,12 +32,12 @@ export class Table {
 		}
 	}
 
-	/** GetRowCount (2DAImporter.cpp:88–91). */
+	/** GetRowCount (2DAImporter.cpp:82–85). */
 	getRowCount() {
 		return this.t.rowCount;
 	}
 
-	/** GetColNamesCount (2DAImporter.cpp:93–96). */
+	/** GetColNamesCount (2DAImporter.cpp:87–90). */
 	getColNamesCount() {
 		return this.t.columnCountHeader;
 	}
@@ -48,7 +48,7 @@ export class Table {
 	}
 
 	/**
-	 * QueryField (2DAImporter.cpp:107–118) — numeric (row, column) or named
+	 * QueryField (2DAImporter.cpp:102–114) — numeric (row, column) or named
 	 * (rowName, colName) overload; "*" / out-of-range → default.
 	 */
 	queryField(row, column) {
@@ -63,7 +63,7 @@ export class Table {
 		return this.t.queryField(row, column);
 	}
 
-	/** QueryDefault (2DAImporter.cpp:120–123). */
+	/** QueryDefault (2DAImporter.cpp:116–119). */
 	queryDefault() {
 		return this.t.defaultValue;
 	}

@@ -170,7 +170,12 @@ export class Tooltip {
 		if (this.background) this.background.reset();
 	}
 
-	/** TextSize (Tooltip.cpp:102–105) — the `textSize` Size field. */
+	/** TextSize (Tooltip.cpp:102–105) — returns the `textSize` Size field. Upstream's PascalCase
+	 * name is kept because the camelCase spelling is the field itself (wave-16 W16-S5-06: the
+	 * doc comment used to stand over no body). */
+	TextSize() {
+		return this.textSize;
+	}
 
 	/** Draw (Tooltip.cpp:107–126) — centered at pos. */
 	draw(video, pos) {

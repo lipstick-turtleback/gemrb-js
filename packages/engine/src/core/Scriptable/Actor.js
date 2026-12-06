@@ -31,6 +31,7 @@ import {
 	bg2TimeStruct,
 	ScriptableType,
 	schedule,
+	withinAudibleRange,
 	withinPersonalRange,
 	withinRange,
 } from "../Core.js";
@@ -2974,6 +2975,28 @@ export class Actor extends Movable {
 			get gameDifficulty() {
 				return CFGCache.gameDifficulty;
 			},
+			// The five CFGCache audio/feedback options (Actor.cpp:1572–1585) upstream reads
+			// directly at CommandActor (:3817), PlaySelectionSound (:3749), PlayWarCry (:3796),
+			// UpdateActorState's footsteps (:7966), PlayArmorSound (:11806) and the crit shake
+			// (:9914). The sites read `svc().*` but the keys were never in this literal, so war
+			// cries never played, both sound frequencies fell to 0 and footsteps/shake were dead
+			// (wave-16 W16-S3-01). Live getters, like gameDifficulty: UpdateActorConfig rewrites
+			// CFGCache after the cached svc layer was built.
+			get commandSndFreq() {
+				return CFGCache.commandSndFreq;
+			},
+			get selectionSndFreq() {
+				return CFGCache.selectionSndFreq;
+			},
+			get warCries() {
+				return CFGCache.warCries;
+			},
+			get footstepSnds() {
+				return CFGCache.footstepSnds;
+			},
+			get critHitShake() {
+				return CFGCache.critHitShake;
+			},
 			difficultyDamageMod: CFGCache.difficultyDamageMod, // CFGCache (UpdateActorConfig)
 			difficultySaveMod: CFGCache.difficultySaveMod,
 			difficultyLuckMod: CFGCache.difficultyLuckMod,
@@ -3562,13 +3585,27 @@ export class Actor extends Movable {
 		const game = s.game ?? this.getCurrentArea()?.game ?? this.services.game;
 		// readjust the death variable on resurrection
 		const name = this.getScriptName();
+		// ieVariable::Format (FixedSizeString<32>, CString.h:156–165) fails on an over-long name:
+		// upstream logs both arms (Actor.cpp:5481, :5496) and keeps the truncated key, exactly
+		// like IncrementDeathVariable below (wave-16 W16-S3-06 — this path was silent).
+		const deathVarOf = (text, suffix) => {
+			if (text.length <= 32) return text;
+			Log(
+				LogLevel.ERROR,
+				"Actor",
+				`Scriptname {} (name: {}) is too long for generating death globals${suffix}!`,
+				name,
+				this.getName(),
+			);
+			return text.slice(0, 32);
+		};
 		if (s.hasFeature(GFFlags.HAS_KAPUTZ) && this.AppearanceFlags & 16 /* APP_DEATHVAR */) {
-			const deathVar = `${name}_DEAD`;
+			const deathVar = deathVarOf(`${name}_DEAD`, "");
 			const value = game?.kaputz?.find(deathVar)?.value ?? 0;
 			if (value > 0) game.kaputz.set(deathVar, value - 1);
 		} else if (!s.hasFeature(GFFlags.HAS_KAPUTZ)) {
 			const fmt = interfaceGetDeathVarFormat(); // Actor.cpp:5495 Interface::GetDeathVarFormat
-			const deathVar = fmt.replace("{}", name);
+			const deathVar = deathVarOf(fmt.replace("{}", name), " (on resurrect)");
 			if (game?.locals?.find(deathVar)) game.locals.set(deathVar, 0);
 		}
 		this.resetCommentTime();
@@ -8359,15 +8396,32 @@ export class Actor extends Movable {
 		let delay = this.Modified[IE.IE_EXISTANCEDELAY];
 		if (delay === 0xffffffff) return;
 		if (delay === 0) delay = VOODOO_EXISTENCE_DELAY_DEFAULT; // voodooconst.h:38 (=300; was 30 before r1334)
-		const listener = this.services.getListenerPosition?.() ?? { x: 0, y: 0 };
 		// Actor.cpp:3907/3913/3926 — delay is an ieDword stat: delay*7 wraps, time+rand wraps
 		const nextDelay = () =>
 			(time + RAND(Math.floor(delay / 4), Math.floor(((delay * 7) >>> 0) / 4))) >>> 0;
-		if (
-			this.Timers.nextComment &&
-			!this.immobile() &&
-			this.services.withinAudibleRange?.(this, listener)
-		) {
+		// Actor.cpp:3901–3904: the audio driver's listener, then the global WithinAudibleRange.
+		// Both used to be optional calls nobody supplied, so the arm never ran and nothing said
+		// so (wave-16 W16-S3-02). The range law is the Core.js port itself unless a test
+		// injects one; a host without a listener seam is named (rule 12) and skips the arm.
+		if (typeof this.services.getListenerPosition !== "function") {
+			Log(
+				LogLevel.WARNING,
+				"Actor",
+				"PlayExistenceSounds: no getListenerPosition seam for {}",
+				this.getScriptName?.() ?? "",
+			);
+			this.Timers.nextComment = nextDelay();
+			return;
+		}
+		// :3902 `Point listener = { audioPoint.x, audioPoint.y }` — the driver hands back a
+		// 3-D position; the range law's AngleFromPoints wants a Point.
+		const audioPoint = this.services.getListenerPosition();
+		const listener = new Point(audioPoint?.x ?? 0, audioPoint?.y ?? 0);
+		const inAudibleRange =
+			this.services.withinAudibleRange ??
+			((a, dest) =>
+				withinAudibleRange(a, dest, { hasFeature: (f) => this.services.hasFeature?.(f) ?? false }));
+		if (this.Timers.nextComment && !this.immobile() && inAudibleRange(this, listener)) {
 			const strref = this.getVerbalConstant(Verbal.Existence1, 5);
 			if (strref == null || strref === -1) {
 				this.Timers.nextComment = nextDelay();
@@ -10154,7 +10208,8 @@ export class Actor extends Movable {
 				// erased the casting stance one tick after it was set (cutscene spells never
 				// showed a cast animation). Emulate the animation clock instead: CAST loops until
 				// CastSpellEnd switches to CONJURE; CONJURE is a one-shot (~9 frames at 15 fps)
-				// that then falls back to READY. Deviation documented in decisions.md.
+				// that then falls back to READY. Deviation documented in
+				// docs/engine/archive/decisions-2026-11-17-to-18.md ("Cast stance", 2026-11-18).
 				const st = this.getStance();
 				if (st === IE_ANI.CAST) {
 					this.fallbackStanceTicks = 0;

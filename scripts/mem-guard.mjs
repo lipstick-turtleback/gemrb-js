@@ -169,6 +169,9 @@ function runUnderSystemd({ command, limit, label }) {
 
 /* ────────────────────── RSS watchdog path (macOS / no cgroups) ────────────────────── */
 
+/** `ps` snapshot timeout (ms); see sampleTree. */
+const PS_TIMEOUT_MS = 5000;
+
 /**
  * Sample the child's whole descendant tree: [pid, rssBytes] rows, closest-first.
  *
@@ -180,7 +183,10 @@ function sampleTree(rootPid, includeProcessGroup = false) {
 	const res = spawnSync("/bin/ps", ["-A", "-o", "pid=,ppid=,pgid=,rss=,stat="], {
 		encoding: "utf8",
 		maxBuffer: 16 * 1024 * 1024,
-		timeout: 1000,
+		// A failed snapshot still kills the tree (AGENTS.md rule 22), so the timeout bounds a
+		// hung `ps`, not a slow one: at 1 s a merely loaded machine (six parallel audit
+		// agents) timed out and the guard SIGKILLed a healthy run three times (wave-16 §3.1).
+		timeout: PS_TIMEOUT_MS,
 	});
 	if (res.status !== 0 || !res.stdout) {
 		throw new Error(res.error?.message ?? (res.stderr?.trim() || `ps exited ${res.status}`));

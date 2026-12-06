@@ -511,7 +511,7 @@ export class EffectQueue {
 	}
 
 	/** HasEffectWithResource (EffectQueue.cpp:2081). */
-	/** HasOpcodeWithResource (EffectQueue.cpp:2296–2307) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
+	/** HasOpcodeWithResource (EffectQueue.cpp:2069–2079) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
 	hasOpcodeWithResource(opcode, resource) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -571,7 +571,7 @@ export class EffectQueue {
 		return this.hasOpcodeWithSource(this.svc().resolveEffect(ref), resource);
 	}
 
-	/** HasHostileEffects (EffectQueue.cpp:2145–2155). */
+	/** HasHostileEffects (EffectQueue.cpp:2340–2352). */
 	hasHostileEffects() {
 		for (const fx of this.effects) {
 			if (fx.SourceFlags & 0x400) return true; // SF_HOSTILE
@@ -579,7 +579,7 @@ export class EffectQueue {
 		return false;
 	}
 
-	/** HasAnyDispellableEffect (EffectQueue.cpp:2157–2165). */
+	/** HasAnyDispellableEffect (EffectQueue.cpp:2145–2153). */
 	hasAnyDispellableEffect() {
 		for (const fx of this.effects) {
 			if (fx.Resistance & 1) return true; // FX_CAN_DISPEL
@@ -664,7 +664,7 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** GetEffectOrder (EffectQueue.cpp:2250–2261) — 1-based position of fx2. */
+	/** GetEffectOrder (EffectQueue.cpp:2229–2241) — 1-based position of fx2. */
 	getEffectOrder(ref, fx2) {
 		let cnt = 1;
 		const opcode = this.svc().resolveEffect(ref);
@@ -677,7 +677,7 @@ export class EffectQueue {
 		return cnt;
 	}
 
-	/** DecreaseParam1OfEffect (EffectQueue.cpp:2263–2280). */
+	/** DecreaseParam1OfEffect (EffectQueue.cpp:1823–1848). */
 	decreaseParam1OfEffect(opcode, amount) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return false;
@@ -853,7 +853,7 @@ export class EffectQueue {
 		return diffCore(stat, val, rel);
 	}
 
-	/** HackColorEffects (EffectQueue.cpp:2472–2482) — off-hand gradient fixup. */
+	/** HackColorEffects (EffectQueue.cpp:2173–2183) — off-hand gradient fixup. */
 	hackColorEffects(owner, fx) {
 		const inventory = owner.inventory ?? this.svc().inventory;
 		if (fx.InventorySlot !== inventory?.getShieldSlot?.()) return;

@@ -663,8 +663,10 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const gt = (runtime.matching.game?.gameTime ?? sender.svc().getGameTime()) >>> 0;
 			if (sender.CurrentActionState) {
-				// The speech wait lands asynchronously (resolveSpeech); once set, honor
-				// the audio length from the action start instead of the round fallback.
+				// The speech wait lands asynchronously (displayString queues behind the
+				// string prefetch, then DisplayStringCore sets it, GSUtils.cpp:553–555);
+				// once set, honor the audio length from the action start instead of the
+				// round fallback.
 				const wait = sender.getWait();
 				const deadline =
 					wait > 0 ? (action.int1Parameter >>> 0) + wait : action.int2Parameter >>> 0;
@@ -673,9 +675,10 @@ export const actionLinksBatch = [
 			}
 			const target = displayTarget(sender, action, runtime);
 			const flags = DSF.CONSOLE | DSF.WAIT | DSF.SPEECH | DSF.HEAD;
+			// Actions.cpp:1780 — ONE DisplayStringCore call: it plays the voice (channel law +
+			// spatial preset) and sets the wait (GSUtils.cpp:521–556). A second boot-side speech
+			// limb re-played the line with a fixed preset (wave-16 W16-S1-02); deleted.
 			runtime.displayString(target, action.int0Parameter, flags);
-			// GSUtils.cpp:524–557 — play the voice and set the wait from its length.
-			runtime.resolveSpeech?.(target, action.int0Parameter, flags);
 			sender.CurrentActionState = 1;
 			// int1Parameter stores the start tick; int2Parameter the provisional deadline
 			// (one round so strings without audio still have time to display).
@@ -804,7 +807,8 @@ export const actionLinksBatch = [
 	],
 	// EE-only actions GemRB leaves as TODO stubs (Actions.cpp:7884–7890,7947–7952: no function is
 	// bound, so its action table logs "Couldn't assign function"). We bind them so EE area/script
-	// loading is warning-free — the documented deviation in docs/engine/decisions.md (r1744
+	// loading is warning-free — the documented deviation in
+	// docs/engine/archive/decisions-2026-12-03-to-2026-12-06.md (r1744
 	// S6-02). FollowPath (action 37, IESDP `unknown: true`) is NOT bound: upstream has no
 	// implementation and neither do we, so it keeps upstream's unbound warning instead of
 	// silently swallowing the action.
@@ -824,28 +828,6 @@ export const actionLinksBatch = [
 			Log(LogLevel.MESSAGE, "Actions", `PlaySound(${action.string0Parameter})`);
 			const config = runtime.audioSettings?.configPresetByChannel(SFXChannel.CHAR0, sender.Pos);
 			runtime.audioPlayback?.playSpeech(action.string0Parameter, config);
-		},
-		0,
-	],
-	// SetFaction / SetTeam / SetHP (Actions.cpp:438,501,452) — objects[1] or self.
-	[
-		"setfaction",
-		(sender, action, runtime) => {
-			statTarget(sender, action, runtime)?.setBase(IE.IE_FACTION, action.int0Parameter);
-		},
-		0,
-	],
-	[
-		"setteam",
-		(sender, action, runtime) => {
-			statTarget(sender, action, runtime)?.setBase(IE.IE_TEAM, action.int0Parameter);
-		},
-		0,
-	],
-	[
-		"sethp",
-		(sender, action, runtime) => {
-			statTarget(sender, action, runtime)?.setBase(IE.IE_HITPOINTS, action.int0Parameter);
 		},
 		0,
 	],
@@ -985,6 +967,8 @@ export const actionLinksBatch = [
 		["changespecifics", IE.IE_SPECIFIC],
 		["changegender", IE.IE_SEX],
 		["changealignment", IE.IE_ALIGNMENT],
+		// SetFaction / SetTeam / SetHP (Actions.cpp:438,501,452) — objects[1] or self. The single
+		// home: a second explicit copy registered first shadowed these (wave-16 W16-S6-04).
 		["setfaction", IE.IE_FACTION],
 		["changefaction", IE.IE_FACTION], // pst alias
 		["setteam", IE.IE_TEAM],
@@ -7061,7 +7045,10 @@ export const actionLinksBatch = [
 	],
 	["playsong", (s, a, r) => lookupActionHandler("startsong")?.(s, a, r), 0],
 	["setcutscenelite", (s, a, r) => lookupActionHandler("setcursorstate")?.(s, a, r), 0],
-	["reserved", () => {}, 0],
+	// reserved (GameScript.cpp:898) is bound to nullptr upstream: the first execution logs
+	// "Unknown Action" and swaps in NoAction (:2285–2290). A null handler reproduces that
+	// through ScriptRuntime.executeAction instead of a silent no-op (wave-16 W16-S6-05).
+	["reserved", null, 0],
 	// QuitGame (Actions.cpp:4912–4920) — verified (2026-11-20 sweep):
 	[
 		"quitgame",
@@ -7633,10 +7620,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// deathmatchposition* are nullptr stubs in the actionnames table (GameScript.cpp:604–606): upstream warns "Unknown" once, then NoAction; verified (2026-11-21 sweep):
-	["deathmatchpositionarea", () => {}, 0],
-	["deathmatchpositionglobal", () => {}, 0],
-	["deathmatchpositionlocal", () => {}, 0],
+	// deathmatchposition* are nullptr stubs in the actionnames table (GameScript.cpp:604–606): upstream
+	// warns "Unknown" once, then NoAction — the null handler reproduces it (wave-16 W16-S6-05):
+	["deathmatchpositionarea", null, 0],
+	["deathmatchpositionglobal", null, 0],
+	["deathmatchpositionlocal", null, 0],
 	// SoundActivate (Actions.cpp:2056–2064) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"soundactivate",
@@ -7688,7 +7676,7 @@ export const actionLinksBatch = [
 	["addmapnotecolor", (s, a, r) => lookupActionHandler("addmapnote")?.(s, a, r), 0],
 	["buystuff", () => {}, 0],
 	["stopjoinrequests", () => {}, 0],
-	["resetjoinrequests", () => {}, 0],
+	["resetjoinrequests", null, 0], // GameScript.cpp:900 nullptr → "Unknown Action" once (W16-S6-05)
 	// ExportParty (Actions.cpp:6182–6192) — verified (2026-11-20 sweep):
 	[
 		"exportparty",

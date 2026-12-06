@@ -75,7 +75,7 @@ import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { partyHasItemCore } from "./core/GameScript/StatTriggerLinks.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
-import { EventMgr } from "./core/GUI/EventMgr.js";
+import { EventMgr, EventType, GEM_MOD } from "./core/GUI/EventMgr.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { DF_FREEZE_SCRIPTS } from "./core/GUI/GameControlDefs.js";
 import {
@@ -281,6 +281,7 @@ import {
 import { EFX_PROFILE_REVERB_INVALID, MapReverb } from "./core/MapReverb.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { palettesFromImageRows } from "./core/Paperdoll.js";
+import { PathFinderScheduler } from "./core/PathFinderScheduler.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
 import { Point, Region, Size } from "./core/Region.js";
@@ -336,7 +337,7 @@ import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
 import { FileStream } from "./core/Streams/FileStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { STRING_FLAGS } from "./core/StringMgr.js";
-import { appendFileSync, pathJoin, writeFileSync } from "./core/System/VFS.js";
+import { appendFileSync, pathJoin, setVFSConfig, writeFileSync } from "./core/System/VFS.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { TileOverlay } from "./core/TileOverlay.js";
@@ -2013,32 +2014,6 @@ let gemrbLogWriter = null;
 const LOG_PENDING_CAP = 1024 * 1024;
 
 /**
- * The bytes of a speech sound, or null when the resource is genuinely absent.
- * `ResourceManager.cpp:176–182` logs a *failed* read; a rejected promise here used to be
- * collapsed into the same `null` as "no such sound", so an I/O error or a broken cache entry
- * silenced the speech with no line anywhere (wave-15 W15-05, rule 12). Exported so the law is
- * pinnable without booting a game.
- * @param {{getBytes: (ref: string, type: unknown) => Promise<Uint8Array|null>}} scheduler
- * @param {string} ref upper-cased resref
- * @param {object|null} logger host logger (logTo-shaped)
- * @returns {Promise<Uint8Array|null>}
- */
-export async function readSpeechBytes(scheduler, ref, logger) {
-	try {
-		// GetResourceHolder<SoundMgr> (Playback.cpp:195): the SoundMgr types in
-		// registration order (wave-15 W15-21); a miss is silence, not a failure.
-		for (const ext of MUSIC_SOUND_EXTS) {
-			const bytes = await scheduler.getBytes(ref, extToType(ext));
-			if (bytes) return bytes;
-		}
-		return null;
-	} catch (err) {
-		logTo(logger, LOG_LEVEL.WARNING, "Core", `speech sound ${ref}: ${err?.message ?? err}`);
-		return null;
-	}
-}
-
-/**
  * `fopen(path, "wb")` for the GemRB.log writer (Logging.cpp:101–117). The host filesystem's
  * sync write is the platform seam (VFS writeFileSync/appendFileSync → the injected adapter);
  * creating the file with zero bytes is the "wb" truncation that decides whether the open
@@ -2159,8 +2134,22 @@ export async function bootEngine({
 	// Install Interface::WorldMapName before the first UpdateMasterScript lookup.
 	const worldMapRef = config.worldMap ?? "worldmap";
 	setWorldMapNames(worldMapRef); // Interface.h:371
+	// Interface::Interface hands VFS its config (Interface.cpp:281; VFS.cpp reads
+	// core->config.CaseSensitive / AbsoluteGemRBPath). setVFSConfig had no caller, so a
+	// GemRB.cfg CaseSensitive never reached ResolveCase (wave-16 W16-S1-03). A partial host
+	// config keeps the InterfaceConfig.h defaults.
+	{
+		const defaults = new CoreSettings();
+		setVFSConfig({
+			CaseSensitive: config.CaseSensitive ?? defaults.CaseSensitive,
+			AbsoluteGemRBPath: config.AbsoluteGemRBPath ?? defaults.AbsoluteGemRBPath,
+		});
+	}
 	// Interface.cpp:305–312 clears CachePath at startup unless KeepCache is set.
 	// The in-memory cache survives a host-side reboot in the same JS realm.
+	// StupidityDetector(CachePath) (:309–311) has no subject here: the port's CachePath is the
+	// in-memory FileCache map, which only ever holds what the engine itself wrote, so there is
+	// no directory to hold alien files (recorded deviation, wave-16 W16-S1-04).
 	if (!config.KeepCache) cacheDirectory.clear();
 	const { scheduler, key, gameType } = await createGameSources(filesystem, config, {
 		compression,
@@ -2329,7 +2318,6 @@ export async function bootEngine({
 		hasAltTlk,
 		getLanguage: tlkLanguage,
 		getEntry: tlkEntry,
-		getSoundRef,
 	} = createTlkStringCache(filesystem, {
 		logger,
 		// Interface.cpp:504–507 — the EE layout is <GamePath>/<GameLanguagePath>/dialog.tlk
@@ -2805,42 +2793,6 @@ export async function bootEngine({
 	const displayStringCoreVC = (sender, vc, flags = 0) =>
 		gsDisplayStringCoreVC(sender, vc, flags, displayStringSvc());
 
-	// Speech duration from the ACM/WAV header (no full decode) — see the module-level
-	// soundDurationMs (GSUtils.cpp:524–557 speech wait law).
-
-	// DisplayStringCore speech limb (GSUtils.cpp:513–557): resolve the TLK sound, play
-	// it, and set the speaker's wait (DS_WAIT) + talking animation (DS_CIRCLE) from the
-	// audio length. Async — the wait lands a tick later; DisplayStringWait re-reads it.
-	const resolveSpeech = async (target, strref, flags) => {
-		// rule 12 (w9 L-4): the speech line degrades to no-audio, but the rejection is named.
-		await prefetchString(strref).catch((err) =>
-			logTo(
-				logger,
-				LOG_LEVEL.DEBUG,
-				"Core",
-				`speech string prefetch ${strref}: ${err?.message ?? err}`,
-			),
-		);
-		const soundRef = getSoundRef(strref);
-		if (!soundRef || upper(soundRef) === "NONE") return;
-		// A rejected read is a failure, not an absent sound (readSpeechBytes logs it).
-		const bytes = await readSpeechBytes(scheduler, upper(soundRef), logger);
-		if (!bytes) return;
-		const ms = soundDurationMs(bytes);
-		if (ms > 0 && target?.setWait) {
-			const ticks = Math.trunc((timeStruct.defaultTicksPerSec * ms) / 1000); // GSUtils.cpp:549 integer math truncs (r1626 SD-5)
-			if (flags & DSF.WAIT) target.setWait(ticks);
-			if (flags & DSF.CIRCLE) target.setAnimatedTalking?.(ms);
-		}
-		// GSUtils.cpp:524–545: the EnvVoice preset on the Dialog channel; DS_SPEECH takes
-		// the persistent speech source (interrupting unless DS_QUEUE), otherwise Play.
-		if (!(flags & DSF.SILENT) && audioPlaybackRef) {
-			const config = audioSettings.configPresetEnvVoice(SFXChannel.DIALOG);
-			if (flags & DSF.SPEECH)
-				audioPlaybackRef.playSpeech(upper(soundRef), config, !(flags & DSF.QUEUE));
-			else audioPlaybackRef.play(upper(soundRef), config);
-		}
-	};
 	// --- projectile services (clock/spell/audio/raster seams; rule 5) ---
 	const projectileServices = {
 		...fxServices,
@@ -3208,6 +3160,9 @@ export async function bootEngine({
 		hasStringReference: (idx) => hcString(idx) !== "",
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
 		playSound: (ref, pos, preset, channel) => playSoundRes(ref, { pos, preset, channel }),
+		// PlayExistenceSounds (Actor.cpp:3901–3902): core->GetAudioDrv()->GetListenerPosition().
+		// The range test itself is Core.js's WithinAudibleRange (Actor.js imports it).
+		getListenerPosition: () => interfaceGetAudioDrv()?.getListenerPosition?.() ?? { x: 0, y: 0 },
 		// Playback::PlayDirectional(Resource, channel, point, orientation)
 		// (Playback.cpp:89–92) — Spell::AddCastingGlow plays the cast sound on
 		// SFXChannel::Casting and stores the handle on the caster (Spell.cpp:126–127).
@@ -4425,6 +4380,14 @@ export async function bootEngine({
 	const game = new Game({
 		gameData,
 		displaymsg,
+		// PathFinderScheduler::Start(config.PathfinderThreadsCount, config.PathfinderMainThreadMode)
+		// (Interface.cpp:673): the two settings were parsed and never consumed (wave-16
+		// W16-S1-05). No host supplies a worker seam yet, so the count stays a recorded number
+		// and the main-thread mode decides immediate vs queued resolution.
+		pathFinderScheduler: new PathFinderScheduler({
+			mode: config.PathfinderMainThreadMode ?? new CoreSettings().PathfinderMainThreadMode,
+			workerCount: config.PathfinderThreadsCount ?? -1,
+		}),
 		// GAMImporter.cpp:202–205 uses Interface::LoadInitialValues; the injected
 		// filesystem is rooted at GamePath (game-sources.js), so its root is "".
 		loadInitialValues: (scope, vars) =>
@@ -4759,7 +4722,6 @@ export async function bootEngine({
 				getMusicPlaylist: (idx) => getMusicPlaylist(idx),
 				disableMusicPlaylist: (idx) => disableMusicPlaylist(idx),
 				switchPlayList: (name, hard) => getMusicMgr()?.switchPlayList?.(name, hard) ?? -1,
-				resolveSpeech,
 				getCurrentContainer,
 				setCurrentContainer,
 				// CacheScript (GameScript.cpp:1816–1849) reads the requested class synchronously.
@@ -5777,6 +5739,24 @@ export async function bootEngine({
 				}
 				return coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS ? 1 : 0;
 			},
+			// GET_GAME() (GUIScript.cpp, ~20 bindings): the facade lacked it, so GetEffects,
+			// GetSlots, LeaveParty, UseItem, SetGlobal … threw a TypeError under their upstream
+			// names (wave-16 W16-S5-04).
+			getGame: () => gameRef.game,
+			// CheckFeatCondition's callback (GUIScript.cpp:10216–10224): RunPyFunction("Feats",
+			// "Check_<cb>", …). The port's modules stand in for Python's; an absent Feats module
+			// (BG2 ships none) resolves to undefined and the binding reports "Callback failed",
+			// as RunPyFunction's missing-module path does (wave-16 W16-S5-03).
+			feats: new Proxy(
+				{},
+				{
+					get: (_, name) =>
+						typeof name === "string" ? resolveGUIScriptFunction("Feats", name) : undefined,
+				},
+			),
+			// core->ResetActionBar() (GUIScript.cpp:10723) for
+			// Window_SetupEquipmentIcons with no equipment (wave-16 W16-S5-05).
+			resetActionBar,
 		};
 		// The Python module surface the C++ method table registers
 		// (GUIScript.cpp:12811–13136): every binding is reachable under its own name.
@@ -6362,6 +6342,7 @@ export async function bootEngine({
 			...campaign,
 			deriveLevels: false,
 			isAnyEE: gameType === "bg2ee", // GameCheck.IsAnyEE for SetupHP's kit hpclass row
+			isBG1: gameType === "bg1", // GameCheck.IsBG1 for SetupHP's chargen roll gate
 		});
 		// starting spells — demo-verified resrefs (the CLAB GA_ cells / priest
 		// auto-learn list are the upstream source; documented deviation, like sim)
@@ -7121,6 +7102,22 @@ export async function bootEngine({
 		 * calls it for a right-press on window chrome or a disabled control
 		 * (Window.cpp:580–592), so the host's WindowManager services expose it. */
 		resetActionBar,
+		/** The Interface ctor's hotkey (Interface.cpp:665–671): Ctrl+Space runs
+		 * Console.ToggleConsole on KeyDown. Upstream's EventMgr is static; the port's is the
+		 * host's instance, so the host calls this when it attaches one (wave-16 W16-S1-06 —
+		 * the hotkey was never registered, so Console.js was unreachable). */
+		registerInterfaceHotKeys: (events) => {
+			if (typeof events?.registerHotKeyCallback !== "function") {
+				Log(LogLevel.ERROR, "Interface", "registerInterfaceHotKeys: no EventMgr to register on");
+				return false;
+			}
+			const toggleConsole = (event) => {
+				if (event.type !== EventType.KeyDown) return false;
+				runGUIScript("Console", "ToggleConsole");
+				return true;
+			};
+			return events.registerHotKeyCallback(toggleConsole, 0x20 /* ' ' */, GEM_MOD.CTRL);
+		},
 		/** GUIOPT variable writes (GUIOPT.py:286–338; GUIScript.cpp:3971–3974,4294–4297). */
 		setGameplayOption,
 		openSaveAux,
@@ -7366,11 +7363,13 @@ export async function bootEngine({
 				// GameCheck.IsAnyEE (LUCommon.py:390–403 gate) — core/ LevelUp cannot
 				// import GUIScripts/GameCheck, so the game type is injected here.
 				isAnyEE: gameType === "bg2ee",
+				isBG1: gameType === "bg1", // GameCheck.IsBG1 (LUCommon.py:435–436)
 			}),
 		levelUp: async (pc) => {
 			const result = levelUpActor(pc, gameData, classTables, {
 				getVar: (name) => dictionary.get(name) ?? 0,
 				isAnyEE: gameType === "bg2ee", // see prepareLevelUp above
+				isBG1: gameType === "bg1",
 			});
 			if (result.ok) pc.refreshEffects?.();
 			return result;

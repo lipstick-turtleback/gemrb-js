@@ -266,7 +266,6 @@ export class ScriptRuntime {
 		// the target + flags, then hand off to the host. DisplayStringCore's
 		// subtitle/console/sound policy lives in the host, not the engine.
 		displayString = () => {},
-		resolveSpeech,
 		getCurrentContainer,
 		setCurrentContainer,
 		onDebugEvent = () => {},
@@ -328,7 +327,6 @@ export class ScriptRuntime {
 		this.getString = getString;
 		this.tlkEncoding = tlkEncoding;
 		this.displayString = displayString;
-		this.resolveSpeech = resolveSpeech;
 		this.getCurrentContainer = getCurrentContainer;
 		this.setCurrentContainer = setCurrentContainer;
 		this.onDebugEvent = onDebugEvent;

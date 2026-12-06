@@ -304,8 +304,12 @@ if (asJson) {
 				console.log(`  relocated   ${m.name} → ${m.files.join(", ")}`);
 			for (const m of r.foldedMethods) console.log(`  folded      ${m.name}: ${m.where}`);
 		} else {
+			// `ledger=` is the manifest's reviewed behaviour estimate (docs/engine/README.md, the
+			// `Readiness:` header value). The first column only counts method NAMES present, so
+			// it does not supersede the estimate (wave-16 W16-S2-06 read the old `was=` label as
+			// "superseded").
 			console.log(
-				`${String(r.methodPercent).padStart(3)}%  ${String(r.present).padStart(3)}/${String(r.total).padStart(3)}  missing=${String(r.missing).padStart(3)}  was=${String(r.oldPercent).padStart(3)}%  ${r.rel}`,
+				`${String(r.methodPercent).padStart(3)}%  ${String(r.present).padStart(3)}/${String(r.total).padStart(3)}  missing=${String(r.missing).padStart(3)}  ledger=${String(r.oldPercent).padStart(3)}%  ${r.rel}`,
 			);
 		}
 	}

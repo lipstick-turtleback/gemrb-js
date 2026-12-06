@@ -191,6 +191,13 @@ export class DataStream {
 		return new Point(x, y);
 	}
 
+	/** WritePoint (DataStream.cpp:84–90) — the symmetric writer: two ieWordSigned coords
+	 * (wave-16 W16-S1-08; the law had no home, callers wrote two words by hand). Returns the
+	 * byte count like upstream's summed strret_t. */
+	writePoint(p) {
+		return this.writeWord(p.x) + this.writeWord(p.y);
+	}
+
 	/** ReadSize — two ieWord (unsigned). */
 	readSize() {
 		const w = this.readWord();

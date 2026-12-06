@@ -215,6 +215,8 @@ export function prepareHudWindowManager(eng, services = {}) {
 	// WindowManager::eventMgr (WindowManager.h:76) — Button::SetHotKey(..., global)
 	// and the manager's own hotkey dispatch reach the EventMgr the host feeds.
 	manager.setEventMgr(events);
+	// Interface.cpp:665–671 — the engine's Ctrl+Space console hotkey rides the same EventMgr.
+	eng.registerInterfaceHotKeys?.(events);
 	// Canonical WindowManager instance (Interface.h wm member; core->GetWindowManager()).
 	// GlobalTimer::DoFadeStep mutates WindowManager::FadeColor; the host's HUD
 	// manager is the one DrawWindows reads, not the temporary boot-time seam.

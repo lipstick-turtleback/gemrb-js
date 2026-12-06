@@ -234,7 +234,8 @@ export function parseAre(resource, options = {}) {
 		// AREImporter.cpp:301–320 — V9.1's `OrigAreaDifficulty` is a real header field: it
 		// selects which of an area's per-difficulty actors/spawns are live (`AreaDifficulty`
 		// 1/2/4 is derived from it against the average party level, and IniSpawn.2da /
-		// AreaCheck read the result). The port dropped the dword as "phase C".
+		// AreaCheck read the result). Read here and carried on the header (an earlier port
+		// skipped it; restored — wave-16 W16-S2-04 retired the stale "dropped" note).
 		header.origAreaDifficulty = reader.readDword();
 		reader.seek(0x54 + 16, GEM_STREAM_START); // AREVersion::V9_1 = 16
 	}
@@ -1386,11 +1387,13 @@ export function serializeAre(input) {
 		w.pad(48);
 	}
 	at("songs", off.song);
-	// PutMapAmbients (AREImporter.cpp:2520–2536): song list, day/night ambients,
-	// reverb dword (0 when invalid), 60 B fill — always written (SongHeader != 0)
+	// PutArea songs (AREImporter.cpp:2566–2569) then PutMapAmbients (:2520–2536): song list,
+	// day/night ambients, reverb dword (0 when invalid), 60 B fill — always written. A missing
+	// entry is 0: `std::array<ieDword, MAX_RESCOUNT> SongList {}` is zero-initialised
+	// (Map.h:470); the old 0xffffffff filler invented a value (wave-16 W16-S2-03).
 	{
 		const songs = e.songs ?? {};
-		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(songs.songList?.[i] ?? 0xffffffff);
+		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(songs.songList?.[i] ?? 0);
 		for (const amb of [songs.dayAmbients, songs.nightAmbients]) {
 			w.resRef(amb?.ambient1 ?? "")
 				.resRef(amb?.ambient2 ?? "")

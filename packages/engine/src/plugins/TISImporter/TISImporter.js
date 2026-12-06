@@ -317,10 +317,18 @@ export function parseTis(resource, options = {}) {
 	if (tilesSectionLen === 0xc) {
 		return new Tis(name, tileCount, headerShift, bytes, { tileSize });
 	}
+	// TISImporter.cpp:39–41 reads TilesSectionLen only to detect the PVR variant (0xc); every
+	// other value is a paletted file, strided by 1024 + 4096 (GetTilePaletted, :144). The port
+	// used to refuse a non-0x1400 length upstream loads (wave-16 W16-S2-05); it now loads it and
+	// names the odd header (port addition, rule 12).
 	if (tilesSectionLen !== TILE_PALLETED_SECTION) {
-		throw new BinaryFormatError(`Unexpected TIS tile section length ${tilesSectionLen}`, {
-			file: name,
-		});
+		Log(
+			LogLevel.WARNING,
+			"TISImporter",
+			"{}: TilesSectionLen {} is not 0x1400; reading paletted tiles anyway",
+			name,
+			tilesSectionLen,
+		);
 	}
 	return new Tis(name, tileCount, headerShift, bytes);
 }

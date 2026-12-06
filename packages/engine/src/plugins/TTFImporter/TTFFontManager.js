@@ -16,6 +16,8 @@
 // Everything above that seam is engine law and is ported literally: the two-color palette
 // with its alpha ramp (:87–110), the size dispatch and the `TTFFont` assembly (:112–151).
 
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { Palette } from "../../core/Palette.js";
 import { ColorBlack, ColorWhite } from "../../core/RGBAColor.js";
 import { TTFFont } from "./TTFFont.js";
@@ -93,15 +95,33 @@ export class TTFFontManager {
 		let size = pxSize & 0xffff; // ieWord pxSize
 		const face = await this.loadFace(this.bytes, size);
 		if (!face) return null;
+		let lineHeight = face.lineHeight ?? 0;
+		const baseline = face.baseline ?? 0;
 		// Non-scalable faces: ptsize selects the family/series entry, not a point size
-		// (TTFFontManager.cpp:132–146). A scalable face takes the point size directly.
+		// (TTFFontManager.cpp:127–147). Upstream clamps the index, then calls
+		// FT_Set_Pixel_Sizes(face, available_sizes[i].height, available_sizes[i].width) and
+		// takes the line height from that entry. The face seam mirrors that call: the strike's
+		// height and width, never the index (wave-16 W16-S5-08). A scalable face takes the
+		// point size directly.
 		if (face.scalable === false && Number.isInteger(face.numFixedSizes)) {
-			size = Math.min(size, face.numFixedSizes - 1);
-			await face.setPixelSize?.(size);
+			if (size >= face.numFixedSizes) size = face.numFixedSizes - 1; // :132–133
+			const strike = face.availableSizes?.[size];
+			if (!strike) {
+				Log(LogLevel.ERROR, "TTFFontManager", "Non-scalable face has no fixed size {}", size);
+			} else {
+				const error = await face.setPixelSizes?.(strike.height, strike.width); // :135–137
+				if (typeof face.setPixelSizes !== "function")
+					Log(
+						LogLevel.WARNING,
+						"TTFFontManager",
+						"face has no setPixelSizes seam; strike {} unset",
+						size,
+					);
+				else if (error) Log(LogLevel.ERROR, "TTFFontManager", "FT_Set_Pixel_Sizes: {}", error); // :139–141 LogFTError
+				lineHeight = strike.height; // :148
+			}
 		}
 		this.face = face;
-		const lineHeight = face.lineHeight ?? 0;
-		const baseline = face.baseline ?? 0;
 		return new TTFFont(palette, face, lineHeight, baseline, this.zeroSpace);
 	}
 }

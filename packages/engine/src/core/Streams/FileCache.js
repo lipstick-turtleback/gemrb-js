@@ -44,6 +44,21 @@ let cacheBytes = 0;
  * answer null for files that were still reachable (wave-15 W15-06). Clearing resets it.
  */
 class CacheDirectory extends Map {
+	/** Every insertion counts its bytes; a replaced entry's bytes leave the total first. The
+	 * directory is exported, so callers that delete straight out of it (`Interface.cpp:2530`
+	 * LoadGame, `:3767–3772` SwapoutArea) must not leave the counter counting gone bytes
+	 * (wave-16 W16-S1-01, the `delete` sibling of W15-06). */
+	set(key, bytes) {
+		if (super.has(key)) cacheBytes -= super.get(key)?.length ?? 0;
+		cacheBytes += bytes?.length ?? 0;
+		return super.set(key, bytes);
+	}
+
+	delete(key) {
+		if (super.has(key)) cacheBytes -= super.get(key)?.length ?? 0;
+		return super.delete(key);
+	}
+
 	clear() {
 		super.clear();
 		cacheBytes = 0;
@@ -65,7 +80,6 @@ export function cacheByteCount() {
 function evictCacheBytes() {
 	while (cacheBytes > CACHE_BYTE_BUDGET && cacheDirectory.size > 1) {
 		const oldest = cacheDirectory.keys().next().value;
-		cacheBytes -= cacheDirectory.get(oldest)?.length ?? 0;
 		cacheDirectory.delete(oldest);
 	}
 }
@@ -165,12 +179,8 @@ export class CacheFileStream extends DataStream {
 		// a differently cased area name must replace the same cache file.
 		const folded = this.path.toLowerCase();
 		for (const key of cacheDirectory.keys())
-			if (key.toLowerCase() === folded) {
-				cacheBytes -= cacheDirectory.get(key)?.length ?? 0;
-				cacheDirectory.delete(key);
-			}
+			if (key.toLowerCase() === folded) cacheDirectory.delete(key);
 		cacheDirectory.set(this.path, all);
-		cacheBytes += all.length;
 		evictCacheBytes();
 		this.data = new Uint8Array(0);
 		return all;

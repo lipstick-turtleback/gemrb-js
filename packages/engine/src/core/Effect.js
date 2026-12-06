@@ -266,7 +266,7 @@ export class Effect {
 	}
 
 	/**
-	 * Persistent (Effect.cpp:157–183) — must this effect be saved?
+	 * Persistent (Effect.cpp:150–178) — must this effect be saved?
 	 * Variable:StoreLocalVariable always persists (local-variable effects
 	 * self-destruct when processed, but unprocessed ones on global actors must
 	 * survive). Equipped/delay-unsaved/permanent-unsaved/just-expired do not.

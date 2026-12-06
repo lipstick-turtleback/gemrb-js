@@ -451,7 +451,7 @@ export class WindowManager {
 	}
 
 	/**
-	 * DrawMouse (WindowManager.cpp:476–497). The hint and the cursor are one decision:
+	 * DrawMouse (WindowManager.cpp:478–497). The hint and the cursor are one decision:
 	 * the arrow is drawn only while the tooltip has no text (or the game shows text
 	 * on-screen, PST), so a hint is never overdrawn by the pointer it sits on
 	 * (:493–495 — the only `DrawCursor(cursorPos)` call site, inside DrawMouse :478–497;
