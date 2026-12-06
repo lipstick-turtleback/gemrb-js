@@ -174,6 +174,67 @@ function runGUIFunction(module, fn, params = []) {
 	return engine.runFunction(module, fn, params);
 }
 
+/** FORMATIONSIZE (GameControl.cpp:41) — ten offsets per formation row. */
+export const FORMATION_SIZE = 10;
+
+const formationRows = new WeakMap();
+let noTableRows = null;
+
+/** Read formatio.2da into formation rows (GameControl.cpp:52–66): each row is ten
+ * `Point(x, y)` pairs from consecutive columns; a missing table yields the single
+ * all-zero fallback row upstream emplaces. */
+function readFormationRows(table) {
+	const zero = () => Array.from({ length: FORMATION_SIZE }, () => new Point(0, 0));
+	if (!table) return [zero()];
+	const rows = [];
+	for (let i = 0; i < table.getRowCount(); i++) {
+		const row = zero();
+		for (let j = 0; j < FORMATION_SIZE; j++) {
+			row[j] = new Point(table.queryFieldSigned(i, j * 2), table.queryFieldSigned(i, j * 2 + 1));
+		}
+		rows.push(row);
+	}
+	return rows.length ? rows : [zero()];
+}
+
+/**
+ * Formations::GetFormation (GameControl.cpp:47–75) — the canonical home of the law.
+ * Upstream keeps a process-global singleton built from `gamedata->LoadTable("formatio")`;
+ * the port takes the loaded table and caches per table identity, so a game with its own
+ * table and a test with a synthetic one cannot see each other's rows.
+ *
+ * @param {object|null} table loaded formatio 2DA (or null when the game has none)
+ * @param {number} formation requested index; clamped to the last row (GameControl.cpp:73)
+ * @returns {{x: number, y: number}[]} ten offsets
+ */
+export function getFormation(table, formation) {
+	// A WeakMap cannot hold `null`, and "no table" is a real state (a game without
+	// formatio.2da), so that one fallback row is cached on its own.
+	let rows;
+	if (table) {
+		rows = formationRows.get(table);
+		if (!rows) {
+			rows = readFormationRows(table);
+			formationRows.set(table, rows);
+		}
+	} else {
+		noTableRows ??= readFormationRows(null);
+		rows = noTableRows;
+	}
+	return rows[Math.min(formation, rows.length - 1)];
+}
+
+/** The formation offsets for one index. `services.getFormation` is the loader seam
+ * boot supplies; without it the engine reads `formatio.2da` itself through
+ * `gameData`, so the law never depends on a host stand-in (rule 13). A plain
+ * function, not a method, because callers may invoke the API on a duck-typed
+ * receiver (the formation tests do). */
+function formationRow(services, formation) {
+	if (typeof services?.getFormation === "function") return services.getFormation(formation) ?? [];
+	const gameData = services?.gameData ?? services?.game?.svc?.().gameData ?? null;
+	return getFormation(gameData?.loadTable?.("formatio", true) ?? null, formation);
+}
+
 export class GameControl extends View {
 	static DebugFlags = 0; // GameControl.h:88
 	static DebugPropVal = 0; // GameControl.h:89
@@ -938,7 +999,7 @@ export class GameControl extends View {
 
 	/** GetFormationOffset (GameControl.cpp:131–135) — verified r1332. */
 	getFormationOffset(formation, pos) {
-		const table = this.services.getFormation?.(formation) ?? [];
+		const table = formationRow(this.services, formation);
 		const p = Math.min(pos, (table.length || 10) - 1); // FORMATIONSIZE
 		return table[p] ?? new Point(0, 0);
 	}
@@ -949,7 +1010,7 @@ export class GameControl extends View {
 		const area = game?.getCurrentArea?.();
 		const radius = 18; // 36 diameter copied from make_formation.py
 		const formationid = game?.getFormation?.() ?? 0;
-		const formation = this.services.getFormation?.(formationid) ?? [];
+		const formation = formationRow(this.services, formationid);
 		const FORMATIONSIZE = formation.length || 10;
 		const stepVec = new Point(0, 0);
 		const direction = pos % 2 === 0 ? 1 : -1;

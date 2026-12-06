@@ -453,3 +453,30 @@ Plan §4 item 1.6's first slice. The file read 50.7 % with two implausible flags
   (`TTFFont` 22.4 → 36.2 and `EffectQueue` 52.7 → 58.3 against `Map` 56.3 → 55.7 and `Scriptable`
   60 → 59.1) — each decrease a cite coincidentally inside a span. Held back and recorded with those
   numbers rather than shipped unverified: the next round decides per row.
+
+## 2026-12-06 · r1777 — item 1.7 (`GameControl.cpp`): `Formations` leaves the host seam
+
+Plan §4 item 1.7's first slice. The census had one unresolved row, `Formations` — and it pointed at a
+real placement error rather than a missing body.
+
+- **GC-1: the law was in `boot.js`.** Upstream reads `formatio.2da` into rows of ten `Point` offsets,
+  caches the singleton and clamps the index (`GameControl.cpp:43–77`). The port did that in the
+  composition root (`boot.js:3822–3841`), which breaks the rule-5/13 split: boot may hand over the
+  loaded table, but a table→law reader is engine work, and in boot it was neither testable nor
+  reachable from a Node harness. It now lives in `GameControl.js` as `getFormation(table, formation)`
+  plus `FORMATION_SIZE`, cached **per table identity** (`WeakMap`, with a separate slot for the null
+  table because a `WeakMap` cannot hold `null`). Upstream's process-global singleton is safe only
+  because one process runs one game; the port's cache key makes a second table — a test's, or another
+  game's — independent. `getFormationOffset`/`getFormationPoint` keep the injected service as the
+  loader seam and fall back to the engine reader through `gameData`, so the law works with no boot.
+- **Four pins, one regression check.** `r1777-formations-home.test.js` covers the row shape, the
+  clamping, the all-zero fallback and the per-table cache; `r1597-formation-timing-tables.test.js`
+  still passes untouched, which is the evidence the move did not change behaviour.
+- **`DrawSelf`'s flag is a cite mis-pairing (D-4b family).** The row reads 4 JS LOC against 35 with a
+  dropped `ONSCREEN_TEXT`, yet the real `drawSelf` (`:735`) implements the whole frame including that
+  branch at `:762`. The census resolved the row to `mapDebugFlags`, a marked port addition whose doc
+  cites `GameControl.cpp:587–590` — inside DrawSelf's span — while `drawSelf`'s own doc cites the outer
+  range. Recorded with the other D-4b instances instead of loosening the rule.
+- **The other eleven flags** are compact or richer JS (`OutlineDoors` 23 LOC/16 branches against
+  30/9, `DrawTrackingArrows` 24/18 against 14/4, the reticle overload merged by an arity default, the
+  ctor reading as the member-initializer list).

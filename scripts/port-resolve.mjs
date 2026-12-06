@@ -101,6 +101,8 @@ export const FOLDED = {
 	// folded — the census must keep reporting it.
 	"core/Scriptable/Actor.cpp:GetClab":
 		"getClabForKitRow, core/CharGen.js:428 — returns {clab, kitclass} instead of out-references (Actor.cpp:716–732)",
+	"core/GUI/GameControl.cpp:Formations":
+		"the module-level getFormation reader, core/GUI/GameControl.js (GameControl.cpp:43–77)",
 	"core/EffectQueue.cpp:DecreaseEffect":
 		"the dec closure inside EffectQueue.resolveEffect's immunity chain, core/EffectQueue.js:1948 (EffectQueue.cpp:764–771)",
 	"core/Game.cpp:CastOnRest":

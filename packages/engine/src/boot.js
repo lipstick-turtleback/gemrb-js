@@ -76,7 +76,11 @@ import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { partyHasItemCore } from "./core/GameScript/StatTriggerLinks.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { EventMgr, EventType, GEM_MOD } from "./core/GUI/EventMgr.js";
-import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
+import {
+	GameControl,
+	getFormation as getFormationFromTable,
+	ScreenFlags,
+} from "./core/GUI/GameControl.js";
 import { DF_FREEZE_SCRIPTS } from "./core/GUI/GameControlDefs.js";
 import {
 	getScriptingView,
@@ -3819,26 +3823,11 @@ export async function bootEngine({
 	// is owned by the ported GameControl; this host object adds the viewport, dialog
 	// and ChangeMap seams around it and delegates the rest (so script actions that
 	// call runtime.gameControl.* — LockScroll, Formation, ZoomLock… — are live).
-	const formationTable = () => gameData.loadTable("formatio", true);
-	const FORMATION_SIZE = 10; // GameControl.cpp:41
-	const formationsCache = [];
-	/** Formations::GetFormation (GameControl.cpp:50–73): clamp to the last row. */
-	const getFormation = (formation) => {
-		if (!formationsCache.length) {
-			const tab = formationTable();
-			const zero = () => Array.from({ length: FORMATION_SIZE }, () => new Point(0, 0));
-			if (!tab)
-				formationsCache.push(zero()); // fallback
-			else
-				for (let i = 0; i < tab.getRowCount(); i++) {
-					const row = zero();
-					for (let j = 0; j < FORMATION_SIZE; j++)
-						row[j] = new Point(tab.queryFieldSigned(i, j * 2), tab.queryFieldSigned(i, j * 2 + 1));
-					formationsCache.push(row);
-				}
-		}
-		return formationsCache[Math.min(formation, formationsCache.length - 1)];
-	};
+	// Formations (GameControl.cpp:43–77) is engine law and lives in GameControl.js; boot
+	// injects only the loaded table. A missing formatio.2da still yields the all-zero
+	// fallback row, exactly as the engine reader does.
+	const getFormation = (formation) =>
+		getFormationFromTable(gameData.loadTable("formatio", true), formation);
 	// Interface::EventFlag (Interface.h:186) and the HandleEvents slice GameControl needs
 	// (Interface.cpp:716–805): EF_RESETTARGET is deferred to the next frame, so a click
 	// handler that raises it still sees its own target mode (HandleDoor's bash check).

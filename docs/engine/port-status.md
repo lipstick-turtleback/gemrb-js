@@ -82,7 +82,7 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `core/Spellbook.cpp`                     | **63.1%**      | 92%              | 1,157  |
 | `core/Inventory.cpp`                     | **64.5%**      | 68%              | 2,237  |
 | `core/Projectile.cpp`                    | **64.6%**      | 94%              | 2,258  |
-| `core/GUI/GameControl.cpp`               | **65.1%**      | 98%              | 2,931  |
+| `core/GUI/GameControl.cpp`               | **65.2%**      | 98%              | 2,931  |
 
 Clearing a `SHALLOW`/`FEATURE-DROP`/`STUB` flag is a branch-level read plus a pinning test, never a threshold change (plan §14).
 
