@@ -352,7 +352,14 @@ export function munmap(start) {
 
 /** FileStream::Create write half — the platform filesystem's sync write. DEVIATION:
  * upstream opens a typed FileStream; the port writes whole bytes through the
- * injected filesystem adapter (docs/engine/decisions.md r1101). */
+ * injected filesystem adapter (docs/engine/decisions.md r1101).
+ *
+ * The adapter's boolean IS the fopen result: a host that mounts the installation
+ * read-only (the web save overlay) answers `false` without throwing, and pretending
+ * the write landed made `addGemRBLog` keep a sink for a file that never opened — every
+ * flush then appended nowhere and reported `appendFile refused` per log line (r1759b).
+ * Both call sites name their own consequence (`addGemRBLog`'s WARNING, `PosixFile.openNew`),
+ * and the adapter logs the refusal itself (rule 12), so this wrapper only relays it. */
 export function writeFileSync(path, bytes) {
 	const fs = platformFilesystem;
 	if (!fs?.writeFileSync) {
@@ -360,8 +367,8 @@ export function writeFileSync(path, bytes) {
 		return false;
 	}
 	try {
-		fs.writeFileSync(path, bytes);
-		return true;
+		// A refusal is a `false` return, not an exception: relay it, never invent success.
+		return fs.writeFileSync(path, bytes) !== false;
 	} catch (error) {
 		Log(LogLevel.WARNING, "VFS", "WriteFile failed: {} ({})", path, error.message);
 		return false;
@@ -373,7 +380,9 @@ export function writeFileSync(path, bytes) {
  * chunk is appended, never rewritten (Logging.cpp:98–118, Logger.cpp:48–60). DEVIATION: the
  * platform filesystem contract exposes whole-file writes, so the streaming writer asks for an
  * `appendFileSync` operation; a host without one refuses with a logged WARNING (rule 12) and
- * the caller keeps the text pending instead of losing it silently (wave-14 S2-01). */
+ * the caller keeps the text pending instead of losing it silently (wave-14 S2-01).
+ * The adapter's `false` is that same refusal: returning `true` over it told the log sink the
+ * chunk had landed, so the pending text was dropped after every flush (r1759b). */
 export function appendFileSync(path, bytes) {
 	const fs = platformFilesystem;
 	if (!fs?.appendFileSync) {
@@ -381,8 +390,7 @@ export function appendFileSync(path, bytes) {
 		return false;
 	}
 	try {
-		fs.appendFileSync(path, bytes);
-		return true;
+		return fs.appendFileSync(path, bytes) !== false;
 	} catch (error) {
 		Log(LogLevel.WARNING, "VFS", "AppendFile failed: {} ({})", path, error.message);
 		return false;

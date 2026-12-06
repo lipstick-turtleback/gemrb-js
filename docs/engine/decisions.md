@@ -459,3 +459,43 @@ table rows whose cells carried an unescaped `|`.
   edit/delete) and `S5-13` (`Video/AreaView.js` interim bake) changed no behaviour — their law is
   the decision recorded here and in r1755/r1756, and their code is exercised by the suites that
   import the affected modules. Their archive rows now say so instead of implying a test.
+
+## 2026-12-06 · r1759b — the GemRB.log refusal that was never a success
+
+The live web console showed `error [other:SaveStorage] appendFile refused: GemRB.log` at every
+log flush. The line is true, and it should not have happened: it is the tail of a lie one layer
+below it. (The wave-15 review of the same tree recorded the `appendFileSync` half independently as
+row **W15-04**; this round fixes the whole chain, so that row's closure pass should move it here.)
+
+- **The VFS write wrappers dropped the adapter's answer.** `GameFilesystem.writeFileSync` /
+  `appendFileSync` answer a refused write with `false` (both shipped adapters do;
+  `PosixFile.openNew` already tested it), but `VFS.js`'s two wrappers called the adapter and then
+  returned `true` unconditionally. So `openLogFileSink`'s `fopen("wb")` looked successful on the
+  web host, whose save overlay only writes inside a save draft; `addGemRBLog` therefore never took
+  its upstream fallback, kept a sink for a file that never opened, and every `flush` appended
+  nowhere. The wrapper then reported the refused append as written, so the pending text was
+  dropped and only the adapter's own `appendFile refused` line remained — one per message.
+  Probe on the pre-fix code: `writeFileSync → true`, `appendFileSync → true`, and
+  `openLogFileSink("GemRB.log")` returned a sink over an adapter that answered `false` to both.
+- **The fix is the platform's error law, not a host branch:** both wrappers relay the adapter's
+  boolean (`!== false`, so a host that returns nothing still counts as success). Upstream's path
+  is restored: `<GamePath>/GemRB.log`, then `<CachePath>/GemRB.log`, then
+  `Log(WARNING, "Logger", "Could not create a log file, skipping!")` (`Logging.cpp:98–118`), and no
+  writer is attached when neither opens.
+- **The retry buffer is bounded (rule 21).** A refused append keeps its chunk for the next flush
+  (wave-14 S2-01), which on a host that refuses forever grew a whole session in memory. Past
+  1 MiB (~128 maximum-size lines, `formatMessage`'s 8192-byte cap) the oldest chunks are dropped
+  and the first such loss is named once per sink as a WARNING (byte count, cap) through the host
+  logger — never through `Log()`, which would re-enter the sink being flushed; a sustained refusal
+  must not log a drop line per message. 1 MiB is the port's stand-in for stdio's fixed `BUFSIZ`.
+- **The save overlay no longer cries error for a read-only installation.** `#rejectWrite` logs a
+  **warning** when the refused path is outside the save tree (the boot-time `GemRB.log`, config,
+  character exports: a read-only mount doing its job) and stays an **error** inside it (a save
+  write outside its draft is a broken save pipeline). The console at web boot now reads three
+  warnings — two refusals plus upstream's `Could not create a log file, skipping!` — and nothing
+  repeats per flush.
+- Pins: `packages/engine/test/r1759b-vfs-write-refusal.test.js` (relayed refusal for both
+  wrappers, no sink and no append over a read-only host, `addGemRBLog`'s two-step fallback and
+  warning, and the bounded retry: two 200×8 KiB floods stay at exactly the cap, the oldest go and
+  the newest line survives) and the save-overlay level split in
+  `packages/platform-web/test/save-filesystem.test.js`.

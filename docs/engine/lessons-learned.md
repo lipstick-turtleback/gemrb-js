@@ -798,3 +798,27 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   handed a string to code that indexes seven gradients. When upstream passes a
   `static const` array, port the array, and check which file's constant it is:
   FXOpcodes' stone gradient is 14, Actor's is 93.
+
+## Lesson 47 — a seam's failure signal is the law; a wrapper must never answer success for it (r1759b)
+
+- **The wrapper invented the success, the host was right.** `GameFilesystem.writeFileSync` /
+  `appendFileSync` answer `false` on a refusal, but `VFS.js` called them and returned `true`
+  regardless. `openLogFileSink` therefore believed its `fopen("wb")` had succeeded on a read-only
+  installation: upstream's CachePath fallback and the final
+  `Could not create a log file, skipping!` became dead code, and a sink was kept for a file that
+  never opened. Each flush then failed for real and the adapter's `appendFile refused` line was
+  the only trace — one error per log message, behind a "working" log file.
+- **A discarded return is a dead `else`.** Any seam that reports failure by return value must have
+  that value relayed by every wrapper it passes through, or the caller's failure branch can never
+  run. Grep the wrapper, not the caller: `PosixFile.openNew` tested the adapter correctly while
+  the VFS wrapper it also used did not.
+- **`!== false` is the relay shape, not a truthiness read.** Adapters that return nothing are not
+  refusals (`undefined` = success), a `false` is, and a throw is logged and becomes `false`.
+  Pin all three arms; a `Promise`-free seam makes this a one-line test.
+- **Retry buffers need a ceiling even when they are correct** (rule 21): keeping a refused chunk
+  for the next flush is right, keeping every chunk since boot is a session-sized leak. Cap it,
+  drop the oldest deterministically, and name the loss once through a logger that does not
+  re-enter the buffer being flushed.
+- **Refusal levels carry meaning.** Outside a writable subtree a refusal is the read-only mount
+  doing its job (warning); inside it, a refusal is a broken pipeline (error). Logging both at
+  `error` trains readers to ignore the console, which is how a real save failure gets missed.

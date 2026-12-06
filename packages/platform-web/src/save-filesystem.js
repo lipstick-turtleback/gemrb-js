@@ -370,7 +370,14 @@ export class SaveFilesystem {
 	// VFS write operations (VFS.cpp:439–498,637–655) are limited to a save in progress.
 	#rejectWrite(op, path) {
 		this.rejectedWrites = (this.rejectedWrites ?? 0) + 1;
-		this.log(this.draft ? "warning" : "error", `${op} refused: ${path}`, {
+		// Inside the save tree a write outside a draft is a broken save pipeline — an error.
+		// Everywhere else the installation is read-only by design (GemRB.log, gemrb.ini,
+		// character exports), so the refusal is a read-only mount doing its job: a warning, so
+		// the console is not red at boot for the engine's expected log-file fallback (r1759b,
+		// Logging.cpp:100–117 ends at "Could not create a log file, skipping!").
+		const inSaveTree = lower(path).split("/")[0] === "save";
+		const level = this.draft || !inSaveTree ? "warning" : "error";
+		this.log(level, `${op} refused: ${path}`, {
 			reason: this.draft ? "invalid target" : "no save in progress",
 		});
 		return false;

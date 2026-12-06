@@ -1973,6 +1973,18 @@ function soundMgrOf(reader) {
 	};
 }
 
+/** The GemRB.log writer of the running boot (replaced on the next boot). */
+let gemrbLogWriter = null;
+
+/**
+ * Port addition (rule 21): the retry buffer is bounded. stdio's FILE* holds one fixed BUFSIZ
+ * and a failed fflush loses the chunk; the port keeps the chunk so a transient refusal is not
+ * lost silently (wave-14 S2-01) — but a host that refuses every append must not accumulate the
+ * whole session in memory. 1 MiB holds ~128 maximum-size lines (`formatMessage` caps one
+ * message at 8192 bytes); past it the oldest chunks go and the first loss is named once.
+ */
+const LOG_PENDING_CAP = 1024 * 1024;
+
 /**
  * `fopen(path, "wb")` for the GemRB.log writer (Logging.cpp:101–117). The host filesystem's
  * sync write is the platform seam (VFS writeFileSync/appendFileSync → the injected adapter);
@@ -1981,11 +1993,9 @@ function soundMgrOf(reader) {
  * addGemRBLog tries CachePath. Chunks wait in `pending` until `flush` writes them at the file
  * position, exactly like a stdio FILE* (wave-14 S2-01).
  */
-/** The GemRB.log writer of the running boot (replaced on the next boot). */
-let gemrbLogWriter = null;
-
 export function openLogFileSink(path) {
-	// fopen "wb" decides whether the open succeeded (Logging.cpp:100–107).
+	// fopen "wb" decides whether the open succeeded (Logging.cpp:100–107). The adapter's
+	// `false` is a refused fopen, so a read-only host never yields a sink that appends nowhere.
 	if (!writeFileSync(path, new Uint8Array(0))) return null;
 	// The stdio `FILE*` of createStreamLogWriter: chunks queue in the C buffer and each
 	// fflush writes only them, at the file position (Logger.cpp:48–60). Keeping the pending
@@ -1994,6 +2004,7 @@ export function openLogFileSink(path) {
 	const encoder = new TextEncoder();
 	let pending = [];
 	let pendingBytes = 0;
+	let reportedDrop = false;
 	const sink = (chunk) => {
 		const bytes = encoder.encode(chunk);
 		pending.push(bytes);
@@ -2007,8 +2018,30 @@ export function openLogFileSink(path) {
 			write.set(part, offset);
 			offset += part.length;
 		}
-		// A refused append keeps the bytes pending (VFS logs the refusal, rule 12).
-		if (!appendFileSync(path, write)) return;
+		// A refused append keeps the bytes pending for the retry, bounded by LOG_PENDING_CAP
+		// (rule 21). Reported through the host logger, never through Log(): a line logged from
+		// inside a flush would re-enter this same sink.
+		if (!appendFileSync(path, write)) {
+			let dropped = 0;
+			while (pendingBytes > LOG_PENDING_CAP && pending.length > 1) {
+				const oldest = pending.shift();
+				pendingBytes -= oldest.length;
+				dropped += oldest.length;
+			}
+			// One report per sink: a sustained refusal would otherwise log a drop line per
+			// message, which is the noise this fix exists to remove.
+			if (dropped && !reportedDrop) {
+				reportedDrop = true;
+				mainLogger.warning(
+					"Logging",
+					"{}: dropped {} bytes of buffered log text past the {} byte retry cap (reported once)",
+					path,
+					dropped,
+					LOG_PENDING_CAP,
+				);
+			}
+			return;
+		}
 		pending = [];
 		pendingBytes = 0;
 		write = null;

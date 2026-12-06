@@ -603,6 +603,28 @@ test("the save overlay logs captured changes, publication and refused writes", a
 	assert.equal(lines.at(-1).message, "Engine save returned 3; nothing published");
 });
 
+test("a refusal outside the save tree is a warning, inside it an error (r1759b, read-only install)", async () => {
+	const lines = [];
+	const saved = new SaveFilesystem(game(), {
+		root: async () => fakeDir(),
+		log: (level, message, data) => lines.push({ level, message, data }),
+	});
+	await saved.prepareSync();
+	// The engine's boot-time GemRB.log attempt (Logging.cpp:100–117) against a read-only
+	// installation is an expected fallback, not a fault: the console must not go red for it.
+	assert.equal(saved.writeFileSync("GemRB.log", new Uint8Array(0)), false);
+	assert.deepEqual(lines.at(-1), {
+		level: "warning",
+		message: "writeFile refused: GemRB.log",
+		data: { reason: "no save in progress" },
+	});
+	assert.equal(saved.appendFileSync("GemRB.log", new Uint8Array(1)), false);
+	assert.equal(lines.at(-1).level, "warning");
+	// A save file written outside a draft stays an error: the save pipeline lost its capture.
+	assert.equal(saved.writeFileSync("save/x", new Uint8Array(1)), false);
+	assert.equal(lines.at(-1).level, "error");
+});
+
 test("slot deletes outside a draft are allowed for save paths (DeleteSaveGame)", async () => {
 	const lines = [];
 	const saved = new SaveFilesystem(game(), {
