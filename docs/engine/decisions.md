@@ -1196,3 +1196,33 @@ Row notes:
   filter (`Parameter3`) and the `IsVariable` attack-type selector.
 
 Matrix: **255/320 pinned**, 44 used rows left.
+
+## 2026-12-06 · r1807 — Phase 2 pin batch 19: nine small stat/state rows; FX-17
+
+`State:Infravision` (63), `GoldModifier` (105), `ReputationModifier` (108), `SetMapNote` (253),
+`SetTrapsModifier` (277), `NoCircleState` (287), `DisableChunk` (295), `OffhandHitModifier` (305),
+`TimelessState` (310).
+
+**FX-17** came out of the gold pin: `Game::PartyGold` and `Game::Reputation` are `ieDword`
+(`Game.h:257,261`) and the mutators take `int` / `ieDword`, so the party branches are unsigned 32-bit
+arithmetic — `PartyGold * Parameter1 / 100`, `Parameter1 * 10` and `Reputation * Parameter1` all wrap
+mod 2^32 _before_ the division, and `Parameter1 - PartyGold` wraps before the int assignment. The port
+used plain JS numbers. Fixed with `Math.imul(…) >>> 0` / `(… >>> 0) | 0` — the same idiom the rest of
+the file already uses for `STAT_MUL`, `BASE_MUL` and `NewStat`'s PERCENT arm, which is exactly what
+made this pair stand out as inconsistent. Pinned with `0x80000000` as the percentage.
+
+Row notes:
+
+- `GoldModifier`'s **non-party** half is a plain `STAT_MOD(IE_GOLD)` and never touches the purse; only
+  party members reach the game object (`:3603–3632`). The pin asserts both halves, plus the
+  `FIXED_MORALE_OPCODE` quirk where the ADDITIVE mode _subtracts_ (`:3612–3616`), and the
+  `default:` branch that subtracts the absolute value.
+- `ReputationModifier` splits at `Parameter2 < 3`: below is the individual `IE_REPUTATION` stat, 3/4/5
+  are the EE party modes (cumulative `+Parameter1 * 10`, flat `Parameter1 * 10`, percentage) with a
+  **lower limit of 100** — all three pass `100` as `SetReputation`'s second argument (`:3657–3679`).
+- `NoCircleState` takes no parameter at all and always writes 1 (`:7672–7677`), unlike its
+  neighbours, so the pin calls it with an empty effect.
+- `SetMapNote`'s argument order is easy to get wrong: `AddMapNote(Pos, color, strref)` — `Parameter2`
+  is the colour and `Parameter1` is the strref, wrapped as `ieStrRef` (`:7118–7127`).
+
+Matrix: **264/320 pinned**, 35 used rows left.

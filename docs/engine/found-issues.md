@@ -9,6 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1807 — the gold/reputation party arithmetic skipped the ieDword wrap (fixed)
+
+Pin batch 19 (`State:Infravision` 63 · `GoldModifier` 105 · `ReputationModifier` 108 · `SetMapNote` 253 ·
+`SetTrapsModifier` 277 · `NoCircleState` 287 · `DisableChunk` 295 · `OffhandHitModifier` 305 ·
+`TimelessState` 310).
+
+| id    | Sev | Port                                                     | Finding                                                                                                                                                                                                                                                                                                                                                                                          | Status                                                          |
+| ----- | --- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| FX-17 | P4  | `plugins/FXOpcodes/handlers.js` `fxGold`, `fxReputation` | `Game::PartyGold` and `Game::Reputation` are `ieDword` (`Game.h:257,261`) and `AddGold`/`SetReputation` take `int`/`ieDword`, so the party branches compute in unsigned 32-bit: `PartyGold * Parameter1 / 100`, `Parameter1 * 10`, `Reputation * Parameter1` all wrap mod 2^32 before the division, and `Parameter1 - PartyGold` wraps before the int assignment. The port used plain JS numbers | fixed r1807 — `Math.imul(…) >>> 0` for the products, `(… >>> 0) | 0`for the gold difference; pinned with`0x80000000`in`r1807-fx-pins-small-stat-rows.test.js` |
+
+Same family as the percent sites verified earlier (`STAT_MUL`, `BASE_MUL`, `NewStat`'s PERCENT arm);
+those already used the `Math.imul` idiom, which is what made these two stand out.
+
 ## 2026-12-06 · r1806 — `CountEffects(ref, -1, -1)` always counted zero (fixed)
 
 Pin batch 18 (the disabled `*Crash*` slots 260/336/365/366 · `ChangeBardSong` 251 ·

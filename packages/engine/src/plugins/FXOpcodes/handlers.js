@@ -2134,16 +2134,20 @@ function fxGold(_o, target, fx, ctx) {
 		return FX_RESULT.NOT_APPLIED;
 	}
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	// PartyGold is ieDword (Game.h:257) and AddGold takes an int, so the two party
+	// branches do unsigned arithmetic (product wraps mod 2^32) and only then read the
+	// result as signed — FX-17 (r1807).
+	const partyGold = game?.partyGold ?? 0;
 	let gold;
 	switch (fx.Parameter2) {
 		case MOD_TYPE.ADDITIVE:
 			gold = ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE) ? -(fx.Parameter1 | 0) : fx.Parameter1;
 			break;
 		case MOD_TYPE.ABSOLUTE:
-			gold = fx.Parameter1 - (game?.partyGold ?? 0);
+			gold = ((fx.Parameter1 - partyGold) >>> 0) | 0;
 			break;
 		case MOD_TYPE.PERCENT:
-			gold = Math.trunc(((game?.partyGold ?? 0) * fx.Parameter1) / 100) - (game?.partyGold ?? 0);
+			gold = ((((Math.imul(partyGold, fx.Parameter1) >>> 0) / 100) >>> 0) - partyGold) | 0;
 			break;
 		default:
 			gold = -(fx.Parameter1 | 0);
@@ -2160,10 +2164,14 @@ function fxReputation(_o, target, fx, ctx) {
 		STAT_MOD(target, IE.IE_REPUTATION, fx);
 	} else {
 		const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+		// Reputation is ieDword (Game.h:261) and SetReputation takes ieDword, so the
+		// `Parameter1 * 10` and `Reputation * Parameter1` products wrap mod 2^32 —
+		// FX-17 (r1807).
 		const rep = game?.reputation ?? 0;
-		if (fx.Parameter2 === 3) game?.setReputation(rep + fx.Parameter1 * 10, 100);
-		else if (fx.Parameter2 === 4) game?.setReputation(fx.Parameter1 * 10, 100);
-		else game?.setReputation(Math.trunc((rep * fx.Parameter1) / 100), 100);
+		const p1 = fx.Parameter1 >>> 0;
+		if (fx.Parameter2 === 3) game?.setReputation((rep + Math.imul(p1, 10)) >>> 0, 100);
+		else if (fx.Parameter2 === 4) game?.setReputation(Math.imul(p1, 10) >>> 0, 100);
+		else game?.setReputation(((Math.imul(rep, p1) >>> 0) / 100) >>> 0, 100);
 	}
 	return FX_RESULT.NOT_APPLIED;
 }
