@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { dialogTriggerLinks } from "../src/core/GameScript/DialogLinks.js";
 import { TF_PRECOMPILED } from "../src/core/GameScript/ScriptFlags.js";
 import { DF_IN_DIALOG, DF_UNBREAKABLE } from "../src/core/GUI/GameControlDefs.js";
 import {
@@ -414,4 +415,32 @@ test("checked dialogue references reject hostile or protected actors, and toggli
 	run(npc, 'Dialogue("pc")');
 	assert.ok(handler.dlg);
 	assert.equal(events.filter((event) => event.type === "verbal").length, before);
+});
+
+// --- CharName (Triggers.cpp:3225–3234) ---
+
+const charNameHandlers = Object.fromEntries(dialogTriggerLinks.map(([name, fn]) => [name, fn]));
+
+test("charname decodes the BCS bytes through the TLK encoding and compares the short name", () => {
+	const actor = new Actor();
+	actor.ShortName = "Imoen";
+	const runtime = {
+		matching: { getScriptableFromObject: () => actor },
+		tlkEncoding: { widechar: false, encoding: "ISO-8859-1" },
+	};
+	const trig = (name) => ({ string0Parameter: name, objectParameter: null, int0Parameter: 0 });
+	const handler = charNameHandlers.charname;
+	assert.equal(handler(null, trig("Imoen"), runtime), 1, "exact short name matches");
+	assert.equal(handler(null, trig("imoen"), runtime), 0, "the compare is case-sensitive");
+	assert.equal(handler(null, trig("Imoen "), runtime), 0, "no trimming");
+	assert.equal(handler(null, trig(""), runtime), 0);
+	const area = { Type: ScriptableType.ST_AREA };
+	assert.equal(
+		handler(null, trig("Imoen"), {
+			...runtime,
+			matching: { getScriptableFromObject: () => area },
+		}),
+		0,
+		"a non-actor target answers 0",
+	);
 });

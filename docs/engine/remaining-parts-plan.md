@@ -472,6 +472,13 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    `batch67-door.test.js`, because the base `Highlightable` pin cannot witness Door's extra
    `DOOR_BROKEN` write. Door.js has **0 bare markers**. Verified **620 → 635**, unsupported **91 → 76**.
 
+   **Progress r1847 (DialogLinks.js closed).** Twelve markers: eleven re-pointed to
+   `dialog-links.test.js`, which exercises them through the script engine by BCS name
+   (`NullDialog("pc")`, the four party-dialog aliases, `NearbyDialog`/`NearbyDialogue`, `InteractingWith`,
+   `LastPersonTalkedTo`, both talk-count spellings). `CharName` had no pin — only IDS-table mentions — so
+   the suite gained a test for its byte round-trip (decode via `stringFromTLK`, case-sensitive, no trim,
+   non-actor target 0). DialogLinks.js has **0 bare markers**. Verified **635 → 647**, unsupported **76 → 64**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

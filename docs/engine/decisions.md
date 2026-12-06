@@ -981,3 +981,23 @@ difficulty 5 and asserts both `DOOR_BROKEN` and the cleared `DOOR_LOCKED`.
 A marker on an overridden method must therefore name a test that exercises **that class's** override, not
 any test of the base method — the same rule as r1843's stub: the pin has to reach the body the marker
 sits on.
+
+## 2026-12-06 — DialogLinks closes, and BCS-name dispatch counts as naming the symbol (r1847)
+
+Twelve markers, verified 635 → **647**, unsupported 76 → **64**. Eleven needed nothing:
+`dialog-links.test.js` drives the dialog triggers the way a script does, through
+`runtime.evaluateString(npc, 'NullDialog("pc")')` and friends, so the BCS name in the test text _is_ the
+symbol under test — a suite that resolves `NumberOfTimesTalkedTo` through the compiled link table
+witnesses the table entry, the flags and the handler in one line, which a direct function call would not.
+
+`CharName` was different: the only occurrences of it anywhere in the tests were the IDS table dump the
+suite parses to learn the opcodes. No test called it, which is easy to miss because the grep is not
+empty. Its law is worth pinning precisely because it is a byte round-trip: the BCS `string0Parameter`
+retains the original code units, the handler rebuilds bytes from them and decodes **through the runtime's
+`tlkEncoding`**, then compares the result case-sensitively and without trimming against `getShortName()`
+(Triggers.cpp:3225–3234). The new test covers an exact match, a case flip, a trailing space, the empty
+name and a non-actor target.
+
+Corollary for the sweep: "the symbol appears in a test file" is the weakest possible evidence. The
+appearance has to be an invocation whose result is asserted, and an IDS/2DA fixture listing a name is
+neither.

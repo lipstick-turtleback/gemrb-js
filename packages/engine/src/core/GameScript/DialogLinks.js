@@ -130,27 +130,27 @@ function nullDialog(sender, trigger, { matching, dialogHandler }) {
 
 export const dialogTriggerLinks = [
 	["numtimestalkedto", talkedTo, 0],
-	// NumberOfTimesTalkedTo (GameScript.cpp:310) — verified, unit-tested.
+	// NumberOfTimesTalkedTo (GameScript.cpp:310) — verified, unit-tested (dialog-links.test.js).
 	["numberoftimestalkedto", talkedTo, 0],
 	["numtimestalkedtogt", talkCount((count, value) => count > value), 0],
 	["numtimestalkedtolt", talkCount((count, value) => count < value), 0],
-	// NearbyDialog (GameScript.cpp:301) — verified, unit-tested.
+	// NearbyDialog (GameScript.cpp:301) — verified, unit-tested (dialog-links.test.js).
 	["nearbydialog", nearbyDialog, 0],
-	// NearbyDialogue (GameScript.cpp:302) — verified, unit-tested.
+	// NearbyDialogue (GameScript.cpp:302) — verified, unit-tested (dialog-links.test.js).
 	["nearbydialogue", nearbyDialog, 0],
-	// IfValidForPartyDialog (GameScript.cpp:222) — verified, unit-tested.
+	// IfValidForPartyDialog (GameScript.cpp:222) — verified, unit-tested (dialog-links.test.js).
 	["ifvalidforpartydialog", validForPartyDialog, 0],
-	// IfValidForPartyDialogue (GameScript.cpp:223) — verified, unit-tested.
+	// IfValidForPartyDialogue (GameScript.cpp:223) — verified, unit-tested (dialog-links.test.js).
 	["ifvalidforpartydialogue", validForPartyDialog, 0],
-	// IsValidForPartyDialog (GameScript.cpp:265) — verified, unit-tested.
+	// IsValidForPartyDialog (GameScript.cpp:265) — verified, unit-tested (dialog-links.test.js).
 	["isvalidforpartydialog", validForPartyDialog, 0],
-	// IsValidForPartyDialogue (GameScript.cpp:266) — verified, unit-tested.
+	// IsValidForPartyDialogue (GameScript.cpp:266) — verified, unit-tested (dialog-links.test.js).
 	["isvalidforpartydialogue", validForPartyDialog, 0],
-	// NullDialog (GameScript.cpp:308) — verified, unit-tested.
+	// NullDialog (GameScript.cpp:308) — verified, unit-tested (dialog-links.test.js).
 	["nulldialog", nullDialog, 0],
-	// NullDialogue (GameScript.cpp:309) — verified, unit-tested.
+	// NullDialogue (GameScript.cpp:309) — verified, unit-tested (dialog-links.test.js).
 	["nulldialogue", nullDialog, 0],
-	// InteractingWith (Triggers.cpp:3312–3329) — verified, unit-tested.
+	// InteractingWith (Triggers.cpp:3312–3329) — verified, unit-tested (dialog-links.test.js).
 	[
 		"interactingwith",
 		(sender, trigger, { matching, dialogHandler }) => {
@@ -160,7 +160,7 @@ export const dialogTriggerLinks = [
 		},
 		0,
 	],
-	// LastPersonTalkedTo (Triggers.cpp:3331–3346) — verified, unit-tested.
+	// LastPersonTalkedTo (Triggers.cpp:3331–3346) — verified, unit-tested (dialog-links.test.js).
 	[
 		"lastpersontalkedto",
 		(sender, trigger, { matching }) => {
@@ -171,7 +171,7 @@ export const dialogTriggerLinks = [
 		},
 		0,
 	],
-	// CharName (Triggers.cpp:3225–3234) — verified, unit-tested.
+	// CharName (Triggers.cpp:3225–3234) — verified, unit-tested (dialog-links.test.js).
 	[
 		"charname",
 		(sender, trigger, { matching, tlkEncoding }) => {
