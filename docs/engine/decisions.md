@@ -1164,3 +1164,35 @@ Also confirmed again by pinning: `AuraCleansing` and `InvisibleDetection` both c
 `maximum_values` cap of 1, so `Parameter2` 2/3 land on 1 — the clamp is asserted before the value.
 
 Matrix: **249/320 pinned**, 50 used rows left.
+
+## 2026-12-06 · r1806 — Phase 2 pin batch 18: the crash slots, bard songs and the crit filter
+
+Six rows: the disabled `*Crash*` slots (260, 336, 365, 366), `ChangeBardSong` (251),
+`CriticalHitModifier` (301), `DamageAnimation` (170), `ForceSurgeModifier` (280) and
+`Protection:Turn` (297).
+
+**FX-16** came out of the `ChangeBardSong` pin, and it is the round's real catch: `CountEffects`'s
+C++ parameters are `ieDword`, so `CountEffects(ref, -1, -1)` means _any param1 / any param2_
+(0xffffffff). JS kept `-1` negative and compared it strictly, so both engine call sites got **0** —
+`fxChangeBardSong` never purged the previous song effects (old songs kept theirs) and `fxSetCharmed`
+never suppressed the older charm rows (charms stacked). The GUI wrapper had always converted with
+`param1 >>> 0`, which is exactly why the two engine sites looked fine at review. The conversion now
+happens at the queue boundary, matching the C++ call, and both effects of the bug are pinned.
+
+Row notes:
+
+- The four `*Crash*`-family ids are the EE "unimplemented, upstream would crash" slots; they are
+  registered no-ops (`FX_NOT_APPLIED`), and the pin asserts registration plus the no-op for 336/365/366,
+  whose names (`DisplayEyesOverlay`, `MakeUnselectable`, `Spell:ApplySpellOnMove`) do not hint at it.
+  Test-harness trap: an EFFECTS map entry with the wrong name makes `OpcodeRegistry.init` throw
+  `A critical scripting file has an unregistered effect: …` for _every_ test in the file — the names
+  must come from `effects.ids` (`0xfb ChangeBardSong`, not `BardSong`).
+- `ForceSurgeModifier` is `STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE)`: the macro passes `MOD_ABSOLUTE`
+  (**1**) as the _value_ and `fx->Parameter2` as the mode, so `Parameter1` is ignored entirely
+  (`EffectQueue.h:102`, `FXOpcodes.cpp:7587`). Pinned in both modes, because the ADDITIVE reading is
+  the natural mistake.
+- `CriticalHitModifier` goes through `Actor::IsCriticalEffectEligible` before `STAT_MOD`; the pin
+  covers the resref filter (`Parameter2 == 1`, case-insensitive per `Actor.cpp:7323`), the category
+  filter (`Parameter3`) and the `IsVariable` attack-type selector.
+
+Matrix: **255/320 pinned**, 44 used rows left.

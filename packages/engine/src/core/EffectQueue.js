@@ -869,11 +869,17 @@ export class EffectQueue {
 	countEffects(opcode, param1 = 0xffffffff, param2 = 0xffffffff, resource = "", source = "") {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return 0;
+		// The C++ parameters are ieDword, so a caller's literal -1 arrives as 0xffffffff
+		// ("any"). JS keeps -1 negative, which made every `CountEffects(ref, -1, -1)`
+		// count zero (FX-16, r1806); the unsigned conversion happens at this boundary
+		// exactly as the C++ call does.
+		const p1 = param1 >>> 0;
+		const p2 = param2 >>> 0;
 		let cnt = 0;
 		for (const fx of this.effects) {
 			if (op !== 0xffffffff && fx.Opcode !== op) continue;
-			if (param1 !== 0xffffffff && fx.Parameter1 !== param1) continue;
-			if (param2 !== 0xffffffff && fx.Parameter2 !== param2) continue;
+			if (p1 !== 0xffffffff && fx.Parameter1 !== p1) continue;
+			if (p2 !== 0xffffffff && fx.Parameter2 !== p2) continue;
 			if (resource !== "" && !resRefEquals(fx.Resource, resource)) continue;
 			if (source !== "" && !resRefEquals(fx.SourceRef, source)) continue;
 			cnt++;

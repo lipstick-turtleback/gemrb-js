@@ -9,6 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1806 — `CountEffects(ref, -1, -1)` always counted zero (fixed)
+
+Pin batch 18 (the disabled `*Crash*` slots 260/336/365/366 · `ChangeBardSong` 251 ·
+`CriticalHitModifier` 301 · `DamageAnimation` 170 · `ForceSurgeModifier` 280 · `Protection:Turn` 297).
+
+| id    | Sev | Port                                                                              | Finding                                                                                                                                                                                                                                                                                                                                                    | Status                                                                                                                                                 |
+| ----- | --- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| FX-16 | P2  | `core/EffectQueue.js` `countEffects`, callers `fxChangeBardSong` / `fxSetCharmed` | the C++ parameters are `ieDword`, so `CountEffects(ref, -1, -1)` means "any param1, any param2" (= 0xffffffff). JS kept `-1` negative and compared it strictly, so both call sites always got **0**: the bard-song purge loop never ran (old songs kept their effects) and the "suppress all but the newest charm" guard never suppressed (charms stacked) | fixed r1806 — `param1`/`param2` go through `>>> 0` at the queue boundary, exactly like the C++ call; pinned in `r1806-fx-pins-crash-bard-crit.test.js` |
+
+The GUI wrapper `GUIScript.js countEffects` already converted with `param1 >>> 0`, which is what
+made the two engine call sites look correct at review time — the mismatch only shows when the
+engine passes `-1` directly, as upstream does.
+
 ## 2026-12-06 · r1805 — DimensionDoor's fall-through point was `undefined` (fixed)
 
 Pin batch 17 (`DimensionDoor` 124 · `RemoveCreature` 168 · `AuraCleansingModifier` 188 ·
