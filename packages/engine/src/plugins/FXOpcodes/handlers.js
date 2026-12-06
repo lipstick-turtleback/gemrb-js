@@ -4156,7 +4156,9 @@ function fxRandomTeleport(_o, target, fx, ctx) {
 
 // fx_dimension_door (op 0x7c, FXOpcodes.cpp:4026) — the four teleport modes.
 function fxDimensionDoor(owner, target, fx) {
-	let p;
+	// `Point p;` default-constructs to (0,0) (Region.h:28–60), so an unhandled
+	// Parameter2 teleports to the origin rather than nowhere — FX-15 (r1805).
+	let p = { x: 0, y: 0 };
 	let mover = target;
 	switch (fx.Parameter2) {
 		case 0: // target to point

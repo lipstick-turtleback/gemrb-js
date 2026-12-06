@@ -9,6 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1805 — DimensionDoor's fall-through point was `undefined` (fixed)
+
+Pin batch 17 (`DimensionDoor` 124 · `RemoveCreature` 168 · `AuraCleansingModifier` 188 ·
+`Bounce:Spell` 207 · `InvisibleDetection` 193 · `Overlay:Web` 157 · `SexModifier` 71).
+
+| id    | Sev | Port                                              | Finding                                                                                                                                                                                                                                    | Status                                                                   |
+| ----- | --- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| FX-15 | P4  | `plugins/FXOpcodes/handlers.js` `fxDimensionDoor` | the switch has no `default`; upstream's `Point p;` default-constructs to **(0,0)** (`Region.h:28–60`), so an unhandled `Parameter2` teleports the target to the origin. The port declared `let p;` and passed `undefined` to `setPosition` | fixed r1805 — `p` starts as `{x: 0, y: 0}`; pinned with `Parameter2 = 9` |
+
+Only reachable through an invalid mode byte, but the difference is `undefined` versus a real
+position inside a hot path (`SetPosition`), so the crash-shaped case is worth keeping faithful.
+
 ## 2026-12-06 · r1802 — ScreenShake built its vector unsigned (fixed)
 
 Pin batch 14 (`ModifyGlobalVariable` 265 · `ModifyLocalVariable` 309 · `WisdomModifier` 49 ·

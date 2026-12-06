@@ -1135,3 +1135,32 @@ Harness note: `Scriptable.setMap` rejects a map whose `getCurrentArea()` is not 
 building an Actor+Map.
 
 Matrix: **242/320 pinned**, 57 used rows left.
+
+## 2026-12-06 · r1805 — Phase 2 pin batch 17: the door, the mover rows and the last state bits
+
+Seven rows: `DimensionDoor` (124), `RemoveCreature` (168), `AuraCleansingModifier` (188),
+`Bounce:Spell` (207), `InvisibleDetection` (193), `Overlay:Web` (157), `SexModifier` (71).
+
+**FX-15** came out of the `DimensionDoor` pin: the four-mode switch has no `default` upstream, and
+`Point p;` default-constructs to **(0,0)** (`Region.h:28–60`), so an unhandled `Parameter2` teleports
+the target to the origin — the port passed `undefined` to `setPosition` instead. Fixed to start at
+`{x: 0, y: 0}` and pinned with `Parameter2 = 9`.
+
+Two structural details the pins had to model rather than stub away:
+
+- `DimensionDoor` mode 3 is a **swap with an order**: the target is moved to the owner's position
+  _first_, then the owner to the old target position (`:4044–4047`) — the pin asserts both moves and
+  their order, because reversing them would teleport both to the same spot.
+- `RemoveCreature` picks its map from the _target_ when one is given and from the game's current area
+  only when the target is null (`:5196–5221`); a non-empty `Resource` then replaces the actor
+  entirely, so a matching resource destroys the named creature and **not** the passed target.
+
+`SexModifier`'s toggle is one-shot through `IE_SEX_CHANGED` (`:2947–2969`): the direct
+`Parameter2 != 0` path does _not_ set the flag, so a later toggle still works — pinned as the
+asymmetry it is. `Bounce:Spell` is the odd one out among the bounce rows: `STAT_BIT_OR_PCF` without
+`AddPortraitIcon` (`:5934–5938`).
+
+Also confirmed again by pinning: `AuraCleansing` and `InvisibleDetection` both carry a
+`maximum_values` cap of 1, so `Parameter2` 2/3 land on 1 — the clamp is asserted before the value.
+
+Matrix: **249/320 pinned**, 50 used rows left.
