@@ -9,6 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1897 — the Done press's spell commit (verified clean, no rows)
+
+`SaveNewSpells` (`LevelUp.py:667–701`) read against `saveNewSpells` and pinned by
+`r1897-levelup-savespells.test.js` (7 tests): the wizard slots are committed first and only
+when `deltaW > 0`; a positive wizard delta with no divine delta stops before the priest half
+(`if DeltaDSpells <= 0: return`, `:675`); the priest slots are written per positive level and
+the re-learn pass runs only for levels the book can actually memorize
+(`GetMemorizableSpellsCount(…, 0)`) — so **bonus spells never unlock a level** (`:684–687`);
+each divine class flag gets its own pass, per level; and an actor with no spellbook is a
+WARNING instead of the type error a naive `pc.spellbook` chain would raise. **No divergence.**
+Port shape recorded: upstream re-walks `Classes` to recompute the flags here, the port reuses
+the `casterFlags` `getNewSpells` collected for exactly those classes, so the two cannot drift.
+`saveNewSpells` exported and marked; verified 940 → 941.
+
 ## 2026-12-07 · r1896 — the level-up spell scan (verified clean, no rows)
 
 `GetNewSpells` (`LevelUp.py:603–665`) read against `getNewSpells` and pinned by

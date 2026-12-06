@@ -102,17 +102,17 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | --- | --- | --- |
 | unchecked (transcribed, never checked) | 0 | 0.0% |
 | reviewed (code-review proven faithful) | 1 | 0.1% |
-| verified (named headless test exists) | 940 | 99.9% |
+| verified (named headless test exists) | 941 | 99.9% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
-| **total** | **941** | 100% |
+| **total** | **942** | 100% |
 
 **Realistic working parity — two separate gaps:**
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 941 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **941 (100.0%) are proven** (1 code-review,
-   940 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 942 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **942 (100.0%) are proven** (1 code-review,
+   941 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -158,13 +158,13 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/CharGen.js | 0 | 0 | 4 |
 | plugins/IWDOpcodes/IWDOpcodes.js | 0 | 0 | 4 |
 | GUIScripts/GUIINV.js | 0 | 0 | 3 |
+| GUIScripts/LevelUp.js | 0 | 0 | 3 |
 | core/Core.js | 0 | 0 | 3 |
 | core/GUI/ScrollView.js | 0 | 0 | 3 |
 | core/GUI/TextSystem/TextContainer.js | 0 | 0 | 3 |
 | core/Scriptable/InfoPoint.js | 0 | 0 | 3 |
 | core/Scriptable/Scriptable.js | 0 | 0 | 3 |
 | plugins/ITMImporter/ITMImporter.js | 0 | 0 | 3 |
-| GUIScripts/LevelUp.js | 0 | 0 | 2 |
 | core/DisplayMessage.js | 0 | 0 | 2 |
 | core/GameScript/VariableLinks.js | 0 | 0 | 2 |
 | core/Streams/DataStream.js | 0 | 0 | 2 |

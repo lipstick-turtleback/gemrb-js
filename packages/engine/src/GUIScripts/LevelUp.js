@@ -371,10 +371,19 @@ export function getNewSpells(pc, classes, services) {
 	return out;
 }
 
-/** SaveNewSpells (LevelUp.py:648–700) on Done: set the new memorizable slot counts,
- * then — for divine casters whose level is castable — learn every priest spell the
- * character gained but does not know yet (LearnPriestSpells Spellbook.py:749–768). */
-function saveNewSpells(pc, spells, services) {
+/**
+ * SaveNewSpells (LevelUp.py:667–701) on Done: commit the new memorizable slot counts
+ * (wizard first, and only when that delta is positive), then — for each priest level the
+ * book can actually memorize (`GetMemorizableSpellsCount(…, 0)`, i.e. **bonus spells do not
+ * unlock a level**, :684–687) — learn what the character gained but does not know yet
+ * (`LearnPriestSpells`).
+ *
+ * Port shape: upstream re-walks `Classes` here to recompute each divine class flag; the port
+ * uses the `casterFlags` `getNewSpells` already collected for exactly those classes (same
+ * list, same order — `LevelUp.py:689–701`), so the two cannot drift.
+ * — verified, unit-tested (r1897-levelup-savespells.test.js).
+ */
+export function saveNewSpells(pc, spells, services) {
 	if (!spells) return;
 	const book = pc.spellbook;
 	if (!book) {

@@ -798,6 +798,12 @@ then fix and pin with mutation-checked tests. Order by player impact:
    the later re-learn pass needs, the empty-name sentinel, and a missing table logging and moving
    on. No divergence; `getNewSpells` exported and marked (verified 939 → 940). Remaining in
    `LevelUp.js`: `SaveNewSpells`, `HideSkills`/`RedrawSkills` and `OpenLevelUpWindow`'s body.
+   **r1897 (`SaveNewSpells`).** The Done press's spell commit (`LevelUp.py:667–701`) read and
+   pinned (`r1897-levelup-savespells.test.js`, 7 tests): wizard slots first and only on a positive
+   delta, the early return before the priest half, the per-level `GetMemorizableSpellsCount(…, 0)`
+   gate (bonus spells never unlock a level), one re-learn pass per divine class flag, and the
+   missing-spellbook WARNING. No divergence; `saveNewSpells` exported and marked (verified 940 → 941).
+   Remaining in `LevelUp.js`: `HideSkills`/`RedrawSkills` and `OpenLevelUpWindow`'s body.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
    workaround mutated the cached `Color` instead of a copy (`auto pal16 = GetPalette16(...)` copies the
    `ColorPal`, Interface.h:400), so one dark speaker permanently brightened that major colour for every

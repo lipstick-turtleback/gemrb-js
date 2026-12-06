@@ -2155,3 +2155,29 @@ the arm under test.
 `getNewSpells` is exported (upstream's module-level function, and now reachable from a test)
 and carries the marker; verified **939 → 940**. `SaveNewSpells` is the next slice: it commits
 the slots and re-learns priest spells, so it needs the same fixtures plus a spellbook.
+
+## 2026-12-07 — the Done press's spell commit (r1897)
+
+`SaveNewSpells` (`LevelUp.py:667–701`) is what makes the level-up screen's promises real, and
+its shape is two independent halves:
+
+- **The wizard half runs on `DeltaWSpells > 0` alone**, writing every level whose new count
+  is positive. It does not check the book's current state — upstream trusts the delta.
+- **The priest half** writes each positive level and then asks the _book_
+  (`GetMemorizableSpellsCount(pc, PRIEST, i, 0)`, extra=0 i.e. without bonus spells) whether
+  the level is castable at all, and only then re-learns. That gate is the one that matters:
+  a character can have a bonus slot at a level the class cannot yet cast, and
+  `LearnPriestSpells` would otherwise hand out spells the class has no business knowing. The
+  test pins both sides — level 1 (gain → pass) and level 2 (no gain → skipped) — and counts
+  `learnSpell` calls, so a gate that stopped working shows up as an extra call.
+
+**Port shape, recorded rather than hidden.** Upstream re-walks `Classes` inside this function
+to recompute each divine class's flag (`IsCleric`/`IsDruid` → `GetClassFlag`). The port reuses
+the `casterFlags` list `getNewSpells` already collected for exactly those classes, in the same
+order — the flags are a _derived_ fact of the scan, and recomputing them twice is how the two
+halves would eventually disagree. Two tests hold the seam: two flags ⇒ two passes per level,
+and the slot is still written once (not once per class).
+
+Nothing diverged. `saveNewSpells` is exported and carries the marker; verified **940 → 941**.
+`LevelUp.js` is now down to `HideSkills`/`RedrawSkills` and `OpenLevelUpWindow`'s body, which
+needs the CHU window rather than tables — the next round's shape.
