@@ -564,7 +564,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    fully re-pinned (0 prose claims each); GameControl needed seven fresh pins because five methods were
    reached only through `onMouseUp`/`updateCursor`. **r1861:** `Projectile.js` is done too (five fresh pins:
    `AddTrail`'s tint/palette paths, the three pop-cycle arms, the per-segment line blit, the child loop).
-   Verified 810 of 811, backlog **55 — all in `Actor.js`**, the last file of the r1858 sweep.
+   Verified 810 of 811. **r1862:** 41 of Actor's 55 re-pinned with a receiver-filtered scan (actor-shaped
+   receiver + Actor imported + a titled test); the last **14** need pins (`AddAnimation`,
+   `CreateDerivedStats`, `DisplayStringOrVerbalConstant`, `DropItem`, `Gemrb2IWD2Qslot`, `GetActionButtonRow`,
+   `GetArmorSound`, `GetItemSlotInfo`, `PlayCritDamageAnimation`, `ReinitQuickSlots`, `SetMCFlag`,
+   `TouchAttack`, `TryToHideIWD2`, `UnlockPalette`).
    **Progress r1857 (GameControl's unmentioned six).** 105 methods, 99 named by a suite, six not
    (`getMainSelectedActor`, `getTalkInitiator`, `commandSelectedMovement`, `flagsChanged`,
    `getTargetActionCursor`, `scaleViewport`) — read and pinned, **all clean**

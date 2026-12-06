@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1862 — Actor's 55 prose claims: 41 re-pinned, 14 held for a pin
+
+[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1862 slice. 41 of the 55
+`verified rNNNN` doc-blocks in `Actor.js` re-pinned after a scan that requires Actor to be imported, an
+actor-shaped receiver (so `map.addAnimation(` cannot be mistaken for `Actor.addAnimation`) and a `test()`
+title naming the method. The other 14 have no such call site and stay in the prose bucket until pinned
+(r1863). Verified 810 → 851, backlog 55 → 14.
+
 ## 2026-12-06 · r1861 — Projectile's 11 prose claims: five had no pin (all clean vs the oracle)
 
 [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1861 slice. All 11

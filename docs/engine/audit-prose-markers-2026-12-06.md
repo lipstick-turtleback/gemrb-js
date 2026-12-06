@@ -120,3 +120,26 @@ mirror map and the `animArea` union). The five that were not:
 
 All five match the oracle. `Projectile.js` now has **zero** prose claims;
 `811 mechanical ports / 810 verified`, backlog **55** — every one of them in `Actor.js`.
+
+## r1862 slice — Actor, 41 of 55 re-pinned, 14 held back
+
+`Actor.js` is the largest file in the sweep and the one where a name scan is least trustworthy: several
+of its methods have same-named siblings in other classes (`addAnimation` exists on `Map`, `setGradient`
+on `Projectile`, `tooltipText` on `Button`). The scan therefore required all of:
+
+1. the test file **imports `Actor`** (so it can construct one),
+2. a call site with an **actor-shaped receiver** — `Actor.prototype`, `actor`, `a`, `pc`, `npc`, `cre` … —
+   which excludes `map.addAnimation(` and `projectile.setGradient(`,
+3. an enclosing `test()` title that **names the method**.
+
+That passed 41, and a spot-read of the suspicious ones (`ResetMC`'s V2_2/class-index arms, `SetupFist`'s
+monk override, `SetColorMod`'s `0xff` global + the `00xx0yyy → 000xxyyy` remap and its invalid-bits
+reject) confirmed the titles describe real, asserted laws rather than incidental calls.
+
+**Held back (14)** — no actor-shaped titled call site, so they need a pin before their marker can count:
+
+`AddAnimation`, `CreateDerivedStats`, `DisplayStringOrVerbalConstant`, `DropItem`, `Gemrb2IWD2Qslot`,
+`GetActionButtonRow`, `GetArmorSound`, `GetItemSlotInfo`, `PlayCritDamageAnimation`, `ReinitQuickSlots`,
+`SetMCFlag`, `TouchAttack`, `TryToHideIWD2`, `UnlockPalette`.
+
+Verified 810 → **851**; backlog 55 → **14**, all in `Actor.js`.

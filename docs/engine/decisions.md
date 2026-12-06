@@ -1255,3 +1255,15 @@ The five Projectile pins therefore follow one shape: read the oracle body, then 
 decisions — for `DrawPopping` that is the three-arm pop cycle (timestop returns early, the forward pass
 flips `playReversed`/rewinds/`PEF_UNPOP`, the reversing pass draws the shadow and clears the flag), and for
 `AddTrail` the two palette paths plus the `GetSequenceDuration(defaultTicksPerSec)` return.
+
+## 2026-12-06 — the conversion scan needs a receiver filter, not just a name (r1862)
+
+`Actor.js` broke the r1860 scan's assumption that a called name belongs to the class under audit:
+`map.addAnimation(mk(5))` in `small-leaf-batch.test.js` is `Map`'s method, and `projectile.setGradient`
+is Projectile's. A title check alone would have converted `Actor.addAnimation` on the strength of a
+`Map` test — a false record of exactly the kind r1693 exists to prevent.
+
+The scan now requires three things together: the test file imports `Actor`, the call's **receiver** is
+actor-shaped (`Actor.prototype`, `actor`, `a`, `pc`, `npc`, `cre` …), and the enclosing `test()` title
+names the method. 41 of 55 passed; the 14 that did not keep their prose marker as a visible backlog item
+instead of being rounded up.

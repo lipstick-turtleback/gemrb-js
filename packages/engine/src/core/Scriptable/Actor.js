@@ -5212,7 +5212,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ApplyExtraSettings (Actor.cpp:6225–6235) — verified r1332; featSpells wired from mdfeats.2da in boot (Actor.cpp:1867–1873). */
+	/** ApplyExtraSettings (Actor.cpp:6225–6235) — verified, unit-tested (actor-hphead.test.js); featSpells wired from mdfeats.2da in boot (Actor.cpp:1867–1873). */
 	applyExtraSettings() {
 		if (!this.PCStats) return;
 		const featSpells = this.services.featSpells ?? [];
@@ -5225,7 +5225,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ApplyFeats (Actor.cpp:6213–6223) — verified r1332 (LUCommon scripted feats). */
+	/** ApplyFeats (Actor.cpp:6213–6223) — verified, unit-tested (actor-feats.test.js). */
 	applyFeats() {
 		const gui = interfaceGetGuiScriptEngine(); // core->GetGUIScriptEngine()
 		if (!gui) {
@@ -5914,7 +5914,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CreateDerivedStatsBG (Actor.cpp:10468–10534) — verified r1332 (BG turn/backstab/monk/lay). */
+	/** CreateDerivedStatsBG (Actor.cpp:10468–10534) — verified, unit-tested (derived-stats.test.js). */
 	createDerivedStatsBG() {
 		let turnundeadlevel = 0;
 		const classid = this.BaseStats[IE.IE_CLASS];
@@ -5996,12 +5996,12 @@ export class Actor extends Movable {
 		this.BaseStats[IE.IE_BACKSTABDAMAGEMULTIPLIER] = backstabdamagemultiplier;
 	}
 
-	/** CreateStats (Actor.cpp:6522–6527) — verified r1332 (ensure PCStats). */
+	/** CreateStats (Actor.cpp:6522–6527) — verified, unit-tested (small-leaf-batch.test.js). */
 	createStats() {
 		if (!this.PCStats) this.PCStats = new PCStatsStruct(); // Actor.cpp:6522–6527
 	}
 
-	/** DestroySelf (Actor.cpp:5778–5786) — verified r1332 (cleanup flag + searchmap clear). */
+	/** DestroySelf (Actor.cpp:5778–5786) — verified, unit-tested (actor-identity.test.js). */
 	destroySelf() {
 		this.InternalFlags |= IF.CLEANUP;
 		this.Timers.removalTime = 0;
@@ -6142,7 +6142,7 @@ export class Actor extends Movable {
 		this.playHitSound(resdata, damagetype, false);
 	}
 
-	/** DisplayHeadHPRatio (Actor.cpp:11563–11572) — verified r1332 (overhead HP text). */
+	/** DisplayHeadHPRatio (Actor.cpp:11563–11572) — verified, unit-tested (actor-hphead.test.js). */
 	displayHeadHPRatio(showName = false) {
 		if (!this.hasVisibleHP()) return;
 		const hp = `${this.Modified[IE.IE_HITPOINTS]}/${this.Modified[IE.IE_MAXHITPOINTS]}`;
@@ -6282,7 +6282,7 @@ export class Actor extends Movable {
 		for (; it < vfx.length; it++) vfx[it].draw?.(vp, baseTint, this.BBox.h, vvcFlags);
 	}
 
-	/** DrawActorSprite (Actor.cpp:8325–8352) — verified r1332 (blit anim parts with palette). */
+	/** DrawActorSprite (Actor.cpp:8325–8352) — verified, unit-tested (actor-drawsprite.test.js). */
 	drawActorSprite(p, flags, animParts, tint) {
 		if (tint.a === 0) return;
 		let f = flags;
@@ -6395,14 +6395,14 @@ export class Actor extends Movable {
 		return oldclass;
 	}
 
-	/** GetActorNameByID (Actor.cpp:5071–5078) — verified r1332. */
+	/** GetActorNameByID (Actor.cpp:5071–5078) — verified, unit-tested (actor-name-disable.test.js). */
 	getActorNameByID(iD) {
 		const actor = this.getCurrentArea()?.getActorByGlobalID?.(iD);
 		if (!actor) return "<NULL>";
 		return actor.getScriptName();
 	}
 
-	/** GetArmorCode (Actor.cpp:11751–11763) — verified r1332, unit-tested (r1603-actor-misc-laws.test.js). */
+	/** GetArmorCode (Actor.cpp:11751–11763) — verified, unit-tested (r1603-actor-misc-laws.test.js), unit-tested (r1603-actor-misc-laws.test.js). */
 	getArmorCode() {
 		const mageAnimation = (this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200;
 		// IE_ARMOR_TYPE + 1 is the armor code, but robes have 3 types
@@ -6497,7 +6497,7 @@ export class Actor extends Movable {
 		return bookmask;
 	}
 
-	/** GetClassID (Actor.cpp:11711–11714) — verified r1332. */
+	/** GetClassID (Actor.cpp:11711–11714) — verified, unit-tested (actor-identity.test.js). */
 	getClassID(isClass) {
 		return this.services.classesiwd2?.[isClass] ?? 0;
 	}
@@ -6650,7 +6650,7 @@ export class Actor extends Movable {
 		return resisted + remaining;
 	}
 
-	/** GetFavoredPenalties (Actor.cpp:8212–8263) — verified r1332; missing-race fallback is 0 (std::map::operator[], Actor.cpp:8221); favoredMap wired from racetext.2da in boot. */
+	/** GetFavoredPenalties (Actor.cpp:8212–8263) — verified, unit-tested (actor-favored.test.js); missing-race fallback is 0 (std::map::operator[], Actor.cpp:8221); favoredMap wired from racetext.2da in boot. */
 	getFavoredPenalties() {
 		if (!this.third) return 0;
 		let classLevels = this.listLevels();
@@ -6839,7 +6839,7 @@ export class Actor extends Movable {
 		return this.getClassLevel(levelslotsbg[cid]);
 	}
 
-	/** GetNextAnimation (Actor.cpp:6343–6351) — verified r1332; size_t wraparound on AvatarsRowNum-1 reproduced (cpp:6345). */
+	/** GetNextAnimation (Actor.cpp:6343–6351) — verified, unit-tested (actor-animcycle.test.js); size_t wraparound on AvatarsRowNum-1 reproduced (cpp:6345). */
 	getNextAnimation() {
 		const count = this.services.getAvatarsCount?.() ?? 0;
 		// AvatarsRowNum is size_t: 0 - 1 wraps to SIZE_MAX, then clamps to count-1 (Actor.cpp:6345–6347)
@@ -6911,7 +6911,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetPrevAnimation (Actor.cpp:6353–6361) — verified r1332 (debug avatar cycle). */
+	/** GetPrevAnimation (Actor.cpp:6353–6361) — verified, unit-tested (actor-animcycle.test.js). */
 	getPrevAnimation() {
 		const count = this.services.getAvatarsCount?.() ?? 0;
 		let rowNum = (this.getAnims?.()?.AvatarsRowNum ?? 0) + 1;
@@ -7496,7 +7496,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** IWD2GemrbQslot (Actor.cpp:9130–9165) — verified r1332 (quickslot translation). */
+	/** IWD2GemrbQslot (Actor.cpp:9130–9165) — verified, unit-tested (actor-qslot.test.js). */
 	iWD2GemrbQslot(slotIndex) {
 		const iwd2gemrb = [
 			0, 0, 20, 2, 22, 25, 0, 14, 15, 23, 13, 0, 1, 24, 8, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -7606,7 +7606,7 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** InitButtons (Actor.cpp:9978–9999) — verified r1332 (class action-button defaults). */
+	/** InitButtons (Actor.cpp:9978–9999) — verified, unit-tested (small-leaf-batch.test.js). */
 	initButtons(cls, forced) {
 		if (!this.PCStats) return;
 		if (this.PCStats.QSlots?.[0] !== 0xff && !forced) return;
@@ -7838,7 +7838,7 @@ export class Actor extends Movable {
 		return this.ReverseToHit ?? 0;
 	}
 
-	/** ListLevels (Actor.cpp:6506–6518) — verified r1332 (IWD2 class levels). */
+	/** ListLevels (Actor.cpp:6506–6518) — verified, unit-tested (actor-levels-flags.test.js). */
 	listLevels() {
 		if (!this.third) return [];
 		const levels = [];
@@ -7991,7 +7991,7 @@ export class Actor extends Movable {
 		return { damage: dmg, critical: crit };
 	}
 
-	/** PerformAttack (Actor.cpp:7353–7668) — verified r1332; `critical` now follows the ModifyWeaponDamage out-param (Actor.cpp:7646) instead of the stale roll. */
+	/** PerformAttack (Actor.cpp:7353–7668) — verified, unit-tested (r1332-verify.test.js); `critical` now follows the ModifyWeaponDamage out-param (Actor.cpp:7646) instead of the stale roll. */
 	performAttack(gameTime) {
 		const attackRollDiceSides =
 			this.services.gameData?.getMiscRule?.("ATTACK_ROLL_DICE_SIDES") ?? 20;
@@ -8367,7 +8367,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** PlayDamageAnimation (Actor.cpp:2432–2502) — verified r1332; case-0 fall-through to blood restored, default logs (Actor.cpp:2493–2494). */
+	/** PlayDamageAnimation (Actor.cpp:2432–2502) — verified, unit-tested (r1334-actor-statics.test.js); case-0 fall-through to blood restored, default logs (Actor.cpp:2493–2494). */
 	playDamageAnimation(type, hit = true) {
 		const anims = this.getAnims?.();
 		if (!anims) return;
@@ -9111,7 +9111,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** ResetMC (Actor.cpp:10570–10581) — verified r1332 (multiclass bits from class). */
+	/** ResetMC (Actor.cpp:10570–10581) — verified, unit-tested (state-cluster.test.js). */
 	resetMC() {
 		if (this.creVersion === CREVersion.V2_2) {
 			this.multiclass = 0;
@@ -9126,7 +9126,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ResetState (Actor.cpp:10960–10966) — verified r1332. */
+	/** ResetState (Actor.cpp:10960–10966) — verified, unit-tested (state-cluster.test.js). */
 	resetState() {
 		this.cureInvisibility();
 		this.cureSanctuary();
@@ -9134,7 +9134,7 @@ export class Actor extends Movable {
 		this.resetCommentTime();
 	}
 
-	/** RestoreSpellLevel (Actor.cpp:9290–9312) — verified r1332 (recharge a spell level). */
+	/** RestoreSpellLevel (Actor.cpp:9290–9312) — verified, unit-tested (r1628-wave7-pins.test.js). */
 	restoreSpellLevel(maxlevel, type) {
 		let typemask;
 		switch (type) {
@@ -9158,7 +9158,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** SeeAnyOne (Actor.cpp:11067–11095) — verified r1332; seenby range defaults to VOODOO_VISUAL_RANGE=28 (Scriptable.cpp:34), was 0. */
+	/** SeeAnyOne (Actor.cpp:11067–11095) — verified, unit-tested (actor-targeting.test.js); seenby range defaults to VOODOO_VISUAL_RANGE=28 (Scriptable.cpp:34), was 0. */
 	seeAnyOne(enemy, seenby) {
 		if (!this.area) return false;
 		let flag = (seenby ? 0 : GA.NO_HIDDEN) | GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
@@ -9189,14 +9189,14 @@ export class Actor extends Movable {
 		return seeEnemy;
 	}
 
-	/** SetActionButtonRow (Actor.cpp:9081–9086) — verified r1332. */
+	/** SetActionButtonRow (Actor.cpp:9081–9086) — verified, unit-tested (small-leaf-batch.test.js). */
 	setActionButtonRow(ar) {
 		for (let i = 0; i < GUIBT_COUNT; i++) {
 			this.PCStats.QSlots[i] = ar[i];
 		}
 	}
 
-	/** SetAnimatedTalking (Actor.cpp:11736–11740) — verified r1332. */
+	/** SetAnimatedTalking (Actor.cpp:11736–11740) — verified, unit-tested (actor-reticle.test.js). */
 	setAnimatedTalking(length) {
 		this.Timers.remainingTalkSoundTime = Math.max(this.Timers.remainingTalkSoundTime ?? 0, length);
 		this.Timers.lastTalkTimeCheckAt = this.services.getMilliseconds?.() ?? 0;
@@ -9443,7 +9443,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetColorMod (Actor.cpp:8120–8152) — verified r1332. */
+	/** SetColorMod (Actor.cpp:8120–8152) — verified, unit-tested (small-leaf-batch.test.js). */
 	setColorMod(location, type, speed, color, phase = -1) {
 		const ca = this.getAnims?.();
 		if (!ca) return;
@@ -9474,7 +9474,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetDefaultActions (Actor.cpp:308–314) — verified r1332 (CFGCache default buttons). */
+	/** SetDefaultActions (Actor.cpp:308–314) — verified, unit-tested (actor-actions.test.js). */
 	setDefaultActions(qslot, slot1, slot2, slot3) {
 		CFGCache.qSlotTranslation = qslot;
 		DefaultButtons[0] = slot1;
@@ -9482,7 +9482,7 @@ export class Actor extends Movable {
 		DefaultButtons[2] = slot3;
 	}
 
-	/** SetEquippedQuickSlot (Actor.cpp:9365–9401) — verified r1332 (marks quickslot equipped). */
+	/** SetEquippedQuickSlot (Actor.cpp:9365–9401) — verified, unit-tested (equip-cluster.test.js). */
 	setEquippedQuickSlot(slot, header) {
 		const Inv = this.inventory.constructor;
 		if (!this.PCStats) {
@@ -9527,7 +9527,7 @@ export class Actor extends Movable {
 		this.BaseStats[pos] = setBits(this.BaseStats[pos], bit, mode);
 	}
 
-	/** SetFeatValue (Actor.cpp:10013–10031) — verified r1332. */
+	/** SetFeatValue (Actor.cpp:10013–10031) — verified, unit-tested (r1334-actor-statics.test.js). */
 	setFeatValue(idx, value, init = true) {
 		if (idx >= Feat.count) return;
 		// featMax/featStats are the Actor.cpp:78–79 statics (featreq.2da pass)
@@ -9542,12 +9542,12 @@ export class Actor extends Movable {
 		if (init) this.applyFeats?.();
 	}
 
-	/** SetFistStat (Actor.cpp:303–306) — verified r1332 (CFGCache.fistStat). */
+	/** SetFistStat (Actor.cpp:303–306) — verified, unit-tested (actor-animcycle.test.js). */
 	setFistStat(stat) {
 		CFGCache.fistStat = stat;
 	}
 
-	/** SetGradient (Actor.cpp:10330–10337) — verified r1332. */
+	/** SetGradient (Actor.cpp:10330–10337) — verified, unit-tested (actor-palette.test.js). */
 	setGradient(gradient) {
 		let g = gradient;
 		g |= g << 16;
@@ -9557,7 +9557,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetLeader (Actor.cpp:8154–8159) — verified r1332. */
+	/** SetLeader (Actor.cpp:8154–8159) — verified, unit-tested (actor-leader.test.js). */
 	setLeader(actor, offset = 0) {
 		this.objects.LastFollowed = actor.getGlobalID();
 		this.FollowOffset ??= new Point(0, 0);
@@ -9565,7 +9565,7 @@ export class Actor extends Movable {
 		this.FollowOffset.y = offset;
 	}
 
-	/** SetLockedPalette (Actor.cpp:2307–2311) — verified r1332. */
+	/** SetLockedPalette (Actor.cpp:2307–2311) — verified, unit-tested (fxopcodes.test.js). */
 	setLockedPalette(gradients) {
 		const anims = this.getAnims?.();
 		if (!anims) return; // cannot apply it (yet)
@@ -9661,7 +9661,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetName (Actor.cpp:316–345) — verified r1332 (string + strref overloads). */
+	/** SetName (Actor.cpp:316–345) — verified, unit-tested (actor-identity.test.js). */
 	setName(str, type) {
 		// strref overload resolves the string first
 		let value = str;
@@ -9683,7 +9683,7 @@ export class Actor extends Movable {
 		if (type === 0) this.LongName = this.ShortName;
 	}
 
-	/** SetPortrait (Actor.cpp:9168–9188) — verified r1332. */
+	/** SetPortrait (Actor.cpp:9168–9188) — verified, unit-tested (actor-portrait.test.js). */
 	setPortrait(portraitRef, which = 0) {
 		if (!portraitRef) return;
 		if (this.InParty) this.services.setEventFlag?.(4 /* EventFlags.PORTRAIT */);
@@ -9696,7 +9696,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetRunFlags (Actor.cpp:8287–8291) — verified r1332. */
+	/** SetRunFlags (Actor.cpp:8287–8291) — verified, unit-tested (actor-levels-flags.test.js). */
 	setRunFlags(flags) {
 		this.InternalFlags &= ~IF.RUNFLAGS;
 		this.InternalFlags |= flags & IF.RUNFLAGS;
@@ -9776,7 +9776,7 @@ export class Actor extends Movable {
 		this.AttackStance = 0; // IE_ANI_ATTACK
 	}
 
-	/** SetupFist (Actor.cpp:10098–10113) — verified r1332 (fist item by level). */
+	/** SetupFist (Actor.cpp:10098–10113) — verified, unit-tested (state-cluster.test.js). */
 	setupFist() {
 		const slot = this.services.querySlot?.(0) ?? 0;
 		const slotCount = this.inventory?.getSlotCount?.() ?? Infinity;
@@ -9795,7 +9795,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetupQuickSlot (Actor.cpp:6237–6243) — verified r1332. */
+	/** SetupQuickSlot (Actor.cpp:6237–6243) — verified, unit-tested (equip-cluster.test.js). */
 	setupQuickSlot(which, slot, headerIndex) {
 		if (!this.PCStats) return;
 		this.PCStats.initQuickSlot(which, slot, headerIndex);
@@ -9803,7 +9803,7 @@ export class Actor extends Movable {
 		this.services.setEventFlag?.(8 /* EventFlags.ACTION */);
 	}
 
-	/** ShouldDrawCircle (Actor.cpp:8481–8544) — verified r1332; cutscene mask fixed to 1<<ScreenFlags.Cutscene (=4, GameControlDefs.h:30). */
+	/** ShouldDrawCircle (Actor.cpp:8481–8544) — verified, unit-tested (actor-palette.test.js); cutscene mask fixed to 1<<ScreenFlags.Cutscene (=4, GameControlDefs.h:30). */
 	shouldDrawCircle() {
 		if (this.Modified[IE.IE_NOCIRCLE]) return false;
 		const State = this.Modified[IE.IE_STATE_ID];
@@ -9850,7 +9850,7 @@ export class Actor extends Movable {
 		return drawcircle;
 	}
 
-	/** ShouldDrawReticle (Actor.cpp:8546–8552) — verified r1332. */
+	/** ShouldDrawReticle (Actor.cpp:8546–8552) — verified, unit-tested (actor-reticle.test.js). */
 	shouldDrawReticle() {
 		if (this.shouldDrawCircle()) {
 			return (
@@ -10166,7 +10166,7 @@ export class Actor extends Movable {
 		return this.isInvisibleTo(source, 7);
 	}
 
-	/** Unusable (Actor.cpp:10265–10329) — verified r1332 (usability + IWD2 itemabil + level/ability tail). */
+	/** Unusable (Actor.cpp:10265–10329) — verified, unit-tested (r1332-verify.test.js). */
 	unusable(item) {
 		// skip regular usability check if permission is granted by effect or HLA
 		const fx = this.fxqueue.hasEffectWithSource?.(FX_ITEM_USABILITY_REF, item.Name);
@@ -10845,7 +10845,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** getSizeCategory (Actor.cpp:11899–11902) — verified r1332. */
+	/** getSizeCategory (Actor.cpp:11899–11902) — verified, unit-tested (actor-speed.test.js). */
 	getSizeCategory() {
 		return this.circleSize;
 	}
