@@ -60,6 +60,10 @@ export const FOLDED = {
 		"isVisibleLOS walks the same GridRayCast and returns false on SIDEWALL inline (PathFinder.cpp:816–824)",
 	"core/Interface.cpp:InitItemTypes":
 		"boot.js builds the ItemTypeTable (itemtype + itemdata) instead of Interface::InitItemTypes (Interface.cpp:2676–2700)",
+	"plugins/SDLVideo/SDLVideo.cpp:SetSurfacePalette":
+		"lives with its only caller: SDLSurfaceSprite2D.updatePaletteForSurface calls the exported SetSurfacePalette (SDLSurfaceSprite2D.cpp:246), the SDL_SetPaletteColors branch (SDLVideo.cpp:486–498)",
+	"plugins/SDLVideo/SDL20Video.cpp:SetWindowIcon":
+		"BAKE_ICON embeds gemrb-icon.h, generated at configure time from gemrb.png; this port has no such asset and the host owns the window/page icon (SDL20Video.cpp:20–36; drivers' header note)",
 	"plugins/TTFImporter/TTFFontManager.cpp:loadFT":
 		"the host loader owns the FreeType library: `loadFace` (the platform face seam) initialises it per call, so there is no process-global FT_Library and no PLUGIN_INITIALIZER (TTFFontManager.cpp:20–26)",
 	"plugins/TTFImporter/TTFFontManager.cpp:destroyFT":

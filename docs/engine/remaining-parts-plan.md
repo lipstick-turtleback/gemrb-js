@@ -301,12 +301,22 @@ Row 3 (`plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp`) is **CLOSED r18
 step done once at the TLK boundary), the missing-glyph alias and kerning truncation are fixed and
 pinned, and three stale folds that made the manager read 0 % are gone (0 → 32.8 %).
 
-| File                                                                          | Ledger remaining | Work                                                                                                                                                                                                                                                                           |
-| ----------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ~~`core/System/VFS.cpp` + `.h`~~ **CLOSED r1822**                             | 350 + 87         | Done: 30.8 % depth, 0 unresolved, 1 folded, 1 flagged (CFBundle `BundlePath`) — [audit-vfs-2026-12-06.md](audit-vfs-2026-12-06.md). mmap pair stays the recorded r1288 deviation; OS surface is the injected filesystem seam.                                                  |
-| ~~`plugins/TLKImporter/TlkOverride.cpp`~~ **CLOSED r1823**                    | 10               | Done: compaction recorded as the deviation ([audit](audit-tlkoverride-2026-12-06.md)) — no in-place allocator, the compact writer replaces `ClaimFreeSegment`/`ReleaseSegment`, boot opens the save pair for `GetAuxHdr`/`GetAuxTlk`; 0 unresolved, 3 `SHALLOW` rows answered. |
-| ~~`plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp`~~ **CLOSED r1824** | 50 + 42          | Done: 22.4 % of a 37.2 % body-LOC ceiling and 32.8 % of 49.4 % — the remainder is FreeType/iconv. Seam contract documented, kerning truncation + missing-glyph alias pinned, stale Import/Close/GetFont folds deleted ([audit](audit-ttf-2026-12-06.md)).                      |
-| `plugins/SDLVideo/SDLVideo.cpp`, `SDL20Video.cpp`                             | 50 + 112         | See §9.1. They are driver code, so rule 23 applies: change `@grb/sdl`, never the driver.                                                                                                                                                                                       |
+Row 4 (`plugins/SDLVideo/SDLVideo.cpp`, `SDL20Video.cpp`) had its **first slice in r1825** — see
+[`audit-sdl-drivers-2026-12-06.md`](audit-sdl-drivers-2026-12-06.md): 16 stale cites corrected (whole
+families shifted by a constant, invisible to `check-oracle-cites` because the lines exist),
+`CalculateCustomFullscreen` + the `SetFullscreenMode` branch ported and pinned, and the two
+elsewhere/unbuildable rows folded (`SetSurfacePalette` lives with its caller, `SetWindowIcon` needs a
+configure-time asset). Both files now read 0 unresolved / 0 UNCITED / 0 stray cites: `SDLVideo.cpp`
+58.2 % of 67.3 %, `SDL20Video.cpp` 43.5 % of 61.9 %. **Still open**: the five `SHALLOW` rows
+(`CreateSDLDisplay`, `RenderCopyShaded`, `SwapBuffers`, `DrawRawGeometry`, `CreateSprite`) — rule 23
+territory, next slice.
+
+| File                                                                          | Ledger remaining | Work                                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~`core/System/VFS.cpp` + `.h`~~ **CLOSED r1822**                             | 350 + 87         | Done: 30.8 % depth, 0 unresolved, 1 folded, 1 flagged (CFBundle `BundlePath`) — [audit-vfs-2026-12-06.md](audit-vfs-2026-12-06.md). mmap pair stays the recorded r1288 deviation; OS surface is the injected filesystem seam.                                                     |
+| ~~`plugins/TLKImporter/TlkOverride.cpp`~~ **CLOSED r1823**                    | 10               | Done: compaction recorded as the deviation ([audit](audit-tlkoverride-2026-12-06.md)) — no in-place allocator, the compact writer replaces `ClaimFreeSegment`/`ReleaseSegment`, boot opens the save pair for `GetAuxHdr`/`GetAuxTlk`; 0 unresolved, 3 `SHALLOW` rows answered.    |
+| ~~`plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp`~~ **CLOSED r1824** | 50 + 42          | Done: 22.4 % of a 37.2 % body-LOC ceiling and 32.8 % of 49.4 % — the remainder is FreeType/iconv. Seam contract documented, kerning truncation + missing-glyph alias pinned, stale Import/Close/GetFont folds deleted ([audit](audit-ttf-2026-12-06.md)).                         |
+| `plugins/SDLVideo/SDLVideo.cpp`, `SDL20Video.cpp`                             | 50 + 112         | **First slice r1825** ([audit](audit-sdl-drivers-2026-12-06.md)): cites fixed, `CalculateCustomFullscreen` + its branch ported, two rows folded → 58.2 % / 43.5 %, 0 unresolved. **Remaining**: 5 `SHALLOW` rows. See §9.1; rule 23 applies: change `@grb/sdl`, never the driver. |
 
 ---
 

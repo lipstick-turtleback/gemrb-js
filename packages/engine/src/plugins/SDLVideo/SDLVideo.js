@@ -440,7 +440,7 @@ export class SDLVideoDriver extends Video {
 		return 0;
 	}
 
-	/** ConfigurePointer (SDLVideo.cpp:333–336) — gamepad pointer settings, kept. */
+	/** ConfigurePointer (SDLVideo.cpp:346–349) — gamepad pointer settings, kept. */
 	configurePointer(pointerSpeed, pointerAccel, deadZoneL, deadZoneR) {
 		this.pointerConfig = { pointerSpeed, pointerAccel, deadZoneL, deadZoneR };
 	}
@@ -457,33 +457,33 @@ export class SDLVideoDriver extends Video {
 		return new SDLTextureSprite2D(rgn, pixels, fmt);
 	}
 
-	/** CurrentRenderClip (SDLVideo.cpp:370–374). */
+	/** CurrentRenderClip (SDLVideo.cpp:384–388). */
 	currentRenderClip() {
 		const bufferRegion = new Region(new Point(), this.drawingBuffer.size());
 		return this.screenClip.intersect(bufferRegion);
 	}
 
-	/** DrawEllipseImp (SDLVideo.cpp:380–384). */
+	/** DrawEllipseImp (SDLVideo.cpp:394–398). */
 	drawEllipseImp(rect, color, flags) {
 		const points = plotEllipse(rect);
 		this.drawPoints(points, color, flags);
 	}
 
-	/** DrawCircleImp (SDLVideo.cpp:386–390). */
+	/** DrawCircleImp (SDLVideo.cpp:400–404). */
 	drawCircleImp(origin, r, color, flags) {
 		const points = plotCircle(origin, r, 0xff);
 		this.drawPoints(points, color, flags);
 	}
 
-	/** BlitSpriteClipped (SDLVideo.cpp:392–480), SDL 2 branch. */
+	/** BlitSpriteClipped (SDLVideo.cpp:406–483), SDL 2 branch. */
 	blitSpriteClipped(engineSprite, srcIn, dst, flagsIn, tint) {
 		// the native sprite upstream's CreateSprite would have made (SDLSurfaceSprite2D.js header)
 		const spr = SDLTextureSprite2D.forSprite(engineSprite);
 		if (!spr) return;
 		let src = new Region(srcIn);
 		let flags = flagsIn;
-		// in SDL2 SDL_RenderCopyEx will flip the src rect internally … lets just not worry
-		// about clipping on SDL2 (SDLVideo.cpp:395–404)
+		// in SDL2 SDL_RenderCopyEx will flip the src rect internally … upstream's SDL2
+		// BlitSpriteClipped does not clip either (SDLVideo.cpp:406–483)
 		const originalSrc = new Region(src);
 		// FIXME?: srect isn't verified
 		let dclipped = this.clippedDrawingRect(dst);

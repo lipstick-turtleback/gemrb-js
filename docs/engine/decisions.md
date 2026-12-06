@@ -1704,3 +1704,30 @@ it was asked for. `loadFT`/`destroyFT` fold to the host loader: there is no proc
 **§6 row 3 closes**: `TTFFont.cpp` 22.4 % of a 37.2 % body-LOC ceiling, `TTFFontManager.cpp` 32.8 % of
 49.4 %, both 0 unresolved, 0 UNCITED; the remainder is FreeType and iconv. New pins:
 `r1824-ttf-font-round.test.js` (4, mutation-checked).
+
+## 2026-12-06 — the SDL drivers' first slice: wrong cites, and a law nobody exercised (r1825)
+
+`--cite-outside` paid for itself on the SDL driver files: **16** cites pointed at bodies they do not
+overlap, in two constant-shift families (`SDLVideo.cpp` +13/+14 lines, `SDL20Video.cpp` −5 for the
+buffer accessors and +17 for the whole input/state family) plus one cite to the wrong function. They
+were invisible to `check-oracle-cites`, because every cited line exists — it just belongs to a
+neighbour. This is the CIT-1 ledger row's first plugin tranche, and the pattern to expect: a block of
+numbers copied once and never re-anchored.
+
+Two rows were genuinely absent. `CalculateCustomFullscreen` (`SDL20Video.cpp:259–277`) computes the
+KMSDRM soft-fullscreen size and `SetFullscreenMode` (`:1078–1104`) uses it; the port carried a comment
+saying "no custom fullscreen size" because the probe that calls it is unreachable — the SDL proxy's
+`SDL_GetWindowWMInfo` never reports KMSDRM. Unreachable from _today's_ hosts is not a reason to drop
+the law: the arithmetic and the branch are now ported and pinned over the software SDL, and a host
+that does report KMSDRM (a Node/SDL build, say) gets upstream's behaviour without a new round. Rule 23
+still holds — nothing here bends the driver to a host; the probe is what would change in `@grb/sdl` if
+it ever mattered.
+
+`SetSurfacePalette` needed no code: it is exported from `SDLSurfaceSprite2D.js` beside its only
+caller. `SetWindowIcon` cannot be built: `BAKE_ICON` is on for upstream's default Linux build
+(`cmake/Helpers.cmake:601`), but its bytes are generated at configure time from `gemrb.png`, an asset
+this port does not carry. Both are folded with those reasons.
+
+**Row 4 is not closed**: five `SHALLOW` rows remain (`CreateSDLDisplay`, `RenderCopyShaded`,
+`SwapBuffers`, `DrawRawGeometry`, `CreateSprite`). They are the proxy-shaped ones, where the branch
+count lives in `packages/sdl`; that is the next slice, and the audit lists each with its numbers.
