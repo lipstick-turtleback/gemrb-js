@@ -585,7 +585,7 @@ then fix and pin with mutation-checked tests. Order by player impact:
    [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md).
    Still open _beyond_ this item: the two files' bodies past their entry points (item 4's original
    scope) and §7.2 items 5–8.
-5. `ScriptedAnimation.js` (711), which no wave has read.
+5. `ScriptedAnimation.js` (711), which no wave has read. **DONE (r1867–r1870).**
    **Progress r1867 (first slice).** `prepareAnimation` (`:54–76`) and `incrementPhase` (`:553–560`) read
    and pinned — both clean (`r1867-scriptedanimation-unmentioned.test.js`, 8 tests); the first, second and
    third slices of the file are still to read (`updatePhase`, `updateDrawingState`, `draw`'s tint chain,
@@ -597,6 +597,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    **r1869 (third slice):** `loadAnimationFactory` (`:80–180`) read and pinned — clean
    (`r1869-scriptedanimation-factory.test.js`, 11 tests); the cycle-type table, the five/nine folds and
    the `Once`-after-move order are now laws.
+   **r1870 (fourth slice, closes the item):** `loadVVC` (`:191–307`), `updateSound`/`stopSound`
+   (`:518–551`) and the palette helpers (`:349–383`, `:704–731`) read and pinned
+   (`r1870-scriptedanimation-vvc.test.js`, 23 tests). Two findings — **SA-3** (`config.loop` was the raw
+   mask bit, not a `bool`) and **SA-4** (two rule-12-silent guards) — fixed; eight stale oracle cites
+   corrected. Every method of the file is now read and carries a pin: **12 markers, verified 871 → 879**.
 6. `Projectile.js` (2,358), which overlaps §4 item 1.8.
 7. 78 of the 82 GUIScript bodies. Read them per window family: HUD and portraits → inventory →
    records/level-up/dual-class → spellbook → store → journal/map → options → chargen. Use

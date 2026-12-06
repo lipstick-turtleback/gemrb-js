@@ -64,7 +64,43 @@ current phase** — a plain boolean makes onset-→hold look like a triple expir
 A port addition found and documented in place: the anims built here get `getMilliseconds` bound to the
 VVC (`upstream`'s Animation has no clock) — same binding `prepareAnimation` already carried.
 
-## Next in item 5
+## Fourth slice (r1870) — the VVC parser and the seams: item 5 closed
 
-`loadVVC`'s parser (`:416–498`), `updateSound`/`stopSound` and the palette helpers (`getPaletteCopy`,
-`setFullPalette*`, `setPalette`, `alterPalette`) — then the file is read end to end.
+`loadVVC` (`:191–307`), `updateSound`/`stopSound` (`:518–551`) and `getPaletteCopy`/`setFullPalette*`/
+`setPalette`/`alterPalette` (`:349–383`, `:704–731`) read against the oracle. **The file is now read end to
+end** (every method body), and pinned by 23 tests (`r1870-scriptedanimation-vvc.test.js`) on top of the
+batch15/batch16 happy paths.
+
+The parser laws the pins now hold:
+
+- the `:262–266` fallback — when both `m_nLoopSequence` and `m_nEndSequence` are `<= 0` the single sequence
+  becomes HOLD (`seq2 = max(seq1, 0)`, `seq1 = -1`);
+- the `:267–274` 0-indexed fix-up (`SPBLDTOP.VVC`), **bounded**: `seq1`/`seq2` move together and `seq3 >= 0`
+  means at most `-min(seq1, seq2)` passes. Pinned with a two-pass case (slots 0/2/4) so the loop cannot be
+  "simplified" into an infinite one;
+- the `:275–279` sound shuffle only fires for a LOOP VVC with **both** hold and release sounds empty, and it
+  resets the onset slot;
+- a failed `GetFactoryResourceAs` returns **without** `SetPhase` — the object stays `P_NOTINITED` (`:283`);
+- `TranslucentShadows` is a **file-static**, set last from the dictionary (`:304`), and observable only
+  through `GetPaletteCopy` → `Palette::TranslucentShadowColor` (index 1 alpha 128).
+
+And the seam laws:
+
+- `updateSound`'s walk (`:534–546`) skips empty sounds and terminates at `P_RELEASE`; the hold sound loops
+  only when `SoundPhase == P_HOLD` **and** the VVC loops, on `SFXChannel::Hits` (18);
+- a **playing** handle is re-positioned only when `Pos + offsets` actually moved (`:547–551`), and the
+  spatial monitor is told in the same breath;
+- `StopSound` (`:518–524`) stops and releases the handle but leaves `SoundPhase` alone;
+- `SetPhase` sets `SoundPhase` only for a phase in `[P_ONSET, P_RELEASE]`, always stops the sound, and
+  passes the _current_ `Phase` (not the argument) to the twin;
+- the palette copy takes the **first** phase frame that has a palette and `break`s; `setFullPalette(int)`
+  formats `{:.7}{}` (own name truncated to 7 chars + index); `setPalette` defaults `start` to 4 and copies
+  exactly 12 `PAL16` entries.
+
+Two findings (SA-3, SA-4) and eight stale cites are logged in
+[`found-issues.md`](found-issues.md). With this slice §7.2 item 5 is **DONE**: every method of
+`ScriptedAnimation.js` has been read against the oracle and every one carries a pin.
+
+## Next in §7.2
+
+Item 6 — `Projectile.js` past its entry points.

@@ -1379,3 +1379,20 @@ the test was wrong.
 Rule for future reads: when a block _moves_ data and then _marks_ it, assert the moved element's flags
 too. Statement order inside one function is observable behaviour, not style — treat a reordering as a
 behaviour change and cite the lines.
+
+## 2026-12-06 — a bool in C++ is a type, not a truthiness test (r1870)
+
+`UpdateSound` computes `bool loop = SoundPhase == P_HOLD && (SequenceFlags & IE_VVC_LOOP);` and stores it in
+`config.loop`. The port kept the raw expression, so a looping VEF handed the audio seam the **number** `1`
+where `PlaybackConfig::loop` is a `bool`. Nothing breaks today — the seam reads it truthily — but a value
+that reached a serialized config, a strict comparison or a native audio driver would not be a bool
+anymore. Fixed with `!== 0` (finding SA-3).
+
+Rule for future reads: whenever upstream declares `bool x = <mask expression>` or passes a mask into a
+`bool` field, coerce in the port (`!== 0`) and pin the field's _type_, not just its truthiness. The same
+applies to `ieByte`/`ieDword` fields fed from JS numbers — a value that is right today can be wrong the
+moment the value is observed through a stricter channel.
+
+Two smaller ones from the same slice: the port's "no audio seam" and "frame has no palette" guards were
+both silent (rule 12), and a `null` sprite palette would have **crashed** upstream (`*spr->GetPalette()`,
+`:716`) where the port quietly skipped. Both now log once per animation and say they are port additions.

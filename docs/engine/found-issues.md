@@ -9,6 +9,36 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1870 — ScriptedAnimation closed: one real type slip, two silent guards
+
+[`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md) § fourth slice. `loadVVC`
+(`:191–307`), `updateSound`/`stopSound` (`:518–551`) and the four palette helpers (`:349–383`, `:704–731`)
+now read against the oracle end to end and pinned by 23 tests
+(`r1870-scriptedanimation-vvc.test.js`). Verified 871 → 879.
+
+**SA-3 · Severity P3 (type) · `updateSound` (`ScriptedAnimation.cpp:539`) · fixed r1870.** Upstream declares
+`bool loop = SoundPhase == P_HOLD && (SequenceFlags & IE_VVC_LOOP)`; the port wrote the raw mask into
+`config.loop`, so a looping VEF handed the audio seam `1` where a `bool` belongs. Coerced with `!== 0` and
+pinned.
+
+**SA-4 · Severity P3 (rule 12) · two silent guards in `ScriptedAnimation.js` · fixed r1870.** `updateSound`'s
+"no audio seam" return and `getPaletteCopy`'s "frame has no palette" `continue` were both silent. Both now
+emit one line per animation (mirroring `Projectile.#noAudioSeam`), pinned in the same file. Upstream never
+takes either path — `core->GetAudioPlayback()` always exists, and `*spr->GetPalette()` would deref null —
+so the guards stay, stated as port additions.
+
+**Stale oracle cites corrected in place (r1870).** Eight doc-blocks in `ScriptedAnimation.js` carried line
+numbers from an older oracle revision: `UpdateDrawingState` `:550–568` → `:562–586`, `Draw` `:586–649` →
+`:588–649`, `StopSound` `:507–513` → `:518–524`, `UpdateSound` `:515–538` → `:526–551`, `AlterPalette`
+`:720–731` → `:722–731`, `GetPaletteCopy` `:704–718` → `:704–719`, `UpdatePhase` `:434–505` → `:435–516`,
+and the `TranslucentShadows` static `:41` → `:52`. A wrong cite is an unverifiable claim, so the drift is a
+finding, not cosmetics.
+
+**Disproven while reading (no fix needed).** `loadVVC`'s `while (seq1 < 0 || seq2 < 0)` fix-up (`:267–274`)
+is bounded: the two are shifted together and `seq3 >= 0` guarantees termination in at most
+`-min(seq1, seq2)` passes. Pinned with a two-pass case (`seq1 -2`, `seq2 0`, `seq3 2` → slots 0/2/4) so a
+future "cleanup" of that loop cannot silently break SPBLDTOP-style 0-indexed VVCs.
+
 ## 2026-12-06 · r1869 — LoadAnimationFactory read and pinned: clean, cycle-type laws recorded
 
 [`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md) § third slice.
