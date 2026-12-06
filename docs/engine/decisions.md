@@ -1672,3 +1672,35 @@ is no longer counting another body's lines.
 **§6 row 2 closes**: 13 functions, 0 unresolved, 4 folded, 3 `SHALLOW` with named reasons. Pins were
 already in place (`tlk-override.test.js` 12 tests, `r1690-wave10-plugins.test.js` TOT validation,
 `r1705-p2-bounds.test.js`, `r1405-tlk-rule12-logs.test.js`); this round changed no behaviour.
+
+## 2026-12-06 — TTF: the face seam's contract, and a 0 % that was a stale fold (r1824)
+
+The plan's row 3 asked for "FreeType hinting parity and missing-glyph coverage over the platform face
+raster service". Hinting is FreeType's; what this side owns is telling a host **which** FreeType
+behaviour to emulate. That contract was unwritten, so it is now at `TTFFont.getGlyph`:
+`FT_LOAD_DEFAULT | FT_LOAD_TARGET_MONO` (`TTFFont.cpp:82`) then `FT_RENDER_MODE_NORMAL` (`:118`) —
+the normal-render coverage of a mono-target load — with `FT_Get_Char_Index == 0` and an empty bitmap
+both meaning "alias to the space" (`AliasBlank`, `:23–26`). The iconv step (`:31–47`) is deliberately
+absent: JS strings are already decoded at the TLK boundary, so the code point reaching the glyph is
+the post-iconv value and a second conversion would be wrong. `Paletted8Bit(palette, true, 0)`
+(`:155`) is `applyPalette(..., 0)`.
+
+One real defect: `GetKerningOffset` passed the seam's value through, while upstream returns
+`(int) (-kerning.x / 64)` (`:174`) — truncated toward zero. The web adapter happens to round, so
+nothing looked broken; a host returning fractional pixels would have fed a fraction into `Font`'s
+`advance - kerning`. Now `Math.trunc`ed, with the unit (pixels, not 26.6) and the sign (positive =
+tighter pair) written down.
+
+The manager read **0 %** for a reason worth recording: `Import`, `Close` and `GetFont` were folded to
+the free `loadTtfFont` helper — true when that helper _was_ the port, stale since the class landed in
+r1743. The class methods are the port and pair by name, so the folds are deleted and the file reads
+32.8 % with no code change: a fold outliving its scaffold hides a finished file. Two deviations are
+now stated at the class instead: the face opens in `getFont` (the seam is one `loadFace(bytes,
+pxSize)` call, so a bad font fails there rather than at `Import`), and each `getFont` opens its own
+face — upstream keeps one `FT_Face` and `FT_Set_Pixel_Sizes` retargets it (`:114`, `:130–147`), so a
+second size silently changes glyphs the first font has not rasterized yet. A font here keeps the size
+it was asked for. `loadFT`/`destroyFT` fold to the host loader: there is no process-global library.
+
+**§6 row 3 closes**: `TTFFont.cpp` 22.4 % of a 37.2 % body-LOC ceiling, `TTFFontManager.cpp` 32.8 % of
+49.4 %, both 0 unresolved, 0 UNCITED; the remainder is FreeType and iconv. New pins:
+`r1824-ttf-font-round.test.js` (4, mutation-checked).

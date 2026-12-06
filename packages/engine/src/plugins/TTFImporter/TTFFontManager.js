@@ -62,9 +62,18 @@ export class TTFFontManager {
 		this.face = null;
 	}
 
-	/** Import (TTFFontManager.cpp:37–76) — Close(), then open the resource stream.
-	 * The port stores the bytes; the face itself is opened lazily in `getFont` because
-	 * FreeType's `FT_Set_Pixel_Sizes` needs the point size. @returns {boolean} */
+	/**
+	 * Import (TTFFontManager.cpp:37–76) — Close(), then take the resource: upstream clones the stream,
+	 * installs the FT_Stream callbacks and `FT_Open_Face`s it, returning false (after logging) when the
+	 * face will not open.
+	 *
+	 * DEVIATION (decisions.md r1824): the port stores the bytes and opens the face in `getFont`, because
+	 * the platform face seam (`loadFace(bytes, pxSize)`) is created at one size — FreeType's own two
+	 * phases (`FT_Open_Face`, then `FT_Set_Pixel_Sizes`) collapse into one host call. What that costs: a
+	 * font that cannot be opened fails at `getFont` (null font, logged) instead of at `Import`; the
+	 * resource manager's open/close contract is unchanged.
+	 * @returns {boolean}
+	 */
 	import(bytes) {
 		this.close();
 		if (!bytes) return false;
@@ -72,7 +81,9 @@ export class TTFFontManager {
 		return true;
 	}
 
-	/** Close (TTFFontManager.cpp:79–84) — drop the face (FT_Done_Face) and the stream. */
+	/** Close (TTFFontManager.cpp:79–84) — drop the face (FT_Done_Face) and the stream. The face is the
+	 * seam's object, so dropping the reference is the whole lifetime; upstream's `~TTFFontManager`
+	 * (:32–35) is the same call. */
 	close() {
 		this.face = null;
 		this.bytes = null;
@@ -82,6 +93,11 @@ export class TTFFontManager {
 	 * GetFont (TTFFontManager.cpp:87–151) — palette, size dispatch, metrics, font.
 	 * `style` and `background` are accepted for the interface and ignored, exactly as
 	 * upstream's unnamed parameters are.
+	 *
+	 * DEVIATION (decisions.md r1824): each call opens its own face, so a font stays at the size it was
+	 * asked for. Upstream keeps one `FT_Face` on the manager and `FT_Set_Pixel_Sizes` mutates it per call
+	 * (`:114`, `:130–147`), so a second `GetFont` silently retargets glyphs the first font has not
+	 * rasterized yet. That is upstream's face sharing, not a law worth reproducing.
 	 * @param {number} pxSize
 	 * @param {number} [style]
 	 * @param {boolean} [background]

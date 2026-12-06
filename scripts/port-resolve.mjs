@@ -60,6 +60,10 @@ export const FOLDED = {
 		"isVisibleLOS walks the same GridRayCast and returns false on SIDEWALL inline (PathFinder.cpp:816–824)",
 	"core/Interface.cpp:InitItemTypes":
 		"boot.js builds the ItemTypeTable (itemtype + itemdata) instead of Interface::InitItemTypes (Interface.cpp:2676–2700)",
+	"plugins/TTFImporter/TTFFontManager.cpp:loadFT":
+		"the host loader owns the FreeType library: `loadFace` (the platform face seam) initialises it per call, so there is no process-global FT_Library and no PLUGIN_INITIALIZER (TTFFontManager.cpp:20–26)",
+	"plugins/TTFImporter/TTFFontManager.cpp:destroyFT":
+		"no global library to tear down: the seam frees the face when the font object is dropped (TTFFontManager.cpp:28–35)",
 	"plugins/TLKImporter/TlkOverride.cpp:ClaimFreeSegment":
 		"no in-place allocator: an override is kept in memory and the whole TOT is rewritten compact on save (serializeAux), so a segment is 'claimed' by appending a chain (TlkOverride.cpp:163–189; decisions r1823)",
 	"plugins/TLKImporter/TlkOverride.cpp:ReleaseSegment":
@@ -70,12 +74,6 @@ export const FOLDED = {
 		"boot reads the save archive's default.tot; Init ports the size validation itself (TlkOverride.cpp:310–337)",
 	"plugins/TTFImporter/TTFFont.cpp:AliasBlank":
 		"TTFFont.getGlyph aliases a missing glyph to char 32 inline (TTFFont.cpp:23–27,79–86)",
-	"plugins/TTFImporter/TTFFontManager.cpp:Import":
-		"loadTtfFont merges TTFFontManager::Import's stream/face open (TTFFontManager.cpp:46–90)",
-	"plugins/TTFImporter/TTFFontManager.cpp:GetFont":
-		"loadTtfFont builds the palette + TTFFont that GetFont returned (TTFFontManager.cpp:92–151)",
-	"plugins/TTFImporter/TTFFontManager.cpp:Close":
-		"the injected raster face owns the FreeType lifetime; the engine holds no global (TTFFontManager.cpp:92–98)",
 	"core/Map.cpp:Get":
 		"Spawns::Get's function-static singleton has no port: each Map owns its spawns array (spawns are area data, not a global), so there is nothing to fold into — recorded so the row stops pairing with an unrelated `get()` (Map.cpp:52–56)",
 	"core/Interface.cpp:LoadGame":
