@@ -913,7 +913,7 @@ export class EffectQueue {
 	 * effects from a source, then undo the source spell's INSTANT_PERMANENT
 	 * SPECIAL_UNDO effects by applying the reverse (Parameter1 = ~Parameter1), so
 	 * permanent stat mods from a removed clab are reverted (e.g. the Oozemaster
-	 * druid kit's charisma degradation) — verified, unit-tested.
+	 * druid kit's charisma degradation) — verified, unit-tested (effectqueue.test.js).
 	 */
 	removeAllEffectsBySource(removed) {
 		for (const fx of this.effects) {
@@ -1480,7 +1480,7 @@ export class EffectQueue {
 				((actor.getThiefLevel && actor.getThiefLevel() > 1) || actor.getMonkLevel?.())
 			) {
 				fx.Parameter1 = 0; // evasion: no damage
-				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — verified, unit-tested. */
+				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — verified, unit-tested (r1828-effectqueue-evasion-feedback.test.js). */
 				if (!fx.SourceRef || fx.SourceType !== 2) {
 					s.displayConstantStringName(HCStrings.Evaded2, GUIColors.WHITE, actor);
 				} else {
@@ -1629,7 +1629,7 @@ export class EffectQueue {
 			fx.CasterID = this.Owner.getGlobalID();
 			fx.setSourcePosition(this.Owner.Pos);
 		}
-		/** AddEffect caster-level fallback (EffectQueue.cpp:478–486) — verified, unit-tested. */
+		/** AddEffect caster-level fallback (EffectQueue.cpp:478–486) — verified, unit-tested (effectqueue-resist.test.js). */
 		if (!fx.CasterLevel) {
 			const caster = s.getCasterObject?.(fx);
 			if (caster?.getAnyActiveCasterLevel) fx.CasterLevel = caster.getAnyActiveCasterLevel();

@@ -330,6 +330,15 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
      marker;
    - **downgrade** it to `reviewed against upstream` with the review cite; or
    - **reopen** it as `unverified` and add a `found-issues.md` row if the review fails.
+
+   **Progress r1828 (first batch, 49 markers).** The evidence rule: a marker clears only when a test
+   _names the symbol and asserts its branch_ — a mention in a comment or an import list does not count.
+   Cleared by re-pointing: VFS 9 (`batch49-vfs.test.js`), TlkOverride 7 (`tlk-override.test.js`),
+   EffectQueue 3 (`effectqueue.test.js`, `effectqueue-resist.test.js`), PathFinder 4, TileProps 8,
+   GameScript 10. Cleared by writing the pin: EffectQueue's evasion feedback (4 tests), PathFinder's
+   `ScaleDeltas`/`NormalizeDeltas`/child-blocked/`AdjustPositionX`/`AdjustPositionY` (7), TileProps'
+   `QueryMaterial`/`RebindPropPtr` (2). Verified **241 → 290**, unsupported **470 → 421**. Rows MK-1…MK-5.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

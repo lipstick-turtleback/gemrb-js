@@ -18,7 +18,7 @@ import { utf8Stricmp } from "../Strings/UTF8Comparison.js";
 
 // VFS.h:34–40 (non-WIN32).
 export const PathDelimiter = "/";
-/** PathDelimiterW (VFS.h:54) — verified, unit-tested. */
+/** PathDelimiterW (VFS.h:54) — verified, unit-tested (batch49-vfs.test.js). */
 export const PathDelimiterW = "/";
 export const PathListSeparator = ":";
 export const SPathDelimiter = "/";
@@ -96,7 +96,7 @@ function resolveCaseFrom(path, itemPos) {
 	return filePath;
 }
 
-/** ResolveCase (VFS.cpp:318–347,349–375) — verified, unit-tested. */
+/** ResolveCase (VFS.cpp:318–347,349–375) — verified, unit-tested (batch49-vfs.test.js). */
 export function resolveCase(filePath) {
 	if (!vfsConfig.CaseSensitive || filePath === "") return filePath;
 	if (!platformFilesystem) {
@@ -222,7 +222,7 @@ export function fileExists(path) {
 	}
 }
 
-/** FileModificationTime (VFS.cpp:231–283) — verified, unit-tested. */
+/** FileModificationTime (VFS.cpp:231–283) — verified, unit-tested (batch49-vfs.test.js). */
 export function fileModificationTime(path) {
 	if (typeof platformFilesystem?.modificationTimeSync !== "function") {
 		Log(LogLevel.WARNING, "VFS", "FileModificationTime has no host metadata provider: {}", path);
@@ -261,7 +261,7 @@ export function fileModificationTime(path) {
 	}
 }
 
-/** HomePath (VFS.cpp:498–521) — verified, unit-tested. */
+/** HomePath (VFS.cpp:498–521) — verified, unit-tested (batch49-vfs.test.js). */
 export function homePath() {
 	// Host seam: VFS.cpp:498–521 reads HOME and platform environment variables.
 	const provider = platformFilesystem?.homePath;
@@ -277,7 +277,7 @@ export function homePath() {
 	}
 }
 
-/** UserProfilePath (VFS.cpp:523–560) — verified, unit-tested. */
+/** UserProfilePath (VFS.cpp:523–560) — verified, unit-tested (batch49-vfs.test.js). */
 export function userProfilePath() {
 	// Host seam: VFS.cpp:523–560 selects Documents, XDG, or App Store paths.
 	const provider = platformFilesystem?.userProfilePath;
@@ -293,7 +293,7 @@ export function userProfilePath() {
 	}
 }
 
-/** GemDataPath (VFS.cpp:562–588) — verified, unit-tested. */
+/** GemDataPath (VFS.cpp:562–588) — verified, unit-tested (batch49-vfs.test.js). */
 export function gemDataPath() {
 	// Host seam: VFS.cpp:562–588 selects environment, bundle, build, or home data paths.
 	const provider = platformFilesystem?.gemDataPath;
@@ -309,7 +309,7 @@ export function gemDataPath() {
 	}
 }
 
-/** BinaryPath (VFS.cpp:590–593) — verified, unit-tested. */
+/** BinaryPath (VFS.cpp:590–593) — verified, unit-tested (batch49-vfs.test.js). */
 export function binaryPath() {
 	if (vfsConfig.AbsoluteGemRBPath === "") {
 		Log(LogLevel.WARNING, "VFS", "BinaryPath has no AbsoluteGemRBPath configuration");
@@ -318,10 +318,10 @@ export function binaryPath() {
 	return vfsConfig.AbsoluteGemRBPath;
 }
 
-/** BundleDirectory (VFS.cpp:139–151) — verified, unit-tested. */
+/** BundleDirectory (VFS.cpp:139–151) — verified, unit-tested (batch49-vfs.test.js). */
 export const BundleDirectory = Object.freeze({ BUNDLE: 0, RESOURCES: 1, PLUGINS: 2 });
 
-/** BundlePath (VFS.cpp:133–165) — verified, unit-tested. */
+/** BundlePath (VFS.cpp:133–165) — verified, unit-tested (batch49-vfs.test.js). */
 export function bundlePath(dir = BundleDirectory.BUNDLE) {
 	// Host seam: VFS.cpp:133–165 uses Apple CFBundle resource lookup.
 	const provider = platformFilesystem?.bundlePath;

@@ -33,6 +33,7 @@ decision log is [decisions.md](../decisions.md).
 - [Decision log 2026-11-30 to 2026-12-03](decisions-2026-11-30-to-12-03.md)
 - [Decision log 2026-12-03 to 2026-12-06 (through r1748)](decisions-2026-12-03-to-2026-12-06.md)
 - [Decision log 2026-12-06, wave 14 and wave 15 (r1749–r1763)](decisions-2026-12-06-wave-14-to-15.md)
+- [Decision log 2026-12-06, rounds 1766–1809 (depth census, Phase 1 slices, Phase 2 pin batches)](decisions-2026-12-06-rounds-1766-1809.md)
 
 - [Decision log 2026-11-22, authored GUIW panel, options windows and proficiency flow](decisions-2026-11-22-authored-guiw-and-windows.md)
 - [Decision log rounds 1101–1124, export window, dialogue law, hotkeys, spellbook and options](decisions-rounds-1101-1124.md)

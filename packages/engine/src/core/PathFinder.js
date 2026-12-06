@@ -61,7 +61,7 @@ import {
 
 export const PF = Object.freeze({ SIGHT: 1, BACKAWAY: 2, ACTORS_ARE_BLOCKING: 4 }); // PathFinder.h:150–154
 
-/** LineActorBlockingData (PathFinder.cpp:273–287) — verified, unit-tested. */
+/** LineActorBlockingData (PathFinder.cpp:273–287) — verified, unit-tested (batch74-line-queries.test.js). */
 export class LineActorBlockingData {
 	constructor(
 		cache,
@@ -139,7 +139,7 @@ const randomY = [
 ];
 export const GL = Object.freeze({ NORMAL: 0, PASS: 1, REBOUND: 2 }); // Map.h:111–114
 
-/** ScaleDeltas (PathFinder.cpp:612–622) — verified, unit-tested. */
+/** ScaleDeltas (PathFinder.cpp:612–622) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function scaleDeltas(dx, dy, factor = 1) {
 	if (!dx && !dy) return [dx, dy];
 	const length = f(Math.hypot(f(dx / SEARCHMAP_TILE_WIDTH), f(dy / SEARCHMAP_TILE_HEIGHT)));
@@ -147,7 +147,7 @@ export function scaleDeltas(dx, dy, factor = 1) {
 	return [f(dx * scale), f(dy * scale)];
 }
 
-/** NormalizeDeltas (PathFinder.cpp:633–638) — verified, unit-tested. */
+/** NormalizeDeltas (PathFinder.cpp:633–638) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function normalizeDeltas(dx, dy, factor = 1) {
 	return scaleDeltas(dx, dy, factor).map((value) => Math.sign(value) * Math.ceil(Math.abs(value)));
 }
@@ -589,13 +589,13 @@ const radiusFixup = Uint8Array.from({ length: 256 }, (_, raw) => {
 	return flags;
 });
 
-/** GetChildBlockedStatusForBigSize (PathFinder.h:245–251) — verified, unit-tested. */
+/** GetChildBlockedStatusForBigSize (PathFinder.h:245–251) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function getChildBlockedStatusForBigSize(tileProps, smptChild, size) {
 	if (size <= 2) return radiusFixup[tileProps.querySearchMap(smptChild)];
 	return getBlockedInRadiusTile(tileProps, smptChild, size);
 }
 
-/** GetChildBlockedStatusForSmallSize (PathFinder.h:253–256) — verified, unit-tested. */
+/** GetChildBlockedStatusForSmallSize (PathFinder.h:253–256) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function getChildBlockedStatusForSmallSize(tileProps, smptChild, _size) {
 	return getBlockedTile(tileProps, smptChild);
 }
@@ -779,7 +779,7 @@ export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize 
 	return isLineWalkable(flags, actorsAreBlocking);
 }
 
-/** ActorSearchMapData (PathFinder.h:40–51) — verified, unit-tested. */
+/** ActorSearchMapData (PathFinder.h:40–51) — verified, unit-tested (search-map-runtime.test.js). */
 export class ActorSearchMapData {
 	constructor() {
 		this.identity = null;
@@ -791,12 +791,12 @@ export class ActorSearchMapData {
 	}
 }
 
-/** BlockSearchMapFor (PathFinder.cpp:640–644) — verified, unit-tested. */
+/** BlockSearchMapFor (PathFinder.cpp:640–644) — verified, unit-tested (search-map-runtime.test.js). */
 export function blockSearchMapFor(tileProps, actor) {
 	tileProps.paintSearchMap(actor.SMPos, actor.circleSize, actor.isPC() ? PC : NPC);
 }
 
-/** ClearSearchMapFor overloads (PathFinder.cpp:647–700) — verified, unit-tested. */
+/** ClearSearchMapFor overloads (PathFinder.cpp:647–700) — verified, unit-tested (search-map-runtime.test.js, upstream-pathfinder-pins.test.js). */
 export function clearSearchMapFor(
 	tileProps,
 	actors,
@@ -836,7 +836,7 @@ export function clearSearchMapFor(
 	}
 }
 
-/** AdjustPositionX (PathFinder.cpp:869–905) — verified, unit-tested. */
+/** AdjustPositionX (PathFinder.cpp:869–905) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function adjustPositionX(tileProps, goal, radius, size = -1) {
 	const { w, h } = tileProps.size;
 	const minx = goal.x > radius.w ? goal.x - radius.w : 0;
@@ -860,7 +860,7 @@ export function adjustPositionX(tileProps, goal, radius, size = -1) {
 	return false;
 }
 
-/** AdjustPositionY (PathFinder.cpp:903–933) — verified, unit-tested. */
+/** AdjustPositionY (PathFinder.cpp:903–933) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function adjustPositionY(tileProps, goal, radius, size = -1) {
 	const { w, h } = tileProps.size;
 	const miny = goal.y > radius.h ? goal.y - radius.h : 0;

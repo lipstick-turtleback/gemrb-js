@@ -36,7 +36,7 @@ const MATERIAL_MAP_SHIFT = 16;
 const HEIGHT_MAP_SHIFT = 8;
 const LIGHT_MAP_SHIFT = 0;
 
-/** PixelFormat (TileProps.cpp:20–25) — verified, unit-tested. */
+/** PixelFormat (TileProps.cpp:20–25) — verified, unit-tested (batch64-tileprops.test.js). */
 function makePixelFormat() {
 	const format = new PixelFormat(4);
 	format.Rshift = SEARCH_MAP_SHIFT;
@@ -66,7 +66,7 @@ export function* circleSpans(point, radius) {
 }
 
 export class TileProps {
-	/** TileProps (TileProps.cpp:20–35) — verified, unit-tested. */
+	/** TileProps (TileProps.cpp:20–35) — verified, unit-tested (batch64-tileprops.test.js). */
 	constructor(props) {
 		this.propPtr = null; // TileProps.h:48
 		this.size = new Size(); // TileProps.h:49
@@ -89,7 +89,7 @@ export class TileProps {
 		Log(LogLevel.WARNING, "TileProps", "Invalid TileProps source: {}", props);
 	}
 
-	/** PixelFormat (TileProps.cpp:20–25) — verified, unit-tested. */
+	/** PixelFormat (TileProps.cpp:20–25) — verified, unit-tested (batch64-tileprops.test.js). */
 	static pixelFormat = makePixelFormat();
 	static searchMapMask = SEARCH_MAP_MASK;
 	static materialMapMask = MATERIAL_MAP_MASK;
@@ -143,7 +143,7 @@ export class TileProps {
 		this.propPtr = view;
 	}
 
-	/** GetPropPtr (TileProps.h:89–91) — verified, unit-tested. */
+	/** GetPropPtr (TileProps.h:89–91) — verified, unit-tested (r1669-wave10-world6-tileprops.test.js). */
 	getPropPtr() {
 		return this.propPtr;
 	}
@@ -184,7 +184,7 @@ export class TileProps {
 		}
 	}
 
-	/** QueryMaterial (TileProps.cpp:97–100) — verified, unit-tested. */
+	/** QueryMaterial (TileProps.cpp:97–100) — verified, unit-tested (r1828-tileprops-helpers.test.js). */
 	queryMaterial(point) {
 		return this.queryTileProp(point, TileProperty.MATERIAL);
 	}
@@ -242,7 +242,7 @@ export class TileProps {
 		return (this.propPtr[point.y * this.size.w + point.x] & SEARCH_MAP_MASK) >>> SEARCH_MAP_SHIFT;
 	}
 
-	/** PaintSearchMap overloads (TileProps.cpp:124–175) — verified, unit-tested. */
+	/** PaintSearchMap overloads (TileProps.cpp:124–175) — verified, unit-tested (batch64-tileprops.test.js). */
 	paintSearchMap(point, blockSize, value) {
 		if (value === undefined) {
 			this.setTileProp(point, TileProperty.SEARCH_MAP, blockSize);
@@ -263,14 +263,14 @@ export class TileProps {
 	}
 }
 
-/** OwningTileProps (TileProps.h:129–157) — verified, unit-tested. */
+/** OwningTileProps (TileProps.h:129–157) — verified, unit-tested (batch64-tileprops.test.js). */
 export class OwningTileProps extends TileProps {
 	constructor() {
 		super();
 		this.ownedProps = new Uint32Array(0); // TileProps.h:147
 	}
 
-	/** CopyFrom (TileProps.cpp:177–180) — verified, unit-tested. */
+	/** CopyFrom (TileProps.cpp:177–180) — verified, unit-tested (batch64-tileprops.test.js). */
 	static copyFrom(tileProps) {
 		const owned = new OwningTileProps();
 		const area = tileProps.size.isInvalid() ? 0 : tileProps.size.area();
@@ -289,7 +289,7 @@ export class OwningTileProps extends TileProps {
 		return owned;
 	}
 
-	/** MakeEmpty (TileProps.cpp:182–185) — verified, unit-tested. */
+	/** MakeEmpty (TileProps.cpp:182–185) — verified, unit-tested (batch64-tileprops.test.js). */
 	static makeEmpty(size) {
 		const owned = new OwningTileProps();
 		const valid = !size.isInvalid();
@@ -303,7 +303,7 @@ export class OwningTileProps extends TileProps {
 		return owned;
 	}
 
-	/** RebindPropPtr (TileProps.h:153–155) — verified, unit-tested. */
+	/** RebindPropPtr (TileProps.h:153–155) — verified, unit-tested (r1828-tileprops-helpers.test.js). */
 	#rebindPropPtr() {
 		this.propPtr = this.ownedProps.length ? this.ownedProps : null;
 	}
