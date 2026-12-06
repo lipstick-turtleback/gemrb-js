@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1788 — FX matrix: 139 used rows carry no direct test pin (open, verification debt)
+
+Report: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) §1/§4 (plan §5
+Phase 2). The matrix now carries the two columns §5.1 step 1 asked for, measured against real data:
+**320/334** rows resolve to a BG2:EE `effects.ids` number and **274** are used by shipped BG2:EE
+data (2,867 ITM + 1,648 SPL + 559 EFF walked through `chitin.key`, 0 parse failures). Only **157**
+rows name an existing test, so **139 used rows have no direct pin** — the §5.2 exit criterion is not
+met yet.
+
+| id   | Sev | Port                                  | Finding                                                                    | Status |
+| ---- | --- | ------------------------------------- | -------------------------------------------------------------------------- | ------ |
+| FX-9 | P3  | `plugins/FXOpcodes/handlers.js` (139) | used by BG2:EE data, no test applies the opcode or looks its descriptor up | open   |
+
+The ordered work list lives in the matrix §4 (most-used first: `PlaySound` 3365, `Color:SetPalette`
+2549, `Protection:String` 2334, `RemoveEffectsByResource` 2020, `State:Set` 1204 …). Note the pin
+column is _text_ evidence (`Opcode: N` or `d.name === "…"`), so a `—` means "no direct pin", never
+"unexercised"; the rows are pinned as family batches land, not one round each.
+
 ## 2026-12-06 · r1786 — FX matrix, first read: ten behavioural flags are artifacts
 
 Report: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) §2.1 (plan §5

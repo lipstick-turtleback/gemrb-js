@@ -723,3 +723,28 @@ Trap for later rounds: a closure comment phrased "not implemented upstream" trip
 this one line". Both lessons are in `found-issues-archive.md` (FX-6…FX-8); the matrix gained §2.2.
 Depth is unchanged (48.3 %): cites are not branches, and the census's `--check` still reports 0
 drifted rows — a cite pass never moves the percentage, only the work list.
+
+## 2026-12-06 · r1788 — Phase 2 matrix complete: ids numbers, data usage and pins measured
+
+Plan §5.1 step 1 is done. Two things assumed a booted-VFS probe; neither needed one:
+
+- **Opcode numbers** come from GemRB's own vendored `unhardcoded/bg2ee/effects.ids` — the same
+  table family we already ship under `packages/engine/src/data/unhardcoded/` — not from the disc's
+  copy inside `chitin.key`. `320/334` rows resolve; the other 14 are other games' names and shared
+  helpers, which §5.1 puts after §10/§11.
+- **Data usage** came from a throwaway guarded probe that walks `chitin.key` exactly like
+  `scripts/ee-census.mjs`, parses every ITM/SPL/EFF with the engine's own parsers and counts each
+  record's raw `opcode`. 2,867 ITM + 1,648 SPL + 559 EFF, **0 parse failures, 0.2 s**. 299 distinct
+  opcodes are used; `274/334` rows are reached by shipped data.
+
+The port trap that cost a cycle: parsed SPL/ITM carry **both** the raw `effects` records
+(lowercase `opcode`) and the imported `features` copies (`Opcode`, legacy-remapped) — counting both
+doubles every feature block, and counting only `Opcode` counts the remap rather than the data. Count
+the raw field once.
+
+**Pins** are measured, not assumed: a row is pinned when some test applies its opcode
+(`Opcode: N`) or looks its descriptor up by name (`d.name === "…"`). `157/320` qualify, so `139`
+used rows have no direct pin — recorded as found-issues FX-9 and ordered most-used-first in matrix
+§4 (`PlaySound` 3365, `Color:SetPalette` 2549, `Protection:String` 2334, `RemoveEffectsByResource`
+2020, `State:Set` 1204). Pinning is by family batch: the text search is evidence of a direct pin,
+never of full coverage, because a test can also reach a handler through an authored spell or item.

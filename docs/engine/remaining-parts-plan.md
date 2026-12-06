@@ -228,9 +228,12 @@ Snapshot (re-measured r1787): `plugins/FXOpcodes/FXOpcodes.cpp` has 8,678 LOC an
 down to **8 rows / 10 flag instances** — six `SHALLOW` and four `FEATURE-DROP`, all read and all
 artifacts of indirection (r1786, matrix §2.1: factory + `pre` hook, ctx seam, helper, equal branch
 counts). The 76 `UNCITED` rows were cite hygiene and are closed (r1787, matrix §2.2). The matrix is
-committed: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) (generated,
-§5.1 step 1 done) — it still needs the `effects.ids` opcode-number column and the data-usage count,
-both of which require a booted-VFS probe (BG2:EE ships `.ids` inside `chitin.key`).
+committed: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) — §5.1 step 1
+is complete (r1788): **320/334** rows resolve to a BG2:EE `effects.ids` number (GemRB's vendored
+`bg2ee` table), **274** are used by shipped BG2:EE data (2,867 ITM + 1,648 SPL + 559 EFF walked
+through `chitin.key`, 0 parse failures) and **157** name an existing test. The §5.2 exit criterion
+therefore stands at **157/320 pinned**; the 139 used-but-unpinned rows are ordered most-used-first in
+matrix §4 and are the work list (found-issues FX-9).
 
 ### 5.1 Method
 
