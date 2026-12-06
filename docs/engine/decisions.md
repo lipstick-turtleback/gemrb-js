@@ -1343,3 +1343,34 @@ it they stay 0 — so the test fails if the swap is either lost or applied uncon
 
 Found-issues row: AC-1 (fixed r1812). Next rows in the Actor audit: A2 `ChunkActor` (28 upstream lines, 2 JS lines, no
 cite), then A3–A9 in the order listed in the audit doc.
+
+## 2026-12-07 — r1813/r1814: the census's cite accounting, and AC-2 (the ability-score PCF second halves)
+
+Two rounds that belong together, because the first is what made the second visible.
+
+**r1813 — a census flag is a question, and the question was wrong.** `ChunkActor` was reported `UNCITED` while
+its doc block cites `Actor.cpp:4240–4280` for a span of `:4241–4280`: `scripts/port-depth.mjs` extracted only
+the _first_ number of a range, so a block cite that starts one line above the signature (on the `// NOTE:`
+comment) counted as outside the span. The tool now keeps `endLine` and `citeCoversSpan` is an overlap test
+(the plan's own rule — a flag is cleared by reading, never by loosening a threshold — applies to the flag's
+_accuracy_ first). On `Actor.cpp` this dropped 40 flags to 20, and every cleared row was a false `UNCITED`.
+The changed cite counts also re-ranked the name resolver for one row, which exposed that r1812 had renamed
+`isClassFromName` to `isClassFromNameIn`; the upstream name is back (`isClassFromName(name, names =
+ISCLASS_NAMES)`, the second argument standing in for the global table upstream mutates). Closest-to-upstream
+naming is not cosmetic: it is what keeps the census pairing honest.
+
+**r1814 — AC-2.** With the noise gone, `pcf_stat_wis`/`dex`/`con` stood out on real evidence: 1 JS line against
+5–11 upstream lines each. Their missing halves are game rules, not bookkeeping — on 3ed games a stat change
+moves the save it governs (`IE_SAVEWILL`/`IE_SAVEREFLEX`/`IE_SAVEFORTITUDE` by the modifier delta), on the 2ed
+games wisdom moves `IE_LUCK` through `luckbon.2da` (+1 at 15, 18 and 25), and a constitution change re-derives
+hp through `pcf_hitpoint` unless the delayed-HP timer is running. Ported verbatim (`Actor.cpp:1216–1251`),
+reading `actor.third` — the port's stand-in for the file-static `third` set by `InitActorTables`
+(`Scriptable.js:285`) — and keeping upstream's own `Timers.checkHP` gate, including the subtlety that a fresh
+actor sits at `checkHP = 2` where `pcf_hitpoint` returns at `:1147`, so a con change only moves hp once that
+timer has settled. Pinned in `r1813-actor-pcf-stat-bonus.test.js` (five halves, the 2ed `luckbon` delta, a
+missing table as a no-op, the hp re-derivation and its suppression).
+
+Census after both: 8 flags, 0 `UNCITED`, depth 60.9 %. The remaining rows are the audit doc's A5–A9 plus two
+`OVERLOAD` pairings; nothing is unresolved except the documented `GetClabIWD2` fold.
+
+Found-issues rows: AC-2, AC-3.

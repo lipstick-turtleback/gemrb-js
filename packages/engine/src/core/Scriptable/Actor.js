@@ -1629,6 +1629,7 @@ export class Actor extends Movable {
 		return this.projectileImmunity[projectile] === true;
 	}
 
+	/** AddProjectileImmunity (Actor.cpp:10461–10465). */
 	addProjectileImmunity(projectile) {
 		this.projectileImmunity[projectile] = true;
 	}
@@ -1679,6 +1680,7 @@ export class Actor extends Movable {
 		);
 	}
 
+	/** UseExit (Actor.cpp:10840–10859) — set/clear IF_USEEXIT and remember the exit. */
 	useExit(exitID) {
 		if (exitID) this.InternalFlags |= IF.USEEXIT;
 		else {
@@ -1690,7 +1692,6 @@ export class Actor extends Movable {
 		this.lastExit = exitID;
 	}
 
-	/** UpdatePosCounter (Actor.cpp:11844–11851). */
 	/** UpdatePosCounter (Actor.cpp:11844–11851) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	updatePosCounter(increase) {
 		this.Timers.lastPosTicks = increase ? this.Timers.lastPosTicks + 1 : 0;
@@ -2722,7 +2723,7 @@ export class Actor extends Movable {
 		this.setBaseBit(IE.IE_STATE_ID, mod, false);
 	}
 
-	/** SetSpellState (Actor.cpp) — bit array; returns true if already set. */
+	/** SetSpellState (Actor.cpp:10348–10356) — bit array; returns true if already set. */
 	setSpellState(spellstate) {
 		if (spellstate >= this.spellStatesSize << 5) return true;
 		const pos = spellstate >> 5;
@@ -2731,7 +2732,7 @@ export class Actor extends Movable {
 		this.spellStates[pos] |= bit;
 		return false;
 	}
-	/** HasSpellState (Actor.cpp) — true if already set. */
+	/** HasSpellState (Actor.cpp:10359–10366) — true if already set. */
 	hasSpellState(spellstate) {
 		if (spellstate >= this.spellStatesSize << 5) return false;
 		const pos = spellstate >> 5;
@@ -7578,6 +7579,7 @@ export class Actor extends Movable {
 		return interfaceGetDeathVarFormat();
 	}
 
+	/** IncrementOrCreateVariable (Actor.cpp:5568–5571). */
 	incrementOrCreateVariable(vars, key, value) {
 		vars?.incrementOrCreate(
 			key,
@@ -10365,7 +10367,7 @@ export class Actor extends Movable {
 		this._drawingRegion = new Region(box.x, box.y, box.w, box.h);
 	}
 
-	/** DrawingRegion (Actor.h:900): the box UpdateDrawingRegion last computed. */
+	/** DrawingRegion (Actor.h:900, Actor.cpp:8665–8668): the box UpdateDrawingRegion last computed. */
 	drawingRegion() {
 		return this._drawingRegion ?? super.drawingRegion();
 	}
@@ -10983,21 +10985,61 @@ export function pcf_stat(actor, newValue, stat) {
 	}
 }
 
+/** pcf_stat_str (Actor.cpp:1206–1209). */
 export function pcf_stat_str(actor, _o, n) {
 	pcf_stat(actor, n, IE.IE_STR);
 }
-export function pcf_stat_dex(actor, _o, n) {
-	pcf_stat(actor, n, IE.IE_DEX);
-}
-export function pcf_stat_con(actor, _o, n) {
-	pcf_stat(actor, n, IE.IE_CON);
-}
+
+/** pcf_stat_int (Actor.cpp:1211–1214). */
 export function pcf_stat_int(actor, _o, n) {
 	pcf_stat(actor, n, IE.IE_INT);
 }
-export function pcf_stat_wis(actor, _o, n) {
-	pcf_stat(actor, n, IE.IE_WIS);
+
+/**
+ * pcf_stat_wis (Actor.cpp:1216–1230) — the wisdom modifier also moves the will
+ * save (3ed) or, on the 2ed games, the `luckbon.2da` luck bonus (+1 at 15, 18
+ * and 25).
+ */
+export function pcf_stat_wis(actor, oldValue, newValue) {
+	pcf_stat(actor, newValue, IE.IE_WIS);
+	if (actor.third) {
+		const oldBonus = actor.getAbilityBonus(IE.IE_WIS, oldValue);
+		actor.Modified[IE.IE_SAVEWILL] += actor.getAbilityBonus(IE.IE_WIS) - oldBonus;
+	} else {
+		// also gives a +1 Luck bonus at 15, 18, and 25
+		const luckbon = actor.svc().gameData?.loadTable?.("luckbon", true) ?? null;
+		if (luckbon) {
+			const oldBonus = luckbon.queryFieldSigned(oldValue, 0);
+			actor.Modified[IE.IE_LUCK] += luckbon.queryFieldSigned(newValue, 0) - oldBonus;
+		}
+	}
 }
+
+/** pcf_stat_dex (Actor.cpp:1232–1239) — the 3ed reflex save follows the dex modifier. */
+export function pcf_stat_dex(actor, oldValue, newValue) {
+	pcf_stat(actor, newValue, IE.IE_DEX);
+	if (actor.third) {
+		const oldBonus = actor.getAbilityBonus(IE.IE_DEX, oldValue);
+		actor.Modified[IE.IE_SAVEREFLEX] += actor.getAbilityBonus(IE.IE_DEX) - oldBonus;
+	}
+}
+
+/**
+ * pcf_stat_con (Actor.cpp:1241–1251) — a constitution change re-derives hp
+ * (unless the delayed-HP timer is running) and, on 3ed, the fortitude save.
+ */
+export function pcf_stat_con(actor, oldValue, newValue) {
+	pcf_stat(actor, newValue, IE.IE_CON);
+	if (!actor.Timers.checkHP) {
+		pcf_hitpoint(actor, 0, actor.BaseStats[IE.IE_HITPOINTS]);
+	}
+	if (actor.third) {
+		const oldBonus = actor.getAbilityBonus(IE.IE_CON, oldValue);
+		actor.Modified[IE.IE_SAVEFORTITUDE] += actor.getAbilityBonus(IE.IE_CON) - oldBonus;
+	}
+}
+
+/** pcf_stat_cha (Actor.cpp:1253–1256). */
 export function pcf_stat_cha(actor, _o, n) {
 	pcf_stat(actor, n, IE.IE_CHR);
 }

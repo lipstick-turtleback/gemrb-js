@@ -131,8 +131,62 @@ in `CharGen.js` (the swapped copy is used where the resolver is called, which is
 `initActorTables`); pinned both ways in `r1812-actor-iwd2-classnames.test.js` — the second test asserts
 the pre-fix miss, so the swap is the thing under test rather than an accident.
 
-## 5. Status
+## 5. r1813 — the census was over-reporting: range cites counted by their start only
+
+Before reading further rows, the flag list itself had to be trusted. `ChunkActor` was flagged `UNCITED`
+while its doc block says `/** ChunkActor (Actor.cpp:4240–4280) */` — the port cited the whole upstream
+block, and the block starts one line above the function's signature (a `// NOTE:` comment). The tool
+extracted only the _first_ number of a range, so the cite scored as "outside" the span.
+
+Fixed in [`scripts/port-depth.mjs`](../../scripts/port-depth.mjs): `extractCites` keeps `endLine` for
+`File.cpp:1234–1250`, and `citeCoversSpan` is an **overlap** test instead of a start-containment test.
+Pinned in `scripts/port-depth.test.js` ("a range cite that overlaps a span counts even when its start is
+above it"), including the wrong-direction cases (a range entirely above or below the span, another file,
+single-line cites).
+
+Effect on this file: **40 flags → 20**, and every cleared row was a false `UNCITED` — including
+`pcf_reputation`, `CheckConfusionOverride`, `pcf_sanctuary`, `pcf_intoxication`, `SetName`, `WalkTo`,
+`Heal`, `DropItem` and the whole `pcf_*globe`/`pcf_entangle` family. Two rows also moved _into_
+`unresolved` as a consequence of the pairing change, which exposed a naming regression from r1812
+(`isClassFromName` had been renamed `isClassFromNameIn`); restoring the upstream name fixed it
+(`CharGen.js`, still two-argument: `isClassFromName(name, names = ISCLASS_NAMES)`).
+
+## 6. r1814 — AC-2: the ability-score PCFs carried a second half that was never ported
+
+With the false `UNCITED` noise gone, three rows stood out for a real reason: `pcf_stat_wis`,
+`pcf_stat_dex` and `pcf_stat_con` each reported **1 JS line against 5–11 upstream lines**. Reading the
+oracle confirms the census was right this time:
+
+| oracle       | law the port was missing                                                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `:1216–1222` | `pcf_stat_wis`: on 3ed (`third`) the will save moves by the wisdom-modifier delta (`GetAbilityBonus(WIS, new) - GetAbilityBonus(WIS, old)` into `Modified[IE_SAVEWILL]`) |
+| `:1224–1230` | otherwise `luckbon.2da`: `Modified[IE_LUCK] += luckbon[new][0] - luckbon[old][0]` (the +1 at 15, 18 and 25)                                                              |
+| `:1232–1239` | `pcf_stat_dex`: the 3ed reflex save moves by the dex-modifier delta                                                                                                      |
+| `:1241–1248` | `pcf_stat_con`: `if (!Timers.checkHP) pcf_hitpoint(actor, 0, BaseStats[IE_HITPOINTS])` — a con change re-derives hp                                                      |
+| `:1249–1251` | and the 3ed fortitude save moves by the con-modifier delta                                                                                                               |
+
+The port's versions only called `pcf_stat` (the base-stat clamp), so on 3ed games a stat change never
+moved the save it governs, and on 2ed games the wisdom luck bonus never applied at all — a
+player-facing BG2 rule. Implemented in `Actor.js` exactly as above (`actor.third` is the port of
+Actor.cpp's file-static `third`, `Scriptable.js:285`), with `pcf_stat_con` honouring the same
+`Timers.checkHP` gate as upstream — including the subtlety that a _fresh_ actor sits at `checkHP = 2`
+where `pcf_hitpoint` returns at `:1147`, i.e. a con change only moves hp once the timer has settled.
+
+Pinned in `r1813-actor-pcf-stat-bonus.test.js`: 3ed will/reflex/fortitude deltas, the 2ed `luckbon`
+delta, a missing `luckbon.2da` as a no-op, the hp re-derivation, and the `checkHP` suppression.
+
+Census after both rounds: **8 flags, 0 UNCITED, depth 60.9 %** (from 40 flags / 60.7 %).
+
+## 7. Status
 
 - r1811: audit opened, census captured, `GetClabIWD2` folded. No code change.
 - r1812: A1 section map verified; **AC-1** found and fixed (iwd2 class-name swap) with its pin.
-- Next: continue A1 with `checkAbilities`/`IWDSound`/`qslotTranslation` consumers, then A2 `ChunkActor`.
+- r1813: census range-cite accounting fixed (40 → 20 flags); `isClassFromName` restored to its
+  upstream name; cite hygiene on `useExit`, `SetSpellState`, `HasSpellState`, `AddProjectileImmunity`,
+  `drawingRegion`, `incrementOrCreateVariable`.
+- r1814: **AC-2** found and fixed (the ability-score PCF second halves) with its pin. Verified clean
+  while reading: A2 `ChunkActor`/`chunkActor`, `CanGetChunked`, A3 `OverrideVVC`, A4
+  `UpdateDrawingState` — all faithful (line/flag counting, not behaviour, drove those flags).
+- Next: A5 `GetSoundFolder` (18 up LOC vs 7), A6 `pcf_reputation`, A7 `CheckConfusionOverride`,
+  A8 the ctor `GameType` drop, A9 `GetArmorSkillPenalty`, plus the two `OVERLOAD` rows
+  (`GetVerbalConstant`, `InvalidSpellTarget`).

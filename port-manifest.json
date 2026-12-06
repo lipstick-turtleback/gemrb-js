@@ -248,7 +248,7 @@
 				"packages/engine/test/r1613-gamecontrol-keyscroll.test.js"
 			],
 			"round": 1613,
-			"depthPercent": 65.2,
+			"depthPercent": 66,
 			"portPercent": 98
 		},
 		"core/GUI/GameControl.h": {
@@ -639,7 +639,7 @@
 			"round": 1719,
 			"notes": "Bulk mechanical translation complete (r1604's own note: 'ALL methods now have bodies … unverified'). Not ported yet, so the file is NOT 100%: CheckSilenced, ConcentrationCheck, HandleCastingStance, CureInvisibility, ResetCommentTime, WMLevelMod, the later animation-loading stages and wildSurgeMods/WSTC (the same list Actor.h's active row carries). wave-13 S3-09: the done ledger claimed 'verified 100%' for this target while Actor.h's active row said 68%, so the ledger contradicted itself. Moved back to the active ledger at 95% until those methods land. · r1768 re-audit (plan §3.2): the 'not ported yet' list above is stale — every name resolves: CheckSilenced (Actor.js:2130), ConcentrationCheck (:2143), HandleCastingStance (:2000), CureInvisibility (:2017), ResetCommentTime (:2115), WMLevelMod (field :1377 + the wild-magic roll :7347–7353 vs Actor.cpp:5257–5267) and wildSurgeMods/WSTC (WSTC :490, makeWildSurgeMods :1394). The animation-loading stages exist too: setAnimationID :9159, addAnimation :5006, advanceAnimations :5088, updateAnimationID :10256, playDamageAnimation :8324. The remaining debt is branch depth, not missing methods (measured depth 61.2 %, census r1767). · r1770 (plan §4 item 1.1, report docs/engine/audit-actor-flags-2026-12-06.md): all ten census flags read and closed — GetSavingThrow/ShouldModifyMorale PST branches were present (the tool's flag match now tolerates the port's `pst_flags` spelling), the ctor's GameType guard is boot wiring, InitActorTables' HasFeature reads live where they are consumed (boot.js:3657, Actor.js:1329/7193), PlayHitSound/ChunkActor were upstream's own TODOs, UpdateDrawingState is split into updateVvcCells + tail. NewPath's two LogDebugPathfinder traces are now ported (Job I-4, pinned by r1770-pathfinder-debug-log.test.js).",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
-			"depthPercent": 60.7,
+			"depthPercent": 60.9,
 			"portPercent": 95
 		},
 		"core/Scriptable/Actor.h": {
