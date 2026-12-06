@@ -977,3 +977,35 @@ because they share one law with one or two branches each:
   is pinned separately, because it changes the effect's own fields before the modifier applies.
 
 Matrix: **211/320 pinned**, 87 used rows left.
+
+## 2026-12-06 · r1800 — Phase 2 pin batch 12: the dispel cluster + mirror image
+
+The dispel family is one law with five entry points, so it is pinned together:
+
+- `DispelEffects` (58) is **two mechanisms in one opcode** (`FXOpcodes.cpp:2645–2680`). The
+  magic-weapon half is gated on `Parameter2 > 2` — the low word must therefore be read with the
+  upper word as `(mode << 16) | low`, and any fixture written as a bare 0/1/2 never reaches the item
+  branch at all. Upper word 0/`default` removes the weapon unless `IE_INV_ITEM.NO_DISPEL`, 1 never
+  removes, and 2 rolls `rollDispelChance(fx.CasterLevel, max(1, getAnyActiveCasterLevel))` — the
+  `max(1, …)` is only a floor for the _missing_ level, a real level is passed through unclamped.
+  The low word then runs unconditionally: 0 → `removeLevelEffects(0xffffffff, RL.DISPELLABLE, 0)`,
+  1 → `dispelEffects(fx, fx.CasterLevel)`, 2 → `dispelEffects(fx, fx.Parameter1)`.
+- The four school/sectype rows (220, 221, 229, 230) are thin delegations whose whole content is the
+  flag word: `RL.MATCHSCHOOL` 2, `RL.MATCHSECTYPE` 4, `| RL.REMOVEFIRST` 8 for the `One` variants
+  (`:6306`, `:6312`, `:6424`, `:6432`, `EffectQueue.h:45–48`). All five return `FX_NOT_APPLIED`.
+
+`MirrorImage` (119) and its modifier (159) are pinned as the pair they are:
+
+- 119 computes `Parameter2 ? 1 : min(8, level/3 + 2)` from the **target's** wizard level with
+  `getAnyActiveCasterLevel` as the zero fallback, and the count lands in `Parameter1`. If a live
+  `MirrorImageModifier` already exists the incoming effect is only a raise: `Parameter1` is bumped
+  when larger, `TimingMode` is promoted to `INSTANT_PERMANENT`, and it returns `NOT_APPLIED`
+  (`:3896–3904`). Otherwise the handler rewrites its **own** `Opcode` to `MirrorImageModifier` and
+  applies it itself — the rewritten effect is what the queue stores, so a pin must assert on the
+  passed-in effect and on the stat, not on a queue insert.
+- 159 is dead- and zero-vetoed, sets `STATE_PST_MIRROR` under `PST_STATE_FLAGS` (53, `globals.js`) or
+  `STATE_MIRROR` elsewhere, `SS_REFLECTION` (63) when `Parameter2` else `SS_MIRRORIMAGE` (66), and
+  `STAT_SET(IE_MIRRORIMAGES)` (254) (`:5079–5095`).
+
+Matrix: **217/320 pinned**, 82 used rows left. Test harness note for later batches: `EffectQueue.createEffect`
+only builds the effect (`EffectQueue.cpp:356–363`), it does not enqueue it — a stub row must be pushed.
