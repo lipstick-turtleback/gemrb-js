@@ -1,5 +1,19 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-06 · r1782 — PathFinder slice (1.12): seven cite rows (7, all closed)
+
+Report: [`audit-pathfinder-2026-12-06.md`](audit-pathfinder-2026-12-06.md). PF-1/PF-2 are recorded
+in [`found-issues.md`](found-issues.md); the cite rows:
+
+| #    | Sev | Port                                        | What (oracle)                                                                              | Status                                                                   |
+| ---- | --- | ------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| PF-3 | P4  | `core/PathFinder.js` `calculateLineEnd` doc | cited `PathFinder.cpp:261–272`; the signature is at `:262`                                 | fixed r1782 — `:262–272`                                                 |
+| PF-4 | P4  | `core/PathFinder.js` `blocks`               | no doc cite at all                                                                         | fixed r1782 — `:281–286`                                                 |
+| PF-5 | P4  | `core/PathFinder.js` `getBlockedInLine` doc | cited `:796–814`; only the first number is read, so the `:801` overload row stayed UNCITED | fixed r1782 — `:796–799, PathFinder.cpp:801–804`                         |
+| PF-6 | P4  | `core/PathFinder.js` `getBlockedInLineTile` | cited `:806–814`; the `:811` overload row stayed UNCITED                                   | fixed r1782 — `:806–809, PathFinder.cpp:811–814`                         |
+| PF-7 | P4  | `core/PathFinder.js` `isVisibleLOS` doc     | cited `:826–834`; the `:831` overload row stayed UNCITED                                   | fixed r1782 — `:826–829, PathFinder.cpp:831–834`                         |
+| PF-8 | P4  | `core/PathFinder.js` `isWalkableTo` doc     | cited `:851–867`; the `:857` and `:863` overload rows stayed UNCITED                       | fixed r1782 — `:851–855, PathFinder.cpp:857–861, PathFinder.cpp:863–867` |
+
 ## 2026-12-06 · r1781 — Spellbook slice (1.11): ten cite rows + S-1 (11 rows, all closed)
 
 Report: [`audit-spellbook-2026-12-06.md`](audit-spellbook-2026-12-06.md). S-1 is recorded in

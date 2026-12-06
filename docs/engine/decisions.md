@@ -581,3 +581,25 @@ behavioral.
   spans are now spelled out (`Spellbook.cpp:931–936, Spellbook.cpp:938–948`, …), which is the
   convention later rounds should follow; `GetSpellInfo`/`GetSpellInfoSize` cited the comment line
   above the definition (the r1778/r1779/r1780 off-by-N family).
+
+## 2026-12-06 · r1782 — item 1.12 (`PathFinder.cpp`) closed: folds instead of gaps, one mirrored branch
+
+Plan §4 item 1.12. The census's three "unresolved" rows were **folds**, not gaps: the circle-offset
+table is `TileProps.circleSpans` over a module-level `circles` array (`MakeCircleOffsetTable`), the
+step cost is `PathFinder.fixedDistance` under a name its second caller earned (`StepCost`), and the
+opaque-blocker walk is the loop inside `isVisibleLOS` (`IsNoOpaqueBlockerOnTheLine`). All three are
+now `FOLDED` entries with their homes named, so the file reads **0 unresolved**.
+
+- **PF-1: the radius-0 branch.** `GetBlockedInRadiusTile` has a dedicated `r == 0` path ("a
+  radius-0 circle is the tile itself", `PathFinder.cpp:721–728`). The port leaned on the generic
+  span scan, and `PlotCircle(…, 0)` emits the origin in all eight octants, so `circleSpans` produced
+  four identical one-tile spans — four reads of the same tile on the hottest pathfinder query, one
+  branch short of upstream. The branch is mirrored and the shared PASSABLE/`SIDEWALL` tail is
+  `postProcessRadiusFlags` (`:753–759`). Behavior is unchanged by construction, and the oldest pins
+  (`search-map-runtime.test.js:186–188`) pass without edits — the right evidence for a refactor of
+  this kind.
+- **Cite hygiene, five merged-overload families.** `GetBlockedInLine`, `GetBlockedInLineTile`,
+  `IsVisibleLOS` and `IsWalkableTo` each cover two or three upstream overloads in one JS body, and
+  the doc named only the first span; the census reads a range's **first** number, so every later
+  overload row stayed `UNCITED`. Every span is now spelled out with its file name (the r1781
+  convention), plus `CalculateLineEnd`'s off-by-one start and a missing `blocks` cite.

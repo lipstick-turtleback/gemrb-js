@@ -77,6 +77,7 @@ export class LineActorBlockingData {
 		this.mapWidth = mapWidth;
 	}
 
+	/** ActorSearchMapData::blocks (PathFinder.cpp:281–286) — the per-actor block test. */
 	blocks(point) {
 		const cell = this.cache[point.y * this.mapWidth + point.x];
 		return (
@@ -294,7 +295,8 @@ export function calculateLinePath(
 	return path;
 }
 
-/** CalculateLineEnd (PathFinder.cpp:261–272). */
+/** CalculateLineEnd (PathFinder.cpp:262–272) — the far end of a straight run from
+ * `source` along `orientation`, `steps` tiles out. */
 export function calculateLineEnd(tileProps, source, steps, orientation) {
 	const length = steps * SEARCHMAP_TILE_DIAGONAL;
 	const point = clampLinePoint(
@@ -607,6 +609,16 @@ export function getBlockedTile(tileProps, point, size = -1) {
 export function getBlockedInRadiusTile(tileProps, point, size, stopOnImpassable = true) {
 	const radius = Math.min(MAX_CIRCLESIZE, Math.max(2, size & 0xffff)) - 2;
 	let result = IMPASSABLE;
+	// A radius-0 circle is the tile itself (PathFinder.cpp:721–728). Mirrored as its
+	// own branch, not left to `circleSpans(…, 0)` — PlotCircle at r=0 emits the same
+	// point in all eight octants, so the generic path would read the one tile four
+	// times on the pathfinder's hottest query.
+	if (radius === 0) {
+		const flags = getBlockedTile(tileProps, point);
+		if (stopOnImpassable && flags === IMPASSABLE) return IMPASSABLE;
+		result |= flags;
+		return postProcessRadiusFlags(result);
+	}
 	const sample = new SearchmapPoint();
 	for (const { y, start, end } of circleSpans(point, radius)) {
 		sample.y = y;
@@ -617,9 +629,15 @@ export function getBlockedInRadiusTile(tileProps, point, size, stopOnImpassable 
 			result |= flags;
 		}
 	}
-	if (result & (DOOR_IMPASSABLE | ACTOR | SIDEWALL)) result &= ~PASSABLE;
-	if (result & DOOR_OPAQUE) result = SIDEWALL;
-	return result;
+	return postProcessRadiusFlags(result);
+}
+
+/** The radius scan's tail (PathFinder.cpp:753–759) — shared by the r=0 short path. */
+function postProcessRadiusFlags(result) {
+	let ret = result;
+	if (ret & (DOOR_IMPASSABLE | ACTOR | SIDEWALL)) ret &= ~PASSABLE;
+	if (ret & DOOR_OPAQUE) ret = SIDEWALL;
+	return ret;
 }
 
 /**
@@ -683,7 +701,8 @@ export function* gridRayCast(from, to, out = null) {
 	}
 }
 
-/** IsVisibleLOS (PathFinder.cpp:826–834). */
+/** IsVisibleLOS — the pixel overload (PathFinder.cpp:826–829) and the search-map
+ * overload (PathFinder.cpp:831–834): a SIDEWALL anywhere on the ray blocks sight. */
 export function isVisibleLOS(tileProps, from, to) {
 	// one reused point per walk, like GridRayCast::Current() (w10 WORLD-16)
 	const scratch = new SearchmapPoint(0, 0);
@@ -718,7 +737,9 @@ function accumulateAlongTheLine(
 	return ret;
 }
 
-/** GetBlockedInLine (PathFinder.cpp:796–814) — pixel or search-map endpoints. */
+/** GetBlockedInLine — the caller overload (PathFinder.cpp:796–799) and the explicit
+ * circle-size overload (PathFinder.cpp:801–804) share this body; pixel or
+ * search-map endpoints are told apart by the point type. */
 export function getBlockedInLine(tileProps, s, d, stopOnImpassable, callerOrSize = 0) {
 	const circleSize =
 		typeof callerOrSize === "object" && callerOrSize !== null
@@ -733,7 +754,8 @@ export function getBlockedInLine(tileProps, s, d, stopOnImpassable, callerOrSize
 	);
 }
 
-/** GetBlockedInLineTile (PathFinder.cpp:806–814) — searchmap-point endpoints. */
+/** GetBlockedInLineTile — the caller overload (PathFinder.cpp:806–809) and the
+ * circle-size overload (PathFinder.cpp:811–814); searchmap-point endpoints. */
 export function getBlockedInLineTile(tileProps, s, d, stopOnImpassable, circleSize = 0) {
 	return getBlockedInLine(tileProps, s, d, stopOnImpassable, circleSize);
 }
@@ -750,7 +772,8 @@ export function isLineWalkable(accumulatedFlags, areActorsBlocking) {
 	return Boolean(accumulatedFlags & mask);
 }
 
-/** IsWalkableTo (PathFinder.cpp:851–867) — accumulate the line, then judge it. */
+/** IsWalkableTo — the three overloads (PathFinder.cpp:851–855, PathFinder.cpp:857–861,
+ * PathFinder.cpp:863–867): accumulate the line, then judge it. */
 export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize = 0) {
 	const flags = getBlockedInLine(tileProps, from, to, true, circleSize);
 	return isLineWalkable(flags, actorsAreBlocking);

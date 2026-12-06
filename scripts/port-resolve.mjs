@@ -50,6 +50,12 @@ export const ALIASES = {
 // Methods whose behavior lives inside another ported function/file, keyed
 // "<upstream file>:<method>". Each entry must name where it lives.
 export const FOLDED = {
+	"core/PathFinder.cpp:MakeCircleOffsetTable":
+		"TileProps.circleSpans reads the precomputed `circles` table built by plotCircle (PathFinder.cpp:71–78, Geometry.cpp:132–194)",
+	"core/PathFinder.cpp:StepCost":
+		"PathFinder.fixedDistance is the same floor(COST_SCALE * sqrt(dx*dx+dy*dy) + 0.5), named for its second caller (PathFinder.cpp:90–96)",
+	"core/PathFinder.cpp:IsNoOpaqueBlockerOnTheLine":
+		"isVisibleLOS walks the same GridRayCast and returns false on SIDEWALL inline (PathFinder.cpp:816–824)",
 	"core/Interface.cpp:InitItemTypes":
 		"boot.js builds the ItemTypeTable (itemtype + itemdata) instead of Interface::InitItemTypes (Interface.cpp:2676–2700)",
 	"plugins/TTFImporter/TTFFont.cpp:AliasBlank":

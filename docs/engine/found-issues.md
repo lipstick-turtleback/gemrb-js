@@ -9,6 +9,27 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1782 — PathFinder slice (1.12): three folds + a missing radius-0 branch
+
+Report: [`audit-pathfinder-2026-12-06.md`](audit-pathfinder-2026-12-06.md). Plan §4 item 1.12.
+33 rows, **0 unresolved**, 46.2 → 46.7 %, 12 flags → 1 (a documented overload merge).
+
+| id   | severity | subsystem   | port location                                 | oracle cite                            | finding                                                                                                                                                                                                                                                 | status                                                                                                                                                                                        |
+| ---- | -------- | ----------- | --------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PF-1 | low      | pathfinder  | `core/PathFinder.js` `getBlockedInRadiusTile` | `core/PathFinder.cpp:721–728`          | the `r == 0` short path ("a radius-0 circle is the tile itself") had no branch in the port: `circleSpans(…, 0)` yields four identical one-tile spans, so the hottest query read the same tile four times and the branch count was one short of upstream | fixed r1782 — the branch is mirrored and the PASSABLE/`SIDEWALL` tail shared as `postProcessRadiusFlags` (`:753–759`); behavior unchanged, old pins `search-map-runtime.test.js:186–188` pass |
+| PF-2 | none     | measurement | `scripts/port-resolve.mjs` `FOLDED`           | `PathFinder.cpp:71–78, 90–96, 816–824` | `MakeCircleOffsetTable`, `StepCost` and `IsNoOpaqueBlockerOnTheLine` read as "unresolved" although their bodies live on: `TileProps.circleSpans`/`circles`, `PathFinder.fixedDistance` (a rename) and the inlined loop in `isVisibleLOS`                | fixed r1782 — all three recorded in `FOLDED` with their homes named, so the census reports 0 unresolved                                                                                       |
+
+Seven further flags were cite hygiene: `CalculateLineEnd` cited the blank line above its
+signature, `blocks` had no doc at all, and the five merged-overload pairs
+(`GetBlockedInLine`, `GetBlockedInLineTile`, `IsVisibleLOS`, `IsWalkableTo`, and the
+`ClearSearchMapFor` merge that stays `OVERLOAD`) now cite every span with the file name.
+
+**Verified clean this round (census + branch granularity — do not re-audit blindly):**
+`core/PathFinder.cpp` — 33 rows, 0 unresolved; `getBlockedInRadiusTile`, `isVisibleLOS`,
+`getBlockedInLine*`, `isWalkableTo`, `calculateLineEnd` and the `ActorSearchMapData::blocks`
+predicate read against their spans; `FindPath`/`AdjustPosition*` were read and pinned in
+r1231–r1236.
+
 ## 2026-12-06 · r1781 — Spellbook slice (1.11): one real gap (S-1), file done
 
 Report: [`audit-spellbook-2026-12-06.md`](audit-spellbook-2026-12-06.md). Plan §4 item 1.11.
