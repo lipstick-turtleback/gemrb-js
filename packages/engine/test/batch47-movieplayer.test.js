@@ -54,10 +54,10 @@ test("MoviePlayerControls key handling (MoviePlayer.cpp:122–136)", () => {
 	const mp = new MoviePlayer();
 	mp.setSubtitles({});
 	const controls = new MoviePlayerControls(mp);
-	controls.onKeyPress(115); // 's' → toggle subtitles
+	controls.onKeyPress({ keycode: 115 }); // 's' → toggle subtitles
 	assert.equal(mp.subtitlesEnabled(), true);
 	mp.isPlaying = true;
-	controls.onKeyPress(27); // other → stop
+	controls.onKeyPress({ keycode: 27 }); // other → stop
 	assert.equal(mp.isPlayingNow(), false);
 });
 

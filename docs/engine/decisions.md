@@ -1240,3 +1240,31 @@ port's camelCase spelling.
 - **The ledger row follows.** `port-manifest.done.json`'s GUIScript row now records
   `functions: 291` and `round: 1749` with a note naming what the count covers, closing the
   wave-13 archive's "291" against the live `13`.
+
+## 2026-12-06 · r1750 — wave-14 batch B3: the two gameplay P2s (movie controls, shift-cast type)
+
+- **`MoviePlayer::Play` installs its control overlay (S2-02).** The port had the
+  `MoviePlayerControls` class but `play(win)` never created it, so every movie was unskippable:
+  no key reached `OnKeyPress` and no click reached `OnMouseDown`. Now `play(win)` builds the
+  overlay, sizes it to the window, adds it as the window's front subview and focuses the window
+  (`MoviePlayer.cpp:41–45,73`), and removes it in a `finally` (`:94`) so an early exit or a
+  throwing decoder cannot leave a view that keeps eating the next window's keys. The class is the
+  `View` upstream declares (`MoviePlayer.h:104–122`) — that is what makes the window's own
+  `SubviewAdded` focus it (`Window.cpp:88–89`: "MoviePlayer at least relies on this") — with
+  `DrawSelf` empty, `OnKeyPress` ('s' toggles the subtitles, anything else stops) and
+  `OnMouseDown` (stop). `OnKeyPress` takes the keyboard event, not a bare keycode, so the two
+  older pins now pass `{ keycode }`.
+  Deviation kept: the drawing/subtitle buffers still arrive from the video seam instead of
+  `VideoDriver->CreateBuffer` (host raster, documented in the file header); a caller that passes
+  no window at all still plays the frames but logs the unreachable controls (rule 12).
+- **The shift-cast hands `PrepareSpontaneousCast` the book-type index (S6-01).** Python passes
+  `Spell['BookType']`, set from `UnshiftBookType(Type)` (`ActionsWindow.py:1102–1117`), and
+  `GUIScript.cpp:11161–11167` shifts it back (`1 << type`). The port passed the already-shifted
+  mask, so a priest's shift rebuilt spellinfo from the wizard book: the lookup missed, the arm
+  logged "did not resolve to a spellinfo row" and recast the original spell. The call now passes
+  `spell.bookType`; `spellPressed` still receives the mask, exactly like `SpellIndex + 1000 * Type`.
+- **BG2:EE cannot exercise the arm, so its pin supplies the tables.** The retail install sets
+  `clskills.2da` SPONCAST to `*` and ships no `sponcast.2da` (the demo install's GemRB data is the
+  only place the mechanism is live), so `r1750-s6-01-shift-cast.test.js` boots the real action bar
+  and installs the minimal `clskills`/`clastext`/`sponcast` set in-process. The pin fails on the
+  old code (`actual: 1`, the priest mask) and passes on the index.

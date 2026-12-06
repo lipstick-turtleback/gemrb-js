@@ -2060,10 +2060,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/MoviePlayer.js",
 			"tests": [
-				"packages/engine/test/batch47-movieplayer.test.js"
+				"packages/engine/test/batch47-movieplayer.test.js",
+				"packages/engine/test/r1750-wave14-b3.test.js"
 			],
-			"round": 439,
-			"notes": "state machine + subtitle toggle + frame timer (frameskip) + Play loop + MoviePlayerControls + SubtitleSet (RenderInBuffer); DecodeFrame codec / VideoBuffer rendering are the host video seam (clock/sleep/swapBuffers injected)",
+			"round": 1750,
+			"notes": "state machine + subtitle toggle + frame timer (frameskip) + Play loop + MoviePlayerControls (installed as the window front subview and removed again, wave-14 S2-02) + SubtitleSet (RenderInBuffer); DecodeFrame codec / VideoBuffer rendering are the host video seam (clock/sleep/swapBuffers injected)",
 			"portPercent": 100
 		},
 		"core/MoviePlayer.h": {
@@ -2074,10 +2075,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/MoviePlayer.js",
 			"tests": [
-				"packages/engine/test/batch47-movieplayer.test.js"
+				"packages/engine/test/batch47-movieplayer.test.js",
+				"packages/engine/test/r1750-wave14-b3.test.js"
 			],
-			"round": 439,
-			"notes": "state machine + subtitle toggle + frame timer (frameskip) + Play loop + MoviePlayerControls + SubtitleSet (RenderInBuffer); DecodeFrame codec / VideoBuffer rendering are the host video seam (clock/sleep/swapBuffers injected)",
+			"round": 1750,
+			"notes": "state machine + subtitle toggle + frame timer (frameskip) + Play loop + MoviePlayerControls (installed as the window front subview and removed again, wave-14 S2-02) + SubtitleSet (RenderInBuffer); DecodeFrame codec / VideoBuffer rendering are the host video seam (clock/sleep/swapBuffers injected)",
 			"portPercent": 100
 		},
 		"core/MurmurHash.cpp": {

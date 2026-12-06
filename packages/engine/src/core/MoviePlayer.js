@@ -11,14 +11,18 @@
 // wave 8 — partial). The movie-player state machine: subtitle toggling, the
 // frame timer (frameskip accounting), playback state, and the key controls.
 //
-// Stage: the state/accessors/timer/controls are ported. The blocking Play loop,
-// DecodeFrame (codec) and SubtitleSet buffer rendering are the host video seam
-// (VideoDriver/Window), injected.
+// Stage: the state/accessors/timer/controls are ported, and Play installs the
+// MoviePlayerControls overlay on the movie window (MoviePlayer.cpp:41–45,94) so keys and
+// clicks reach it during playback. DecodeFrame (codec) and SubtitleSet buffer rendering
+// are the host video seam, injected.
 //
 // Deviations: get_current_time is injected (services.getMicroseconds, default
 // performance.now*1000); timer_wait's sleep is injected (services.sleep, default
-// no-op for headless). The Play loop's window/buffer management is host-side.
+// no-op for headless). The Play loop's drawing/subtitle buffers come from the video seam
+// instead of VideoDriver->CreateBuffer; a caller that passes no window gets the missing
+// controls logged (rule 12) rather than an assert.
 
+import { View } from "./GUI/View.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { PluginMgr } from "./PluginMgr.js";
@@ -173,29 +177,58 @@ export class MoviePlayer {
 	 * The pass-through was missing (DecodeFrame got no buffer at all), which made every
 	 * buffer-copying decoder refuse.
 	 */
-	play(_win) {
+	play(win) {
+		// MoviePlayer.cpp:41–44 — the control overlay. Upstream never makes the player
+		// own a window: it wraps the movie in a `MoviePlayerControls` View and adds it in
+		// front, so every key press reaches `OnKeyPress` ('s' toggles the subtitles,
+		// anything else stops the movie, MoviePlayer.cpp:128–141) and a mouse press
+		// stops it (MoviePlayer.h:116–120). The port built the class but never installed
+		// it, so movies could not be skipped at all (wave-14 S2-02).
+		const mpc = new MoviePlayerControls(this);
+		const hasWindow = typeof win?.addSubviewInFrontOfView === "function";
+		if (hasWindow) {
+			mpc.setFrameSize(win.frame?.size ?? this.dimensions()); // :44 SetFrameSize(win->Dimensions())
+			win.addSubviewInFrontOfView(mpc); // :45
+			// :73 — "we bypass the WindowManager for drawing, but for event handling we
+			// need this": the movie window must be the focused view of its window.
+			win.focus?.();
+		} else {
+			// PORT ADDITION (rule 12): a headless/host caller with no window still plays the
+			// frames, but nothing can receive the skip/stop keys; name the missing seam.
+			Log(
+				LogLevel.WARNING,
+				"MoviePlayer",
+				"play: no movie window to hold the playback controls; key/mouse skips are unreachable (MoviePlayer.cpp:44–45,73)",
+			);
+		}
 		this.isPlaying = true;
 		let subtitleBufferMissing = false;
-		do {
-			const pushed = this.services.video?.drawingBuffer ?? null; // :79–80
-			if (this.decodeFrame(pushed) === false) this.stop(); // error / end
-			if (this.subtitles && this.showSubtitles) {
-				// the subtitle strip is its own pushed buffer (:62, :87); the host owns it, so it
-				// arrives through the video seam. Upstream asserts it exists (:85).
-				const subBuf = this.services.video?.subtitleBuffer ?? null;
-				if (subBuf) {
-					this.subtitles.renderInBuffer(subBuf, this.framePos); // :88
-				} else if (!subtitleBufferMissing) {
-					// PORT ADDITION (rule 12): one line per play, not one per frame.
-					subtitleBufferMissing = true;
-					Log(
-						LogLevel.ERROR,
-						"MoviePlayer",
-						"play: subtitles are enabled but the video seam pushed no subtitle buffer (MoviePlayer.cpp:84–89)",
-					);
+		try {
+			do {
+				const pushed = this.services.video?.drawingBuffer ?? null; // :79–80
+				if (this.decodeFrame(pushed) === false) this.stop(); // error / end
+				if (this.subtitles && this.showSubtitles) {
+					// the subtitle strip is its own pushed buffer (:62, :87); the host owns it, so it
+					// arrives through the video seam. Upstream asserts it exists (:85).
+					const subBuf = this.services.video?.subtitleBuffer ?? null;
+					if (subBuf) {
+						this.subtitles.renderInBuffer(subBuf, this.framePos); // :88
+					} else if (!subtitleBufferMissing) {
+						// PORT ADDITION (rule 12): one line per play, not one per frame.
+						subtitleBufferMissing = true;
+						Log(
+							LogLevel.ERROR,
+							"MoviePlayer",
+							"play: subtitles are enabled but the video seam pushed no subtitle buffer (MoviePlayer.cpp:84–89)",
+						);
+					}
 				}
-			}
-		} while (this.services.swapBuffers?.() !== false && this.isPlaying);
+			} while (this.services.swapBuffers?.() !== false && this.isPlaying);
+		} finally {
+			// :94 — `delete win->View::RemoveSubview(mpc)`: always removed, also when a decoder
+			// throws, or the overlay would keep eating the next window's keys.
+			if (hasWindow) win.removeSubview(mpc);
+		}
 	}
 
 	/** DecodeFrame (MoviePlayer.h:89) — codec seam, subclasses/host override. */
@@ -204,19 +237,34 @@ export class MoviePlayer {
 	}
 }
 
-/** MoviePlayerControls (MoviePlayer.h:104–122, MoviePlayer.cpp:128–141). */
-export class MoviePlayerControls {
+/** MoviePlayerControls (MoviePlayer.h:104–122, MoviePlayer.cpp:128–141) — the View
+ * `MoviePlayer::Play` puts in front of the movie window (`:44–45`, removed at `:94`).
+ * It paints nothing (MoviePlayer.h:110–111 `DrawSelf` is empty): its whole job is the
+ * two input handlers — 's' toggles the subtitles, any other key and any mouse press
+ * stop the movie. */
+export class MoviePlayerControls extends View {
 	constructor(player) {
+		// MoviePlayer.h:120 — `View(Region(Point(), player.Dimensions()))`
+		super(new Region(new Point(0, 0), player.dimensions()));
 		this.player = player;
 	}
 
-	/** OnKeyPress (MoviePlayer.cpp:128–141). */
-	onKeyPress(keycode) {
-		if (keycode === 115 /* 's' */) {
+	/** DrawSelf (MoviePlayer.h:110–111) — no controls to paint yet. */
+	drawSelf(_drawFrame, _clip) {}
+
+	/** OnKeyPress (MoviePlayer.cpp:128–141) — `KeyboardKey keycode = Key.keycode`. */
+	onKeyPress(key, _mod = 0) {
+		if (key?.keycode === 115 /* 's' */) {
 			this.player.enableSubtitles(!this.player.subtitlesEnabled());
 		} else {
 			this.player.stop();
 		}
+		return true;
+	}
+
+	/** OnMouseDown (MoviePlayer.h:116–120) — a click anywhere over the movie stops it. */
+	onMouseDown(_point, _event) {
+		this.player.stop();
 		return true;
 	}
 }

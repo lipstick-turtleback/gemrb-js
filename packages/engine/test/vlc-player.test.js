@@ -389,9 +389,9 @@ test("subtitle enable/disable passes through to the base player (MoviePlayer.cpp
 	assert.equal(player.subtitlesEnabled(), true);
 
 	const controls = new MoviePlayerControls(player);
-	controls.onKeyPress(115); // 's' toggles (:128–134)
+	controls.onKeyPress({ keycode: 115 }); // 's' toggles (:128–134)
 	assert.equal(player.subtitlesEnabled(), false, "the second press disables");
-	controls.onKeyPress(115);
+	controls.onKeyPress({ keycode: 115 });
 	assert.equal(player.subtitlesEnabled(), true);
 
 	// enabled: one render per played frame, into the pushed subtitle strip (:87–89)

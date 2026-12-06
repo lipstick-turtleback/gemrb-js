@@ -1122,7 +1122,17 @@ export function bindActionsWindow(win, svc) {
 		const level = spell.spellLevel + 1; // Spell['SpellLevel'] is 1-based in the spellinfo row
 		const replacement = String(sponCast.queryField(level - 1, cureOrHarm) ?? "").toUpperCase();
 		if (replacement && replacement !== spell.resref.toUpperCase()) {
-			const index = svc.prepareSpontaneousCast?.(pc, spell.resref, spell.type, level, replacement);
+			// `PrepareSpontaneousCast` takes the book-type *index* and shifts it itself
+			// (GUIScript.cpp:11148–11172: `1 << type`); Python passed `Spell['BookType']`, which
+			// ActionsWindow.py:1670–1671 set from UnshiftBookType(Type). The row's `type` is
+			// already the mask for spellPressed, so hand this call the index (wave-14 S6-01).
+			const index = svc.prepareSpontaneousCast?.(
+				pc,
+				spell.resref,
+				spell.bookType,
+				level,
+				replacement,
+			);
 			if (index >= 0) return spellPressed(pc, spell.type, index);
 			Log(
 				LogLevel.ERROR,
