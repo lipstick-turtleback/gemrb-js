@@ -51,6 +51,17 @@ function findLink(symbol, links) {
 	return links.find(([link]) => link === name) ?? links.find(([link]) => link.startsWith(name));
 }
 
+/** printFunction (GameScript.cpp:1323–1331) — the diagnostic symbol format:
+ * `fmt::format("{} {:*^{}}", value, str, len)` with `len` = the index of `(`.
+ * A center-aligned field narrower than its text *truncates*, so a symbol is
+ * printed as `<value> <name up to the paren>`; names without a parameter list
+ * print whole. Every setup diagnostic below formats through this helper so the
+ * console line matches upstream (`Left space`/`truncate at paren` both matter). */
+export function printFunction(symbol, value) {
+	const paren = symbol.indexOf("(");
+	return `${value} ${paren < 0 ? symbol : symbol.slice(0, paren)}`;
+}
+
 // GameScript.cpp:588,663,849,949–952,974,1105–1108: these names
 // share a C++ function pointer. Preserve that identity when binding IDS rows;
 // wrapper functions otherwise report false collisions for ordinary synonyms.
@@ -135,7 +146,10 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 					handlers[id] = link[1];
 					flags[id] = metadata(symbol, value, link[2] ?? 0);
 					log("message", `${symbol} supersedes RestParty at ${kind} ${id} (EE)`);
-				} else log("warning", `${symbol} collides at ${kind} ${id}`);
+				} else {
+					// GameScript.cpp:1402,1463,1518 — "{} is in collision with " + printFunction(poi->Name, i)
+					log("warning", `${symbol} is in collision with ${printFunction(link[0], id)}`);
+				}
 			}
 		} else if (link) {
 			handlers[id] = link[1];
@@ -147,10 +161,12 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 	for (const { id, symbol } of missing) {
 		const existing = handlers[id];
 		if (existing) {
-			const link = links.find(([, handler]) => handler === existing);
-			log("message", `${symbol} is a synonym of ${link[0]}`);
+			// GameScript.cpp:1441,1495,1547 (CheckSynonym, :1373–1381) —
+			// "{} is a synonym of " + printFunction(name, i)
+			log("message", `${symbol} is a synonym of ${printFunction(symbol, id)}`);
 		} else {
-			log("warning", `Couldn't assign function to ${kind}: ${id} ${symbol}`);
+			// GameScript.cpp:1443,1498,1550 — "Couldn't assign function to {}: " + printFunction(table, j)
+			log("warning", `Couldn't assign function to ${kind}: ${printFunction(symbol, id)}`);
 		}
 	}
 	return { handlers, flags, metadata, opcode, symbols, links, kind, limit };
@@ -176,7 +192,16 @@ function applyOverrides(table, overrides, log) {
 			nextTriggerObjectID = id;
 		}
 		const link = findLink(symbol, table.links);
-		if (!link) continue;
+		if (!link) {
+			// GameScript.cpp:1610–1615 builds "Couldn't assign function to override
+			// trigger: " and then `continue`s without logging it. Port addition
+			// (rule 12): a dropped override must reach the console.
+			log(
+				"warning",
+				`Couldn't assign function to override ${table.kind}: ${printFunction(symbol, id)}`,
+			);
+			continue;
+		}
 		const [, handler, defaults = 0] = link;
 		const flags = table.metadata(symbol, value, defaults);
 		if (!table.handlers[id]) {
@@ -186,7 +211,10 @@ function applyOverrides(table, overrides, log) {
 				? table.flags[id] !== (defaults | (value & 0x4000 ? TF_CONDITION : 0))
 				: (table.flags[id] & AF_FILE_MASK) !== (defaults & AF_FILE_MASK);
 			if (table.handlers[id] !== handler || differs) {
-				log("message", `${symbol} overrides existing ${table.kind} ${id}`);
+				// GameScript.cpp:1575–1577,1620–1624 — "{} overrides existing action "
+				// + printFunction(existing table row); the port has no symbol index
+				// lookup here, so it prints the incoming symbol as upstream's else-limb does.
+				log("message", `${symbol} overrides existing ${table.kind} ${printFunction(symbol, id)}`);
 			}
 		}
 		table.handlers[id] = handler;

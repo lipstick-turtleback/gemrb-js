@@ -502,7 +502,15 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		// r1744 (wave-13 S6-02): FollowPath (action 37) is unbound in GemRB too — IESDP marks
 		// it `unknown: true` and Actions.cpp has no entry, so a BG2:EE script that issues it
 		// logs the same line upstream. Recorded in docs/engine/known-issues.md.
-		"WARN [GameScript] Couldn't assign function to action: 37 followpath()",
+		// r1773: the line prints through printFunction, which truncates the IDS name at '('
+		// (GameScript.cpp:1323–1331) — the parens are gone.
+		"WARN [GameScript] Couldn't assign function to action: 37 followpath",
+		// r1773 (rule 12 port addition): GemRB's unhardcoded/shared/gemact.ids declares two
+		// override actions with no Actions.cpp handler (93 LeaveAreaName, 399 ApplySpellPointRes);
+		// upstream's SetupOverrideActions builds the message and drops it without logging
+		// (GameScript.cpp:1610–1615, the same silent shape), the port reports them.
+		"WARN [GameScript] Couldn't assign function to override action: 93 leaveareaname",
+		"WARN [GameScript] Couldn't assign function to override action: 399 applyspellpointres",
 		// r1757 (wave-14 S2-06): upstream mounts config.CustomFontPath with no RM_SILENT
 		// (Interface.cpp:425), so a host whose default font directory is absent logs this.
 		"WARN [ResourceManager] Invalid path given: /usr/share/fonts/TTF (CustomFonts)",

@@ -13,6 +13,7 @@ import {
 	TF_HAS_OBJECT,
 	TF_SAVED,
 } from "../src/core/GameScript/ScriptFlags.js";
+import { printFunction } from "../src/core/GameScript/ScriptTables.js";
 import {
 	GA,
 	GFFlags,
@@ -78,7 +79,7 @@ test("BG2 action synonyms share handlers without masking genuine collisions", ()
 		},
 		{ log: (...args) => logs.push(args) },
 	);
-	assert.equal(logs.filter(([, message]) => message.includes("collides at action")).length, 0);
+	assert.equal(logs.filter(([, message]) => message.includes("is in collision with")).length, 0);
 });
 
 test("setup masks trigger IDs, keeps first actions and triggers, and resolves objects backwards", () => {
@@ -313,4 +314,65 @@ MAX_OBJECT_NESTING 5`);
 	);
 	assert.ok(runtime.actions[tables.action.valueOf("Wait(I:Time*)")]);
 	assert.ok(runtime.matching.objects[tables.object.valueOf("Myself")]);
+});
+
+test("printFunction truncates a symbol at its parameter list (GameScript.cpp:1323–1331)", () => {
+	// `fmt::format("{} {:*^{}}", value, str, len)` with len = index of '(' is a
+	// centering field narrower than the text, i.e. truncation.
+	assert.equal(printFunction("True(O:Target*)", 16401), "16401 True");
+	assert.equal(printFunction("Plain", 7), "7 Plain");
+	assert.equal(printFunction("(I:*)", 3), "3 ");
+});
+
+test("setup diagnostics print through printFunction (upstream console text)", () => {
+	const logs = [];
+	const a = () => {};
+	const b = () => {};
+	initialize(
+		{
+			// 7: a real collision (two different handlers on one id)
+			// 12: a synonym (second name resolves to a handler already at that id)
+			// 20: nothing links it -> "Couldn't assign function to"
+			action:
+				"IDS\n7 Alpha(I:One*)\n7 Beta(I:Two*)\n12 Gamma(I:X*)\n12 Beta(I:Two*)\n20 Nolink(I:X*)",
+		},
+		{
+			links: {
+				actions: [
+					["alpha", a],
+					["beta", b],
+				],
+			},
+			log: (...args) => logs.push(args),
+		},
+	);
+	const messages = logs.map(([, message]) => message);
+	assert.ok(
+		messages.some((m) => m === "beta(i:two*) is in collision with 7 beta"),
+		JSON.stringify(messages),
+	);
+	assert.ok(
+		messages.some((m) => m === "gamma(i:x*) is a synonym of 12 gamma"),
+		JSON.stringify(messages),
+	);
+	assert.ok(
+		messages.some((m) => m === "Couldn't assign function to action: 20 nolink"),
+		JSON.stringify(messages),
+	);
+});
+
+test("an override with no link logs instead of vanishing (rule 12 port addition)", () => {
+	const logs = [];
+	initialize(
+		{
+			action: "IDS\n9 NoAction()",
+			// gemact supplies an override symbol the action table has no handler for
+			gemact: "IDS\n3 Unlinked()",
+		},
+		{ log: (...args) => logs.push(args) },
+	);
+	assert.ok(
+		logs.some(([, m]) => m === "Couldn't assign function to override action: 3 unlinked"),
+		JSON.stringify(logs),
+	);
 });

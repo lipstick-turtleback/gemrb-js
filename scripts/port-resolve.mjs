@@ -64,6 +64,35 @@ export const FOLDED = {
 		"the GUI-script engine is an injected plugin: boot builds it and Game reads it as services.guiScriptEngine (Interface.cpp:1685, rule 14)",
 	"core/Interface.cpp:Main":
 		"Interface::Main is the boot sequence, ported as bootEngine() (Interface.cpp:355–640)",
+	// The symbol-table setup family: three near-identical per-kind loops upstream,
+	// one generic factory in the port. Each entry names the factory and the span it
+	// mirrors; the diagnostics are audited in docs/engine/audit-gamescript-2026-12-06.md.
+	"core/GameScript/GameScript.cpp:SetupTriggers":
+		"generic createOpcodeTable('trigger') loop, ScriptTables.js:107 (GameScript.cpp:1383–1446)",
+	"core/GameScript/GameScript.cpp:SetupActions":
+		"generic createOpcodeTable('action') loop, ScriptTables.js:107 (GameScript.cpp:1448–1501)",
+	"core/GameScript/GameScript.cpp:SetupObjects":
+		"generic createOpcodeTable('object') loop, ScriptTables.js:107 (GameScript.cpp:1503–1553)",
+	"core/GameScript/GameScript.cpp:SetupOverrideTriggers":
+		"applyOverrides, ScriptTables.js:160 (GameScript.cpp:1590–1635)",
+	"core/GameScript/GameScript.cpp:SetupOverrideActions":
+		"applyOverrides, ScriptTables.js:160 (GameScript.cpp:1555–1588)",
+	"core/GameScript/GameScript.cpp:LoadActionFlags":
+		"loadActionFlags closure, ScriptTables.js:330 (GameScript.cpp:1341–1370)",
+	"core/GameScript/GameScript.cpp:SetupSavedTriggers":
+		"applyFlags('svtriobj'), ScriptTables.js:199,345 (GameScript.cpp:1637–1664)",
+	"core/GameScript/GameScript.cpp:InitializeObjectIDS":
+		"readObjectLayouts, ScriptTables.js:215 (GameScript.cpp:1666–1696)",
+	"core/GameScript/GameScript.cpp:InitializeDialogObjectIDS":
+		"readObjectLayouts dialog block, ScriptTables.js:232 (GameScript.cpp:1701–1734)",
+	"core/GameScript/GameScript.cpp:FindIdentifier":
+		"idTargets lookup with the same warning, ScriptTables.js:245 (GameScript.cpp:1300–1311)",
+	"core/GameScript/GameScript.cpp:CheckSynonym":
+		"the function-identity lookup at ScriptTables.js:148 (GameScript.cpp:1373–1381)",
+	"core/GameScript/GameScript.cpp:CheckDeadException":
+		"inlined in GameScript.executeAction, GameScript.js:544 (GameScript.cpp:2223–2232)",
+	"core/GameScript/GameScript.cpp:CleanupIEScript":
+		"no process-global table exists: initializeIEScript returns them and GC owns them (GameScript.cpp:1314–1321,1738)",
 };
 
 // Every JS module's source, for relocations outside the ledger target.

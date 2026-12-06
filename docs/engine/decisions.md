@@ -338,3 +338,31 @@ closed and Phase 5 has numbers.
   number until the class-aware fix: a GUI `SHALLOW` row is a question, not a verdict, and
   delegation wrappers (`appendText` → `appendTextStyled`) read as shallow by construction.
   Pinned with a test that states the current behaviour so the fix has a target.
+
+## 2026-12-06 · r1773 — plan item 1.3 (`GameScript.cpp`): the fold named, and `printFunction` ported
+
+The census put `GameScript.js` at 19.1 % with 14 unresolved functions, and plan §4's note said only
+the debug dumps remained. The read ([audit](audit-gamescript-2026-12-06.md)) settles it: the setup
+family is implemented, but as **one generic factory per shape** (`createOpcodeTable`,
+`applyOverrides`, `applyFlags`, `readObjectLayouts` in `ScriptTables.js`) instead of upstream's three
+near-identical per-kind loops. Nothing was missing.
+
+- **`FOLDED` carries the consolidation.** 13 entries name the factory and the span each upstream
+  function maps to (`GameScript.cpp:1383–1664,1666–1734`). Unresolved 14 → 2, and depth 19.1 → 17.9 %
+  because a folded row stops counting as covered — the lower number is the honest one.
+- **`printFunction` is a real port, not a debug nicety.** Upstream formats diagnostics with
+  `fmt::format("{} {:*^{}}", value, str, len)` where `len` is the index of `(`, which _truncates_ the
+  symbol at its parameter list. The port printed the whole IDS name. `printFunction(symbol, value)` now
+  does the truncation and the five setup diagnostics format through it; the too-high errors keep the
+  full name, as upstream does. Pinned with exact message strings, not `includes`.
+- **Upstream's silent drop now logs.** `SetupOverrideTriggers` builds "Couldn't assign function to
+  override trigger: …" and `continue`s without logging (:1610–1615). Rule 12 forbids the silent path,
+  so the port logs it as a marked addition with upstream's own text.
+- **`CleanupIEScript` is a documented fold, not a gap.** It frees five process-global tables that the
+  port does not have (`initializeIEScript` returns them; the GC owns them). A no-op that logged would
+  be noise; the `FOLDED` reason records why there is nothing to free, and says what would invalidate it
+  (module-level caches).
+- **Tool note.** A nested-closure scanner was prototyped to make these rows resolvable by name and
+  measured **0 changed rows across all 56 censused files**: relocation still needs the name to appear,
+  and the port renamed the work. Reverted rather than shipped as dead machinery; `FOLDED` is the
+  mechanism that expresses a consolidation.

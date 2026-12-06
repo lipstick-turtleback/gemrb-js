@@ -56,8 +56,8 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | Upstream file                            | Measured depth | Hand portPercent | LOC    |
 | ---------------------------------------- | -------------- | ---------------- | ------ |
 | `plugins/TTFImporter/TTFFontManager.cpp` | **0%**         | 75%              | 166    |
+| `core/GameScript/GameScript.cpp`         | **17.9%**      | 91%              | 2,405  |
 | `core/System/VFS.cpp`                    | **18.4%**      | 55%              | 778    |
-| `core/GameScript/GameScript.cpp`         | **19.1%**      | 91%              | 2,405  |
 | `plugins/TTFImporter/TTFFont.cpp`        | **22.4%**      | 75%              | 199    |
 | `plugins/SDLVideo/SDL20Video.cpp`        | **29.6%**      | 90%              | 1,122  |
 | `core/Video/Video.cpp`                   | **43.7%**      | 96%              | 347    |
