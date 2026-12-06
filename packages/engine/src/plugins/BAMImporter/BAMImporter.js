@@ -224,7 +224,9 @@ export class Bam {
 		return new Sprite2D(
 			new Region(0, 0, 16, 16),
 			indices,
-			PixelFormat.paletted8Bit(this.palette, true, this.compressedColorIndex),
+			// PixelFormat::Paletted8Bit(palette) — the defaults (no colour key, key 0), NOT the
+			// frame path's (true, CompressedColorIndex) (:286 vs :170).
+			PixelFormat.paletted8Bit(this.palette),
 			16,
 		);
 	}

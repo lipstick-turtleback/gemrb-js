@@ -246,9 +246,13 @@ export class AudioPlayback {
 		return this.bufferCache.setAt(resource, handle, length); // :206–208
 	}
 
-	/** Housekeeping (Playback.cpp:211–220): drop finished sources. */
+	/** Housekeeping (Playback.cpp:211–220): drop finished sources.
+	 * Upstream erases from the live list as it walks it (`it = activeSources.erase(it)`);
+	 * a JS Set iterator tolerates deleting the element it is on, so the port walks the
+	 * set itself instead of copying it on every play cycle (wave-14 S2-12 — the old
+	 * `[...this.activeSources]` allocated a snapshot per call). */
 	housekeeping() {
-		for (const source of [...this.activeSources]) {
+		for (const source of this.activeSources) {
 			if (source.hasFinishedPlaying()) this.activeSources.delete(source); // :214–215
 		}
 	}

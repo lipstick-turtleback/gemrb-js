@@ -4,6 +4,13 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import {
 	Actor,
 	CREKnownSpell,
@@ -18,6 +25,27 @@ import {
 } from "../src/index.js";
 
 const mkBook = () => new Spellbook();
+
+/** Capture every engine log line `fn` emits (rule 12 pins). */
+function captureLogs(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		fn();
+	} finally {
+		setMainLogLevel(previous);
+		toggleLogging(false);
+	}
+	return lines;
+}
 
 test("AddKnownSpell + KnowSpell + counts (Spellbook.cpp:503–560)", () => {
 	const sb = mkBook();
@@ -332,4 +360,22 @@ test("refreshEffects clears then re-applies bonus slots (Actor.cpp:2675,2873)", 
 	assert.equal(sm0.SlotCountWithBonus, 3, "cleared then re-applied once");
 	a.refreshEffectsNow();
 	assert.equal(sm0.SlotCountWithBonus, 3, "idempotent across refreshes");
+});
+
+test("BonusSpells short wisdom row: logged refusal, no NaN slot (Spellbook.cpp:666)", () => {
+	// :666 is `assert(level <= bonuses.size())` — a debug-only guard. In a release build a
+	// narrower mxsplwis row reads past its end and poisons SlotCountWithBonus; the port stops
+	// with a WARNING instead of silently writing NaN (wave-14 S4-02 closes the pin gap).
+	const sb = new Spellbook({ gameData: { getBonusSpells: () => [1] } });
+	const sm0 = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0);
+	const sm1 = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 1);
+	sm0.SlotCount = sm0.SlotCountWithBonus = 2;
+	sm1.SlotCount = sm1.SlotCountWithBonus = 3;
+	const lines = captureLogs(() => sb.bonusSpells(IE_SPELL_TYPE_WIZARD, 18));
+	assert.equal(sm0.SlotCountWithBonus, 2, "nothing is granted when the row is short");
+	assert.equal(sm1.SlotCountWithBonus, 3, "and nothing becomes NaN");
+	assert.ok(
+		lines.some((l) => l.includes("BonusSpells") && l.includes("wisdom row has only 1 columns")),
+		`the refusal names the row — ${lines.join(" | ")}`,
+	);
 });

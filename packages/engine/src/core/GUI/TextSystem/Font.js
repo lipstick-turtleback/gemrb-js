@@ -44,7 +44,15 @@ const GLYPH_BPP = 4; // page pixels are RGBA (see GlyphAtlasPage)
  * BlitGlyphToCanvas (Font.cpp:20–61) — copy one glyph's rows into a bounded buffer,
  * clipping whatever falls above/left of the destination. Used by GlyphAtlasPage::AddGlyph
  * (and by PST's offscreen path upstream, whose `canvas` argument this port keeps as a
- * parameter so the law stays testable).
+ * parameter so the law stays testable). The origin is `p + glyph.pos` (:30), which is why
+ * AddGlyph subtracts `g.pos.x` from the page cursor: the two offsets cancel there and are
+ * exact everywhere else.
+ *
+ * DEVIATION (rule 1): the negative-origin clip advances the source by whole rows of
+ * `glyph.pitch` (this port), where upstream advances `-blitPoint.y * glyph.size.w` bytes
+ * (:33, :40) — identical while pitch == size.w, which is true for every glyph source the
+ * engine builds, and the clip itself is unreachable from AddGlyph because `p` already
+ * compensates `glyph.pos`.
  * @param {Glyph} glyph
  * @param {Point} p destination origin
  * @param {Uint8Array} canvas target pixels (RGBA)
@@ -57,7 +65,7 @@ export function blitGlyphToCanvas(glyph, p, canvas, size) {
 	let srcCol = 0;
 	let srcW = glyph.size.w;
 	let srcH = glyph.size.h;
-	const blitPoint = new Point(p.x, p.y);
+	const blitPoint = new Point(p.x + glyph.pos.x, p.y + glyph.pos.y); // Font.cpp:30
 	if (blitPoint.y < 0) {
 		srcRow = -blitPoint.y;
 		srcH -= srcRow;
@@ -131,12 +139,14 @@ export class GlyphAtlasPage {
 		const glyph = new Glyph(g.size, g.pos, null, this.SheetRegion.w, g.bytesPerPx);
 		glyph.chr = chr;
 		glyph.page = this;
-		// MapSheetSegment, rectified: upstream maps `Region(pageXPos, pos.y<0 ? 0 : pos.y, …)`
-		// while AddGlyph wrote the bitmap at row `(pos.y<0) ? -pos.y : 0` (Font.cpp:104 vs
-		// :107), so for a glyph whose pos.y is positive the segment and the pixels disagree.
-		// The port maps exactly the rows AddGlyph wrote, which is what the per-glyph sprite
-		// blitted before the atlas existed. Recorded in docs/engine/decisions.md (S5-06).
-		glyph.segment = new Region(this.pageXPos, top, g.size.w, g.size.h);
+		// MapSheetSegment (Font.cpp:100) maps the row the blit actually wrote: the blit origin is
+		// `p + g.pos` (:30) with `p.y = (g.pos.y < 0) ? -g.pos.y : 0` (:99), so the bitmap's first
+		// row lands at `top + g.pos.y` — 0 for a negative pos.y, `g.pos.y` otherwise. Upstream
+		// spells that literal out as `(g.pos.y < 0) ? 0 : g.pos.y`; keeping the expression means
+		// the segment and the pixels agree for both signs (wave-14 S5-05 disproved the old
+		// "they disagree" note).
+		const segmentY = g.pos.y < 0 ? 0 : g.pos.y;
+		glyph.segment = new Region(this.pageXPos, segmentY, g.size.w, g.size.h);
 		this.segments.set(chr, glyph.segment);
 		const view = (this.SheetRegion.w * glyph.segment.y + this.pageXPos) * GLYPH_BPP;
 		glyph.pixels = this.pageData.subarray(view);
@@ -334,8 +344,14 @@ export class Font {
 		for (; i < string.length; i++) {
 			if (string[i] === "\n") break;
 			const g = this.getGlyph(string.charCodeAt(i));
+			// `ieWord chrW = curGlyph.size.w` (:551) — a 16-bit unsigned advance, so the kerning
+			// subtraction wraps like the C++ and a glyph narrower than its left kerning becomes a
+			// huge step instead of a negative one (the same `& 0xffff` stringSize keeps at :377).
 			let chrW = g.size.w;
-			if (i > 0) chrW -= this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i));
+			if (i > 0) {
+				chrW =
+					(chrW - this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))) & 0xffff;
+			}
 			if (width > 0 && w + chrW >= width) break;
 			w += chrW;
 		}

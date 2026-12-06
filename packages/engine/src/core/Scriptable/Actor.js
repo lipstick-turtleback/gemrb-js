@@ -2230,7 +2230,7 @@ export class Actor extends Movable {
 		return base + bonus;
 	}
 
-	/** GetDexterityAC (Actor.cpp:2364–2388) — dex AC bonus with armor cap. */
+	/** GetDexterityAC (Actor.cpp:2365–2391) — dex AC bonus with armor cap. */
 	getDexterityAC() {
 		const s = this.services;
 		if (!this.third) {
@@ -2254,7 +2254,7 @@ export class Actor extends Movable {
 		return dexbonus;
 	}
 
-	/** GetWisdomAC (Actor.cpp:2390–2401) — monk wisdom AC bonus. */
+	/** GetWisdomAC (Actor.cpp:2394–2406) — monk wisdom AC bonus. */
 	getWisdomAC() {
 		if (!this.third || !this.getStat(IE.IE_LEVELMONK)) return 0;
 		let bonus = 0;
@@ -6298,8 +6298,7 @@ export class Actor extends Movable {
 		return actor.getScriptName();
 	}
 
-	/** GetArmorCode (Actor.cpp:11751–11763) — verified r1332. */
-	/** GetArmorCode (Actor.cpp:11745–11762) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
+	/** GetArmorCode (Actor.cpp:11751–11763) — verified r1332, unit-tested (r1603-actor-misc-laws.test.js). */
 	getArmorCode() {
 		const mageAnimation = (this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200;
 		// IE_ARMOR_TYPE + 1 is the armor code, but robes have 3 types
@@ -6921,7 +6920,7 @@ export class Actor extends Movable {
 		return this.PCStats.QuickWeaponSlots[slot];
 	}
 
-	/** GetSkill (Actor.cpp:10391–10420) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
+	/** GetSkill (Actor.cpp:10397–10419) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getSkill(skill, ids = false) {
 		// skillstats/stat2skill are the Actor.cpp:72–73 statics (skillsta.2da pass)
 		const skillstats = skillStatsTable;
@@ -8772,7 +8771,7 @@ export class Actor extends Movable {
 		this.Timers.lastConBonus = bonus;
 	}
 
-	/** RefreshPCStats (Actor.cpp:3031–3174) — verified, unit-tested (r1558-actor-refreshpcstats.test.js). */
+	/** RefreshPCStats (Actor.cpp:3031–3156) — verified, unit-tested (r1558-actor-refreshpcstats.test.js). */
 	refreshPCStats() {
 		this.refreshHP();
 		// handle intoxication

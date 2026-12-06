@@ -12,6 +12,13 @@
 // faithful engine Actor, mirroring CREImporter.cpp GetActor: BaseStats, TLK name warm-up,
 // saved effects before inventory (:915–923), ReadInventory and the spellbooks (ledger:
 // verified). Position comes from the ARE entity (Game::LoadArea), not the CRE.
+//
+// SCOPE of that "verified": the decoder reads **CRE V1.0** (BG/BG2/classic EE). Upstream's
+// Open accepts five signatures — CRE V1.0, V1.2, V2.2, V9.0 and GemRB's own V0.0
+// (CREImporter.cpp:452–471) — and the port refuses the other four with a logged
+// UnsupportedFormatError naming the version it does read, instead of half-decoding them
+// (wave-14 S4-03: the header used to imply all five were covered). V1.2/V2.2/V9.0 are the
+// IWD/PST/EE additions on the same roadmap as their ARE/PST siblings.
 
 import { EffectQueue } from "../../core/EffectQueue.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
@@ -1012,9 +1019,20 @@ export function parseCre({ name, bytes }) {
 	const ms = new MemoryStream(name, bytes);
 	const version = ms.readRTrimString(8);
 	if (version !== CRE_V1_0) {
-		throw new UnsupportedFormatError(`Unsupported CRE version ${JSON.stringify(version)}`, {
-			file: name,
-		});
+		// Upstream's signature table (CREImporter.cpp:452–471) also knows V1.2/V2.2/V9.0/V0.0;
+		// this decoder reads V1.0 only, so say which version it WANTS (rule 12).
+		Log(
+			LogLevel.ERROR,
+			"CREImporter",
+			"parseCre: {} carries CRE '{}'; only '{}' is decoded (CREImporter.cpp:452–471)",
+			name,
+			version,
+			CRE_V1_0,
+		); // port addition
+		throw new UnsupportedFormatError(
+			`Unsupported CRE version ${JSON.stringify(version)} (only ${JSON.stringify(CRE_V1_0)} is decoded)`,
+			{ file: name },
+		);
 	}
 	const cre = new Cre();
 	cre.version = version;

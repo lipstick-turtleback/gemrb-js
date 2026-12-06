@@ -1452,6 +1452,34 @@ test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/Kn
 	const bare = mkActor({}, { spellbook: { haveSpell: () => false, haveSpellById: () => false } });
 	bare.objects.LastMarkedSpell = 1;
 	assert.equal(handlers.hasinnateability(bare, trig({ resref0Parameter: "SPIN101" }), r), 0);
+	// …even when the trigger NAMES a different actor that does know the spell: HaveSpell reads the
+	// Sender (Triggers.cpp:1274–1291), not GetScriptableFromObject (:1262 is HasInnateAbility, which
+	// GameScript.cpp:187 never binds). Both directions, so a future "resolve the object" refactor
+	// fails instead of silently switching the trigger's meaning.
+	const knows = mkActor({}, { spellbook: { haveSpell: () => true, haveSpellById: () => true } });
+	assert.equal(
+		handlers.hasinnateability(bare, trig({ resref0Parameter: "SPIN101" }), rt({ target: knows })),
+		0,
+		"the sender's empty book decides, not the named object",
+	);
+	const senderKnows = mkActor(
+		{},
+		{ spellbook: { haveSpell: () => true, haveSpellById: () => true } },
+	);
+	senderKnows.objects.LastMarkedSpell = 1; // open the shared guard (:1281–1283)
+	const targetBare = mkActor(
+		{},
+		{ spellbook: { haveSpell: () => false, haveSpellById: () => false } },
+	);
+	assert.equal(
+		handlers.hasinnateability(
+			senderKnows,
+			trig({ resref0Parameter: "SPIN101" }),
+			rt({ target: targetBare }),
+		),
+		1,
+		"and a sender that knows the spell answers 1 whatever the object is",
+	);
 	// and the shared LastMarkedSpell gate applies to it too (:1281–1283)
 	const gated = mkActor({}, { spellbook: book });
 	assert.equal(handlers.hasinnateability(gated, trig({ resref0Parameter: "SPIN101" }), r), 0);

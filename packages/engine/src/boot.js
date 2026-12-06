@@ -3950,6 +3950,11 @@ export async function bootEngine({
 				get dialogHandler() {
 					return dialogHandler;
 				},
+				// core->config.EdgeScrollOffset (GameControl.cpp:1683; InterfaceConfig.h:81 default 5).
+				// The host config is partial, so the CoreSettings default stands in — the same shape
+				// engineScreenSize uses for Width/Height (wave-14 S5-08: without it the engine's
+				// value was 0, the edge mask never shrank, and edge scrolling could not fire).
+				edgeScrollOffset: config.EdgeScrollOffset ?? new CoreSettings().EdgeScrollOffset,
 				puppetRef: { name: "PuppetMarker", opcode: -1 },
 				// GameControl.cpp:1791 — core->GetAudioSpatialMonitor().UpdateSoundEffects()
 				updateSoundEffects: () => getAudioSpatialMonitor()?.updateSoundEffects?.(),

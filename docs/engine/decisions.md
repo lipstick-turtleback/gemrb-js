@@ -1399,3 +1399,68 @@ port's camelCase spelling.
   their real home (`ScriptLinks.js` / `ActionLinks.js` / `StatTriggerLinks.js`). Behaviour for all
   three was already pinned (`r1752-are-writer.test.js`, the GUI cursor tests, the script-link
   tables); the defect was the text.
+
+## 2026-12-06 · r1755 — wave-14 batch B6 (part 2): cites, the font atlas, GameControl, GUI records
+
+- **Cite sweeps, verified against the checkout (S1-06, S1-07, S4-01).** Five `Actor.cpp`
+  ranges were re-derived and each endpoint checked by name: `GetDexterityAC` `2365–2391`,
+  `GetWisdomAC` `2394–2406`, `GetSkill` `10397–10419`, `RefreshPCStats` `3031–3156`,
+  `GetArmorCode` `11751–11763`; the duplicate `getArmorCode` doc comment (whose second range
+  started inside `HasPlayerClass`) is gone. `PCStatStruct.js`'s whole constant block was 4–7
+  lines early: `SetQuickItemSlot` `33–39`, `InitQuickSlot` `41–128`, `GetSlotAndIndex`
+  `131–168`, `GetHeaderForSlot` `172–182`, `RegisterFavourite` `225–236`, `GetStateString`
+  `238–248`, `EnableState` `250–262`, `DisableState` `264–272`, `RegisterFavorite` `192–223`.
+  `Spellbook.js`'s header block now cites `Spellbook.h:27,30,32–37,39–46,48–54,56,58–70,72`
+  (and the structs `74–78`, `80–83`), with the IWD2 count moved under its enum, as upstream.
+- **The font atlas note was wrong; the blit now adds `glyph.pos` (S5-05).** Upstream's
+  `BlitGlyphToCanvas` starts from `p + glyph.pos` (`Font.cpp:30`), and `AddGlyph` passes
+  `p.y = (pos.y < 0) ? -pos.y : 0` (`:99`) while mapping
+  `Region(pageXPos, (pos.y < 0) ? 0 : pos.y, …)` (`:100`) — so the mapped row and the blitted
+  row agree for both signs. The r1745 claim that upstream's two rows disagree is disproved; the
+  port gained the `+ glyph.pos` origin and maps `pos.y` like upstream. The one remaining
+  difference is documented in place: the negative-origin clip advances by `glyph.pitch` rows
+  where upstream advances `-blitPoint.y * size.w` bytes (`:33`, `:40`), identical while
+  `pitch == size.w` (true for every glyph source the engine builds) and unreachable from
+  `AddGlyph` because `p` compensates `pos`. Pins: `r1755-wave14-b6b.test.js`.
+- **`StringSizeWidth`'s advance is an `ieWord` (S5-12).** `chrW -= GetKerningOffset(...)`
+  (`Font.cpp:551–555`) is a 16-bit unsigned subtraction, so a glyph narrower than its left
+  kerning wraps to ~65532 instead of going negative — `stringSize` already kept the `& 0xffff`
+  (`Font.js:377`); the single-line width now does too. Pin: a 1 px glyph with 5 px kerning
+  advances 65532.
+- **`BAMImporter.getPalette` uses the C++ default format arguments (S5-06).**
+  `PixelFormat::Paletted8Bit(palette)` (`BAMImporter.cpp:286`) is `(false, 0)`, not the frame
+  path's `(true, CompressedColorIndex)` (`:170`). Pin: `bam.test.js` asserts
+  `format.HasColorKey === false` and `ColorKey === 0`.
+- **`EdgeScrollOffset` comes from the config, and the click lookup stops inventing an argument
+  (S5-08, S5-09).** `GameControl.cpp:1683` reads `core->config.EdgeScrollOffset`
+  (`InterfaceConfig.h:81` default 5); `boot.js` now supplies it, and a hand-built control falls
+  back to the `CoreSettings` default instead of 0 — with 0, `mask.expandAllSides(-0)` left the
+  mask equal to the frame and `OnGlobalMouseMove` could never set a scroll vector.
+  `PerformSelectedAction` passes `GetActor(p, flags)` only (`GameControl.cpp:2355`,
+  `Map.cpp:1922`); the third argument that kept the hover self-filter (`:1334–1336`) on the
+  click path is removed — it was an invented behaviour (rule 11), and upstream deliberately lets
+  a click land on the main selected actor. Pins: `r1755-wave14-b6b.test.js` (the ctor fallback,
+  a real border scroll, and the two-argument call).
+- **`StringSizeWidth`/`BlitGlyph` pins bite on the old code** — both were mutation-checked
+  (`p`-only origin, `segment.y = top`, no `& 0xffff`, two-argument `getActorAt` removed).
+- **GUISTORE's InfoWindow deletes control 9 (S6-05).** `GUISTORE.py:1577–1579` removes the
+  empty button for BG2/EE and IWD2 (`Window.DeleteControl(9)`); the port only hid it, leaving a
+  control that still takes focus/hotkey/mouse dispatch. `infoWindow` is now exported
+  (`openStoreInfoWindow`) because a Python module function is part of that module's surface; the
+  pin drives the real window and asserts both branches.
+- **`housekeeping` walks the live set (S2-12).** `Playback.cpp:211–220` erases from
+  `activeSources` while walking it; the port copied the set (`[...activeSources]`) on every play
+  cycle. A `Set` iterator tolerates deleting the current element, so the copy is gone. Pin: a
+  source added mid-sweep is visited (a snapshot would miss it).
+- **The `hasinnateability` pin now supplies a differing object (S6-06).** `GameScript.cpp:187`
+  binds the name to `HaveSpell`, which reads the Sender; `Triggers.cpp:1260`'s object-resolving
+  `HasInnateAbility` is never registered. The pin asserts both directions with a trigger object
+  pointing at another actor, so a regression to the object-resolving body fails.
+- **Two records (S4-08, S6-04).** `EffectQueueFactory.js` is a deliberate port addition: a leaf
+  module both `Spell.js` and `EffectQueue.js` can import, because the direct edge closes a
+  module cycle that made `Selectable extends Scriptable` evaluate before `Scriptable`
+  (r1686 W10-FXA-10). And `GUIJRNL`'s note edit/delete implement two TODOs that upstream's own
+  Python leaves open (`GUIJRNL.py:124–142` passes no strref; `:220–222` says the edit flow is
+  "too annoying to implement"), backed by the port-only `updateJournalNote`
+  (`GUIScript.js:2024`) which writes through the engine's journal API — recorded here as a
+  documented extension of the GUI script layer, not an engine mechanism.

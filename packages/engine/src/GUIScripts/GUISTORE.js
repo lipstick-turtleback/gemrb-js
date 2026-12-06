@@ -36,7 +36,8 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isBG2OrEE, isIWD1, isPST, SV_HEIGHT } from "./GameCheck.js";
+import { isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
+import { deleteControl } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
 
@@ -128,8 +129,13 @@ function press(win, id, text, action) {
 	return button;
 }
 
-/** InfoWindow (GUISTORE.py:1521–1582), the BG2/BG2:EE controls. */
-function infoWindow(svc, entry, item) {
+/**
+ * InfoWindow (GUISTORE.py:1521–1582), the BG2/BG2:EE controls. Exported as
+ * `openStoreInfoWindow`: a Python module function is reachable from the module surface
+ * (`GUISTORE.InfoWindow` in a GUIScript), so the port keeps that reachability — the GUI
+ * harness drives it directly instead of faking a whole store pane (port addition, rule 13).
+ */
+export function infoWindow(svc, entry, item) {
 	const win = svc.loadWindow?.(12, "GUISTORE", storeWindowPlacement(svc));
 	if (!win) {
 		Log(
@@ -156,7 +162,10 @@ function infoWindow(svc, entry, item) {
 		button.setState(ButtonState.LOCKED);
 		setItemIcon(svc.gs, button, entry.ItemResRef, icon);
 	}
-	win.getControl(9)?.setVisible(false);
+	// GUISTORE.py:1577–1579 — "hide the empty button": BG2/EE and IWD2 DELETE control 9
+	// (Window.DeleteControl), they do not just hide it. A hidden control stays in the window's
+	// control list, so it keeps focus/hotkey/mouse dispatch upstream's removal takes away.
+	if (isBG2OrEE(svc) || isIWD2(svc)) deleteControl(win, 9, "GUISTORE");
 	const done = press(win, 4, svc.getString(11973), () => win.close());
 	win.displayModal(ModalShadow.Gray);
 	win.setFocused(done);

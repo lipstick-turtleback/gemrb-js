@@ -309,6 +309,10 @@ test("BAM importer introspection: getCycleCount, getPalette and allowCompression
 	assert.equal(pal.Frame.h, 16);
 	assert.equal(pal.pixels.length, 256);
 	assert.deepEqual([pal.pixels[0], pal.pixels[1], pal.pixels[255]], [0, 1, 255]);
+	// PixelFormat::Paletted8Bit(palette) — the C++ default arguments (BAMImporter.cpp:286), not
+	// the frame path's keyed (true, CompressedColorIndex) at :170 (wave-14 S5-06).
+	assert.equal(pal.format.HasColorKey, false, "the debug palette sprite carries no colour key");
+	assert.equal(pal.format.ColorKey, 0);
 	// The RLE expansion happens at load time in the port, so both flag values agree; the
 	// parameter exists for API parity (decisions.md r1744 S5-12).
 	const eager = bam.getAnimationFactory({ allowCompression: false });

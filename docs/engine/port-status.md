@@ -68,18 +68,18 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | ---------------------------------------------------------------------------- | ------- | ----- |
 | unchecked (transcribed, never checked)                                       | 0       | 0.0%  |
 | reviewed (code-review proven faithful)                                       | 1       | 0.4%  |
-| verified (named headless test exists)                                        | 224     | 99.6% |
+| verified (named headless test exists)                                        | 223     | 99.6% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 492     | —     |
-| **total**                                                                    | **225** | 100%  |
+| **total**                                                                    | **224** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 225 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **225 (100.0%) are proven** (1 code-review,
-   224 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 224 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **224 (100.0%) are proven** (1 code-review,
+   223 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    492 further `verified` marker(s) name no test that exists, so they are NOT
    counted in the proven figure (r1693 W10-SVC-29); see the list below.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
@@ -142,7 +142,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | File                                 | unchecked | reviewed | verified |
 | ------------------------------------ | --------- | -------- | -------- |
-| core/Scriptable/Actor.js             | 0         | 0        | 96       |
+| core/Scriptable/Actor.js             | 0         | 0        | 95       |
 | core/GameScript/ActionLinks.js       | 0         | 0        | 69       |
 | core/GUI/GameControl.js              | 0         | 0        | 7        |
 | core/Game.js                         | 0         | 0        | 7        |
