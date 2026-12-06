@@ -885,3 +885,88 @@ test("planResolutions keeps a definition for the row that owns it by name (D-3)"
 		"the other row falls back, never onto beta",
 	);
 });
+
+test("a one-line forwarding shim is followed to the body it calls", () => {
+	// The port keeps upstream's method name next to the real implementation
+	// (`match_ids() { return matchIds(...); }`), which would otherwise measure the
+	// shim instead of the 42-line matcher (D-4).
+	const up = {
+		name: "match_ids",
+		qualified: "match_ids",
+		file: "EffectQueue.cpp",
+		loc: 53,
+		branches: 19,
+		branchParts: { if: 0, case: 0, ternary: 0, and: 0, or: 0 },
+		features: { flags: [], hasFeature: 0, gameType: 0, isIWD2: 0, pstflags: 0 },
+		startLine: 180,
+		endLine: 240,
+		signatureLine: 180,
+		bodyStart: 0,
+		bodyEnd: 0,
+		overloaded: false,
+	};
+	const js = [
+		"export function matchIds(target, table, value) {",
+		"\tif (value === 0) return true;",
+		"\treturn target.getStat(table) === value;",
+		"}",
+		"export class EffectQueue {",
+		"\t/** match_ids (EffectQueue.cpp:180–240). */",
+		"\tmatch_ids(target, table, value) {",
+		"\t\treturn matchIds(target, table, value);",
+		"\t}",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(js);
+	const planned = planResolutions([up], {
+		rel: "core/EffectQueue.cpp",
+		className: "EffectQueue",
+		targets: ["packages/engine/src/EffectQueue.js"],
+		scans: new Map([["packages/engine/src/EffectQueue.js", scan]]),
+	});
+	const [entry] = planned;
+	assert.equal(entry.resolved.definition.name, "matchIds", "the shim is not the port of the body");
+	assert.equal(entry.resolved.definition.startLine, 1);
+	assert.deepEqual(
+		entry.forwarded,
+		[{ from: "match_ids", line: 7 }],
+		"the indirection is recorded",
+	);
+});
+
+test("a forwarding body never takes a definition another row owns by name", () => {
+	const up = (name, startLine, endLine) => ({
+		name,
+		qualified: name,
+		file: "A.cpp",
+		loc: 10,
+		branches: 1,
+		branchParts: { if: 1, case: 0, ternary: 0, and: 0, or: 0 },
+		features: { flags: [], hasFeature: 0, gameType: 0, isIWD2: 0, pstflags: 0 },
+		startLine,
+		endLine,
+		signatureLine: startLine,
+		bodyStart: 0,
+		bodyEnd: 0,
+	});
+	// `shim` forwards to `real`, but `real` is another row's own name match.
+	const functions = [up("shim", 10, 20), up("real", 30, 40)];
+	const js = [
+		"export function real(a) {",
+		"\treturn a ? 1 : 2;",
+		"}",
+		"export function shim(a) {",
+		"\treturn real(a);",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(js);
+	const planned = planResolutions(functions, {
+		rel: "core/A.cpp",
+		className: "A",
+		targets: ["packages/engine/src/A.js"],
+		scans: new Map([["packages/engine/src/A.js", scan]]),
+	});
+	const shim = planned.find((p) => p.up.name === "shim");
+	assert.equal(shim.resolved.definition.name, "shim", "the reserved body stays with its owner");
+	assert.equal(shim.forwarded, undefined);
+});

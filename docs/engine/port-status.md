@@ -65,10 +65,10 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `core/PathFinder.cpp`                    | **46.2%**      | 85%              | 1,035  |
 | `plugins/FXOpcodes/FXOpcodes.cpp`        | **48.3%**      | 56%              | 8,678  |
 | `core/Scriptable/Container.cpp`          | **48.6%**      | 82%              | 181    |
-| `core/EffectQueue.cpp`                   | **50.7%**      | 95%              | 2,521  |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp`      | **50.8%**      | 50%              | 3,373  |
-| `core/Game.cpp`                          | **51.2%**      | 81%              | 2,622  |
 | `core/Scriptable/InfoPoint.cpp`          | **51.2%**      | 90%              | 261    |
+| `core/Game.cpp`                          | **51.9%**      | 81%              | 2,622  |
+| `core/EffectQueue.cpp`                   | **52.7%**      | 95%              | 2,521  |
 | `core/TileMap.cpp`                       | **53.7%**      | 92%              | 363    |
 | `core/Scriptable/Door.cpp`               | **54.2%**      | 80%              | 389    |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp`      | **54.3%**      | 57%              | 1,257  |
@@ -79,9 +79,9 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `core/Scriptable/Movable.cpp`            | **60.8%**      | 95%              | 994    |
 | `core/GameData.cpp`                      | **61.3%**      | 70%              | 1,115  |
 | `core/Scriptable/Highlightable.cpp`      | **61.3%**      | 87%              | 320    |
-| `core/Projectile.cpp`                    | **62.5%**      | 94%              | 2,258  |
 | `core/Spellbook.cpp`                     | **63.1%**      | 92%              | 1,157  |
 | `core/Inventory.cpp`                     | **64.5%**      | 68%              | 2,237  |
+| `core/Projectile.cpp`                    | **64.6%**      | 94%              | 2,258  |
 | `core/GUI/GameControl.cpp`               | **65.1%**      | 98%              | 2,931  |
 
 Clearing a `SHALLOW`/`FEATURE-DROP`/`STUB` flag is a branch-level read plus a pinning test, never a threshold change (plan §14).

@@ -426,3 +426,30 @@ bodies live in modules that own the data. The read produced one structural fix a
   update, inventory expiry, day/night song, constitution + regeneration heals, auto-lock doors,
   familiar teleport, fatigue timers, `ChangeMap` and the daylight movie) — no gap found, which is why
   this slice's engine change is small and its value is the two new pin files.
+
+## 2026-12-06 · r1776 — item 1.6 (`EffectQueue.cpp`): the census was measuring shims
+
+Plan §4 item 1.6's first slice. The file read 50.7 % with two implausible flags: `AddEffect`
+(158 LOC, 40 branches) at 12 JS LOC and `match_ids` (53 LOC) at 1.
+
+- **The shim defect (D-4a).** The port keeps upstream's name as a one-line twin next to the real
+  implementation — `match_ids(t, s, v) { return matchIds(t, s, v); }` — so the by-name resolver
+  measured the wrapper. `planResolutions` now follows a bare `return otherName(...)` body to the body
+  it calls: bounded to 4 hops (rule 21), never onto a definition another row owns by name (a shared
+  helper is not double-counted), and never for `return this.foo()` (a member call can mean a different
+  law). Fourteen rows across the census move; EffectQueue 50.7 → 52.7, Projectile 62.5 → 64.6,
+  Game 51.7 → 51.9. Two pins, mutation-checked by commenting the call out.
+- **`DecreaseEffect` folded, not missing.** It is the inline `dec` closure inside `resolveEffect`'s
+  immunity chain (`EffectQueue.js:1948`); the file now reports 0 unresolved.
+- **The two big flags are ported (D-4c).** `addEffectToTarget` is upstream's whole `FX_TARGET_*`
+  dispatch — every case, the OWN_SIDE/OTHER_SIDE → PARTY rewrite, the caster-level fallback, the
+  reversed fan-out order and the unknown-target log — and `removeAllEffectsBySource` carries the
+  `EFFECT_SPECIAL_UNDO` reverse-effect chain. The census pairs both to `addEffect` because the JS name
+  matches the first overload.
+- **Why the cite fallback could not rescue them (D-4b, open).** The port writes long spans as one full
+  cite plus bare `:NNN` continuations (`(EffectQueue.cpp:522–529, 576–583)`); `extractCites` only
+  reads `File.cpp:NNN`. Teaching it to continue the last named file is right in principle, but
+  measured together with the cite-priority rule it moved eight files in both directions
+  (`TTFFont` 22.4 → 36.2 and `EffectQueue` 52.7 → 58.3 against `Map` 56.3 → 55.7 and `Scriptable`
+  60 → 59.1) — each decrease a cite coincidentally inside a span. Held back and recorded with those
+  numbers rather than shipped unverified: the next round decides per row.

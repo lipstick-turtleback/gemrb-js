@@ -811,7 +811,7 @@ function bestCiteMatch(up, scans, claimed) {
 						cite.line <= up.endLine,
 				).length;
 				if (score > bestScore) {
-					best = { path, scan, definition };
+					best = { path, scan, definition, score };
 					bestScore = score;
 				}
 			}
@@ -858,6 +858,12 @@ function fallbackScans(name) {
  * @returns {{up: object, folded: string|null, resolved: object|null}[]} one entry per function
  */
 export function planResolutions(functions, { rel, className, targets, scans }) {
+	// Overload families are marked before resolution so every consumer (this pass,
+	// the flags, the report) sees the same `overloaded` bit; censusFile's own count
+	// runs after this returns and is idempotent.
+	const nameCount = new Map();
+	for (const fn of functions) nameCount.set(fn.name, (nameCount.get(fn.name) ?? 0) + 1);
+	for (const fn of functions) if (nameCount.get(fn.name) > 1) fn.overloaded = true;
 	const claimed = new Set();
 	const reserved = new Set();
 	const planned = [];
@@ -901,7 +907,44 @@ export function planResolutions(functions, { rel, className, targets, scans }) {
 		}
 		if (entry.resolved) claimed.add(entry.resolved.definition);
 	}
+	// A one-line shim that keeps upstream's name and forwards to the real body
+	// (`match_ids(target, table, value) { return matchIds(target, table, value); }`)
+	// is not the port of the body. Follow it, bounded, but never onto a definition
+	// another row owns by name — that body is that row's to measure.
+	for (const entry of planned) {
+		if (!entry.resolved) continue;
+		followForwarder(entry, reserved);
+	}
 	return planned;
+}
+
+/** Hops a forwarding shim may take before the census gives up (rule 21 bound). */
+const FORWARD_LIMIT = 4;
+
+/**
+ * Follow a bare `return otherName(...)` body to the definition it calls, in place.
+ * Member calls (`return this.foo()`) are not followed: they can mean a different law.
+ *
+ * @param {{resolved: object|null, forwarded?: object[]}} entry planned row
+ * @param {Set<object>} reserved definitions owned by another row's name match
+ */
+function followForwarder(entry, reserved) {
+	let { definition } = entry.resolved;
+	const { scan } = entry.resolved;
+	const seen = new Set();
+	for (let hop = 0; hop < FORWARD_LIMIT; hop++) {
+		if (seen.has(definition)) return;
+		seen.add(definition);
+		const body = scan.masked.slice(definition.bodyStart, definition.bodyEnd).trim();
+		const match = body.match(/^return\s+([A-Za-z_$][\w$]*)\s*\([\s\S]*\)\s*;?$/);
+		if (!match) return;
+		const target = scan.all?.get(match[1])?.[0];
+		if (!target || target === definition || reserved.has(target)) return;
+		entry.forwarded ??= [];
+		entry.forwarded.push({ from: definition.name, line: definition.startLine });
+		definition = target;
+		entry.resolved = { ...entry.resolved, definition: target };
+	}
 }
 
 /**
@@ -927,7 +970,7 @@ export function censusFile(rel, rec) {
 	for (const fn of functions) byNameCount.set(fn.name, (byNameCount.get(fn.name) ?? 0) + 1);
 	const planned = planResolutions(functions, { rel, className, targets, scans });
 	let rowReason = null;
-	for (const { up, folded, resolved: match } of planned) {
+	for (const { up, folded, resolved: match, forwarded } of planned) {
 		rowReason = null;
 		let resolved = match;
 		let js = resolved ? jsFunctionMetrics(resolved.scan, resolved.definition, up) : null;
@@ -957,6 +1000,7 @@ export function censusFile(rel, rec) {
 						line: js.startLine,
 						relocated: resolved.relocated,
 						byCite: resolved.byCite ?? false,
+						forwarded: forwarded ?? null,
 					}
 				: null,
 			folded: folded ?? null,

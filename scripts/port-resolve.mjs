@@ -101,6 +101,8 @@ export const FOLDED = {
 	// folded — the census must keep reporting it.
 	"core/Scriptable/Actor.cpp:GetClab":
 		"getClabForKitRow, core/CharGen.js:428 — returns {clab, kitclass} instead of out-references (Actor.cpp:716–732)",
+	"core/EffectQueue.cpp:DecreaseEffect":
+		"the dec closure inside EffectQueue.resolveEffect's immunity chain, core/EffectQueue.js:1948 (EffectQueue.cpp:764–771)",
 	"core/Game.cpp:CastOnRest":
 		"castOnRest, core/Rest.js:30 — the wounded-priority selection loop (Game.cpp:2027–2134)",
 	"core/Game.cpp:CastOnRestHealingAmount": "estimateHealing, core/Rest.js:17 (Game.cpp:2014–2024)",
