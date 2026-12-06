@@ -1770,3 +1770,30 @@ checks first.
 with compaction recorded, TTF 0 unresolved with the seam contract written down, SDL drivers 0 flags at
 59.4 % and 47.9 % of their ceilings. Next: §7 (verification debt — the 491 markers, starting with the
 21 that name a missing test) and §8 (the engine owns the GUI).
+
+## 2026-12-06 — §7 opens: the marker grammar was wrong, and the ratchet exists now (r1827)
+
+The verification report's first number of the phase was 491 unsupported `verified` markers. The plan
+predicted the 21 that name a missing test were "false records, not missing work"; both halves of that
+were true. 15 of them named a test **plus** something else — a second file
+(`game-banter.test.js, r1569-game-banter-branches.test.js`) or a trailing note
+(`r1549-actor-kit-cluster.test.js; empty-clab ERROR log restored per rule 12`) — and the checker took
+the whole parentheses as one path, so a correct record read as a missing file. `namedTests` now
+extracts every `*.test.js` from the marker and the record counts only when **all** named files exist
+(the report names the missing half otherwise). Three markers genuinely named prose — `(multiclass clab
+application)`, `(host blit)`, `(host polygon)` — and all three laws really are pinned
+(`actor-verify.test.js`, `batch65-container.test.js`, `batch63-highlightable.test.js`), so those are
+re-pointed rather than downgraded. One named a renamed suite (`gamecontrol-selection.test.js`).
+
+The number moves 220 → **241** verified and 491 → **470** unsupported with no code change, which is
+exactly why the second half of the round matters: a "verified" tier nobody compares is a tier that
+drifts. `verify-status --strict` now ends `npm run check`, comparing `{verified, unsupported}` against
+[`verification-baseline.json`](verification-baseline.json). Losing a pin or gaining a false marker
+exits 1 and names the number that moved; improving prints `--update-baseline` so a round lowers the bar
+deliberately, in the same commit as the work. Proven both ways (a baseline of 300 fails, the real
+baseline passes).
+
+What remains is the honest debt: 470 markers whose methods have bodies and no test. §7.1 step 2 is the
+work — pin, downgrade to `reviewed against upstream`, or reopen with a found-issues row — biggest
+groups first (`CharAnimations.js`, `CharGen.js`, `FogRenderer.js`, `Game.js`, `EffectQueue.js`,
+`GUIScripts/*`).

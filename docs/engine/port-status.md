@@ -102,73 +102,73 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | Tier                                                                         | Count   | Share |
 | ---------------------------------------------------------------------------- | ------- | ----- |
 | unchecked (transcribed, never checked)                                       | 0       | 0.0%  |
-| reviewed (code-review proven faithful)                                       | 1       | 0.5%  |
-| verified (named headless test exists)                                        | 220     | 99.5% |
-| unsupported `verified` markers (no test named, or the named file is missing) | 491     | —     |
-| **total**                                                                    | **221** | 100%  |
+| reviewed (code-review proven faithful)                                       | 1       | 0.4%  |
+| verified (named headless test exists)                                        | 241     | 99.6% |
+| unsupported `verified` markers (no test named, or the named file is missing) | 470     | —     |
+| **total**                                                                    | **242** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 221 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **221 (100.0%) are proven** (1 code-review,
-   220 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
-   491 further `verified` marker(s) name no test that exists, so they are NOT
+2. **Verification:** the 242 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **242 (100.0%) are proven** (1 code-review,
+   241 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+   470 further `verified` marker(s) name no test that exists, so they are NOT
    counted in the proven figure (r1693 W10-SVC-29); see the list below.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Unsupported `verified` markers (491) — add the pinning test or drop the marker</summary>
+<summary>Unsupported `verified` markers (470) — add the pinning test or drop the marker</summary>
 
 470 marker(s) name no test at all;
-21 name a test file that does not exist.
+0 name a test file that does not exist.
 
-| File                           | Marker names                                            |
-| ------------------------------ | ------------------------------------------------------- |
-| GUIScripts/InventoryCommon.js  | (no test named)                                         |
-| core/CharAnimations.js         | (no test named)                                         |
-| core/CharAnimations.js         | (no test named)                                         |
-| core/CharAnimations.js         | (no test named)                                         |
-| core/CharGen.js                | (no test named)                                         |
-| core/CharGen.js                | (no test named)                                         |
-| core/CharGen.js                | (no test named)                                         |
-| core/CharGen.js                | (no test named)                                         |
-| core/DisplayMessage.js         | (no test named)                                         |
-| core/EffectQueue.js            | (no test named)                                         |
-| core/EffectQueue.js            | (no test named)                                         |
-| core/EffectQueue.js            | (no test named)                                         |
-| core/FogRenderer.js            | (no test named)                                         |
-| core/FogRenderer.js            | (no test named)                                         |
-| core/FogRenderer.js            | (no test named)                                         |
-| core/FogRenderer.js            | (no test named)                                         |
-| core/FogRenderer.js            | (no test named)                                         |
-| core/FogRenderer.js            | (no test named)                                         |
-| core/FogRenderer.js            | (no test named)                                         |
-| core/FogRenderer.js            | (no test named)                                         |
-| core/GUI/GameControl.js        | gamecontrol-select.test.js                              |
-| core/Game.js                   | (no test named)                                         |
-| core/Game.js                   | game-banter.test.js, r1569-game-banter-branches.test.js |
-| core/Game.js                   | game-banter.test.js, r1569-game-banter-branches.test.js |
-| core/Game.js                   | game-banter.test.js, r1569-game-banter-branches.test.js |
-| core/GameData.js               | (no test named)                                         |
-| core/GameData.js               | (no test named)                                         |
-| core/GameData.js               | (no test named)                                         |
-| core/GameData.js               | (no test named)                                         |
-| core/GameData.js               | (no test named)                                         |
-| core/GameData.js               | (no test named)                                         |
-| core/GameData.js               | (no test named)                                         |
-| core/GameData.js               | (no test named)                                         |
-| core/GameData.js               | (no test named)                                         |
-| core/GameData.js               | (no test named)                                         |
-| core/GameScript/ActionLinks.js | (no test named)                                         |
-| core/GameScript/ActionLinks.js | (no test named)                                         |
-| core/GameScript/ActionLinks.js | (no test named)                                         |
-| core/GameScript/ActionLinks.js | (no test named)                                         |
-| core/GameScript/ActionLinks.js | (no test named)                                         |
-| …                              | 451 more (see the console log)                          |
+| File                           | Marker names                   |
+| ------------------------------ | ------------------------------ |
+| GUIScripts/InventoryCommon.js  | (no test named)                |
+| core/CharAnimations.js         | (no test named)                |
+| core/CharAnimations.js         | (no test named)                |
+| core/CharAnimations.js         | (no test named)                |
+| core/CharGen.js                | (no test named)                |
+| core/CharGen.js                | (no test named)                |
+| core/CharGen.js                | (no test named)                |
+| core/CharGen.js                | (no test named)                |
+| core/DisplayMessage.js         | (no test named)                |
+| core/EffectQueue.js            | (no test named)                |
+| core/EffectQueue.js            | (no test named)                |
+| core/EffectQueue.js            | (no test named)                |
+| core/FogRenderer.js            | (no test named)                |
+| core/FogRenderer.js            | (no test named)                |
+| core/FogRenderer.js            | (no test named)                |
+| core/FogRenderer.js            | (no test named)                |
+| core/FogRenderer.js            | (no test named)                |
+| core/FogRenderer.js            | (no test named)                |
+| core/FogRenderer.js            | (no test named)                |
+| core/FogRenderer.js            | (no test named)                |
+| core/Game.js                   | (no test named)                |
+| core/GameData.js               | (no test named)                |
+| core/GameData.js               | (no test named)                |
+| core/GameData.js               | (no test named)                |
+| core/GameData.js               | (no test named)                |
+| core/GameData.js               | (no test named)                |
+| core/GameData.js               | (no test named)                |
+| core/GameData.js               | (no test named)                |
+| core/GameData.js               | (no test named)                |
+| core/GameData.js               | (no test named)                |
+| core/GameData.js               | (no test named)                |
+| core/GameScript/ActionLinks.js | (no test named)                |
+| core/GameScript/ActionLinks.js | (no test named)                |
+| core/GameScript/ActionLinks.js | (no test named)                |
+| core/GameScript/ActionLinks.js | (no test named)                |
+| core/GameScript/ActionLinks.js | (no test named)                |
+| core/GameScript/DialogLinks.js | (no test named)                |
+| core/GameScript/DialogLinks.js | (no test named)                |
+| core/GameScript/DialogLinks.js | (no test named)                |
+| core/GameScript/DialogLinks.js | (no test named)                |
+| …                              | 430 more (see the console log) |
 
 </details>
 
@@ -177,26 +177,26 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | File                                 | unchecked | reviewed | verified |
 | ------------------------------------ | --------- | -------- | -------- |
-| core/Scriptable/Actor.js             | 0         | 0        | 95       |
+| core/Scriptable/Actor.js             | 0         | 0        | 107      |
 | core/GameScript/ActionLinks.js       | 0         | 0        | 69       |
-| core/Game.js                         | 0         | 0        | 7        |
+| core/Game.js                         | 0         | 0        | 10       |
 | core/Inventory.js                    | 0         | 0        | 7        |
 | core/CharAnimations.js               | 0         | 0        | 5        |
-| core/GUI/GameControl.js              | 0         | 0        | 4        |
+| core/GUI/GameControl.js              | 0         | 0        | 5        |
+| core/Scriptable/Movable.js           | 0         | 0        | 5        |
 | core/Map.js                          | 0         | 0        | 4        |
-| core/Scriptable/Movable.js           | 0         | 0        | 4        |
 | plugins/IWDOpcodes/IWDOpcodes.js     | 0         | 0        | 4        |
 | core/Core.js                         | 0         | 0        | 3        |
 | core/EffectQueue.js                  | 0         | 0        | 3        |
 | core/GUI/ScrollView.js               | 0         | 0        | 3        |
 | core/GUI/TextSystem/TextContainer.js | 0         | 0        | 3        |
+| core/GameScript/GSUtils.js           | 0         | 0        | 3        |
+| core/Scriptable/Container.js         | 0         | 0        | 2        |
+| core/Scriptable/Highlightable.js     | 0         | 0        | 2        |
 | core/GUI/Control.js                  | 0         | 0        | 1        |
 | core/GUI/ScrollBar.js                | 0         | 0        | 1        |
-| core/GameScript/GSUtils.js           | 0         | 0        | 1        |
 | core/GameScript/ScriptLinks.js       | 0         | 0        | 1        |
 | core/Rest.js                         | 0         | 0        | 1        |
-| core/Scriptable/Container.js         | 0         | 0        | 1        |
-| core/Scriptable/Highlightable.js     | 0         | 0        | 1        |
 | core/Scriptable/Scriptable.js        | 0         | 0        | 1        |
 | core/Spellbook.js                    | 0         | 0        | 1        |
 | core/Strings/Format.js               | 0         | 1        | 0        |

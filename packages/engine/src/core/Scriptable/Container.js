@@ -183,7 +183,7 @@ export class Container extends Highlightable {
 		return buffer;
 	}
 
-	/** Draw (Container.cpp:45–62) — verified, unit-tested (host blit). */
+	/** Draw (Container.cpp:45–62) — verified, unit-tested (batch65-container.test.js). */
 	draw(highlight, vp, tint, flags) {
 		for (const icon of this.groundicons ?? []) {
 			if (!icon) continue;

@@ -2438,7 +2438,7 @@ export class GameControl extends View {
 		);
 	}
 
-	/** SelectActor (GameControl.cpp:821–838) — verified, unit-tested (gamecontrol-select.test.js). */
+	/** SelectActor (GameControl.cpp:821–838) — verified, unit-tested (gamecontrol-selection.test.js). */
 	selectActor(whom, type) {
 		// upstream takes int type; C++ callers pass bool, which converts to 1/0 (GameControl.cpp:825/:829)
 		const t = type === true ? 1 : type === false ? 0 : type;

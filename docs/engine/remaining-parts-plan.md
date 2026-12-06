@@ -330,10 +330,17 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
      marker;
    - **downgrade** it to `reviewed against upstream` with the review cite; or
    - **reopen** it as `unverified` and add a `found-issues.md` row if the review fails.
-3. Fix the 21 markers that name a missing test file first. They are false records, not missing
-   work.
-4. **Ratchet:** have `verify-status.mjs --strict` fail `npm run check` when the unsupported count
-   rises above a committed baseline. Lower the baseline in every round that reduces it.
+3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
+   trailing note or a second file (the checker joined the whole parentheses onto the test directory),
+   3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,
+   `batch63-highlightable.test.js` now), and 3 named a renamed file (`gamecontrol-selection.test.js`,
+   `game-banter.test.js`). `countMarkers` extracts the paths, so verified went **220 → 241** and the
+   unsupported count **491 → 470** — false records, not missing work, exactly as predicted.
+4. ~~**Ratchet:** have `verify-status.mjs --strict` fail `npm run check` when the unsupported count
+   rises above a committed baseline.~~ **DONE r1827**: `npm run check` now ends with
+   `verify-status --strict`, comparing against [`verification-baseline.json`](verification-baseline.json)
+   (a loss of pins or a rise in unsupported markers fails; an improvement prints the
+   `--update-baseline` command so a round ratchets deliberately).
 
 ### 7.2 Modules never read in full (wave 16 §9)
 

@@ -22,6 +22,23 @@ export function testExists(named, exists = existsSync) {
 	return exists(join(TEST_DIR, clean));
 }
 
+const TEST_FILE = /[\w][\w./-]*\.test\.js/g;
+
+/**
+ * The test files a `verified` marker names.
+ *
+ * A marker may list more than one (`game-banter.test.js, r1569-game-banter-branches.test.js`) and may
+ * carry a trailing note after the path (`r1549-actor-kit-cluster.test.js; empty-clab ERROR log restored
+ * per rule 12`), so the paths are extracted from the parenthesised text instead of being taken as the
+ * whole of it. Before r1827 the whole text was joined onto the test directory, so 21 correct markers
+ * read as "names a file that does not exist" — false records in the *report*, not in the code.
+ * @param {string} named the text inside the marker's parentheses
+ * @returns {string[]} the test paths it names, in order, de-duplicated
+ */
+export function namedTests(named) {
+	return [...new Set(String(named ?? "").match(TEST_FILE) ?? [])];
+}
+
 /** Word-wrap tolerance between the marker's words (r1217: wrapped markers like
  * "Unverified, mechanically\n * translated." escaped the tiers). */
 const SEP = "\\s+(?:[*/]+\\s+)?";
@@ -51,9 +68,17 @@ export function countMarkers(txt, exists = testExists) {
 	for (const m of text.matchAll(
 		new RegExp(`verified,${SEP}unit-tested\\s*(?:\\(\\s*([^)]*?)\\s*\\))?`, "g"),
 	)) {
-		const named = m[1] ?? "";
-		if (named && exists(named)) verified++;
-		else unpinned.push({ named: named || "(no test named)" });
+		const named = (m[1] ?? "").trim();
+		const files = namedTests(named);
+		// Every named file has to exist: a marker that lists two and gets one wrong is still a false
+		// record, and the report names the missing half.
+		if (files.length && files.every((f) => exists(f))) verified++;
+		else
+			unpinned.push({
+				named: files.length
+					? files.filter((f) => !exists(f)).join(", ")
+					: named || "(no test named)",
+			});
 	}
 	return { unchecked, reviewed, verified, unpinned };
 }

@@ -1,0 +1,58 @@
+// verify-status-core.test.js — pins the marker grammar that feeds the verification report
+// (AGENTS.md rule 7: the report is the single source of truth, so its input may not over- or
+// under-count). The r1827 case: a marker may name several tests and carry a trailing note.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { countMarkers, namedTests } from "./verify-status-core.mjs";
+
+const only =
+	(...files) =>
+	(p) =>
+		files.includes(p);
+
+test("namedTests extracts every test path a marker lists (r1827)", () => {
+	assert.deepEqual(namedTests("game-banter.test.js, r1569-game-banter-branches.test.js"), [
+		"game-banter.test.js",
+		"r1569-game-banter-branches.test.js",
+	]);
+	// a trailing note after the path is prose, not part of the name
+	assert.deepEqual(
+		namedTests("r1549-actor-kit-cluster.test.js; empty-clab ERROR log restored per rule 12"),
+		["r1549-actor-kit-cluster.test.js"],
+	);
+	// nested paths survive, and duplicates collapse
+	assert.deepEqual(namedTests("helpers/x.test.js helpers/x.test.js"), ["helpers/x.test.js"]);
+	assert.deepEqual(namedTests("host blit"), [], "prose names no test");
+	assert.deepEqual(namedTests(""), []);
+});
+
+test("a marker counts only when every file it names exists (r1827)", () => {
+	const both = "verified, unit-tested (a.test.js, b.test.js)";
+	assert.equal(countMarkers(both, only("a.test.js", "b.test.js")).verified, 1);
+	const oneMissing = countMarkers(both, only("a.test.js"));
+	assert.equal(oneMissing.verified, 0, "one missing half is still a false record");
+	assert.deepEqual(oneMissing.unpinned, [{ named: "b.test.js" }], "and the report names it");
+
+	// the note form and the wrapped spelling keep working
+	assert.equal(
+		countMarkers("verified, unit-tested (a.test.js; note per rule 12)", only("a.test.js")).verified,
+		1,
+	);
+	assert.equal(
+		countMarkers(
+			"verified,   \n * unit-tested (test/a.test.js)",
+			(p) => p.replace(/^test\//, "") === "a.test.js",
+		).verified,
+		1,
+	);
+	// no file named at all stays unpinned, with the prose kept so the report says what is wrong
+	assert.deepEqual(countMarkers("verified, unit-tested (host blit)", () => true).unpinned, [
+		{ named: "host blit" },
+	]);
+	assert.deepEqual(countMarkers("verified, unit-tested", () => true).unpinned, [
+		{ named: "(no test named)" },
+	]);
+});

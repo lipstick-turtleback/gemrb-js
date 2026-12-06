@@ -413,7 +413,7 @@ export class Highlightable extends Scriptable {
 		this.immediateEvent();
 	}
 
-	/** DrawOutline (Highlightable.cpp:26–44) — verified, unit-tested (host polygon). */
+	/** DrawOutline (Highlightable.cpp:26–44) — verified, unit-tested (batch63-highlightable.test.js). */
 	drawOutline(origin) {
 		if (!this.outline) return;
 		const o = new Point(

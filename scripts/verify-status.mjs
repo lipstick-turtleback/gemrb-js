@@ -150,3 +150,46 @@ writeFileSync(report, md.includes(marker) ? md.replace(marker, section) : `${md}
 console.log(
 	`verify-status: ${total} mechanical ports — unchecked ${unchecked} (${pct(unchecked)}%), reviewed ${reviewed}, verified ${verified} (test-pinned) · unsupported verified markers ${unpinned.length} · proven ${pct(reviewed + verified)}% (engine NOT ready; "ported %" counts unverified bodies)`,
 );
+
+// --- the ratchet (plan §7.1 step 4) --------------------------------------
+// The report is generated, so a marker can silently regress the proven tier: a new
+// "verified, unit-tested" with no test behind it, or a test file renamed under a marker
+// that still names the old name. `--strict` (wired into `npm run check`) compares the two
+// numbers that must only move in one direction against a committed baseline. It never
+// writes the report — `npm run port:report` does that — and it never raises the bar
+// silently: an improvement only prints the command that lowers the baseline.
+const BASELINE = "docs/engine/verification-baseline.json";
+const argv = process.argv.slice(2);
+if (argv.includes("--strict") || argv.includes("--update-baseline")) {
+	let baseline = null;
+	try {
+		baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
+	} catch (error) {
+		if (error.code !== "ENOENT")
+			console.error(`verify-status: cannot read ${BASELINE}: ${error.message}`);
+	}
+	const current = { verified, unsupported: unpinned.length };
+	if (argv.includes("--update-baseline") || !baseline) {
+		writeFileSync(BASELINE, `${JSON.stringify(current, null, 2)}\n`);
+		console.log(
+			`verify-status: baseline ${argv.includes("--update-baseline") ? "updated" : "written"} — ${verified} verified, ${unpinned.length} unsupported`,
+		);
+	} else {
+		const regressions = [];
+		if (verified < baseline.verified)
+			regressions.push(`verified ${baseline.verified} → ${verified} (a pin was lost)`);
+		if (unpinned.length > baseline.unsupported)
+			regressions.push(
+				`unsupported markers ${baseline.unsupported} → ${unpinned.length} (a false "verified" appeared)`,
+			);
+		if (regressions.length) {
+			console.error(`verify-status --strict: verification regressed — ${regressions.join("; ")}`);
+			console.error(`verify-status --strict: fix the marker, or lower ${BASELINE} deliberately`);
+			process.exit(1);
+		}
+		if (verified > baseline.verified || unpinned.length < baseline.unsupported)
+			console.log(
+				`verify-status --strict: improved to ${verified} verified / ${unpinned.length} unsupported — run \`node scripts/verify-status.mjs --update-baseline\` to ratchet`,
+			);
+	}
+}
