@@ -849,3 +849,27 @@ to `FindPC(1)`.
 `STAT_MOD`, which decides whether the bonus survives a script refresh.
 
 Matrix: **178/320 pinned**, 118 used rows left.
+
+## 2026-12-06 · r1794 — Phase 2 pin batch 6: the 16-row base-or-stat family, and a marker convention
+
+The resistance family is one factory (`makeBaseOrStatModifier`) serving sixteen `EffectDesc` rows,
+so it is pinned as a table: opcode → `EffectDesc` name → IE stat, then the shared law
+(`INSTANT_PERMANENT` → `BASE_MOD`, else `STAT_MOD`, always `FX_PERMANENT`) exercised for every row.
+Thirteen rows came off the work list in one test file.
+
+**New convention — the `// fx-pin:` marker.** The matrix's pin column is text evidence, and a
+table-driven pin has no per-row `Opcode: N` literal for the scanner to read (the numbers live in a
+map). Such a file now declares its coverage next to the table it drives:
+
+```js
+// fx-pin: AcidResistanceModifier ColdResistanceModifier … TrackingModifier
+```
+
+The scanner attributes every declared name to that line, the matrix marks it `(fx-pin marker)`, and
+the declaration sits in the same file as the proof — so a row cannot be claimed without a test that
+names it. Deliberately narrower than "any quoted string": the loose match used before counted the
+`BG2_EFFECTS_IDS` table in `fxopcodes.test.js` as 277 pins.
+
+Pinned while writing it: `IE_INTOXICATION` carries a PCF, so the timed `IntoxicationModifier` path
+also refreshes `BaseStats` (Actor.cpp:1525–1556) — upstream's own recompute, not a lost write, and
+now commented in the test so a later round does not "fix" it.

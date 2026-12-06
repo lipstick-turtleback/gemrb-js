@@ -9,6 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1794 — pin batch 6: the resistance family (16 rows, one law) verified clean
+
+Plan §5.2 batch 6. All sixteen `makeBaseOrStatModifier` rows — the ten elemental/physical
+resistances (`FXOpcodes.cpp:2066–2102`, `:3325–3388`) and the six skill modifiers (`:3391–3454`) —
+were read against the one shared body and pinned table-wise: `TimingMode == INSTANT_PERMANENT` →
+`BASE_MOD(stat)`, else `STAT_MOD(stat)`, `FX_PERMANENT` either way, and `Parameter2` as the modifier
+type on both paths. **No divergence.** One behaviour worth recording as verified:
+
+| #     | Sev | Port                                | Verified                                                                                                                                | Status         |
+| ----- | --- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| FX-12 | —   | `Actor.newStat` / `IE_INTOXICATION` | the timed `IntoxicationModifier` path rewrites _BaseStats_ too, because `IE_INTOXICATION` owns `pcf_intoxication` (Actor.cpp:1525–1556) | verified clean |
+
 ## 2026-12-06 · r1791 — pin batch 3: one rule-12 gap, one verified-clean table
 
 Plan §5.2 batch 3 (`Icon:Remove` 563 · `Protection:SpellLevelDec` 413 · `ScriptingState` 395 ·
