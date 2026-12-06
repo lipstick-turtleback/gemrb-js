@@ -9,6 +9,21 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1852 — Matching.js full read: one silent guard (report-before-fix per rule 20)
+
+[`audit-matching-2026-12-06.md`](audit-matching-2026-12-06.md) — §7.2 item 1. 528 port lines vs 772 oracle
+lines, 15 rows (`V-1…V-15`), 1 divergence, 0 open.
+
+| id   | Sev | Port                          | Finding                                                                                                                                                                                                                                                                                                   | Status                                                                                                                              |
+| ---- | --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| MA-1 | P4  | `core/GameScript/Matching.js` | `#evaluateObject`'s global-ID cross-map branch used `sameArea?.getScriptableByGlobalID(id)`, so an unloaded script-ref area answered null **without a log** — a rule-12 silent guard. Upstream dereferences `map2` unguarded (Matching.cpp:180), so the guard is a port addition and must say what failed | fixed r1852 — WARNING "global ID {} not found; area {} has no loaded map"; `matching.test.js` pins both the null answer and the log |
+
+The other fourteen rows are clean, including the two laws most likely to be mis-ported: the two
+**opposite** strict cutoffs (a summon keeps `EA > GOODCUTOFF` / `< EVILCUTOFF`, an enemy-of-type keeps
+`EA > EVILCUTOFF` / `< GOODCUTOFF`), and the farthest negation wrapped with `>>> 0` exactly as
+`AddTarget(unsigned)` sees it. Dependencies read in the same pass: `Targets.AddTarget`/`FilterObjectRect`,
+`GSUtils.isInObjectRect`/`getGroup`, `Actor::SetMCFlag` (the `NAND` write the port does through `SetBase`).
+
 ## 2026-12-06 · r1851 — §7.1 CLOSED: the last 22 markers, SetGlobalRandom pinned (689 → 711, 0 left)
 
 | id    | Sev | Port                          | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Status                                                                                                                                                                                                                                 |

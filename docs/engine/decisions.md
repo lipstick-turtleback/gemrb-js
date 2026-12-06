@@ -1081,3 +1081,24 @@ marker matches on its doc-block head lower-cased; a constant needs a test that a
 private helper may be exported as a test seam; and a `//` table comment is a marker exactly like a
 `/** */` block. `verify-status --strict` now ratchets against `verified: 711, unsupported: 0`, so the next
 false record fails `npm run check` instead of accumulating silently.
+
+## 2026-12-06 — §7.2 item 1: Matching.js read in full, one silent guard (r1852)
+
+The first "never read in full" module closes with 15 rows, one divergence and no open items
+([audit](audit-matching-2026-12-06.md)). The read was worth its cost for a reason the row count hides:
+Matching has two families with **opposite** strict cutoffs read from nearly identical code —
+`ClosestEnemySummoned` keeps a summon when `EA > EA_GOODCUTOFF` (PC group) or `< EA_EVILCUTOFF` (enemy
+group), while `XthNearestEnemyOfType` drops when `EA <= EA_EVILCUTOFF` or `>= EA_GOODCUTOFF`. Both use the
+same accessor and the same group check, and the port has both exactly; a single `<=` slip would have been
+invisible in play until a specific summon trigger fired.
+
+The one defect is a rule-12 one. `#evaluateObject`'s global-ID hack looks the target up on the script-ref
+map (`core->GetGame()->GetMap(...)`), and when that map is not loaded the port answered null through an
+optional chain — correct, silent, and exactly the kind of guard the rule forbids. Upstream would have
+dereferenced null, so the guard is a port addition; it now logs the id and the scriptRef and has a test.
+
+Also confirmed, because they are dependencies a Matching audit can silently assume: `Targets.AddTarget`
+rejects null / GLOBAL / ANY (so the port's unconditional `AddTarget(maybeNull, …)` equals upstream's
+`if (target)`), `FilterObjectRect` keeps the `w/h <= 0` no-op, and the `SetMCFlag(MC_SEENPARTY, NAND)` in
+`XthNearestEnemyOf` acts on `Actor::BaseStats` (Actor.cpp:4093–4098) — which the port writes directly
+through `setBase`.

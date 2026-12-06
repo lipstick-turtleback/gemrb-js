@@ -1017,3 +1017,16 @@ test("Gabber/Protagonist: dialog speaker + party fallbacks (Objects.cpp:99–154
 	// no speaker, non-3ed → nearest party member (pc0 at 0)
 	assert.equal(run("protagonist", gab, s2).GetTarget(0, ST_ANY), pc0);
 });
+
+test("a global-ID target whose area is not loaded answers null with a WARNING (rule 12, Matching.cpp:180)", () => {
+	const sender = actor("sender", 0);
+	const { game } = scene([sender]);
+	game.getMap = () => null;
+	const m = new Matching({ game });
+	const { lines, result } = captureLogs(() => m.getScriptableFromObject(sender, ids(-1, 12345)));
+	assert.equal(result, null);
+	assert.ok(
+		lines.some((l) => l.includes("global ID 12345") && l.includes("ar0001")),
+		`missing guard log in ${JSON.stringify(lines)}`,
+	);
+});

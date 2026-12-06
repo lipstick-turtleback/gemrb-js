@@ -256,7 +256,19 @@ export class Matching {
 			const actor = map.getActorByGlobalID(id);
 			if (actor) return actor.validTarget(flags) ? returnScriptableAsTarget(actor) : null;
 			const sameArea = this.game.getMap(map.getScriptRef(), false);
-			const target = sameArea?.getScriptableByGlobalID(id);
+			if (!sameArea) {
+				// Marked port addition (rule 12): upstream dereferences map2 unguarded
+				// (Matching.cpp:180). Answer null, but say which area was not loaded.
+				Log(
+					LogLevel.WARNING,
+					"GameScript",
+					"Matching: global ID {} not found; area {} has no loaded map",
+					id,
+					map.getScriptRef(),
+				);
+				return null;
+			}
+			const target = sameArea.getScriptableByGlobalID(id);
 			return target === sameArea ? null : returnScriptableAsTarget(target);
 		}
 

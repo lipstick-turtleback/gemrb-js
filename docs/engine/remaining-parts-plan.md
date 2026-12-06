@@ -501,9 +501,6 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    `ScriptFlags` constants, asserted by value) and `boot-chargen.test.js` (the four ability-rolling laws).
    All three files have **0 bare markers**. Verified **675 → 689**, unsupported **36 → 22**.
 
-   **Progress r1850 (ActionLinks + ScriptFlags + CharGen closed).** Fourteen markers, all re-points
-   (see above).
-
    **Progress r1851 (§7.1 CLOSED).** The last 22 markers, thirteen files. Twenty-one were already pinned
    (`inventory-slot-borders`, `charanimations-palette-verify` ×3, `batch35-displaymessage`,
    `r1518-gam-pst-maze`, `script-tables`, `boot` for `SetGlobalTint`, `interface-gemrbini`, `rng`,
@@ -530,8 +527,11 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
 Read each module below branch by branch against the oracle, write the slice report first (rule 20),
 then fix and pin with mutation-checked tests. Order by player impact:
 
-1. `Matching.js` (528 lines) is the object-selection law behind every script target. It is the
-   highest-value read.
+1. ~~`Matching.js` (528 lines) is the object-selection law behind every script target. It is the
+   highest-value read.~~ **DONE r1852** ([audit](audit-matching-2026-12-06.md)): 15 rows, 1 divergence
+   (MA-1, the silent unloaded-area guard in the global-ID branch — fixed with a WARNING + pin), 0 open.
+   The two easy-to-invert laws were re-derived from the oracle and confirmed: a summon keeps
+   `EA > GOODCUTOFF` / `< EVILCUTOFF`, an enemy-of-type keeps `EA > EVILCUTOFF` / `< GOODCUTOFF`.
 2. `GSUtils.js`: about 60 `*Core` bodies and about 6,600 lines of action/trigger plumbing.
 3. `Actor.js`: about 250 methods outside the stat/damage core (overlaps §4 item 1.2, so do them in
    the same rounds).
