@@ -686,3 +686,58 @@ Rows and their statuses are in `found-issues-archive.md` (r1766 section).
   (`--list-names` lists them, `--strict-names` fails on them).
 - **Pins:** `r1766-wave16-b1.test.js` (5), `r1766-wave16-b2b3.test.js` (11), `ttf-font.test.js`
   (amended), `stat-trigger-links-verify.test.js` (the reserved names are now `null`).
+
+## 2026-12-06 · r1767 — the depth census: measuring the port instead of remembering it
+
+Plan: [remaining-parts-plan.md](remaining-parts-plan.md) §3.1 and §15 round A. The ledger's
+`portPercent` is a hand judgement, and §1.2 showed it had drifted (methods its notes call "not
+ported yet" resolve in the tree). Before any later phase can be sized, the number has to be
+measured. This round lands the measuring instrument and its first run; it changes no engine code.
+
+- **`scripts/port-depth.mjs`** — a function-body depth census. Upstream side: every function
+  definition in a `.cpp` with its line span, body LOC (comments and blank lines excluded), branch
+  points (`if`, `case`, `?:`, `&&`, `||`) and game-type checks (`HasFeature(GFFlags::…)`,
+  `GameType`, `IsIWD2`, `pstflags`). Port side: the same names through the shared resolver,
+  counting the same metrics plus the `File.cpp:` cites that land inside the upstream span. Flags:
+  `SHALLOW`, `FEATURE-DROP`, `UNCITED`, `STUB`, each at the threshold §3.1 states. `--out` writes
+  the per-file tables and `summary.json` (round A: Actor/Inventory/FXOpcodes →
+  `grb-tmp/port-depth/`); `--all` covers every must-port `.cpp` partial in ~4 s.
+- **The resolver has one home now.** `toCamel`/`ALIASES`/`FOLDED`/`resolveElsewhere`/
+  `classNameFor`/`hasConstructor` moved from `port-methods.mjs` into `scripts/port-resolve.mjs`, so
+  the name census and the depth census cannot disagree about what "ported" means. `port-methods`
+  output is byte-identical after the move (1,305/1,305 present, 0 missing).
+- **Four resolution layers the first run needed** (each is "the port says where it lives", never a
+  guess): a C++ constructor resolves to JS `constructor`; a name that only appears as a quoted
+  string is a data-table entry (`Actor.cpp`'s `pcf_*` name table); a module-scope
+  `const fx_x = factory(…)` resolves to the _factory's_ body (IWDOpcodes' eye spells), since the
+  call line is not the behavior; and when several JS definitions share a name, the one whose own
+  cite lands inside this upstream span wins — that is how `Inventory::RemoveItem(resref, …)`
+  finds `removeItemByRef` instead of its overload's `removeItem`, and it is why `RemoveItem` no
+  longer shows a false `FEATURE-DROP` for `NO_DROP_CAN_MOVE`.
+- **Two shapes are not depth-measurable and now say so.** A C++ header is declarations, and the
+  port has no separate header module, so `--all` skips `.h` files and an explicit header argument
+  reports `depth n/a` (a 3 % "depth" for `Game.h` would be a number without a meaning). Opcode
+  plugins resolve through the `EffectDesc` table (`Name → fx_fn → JS handler`) rather than by
+  function name — `--all` now yields that matrix for FX (333/334 bound), IWD (112/113) and PST
+  (22/23).
+- **First measurements (grb-tmp/port-depth/, not ledger percentages yet):** Inventory 64.5 %,
+  Actor 61.2 %, FXOpcodes 48.3 %, Game 51.7 %, Interface 45.5 %, Map 51.0 %, GameControl 65.1 %.
+  These are _depth_, not parity: they count branches and LOC, and a flag is cleared by a read plus
+  a pinning test, never by loosening the threshold (plan §14). Several early flags are already
+  correct-as-designed deviations a read will clear — `InitActorTables` (522 upstream LOC vs 105:
+  the tables are vendored 2DAs now), `PlayHitSound` (`STUB`: sounds are deferred by the boot plan),
+  `pcf_stat_wis` (a data table). Others are real reading targets (`GetSavingThrow` FEATURE-DROP,
+  `DetectAlignment`/`State:Stun` SHALLOW, `ChunkActor`'s `TODO`).
+- **A snapshot correction the tool already earned:** `FXOpcodes.cpp` declares 666 `fx_*` lines, but
+  333 of them are forward declarations; the file defines 333 handlers plus 14 helpers. Any count
+  that greps `fx_*` in that file (including the plan's §5 snapshot) is doubled by the declaration
+  block. The table has 377 `EffectDesc` rows deduped to 334 handlers.
+- **Deviations.** None in engine behavior. The tool is a measuring instrument: `SHALLOW` never
+  closes an item, and a threshold change is not a fix.
+- **Pins:** `scripts/port-depth.test.js` (27) — masking (comments, string/char literals, C++ raw
+  strings, JS template literals with nested `${}`), unterminated bodies clamping at EOF, macros
+  that expand to braces, `#error don't` apostrophes, signature shapes (ctor init lists,
+  qualifiers, trailing return types) and rejections (`if`/`for`/brace initializers/assignments),
+  LOC and branch counting, feature extraction, every flag's threshold and ceiling, `depthPercent`
+  weighting, the JS definition shapes (class/private/static/module/const arrow/factory const), the
+  doc-block cite window, and both opcode tables plus `parseHandlerExpr`/`splitArgs`.

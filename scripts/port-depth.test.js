@@ -1,0 +1,571 @@
+// port-depth.test.js — pins the depth census (scripts/port-depth.mjs), the tool
+// that re-baselines `portPercent` on measured function depth
+// (docs/engine/remaining-parts-plan.md §3.1).
+//
+// The census is a *measuring instrument*: if it miscounts braces, branches or
+// features, every later phase is sized on a wrong number and a shallow body can
+// look complete. So the parser's failure modes are pinned here with synthetic
+// sources — unterminated braces, macros that expand to braces, literals and
+// comments full of braces, raw strings, template literals — plus each flag's
+// threshold and the opcode-table resolution (Name → fx_fn → JS handler).
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+	bodyMetrics,
+	censusFile,
+	depthPercent,
+	docBlockStart,
+	extractCites,
+	flagsFor,
+	looksStub,
+	makeLineIndex,
+	maskSource,
+	matchDelimiter,
+	missingFeatureFlags,
+	parseHandlerExpr,
+	parseSignature,
+	scanCppFunctions,
+	scanJsFunctions,
+	scanPortOpcodeTable,
+	scanUpstreamOpcodeTable,
+	splitArgs,
+	THRESHOLDS,
+} from "./port-depth.mjs";
+
+const lines = (text) => text.split("\n").length;
+
+// --- masking -------------------------------------------------------------
+
+test("masking keeps offsets and newlines while blanking comments and literals", () => {
+	const src = 'int a = 1; // { not a brace\nchar *s = "}{"; /* } { */\n';
+	const masked = maskSource(src, "cpp");
+	assert.equal(masked.length, src.length);
+	assert.equal(masked.split("\n").length, src.split("\n").length);
+	assert.ok(!masked.includes("not a brace"));
+	assert.ok(!masked.includes("}{"));
+	assert.ok(masked.includes("int a = 1;"));
+	assert.equal(matchDelimiter(masked, masked.indexOf("{"), "{", "}"), masked.length - 1);
+});
+
+test("string and char literals with braces do not unbalance the counter", () => {
+	const src = [
+		"void Foo()",
+		"{",
+		'\tconst char* open = "{";',
+		"\tconst char close = '}';",
+		"\tbar(\"}}}\", '{');",
+		"}",
+		"void Bar()",
+		"{",
+		"\treturn;",
+		"}",
+	].join("\n");
+	const { functions } = scanCppFunctions(src);
+	assert.deepEqual(
+		functions.map((f) => f.name),
+		["Foo", "Bar"],
+	);
+	// Foo's body is lines 3–5, Bar is the 1-LOC tail: nothing leaked across.
+	assert.equal(functions[0].loc, 3);
+	assert.equal(functions[1].loc, 1);
+});
+
+test("C++ raw strings are skipped whole, including braces and quotes", () => {
+	const src = ["void F()", "{", '\tauto s = R"x({"})x";', "\tb();", "}", "void G()", "{", "}"].join(
+		"\n",
+	);
+	const { functions } = scanCppFunctions(src);
+	assert.deepEqual(
+		functions.map((f) => f.name),
+		["F", "G"],
+	);
+	assert.equal(functions[0].loc, 2);
+});
+
+test("an unterminated function body clamps at end of file instead of hanging", () => {
+	const src = "void Foo()\n{\n\tif (a) {\n\t\tb();\n";
+	const { functions } = scanCppFunctions(src);
+	assert.equal(functions.length, 1);
+	assert.equal(functions[0].name, "Foo");
+	// the span clamps to the last line that has content, never past the file
+	assert.equal(functions[0].endLine, src.replace(/\n+$/, "").split("\n").length);
+});
+
+test("a macro that expands to braces does not swallow the next function", () => {
+	const src = [
+		"#define BEGIN {",
+		"#define END }",
+		"void Before()",
+		"{",
+		"\twork();",
+		"}",
+		"void Broken() BEGIN",
+		"\twork();",
+		"END",
+		"void After()",
+		"{",
+		"\tmore();",
+		"}",
+	].join("\n");
+	const { functions } = scanCppFunctions(src);
+	const names = functions.map((f) => f.name);
+	assert.ok(names.includes("Before"), "the well-formed function before the macro use is found");
+	assert.ok(names.includes("After"), "the macro-expanded body must not eat the following function");
+	assert.equal(names.filter((n) => n === "After").length, 1);
+});
+
+test("a stray apostrophe in a preprocessor line does not swallow the file", () => {
+	const src = ["#error don't ship this", "void F()", "{", "\ta();", "}", "void G()", "{", "}"].join(
+		"\n",
+	);
+	const { functions } = scanCppFunctions(src);
+	assert.deepEqual(
+		functions.map((f) => f.name),
+		["F", "G"],
+	);
+});
+
+// --- signatures ----------------------------------------------------------
+
+test("signatures: members, free functions, statics, ctor init lists, qualifiers", () => {
+	const cases = [
+		["void Actor::SetStat(int a)", "SetStat"],
+		[
+			"static int fx_acid_resistance_modifier(Scriptable* o, Actor* t)",
+			"fx_acid_resistance_modifier",
+		],
+		["int Inventory::GetEquipped() const", "GetEquipped"],
+		["Actor::Actor(const Actor& other) : Scriptable(other), stats(other.stats)", "Actor"],
+		["bool Scriptable::Matches(int a, int b) noexcept", "Matches"],
+		["auto Scriptable::Clone() -> Scriptable*", "Clone"],
+	];
+	for (const [header, expected] of cases) {
+		const sig = parseSignature(`${header} `);
+		assert.ok(sig, `${header} should parse as a signature`);
+		assert.equal(sig.name, expected);
+	}
+});
+
+test("signatures that are not definitions are rejected", () => {
+	for (const header of [
+		"namespace GemRB ",
+		"struct EffectDesc ",
+		"class Foo : public Bar ",
+		"if (a && b) ",
+		"for (int i = 0; i < n; i++) ",
+		"while (x) ",
+		"switch (v) ",
+		"static const int table[] = ",
+		"void Declare(int a); ",
+		"auto f = std::bind(g, 1) ",
+		"",
+	]) {
+		assert.equal(parseSignature(header), null, `${JSON.stringify(header)} is not a definition`);
+	}
+});
+
+test("destructors and operator overloads are not counted as portable functions", () => {
+	const src = [
+		"Actor::~Actor()",
+		"{",
+		"\tcleanup();",
+		"}",
+		"bool Actor::operator==(const Actor& o)",
+		"{",
+		"\treturn this == &o;",
+		"}",
+		"void Actor::Init()",
+		"{",
+		"\tdone();",
+		"}",
+	].join("\n");
+	const { functions } = scanCppFunctions(src);
+	assert.deepEqual(
+		functions.map((f) => f.name),
+		["Init"],
+	);
+});
+
+// --- metrics -------------------------------------------------------------
+
+test("branch points count if/case/?:/&&/|| and ignore comments and literals", () => {
+	const src = [
+		"void F()",
+		"{",
+		"\t// if (this comment counted) {",
+		'\tconst char* s = "a && b || c ? d : e";',
+		"\tif (a && b) {",
+		"\t\tx();",
+		"\t} else if (c || d) {",
+		"\t\ty();",
+		"\t}",
+		"\tswitch (v) {",
+		"\t\tcase 1:",
+		"\t\t\tbreak;",
+		"\t\tcase 2:",
+		"\t\t\tbreak;",
+		"\t}",
+		"\tint t = a ? 1 : 2;",
+		"}",
+	].join("\n");
+	const { functions } = scanCppFunctions(src);
+	const fn = functions[0];
+	assert.equal(fn.branchParts.if, 2);
+	assert.equal(fn.branchParts.case, 2);
+	assert.equal(fn.branchParts.ternary, 1);
+	assert.equal(fn.branchParts.and, 1);
+	assert.equal(fn.branchParts.or, 1);
+	assert.equal(fn.branches, 7);
+});
+
+test("body LOC excludes comments and blank lines", () => {
+	const src = [
+		"void F()",
+		"{",
+		"\t// a comment",
+		"",
+		"\t/* block",
+		"\t   comment */",
+		"\twork();",
+		"}",
+	].join("\n");
+	const { functions } = scanCppFunctions(src);
+	assert.equal(functions[0].loc, 1);
+});
+
+test("game-type checks are extracted, GFFlags names included", () => {
+	const src = [
+		"void F()",
+		"{",
+		"\tif (core->HasFeature(GFFlags::IE_USE_GUI_SCRIPT)) {",
+		"\t\ta();",
+		"\t}",
+		"\tif (core->HasFeature(GFFlags::HAS_SOUND_FOLDERS)) {",
+		"\t\tb();",
+		"\t}",
+		"\tif (IsIWD2()) {",
+		"\t\tc();",
+		"\t}",
+		"\tif (pstflags & 1) {",
+		"\t\td();",
+		"\t}",
+		"\tif (GameType == GAME_BG2) {",
+		"\t\te();",
+		"\t}",
+		"}",
+	].join("\n");
+	const { functions } = scanCppFunctions(src);
+	const features = functions[0].features;
+	assert.deepEqual(features.flags.sort(), ["HAS_SOUND_FOLDERS", "IE_USE_GUI_SCRIPT"]);
+	assert.equal(features.gameType, 1);
+	assert.equal(features.isIWD2, 1);
+	assert.equal(features.pstflags, 1);
+});
+
+// --- flags ---------------------------------------------------------------
+
+function upFunction(overrides = {}) {
+	return {
+		name: "F",
+		loc: 20,
+		branches: 10,
+		features: { flags: [], hasFeature: 0, gameType: 0, isIWD2: 0, pstflags: 0 },
+		...overrides,
+	};
+}
+function jsFunction(overrides = {}) {
+	return {
+		loc: 20,
+		branches: 10,
+		cites: 1,
+		citesInside: 1,
+		body: "\twork();",
+		rawBody: "\twork();",
+		...overrides,
+	};
+}
+
+test("SHALLOW fires under the stated branch or LOC ratio, only for 10+ LOC bodies", () => {
+	const up = upFunction();
+	assert.deepEqual(flagsFor(up, jsFunction({ branches: 5, loc: 20 })), ["SHALLOW"]); // 50 % < 60 %
+	assert.deepEqual(flagsFor(up, jsFunction({ branches: 10, loc: 7 })), ["SHALLOW"]); // 35 % < 40 %
+	assert.deepEqual(flagsFor(up, jsFunction()), []);
+	// a 9-LOC upstream body never flags, however thin the port
+	assert.deepEqual(flagsFor(upFunction({ loc: 9 }), jsFunction({ branches: 0, loc: 1 })), []);
+	assert.equal(THRESHOLDS.minUpstreamLoc, 10);
+});
+
+test("FEATURE-DROP fires when an upstream flag name never appears in the JS body", () => {
+	const up = upFunction({
+		features: {
+			flags: ["IE_USE_GUI_SCRIPT"],
+			hasFeature: 1,
+			gameType: 0,
+			isIWD2: 1,
+			pstflags: 0,
+		},
+	});
+	const dropped = missingFeatureFlags(up.features, "\tif (c.hasFeature(IE_USE_GUI_SCRIPT)) {}");
+	assert.deepEqual(dropped, ["IsIWD2"]);
+	assert.deepEqual(flagsFor(up, jsFunction({ body: "\twork();", rawBody: "\twork();" })), [
+		"FEATURE-DROP",
+	]);
+	assert.deepEqual(
+		flagsFor(
+			up,
+			jsFunction({ body: "\tif (c.hasFeature(IE_USE_GUI_SCRIPT) && c.isIWD2) {}", rawBody: "" }),
+		),
+		[],
+	);
+});
+
+test("UNCITED fires when no cite falls inside the upstream span", () => {
+	const up = upFunction();
+	assert.deepEqual(flagsFor(up, jsFunction({ citesInside: 0 })), ["UNCITED"]);
+});
+
+test("STUB fires for TODO bodies, log-only bodies, and bodies that collapse real work", () => {
+	assert.ok(looksStub("\tlog('TODO: blur');", { branches: 3, loc: 8 }, "\tlog('TODO: blur');"));
+	assert.ok(looksStub("\tlog(LogLevel.ERROR, 'x', 'not implemented');", { branches: 0, loc: 1 }));
+	assert.ok(looksStub("", { branches: 0, loc: 0 }));
+	// upstream does more than return a constant → a constant return is a stub
+	assert.ok(
+		looksStub("\treturn 0;", { branches: 0, loc: 1 }, "\treturn 0;", upFunction({ loc: 12 })),
+	);
+	// upstream is itself a one-liner constant accessor → not a stub
+	assert.ok(
+		!looksStub(
+			"\treturn 0;",
+			{ branches: 0, loc: 1 },
+			"\treturn 0;",
+			upFunction({ loc: 1, branches: 0 }),
+		),
+	);
+	// a one-line accessor that reads state is real behavior
+	assert.ok(
+		!looksStub("\treturn this.#slots[i];", { branches: 0, loc: 1 }, "", upFunction({ loc: 12 })),
+	);
+});
+
+test("depthPercent weights each function by its upstream size and caps at 1", () => {
+	const rows = [
+		{ up: { loc: 100, branches: 10 }, js: { loc: 1, branches: 5 } }, // half
+		{ up: { loc: 100, branches: 10 }, js: { loc: 1, branches: 20 } }, // capped at 1
+		{ up: { loc: 800, branches: 0 }, js: null, folded: "string table entry" }, // excluded
+	];
+	// (0.5×100 + 1×100) / 2000 = 7.5 %
+	assert.equal(depthPercent(rows, 2000), 7.5);
+	assert.equal(depthPercent(rows, 0), null);
+});
+
+// --- JS side -------------------------------------------------------------
+
+test("JS scan finds class methods, private methods, module functions and const arrows", () => {
+	const src = [
+		"export class Thing {",
+		"\tgetStat() {",
+		"\t\treturn 1;",
+		"\t}",
+		"\tstatic make() {",
+		"\t\treturn new Thing();",
+		"\t}",
+		"\t#helper() {",
+		"\t\treturn 2;",
+		"\t}",
+		"}",
+		"function freeFn(a) {",
+		"\treturn a;",
+		"}",
+		"export const arrowFn = (x) => {",
+		"\treturn x;",
+		"};",
+	].join("\n");
+	const { definitions } = scanJsFunctions(src);
+	for (const name of ["getStat", "make", "helper", "freeFn", "arrowFn"]) {
+		assert.ok(definitions.has(name), `${name} should be found`);
+	}
+	assert.equal(definitions.get("helper").startLine, 8);
+});
+
+test("a factory-built const handler resolves to the factory body, not the call line", () => {
+	const src = [
+		"const eyeHandler = (state, ext, index) => (target, fx) => {",
+		"\tif (!target) return FX_RESULT.ABORT;",
+		"\treturn FX_RESULT.APPLIED;",
+		"};",
+		"const fx_eye_of_the_mind = eyeHandler(OpcodeParams.SS_EYEMIND, IE.EXTSTATE_EYE_MIND, 0);",
+	].join("\n");
+	const { definitions } = scanJsFunctions(src);
+	const eye = definitions.get("fx_eye_of_the_mind");
+	assert.ok(eye, "a factory-built handler must resolve, or its opcode looks unported");
+	assert.equal(eye.factory, "eyeHandler");
+	assert.equal(eye.startLine, 5);
+	// the body span is the factory's, because that is where the behavior lives
+	assert.equal(eye.endLine, definitions.get("eyeHandler").endLine);
+});
+
+test("JS template literals and regex-free comments do not unbalance the braces", () => {
+	const src = [
+		"function f() {",
+		// biome-ignore lint/suspicious/noTemplateCurlyInString: the fixture must hold a literal ${…}
+		"\tconst s = `{ ${a} }`;",
+		// biome-ignore lint/suspicious/noTemplateCurlyInString: nested placeholder fixture
+		"\tconst t = `nested ${`${b}`}`;",
+		"\t// } comment brace",
+		"\treturn 1;",
+		"}",
+		"function g() {",
+		"\treturn 2;",
+		"}",
+	].join("\n");
+	const { definitions } = scanJsFunctions(src);
+	assert.equal(definitions.get("f").endLine, 6);
+	assert.equal(definitions.get("g").endLine, 9);
+});
+
+test("docBlockStart includes the JSDoc above a method, where ports put their cites", () => {
+	const src = [
+		"class X {",
+		"\t/**",
+		"\t * EquipItem (Inventory.cpp:923–1064).",
+		"\t */",
+		"\tequipItem() {",
+		"\t\treturn 1;",
+		"\t}",
+		"}",
+	].join("\n");
+	const starts = makeLineIndex(src);
+	const offset = src.indexOf("\tequipItem(");
+	const docStart = docBlockStart(src, starts, offset);
+	assert.equal(src.slice(docStart, docStart + 3), "\t/*");
+});
+
+test("extractCites reads File.cpp:NNN including ranges", () => {
+	const cites = extractCites("// Actor.cpp:123 and Actor.cpp:2000–2010\n// Map.java:5");
+	assert.deepEqual(cites, [
+		{ file: "Actor.cpp", line: 123 },
+		{ file: "Actor.cpp", line: 2000 },
+	]);
+});
+
+// --- opcode tables -------------------------------------------------------
+
+const FX_CPP = [
+	"static EffectDesc effectnames[] = {",
+	'\tEffectDesc("AcidResistanceModifier", fx_acid_resistance_modifier, EFFECT_SPECIAL_UNDO, -1),',
+	'\tEffectDesc("ACVsDamageTypeModifier", fx_ac_vs_damage_type_modifier, 0, -1),',
+	'\tEffectDesc("ACVsDamageTypeModifier2", fx_ac_vs_damage_type_modifier, 0, -1),',
+	"};",
+	"int fx_acid_resistance_modifier(Scriptable* Owner, Actor* target, Effect* fx)",
+	"{",
+	"\tif (fx->Parameter2) {",
+	"\t\treturn FX_NOT_APPLIED;",
+	"\t}",
+	"\treturn FX_APPLIED;",
+	"}",
+	"int fx_ac_vs_damage_type_modifier(Scriptable* o, Actor* t, Effect* fx)",
+	"{",
+	"\treturn FX_APPLIED;",
+	"}",
+].join("\n");
+
+test("upstream opcode table rows are deduped by handler and keep every name", () => {
+	const table = scanUpstreamOpcodeTable(FX_CPP);
+	assert.equal(table.table, "effectnames");
+	assert.equal(table.rows.length, 2);
+	const ac = table.rows.find((r) => r.handler === "fx_ac_vs_damage_type_modifier");
+	assert.deepEqual(ac.names, ["ACVsDamageTypeModifier", "ACVsDamageTypeModifier2"]);
+	const acid = table.rows.find((r) => r.handler === "fx_acid_resistance_modifier");
+	assert.deepEqual(acid.names, ["AcidResistanceModifier"]);
+	assert.equal(acid.flags, "EFFECT_SPECIAL_UNDO");
+});
+
+test("port opcode rows read the name and the handler expression", () => {
+	const js = [
+		"export function buildFxOpcodes(ctx = {}) {",
+		"\tconst wrap = (fn) => (o, t, fx) => fn(o, t, fx, ctx);",
+		"\treturn [",
+		"\t\tmakeEffectDesc(",
+		'\t\t\t"AcidResistanceModifier",',
+		"\t\t\twrap((_o, _t, fx) => {",
+		"\t\t\t\tfx.Parameter2 = 0;",
+		"\t\t\t\treturn FX_RESULT.APPLIED;",
+		"\t\t\t}),",
+		"\t\t\tEFFECT_FLAGS.SPECIAL_UNDO,",
+		"\t\t),",
+		'\t\tmakeEffectDesc("ACVsDamageTypeModifier", wrap(fxAcVsDamageTypePerType), 0),',
+		"\t];",
+		"}",
+		"function fxAcVsDamageTypePerType(_o, _t, fx) {",
+		"\treturn FX_RESULT.APPLIED;",
+		"}",
+	].join("\n");
+	const table = scanPortOpcodeTable(js);
+	assert.deepEqual(
+		table.rows.map((r) => r.name),
+		["AcidResistanceModifier", "ACVsDamageTypeModifier"],
+	);
+	assert.equal(parseHandlerExpr(table.rows[1].expr).name, "fxAcVsDamageTypePerType");
+	assert.equal(parseHandlerExpr(table.rows[0].expr).kind, "inline");
+	assert.ok(table.definitions.has("fxAcVsDamageTypePerType"));
+});
+
+test("parseHandlerExpr unwraps wrap(): function, factory and inline closures", () => {
+	assert.deepEqual(parseHandlerExpr("wrap(fxFoo)"), { kind: "function", name: "fxFoo" });
+	assert.deepEqual(parseHandlerExpr("fxFoo"), { kind: "function", name: "fxFoo" });
+	assert.deepEqual(parseHandlerExpr("wrap(makeMainStatModifier(IE.IE_STR))"), {
+		kind: "factory",
+		name: "makeMainStatModifier",
+	});
+	assert.equal(parseHandlerExpr("wrap(() => 1)").kind, "inline");
+	assert.equal(parseHandlerExpr("wrap((_o, _t, fx) => fx.Parameter2 = 0)").kind, "inline");
+	assert.equal(parseHandlerExpr("??? ").kind, "unknown");
+});
+
+test("splitArgs respects nested parens, brackets and strings", () => {
+	const src = 'f(a, g(b, c), [1, 2], "x,y", {k: 1, j: 2})';
+	const masked = maskSource(src, "js");
+	const { args } = splitArgs(masked, src.indexOf("("));
+	assert.equal(args.length, 5);
+	assert.deepEqual(
+		args.map(([a, b]) => src.slice(a, b).trim()),
+		["a", "g(b, c)", "[1, 2]", '"x,y"', "{k: 1, j: 2}"],
+	);
+});
+
+// --- end-to-end ----------------------------------------------------------
+
+test("a synthetic ledger pair censuses end to end", () => {
+	// censusFile reads the oracle, so this pins the pure pieces it composes:
+	// the same fixture shapes through the same calls, then the flag rules.
+	const { functions } = scanCppFunctions(FX_CPP);
+	assert.equal(functions.length, 2);
+	const acid = functions.find((f) => f.name === "fx_acid_resistance_modifier");
+	assert.equal(acid.startLine, 6, "the span starts at the function name");
+	assert.equal(acid.branches, 1);
+	const js = scanJsFunctions("function fxAcidResistanceModifier() {\n\treturn 1;\n}");
+	const metricBody = bodyMetrics(
+		js.masked,
+		js.definitions.get("fxAcidResistanceModifier").bodyStart,
+		js.definitions.get("fxAcidResistanceModifier").bodyEnd,
+	);
+	assert.equal(metricBody.loc, 1);
+	// a 3-LOC upstream body is below the SHALLOW floor: thin ports stay quiet
+	assert.deepEqual(flagsFor(acid, { ...jsFunction(), branches: 0, loc: 1, citesInside: 1 }), []);
+	// the same shape with a 20-LOC upstream body does flag
+	assert.deepEqual(
+		flagsFor(
+			{ ...acid, loc: 20, branches: 8 },
+			{ ...jsFunction(), branches: 1, loc: 2, citesInside: 1 },
+		),
+		["SHALLOW"],
+	);
+	assert.equal(
+		typeof censusFile,
+		"function",
+		"censusFile stays exported for the CLI and later phases",
+	);
+});

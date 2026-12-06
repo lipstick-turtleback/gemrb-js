@@ -1,0 +1,123 @@
+// port-resolve.mjs — the one home for the upstream-name → port-name resolver.
+//
+// `port-methods.mjs` (name census) and `port-depth.mjs` (function-body depth
+// census) must agree on what "this upstream function is ported" means, or their
+// two reports contradict each other. So the resolution layers live here, once:
+//
+//   1. PascalCase → camelCase (`GetStat` → `getStat`),
+//   2. explicit upstream→port renames (`ALIASES`),
+//   3. C++ constructors → JS `constructor`,
+//   4. behavior folded into another ported function (`FOLDED`, each entry must
+//      name where it lives),
+//   5. relocation to the GemRB-canonical sibling module (`resolveElsewhere`).
+//
+// Every layer keeps the number honest in both directions: a relocated or folded
+// method counts as present but is still listed for audit, and anything
+// unresolved stays a real gap. New layers go here, never in one of the callers.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+
+export const ROOT = new URL("..", import.meta.url).pathname;
+export const ORACLE = join(ROOT, "_blobs_/gemrb-master/gemrb");
+
+// PascalCase / acronym → camelCase used by the JS port (GetStat → getStat,
+// GetHPPercent → getHPPercent, ApplyEffectCopy → applyEffectCopy).
+export function toCamel(name) {
+	// lowercase a leading run of capitals only when followed by a lowercase
+	// (GetStat → getStat) but keep acronym-heavy names (GetHP → getHP).
+	const m = name.match(/^([A-Z]+)([A-Z][a-z].*)$/);
+	if (m) return m[1].toLowerCase() + m[2];
+	return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+// C++ snake_case helper names → the port's camelCase. Opcode plugins are the
+// main user: `fx_acid_resistance_modifier` → `fxAcidResistanceModifier`,
+// `power_word_stun_iwd2` → `powerWordStunIwd2`. Returns null when the name is
+// not snake_case, so callers can keep it out of the candidate list.
+export function snakeToCamel(name) {
+	if (!/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(name)) return null;
+	return name.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
+}
+
+// Genuine upstream→port renames (not camelCase-derivable).
+export const ALIASES = {
+	QuerySlottip: "querySlotTip", // Interface.cpp:2837 — upstream lowercases the "t" in Slottip
+};
+
+// Methods whose behavior lives inside another ported function/file, keyed
+// "<upstream file>:<method>". Each entry must name where it lives.
+export const FOLDED = {
+	"core/Interface.cpp:InitItemTypes":
+		"boot.js builds the ItemTypeTable (itemtype + itemdata) instead of Interface::InitItemTypes (Interface.cpp:2676–2700)",
+	"plugins/TTFImporter/TTFFont.cpp:AliasBlank":
+		"TTFFont.getGlyph aliases a missing glyph to char 32 inline (TTFFont.cpp:23–27,79–86)",
+	"plugins/TTFImporter/TTFFontManager.cpp:Import":
+		"loadTtfFont merges TTFFontManager::Import's stream/face open (TTFFontManager.cpp:46–90)",
+	"plugins/TTFImporter/TTFFontManager.cpp:GetFont":
+		"loadTtfFont builds the palette + TTFFont that GetFont returned (TTFFontManager.cpp:92–151)",
+	"plugins/TTFImporter/TTFFontManager.cpp:Close":
+		"the injected raster face owns the FreeType lifetime; the engine holds no global (TTFFontManager.cpp:92–98)",
+	"core/Interface.cpp:GetGUIScriptEngine":
+		"the GUI-script engine is an injected plugin: boot builds it and Game reads it as services.guiScriptEngine (Interface.cpp:1685, rule 14)",
+	"core/Interface.cpp:Main":
+		"Interface::Main is the boot sequence, ported as bootEngine() (Interface.cpp:355–640)",
+};
+
+// Every JS module's source, for relocations outside the ledger target.
+let engineSources = null;
+export function engineTree() {
+	if (engineSources) return engineSources;
+	engineSources = new Map();
+	const walk = (dir) => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const full = join(dir, entry.name);
+			if (entry.isDirectory()) walk(full);
+			else if (entry.name.endsWith(".js")) {
+				engineSources.set(
+					relative(join(ROOT, "packages/engine/src"), full),
+					readFileSync(full, "utf8"),
+				);
+			}
+		}
+	};
+	walk(join(ROOT, "packages/engine/src"));
+	return engineSources;
+}
+
+// Where else in the engine is `name` defined? Returns the first few relative paths.
+export function resolveElsewhere(name, target) {
+	const hits = [];
+	const re = new RegExp(
+		`^(?:\\t(?:async\\s+|static\\s+|get\\s+|set\\s+)?#?|(?:export\\s+)?(?:async\\s+)?function\\s+|(?:export\\s+)?const\\s+)${name}\\s*[(=]`,
+		"m",
+	);
+	for (const [rel, src] of engineTree()) {
+		if (target.includes(rel)) continue;
+		if (re.test(src)) hits.push(rel);
+		if (hits.length >= 3) break;
+	}
+	return hits;
+}
+
+// The primary class name for a source file (Actor.cpp → Actor, Map.cpp → Map).
+export function classNameFor(rel) {
+	const base = rel
+		.split("/")
+		.pop()
+		.replace(/\.cpp$/, "");
+	return base;
+}
+
+// Does the JS target file declare a `constructor(`? (port-methods filters the
+// keyword from jsMethods, so C++ `Class::Class` needs a direct check.)
+export function hasConstructor(target) {
+	for (const part of target.split("+").map((s) => s.trim())) {
+		const jsPath = join(ROOT, part);
+		if (!existsSync(jsPath)) continue;
+		if (/^\tconstructor\s*\(/m.test(readFileSync(jsPath, "utf8"))) return true;
+	}
+	return false;
+}

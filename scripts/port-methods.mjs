@@ -15,27 +15,25 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { loadManifest } from "./manifest-io.mjs";
+import {
+	ALIASES,
+	classNameFor,
+	FOLDED,
+	hasConstructor,
+	ORACLE,
+	ROOT,
+	resolveElsewhere,
+	toCamel,
+} from "./port-resolve.mjs";
 
-const ROOT = new URL("..", import.meta.url).pathname;
-const ORACLE = join(ROOT, "_blobs_/gemrb-master/gemrb");
 const manifest = loadManifest();
 
 const args = process.argv.slice(2);
 const asJson = args.includes("--json");
 const only = args.find((a) => !a.startsWith("--"));
 const audit = args.includes("--audit");
-
-// PascalCase / acronym → camelCase used by the JS port (GetStat → getStat,
-// GetHPPercent → getHPPercent, ApplyEffectCopy → applyEffectCopy).
-function toCamel(name) {
-	// lowercase a leading run of capitals only when followed by a lowercase
-	// (GetStat → getStat) but keep acronym-heavy names (GetHP → getHP).
-	const m = name.match(/^([A-Z]+)([A-Z][a-z].*)$/);
-	if (m) return m[1].toLowerCase() + m[2];
-	return name.charAt(0).toLowerCase() + name.slice(1);
-}
 
 // Extract upstream method names defined as Class::method( in a .cpp file.
 function upstreamMethods(cppPath, className) {
@@ -81,99 +79,6 @@ function jsMethods(target) {
 		for (const m of src.matchAll(arrowRe)) names.add(m[1]);
 	}
 	return names;
-}
-
-/** Does the target declare a `constructor(`? jsMethods filters the keyword out. */
-function hasConstructor(target) {
-	for (const part of target.split("+").map((s) => s.trim())) {
-		const jsPath = join(ROOT, part);
-		if (!existsSync(jsPath)) continue;
-		if (/^\tconstructor\s*\(/m.test(readFileSync(jsPath, "utf8"))) return true;
-	}
-	return false;
-}
-
-// --- resolution layers ---------------------------------------------------
-// The census started as "is this upstream name defined in the ledger's target
-// file?", which counted four whole classes of completed work as missing:
-//   * constructors (C++ Class::Class → JS `constructor`),
-//   * methods the port relocated to their GemRB-canonical sibling module
-//     (Interface::GetStrengthBonus → GameData.js, ReadGameTimeTable → TimeTable,
-//     TranslateStat → GameData.js, RegisterOpcodes → OpcodeRegistry.js, …),
-//   * methods folded into a merged port (Interface::InitItemTypes → boot's
-//     ItemTypeTable construction, TTFFont::AliasBlank → TTFFont.getGlyph),
-//   * upstream name typos (QuerySlottip → querySlotTip).
-// Those layers are explicit below so the numbers stay honest in both
-// directions: a relocated/folded method counts as present but is still listed
-// for audit, and anything unresolved stays a real gap.
-
-// Genuine upstream→port renames (not camelCase-derivable).
-const ALIASES = {
-	QuerySlottip: "querySlotTip", // Interface.cpp:2837 — upstream lowercases the "t" in Slottip
-};
-
-// Methods whose behavior lives inside another ported function/file, keyed
-// "<upstream file>:<method>". Each entry must name where it lives.
-const FOLDED = {
-	"core/Interface.cpp:InitItemTypes":
-		"boot.js builds the ItemTypeTable (itemtype + itemdata) instead of Interface::InitItemTypes (Interface.cpp:2676–2700)",
-	"plugins/TTFImporter/TTFFont.cpp:AliasBlank":
-		"TTFFont.getGlyph aliases a missing glyph to char 32 inline (TTFFont.cpp:23–27,79–86)",
-	"plugins/TTFImporter/TTFFontManager.cpp:Import":
-		"loadTtfFont merges TTFFontManager::Import's stream/face open (TTFFontManager.cpp:46–90)",
-	"plugins/TTFImporter/TTFFontManager.cpp:GetFont":
-		"loadTtfFont builds the palette + TTFFont that GetFont returned (TTFFontManager.cpp:92–151)",
-	"plugins/TTFImporter/TTFFontManager.cpp:Close":
-		"the injected raster face owns the FreeType lifetime; the engine holds no global (TTFFontManager.cpp:92–98)",
-	"core/Interface.cpp:GetGUIScriptEngine":
-		"the GUI-script engine is an injected plugin: boot builds it and Game reads it as services.guiScriptEngine (Interface.cpp:1685, rule 14)",
-	"core/Interface.cpp:Main":
-		"Interface::Main is the boot sequence, ported as bootEngine() (Interface.cpp:355–640)",
-};
-
-// Every JS module's source, for relocations outside the ledger target.
-let engineSources = null;
-function engineTree() {
-	if (engineSources) return engineSources;
-	engineSources = new Map();
-	const walk = (dir) => {
-		for (const entry of readdirSync(dir, { withFileTypes: true })) {
-			const full = join(dir, entry.name);
-			if (entry.isDirectory()) walk(full);
-			else if (entry.name.endsWith(".js")) {
-				engineSources.set(
-					relative(join(ROOT, "packages/engine/src"), full),
-					readFileSync(full, "utf8"),
-				);
-			}
-		}
-	};
-	walk(join(ROOT, "packages/engine/src"));
-	return engineSources;
-}
-
-// Where else in the engine is `name` defined? Returns the first few relative paths.
-function resolveElsewhere(name, target) {
-	const hits = [];
-	const re = new RegExp(
-		`^(?:\\t(?:async\\s+|static\\s+|get\\s+|set\\s+)?#?|(?:export\\s+)?(?:async\\s+)?function\\s+|(?:export\\s+)?const\\s+)${name}\\s*[(=]`,
-		"m",
-	);
-	for (const [rel, src] of engineTree()) {
-		if (target.includes(rel)) continue;
-		if (re.test(src)) hits.push(rel);
-		if (hits.length >= 3) break;
-	}
-	return hits;
-}
-
-// The primary class name for a source file (Actor.cpp → Actor, Map.cpp → Map).
-function classNameFor(rel) {
-	const base = rel
-		.split("/")
-		.pop()
-		.replace(/\.cpp$/, "");
-	return base;
 }
 
 // --- link-table census (Actions/Triggers/Objects → GameScript.cpp tables) ---

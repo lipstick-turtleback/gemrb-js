@@ -1,0 +1,1360 @@
+// port-depth.mjs — function-body depth census for the faithful port.
+//
+// What it measures, per upstream function: how much of the upstream body's
+// *shape* the JS port carries. The name census (`port-methods.mjs`) proved that
+// every upstream name has a JS counterpart; this tool answers the next question
+// — does the counterpart have the same branches? It is the measuring instrument
+// for docs/engine/remaining-parts-plan.md §3.1, so later phases rank files by
+// measured depth instead of a hand-judged `portPercent`.
+//
+// Upstream side (a must-port `.cpp`):
+//   every function definition with its line span — member functions, free
+//   functions, statics, inline bodies, and lambdas inside a body (which are
+//   skipped, because their enclosing function already owns the span).
+//   Recorded per function: `File.cpp:a–b`, body LOC (comments and blank lines
+//   excluded), branch points (`if`, `case`, `?:`, `&&`, `||`) and the game-type
+//   checks (`HasFeature(GFFlags::…)`, `core->HasFeature`, `GameType`, `IsIWD2`,
+//   `pstflags`).
+//
+// Port side: the same upstream name resolved through the shared resolver in
+// `port-resolve.mjs` (target file → relocated sibling → documented fold). For
+// opcode plugins the row is resolved the way GemRB registers it:
+// `EffectDesc("Name", fx_fn, …)` → the JS `makeEffectDesc("Name", …)` entry →
+// its handler function. Recorded per handler: the same metrics plus how many
+// `File.cpp:` cites fall inside the upstream span.
+//
+// Flags (heuristic — they rank reading, they never close an item):
+//   SHALLOW      JS branches < 60 % of upstream, or JS LOC < 40 % of upstream,
+//                when the upstream body has 10+ LOC.
+//   FEATURE-DROP an upstream `HasFeature`/game-type check whose flag name never
+//                appears in the JS body.
+//   UNCITED      the JS body cites no upstream line inside the function's span.
+//   STUB         the body only logs/returns a constant, or says TODO /
+//                "not implemented".
+// A flag is cleared by a human/agent read plus a pinning test, never by
+// loosening the threshold (docs/engine/remaining-parts-plan.md §14).
+//
+// Bounds (rule 21): the C++/JS scanner is a single linear pass with a
+// brace-depth counter that clamps at end of file. No backtracking regex parser,
+// no recursion over input; the backward header walk is capped. Unterminated
+// braces, macros that expand to braces, string/char/raw-string literals with
+// braces and comments with quotes are all pinned in `port-depth.test.js`.
+//
+// Usage:
+//   node scripts/port-depth.mjs                       # the plan's §15 round-A set
+//   node scripts/port-depth.mjs core/Actor.cpp        # one upstream file
+//   node scripts/port-depth.mjs --all                 # every must-port .cpp partial
+//   node scripts/port-depth.mjs --all --headers       # include C++ headers
+//   node scripts/port-depth.mjs plugins/IWDOpcodes/IWDOpcodes.cpp   # opcode matrix
+//   (an opcode plugin is detected from its EffectDesc table, so the same
+//    command produces the Name → fx_fn → JS-handler matrix)
+//   node scripts/port-depth.mjs --json                # machine-readable
+//   node scripts/port-depth.mjs --out grb-tmp/port-depth   # write the tables
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { loadManifest } from "./manifest-io.mjs";
+import {
+	classNameFor,
+	FOLDED,
+	ORACLE,
+	ROOT,
+	resolveElsewhere,
+	snakeToCamel,
+	toCamel,
+} from "./port-resolve.mjs";
+
+// The three files the plan's §15 round A runs first: the largest BG2:EE-live
+// class, the equipment hub, and the opcode plugin.
+export const ROUND_A_FILES = [
+	"core/Inventory.cpp",
+	"core/Scriptable/Actor.cpp",
+	"plugins/FXOpcodes/FXOpcodes.cpp",
+];
+
+// Thresholds, stated once so a report can quote them.
+export const THRESHOLDS = {
+	shallowBranchRatio: 0.6,
+	shallowLocRatio: 0.4,
+	minUpstreamLoc: 10,
+	headerWalkCap: 4000,
+};
+
+// --- source masking ------------------------------------------------------
+
+/**
+ * Blank out everything that is not code, preserving byte offsets and newlines:
+ * line comments, block comments, string and char literals, C++ raw strings, and
+ * (for `js`) template literals. Braces and quotes inside a literal or a comment
+ * therefore never reach the brace counter.
+ *
+ * A single linear pass. A malformed literal (unterminated string, a stray
+ * apostrophe in a `#error` line) must not swallow the rest of the file, so
+ * ordinary string/char literals end at the newline as well as at their quote.
+ *
+ * @param {string} src source text
+ * @param {"cpp"|"js"} lang literal syntax to understand
+ * @returns {string} same-length text with non-code spans replaced by spaces
+ */
+export function maskSource(src, lang = "cpp") {
+	const out = src.split("");
+	const n = src.length;
+	const blank = (from, to) => {
+		for (let k = from; k < to && k < n; k++) if (out[k] !== "\n") out[k] = " ";
+	};
+	const skipQuoted = (start, quote) => {
+		let i = start + 1;
+		while (i < n) {
+			if (src[i] === "\\") {
+				i += 2;
+				continue;
+			}
+			if (src[i] === "\n") return i; // unterminated: stop at the newline
+			if (src[i] === quote) return i + 1;
+			i++;
+		}
+		return n;
+	};
+	// `R"delim( … )delim"`, and the u8R/LR/uR/UR prefixes (the `R` still sits
+	// immediately before the quote, so the caller's check is the same).
+	const skipRawString = (start) => {
+		let i = start + 1;
+		const delimStart = i;
+		while (i < n && src[i] !== "(" && src[i] !== "\n" && i - delimStart <= 16) i++;
+		if (src[i] !== "(") return skipQuoted(start, '"'); // not a raw string after all
+		const delim = src.slice(delimStart, i);
+		const close = `)${delim}"`;
+		const end = src.indexOf(close, i + 1);
+		return end < 0 ? n : end + close.length;
+	};
+	const skipTemplate = (start) => {
+		let i = start + 1;
+		let exprDepth = 0;
+		while (i < n) {
+			const c = src[i];
+			if (c === "\\") {
+				i += 2;
+				continue;
+			}
+			if (exprDepth === 0) {
+				if (c === "`") return i + 1;
+				if (c === "$" && src[i + 1] === "{") {
+					exprDepth = 1;
+					i += 2;
+					continue;
+				}
+				i++;
+				continue;
+			}
+			if (c === "`") {
+				i = skipTemplate(i); // nested literal inside ${ … }
+				continue;
+			}
+			if (c === "{") exprDepth++;
+			else if (c === "}") exprDepth--;
+			i++;
+		}
+		return n;
+	};
+
+	let i = 0;
+	while (i < n) {
+		const c = src[i];
+		const d = src[i + 1];
+		if (c === "/" && d === "/") {
+			const start = i;
+			i += 2;
+			while (i < n && src[i] !== "\n") i++;
+			blank(start, i);
+			continue;
+		}
+		if (c === "/" && d === "*") {
+			const start = i;
+			i += 2;
+			while (i < n && !(src[i] === "*" && src[i + 1] === "/")) i++;
+			i = Math.min(n, i + 2);
+			blank(start, i);
+			continue;
+		}
+		if (c === '"') {
+			const start = i;
+			const raw = i > 0 && src[i - 1] === "R" && (i < 2 || !/[\w$]/.test(src[i - 2]));
+			i = lang === "cpp" && raw ? skipRawString(start) : skipQuoted(start, '"');
+			blank(start, i);
+			continue;
+		}
+		if (c === "'") {
+			const start = i;
+			i = skipQuoted(start, "'");
+			blank(start, i);
+			continue;
+		}
+		if (lang === "js" && c === "`") {
+			const start = i;
+			i = skipTemplate(start);
+			blank(start, i);
+			continue;
+		}
+		i++;
+	}
+	return out.join("");
+}
+
+// --- line index ----------------------------------------------------------
+
+/** Offsets of every line start, for offset → line-number lookups. */
+export function makeLineIndex(text) {
+	const starts = [0];
+	for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1);
+	return starts;
+}
+
+/** 1-based line number of `offset`. */
+export function lineAt(starts, offset) {
+	let lo = 0;
+	let hi = starts.length - 1;
+	while (lo < hi) {
+		const mid = (lo + hi + 1) >> 1;
+		if (starts[mid] <= offset) lo = mid;
+		else hi = mid - 1;
+	}
+	return lo + 1;
+}
+
+// --- delimiter matching --------------------------------------------------
+
+/**
+ * Index of the `closeCh` that matches `masked[openIdx]`, or `masked.length - 1`
+ * when the delimiter is unterminated (clamp, never throw, never loop).
+ */
+export function matchDelimiter(masked, openIdx, openCh = "{", closeCh = "}") {
+	let depth = 0;
+	for (let i = openIdx; i < masked.length; i++) {
+		const c = masked[i];
+		if (c === openCh) depth++;
+		else if (c === closeCh) {
+			depth--;
+			if (depth === 0) return i;
+		}
+	}
+	return masked.length - 1;
+}
+
+// --- metrics -------------------------------------------------------------
+
+const BRANCH_RES = {
+	if: /\bif\b/g,
+	case: /\bcase\b/g,
+	ternary: /\?/g,
+	and: /&&/g,
+	or: /\|\|/g,
+};
+const FEATURE_RES = {
+	hasFeatureFlag: /HasFeature\s*\(\s*(?:GFFlags::)?([A-Za-z_]\w*)/g,
+	hasFeatureBare: /\bcore\s*->\s*HasFeature\s*\(/g,
+	gameType: /\bGameType\b/g,
+	isIWD2: /\bIsIWD2\b/g,
+	pstflags: /\bpstflags\b/g,
+};
+
+/**
+ * Body metrics over a masked span. LOC counts non-blank masked lines, so
+ * comments and blank lines are excluded and a line that holds only a string
+ * literal argument reads as blank (documented undercount).
+ *
+ * @param {string} masked masked source
+ * @param {number} from span start (inclusive)
+ * @param {number} to span end (exclusive)
+ */
+export function bodyMetrics(masked, from, to) {
+	const body = masked.slice(from, Math.max(from, to));
+	let loc = 0;
+	for (const line of body.split("\n")) if (line.trim()) loc++;
+	const parts = {};
+	for (const [key, re] of Object.entries(BRANCH_RES)) {
+		parts[key] = (body.match(re) ?? []).length;
+	}
+	const branches = parts.if + parts.case + parts.ternary + parts.and + parts.or;
+	const flagNames = new Set();
+	for (const m of body.matchAll(FEATURE_RES.hasFeatureFlag)) flagNames.add(m[1]);
+	const features = {
+		flags: [...flagNames],
+		hasFeature: (body.match(FEATURE_RES.hasFeatureBare) ?? []).length + flagNames.size,
+		gameType: (body.match(FEATURE_RES.gameType) ?? []).length,
+		isIWD2: (body.match(FEATURE_RES.isIWD2) ?? []).length,
+		pstflags: (body.match(FEATURE_RES.pstflags) ?? []).length,
+	};
+	return { body, loc, branches, parts, features };
+}
+
+/** `File.cpp:1234` / `File.cpp:1234–1250` cites inside a JS body. */
+export function extractCites(body) {
+	const cites = [];
+	const re = /([A-Za-z0-9_]+\.cpp):(\d+)/g;
+	for (const m of body.matchAll(re)) cites.push({ file: m[1], line: Number(m[2]) });
+	return cites;
+}
+
+/** Does a JS body reproduce the given upstream flag names? */
+export function missingFeatureFlags(upstreamFeatures, jsBody) {
+	const missing = [...upstreamFeatures.flags].filter((flag) => !jsBody.includes(flag));
+	if (upstreamFeatures.gameType > 0 && !/\bGameType\b|\bgameType\b/.test(jsBody))
+		missing.push("GameType");
+	if (upstreamFeatures.isIWD2 > 0 && !/\bIsIWD2\b|\bisIWD2\b/.test(jsBody)) missing.push("IsIWD2");
+	if (upstreamFeatures.pstflags > 0 && !/\bpstflags\b/.test(jsBody)) missing.push("pstflags");
+	return missing;
+}
+
+const STUB_WORDS = /\bTODO\b|not implemented|unimplemented|not yet ported/i;
+const LOG_CALL = /\b(?:log|logger|logData|Log)\s*\(/;
+
+const LITERAL_RETURN =
+	/^return\s+(?:-?\d+|"[^"]*"|'[^']*'|`[^`]*`|null|undefined|true|false|[A-Z][A-Z0-9_]*)\s*$/;
+
+/**
+ * Stub heuristic: the body says so, or it is nothing but a log line and a
+ * literal return. A one-line accessor (`return this.#slots[i]`) reads state and
+ * is real behavior, so it must not flag.
+ */
+export function looksStub(body, metrics, rawBody = body, up = null) {
+	if (STUB_WORDS.test(rawBody)) return true;
+	if (metrics.branches > 1 || metrics.loc > 4) return false;
+	// A one-liner that returns a constant is only a *stub* when upstream does
+	// more than that; `Inventory::GetHeadSlot` is `return SLOT_HEAD;` verbatim,
+	// so flagging its port would be noise, not a finding.
+	if (up && up.loc <= 2 && up.branches === 0) return false;
+	const statements = body
+		.split(";")
+		.map((s) => s.trim())
+		.filter(Boolean);
+	if (!statements.length) return true;
+	const onlyLiteral = (s) =>
+		LITERAL_RETURN.test(s) || /^return\s*$/.test(s) || /^throw\s+new\s+\w+/.test(s);
+	return statements.every(
+		(s) =>
+			LOG_CALL.test(s) ||
+			onlyLiteral(s) ||
+			/^(?:const|let|var)\s+\w+\s*=\s*(?:-?\d+|"[^"]*"|'[^']*'|null|undefined|true|false)$/.test(s),
+	);
+}
+
+/** One function's depth ratio, capped at 1. */
+export function functionRatio(up, js) {
+	if (!up || !js) return 0;
+	if (up.loc <= 0) return 1;
+	if (up.branches > 0) return Math.min(1, js.branches / up.branches);
+	return Math.min(1, js.loc / up.loc);
+}
+
+// --- C++ function scan ---------------------------------------------------
+
+const CONTROL = new Set([
+	"if",
+	"for",
+	"while",
+	"switch",
+	"catch",
+	"return",
+	"sizeof",
+	"do",
+	"else",
+	"decltype",
+	"static_assert",
+	"assert",
+	"alignas",
+	"noexcept",
+	"throw",
+	"new",
+	"delete",
+]);
+
+/** Where does the header before this `{` start? (`;`, `{`, `}` or a directive) */
+function headerStartFor(masked, braceIdx) {
+	const floor = Math.max(0, braceIdx - THRESHOLDS.headerWalkCap);
+	for (let i = braceIdx - 1; i >= floor; i--) {
+		const c = masked[i];
+		if (c === ";" || c === "{" || c === "}") return i + 1;
+		if (c === "#" && (i === 0 || masked[i - 1] === "\n")) return i + 1;
+	}
+	return floor; // no boundary within the cap: parse from the capped offset
+}
+
+// What may follow the parameter list of a *definition*: cv/exception
+// qualifiers, ref-qualifiers, a trailing return type, or a member-initializer
+// list. Anything else (a `;`, an `=`, an operand) means this was not a body.
+const TAIL_OK =
+	/^(?:&&|&|constexpr|const|noexcept|override|final|volatile|mutable|try|throw|requires|->|:)/;
+
+/**
+ * Parse a function header from the masked text between the previous statement
+ * boundary and the `{`. Returns null for anything that is not a definition
+ * (namespace/struct/class bodies, brace initializers, control statements).
+ */
+export function parseSignature(header) {
+	const open = header.indexOf("(");
+	if (open < 0) return null;
+	const close = matchDelimiter(header, open, "(", ")");
+	if (header[close] !== ")") return null; // unmatched → not a signature
+	let p = open - 1;
+	while (p >= 0 && /\s/.test(header[p])) p--;
+	const nameEnd = p;
+	while (p >= 0 && /[\w:~]/.test(header[p])) p--;
+	const qualified = header.slice(p + 1, nameEnd + 1);
+	if (!/^[A-Za-z_~][\w]*(?:::[A-Za-z_~][\w]*)*$/.test(qualified)) return null;
+	// `auto f = std::bind(g, 1)` is an assignment whose right side has a call,
+	// not a definition: an `=` before the parameter list disqualifies it.
+	if (header.slice(0, open).includes("=")) return null;
+	const segments = qualified.split("::");
+	const name = segments[segments.length - 1];
+	if (CONTROL.has(name) || name.startsWith("~") || name.startsWith("operator")) return null;
+	const tail = header.slice(close + 1);
+	if (tail.includes(";")) return null;
+	const trimmed = tail.trim();
+	if (trimmed && !TAIL_OK.test(trimmed)) return null;
+	if (trimmed.startsWith(":") && trimmed.includes("=")) return null;
+	return {
+		name,
+		qualified,
+		qualifier: segments.length > 1 ? segments.slice(0, -1).join("::") : "",
+		nameOffset: p + 1,
+	};
+}
+
+/**
+ * Every function definition in a C++ source, with span and body metrics.
+ * Nested lambdas belong to their enclosing function's span, so they are not
+ * reported separately (the plan's "lambdas assigned to tables" case is covered
+ * by the span of the function that owns the table).
+ *
+ * @param {string} source upstream C++ text
+ * @param {string} [file] name for diagnostics
+ */
+export function scanCppFunctions(source, file = "<source>") {
+	const masked = maskSource(source, "cpp");
+	const lines = makeLineIndex(source);
+	const functions = [];
+	const n = masked.length;
+	for (let i = 0; i < n; i++) {
+		if (masked[i] !== "{") continue;
+		const headerStart = headerStartFor(masked, i);
+		if (headerStart >= i) continue;
+		const signature = parseSignature(masked.slice(headerStart, i));
+		if (!signature) continue;
+		const end = matchDelimiter(masked, i, "{", "}");
+		const metrics = bodyMetrics(masked, i + 1, end);
+		const nameLine = lineAt(lines, headerStart + signature.nameOffset);
+		functions.push({
+			file,
+			name: signature.name,
+			qualified: signature.qualified,
+			qualifier: signature.qualifier,
+			startLine: nameLine,
+			signatureLine: nameLine,
+			endLine: lineAt(lines, end),
+			loc: metrics.loc,
+			branches: metrics.branches,
+			branchParts: metrics.parts,
+			features: metrics.features,
+			bodyStart: i + 1,
+			bodyEnd: end,
+			masked,
+		});
+		i = end; // skip the body: its braces are the function's own
+	}
+	return { masked, lines, functions };
+}
+
+// --- JS function scan ----------------------------------------------------
+
+const JS_CONTROL = new Set(["if", "for", "while", "switch", "catch", "function", "return"]);
+
+/**
+ * Start offset of the comment block that documents a definition. Ports cite
+ * upstream at the top of the method (rule 1: `// File.cpp:NNN`), not inside the
+ * body, so cite accounting has to look at the doc block as well. Walks back over
+ * `//`/`*`/`/*` lines and blank lines, bounded (rule 21).
+ */
+export function docBlockStart(source, lines, offset) {
+	let lineIdx = lineAt(lines, offset) - 1; // 0-based index of the definition line
+	let best = offset;
+	for (let steps = 0; lineIdx > 0 && steps < 40; steps++) {
+		const prevStart = lines[lineIdx - 1];
+		const prevEnd = Math.max(prevStart, lines[lineIdx] - 1);
+		const text = source.slice(prevStart, prevEnd).trim();
+		if (!text) {
+			best = prevStart;
+			lineIdx--;
+			continue;
+		}
+		if (
+			text.startsWith("//") ||
+			text.startsWith("*") ||
+			text.startsWith("/*") ||
+			text.endsWith("*/")
+		) {
+			best = prevStart;
+			lineIdx--;
+			continue;
+		}
+		break;
+	}
+	return best;
+}
+
+/**
+ * Every function definition in a JS module: class methods (one-tab indent, incl.
+ * async/static/get/set and `#private`), module-level `function`s and `const`
+ * arrow/function expressions. Returns `name → definition` (first wins) plus the
+ * masked source and line index for metrics.
+ */
+export function scanJsFunctions(source) {
+	const masked = maskSource(source, "js");
+	const lines = makeLineIndex(source);
+	const definitions = new Map();
+	const all = new Map();
+	const remember = (name, definition) => {
+		if (!definitions.has(name)) definitions.set(name, definition);
+		const list = all.get(name) ?? [];
+		list.push(definition);
+		all.set(name, list);
+	};
+	const re =
+		/^(?:\t(?:async\s+|static\s+|get\s+|set\s+)?#?([A-Za-z_$][\w$]*)\s*\(|(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\()/gm;
+	for (const m of masked.matchAll(re)) {
+		const name = m[1] ?? m[2] ?? m[3];
+		if (!name || JS_CONTROL.has(name) || definitions.has(name)) continue;
+		const open = masked.indexOf("(", m.index + m[0].length - 1);
+		if (open < 0) continue;
+		const close = matchDelimiter(masked, open, "(", ")");
+		if (masked[close] !== ")") continue;
+		// body: `{` for a block body, otherwise a one-line expression body
+		let bodyOpen = -1;
+		for (let i = close + 1; i < masked.length; i++) {
+			const c = masked[i];
+			if (c === "{") {
+				bodyOpen = i;
+				break;
+			}
+			if (c === ";" || c === "}") break;
+		}
+		if (bodyOpen < 0) {
+			const semi = masked.indexOf(";", close + 1);
+			const endOffset = semi < 0 ? close + 1 : semi;
+			remember(name, {
+				name,
+				startLine: lineAt(lines, m.index),
+				endLine: lineAt(lines, endOffset),
+				docStart: docBlockStart(source, lines, m.index),
+				bodyStart: close + 1,
+				bodyEnd: endOffset,
+			});
+			continue;
+		}
+		const end = matchDelimiter(masked, bodyOpen, "{", "}");
+		remember(name, {
+			name,
+			startLine: lineAt(lines, m.index),
+			endLine: lineAt(lines, end),
+			docStart: docBlockStart(source, lines, m.index),
+			bodyStart: bodyOpen + 1,
+			bodyEnd: end,
+		});
+	}
+	// Module-scope `const name = factory(...)`: an opcode handler built by a
+	// factory (IWDOpcodes' `const fx_eye_of_the_mind = eyeHandler(...)`). The
+	// behavior lives in the factory, so measure the factory's body and record
+	// the indirection instead of pretending the one-line call is the port.
+	const factoryConstRe =
+		/^(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?([A-Za-z_$][\w$]*)\s*\(/gm;
+	for (const m of masked.matchAll(factoryConstRe)) {
+		const name = m[1];
+		if (definitions.has(name)) continue;
+		const factory = m[2];
+		const target = definitions.get(factory);
+		const open = masked.indexOf("(", m.index + m[0].length - 1);
+		const close = matchDelimiter(masked, open, "(", ")");
+		const semi = masked.indexOf(";", close + 1);
+		const endOffset = semi < 0 ? close + 1 : semi;
+		remember(name, {
+			name,
+			factory,
+			startLine: lineAt(lines, m.index),
+			endLine: target ? target.endLine : lineAt(lines, endOffset),
+			docStart: target?.docStart ?? docBlockStart(source, lines, m.index),
+			bodyStart: target ? target.bodyStart : close + 1,
+			bodyEnd: target ? target.bodyEnd : endOffset,
+		});
+	}
+	return { masked, raw: source, lines, definitions, all };
+}
+
+/** Metrics for one JS definition, with the upstream span for cite accounting. */
+export function jsFunctionMetrics(jsScan, definition, upstream) {
+	const metrics = bodyMetrics(jsScan.masked, definition.bodyStart, definition.bodyEnd);
+	// Cites live in comments, which masking blanks — read them from the raw
+	// slice, including the doc block above the definition.
+	const rawBody = jsScan.raw.slice(definition.bodyStart, definition.bodyEnd);
+	const rawDoc = jsScan.raw.slice(definition.docStart ?? definition.bodyStart, definition.bodyEnd);
+	const cites = extractCites(rawDoc);
+	const inside = upstream
+		? cites.filter(
+				(cite) =>
+					basename(cite.file, ".cpp") === basename(upstream.file ?? "", ".cpp") &&
+					cite.line >= upSpanStart(upstream) &&
+					cite.line <= upstream.endLine,
+			).length
+		: cites.length;
+	return {
+		startLine: definition.startLine,
+		endLine: definition.endLine,
+		loc: metrics.loc,
+		branches: metrics.branches,
+		branchParts: metrics.parts,
+		cites: cites.length,
+		citesInside: inside,
+		factory: definition.factory ?? null,
+		body: metrics.body,
+		rawBody,
+	};
+}
+
+function upSpanStart(fn) {
+	return fn.signatureLine ?? fn.startLine;
+}
+
+// --- flags ---------------------------------------------------------------
+
+/**
+ * The plan's §3.1 flags for one resolved function. `js` is null when the port
+ * has no body (folded or unresolved), which is reported by the caller.
+ */
+export function flagsFor(up, js) {
+	const flags = [];
+	if (!js) return flags;
+	if (up.loc >= THRESHOLDS.minUpstreamLoc) {
+		const branchRatio = up.branches > 0 ? js.branches / up.branches : 1;
+		const locRatio = js.loc / Math.max(1, up.loc);
+		if (branchRatio < THRESHOLDS.shallowBranchRatio || locRatio < THRESHOLDS.shallowLocRatio) {
+			flags.push("SHALLOW");
+		}
+	}
+	const dropped = missingFeatureFlags(up.features, js.body);
+	if (dropped.length) flags.push("FEATURE-DROP");
+	if (js.citesInside === 0) flags.push("UNCITED");
+	if (looksStub(js.body, js, js.rawBody, up)) flags.push("STUB");
+	return flags;
+}
+
+/** Σ(min(1, JS/up branches) × upstream LOC) ÷ upstream file LOC, per file. */
+export function depthPercent(rows, fileLoc) {
+	if (!fileLoc) return null;
+	let weighted = 0;
+	for (const row of rows) {
+		if (!row.js || row.folded) continue;
+		weighted += functionRatio(row.up, row.js) * row.up.loc;
+	}
+	return Math.round((weighted / fileLoc) * 1000) / 10;
+}
+
+// --- census --------------------------------------------------------------
+
+/** Resolve one upstream name to a JS definition (target → relocated). */
+export function resolveJsName(name, targets, scans, upstream = null) {
+	const camel = toCamel(name);
+	const keys = [
+		camel,
+		name,
+		snakeToCamel(name),
+		// `ApplyClab_internal` → `applyClabInternal`
+		camel.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()),
+	].filter(Boolean);
+	// Several JS definitions can share the name (C++ overloads, renamed
+	// siblings: `RemoveItem(resref, …)` → `removeItemByRef`). The port's own
+	// cite decides which one mirrors this upstream body, so score candidates by
+	// how many of their `File.cpp:NNN` cites land inside the upstream span and
+	// take the best; ties and no-cite cases fall back to the first definition.
+	const lookup = (scan) => {
+		let best = null;
+		let bestScore = -1;
+		for (const key of keys) {
+			const candidates = scan.all?.get(key) ?? [];
+			for (const definition of candidates) {
+				let score = 0;
+				if (upstream) {
+					const raw = scan.raw.slice(
+						definition.docStart ?? definition.bodyStart,
+						definition.bodyEnd,
+					);
+					score = extractCites(raw).filter(
+						(cite) =>
+							basename(cite.file, ".cpp") === basename(upstream.file ?? "", ".cpp") &&
+							cite.line >= upSpanStart(upstream) &&
+							cite.line <= upstream.endLine,
+					).length;
+				}
+				if (score > bestScore) {
+					best = definition;
+					bestScore = score;
+				}
+			}
+		}
+		return { definition: best, score: bestScore };
+	};
+	for (const [path, scan] of scans) {
+		if (!targets.includes(path)) continue;
+		const found = lookup(scan);
+		if (found.definition) {
+			return { path, scan, definition: found.definition, score: found.score, relocated: false };
+		}
+	}
+	for (const [path, scan] of scans) {
+		if (targets.includes(path)) continue;
+		const found = lookup(scan);
+		if (found.definition) {
+			return { path, scan, definition: found.definition, score: found.score, relocated: true };
+		}
+	}
+	return null;
+}
+
+/** The definition whose cites land most often inside this upstream span. */
+function bestCiteMatch(up, scans, claimed) {
+	let best = null;
+	let bestScore = 0;
+	for (const [path, scan] of scans) {
+		for (const [, candidates] of scan.all ?? []) {
+			for (const definition of candidates) {
+				if (claimed.has(definition)) continue;
+				const raw = scan.raw.slice(definition.docStart ?? definition.bodyStart, definition.bodyEnd);
+				const score = extractCites(raw).filter(
+					(cite) =>
+						basename(cite.file, ".cpp") === basename(up.file ?? "", ".cpp") &&
+						cite.line >= upSpanStart(up) &&
+						cite.line <= up.endLine,
+				).length;
+				if (score > bestScore) {
+					best = { path, scan, definition };
+					bestScore = score;
+				}
+			}
+		}
+	}
+	return best;
+}
+
+function loadJsScans(targets) {
+	const scans = new Map();
+	for (const target of targets) {
+		const full = join(ROOT, target);
+		if (!existsSync(full)) continue;
+		scans.set(target, scanJsFunctions(readFileSync(full, "utf8")));
+	}
+	return scans;
+}
+
+/** Every module that defines `name` (for the relocated case). */
+function fallbackScans(name) {
+	const camel = snakeToCamel(name) ?? toCamel(name);
+	const found = new Map();
+	for (const rel of resolveElsewhere(camel, "")) {
+		const full = join(ROOT, "packages/engine/src", rel);
+		if (!existsSync(full)) continue;
+		found.set(`packages/engine/src/${rel}`, scanJsFunctions(readFileSync(full, "utf8")));
+	}
+	return found;
+}
+
+/**
+ * Depth census for one upstream file.
+ *
+ * @param {string} rel upstream path relative to the oracle `gemrb/` dir
+ * @param {object} rec ledger record (for `target` and `loc`)
+ */
+export function censusFile(rel, rec) {
+	const source = readFileSync(join(ORACLE, rel), "utf8");
+	// Opcode plugins register handlers by opcode name, not by function name:
+	// follow the EffectDesc table instead (see censusOpcodes).
+	if (/EffectDesc\s+\w+\s*\[\s*\]\s*=/.test(maskSource(source, "cpp"))) {
+		return censusOpcodes(rel, rec);
+	}
+	const { functions } = scanCppFunctions(source, rel);
+	const targets = (rec.target ?? "").split("+").map((s) => s.trim());
+	const scans = loadJsScans(targets);
+	for (const scan of scans.values()) scan.upstreamFile = rel;
+	const rows = [];
+	const className = classNameFor(rel);
+	const claimed = new Set();
+	for (const up of functions) {
+		let folded = FOLDED[`${rel}:${up.name}`];
+		// A C++ constructor is a JS `constructor` (port-methods resolves it the
+		// same way), and a name that only appears as a quoted string in the port
+		// is a data-table entry (Actor.cpp's pcf_* name table), not a body.
+		let resolved = folded
+			? null
+			: resolveJsName(up.name === className ? "constructor" : up.name, targets, scans, up);
+		if (!resolved && !folded) {
+			for (const [path, scan] of scans) {
+				if (new RegExp(`["'\`]${up.name.replace(/[$]/g, "\\$&")}["'\`]`).test(scan.raw)) {
+					folded = `string table entry in ${path}`;
+					break;
+				}
+			}
+		}
+		if (!resolved && !folded) {
+			// relocation outside the ledger targets: only worth a scan when the
+			// module actually defines the name
+			const extra = fallbackScans(up.name);
+			if (extra.size) {
+				for (const scan of extra.values()) scan.upstreamFile = rel;
+				resolved = resolveJsName(up.name, targets, new Map([...scans, ...extra]), up);
+				if (resolved && !resolved.relocated) resolved = null;
+			}
+		}
+		// The port's own cite outranks the name: an overload renamed in JS
+		// (`removeItemByRef`) is the one citing this body's lines.
+		if (!folded && (!resolved || resolved.score === 0 || claimed.has(resolved.definition))) {
+			const byCite = bestCiteMatch(up, scans, claimed);
+			if (byCite) {
+				resolved = { ...byCite, score: 1, relocated: false, byCite: true };
+			}
+		}
+		if (resolved) claimed.add(resolved.definition);
+		const js = resolved ? jsFunctionMetrics(resolved.scan, resolved.definition, up) : null;
+		const row = {
+			name: up.name,
+			qualified: up.qualified,
+			span: `${basename(rel)}:${upSpanStart(up)}–${up.endLine}`,
+			up: { loc: up.loc, branches: up.branches, parts: up.branchParts, features: up.features },
+			js: js
+				? {
+						loc: js.loc,
+						branches: js.branches,
+						cites: js.cites,
+						citesInside: js.citesInside,
+						path: resolved.path,
+						line: js.startLine,
+						relocated: resolved.relocated,
+						byCite: resolved.byCite ?? false,
+					}
+				: null,
+			folded: folded ?? null,
+			flags: [],
+		};
+		row.flags = flagsFor(up, js);
+		rows.push(row);
+	}
+	const header = rel.endsWith(".h");
+	return {
+		rel,
+		target: rec.target,
+		fileLoc: rec.loc ?? null,
+		kind: header ? "header" : "port",
+		functions: rows.length,
+		rows,
+		// A C++ header is declarations; the port has no separate header module,
+		// so a depth ratio over it would be a number without a meaning. Report
+		// its inline bodies, but leave the percentage out (plan §3.1 measures
+		// `.cpp` files).
+		depthPercent: header ? null : depthPercent(rows, rec.loc),
+	};
+}
+
+// --- opcode-table census ------------------------------------------------
+// An opcode plugin is not resolved by function name: GemRB registers a handler
+// through `EffectDesc("Name", fx_fn, flags, -1)` and the port registers the
+// same name through `makeEffectDesc("Name", handler, …)`. So the row is
+// `Name → fx_fn → JS handler`, and the census follows that chain. One upstream
+// handler can back several names (fx_generic_effect), so rows are deduped by
+// handler and carry every opcode name that points at it.
+
+/** Split a call's arguments on top-level commas (masked text, raw offsets). */
+export function splitArgs(masked, openParen) {
+	const close = matchDelimiter(masked, openParen, "(", ")");
+	const args = [];
+	let depth = 0;
+	let start = openParen + 1;
+	for (let i = openParen + 1; i < close; i++) {
+		const c = masked[i];
+		if (c === "(" || c === "[" || c === "{") depth++;
+		else if (c === ")" || c === "]" || c === "}") depth--;
+		else if (c === "," && depth === 0) {
+			args.push([start, i]);
+			start = i + 1;
+		}
+	}
+	if (masked.slice(start, close).trim()) args.push([start, close]);
+	return { close, args };
+}
+
+/** `"Name"` from a raw argument slice, or null when it is not a literal. */
+function stringLiteral(rawSlice) {
+	const m = /^\s*"((?:[^"\\]|\\.)*)"/.exec(rawSlice);
+	return m ? m[1] : null;
+}
+
+/**
+ * Upstream `EffectDesc("Name", fx_fn, flags, -1)` rows of one plugin, deduped by
+ * handler. `table` is the array name (`effectnames`, `iwdopcodes`, …).
+ */
+export function scanUpstreamOpcodeTable(source) {
+	const masked = maskSource(source, "cpp");
+	const lines = makeLineIndex(source);
+	const tableMatch = /EffectDesc\s+(\w+)\s*\[\s*\]\s*=/.exec(masked);
+	if (!tableMatch) return { masked, lines, table: null, rows: [] };
+	const table = tableMatch[1];
+	const openBrace = masked.indexOf("{", tableMatch.index);
+	const closeBrace = matchDelimiter(masked, openBrace, "{", "}");
+	const rows = [];
+	const seen = new Map();
+	for (let i = openBrace; i < closeBrace; i++) {
+		if (!masked.startsWith("EffectDesc", i)) continue;
+		const open = masked.indexOf("(", i);
+		if (open < 0) continue;
+		const { close, args } = splitArgs(masked, open);
+		if (args.length < 2) {
+			i = close;
+			continue;
+		}
+		const name = stringLiteral(source.slice(args[0][0], args[0][1]));
+		const handler = source.slice(args[1][0], args[1][1]).trim();
+		const flags = args[2] ? source.slice(args[2][0], args[2][1]).trim() : "";
+		const line = lineAt(lines, i);
+		if (name) {
+			const key = handler || `<no handler>`;
+			if (!seen.has(key)) {
+				const row = { name: key, handler, flags, line, names: [] };
+				seen.set(key, row);
+				rows.push(row);
+			}
+			seen.get(key).names.push(name);
+		} else {
+			rows.push({ name: "<unnamed>", handler, flags, line, names: [], bad: "no name literal" });
+		}
+		i = close;
+	}
+	return { masked, lines, table, rows };
+}
+
+/** `makeEffectDesc("Name", handler, …)` rows of a JS opcode module. */
+export function scanPortOpcodeTable(source) {
+	const functions = scanJsFunctions(source);
+	const masked = functions.masked;
+	const lines = functions.lines;
+	const rows = [];
+	const re = /\bmakeEffectDesc\s*\(/g;
+	for (const m of masked.matchAll(re)) {
+		const open = m.index + m[0].length - 1;
+		const { args } = splitArgs(masked, open);
+		if (!args.length) continue;
+		const name = stringLiteral(source.slice(args[0][0], args[0][1]));
+		const exprSpan = args[1] ?? null;
+		rows.push({
+			name: name ?? m.index,
+			expr: exprSpan ? source.slice(exprSpan[0], exprSpan[1]).trim() : "",
+			exprStart: exprSpan ? exprSpan[0] : null,
+			exprEnd: exprSpan ? exprSpan[1] : null,
+			line: lineAt(lines, m.index),
+		});
+	}
+	return { masked, raw: source, lines, definitions: functions.definitions, rows };
+}
+
+/**
+ * Which function does a `makeEffectDesc` handler expression name? `wrap(fn)`
+ * and a bare identifier are direct handlers; `factory(…)` builds one; anything
+ * else is an inline closure whose body sits in the argument span itself.
+ */
+export function parseHandlerExpr(expr) {
+	let text = expr.trim();
+	// `wrap( … )` is the table's ctx-injection wrapper, not the handler: look
+	// inside it. (`wrap(fxFoo)` / `wrap(makeFactory(…))` / `wrap(() => …)`.)
+	const unwrapped = /^wrap\s*\(([\s\S]*)\)$/.exec(text);
+	if (unwrapped) text = unwrapped[1].trim();
+	if (/^[A-Za-z_$][\w$]*$/.test(text)) return { kind: "function", name: text };
+	const factory = /^([A-Za-z_$][\w$]*)\s*\(/.exec(text);
+	if (factory) return { kind: "factory", name: factory[1] };
+	if (text.startsWith("(") || /^(?:async\s+)?\(/.test(text) || /^async\b/.test(text)) {
+		return { kind: "inline" };
+	}
+	if (/=>/.test(text)) return { kind: "inline" };
+	return { kind: "unknown", text: text.slice(0, 40) };
+}
+
+/** The body span of an inline closure inside a JS argument span. */
+function inlineBodySpan(masked, start, end) {
+	let arrow = -1;
+	for (let i = start; i < end; i++) {
+		if (masked[i] === "=" && masked[i + 1] === ">") {
+			arrow = i;
+			break;
+		}
+	}
+	if (arrow < 0) return null;
+	for (let i = arrow + 2; i < end; i++) {
+		if (masked[i] === "{")
+			return { bodyStart: i + 1, bodyEnd: matchDelimiter(masked, i, "{", "}") };
+	}
+	// expression body: `(_o, _t, fx) => fx.Parameter2 = 0`
+	return { bodyStart: arrow + 2, bodyEnd: end };
+}
+
+/** Depth census for an opcode plugin (rows deduped by upstream handler). */
+export function censusOpcodes(rel, rec) {
+	const source = readFileSync(join(ORACLE, rel), "utf8");
+	const upstream = scanUpstreamOpcodeTable(source);
+	const functions = scanCppFunctions(source, rel);
+	const byName = new Map();
+	for (const fn of functions.functions) if (!byName.has(fn.name)) byName.set(fn.name, fn);
+	const targets = (rec.target ?? "").split("+").map((s) => s.trim());
+	const port = new Map();
+	for (const target of targets) {
+		const full = join(ROOT, target);
+		if (!existsSync(full)) continue;
+		const scan = scanPortOpcodeTable(readFileSync(full, "utf8"));
+		for (const row of scan.rows)
+			if (!port.has(row.name)) port.set(row.name, { ...row, scan, path: target });
+	}
+	const rows = [];
+	let bound = 0;
+	for (const upRow of upstream.rows) {
+		const up = byName.get(upRow.handler);
+		const portRow = port.get(upRow.names[0]) ?? null;
+		let js = null;
+		let resolution = "no JS row";
+		if (portRow) {
+			const parsed = parseHandlerExpr(portRow.expr);
+			if (parsed.kind === "function") {
+				const definition = portRow.scan.definitions.get(parsed.name);
+				if (definition) {
+					js = jsFunctionMetrics(portRow.scan, definition, up);
+					js.path = portRow.path;
+					js.handler = parsed.name;
+					resolution = "function";
+					bound++;
+				} else resolution = `handler ${parsed.name} not defined in ${portRow.path}`;
+			} else if (parsed.kind === "factory") {
+				const definition = portRow.scan.definitions.get(parsed.name);
+				if (definition) {
+					js = jsFunctionMetrics(portRow.scan, definition, up);
+					js.path = portRow.path;
+					js.handler = `${parsed.name} (factory)`;
+					resolution = "factory";
+					bound++;
+				} else resolution = `factory ${parsed.name} not defined in ${portRow.path}`;
+			} else if (parsed.kind === "inline") {
+				const span = inlineBodySpan(portRow.scan.masked, portRow.exprStart, portRow.exprEnd);
+				if (span) {
+					const definition = {
+						startLine: portRow.line,
+						bodyStart: span.bodyStart,
+						bodyEnd: span.bodyEnd,
+					};
+					js = jsFunctionMetrics(portRow.scan, definition, up);
+					js.path = portRow.path;
+					js.handler = "inline closure";
+					resolution = "inline";
+					bound++;
+				} else resolution = "inline closure with no body";
+			} else resolution = `unparsed handler: ${portRow.expr.slice(0, 40)}`;
+		}
+		const row = {
+			name: upRow.names[0] ?? upRow.handler,
+			opcodes: upRow.names,
+			handler: upRow.handler,
+			upFunc: up ?? null,
+			span: up
+				? `${basename(rel)}:${upSpanStart(up)}–${up.endLine}`
+				: `${basename(rel)}:table row ${upRow.line}`,
+			up: up
+				? { loc: up.loc, branches: up.branches, parts: up.branchParts, features: up.features }
+				: {
+						loc: 0,
+						branches: 0,
+						parts: {},
+						features: { flags: [], hasFeature: 0, gameType: 0, isIWD2: 0, pstflags: 0 },
+						missing: true,
+					},
+			js,
+			folded: null,
+			resolution,
+			flags: [],
+		};
+		row.flags = flagsFor(up ?? { loc: 0, branches: 0, features: row.up.features }, js);
+		if (!up && js) row.flags.push("NO-UPSTREAM-BODY");
+		rows.push(row);
+	}
+	const covered = rows.filter((r) => r.upFunc).length;
+	return {
+		rel,
+		target: rec.target,
+		fileLoc: rec.loc ?? null,
+		kind: "opcodes",
+		table: upstream.table,
+		functions: rows.length,
+		declared: functions.functions.length,
+		bound,
+		covered,
+		rows,
+		depthPercent: depthPercent(rows, rec.loc),
+	};
+}
+
+// --- report --------------------------------------------------------------
+
+const FLAG_HELP = {
+	SHALLOW: "JS branches < 60 % or LOC < 40 % of upstream (upstream ≥ 10 LOC)",
+	"FEATURE-DROP": "an upstream game-type/HasFeature flag never appears in the JS body",
+	UNCITED: "the JS body cites no upstream line inside the function span",
+	STUB: "body only logs / returns a constant, or says TODO / not implemented",
+};
+
+/** Markdown report for one file, with the flagged rows first. */
+export function renderOpcodesReport(census) {
+	const lines = [];
+	const counts = {};
+	for (const row of census.rows)
+		for (const flag of row.flags) counts[flag] = (counts[flag] ?? 0) + 1;
+	lines.push(`# Depth census — ${census.rel} (opcode plugin)`);
+	lines.push("");
+	lines.push(
+		`Port: \`${census.target}\` · table \`${census.table}\` · upstream ${census.fileLoc ?? "?"} LOC · ` +
+			`${census.declared} declared functions · **depth ${census.depthPercent ?? "?"} %**`,
+	);
+	lines.push("");
+	lines.push(
+		`${census.functions} registered handlers (deduped) · ${census.bound} bound to a JS handler · ` +
+			`${census.covered} have an upstream body`,
+	);
+	if (Object.keys(counts).length) {
+		lines.push("");
+		lines.push(
+			`Flags: ${Object.entries(counts)
+				.map(([f, n]) => `${f}=${n}`)
+				.join(" · ")}`,
+		);
+	}
+	const reasons = {};
+	for (const row of census.rows) {
+		const key = row.js ? `bound: ${row.resolution}` : row.resolution.split(" ")[0];
+		reasons[key] = (reasons[key] ?? 0) + 1;
+	}
+	lines.push("");
+	lines.push(
+		`Resolution: ${Object.entries(reasons)
+			.map(([r, n]) => `${r}=${n}`)
+			.join(" · ")}`,
+	);
+	lines.push("");
+	lines.push(
+		"| opcode name(s) | handler | upstream | up LOC / branches | JS handler | JS LOC / branches / cites | flags |",
+	);
+	lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+	for (const row of census.rows.sort((a, b) => b.up.loc - a.up.loc)) {
+		const js = row.js
+			? `\`${(row.js.path ?? "").split("/").pop()}:${row.js.startLine}\` ${row.js.handler ?? ""}` +
+				(row.js.factory ? ` (via ${row.js.factory})` : "")
+			: `— (${row.resolution})`;
+		const jsMetrics = row.js ? `${row.js.loc} / ${row.js.branches} / ${row.js.citesInside}` : "—";
+		lines.push(
+			`| ${row.opcodes.length ? row.opcodes.map((n) => `\`${n}\``).join(", ") : `\`${row.name}\``} ` +
+				`| \`${row.handler}\` | \`${row.span}\` | ${row.up.loc} / ${row.up.branches} | ${js} | ${jsMetrics} | ${row.flags.join(" ")} |`,
+		);
+	}
+	lines.push("");
+	lines.push("## Flag meanings");
+	lines.push("");
+	for (const [flag, help] of Object.entries(FLAG_HELP)) lines.push(`- **${flag}** — ${help}`);
+	lines.push("- **NO-UPSTREAM-BODY** — the table row has no matching upstream definition");
+	lines.push("");
+	lines.push("A flag ranks reading; it never closes an item. Clear it with a branch-level");
+	lines.push("read and a pinning test, not by loosening the threshold.");
+	return `${lines.join("\n")}\n`;
+}
+
+export function renderFileReport(census) {
+	if (census.kind === "opcodes") return renderOpcodesReport(census);
+	const lines = [];
+	const flagged = census.rows.filter((r) => r.flags.length);
+	const unresolved = census.rows.filter((r) => !r.js && !r.folded);
+	const folded = census.rows.filter((r) => r.folded);
+	lines.push(`# Depth census — ${census.rel}`);
+	lines.push("");
+	lines.push(
+		`Port: \`${census.target}\` · upstream ${census.fileLoc ?? "?"} LOC · ` +
+			`${census.functions} functions · **depth ${census.depthPercent ?? "?"} %**`,
+	);
+	lines.push("");
+	lines.push(
+		`Flags: ${flagged.length} flagged · ${unresolved.length} unresolved · ${folded.length} folded`,
+	);
+	lines.push("");
+	if (flagged.length) {
+		lines.push(
+			"| flag | function | upstream | up LOC / branches | JS LOC / branches / cites-in-span |",
+		);
+		lines.push("| --- | --- | --- | --- | --- |");
+		for (const row of flagged.sort((a, b) => b.up.loc - a.up.loc)) {
+			const js = row.js
+				? `${row.js.loc} / ${row.js.branches} / ${row.js.citesInside}`
+				: row.folded
+					? `folded: ${row.folded}`
+					: "**no JS body**";
+			lines.push(
+				`| ${row.flags.join(" ")} | \`${row.name}\` | \`${row.span}\` | ${row.up.loc} / ${row.up.branches} | ${js} |`,
+			);
+		}
+		lines.push("");
+	}
+	if (unresolved.length) {
+		lines.push("## Unresolved (no JS body, not a documented fold)");
+		lines.push("");
+		for (const row of unresolved.sort((a, b) => b.up.loc - a.up.loc)) {
+			lines.push(`- \`${row.qualified}\` — \`${row.span}\` (${row.up.loc} LOC)`);
+		}
+		lines.push("");
+	}
+	lines.push("## Flag meanings");
+	lines.push("");
+	for (const [flag, help] of Object.entries(FLAG_HELP)) lines.push(`- **${flag}** — ${help}`);
+	lines.push("");
+	lines.push("A flag ranks reading; it never closes an item. Clear it with a branch-level");
+	lines.push("read and a pinning test, not by loosening the threshold.");
+	return `${lines.join("\n")}\n`;
+}
+
+function printSummary(results) {
+	for (const census of results) {
+		const flagged = census.rows.filter((r) => r.flags.length);
+		const counts = {};
+		for (const row of flagged) for (const flag of row.flags) counts[flag] = (counts[flag] ?? 0) + 1;
+		const unresolved = census.rows.filter((r) => !r.js && !r.folded).length;
+		const summary = Object.entries(counts)
+			.map(([flag, n]) => `${flag}=${n}`)
+			.join(" ");
+		if (census.kind === "header") {
+			process.stdout.write(
+				`   —     ${String(census.functions).padStart(4)} fns  declarations only (no depth ratio)  ${census.rel}\n`,
+			);
+			continue;
+		}
+		if (census.kind === "opcodes") {
+			process.stdout.write(
+				`${String(census.depthPercent ?? "?").padStart(5)}%  ${String(census.functions).padStart(4)} rows  ` +
+					`bound=${census.bound}/${census.functions}  ${summary || "clean"}  ${census.rel}\n`,
+			);
+			continue;
+		}
+		process.stdout.write(
+			`${String(census.depthPercent ?? "?").padStart(5)}%  ${String(census.functions).padStart(4)} fns  ` +
+				`unresolved=${unresolved}  ${summary || "clean"}  ${census.rel}\n`,
+		);
+	}
+}
+
+// --- CLI -----------------------------------------------------------------
+
+function parseArgs(argv) {
+	const options = {
+		files: [],
+		all: false,
+		headers: false,
+		json: false,
+		out: null,
+		top: 25,
+	};
+	for (let i = 0; i < argv.length; i++) {
+		const arg = argv[i];
+		if (arg === "--all") options.all = true;
+		else if (arg === "--json") options.json = true;
+		else if (arg === "--out") options.out = argv[++i];
+		else if (arg === "--top") options.top = Number(argv[++i]);
+		else if (arg.startsWith("--")) {
+			process.stderr.write(`port-depth: unknown option ${arg}\n`);
+			process.exitCode = 64;
+			return null;
+		} else options.files.push(arg);
+	}
+	return options;
+}
+
+function main(argv) {
+	const options = parseArgs(argv);
+	if (!options) return;
+	const manifest = loadManifest();
+	const partials = Object.entries(manifest.files).filter(
+		([rel, rec]) =>
+			rec.status === "partial" &&
+			rec.kind === "port" &&
+			rec.target &&
+			(options.headers || !rel.endsWith(".h")),
+	);
+	let selected;
+	if (options.files.length) selected = options.files.map((rel) => [rel, manifest.files[rel]]);
+	else if (options.all) selected = partials;
+	else selected = ROUND_A_FILES.map((rel) => [rel, manifest.files[rel]]);
+
+	const missing = selected.filter(([, rec]) => !rec);
+	if (missing.length) {
+		for (const [rel] of missing) process.stderr.write(`port-depth: ${rel} is not a ledger file\n`);
+		process.exitCode = 65;
+		return;
+	}
+	const absent = selected.filter(([rel]) => !existsSync(join(ORACLE, rel)));
+	if (absent.length) {
+		for (const [rel] of absent) {
+			process.stderr.write(`port-depth: oracle source missing for ${rel} (no _blobs_ checkout?)\n`);
+		}
+		process.exitCode = 66;
+		return;
+	}
+
+	const results = [];
+	for (const [rel, rec] of selected) results.push(censusFile(rel, rec));
+
+	if (options.json) {
+		process.stdout.write(
+			`${JSON.stringify({ generated: new Date().toISOString(), results }, null, 2)}\n`,
+		);
+	} else {
+		printSummary(results);
+	}
+
+	if (options.out) {
+		const dir = join(ROOT, options.out);
+		mkdirSync(dir, { recursive: true });
+		for (const census of results) {
+			const stem = census.rel.replace(/[\\/]/g, "__").replace(/\.cpp$/, "");
+			writeFileSync(join(dir, `${stem}.md`), renderFileReport(census));
+		}
+		writeFileSync(
+			join(dir, "summary.json"),
+			`${JSON.stringify(
+				{
+					generated: new Date().toISOString(),
+					thresholds: THRESHOLDS,
+					files: results.map((census) => ({
+						rel: census.rel,
+						target: census.target,
+						fileLoc: census.fileLoc,
+						functions: census.functions,
+						depthPercent: census.depthPercent,
+						flagged: census.rows.filter((r) => r.flags.length).length,
+						unresolved: census.rows.filter((r) => !r.js && !r.folded).length,
+					})),
+				},
+				null,
+				2,
+			)}\n`,
+		);
+		process.stdout.write(
+			`port-depth: wrote ${results.length} report(s) + summary.json to ${options.out}\n`,
+		);
+	}
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+	main(process.argv.slice(2));
+}
