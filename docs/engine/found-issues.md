@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1772 — GUI seam assessment: the census mis-pairs sibling-class methods (D-1)
+
+Found while measuring the 16 GUI `kind: "seam"` records for Phase 5 (plan §8 item 1,
+`npm run port:depth -- --all --seams`).
+
+| id  | severity | subsystem                       | port location                                                    | oracle cite                                                | finding                                                                       | status |
+| --- | -------- | ------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- | ------ |
+| D-1 | medium   | measurement (all depth numbers) | `scripts/port-depth.mjs` `scanJsFunctions` / `definitions` index | `core/GUI/TextSystem/TextContainer.cpp:19–22` vs `:81–223` | The JS function index is keyed by bare method name and **first wins** (`if (… |        | definitions.has(name)) continue`), so a second class's method of the same name is dropped from the scan entirely. `TextContainer.js`defines`Content::layoutForPointInRegion`(line 53, 1 line) and`ContentContainer::layoutForPointInRegion` (line 126, the wrapping loop); both upstream bodies exist (`:19–22`, 4 lines; `:81–223`, 111 lines), and the single JS candidate is paired against the 111-line body → a false `SHALLOW`that makes a real body look absent. Affects any JS module with two classes (GUI is the worst: 30+ controls;`AppendText`/`DrawSelf`/`PerformAction` overload families elsewhere). | open — fix is class-aware keying (`Class::method`) plus a matching rule; pinned now by `scripts/port-depth.test.js` "same-named methods in sibling classes resolve first-wins". Seam depth in plan §8 is therefore a lower bound, not a verdict. |
+
 ## 2026-12-06 · r1770 — Actor flag slice (1 row, closed)
 
 Report: [`audit-actor-flags-2026-12-06.md`](audit-actor-flags-2026-12-06.md). Ten census flags on

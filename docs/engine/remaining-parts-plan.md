@@ -317,10 +317,52 @@ Rules 13 and 14 say windowing, layout, fonts, tooltips and cursors are **engine*
 `kind: "seam"` GUI partials, 9 of them with `portPercent: null`, are therefore real port work and
 not host work.
 
-1. **Assess them.** Give each seam file a `depthPercent` from §3.1 and move it to `kind: "port"` if
-   the census shows engine-side behaviour. Files: `GUI/View.cpp`/`.h`, `Window.cpp`/`.h`,
-   `WindowManager.cpp`/`.h`, `TextArea.cpp`/`.h`, `TextSystem/Font.cpp`/`.h`, `EventMgr.cpp`/`.h`,
-   `Control.h`, `GUIScriptInterface.cpp`/`.h`, `GUIFactory.cpp`.
+1. **Assess them — measured at r1772** (`npm run port:depth -- --all --seams`, reports in
+   `grb-tmp/port-depth-seams/`). The census now selects `kind: "seam"` records whose ledger status
+   still claims work (`partial`/`verified`/`ported`); `done` hub wiring and `not-started` records
+   are skipped. Nineteen GUI `.cpp` records measured, 12.9–64.9 % depth — every one of them is
+   engine-side behaviour, none is pure host wiring:
+
+   | port file                              | depth  | fns | flagged | unresolved |
+   | -------------------------------------- | ------ | --- | ------- | ---------- |
+   | `core/GUI/TextSystem/Font.js`          | 64.9 % | 19  | 4       | 0          |
+   | `core/GUI/MapControl.js`               | 60.9 % | 18  | 3       | 0          |
+   | `core/GUI/WorldMapControl.js`          | 60.9 % | 13  | 7       | 0          |
+   | `core/GUI/Button.js`                   | 57.5 % | 37  | 7       | 0          |
+   | `core/GUI/WindowManager.js`            | 54.3 % | 30  | 5       | 1          |
+   | `core/GUI/EventMgr.js`                 | 52.7 % | 26  | 13      | 0          |
+   | `core/GUI/Window.js`                   | 51 %   | 47  | 12      | 1          |
+   | `core/GUI/GUIScriptInterface.js`       | 48.9 % | 7   | 2       | 0          |
+   | `core/GUI/ScrollBar.js`                | 46.8 % | 17  | 4       | 0          |
+   | `core/GUI/TextArea.js`                 | 46.2 % | 48  | 17      | 2          |
+   | `core/GUI/ScrollView.js`               | 46.1 % | 30  | 13      | 0          |
+   | `core/GUI/Control.js`                  | 43.3 % | 31  | 17      | 0          |
+   | `core/GUI/Slider.js`                   | 42.8 % | 10  | 4       | 0          |
+   | `core/GUI/View.js`                     | 41.7 % | 79  | 35      | 1          |
+   | `core/GUI/Progressbar.js`              | 39.6 % | 7   | 4       | 0          |
+   | `core/GUI/Console.js`                  | 39 %   | 10  | 7       | 0          |
+   | `core/GUI/TextSystem/TextContainer.js` | 35.3 % | 58  | 37      | 1          |
+   | `core/GUI/GUIFactory.js`               | 26.9 % | 1   | 0       | 0          |
+   | `core/GUI/GUIAnimation.js`             | 12.9 % | 10  | 6       | 1          |
+
+   Seam depth stays **informational** (not written to the ledger): these records pin behaviour at
+   the host boundary, so a thin body may be a delegation. Two reading rules from the audit:
+   - **Delegation rows are false SHALLOW.** `TextContainer.appendText` (1 line) forwards to
+     `appendTextStyled` (the real 20-line body); the census pairs it against `AppendText` at
+     `TextContainer.cpp:654` and flags it.
+   - **Sibling-class name collisions mis-pair a row.** `Content::LayoutForPointInRegion`
+     (`TextContainer.cpp:19–22`, 4 lines) and `ContentContainer::LayoutForPointInRegion`
+     (`:81–223`, 111 lines) share one JS file; the census resolved the JS _Content_ body against
+     the _ContentContainer_ upstream body and reported "111 upstream LOC / 1 JS LOC". Recorded as
+     finding `D-1` in [`found-issues.md`](found-issues.md); until the resolver is class-aware,
+     treat a GUI SHALLOW row as a question, not a verdict.
+   - Real signal that survives both caveats: `GUIAnimation` (12.9 %), `GUIFactory` (26.9 %) and
+     `TextContainer`'s layout family are genuinely thin, and `TextArea`/`View`/`Window` carry
+     1–2 unresolved upstream rows each.
+
+   The `.h` half of each pair is measured with `--headers`; `Control.h`, `TextArea.h` and
+   `Font.h` remain `partial` and are the §8 item-2 note targets.
+
 2. **Known gaps from the notes**, to confirm: `TextArea.h` `SetFont`/`ClearText`/
    `MarkDialogStart`/`TextHeight`/`InsertText` and the `SelectOption` pair type ·
    `GUIScriptInterface` `ControlScriptingRef.ScriptingClass()` and `GetScriptGroupFromObject` ·
@@ -442,7 +484,8 @@ next wave what to skip.
 
 1. **Round A (done, r1767):** `scripts/port-depth.mjs` + `scripts/port-depth.test.js` (§3.1); the first
    run covered `Actor.cpp`, `Inventory.cpp` and `FXOpcodes.cpp`, output under `grb-tmp/port-depth/`.
-2. **Round B (done, r1768):** the tool covers every must-port partial and the opcode plugins; `depthPercent`
+2. **Round B (done, r1768 + r1772):** the tool covers every must-port partial and the opcode plugins;
+   the GUI seams were measured in r1772 (`--all --seams`, 19 records, 12.9–64.9 % — §8 step 1); `depthPercent`
    is ledger data with one producer (`port-depth.mjs`, called by `port-ledger.mjs`) and a generated report
    section; the 50 notes were re-audited and seven stale claims corrected with the disproving round;
    §3.3's canonical-home check came back clean (boot.js only injects).

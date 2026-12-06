@@ -33,6 +33,7 @@ import {
 	scanJsFunctions,
 	scanPortOpcodeTable,
 	scanUpstreamOpcodeTable,
+	selectTargets,
 	splitArgs,
 	THRESHOLDS,
 } from "./port-depth.mjs";
@@ -708,5 +709,121 @@ test("a synthetic ledger pair censuses end to end", () => {
 		typeof censusFile,
 		"function",
 		"censusFile stays exported for the CLI and later phases",
+	);
+});
+
+test("--all selects only must-port partial .cpp records; --seams adds the host-boundary ones", () => {
+	// ledger keys are upstream paths; `target` is the JS file (the census reads
+	// the oracle at the key and maps rows via rec.loc)
+	const manifest = {
+		files: {
+			"core/Actor.cpp": {
+				status: "partial",
+				kind: "port",
+				target: "packages/engine/src/core/Actor.js",
+			},
+			"core/Actor.h": {
+				status: "partial",
+				kind: "port",
+				target: "packages/engine/src/core/Actor.js",
+			},
+			"core/GUI/Button.cpp": {
+				status: "verified",
+				kind: "seam",
+				target: "packages/engine/src/core/GUI/Button.js",
+			},
+			"core/GUI/Control.cpp": {
+				status: "partial",
+				kind: "seam",
+				target: "packages/engine/src/core/GUI/Control.js",
+			},
+			"core/GUI/Control.h": {
+				status: "partial",
+				kind: "seam",
+				target: "packages/engine/src/core/GUI/Control.js",
+			},
+			"core/Game.cpp": { status: "done", kind: "port", target: "packages/engine/src/core/Game.js" },
+			"core/Interface.cpp": { status: "done", kind: "seam", target: "packages/engine/src/boot.js" },
+			"core/GUI/Font.cpp": {
+				status: "verified",
+				kind: "seam",
+				target: "packages/engine/src/core/GUI/Font.js",
+			},
+			"core/GUI/Slider.cpp": {
+				status: "not-started",
+				kind: "seam",
+				target: "packages/engine/src/core/GUI/Slider.js",
+			},
+		},
+	};
+	const rels = (rows) => rows.map(([rel]) => rel).sort();
+
+	assert.deepEqual(rels(selectTargets(manifest)), ["core/Actor.cpp"]);
+	// headers are opt-in, never part of the default set
+	assert.deepEqual(rels(selectTargets(manifest, { headers: true })), [
+		"core/Actor.cpp",
+		"core/Actor.h",
+	]);
+	// --seams measures the GUI/window/font records the ledger claims work on,
+	// whatever that claim is: `verified` at the host boundary does not mean a
+	// deep body (plan §8 step 1). `done` hub wiring and `not-started` records
+	// stay out — there is nothing to compare.
+	assert.deepEqual(rels(selectTargets(manifest, { seams: true })), [
+		"core/Actor.cpp",
+		"core/GUI/Button.cpp",
+		"core/GUI/Control.cpp",
+		"core/GUI/Font.cpp",
+	]);
+	// a record with no oracle target can never be measured
+	assert.deepEqual(
+		rels(
+			selectTargets(
+				{ files: { "core/A.cpp": { status: "partial", kind: "port" } } },
+				{ seams: true },
+			),
+		),
+		[],
+	);
+	assert.deepEqual(rels(selectTargets({}, { seams: true })), []);
+});
+
+test("same-named methods in sibling classes resolve first-wins — known limitation D-1", () => {
+	// TextContainer.js has both `Content::LayoutForPointInRegion` (4 upstream
+	// lines) and `ContentContainer::LayoutForPointInRegion` (111). The JS index
+	// is name-keyed, so the *first* definition wins and the 111-line upstream
+	// body gets paired with the 4-line Content body. Pinned so the Phase-5
+	// class-aware fix has a failing-then-passing target; see found-issues D-1.
+	const js = [
+		"export class Content {",
+		"\tlayoutForPointInRegion(p, rgn) {",
+		"\t\treturn [new LayoutRegion(rgn)];",
+		"\t}",
+		"}",
+		"export class ContentContainer extends Content {",
+		"\tlayoutForPointInRegion(layoutPoint, rgn) {",
+		"\t\tconst out = [];",
+		"\t\tfor (const c of this.contents) {",
+		"\t\t\tfor (const r of c.layoutForPointInRegion(layoutPoint, rgn)) {",
+		"\t\t\t\tout.push(r);",
+		"\t\t\t}",
+		"\t\t}",
+		"\t\treturn out;",
+		"\t}",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(js);
+	const chosen = scan.definitions.get("layoutForPointInRegion");
+	assert.ok(chosen, "the name is indexed");
+	assert.equal(
+		chosen.startLine,
+		2,
+		"the base class's method wins, whichever upstream body is compared",
+	);
+	// the index is name-keyed, so the second definition is dropped outright — a
+	// class-aware fix has to key on `class::method`, not just widen the lookup
+	assert.equal(
+		scan.all.get("layoutForPointInRegion").length,
+		1,
+		"the collision is invisible in the scan",
 	);
 });

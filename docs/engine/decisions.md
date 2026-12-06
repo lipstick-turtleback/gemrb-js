@@ -311,3 +311,30 @@ core/SaveGameMgr.js`). The real load path runs through boot's `pumpLoadGame` (`b
   module that owns the data (r1769's canonical-home check), and the census cannot see through a
   delegation, so their `SHALLOW`/`FEATURE-DROP` rows are structural, not missing work. That is
   recorded here so a later round does not re-read them as gaps.
+
+## 2026-12-06 · r1772 — the GUI seams measured: Phase 5 step 1 done, and a census defect (D-1)
+
+Round B's last clause was "extend the census to every must-port partial **and the GUI seams**".
+The partials landed in r1768; this round measures the seams, so plan §8's assessment step is
+closed and Phase 5 has numbers.
+
+- **`--seams` selector** (`scripts/port-depth.mjs`, `selectTargets`). `kind: "seam"` records are
+  measured when the ledger still claims work on them (`partial`/`verified`/`ported`); `done` hub
+  wiring (e.g. `Interface.cpp` → `boot.js`) and `not-started` records are skipped — there is no JS
+  body to compare. `selectTargets` is exported so the rule is pinned in `port-depth.test.js` (37
+  tests) rather than living inside `main`.
+- **Seam depth stays informational, not ledger data.** `depthPercent` is written to
+  `port-manifest*.json` only for `kind: "port"` partials, so `--seams` cannot churn the ledger or
+  the generated report, and `port-depth --check` still reads `0 drifted, 0 unmeasured`.
+- **The measurement** (19 GUI `.cpp` records, 12.9–64.9 %) is tabled in plan §8. Every one is
+  engine-side behaviour — none is host wiring — so the plan's premise for Phase 5 holds, and the
+  three thinnest (`GUIAnimation` 12.9 %, `GUIFactory` 26.9 %, `TextContainer` 35.3 %) are the
+  entry queue. `verified` in the ledger is a verdict about behaviour pinned at the host boundary,
+  not a claim about body depth; the two are now visibly different numbers.
+- **Defect D-1** (found-issues, open): the JS index is name-keyed and first-wins, so a second
+  class's same-named method is dropped from the scan. `Content::LayoutForPointInRegion`
+  (`TextContainer.cpp:19–22`) shadows `ContentContainer::` (`:81–223`) and the 111-line body is
+  paired with a 1-line JS body — a false `SHALLOW`. Two reading rules follow for every depth
+  number until the class-aware fix: a GUI `SHALLOW` row is a question, not a verdict, and
+  delegation wrappers (`appendText` → `appendTextStyled`) read as shallow by construction.
+  Pinned with a test that states the current behaviour so the fix has a target.

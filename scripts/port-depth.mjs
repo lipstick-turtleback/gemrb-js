@@ -45,6 +45,7 @@
 //   node scripts/port-depth.mjs core/Actor.cpp        # one upstream file
 //   node scripts/port-depth.mjs --all                 # every must-port .cpp partial
 //   node scripts/port-depth.mjs --all --headers       # include C++ headers
+//   node scripts/port-depth.mjs --all --seams         # + the host-boundary (seam) records
 //   node scripts/port-depth.mjs plugins/IWDOpcodes/IWDOpcodes.cpp   # opcode matrix
 //   (an opcode plugin is detected from its EffectDesc table, so the same
 //    command produces the Name → fx_fn → JS-handler matrix)
@@ -945,7 +946,7 @@ export function censusFile(rel, rec) {
 		rel,
 		target: rec.target,
 		fileLoc: rec.loc ?? null,
-		kind: header ? "header" : "port",
+		kind: header ? "header" : rec.kind === "seam" ? "seam" : "port",
 		functions: rows.length,
 		rows,
 		// A C++ header is declarations; the port has no separate header module,
@@ -1363,6 +1364,7 @@ function parseArgs(argv) {
 		all: false,
 		headers: false,
 		check: false,
+		seams: false,
 		json: false,
 		out: null,
 		top: 25,
@@ -1372,6 +1374,7 @@ function parseArgs(argv) {
 		if (arg === "--all") options.all = true;
 		else if (arg === "--headers") options.headers = true;
 		else if (arg === "--check") options.check = true;
+		else if (arg === "--seams") options.seams = true;
 		else if (arg === "--json") options.json = true;
 		else if (arg === "--out") options.out = argv[++i];
 		else if (arg === "--top") options.top = Number(argv[++i]);
@@ -1416,6 +1419,33 @@ function checkLedger(manifest) {
 	);
 }
 
+/**
+ * The `--all` target set: every must-port partial, plus — with `--seams` — the
+ * host-boundary records, which the plan's §8 re-assesses as engine work
+ * (windowing, layout, fonts, tooltips and cursors are engine logic, rules
+ * 13/14), so their depth is worth measuring.
+ *
+ * Only seams the ledger still claims work for are worth measuring (`partial`,
+ * `verified`, `ported`): a `done` hub file is host wiring and a `not-started`
+ * record has no JS to compare. Seam depth is *informational* — those records
+ * carry behaviour pinned at the host boundary, so a thin body may be a
+ * delegation, not a gap. Only `port` records feed `depthPercent` in the ledger.
+ *
+ * @param {{files: Record<string, {status?: string, kind?: string, target?: string}>}} manifest
+ * @param {{headers?: boolean, seams?: boolean}} options
+ * @returns {[string, object][]} selected ledger entries
+ */
+export function selectTargets(manifest, options = {}) {
+	const SEAM_STATUSES = new Set(["partial", "verified", "ported"]);
+	return Object.entries(manifest?.files ?? {}).filter(
+		([rel, rec]) =>
+			rec.target &&
+			(options.headers || !rel.endsWith(".h")) &&
+			((rec.status === "partial" && rec.kind === "port") ||
+				(options.seams === true && rec.kind === "seam" && SEAM_STATUSES.has(rec.status))),
+	);
+}
+
 function main(argv) {
 	const options = parseArgs(argv);
 	if (!options) return;
@@ -1424,16 +1454,9 @@ function main(argv) {
 		checkLedger(manifest);
 		return;
 	}
-	const partials = Object.entries(manifest.files).filter(
-		([rel, rec]) =>
-			rec.status === "partial" &&
-			rec.kind === "port" &&
-			rec.target &&
-			(options.headers || !rel.endsWith(".h")),
-	);
 	let selected;
 	if (options.files.length) selected = options.files.map((rel) => [rel, manifest.files[rel]]);
-	else if (options.all) selected = partials;
+	else if (options.all) selected = selectTargets(manifest, options);
 	else selected = ROUND_A_FILES.map((rel) => [rel, manifest.files[rel]]);
 
 	const missing = selected.filter(([, rec]) => !rec);
@@ -1477,6 +1500,7 @@ function main(argv) {
 					thresholds: THRESHOLDS,
 					files: results.map((census) => ({
 						rel: census.rel,
+						kind: census.kind,
 						target: census.target,
 						fileLoc: census.fileLoc,
 						functions: census.functions,
