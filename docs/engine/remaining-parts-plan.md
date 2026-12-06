@@ -819,6 +819,12 @@ then fix and pin with mutation-checked tests. Order by player impact:
    own inventory check (answer `SLOT.INVENTORY` or the drop is refused). A fake answering 0 to both
    made a correct implementation fail. All six arms pass now, the `-2` ground fallback included, and
    the marker rose from `reviewed` to `verified` (943 → 944).
+   **r1901 (`CanDualInto`).** The dual-class target gate (`DualClass.py:402–434`) was another
+   closure over the module globals; it is now `canDualIntoClass(index, state)` with
+   `canDualInto(index, pc, svc)` as the flow wrapper, pinned by `r1901-dualclass-caninto.test.js`
+   (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
+   (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
+   missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
    workaround mutated the cached `Color` instead of a copy (`auto pal16 = GetPalette16(...)` copies the
    `ColorPal`, Interface.h:400), so one dark speaker permanently brightened that major colour for every

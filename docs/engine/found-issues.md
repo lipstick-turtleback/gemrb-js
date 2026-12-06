@@ -9,6 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1901 — `CanDualInto`'s three gates (verified clean, no rows)
+
+`CanDualInto` (`DualClass.py:402–434`) was a closure over the module's `flow` globals, so
+nothing could reach it. It is now `canDualIntoClass(index, {classes, kitName, pc, gameData})`
+with the old `canDualInto(index, pc, svc)` kept as the flow wrapper, pinned by
+`r1901-dualclass-caninto.test.js` (8 tests). The three gates in upstream order: the `dualclas`
+matrix (old kit row × target class), the `alignmnt` matrix reached through the `aligns`
+conversion (column 3 = the extended alignment the CRE stores, column 4 = the alignmnt column
+name, `"-1"` meaning "no such alignment"), and the six `abdcdsrq` minimums. Details pinned: the
+range check runs before any table is read (`:407–409`); a minimum refuses only when the stat is
+**below** it (`<`, not `≤`); `MIN_WIS` resolves to `IE_WIS` and only that stat may refuse for
+that column; and a missing `abdcdsrq` row skips the minimums instead of refusing (`:426`).
+**No divergence.**
+
 ## 2026-12-07 · r1899 — `DumpUnusableItems` was missing from the dual-class Done press (DI-1)
 
 `DualClass.py:126–147` dumps every equipped item the **new** class cannot use, and the Done

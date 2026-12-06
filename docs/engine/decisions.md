@@ -2275,3 +2275,28 @@ actor.
 `dumpUnusableItems`'s marker rises from `reviewed against upstream` to
 `verified, unit-tested (r1899-dualclass-dump.test.js)`; verified **943 → 944**. DI-1 is closed
 with its pins in place, which is what r1899 deliberately deferred rather than faked.
+
+## 2026-12-07 — `CanDualInto`, and a splice that ate a function (r1901)
+
+`CanDualInto` (`DualClass.py:402–434`) decides which classes the dual-class screen offers, and
+it was another closure over the module's `flow` globals — the pattern this file repeats. It is
+now `canDualIntoClass(index, { classes, kitName, pc, gameData })` with `canDualInto(index, pc,
+svc)` kept as the thin flow wrapper, so the law is reachable from a test without a CHU window.
+The three gates, in upstream order, are all pinned: the `dualclas` matrix, the `alignmnt` matrix
+reached through `aligns` (column 3 is the extended alignment the CRE stores, column 4 names the
+alignmnt column, and a `"-1"` there means "no such alignment"), and the six `abdcdsrq` ability
+minimums. Two details that would be easy to "improve" wrongly: the comparison is `<`, so exactly
+at the minimum is allowed, and a missing `abdcdsrq` row skips the check rather than refusing.
+
+**A self-inflicted regression, and how it was caught.** Extracting the function was done by
+splicing the file between `function canDualInto(...)` and the next doc comment — and
+`dumpUnusableItems`, which sat between them, was deleted with it. `npm run check` passed,
+`build:web` passed, and the marker count only looked slightly odd; what would have caught it is
+the test suite, and indeed `r1899-dualclass-dump.test.js` fails immediately once the export is
+gone. The lesson is the same family as the r1895 truncation: **a text splice between two anchors
+takes everything between them with it.** Read the diff of a structural edit before running the
+gate, not after; `git diff --stat` would have shown `2 more deletions than insertions` in a file
+where I only meant to add.
+
+Restored from `HEAD` and re-verified: 14 tests across both files, `dumpUnusableItems` back with
+its `verified` marker, and `canDualIntoClass` new with its own. Verified **944 → 945**.

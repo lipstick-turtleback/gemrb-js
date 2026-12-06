@@ -43,16 +43,25 @@ import {
  * chain), so the module-level shape mirrors upstream's globals. */
 let flow = null;
 
-/** CanDualInto (DualClass.py:402–437): the dualclas.2da kit row, the alignment
- * conversion (aligns col3→col4, then alignmnt), and the abdcdsrq minimums. */
-function canDualInto(index, pc, svc) {
-	const { gameData, classTables } = svc ?? {};
-	if (!flow || !gameData || index < 0 || index >= flow.classes.length) return false;
+/**
+ * CanDualInto (DualClass.py:402–434) — the three gates a target class must pass, in upstream
+ * order: the `dualclas` matrix (old kit row × target class column), the `alignmnt` matrix
+ * (target class × the extended alignment the CRE stores, resolved through `aligns`' third and
+ * fifth columns), and the six `abdcdsrq` ability minimums (columns `MIN_*` → the matching
+ * `IE_*` stat, via `SafeStatEval`).
+ *
+ * Port seam: upstream reads the `DCClasses`/`OldKitName`/`pc` globals; the port hands the same
+ * state in, so the law is reachable from a test (`CanDualInto` itself is the flow wrapper).
+ * — verified, unit-tested (r1901-dualclass-caninto.test.js).
+ */
+export function canDualIntoClass(index, { classes = [], kitName = 0, pc, gameData } = {}) {
+	if (!gameData || index < 0 || index >= classes.length) return false;
 	const dual = gameData.loadTable("dualclas", true);
-	if (!dual?.queryFieldSigned(flow.kitName, flow.classes[index])) return false;
+	if (!dual?.queryFieldSigned(kitName, classes[index])) return false;
 
-	// Alignment (DualClass.py:416–421): Aligns.FindValue(3, stat) — the hex
-	// VALUE column parses to the extended alignment the CRE stores.
+	// Alignment (DualClass.py:416–421): Aligns.FindValue(3, stat) — the hex VALUE column
+	// parses to the extended alignment the CRE stores — then GetValue(row, 4) names the
+	// alignmnt column.
 	const aligns = gameData.loadTable("aligns", true);
 	const alignmnt = gameData.loadTable("alignmnt", true);
 	const alignment = pc.getStat(IE.IE_ALIGNMENT);
@@ -66,13 +75,14 @@ function canDualInto(index, pc, svc) {
 		}
 	}
 	const col = row >= 0 ? aligns.queryField(row, 4) : "";
+	// Upstream calls alignmnt.GetValue(class, "-1" | "") and gets 0; the port says so directly.
 	if (!col || col === "-1") return false;
-	if (!alignmnt?.queryFieldSigned(flow.classes[index], col)) return false;
+	if (!alignmnt?.queryFieldSigned(classes[index], col)) return false;
 
 	// Ability minimums (DualClass.py:424–433): abdcdsrq MIN_* columns.
 	// SafeStatEval (GUICommon.py:760–767) is a name→IE lookup; "MIN_STR" → IE_STR.
 	const statTable = gameData.loadTable("abdcdsrq", true);
-	const r = statTable?.getRowIndex(flow.classes[index]) ?? -1;
+	const r = statTable?.getRowIndex(classes[index]) ?? -1;
 	if (r >= 0) {
 		for (let s = 0; s < 6; s++) {
 			const stat = IE[`IE_${statTable.getColumnName(s).slice(4)}`];
@@ -80,6 +90,18 @@ function canDualInto(index, pc, svc) {
 		}
 	}
 	return true;
+}
+
+/** The flow wrapper for `canDualIntoClass` — `CanDualInto(index)` over the live globals. */
+function canDualInto(index, pc, svc) {
+	const { gameData } = svc ?? {};
+	if (!flow || !gameData || index < 0 || index >= flow.classes.length) return false;
+	return canDualIntoClass(index, {
+		classes: flow.classes,
+		kitName: flow.kitName,
+		pc: pc ?? flow.pc,
+		gameData,
+	});
 }
 
 /**
