@@ -1427,3 +1427,22 @@ Rule for future reads: any upstream `memset`, `memcpy`, `static_cast<ieByte/ieDw
 byte arrays in the port and ask what the C++ type was. This is the third instance of the same family this
 session (SA-3 `bool`, PR-2 `ieByte`, and the `0→255` tint wrap that was already correct), so treat
 "the JS value equals the C++ value for today's callers" as _not verified_.
+
+## 2026-12-06 — a GUIScript "constant" may be configuration, not a constant (r1874)
+
+`GetPortraitButtons` grows the portrait pane past six slots, and the port dropped that whole path with a
+comment that it was unreachable "with MAX_PARTY_SIZE = 6". The premise was wrong:
+`GUIScripts/GameCheck.py:13` reads `MAX_PARTY_SIZE = GemRB.GetVar("MaxPartySize")`, so the value is whatever
+`MaxPartySize` the game configuration sets. The `PartySize > MAX_PARTY_SIZE` guard therefore does not make
+the loop dead code, and a configured party of seven got six portraits with no log line (finding PW-1).
+
+Rule for item 7 (the 78 GUIScript bodies): before declaring a path unreachable, open **GameCheck.py** and
+read where the name comes from. `MAX_PARTY_SIZE`, the `Is*()` predicates and the `GS_*` screen flags are all
+runtime state there; only Python literals in the module itself are compile-time. A "this is dead code"
+claim is a behaviour claim and needs the same evidence as any other — and when a path really is
+unreachable, say _which_ configuration makes it so, so a later config change cannot quietly re-open it.
+
+Two smaller things from the same slice. Upstream's out-of-room branch is `raise SystemExit`, which tears
+down the GUI script; the port logs the same numbers and keeps its buttons, because throwing across the host
+seam would kill the frame, not the script. And the reclaim pass iterates `partySize - 1` entries, so it
+moves a freshly _generated_ slot as well — my first pin asserted otherwise and the port was right.

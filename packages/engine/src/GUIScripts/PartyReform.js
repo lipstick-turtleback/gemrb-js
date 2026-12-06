@@ -74,7 +74,7 @@ export function updateReformWindow(window, select, svc) {
 	remove?.setAction(ControlAction.Click, dismissSelected ? () => removePlayer(svc, select) : null);
 
 	let canRemove = false;
-	const portraitButtons = getPortraitButtons(window, svc, 1);
+	const portraitButtons = getPortraitButtons(window, svc, 1, "horizontal");
 	for (const button of portraitButtons) {
 		const pc = button.getValue();
 		if (pc > partySize) {
@@ -173,7 +173,7 @@ export function openReformPartyWindow(svc) {
 	viewAddAlias(window, "WIN_REFORM", 0);
 
 	// PC portraits
-	const portraitButtons = getPortraitButtons(window, svc, 1);
+	const portraitButtons = getPortraitButtons(window, svc, 1, "horizontal");
 	const green = new Color(0, 255, 0, 255);
 	for (const button of portraitButtons) {
 		button.setFlags(

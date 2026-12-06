@@ -17,10 +17,11 @@ import {
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
+import { Point, Region, Size } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import { SV_HEIGHT } from "./GameCheck.js";
 import { selectAllOnPress } from "./GUICommon.js";
 import {
 	buttonDragDestHandler,
@@ -45,19 +46,32 @@ export function minimizePortraits(svc) {
 	svc.setGUIFlags?.(GS_PORTRAITPANE, BitOp.OR);
 }
 
+/** PortraitWindow.py:16–19 — the States BAM font, per game family. */
+function statesFontRef(svc) {
+	return svc.isIWD1 || svc.isIWD2 ? "STATES" : "STATES2";
+}
+
 /**
- * GetPortraitButtons (PortraitWindow.py:83–183): the authored slots, each with
+ * GetPortraitButtons (PortraitWindow.py:86–181): the authored slots, each with
  * its global hotkey and the `portrait` var association (which also sets the
  * control Value — Control::BindDictVariable, Control.cpp:179–203 — so Button.Value
  * is the party slot exactly like upstream). `extraSlots` widens the authored
  * count for the party-reform window (PortraitWindow.py:81).
  *
- * The generation path for parties larger than the authored slots (:104–183)
- * is unreachable with MAX_PARTY_SIZE = 6 — every call has PartySize > 6 return
- * at the MAX_PARTY_SIZE guard before the loop — so the port keeps the same
- * early-return order and logs the overflow instead of inventing layouts.
+ * The generation path (:104–181) exists for parties larger than the authored slots, and it is
+ * reachable whenever `MaxPartySize` is configured above 6: `MAX_PARTY_SIZE` is not a compile-time
+ * constant but `GemRB.GetVar("MaxPartySize")` (GameCheck.py:13), so the `PartySize > MAX_PARTY_SIZE`
+ * guard does not make it dead code (r1874 — the earlier version assumed a constant 6 and dropped the
+ * whole loop). `mode` is upstream's third argument: "vertical" for the gameplay panes, "horizontal"
+ * for party reform, and it only changes the generated placement.
+ *
+ * Deviations, both recorded: upstream's "not enough window space" case raises `SystemExit` (:139),
+ * which tears the GUI script down — the port logs the same numbers and returns the buttons it has;
+ * and `GetSystemVariable(SV_HEIGHT)` reads the platform screen height through the injected seam
+ * (upstream reads the global ScreenHeight).
+ * — verified, unit-tested (r1874-portrait-buttons.test.js).
  */
-export function getPortraitButtons(win, svc, extraSlots = 0) {
+export function getPortraitButtons(win, svc, extraSlots = 0, mode = "vertical") {
 	const maxPartySize = svc.maxPartySize ?? 6;
 	const oldSlotCount = 6 + extraSlots;
 	const list = [];
@@ -92,10 +106,100 @@ export function getPortraitButtons(win, svc, extraSlots = 0) {
 		Log(
 			LogLevel.WARNING,
 			"PortraitWindow",
-			"GetPortraitButtons: party size {} over the generated slots is not supported yet",
+			"GetPortraitButtons: party size {} exceeds MaxPartySize {}",
 			partySize,
+			maxPartySize,
 		);
 		return list;
+	}
+
+	// :108–148 — the generated-button geometry, taken from the first authored slot.
+	const first = list[0];
+	if (!first) {
+		Log(LogLevel.ERROR, "PortraitWindow", "GetPortraitButtons: no authored portrait slot");
+		return list;
+	}
+	const buttonWidth = first.frame.w;
+	let buttonHeight = first.frame.h;
+	let xOffset = first.frame.x;
+	const yOffset = first.frame.y;
+	const windowHeight = win.frame.h;
+	const windowWidth = win.frame.w;
+	let limit = 0;
+	let limitStep = 0;
+	let scale = 0;
+	let portraitGap = 0;
+	if (mode === "horizontal") {
+		// width of the other controls in party reform; the portraits go on the far side
+		xOffset += 3 * buttonWidth;
+		limit = windowWidth - xOffset;
+		limitStep = buttonWidth;
+	} else {
+		// reduce by the existing slots, plus half a slot of spacing for the controls below
+		let maxHeight = windowHeight - buttonHeight * partySize - Math.floor(buttonHeight / 2);
+		const screenHeight = svc.getSystemVariable?.(SV_HEIGHT) ?? 0;
+		if (windowHeight !== screenHeight) maxHeight += Math.floor(buttonHeight / 2);
+		limit = maxHeight;
+		// framed views (limited to 6) downscale the buttons and clip their portraits
+		if (maxHeight < buttonHeight) {
+			const unused = svc.isBG1 ? -40 : 20; // remaining space below the portraits
+			scale = 1;
+			portraitGap = buttonHeight;
+			buttonHeight = Math.floor((windowHeight + unused) / partySize);
+			if (portraitGap === buttonHeight) scale = 0; // idempotent, e.g. when called on click
+			portraitGap = portraitGap - buttonHeight - 2; // 2 for a quasi border
+			limit = windowHeight - buttonHeight * 6 + unused;
+			limitStep = buttonHeight;
+		}
+	}
+
+	// :150–170 — create the missing slots (an existing control with the id is reused as is).
+	for (let i = list.length; i < partySize; i++) {
+		if (limitStep > limit) {
+			// upstream raises SystemExit here, killing the script; log the same numbers instead.
+			Log(
+				LogLevel.ERROR,
+				"PortraitWindow",
+				"GetPortraitButtons: not enough window space for {} portraits ({} vs width/height of {}/{})",
+				partySize,
+				limit,
+				buttonWidth,
+				buttonHeight,
+			);
+			return list;
+		}
+		const nextID = 1000 + i;
+		const existing = win.getControl(nextID);
+		if (existing) {
+			list.push(existing);
+			continue;
+		}
+		const button =
+			mode === "horizontal"
+				? createButton(win, nextID, xOffset + i * buttonWidth, yOffset, buttonWidth, buttonHeight)
+				: createButton(
+						win,
+						nextID,
+						xOffset,
+						i * buttonHeight + yOffset + i * 2 * scale,
+						buttonWidth,
+						buttonHeight,
+					);
+		setupPortraitButton(button, i + 1, svc, statesFontRef(svc), 0);
+		setSprites(svc.gs, button, "GUIRSPOR", 0, 0, 1, 0, 0); // :167
+		list.push(button);
+		limit -= limitStep;
+	}
+
+	// :172–181 — move the shrunken buttons back up to reclaim the freed space.
+	if (scale) {
+		for (let i = 0; i < partySize - 1; i++) {
+			const button = list[i];
+			button.setFrameSize?.(new Size(buttonWidth, buttonHeight));
+			if (i === 0) continue; // the first portrait does not move
+			const rect = button.frame;
+			button.setFrameOrigin?.(new Point(rect.x, rect.y - portraitGap * i));
+		}
 	}
 	return list;
 }

@@ -319,8 +319,8 @@ test("getPortraitButtons extraSlots widens the authored slots", () => {
 		list.map((b) => b.getValue()),
 		[1, 2, 3, 4, 5, 6, 7],
 	);
-	// The overflow guard precedes the generation loop: an over-full party logs
-	// and returns the authored slots instead of inventing layouts.
+	// PartySize > MaxPartySize (GemRB.GetVar) returns the authored slots; a party that fits under
+	// a raised MaxPartySize instead reaches the generation loop (pinned in r1874-portrait-buttons).
 	const many = makeSvc({ actors: Array.from({ length: 8 }, (_, i) => makeActor(i + 1)) });
 	assert.equal(getPortraitButtons(win, many.svc, 1).length, 7);
 });

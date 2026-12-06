@@ -623,6 +623,13 @@ then fix and pin with mutation-checked tests. Order by player impact:
    records/level-up/dual-class → spellbook → store → journal/map → options → chargen. Use
    `npm run chu:interact` from the [CHU audit harness](chu-window-audit-harness.md) as the live
    check.
+   **r1874 (HUD/portraits, first slice).** `PortraitWindow.js` read: `SetupDamageInfo`, the label/border
+   helpers, `MinimizePortraits` and `portraitFlagText` are faithful (the EE HP label is the one recorded
+   deviation). **PW-1**: `GetPortraitButtons`' generation path (`PortraitWindow.py:104–181`) was missing —
+   `MAX_PARTY_SIZE` is `GemRB.GetVar("MaxPartySize")` (GameCheck.py:13), not a constant, so the path is
+   reachable — now ported, with `mode` ("horizontal" from PartyReform) and 9 tests. Next in this family:
+   `SetupPortraitButton`/`OpenPortraitWindow`/`UpdatePortraitWindow`/`SnapPortraitWindow` and
+   `GUICommonWindows.js`.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark

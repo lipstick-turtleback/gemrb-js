@@ -9,6 +9,32 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1874 — §7.2 item 7 opens: GetPortraitButtons' generation path was missing
+
+**PW-1 · Severity P2 (missing feature) · `GUIScripts/PortraitWindow.js` · fixed r1874.** The port
+returned the six authored portrait slots for _any_ party and declared upstream's generation path
+(`PortraitWindow.py:104–181`) dead code, on the premise that `MAX_PARTY_SIZE` is a compile-time 6. It is
+not: `GUIScripts/GameCheck.py:13` defines `MAX_PARTY_SIZE = GemRB.GetVar("MaxPartySize")`, a runtime
+configuration value. So the `PartySize > MAX_PARTY_SIZE` guard never made the loop dead — with
+`MaxPartySize` raised above 6 the loop runs and upstream creates slots 1000+i, sets up each portrait
+button, gives it `GUIRSPOR` sprites and reclaims the freed vertical space. The port silently returned a
+short list, which is the shape of bug that hides for months ("why do I only see six portraits?").
+
+Ported faithfully in r1874: the geometry taken from the first authored slot, the horizontal (party-reform)
+and vertical branches, the downscale/reclaim pass with `portraitGap`, control reuse for an already-present
+`1000+i`, `SetupPortraitButton` + `SetSprites("GUIRSPOR", 0, 0, 1, 0, 0)`, and `mode` passed down from
+`PartyReform.js` (which upstream calls with `"horizontal"`, PartyReform.py:109). One deviation, stated in
+place: upstream's "not enough window space" branch raises `SystemExit` (killing the GUI script); the port
+logs the same numbers and returns the buttons it already has.
+
+Nine tests (`r1874-portrait-buttons.test.js`) pin the branch, including the detail my first draft got wrong:
+the reclaim pass runs over `partySize - 1` entries, so it moves a **generated** slot too, not only the
+authored ones.
+
+**Lesson for item 7.** Before calling a Python GUIScript path unreachable, read where its "constants" come
+from: `GameCheck.py` is configuration (`GetVar`), not compile-time state, and several of its values change
+what is reachable.
+
 ## 2026-12-06 · r1873 — Projectile's AOE target pass: four bodies read, all clean
 
 §7.2 item 6, third slice. `GetTarget` (`Projectile.cpp:340–380`), `ProcessEffects` (`:495–516`),
