@@ -1,5 +1,21 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-06 · r1787 — FX matrix: the 76 `UNCITED` rows (all closed, cite hygiene)
+
+Report: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) §2.2. Every
+`UNCITED` row was a _missing or unreadable_ cite, not a missing behaviour — the census only sees a
+number that directly follows the file name, and only inside the doc block that precedes the binding.
+
+| #    | Sev | Port                                  | What (census)                                                                                                   | Status                                             |
+| ---- | --- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| FX-6 | P4  | `plugins/FXOpcodes/handlers.js` (47)  | one-to-one handlers with a stale span, a bare `FXOpcodes.cpp` mention, or no doc block                          | fixed r1787 — exact upstream span per handler      |
+| FX-7 | P4  | same, six inline closures             | `makeEffectDesc(…, wrap((…) => …), …)` bodies: `docBlockStart` cannot reach past the wrapper call               | fixed r1787 — cite lives **inside** the closure    |
+| FX-8 | P4  | same, four shared factories (29 rows) | one span served many rows; a bare `A–B, C–D` continuation is invisible (only the number after the name is read) | fixed r1787 — one `FXOpcodes.cpp:` prefix per span |
+
+Trap worth keeping: a closure comment reading "not implemented upstream" trips the census's own
+`STUB_WORDS`; phrase it as "upstream's body is this one line". After the pass: 8 flagged rows / 10
+flag instances, all four `FEATURE-DROP` + six `SHALLOW` artifacts accounted for in matrix §2.1.
+
 ## 2026-12-06 · r1782 — PathFinder slice (1.12): seven cite rows (7, all closed)
 
 Report: [`audit-pathfinder-2026-12-06.md`](audit-pathfinder-2026-12-06.md). PF-1/PF-2 are recorded

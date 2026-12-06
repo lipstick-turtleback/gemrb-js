@@ -223,12 +223,14 @@ Two order changes the measurement forced. Both are questions to settle by readin
 
 ## 5. Phase 2 — FXOpcodes depth (largest single block; ~20–30 rounds)
 
-Snapshot (re-measured r1785): `plugins/FXOpcodes/FXOpcodes.cpp` has 8,678 LOC and **334**
+Snapshot (re-measured r1787): `plugins/FXOpcodes/FXOpcodes.cpp` has 8,678 LOC and **334**
 `EffectDesc` rows, **333 of them bound** to a JS body, at **48.3 %** depth. The flagged work list is
-**81 rows** (76 `UNCITED`, 6 `SHALLOW`, 4 `FEATURE-DROP`). The matrix is committed:
-[`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) (generated, §5.1 step
-1 done) — it still needs the `effects.ids` opcode-number column and the data-usage count, both of
-which require a booted-VFS probe (BG2:EE ships `.ids` inside `chitin.key`).
+down to **8 rows / 10 flag instances** — six `SHALLOW` and four `FEATURE-DROP`, all read and all
+artifacts of indirection (r1786, matrix §2.1: factory + `pre` hook, ctx seam, helper, equal branch
+counts). The 76 `UNCITED` rows were cite hygiene and are closed (r1787, matrix §2.2). The matrix is
+committed: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) (generated,
+§5.1 step 1 done) — it still needs the `effects.ids` opcode-number column and the data-usage count,
+both of which require a booted-VFS probe (BG2:EE ships `.ids` inside `chitin.key`).
 
 ### 5.1 Method
 

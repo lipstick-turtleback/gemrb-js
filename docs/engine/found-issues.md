@@ -26,7 +26,9 @@ indirection:**
 
 No behaviour is missing. The lesson is recorded in the matrix: a `FEATURE-DROP` means "the measured
 body does not name the feature", so follow the factory/`pre` hook, the ctx seam and the helper before
-treating it as a gap. The remaining work list is the 76 `UNCITED` rows (cite hygiene).
+treating it as a gap. The remaining work list was the 76 `UNCITED` rows — cite hygiene, closed the
+next round (r1787, matrix §2.2); the FX matrix now reports **no `UNCITED` and no `STUB`**, leaving
+only the eight artifacts above.
 
 ## 2026-12-06 · r1784 — TileMap + Video slices (1.14): both flipped to `ported`
 

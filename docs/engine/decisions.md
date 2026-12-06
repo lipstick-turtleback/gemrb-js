@@ -697,3 +697,29 @@ names the construct the census cannot follow:
 So a `FEATURE-DROP` means "the measured body does not name the feature", not "the feature is
 missing": follow the factory hook, the ctx seam and the helper first. That rule is in the matrix
 (§2.1) and in `found-issues.md` (FX-1…FX-5) so no later round re-digs them.
+
+## 2026-12-06 · r1787 — Phase 2: the 76 `UNCITED` FX rows closed (cite hygiene, not behaviour)
+
+The FX matrix's only remaining work list was 76 rows the census could not tie to an upstream span.
+Read row by row, all 76 were **cite defects in `handlers.js`**, never missing behaviour, and the
+file now reports **no `UNCITED` and no `STUB`** (`8 flagged rows / 10 flag instances`, all the
+artifacts r1786 explained). Three shapes, three fixes:
+
+- **47 one-to-one handlers** — a stale range was replaced with the upstream body's own span, a bare
+  `FXOpcodes.cpp` mention (no line number, so unreadable) was completed, or a missing doc block was
+  written. The doc block is the only place the census looks, so the cite must sit there.
+- **Six inline closures** — `makeEffectDesc(…, wrap((…) => …), …)` rows. `docBlockStart` walks back
+  over comments only, and the `makeEffectDesc(`/name lines sit between the doc block and the body,
+  so the block cannot reach them. Their cite lives **inside** the closure
+  (`// FXOpcodes.cpp:3317–3322`). Upstream's own one-line bodies keep the same treatment.
+- **Four shared factories (29 rows)** — `makeBaseOrStatModifier` (16), `makeMainStatModifier` (6),
+  `makeSaveModifier` (5), `makeStatModApplied` (2) now list every upstream function they serve,
+  with **one `FXOpcodes.cpp:` prefix per span**. A bare `A–B, C–D` continuation is invisible: the
+  census reads only the number that follows the file name. This is the general rule for any
+  factory that serves several `EffectDesc` rows — spell each span out with its own filename.
+
+Trap for later rounds: a closure comment phrased "not implemented upstream" trips the census's
+`STUB_WORDS` and turns a share row into a `STUB` flag. Phrase the same fact as "upstream's body is
+this one line". Both lessons are in `found-issues-archive.md` (FX-6…FX-8); the matrix gained §2.2.
+Depth is unchanged (48.3 %): cites are not branches, and the census's `--check` still reports 0
+drifted rows — a cite pass never moves the percentage, only the work list.
