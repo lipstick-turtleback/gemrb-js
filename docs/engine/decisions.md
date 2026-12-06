@@ -894,3 +894,23 @@ difference that a case-sensitive map lookup drops silently. Both now go through 
 Count: 503 → **527** verified, 208 → **184** unsupported. Four files have now closed by re-pointing alone
 (VFS/TlkOverride r1828, Video r1838, Interface r1839, Actor here): the phase's largest cost is reading,
 not writing tests — and the tests that exist are better than the records said.
+
+## 2026-12-06 — Projectile and GSUtils close, and a marker must not name a constant (r1841–r1842)
+
+Two more §7.1 files closed by re-pointing alone (Projectile.js 22 markers, GSUtils.js 21), verified
+527 → **570**, unsupported 184 → **141**. Nothing in either file changed: the receipts already existed,
+the records did not name them.
+
+The GSUtils pass added one marker rule on top of the r1835 grammar. Its constants `MIC` and `MNT` are
+exported frozen enums whose _values_ are the law (`MIC.Full = -1`, `MNT.FinalDistance`), and the suites
+that pin them do so from the outside — `batch82-cast-end.test.js` asserts `deepEqual(MIC, {…})`,
+`move-nearer.test.js` passes `MNT.FinalDistance` into the walk. So a constant marker must name a test that
+**asserts the value**, not a test that merely imports it; and the enum's own consumer (here `MoveItemCore`,
+`move-item.test.js`) is a different receipt from the constant, because a test can drive the codes without
+ever checking that `MIC` still equals them. Both markers now name their own suite.
+
+`getPolygon2DA` was the round's only real question: an ISLANDxx.2da reader with a function-local `static`
+cache upstream (GSUtils.cpp:2157–2188, `MAX_ISLAND_POLYGONS=10`). The port hangs a 10-slot array off the
+owning GameData in a WeakMap so a second boot cannot read the first game's polygons (rule 21). It was
+already pinned at `r1674-wave10-lowbatch2.test.js:250` — including the bound (`getPolygon2DA(10, gd)` →
+`null`) that a reader could otherwise grow past. No test written; the ledger simply had not been told.

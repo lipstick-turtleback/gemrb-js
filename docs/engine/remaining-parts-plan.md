@@ -424,6 +424,23 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    the doc-block head, lower-cased (the prose says `WeaponSlotMatchesHand`, the function is
    `weaponSlotMatchesHand`). Actor.js has **0 bare markers**. Verified **503 → 527**, unsupported **208 → 184**.
 
+   **Progress r1841 (Projectile.js closed).** Twenty-two markers re-pointed, no code change: the two
+   dedicated suites already call and assert the laws — `projectile-verify.test.js` (the kernel: `update`,
+   `getTarget`, `setTarget`, the in-radius test, the trail/impact split, the `Effect.clone()` copy) and
+   `projectile-cluster.test.js` (cast, spread, the missing child projectile, `float→int` truncation);
+   `batch18-projectile.test.js` pins the re-plan on target/caster movement. Projectile.js has **0 bare
+   markers**. Verified **527 → 549**, unsupported **184 → 162**.
+
+   **Progress r1842 (GSUtils.js closed).** Twenty-one markers re-pointed, no code change:
+   `gsutils-cores.test.js` carries fourteen (`HandleBitMod`, `StoreCountItems`, `GetEntryPoint`,
+   `NumItemsCore`, both `*FromScriptable`, both spell-level counters, `ObjectCopy`, `ParamCopy`/`ParamCopyNoOverride`,
+   `GetVVCEffect`'s duration-vs-playOnce branch, `StoreGetItemCore`, `GetItemContainer`),
+   `move-item.test.js` carries `MoveItemCore` and `GetItemDistance`'s cache release, `move-nearer.test.js`
+   `MNT.FinalDistance`, `batch82-cast-end.test.js` the `MIC` codes, `spell-distance.test.js`
+   `GetSpellDistance`, `r1538-action-addstoreitem.test.js` `CreateItemCore`, and
+   `r1674-wave10-lowbatch2.test.js` `getPolygon2DA`/`islandPolygonCache` (per-GameData cache, index 10
+   refused). GSUtils.js has **0 bare markers**. Verified **549 → 570**, unsupported **162 → 141**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

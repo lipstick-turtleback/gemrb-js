@@ -91,7 +91,7 @@ const SFX_CHANNEL_MISSILE = 19; // AudioSettings.h:14–35 SFXChannel::Missile
 
 /** EffectQueue copy construction (Projectile.cpp:1034–1102,1011–1015) — the
  * implicit copy copies each Effect by value (queue_t + Owner, EffectQueue.h:224–240);
- * JS mirrors that with Effect.clone(). — verified, unit-tested. */
+ * JS mirrors that with Effect.clone(). — verified, unit-tested (projectile-verify.test.js). */
 export function copyEffectQueue(eq) {
 	const copy = new EffectQueue(eq.services);
 	copy.effects = eq.effects.map((fx) => fx.clone());
@@ -100,7 +100,7 @@ export function copyEffectQueue(eq) {
 }
 
 /** GameTime (Projectile.cpp:1047,1718,1744) — core->GetGame()->GameTime behind
- * the DI seams; 0 when no game is wired. — verified, unit-tested. */
+ * the DI seams; 0 when no game is wired. — verified, unit-tested (projectile-verify.test.js). */
 export function projectileGameTime(services = {}) {
 	return (
 		services.getGameTime?.() ??
@@ -116,7 +116,7 @@ const GA_BIGBAD = 131072;
 /**
  * GetCastingOffset (Projectile.cpp:2109–2160) — hardcoded casting-glow offset for
  * huge (GA_BIGBAD) monsters, mirrored across the N–S axis for the east half.
- * — verified, unit-tested.
+ * — verified, unit-tested (projectile-verify.test.js).
  */
 export function getCastingOffset(actor) {
 	const offset = new Point(0, 0);
@@ -190,7 +190,7 @@ function getEllipseOffset(ellipse) {
  * EventMgr::TouchInputEnabled static (Projectile.cpp:2186), latched by
  * Interface::Init (Interface.cpp:322 latches it right after InitVideo). Exported for the
  * headless pin.
- * — verified, unit-tested.
+ * — verified, unit-tested (projectile-verify.test.js).
  */
 export function getEllipseSize(circleSize) {
 	let w = 2 * Math.max(1, (circleSize - 1) * 8);
@@ -708,7 +708,7 @@ export class Projectile {
 
 	/** LineTarget (Projectile.cpp:1034–1102) — orient-grouped line sweep; hits actors
 	 * within 1px of the segment, once per group run; never hits the caster twice.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (projectile-verify.test.js). */
 	lineTarget(beg = null, end = null) {
 		if (!this.effects) return; // Projectile.cpp:1041
 		// The iterator overload becomes an optional path subset; no arguments scans all nodes.
@@ -788,7 +788,7 @@ export class Projectile {
 
 	/** SetTarget (Projectile.cpp:841–891; the `const Point&` overload is `:835`) — a
 	 * point target replans; fake marks the fake target; missing actor expires; CONTINUE re-aims past the target; path
-	 * replanned when the target or (for LINE) the caster moved. — verified, unit-tested. */
+	 * replanned when the target or (for LINE) the caster moved. — verified, unit-tested (batch18-projectile.test.js). */
 	setTarget(tar, fake = false) {
 		if (typeof tar === "object") {
 			this.Target = 0;
@@ -1118,7 +1118,7 @@ export class Projectile {
 	/**
 	 * GetStartOffset (Projectile.cpp:2193–2252) — casting glows are offset by the
 	 * hardcoded huge-monster offset or by the selection-circle ellipse distance.
-	 * — verified, unit-tested.
+	 * — verified, unit-tested (projectile-verify.test.js).
 	 *
 	 * r1688 W10-OPC-13: the law is the module function `getStartOffsetFor`, so a caller
 	 * that has no live projectile (the casting-glow opcode) can still ask for the offset
@@ -1356,7 +1356,7 @@ export class Projectile {
 	}
 
 	/** SpawnFragments (Projectile.cpp:1476–1489) — tile grid inside the explosion
-	 * circle (strict `i*i+j*j < r*r`). — verified, unit-tested. */
+	 * circle (strict `i*i+j*j < r*r`). — verified, unit-tested (projectile-verify.test.js). */
 	spawnFragments(extension) {
 		const radius = extension.ExplosionRadius;
 		for (let i = -radius; i < radius; i += extension.tileCoord.x) {
@@ -1394,7 +1394,7 @@ export class Projectile {
 
 	/** InitExplodingPhase1 (Projectile.cpp:1490–1557) — explosion sound, center VVC
 	 * (VEF single object or scripted animation), palette/tint, trail orientation,
-	 * wall hold vs play-once, the BG2 SPCOMEX1 twin hack. — verified, unit-tested. */
+	 * wall hold vs play-once, the BG2 SPCOMEX1 twin hack. — verified, unit-tested (projectile-verify.test.js). */
 	initExplodingPhase1() {
 		const s = this.services;
 		this.explosionSound(this.Extension.SoundRes);
@@ -1458,7 +1458,7 @@ export class Projectile {
 
 	/** GetNextExplosionState (Projectile.cpp:1715–1805) — delay/decrement, throttled
 	 * scorch line-target, secondary target, shake, fragments, phase flip, wall burn.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (projectile-verify.test.js). */
 	getNextExplosionState() {
 		if (!this.Extension) return ProjectileState.EXPIRED;
 		this.stopSound();
@@ -1519,7 +1519,7 @@ export class Projectile {
 
 	/** Update (Projectile.cpp:1303–1355) — EXPIRED/NEW short-circuits, freeze and
 	 * timestop gates, target re-plan, per-state dispatch, children burn-down.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (projectile-verify.test.js). */
 	update(ctx = {}) {
 		if (this.state === ProjectileState.EXPIRED) return;
 		if (this.state === ProjectileState.NEW) {
@@ -1588,7 +1588,7 @@ export class Projectile {
 	/** BendPosition (Projectile.cpp:1872–1900) — the arc offset of curving projectiles (magic
 	 * missile). float_t is std::float_t (32-bit float) and the Point& stays integer, so every
 	 * float operation rounds through Math.fround and the result truncates like the C++ implicit
-	 * float→int conversion. — verified, unit-tested. */
+	 * float→int conversion. — verified, unit-tested (projectile-cluster.test.js). */
 	bendPosition(pos) {
 		const f = Math.fround;
 		const totalDistance = f(distance(this.Origin, this.Destination));
@@ -1653,7 +1653,7 @@ export class Projectile {
 	/** CreateIteration (Projectile.cpp:176–195) — magic missile / call lightning: the type-1
 	 * projectile inherits a payload copy and caster, curving iterations bend once more and
 	 * take this speed, and the new projectile updates at once. Upstream dereferences a
-	 * missing index; the port logs it (rule 12). — verified, unit-tested. */
+	 * missing index; the port logs it (rule 12). — verified, unit-tested (projectile-cluster.test.js). */
 	createIteration() {
 		const pro = this.services.getProjectileByIndex?.(this.type - 1);
 		if (!pro) {
@@ -1963,7 +1963,7 @@ export class Projectile {
 
 	/** GetPaletteCopy (Projectile.cpp:162–173) — keep an existing palette, else copy the first
 	 * frame-0 palette found (the Holder& out-param becomes the return value).
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (projectile-cluster.test.js). */
 	getPaletteCopy(anims, pal) {
 		if (pal) return pal;
 		for (const anim of anims) {
@@ -1979,7 +1979,7 @@ export class Projectile {
 	/** GetSmokeAnim (Projectile.cpp:197–213) — the avatar row whose AnimID matches the masked
 	 * SmokeAnimID supplies smokebam. A miss runs upstream's `flags &= PTF_SMOKE` verbatim
 	 * (:212): it keeps only the smoke bit although the comment says "turn off" (decisions r1322).
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (projectile-cluster.test.js). */
 	getSmokeAnim() {
 		const avatarsRowNum = this.services.getAvatarsCount?.() ?? 0;
 		this.SmokeAnimID &= 0xfff0; // hack: ignore the subtypes
@@ -1998,7 +1998,7 @@ export class Projectile {
 	/** GetTarget (Projectile.cpp:340–380) — an empty payload hits the target as is; self-casts of
 	 * harmless payloads own themselves; CheckImmunity 0 resists, -1 bounces to the caster.
 	 * `if (!effects)` is EffectQueue::operator bool (EffectQueue.h:239–242: non-empty).
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (projectile-cluster.test.js). */
 	getTarget() {
 		let target;
 		if (this.Target) {
@@ -2034,7 +2034,7 @@ export class Projectile {
 	/** ProcessEffects (Projectile.cpp:495–516) — preset/original-target effects go to the child's
 	 * queue, the rest apply to the caster once; every entry is a fresh copy
 	 * (std::make_unique<Effect>(*fx)), so applying never mutates this projectile's payload.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (projectile-cluster.test.js). */
 	processEffects(projQueue, owner, target, apply) {
 		const selfQueue = new EffectQueue(this.services); // core singleton equivalent
 		projQueue.setOwner(owner);
@@ -2061,7 +2061,7 @@ export class Projectile {
 	 * survives the center/IDS/cone/wall gates gets an ExplProjIdx child carrying a payload copy;
 	 * only the first child runs the self part; PAF_AFFECT_ONE spends the rolled (or HD) budget;
 	 * an utter failure under APF_SPELLFAIL applies the default spell. Upstream dereferences a
-	 * missing child projectile; the port logs it (rule 12). — verified, unit-tested. */
+	 * missing child projectile; the port logs it (rule 12). — verified, unit-tested (projectile-cluster.test.js). */
 	secondaryTarget() {
 		// fail becomes true if the projectile utterly failed to find a target;
 		// if the spell was already applied on explosion, ignore this
@@ -2155,7 +2155,7 @@ export class Projectile {
 	}
 
 	/** SetEffectsCopy (Projectile.cpp:1011–1015) — deep copy, then re-source every effect.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (projectile-cluster.test.js). */
 	setEffectsCopy(eq, source) {
 		this.effects = copyEffectQueue(eq);
 		this.effects.modifyAllEffectSources(source);
@@ -2176,7 +2176,7 @@ export class Projectile {
 
 	/** SetupWall (Projectile.cpp:1152–1187) — the rotated, isometric hit rectangle of wall
 	 * projectiles. float_t is 32-bit float: each float operation rounds through Math.fround
-	 * before the static_cast<int> truncation. — verified, unit-tested. */
+	 * before the static_cast<int> truncation. — verified, unit-tested (projectile-cluster.test.js). */
 	setupWall() {
 		const f = Math.fround;
 		const verts = [];
@@ -2216,7 +2216,7 @@ export class Projectile {
 	 * explosion circle (or cone); SPCCOLDL fans four followers; FILL children get a speed and
 	 * delay spread and replay their first-explosion spots. C++ int division truncates the cone
 	 * offset toward zero; `degree` is 32-bit float_t; RandomFlip is the RNG global (RNG.h:96–99).
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (projectile-cluster.test.js). */
 	spawnChild(idx, firstExplosion, offset) {
 		const apFlags = this.Extension.APFlags;
 		let tmp = this.Extension.Spread;
@@ -2298,7 +2298,7 @@ export class Projectile {
 
 	/** SpawnFragment (Projectile.cpp:1463–1475) — PEF_RANDOM jitters the (mutated) destination
 	 * by ±half a tile; C++ `-x / 2` truncates like `-floor(x / 2)` for these non-negative
-	 * sizes. — verified, unit-tested. */
+	 * sizes. — verified, unit-tested (projectile-cluster.test.js). */
 	spawnFragment(dest) {
 		const pro = this.services.getProjectileByIndex?.(this.Extension.FragProjIdx);
 		if (pro) {
