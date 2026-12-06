@@ -804,6 +804,13 @@ then fix and pin with mutation-checked tests. Order by player impact:
    gate (bonus spells never unlock a level), one re-learn pass per divine class flag, and the
    missing-spellbook WARNING. No divergence; `saveNewSpells` exported and marked (verified 940 → 941).
    Remaining in `LevelUp.js`: `HideSkills`/`RedrawSkills` and `OpenLevelUpWindow`'s body.
+   **r1898 (`HideSkills`/`RedrawSkills`).** Both were closures inside `openLevelUpWindow` and
+   therefore unreachable; hoisted to module functions (`hideSkills`, `redrawSkillsWindow`) like
+   upstream's and pinned (`r1898-levelup-skills.test.js`, 6 tests): the row-indexed label/button
+   blanks, a pack with fewer controls not throwing, the all-three-budgets-spent Done gate, the HLA
+   disable, and the one recorded deviation (**LV-1**: upstream only ever disables control 126, so a
+   cancelled HLA window leaves it stuck; the port re-enables when the budget returns). Verified
+   941 → 943. Remaining in `LevelUp.js`: `OpenLevelUpWindow`'s body.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
    workaround mutated the cached `Color` instead of a copy (`auto pal16 = GetPalette16(...)` copies the
    `ColorPal`, Interface.h:400), so one dark speaker permanently brightened that major colour for every

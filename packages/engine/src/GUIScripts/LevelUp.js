@@ -126,6 +126,47 @@ export function getLevelUpNews(
 	return news;
 }
 
+/**
+ * HideSkills (LevelUp.py:279–292) — blank row `i`'s label, disable and de-image both of its
+ * +/- buttons, then blank its value label. Used for the thief-skill rows a class has no
+ * points for.
+ * — verified, unit-tested (r1898-levelup-skills.test.js).
+ */
+export function hideSkills(window, i) {
+	window.getControl(0x10000000 + 32 + i)?.setText("");
+	for (const id of [i * 2 + 17, i * 2 + 18]) {
+		const button = window.getControl(id);
+		if (!button) continue;
+		button.setState(ButtonState.DISABLED);
+		button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+	}
+	window.getControl(0x10000000 + 43 + i)?.setText("");
+}
+
+/**
+ * RedrawSkills (LevelUp.py:294–316): the HLA button is disabled when no HLA picks are left,
+ * and Done unlocks only when the proficiency, skill and HLA budgets are all spent.
+ *
+ * Port seam: upstream reads the three budgets back out of the GUI dictionary
+ * (`GetVar("HLACount")`/`"ProfsPointsLeft"`/`"SkillPointsLeft"`), the pickers write them
+ * there, and the globals are the only channel back. The port's pickers return their remaining
+ * points, so they are handed in — same law, one less hidden channel.
+ * — verified, unit-tested (r1898-levelup-skills.test.js).
+ */
+export function redrawSkillsWindow(
+	window,
+	{ hlaCount = 0, profPointsLeft = 0, skillPointsLeft = 0 } = {},
+) {
+	// Deviation, recorded (rule 13): upstream only ever DISABLES control 126
+	// (`if (IsBG2 or IsAnyEE) and HLACount == 0`), so closing the HLA window without picking
+	// leaves the button stuck disabled and the player cannot reopen it. The port re-enables it
+	// when the budget comes back, which is what the surrounding flow (LevelUpHLAPress restores
+	// the count before opening) implies.
+	window.getControl(126)?.setState(hlaCount > 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+	const spent = profPointsLeft === 0 && skillPointsLeft === 0 && hlaCount === 0;
+	window.getControl(0)?.setState(spent ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+}
+
 /** OpenLevelUpWindow (LevelUp.py:52–277) prepares the stat gains and picks.
  * The class levels are committed in LevelUpDonePress (:465–484). */
 export function openLevelUpWindow(pc, services) {
@@ -172,28 +213,12 @@ export function openLevelUpWindow(pc, services) {
 	let hlaCount = getHLACount(pc, classes, services);
 	services.setVar?.("HLACount", hlaCount);
 	let skills = null;
-	/** HideSkills (LevelUp.py:279–292) — blank the label, disable and de-image both
-	 * +/- buttons of thief-skill row `i`, then blank its value label. */
-	function hideSkills(window, i) {
-		window.getControl(0x10000000 + 32 + i)?.setText("");
-		for (const id of [i * 2 + 17, i * 2 + 18]) {
-			const button = window.getControl(id);
-			if (!button) continue;
-			button.setState(ButtonState.DISABLED);
-			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
-		}
-		window.getControl(0x10000000 + 43 + i)?.setText("");
-	}
-
-	/** RedrawSkills (LevelUp.py:294–316): Done unlocks when every pick is spent. */
-	const redrawSkills = () => {
-		hla?.setState(hlaCount > 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
-		if ((sel?.pointsLeft ?? 0) === 0 && (skills?.pointsLeft ?? 0) === 0 && hlaCount === 0) {
-			done?.setState(ButtonState.UNPRESSED);
-		} else {
-			done?.setState(ButtonState.DISABLED);
-		}
-	};
+	const redrawSkills = () =>
+		redrawSkillsWindow(window, {
+			hlaCount,
+			profPointsLeft: sel?.pointsLeft ?? 0,
+			skillPointsLeft: skills?.pointsLeft ?? 0,
+		});
 
 	// Proficiency allocation (LUProfsSelection.SetupProfsWindow BG2/EE levelup
 	// branch :92–107: sum 36, buttons 1, stars 48, labels 24, press 112, 7 rows,

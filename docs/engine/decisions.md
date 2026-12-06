@@ -2181,3 +2181,37 @@ and the slot is still written once (not once per class).
 Nothing diverged. `saveNewSpells` is exported and carries the marker; verified **940 → 941**.
 `LevelUp.js` is now down to `HideSkills`/`RedrawSkills` and `OpenLevelUpWindow`'s body, which
 needs the CHU window rather than tables — the next round's shape.
+
+## 2026-12-07 — the level-up window's two redraw laws, and one kept deviation (r1898)
+
+`HideSkills` and `RedrawSkills` (`LevelUp.py:279–316`) were the last two pieces of
+`LevelUp.js` that no test could touch, because they lived as closures inside
+`openLevelUpWindow` — the window object and the three budget variables were captured, so
+"export it" was not available without restructuring. They are now module functions
+(`hideSkills(window, i)`, `redrawSkillsWindow(window, budgets)`) called from the closure, which
+is the shape upstream has: two module-level functions that read their window through a module
+global. Two differences are deliberate and recorded:
+
+- **The budgets are arguments, not GUI variables.** Upstream's `RedrawSkills` reads
+  `GetVar("HLACount")`, `GetVar("ProfsPointsLeft")` and `GetVar("SkillPointsLeft")` back out of
+  the dictionary, because `LUProfsSelection`/`LUSkillsSelection` write their remaining points
+  there and that is the only channel back. The port's pickers _return_ their remaining points,
+  so passing them is the same law with one hidden channel fewer — and it is precisely the
+  hidden channel that made the old closures untestable.
+- **`LV-1`, the kept deviation (rule 13).** Upstream's HLA arm is
+  `if (IsBG2() or IsAnyEE()) and HLACount == 0: HLAButton.SetState(DISABLED)` — there is no
+  `else`. `LevelUpHLAPress` sets `HLACount` to 0, calls `RedrawSkills`, restores the count and
+  opens the HLA window; when the player **cancels** that window, nothing ever re-enables
+  control 126, so the HLA button stays dead for the rest of the level-up. The port asks
+  "disabled when 0, unpressed when > 0", which is what the surrounding flow implies. This is a
+  UI-correctness deviation rather than a host convenience, so it is kept and recorded here
+  instead of being silently inherited — if a later parity pass decides upstream's stuck button
+  is the law, the fix is one line and this test already pins the current behaviour.
+
+Nothing else diverged: the row indexing (`0x10000000+32+i`, `i*2+17`, `i*2+18`,
+`0x10000000+43+i`), the `DISABLED` + `NO_IMAGE` pair on both buttons, and the
+"all three budgets spent" Done gate all match. The port's extra tolerance for a pack that
+lacks one of a row's controls is a rule-12 guard, recorded in the test.
+
+Both functions carry markers; verified **941 → 943**. `LevelUp.js` now has one unmarked
+piece left: `openLevelUpWindow`'s own body.

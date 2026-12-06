@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1898 — the level-up window's two redraw laws (LV-1 deviation recorded)
+
+`HideSkills`/`RedrawSkills` (`LevelUp.py:279–316`) were closures inside `openLevelUpWindow`,
+so nothing could reach them; they are now module functions (`hideSkills`, `redrawSkillsWindow`)
+like upstream's, pinned by `r1898-levelup-skills.test.js` (6 tests).
+
+| id   | Sev | Port                 | Oracle     | Finding                                                                                                                                                                                                                                                       | Status                                                                                                   |
+| ---- | --- | -------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| LV-1 | P3  | `redrawSkillsWindow` | `:298–303` | Upstream only ever **disables** the HLA button (`if (IsBG2() or IsAnyEE()) and HLACount == 0`), so closing the HLA window without picking leaves control 126 stuck disabled and the player cannot reopen it. The port re-enables it when the count comes back | **deviation recorded r1898** (kept on purpose; the flow `LevelUpHLAPress` implies it — see decisions.md) |
+
+Read as written (no change): `HideSkills` dereferences every `GetControl` upstream, so a pack
+missing one of the row's controls raises there; the port skips what is absent and never throws
+mid-allocation (rule 12 guard). `RedrawSkills` reads its three budgets back out of the GUI
+dictionary (`GetVar("HLACount")` / `"ProfsPointsLeft"` / `"SkillPointsLeft"`) because the
+pickers write them there and that is the only channel back; the port's pickers return their
+remaining points, so `redrawSkillsWindow` takes them as arguments — same law, one hidden
+channel fewer, and the seam was the reason the old closures were untestable.
+
 ## 2026-12-07 · r1897 — the Done press's spell commit (verified clean, no rows)
 
 `SaveNewSpells` (`LevelUp.py:667–701`) read against `saveNewSpells` and pinned by
