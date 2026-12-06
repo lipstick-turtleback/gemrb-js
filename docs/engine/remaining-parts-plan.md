@@ -376,6 +376,14 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    `stat-trigger-links.test.js`, which already exercises the shared handlers. 13 markers. Verified
    **390 → 403**, unsupported **321 → 308**.
 
+   **Progress r1834 (StatTriggerLinks slice, family 5 — events).** `r1834-event-triggers.test.js` (5)
+   records the dispatch: TargetUnreachable, Clicked/OpenFailed, TrapTriggered/TurnedBy, the four
+   `spellcast*` rows with their forwarded `int0`, and SecretDoorDetected. Writing it found **ST-1 (P1)**:
+   `door.isOpen() === trigger.int0Parameter` can never be true in JS (`true === 1` fails), while upstream
+   compares `bool == int` (Triggers.cpp:4847) — the trigger was dead in both states. Fixed + pinned; the
+   sweep for other `isOpen()` comparisons found none. 10 markers. Verified **403 → 413**, unsupported
+   **308 → 298**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

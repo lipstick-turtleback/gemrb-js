@@ -945,19 +945,19 @@ export const statTriggerLinks = [
 	["die", eventTrigger(TRIGGER.die), 0], // Triggers.cpp:1873
 	["tookdamage", eventTrigger(TRIGGER.tookdamage), 0], // Triggers.cpp:3405
 	["namelessbitthedust", eventTrigger(TRIGGER.namelessbitthedust), 0], // Triggers.cpp:1888
-	// TargetUnreachable (Triggers.cpp:2977–2980) — verified, unit-tested.
+	// TargetUnreachable (Triggers.cpp:2977–2980) — verified, unit-tested (r1834-event-triggers.test.js).
 	["targetunreachable", eventTrigger(TRIGGER.targetunreachable), 0],
 	// --- object event triggers (MatchTriggerWithObject) ---
 	["walkedtotrigger", objectEventTrigger(TRIGGER.walkedtotrigger), 0], // Triggers.cpp:1699
 	["clicked", clickedTrigger, 0], // Triggers.cpp:1704
-	// TriggerClick (GameScript.cpp:464) dispatches Clicked — verified, unit-tested.
+	// TriggerClick (GameScript.cpp:464) dispatches Clicked — verified, unit-tested (r1834-event-triggers.test.js).
 	["triggerclick", clickedTrigger, 0],
 	["disarmed", objectEventTrigger(TRIGGER.disarmed), 0], // Triggers.cpp:1709
 	["stealfailed", objectEventTrigger(TRIGGER.stealfailed), 0], // Triggers.cpp:1715
 	["pickpocketfailed", objectEventTrigger(TRIGGER.pickpocketfailed), 0], // Triggers.cpp:1720
 	["picklockfailed", objectEventTrigger(TRIGGER.picklockfailed), 0], // Triggers.cpp:1725
 	["openfailed", openFailedTrigger, 0], // Triggers.cpp:1730
-	// FailedToOpen (GameScript.cpp:147) dispatches OpenFailed — verified, unit-tested.
+	// FailedToOpen (GameScript.cpp:147) dispatches OpenFailed — verified, unit-tested (r1834-event-triggers.test.js).
 	["failedtoopen", openFailedTrigger, 0],
 	["disarmfailed", objectEventTrigger(TRIGGER.disarmfailed), 0], // Triggers.cpp:1735
 	// Opened also fires on a failed disarm (Triggers.cpp:1741–1745).
@@ -1020,26 +1020,29 @@ export const statTriggerLinks = [
 	["receivedorder", objectEventTrigger(TRIGGER.receivedorder, true), 0], // Triggers.cpp:3510
 	["joins", objectEventTrigger(TRIGGER.joins), 0], // Triggers.cpp:3515
 	["leaves", objectEventTrigger(TRIGGER.leaves), 0], // Triggers.cpp:3520
-	// TrapTriggered (Triggers.cpp:3307–3310) — verified, unit-tested.
+	// TrapTriggered (Triggers.cpp:3307–3310) — verified, unit-tested (r1834-event-triggers.test.js).
 	["traptriggered", objectEventTrigger(TRIGGER.traptriggered), 0],
-	// TurnedBy (Triggers.cpp:4267–4270) — verified, unit-tested.
+	// TurnedBy (Triggers.cpp:4267–4270) — verified, unit-tested (r1834-event-triggers.test.js).
 	["turnedby", objectEventTrigger(TRIGGER.turnedby), 0],
-	// SpellCast (Triggers.cpp:4216–4219) — verified, unit-tested.
+	// SpellCast (Triggers.cpp:4216–4219) — verified, unit-tested (r1834-event-triggers.test.js).
 	["spellcast", objectEventTrigger(TRIGGER.spellcast, true), 0],
-	// SpellCastPriest (Triggers.cpp:4221–4224) — verified, unit-tested.
+	// SpellCastPriest (Triggers.cpp:4221–4224) — verified, unit-tested (r1834-event-triggers.test.js).
 	["spellcastpriest", objectEventTrigger(TRIGGER.spellcastpriest, true), 0],
-	// SpellCastInnate (Triggers.cpp:4226–4229) — verified, unit-tested.
+	// SpellCastInnate (Triggers.cpp:4226–4229) — verified, unit-tested (r1834-event-triggers.test.js).
 	["spellcastinnate", objectEventTrigger(TRIGGER.spellcastinnate, true), 0],
-	// SpellCastOnMe (Triggers.cpp:4231–4234) — verified, unit-tested.
+	// SpellCastOnMe (Triggers.cpp:4231–4234) — verified, unit-tested (r1834-event-triggers.test.js).
 	["spellcastonme", objectEventTrigger(TRIGGER.spellcastonme, true), 0],
-	// SecretDoorDetected (Triggers.cpp:4840–4850) — verified, unit-tested.
+	// SecretDoorDetected (Triggers.cpp:4840–4850) — verified, unit-tested (r1834-event-triggers.test.js).
 	[
 		"secretdoordetected",
 		(sender, trigger, runtime) => {
 			const door = runtime.matching.getScriptableFromObject(sender, trigger);
 			if (door?.Type !== ST_DOOR) return 0;
 			if (!sender.matchTrigger(TRIGGER.secreddoordetected, door.getGlobalID())) return 0;
-			return door.isOpen() === trigger.int0Parameter ? 1 : 0;
+			// Triggers.cpp:4847 — `door->IsOpen() == parameters->int0Parameter` promotes the
+			// bool to int in C++; under `===` the boolean never equals the number, so this
+			// trigger could not fire at all (r1834 ST-1).
+			return Number(door.isOpen()) === trigger.int0Parameter >>> 0 ? 1 : 0;
 		},
 		0,
 	],

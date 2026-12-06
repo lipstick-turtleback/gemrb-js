@@ -737,3 +737,25 @@ Count: 390 → **403** verified, 321 → **308** unsupported. StatTriggerLinks i
 hard remainder: events (`triggerclick`, `failedtoopen`, `traptriggered`, `turnedby`, `secretdoordetected`),
 casting (`spellcast*`) and inventory-backed item laws. Those need stubs that model the event/queue state,
 not just an actor's stats, and are the next family.
+
+## 2026-12-06 — §7 finally pays for itself: SecretDoorDetected was dead in both states (r1834)
+
+The event-trigger family looked like pure record repair: ten markers, each row a thin dispatch over
+`MatchTrigger`/`MatchTriggerWithObject`. Writing the pin found a **P1**: `SecretDoorDetected` compared
+`door.isOpen() === trigger.int0Parameter`. `isOpen()` returns a boolean; upstream compares
+`door->IsOpen() == parameters->int0Parameter` (Triggers.cpp:4847), where C++ promotes the `bool` to
+`int`. Under `===`, `true === 1` and `false === 0` are both false, so the trigger could not match in
+either state — every secret door in the game was unreachable from script. The fix normalises both sides
+(`Number(door.isOpen()) === (trigger.int0Parameter >>> 0)`) and the new pin asserts the open/closed ×
+int0 matrix, so the regression cannot come back silently.
+
+This is the first behavioural defect the verification phase has caught, and it is worth being precise
+about why the tier missed it: the marker said `verified, unit-tested`, no test called the handler, and
+the type of the comparison looked fine to every reader. A pin written from the oracle catches it in one
+assertion. The remaining nine rows (`targetunreachable`, `triggerclick`, `failedtoopen`, `traptriggered`,
+`turnedby`, the four `spellcast*` spellings) are dispatch laws: which id is asked, and whether
+`objectParameter`/`int0` is forwarded. `r1834-event-triggers.test.js` records the queries so those
+assertions are exact rather than inferred from an emission-side test (MK-10's class).
+
+Count: 403 → **413** verified, 308 → **298** unsupported. A sweep of every `isOpen()` comparison in
+`core/` found no other unnormalised site.
