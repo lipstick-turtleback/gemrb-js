@@ -398,3 +398,31 @@ comment cites `Map.cpp:1100`.
   One false `FEATURE-DROP` remains for the record: `UpdateScripts` reads `RULES_3ED` through
   `#isThirdEdition` (`Map.js:860`), which a literal flag search cannot see — the same family as
   r1770's `pst_flags` over-report, so it is a reading rule, not a gap.
+
+## 2026-12-06 · r1775 — item 1.5 (`Game.cpp`): the restmov arrays, and a disproven suspicion
+
+`Game.cpp` is the second hub after `Interface.cpp`: 108 functions, almost all accessors, and its big
+bodies live in modules that own the data. The read produced one structural fix and one retraction.
+
+- **The restmov trio (G-1).** Upstream builds `restmovies`/`daymovies`/`nightmovies` once at
+  construction (`Game.cpp:86–97`, eight slots each, `"********"` via `std::fill`); the port built only
+  the first and re-queried the 2DA inside `getDayNightMovie`/`getRestMovie`. Now all three arrays are
+  built once and the getters read them, `getRestMovie` delegates the area split to `getDream` exactly
+  as upstream's `if (dream == 0 || dream > 7) movie = GetDream(area)`, and the day → nightmovies
+  inversion stays verbatim. Marked port decision inside the loop: upstream writes all eight rows even
+  when the table is short (storing the importer's `*`), the port keeps the inert `"********"`.
+- **`GetPC`'s `onlyAlive` was _not_ a compaction (G-2).** The `SHALLOW` flag (13 LOC → 3) invited the
+  reading "return the slot-th living member"; implementing that broke three party tests within a
+  minute. Upstream's `--slot` runs on every pass, dead members included, so the answer is
+  `pcs[slot]` when that member is alive. Reverted before landing, the trap is written into the method
+  comment, and the law is pinned. This is the census's second over-report family after r1770's
+  `pst_flags`: a compact JS body can be _more_ faithful than its LOC ratio suggests, and a flag is
+  never self-evident.
+- **Five delegations folded with reasons** (`CastOnRest`, `CastOnRestHealingAmount`, `HealingResource`,
+  `Injured` → `core/Rest.js`; `AddJournalEntry` → `core/Journal.js`), so `Game.cpp` reports **0
+  unresolved** and its 51.2 % is no longer inflated by work that exists elsewhere. The drop from
+  51.7 % is exactly those folds: a folded row stops counting as covered.
+- **`advanceTime` verified section by section** against `Game.cpp:1429–1512` (weather bit, clock
+  update, inventory expiry, day/night song, constitution + regeneration heals, auto-lock doors,
+  familiar teleport, fatigue timers, `ChangeMap` and the daylight movie) — no gap found, which is why
+  this slice's engine change is small and its value is the two new pin files.

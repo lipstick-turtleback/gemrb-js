@@ -1,0 +1,80 @@
+# Audit — `core/Game.cpp` (plan §4 item 1.5, first slice)
+
+Round r1775. Census: `Game.js` **51.2 %** depth, 108 functions, 0 unresolved, 26 → 24 flagged after the
+folds below (`npm run port:depth -- core/Game.cpp`). Oracle: `_blobs_/gemrb-master/gemrb/core/Game.cpp`
+(2622 LOC).
+
+## 1. Rows that are not in `Game.js` at all (now folded)
+
+Five rows were reported unresolved or `SHALLOW`-by-delegation although the law is ported elsewhere.
+Each is now a `FOLDED` entry naming its home, so the number stops pretending the work is missing:
+
+| upstream                                           | home in the port                                                                          |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `CastOnRest` (`:2027–2134`, 87 LOC)                | `castOnRest`, `core/Rest.js:30`                                                           |
+| `CastOnRestHealingAmount` (`:2014–2024`)           | `estimateHealing`, `core/Rest.js:17`                                                      |
+| `HealingResource` / `Injured` (`:44–45`, `:56–60`) | the `{caster, ref, amount, count}` / `{actor, needed}` records `Rest.js` builds and sorts |
+| `AddJournalEntry` (`:1029–1098`, 56 LOC)           | `Journal.addJournalEntry` + `#notify`, `core/Journal.js:73`                               |
+
+`Rest.js` carries the rule-21 progress bound for the HealAll arm (the cast seam may not spend the
+memorized copy) and logs when it stops; both were already pinned by `r1596-rest-castonrest.test.js`.
+
+## 2. One real structural divergence — the restmov tables
+
+Upstream builds **three** eight-entry arrays at construction (`Game.cpp:86–97`): `restmovies` (col 0),
+`daymovies` (col 1), `nightmovies` (col 2), every slot pre-filled with `"********"`. The port built
+only `restmovies`, and `getDayNightMovie`/`getRestMovie` re-queried the `restmov` 2DA on every call.
+
+Fixed in this round:
+
+- the constructor now builds all three arrays, defaults `"********"`, bounded to the rows the table has
+  (a marked port decision: upstream loops 8 rows unconditionally, which on a short table would write
+  the importer's `*` placeholder into the remaining slots);
+- `getDayNightMovie` reads `nightmovies`/`daymovies` — the day → nightmovies inversion
+  (`Game.cpp:1508–1510`) unchanged;
+- `getRestMovie` delegates the area-dependent case to `getDream(map)` exactly as upstream does
+  (`Game.cpp:1980–1986`: `if (dream == 0 || dream > 7) movie = GetDream(area); else
+movie = &restmovies[dream];`), instead of re-deriving the row from the table;
+- `getDream`'s fallback is `"********"`, matching the array's own default.
+
+On real data the _selected_ movie is identical; what changed is where the law lives and what a game
+without `restmov.2da` (or with a short one) answers. Pins: `r1775-restmov-arrays.test.js` (4 tests,
+including a getter-reads-the-array check that a table re-query would fail).
+
+## 3. A suspicion the oracle disproved — `GetPC`'s `onlyAlive`
+
+`GetPC` (`:222–237`, 13 LOC → 3) looked like a compaction: "return the slot-th _living_ party
+member". The first version of this round's change implemented that and was wrong. Upstream decrements
+its counter on **every** pass:
+
+```cpp
+for (const auto& pc : PCs) {
+    if (IsAlive(pc) && !slot) return pc;
+    --slot;
+}
+```
+
+so a dead member still consumes its slot, and the answer is `pcs[slot]` when that member is alive,
+null otherwise — exactly what the port already did. Reverted, documented in the method's comment (the
+trap is now written down where the code is), and pinned by `r1775-getpc-alive-slot.test.js` (3 tests).
+`GetPartySize` (`:510–523`) _does_ count only the living and is faithful (`filter(isAlive)`).
+
+## 4. The remaining flags, read
+
+| row                                                                                                                                                                                                                                                                                                  | disposition                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CanPartyRest` `:1744–1846` (75/24 → 45/26)                                                                                                                                                                                                                                                          | **complete**: more JS branches than upstream; UNCITED because the cites sit on the helper calls.                                              |
+| `dump` `:2385–2411`                                                                                                                                                                                                                                                                                  | developer dump; JS is the port's richer form (24 LOC vs 20) and one branch instead of three because the sections are a loop.                  |
+| `GetPC`, `DelPC`, `DelNPC`, `GetGlobalActorByGlobalID`, `GetPartySize`, `GetNPC`, `FindPC`, `FindNPC`, `InStore`, `InParty`, `IsAlive`, `SetPartySize`, `SetMasterArea`, `SetProtagonistMode`, `IsTimestopActive`, `AddMap`, `TimeStoppedFor`, `GetActorByGlobalID`, `GetMap`, `GetSelectedPCSingle` | **accessor cluster**, 1–13 upstream LOC each, compact (`find`/`filter`/`switch` forms). The one non-obvious member (`GetPC`) is pinned above. |
+| `AddJournalEntry` `:1100–1103` (OVERLOAD)                                                                                                                                                                                                                                                            | the loaded-entry overload → `appendLoadedEntry` (`Journal.js:129`).                                                                           |
+
+## 5. What remains for item 1.5
+
+The plan's note also names **dream/interruption**, **banter timing** (already pinned by
+`game-banter.test.js` + `r1569`), and **`AdvanceTime` door/tileset/movie triggers** — `advanceTime`
+(`Game.js:926`) was read against `Game.cpp:1429–1512` this round and matches section by section
+(weather bit, clock update, expiry, day/night song, con/heal + regeneration, auto-lock doors, familiar
+teleport, fatigue timers, `ChangeMap` + the daylight movie). Remaining: `Game::Update`'s state-override
+branches and reputation/XP edge cases, in a later slice.
+
+Pins: `r1775-restmov-arrays.test.js`, `r1775-getpc-alive-slot.test.js`.

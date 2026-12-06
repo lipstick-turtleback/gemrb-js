@@ -101,6 +101,14 @@ export const FOLDED = {
 	// folded — the census must keep reporting it.
 	"core/Scriptable/Actor.cpp:GetClab":
 		"getClabForKitRow, core/CharGen.js:428 — returns {clab, kitclass} instead of out-references (Actor.cpp:716–732)",
+	"core/Game.cpp:CastOnRest":
+		"castOnRest, core/Rest.js:30 — the wounded-priority selection loop (Game.cpp:2027–2134)",
+	"core/Game.cpp:CastOnRestHealingAmount": "estimateHealing, core/Rest.js:17 (Game.cpp:2014–2024)",
+	"core/Game.cpp:HealingResource":
+		"the {caster, ref, amount, count} records core/Rest.js builds (Game.cpp:44–45)",
+	"core/Game.cpp:Injured": "the {actor, needed} targets core/Rest.js sorts (Game.cpp:56–60)",
+	"core/Game.cpp:AddJournalEntry":
+		"Journal.addJournalEntry + its #notify feedback path, core/Journal.js:73 (Game.cpp:1029–1098)",
 	"core/Scriptable/Actor.cpp:OfType":
 		"the local ofType helper inside Map::updateScripts' bump check, Actor.js:3560 (Actor.cpp:5521–5537)",
 };

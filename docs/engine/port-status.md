@@ -67,8 +67,8 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `core/Scriptable/Container.cpp`          | **48.6%**      | 82%              | 181    |
 | `core/EffectQueue.cpp`                   | **50.7%**      | 95%              | 2,521  |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp`      | **50.8%**      | 50%              | 3,373  |
+| `core/Game.cpp`                          | **51.2%**      | 81%              | 2,622  |
 | `core/Scriptable/InfoPoint.cpp`          | **51.2%**      | 90%              | 261    |
-| `core/Game.cpp`                          | **51.7%**      | 81%              | 2,622  |
 | `core/TileMap.cpp`                       | **53.7%**      | 92%              | 363    |
 | `core/Scriptable/Door.cpp`               | **54.2%**      | 80%              | 389    |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp`      | **54.3%**      | 57%              | 1,257  |

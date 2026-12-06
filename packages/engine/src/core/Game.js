@@ -121,6 +121,7 @@ export const MAZE_DATA_SIZE_HARDCODED = 1720;
 
 export class Game extends Scriptable {
 	#restHealOnly = false;
+	#dreamWithoutAreaWarned = false;
 
 	constructor(services = {}) {
 		super(ScriptableType.ST_GLOBAL, services);
@@ -175,14 +176,28 @@ export class Game extends Scriptable {
 		this.selected = []; // Game.h — selected actors
 		this.selectedSingle = 1; // Game.h:246 — SelectedSingle defaults to 1 (the first PC)
 		this.crtable = null; // Game.h — moncrate.2da
-		// Game.cpp:87–97 — the rest movie list by area type comes from restmov.2da
-		// column 0 (eight entries). The former `[]` left the law dead: GetDream always
-		// answered "" for an area without its own Dream block (r1707).
-		this.restmovies = [];
+		// Game.cpp:86–97 — restmov.2da fills three eight-entry tables at construction:
+		// restmovies (column 0), daymovies (1) and nightmovies (2). Every slot starts
+		// as "********" (upstream's std::fill), so a game without the table keeps the
+		// law well-formed instead of returning undefined.
+		this.restmovies = new Array(8).fill("********");
+		this.daymovies = new Array(8).fill("********");
+		this.nightmovies = new Array(8).fill("********");
 		{
 			const restmov =
 				services.gameData?.loadTable?.("restmov", true) ?? services.loadTable?.("restmov");
-			for (let i = 0; i < 8; i++) this.restmovies[i] = restmov?.queryField(i, 0) ?? "";
+			if (restmov) {
+				// Marked port decision: upstream loops all eight rows unconditionally, so a
+				// short table would write its `*` default into the remaining slots. Real
+				// restmov.2da always has eight rows; for a short or absent table the port
+				// keeps the inert "********" fill instead of the importer's placeholder.
+				const rows = Math.min(8, restmov.getRowCount());
+				for (let i = 0; i < rows; i++) {
+					this.restmovies[i] = restmov.queryField(i, 0);
+					this.daymovies[i] = restmov.queryField(i, 1);
+					this.nightmovies[i] = restmov.queryField(i, 2);
+				}
+			}
 		}
 		this.planepositions = []; // Game.h — plane location entries (GAMLocationEntry)
 		this.savedpositions = []; // Game.h:219 — saved location entries (GAMLocationEntry)
@@ -305,6 +320,12 @@ export class Game extends Scriptable {
 	 * next living PC. (The 2026-12-02 sweep claimed the opposite; re-checked against
 	 * Game.cpp:229–236 and disproven — see found-issues W11-TS-P0-2.)
 	 */
+	/** GetPC (Game.cpp:222–237). `onlyAlive` is *not* a compaction of the roster:
+	 * upstream's loop decrements the counter on every pass (`if (IsAlive(pc) && !slot)
+	 * return pc; --slot;`), so a dead member still consumes its slot and the answer is
+	 * `pcs[slot]` when that member is alive, null otherwise. Reading it as "the slot-th
+	 * living member" is the trap — checked against the oracle at r1775, where the
+	 * port's array-index form was verified faithful. */
 	getPC(slot, onlyAlive = false) {
 		if (!(slot >= 0) || slot >= this.pcs.length) return null;
 		const actor = this.pcs[slot];
@@ -831,16 +852,14 @@ export class Game extends Scriptable {
 		return Boolean(legacy?.(this));
 	}
 
-	/** GetDream / restmov.2da (Game.cpp:86–97,1693–1703,1982–1989). */
+	/** The rest movie for one dream value (Game.cpp:1980–1986). Upstream holds the
+	 * three restmov columns as arrays on the Game and picks between them; an area
+	 * split (`dream == 0 || dream > 7`) goes through GetDream, everything else is a
+	 * direct `restmovies[dream]` read. */
 	getRestMovie(dream, map) {
 		if (dream < 0) return "";
-		const areaDependent = dream === 0 || dream > 7;
-		const areaMovie = areaDependent ? map?.dreams?.[Number(this.isDay())] : "";
-		if (areaMovie) return areaMovie;
-		const row = areaDependent ? ((map?.AreaType ?? 0) & restMovieAreaMask) >> 3 : dream;
-		const table =
-			this.services.gameData?.loadTable?.("restmov", true) ?? this.services.loadTable?.("restmov");
-		return table?.queryField(row, 0) ?? "********";
+		if (dream === 0 || dream > 7) return this.getDream(map);
+		return this.restmovies[dream] ?? "********";
 	}
 
 	/** Day/night transition movie (Game.cpp:86–97,1504–1511) — restmov cols 1/2.
@@ -848,9 +867,8 @@ export class Game extends Scriptable {
 	 * night (Game.cpp:1508–1510) — kept verbatim, inversion included. */
 	getDayNightMovie(map, day) {
 		const areatype = ((map?.AreaType ?? 0) & restMovieAreaMask) >> 3;
-		const table =
-			this.services.gameData?.loadTable?.("restmov", true) ?? this.services.loadTable?.("restmov");
-		return table?.queryField(areatype, day ? 2 : 1) ?? "********";
+		// Game.cpp:1507–1511 reads the constructor's arrays, not the table.
+		return (day ? this.nightmovies[areatype] : this.daymovies[areatype]) ?? "********";
 	}
 
 	/** The dream block of RestParty (Game.cpp:1969–1988): a player1d.bcs cutscene
@@ -1273,10 +1291,24 @@ export class Game extends Scriptable {
 
 	/** GetDream (Game.cpp:1694–1703) — the rest dream movie for an area. */
 	getDream(area) {
+		if (!area) {
+			// Port addition (rule 12): upstream dereferences the Map unconditionally, so a
+			// rest with no current area would crash there. Say what is missing and play no
+			// movie instead of throwing from `isDay()`/`dreams`.
+			if (!this.#dreamWithoutAreaWarned) {
+				this.#dreamWithoutAreaWarned = true;
+				Log(
+					LogLevel.WARNING,
+					"Game",
+					"GetDream: no current area to pick a rest dream (Game.cpp:1694)",
+				);
+			}
+			return "";
+		}
 		const daynight = Number(this.isDay());
 		if (area.dreams?.[daynight]) return area.dreams[daynight];
 		const dream = (area.AreaType & restMovieAreaMask) >> 3;
-		return this.restmovies[dream] ?? "";
+		return this.restmovies[dream] ?? "********";
 	}
 
 	/** GetGlobalTint (Game.cpp:2197–2224) — the day/night/weather tint color. */
