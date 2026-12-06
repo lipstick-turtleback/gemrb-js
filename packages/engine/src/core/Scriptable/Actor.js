@@ -5045,7 +5045,7 @@ export class Actor extends Movable {
 		return buffer;
 	}
 
-	/** AddAnimation (Actor.cpp:2320–2337) — verified r1332 (scripted animation overlay). */
+	/** AddAnimation (Actor.cpp:2320–2337) — verified, unit-tested (r1864-actor-tail-2.test.js). */
 	addAnimation(resource, gradient, height, flags) {
 		const sca = this.services.gameData?.getScriptedAnimation?.(resource, false);
 		if (!sca) return;
@@ -6352,7 +6352,7 @@ export class Actor extends Movable {
 		return a;
 	}
 
-	/** GetActionButtonRow (Actor.cpp:9088–9097) — verified r1332. */
+	/** GetActionButtonRow (Actor.cpp:9088–9097) — verified, unit-tested (r1864-actor-tail-2.test.js). */
 	getActionButtonRow(ar) {
 		// at this point we need the stats for the action button row (only controlled creatures/pcs)
 		this.createStats();
@@ -6774,7 +6774,9 @@ export class Actor extends Movable {
 		return val * multiplier;
 	}
 
-	/** GetItemSlotInfo (Actor.cpp:5955–5991) — verified r1332; invalid quick-slot item logs (cpp:5971–5973). */
+	/** GetItemSlotInfo (Actor.cpp:5955–5991) — verified, unit-tested (r1864-actor-tail-2.test.js);
+	 * invalid quick-slot item logs (cpp:5971–5973) and the cached Item is released on both exits
+	 * (cpp:5981, :5987 — the release was missing until r1864). */
 	getItemSlotInfo(item, which, header) {
 		let idx;
 		let headerindex;
@@ -6797,12 +6799,18 @@ export class Actor extends Movable {
 		}
 		const ext_header = itm.getExtHeader?.(headerindex);
 		// item has no extended header, or header index is wrong
-		if (!ext_header) return;
+		if (!ext_header) {
+			this.services.gameData?.freeItem?.(itm, slot.ItemResRef, false); // Actor.cpp:5981
+			return;
+		}
 		item.copyITMExtHeader?.(ext_header);
 		item.itemName = slot.ItemResRef;
 		item.slot = idx;
 		item.headerindex = headerindex;
 		item.Charges = headerindex >= (slot.Usages?.length ?? 0) ? 0 : slot.Usages[headerindex];
+		// upstream releases the cached Item on BOTH exits (Actor.cpp:5987) — missing it leaked
+		// one cache entry per tooltip/hotbar query (found r1864)
+		this.services.gameData?.freeItem?.(itm, slot.ItemResRef, false);
 	}
 
 	/** GetKitIndex (Actor.cpp:656–677) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */

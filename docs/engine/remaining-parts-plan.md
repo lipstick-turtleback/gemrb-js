@@ -570,7 +570,9 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `GetArmorSound`, `GetItemSlotInfo`, `PlayCritDamageAnimation`, `ReinitQuickSlots`, `SetMCFlag`,
    `TouchAttack`, `TryToHideIWD2`, `UnlockPalette`). **r1863:** seven of those fourteen are pinned, so
    verified is 858 of 859; the last seven are `AddAnimation`, `CreateDerivedStats`, `GetActionButtonRow`,
-   `GetItemSlotInfo`, `ReinitQuickSlots`, `TouchAttack`, `TryToHideIWD2`.
+   `GetItemSlotInfo`, `ReinitQuickSlots`, `TouchAttack`, `TryToHideIWD2`. **r1864:** three more pinned and
+   a real divergence fixed (A-2, `getItemSlotInfo` never released the cached Item); verified 861 of 862,
+   the last four are `CreateDerivedStats`, `ReinitQuickSlots`, `TouchAttack`, `TryToHideIWD2`.
    **Progress r1857 (GameControl's unmentioned six).** 105 methods, 99 named by a suite, six not
    (`getMainSelectedActor`, `getTalkInitiator`, `commandSelectedMovement`, `flagsChanged`,
    `getTargetActionCursor`, `scaleViewport`) — read and pinned, **all clean**

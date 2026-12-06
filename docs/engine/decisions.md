@@ -1280,3 +1280,16 @@ loop is bounded, deterministic, and asserts the law rather than a distribution.
 
 That pattern is reusable for any ported branch whose randomness comes from a module-level `RAND`: seed,
 search a bounded range, assert the branch, and assert the search found it.
+
+## 2026-12-06 — the prose sweep paid for itself: it found a leaked resource handle (r1864)
+
+Turning a doc-block's `verified r1332` into a real pin means reading the body against the oracle, and
+that is how A-2 surfaced: `Actor::GetItemSlotInfo` releases the cached `Item` on **both** exits
+(`Actor.cpp:5981`, `:5987`), and the port released it on neither. The behavior a player sees is identical
+— which is why the claim survived 500 rounds — but every quick-slot read left an entry in the resource
+cache that upstream would have freed, on the single hottest path in the action bar.
+
+The lesson is about _where_ verification effort pays: a method that is "obviously fine" because callers
+pass is exactly the one where a released-handle line goes missing. Every future prose conversion keeps
+the rule that made this visible — read the oracle body line by line, including its frees, and assert the
+side effects rather than only the returned value.

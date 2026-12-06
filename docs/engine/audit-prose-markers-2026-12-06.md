@@ -158,3 +158,17 @@ Verified 810 → **851**; backlog 55 → **14**, all in `Actor.js`.
 
 All seven match the oracle. Verified 851 → **858**; 7 claims left (`AddAnimation`, `CreateDerivedStats`,
 `GetActionButtonRow`, `GetItemSlotInfo`, `ReinitQuickSlots`, `TouchAttack`, `TryToHideIWD2`).
+
+## r1864 slice — AddAnimation, GetActionButtonRow, GetItemSlotInfo (and a real finding)
+
+Two were clean and are now pinned (`AddAnimation`'s independent `AA_PLAYONCE`/`AA_BLEND` flags with
+`SetPalette(gradient, 4)` and the `-1` skip; `GetActionButtonRow`'s create-stats → init-buttons →
+translate-every-slot sequence).
+
+`GetItemSlotInfo` was **not** clean: `Actor.cpp:5981` and `:5987` both call
+`gamedata->FreeItem(itm, slot->ItemResRef, false)` and the port called neither. See the A-2 row in
+`found-issues.md`; both releases are now in place, with a pin that checks one release per call on each
+exit and none when `GetItem` failed.
+
+Verified 858 → **861** of 862; 4 claims left (`CreateDerivedStats`, `ReinitQuickSlots`, `TouchAttack`,
+`TryToHideIWD2`).

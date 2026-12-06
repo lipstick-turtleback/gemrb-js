@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1864 — `Actor.getItemSlotInfo` never released the Item upstream frees on both exits
+
+**A-2 · Severity P2 (resource retention) · `core/Scriptable/Actor.js` `getItemSlotInfo` · fixed r1864.**
+`Actor.cpp:5955–5991` calls `gamedata->FreeItem(itm, slot->ItemResRef, false)` twice — once on the
+"no such extended header" early return (`:5981`) and once after the header has been copied (`:5987`).
+The port called neither, so every quick-slot/toolbar item query left one `Item` in the resource cache
+that upstream would have released: a slow unbounded growth keyed by every distinct item resref the
+player hovers or hotbars (rule 21 class), and a load-bearing difference from the oracle on a hot path
+(the PC quick slots are re-read on every action-bar build).
+
+Fix: both `freeItem` calls added with the oracle line cites, order preserved (release _after_ the
+`CopyITMExtHeader`/`Charges` writes on the success path). Pinned by
+`r1864-actor-tail-2.test.js` — the test asserts one release per call on **both** exits and none when
+`GetItem` itself failed.
+
+Two more of Actor's prose claims were pinned in the same round (`AddAnimation`'s flag/palette arms,
+`GetActionButtonRow`'s create→init→translate sequence). Verified 858 → 861 of 862.
+
 ## 2026-12-06 · r1863 — seven of Actor's last fourteen prose claims: all clean, now pinned
 
 [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1863 slice.
