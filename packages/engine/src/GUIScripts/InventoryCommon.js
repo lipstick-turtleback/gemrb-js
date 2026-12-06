@@ -14,8 +14,10 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { Label } from "../core/GUI/Label.js";
+import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { TextEditFlags } from "../core/GUI/TextEdit.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
@@ -53,6 +55,7 @@ import {
 	isBG2OrEE,
 	isBGEE,
 	isGemRBDemo,
+	isHOW,
 	isIWD1,
 	isIWD2,
 	isPST,
@@ -557,6 +560,28 @@ function openItemAmountWindow(svc, button, ground) {
 	window.setFocused(edit);
 }
 
+/** GUIDefines.py:71 ColorWhitish — the item description's initials colour. */
+const COLOR_WHITISH = new Color(215, 215, 215, 255);
+
+/**
+ * UpdateItemDisplay's caption set (InventoryCommon.py:386–395): [done, identify,
+ * abilities, use/consume, read, <the item's own DialogName>, "not identified"].
+ * PST and the GemRB demo carry their own seven refs; every other family shares BG2's.
+ */
+function itemInfoStrRefs(svc, item) {
+	if (isPST(svc)) return [1403, 4256, 4255, 4251, 4252, item.DialogName, 4279];
+	if (isGemRBDemo(svc)) return [84, 105, 106, 104, 107, item.DialogName, 108];
+	return [11973, 14133, 11960, 19392, 17104, item.DialogName, 17108];
+}
+
+/** ItemPress (InventoryCommon.py:363–368) — run the action, then close the window. */
+function itemPress(window, action) {
+	return () => {
+		action();
+		window.close();
+	};
+}
+
 /** OpenItemInfoWindow / UpdateItemDisplay (InventoryCommon.py:376–553,571–603), BG2. */
 export function openItemInfoWindow(svc, button, ground) {
 	const { gs } = svc;
@@ -573,6 +598,7 @@ export function openItemInfoWindow(svc, button, ground) {
 		identified = true;
 		svc.refresh();
 	}
+	const strrefs = itemInfoStrRefs(svc, item); // :386–395
 	// InventoryCommon.py:457–469: read = copyable scroll, mage/bard only (IWD2: any
 	// mage level), and school exclusions are filtered by CanUseItemType.
 	const fn = itemFunction(gs, item);
@@ -582,17 +608,29 @@ export function openItemInfoWindow(svc, button, ground) {
 		else read = scrollLearnerClass(pc);
 	}
 	if (read) read = Boolean(gs.itemTypes.canUseItemType(SLOT.ALL, item, pc, false));
+	// :460–469 — the property flags the right button's chain reads, each gated on
+	// `itemtype & 1` (an interactive slot, never the ground pile).
+	let drink = !ground && (fn.function & ITM_ACTIONS.DRINK) !== 0;
+	const container = !ground && (fn.function & ITM_ACTIONS.STUFF) !== 0;
+	const dialog = !ground && item.Dialog !== "" && item.Dialog !== "*";
+	const familiar =
+		!ground && item.ItemType === 38 && Boolean(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
+	// :487–490 — in PST the CONVERSABLE bit means "usable" (eg. clot charm), so it
+	// promotes `drink` *before* the chain instead of being a dialog-only special case.
+	if (isPST(svc) && entry.Flags & IE_INV_ITEM.CONVERSABLE) drink = true;
 	// InventoryCommon.py:370 — the item info window lives in the GUIINV pack.
 	const window = svc.loadWindow(5, "GUIINV");
 	window.getControl(0x10000000).setText(svc.getString(item.getItemName(identified)));
-	window.getControl(0x1000000b)?.setText(identified ? "" : svc.getString(17108));
+	window.getControl(0x1000000b)?.setText(identified ? "" : svc.getString(strrefs[6]));
 	const icon = window.getControl(2);
 	icon.setState(ButtonState.LOCKED);
 	setItemIcon(gs, icon, entry.ItemResRef);
 	const description = window.getControl(5);
 	description.setText(svc.getString(item.getItemDesc(identified)));
+	// :410–413 — only BG2 and its EE editions recolour the description's initials.
+	if (isBG2OrEE(svc)) description.setColor(COLOR_WHITISH, COLOR_TYPE.INITIALS);
 	window.setEventProxy(description);
-	bindDialogButton(window, 4, svc.getString(11973), () => window.close()).makeDefault();
+	bindDialogButton(window, 4, svc.getString(strrefs[0]), () => window.close()).makeDefault();
 	// InventoryCommon.py:444–452 — the larger description art is separate from the slot icon.
 	const descriptionIcon = window.getControl(7);
 	if (descriptionIcon && !isIWD1(svc) && !isIWD2(svc)) {
@@ -611,71 +649,85 @@ export function openItemInfoWindow(svc, button, ground) {
 		control.setState(ButtonState.LOCKED);
 		control.setAction(ControlAction.Click, null);
 	}
-	if (!ground && gs.itemTypes.checkItemType(item, SLOT.POTION) && item.getExtHeader(0)) {
+	// :492–528 — the right button's chain in upstream's order. An enabled arm replaces
+	// the text, the flags and the press handler; when no arm matches, the locked/blank
+	// state installed by the loop above is upstream's own else arm.
+	if (drink && !dialog) {
+		// ConsumeItem (:872–878): header 0 and `force = 5`, never the bare slot.
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		use.setState(ButtonState.UNPRESSED);
-		bindDialogButton(window, 9, svc.getString(19392), () => {
-			window.close();
-			svc.useItem(pc, nativeSlot);
-			svc.refresh();
-		});
+		bindDialogButton(
+			window,
+			9,
+			svc.getString(strrefs[3]),
+			itemPress(window, () => svc.useItem(pc, nativeSlot, 0, 5)),
+		);
 	} else if (read) {
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		use.setState(ButtonState.UNPRESSED);
-		bindDialogButton(window, 9, svc.getString(17104), () => {
-			window.close();
-			readItemWindow(svc, pc, entry, nativeSlot, fn.spell);
-		});
-	} else if (!ground && fn.function & ITM_ACTIONS.STUFF) {
-		// GE_ALWAYS_OPEN_CONTAINER_ITEMS (:483–486): skip the page, open the store.
-		if ((svc.gs.getVar?.("GUIEnhancements") ?? 0) & GUI_ENHANCEMENTS.ALWAYS_OPEN_CONTAINER_ITEMS) {
+		bindDialogButton(
+			window,
+			9,
+			svc.getString(strrefs[4]),
+			itemPress(window, () => readItemWindow(svc, pc, entry, nativeSlot, fn.spell)),
+		);
+	} else if (container) {
+		// GE_ALWAYS_OPEN_CONTAINER_ITEMS (:504–507): skip the page, open the store.
+		if ((gs.getVar?.("GUIEnhancements") ?? 0) & GUI_ENHANCEMENTS.ALWAYS_OPEN_CONTAINER_ITEMS) {
 			svc.openBag(entry.ItemResRef, pc);
 			window.close();
 			return;
 		}
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		use.setState(ButtonState.UNPRESSED);
-		// InventoryCommon.py:487–492 per-game strrefs.
-		const containerText = isIWD2(svc)
-			? svc.getString(24891)
-			: isBG2OrEE(svc)
-				? svc.getString(44002)
-				: "Open container";
-		bindDialogButton(window, 9, containerText, () => svc.openBag(entry.ItemResRef, pc));
-	} else if (!ground && item.Dialog !== "" && item.Dialog !== "*") {
-		// InventoryCommon.py:497–505: 'use item' when drinkable, else 'talk to item'.
-		const drink = isPST(svc) && entry.Flags & IE_INV_ITEM.CONVERSABLE;
+		// :508–514 — 24891 covers IWD2 *and* HoW; BG2/EE uses 44002, the rest a fallback.
+		const containerText =
+			isIWD2(svc) || isHOW(svc)
+				? svc.getString(24891)
+				: isBG2OrEE(svc)
+					? svc.getString(44002)
+					: "Open container";
+		bindDialogButton(
+			window,
+			9,
+			containerText,
+			itemPress(window, () => svc.openBag(entry.ItemResRef, pc)),
+		);
+	} else if (dialog) {
+		// :516–523 — 'use item' when drinkable, else 'talk to item'.
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		use.setState(ButtonState.UNPRESSED);
-		bindDialogButton(window, 9, svc.getString(drink ? 19392 : item.DialogName), () => {
-			window.close();
-			dialogItemWindow(svc, pc, item.Dialog);
-		});
-	} else if (!ground && item.ItemType === 38 && entry.Flags & IE_INV_ITEM.UNDROPPABLE) {
-		// ReleaseFamiliar (InventoryCommon.py:512–516, 865–870); PST earrings share type 38.
-		if (!isPST(svc)) {
-			use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
-			use.setState(ButtonState.UNPRESSED);
-			bindDialogButton(window, 9, svc.getString(4373), () => {
-				window.close();
-				svc.useItem(pc, nativeSlot);
-			});
-		}
+		bindDialogButton(
+			window,
+			9,
+			svc.getString(drink ? strrefs[3] : strrefs[5]),
+			itemPress(window, () => dialogItemWindow(svc, pc, item.Dialog)),
+		);
+	} else if (familiar && !isPST(svc)) {
+		// ReleaseFamiliar (InventoryCommon.py:524–528, 865–870); PST earrings share type 38.
+		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
+		use.setState(ButtonState.UNPRESSED);
+		bindDialogButton(
+			window,
+			9,
+			svc.getString(4373),
+			itemPress(window, () => svc.useItem(pc, nativeSlot, 0, 5)),
+		);
 	}
 	const headers = item.extHeaders.slice(0, 3);
-	// Identify first (InventoryCommon.py:430–436), then the select branch (:427): the
-	// item's CAN_SELECT bit — header count > 1 on a non-scroll.
+	// :427–437 — an unidentified item offers Identify, an identified selectable one
+	// offers Abilities (never in PST).
 	if (!ground && !identified) {
 		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		abilities.setState(ButtonState.UNPRESSED);
 		// InventoryCommon.py:430–437 — these dialogs open over the item details.
-		bindDialogButton(window, 8, svc.getString(14133), () => {
+		bindDialogButton(window, 8, svc.getString(strrefs[1]), () => {
 			identifyItemWindow(svc, pc, entry, nativeSlot);
 		});
 	} else if (!ground && !isPST(svc) && fn.function & ITM_ACTIONS.SELECT) {
 		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		abilities.setState(ButtonState.UNPRESSED);
-		bindDialogButton(window, 8, svc.getString(11960), () => {
+		bindDialogButton(window, 8, svc.getString(strrefs[2]), () => {
 			// InventoryCommon.py:1042 uses the slot item's header. The details
 			// stay open after Done, so fetch the header again on every open.
 			const current = getSlotItem(gs, pc, slot);
@@ -686,8 +738,49 @@ export function openItemInfoWindow(svc, button, ground) {
 			openAbilitiesWindow(svc, pc, current, headers, nativeSlot);
 		});
 	}
+	// :544–553 — in PST the description window cycles through the slot's items.
+	if (isPST(svc)) {
+		const left = window.getControl(13);
+		if (left) {
+			left.setAction(ControlAction.Click, () => cycleDisplayItem(svc, nativeSlot, -1));
+			left.setHotKey(GEM_KEY.LEFT, 0, true);
+		}
+		const right = window.getControl(14);
+		if (right) {
+			right.setAction(ControlAction.Click, () => cycleDisplayItem(svc, nativeSlot, 1));
+			right.setHotKey(GEM_KEY.RIGHT, 0, true);
+		}
+	}
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(window.getControl(4));
+}
+
+/**
+ * CycleDisplayItem (InventoryCommon.py:555–569) — step to the next non-empty slot in
+ * `direction`, wrapping over the 54 inventory slots, and show that item instead.
+ * Upstream's `while not slot_item` has no explicit counter; the port bounds it by the
+ * table it walks (rule 21) and logs the exhausted case so a mis-numbered slot is visible
+ * rather than a hang (rule 12).
+ */
+function cycleDisplayItem(svc, slot, direction) {
+	const slots = svc.gs.getGame().slotTable.slots.length;
+	let next = slot;
+	for (let tries = 0; tries < slots; tries++) {
+		next += direction;
+		if (next > 53) next = 0;
+		else if (next < 0) next = 53;
+		if (getSlotItem(svc.gs, svc.getPC(), next)) {
+			openItemInfoWindow(svc, { value: next }, false);
+			return;
+		}
+	}
+	Log(
+		LogLevel.WARNING,
+		"GUIINV",
+		"CycleDisplayItem: no item found from slot {} {}",
+		slot,
+		direction,
+	);
 }
 
 /** GemRB.GetItem()['Function'] (GUIScript.cpp:9164–9202): CAN_DRINK (potion itemtype),

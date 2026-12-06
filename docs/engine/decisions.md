@@ -1810,3 +1810,49 @@ control. `mouseEnterGround`/`mouseLeaveGround` were already pinned there. Six ma
 **919 → 925**. Four handlers remain in item 7: `openItemInfoWindow`, `onDragItem`'s monk/offhand and berserk
 arms, and `readItemWindow`/`openAbilitiesWindow`/`setEncumbranceLabels`; `onDragItem` still stays unmarked
 until those arms are read.
+
+## 2026-12-07 — the item-info window's family texts, and two arguments the port had dropped (INV-10…INV-19, r1887)
+
+The window's _structure_ was already faithful — the control ids, the modal shadow, the default/escape
+pair, the `SetEventProxy`, the icon flag sets, and the `itemtype & 1` / `& 2` mapping onto
+`!ground` / `!identified`. Everything the audit found was on the family axis, which is why it survived
+this long: **the BG2:EE path renders correctly either way**. That is the same shape as the r1702 H8
+amount-window finding one window over, and it says something general about `UpdateItemDisplay`: upstream
+opens the function with a seven-element `strrefs` list chosen by family (`InventoryCommon.py:386–395`),
+and every later `SetText` is an index into it. A port that reads the numbers off the BG2 branch without
+noticing the list gets a window that looks right on the target family and is wrong on the other five.
+
+`itemInfoStrRefs` now carries the three rows (PST, GemRB demo, everything else), which also fixed the
+"not identified" banner and the Identify/Abilities captions for free.
+
+Two argument-drops surfaced only because the arms were re-read against the oracle rather than spot-checked:
+
+- **`ConsumeItem` is `UseItem(pc, slot, 0, 5)`** (`:872–878`). The port passed the slot alone, so the
+  header index and — more importantly — `force = 5` were lost. The comment upstream is explicit that the
+  force is what makes PST's clot charms work ("pst also requires forcing the target (eg. clot charms),
+  which doesn't hurt elsewhere"), i.e. the missing argument is a PST-only behaviour on a BG2-shaped call.
+- **`ItemPress` closes the window _after_ the action** (`:363–368`). The port closed first, which happens to
+  work for the presses that only open _another_ window but is wrong for `UseItem`: the targeting/consumption
+  path expects the source window to still exist. The container arm had the mirror-image bug — it never
+  closed at all, so "Open container" left the details page underneath the store.
+
+`drink` is worth a note because it looks like a local variable and is not: it is computed once for the whole
+chain, and PST's `IE_INV_ITEM_CONVERSABLE` sets it to `True` _before_ the chain (`:487–490`) with a comment
+that the bit means "usable", not "conversable" (clot charm). A port that computes the same predicate inside
+the dialog arm — which is where the name suggests it belongs — silently loses (a) the PST non-potion case and
+(b) the `and not dialog` guard on the consumable arm.
+
+PST's description cycling (`:544–569`) came with the slice. `CycleDisplayItem`'s `while not slot_item` has no
+counter upstream; the port walks the slot table once (rule 21) and logs the exhausted case (rule 12) instead
+of trusting the loop to terminate.
+
+Three rows stay open and are the next slice: `GetItemDescription`'s IWD2 usability listing (**INV-16**, the
+biggest — three 2DA walks plus the 31530 header), its PST "NOTE:" recolouring (**INV-17**), and the IWD2
+identify-feedback rolls (**INV-15**). `openItemInfoWindow` therefore stays **unmarked**: the window is right
+for BG2:EE but its description text still comes straight from `item.getItemDesc`.
+
+A test-harness fact worth keeping: `logMsg` shows a message when `msg.level >= LL`, and `LL` defaults to `0`
+— so a WARNING (2) is _hidden_ under the DEBUG level (5) that `withDebug` sets. Assert DEBUG lines inside
+`withDebug`, assert WARNING/ERROR lines outside it. The Logger itself does not exist until `toggleLogging(true)`
+runs, so a test that wants any line at all must call it (r1886 only saw lines because a boot path had already
+created one).

@@ -201,6 +201,7 @@ test("The item description window dispatches special uses in the upstream order 
 				this.flags = f;
 			},
 			setPicture() {},
+			setColor() {}, // :410–413 recolours the description's initials on BG2/EE
 			makeDefault() {},
 			setAction(_a, fn) {
 				this.fn = fn;
@@ -285,7 +286,7 @@ test("The item description window dispatches special uses in the upstream order 
 	// InventoryCommon.py:370 — the info window comes from the GUIINV pack, not the
 	// main window pack.
 	assert.deepEqual(packs.at(-1), [5, "GUIINV"]);
-	// control 9 carries the Read strref (17104), and pressing closes then reads
+	// control 9 carries the Read strref (17104); ItemPress (:363–368) reads, then closes
 	const use = windows[5].getControl(9);
 	assert.equal(use.text, "str17104");
 	use.fn();
@@ -316,6 +317,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 			setState() {},
 			setFlags() {},
 			setPicture() {},
+			setColor() {}, // :410–413 recolours the description's initials on BG2/EE
 			makeDefault() {},
 			setAction(_a, fn) {
 				this.fn = fn;
@@ -409,6 +411,7 @@ test("The identify chain marks items identified through spell or scroll (Invento
 			},
 			setFlags() {},
 			setPicture() {},
+			setColor() {}, // :410–413 recolours the description's initials on BG2/EE
 			makeDefault() {},
 			makeEscape() {},
 			setAction(_a, fn) {
@@ -584,6 +587,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 			setState() {},
 			setFlags() {},
 			setPicture() {},
+			setColor() {}, // :410–413 recolours the description's initials on BG2/EE
 			makeDefault() {},
 			setAction() {},
 		};

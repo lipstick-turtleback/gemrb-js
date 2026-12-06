@@ -710,8 +710,19 @@ then fix and pin with mutation-checked tests. Order by player impact:
    Two read-as-written facts recorded: `GemRB_GetContainerItem` (`GUIScript.cpp:6815–6848`) does **not**
    null-check `ci`, so a container hole must be modelled as out-of-range, and `GemRB.DragItem`'s third
    argument is the pickup sound resref (`GUIScript.cpp:9351–9355`), not a dropped parameter.
-   Remaining here: `openItemInfoWindow` (`InventoryCommon.js:470–608`), `onDragItem`'s monk/offhand (`:105–110`)
-   and berserk arms, `readItemWindow`/`openAbilitiesWindow`/`setEncumbranceLabels`, then `GUIINV`.
+   **r1887 (inventory, sixth slice — the item-info window):** `DisplayItem`/`UpdateItemDisplay`/
+   `OpenItemInfoWindow`/`CycleDisplayItem` (`InventoryCommon.py:369–569,571–583`) read line by line against
+   `openItemInfoWindow`; audit in [audit-inventory-iteminfo-2026-12-07.md](audit-inventory-iteminfo-2026-12-07.md).
+   Seven fixed: **INV-10** the seven caption strrefs are per family (PST/demo/BG2 — the port hardcoded BG2's),
+   **INV-11** the BG2/EE `SetColor(ColorWhitish, TA_COLOR_INITIALS)` on the description, **INV-12** PST's
+   description cycling (buttons 13/14 + `GEM_LEFT`/`GEM_RIGHT` + `cycleDisplayItem`), **INV-13** `drink`
+   hoisted before the chain with PST's `CONVERSABLE` promotion, **INV-14** the container caption's
+   `IsIWD2() or IsHOW()`, **INV-18** `ConsumeItem`'s `UseItem(pc, slot, 0, 5)` (the port dropped the header and
+   `force`), **INV-19** `ItemPress` closing **after** the action (the container arm never closed at all).
+   Three open: **INV-16** (P2) `GetItemDescription`'s IWD2 usability listing, **INV-17** its PST "NOTE:"
+   recolouring, **INV-15** the IWD2 identify-feedback rolls. `r1887-item-info-window.test.js` (10 tests).
+   Remaining here: those three arms, `onDragItem`'s monk/offhand (`:105–110`) and berserk arms,
+   `readItemWindow`/`openAbilitiesWindow`/`setEncumbranceLabels`, then `GUIINV`.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark
