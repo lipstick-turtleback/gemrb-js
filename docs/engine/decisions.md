@@ -1226,3 +1226,30 @@ Row notes:
   is the colour and `Parameter1` is the strref, wrapped as `ieStrRef` (`:7118–7127`).
 
 Matrix: **264/320 pinned**, 35 used rows left.
+
+## 2026-12-06 · r1808 — Phase 2 pin batch 20: colors, XP, teleport, sequencer, titles
+
+`Color:GlowRGB` (52), `ExperienceModifier` (104), `RandomTeleport` (222), `SummonDisable` (271),
+`DontJumpModifier` (184), `ExploreModifier` (268), `MissileHitModifier` (167), `Sequencer:Activate` (258)
+and `TitleModifier` (290) — all faithful, no engine change.
+
+Worth keeping:
+
+- **`Color::FromBGRA` is not a channel permutation** (`includes/RGBAColor.h:73–76`):
+  `Color(px >> 8, px >> 16, px >> 24, px)` through the 4-arg `(r,g,b,a)` constructor, so the byte that
+  lands in `r` is the _third_ one. `0x00ff8040` therefore decodes to `r=0x80, g=0xff, b=0x00` — pinned
+  explicitly so a later "fix" of the apparent channel mix-up has to argue with the oracle.
+- `Sequencer:Activate` looks up **`HasEffect("Sequencer:Store")`** (`fx_spell_sequencer_active_ref` is
+  aliased to that name at `:829`), casts `Resource…Resource4` through `DirectlyCastSpell` with the
+  _effect's_ `CasterLevel`, and expires the store row (`:7197–7223`). A non-actor owner or a missing
+  store returns `FX_NOT_APPLIED` without casting — both negative paths pinned.
+- `RandomTeleport` rolls **two independent** `Roll(1, Parameter1*2, -signed(Parameter1))` values and adds
+  the adjusted roll to `fx.Pos` (`:6319–6334`); the pin records the exact roll arguments, which is the
+  part a refactor would silently change.
+- `ExploreModifier`'s `Parameter2 == 0` branch writes 1 and ignores `Parameter1` (`:7339–7350`), and
+  `IE_EXPLORE`'s `maximum_values` entry is 1, so the non-zero branch also lands on 1 — asserted as the
+  clamp, not as a mystery.
+- `SummonDisable` writes `IE_SUMMONDISABLE` + `IE_CASTERHOLD` unconditionally and only adds
+  `IE_AVATARREMOVAL` for `Parameter2 == 1` exactly (`:7394–7404`).
+
+Matrix: **273/320 pinned**, 26 used rows left.
