@@ -6153,7 +6153,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** DisplayStringOrVerbalConstant (Actor.cpp:3613–3621) — verified r1332. */
+	/** DisplayStringOrVerbalConstant (Actor.cpp:3613–3621) — verified, unit-tested (r1863-actor-tail.test.js). */
 	displayStringOrVerbalConstant(str, vcStat, vcCount = 1) {
 		const strref = this.services.getStringReference?.(str);
 		if (strref != null && strref !== -1) {
@@ -6308,7 +6308,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** DropItem (Actor.cpp:5937–5948) — verified r1332 (resref + slot overloads merged). */
+	/** DropItem (Actor.cpp:5937–5948) — verified, unit-tested (r1863-actor-tail.test.js). */
 	dropItem(resrefOrSlot, flags) {
 		if (this.inventory.dropItemAtLocation(resrefOrSlot, flags, this.area, this.Pos)) {
 			this.reinitQuickSlots();
@@ -6323,7 +6323,7 @@ export class Actor extends Movable {
 		return arr[0] ?? null;
 	}
 
-	/** Gemrb2IWD2Qslot (Actor.cpp:9099–9128) — verified r1332 (quickslot translation). */
+	/** Gemrb2IWD2Qslot (Actor.cpp:9099–9128) — verified, unit-tested (r1863-actor-tail.test.js). */
 	gemrb2IWD2Qslot(actslot, slotindex) {
 		const gemrb2iwd = [
 			11, 12, 3, 71, 72, 73, 0, 0, 14, 80, 83, 82, 81, 10, 7, 8, 0, 0, 0, 0, 2, 15, 4, 9, 13, 5,
@@ -6415,7 +6415,7 @@ export class Actor extends Movable {
 		return code;
 	}
 
-	/** GetArmorSound (Actor.cpp:11765–11798) — verified r1332. */
+	/** GetArmorSound (Actor.cpp:11765–11798) — verified, unit-tested (r1863-actor-tail.test.js). */
 	getArmorSound() {
 		// Character has mage animation or is a non-mage wearing mage robes
 		if ((this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200) return "";
@@ -8355,7 +8355,7 @@ export class Actor extends Movable {
 			this.services.playSound?.(armorSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.ARMOR);
 	}
 
-	/** PlayCritDamageAnimation (Actor.cpp:2420–2430) — verified r1332 (PST PC melee crit). */
+	/** PlayCritDamageAnimation (Actor.cpp:2420–2430) — verified, unit-tested (r1863-actor-tail.test.js). */
 	playCritDamageAnimation(type) {
 		const tm = this.services.gameData?.loadTable?.("crits");
 		if (!tm) return;
@@ -9574,7 +9574,7 @@ export class Actor extends Movable {
 		anims.lockPalette(gradients);
 	}
 
-	/** SetMCFlag (Actor.cpp:4093–4098) — verified r1332. */
+	/** SetMCFlag (Actor.cpp:4093–4098) — verified, unit-tested (r1863-actor-tail.test.js). */
 	setMCFlag(arg, op) {
 		const flags = setBits(this.BaseStats[IE.IE_MC_FLAGS], arg, op);
 		this.setBase(IE.IE_MC_FLAGS, flags);
@@ -10143,7 +10143,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** UnlockPalette (Actor.cpp:2313–2318) — verified r1332. */
+	/** UnlockPalette (Actor.cpp:2313–2318) — verified, unit-tested (r1863-actor-tail.test.js). */
 	unlockPalette() {
 		const anims = this.getAnims?.();
 		if (!anims) return;

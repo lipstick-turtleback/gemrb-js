@@ -568,7 +568,9 @@ then fix and pin with mutation-checked tests. Order by player impact:
    receiver + Actor imported + a titled test); the last **14** need pins (`AddAnimation`,
    `CreateDerivedStats`, `DisplayStringOrVerbalConstant`, `DropItem`, `Gemrb2IWD2Qslot`, `GetActionButtonRow`,
    `GetArmorSound`, `GetItemSlotInfo`, `PlayCritDamageAnimation`, `ReinitQuickSlots`, `SetMCFlag`,
-   `TouchAttack`, `TryToHideIWD2`, `UnlockPalette`).
+   `TouchAttack`, `TryToHideIWD2`, `UnlockPalette`). **r1863:** seven of those fourteen are pinned, so
+   verified is 858 of 859; the last seven are `AddAnimation`, `CreateDerivedStats`, `GetActionButtonRow`,
+   `GetItemSlotInfo`, `ReinitQuickSlots`, `TouchAttack`, `TryToHideIWD2`.
    **Progress r1857 (GameControl's unmentioned six).** 105 methods, 99 named by a suite, six not
    (`getMainSelectedActor`, `getTalkInitiator`, `commandSelectedMovement`, `flagsChanged`,
    `getTargetActionCursor`, `scaleViewport`) — read and pinned, **all clean**

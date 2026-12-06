@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1863 — seven of Actor's last fourteen prose claims: all clean, now pinned
+
+[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1863 slice.
+`DisplayStringOrVerbalConstant`, `Gemrb2IWD2Qslot`, `GetArmorSound`, `PlayCritDamageAnimation`,
+`SetMCFlag`, `DropItem` and `UnlockPalette` read against the oracle and pinned
+(`r1863-actor-tail.test.js`, 12 tests) — **no divergence**. `GetArmorSound`'s documented quirk (the
+`RAND(0, maxChar)` draw can land on `maxChar`, which "emulates an empty string") is now pinned by
+seeding until both arms appear. Verified 851 → 858; 7 claims left.
+
 ## 2026-12-06 · r1862 — Actor's 55 prose claims: 41 re-pinned, 14 held for a pin
 
 [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1862 slice. 41 of the 55

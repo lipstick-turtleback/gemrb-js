@@ -1267,3 +1267,16 @@ The scan now requires three things together: the test file imports `Actor`, the 
 actor-shaped (`Actor.prototype`, `actor`, `a`, `pc`, `npc`, `cre` …), and the enclosing `test()` title
 names the method. 41 of 55 passed; the 14 that did not keep their prose marker as a visible backlog item
 instead of being rounded up.
+
+## 2026-12-06 — a seeded draw is how a random branch gets pinned (r1863)
+
+`GetArmorSound` ends with `RAND(0, maxChar)` followed by `idx < maxChar ? suffixes[idx] : ""`, and the
+upstream comment says the last value "emulates an empty string". Without injecting the RNG (the method
+imports `RAND` directly, so a seam would be a code change), the only honest ways to pin that arm are to
+assert the shape and never the empty case, or to **seed the instance and search for a seed that draws it**.
+The second is what the pin does — `seedInstance(seed)` for seeds 1…2000, asserting `ARM_02` when the draw
+lands on `maxChar` and `ARM_02[a-f]` otherwise, plus a closing assertion that both arms were reached. The
+loop is bounded, deterministic, and asserts the law rather than a distribution.
+
+That pattern is reusable for any ported branch whose randomness comes from a module-level `RAND`: seed,
+search a bounded range, assert the branch, and assert the search found it.

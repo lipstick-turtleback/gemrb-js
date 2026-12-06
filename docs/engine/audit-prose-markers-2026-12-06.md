@@ -143,3 +143,18 @@ reject) confirmed the titles describe real, asserted laws rather than incidental
 `SetMCFlag`, `TouchAttack`, `TryToHideIWD2`, `UnlockPalette`.
 
 Verified 810 → **851**; backlog 55 → **14**, all in `Actor.js`.
+
+## r1863 slice — seven of Actor's last fourteen
+
+| Method                          | Oracle         | Law pinned                                                                                                                                                                                         |
+| ------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DisplayStringOrVerbalConstant` | `:3613–3621`   | a resolvable strref prints with `DSF_CONSOLE                                                                                                                                                       | DSF_CIRCLE`; otherwise `VerbalConstant(vcStat, vcCount)`— and`vcCount` is forwarded, not defaulted |
+| `Gemrb2IWD2Qslot`               | `:9099–9128`   | the whole gate (`qSlotTranslation && slotindex > 2`), the five 10-stride blocks, the `gemrb2iwd` table below 32, and 32+ returning unchanged while logging                                         |
+| `GetArmorSound`                 | `:11765–11798` | the two silent arms, the BG `ARM_0<code><letter>` form with the **emulated empty suffix** at `idx == maxChar` (found by seeding until both arms appear), and the IWD `a_lthr/a_chain/a_plate` sets |
+| `PlayCritDamageAnimation`       | `:2420–2430`   | `crits` column 1 lookups, `AA_PLAYONCE                                                                                                                                                             | AA_BLEND`, `-1` gradient, height 45, and the npos / missing-table no-ops                           |
+| `SetMCFlag`                     | `:4093–4098`   | `SetBits` then `SetBase(IE_MC_FLAGS, …)` for OR and NAND                                                                                                                                           |
+| `DropItem`                      | `:5937–5948`   | the merged resref/slot overloads and the re-init **only** on a successful drop                                                                                                                     |
+| `UnlockPalette`                 | `:2313–2318`   | no anims → no-op; else `paletteLocked = false` and `SetColors(&Modified[IE_COLORS])`, seven entries                                                                                                |
+
+All seven match the oracle. Verified 851 → **858**; 7 claims left (`AddAnimation`, `CreateDerivedStats`,
+`GetActionButtonRow`, `GetItemSlotInfo`, `ReinitQuickSlots`, `TouchAttack`, `TryToHideIWD2`).
