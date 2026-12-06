@@ -1023,3 +1023,24 @@ the bare-`UP` special case against a longer `…p` cell, the lowercasing of the 
 invalid input returning unchanged.
 
 The generic rule: **coverage by collaborator stub does not count, and a game-gated branch needs a seam.**
+
+## 2026-12-06 — three small files close; the private-helper seam (r1849)
+
+Highlightable (6), TileMap (6) and SaveGameIterator (6) all close in one round, verified 657 → **675**,
+unsupported 54 → **36**. Highlightable's were plain re-points to `batch63-highlightable.test.js` and
+TileMap's to `batch288-tilemap-finish.test.js`.
+
+SaveGameIterator split three ways. `#rescanSaveGames`, `getSaveGames` and `#buildSaveGame` are witnessed
+by `save-writing.test.js`'s create/renumber suites — the tests read back `getSaveID`/`getName`, which only
+exist if the scan built the slot from the directory. The other three — `formatSaveDate`,
+`isSaveGameSlot`, `isQuickSaveSlot` — are module-private _helpers_ with no public path that reaches their
+edge cases, and a clean save directory never fires `isSaveGameSlot`'s four rejections. They are now
+exported as test seams (the `explodeStar`/`upgradeRandomItem` treatment) with the reason in place, and
+`r1849-savegame-slot-date.test.js` pins the date format, each rejection branch _with its log level_
+(ERROR invalid name, WARNING missing preview, DEBUG no world map, WARNING missing second world map) and
+the case-insensitive quick-save match.
+
+The rule this round settles: a private helper may be exported for its pin. The alternative — asserting the
+rejection branches through the public API — would need a filesystem fixture per branch and would still
+only prove the scan's end state, not which gate refused. Exports that exist for a test say so in their
+doc comment.

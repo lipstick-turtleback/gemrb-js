@@ -487,6 +487,15 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    `r1848-gamedata-creature-upgrade.test.js` (4 tests) pins both; `upgradeRandomItem` is exported as a
    test seam. GameData.js has **0 bare markers**. Verified **647 → 657**, unsupported **64 → 54**.
 
+   **Progress r1849 (Highlightable + TileMap + SaveGameIterator closed).** Eighteen markers.
+   Highlightable's six name `batch63-highlightable.test.js`, TileMap's six
+   `batch288-tilemap-finish.test.js`. SaveGameIterator: `#rescanSaveGames`/`getSaveGames`/
+   `#buildSaveGame` are reached through `save-writing.test.js`'s create/renumber suites, but
+   `formatSaveDate`, `isSaveGameSlot` and `isQuickSaveSlot` are module-private and had no receipt —
+   exported as test seams, with new `r1849-savegame-slot-date.test.js` (5 tests) covering the date format,
+   all four slot-rejection branches with their log levels, and the case-insensitive quick-save match.
+   All three files have **0 bare markers**. Verified **657 → 675**, unsupported **54 → 36**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

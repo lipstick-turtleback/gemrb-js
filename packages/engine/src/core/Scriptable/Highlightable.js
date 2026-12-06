@@ -91,7 +91,7 @@ export class Highlightable extends Scriptable {
 		return false;
 	}
 
-	/** GetOriginalName (Highlightable.h:30) — verified, unit-tested. */
+	/** GetOriginalName (Highlightable.h:30) — verified, unit-tested (batch63-highlightable.test.js). */
 	getOriginalName() {
 		return this.OriginalName;
 	}
@@ -154,7 +154,7 @@ export class Highlightable extends Scriptable {
 		}
 	}
 
-	/** DetectTrap (Highlightable.cpp:215–238) — verified, unit-tested. */
+	/** DetectTrap (Highlightable.cpp:215–238) — verified, unit-tested (batch63-highlightable.test.js). */
 	detectTrap(skill, actorID) {
 		if (!this.canDetectTrap() || this.TrapDetected || !this.Scripts[0]) return;
 		let sk = skill;
@@ -203,7 +203,7 @@ export class Highlightable extends Scriptable {
 		}
 	}
 
-	/** TryBashLock (Highlightable.cpp:134–169) — verified, unit-tested. */
+	/** TryBashLock (Highlightable.cpp:134–169) — verified, unit-tested (batch63-highlightable.test.js). */
 	tryBashLock(actor, lockDifficulty, failStr) {
 		const s = this.services;
 		let bonus;
@@ -239,7 +239,7 @@ export class Highlightable extends Scriptable {
 		return true;
 	}
 
-	/** TryPickLock (Highlightable.cpp:171–210) — verified, unit-tested. */
+	/** TryPickLock (Highlightable.cpp:171–210) — verified, unit-tested (batch63-highlightable.test.js). */
 	tryPickLock(actor, lockDifficulty, customFailStr, failStr) {
 		const s = this.services;
 		if (lockDifficulty === 100) {
@@ -297,7 +297,7 @@ export class Highlightable extends Scriptable {
 		return true;
 	}
 
-	/** TryUnlock (Highlightable.cpp:81–132) — verified, unit-tested. */
+	/** TryUnlock (Highlightable.cpp:81–132) — verified, unit-tested (batch63-highlightable.test.js). */
 	tryUnlock(actor, removeKey = false) {
 		if (!this.KeyResRef) return false;
 		const s = this.svc();
@@ -353,7 +353,7 @@ export class Highlightable extends Scriptable {
 		return true;
 	}
 
-	/** TryDisarm (Highlightable.cpp:274–317) — verified, unit-tested. */
+	/** TryDisarm (Highlightable.cpp:274–317) — verified, unit-tested (batch63-highlightable.test.js). */
 	tryDisarm(actor) {
 		if (!this.Trapped || !this.TrapDetected) return;
 		const s = this.services;

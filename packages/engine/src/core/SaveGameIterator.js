@@ -50,7 +50,7 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad2 = (value) => String(value).padStart(2, "0");
 
-/** SaveGame date, fmt "{:%a %Od %b %T %EY}" (SaveGameIterator.cpp:113–126) — verified, unit-tested. */
+/** SaveGame date, fmt "{:%a %Od %b %T %EY}" (SaveGameIterator.cpp:113–126) — verified, unit-tested (r1849-savegame-slot-date.test.js). */
 export function formatSaveDate(time) {
 	const year = time.tm_year + 1900;
 	return `${WEEKDAYS[time.tm_wday]} ${pad2(time.tm_mday)} ${MONTHS[time.tm_mon]} ${pad2(time.tm_hour)}:${pad2(time.tm_min)}:${pad2(time.tm_sec)} ${String(year).padStart(4, "0")}`;
@@ -189,7 +189,7 @@ export class SaveGameIterator {
 		this.saveSlots = [];
 	}
 
-	/** RescanSaveGames (SaveGameIterator.cpp:262–299) — verified, unit-tested. */
+	/** RescanSaveGames (SaveGameIterator.cpp:262–299) — verified, unit-tested (save-writing.test.js). */
 	#rescanSaveGames() {
 		this.saveSlots = [];
 		const root = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
@@ -222,7 +222,7 @@ export class SaveGameIterator {
 		return true;
 	}
 
-	/** GetSaveGames (SaveGameIterator.cpp:301–306) — verified, unit-tested. */
+	/** GetSaveGames (SaveGameIterator.cpp:301–306) — verified, unit-tested (save-writing.test.js). */
 	getSaveGames() {
 		this.#rescanSaveGames();
 		return this.saveSlots;
@@ -473,7 +473,7 @@ export class SaveGameIterator {
 		return deleted;
 	}
 
-	/** BuildSaveGame (SaveGameIterator.cpp:319–340) — verified, unit-tested. */
+	/** BuildSaveGame (SaveGameIterator.cpp:319–340) — verified, unit-tested (save-writing.test.js). */
 	#buildSaveGame({ path, slotname, name, id }) {
 		if (!dirExists(path)) {
 			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to open save slot '{}'", path);
@@ -521,8 +521,9 @@ export class SaveGameIterator {
 	}
 }
 
-/** IsSaveGameSlot (SaveGameIterator.cpp:214–260) — verified, unit-tested. */
-function isSaveGameSlot(root, slotname, services) {
+/** IsSaveGameSlot (SaveGameIterator.cpp:214–260) — verified, unit-tested (r1849-savegame-slot-date.test.js)
+ * (r1849-savegame-slot-date.test.js). Exported as a test seam (rule 8). */
+export function isSaveGameSlot(root, slotname, services) {
 	if (slotname.startsWith(".")) return false;
 	const match = saveSlotMatch(slotname);
 	if (!match) {
@@ -583,8 +584,9 @@ function saveSlotId(slotname) {
 	return Number(saveSlotMatch(slotname)[1]);
 }
 
-/** IsQuickSaveSlot (SaveGameIterator.cpp:197–209) — verified, unit-tested. */
-function isQuickSaveSlot(match, slotname) {
+/** IsQuickSaveSlot (SaveGameIterator.cpp:197–209) — verified, unit-tested (r1849-savegame-slot-date.test.js)
+ * (r1849-savegame-slot-date.test.js). Exported as a test seam (rule 8). */
+export function isQuickSaveSlot(match, slotname) {
 	const parsed = saveSlotMatch(slotname);
 	if (!parsed || !sameSlotName(parsed[2], match)) return 0;
 	return Number(parsed[1]);

@@ -43,7 +43,7 @@ export class TileMap {
 		return this.doors;
 	}
 
-	/** GetDoorCount (TileMap.h:41) — verified, unit-tested. */
+	/** GetDoorCount (TileMap.h:41) — verified, unit-tested (batch288-tilemap-finish.test.js). */
 	getDoorCount() {
 		return this.doors.length;
 	}
@@ -66,7 +66,7 @@ export class TileMap {
 		return this.containers;
 	}
 
-	/** GetContainerCount (TileMap.h:58) — verified, unit-tested. */
+	/** GetContainerCount (TileMap.h:58) — verified, unit-tested (batch288-tilemap-finish.test.js). */
 	getContainerCount() {
 		return this.containers.length;
 	}
@@ -75,7 +75,7 @@ export class TileMap {
 		return this.infoPoints;
 	}
 
-	/** GetInfoPointCount (TileMap.h:67) — verified, unit-tested. */
+	/** GetInfoPointCount (TileMap.h:67) — verified, unit-tested (batch288-tilemap-finish.test.js). */
 	getInfoPointCount() {
 		return this.infoPoints.length;
 	}
@@ -91,7 +91,7 @@ export class TileMap {
 	}
 
 	/**
-	 * AddInfoPoint (TileMap.cpp:242–269) — verified, unit-tested.
+	 * AddInfoPoint (TileMap.cpp:242–269) — verified, unit-tested (batch288-tilemap-finish.test.js).
 	 * Upstream form: `(name, type, outline)` — the third argument is the outline whose BBox the
 	 * info point takes (:263–266). The decoded-ARE `(record, map, services)` form remains as the
 	 * importer compatibility seam, where the third argument is InfoPoint.fromARE's services
@@ -179,7 +179,7 @@ export class TileMap {
 	}
 
 	/**
-	 * AddDoor (TileMap.cpp:54–65) — verified, unit-tested.
+	 * AddDoor (TileMap.cpp:54–65) — verified, unit-tested (batch288-tilemap-finish.test.js).
 	 * A prebuilt Door remains accepted for AREImporter; the raw overload uses the canonical
 	 * Door constructor and assigns its overlay/trigger at the thin representation seam.
 	 */
@@ -342,7 +342,7 @@ export class TileMap {
 		return this.tiles[idx];
 	}
 
-	/** GetTileCount (TileMap.h:73) — verified, unit-tested. */
+	/** GetTileCount (TileMap.h:73) — verified, unit-tested (batch288-tilemap-finish.test.js). */
 	getTileCount() {
 		return this.tiles.length;
 	}
