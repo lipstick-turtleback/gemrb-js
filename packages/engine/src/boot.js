@@ -428,6 +428,7 @@ import * as GUISTOREGui from "./GUIScripts/GUISTORE.js";
 import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
+import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
 import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
@@ -685,7 +686,6 @@ import {
 	countEffects as guiCountEffects,
 	createItem as guiCreateItem,
 	createPlayer as guiCreatePlayer,
-	dropDraggedItem as guiDropDraggedItem,
 	fillPlayerInfo as guiFillPlayerInfo,
 	getGameString as guiGetGameString,
 	getPlayerStat as guiGetPlayerStat,
@@ -5283,24 +5283,25 @@ export async function bootEngine({
 			 * module function (Container.js) owns the bound container window. */
 			closeContainerWindow: () => ContainerGui.closeContainerWindow(),
 			/** GUICommonWindows.py:310 → InventoryCommon.OnDropItemToPC
-			 * (InventoryCommon.py:161–171): ignore ids past the party (:164–165), clear
-			 * the MsgSys view (:167), then DropDraggedItem(pc, -3) (:170). */
+			 * (InventoryCommon.py:161–171). The law itself now lives in the engine
+			 * function — the party gate (:164–165), the MsgSys clear (:167) and
+			 * DropDraggedItem(pc, -3) (:170) — so this seam only supplies the svc
+			 * (rule 13: a host copy of an engine law is a stand-in to delete). */
 			onDropItemToPC: (pcID) => {
 				const id = Number(pcID);
 				if (!game) {
 					Log(LogLevel.ERROR, "GUIScript", "OnDropItemToPC: no game");
 					return;
 				}
-				if (id > (game.getPartySize?.(false) ?? 0)) return;
-				const msgsys =
-					getScriptingView("MsgSys", 1) ?? guiHooks.windowServices?.getView?.("MsgSys", 1) ?? null;
-				msgsys?.setText?.("");
-				const pc = game.findPC?.(id) ?? null;
-				if (!pc) {
-					Log(LogLevel.ERROR, "GUIScript", "OnDropItemToPC: no PC in slot {}", id);
-					return;
-				}
-				guiDropDraggedItem(guiScript, pc, -3);
+				inventoryCommonOnDropItemToPC(
+					{
+						gs: guiScript,
+						getPC: () => game.findPC?.(id) ?? null,
+						getPartySize: () => game.getPartySize?.(false) ?? 0,
+						refresh: () => {},
+					},
+					game.findPC?.(id) ?? null,
+				);
 			},
 			/** GemRB.GetPartySize (GUIScript.cpp:4837–4848) — `game->GetPartySize()`. */
 			getPartySize: () => game?.getPartySize?.(false) ?? 0,

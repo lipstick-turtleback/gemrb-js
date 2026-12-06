@@ -1766,3 +1766,47 @@ driven against a real `Store` (the test asserts the current store is cleared aga
 slot, the bag receives the very CREItem and `SaveStore` sees the bag); the abort case installs a real drag op
 and lets `addSlotItem` succeed so the cursor really empties. `onDragItem` stays unmarked — its monk/offhand
 and berserk arms are still unread.
+
+## 2026-12-07 — InventoryCommon's tail handlers: the law goes back into the engine (INV-8, INV-9, r1886)
+
+Item 7's inventory slice closed the last handlers before `openItemInfoWindow`, and one of them was a
+rule-13 case rather than a missing branch. `InventoryCommon.OnDropItemToPC` (`InventoryCommon.py:161–171`)
+is four lines: the party gate (`:164–165`), the MsgSys clear (`:167`), `DropDraggedItem(pc, -3)` (`:170`).
+The ported engine function had the last three, and the gate lived **only** in the host hook
+`boot.js:5288–5308`, which re-implemented the whole handler. A headless caller of the engine function could
+therefore hand an item to a non-member, and the law had two homes. The fix is the ordering rule 13 asks for:
+the engine function owns the gate, and the hook is now a svc seam that calls it (the alias
+`guiDropDraggedItem` disappeared with the copy).
+
+One mapping detail worth keeping: Python compares the **PartyID** it was handed (`pc > GetPartySize()`); the
+port is handed the _actor_, so the same test reads `pc.InParty`. That is the only form of the comparison
+available at the port's seam, and it keeps the refusal identical for the ids `GUICommonWindows.py:310`
+passes.
+
+`OnDragItemGround` (`:45–62`) was missing an arm entirely: `:57–58` plays
+`GemRB.GetItem(slot_item["ItemResRef"])["DescIcon"]` when `GameCheck.IsPST()`. Sounds are the documented
+no-op seam, so the arm lands as a DEBUG line naming the resolved `DescIcon` — the value the seam would
+consume — rather than as a fabricated host sound. The same handler's empty-slot guard and `MouseLeaveSlot`'s
+null-selection guard were silent (`rule 12`); both now log what they refused.
+
+Two facts read out of the oracle that look like bugs and are not, recorded so a later round does not "fix"
+them:
+
+- **`GemRB_GetContainerItem` does not null-check the slot item.** `GUIScript.cpp:6815–6848` guards only
+  `index >= container->inventory.GetSlotCount()` and then dereferences `ci->ItemResRef` unguarded. The port
+  does the same (`GUIScript.js:1196`), which means a real container slot is never "present but empty" — an
+  empty pile is an out-of-range index. The r1886 fixture had to learn this the hard way; it is upstream's
+  shape, not a port hole.
+- **`GemRB.DragItem`'s third argument is a sound.** `PARSE_ARGS(args, "iiO|ii", &globalID, &Slot, &resref, …)`
+  (`GUIScript.cpp:9351–9355`) takes the Python's `item["ItemIcon"]` into a `ResRef Sound`, so
+  `dragItem(gs, actor, slot, count, type)` omitting it is the same sound seam, not a dropped parameter.
+
+The hover quad (`:214–245`) closed in the same round: `mouseEnterSlot` re-runs `UpdateSlot` and answers
+SELECTED / ENABLED, and it is now pinned on the real BG2:EE pack in `r1653-wave10-guis2.test.js` — both the
+fitting branch and a refusing one, the refusal injected through the `svc`'s `gs` so the real binding is
+untouched. The pin needed GUIINV's binding convention (`GUIINV.js:121`, `button.value = slot + 1`, and
+`MouseLeaveSlot`/`UpdateSlot` reading `Button.Value - 1` back as the slot-table row) to find the right
+control. `mouseEnterGround`/`mouseLeaveGround` were already pinned there. Six markers added; verified
+**919 → 925**. Four handlers remain in item 7: `openItemInfoWindow`, `onDragItem`'s monk/offhand and berserk
+arms, and `readItemWindow`/`openAbilitiesWindow`/`setEncumbranceLabels`; `onDragItem` still stays unmarked
+until those arms are read.

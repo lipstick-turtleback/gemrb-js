@@ -700,8 +700,18 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `SHOP_FULL` family switch is unreachable (a full bag always shows 9375), and the deposit **aborts the
    rest of the handler** upstream because `GetSlotItem(0,0)` answers `None` once the cursor empties — the
    port reproduces the abort with a log. `r1885-bag-deposit.test.js` (5 tests, real `Store`/`StoreSession`).
-   Remaining here: the mouse enter/leave tooltips, `inventoryClosed`/`onDropItemToPC`, `openItemInfoWindow`,
-   `onDragItem`'s monk/berserk arms, then `GUIINV`.
+   **r1886 (inventory, fifth slice — the tail handlers):** read against `InventoryCommon.py:45–62` and
+   `:161–171`, `:230–235`. **INV-8**: `onDropItemToPC`'s party gate (`:164–165`) lived only in the host hook
+   `boot.js:5288`, so the engine function could hand an item to a non-member; the gate (plus the `:167` MsgSys
+   clear and `:170` drop) now lives in the engine function and the hook delegates to it. **INV-9**: the PST
+   pickup sound arm (`:57–58`) was missing (lands as the documented sound-seam DEBUG line naming the resolved
+   `DescIcon`) and two `if (!x) return` guards were silent (rule 12). Three markers added
+   (`onDropItemToPC`, `onDragItemGround`, `mouseLeaveSlot`); `r1886-inventory-closed.test.js` (8 tests).
+   Two read-as-written facts recorded: `GemRB_GetContainerItem` (`GUIScript.cpp:6815–6848`) does **not**
+   null-check `ci`, so a container hole must be modelled as out-of-range, and `GemRB.DragItem`'s third
+   argument is the pickup sound resref (`GUIScript.cpp:9351–9355`), not a dropped parameter.
+   Remaining here: `openItemInfoWindow` (`InventoryCommon.js:470–608`), `onDragItem`'s monk/offhand (`:105–110`)
+   and berserk arms, `readItemWindow`/`openAbilitiesWindow`/`setEncumbranceLabels`, then `GUIINV`.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.
    **Progress r1855 (`getSpeakerColor`).** Read + pinned; one **P2** finding (**DM-1**): the too-dark

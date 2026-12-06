@@ -193,6 +193,7 @@ export function inventoryClosed(svc, win = null) {
  * MouseEnterSlot (InventoryCommon.py:214–228) — while an item is on the cursor the
  * hovered slot re-runs UpdateSlot and then reports whether the dragged item would fit:
  * SELECTED when it does, ENABLED (a plain hover) when it does not.
+ * — verified, unit-tested (r1653-wave10-guis2.test.js).
  */
 export function mouseEnterSlot(svc, button) {
 	if (!isDraggingItem(svc.gs)) return;
@@ -205,40 +206,87 @@ export function mouseEnterSlot(svc, button) {
 	button.setState(usable ? ButtonState.SELECTED : ButtonState.ENABLED);
 }
 
-/** MouseLeaveSlot (InventoryCommon.py:230–235) — drop the drag highlight again. */
+/**
+ * MouseLeaveSlot (InventoryCommon.py:230–235) — drop the drag highlight again.
+ * — verified, unit-tested (r1886-inventory-closed.test.js).
+ */
 export function mouseLeaveSlot(svc, button) {
 	const pc = svc.getPC();
-	if (!pc) return;
+	if (!pc) {
+		// Upstream would raise on a null selection here (InventoryCommon.py:230–235).
+		Log(LogLevel.DEBUG, "GUIScript", "MouseLeaveSlot without a selected PC");
+		return;
+	}
 	updateSlot(svc, pc, button.value - 1);
 }
 
-/** MouseEnterGround (InventoryCommon.py:237–240) — the pile is always a valid target. */
+/**
+ * MouseEnterGround (InventoryCommon.py:237–240) — the pile is always a valid target.
+ * — verified, unit-tested (r1653-wave10-guis2.test.js).
+ */
 export function mouseEnterGround(svc, button) {
 	if (isDraggingItem(svc.gs)) button.setState(ButtonState.SELECTED);
 }
 
-/** MouseLeaveGround (InventoryCommon.py:242–245). */
+/**
+ * MouseLeaveGround (InventoryCommon.py:242–245).
+ * — verified, unit-tested (r1653-wave10-guis2.test.js).
+ */
 export function mouseLeaveGround(svc, button) {
 	if (isDraggingItem(svc.gs)) button.setState(ButtonState.FAKEPRESSED);
 }
 
-/** OnDropItemToPC (InventoryCommon.py:161–171), also used by the host portrait rail. */
+/**
+ * OnDropItemToPC (InventoryCommon.py:161–171), also used by the host portrait rail.
+ * — verified, unit-tested (r1886-inventory-closed.test.js).
+ */
 export function onDropItemToPC(svc, pc) {
-	clearMsgSys();
-	const result = dropDraggedItem(svc.gs, pc, -3);
-	svc.refresh();
+	// :164–165 — "if pc > GemRB.GetPartySize (): return". The Python compares the PartyID
+	// it was handed; the port is handed the actor, so the same test reads its InParty.
+	const partySize = svc.getPartySize?.() ?? svc.gs?.getPartySize?.() ?? 0;
+	if (!pc || Number(pc.InParty) > partySize) {
+		Log(
+			LogLevel.DEBUG,
+			"GUIScript",
+			"OnDropItemToPC: {} is not a party member (party size {})",
+			pc?.InParty ?? "null",
+			partySize,
+		);
+		return null;
+	}
+	clearMsgSys(); // :167
+	const result = dropDraggedItem(svc.gs, pc, -3); // :170 — inventory, not the equip slots
+	svc.refresh(); // port seam: repaint the page the item came from
 	return result;
 }
 
-/** OnDragItemGround (InventoryCommon.py:45–62): lift from, or drop onto, the pile. */
+/**
+ * OnDragItemGround (InventoryCommon.py:45–62): lift from, or drop onto, the pile.
+ * — verified, unit-tested (r1886-inventory-closed.test.js).
+ */
 export function onDragItemGround(svc, btn) {
 	const pc = svc.getPC();
 	const slot = btn.value;
 	clearMsgSys();
 	if (!isDraggingItem(svc.gs)) {
 		const slotItem = getContainerItem(svc.gs, pc, slot);
-		if (!slotItem) return;
+		if (!slotItem) {
+			// :54–56 upstream dereferences the None and raises; a logged refusal instead.
+			Log(LogLevel.DEBUG, "GUIScript", "OnDragItemGround: pile slot {} is empty", slot);
+			return;
+		}
 		dragItem(svc.gs, pc, slot, 0, 1); // container
+		// :57–58 — PST plays the pile item's DescIcon as it is picked up. Sounds are the
+		// documented no-op seam (AGENTS.md "Skipped for now"), so only the lookup is noted.
+		if (isPST(svc)) {
+			const item = svc.gs.gameData?.getItem?.(slotItem.ItemResRef);
+			Log(
+				LogLevel.DEBUG,
+				"GUIScript",
+				"OnDragItemGround: PST pickup sound {}",
+				item?.DescIcon ?? "",
+			);
+		}
 	} else {
 		dropDraggedItem(svc.gs, pc, -2); // dropping on ground
 	}

@@ -9,6 +9,51 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1886 — InventoryCommon's tail handlers close (INV-8, INV-9 fixed)
+
+Item 7 of the [remaining-parts plan](remaining-parts-plan.md) — the Inventory.Common /
+InventoryClosed / drag handlers. Three handlers were read against the Python and closed;
+`openItemInfoWindow`, `onDragItem`'s monk/offhand + berserk arms and `readItemWindow` stay open.
+
+**INV-8 · Severity P2 (rule 13 host stand-in for an engine law) · `GUIScripts/InventoryCommon.js`
+`onDropItemToPC` + `boot.js:5288` hook · fixed r1886.**
+`InventoryCommon.OnDropItemToPC` (`InventoryCommon.py:161–171`) opens with
+`if pc > GemRB.GetPartySize (): return` — the **only** gate that stops a drop onto a
+non-member. The ported engine function went straight to `clearMsgSys()` + `dropDraggedItem`,
+and the gate lived solely in the host hook `boot.js:5288–5308`, which re-implemented the
+whole handler (party test, MsgSys clear, `-3` drop). Consequences: a headless caller of the
+engine function could hand an item to a non-member, and the law had two homes (rule 1/13).
+Fixed both ways round: the engine function now owns the gate (`:164–165`, comparing the
+actor's `InParty` because the port is handed the actor where Python is handed the PartyID),
+the MsgSys clear (`:167`) and the `-3` drop (`:170`); the `boot.js` hook is reduced to the
+svc seam and delegates to it (the local alias `guiDropDraggedItem` is gone with the copy).
+
+**INV-9 · Severity P3 (missing arm + rule 12 silent path) · `InventoryCommon.js`
+`onDragItemGround` / `mouseLeaveSlot` · fixed r1886.**
+Two defects in the same 20-line neighbourhood:
+
+- the PST pickup sound was **absent**: `InventoryCommon.py:57–58` plays
+  `GemRB.GetItem(slot_item["ItemResRef"])["DescIcon"]` when `GameCheck.IsPST()`; the port
+  lifted the item and jumped to the return. Sounds are the documented no-op seam, so the
+  arm lands as a DEBUG line naming the resolved `DescIcon` (the seam's argument), not as a
+  fabricated host sound.
+- both `onDragItemGround`'s empty-slot `if (!slotItem) return;` and `mouseLeaveSlot`'s
+  `if (!pc) return;` refused silently (rule 12). Each now logs what it refused.
+  Read-as-written findings in the same pass, no code change: `GemRB_GetContainerItem`
+  (`GUIScript.cpp:6815–6848`) dereferences `ci` **without** a null check and only guards
+  `index >= GetSlotCount()`, so the port's identical unguarded read (`GUIScript.js:1196`) is
+  faithful — an empty container slot is modelled as _out of range_, which is what the
+  r1886 fixture had to learn. `GemRB.DragItem`'s third argument
+  (`GUIScript.cpp:9351–9355`, `PARSE_ARGS "iiO|ii"`) is the pickup **sound** resref that the
+  Python passes as `item["ItemIcon"]`; `dragItem` omitting it is the same documented sound
+  seam, not a dropped parameter.
+
+Pinned by 8 tests in `r1886-inventory-closed.test.js`: the gate refusing a non-member with
+the item still on the cursor, a member receiving it at slot `-3`, the empty pile slot's log,
+a pile lift for both a non-PST family (no sound line at all) and PST (`GAM_47`), a drop onto
+the ground reaching `pile.addItem`, `InventoryClosed`'s container → inventory → ground
+order, and `mouseLeaveSlot` without a selection.
+
 ## 2026-12-06 · r1885 — the bag deposit now drives the store session (INV-5 fixed)
 
 **INV-5 · Severity P2 (home-grown mechanism) · `InventoryCommon.js` `onDragItem` bag deposit · fixed r1885.**
