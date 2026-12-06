@@ -1,5 +1,29 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-06 · r1778 — Projectile slice (1.8): five cite-off-by-N rows (5 rows, all closed)
+
+Report: [`audit-projectile-2026-12-06.md`](audit-projectile-2026-12-06.md) §2. Five rows reported
+`UNCITED` although the body was faithful: the doc range started on the blank line or comment
+above the definition, and `extractCites` reads only the first number of a `File.cpp:A–B` range,
+so the start line fell outside the upstream span.
+
+| #   | Sev | Port                                            | What (oracle)                                                                                                           | Status                                                                                                              |
+| --- | --- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| P-1 | P4  | `core/Projectile.js` `setTarget` doc block      | the cite `Projectile.cpp:835–891` starts in the `const Point&` overload (`:835–839`), not in the paired body `:841–891` | fixed r1778 — cite is `:841–891` with the point overload named as `` `:835` ``; the row no longer reports `UNCITED` |
+| P-2 | P4  | `core/Projectile.js` `updateChildren` doc block | cited `:1345–1356` — that is `Update`'s call site (`:1348`); the definition is `:1443–1453`                             | fixed r1778 — cite is `:1443–1453`, with the call site kept as a parenthetical (`:1348`)                            |
+| P-3 | P4  | `core/Projectile.js` `getShadowPos` doc block   | cited `:1831–1836`; the signature is at `:1832`                                                                         | fixed r1778 — `:1832–1838`                                                                                          |
+| P-4 | P4  | `core/Projectile.js` `setFrames` doc block      | cited `:1838–1845`; the signature is at `:1840`                                                                         | fixed r1778 — `:1840–1848`                                                                                          |
+| P-5 | P4  | `core/Projectile.js` `staticTint` doc block     | cited `:2078–2083`; the signature is at `:2079`                                                                         | fixed r1778 — `:2079–2083`                                                                                          |
+
+## 2026-12-06 · r1772/r1778 — the census mis-paired sibling-class methods (D-1, 1 row)
+
+Found while measuring the 16 GUI `kind: "seam"` records for Phase 5 (plan §8 item 1,
+`npm run port:depth -- --all --seams`).
+
+| id  | severity | subsystem                       | port location                                                    | oracle cite                                                | finding                                                                       | status |
+| --- | -------- | ------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- | ------ |
+| D-1 | medium   | measurement (all depth numbers) | `scripts/port-depth.mjs` `scanJsFunctions` / `definitions` index | `core/GUI/TextSystem/TextContainer.cpp:19–22` vs `:81–223` | The JS function index is keyed by bare method name and **first wins** (`if (… |        | definitions.has(name)) continue`), so a second class's method of the same name is dropped from the scan entirely. `TextContainer.js`defines`Content::layoutForPointInRegion`(line 53, 1 line) and`ContentContainer::layoutForPointInRegion` (line 126, the wrapping loop); both upstream bodies exist (`:19–22`, 4 lines; `:81–223`, 111 lines), and the single JS candidate is paired against the 111-line body → a false `SHALLOW`that makes a real body look absent. Affects any JS module with two classes (GUI is the worst: 30+ controls;`AppendText`/`DrawSelf`/`PerformAction` overload families elsewhere). | fixed r1778 — `scanJsFunctions` now records every candidate (the first-wins skip kept siblings out of the `all` map) and tags each with its enclosing class; `resolveJsName` ranks by class match then cites and returns the cite-only count, so the pass-2 cite search still finds a renamed twin. §1 of the report lists the nine re-paired rows and the depth moves (Projectile 64.6→64.8, Scriptable 60→61.1, Spellbook 63.1→63.9, Video 43.7→44.5, SDL20Video 42.6→44.1, Interface 45.8→46.0; nothing dropped). Pins: `scripts/port-depth.test.js` "same-named methods in sibling classes are kept and paired by class (D-1)" and "a constructor pairs by its class name, not by file order (D-1)". |
+
 ## 2026-12-06 · r1770 — Actor flag slice + the pathfinder traces (1 row)
 
 Report: [`audit-actor-flags-2026-12-06.md`](audit-actor-flags-2026-12-06.md).

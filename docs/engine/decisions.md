@@ -480,3 +480,32 @@ real placement error rather than a missing body.
 - **The other eleven flags** are compact or richer JS (`OutlineDoors` 23 LOC/16 branches against
   30/9, `DrawTrackingArrows` 24/18 against 14/4, the reticle overload merged by an arity default, the
   ctor reading as the member-initializer list).
+
+## 2026-12-06 · r1778 — item 1.8 (`Projectile.cpp`): verified clean, and D-1 fixed in the census
+
+Plan §4 item 1.8. The read found no missing body; the work of the round is a measurement defect the
+file exposed.
+
+- **The file itself is clean.** 71 upstream functions, 0 unresolved, 64.8 % depth. The eight census
+  flags read: two are documented overload merges (`SetTarget`'s point/actor pair and `LineTarget`'s
+  iterator form are one JS body each, and the census says `OVERLOAD` by design), one was the
+  constructor mis-pairing below, and five were **cite-off-by-N** — a doc range that started one or two
+  lines above the signature (`Projectile.cpp:835` for a body at `:841`, `:1345` for `:1443` — that one
+  pointed into `Update`'s call site — `:1831` for `:1832`, `:1838` for `:1840`, `:2078` for `:2079`).
+  `extractCites` reads only the first number of an `A–B` range, so a start line on the blank line above
+  the definition counts as outside the span. The ranges are corrected, not the rule.
+- **D-1 fixed.** `scanJsFunctions` dropped any definition whose name it had already seen, and that
+  skip also kept the definition out of the `all` candidate map `resolveJsName` scores — so only the
+  first `constructor` in a module was ever considered, and same-named methods in sibling classes could
+  never be told apart. The map now keeps every candidate and tags each with its enclosing
+  **`className`**; `resolveJsName` ranks by `class match` then cites and returns the **cite-only**
+  count, so the pass-2 cite search still runs for a class-matched twin that cites nothing yet — which
+  is how `Projectile::Draw(const Region&)` keeps finding its renamed body `drawView`. Nine rows
+  re-paired across the ledger (all constructors of multi-class modules, plus two that were
+  unresolved), every changed flag cleared, six depths up and none down: `Projectile` 64.6 → 64.8,
+  `Scriptable` 60 → 61.1 (its ctor had been paired with a 4-line sibling and read
+  `SHALLOW,FEATURE-DROP,UNCITED`), `Spellbook` 63.1 → 63.9, `Video` 43.7 → 44.5, `SDL20Video`
+  42.6 → 44.1, `Interface` 45.8 → 46.0.
+- **Pins.** Two `scripts/port-depth.test.js` tests replace the old test that _expected_ the D-1
+  limitation: one asserts both sibling candidates and their `className` resolution, one the
+  constructor-by-class-name case. Suite count 40 → 41.

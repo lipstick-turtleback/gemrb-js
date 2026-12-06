@@ -30,6 +30,7 @@ import {
 	parseHandlerExpr,
 	parseSignature,
 	planResolutions,
+	resolveJsName,
 	scanCppFunctions,
 	scanJsFunctions,
 	scanPortOpcodeTable,
@@ -788,12 +789,11 @@ test("--all selects only must-port partial .cpp records; --seams adds the host-b
 	assert.deepEqual(rels(selectTargets({}, { seams: true })), []);
 });
 
-test("same-named methods in sibling classes resolve first-wins — known limitation D-1", () => {
+test("same-named methods in sibling classes are kept and paired by class (D-1)", () => {
 	// TextContainer.js has both `Content::LayoutForPointInRegion` (4 upstream
-	// lines) and `ContentContainer::LayoutForPointInRegion` (111). The JS index
-	// is name-keyed, so the *first* definition wins and the 111-line upstream
-	// body gets paired with the 4-line Content body. Pinned so the Phase-5
-	// class-aware fix has a failing-then-passing target; see found-issues D-1.
+	// lines) and `ContentContainer::LayoutForPointInRegion` (111). A name-keyed
+	// index used to drop the second outright, so the 111-line upstream body was
+	// paired against the 4-line `Content` body and reported SHALLOW.
 	const js = [
 		"export class Content {",
 		"\tlayoutForPointInRegion(p, rgn) {",
@@ -813,20 +813,70 @@ test("same-named methods in sibling classes resolve first-wins — known limitat
 		"}",
 	].join("\n");
 	const scan = scanJsFunctions(js);
-	const chosen = scan.definitions.get("layoutForPointInRegion");
-	assert.ok(chosen, "the name is indexed");
+	// `definitions` stays first-wins for callers that only want one answer …
+	assert.equal(scan.definitions.get("layoutForPointInRegion").startLine, 2);
+	// … while `all` keeps every candidate, each tagged with its class
+	const candidates = scan.all.get("layoutForPointInRegion");
+	assert.equal(candidates.length, 2, "both definitions are indexed");
+	assert.deepEqual(
+		candidates.map((d) => d.className),
+		["Content", "ContentContainer"],
+	);
+	const targets = ["packages/engine/src/core/GUI/TextContainer.js"];
+	const scans = new Map([[targets[0], scan]]);
+	const up = (qualifier) => ({
+		name: "LayoutForPointInRegion",
+		qualifier,
+		file: "core/GUI/TextSystem/TextContainer.cpp",
+		startLine: 1,
+		signatureLine: 1,
+		endLine: 111,
+	});
+	// The container's 111-line body pairs with the container method, not the base
 	assert.equal(
-		chosen.startLine,
+		resolveJsName("LayoutForPointInRegion", targets, scans, up("ContentContainer")).definition
+			.startLine,
+		7,
+	);
+	assert.equal(
+		resolveJsName("LayoutForPointInRegion", targets, scans, up("Content")).definition.startLine,
 		2,
-		"the base class's method wins, whichever upstream body is compared",
 	);
-	// the index is name-keyed, so the second definition is dropped outright — a
-	// class-aware fix has to key on `class::method`, not just widen the lookup
-	assert.equal(
-		scan.all.get("layoutForPointInRegion").length,
-		1,
-		"the collision is invisible in the scan",
-	);
+});
+
+test("a constructor pairs by its class name, not by file order (D-1)", () => {
+	// Projectile.js defines ConeShape, TravelData, ProjectileExtension and
+	// Projectile; every `constructor` used to be one key, so the first (3-line
+	// ConeShape) was measured against `Projectile::Projectile` and flagged
+	// UNCITED/SHALLOW while the real constructor was invisible.
+	const js = [
+		"export class ConeShape {",
+		"\tconstructor() {",
+		"\t\tthis.minDeg = 0;",
+		"\t}",
+		"}",
+		"export class Projectile {",
+		"\tconstructor(options = {}) {",
+		"\t\tthis.server = options.server ?? null; // Projectile.cpp:38",
+		"\t\tthis.Speed = 20;",
+		"\t\tthis.SFlags = PSF.FLYING;",
+		"\t}",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(js);
+	const targets = ["packages/engine/src/core/Projectile.js"];
+	const scans = new Map([[targets[0], scan]]);
+	const up = {
+		name: "Projectile",
+		qualifier: "Projectile",
+		file: "core/Projectile.cpp",
+		startLine: 36,
+		signatureLine: 36,
+		endLine: 43,
+	};
+	const resolved = resolveJsName("constructor", targets, scans, up);
+	assert.equal(resolved.definition.className, "Projectile");
+	assert.equal(resolved.definition.startLine, 7);
 });
 
 test("planResolutions keeps a definition for the row that owns it by name (D-3)", () => {

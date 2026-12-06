@@ -657,7 +657,7 @@ export class Projectile {
 		else this.travelData.flags |= PTF.COLOUR;
 	}
 
-	/** StaticTint (Projectile.cpp:2078–2083). */
+	/** StaticTint (Projectile.cpp:2079–2083). */
 	staticTint(newtint) {
 		this.tint = newtint;
 		this.travelData.flags &= ~PTF.TINT >>> 0;
@@ -680,12 +680,12 @@ export class Projectile {
 		return this.travelData.anim[face] ? this.travelData.anim[face].getCurrentFrameIndex() : 0;
 	}
 
-	/** GetShadowPos (Projectile.cpp:1831–1836). */
+	/** GetShadowPos (Projectile.cpp:1832–1838). */
 	getShadowPos(face) {
 		return this.shadowAnim[face] ? this.shadowAnim[face].getCurrentFrameIndex() : 0;
 	}
 
-	/** SetFrames (Projectile.cpp:1838–1845). */
+	/** SetFrames (Projectile.cpp:1840–1848). */
 	setFrames(face, frame1, frame2) {
 		if (this.travelData.anim[face]) this.travelData.anim[face].setFrame(frame1);
 		if (this.shadowAnim[face]) this.shadowAnim[face].setFrame(frame2);
@@ -786,8 +786,8 @@ export class Projectile {
 		if (this.path) this.path.currentStep = 0; // Path::Clear resets the step cursor
 	}
 
-	/** SetTarget (Projectile.cpp:835–891) — point overload replans; fake marks the
-	 * fake target; missing actor expires; CONTINUE re-aims past the target; path
+	/** SetTarget (Projectile.cpp:841–891; the `const Point&` overload is `:835`) — a
+	 * point target replans; fake marks the fake target; missing actor expires; CONTINUE re-aims past the target; path
 	 * replanned when the target or (for LINE) the caster moved. — verified, unit-tested. */
 	setTarget(tar, fake = false) {
 		if (typeof tar === "object") {
@@ -1509,7 +1509,7 @@ export class Projectile {
 		return nextState;
 	}
 
-	/** UpdateChildren (Projectile.cpp:1345–1356). */
+	/** UpdateChildren (Projectile.cpp:1443–1453) — Update calls it at `:1348`. */
 	updateChildren() {
 		this.children = this.children.filter((c) => {
 			c.update();

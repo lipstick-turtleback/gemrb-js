@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1778 — Projectile slice (1.8): six rows closed, file verified clean
+
+Report: [`audit-projectile-2026-12-06.md`](audit-projectile-2026-12-06.md). Plan §4 item 1.8.
+The eight census flags on `Projectile.cpp` all read: two are documented overload merges
+(`SetTarget`'s point/actor pair and `LineTarget`'s iterator form are one JS body each), one was
+the census's own constructor mis-pairing (**D-1**, fixed in this round — the JS index dropped
+every sibling class), and five were cite-off-by-N (the doc range began one or two lines above
+the signature). All six rows are in
+[`found-issues-archive.md`](found-issues-archive.md#2026-12-06--r1778--projectile-slice-18-five-cite-off-by-n-rows-5-rows-all-closed)
+and the D-1 row moves with them. The tool fix re-paired nine constructors across the ledger and
+moved six depths upward (report §1).
+
+**Verified clean this round (census + branch granularity — do not re-audit blindly):**
+`core/Projectile.cpp` — 71 upstream functions, 0 unresolved, 2 flags (both overload merges);
+`SpawnChild`, `SecondaryTarget`, `SetFrames`, `UpdateChildren`, `GetShadowPos`, `StaticTint`,
+the constructor, `Draw`/`drawView`, `Payload` and `GetNextExplosionState` were read line-for-line
+against their spans, and the largest rows sit at 85–115 % of upstream LOC with at least upstream's
+branch count.
+
 ## 2026-12-06 · r1777 — `Formations` was engine law in the host seam (GC-1)
 
 Report: [`audit-gamecontrol-2026-12-06.md`](audit-gamecontrol-2026-12-06.md). Plan §4 item 1.7.
@@ -51,15 +70,6 @@ Report: [`audit-gamescript-2026-12-06.md`](audit-gamescript-2026-12-06.md). Plan
 | id  | severity          | subsystem                | port location                                                              | oracle cite                                          | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | status                                                                                                                                                      |
 | --- | ----------------- | ------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D-2 | low (measurement) | measurement / GameScript | `scripts/port-resolve.mjs` `FOLDED`, `scripts/port-depth.mjs` `censusFile` | `core/GameScript/GameScript.cpp:1383–1664,1666–1734` | The census reported 14 `GameScript.cpp` functions as "unresolved (no JS body)": `SetupTriggers/Actions/Objects/OverrideTriggers/OverrideActions/SavedTriggers`, `LoadActionFlags`, `InitializeObjectIDS`/`InitializeDialogObjectIDS`, `FindIdentifier`, `CheckSynonym`, `CheckDeadException`, `CleanupIEScript`, `printFunction`×2. Reading each span against `ScriptTables.js` shows every one is implemented — most as one generic factory (`createOpcodeTable`/`applyOverrides`/`applyFlags`/`readObjectLayouts`), some inline with cites — except `printFunction` (formatting helper) and `CleanupIEScript` (no process-global table to free). The rows were unresolved because the port's consolidation has no per-name function for the relocation layer to find. Recorded as `FOLDED` entries naming each factory (r1773); unresolved drops 14 → 2, then → 0 once `printFunction` landed in the same round. | fixed r1773 — diagnostics pinned in `script-tables.test.js` (`printFunction` truncation, collision/synonym/couldn't-assign text, override-with-no-link log) |
-
-## 2026-12-06 · r1772 — GUI seam assessment: the census mis-pairs sibling-class methods (D-1)
-
-Found while measuring the 16 GUI `kind: "seam"` records for Phase 5 (plan §8 item 1,
-`npm run port:depth -- --all --seams`).
-
-| id  | severity | subsystem                       | port location                                                    | oracle cite                                                | finding                                                                       | status |
-| --- | -------- | ------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- | ------ |
-| D-1 | medium   | measurement (all depth numbers) | `scripts/port-depth.mjs` `scanJsFunctions` / `definitions` index | `core/GUI/TextSystem/TextContainer.cpp:19–22` vs `:81–223` | The JS function index is keyed by bare method name and **first wins** (`if (… |        | definitions.has(name)) continue`), so a second class's method of the same name is dropped from the scan entirely. `TextContainer.js`defines`Content::layoutForPointInRegion`(line 53, 1 line) and`ContentContainer::layoutForPointInRegion` (line 126, the wrapping loop); both upstream bodies exist (`:19–22`, 4 lines; `:81–223`, 111 lines), and the single JS candidate is paired against the 111-line body → a false `SHALLOW`that makes a real body look absent. Affects any JS module with two classes (GUI is the worst: 30+ controls;`AppendText`/`DrawSelf`/`PerformAction` overload families elsewhere). | open — fix is class-aware keying (`Class::method`) plus a matching rule; pinned now by `scripts/port-depth.test.js` "same-named methods in sibling classes resolve first-wins". Seam depth in plan §8 is therefore a lower bound, not a verdict. |
 
 ## 2026-12-06 · r1770 — Actor flag slice (1 row, closed)
 

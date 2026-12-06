@@ -59,9 +59,9 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `core/GameScript/GameScript.cpp`         | **17.9%**      | 91%              | 2,405  |
 | `core/System/VFS.cpp`                    | **18.4%**      | 55%              | 778    |
 | `plugins/TTFImporter/TTFFont.cpp`        | **22.4%**      | 75%              | 199    |
-| `plugins/SDLVideo/SDL20Video.cpp`        | **42.6%**      | 90%              | 1,122  |
-| `core/Video/Video.cpp`                   | **43.7%**      | 96%              | 347    |
-| `core/Interface.cpp`                     | **45.8%**      | 99%              | 4,292  |
+| `plugins/SDLVideo/SDL20Video.cpp`        | **44.1%**      | 90%              | 1,122  |
+| `core/Video/Video.cpp`                   | **44.5%**      | 96%              | 347    |
+| `core/Interface.cpp`                     | **46%**        | 99%              | 4,292  |
 | `core/PathFinder.cpp`                    | **46.2%**      | 85%              | 1,035  |
 | `plugins/FXOpcodes/FXOpcodes.cpp`        | **48.3%**      | 56%              | 8,678  |
 | `core/Scriptable/Container.cpp`          | **48.6%**      | 82%              | 181    |
@@ -74,14 +74,14 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `plugins/PSTOpcodes/PSTOpcodes.cpp`      | **54.3%**      | 57%              | 1,257  |
 | `core/Map.cpp`                           | **56.3%**      | 90%              | 3,518  |
 | `plugins/SDLVideo/SDLVideo.cpp`          | **58.7%**      | 90%              | 499    |
-| `core/Scriptable/Scriptable.cpp`         | **60%**        | 97%              | 1,688  |
 | `core/Scriptable/Actor.cpp`              | **60.7%**      | 95%              | 11,905 |
 | `core/Scriptable/Movable.cpp`            | **60.8%**      | 95%              | 994    |
+| `core/Scriptable/Scriptable.cpp`         | **61.1%**      | 97%              | 1,688  |
 | `core/GameData.cpp`                      | **61.3%**      | 70%              | 1,115  |
 | `core/Scriptable/Highlightable.cpp`      | **61.3%**      | 87%              | 320    |
-| `core/Spellbook.cpp`                     | **63.1%**      | 92%              | 1,157  |
+| `core/Spellbook.cpp`                     | **63.9%**      | 92%              | 1,157  |
 | `core/Inventory.cpp`                     | **64.5%**      | 68%              | 2,237  |
-| `core/Projectile.cpp`                    | **64.6%**      | 94%              | 2,258  |
+| `core/Projectile.cpp`                    | **64.8%**      | 94%              | 2,258  |
 | `core/GUI/GameControl.cpp`               | **65.2%**      | 98%              | 2,931  |
 
 Clearing a `SHALLOW`/`FEATURE-DROP`/`STUB` flag is a branch-level read plus a pinning test, never a threshold change (plan §14).

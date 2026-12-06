@@ -571,11 +571,40 @@ export function scanJsFunctions(source) {
 		list.push(definition);
 		all.set(name, list);
 	};
+	// Class bodies, for the enclosing-class name of each method (found-issues
+	// D-1: `Content::LayoutForPointInRegion` and
+	// `ContentContainer::LayoutForPointInRegion` are one name in plain JS).
+	const classSpans = [];
+	const classRe = /^(?:export\s+)?(?:default\s+)?class\s+([A-Za-z_$][\w$]*)/gm;
+	for (const m of masked.matchAll(classRe)) {
+		const open = masked.indexOf("{", m.index + m[0].length);
+		if (open < 0) continue;
+		const closeBrace = matchDelimiter(masked, open, "{", "}");
+		if (closeBrace < 0) continue;
+		classSpans.push({ name: m[1], start: open, end: closeBrace });
+	}
+	/** Innermost class whose body contains `offset`, or null at module scope. */
+	const classAt = (offset) => {
+		let name = null;
+		let size = Number.POSITIVE_INFINITY;
+		for (const span of classSpans) {
+			const extent = span.end - span.start;
+			if (offset > span.start && offset < span.end && extent < size) {
+				name = span.name;
+				size = extent;
+			}
+		}
+		return name;
+	};
 	const re =
 		/^(?:\t(?:async\s+|static\s+|get\s+|set\s+)?#?([A-Za-z_$][\w$]*)\s*\(|(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\()/gm;
 	for (const m of masked.matchAll(re)) {
 		const name = m[1] ?? m[2] ?? m[3];
-		if (!name || JS_CONTROL.has(name) || definitions.has(name)) continue;
+		// Every candidate goes into `all` even when the name is already known: a
+		// sibling class's method of the same name is a real body, and the pairing
+		// has to be able to pick it (D-1). `definitions` stays first-wins for the
+		// callers that only want one answer.
+		if (!name || JS_CONTROL.has(name)) continue;
 		const open = masked.indexOf("(", m.index + m[0].length - 1);
 		if (open < 0) continue;
 		const close = matchDelimiter(masked, open, "(", ")");
@@ -599,6 +628,7 @@ export function scanJsFunctions(source) {
 			const endOffset = semi < 0 ? close + 1 : semi;
 			remember(name, {
 				name,
+				className: classAt(m.index),
 				paramCount: countParams(masked, open),
 				startLine: lineAt(lines, m.index),
 				endLine: lineAt(lines, endOffset),
@@ -611,6 +641,7 @@ export function scanJsFunctions(source) {
 		const end = matchDelimiter(masked, bodyOpen, "{", "}");
 		remember(name, {
 			name,
+			className: classAt(m.index),
 			paramCount: countParams(masked, open),
 			startLine: lineAt(lines, m.index),
 			endLine: lineAt(lines, end),
@@ -751,32 +782,48 @@ export function resolveJsName(name, targets, scans, upstream = null) {
 	// cite decides which one mirrors this upstream body, so score candidates by
 	// how many of their `File.cpp:NNN` cites land inside the upstream span and
 	// take the best; ties and no-cite cases fall back to the first definition.
+	// The upstream qualifier names the class the body belongs to
+	// (`Projectile::Projectile` → `Projectile`), and the port keeps those class
+	// names, so a same-named method in a sibling class is a different law
+	// (found-issues D-1: `Content`/`ContentContainer::layoutForPointInRegion`,
+	// and every `constructor` in a multi-class module — `ConeShape`'s was being
+	// measured against `Projectile::Projectile`). The bonus outranks a cite hit
+	// because a rename cannot be detected from a cite alone.
+	const wantedClass = upstream?.qualifier ? upstream.qualifier.split("::").pop() : null;
 	const lookup = (scan) => {
 		let best = null;
-		let bestScore = -1;
+		let bestRank = -1;
+		let bestCites = 0;
 		for (const key of keys) {
 			const candidates = scan.all?.get(key) ?? [];
 			for (const definition of candidates) {
-				let score = 0;
+				let cites = 0;
+				let rank = wantedClass && definition.className === wantedClass ? 1000 : 0;
 				if (upstream) {
 					const raw = scan.raw.slice(
 						definition.docStart ?? definition.bodyStart,
 						definition.bodyEnd,
 					);
-					score = extractCites(raw).filter(
+					cites = extractCites(raw).filter(
 						(cite) =>
 							basename(cite.file, ".cpp") === basename(upstream.file ?? "", ".cpp") &&
 							cite.line >= upSpanStart(upstream) &&
 							cite.line <= upstream.endLine,
 					).length;
+					rank += cites;
 				}
-				if (score > bestScore) {
+				if (rank > bestRank) {
 					best = definition;
-					bestScore = score;
+					bestRank = rank;
+					bestCites = cites;
 				}
 			}
 		}
-		return { definition: best, score: bestScore };
+		// The *cite* count is the resolved score: pass 2 keys on it, so a
+		// class-matched twin that cites nothing else (a renamed body —
+		// `drawView` for `Projectile::Draw(const Region&)`) still gets the
+		// cite search that finds the body its span belongs to.
+		return { definition: best, score: bestCites };
 	};
 	for (const [path, scan] of scans) {
 		if (!targets.includes(path)) continue;
