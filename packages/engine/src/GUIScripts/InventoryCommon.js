@@ -19,7 +19,7 @@ import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { Label } from "../core/GUI/Label.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { TextEditFlags } from "../core/GUI/TextEdit.js";
-import { ModalShadow } from "../core/GUI/Window.js";
+import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { getDraggedItem } from "../core/Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventory.js";
@@ -327,6 +327,12 @@ export function applyDisguiseAfterDrop(svc, slot, dragged, itemData) {
 
 /** OnDragItem (InventoryCommon.py:80–159): pick up from a slot, or put the cursor item in it. */
 export function onDragItem(svc, btn) {
+	// :83–85 — "don't call when splitting items": the split dialog's own controls are
+	// bound to the same slot buttons, so a drag must not fire while it is open.
+	if (itemAmountWindow !== null) {
+		Log(LogLevel.DEBUG, "GUIScript", "OnDragItem ignored: the item amount window is open");
+		return;
+	}
 	const slot = btn.value;
 	const pc = svc.getPC();
 	const slotItem = getSlotItem(svc.gs, pc, slot);
@@ -496,21 +502,46 @@ function bindDialogButton(window, id, text, action) {
 	return button;
 }
 
-/** OpenItemAmountWindow and DragItemAmount (InventoryCommon.py:195–214,671–748). */
-function openItemAmountWindow(svc, button, ground) {
+/**
+ * The split dialog's module state (InventoryCommon.py:19,671–679): `ItemAmountWindow`,
+ * `UsedSlot` and `StackAmount` are Python globals, and `OnDragItem` refuses to run while
+ * the window is up (:83–85) because the same slot buttons stay live underneath it.
+ */
+let itemAmountWindow = null;
+let usedSlot = null;
+let stackAmount = 0;
+
+/** ItemAmountWindowClosed (InventoryCommon.py:664–670) — the window is gone, forget it. */
+function itemAmountWindowClosed() {
+	itemAmountWindow = null;
+	usedSlot = null;
+}
+
+/**
+ * OpenItemAmountWindow and DragItemAmount (InventoryCommon.py:195–214,671–748).
+ * — verified, unit-tested (r1889-amount-window.test.js).
+ */
+export function openItemAmountWindow(svc, button, ground) {
 	const { gs } = svc;
 	const pc = svc.getPC();
 	const slot = button.value;
+	usedSlot = slot; // :677
+	// :680–687 — an item on the cursor is pushed into the slot first (emergency drop),
+	// the slot is redrawn, and a still-stuck cursor aborts the split.
 	if (isDraggingItem(gs)) {
 		dropDraggedItem(gs, pc, ground ? -2 : slot);
-		svc.refresh();
+		updateSlot(svc, pc, slot - 1); // UpdateSlot (pc, UsedSlot-1)
 		if (isDraggingItem(gs)) return;
 	}
 	const entry = readSlot(svc, pc, slot, ground);
 	const item = entry && gs.gameData.getItem(entry.ItemResRef, true);
 	if (!(item?.MaxStackAmount > 1 && entry.Usages0 > 1)) return;
+	stackAmount = entry.Usages0; // :696–699
 	// InventoryCommon.py:705 — the item amount window lives in the GUIINV pack.
 	const window = svc.loadWindow(4, "GUIINV");
+	itemAmountWindow = window;
+	window.setFlags(WindowFlags.AlphaChannel, BitOp.OR); // :706
+	window.setEventHandler(WindowAction.Closed, itemAmountWindowClosed); // :707
 	const icon = window.getControl(0);
 	icon.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
 	setItemIcon(gs, icon, entry.ItemResRef);
@@ -527,13 +558,9 @@ function openItemAmountWindow(svc, button, ground) {
 	edit.setFlags(TextEditFlags.Alpha, BitOp.NAND); // InventoryCommon.py:725
 	// :722–724 — IWD2 is the only game whose amount field is 40×40.
 	if (svc.isIWD2) edit.setSize(new Size(40, 40));
-	const max = entry.Usages0;
-	const amount = () => Math.max(1, Math.min(max, Number.parseInt(edit.queryText(), 10) || 1));
-	edit.setText(String(Math.floor(max / 2)));
+	edit.setText(String(Math.floor(stackAmount / 2))); // :724 — half the stack
 	const done = () => {
-		dragItem(gs, pc, slot, amount(), Number(ground));
-		window.close();
-		svc.refresh();
+		dragItemAmount(svc, entry, ground); // :744 → DragItemAmount
 	};
 	edit.setAction(ControlAction.CustomAction, done);
 	// :709–713 — the Done/Cancel captions: PST 1403/4196, the GemRB demo 84/103, else the
@@ -552,12 +579,49 @@ function openItemAmountWindow(svc, button, ground) {
 	]) {
 		const stepper = window.getControl(id);
 		stepper.setAction(ControlAction.Click, () => {
-			edit.setText(String(Math.max(1, Math.min(max, amount() + step))));
+			// Decrease/IncreaseStackAmount (:171–194) clamp to [1, StackAmount].
+			const current = Math.max(
+				1,
+				Math.min(stackAmount, Number.parseInt(edit.queryText(), 10) || 1),
+			);
+			edit.setText(String(Math.max(1, Math.min(stackAmount, current + step))));
 		});
 		stepper.setActionInterval(200); // InventoryCommon.py:731,736
 	}
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(edit);
+}
+
+/**
+ * DragItemAmount (InventoryCommon.py:195–214) — the split's Done: another emergency drop,
+ * the slot redraw, then the drag with the typed amount and the window closes.
+ */
+function dragItemAmount(svc, slotItem, ground) {
+	const { gs } = svc;
+	const pc = svc.getPC();
+	const window = itemAmountWindow;
+	const edit = window?.getControl(6);
+	if (isDraggingItem(gs)) {
+		dropDraggedItem(gs, pc, usedSlot); // :200
+		updateSlot(svc, pc, usedSlot - 1); // :201
+	}
+	// :204–210 — `if slot_item:` then the typed amount, and always the close.
+	if (slotItem) {
+		const typed = Number.parseInt(edit?.queryText() ?? "", 10) || 0;
+		// :207–209 — DragItem (pc, UsedSlot, icon, Amount, location == "ground"); a
+		// non-numeric field keeps the whole stack, as upstream's DragItem does.
+		dragItem(
+			gs,
+			pc,
+			usedSlot,
+			Math.max(1, Math.min(stackAmount, typed || stackAmount)),
+			Number(ground),
+		);
+	} else {
+		// upstream would drag from a None slot item (GUIScript raises); log the refusal
+		Log(LogLevel.DEBUG, "GUIScript", "DragItemAmount: nothing left in slot {}", usedSlot);
+	}
+	window?.close(); // :211
 }
 
 /** GUIDefines.py:71 ColorWhitish — the item description's initials colour. */

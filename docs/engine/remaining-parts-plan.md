@@ -719,9 +719,24 @@ then fix and pin with mutation-checked tests. Order by player impact:
    hoisted before the chain with PST's `CONVERSABLE` promotion, **INV-14** the container caption's
    `IsIWD2() or IsHOW()`, **INV-18** `ConsumeItem`'s `UseItem(pc, slot, 0, 5)` (the port dropped the header and
    `force`), **INV-19** `ItemPress` closing **after** the action (the container arm never closed at all).
-   Three open: **INV-16** (P2) `GetItemDescription`'s IWD2 usability listing, **INV-17** its PST "NOTE:"
-   recolouring, **INV-15** the IWD2 identify-feedback rolls. `r1887-item-info-window.test.js` (10 tests).
-   Remaining here: those three arms, `onDragItem`'s monk/offhand (`:105–110`) and berserk arms,
+   Three left open, two of them closed in **r1888**: **INV-16** (P2) `getItemDescription` now ports
+   `GetItemDescription` (`:243–274`) with its three IWD2 table walks — `aligstan` (alignment/stance),
+   racetext/racedata (races, with the `0x7FFFFFFF → 0x80000000` signed fixup) and classes/clastext (base
+   classes plus the kit-exception inner loop) — and **INV-17** the PST four-capital prefix recolouring
+   (`re.sub` semantics ⇒ a global replace; `$` under `MULTILINE` ends the match at the first line end, so
+   only the prefixed LINE is wrapped). One port detail worth keeping: the item's `UsabilityBitmask` must be
+   read `>>> 0`, because `| 0` makes 0x80000000 negative and silently skips the `> 0` gate.
+   `r1888-item-description.test.js` (10 tests, synthetic 2DA fixtures), verified 925 → 926.
+   **r1889 (inventory, eighth slice — the split dialog):** `OpenItemAmountWindow`/`DragItemAmount`/
+   `DecreaseStackAmount`/`IncreaseStackAmount`/`ItemAmountWindowClosed` (`:171–214,664–748`) and
+   `OnDragItem`'s entry (`:83–85`). **INV-20 (P2)**: `OnDragItem` must return while `ItemAmountWindow` is
+   open — the split dialog's controls share the slot buttons — and the port had no module global at all;
+   `itemAmountWindow`/`usedSlot`/`stackAmount` now exist with the guard and its close hook. **INV-21**:
+   `WF_ALPHA_CHANNEL`, the `OnClose` reset, the emergency drop's single-slot `UpdateSlot` redraw (not a
+   whole-page refresh) and `DragItemAmount` as its own function. `r1889-amount-window.test.js` (6 tests).
+   `onDragItem`'s monk refusal (61355 + cleared `ResRef`) is pinned there; its cursed-berserk drop
+   (`:155–158`) is read-faithful but still unpinned, so `onDragItem` stays unmarked.
+   Remaining here: **INV-15** (the IWD2 identify-feedback rolls), the berserk pin,
    `readItemWindow`/`openAbilitiesWindow`/`setEncumbranceLabels`, then `GUIINV`.
 8. `DisplayMessage.getSpeakerColor`, the `LevelUp`/`DualClass` laws, the `CREImporter` write path
    for each version, and the `Map.js` debug rasters.

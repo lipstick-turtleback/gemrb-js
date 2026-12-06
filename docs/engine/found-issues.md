@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1889 — the split dialog's module state (INV-20, INV-21)
+
+Item 7, inventory slice eight. Read: `OpenItemAmountWindow` / `DragItemAmount` /
+`DecreaseStackAmount` / `IncreaseStackAmount` / `ItemAmountWindowClosed`
+(`InventoryCommon.py:171–214,664–748`) and `OnDragItem`'s entry (`:83–85`) against
+`openItemAmountWindow` / `dragItemAmount` / `onDragItem` (`InventoryCommon.js`).
+
+| id     | Sev | Port                                    | Oracle                     | Finding                                                                                                                                                                                                                                                                                                                                                                               | Status                                                                                                |
+| ------ | --- | --------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| INV-20 | P2  | `onDragItem` (`InventoryCommon.js:373`) | `InventoryCommon.py:83–85` | Upstream returns from `OnDragItem` while `ItemAmountWindow != None` ("don't call when splitting items"), because the split dialog's own controls are bound to the same slot buttons. The port had no module global at all, so dragging a slot underneath an open split dialog ran the whole drag/drop law                                                                             | **fixed r1889** (`itemAmountWindow`/`usedSlot`/`stackAmount` globals + the guard, logged per rule 12) |
+| INV-21 | P3  | `openItemAmountWindow` (`:500`)         | `:671–748`                 | Four arms of the split window were missing or approximated: `SetFlags(WF_ALPHA_CHANNEL, OP_OR)` (`:706`), `OnClose(ItemAmountWindowClosed)` (`:707`), the emergency drop's `UpdateSlot(pc, UsedSlot-1)` redraw instead of a whole-page `refresh()` (`:681`, `:201`), and `DragItemAmount` as its own function (drop → redraw → drag → close, `:195–214`) rather than an inline `done` | **fixed r1889**                                                                                       |
+
+Read as written (no change): `OnDragItem`'s monk refusal (`:105–110`, class 20 onto a
+`TYPE_OFFHAND` slot — 61355, `ResRef` cleared so the drop is skipped), the container
+deposit (pinned by r1885) and the PST disguise block (r1884) were already faithful. The
+cursed-berserk trailing drop (`:155–158`) is read and matches, but is **not** pinned: a
+headless drop into a slot needs the whole equip chain, so its proof is the code read plus
+the r1884/r1885 neighbours. `onDragItem` therefore stays unmarked.
+
 ## 2026-12-07 · r1887 — the item-info window: family texts and family arms (INV-10…INV-19)
 
 Item 7, inventory slice six. Audit: [audit-inventory-iteminfo-2026-12-07.md](audit-inventory-iteminfo-2026-12-07.md)

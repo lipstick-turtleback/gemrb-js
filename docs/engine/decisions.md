@@ -1890,3 +1890,28 @@ global replace, because Python's `re.sub` replaces every match. Both are pinned 
 `getItemDescription` is exported (the window and the tests share it) and carries a verified marker;
 verified **925 → 926**. INV-15 — the IWD2 identify-feedback rolls, which need GemRB's patched
 `str.format` on TLK strings — is the only row still open in this file.
+
+## 2026-12-07 — the split dialog is module state, and OnDragItem must respect it (INV-20, INV-21, r1889)
+
+`OpenItemAmountWindow` looks like a self-contained dialog and is not: it writes three Python **globals**
+(`ItemAmountWindow`, `UsedSlot`, `StackAmount`), and a _different_ handler reads one of them to decide
+whether to run at all. `OnDragItem` opens with `if ItemAmountWindow != None: return` (`:83–85`) — the split
+dialog's own controls share the slot buttons, so a drag underneath it would otherwise lift and drop items
+while the user is choosing an amount. The port kept the dialog's body as a local and had no global, so that
+guard could not exist; it now does, together with the close hook that clears it (`ItemAmountWindowClosed`,
+`:664–670`).
+
+The rest of the slice was the same class of "looks local, is not": the split's Done is its own Python
+function (`DragItemAmount`, `:195–214`) that repeats the emergency drop and the single-slot redraw before
+dragging the typed amount and closing. The port had folded it into an inline `done` closure that skipped
+both. `dragItemAmount` is now the function, and both redraws call the ported `updateSlot` rather than
+repainting the whole page — which matters on a 40-slot inventory page and is what upstream asks for.
+
+One test-harness fact the round produced, worth keeping because it will bite again: **these globals are
+module state shared by every test in the file.** A dialog left open in one test silently disables
+`onDragItem` in the next, and the failure looks like a missing monk arm rather than a stale global. Each
+test that opens the split dialog closes it.
+
+`openItemAmountWindow` carries a verified marker; verified **926 → 927**. `onDragItem` stays unmarked: its
+monk refusal is pinned here, the bag deposit in r1885 and the disguise block in r1884, but the
+cursed-berserk trailing drop (`:155–158`) still needs a headless equip chain to prove.
