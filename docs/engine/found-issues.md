@@ -9,6 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1837 — StatTriggerLinks is CLOSED: the last five markers (431 → 436)
+
+| id    | Sev | Port                                  | Finding                                                                                                                                                                                                                                                                                                                                                             | Status                                                                                                                                                                                                                                                                             |
+| ----- | --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MK-19 | P3  | `core/GameScript/StatTriggerLinks.js` | The last five markers needed item/inventory seams rather than stat stubs: `hasitemcategory`, `canturn`, `canequipranged`, `currentammo`, `ini`. `HasItemCategory` is the one with a hidden contract — it walks slots honouring the `EQUIPPED` filter, frees every inspected header, and refuses before the walk when the inventory mask does not claim the category | fixed r1837 — new `r1837-item-turn-triggers.test.js` (5) pins the slot walk with its filter and free ordering, `CanTurn`'s undead-or-fallen-paladin gate before the level difference, `CanEquipRanged`'s ok flag, `CurrentAmmo`'s missile-slot chain and `INI`'s streamless answer |
+
+**StatTriggerLinks.js has no bare `verified` marker left** — it entered the phase with 108 and closed
+across seven rounds (r1830 counts, r1831 aliases, r1832 stat compares, r1833 state flags, r1834 events,
+r1835 areas/counters, r1836 help/events, r1837 the item remainder), with 7 new pin files and two findings
+(ST-1 the P1 secret-door law, ST-2 disproven).
+
+Result: **verified 431 → 436**, unsupported **275**. The next concentrated groups are `Video.js` (37),
+`Interface.js` (31), `Scriptable/Actor.js` (24), `Projectile.js` (22).
+
 ## 2026-12-06 · r1836 — StatTriggerLinks family 7: the help/event remainder, 6 markers (425 → 431)
 
 | id    | Sev | Port                                  | Finding                                                                                                                                                                                                                                                                                                                                                          | Status                                                                                                                                                                                                                                                                                                                                                                       |

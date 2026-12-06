@@ -1305,7 +1305,7 @@ export const statTriggerLinks = [
 	["checkitemslot", hasItemSlotTrigger, 0],
 	// HasItemInSlot aliases HasItemSlot — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["hasiteminslot", hasItemSlotTrigger, 0],
-	// HasItemCategory (Triggers.cpp:4699–4727) — verified, unit-tested.
+	// HasItemCategory (Triggers.cpp:4699–4727) — verified, unit-tested (r1837-item-turn-triggers.test.js).
 	[
 		"hasitemcategory",
 		(sender, trigger, runtime) => {
@@ -2631,7 +2631,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CanTurn (Triggers.cpp:4805–4817) — verified, unit-tested.
+	// CanTurn (Triggers.cpp:4805–4817) — verified, unit-tested (r1837-item-turn-triggers.test.js).
 	[
 		"canturn",
 		(sender, trigger, runtime) => {
@@ -2672,7 +2672,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CanEquipRanged (Triggers.cpp:4819–4829) — verified, unit-tested.
+	// CanEquipRanged (Triggers.cpp:4819–4829) — verified, unit-tested (r1837-item-turn-triggers.test.js).
 	[
 		"canequipranged",
 		(sender) => {
@@ -2681,7 +2681,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CurrentAmmo (Triggers.cpp:4676–4696) — verified, unit-tested.
+	// CurrentAmmo (Triggers.cpp:4676–4696) — verified, unit-tested (r1837-item-turn-triggers.test.js).
 	[
 		"currentammo",
 		(sender, trigger, runtime) => {
@@ -2886,7 +2886,8 @@ export const statTriggerLinks = [
 	]),
 	// INI (Triggers.cpp:4765–4778) — BG:EE lua-config probe. Upstream caches the
 	// stream in a function-local static, so it is resolved once per process;
-	// hosts without "baldur"/"engine" .lua streams get 0. — verified, unit-tested.
+	// hosts without "baldur"/"engine" .lua streams get 0.
+	// — verified, unit-tested (r1837-item-turn-triggers.test.js).
 	[
 		"ini",
 		(sender, trigger, runtime) => {

@@ -398,6 +398,12 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    **425 → 431**, unsupported **286 → 280**. Five remain in the file: hasitemcategory, canturn,
    canequipranged, currentammo (Inventory/slot stubs) and ini.
 
+   **Progress r1837 (StatTriggerLinks closed).** `r1837-item-turn-triggers.test.js` (5) pins
+   HasItemCategory (slot walk + EQUIPPED filter + free ordering), CanTurn (undead-or-fallen-paladin gate
+   before the level difference), CanEquipRanged, CurrentAmmo (missile-slot chain) and INI (streamless
+   answer). **The file has no bare marker left** — 108 → 0 over seven rounds, 8 new pin files, one P1
+   (ST-1) and one disproven finding (ST-2). Verified **431 → 436**, unsupported **280 → 275**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

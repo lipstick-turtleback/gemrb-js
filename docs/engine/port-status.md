@@ -103,27 +103,27 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | ---------------------------------------------------------------------------- | ------- | ----- |
 | unchecked (transcribed, never checked)                                       | 0       | 0.0%  |
 | reviewed (code-review proven faithful)                                       | 1       | 0.2%  |
-| verified (named headless test exists)                                        | 431     | 99.8% |
-| unsupported `verified` markers (no test named, or the named file is missing) | 280     | —     |
-| **total**                                                                    | **432** | 100%  |
+| verified (named headless test exists)                                        | 436     | 99.8% |
+| unsupported `verified` markers (no test named, or the named file is missing) | 275     | —     |
+| **total**                                                                    | **437** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 432 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **432 (100.0%) are proven** (1 code-review,
-   431 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
-   280 further `verified` marker(s) name no test that exists, so they are NOT
+2. **Verification:** the 437 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **437 (100.0%) are proven** (1 code-review,
+   436 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+   275 further `verified` marker(s) name no test that exists, so they are NOT
    counted in the proven figure (r1693 W10-SVC-29); see the list below.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Unsupported `verified` markers (280) — add the pinning test or drop the marker</summary>
+<summary>Unsupported `verified` markers (275) — add the pinning test or drop the marker</summary>
 
-280 marker(s) name no test at all;
+275 marker(s) name no test at all;
 0 name a test file that does not exist.
 
 | File                           | Marker names                   |
@@ -168,7 +168,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/GSUtils.js     | (no test named)                |
 | core/GameScript/GSUtils.js     | (no test named)                |
 | core/GameScript/GSUtils.js     | (no test named)                |
-| …                              | 240 more (see the console log) |
+| …                              | 235 more (see the console log) |
 
 </details>
 
@@ -177,8 +177,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | File                                 | unchecked | reviewed | verified |
 | ------------------------------------ | --------- | -------- | -------- |
+| core/GameScript/StatTriggerLinks.js  | 0         | 0        | 108      |
 | core/Scriptable/Actor.js             | 0         | 0        | 107      |
-| core/GameScript/StatTriggerLinks.js  | 0         | 0        | 103      |
 | core/GameScript/ActionLinks.js       | 0         | 0        | 69       |
 | core/Inventory.js                    | 0         | 0        | 15       |
 | core/Scriptable/Movable.js           | 0         | 0        | 12       |

@@ -812,3 +812,29 @@ convenience rule 13 rejects. The test passes a game-shaped stub, and found-issue
 Count: 425 → **431** verified, 286 → **280** unsupported. Five markers left in the file —
 `hasitemcategory`, `canturn`, `canequipranged`, `currentammo` (all needing Inventory/slot-table stubs) and
 `ini` (a module-level stream cache) — then §7.1 moves to `Video.js` (37) and `Interface.js` (31).
+
+## 2026-12-06 — StatTriggerLinks closes: 108 markers, seven rounds, one P1 (r1837)
+
+The largest verification-debt file is done. `StatTriggerLinks.js` entered §7.1 step 2 with **108** bare
+`verified, unit-tested` markers — more than the next three files together — and now has none. The work
+went family by family, each round reading the bodies against Triggers.cpp before touching a marker:
+counts (r1830), aliases (r1831), stat comparisons (r1832), actor/area state (r1833), events (r1834),
+areas and counters (r1835), help (r1836), and the item/turn remainder (r1837). Eight new pin files hold
+the laws; 88 markers were re-pointed at suites that already exercised them, and 44 needed a pin written.
+
+Three things this slice taught, all now in the docs: a name collision can fake a pin (`actionLinks` and
+`triggerLinks` both register `bitglobal`, r1829); a producer-side test is not a handler pin (emitting
+`TRIGGER.spellcast` says nothing about what the handler reads, r1830); and the probe must ask
+"does a test **call** `handlers.<key>(`", not "is the name mentioned", which found 14 already-pinned
+markers the name search had missed (r1832).
+
+It also found the phase's first real defect. `SecretDoorDetected` compared `door.isOpen()` — a boolean —
+with `trigger.int0Parameter` under `===`; C++ promotes the `bool` and compares numerically
+(Triggers.cpp:4847), so the trigger could never fire and every secret door was unreachable from script
+(`ST-1`, **P1**, fixed in r1834). The last round's `CurrentAreaIs` finding went the other way: reading the
+format as unsigned was wrong (`Trigger::int0Parameter` is a plain `int`, GameScript.h:148), the full
+suite caught it, and `ST-2` is recorded `disproven` rather than deleted.
+
+Count: 425 → **436** verified, 280 → **275** unsupported. Next: `Video.js` (37), `Interface.js` (31),
+`Scriptable/Actor.js` (24) and `Projectile.js` (22) — starting with Video.js, whose markers are mostly
+thin forwarding methods over the platform seam.
