@@ -845,3 +845,17 @@ VideoDriver->CreateSprite(...)` (:126), `Sheet->LockSprite()` before the copy (:
 - **Same trap, other direction:** a headless-only divergence is a _harness_ fact, not a port law.
   Here the web was right (TTF for `fonts.2da FLAGS=0`) and Node was the fallback; verify font
   selection against `ResourceManager.cpp:194–213` before "fixing" the host that disagrees.
+
+## An annotation pass merges into the doc block — it never prepends a second `/** */`
+
+The r1609 verification sweep added its "verified, unit-tested" note by _prepending_ a fresh
+`/** TryToDefend (GameControl.cpp:2030–2034) — verified … */` line above the existing one. In JS the
+last comment block before a definition is its doc, so the old (correct) block was orphaned and the new
+one — with a span guessed from a nearby body — became the function's documentation. The same pass did
+it to `TryToPick`, `HandleDoor` and (differently) left the class doc stranded above `runGUIFunction`.
+Two consequences to check for in any file an annotation pass touched: `grep -B1 '^\s*/\*\*.*\*/$'` for
+a `/** */` line directly above another, and a doc whose span names a _different_ function.
+**Prevention.** Annotations edit the existing block (or append a `*` line inside it); before adding a
+span, confirm the span's owner is the function being annotated, and prefer the r1821 instrument
+(`port-depth --cite-outside`) over trusting a copied line number. `check-oracle-cites` cannot see this
+class: it proves the cited line exists, not that it belongs to the same body.

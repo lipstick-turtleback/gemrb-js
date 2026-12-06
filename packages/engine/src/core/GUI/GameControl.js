@@ -72,7 +72,7 @@ import {
 } from "./EventMgr.js";
 import { DF, ScreenFlags, SK, TargetMode } from "./GameControlDefs.js";
 import { globalColorCycle } from "./GUIAnimation.js";
-import { getWindow } from "./GUIScriptInterface.js";
+import { getControl, getWindow } from "./GUIScriptInterface.js";
 import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "./TextSystem/Font.js";
 import { View, ViewFlags } from "./View.js";
 import { CursorFeedback } from "./WindowManager.js";
@@ -163,7 +163,6 @@ export const SCROLL_RIGHT = 1 << 1;
 export const SCROLL_UP = 1 << 2;
 export const SCROLL_DOWN = 1 << 3;
 
-/** GameControl (GameControl.h:44–100) — the world View and its control state. */
 /** core->GetGUIScriptEngine()->RunFunction(module, fn, params); a missing engine is logged. */
 function runGUIFunction(module, fn, params = []) {
 	const engine = getGuiScriptEngine();
@@ -235,10 +234,37 @@ function formationRow(services, formation) {
 	return getFormation(gameData?.loadTable?.("formatio", true) ?? null, formation);
 }
 
+/**
+ * PulsateBorder's body (GameControl.cpp:1308–1319) — a party member's portrait button
+ * pulses while hovered, and its border comes back on only when the member is not
+ * selected (`if (!selected) btn->EnableBorder(0, enable); btn->EnablePulsating(enable);`).
+ * Pulled out of the method so the law is pin-able without a live GUI registry; the
+ * `dynamic_cast<Button>` upstream is the structural filter below.
+ *
+ * @param {object|null} actor the hovered actor (upstream's captured `lastActor`)
+ * @param {boolean} enable false when the hover leaves
+ * @param {object|null} button the party member's portrait button, resolved by the caller
+ */
+export function pulsatePortraitBorder(actor, enable, button) {
+	if (!actor?.InParty) return;
+	// upstream's `GetControl<Button>` dynamic_cast. The structural test stands in for
+	// `instanceof Button`: importing Button.js here closes a module cycle
+	// (GameControl → Button → Control → Interface → GameControl) and `Button` is then in
+	// its temporal dead zone. Only a Button carries these two methods
+	// (Button.cpp:151–158, 380–388).
+	if (typeof button?.enablePulsating !== "function" || typeof button?.enableBorder !== "function")
+		return;
+	if (!actor.isSelected?.()) button.enableBorder(0, enable);
+	button.enablePulsating(enable);
+}
+
+/** GameControl (GameControl.h:44–100) — the world View and its control state. */
 export class GameControl extends View {
 	static DebugFlags = 0; // GameControl.h:88
 	static DebugPropVal = 0; // GameControl.h:89
 
+	/** GameControl (GameControl.cpp:100–134) — always-run default, a fresh target mode
+	 * and the empty battle-UI state. */
 	constructor(frame = new Region(), services = {}) {
 		super(frame);
 		this.services = services;
@@ -388,7 +414,8 @@ export class GameControl extends View {
 		return !!(this.DialogueFlags & DF.IN_DIALOG);
 	}
 
-	/** SetDisplayText (GameControl.cpp:2876–2880). */
+	/** SetDisplayText (GameControl.cpp:2876–2880,2882–2885) — the second span is the
+	 * HCStrings overload, which delegates. */
 	setDisplayText(text, time) {
 		this.DisplayTextTime = time;
 		this.DisplayText = text;
@@ -747,7 +774,7 @@ export class GameControl extends View {
 		);
 	}
 
-	/** DrawFormation (GameControl.cpp:155–170): every member gets a reticle at its
+	/** DrawFormation (GameControl.cpp:241–247): every member gets a reticle at its
 	 * formation point, translated into viewport space. */
 	drawFormation(actors, formationPoint, angle) {
 		const formationPoints = this.getFormationPoints(formationPoint, actors, angle);
@@ -844,7 +871,7 @@ export class GameControl extends View {
 	}
 
 	/**
-	 * DrawTargetReticle (GameControl.cpp:317–380) — the selection ellipse broken
+	 * DrawTargetReticle (GameControl.cpp:317–395) — the selection ellipse broken
 	 * into four segments around the color-cycle shimmer offset. Ellipse points come
 	 * from PlotEllipse in quadrant order (I, II, III, IV per step); the diagonal
 	 * bisector `left()` marks where each side segment ends, then straight lines run
@@ -923,7 +950,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** DrawTargetReticle(Movable variant, GameControl.cpp:382–388) — the target's own
+	/** DrawTargetReticle(Movable variant, GameControl.cpp:397–404) — the target's own
 	 * circle size, selected color, and the over blend from GlobalColorCycle.
 	 * JS cannot overload: the actor variant is named explicitly. */
 	drawTargetReticleForActor(target, p, offset = 0) {
@@ -933,7 +960,7 @@ export class GameControl extends View {
 		this.drawTargetReticle(size, color, p, offset);
 	}
 
-	/** DrawTargetReticles (GameControl.cpp:390–413): formation rotation draws the
+	/** DrawTargetReticles (GameControl.cpp:625–649): formation rotation draws the
 	 * formation instead; otherwise waypoint reticles plus the final destination. */
 	drawTargetReticles() {
 		const game = this.services.game ?? null;
@@ -956,7 +983,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** DrawTrackingArrows (GameControl.cpp:424–440): black edge arrows around the
+	/** DrawTrackingArrows (GameControl.cpp:557–574): black edge arrows around the
 	 * tracked actor, excluding party members and untrackedable monsters; a dead
 	 * tracker id is cleared. */
 	drawTrackingArrows() {
@@ -1204,8 +1231,8 @@ export class GameControl extends View {
 		actor.commandActor?.(this.services.generateAction?.("UseContainer()"));
 	}
 
-	/** HandleDoor (GameControl.cpp:2036–2065) — verified r1332. */
-	/** HandleDoor (GameControl.cpp:2036–2067) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js). */
+	/** HandleDoor (GameControl.cpp:2036–2065) — verified r1332, unit-tested
+	 * (r1609-gamecontrol-door-defend.test.js). */
 	handleDoor(door, actor) {
 		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return;
 		if (this.targetMode === TargetMode.Cast && this.spellCount) {
@@ -1911,6 +1938,22 @@ export class GameControl extends View {
 	}
 
 	/**
+	 * `PulsateBorder` — the lambda inside OnMouseOver (GameControl.cpp:1308–1319): resolve
+	 * the party member's portrait button and hand it to pulsatePortraitBorder. The C++ lambda
+	 * captures `lastActor` by reference, so the second call sees the *new* actor: callers pass
+	 * it explicitly.
+	 *
+	 * The window is `GetWindow(0, "PORTWIN")` (GUIScriptInterface.cpp:39–43) and the control is
+	 * `GetControl<Button>(InParty - 1, win)` — the scripting-id lookup, not the control index
+	 * (GUIScriptInterface.cpp:38–42). `win` is a parameter defaulting to that lookup so the
+	 * headless test can pin the lookup order without a GUI registry (rule 8).
+	 */
+	pulsateBorder(actor, enable, win = getWindow(0, "PORTWIN")) {
+		if (!actor || !actor.InParty || !win) return;
+		pulsatePortraitBorder(actor, enable, getControl(actor.InParty - 1, win));
+	}
+
+	/**
 	 * OnMouseOver (GameControl.cpp:1298–1347): the actor under the mouse becomes the last
 	 * actor (hover circle); party members can be targeted even when invisible.
 	 */
@@ -1920,7 +1963,7 @@ export class GameControl extends View {
 		let lastActor = area.getActorByGlobalID(this.lastActorID);
 		if (lastActor) {
 			lastActor.setOver(false);
-			this.services.pulsateBorder?.(lastActor, false);
+			this.pulsateBorder(lastActor, false);
 		}
 		const gameMousePos = this.gameMousePos();
 		lastActor = area.getActorAt(gameMousePos, GA.NO_DEAD | GA.NO_UNSCHEDULED);
@@ -1933,7 +1976,7 @@ export class GameControl extends View {
 		}
 		if (lastActor?.getStat(IE.IE_NOCIRCLE)) lastActor = null;
 		this.setLastActor(lastActor);
-		this.services.pulsateBorder?.(lastActor, true);
+		this.pulsateBorder(lastActor, true);
 		return true;
 	}
 
@@ -2454,7 +2497,7 @@ export class GameControl extends View {
 		this.spellCount = cnt;
 	}
 
-	/** ShouldRun (GameControl.cpp) — verified r1332. */
+	/** ShouldRun (GameControl.cpp:296–299) — verified r1332. */
 	shouldRun(actor) {
 		return this.canRun(actor) && this.AlwaysRun;
 	}
@@ -2662,8 +2705,8 @@ export class GameControl extends View {
 		if (!this.spellCount) this.resetTargetMode();
 	}
 
-	/** TryToDefend (GameControl.cpp:1810–1814) — verified r1332. */
-	/** TryToDefend (GameControl.cpp:2030–2034) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js). */
+	/** TryToDefend (GameControl.cpp:1810–1814) — verified r1332, unit-tested
+	 * (r1609-gamecontrol-door-defend.test.js). */
 	tryToDefend(source, tgt) {
 		source.setModal?.(0 /* Modal::None */);
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial4()", tgt));
@@ -2676,8 +2719,8 @@ export class GameControl extends View {
 		source.commandActor?.(this.services.generateActionDirect?.("RemoveTraps([-1])", tgt));
 	}
 
-	/** TryToPick (GameControl.cpp:1819–1841) — verified r1332; invalid-target now logs (rule 12). */
-	/** TryToPick (GameControl.cpp:1844–1870) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js). */
+	/** TryToPick (GameControl.cpp:1819–1841) — verified r1332; invalid-target now logs
+	 * (rule 12). Unit-tested (r1609-gamecontrol-door-defend.test.js). */
 	tryToPick(source, tgt) {
 		source.setModal?.(0 /* Modal::None */);
 		let cmdString;

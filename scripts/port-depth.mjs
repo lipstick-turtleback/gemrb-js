@@ -52,6 +52,8 @@
 //    command produces the Name → fx_fn → JS-handler matrix)
 //   node scripts/port-depth.mjs --json                # machine-readable
 //   node scripts/port-depth.mjs --out grb-tmp/port-depth   # write the tables
+//   node scripts/port-depth.mjs core/X.cpp --cite-outside   # report-only: cites
+//                                # that name a different upstream body
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -501,6 +503,58 @@ export function looksStub(body, metrics, rawBody = body, up = null, upRawBody = 
 			onlyLiteral(s) ||
 			/^(?:const|let|var)\s+\w+\s*=\s*(?:-?\d+|"[^"]*"|'[^']*'|null|undefined|true|false)$/.test(s),
 	);
+}
+
+/**
+ * Cites that name another body (report only).
+ *
+ * A row's JS doc may cite lines of the upstream file outside the row's own span. That is
+ * sometimes right — a merged overload names its twin, a seam cites the law it borrows, a
+ * helper cites the single line it ports — so this never fails a gate and never edits: it
+ * lists what a reader must check. It exists because `check-oracle-cites` can only prove a
+ * cited *line exists*; a cite that spans a different function reads as documentation while
+ * pointing at the wrong law. `GameControl.cpp`'s reticle family was that shape: four rows
+ * cited spans 15–235 lines away from the body they claimed (r1821).
+ *
+ * @param {{up: object, resolved: object|null}[]} planned one entry per upstream function
+ * @param {string} rel upstream path, for the file-name filter
+ * @returns {{name: string, span: string, js: string, cite: string}[]} one entry per stray cite
+ */
+export function citesOutsideSpan(planned, rel) {
+	// Every upstream span the *same* JS body is paired with: a port that merges two
+	// overloads cites both, and each row must accept the other's half (r1820's
+	// `weaponImmunity`). A cite that matches none of a body's spans is a question.
+	const spansFor = new Map();
+	for (const { up, resolved } of planned) {
+		if (!resolved) continue;
+		const list = spansFor.get(resolved.definition) ?? [];
+		list.push(up);
+		spansFor.set(resolved.definition, list);
+	}
+	const out = [];
+	for (const entry of planned) {
+		const { up, resolved } = entry;
+		if (!resolved) continue;
+		const def = resolved.definition;
+		const raw = resolved.scan.raw.slice(def.docStart ?? def.bodyStart, def.bodyEnd);
+		for (const cite of extractCites(raw)) {
+			if (basename(cite.file, ".cpp") !== basename(rel, ".cpp")) continue;
+			const covered = spansFor
+				.get(def)
+				?.some((owner) =>
+					citeCoversSpan(cite, owner.file ?? rel, upSpanStart(owner), owner.endLine),
+				);
+			if (covered) continue;
+			const range = cite.endLine !== cite.line ? `${cite.line}–${cite.endLine}` : `${cite.line}`;
+			out.push({
+				name: up.name,
+				span: `${basename(rel)}:${upSpanStart(up)}–${up.endLine}`,
+				js: `${resolved.path}:${def.startLine}`,
+				cite: `${cite.file}:${range}`,
+			});
+		}
+	}
+	return out;
 }
 
 /**
@@ -1145,6 +1199,16 @@ function followForwarder(entry, reserved) {
  * @param {string} rel upstream path relative to the oracle `gemrb/` dir
  * @param {object} rec ledger record (for `target` and `loc`)
  */
+export function planForFile(rel, rec) {
+	const source = readFileSync(join(ORACLE, rel), "utf8");
+	const { functions } = scanCppFunctions(source, rel);
+	const targets = (rec.target ?? "").split("+").map((s) => s.trim());
+	const scans = loadJsScans(targets);
+	for (const scan of scans.values()) scan.upstreamFile = rel;
+	const planned = planResolutions(functions, { rel, className: classNameFor(rel), targets, scans });
+	return { source, functions, targets, scans, planned };
+}
+
 export function censusFile(rel, rec) {
 	const source = readFileSync(join(ORACLE, rel), "utf8");
 	// Opcode plugins register handlers by opcode name, not by function name:
@@ -1157,10 +1221,9 @@ export function censusFile(rel, rec) {
 	const scans = loadJsScans(targets);
 	for (const scan of scans.values()) scan.upstreamFile = rel;
 	const rows = [];
-	const className = classNameFor(rel);
 	const byNameCount = new Map();
 	for (const fn of functions) byNameCount.set(fn.name, (byNameCount.get(fn.name) ?? 0) + 1);
-	const planned = planResolutions(functions, { rel, className, targets, scans });
+	const planned = planResolutions(functions, { rel, className: classNameFor(rel), targets, scans });
 	let rowReason = null;
 	for (const { up, folded, resolved: match, forwarded } of planned) {
 		rowReason = null;
@@ -1642,6 +1705,7 @@ function parseArgs(argv) {
 		else if (arg === "--seams") options.seams = true;
 		else if (arg === "--json") options.json = true;
 		else if (arg === "--fix-bare-cites") options.fixBareCites = true;
+		else if (arg === "--cite-outside") options.citeOutside = true;
 		else if (arg === "--dry-run") options.dryRun = true;
 		else if (arg === "--out") options.out = argv[++i];
 		else if (arg === "--top") options.top = Number(argv[++i]);
@@ -1779,6 +1843,21 @@ function main(argv) {
 			);
 		}
 		process.stdout.write(`port-depth: ${total} bare cite(s) attributed to ${basename(rel)}\n`);
+		return;
+	}
+	if (options.citeOutside) {
+		let total = 0;
+		for (const [rel, rec] of selected) {
+			const { planned } = planForFile(rel, rec);
+			const rows = citesOutsideSpan(planned, rel);
+			total += rows.length;
+			for (const row of rows) {
+				process.stdout.write(`${rel}: ${row.name} (${row.span}) — ${row.js} cites ${row.cite}\n`);
+			}
+		}
+		process.stdout.write(
+			`port-depth --cite-outside: ${total} cite(s) outside their row's span in ${selected.length} file(s) (report only)\n`,
+		);
 		return;
 	}
 	const results = [];

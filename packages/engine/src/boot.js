@@ -3857,7 +3857,6 @@ export async function bootEngine({
 		selectionChanged: null,
 		updateActionBar: null,
 		resolveKey: null,
-		pulsateBorder: null,
 		// Python imports a keymap row's module and calls the function
 		// (GUIScript.cpp:2986–2996). Engine-owned rows run in boot; the windows the
 		// host owns (GUIINV/GUIREC/GUIMA/GUIOPT, MenuWindow rest/AI …) come back
@@ -4023,7 +4022,6 @@ export async function bootEngine({
 					);
 				},
 				resolveKey: (key, mod) => guiHooks.resolveKey?.(key, mod) ?? false,
-				pulsateBorder: (actor, enable) => guiHooks.pulsateBorder?.(actor, enable),
 				getFirstSelectedActor: () => gameRef.game?.selected[0] ?? null, // Interface.cpp:3596–3602
 			}),
 		config.Width ?? 0,

@@ -2483,3 +2483,24 @@ All fixed in the r1618 commit; pinned by
 | V6    | 2026-11-30T06:33:48Z | low      | save/load (slots)                 | `core/SaveGameIterator.js:60–89,228–237,536–550`                                                                                                            | `core/SaveGameIterator.cpp:56–73,588–596,604–618`                                                                     | BG1 BREAKABLE_WEAPONS date/CHAPTER0 branch missing; prune-vs-CanSave order differs; numberedSlot first-match-break semantics.                                                                     | fixed r1620 — BG1 BREAKABLE_WEAPONS branch + numberedSlot first-match-break; prune-before-CanSave kept as a documented deviation (atomic prune+write with rollback, pinned save-writing.test.js)     |
 | V7    | 2026-11-30T06:33:48Z | low      | save/load (strictness/seams)      | `plugins/SAVImporter/SAVImporter.js`, `plugins/EFFImporter/EFFImporter.js:397`, `plugins/CREImporter/CREImporter.js:491–496`, `core/Interface.js:1516,1423` | corresponding .cpp                                                                                                    | SAV stricter than upstream (unmarked); UseAsLibrary seams absent; CRE portrait hack case-sensitivity; null extractor should be GEM_OK; silent -1 ARE importer path needs a marked log.            | fixed r1620 — SAV strictness marked, CRE portrait raw-byte compare, null extractor = GEM_OK, Interface:1516 marked rule-12 log; UseAsLibrary recorded as an unsupported seam (decisions.md r1620)    |
 | CHU-* | 2026-11-30T06:33:48Z | —        | CHU UI windows logic              | `core/GUI/*`, `plugins/CHUImporter/*`, `GUIScripts/*`                                                                                                       | `core/GUI/*.cpp`, `GUIScripts/*.py`                                                                                   | Full CHU UI audit child still running; rows appended when it lands.                                                                                                                               | meds fixed r1619; lows fixed r1620 (pins r1620-deferred-lows.test.js; residual deviations in decisions.md r1620)                                                                                     |
+
+## 2026-12-06 · r1821 — GameControl.cpp: the unwired seam and the stale-span family
+
+Report: [`audit-gamecontrol-2026-12-06.md`](audit-gamecontrol-2026-12-06.md) §5.
+
+**GC-1 — `PulsateBorder` was a host seam nothing supplied.** `OnMouseOver`'s portrait-button pulse
+(`GameControl.cpp:1308–1319`, 12 branches: the party check, `GetWindow(0,"PORTWIN")`,
+`GetControl<Button>(InParty-1)`, the `IsSelected` border condition and `EnableBorder`/`EnablePulsating`)
+ran through `services.pulsateBorder`, which boot wired to a `guiHooks.pulsateBorder` that was `null` — so
+the law never executed. Ported as engine code (`pulsatePortraitBorder` + `GameControl.pulsateBorder`), the
+seam and its two boot lines deleted; pinned by `r1821-gamecontrol-pulsate-border.test.js` (4 tests,
+mutation-checked against the `isSelected` guard and the Button filter).
+
+**GC-2 — four doc spans named another body, three docs were stacked.** `DrawFormation` cited
+`:155–170` (inside `GetFormationPoint`) for the body at `:241–247`; `DrawTargetReticle`'s Movable overload
+cited `:382–388` for `:397–404`; `DrawTargetReticles` cited `:390–413` for `:625–649`; `DrawTrackingArrows`
+cited `:424–440` for `:557–574`; `HandleDoor` cited `:2036–2067` for a body ending at `:2065`. `TryToDefend`,
+`TryToPick` and `HandleDoor` each carried two consecutive `/** */` blocks (an annotation pass had prepended
+one), and the class doc sat above `runGUIFunction` instead of the class. All corrected, and the recurring
+cause is a `lessons-learned.md` rule. The class is now visible up front through
+`port-depth --cite-outside` (found-issues CIT-1).

@@ -18,6 +18,7 @@ import {
 	bodyMetrics,
 	censusFile,
 	citeCoversSpan,
+	citesOutsideSpan,
 	countParams,
 	depthPercent,
 	docBlockStart,
@@ -1172,6 +1173,102 @@ test("flagsFor: a cite inside the span clears the overload pairing artifact (r18
 	});
 	assert.deepEqual(flagsFor(up, js(0)), ["OVERLOAD"], "a cite-less arity mismatch is the artifact");
 	assert.deepEqual(flagsFor(up, js(1)), [], "the port's own cite proves the merge");
+});
+
+test("citesOutsideSpan reports a cite that names another body (r1821)", () => {
+	// The instrument exists because `check-oracle-cites` can only prove that a cited
+	// line exists. GameControl.js cited `:155–170` for DrawFormation, a span inside
+	// GetFormationPoint; the cite reads as documentation while pointing at another law.
+	const up = {
+		name: "DrawFormation",
+		qualified: "GameControl::DrawFormation",
+		file: "GameControl.cpp",
+		loc: 4,
+		branches: 0,
+		branchParts: { if: 0, case: 0, ternary: 0, and: 0, or: 0 },
+		features: { flags: [], hasFeature: 0, gameType: 0, isIWD2: 0, pstflags: 0 },
+		startLine: 241,
+		endLine: 247,
+		signatureLine: 241,
+		bodyStart: 0,
+		bodyEnd: 0,
+	};
+	const js = [
+		"export class GameControl {",
+		"\t/** DrawFormation (GameControl.cpp:155–170): wrong body. */",
+		"\tdrawFormation(a) {",
+		"\t\treturn a;",
+		"\t}",
+		"\t/** DrawFormation (GameControl.cpp:241–247). */",
+		"\tdrawFormationRight(a) {",
+		"\t\treturn a;",
+		"\t}",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(js);
+	const defs = [...scan.all.get("drawFormation")];
+	const right = [...scan.all.get("drawFormationRight")][0];
+	assert.equal(
+		citesOutsideSpan(
+			[{ up, resolved: { scan, definition: defs[0], path: "js" } }],
+			"core/X/GameControl.cpp",
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		citesOutsideSpan(
+			[{ up, resolved: { scan, definition: defs[0], path: "js" } }],
+			"core/X/GameControl.cpp",
+		)[0],
+		{
+			name: "DrawFormation",
+			span: "GameControl.cpp:241–247",
+			js: "js:3",
+			cite: "GameControl.cpp:155–170",
+		},
+	);
+	assert.deepEqual(
+		citesOutsideSpan(
+			[{ up, resolved: { scan, definition: right, path: "js" } }],
+			"core/X/GameControl.cpp",
+		),
+		[],
+		"a cite inside the row's span is not reported",
+	);
+});
+
+test("citesOutsideSpan accepts a merged overload that names both spans", () => {
+	// `weaponImmunity(a, b, c)` serves both C++ forms and documents both; each row
+	// sees the other row's span, which is the merge, not a stray cite.
+	const mk = (startLine, endLine) => ({
+		name: "WeaponImmunity",
+		qualified: "EffectQueue::WeaponImmunity",
+		file: "EffectQueue.cpp",
+		loc: 3,
+		branches: 0,
+		branchParts: { if: 0, case: 0, ternary: 0, and: 0, or: 0 },
+		features: { flags: [], hasFeature: 0, gameType: 0, isIWD2: 0, pstflags: 0 },
+		startLine,
+		endLine,
+		signatureLine: startLine,
+		bodyStart: 0,
+		bodyEnd: 0,
+	});
+	const js = [
+		"export class EffectQueue {",
+		"\t/** WeaponImmunity (EffectQueue.cpp:1988–2009,2011–2018) — both forms. */",
+		"\tweaponImmunity(a, b, c) {",
+		"\t\treturn a;",
+		"\t}",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(js);
+	const [def] = [...scan.all.get("weaponImmunity")];
+	const planned = [
+		{ up: mk(1988, 2009), resolved: { scan, definition: def, path: "js" } },
+		{ up: mk(2011, 2018), resolved: { scan, definition: def, path: "js" } },
+	];
+	assert.deepEqual(citesOutsideSpan(planned, "core/EffectQueue.cpp"), []);
 });
 
 test("a one-line forwarding shim is followed to the body it calls", () => {

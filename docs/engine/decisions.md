@@ -1553,3 +1553,41 @@ went **58.7 → 58.5 %**, a _decrease_, and it is the honest number: `SDLVideo::
 convenience (`Video.cpp:178–202`), inflating the file; it now measures `blitSpriteRegion` (`Video.js:415`), the body
 whose doc names that span. This is the D-4b warning made concrete — cite pairing moves files in both directions — and
 the direction that lowers a number can be the correction.
+
+## 2026-12-06 — r1821: Phase-1 item 1.7 closes — the census learns to ask where a cite points
+
+The r1820 lesson was that the census could not see relocated laws. This round's lesson is one level up:
+a cite can point at a _different function_ and still pass every check we had. `check-oracle-cites`
+proves the cited line exists; the depth census reads whether a cite overlaps the row it is measuring.
+Neither notices that `DrawFormation` (`GameControl.cpp:241–247`) was documented as `:155–170` — a span
+inside `GetFormationPoint`. Four rows in `GameControl.cpp` were like that (the draw path: formation,
+reticle, reticles, tracking arrows), plus a span two lines past a closing brace, plus three functions
+carrying **two** consecutive `/** */` blocks where an annotation pass had prepended its note instead of
+merging it — and the prepended span was the wrong one every time. That is a documentation defect with a
+real cost: the file's seven `UNCITED` flags were read for two rounds as "conversion artifacts" when they
+were the instrument trying to say the citations were lying.
+
+So the instrument grew a report-only mode instead of a habit: `port-depth --cite-outside` lists, for each
+resolved row, the doc cites that overlap **none** of the spans the JS body is paired with. A merged
+overload accepts either half (the `weaponImmunity` precedent), and a cite that is a sub-rule inside a
+larger upstream body still shows — it is a question, not a verdict, and the mode never edits and never
+fails a gate. On GameControl it went 11 → 4 (the four explained in audit §5.2), and repo-wide it reports
+369 cites in 26 files, now ledger row CIT-1 so each file audit triages its own rather than a bulk sweep
+doing damage the D-4b note already warned about.
+
+The file also held one real gap, of the kind rule 13 exists for. `OnMouseOver`'s `PulsateBorder` lambda
+(`:1308–1319`) toggles the hovered party member's portrait-button pulse and border; the port called a
+`services.pulsateBorder` hook that boot wired to a `guiHooks.pulsateBorder` which was `null` — an unwired
+stand-in, the twin of w9-EFFECTS-2's `displayDispelFeedback`, so twelve branches of engine law never ran.
+The engine owns windows, controls and `Button.enablePulsating` (`Button.cpp:151–158`), so it is now engine
+code: `pulsatePortraitBorder` (the lambda body, with upstream's `dynamic_cast<Button>` as a structural
+test — `instanceof` would close the GameControl → Button → Control → Interface cycle)
+plus `GameControl.pulsateBorder` doing the `GetWindow(0,"PORTWIN")` + `GetControl(InParty - 1)` lookup,
+and the seam is deleted. Four tests pin it, mutation-checked against both guards.
+
+**Item 1.7 closes**: 96 rows, 0 flags, 0 unresolved, 1 folded, depth 65.8 % against the file's own 66.5 %
+ceiling — 98.9 % of reachable (`OnMouseOver` reads 12/15 because its lambda body now lives in
+`pulsatePortraitBorder`: the census measures one function's shape, and the split is what made the law
+pin-able). Two Phase-1 files are now measurably at their ceiling (EffectQueue 96.6 %,
+GameControl 98.9 %), which is what "the file has no room left" looks like in this instrument; the
+remaining flags elsewhere are documentation questions first, engine gaps second.
