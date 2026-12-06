@@ -22,6 +22,7 @@
 // instead of VideoDriver->CreateBuffer; a caller that passes no window gets the missing
 // controls logged (rule 12) rather than an assert.
 
+import { GEM_OK } from "./errors.js";
 import { View } from "./GUI/View.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
@@ -236,7 +237,10 @@ export class MoviePlayer {
 	 * (Video.cpp:121–140 → GetVirtualRefreshCap), NOT the seam's default 30 — passing no
 	 * argument capped every movie at 30 fps. A driver that is missing is upstream's loud
 	 * driver failure, not "keep playing": the movie stops and says why (rule 12/21), so a
-	 * codec that never ends cannot spin forever.
+	 * codec that never ends cannot spin forever. The loop continues only on
+	 * `SwapBuffers(0) == GEM_OK` (:91; Video.cpp:145 returns PollEvents()), so a GEM_ERROR
+	 * (-1, a quit from the event poll) or a driver answering nothing stops the movie
+	 * (wave-15 W15-19 — the port used to stop on `false` only).
 	 * @returns {boolean} keep playing
 	 */
 	swapMovieBuffer() {
@@ -252,7 +256,7 @@ export class MoviePlayer {
 			}
 			return false;
 		}
-		return swap.call(this.services.video, 0) !== false;
+		return swap.call(this.services.video, 0) === GEM_OK;
 	}
 
 	/** DecodeFrame (MoviePlayer.h:89) — codec seam, subclasses/host override. */

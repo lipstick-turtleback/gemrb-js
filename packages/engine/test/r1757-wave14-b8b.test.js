@@ -58,8 +58,8 @@ function recordingManager() {
 	const calls = [];
 	return {
 		calls,
-		addSource(path, label, factory, flags) {
-			calls.push({ path, label, flags, importer: factory?.() });
+		addSource(path, label, factory, flags, isPlainDirectory) {
+			calls.push({ path, label, flags, isPlainDirectory, importer: factory?.() });
 			return true;
 		},
 		addPathToSource() {},
@@ -80,6 +80,14 @@ test("r1757 S2-06: CustomFontPath becomes the LAST search source (Interface.cpp:
 	assert.equal(rm.calls.at(-1).label, "CustomFonts", "mounted last, so it has the lowest priority");
 	// A plain directory importer, not the cached one (upstream passes PLUGIN_RESOURCE_DIRECTORY).
 	assert.equal(font[0].importer.constructor.name, "DirectoryImporter");
+	// …and the plain-directory flag that arms "Empty directory given" (ResourceManager.cpp:81–87,
+	// wave-15 W15-20: the recorder used to drop this argument, so the pin could not fail).
+	assert.equal(
+		font[0].isPlainDirectory,
+		true,
+		"PLUGIN_RESOURCE_DIRECTORY → the empty-folder check",
+	);
+	assert.equal(font[0].flags ?? 0, 0, "no RM_SILENT: a missing or empty directory warns");
 });
 
 test("r1757 S2-06: an empty CustomFontPath mounts nothing", () => {

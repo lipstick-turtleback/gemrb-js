@@ -79,7 +79,15 @@ Upstream logs the same "Couldn't find" (`ResourceManager.cpp:180`) and falls bac
 - `Couldn't find BCS 'KBARCH01'` / `Script file "KBARCH01" not found` — referenced by an AR0602 actor, absent from EE data.
 - `missing stats table CHMB2.2da (requested by … Actor.getSoundFrom2DA …)` — the selection-sound path loads the animation prefix as a 2DA (`Actor.cpp:8912`, a non-silent `LoadTable`), and most EE animation prefixes ship no sound table; upstream logs its own "Couldn't find" (`GameData.cpp:119`) and returns false the same way. Seen in AR0601 on the debug party's first selection (2026-12-02).
 - `Nonexistent random item (bad table entry) detected: RNDMAG03` — verbatim upstream `Interface.cpp:3427`; an AR0602 CRE references random table RNDMAG03, which doesn't exist in EE (only RNDMAGIC.2da / RNDMAG01.bcs).
-- `Couldn't find 'ERROR02'... Tried ERROR02.wav` — `dialog.tlk` strref 16485 ("This door is locked.") carries the sound `ERROR02`, and BG2:EE ships audio for only `ERROR01` and `ERROR10` (`strings chitin.key | grep ^ERROR`, 2026-12-05). `TLKImporter.cpp:401–415` plays an entry's sound whenever the caller asks for `SOUND` (`ERROR*` → narrator channel, `:405`), so the miss is data-true: upstream's `ResourceManager` logs the same line and plays nothing. Seen when a locked door reports the message (AR0602 Cell01, 2026-12-05).
+- `Couldn't find 'ERROR02'... Tried ERROR02.acm ERROR02.wav ERROR02.ogg` (was `Tried ERROR02.wav` before r1763 walked every SoundMgr type, wave-15 W15-21) — `dialog.tlk` strref 16485 ("This door is locked.") carries the sound `ERROR02`, and BG2:EE ships audio for only `ERROR01` and `ERROR10` (`strings chitin.key | grep ^ERROR`, 2026-12-05). `TLKImporter.cpp:401–415` plays an entry's sound whenever the caller asks for `SOUND` (`ERROR*` → narrator channel, `:405`), so the miss is data-true: upstream's `ResourceManager` logs the same line and plays nothing. Seen when a locked door reports the message (AR0602 Cell01, 2026-12-05).
+
+- `<AREA>: N PST automap note(s) skipped — the 532-byte AUTOMAP_INI record is not ported yet`
+  (and its writer twin `… not written …`) — **known gap, PST only** (wave-15 W15-17). PST's
+  map-note record is 0x214 bytes in small-map coordinates with 500 bytes of TLK-encoded text
+  (`AREImporter.cpp:1283–1313` read, `:1796` + `:2376–2399` write); decoding it needs the map's
+  `SmallMap` frame and the autonote.ini merge, which belong to the PST:EE milestone. Until then
+  the importer refuses those records loudly instead of misreading them as 52-byte BG2 notes.
+  Never seen on BG2:EE (no `AUTOMAP_INI`).
 
 ## Boot-time informational messages
 

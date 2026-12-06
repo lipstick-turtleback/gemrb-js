@@ -138,7 +138,7 @@ test("r1756 S2-10: the movie loop asks for the refresh cap (0), not the seam's 3
 			return this.frames < 3; // three frames, then the decoder ends
 		}
 	}
-	const mp = new Fake({ video: { swapBuffers: (...args) => (calls.push(args), true) } });
+	const mp = new Fake({ video: { swapBuffers: (...args) => (calls.push(args), 0) } });
 	mp.play(null);
 	assert.equal(calls.length, 3);
 	assert.ok(

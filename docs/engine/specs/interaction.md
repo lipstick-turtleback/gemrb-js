@@ -244,7 +244,7 @@ upstream has no separate cursor channel, so a target mode reaches the pointer pu
 `DrawCursor`'s priority chain; `ResetTargetMode` (`:2661–2665`) runs the same call with `None`, i.e.
 `SetCursor(nullptr)`.
 
-`DrawTooltip` (`:531–585`): `MOUSE_NO_TOOLTIPS` returns (:533); a held press pushes `TooltipTime`
+`DrawTooltip` (`:531–586`): `MOUSE_NO_TOOLTIPS` returns (:533); a held press pushes `TooltipTime`
 (:538–540); `ToolTipDelay` (500 ms) applies **only while the text is empty** (:543); the `DS_TOOLTIP`
 sound plays once per reset (:557–568); then the position is clamped with
 `halfW = TextSize().w / 2 + 16`, `halfH = TextSize().h / 2 + 11`,

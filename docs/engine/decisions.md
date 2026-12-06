@@ -584,3 +584,50 @@ Live report (web host, BG2:EE, Chateau Irenicus): message-pane and overhead text
 - **Docs:** the atlas law and its two invisible halves are written up in
   [`specs/gui-fonts.md`](specs/gui-fonts.md) § "The glyph atlas and its upload law" (which also
   drops the stale r1016 "no glyph atlas" note).
+
+## 2026-12-06 · r1763 — wave-15 closes: the last 31 review rows (B2–B7)
+
+Report: [`audit-code-review-wave15-2026-12-06.md`](audit-code-review-wave15-2026-12-06.md). Every
+row was re-read against the cited oracle line before it was changed; outcomes and pins are in
+[`found-issues-archive.md`](found-issues-archive.md) under r1763.
+
+- **Silent paths now speak (W15-07…10).** Python aliases resolve through `callAlias`, which logs
+  an unresolved seam the way upstream reports an uncallable entry point (`GUIScript.cpp:13419–13423`);
+  the node `isDirectorySync` logs a non-`ENOENT` stat; a missing fog input is logged; and the
+  game's weather/tint methods are called directly, as `Map.cpp:1153`/`:1004`/`:1064` do — a stub
+  that lacks one now throws in its test instead of drawing nothing.
+- **The host stands down (W15-11…14, rules 13/14).** The plain-`l` log shortcut runs only without
+  the CHU HUD (BG2:EE binds `Quick Load=L`). The F1–F12 host branch is deleted rather than
+  declared: the engine already binds `GEM_FUNCTIONX` hotkeys on the action buttons
+  (`GUIScript.cpp:10563`). `EdgeScrollOffset` is read live off the config like
+  `GameControl.cpp:1683`, so the host's interim switch-off writes the config. The host's
+  `Date.now()` colour-cycle write is gone; the engine tick is the one writer.
+- **Parity limbs (W15-15/16/18–24).** `EntrancesOffset` is `Count ? headersize : 0`; the animated
+  water contract shares `overlayCellBlend`; the duplicate first-half `removeAllEffectsOfSpell` is
+  deleted and the PST pool calls the complete `RemoveAllEffects(ResRef)`; the movie loop stops on
+  anything but `GEM_OK`; `CustomFonts` is a plain-directory source; every sound seam walks the
+  SoundMgr types acm → wav → ogg (`readSoundBytesSync`); `BlitGlyphToCanvas` keeps upstream's
+  pixel-count top clip (both limbs, the quirk included — it is unreachable from AddGlyph);
+  `TakeItemListPartyNum` grants through a blank action; `Trigger::Evaluate` traces under
+  `DebugMode::TRIGGERS`.
+- **PST automap notes are a known gap, not a misread (W15-17).** The 532-byte AUTOMAP_INI record
+  needs the map's SmallMap frame and the autonote.ini merge, which belong to the PST:EE milestone.
+  Reader and writer refuse those records with a WARNING (recorded in `known-issues.md`).
+- **One import that cannot be made (W15-31).** Importing the six Door.h flags from `Door.js` into
+  `AREFormat.js` closes the cycle Scriptable → AREFormat → Door → Highlightable → Scriptable and
+  throws a TDZ error when Scriptable, AREFormat or Door is the first module loaded (only `boot.js`
+  and `index.js` survive). The constants stay restated, with the reason in the comment and a
+  parity pin, and the stale `sim/doors.js` / `:827` note now cites `Door.js` and `:845`.
+- **The ledger stops describing impossible work (W15-33).** 89 `entries` named `packages/sim`
+  or the deleted `packages/core`. Paths were re-pointed (`_archive_/sim/…`, the three core decoders
+  to their engine importers), the 78 sim-only rows became status `archived` (the done bucket in
+  `manifest-io.mjs`), and `port-status.mjs` no longer skips archived rows when it checks paths.
+  The gate `scripts/port-ledger-targets.test.js` fails on any missing path or legacy package. It
+  also caught one row whose test (`r1488-audio-clock`) r1698 had deleted; that row now points at
+  a new `PlaybackHandle::IsPlaying` pin.
+- **Records (W15-25…30/32/34) and pins (W15-35…37)**: corrected cites, the orphaned class comment,
+  the honest `setIniResdata` doc, the `outlineOrServices` name, a log-capturing b3 case, the
+  restored `derived=true` case, and the facade-scoped alias scan.
+- **Pins:** `r1763-wave15-rest.test.js` (12), `apps/game/host-input-law.test.js` (4),
+  `map-stencil.test.js` (+2), `platform-node/test/filesystem-write.test.js` (+1),
+  `scripts/port-ledger-targets.test.js` (2), plus the amended wave-14 pins.

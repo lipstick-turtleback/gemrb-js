@@ -381,7 +381,7 @@ test("subtitle enable/disable passes through to the base player (MoviePlayer.cpp
 	player.services.video = {
 		drawingBuffer: fakeBuffer(),
 		subtitleBuffer: strip,
-		swapBuffers: () => false, // one frame per play
+		swapBuffers: () => -1, // one frame per play (GEM_ERROR)
 	};
 	player.setSubtitles({
 		renderInBuffer: (buffer, frame) => rendered.push([buffer, frame]),
@@ -414,7 +414,7 @@ test("subtitle enable/disable passes through to the base player (MoviePlayer.cpp
 	const { player: bare, backend: bareBackend } = openedPlayer();
 	bare.setSubtitles({ renderInBuffer: () => {} });
 	bare.enableSubtitles(true);
-	bare.services.video = { drawingBuffer: fakeBuffer(), swapBuffers: () => false };
+	bare.services.video = { drawingBuffer: fakeBuffer(), swapBuffers: () => -1 };
 	bareBackend.state = libvlcState.Playing;
 	const { lines } = captureLogs(() => bare.play({}));
 	assert.match(lines.join("\n"), /pushed no subtitle buffer/);
@@ -430,7 +430,7 @@ test("the frame handoff copies the YV12 planes into the pushed buffer (VLCPlayer
 		drawingBuffer: buf,
 		swapBuffers: () => {
 			frames.push(buf.copies.length);
-			return frames.length < 2; // two pushes, then the driver ends the loop
+			return frames.length < 2 ? 0 : -1; // two pushes, then the driver ends the loop
 		},
 	};
 

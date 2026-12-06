@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/GameScript/Actions.cpp core/GameScript/Objects.cpp core/GameScript/Triggers.cpp
+// Upstream: core/GameScript/Objects.cpp core/GameScript/Actions.cpp core/GameScript/Triggers.cpp
 // Purpose: Shared BCS object, target and parameter helpers for the action/trigger links.
 // Readiness: 100% (ported)
 // Priority: wave 4

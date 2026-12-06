@@ -215,7 +215,12 @@ export class CachedFilesystem {
 	async #indexStored(key) {
 		if (!this.syncIndex) return;
 		const dir = await this.#dir();
-		const handle = await dir?.getFileHandle(key).catch(() => null);
+		// Called after a successful store, so a rejection here is a real failure,
+		// not a cache miss: log it (rule 12).
+		const handle = await dir?.getFileHandle(key).catch((err) => {
+			this.log("debug", `cache index ${key} failed: ${err?.name ?? ""} ${err?.message ?? err}`);
+			return null;
+		});
 		if (handle) this.syncIndex.set(key, await handle.getFile());
 	}
 

@@ -337,14 +337,13 @@ Top 20 of 50 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-351 source→target mappings: 226 verified, 113 ported, 11 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–1617); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+351 source→target mappings: 226 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–1617); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
-> 89 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
+> 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 
 ### Hygiene warnings
 
 - missing target/test: `no upstream equivalent — GemRB has no area picker (it loads …` → packages/engine/src/core/Video/AreaCensus.js
-- missing target/test: `core/Audio/Playback.cpp:26–33 (PlaybackHandle::IsPlaying) + …` → packages/engine/test/r1488-audio-clock.test.js
 
 ## Where everything lives
 

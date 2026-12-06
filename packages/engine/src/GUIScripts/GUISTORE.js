@@ -131,7 +131,7 @@ function press(win, id, text, action) {
 
 /**
  * InfoWindow (GUISTORE.py:1521–1582), the BG2/BG2:EE controls. Exported as
- * `openStoreInfoWindow`: a Python module function is reachable from the module surface
+ * `infoWindow`: a Python module function is reachable from the module surface
  * (`GUISTORE.InfoWindow` in a GUIScript), so the port keeps that reachability — the GUI
  * harness drives it directly instead of faking a whole store pane (port addition, rule 13).
  */

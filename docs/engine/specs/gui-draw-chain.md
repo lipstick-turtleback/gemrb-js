@@ -81,7 +81,7 @@ pressed-space point.
   windows occluded by an opaque window later in the loop; then the game
   window (`GAME_WIN`, visible only — `fadeColor` applies as a full-screen
   BLENDED rect when it draws); then modal shadow rect, then the modal on top.
-- `DrawWindowFrame` (WindowManager.cpp:588–618), called from `DrawWindows` when
+- `DrawWindowFrame` (WindowManager.cpp:588–617), called from `DrawWindows` when
   `drawFrame` is set (:708–710). The window buffers have no room for the frame and it
   applies once per frame regardless of how many windows ask, so it is drawn on the
   **current (HUD) buffer above every window** after the clip is dropped. `drawFrame` is

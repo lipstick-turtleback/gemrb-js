@@ -313,7 +313,7 @@ export class WindowManager {
 	 * sized, cleared every frame) takes the modal window and the mouse tooltip.
 	 * The pushed buffers stay on the Video stack; the driver's SwapBuffers
 	 * composites them in push order (SDL20Video.cpp:293–313). The drawFrame flag drives
-	 * DrawWindowFrame (the STON* ornate border sprites, :708–710, 588–618), which lands
+	 * DrawWindowFrame (the STON* ornate border sprites, :708–710, 588–617), which lands
 	 * on the HUD buffer above every window. */
 	drawWindows(video) {
 		if (this.hudVideo !== video) {
@@ -590,7 +590,7 @@ export class WindowManager {
 	}
 
 	/**
-	 * DrawWindowFrame (WindowManager.cpp:588–618). The window buffers have no room for
+	 * DrawWindowFrame (WindowManager.cpp:588–617). The window buffers have no room for
 	 * the frame and it applies once per frame no matter how many windows ask for it, so
 	 * it is drawn on the current (HUD) buffer above everything else: the four edges
 	 * centered against the screen — left/right vertically centered with the pair
@@ -625,7 +625,7 @@ export class WindowManager {
 		);
 	}
 
-	/** DrawTooltip (WindowManager.cpp:531–585) — delayed, clamped, hover-driven. */
+	/** DrawTooltip (WindowManager.cpp:531–586) — delayed, clamped, hover-driven. */
 	drawTooltip(video, pos) {
 		if (this.cursorFeedback & CursorFeedback.MOUSE_NO_TOOLTIPS) return;
 		const tt = this.tooltip?.tt;

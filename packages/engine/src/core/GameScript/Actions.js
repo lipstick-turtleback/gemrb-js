@@ -2,8 +2,8 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp
 // Purpose: Actions implementation for game script evaluation and dispatch.
-// Readiness: moved to core/GameScript/ScriptLinks.js
-// Priority: wave 4; target packages/engine/src/core/GameScript/ScriptLinks.js
+// Readiness: moved to core/GameScript/ActionLinks.js
+// Priority: wave 4; target packages/engine/src/core/GameScript/ActionLinks.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

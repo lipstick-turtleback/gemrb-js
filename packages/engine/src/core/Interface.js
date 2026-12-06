@@ -745,7 +745,12 @@ export function getMusicMgr() {
 export function getIniResdata() {
 	return iniResdata;
 }
-/** Interface::GetResDataINI store (Interface.h:473–476, loaded at Interface.cpp:1127–1136). */
+/**
+ * Test/host injection for the Interface::INIresdata member (read by GetResDataINI,
+ * Interface.h:473–476). Upstream has no setter: the canonical writer is
+ * `initAudioResdata` (Interface.cpp:1124–1133), which boot calls; this seam only lets a
+ * harness install a parsed INI without a resource stream (wave-15 W15-32).
+ */
 export function setIniResdata(ini) {
 	iniResdata = ini ?? null;
 }
@@ -2505,9 +2510,11 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 	// Interface.cpp:424–425 — "Purposely add the font directory last since we will only ever
 	// need it at engine load time": a plain (uncached) directory source, so a TTF the game
 	// names but ships only in the system font dir still resolves (wave-14 S2-06). Upstream
-	// passes no RM_SILENT, so a missing directory warns rather than staying quiet.
+	// passes no RM_SILENT, so a missing directory warns rather than staying quiet. The
+	// source type is PLUGIN_RESOURCE_DIRECTORY, so the "Empty directory given" refusal
+	// applies too (ResourceManager.cpp:81–87): `isPlainDirectory = true` (wave-15 W15-20).
 	if (config.CustomFontPath?.[0])
-		rm.addSource(config.CustomFontPath, "CustomFonts", () => new DirectoryImporter());
+		rm.addSource(config.CustomFontPath, "CustomFonts", () => new DirectoryImporter(), 0, true);
 	return true;
 }
 

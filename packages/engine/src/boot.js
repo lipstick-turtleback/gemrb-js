@@ -537,6 +537,33 @@ const GUI_SCRIPT_MODULES = Object.freeze({
  */
 export const MUSIC_SOUND_EXTS = Object.freeze(["acm", "wav", "ogg"]);
 
+/**
+ * `GetResourceHolder<SoundMgr>(resref)` for every play-by-resref seam (Playback.cpp:195):
+ * the ResourceManager walks every descriptor registered for SoundMgr — the same
+ * acm/wav/ogg list music uses — type by type, each across the whole search path
+ * (ResourceManager.cpp:206–219), and reports a miss with every name it tried (:220–224).
+ * The port used to ask for `.wav` alone, so an `.acm`/`.ogg`-only sound read as missing
+ * (wave-15 W15-21).
+ *
+ * @param {{ getBytesSync(ref: string, type: number): Uint8Array|null }} scheduler
+ * @param {string} key upper-cased resref
+ * @param {{ warning(owner: string, fmt: string, ...args: unknown[]): void }|null} logger
+ * @returns {Uint8Array|null}
+ */
+export function readSoundBytesSync(scheduler, key, logger) {
+	for (const ext of MUSIC_SOUND_EXTS) {
+		const bytes = scheduler.getBytesSync(key, extToType(ext));
+		if (bytes) return bytes;
+	}
+	logger?.warning(
+		"ResourceManager",
+		"Couldn't find '{}'... Tried {}",
+		key,
+		MUSIC_SOUND_EXTS.map((ext) => `${key}.${ext}`).join(" "), // ResourceManager.js:81 shape
+	);
+	return null;
+}
+
 /** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case.
  *
  * Python is case-sensitive and the module dict carries the authored name, so the port
@@ -1998,7 +2025,13 @@ const LOG_PENDING_CAP = 1024 * 1024;
  */
 export async function readSpeechBytes(scheduler, ref, logger) {
 	try {
-		return await scheduler.getBytes(ref, extToType("wav"));
+		// GetResourceHolder<SoundMgr> (Playback.cpp:195): the SoundMgr types in
+		// registration order (wave-15 W15-21); a miss is silence, not a failure.
+		for (const ext of MUSIC_SOUND_EXTS) {
+			const bytes = await scheduler.getBytes(ref, extToType(ext));
+			if (bytes) return bytes;
+		}
+		return null;
 	} catch (err) {
 		logTo(logger, LOG_LEVEL.WARNING, "Core", `speech sound ${ref}: ${err?.message ?? err}`);
 		return null;
@@ -2369,11 +2402,8 @@ export async function bootEngine({
 			play: (path, config) => {
 				if (audioPlaybackRef) return audioPlaybackRef.play(upper(path), config);
 				const key = upper(path);
-				const bytes = scheduler.getBytesSync(key, extToType("wav"));
-				if (!bytes) {
-					logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
-					return null;
-				}
+				const bytes = readSoundBytesSync(scheduler, key, logger);
+				if (!bytes) return null;
 				const ms = soundDurationMs(bytes);
 				logTo(
 					logger,
@@ -2386,11 +2416,8 @@ export async function bootEngine({
 			playSpeech: (path, config, interrupt) => {
 				if (audioPlaybackRef) return audioPlaybackRef.playSpeech(upper(path), config, interrupt);
 				const key = upper(path);
-				const bytes = scheduler.getBytesSync(key, extToType("wav"));
-				if (!bytes) {
-					logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
-					return 0;
-				}
+				const bytes = readSoundBytesSync(scheduler, key, logger);
+				if (!bytes) return 0;
 				const ms = soundDurationMs(bytes);
 				logTo(
 					logger,
@@ -2749,11 +2776,8 @@ export async function bootEngine({
 	const playSoundRes = (ref, opts = {}) => {
 		if (!ref) return 0;
 		const key = upper(ref);
-		const bytes = scheduler.getBytesSync(key, extToType("wav"));
-		if (!bytes) {
-			logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
-			return 0;
-		}
+		const bytes = readSoundBytesSync(scheduler, key, logger);
+		if (!bytes) return 0;
 		// opts carries Pos/preset/channel from the engine call site: AudioPlayback::Play
 		// (Playback.cpp:61–87) — with a position the by-channel/spatial-voice preset,
 		// otherwise the named preset.
@@ -3304,14 +3328,11 @@ export async function bootEngine({
 	// reader (ACM/OGG/WAV) that the driver's LoadSound decodes synchronously.
 	const loadSoundResource = (ref) => {
 		const key = upper(ref);
-		const bytes = scheduler.getBytesSync(key, extToType("wav"));
-		if (!bytes) {
-			// AudioPlayback::GetBuffer → core->GetResourceMgr()->GetResourceStream (Playback.cpp:188–209)
-			// is where upstream reports a missing sound; without this the failure only reached the
-			// DEBUG buffer log and sounded exactly like "played nothing" (rule 12).
-			logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
-			return null;
-		}
+		// AudioPlayback::GetBuffer → GetResourceHolder<SoundMgr> (Playback.cpp:188–209) is where
+		// upstream reports a missing sound; readSoundBytesSync logs it with every name tried
+		// (rule 12) — without it the failure sounded exactly like "played nothing".
+		const bytes = readSoundBytesSync(scheduler, key, logger);
+		if (!bytes) return null;
 		return createSoundMgr(bytes, key); // GetResourceHolder<SoundMgr> (Playback.cpp:195)
 	};
 	audioPlaybackRef = new AudioPlayback(gameData.defaultSounds, {
@@ -4004,11 +4025,14 @@ export async function bootEngine({
 				get dialogHandler() {
 					return dialogHandler;
 				},
-				// core->config.EdgeScrollOffset (GameControl.cpp:1683; InterfaceConfig.h:81 default 5).
-				// The host config is partial, so the CoreSettings default stands in — the same shape
-				// engineScreenSize uses for Width/Height (wave-14 S5-08: without it the engine's
-				// value was 0, the edge mask never shrank, and edge scrolling could not fire).
-				edgeScrollOffset: config.EdgeScrollOffset ?? new CoreSettings().EdgeScrollOffset,
+				// core->config.EdgeScrollOffset (GameControl.cpp:1683; InterfaceConfig.h:79 default 5),
+				// read live like upstream's config member (wave-15 W15-12). The host config is
+				// partial, so the CoreSettings default stands in — the same shape engineScreenSize
+				// uses for Width/Height (wave-14 S5-08: without it the engine's value was 0, the
+				// edge mask never shrank, and edge scrolling could not fire).
+				get edgeScrollOffset() {
+					return config.EdgeScrollOffset ?? new CoreSettings().EdgeScrollOffset;
+				},
 				puppetRef: { name: "PuppetMarker", opcode: -1 },
 				// GameControl.cpp:1791 — core->GetAudioSpatialMonitor().UpdateSoundEffects()
 				updateSoundEffects: () => getAudioSpatialMonitor()?.updateSoundEffects?.(),

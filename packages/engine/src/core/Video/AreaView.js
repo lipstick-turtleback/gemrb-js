@@ -58,8 +58,9 @@ export function overlayCellBlend(layeredWater, cell, indices) {
  * @property {import("../formats/wed.js").Wed} wed
  * @property {RgbaSurface} surface floor + overlay layers, wed.width*64 × wed.height*64
  * @property {ReturnType<typeof parseAreEntities>} entities decoded ARE entity sections
- * @property {{cells: Array<{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null}>}>, tiles: Map<number, Uint8Array>, water: Map<number, Uint8Array[]>}} anim
- *   animated water cells (see composeAreaView) — host recomposites them at 15 fps
+ * @property {{cells: Array<{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null,alpha:number}>}>, tiles: Map<number, Uint8Array>, water: Map<number, Uint8Array[]>}} anim
+ *   animated water cells (see composeAreaView) — host recomposites them at 15 fps; each
+ *   layer carries the feature-gated mask tile and overlay alpha (overlayCellBlend)
  * @property {?ReturnType<typeof parseSearchmap>} searchmap PathMapFlags grid (null when the area ships no SR.bmp)
  * @property {Array<{name: string, closed: boolean, cells: Array<{x: number, y: number, secondary?: Uint8Array}>}>} doorArt
  *   WED door entries: `name` upper-case short name (ARE doors match on it,
@@ -345,12 +346,15 @@ export async function composeAreaView({
 
 			// Overlay layers (water and friends) gated by the tile's mask bits.
 			if (cell.overlayMask === 0) continue;
-			/** @type {{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null}>}|null} */
+			/** @type {{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null,alpha:number}>}|null} */
 			let animCell = null;
 			let mask = 2;
 			for (let z = 1; z < activeOverlays.length; z++) {
 				if (activeOverlays[z] && cell.overlayMask & mask) {
 					const water = overlayTiles[z];
+					// One feature-gated law for the static blit and the animated contract
+					// (TileOverlay.cpp:74–92): the mask tile and the overlay's HALFTRANS alpha.
+					const blend = overlayCellBlend(layeredWater, cell, indices);
 					if (waterFrames.has(z)) {
 						if (!animCell) {
 							animCell = { x, y, base: indices.length > 0 ? indices[0] : null, layers: [] };
@@ -360,14 +364,16 @@ export async function composeAreaView({
 								if (b) animTiles.set(animCell.base, b);
 							}
 						}
-						const maskIdx = cell.secondary !== 0xffff ? cell.secondary : null;
+						// LAYERED_WATER_TILES picks anim[1] (the secondary) as the mask,
+						// otherwise anim[0] — BG1's own terrain tile (TileOverlay.cpp:81–92);
+						// the overlay frame is HALFTRANS only with the feature (:75, W15-16).
+						const maskIdx = blend.maskIndex;
 						if (maskIdx !== null && !animTiles.has(maskIdx)) {
 							const m = await tileRgba(baseTisName, maskIdx);
 							if (m) animTiles.set(maskIdx, m);
 						}
-						animCell.layers.push({ z, mask: maskIdx });
+						animCell.layers.push({ z, mask: maskIdx, alpha: blend.alpha });
 					}
-					const blend = overlayCellBlend(layeredWater, cell, indices);
 					if (water) {
 						const rgba = await tileRgba(water.tis, water.index);
 						if (rgba) {

@@ -50,7 +50,13 @@ test("an empty area still carries the info-point/entrance/vertex offsets and the
 	// The four sections are laid out in order from the header end, so an empty area's offsets
 	// all point at the same (still valid) position.
 	assert.equal(header.infoPointsOffset, HEADER, "InfoPointsOffset is written (:1830)");
-	assert.equal(header.entrancesOffset, HEADER, "EntrancesOffset is written (:1832)");
+	// The slot is written (:1832), but its value is `EntrancesCount ? headersize : 0`
+	// (:1786–1788) — zero for an area without entrances (wave-15 W15-15).
+	assert.equal(
+		header.entrancesOffset,
+		0,
+		"EntrancesOffset is written as the computed 0 (:1786–1788,1832)",
+	);
 	assert.equal(header.verticesOffset, HEADER, "VerticesOffset is written (:1838)");
 	assert.equal(header.infoPointsCount, 0, "the count still says zero");
 	// RestHeader = headersize; headersize += 0xe4 — unconditional (:1696–1697).

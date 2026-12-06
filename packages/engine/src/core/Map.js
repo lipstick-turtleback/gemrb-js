@@ -666,7 +666,7 @@ export class AreaMap extends Scriptable {
 	 * unsigned int with C++ truncating division: Math.trunc + >>> 0, not Math.floor. */
 	getLightLevel(p) {
 		const c = this.getLighting(p);
-		const tint = this.services.game?.getGlobalTint?.();
+		const tint = this.services.game?.getGlobalTint();
 		if (tint) {
 			return (
 				Math.trunc(((c.r - tint.r) * 114 + (c.g - tint.g) * 587 + (c.b - tint.b) * 299) / 2550) >>>
@@ -2185,7 +2185,7 @@ export class AreaMap extends Scriptable {
 			if (timestop) flags |= BlitFlags.GREY;
 			let tint = new Color(0xff, 0xff, 0xff, 0xff);
 			if (anim.flags & AreaAnimationFlags.NoShadow) tint = this.getLighting(anim.Pos);
-			({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+			({ tint, flags } = game.applyGlobalTint(tint, flags));
 			anim.draw(viewport, tint, flags);
 			anim.update(masterAreaAnimation);
 			if (!masterAreaAnimation && anim.flags & AreaAnimationFlags.Sync) masterAreaAnimation = anim;
@@ -2241,7 +2241,7 @@ export class AreaMap extends Scriptable {
 							if (game.timeStoppedFor?.(actor)) flags |= BlitFlags.GREY;
 							const baseTint = this.getLighting(actor.Pos);
 							let tint = new Color(baseTint.r, baseTint.g, baseTint.b, baseTint.a);
-							({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+							({ tint, flags } = game.applyGlobalTint(tint, flags));
 							actor.draw(viewport, baseTint, tint, flags | BlitFlags.BLENDED);
 						}
 					}
@@ -2264,7 +2264,7 @@ export class AreaMap extends Scriptable {
 							BlitFlags.BLENDED;
 						if (timestop) flags |= BlitFlags.GREY;
 						let tint = this.getLighting(pile.Pos);
-						({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+						({ tint, flags } = game.applyGlobalTint(tint, flags));
 						pile.draw(
 							Boolean(pile.Highlight || this.debugFlags & DEBUG_SHOW_CONTAINERS),
 							viewport,
@@ -2295,7 +2295,7 @@ export class AreaMap extends Scriptable {
 							0,
 						);
 						if (timestop) flags |= BlitFlags.GREY;
-						({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+						({ tint, flags } = game.applyGlobalTint(tint, flags));
 						sca.draw(viewport, tint, 0, flags);
 						scaidx++;
 					}
@@ -2329,12 +2329,29 @@ export class AreaMap extends Scriptable {
 
 		// 6. weather, debug overlays, fog (Map.cpp:1145–1170)
 		const updateScripts = ((gc?.getDialogueFlags?.() ?? 0) & DF_FREEZE_SCRIPTS) === 0;
-		game.drawWeather?.(viewport, updateScripts);
+		game.drawWeather(viewport, updateScripts); // Map.cpp:1153 — unconditional (W15-10)
 		// Map.cpp:1155–1157 — the debug overlay gate (was missing; r1332)
 		if (dFlags & DEBUG_SHOW_MAPS_ALL) {
 			this.drawDebugOverlay?.(viewport, dFlags);
 		}
-		if (this.exploredBitmap && this.visibleBitmap && fogRenderer) {
+		if (!this.exploredBitmap || !this.visibleBitmap || !fogRenderer) {
+			// Upstream has no such state: both bitmaps are members built in the
+			// constructor (Map.cpp:193–194) and the renderer is a reference
+			// (Map.cpp:1159–1170). Report it instead of drawing no fog (rule 12, W15-09).
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"Cannot draw fog for {}: {} missing",
+				this.getScriptName(),
+				[
+					!this.exploredBitmap && "explored bitmap",
+					!this.visibleBitmap && "visible bitmap",
+					!fogRenderer && "fog renderer",
+				]
+					.filter(Boolean)
+					.join(", "),
+			);
+		} else {
 			const exploredBits = dFlags & DEBUG_SHOW_FOG_UNEXPLORED ? null : this.exploredBitmap;
 			const visibleBits = dFlags & DEBUG_SHOW_FOG_INVISIBLE ? null : this.visibleBitmap;
 			const mapSize = this.getSize(); // Map.cpp:1162–1170; TileMap.cpp:357–359

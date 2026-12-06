@@ -1186,7 +1186,7 @@
 		},
 		{
 			"source": "core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (SetupPaperdollColours); Interface.h:643–662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849–858 (body colors at 0x2C8)",
-			"target": "packages/engine/src/core/Paperdoll.js + packages/sim/src/area-boot.js (actor.colors)",
+			"target": "packages/engine/src/core/Paperdoll.js + _archive_/sim/src/area-boot.js (actor.colors)",
 			"status": "in-progress",
 			"tests": [
 				"packages/engine/test/paperdoll.test.js"
@@ -1207,17 +1207,6 @@
 			"round": 243
 		},
 		{
-			"source": "core/GUI/GameControl.cpp:1435–1462 (hover hostility/talkability), :2282–2294 (left-click cursor mode), :1820–1841 (TryToPick order), :2313 (walk-first for pickables) + core/GameScript/Actions.cpp:4692 (steal refuses only > EVILCUTOFF) + includes/ie_stats.h:20–40 (EA table)",
-			"target": "packages/sim/src/interaction.js (hoverTarget, availableActions, defaultActionFor, INTERACT_RANGE_PX)",
-			"status": "in-progress",
-			"tests": [
-				"packages/engine/test/actionlinks-sweep.test.js",
-				"packages/engine/test/boot-items.test.js",
-				"packages/engine/test/dialog-handler.test.js"
-			],
-			"notes": "deviations in specs/interaction.md: right click moves on ground or opens an object menu; right drag pans, left click inspects, left drag selects the party; object actions retain the 48 px approach gate r1471: dropped a test reference that no longer exists (packages/sim/test/containers.test.js). r1471: dropped a test reference that no longer exists (e2e/viewer.spec.js). r1471: test links matched by symbol search (GameControl, TryToPick, GameScript, Actions), not by the original (deleted) evidence path."
-		},
-		{
 			"source": "core/Map.cpp:258–388/1742–1752/2588–2600 (entrance placement, attach and remove actor); core/GameScript/GSUtils.cpp:1382–1417 (MoveBetweenAreasCore); core/Game.cpp:393–431/685–699 (campaign start and current map)",
 			"target": "",
 			"status": "in-progress",
@@ -1230,7 +1219,7 @@
 		},
 		{
 			"source": "plugins/ITMImporter/ITMImporter.cpp:137–188 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c, ExtHeaderOffset@0x64) + :267–330 (56-byte GetExtHeader) + core/Item.cpp:119–138 (GetWeaponHeaderNumber) + core/Inventory.cpp:130–135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155–2167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
-			"target": "packages/core/src/formats/itm.js + packages/core/src/formats/effect.js (48-byte classic effect record, shared with spl.js) + packages/sim/src/inventory.js (stack model) + chest windows)",
+			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js + packages/engine/src/plugins/EFFImporter/EFFImporter.js (48-byte classic effect record, shared with spl.js) + _archive_/sim/src/inventory.js (stack model) + chest windows)",
 			"status": "in-progress",
 			"tests": [
 				"packages/engine/test/itm-real-disc.test.js"
@@ -1239,7 +1228,7 @@
 		},
 		{
 			"source": "core/Interface.cpp:2676–2790 (slotmatrix from ITEMTYPE.2DA + SLOTTYPE.2DA col0/2/5; :2740–2743 rowname = slot index, :2761–2780 EFFECT band dispatch) + :2972 (CanEquipMask = slotmatrix[itemType] & slottype) + core/Interface.h:220–227 (SLOT_EFFECT_*) + core/Inventory.cpp:610–652 (AddSlotItem AUTOEQUIP walk: skip MAGIC-effect rows + inventory-band rows)/:2002–2015 (CanUseShieldSlot)/:2017–2062 (WhyCantEquip two-handed↔LEFT limb)/:2108 (col5 FLAGS bit0 = stealability only) + core/Item.h:30/45 (IE_ITEM_TWO_HANDED/IE_ITEM_NOT_OFFHAND ITM header bits) + unhardcoded/bg2/itemtype.2da (vendored, Interface.cpp:328–401 unhardcoded/<gameType> source rule) + core/GUI/Inventory.cpp:173–200 (AddEffect on equip)/:205–214 (RemoveEquippingEffects) + core/Item.cpp:59–62 (equipping effect stamps) + plugins/FXOpcodes/FXOpcodes.cpp:979–1035 (AC, opcode 0)/:3477–3535  + FXOpcodes.cpp:1022–1033 (per-type bits)/:876–890 (HandleBonus) + core/Scriptable/Actor.cpp:7219–7300 (GetDefense)/:4729–4779 (ConvertDamageType)(regen 98)",
-			"target": "packages/sim/src/equip.js (buildSlotMatrix, deriveSlotTypes, canEquipType, equipEntry, unequipSlot, autoEquip) + packages/sim/src/equip-effects.js (applyEquipEffects/removeEquipEffects) + packages/engine/src/data/unhardcoded/bg2.js + packages/engine/src/core/Resources/game-sources.js (mount)",
+			"target": "_archive_/sim/src/equip.js (buildSlotMatrix, deriveSlotTypes, canEquipType, equipEntry, unequipSlot, autoEquip) + _archive_/sim/src/equip-effects.js (applyEquipEffects/removeEquipEffects) + packages/engine/src/data/unhardcoded/bg2.js + packages/engine/src/core/Resources/game-sources.js (mount)",
 			"status": "in-progress",
 			"tests": [
 				"packages/engine/test/boot.test.js",
@@ -1247,17 +1236,6 @@
 				"packages/engine/test/gui-container.test.js"
 			],
 			"notes": "specs/inventory.md extended (§equipment slot domain) + specs/equipment-effects.md; round 77 correction: SLOTTYPE ROW NAME is the slot index and col5 bit0 is stealability only (Inventory.cpp:2108) — the old FLAGS-based slotExists gate rejected armor/belt/boots/cloak/helmet/shield (\"equipping doesn't work at all\"); slot matrix + row-domain slots + swap-on-equip ported; equipping blocks now reach the fx queue (Item.cpp stamps incl. ITEM_CASTERLEVEL=10, shared/miscrule.2da:11) with handlers for AC (opcode 0: generic bonus + natural cap p2=16 as deflection-analog additive mod — LEAT01 10→8 — + per-damage-type bits 1/2/4/8 onto AC modifier stats 3–6, consumed per swing by the hit check's GetDefense collapse: 1→piercing/3→slashing/4→missile/else→crushing, fists pierce) and regen 98 (RPD_SECONDS only, record-held clock deviation); unported equipping opcodes log once (debug console, never game log) and stay queued inert; spell-firing-from-items (op 7/101/173/206), resistances (op 27=AcidResistanceModifier, effects.ids:28) + op 54 fx_to_hit_modifier (THAC0, FXOpcodes.cpp:2550–2577), ranged ammo consumption and two-weapon behavior deferred; AUTOEQUIP ports the :610–652 row walk with MAGIC-effect + inventory-band skips (BG2 rows 18–33 mask −1 = the backpack band trap) and a WhyCantEquip subset (2H refuses LEFT; CanUseShieldSlot blocks occupied off-hand) with two-handed/not-offhand flags from the ITM header dword (deviation: upstream reads CREItem dwords); itemTypeOf/itemFlagsOf are a SYNC contract; disc-pinned: SW1H01→slot 9, LEAT01→1, POTN54→row 15 (POTIONS row has the Item bit — GemRB's own walk result); host backpack grid shows pack entries only ((location ?? -1) < 0) with raw idx plumbing; unported: IsSlotBlocked, ranged flag, MagicSlotEquipped; round 92 (audit P09): player equip→combat and NPC boot share the weaponInfoFromHeader projection (sim/combat.js) so range (Inventory.cpp:1515), rechargeFlags (Item.h:55/58) and the altDice* triplet are never dropped; equippedMainHand (sim/equip.js) reads the SLOT_EFFECT_MELEE band 35–38 first (GetEquippedSlot position, Inventory.cpp:1295–1308) then the first weapon-masked row as AUTOEQUIP landing — a shield on BG2's shield|weapon off-hand row cannot mask the swing; disc-pinned: SHLD01@9+SW1H01@35 swings the sword, shield alone projects to fists, SW2H10 range 2 reaches combat; deviation: AUTOEQUIP damage ranking (Inventory.cpp:1784–1825) unported r1471: dropped some archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: dropped a test reference that no longer exists (packages/sim/test/equip-real-disc.test.js). r1471: test links matched by symbol search (Interface, CanEquipMask, Inventory, AddSlotItem), not by the original (deleted) evidence path."
-		},
-		{
-			"source": "core/GameScript.cpp DisplayString (seam pattern) + GUIWindow click swallow (deviated: dialog stays click-through; DF_FREEZE_SCRIPTS already freezes the world) + DialogHandler.cpp speaker panel",
-			"target": "packages/sim/src/combat.js (game.onCombatEvent seam: miss/hit/kill) + anchored DialogWindow w/ name·race·type header) + resize re-clamp + centerSeq + sideLabel)",
-			"status": "in-progress",
-			"tests": [
-				"packages/engine/test/action-links.test.js",
-				"packages/engine/test/dialog-handler.test.js",
-				"packages/engine/test/dialog-links.test.js"
-			],
-			"notes": "game log carries world events only (story/dialog/combat/world/trade/status) — engine errors stay in the #log debug console; regen+revive in main.js frame loop is a stated viewer deviation (no rest screen); dialog click-through is a documented deviation r1471: dropped a test reference that no longer exists (e2e/viewer.spec.js). r1471: test links matched by symbol search (GameScript, DisplayString, DialogHandler, DialogWindow), not by the original (deleted) evidence path."
 		},
 		{
 			"source": "GUIScripts/GUICommonWindows.py:112–379 + GUIScripts/ActionsWindow.py:384,1665–1668 (shared top-window machinery)",

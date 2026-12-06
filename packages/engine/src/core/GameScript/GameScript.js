@@ -190,7 +190,6 @@ function actionLogData(name, sender, action) {
 	};
 }
 
-/** The game-wide state and dispatch services used by GameScript.cpp:2020–2316. */
 /**
  * Fill the `core->` seams a runtime built outside `boot.js` lacks, from the game's service bag
  * (port addition, wave-14 S6-03). Upstream's runtime *is* `core->`, so every field exists by
@@ -230,6 +229,7 @@ export function fillCoreSeams(runtime) {
 	return missing;
 }
 
+/** The game-wide state and dispatch services used by GameScript.cpp:2020–2316. */
 export class ScriptRuntime {
 	constructor({
 		triggers = [],
@@ -446,12 +446,23 @@ export class ScriptRuntime {
 			return 0;
 		}
 		const evaluate = this.triggers[id];
+		// :2074–2077 — the name is looked up for every trigger, handled or not, because the
+		// TRIGGERS trace below names it too (wave-15 W15-24)
+		const name = this.getTriggerName(id) || this.getTriggerName(id | 0x4000);
 		if (!evaluate) {
 			this.triggers[id] = falseTrigger;
-			const name = this.getTriggerName(id) || this.getTriggerName(id | 0x4000);
 			this.log("warning", `Unhandled trigger code: 0x${id.toString(16)} ${name}`);
 			return 0;
 		}
+		// :2084 ScriptDebugLog(DebugMode::TRIGGERS, …)
+		scriptDebugLog(
+			DebugMode.TRIGGERS,
+			"Executing trigger code: {} {} (Sender: {} / {})",
+			`0x${id.toString(16)}`,
+			name,
+			sender?.getScriptName?.() ?? sender?.scriptName ?? "",
+			sender?.getName?.() ?? "",
+		);
 		const result = evaluate(sender, trigger, this) | 0;
 		return trigger.flags & TF_NEGATE ? Number(!result) : result;
 	}

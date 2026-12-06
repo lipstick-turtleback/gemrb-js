@@ -974,14 +974,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		get messageArea() {
 			return messageBinding?.area ?? null;
 		},
-		/** F1–F12 quick keys (keymap.ini) press the action bar's visible buttons. */
-		pressActionButton(index) {
-			if (!actionsBinding || !actWin?.isVisible() || !bottomServices?.canUseActions?.()) {
-				return false;
-			}
-			if (!actionsBinding.pressButton(index)) return false;
-			return true;
-		},
 		/** Whether the authored pack carries GUICommon window 8, i.e. Container.py
 		 * can open the loot window on the canvas (Container.py:23–50; the host keeps
 		 * its interim DOM LootWin only for packs without it). */

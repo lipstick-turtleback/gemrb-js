@@ -220,7 +220,15 @@ export class NodeFilesystem {
 		if (abs === null) return false;
 		try {
 			return fsSync.statSync(abs).isDirectory();
-		} catch {
+		} catch (err) {
+			// A vanished entry is a plain "no"; anything else (EACCES, EIO) is a
+			// failure the caller would otherwise read as "no such directory" (rule 12).
+			if (err?.code !== "ENOENT") {
+				this.log?.(
+					"WARNING",
+					`isDirectorySync ${posix}: ${err?.code ?? ""} ${err?.message ?? err}`,
+				);
+			}
 			return false;
 		}
 	}

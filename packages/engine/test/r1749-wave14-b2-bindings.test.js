@@ -55,10 +55,20 @@ test("r1749/S6-02: the 67 engine-facing aliases point at a boot seam, not at not
 	const aliases = Object.entries(PY_BINDINGS).filter(([, impl]) => typeof impl === "string");
 	assert.ok(aliases.length >= 60, `only ${aliases.length} aliases`);
 	const bootSrc = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	// wave-15 W15-37: scan only the two functions that build the facade — guiScriptSvc and the
+	// dialogGuiSvc it spreads — so a seam name that merely appears in an unrelated literal
+	// elsewhere in boot.js no longer satisfies the check.
+	const fnBody = (name) => {
+		const start = bootSrc.indexOf(`\tfunction ${name}() {`);
+		assert.ok(start >= 0, `boot.js has no ${name}()`);
+		return bootSrc.slice(start, bootSrc.indexOf("\n\t}\n", start));
+	};
+	const facadeSrc = fnBody("guiScriptSvc") + fnBody("dialogGuiSvc");
+	assert.ok(facadeSrc.includes("installPythonBindings(svc)"), "the scan covers the facade builder");
 	for (const [name, seam] of aliases) {
 		assert.ok(
-			new RegExp(`^\\t+${seam}\\s*[:(,]`, "m").test(bootSrc),
-			`${name} aliases ${seam}, which boot.js never defines`,
+			new RegExp(`^\\t+(?:get |async )?${seam}\\s*[:(,]`, "m").test(facadeSrc),
+			`${name} aliases ${seam}, which the facade (guiScriptSvc/dialogGuiSvc) never defines`,
 		);
 	}
 });

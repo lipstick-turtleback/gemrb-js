@@ -3993,10 +3993,9 @@ export class Actor extends Movable {
 	 * (physical damage types only) and the IWD2 ironskin branch, then
 	 * HandleDamageTypeMods. Returns the resisted amount.
 	 *
-	 * Scope note: every limb above is ported. The only piece of the resref-spell
-	 * removal the PST pool triggers that is still open is `RemoveAllEffects(ResRef)`'s
-	 * second half — the "unapply the instant/permanent effects by applying the
-	 * inverse" walk (EffectQueue.cpp:1432–1469) — see removeAllEffectsOfSpell.
+	 * Scope note: every limb above is ported, including the PST pool's
+	 * `RemoveAllEffects(ResRef)` — the one complete port, removeAllEffectsBySource
+	 * (EffectQueue.cpp:1421–1471, both halves; wave-15 W15-18).
 	 */
 	modifyDamage(hitter, damageIn, damagetype) {
 		const s = this.svc();
@@ -4023,7 +4022,7 @@ export class Actor extends Movable {
 				// answer means the pool is exhausted, so the spell dies. Upstream ignores the
 				// returned remainder and leaves `damage` untouched (the quirk is kept).
 				if (this.fxqueue.decreaseParam3OfEffect(armorRef, damage, -1)) {
-					this.fxqueue.removeAllEffectsOfSpell("spwi102");
+					this.fxqueue.removeAllEffectsBySource("spwi102"); // Actor.cpp:7747
 					return { damage, resisted };
 				}
 			}
@@ -7908,7 +7907,7 @@ export class Actor extends Movable {
 		return { damage: dmg, critical: crit };
 	}
 
-	/** PerformAttack (Actor.cpp:7353–7550) — verified r1332; `critical` now follows the ModifyWeaponDamage out-param (Actor.cpp:7646) instead of the stale roll. */
+	/** PerformAttack (Actor.cpp:7353–7668) — verified r1332; `critical` now follows the ModifyWeaponDamage out-param (Actor.cpp:7646) instead of the stale roll. */
 	performAttack(gameTime) {
 		const attackRollDiceSides =
 			this.services.gameData?.getMiscRule?.("ATTACK_ROLL_DICE_SIDES") ?? 20;

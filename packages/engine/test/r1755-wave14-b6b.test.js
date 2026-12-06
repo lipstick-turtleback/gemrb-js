@@ -86,7 +86,7 @@ test("r1755 S5-05: a negative pos.y still lands on row 0 (both signs agree)", ()
 // --- S5-08 / S5-09 — GameControl's config value and GetActor's own arguments -------------
 
 test("r1755 S5-08: EdgeScrollOffset falls back to the config default, not 0", () => {
-	// GameControl.cpp:1683 reads core->config.EdgeScrollOffset; InterfaceConfig.h:81 defaults
+	// GameControl.cpp:1683 reads core->config.EdgeScrollOffset; InterfaceConfig.h:79 defaults
 	// it to 5. With 0 the edge mask equals the frame and no scroll vector can ever be set.
 	const bare = new GameControl();
 	assert.equal(bare.edgeScrollOffset, 5, "a hand-built control takes the CoreSettings default");

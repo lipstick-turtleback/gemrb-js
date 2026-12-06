@@ -92,8 +92,7 @@ import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { SPL_FLAGS, getSpellDistance as spellGetSpellDistance } from "../Spell.js";
 import { TABLE_NPOS } from "../Table.js";
 import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
-import { defineStringUnion } from "./ActionParams.js";
-import { dumpAction, dumpObject } from "./GameScript.js";
+import { dumpAction, dumpObject, makeAction } from "./GameScript.js";
 import {
 	addXPCore,
 	ambientActivateCore,
@@ -6817,9 +6816,10 @@ export const actionLinksBatch = [
 				}
 			}
 			if (count === 1) {
-				// grant the default table item to the Sender in regular games
-				// (keep the string/resref union intact on the cloned record)
-				const granted = defineStringUnion({ ...action });
+				// grant the default table item to the Sender in regular games — a BLANK
+				// Action carrying only the default resref (Actions.cpp:4850–4853), so the
+				// caller's count/objects never leak into CreateItem (wave-15 W15-23)
+				const granted = makeAction();
 				granted.resref0Parameter = tab.queryDefault();
 				lookupActionHandler("createitem")?.(sender, granted, runtime);
 			}

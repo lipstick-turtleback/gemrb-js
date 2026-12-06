@@ -54,7 +54,7 @@ export class TileOverlay {
 		const dx = Math.trunc((Math.max(viewport.x, 0) + viewport.w + 63) / 64);
 		const dy = Math.trunc((Math.max(viewport.y, 0) + viewport.h + 63) / 64);
 
-		const globalTint = this.game?.getGlobalTint?.() ?? null; // :27
+		const globalTint = this.game?.getGlobalTint() ?? null; // :27 (the method is called unconditionally, W15-10)
 		let blitFlags = flags;
 		if (globalTint) blitFlags |= BlitFlags.COLOR_MOD;
 		const tintcol = globalTint ?? new Color();

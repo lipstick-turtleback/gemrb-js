@@ -40,7 +40,7 @@ test("timer_wait frameskip accounting (MoviePlayer.cpp:110–121)", () => {
 
 test("Play loop decodes until end (MoviePlayer.cpp:33–92)", () => {
 	let frames = 0;
-	const mp = new MoviePlayer({ video: { swapBuffers: () => true } });
+	const mp = new MoviePlayer({ video: { swapBuffers: () => 0 } });
 	mp.decodeFrame = () => {
 		frames++;
 		return frames < 3; // end on the 3rd

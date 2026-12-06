@@ -223,12 +223,18 @@ export class GameControl extends View {
 		this.spellCount = 0;
 		// GameControl.cpp:105 — the ctor calls ResetTargetMode (:2661–2664)
 		this.resetTargetMode();
-		// core->config.EdgeScrollOffset (GameControl.cpp:1683 reads it straight off the config;
-		// InterfaceConfig.h:81 defaults it to 5). boot supplies the host config's value, and a
-		// hand-built control falls back to the CoreSettings default — `0` would make
-		// `mask.expandAllSides(-0)` leave the mask equal to the frame, so OnGlobalMouseMove could
-		// never set a scroll vector (wave-14 S5-08).
-		this.edgeScrollOffset = services.edgeScrollOffset ?? new CoreSettings().EdgeScrollOffset;
+	}
+
+	/**
+	 * core->config.EdgeScrollOffset — GameControl.cpp:1683 reads it straight off the config on
+	 * every move (InterfaceConfig.h:79 defaults it to 5), so the port reads boot's live config
+	 * seam each time instead of copying it into the control (wave-15 W15-12: a host wanting a
+	 * different offset changes the config, never the control). A hand-built control falls back
+	 * to the CoreSettings default — `0` would make `mask.expandAllSides(-0)` leave the mask
+	 * equal to the frame, so OnGlobalMouseMove could never set a scroll vector (wave-14 S5-08).
+	 */
+	get edgeScrollOffset() {
+		return this.services.edgeScrollOffset ?? new CoreSettings().EdgeScrollOffset;
 	}
 
 	/**

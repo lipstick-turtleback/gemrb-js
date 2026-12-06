@@ -64,16 +64,20 @@ export const AREA_TYPE = Object.freeze({
 	CAN_REST_INDOORS: 0x80,
 });
 
-// Door.h DOOR_* flag bit used at area load (AREImporter.cpp:827): outdoor
-// areas force every door transparent. The full flag space lives with the
-// Door model (sim/doors.js).
-const DOOR_TRANSPARENT = 512; // <<9
+// Door.h DOOR_* flags: DOOR_TRANSPARENT forces outdoor doors see-through at area load
+// (AREImporter.cpp:845); the rest feed FixIWD2DoorFlags below. Their one home is the Door
+// model (core/Scriptable/Door.js:38–47). They are restated here, not imported, because
+// Scriptable.js imports AREA_TYPE from this module: importing Door.js back closes the cycle
+// Scriptable → AREFormat → Door → Highlightable → Scriptable and throws a TDZ error for
+// every entry point but boot (wave-15 W15-31). door-flag-parity in r1763-wave15-rest pins
+// the two copies equal.
+export const DOOR_TRANSPARENT = 512; // <<9
 // Door.h:22–35 — the iwd2-only door flags and their GemRB meanings.
-const DOOR_KEY = 1024;
-const DOOR_SLIDE = 2048;
-const DOOR_USEUPKEY = 0x4000;
-const DOOR_LOCKEDINFOTEXT = 0x8000;
-const DOOR_WARNINGINFOTEXT = 0x10000;
+export const DOOR_KEY = 1024;
+export const DOOR_SLIDE = 2048;
+export const DOOR_USEUPKEY = 0x4000;
+export const DOOR_LOCKEDINFOTEXT = 0x8000;
+export const DOOR_WARNINGINFOTEXT = 0x10000;
 // AREImporter.cpp:434–455 — FixIWD2DoorFlags: IWD2's V9.1 door bits mean different things
 // (DOOR_TRANSPARENT is its LOCKEDINFOTEXT, DOOR_KEY its SEETHROUGH, …). The reader remaps them
 // into GemRB's meanings (`reverse == false`) and the writer maps back (`reverse == true`).
@@ -778,7 +782,21 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 	});
 
 	// Automap notes (GetAutomapNotes BG2 path, AREImporter.cpp:1262) — 52 B.
-	const notes = section(are.noteOffset, are.noteCount, 52, (rd) => {
+	// The AUTOMAP_INI (PST) record is 532 B in small-map space with 500 B of text
+	// (:1283–1313); it needs the map's SmallMap frame, so it is not decoded here yet —
+	// refused with a line instead of being misread as 52-B records (wave-15 W15-17,
+	// known-issues.md "PST automap notes").
+	const pstNotes = hasFeature(GFFlags.AUTOMAP_INI);
+	if (pstNotes && are.noteCount > 0) {
+		Log(
+			LogLevel.WARNING,
+			"AREImporter",
+			"{}: {} PST automap note(s) skipped — the 532-byte AUTOMAP_INI record is not ported yet",
+			are.name ?? "area",
+			are.noteCount,
+		);
+	}
+	const notes = section(are.noteOffset, pstNotes ? 0 : are.noteCount, 52, (rd) => {
 		const point = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		const strref = rd.readDword();
 		const location = rd.readWord(); // 0=external (TOH/TOT), 1=internal (TLK)
@@ -979,7 +997,7 @@ const region = (w, bbox) => {
  * @returns {Uint8Array}
  */
 export function serializeAre(input) {
-	const e = input.entities;
+	let e = input.entities;
 	// GetInfoPoint's INFOPOINT_DIALOGS tail (AREImporter.cpp:2149–2160) exists only for games that
 	// set the feature (PST, BG2:EE); the caller passes it in (top-level or under entities).
 	const writeInfopointDialogs =
@@ -1061,6 +1079,19 @@ export function serializeAre(input) {
 	// headersize += 0xe4` runs unconditionally (AREImporter.cpp:1696–1697), and PutHeader
 	// writes that offset without a count test (:1867–1868; wave-14 S3-04).
 	off.rest = place(228);
+	// PutMapnotes' AUTOMAP_INI record is 0x214 B (:1796, :2376–2399) and is not ported yet
+	// (wave-15 W15-17): a PST area's notes are dropped with a line rather than written as
+	// BG2 records that PST would misread.
+	if (writeAutomapIni && e.notes.length) {
+		Log(
+			LogLevel.WARNING,
+			"AREImporter",
+			"{}: {} PST automap note(s) not written — the 532-byte AUTOMAP_INI record is not ported yet",
+			input.name ?? "area",
+			e.notes.length,
+		);
+		e = { ...e, notes: [] };
+	}
 	off.note = place(e.notes.length * 52);
 
 	const w = new ByteWriter();
@@ -1085,9 +1116,12 @@ export function serializeAre(input) {
 	w.u32(e.actors.length ? off.actor : 0).u16(e.actors.length);
 	// InfoPointsOffset/EntrancesOffset/VerticesOffset are written unconditionally
 	// (PutHeader :1830,1832,1838) — unlike the counts that precede/follow them (:1828,1829).
+	// The written EntrancesOffset is still the computed value, and CalculateHeaderSize
+	// computes it as `EntrancesCount ? headersize : 0` (:1786–1788), so an area without
+	// entrances stores 0 there (wave-15 W15-15).
 	w.u16(e.infoPoints.length).u32(off.infoPoint);
 	w.u32(e.spawns.length ? off.spawn : 0).u32(e.spawns.length);
-	w.u32(off.entrance).u32(e.entrances.length);
+	w.u32(e.entrances.length ? off.entrance : 0).u32(e.entrances.length);
 	w.u32(e.containers.length ? off.container : 0).u16(e.containers.length);
 	w.u16(e.items.length).u32(e.items.length ? off.item : 0);
 	w.u32(off.vertex).u16(e.vertices.length);

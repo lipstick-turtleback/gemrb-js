@@ -108,3 +108,28 @@ test("r1575: avPrefix additive modifiers, missing table → −3, set + stance w
 	assert.equal(noStance.a.updateAnimationID(false), 0);
 	assert.deepEqual(noStance.calls.stance, [], "avStance −1 → no SetStance");
 });
+
+// wave-15 W15-36: the r1749 rewrite dropped the only successful derived=true case, leaving the
+// `derived ? GetSafeStat : GetBase` read (:11529) and the `!derived` guard (:11535) unpinned.
+test("r1575: derived=true sums the SAFE stats and neither sets the animation nor the stance (:11529,11535)", () => {
+	const raceTable = { queryField: () => "RACE", queryFieldUnsigned: (stat) => stat * 0x10 };
+	const genderTable = { queryField: () => "SEX", queryFieldUnsigned: (stat) => stat };
+	applyAvatarTables(
+		mkAvprefixTable({ base: 0x6000, stance: 18, refs: ["RACETABL", "SEXTABL"] }),
+		(ref) => (ref === "RACETABL" ? raceTable : genderTable),
+		(name) => (name === "RACE" ? IE.IE_RACE : IE.IE_SEX),
+	);
+	const { a, calls } = mkActor();
+	a.BaseStats[IE.IE_RACE] = 1;
+	a.BaseStats[IE.IE_SEX] = 2;
+	a.Modified[IE.IE_RACE] = 3; // GetSafeStat differs from GetBase
+	a.Modified[IE.IE_SEX] = 5;
+	assert.equal(a.updateAnimationID(true), 0);
+	assert.equal(
+		a.BaseStats[IE.IE_ANIMATION_ID],
+		0x6035,
+		"avBase + safe race (3·0x10) + safe sex (5)",
+	);
+	assert.deepEqual(calls.setAnim, [], "derived: no SetAnimationID");
+	assert.deepEqual(calls.stance, [], "derived: no SetStance");
+});

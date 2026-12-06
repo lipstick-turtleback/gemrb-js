@@ -50,11 +50,12 @@ const GLYPH_BPP = 4; // page pixels are RGBA (see GlyphAtlasPage)
  * AddGlyph subtracts `g.pos.x` from the page cursor: the two offsets cancel there and are
  * exact everywhere else.
  *
- * DEVIATION (rule 1): the negative-origin clip advances the source by whole rows of
- * `glyph.pitch` (this port), where upstream advances `-blitPoint.y * glyph.size.w` bytes
- * (:33, :40) — identical while pitch == size.w, which is true for every glyph source the
- * engine builds, and the clip itself is unreachable from AddGlyph because `p` already
- * compensates `glyph.pos`.
+ * The negative-origin clip is upstream's, both limbs (:32–37; wave-15 W15-22): the source
+ * start moves by `-blitPoint.y * glyph.size.w` pixels (not whole rows of `pitch`) and the
+ * row count drops by that same *pixel* count, so a glyph wider than one pixel clipped at
+ * the top draws no rows at all. The quirk is kept on purpose; the clip is unreachable from
+ * AddGlyph because `p` already compensates `glyph.pos`, and only PST's offscreen path
+ * could hit it.
  * @param {Glyph} glyph
  * @param {Point} p destination origin
  * @param {Uint8Array} canvas target pixels (RGBA)
@@ -69,8 +70,10 @@ export function blitGlyphToCanvas(glyph, p, canvas, size) {
 	let srcH = glyph.size.h;
 	const blitPoint = new Point(p.x + glyph.pos.x, p.y + glyph.pos.y); // Font.cpp:30
 	if (blitPoint.y < 0) {
-		srcRow = -blitPoint.y;
-		srcH -= srcRow;
+		// :33–35 — `offset = -blitPoint.y * glyph.size.w` pixels, subtracted from the HEIGHT too
+		const offset = -blitPoint.y * glyph.size.w;
+		srcRow = offset;
+		srcH -= offset;
 		blitPoint.y = 0;
 	}
 	if (blitPoint.x < 0) {
@@ -81,7 +84,8 @@ export function blitGlyphToCanvas(glyph, p, canvas, size) {
 	for (let row = 0; row < srcH; row++) {
 		const destRow = blitPoint.y + row;
 		if (destRow >= size.h || blitPoint.x + srcW > size.w) break; // the upstream bounds break
-		const srcOff = ((srcRow + row) * glyph.pitch + srcCol) * glyph.bytesPerPx;
+		// src starts `srcRow` pixels (:34) + `srcCol` (:40) in, then steps `pitch` per row (:56)
+		const srcOff = (srcRow + srcCol + row * glyph.pitch) * glyph.bytesPerPx;
 		const destOff = (destRow * size.w + blitPoint.x) * GLYPH_BPP;
 		const rowLen = Math.min(srcW * glyph.bytesPerPx, canvas.length - destOff);
 		if (rowLen <= 0) break;

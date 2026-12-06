@@ -2,8 +2,8 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp
 // Purpose: Triggers implementation for game script evaluation and dispatch.
-// Readiness: moved to core/GameScript/ScriptLinks.js
-// Priority: wave 4; target packages/engine/src/core/GameScript/ScriptLinks.js
+// Readiness: moved to core/GameScript/StatTriggerLinks.js
+// Priority: wave 4; target packages/engine/src/core/GameScript/StatTriggerLinks.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

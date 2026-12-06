@@ -92,11 +92,14 @@ export class TileMap {
 
 	/**
 	 * AddInfoPoint (TileMap.cpp:242–269) — verified, unit-tested.
-	 * The decoded-ARE `(record, map, services)` form remains as the importer compatibility seam.
+	 * Upstream form: `(name, type, outline)` — the third argument is the outline whose BBox the
+	 * info point takes (:263–266). The decoded-ARE `(record, map, services)` form remains as the
+	 * importer compatibility seam, where the third argument is InfoPoint.fromARE's services
+	 * (wave-15 W15-34: the parameter used to be named `services` for both).
 	 */
-	addInfoPoint(record, map, services) {
+	addInfoPoint(record, map, outlineOrServices) {
 		if (typeof record !== "string") {
-			const info = InfoPoint.fromARE(record, map, services);
+			const info = InfoPoint.fromARE(record, map, outlineOrServices);
 			if (info) this.infoPoints.push(info);
 			return info;
 		}
@@ -108,9 +111,10 @@ export class TileMap {
 				: map === 2
 					? ScriptableType.ST_TRAVEL
 					: ScriptableType.ST_PROXIMITY;
-		if (services) {
-			info.outline = services;
-			info.BBox = services.BBox;
+		const outline = outlineOrServices;
+		if (outline) {
+			info.outline = outline; // :264
+			info.BBox = outline.BBox; // :265
 		}
 		this.infoPoints.push(info);
 		return info;

@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { Window } from "../src/core/GUI/Window.js";
+import { addLogWriter, removeLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { MoviePlayer, MoviePlayerControls } from "../src/core/MoviePlayer.js";
 import { Point, Region } from "../src/core/Region.js";
 
@@ -45,7 +46,7 @@ test("MoviePlayer::Play installs the control overlay and removes it afterwards (
 			focused: win.focusedView(),
 			frame: overlay ? { w: overlay.frame.w, h: overlay.frame.h } : null,
 		});
-		return seen.length < 2;
+		return seen.length < 2 ? 0 : -1;
 	};
 	mp.play(win);
 
@@ -73,7 +74,7 @@ test("'s' toggles the subtitles and any other key stops the movie from inside Pl
 	mp.services.video.swapBuffers = () => {
 		if (mp.frames === 1) win.dispatchEvent(key(115)); // 's'
 		stillPlaying = mp.isPlayingNow();
-		return false; // one frame is enough to prove the arm
+		return -1; // GEM_ERROR: one frame is enough to prove the arm
 	};
 	mp.play(win);
 	assert.equal(mp.subtitlesEnabled(), true, "the controls' key handler re-enabled the subtitles");
@@ -88,7 +89,7 @@ test("'s' toggles the subtitles and any other key stops the movie from inside Pl
 			dispatched = true;
 			win2.dispatchEvent(key(27)); // ESC/anything else
 		}
-		return true;
+		return 0; // GEM_OK
 	};
 	mp2.play(win2);
 	assert.equal(dispatched, true);
@@ -113,7 +114,7 @@ test("a mouse press over the movie stops it (MoviePlayer.h:116–120)", () => {
 				button: GEM_MB.ACTION,
 			});
 		}
-		return true;
+		return 0; // GEM_OK
 	};
 	mp.play(win);
 	assert.equal(dispatched, true);
@@ -127,8 +128,28 @@ test("a mouse press over the movie stops it (MoviePlayer.h:116–120)", () => {
 
 test("a windowless play still decodes but logs the unreachable controls (rule 12)", () => {
 	const mp = new CountingMovie({ video: { drawingBuffer: {} } }, 2);
-	mp.services.video.swapBuffers = () => true; // the decoder ends the loop, not the driver
-	mp.play({}); // the headless host shape: no window at all
+	mp.services.video.swapBuffers = () => 0; // GEM_OK: the decoder ends the loop, not the driver
+	// Capture the line the title promises (wave-15 W15-35: the case used to pass on the
+	// pre-fix player because it never looked at the log).
+	const lines = [];
+	const writer = {
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	};
+	toggleLogging(true);
+	addLogWriter(writer);
+	try {
+		mp.play({}); // the headless host shape: no window at all
+	} finally {
+		removeLogWriter(writer);
+	}
 	assert.equal(mp.frames, 2, "frames still decode");
 	assert.equal(mp.isPlayingNow(), false);
+	assert.equal(
+		lines.filter((l) => l.includes("key/mouse skips are unreachable")).length,
+		1,
+		`one warning names the unreachable controls — ${lines.join(" | ")}`,
+	);
 });

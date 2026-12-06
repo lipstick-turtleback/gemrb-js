@@ -966,23 +966,6 @@ export class EffectQueue {
 		}
 	}
 
-	/**
-	 * RemoveAllEffects(const ResRef& removed) (EffectQueue.cpp:1421–1471) — expire every
-	 * live effect whose SourceRef is this spell. The second half of upstream's body then
-	 * re-applies the inverse of each instant/permanent `EFFECT_SPECIAL_UNDO` feature so a
-	 * clab's permanent stat mods are undone; that walk needs gamedata->GetSpell and the
-	 * opcode flip loop and is NOT ported yet (documented gap, wave-14 S1-08) — it is
-	 * reached from removal paths the port does not call yet, while the PST `spwi102` pool
-	 * (Actor.cpp:7745–7749) needs exactly this first half.
-	 */
-	removeAllEffectsOfSpell(removed) {
-		for (const fx of this.effects) {
-			if (!isLive(fx.TimingMode)) continue;
-			if (!resRefEquals(removed, fx.SourceRef)) continue;
-			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
-		}
-	}
-
 	/** RemoveAllEffectsWithProjectile (EffectQueue.cpp:1411–1419). */
 	removeAllEffectsWithProjectile(projectile) {
 		for (const fx of this.effects) {

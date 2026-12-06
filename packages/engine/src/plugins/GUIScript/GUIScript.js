@@ -4307,8 +4307,35 @@ export function installPythonBindings(svc) {
 	for (const [name, impl] of Object.entries(PY_BINDINGS)) {
 		svc[name] =
 			typeof impl === "string"
-				? (...args) => svc[impl]?.(...args)
+				? (...args) => callAlias(svc, name, impl, args)
 				: (...args) => impl(svc, ...args);
 	}
 	return svc;
+}
+
+/**
+ * Call the camelCase seam an alias names. Upstream an uncallable entry point is
+ * reported, never silently skipped (`Missing function: {} from {}`,
+ * GUIScript.cpp:13419–13423); the port resolves the seam at call time so a facade
+ * that gains it later still works, and an unresolved one is logged instead of
+ * becoming a silent no-op (rule 12, wave-15 W15-07).
+ *
+ * @param {object} svc
+ * @param {string} name the upstream binding name
+ * @param {string} impl the facade member it aliases
+ * @param {unknown[]} args
+ */
+function callAlias(svc, name, impl, args) {
+	const fn = svc[impl];
+	if (typeof fn !== "function") {
+		Log(
+			LogLevel.ERROR,
+			"GUIScript",
+			"{}: the facade has no '{}' seam; the call does nothing",
+			name,
+			impl,
+		);
+		return undefined;
+	}
+	return fn.apply(svc, args);
 }
