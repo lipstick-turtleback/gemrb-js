@@ -1512,3 +1512,42 @@ Two rules from the removal:
 
 If a target indicator is wanted later, it goes in as a deliberate, recorded deviation with its own seam and
 decision entry — not by flipping a border the oracle leaves dark.
+
+## 2026-12-06 — a crash report from a trigger: seams must default to the real global, not to null (r1878)
+
+A live session threw `Cannot read properties of null (reading 'getExtHeader')` in `Scriptable.js`
+`spellCast`, from an InfoPoint's `ForceSpellPoint`. Two defects lined up, and both are the same mistake
+seen from different sides.
+
+`Scriptable.svc()`'s `getSpell` default was `() => null`, on the assumption that whoever builds a
+scriptable passes the seam in. Actors do (boot's `actorServices`); the object every InfoPoint, door and
+container receives is the Map's service bundle, which carries `gameData` and **no** `getSpell`. Upstream
+has no such per-object wiring at all: `Scriptable.cpp:1348` calls the global
+`gamedata->GetSpell(SpellResRef)` for _every_ scriptable type. So the stub did not merely lose a
+capability — it changed the law for one whole family of objects. `CanCast` refused every interruptible
+non-actor cast (a dead feature nobody had reported, because a trigger that never casts looks exactly like a
+trigger without spells), and `ForceSpellPoint` — which sets `NOINTERRUPT` and therefore never consults
+`CanCast` — fell straight into `SpellCast` with the null.
+
+Standing rules from this round:
+
+- **A `svc()` default is a behavior, not a placeholder.** If upstream reaches a global there, the default
+  must be derived from the injected global (`this.services.gameData?.getSpell(...)`, exactly like the
+  sibling `getSpecialSpell` two lines below), leaving the injection seam to override it. A null-returning
+  default silently forks the law for every object built without that one seam, and it fails in the shape
+  least likely to be noticed: as missing behavior, not as an error. Rule 12 applies to the default itself:
+  if it cannot do the thing, it must say so.
+- **Read the whole family when wiring a seam.** `getSpell` was wired for actors — the family that runs the
+  visible, tested cast pipeline — and not for the scriptables whose casts are invisible until they break.
+  `grep '\w: () => null'` over a `svc()` block is the cheap audit; each one owes a citation or a log.
+- **Upstream's null-pointer confidence is not our confidence.** `Spell spl(*splBase)` and
+  `GetExtHeader(SpellHeader)` are unconditional in C++ (`:1348–1356`), which is fine only because
+  `ResolveSpellName`'s `Exists` gate (`GSUtils.cpp:151–165`) precedes them — and `ForceSpellPoint` skips
+  the other gate. Both limbs now log and return `-1`, the "illegal spell" answer every caller already
+  handles by releasing the action. `CastSpell` had grown that guard earlier; `CastSpellPoint` had not,
+  which is why only ground-targeted trigger casts crashed.
+
+Verification stayed on the real install rather than on stubs: an AR0602 InfoPoint casting `SPWI304` and
+`SPPR103` returns real durations (27/45 ticks) and reaches `CastSpellPointEnd` (completion sound
+`CAS_M06`), a bogus ref returns `-1` with `Spell ZZNOPE01 not found, aborting cast!`, and the four pins in
+`r1767-nonactor-cast-getspell.test.js` hold the fallback, the seam precedence and both failure limbs.

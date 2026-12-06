@@ -9,6 +9,41 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1878 — a crash report: non-actor casts never saw the gamedata (SC-1, SC-2)
+
+Reported from a live session, not from an audit: `Uncaught TypeError: Cannot read properties of null
+(reading 'getExtHeader')` at `Scriptable.js` `spellCast`, reached from an **InfoPoint**'s `ForceSpellPoint`
+(`ActionLinks.js` forcespellpoint → `spellPointCore` → `castSpellPoint` → `spellCast`).
+
+**SC-1 · Severity P1 (crash + dead feature) · `Scriptable.js` `svc().getSpell` · fixed r1877/r1878.** The
+seam's default was `getSpell: () => null`. Upstream reaches the **global** `gamedata` for every scriptable
+type (`Scriptable.cpp:1348` `gamedata->GetSpell(SpellResRef)`), but in the port only actors are handed an
+explicit `getSpell` (boot's `actorServices`), and the object every InfoPoint/door/container gets carries
+`gameData` and no `getSpell`. So `svc().getSpell` answered null for every non-actor: `CanCast`
+(`Scriptable.cpp:1289`) therefore refused **every** interruptible non-actor cast — a silent dead feature —
+and `ForceSpellPoint`, which sets `NOINTERRUPT` and skips `CanCast`, walked into `SpellCast` with a null.
+Measured on the real install: `map.services.getSpell` undefined, `info.svc().getSpell("SPWI304")` null while
+`gamedata.getSpell("SPWI304")` returned the spell. Default is now the injected global, exactly like the
+sibling `getSpecialSpell` (`:362`); a caller-supplied seam still wins over the spread.
+
+**SC-2 · Severity P2 (rule 12) · `Scriptable.js` `spellCast` · fixed r1877/r1878.** Even with a spell that
+resolves, `SpellCast` copied `*splBase` and dereferenced `GetExtHeader(SpellHeader)` unconditionally
+(`Scriptable.cpp:1348–1356`) — upstream UB, a thrown tick loop here. A script can still name a spell the
+install lacks (`ForceSpellPoint` never passes `CanCast`), so both limbs now log and report an illegal cast
+(`-1`), which every caller already treats as "release the action" (`Scriptable.cpp:1282–1284`), instead of
+dereferencing null. `CastSpell` had exactly this guard already (`r...`); `CastSpellPoint` did not.
+
+**Verified on the real BG2:EE data.** An AR0602 InfoPoint casting `SPWI304`/`SPPR103` returns a real casting
+duration (27/45 ticks) through the full `spellPointCore` → `CastSpellPointEnd` chain (completion sound
+`CAS_M06` resolved); a bogus ref returns `-1`, clears `SpellResRef`, and logs
+`Spell ZZNOPE01 not found, aborting cast!`. Pinned by 4 tests in `r1767-nonactor-cast-getspell.test.js`
+(the gamedata fallback, the seam still winning, the successful non-actor cast with `EF_ACTION`, and both
+failure limbs with their log lines).
+
+**Lesson.** A seam default that answers "nothing" is a silent stand-in for a global upstream reaches
+directly: it hides a missing wiring behind a plausible value. When a `svc()` default cannot do the real
+thing, it must be derived from the injected global (or log), never a null constant.
+
 ## 2026-12-06 · r1877 — portrait pane: an invented target border, and the refresh laws pinned
 
 §7.2 item 7, portrait family, fourth slice — the family is now read end to end.
