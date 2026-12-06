@@ -933,3 +933,27 @@ call now passes `("gui")` and `ScreenAction` where upstream does — pinned by a
 empty-`Resource2` case that stays silent.
 
 Matrix: **199/320 pinned**, 98 used rows left.
+
+## 2026-12-06 · r1798 — Phase 2 pin batch 10: the cure family (ten rows, one shape)
+
+The `Cure:*` rows are the most mechanical group left — clear the base-state bit, expire the effect
+that carries the state, drop its portrait icon, return `FX_NOT_APPLIED` because a cure is an instant
+— so they are pinned as a table: opcode → cure name → state bit → effects expired → icons dropped,
+each row going through a queue pre-loaded with exactly the effects it should remove. Two rows carry
+a quirk the table records rather than smooths over:
+
+- **`Cure:Disease` does not clear `STATE_DISEASED`.** That bit is `STATE_DEACTIVATED` upstream
+  (`FXOpcodes.cpp:3261–3263` says so in as many words) and the handler clears `STATE_FEEBLE`
+  instead, duplicating `Cure:Feeblemind`. Pinned with both bits set, so a "fix" that clears the
+  named state fails.
+- **`Cure:Deafness` has no base state to clear** — deafness lives in a spell state, so the row only
+  expires the effect (`:3299–3303`). The table carries `null` for its state on purpose.
+
+Trap recorded while writing it, worth remembering for every future opcode table: **fabricated
+opcode numbers do not work in a test harness.** The registry validates against its own table and
+logs `Invalid effect opcode '2429'`, returning `-2` — which quietly collapses several distinct
+"effects" onto one sentinel, so the removals all miss. The cure table uses the real BG2:EE numbers
+(`State:Berserk` 3, `State:Poisoned` 25, `State:Stun` 45, `State:Blind` 74, `State:Confused` 128,
+`Icon:Display` 142, …) and passes.
+
+Matrix: **204/320 pinned**, 94 used rows left.
