@@ -369,6 +369,13 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    name search; the probe now requires a `handlers.<key>(` call. Verified **359 → 390**, unsupported
    **352 → 321**.
 
+   **Progress r1833 (StatTriggerLinks slice, family 4 — state flags).** `r1833-actorstate-triggers.test.js`
+   (9) pins IsFacingSavedRotation, OriginalClass, StoryModeOn, IsInGuardianMantle, AreaRestDisabled, the
+   FallenPaladin/Ranger pair (sender, not target), IsPlayerNumber's 1-based slot, PCCanSeePoint and
+   IsCreatureAreaFlag; three spell spellings (`havespellres`, `haveknownspell`, `haveknownspellres`) named
+   `stat-trigger-links.test.js`, which already exercises the shared handlers. 13 markers. Verified
+   **390 → 403**, unsupported **321 → 308**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

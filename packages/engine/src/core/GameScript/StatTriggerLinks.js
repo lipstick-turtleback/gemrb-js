@@ -1434,7 +1434,7 @@ export const statTriggerLinks = [
 	// upstream can only reach it through this table). Ported as the same handler, as upstream.
 	["hasinnateability", haveSpell, 0],
 	["havespell", haveSpell, 0], // Triggers.cpp:1274–1291
-	// HaveSpellRES (GameScript.cpp:205) — verified, unit-tested.
+	// HaveSpellRES (GameScript.cpp:205) — verified, unit-tested (stat-trigger-links.test.js).
 	["havespellres", haveSpell, 0],
 	// HaveAnySpells (Triggers.cpp:1293–1301).
 	[
@@ -1463,9 +1463,9 @@ export const statTriggerLinks = [
 		0,
 	],
 	["knowspell", knowSpell, 0], // Triggers.cpp:1328–1340
-	// HaveKnownSpell (GameScript.cpp:201) — verified, unit-tested.
+	// HaveKnownSpell (GameScript.cpp:201) — verified, unit-tested (stat-trigger-links.test.js).
 	["haveknownspell", knowSpell, 0],
-	// HaveKnownSpellRES (GameScript.cpp:202) — verified, unit-tested.
+	// HaveKnownSpellRES (GameScript.cpp:202) — verified, unit-tested (stat-trigger-links.test.js).
 	["haveknownspellres", knowSpell, 0],
 	// DamageTaken / GT / LT (Triggers.cpp:1975–2015) — sender's LastDamage.
 	["damagetaken", (s, t) => (asActor(s) && asActor(s).LastDamage === t.int0Parameter ? 1 : 0), 0],
@@ -2464,7 +2464,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsFacingSavedRotation (Triggers.cpp:3364–3375) — verified, unit-tested.
+	// IsFacingSavedRotation (Triggers.cpp:3364–3375) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"isfacingsavedrotation",
 		(sender, trigger, runtime) => {
@@ -2474,7 +2474,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// OriginalClass (Triggers.cpp:4585–4595) — verified, unit-tested.
+	// OriginalClass (Triggers.cpp:4585–4595) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"originalclass",
 		(sender, trigger, runtime) => {
@@ -2486,7 +2486,7 @@ export const statTriggerLinks = [
 	],
 	// HasDLC (Triggers.cpp:4319–4322) — always true; verified, unit-tested.
 	["hasdlc", () => 1, 0],
-	// StoryModeOn (Triggers.cpp:3562–3570) — verified, unit-tested.
+	// StoryModeOn (Triggers.cpp:3562–3570) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	// A runtime without a game dictionary uses GemRB's default value of zero.
 	[
 		"storymodeon",
@@ -2495,7 +2495,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsInGuardianMantle (Triggers.cpp:4143–4154) — verified, unit-tested.
+	// IsInGuardianMantle (Triggers.cpp:4143–4154) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"isinguardianmantle",
 		(sender, trigger, runtime) => {
@@ -2505,7 +2505,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// AreaRestDisabled (Triggers.cpp:2965–2975) — verified, unit-tested.
+	// AreaRestDisabled (Triggers.cpp:2965–2975) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"arearestdisabled",
 		(sender) => {
@@ -2515,19 +2515,19 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// FallenPaladin (Triggers.cpp:3525–3533) — verified, unit-tested.
+	// FallenPaladin (Triggers.cpp:3525–3533) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"fallenpaladin",
 		(sender) => (asActor(sender)?.getStat(IE.IE_MC_FLAGS) & IE.MC_FALLEN_PALADIN ? 1 : 0),
 		0,
 	],
-	// FallenRanger (Triggers.cpp:3535–3543) — verified, unit-tested.
+	// FallenRanger (Triggers.cpp:3535–3543) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"fallenranger",
 		(sender) => (asActor(sender)?.getStat(IE.IE_MC_FLAGS) & IE.MC_FALLEN_RANGER ? 1 : 0),
 		0,
 	],
-	// IsPlayerNumber (Triggers.cpp:3726–3740) — verified, unit-tested.
+	// IsPlayerNumber (Triggers.cpp:3726–3740) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"isplayernumber",
 		(sender, trigger, runtime) => {
@@ -2544,14 +2544,14 @@ export const statTriggerLinks = [
 	["isscriptname", calledByName, 0],
 	// Name (GameScript.cpp:299) aliases CalledByName — verified, unit-tested (r1831-alias-triggers.test.js).
 	["name", calledByName, 0],
-	// PCCanSeePoint (Triggers.cpp:3742–3749) — verified, unit-tested.
+	// PCCanSeePoint (Triggers.cpp:3742–3749) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"pccanseepoint",
 		(_sender, trigger, runtime) =>
 			runtime.matching.game?.getCurrentArea()?.isVisible(trigger.pointParameter) ? 1 : 0,
 		0,
 	],
-	// IsCreatureAreaFlag (Triggers.cpp:3766–3778) — verified, unit-tested.
+	// IsCreatureAreaFlag (Triggers.cpp:3766–3778) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"iscreatureareaflag",
 		(sender, trigger, runtime) =>

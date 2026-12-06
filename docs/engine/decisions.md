@@ -716,3 +716,24 @@ nothing either way, while a call-site search is close to proof and a read of the
 Count: 359 → **390** verified, 352 → **321** unsupported. StatTriggerLinks keeps ~46 markers with no
 handler call anywhere — the real remainder, mostly event/casting/item-in-inventory laws that need
 richer stubs.
+
+## 2026-12-06 — the state-flag family, and three places where the obvious reading is wrong (r1833)
+
+Thirteen more StatTriggerLinks markers. Ten needed a pin: `IsFacingSavedRotation`, `OriginalClass`,
+`StoryModeOn`, `IsInGuardianMantle`, `AreaRestDisabled`, `FallenPaladin`/`FallenRanger`,
+`IsPlayerNumber`, `PCCanSeePoint` and `IsCreatureAreaFlag`. All ten are one-line laws, but three of them
+punish a guess and are worth naming: the fallen pair reads the **sender**'s `IE_MC_FLAGS` (upstream's
+`Scriptable::As<Actor>(Sender)`, not the resolved object), `AreaRestDisabled` returns **1** when the
+sender has no map (upstream's guard, easy to "fix" into 0), and `IsPlayerNumber` resolves
+`GetPC(int0-1, false)` — a 1-based slot whose result is then compared by `InParty`, not by pointer.
+`r1833-actorstate-triggers.test.js` asserts each of those, with the fallen pair also asserting the
+sender-vs-target control.
+
+The other three were alias rows over `haveSpell`/`knowSpell` (`havespellres`, `haveknownspell`,
+`haveknownspellres`); `stat-trigger-links.test.js` already exercises those handlers on the resref, the
+int0 id and the id-0 "any spell" arms, so the markers now name it.
+
+Count: 390 → **403** verified, 321 → **308** unsupported. StatTriggerLinks is down to ~33 markers — the
+hard remainder: events (`triggerclick`, `failedtoopen`, `traptriggered`, `turnedby`, `secretdoordetected`),
+casting (`spellcast*`) and inventory-backed item laws. Those need stubs that model the event/queue state,
+not just an actor's stats, and are the next family.
