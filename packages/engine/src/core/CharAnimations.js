@@ -1396,7 +1396,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddLRSuffix2 (CharAnimations.cpp:2246–2309) — verified r1332. Returns {dest, cycle, equipData}. */
+	/** AddLRSuffix2 (CharAnimations.cpp:2246–2309) — verified, unit-tested (r1858-charanimations-suffix2.test.js). Returns {dest, cycle, equipData}. */
 	addLRSuffix2(dest, stance, cycle, orient, equipData) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1563,7 +1563,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddMMR2Suffix (CharAnimations.cpp:2512–2583) — verified r1332. Returns {dest, cycle}. */
+	/** AddMMR2Suffix (CharAnimations.cpp:2512–2583) — verified, unit-tested (r1858-charanimations-suffix2.test.js). Returns {dest, cycle}. */
 	addMMR2Suffix(dest, stance, cycle, orient) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;

@@ -92,87 +92,91 @@ Clearing a `SHALLOW`/`FEATURE-DROP`/`STUB` flag is a branch-level read plus a pi
 Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1228).
 
 <!-- VERIFICATION_STATUS_START -->
-
 ## Verification status (mechanical ports)
 
 Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime warn or JSDoc comment) →
 **reviewed** (`reviewed against upstream`, code-review proven faithful) →
 **verified** (`verified, unit-tested`, pinned by a headless unit test).
 
-| Tier                                                                         | Count   | Share |
-| ---------------------------------------------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked)                                       | 0       | 0.0%  |
-| reviewed (code-review proven faithful)                                       | 1       | 0.1%  |
-| verified (named headless test exists)                                        | 735     | 99.9% |
-| unsupported `verified` markers (no test named, or the named file is missing) | 0       | —     |
-| **total**                                                                    | **736** | 100%  |
+| Tier | Count | Share |
+| --- | --- | --- |
+| unchecked (transcribed, never checked) | 0 | 0.0% |
+| reviewed (code-review proven faithful) | 1 | 0.1% |
+| verified (named headless test exists) | 737 | 99.9% |
+| unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
+| prose `verified rNNNN` claims (a round tag, no test file — outside the population above) | 128 | — |
+| **total** | **738** | 100% |
+
+**128 method(s) claim verification in prose this report cannot check** (r1858): the marker
+reads `— verified r1332.` instead of naming a test file, so neither the tracker nor a reader saw it.
+Each one is re-pinned to a test (`verified, unit-tested (x.test.js)`) or re-worded to `reviewed
+against upstream` — never silently dropped (`docs/engine/audit-prose-markers-2026-12-06.md`).
 
 **Realistic working parity — two separate gaps:**
-
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 736 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **736 (100.0%) are proven** (1 code-review,
-   735 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 738 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **738 (100.0%) are proven** (1 code-review,
+   737 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
 <summary>Per-file marker counts (50 files)</summary>
 
-| File                                 | unchecked | reviewed | verified |
-| ------------------------------------ | --------- | -------- | -------- |
-| core/Scriptable/Actor.js             | 0         | 0        | 140      |
-| core/GameScript/StatTriggerLinks.js  | 0         | 0        | 124      |
-| core/GameScript/ActionLinks.js       | 0         | 0        | 74       |
-| core/Video/Video.js                  | 0         | 0        | 37       |
-| core/GameScript/GSUtils.js           | 0         | 0        | 32       |
-| core/Interface.js                    | 0         | 0        | 31       |
-| core/Map.js                          | 0         | 0        | 22       |
-| core/Projectile.js                   | 0         | 0        | 22       |
-| core/TraversabilityCache.js          | 0         | 0        | 16       |
-| core/Inventory.js                    | 0         | 0        | 15       |
-| core/Scriptable/Door.js              | 0         | 0        | 15       |
-| core/GameScript/DialogLinks.js       | 0         | 0        | 12       |
-| core/Scriptable/Movable.js           | 0         | 0        | 12       |
-| core/GUI/GameControl.js              | 0         | 0        | 11       |
-| core/Game.js                         | 0         | 0        | 11       |
-| core/GameData.js                     | 0         | 0        | 10       |
-| core/GameScript/GameScript.js        | 0         | 0        | 10       |
-| core/PathFinder.js                   | 0         | 0        | 10       |
-| core/TileProps.js                    | 0         | 0        | 10       |
-| core/GameScript/ScriptLinks.js       | 0         | 0        | 9        |
-| core/Scriptable/Container.js         | 0         | 0        | 9        |
-| core/System/VFS.js                   | 0         | 0        | 9        |
-| core/CharAnimations.js               | 0         | 0        | 8        |
-| core/FogRenderer.js                  | 0         | 0        | 8        |
-| core/Scriptable/Highlightable.js     | 0         | 0        | 8        |
-| plugins/TLKImporter/TlkOverride.js   | 0         | 0        | 7        |
-| core/EffectQueue.js                  | 0         | 0        | 6        |
-| core/SaveGameIterator.js             | 0         | 0        | 6        |
-| core/TileMap.js                      | 0         | 0        | 6        |
-| core/GameScript/ScriptFlags.js       | 0         | 0        | 5        |
-| core/CharGen.js                      | 0         | 0        | 4        |
-| plugins/IWDOpcodes/IWDOpcodes.js     | 0         | 0        | 4        |
-| core/Core.js                         | 0         | 0        | 3        |
-| core/GUI/ScrollView.js               | 0         | 0        | 3        |
-| core/GUI/TextSystem/TextContainer.js | 0         | 0        | 3        |
-| core/Scriptable/InfoPoint.js         | 0         | 0        | 3        |
-| core/Scriptable/Scriptable.js        | 0         | 0        | 3        |
-| plugins/ITMImporter/ITMImporter.js   | 0         | 0        | 3        |
-| core/DisplayMessage.js               | 0         | 0        | 2        |
-| core/GameScript/VariableLinks.js     | 0         | 0        | 2        |
-| core/Streams/DataStream.js           | 0         | 0        | 2        |
-| GUIScripts/InventoryCommon.js        | 0         | 0        | 1        |
-| core/GUI/Control.js                  | 0         | 0        | 1        |
-| core/GUI/ScrollBar.js                | 0         | 0        | 1        |
-| core/GameScript/ScriptTables.js      | 0         | 0        | 1        |
-| core/RNG.js                          | 0         | 0        | 1        |
-| core/Rest.js                         | 0         | 0        | 1        |
-| core/Spellbook.js                    | 0         | 0        | 1        |
-| core/Strings/Format.js               | 0         | 1        | 0        |
-| plugins/FXOpcodes/handlers.js        | 0         | 0        | 1        |
+| File | unchecked | reviewed | verified |
+| --- | --- | --- | --- |
+| core/Scriptable/Actor.js | 0 | 0 | 140 |
+| core/GameScript/StatTriggerLinks.js | 0 | 0 | 124 |
+| core/GameScript/ActionLinks.js | 0 | 0 | 74 |
+| core/Video/Video.js | 0 | 0 | 37 |
+| core/GameScript/GSUtils.js | 0 | 0 | 32 |
+| core/Interface.js | 0 | 0 | 31 |
+| core/Map.js | 0 | 0 | 22 |
+| core/Projectile.js | 0 | 0 | 22 |
+| core/TraversabilityCache.js | 0 | 0 | 16 |
+| core/Inventory.js | 0 | 0 | 15 |
+| core/Scriptable/Door.js | 0 | 0 | 15 |
+| core/GameScript/DialogLinks.js | 0 | 0 | 12 |
+| core/Scriptable/Movable.js | 0 | 0 | 12 |
+| core/GUI/GameControl.js | 0 | 0 | 11 |
+| core/Game.js | 0 | 0 | 11 |
+| core/CharAnimations.js | 0 | 0 | 10 |
+| core/GameData.js | 0 | 0 | 10 |
+| core/GameScript/GameScript.js | 0 | 0 | 10 |
+| core/PathFinder.js | 0 | 0 | 10 |
+| core/TileProps.js | 0 | 0 | 10 |
+| core/GameScript/ScriptLinks.js | 0 | 0 | 9 |
+| core/Scriptable/Container.js | 0 | 0 | 9 |
+| core/System/VFS.js | 0 | 0 | 9 |
+| core/FogRenderer.js | 0 | 0 | 8 |
+| core/Scriptable/Highlightable.js | 0 | 0 | 8 |
+| plugins/TLKImporter/TlkOverride.js | 0 | 0 | 7 |
+| core/EffectQueue.js | 0 | 0 | 6 |
+| core/SaveGameIterator.js | 0 | 0 | 6 |
+| core/TileMap.js | 0 | 0 | 6 |
+| core/GameScript/ScriptFlags.js | 0 | 0 | 5 |
+| core/CharGen.js | 0 | 0 | 4 |
+| plugins/IWDOpcodes/IWDOpcodes.js | 0 | 0 | 4 |
+| core/Core.js | 0 | 0 | 3 |
+| core/GUI/ScrollView.js | 0 | 0 | 3 |
+| core/GUI/TextSystem/TextContainer.js | 0 | 0 | 3 |
+| core/Scriptable/InfoPoint.js | 0 | 0 | 3 |
+| core/Scriptable/Scriptable.js | 0 | 0 | 3 |
+| plugins/ITMImporter/ITMImporter.js | 0 | 0 | 3 |
+| core/DisplayMessage.js | 0 | 0 | 2 |
+| core/GameScript/VariableLinks.js | 0 | 0 | 2 |
+| core/Streams/DataStream.js | 0 | 0 | 2 |
+| GUIScripts/InventoryCommon.js | 0 | 0 | 1 |
+| core/GUI/Control.js | 0 | 0 | 1 |
+| core/GUI/ScrollBar.js | 0 | 0 | 1 |
+| core/GameScript/ScriptTables.js | 0 | 0 | 1 |
+| core/RNG.js | 0 | 0 | 1 |
+| core/Rest.js | 0 | 0 | 1 |
+| core/Spellbook.js | 0 | 0 | 1 |
+| core/Strings/Format.js | 0 | 1 | 0 |
+| plugins/FXOpcodes/handlers.js | 0 | 0 | 1 |
 
 </details>
 

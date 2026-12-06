@@ -553,6 +553,14 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (`r1856-actor-unmentioned.test.js`, 8 tests). One finding (**A-1**): `forceOverrideAction`'s null-action
    guard was silent; now a rule-12 WARNING. Verified **720 → 729**.
 4. `CharAnimations.js` (2,598) and `GameControl.js` (2,833) past their entry points.
+   **Progress r1858 (prose markers + CharAnimations' last two unnamed).** The tracker's grammar missed a
+   fourth marker spelling (`— verified r1332.`): 130 claims sat outside the reported population, and
+   `port-status.md` therefore read "unchecked 0" over a sixth of the port. The spelling is now its own
+   `prose` bucket, reported and pinned (`scripts/verify-status-core.test.js`); 128 remain to re-pin or
+   re-word, file by file (`docs/engine/audit-prose-markers-2026-12-06.md`). Two of them were also the only
+   ones no test named — `addLRSuffix2`, `addMMR2Suffix` — read against `:2246–2309`/`:2512–2583` and
+   pinned (`r1858-charanimations-suffix2.test.js`, 12 tests); `copy8` is a closure inside the already
+   verified `setupPaperdollColours`.
    **Progress r1857 (GameControl's unmentioned six).** 105 methods, 99 named by a suite, six not
    (`getMainSelectedActor`, `getTalkInitiator`, `commandSelectedMovement`, `flagsChanged`,
    `getTargetActionCursor`, `scaleViewport`) — read and pinned, **all clean**

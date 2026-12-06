@@ -9,6 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1858 — 130 `verified rNNNN` claims were invisible to the progress report
+
+**Severity P2 (reporting) · `scripts/verify-status-core.mjs` · fixed r1858.** The marker grammar knew
+three spellings; a fourth — `— verified r1332.` (a round tag where a test file belongs) — matched none,
+so `port-status.md` reported 738 mechanical ports / 737 verified / **unchecked 0** while 130 doc-blocks
+carried an unverifiable verification claim. The population, not the number, was wrong.
+
+Fixed: the tracker counts the fourth spelling as a separate `prose` bucket (never as verified — r1693's
+rule is that only a named, existing test counts — and never as reviewed, a weaker tier), reports it as a
+table row, a paragraph and a console field, and `scripts/verify-status-core.test.js` pins the grammar.
+Two of the 130 (`addLRSuffix2`, `addMMR2Suffix`) were also the only ones no test named; they were read
+against `CharAnimations.cpp:2246–2309` / `:2512–2583` and pinned by
+`r1858-charanimations-suffix2.test.js`. Report: [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md).
+
 ## 2026-12-06 · r1857 — GameControl's six unmentioned methods: all clean (735 verified)
 
 [`audit-gamecontrol-unmentioned-2026-12-06.md`](audit-gamecontrol-unmentioned-2026-12-06.md) — §7.2 item 4,

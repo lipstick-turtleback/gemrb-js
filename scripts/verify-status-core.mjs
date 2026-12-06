@@ -50,9 +50,15 @@ const SEP = "\\s+(?:[*/]+\\s+)?";
  * counted the bare phrase, so a false marker inflated the reported parity with nothing behind it.
  * Markers that fail that test are returned as `unpinned` instead of being counted (and the report
  * lists them), so debt stays visible rather than silently rounding up.
+ * `prose` (r1858) counts one further spelling that the three tiers never saw:
+ * `— verified r1332.` — a round tag instead of a test file. 128 of them sat in the tree, invisible to
+ * this report, so the population read as fully accounted for while a sixth of it carried an
+ * unverifiable claim. They are deliberately NOT folded into `verified` (a round is not a test) and not
+ * into `reviewed` (the claim is stronger than code review); they are surfaced as their own backlog row
+ * so each one can be re-pinned to a test file or dropped.
  * @param {string} txt file text
  * @param {(named: string) => boolean} [exists]
- * @returns {{unchecked: number, reviewed: number, verified: number, unpinned: {named: string}[]}}
+ * @returns {{unchecked: number, reviewed: number, verified: number, prose: number, unpinned: {named: string}[]}}
  */
 export function countMarkers(txt, exists = testExists) {
 	const text = String(txt);
@@ -80,5 +86,8 @@ export function countMarkers(txt, exists = testExists) {
 					: named || "(no test named)",
 			});
 	}
-	return { unchecked, reviewed, verified, unpinned };
+	// The stray spelling: "verified r1332", "verified r1332 (ogre MOGR)". A round tag is not a test
+	// file, so this tier is reported separately and never counted as proven.
+	const prose = (text.match(/verified\s+r\d+/g) || []).length;
+	return { unchecked, reviewed, verified, prose, unpinned };
 }

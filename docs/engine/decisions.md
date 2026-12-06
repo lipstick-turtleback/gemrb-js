@@ -1195,3 +1195,21 @@ plausible mistake would have been invisible in play:
   numbers (1–5) — an easy swap that would still render _a_ cursor.
 
 No code changed. Verified 729 → **735**.
+
+## 2026-12-06 — the tracker gains a fourth bucket: prose verification claims (r1858)
+
+`verify-status` counted three marker spellings and reported the port as _unchecked 0, verified 737_ of 738. A fourth spelling had been in use since round 1332 — `/** AddLRSuffix (…:2369–2436) — verified
+r1332. */` — and matched none of the three, so **130 method doc-blocks carried a verification claim that
+neither the report nor a reader could see**. The count was honest; the population was not, which is the
+failure mode r1693 built the "name an existing test" rule for, one level up.
+
+Choice made: the spelling gets its **own bucket**, not a tier. Folding it into `verified` would let a
+round tag stand in for a test file (the exact false record r1693 removed); folding it into `reviewed`
+would understate a claim its author meant as stronger. Reported as its own row, its own paragraph and a
+new field on the console line, it is a visible backlog instead of an invisible one — 128 items now, to
+be re-pinned file by file (CharAnimations first: 29 in one read of a single test file).
+
+The general lesson, and why this is a decisions entry rather than a bug fix: **when a project has a
+generated status report, the marker grammar is part of the law.** A new spelling invented by hand in a
+doc-block silently leaves the population, so any future marker style must be added to
+`verify-status-core.mjs` (and its test) in the same round it is introduced.

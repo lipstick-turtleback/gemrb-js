@@ -28,7 +28,8 @@ const files = [];
 
 let unchecked = 0,
 	reviewed = 0,
-	verified = 0;
+	verified = 0,
+	prose = 0;
 const unpinned = [];
 const perFile = [];
 for (const f of files) {
@@ -38,6 +39,7 @@ for (const f of files) {
 	unchecked += u;
 	reviewed += r;
 	verified += v;
+	prose += counts.prose;
 	for (const p of counts.unpinned) unpinned.push({ f, named: p.named });
 }
 perFile.sort((a, b) => b.u + b.r + b.v - (a.u + a.r + a.v));
@@ -77,8 +79,22 @@ const lines = [
 	`| reviewed (code-review proven faithful) | ${reviewed} | ${pct(reviewed)}% |`,
 	`| verified (named headless test exists) | ${verified} | ${pct(verified)}% |`,
 	`| unsupported \`verified\` markers (no test named, or the named file is missing) | ${unpinned.length} | — |`,
+	...(prose
+		? [
+				`| prose \`verified rNNNN\` claims (a round tag, no test file — outside the population above) | ${prose} | — |`,
+			]
+		: []),
 	`| **total** | **${total}** | 100% |`,
 	"",
+	...(prose
+		? [
+				`**${prose} method(s) claim verification in prose this report cannot check** (r1858): the marker`,
+				"reads `— verified r1332.` instead of naming a test file, so neither the tracker nor a reader saw it.",
+				"Each one is re-pinned to a test (`verified, unit-tested (x.test.js)`) or re-worded to `reviewed",
+				"against upstream` — never silently dropped (`docs/engine/audit-prose-markers-2026-12-06.md`).",
+				"",
+			]
+		: []),
 	`**Realistic working parity — two separate gaps:**`,
 	`1. **Structural:** engine-wide faithful-port coverage is ~${structuralPct}% LOC; the "Remaining`,
 	`   (realistic)" line above is the ~${remainingPct}% LOC still un-transcribed (unported slices of the`,
@@ -148,7 +164,7 @@ if (sectionPattern.test(md)) {
 const section = lines.join("\n").trim();
 writeFileSync(report, md.includes(marker) ? md.replace(marker, section) : `${md}\n${section}`);
 console.log(
-	`verify-status: ${total} mechanical ports — unchecked ${unchecked} (${pct(unchecked)}%), reviewed ${reviewed}, verified ${verified} (test-pinned) · unsupported verified markers ${unpinned.length} · proven ${pct(reviewed + verified)}% (engine NOT ready; "ported %" counts unverified bodies)`,
+	`verify-status: ${total} mechanical ports — unchecked ${unchecked} (${pct(unchecked)}%), reviewed ${reviewed}, verified ${verified} (test-pinned) · unsupported verified markers ${unpinned.length} · prose \`verified rNNNN\` claims outside the population ${prose} · proven ${pct(reviewed + verified)}% (engine NOT ready; "ported %" counts unverified bodies)`,
 );
 
 // --- the ratchet (plan §7.1 step 4) --------------------------------------
