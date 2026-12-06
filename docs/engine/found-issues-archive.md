@@ -1,5 +1,20 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-06 · r1781 — Spellbook slice (1.11): ten cite rows + S-1 (11 rows, all closed)
+
+Report: [`audit-spellbook-2026-12-06.md`](audit-spellbook-2026-12-06.md). S-1 is recorded in
+[`found-issues.md`](found-issues.md) with its fix; the cite rows:
+
+| #    | Sev | Port                                              | What (oracle)                                                                                                       | Status                                                                        |
+| ---- | --- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| SP-1 | P4  | `core/Spellbook.js` `getTypes`                    | no doc cite                                                                                                         | fixed r1781 — `Spellbook.cpp:303–306`                                         |
+| SP-2 | P4  | `core/Spellbook.js` `isIWDSpellBook`              | no doc cite                                                                                                         | fixed r1781 — `:308–311`                                                      |
+| SP-3 | P4  | `core/Spellbook.js` `getMemorizedSpellsCount` doc | cited only the first of three overloads                                                                             | fixed r1781 — `:563–577`, `Spellbook.cpp:579–592`, `Spellbook.cpp:594–617`    |
+| SP-4 | P4  | `core/Spellbook.js` `chargeSpell` doc             | cited `:931–948`; only the first number is read, so the `:938` row stayed UNCITED                                   | fixed r1781 — `Spellbook.cpp:931–936, Spellbook.cpp:938–948`                  |
+| SP-5 | P4  | `core/Spellbook.js` `depleteSpell` doc            | the record span and the deferred overload were written as bare `:950`/`:907` continuations, invisible to the census | fixed r1781 — `Spellbook.cpp:950–958` and `Spellbook.cpp:907–929` spelled out |
+| SP-6 | P4  | `core/Spellbook.js` `getSpellInfo` doc            | cited `:964` (the comment line above the definition)                                                                | fixed r1781 — `:965–982`                                                      |
+| SP-7 | P4  | `core/Spellbook.js` `getSpellInfoSize` doc        | cited `:984` (comment line); body faithful, equal branch count (3/3)                                                | fixed r1781 — `:986–1003`                                                     |
+
 ## 2026-12-06 · r1780 — GameData slice (1.10): two cite rows fixed, two folds documented
 
 Report: [`audit-gamedata-2026-12-06.md`](audit-gamedata-2026-12-06.md).

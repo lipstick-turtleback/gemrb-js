@@ -195,10 +195,12 @@ export class Spellbook {
 		SBInitialized = false;
 	}
 
+	/** GetTypes (Spellbook.cpp:303–306). */
 	getTypes() {
 		return NUM_BOOK_TYPES;
 	}
 
+	/** IsIWDSpellBook (Spellbook.cpp:308–311) — the book-type style latch. */
 	isIWDSpellBook() {
 		return IWD2Style;
 	}
@@ -231,7 +233,9 @@ export class Spellbook {
 		return total;
 	}
 
-	/** GetMemorizedSpellsCount(type, real) (Spellbook.cpp:563–577). */
+	/** GetMemorizedSpellsCount — the three overloads share one body: (type, real)
+	 * (Spellbook.cpp:563–577), (type, page) `Spellbook.cpp:579–592` and
+	 * (type, page, slot) `Spellbook.cpp:594–617`. */
 	getMemorizedSpellsCount(type, levelOrReal, maybeReal) {
 		// (type, real) overload
 		if (typeof levelOrReal === "boolean" || levelOrReal === undefined) {
@@ -449,13 +453,13 @@ export class Spellbook {
 	}
 
 	/**
-	 * DepleteSpell (Spellbook.cpp:873–892,950–958) — record and type overloads
+	 * DepleteSpell (Spellbook.cpp:873–892, Spellbook.cpp:950–958) — record and type overloads
 	 * merged by first-arg type. The record form depletes a charged spell
 	 * (Flags→0, clearSpellInfo). The type form depletes the highest-level charged
 	 * spell of that book type (scanning levels downward), and for sorcerer types
 	 * also runs DepleteLevel. Returns true when a spell was depleted. Caller:
 	 * fx_drain_spells (FXOpcodes.cpp:6989–6999, op 0xf4).
-	 * The unused (type,page,slot) overload (:907–928) is deferred — it indexes
+	 * The unused (type,page,slot) overload (Spellbook.cpp:907–929) is deferred — it indexes
 	 * spells[page][type], swapped vs its own bounds check (see spec).
 	 */
 	depleteSpell(splOrType) {
@@ -501,7 +505,7 @@ export class Spellbook {
 	// --- charging / sorcerer memory (round 656, Batch 279) ---
 
 	/**
-	 * ChargeSpell (Spellbook.cpp:931–948) — both overloads merged by first-arg
+	 * ChargeSpell (Spellbook.cpp:931–936, Spellbook.cpp:938–948) — both overloads merged by first-arg
 	 * type. A CREMemorizedSpell is marked usable (Flags=1) and the spellinfo
 	 * cache cleared; a resref+type charges the first matching memorized spell
 	 * on each page of that type (the inner break leaves other pages scanned).
@@ -789,16 +793,27 @@ export class Spellbook {
 		for (let book = 0; book < bookcount; book++) this.removeSpellIdType(id, ALLTYPES[idx][book]);
 	}
 
-	/** RemoveSpell(spellid, type) (Spellbook.cpp:413–427). */
+	/**
+	 * RemoveSpell(spellid, type) (Spellbook.cpp:413–426) — drop every known spell
+	 * of the book type whose resref parses to `spellid` (`atoi(resref + 4)`), and
+	 * for each hit the memorized copies **of that same resref**, then clear the
+	 * spellinfo cache (`:418–422`). Keying the memorization sweep by the parsed id
+	 * instead would also erase a different spell that shares the number
+	 * (`SPWI304` vs `SPPR304`), and skipping the cache clear would leave
+	 * `GetSpellInfoSize`/`FindSpellInfo` answering from a stale vector.
+	 */
 	removeSpellIdType(spellid, type) {
 		for (let j = 0; j < this.getSpellLevelCount(type); j++) {
 			const sm = this.spells[type][j];
-			sm.knownSpells = sm.knownSpells.filter(
-				(ks) => Number.parseInt(ks.SpellResRef.slice(4), 10) !== spellid,
+			// C `atoi("")` is 0, so a resref shorter than 5 chars reads as id 0
+			const matched = sm.knownSpells.filter(
+				(ks) => (Number.parseInt(ks.SpellResRef.slice(4), 10) || 0) === spellid,
 			);
-			sm.memorizedSpells = sm.memorizedSpells.filter(
-				(ms) => Number.parseInt(ms.SpellResRef.slice(4), 10) !== spellid,
-			);
+			for (const ks of matched) {
+				sm.knownSpells = sm.knownSpells.filter((k) => k !== ks);
+				this.removeMemorization(sm, ks.SpellResRef); // :420
+				this.clearSpellInfo(); // :421
+			}
 		}
 	}
 
@@ -890,7 +905,7 @@ export class Spellbook {
 		}
 	}
 
-	/** GetSpellInfo (Spellbook.cpp:964–983) — iterate by type mask. */
+	/** GetSpellInfo (Spellbook.cpp:965–982) — iterate by type mask. */
 	getSpellInfo(type, startindex = 0) {
 		if (this.spellinfo.length === 0) this.generateSpellInfo();
 		let skip = startindex;
@@ -905,7 +920,7 @@ export class Spellbook {
 		return null;
 	}
 
-	/** GetSpellInfoSize (Spellbook.cpp:984–1004). */
+	/** GetSpellInfoSize (Spellbook.cpp:986–1003). */
 	getSpellInfoSize(type = 0) {
 		if (this.spellinfo.length === 0) this.generateSpellInfo();
 		if (!type) return this.spellinfo.length;

@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1781 — Spellbook slice (1.11): one real gap (S-1), file done
+
+Report: [`audit-spellbook-2026-12-06.md`](audit-spellbook-2026-12-06.md). Plan §4 item 1.11.
+
+| id  | severity | subsystem | port location                           | oracle cite                                   | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | status                                                                                                                                                                                                                                                                |
+| --- | -------- | --------- | --------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S-1 | medium   | spellbook | `core/Spellbook.js` `removeSpellIdType` | `core/Spellbook.cpp:413–426` (`:420`, `:421`) | `RemoveSpell(int spellid, int type)` erases the known spell, then removes memorized copies **of the matched resref** (`RemoveMemorization`, `:420`) and clears the spellinfo cache (`:421`). The port filtered `memorizedSpells` by the parsed id instead — so `SPPR304` on the same page died with `SPWI304` (both parse to 304) — and never cleared `spellinfo`, leaving `GetSpellInfoSize`/`FindSpellInfo` answering from a stale vector (they regenerate only when it is empty, `:1006`, `:848`) | fixed r1781 — per-hit `removeMemorization(sm, ks.SpellResRef)` + `clearSpellInfo()`, and `atoi` semantics (`parseInt(...) \|\| 0`, so a resref shorter than 5 chars reads as 0). Pin: `r1781-spellbook-remove-by-id.test.js` (3, all three fail against the old body) |
+
+Ten further flags read: `GetTypes`/`IsIWDSpellBook` were **cite-less**, the three
+`GetMemorizedSpellsCount` and two `ChargeSpell`/`DepleteSpell` rows are the merged overloads (their
+spans are now all cited), `GetSpellInfo`/`GetSpellInfoSize` were cite-off-by-N, and the
+`DepleteSpell(int,page,slot)` deferral (r656) is unchanged and still unused upstream.
+
+**Verified clean this round (census + branch granularity — do not re-audit blindly):**
+`core/Spellbook.cpp` — 59 rows, 0 unresolved; the four-overload `RemoveSpell` family, the
+`GetMemorizedSpellsCount` arity dispatch, `GenerateSpellInfo`/`AddSpellInfo`/`FindSpellInfo` and
+the `DepleteLevel` sorcerer path read against their spans.
+
 ## 2026-12-06 · r1780 — GameData slice (1.10): two cite rows, file done
 
 Report: [`audit-gamedata-2026-12-06.md`](audit-gamedata-2026-12-06.md). Plan §4 item 1.10.

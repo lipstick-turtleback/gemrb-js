@@ -559,3 +559,25 @@ two documented folds.
   dead→`TWITCH`/else→`AWAKE`, `SetOrientation(S)`, `AddNPC` vs `JoinParty(JP_JOIN | JP_INITPOS)`),
   `GetMonkBonus` 25→28, `ReadSpellProtTable`/`GetSpellProt` (the `IWDIDSEntry` table) and `GetItemUse`
   (the `ItemUseType` vector) present with their structures.
+
+## 2026-12-06 · r1781 — item 1.11 (`Spellbook.cpp`): `RemoveSpell` sweeps by resref and clears the cache
+
+Plan §4 item 1.11. 59 rows, 0 unresolved, 63.9 → **64.8 %**. Fourteen flags; the only real one was
+behavioral.
+
+- **S-1.** `RemoveSpell(int spellid, int type)` (`Spellbook.cpp:413–426`) does three things per hit:
+  erase the known spell, `RemoveMemorization(spellMemo, resRef)` — keyed by the **matched resref**
+  (`:420`) — and `ClearSpellInfo()` (`:421`). The port filtered `knownSpells` _and_
+  `memorizedSpells` by `atoi(resref + 4)` and never cleared the cache. Two consequences: a
+  memorized `SPPR304` on the same page died with `SPWI304` (both parse to 304), and
+  `GetSpellInfoSize`/`FindSpellInfo` kept answering from a stale `spellinfo` vector (they only
+  regenerate when it is empty, `:1006`, `:848`). The body now mirrors upstream, and the id parse
+  follows C `atoi` (`parseInt(...) || 0`, so a resref shorter than five characters reads as 0).
+  Pins: `r1781-spellbook-remove-by-id.test.js` (3 — resref-keyed sweep, cache invalidation, short
+  resref), all three failing against the old body.
+- **The rest is cite hygiene.** `GetTypes`/`IsIWDSpellBook` had no doc at all; the three
+  `GetMemorizedSpellsCount` and the two `ChargeSpell`/`DepleteSpell` pairs are merged overloads whose
+  spans were written as bare `:NNN` continuations the census cannot see (the D-4b family) — the
+  spans are now spelled out (`Spellbook.cpp:931–936, Spellbook.cpp:938–948`, …), which is the
+  convention later rounds should follow; `GetSpellInfo`/`GetSpellInfoSize` cited the comment line
+  above the definition (the r1778/r1779/r1780 off-by-N family).
