@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1786 — FX matrix, first read: ten behavioural flags are artifacts
+
+Report: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) §2.1 (plan §5
+Phase 2, after r1785's matrix). The four `FEATURE-DROP` and six `SHALLOW` rows — the only ones that
+looked behavioural out of 81 — were read against their upstream bodies. **All ten are artifacts of
+indirection:**
+
+| id   | row(s)                                           | where the fork actually lives                                                                                                                                                                                          |
+| ---- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FX-1 | `CharismaModifier`, `StrengthModifier`           | the shared `makeMainStatModifier` factory plus its `chrPre`/`strPre` hooks (`handlers.js:226`, `:259`) — the PST non-stacking and diced-Friends branches, and the STR `Parameter2 == 3` die roll, are all in the hooks |
+| FX-2 | `State:Panic`                                    | `boot.js`'s `panicFlee` ctx seam (`:2636–2660`) carries the `IWD_MAP_DIMENSIONS` → `RunAwayFrom`/`RunAwayFromNoInterrupt` fork                                                                                         |
+| FX-3 | `State:Diseased`                                 | `diseaseSlowArm` (`handlers.js:800–813`) carries the `RULES_3ED` branch shared by `RPD_SLOW`/`RPD_CONTAGION`                                                                                                           |
+| FX-4 | `DetectAlignment`                                | the `DETECT_GE`/`glow` table replaces upstream's six-case switch and its six black-colour fallbacks                                                                                                                    |
+| FX-5 | `State:Silenced`, `State:Stun`, `RemoveCreature` | equal or greater branch counts; `SHALLOW` fired on LOC alone                                                                                                                                                           |
+
+No behaviour is missing. The lesson is recorded in the matrix: a `FEATURE-DROP` means "the measured
+body does not name the feature", so follow the factory/`pre` hook, the ctx seam and the helper before
+treating it as a gap. The remaining work list is the 76 `UNCITED` rows (cite hygiene).
+
 ## 2026-12-06 · r1784 — TileMap + Video slices (1.14): both flipped to `ported`
 
 Report: [`audit-tilemap-video-2026-12-06.md`](audit-tilemap-video-2026-12-06.md). Plan §4 item

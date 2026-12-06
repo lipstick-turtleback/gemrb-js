@@ -675,3 +675,25 @@ to in BG2:EE's `effects.ids`, and whether BG2:EE data uses it. BG2:EE ships its 
 inside `chitin.key` (the app bundle has no loose ones), so both need a booted-VFS probe — the port's
 `OpcodeRegistry.init(effectsIds)` already binds the numbers at boot (`boot.js:4572–4578`), which is
 the seam the probe will use. Recorded in the matrix's §4, not silently skipped.
+
+## 2026-12-06 · r1786 — Phase 2, first read: the ten behavioural FX flags are artifacts
+
+Before touching the 76 `UNCITED` rows, the ten flags that could have been behaviour were read:
+four `FEATURE-DROP` and six `SHALLOW`. **All ten are indirection artifacts**, and each verdict now
+names the construct the census cannot follow:
+
+- **factory + `pre` hook** — `CharismaModifier` / `StrengthModifier` are measured against
+  `makeMainStatModifier`, while their PST non-stacking, diced-Friends and STR spellpower-die
+  branches live in `chrPre`/`strPre`;
+- **ctx seam** — `State:Panic`'s flight (including the `IWD_MAP_DIMENSIONS` action choice) is
+  `boot.js`'s `panicFlee`;
+- **helper fold** — `State:Diseased`'s `RULES_3ED` slow branch is `diseaseSlowArm`, shared by two
+  `RPD_` arms;
+- **table fold** — `DetectAlignment`'s six-case switch plus six black-colour arms is the
+  `DETECT_GE`/`glow` table;
+- **LOC-only `SHALLOW`** — `State:Silenced`, `State:Stun`, `RemoveCreature` have equal or greater
+  branch counts.
+
+So a `FEATURE-DROP` means "the measured body does not name the feature", not "the feature is
+missing": follow the factory hook, the ctx seam and the helper first. That rule is in the matrix
+(§2.1) and in `found-issues.md` (FX-1…FX-5) so no later round re-digs them.
