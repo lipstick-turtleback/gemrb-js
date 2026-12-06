@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1831 — StatTriggerLinks slice, family 2: alias rows and three small laws (339 → 359)
+
+Plan §7.1 step 2. The alias rows have a law of their own — the row must hand the canonical handler to
+the link table — so identity assertions are the exact claim their markers make, not a shortcut around it.
+
+| id    | Sev | Port                                  | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Status                                                                                                                                                                                                                                                                                                                         |
+| ----- | --- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| MK-11 | P3  | `core/GameScript/StatTriggerLinks.js` | Twenty markers, no suite named. Eleven are item-count/slot spellings (`objitemcount*`, `partyitemcount*`, `hasitemtype`, `checkitemslot`, `hasiteminslot`, `hasitemequiped`/`…real`) whose canonical handlers _are_ tested (`stat-trigger-links.test.js`); six are area/sight/modal/name aliases (`creatureinarea`, `inview`, `modalstateobject`, `isscriptname`, `name`, the long Watcher's Keep spelling); and three canonical laws had nothing at all — `modalstate`, `calledbyname`, `inwatcherskeep` | fixed r1831 — new `r1831-alias-triggers.test.js` (5) asserts every alias identity and pins ModalState's `ieWord` mask + sender-vs-target choice (Triggers.cpp:3910–3928), CalledByName's case fold and `variable0Parameter` priority (:3210–3222), and AreaStartsWith's whole-ref compare with the `ar30` default (:2862–2879) |
+
+Verified clean, and worth the note because the name invites the opposite reading: `AreaStartsWith`
+compares the **whole** area ref for equality (`arearesref == tar->GetCurrentArea()->GetScriptRef()`,
+Triggers.cpp:2877) — "AR3000" does not match "ar30" — and the port reproduces that quirk rather than
+softening it into a prefix test. The new pin asserts the non-match, so a future "fix" of the name's
+promise fails loudly.
+
+Result: **verified 339 → 359**, unsupported **372 → 352**. StatTriggerLinks still holds ~88 bare
+markers; the remaining families are items-with-inventories, events, dialogs, and the state/time block.
+
 ## 2026-12-06 · r1830 — the StatTriggerLinks slice opens: the count family (328 → 339)
 
 Plan §7.1 step 2, now on the largest remaining file. `StatTriggerLinks.js` carries 108 bare markers,

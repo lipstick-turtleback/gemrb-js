@@ -938,7 +938,7 @@ export const statTriggerLinks = [
 	],
 	["detect", (sender, trigger, runtime) => seeCore(sender, trigger, 2, runtime), 0],
 	["los", lineOfSightTrigger, 0],
-	// InView (GameScript.cpp:240) aliases LOS — verified, unit-tested.
+	// InView (GameScript.cpp:240) aliases LOS — verified, unit-tested (r1831-alias-triggers.test.js, perception.test.js).
 	["inview", lineOfSightTrigger, 0],
 	// --- plain event triggers (MatchTrigger) ---
 	["wasindialog", eventTrigger(TRIGGER.wasindialog), 0], // Triggers.cpp:849
@@ -1044,7 +1044,7 @@ export const statTriggerLinks = [
 		0,
 	],
 	["areacheck", areaCheck, 0], // Triggers.cpp:2816–2825
-	// CreatureInArea (GameScript.cpp:122) aliases AreaCheck — verified, unit-tested.
+	// CreatureInArea (GameScript.cpp:122) aliases AreaCheck — verified, unit-tested (r1831-alias-triggers.test.js, area-xp-triggers.test.js).
 	["creatureinarea", areaCheck, 0],
 	// AreaCheckObject (Triggers.cpp:2827–2842) — verified, unit-tested.
 	[
@@ -1072,9 +1072,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InWatchersKeep (Triggers.cpp:2862–2879, GameScript.cpp:241) — verified, unit-tested.
+	// InWatchersKeep (Triggers.cpp:2862–2879, GameScript.cpp:241) — verified, unit-tested (r1831-alias-triggers.test.js).
 	["inwatcherskeep", areaStartsWith, 0],
-	// Long Watcher's Keep alias (GameScript.cpp:62) — verified, unit-tested.
+	// Long Watcher's Keep alias (GameScript.cpp:62) — verified, unit-tested (r1831-alias-triggers.test.js).
 	["amiinwatcherskeeppleaseignorethelackofapostophe", areaStartsWith, 0],
 	// AreaCheckAllegiance (Triggers.cpp:4868–4879) — verified, unit-tested.
 	[
@@ -1179,21 +1179,21 @@ export const statTriggerLinks = [
 	["numitems", numItemsEqual, 0],
 	["numitemsgt", numItemsGT, 0],
 	["numitemslt", numItemsLT, 0],
-	// ObjItemCountEQ (GameScript.cpp:360) — verified, unit-tested.
+	// ObjItemCountEQ (GameScript.cpp:360) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["objitemcounteq", numItemsEqual, 0],
-	// ObjItemCountGT (GameScript.cpp:361) — verified, unit-tested.
+	// ObjItemCountGT (GameScript.cpp:361) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["objitemcountgt", numItemsGT, 0],
-	// ObjItemCountLT (GameScript.cpp:362) — verified, unit-tested.
+	// ObjItemCountLT (GameScript.cpp:362) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["objitemcountlt", numItemsLT, 0],
 	// NumItemsParty / GT / LT (Triggers.cpp:890–927) — party stack sum, bags counted.
 	["numitemsparty", partyItemsEqual, 0],
 	["numitemspartygt", partyItemsGT, 0],
 	["numitemspartylt", partyItemsLT, 0],
-	// PartyItemCountEQ (GameScript.cpp:381) — verified, unit-tested.
+	// PartyItemCountEQ (GameScript.cpp:381) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["partyitemcounteq", partyItemsEqual, 0],
-	// PartyItemCountGT (GameScript.cpp:382) — verified, unit-tested.
+	// PartyItemCountGT (GameScript.cpp:382) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["partyitemcountgt", partyItemsGT, 0],
-	// PartyItemCountLT (GameScript.cpp:383) — verified, unit-tested.
+	// PartyItemCountLT (GameScript.cpp:383) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["partyitemcountlt", partyItemsLT, 0],
 	// TotalItemCnt / Exclude / GT / LT (Triggers.cpp:929–1018) — all items minus a resref.
 	// The oracle casts the target with As<Actor> and returns 0 for non-actors (containers
@@ -1268,7 +1268,7 @@ export const statTriggerLinks = [
 	],
 	// HasItem / HasItemType (Triggers.cpp:1045–1082).
 	["hasitem", hasItemTrigger, 0],
-	// HasItemType (GameScript.cpp:196) aliases HasItem — verified, unit-tested.
+	// HasItemType (GameScript.cpp:196) aliases HasItem — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["hasitemtype", hasItemTrigger, 0],
 	// ItemIsIdentified (Triggers.cpp:1084–1104) — Nothing filter → LastTalkedToBy.
 	[
@@ -1295,9 +1295,9 @@ export const statTriggerLinks = [
 	],
 	// HasItemSlot (Triggers.cpp:1106–1122).
 	["hasitemslot", hasItemSlotTrigger, 0],
-	// CheckItemSlot and HasItemInSlot (GameScript.cpp:97/194) — verified, unit-tested.
+	// CheckItemSlot and HasItemInSlot (GameScript.cpp:97/194) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["checkitemslot", hasItemSlotTrigger, 0],
-	// HasItemInSlot aliases HasItemSlot — verified, unit-tested.
+	// HasItemInSlot aliases HasItemSlot — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["hasiteminslot", hasItemSlotTrigger, 0],
 	// HasItemCategory (Triggers.cpp:4699–4727) — verified, unit-tested.
 	[
@@ -1340,11 +1340,11 @@ export const statTriggerLinks = [
 	],
 	// HasItemEquipped (Triggers.cpp:1151–1174) — not in backpack/magic slot.
 	["hasitemequipped", hasItemEquippedTrigger, 0],
-	// BG2 HasItemEquiped spelling (GameScript.cpp:190) — verified, unit-tested.
+	// BG2 HasItemEquiped spelling (GameScript.cpp:190) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["hasitemequiped", hasItemEquippedTrigger, 0],
 	// HasItemEquippedReal (Triggers.cpp:1176–1215) — weapon slots need EQUIPPED.
 	["hasitemequippedreal", hasItemEquippedRealTrigger, 0],
-	// BG2 HasItemEquipedReal spelling (GameScript.cpp:191) — verified, unit-tested.
+	// BG2 HasItemEquipedReal spelling (GameScript.cpp:191) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["hasitemequipedreal", hasItemEquippedRealTrigger, 0],
 	// Acquired (Triggers.cpp:1217–1230) — sender's recently-acquired item.
 	[
@@ -2403,9 +2403,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ModalState (Triggers.cpp:3910–3928) — verified, unit-tested.
+	// ModalState (Triggers.cpp:3910–3928) — verified, unit-tested (r1831-alias-triggers.test.js).
 	["modalstate", modalState, 0],
-	// ModalStateObject (GameScript.cpp:292) aliases ModalState — verified, unit-tested.
+	// ModalStateObject (GameScript.cpp:292) aliases ModalState — verified, unit-tested (r1831-alias-triggers.test.js).
 	["modalstateobject", modalState, 0],
 	// MovementRate (Triggers.cpp:4341–4354) — verified, unit-tested.
 	["movementrate", movementRateCompare((rate, value) => rate === value), 0],
@@ -2538,11 +2538,11 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CalledByName (Triggers.cpp:3210–3222) — verified, unit-tested.
+	// CalledByName (Triggers.cpp:3210–3222) — verified, unit-tested (r1831-alias-triggers.test.js).
 	["calledbyname", calledByName, 0],
-	// IsScriptName (GameScript.cpp:261) aliases CalledByName — verified, unit-tested.
+	// IsScriptName (GameScript.cpp:261) aliases CalledByName — verified, unit-tested (r1831-alias-triggers.test.js).
 	["isscriptname", calledByName, 0],
-	// Name (GameScript.cpp:299) aliases CalledByName — verified, unit-tested.
+	// Name (GameScript.cpp:299) aliases CalledByName — verified, unit-tested (r1831-alias-triggers.test.js).
 	["name", calledByName, 0],
 	// PCCanSeePoint (Triggers.cpp:3742–3749) — verified, unit-tested.
 	[

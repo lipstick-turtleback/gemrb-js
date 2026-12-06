@@ -354,6 +354,13 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    named. MK-10 also records the second fake-pin class: a test that _emits_ a trigger does not pin its
    handler. Verified **328 → 339**, unsupported **383 → 372**.
 
+   **Progress r1831 (StatTriggerLinks slice, family 2 — aliases).** Alias rows carry an identity law, so
+   `r1831-alias-triggers.test.js` (5) asserts `handlers[alias] === handlers[canonical]` for 17 alias
+   spellings and pins the three canonical laws that had nothing behind them: ModalState (ieWord mask,
+   sender-vs-target), CalledByName (case fold, `variable0Parameter` priority) and AreaStartsWith (whole-ref
+   equality with the `ar30` default — upstream's own quirk, pinned as a non-match for "AR3000"). 20 markers
+   named. Verified **339 → 359**, unsupported **372 → 352**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,

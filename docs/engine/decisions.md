@@ -673,3 +673,24 @@ no marker of its own.
 Count: 328 → **339** verified, 383 → **372** unsupported. Next: the item family
 (`objitemcount*`/`partyitemcount*`/`hasitem*`/`checkitemslot`/`hasitemequiped*`), which needs real
 inventories and item headers, then events and the state/time block.
+
+## 2026-12-06 — alias rows are laws too: identity is the claim (r1831)
+
+Twenty more StatTriggerLinks markers, in two kinds. Eleven are spellings that point at the same handler
+(`objitemcounteq` → `numItemsEqual`, `checkitemslot` → `hasItemSlotTrigger`, `hasitemequiped` →
+`hasItemEquippedTrigger`, …): their law is _identity_, so `r1831-alias-triggers.test.js` asserts
+`handlers[alias] === handlers[canonical]` and names the canonical's own suite beside it in the marker.
+Six are area/sight/modal/name aliases, same treatment. Three were canonical laws with nothing behind
+them at all — `modalstate`, `calledbyname`, `inwatcherskeep` — and now have behaviour pins: the ieWord
+mask on ModalState's int0 and its sender-vs-target choice, CalledByName's case fold with
+`variable0Parameter` taking priority over `string0Parameter`, and AreaStartsWith.
+
+That last one is the round's worthwhile reading. The function is _named_ `AreaStartsWith`, its comment in
+upstream calls the prefix "lame", and the port's body compares whole refs for equality with an `ar30`
+default — which looks like a port that mistranslated a prefix test. It is not: upstream compares
+equality too (`arearesref == tar->GetCurrentArea()->GetScriptRef()`, Triggers.cpp:2877). The pin asserts
+the non-match of "AR3000" against "ar30", so a later reader who "fixes" the name's promise fails a test
+instead of silently changing behaviour.
+
+Count: 339 → **359** verified, 372 → **352** unsupported. StatTriggerLinks is down to ~88 bare markers;
+next are the item families that need real inventories, then events, dialogs and the state/time block.
