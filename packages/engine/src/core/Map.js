@@ -448,7 +448,7 @@ export class AreaMap extends Scriptable {
 		return count;
 	}
 
-	/** GetProjectileCount (Map.cpp:891–895) — iterator to begin, count returned. — verified, unit-tested. */
+	/** GetProjectileCount (Map.cpp:891–895) — iterator to begin, count returned. — verified, unit-tested (map-verify.test.js). */
 	getProjectileCount(iter) {
 		if (iter && typeof iter === "object") {
 			if ("value" in iter) iter.value = 0;
@@ -1087,13 +1087,13 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** GetEntrance (Map.cpp:2568–2576) + Map.h:505 index overload — names compare
-	 * case-insensitively (ieVariable ==). — verified, unit-tested. */
+	 * case-insensitively (ieVariable ==). — verified, unit-tested (map-verify.test.js). */
 	getEntrance(nameOrIndex) {
 		if (typeof nameOrIndex === "number") return this.entrances[nameOrIndex] ?? null;
 		return this.entrances.find((entrance) => sameName(entrance.name, nameOrIndex)) ?? null;
 	}
 
-	/** GetEntranceCount (Map.h:506) — verified, unit-tested. */
+	/** GetEntranceCount (Map.h:506) — verified, unit-tested (map-verify.test.js). */
 	getEntranceCount() {
 		return this.entrances.length;
 	}
@@ -1788,13 +1788,13 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetSpawn (Map.cpp:3121–3129) — name scan, case-insensitive (ieVariable ==). — verified, unit-tested. */
+	/** GetSpawn (Map.cpp:3121–3129) — name scan, case-insensitive (ieVariable ==). — verified, unit-tested (map-verify.test.js). */
 	getSpawn(nameOrIndex) {
 		if (typeof nameOrIndex === "number") return this.spawns[nameOrIndex] ?? null;
 		return this.spawns.find((spawn) => sameName(spawn.name, nameOrIndex)) ?? null;
 	}
 
-	/** GetSpawnCount (Map.h:587) — verified, unit-tested. */
+	/** GetSpawnCount (Map.h:587) — verified, unit-tested (map-verify.test.js). */
 	getSpawnCount() {
 		return this.spawns.length;
 	}
@@ -1985,7 +1985,7 @@ export class AreaMap extends Scriptable {
 		this.vvcCells.splice(i, 0, vvc);
 	}
 
-	/** DrawMap's scripted animation expiry (Map.cpp:1100–1106) — verified, unit-tested. */
+	/** DrawMap's scripted animation expiry (Map.cpp:1100–1106) — verified, unit-tested (fx-play-vvc.test.js). */
 	updateVVCells() {
 		const cells = this.vvcCells;
 		if (!cells) return;
@@ -2648,7 +2648,7 @@ export class AreaMap extends Scriptable {
 	 * alive: unless a cell there still has more than 15 ticks left, add a blended play-once
 	 * VVC exactly at the portal, ZOffset = the remaining time (time order, not height). The
 	 * disabled branch does nothing upstream. Replaces a host drawPortal hook (rule 13).
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (map-accessors.test.js). */
 	drawPortal(ip, enable) {
 		const gotPortal = this.hasVVCCell(PORTAL_RESREF, ip.Pos);
 		if (!enable) return;
@@ -2763,7 +2763,7 @@ export class AreaMap extends Scriptable {
 	/** GetNextActor (Map.cpp:790–809) — Display queue newest-first, then RunScripts, then null.
 	 * Returns {actor, q, index} for the int&/size_t& out-params; upstream's exhausted index wraps
 	 * (size_t post-decrement) where ours stays 0, unobservable because q = -1 always yields null.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (map-accessors.test.js). */
 	getNextActor(q, index) {
 		const queue = [this.runQueue, this.displayQueue];
 		let qq = q;
@@ -2897,7 +2897,7 @@ export class AreaMap extends Scriptable {
 		return cnt;
 	}
 
-	/** GetTraversabilityCacheData (Map.cpp:696–699) — verified, unit-tested. */
+	/** GetTraversabilityCacheData (Map.cpp:696–699) — verified, unit-tested (map-reverb.test.js). */
 	getTraversabilityCacheData() {
 		return this.traversabilityCache.getData();
 	}
@@ -3092,7 +3092,7 @@ export class AreaMap extends Scriptable {
 
 	/** PlayAreaSong (Map.cpp:2222–2281) — -2 picks the day/night song, -1 continues the last master
 	 * area's, unresolvable areas go silent process-wide, Battle arms CombatCounter. The music
-	 * manager is a skipped audio seam (boot plan). — verified, unit-tested. */
+	 * manager is a skipped audio seam (boot plan). — verified, unit-tested (map-music.test.js). */
 	playAreaSong(songType, restart = true, hard = false) {
 		const musicMgr = this.services.musicMgr;
 		const scriptName = this.getScriptName();
@@ -3190,7 +3190,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** RandomWalk (Map.cpp:2696–2699) — delegates CalculateRandomWalkPoint with game step time (gamedata->GetStepTime via DI seam). — verified, unit-tested. */
+	/** RandomWalk (Map.cpp:2696–2699) — delegates CalculateRandomWalkPoint with game step time (gamedata->GetStepTime via DI seam). — verified, unit-tested (map-verify.test.js). */
 	randomWalk(s, size, radius, caller, outStep) {
 		const step = calculateRandomWalkPoint(
 			this.tileProps,
@@ -3208,7 +3208,7 @@ export class AreaMap extends Scriptable {
 	/** Dump (Map.cpp:2640–2669) — DEBUG one-shot area state: scripts list, global
 	 * id, outdoor/daynight/extended-night/weather flags, city|forest|dungeon
 	 * subtype, rest availability, projectile count, and (when asked) live actors.
-	 * Point renders as x,y (fmt parity). — verified, unit-tested. */
+	 * Point renders as x,y (fmt parity). — verified, unit-tested (map-verify.test.js). */
 	dump(showActors = false, game = this.services?.game ?? this.game) {
 		const yesNo = (value) => (value ? "Yes" : "No");
 		let buffer = `Debugdump of Area ${this.getScriptName()}:\nScripts:`;
@@ -3285,7 +3285,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** SetAmbients (Map.cpp:2747–2761) — drop the old ambients from the manager, adopt the new set and build the reverb from the id, or from the WED ref when invalid. — verified, unit-tested. */
+	/** SetAmbients (Map.cpp:2747–2761) — drop the old ambients from the manager, adopt the new set and build the reverb from the id, or from the WED ref when invalid. — verified, unit-tested (map-accessors.test.js). */
 	setAmbients(ambs, id = EFX_PROFILE_REVERB_INVALID) {
 		this.services.ambientMgr?.removeAmbients?.(this.ambients);
 		this.ambients = ambs;
@@ -3298,7 +3298,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** SetBackground (Map.cpp:3484–3490) — the ImageMgr sprite and its duration. Upstream
-	 * dereferences a missing image; the port logs it (rule 12). — verified, unit-tested. */
+	 * dereferences a missing image; the port logs it (rule 12). — verified, unit-tested (map-accessors.test.js). */
 	setBackground(bgResRef, duration) {
 		const bmp = this.services.getImageMgr?.(bgResRef);
 		if (!bmp) log(LogLevel.ERROR, "Map", "SetBackground: image {} unavailable", bgResRef);
@@ -3309,7 +3309,7 @@ export class AreaMap extends Scriptable {
 	// SetPriority is ported as the private #setPriority above (private upstream);
 	// the round-650 public duplicate stub was removed (r659).
 
-	/** SetTileMapProps (Map.cpp:239–242). — verified, unit-tested. */
+	/** SetTileMapProps (Map.cpp:239–242). — verified, unit-tested (map-accessors.test.js). */
 	setTileMapProps(props) {
 		this.tileProps = props;
 	}
@@ -3323,7 +3323,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** SetupAmbients (Map.cpp:2763–2768) — Reset, then hand over this map's ambients.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (map-accessors.test.js). */
 	setupAmbients() {
 		const ambim = this.services.ambientMgr;
 		ambim?.reset?.();
@@ -3428,14 +3428,14 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** UpdateTraversabilityCache (Map.cpp:691–694) — verified, unit-tested. */
+	/** UpdateTraversabilityCache (Map.cpp:691–694) — verified, unit-tested (batch68-traversability.test.js). */
 	updateTraversabilityCache() {
 		return this.traversabilityCache.update();
 	}
 
 	/** WallsIntersectingRegion (Map.cpp:1238–1288) — 640×480 wall-group buckets; negative origins clip
 	 * (a fully off-map region then fails IntersectsRegion, as upstream's unsigned span does); with loc,
-	 * walls the point is behind go first. — verified, unit-tested. */
+	 * walls the point is behind go first. — verified, unit-tested (map-accessors.test.js). */
 	wallsIntersectingRegion(r, includeDisabled, loc) {
 		if (!this.wallGroups && this.wed) this.setWallGeometry(this.wed);
 		// WallGroups: collections of wall polygons intersecting a 640x480 region

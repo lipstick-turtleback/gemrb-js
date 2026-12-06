@@ -914,3 +914,17 @@ cache upstream (GSUtils.cpp:2157–2188, `MAX_ISLAND_POLYGONS=10`). The port han
 owning GameData in a WeakMap so a second boot cannot read the first game's polygons (rule 21). It was
 already pinned at `r1674-wave10-lowbatch2.test.js:250` — including the bound (`getPolygon2DA(10, gd)` →
 `null`) that a reader could otherwise grow past. No test written; the ledger simply had not been told.
+
+## 2026-12-06 — Map.js closes, and a stub in a test is a witness for nothing (r1843)
+
+Eighteen markers, no code change. Map's accessors were already pinned in the suites that name the
+subsystem (`map-verify`, `map-accessors`, `map-reverb`, `map-music`, `fx-play-vvc`), and Map.js now has
+0 bare markers: verified 570 → **588**, unsupported 141 → **123**.
+
+One probe rule earned its keep here. `updateTraversabilityCache` looked pinned to
+`r1668-wave10-world34-scheduler.test.js`, which calls `map.updateTraversabilityCache()` — but it first
+assigns `map.updateTraversabilityCache = () => {…}`, so the call exercises the test's own stub, not the
+Map body (Map.cpp:691–694, a one-line forward to `traversabilityCache.update()`). The receipt is
+`batch68-traversability.test.js:275`, which calls `AreaMap.prototype.updateTraversabilityCache.call(map)`
+and asserts the forward's return. A test that overrides the method under test is evidence of the
+_caller_, never of the method.

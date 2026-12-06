@@ -441,6 +441,14 @@ counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stra
    `r1674-wave10-lowbatch2.test.js` `getPolygon2DA`/`islandPolygonCache` (per-GameData cache, index 10
    refused). GSUtils.js has **0 bare markers**. Verified **549 → 570**, unsupported **162 → 141**.
 
+   **Progress r1843 (Map.js closed).** Eighteen markers re-pointed, no code change: `map-verify.test.js`
+   (entrances/spawns counts and lookups, `randomWalk`, `dump`), `map-accessors.test.js` (`drawPortal`,
+   `getNextActor`, `setAmbients`/`setupAmbients`/`setBackground`/`setTileMapProps`,
+   `wallsIntersectingRegion`), `map-reverb.test.js` (`getTraversabilityCacheData`), `map-music.test.js`
+   (`playAreaSong`), `fx-play-vvc.test.js` (`updateVVCells`), and `batch68-traversability.test.js` for
+   `updateTraversabilityCache` — the r1668 scheduler suite stubs that method, so it could not serve as the
+   receipt. Map.js has **0 bare markers**. Verified **570 → 588**, unsupported **141 → 123**.
+
 3. ~~Fix the 21 markers that name a missing test file first.~~ **DONE r1827**: 15 named a test plus a
    trailing note or a second file (the checker joined the whole parentheses onto the test directory),
    3 named prose instead of a test (`actor-verify.test.js`, `batch65-container.test.js`,
