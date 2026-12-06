@@ -1396,3 +1396,22 @@ moment the value is observed through a stricter channel.
 Two smaller ones from the same slice: the port's "no audio seam" and "frame has no palette" guards were
 both silent (rule 12), and a `null` sprite palette would have **crashed** upstream (`*spr->GetPalette()`,
 `:716`) where the port quietly skipped. Both now log once per animation and say they are port additions.
+
+## 2026-12-06 — an upstream `assert` is a behaviour note, not a licence to divide by zero (r1871)
+
+`DoStep` opens its timing block with `assert(Speed)` and then divides by `Speed`
+(`Projectile.cpp:748–750`). In a GemRB **debug** build that is a crash; in the release build everybody
+plays, the assert compiles out, and the divide is undefined. The port inherited the released shape exactly:
+`Math.trunc(ticks2Ms / 0)` → `Infinity` → `timePerStep = Infinity` → `count = 0` → the projectile freezes
+mid-path with no explanation (finding PR-1).
+
+Rule for future reads: when upstream guards a divisor with `assert` instead of a branch, the port must
+decide **which build it is mirroring** and say so. Chosen here: mirror the release build's _observable_
+intent (a zero-speed path cannot advance), hold the state, and log once — never let an `Infinity` or a
+`NaN` propagate through the timing arithmetic, because JS turns it into a silently frozen actor rather than
+the C++ crash that would have exposed the bug immediately.
+
+The same slice re-taught an ordering lesson: `DoStep` repositions the travel sound **before** interpolating
+the sprite, so `soundPos` intentionally lags `Pos` by one sub-step. Two `assert.deepEqual` failures in my
+first draft were the test disagreeing with upstream, not the port — read the statement order again before
+"fixing" a value.

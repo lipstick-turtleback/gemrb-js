@@ -489,6 +489,7 @@ export class Projectile {
 		this.drawSpark = 0;
 		this.duration = 0;
 		this.audioSeamWarned = false; // rule 12: one line when a harness injects no audio seam
+		this.zeroSpeedWarned = false; // rule 12: upstream asserts Speed (:748)
 
 		// Projectile.cpp:41–42
 		this.travelData.anim = new Array(MAX_ORIENT).fill(null);
@@ -1145,10 +1146,12 @@ export class Projectile {
 	}
 
 	/**
-	 * Setup (Projectile.cpp:215–338) — one-time travel setup. The animation /
-	 * palette / light / sound limbs are host raster/audio seams (rule 5): they
-	 * return empty/null here, the state logic (offsets, wall/cone, delays,
-	 * explosion count, no-travel) is 1:1.
+	 * Setup (Projectile.cpp:215–338) — one-time travel setup: the gray tint and the step clock,
+	 * the FALLING/INCOMING start geometry, the wall (face the caster, jump to the target, date
+	 * the duration) and cone limbs, the PAF_DELAY/explosion-count pair, the static PAL32 tint,
+	 * the NO_TRAVEL linger laws (frame count, or 2× + shadow for a POP), the palette, the light,
+	 * the missile-channel firing sound and the ITERATION spawn.
+	 * — verified, unit-tested (r1871-projectile-travel.test.js).
 	 */
 	setup() {
 		const s = this.services;
@@ -1251,9 +1254,13 @@ export class Projectile {
 	}
 
 	/**
-	 * DoStep (Projectile.cpp:681–792) — per-tick travel along the pixel path.
-	 * Trail/smoke VVCs are host raster seams (addTrail returns 0); the path
-	 * stepping + interpolation law is 1:1 (2× slowdown factor kept verbatim).
+	 * DoStep (Projectile.cpp:681–792) — per-tick travel along the pixel path: the pathcounter
+	 * tick and clear, the 0x7ffe intro trail, the SMOKE/trail modulo draws, the LINE hand-over
+	 * (explosive line vs the SetDelay(100) fade), the `2 * max(1, Ticks2Ms(1)/Speed)` step
+	 * clock (upstream's empirical slowdown kept verbatim), the PEF_CONTINUE sweep over the
+	 * traversed window, and the sub-step interpolation. Trail/smoke VVCs are host raster seams
+	 * (`addTrail` returns 0 there).
+	 * — verified, unit-tested (r1871-projectile-travel.test.js).
 	 */
 	doStep() {
 		const s = this.services;
@@ -1309,6 +1316,19 @@ export class Projectile {
 		// path shouldn't be calculated if Speed == 0, so this shouldn't be reached
 		// calculate delay between moves: one path node per px of distance, no
 		// diagonal/perspective accounting, slowed down manually anyway
+		if (!this.Speed) {
+			// Upstream asserts (:748). A release build divides by zero instead, so a stray
+			// zero-speed path is a silent bug there; say it once (rule 12, port addition).
+			if (!this.zeroSpeedWarned) {
+				this.zeroSpeedWarned = true;
+				log(
+					LogLevel.WARNING,
+					"Projectile",
+					`DoStep with Speed 0 (${this.projectileName}); it cannot advance`,
+				);
+			}
+			return this.state;
+		}
 		const ticks2Ms = ticksToMs(s.time); // Projectile.cpp:741
 		const timePerPx = Math.trunc(ticks2Ms / this.Speed);
 		const slowDownFactor = 2; // empirical, upstream TODO kept

@@ -603,6 +603,13 @@ then fix and pin with mutation-checked tests. Order by player impact:
    mask bit, not a `bool`) and **SA-4** (two rule-12-silent guards) — fixed; eight stale oracle cites
    corrected. Every method of the file is now read and carries a pin: **12 markers, verified 871 → 879**.
 6. `Projectile.js` (2,358), which overlaps §4 item 1.8.
+   **Progress r1871 (first slice).** `Setup` (`:215–338`) and `DoStep` (`:681–792`) — the two biggest
+   bodies and the only ones with no direct pin — read against the oracle and pinned
+   (`r1871-projectile-travel.test.js`, 26 tests). One finding (**PR-1**): upstream's `assert(Speed)` was
+   inherited as a silent division by zero; now it logs once and holds the state. Still to read in the file:
+   `payload`/`secondaryTarget`/`processEffects`, `spawnChild`/`spawnChildren`/`spawnFragment`'s remaining
+   limbs, `getTarget`, `setupWall`, `checkTrigger`'s neighbours (`calculateTargetFlag` and `moveTo` are
+   pinned but unmarked), and the small accessors.
 7. 78 of the 82 GUIScript bodies. Read them per window family: HUD and portraits → inventory →
    records/level-up/dual-class → spellbook → store → journal/map → options → chargen. Use
    `npm run chu:interact` from the [CHU audit harness](chu-window-audit-harness.md) as the live

@@ -9,6 +9,31 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1871 — Projectile Setup/DoStep read and pinned: clean, one silent assert
+
+§7.2 item 6, first slice. `Setup` (`Projectile.cpp:215–338`) and `DoStep` (`:681–792`) were the two
+biggest bodies in `Projectile.js` and the only two with **no direct pin at all** — every existing test
+reached them through `Update`, so a wrong branch hid behind the state machine. Both now read against the
+oracle and pinned by 26 tests (`r1871-projectile-travel.test.js`). Verified 879 → 881.
+
+**Clean, and worth naming as laws.** `Setup`'s FALLING/INCOMING geometry (+200/-200, `y - 200`), the wall
+limb's three side effects in order (face the caster, `Pos = Destination`, `duration = GameTime + Delay *
+ExplosionCount`) and its `InitExplodingPhase1` → `SetupWall` order; the CONE `Destination = Pos` +
+`NO_TRAVEL`; `PAF_DELAY` → `extensionDelay`; the PAL32 `PALSIZE/2` tint with the black → index 6 fallback;
+the NO_TRAVEL linger (`frameCount`, or `2× + shadow` for a POP) with `Flags::Once` on both. `DoStep`'s
+`timePerStep = 2 * max(1, Ticks2Ms(1)/Speed)` (upstream's empirical `slowDownFactor = 2`, kept verbatim),
+the `timeStartStep += timePerStep` per consumed step, and the interpolation truncation.
+
+**PR-1 · Severity P3 (rule 12) · `doStep` (`Projectile.cpp:748`) · fixed r1871.** Upstream `assert(Speed)`
+before dividing. In a release build that is a division by zero, and the port inherited exactly that shape:
+`ticks2Ms / 0` → `Infinity` → `timePerStep = Infinity` → `count = 0` → the projectile never moves and never
+says why. Now a zero-speed `DoStep` returns the current state and logs once, naming the projectile.
+
+**Order trap recorded for later reads.** `DoStep` sets `Pos = step->point`, repositions the travel sound
+(`:771`) and **then** interpolates toward the next node (`:783–790`). The sound therefore sits on the step
+node while the sprite is already part-way to the next one. A test that asserts `soundPos == Pos` after a
+`DoStep` is wrong about the oracle, not about the port.
+
 ## 2026-12-06 · r1870 — ScriptedAnimation closed: one real type slip, two silent guards
 
 [`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md) § fourth slice. `loadVVC`
