@@ -102,12 +102,12 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | --- | --- | --- |
 | unchecked (transcribed, never checked) | 0 | 0.0% |
 | reviewed (code-review proven faithful) | 1 | 0.1% |
-| verified (named headless test exists) | 768 | 99.9% |
+| verified (named headless test exists) | 799 | 99.9% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
-| prose `verified rNNNN` claims (a round tag, no test file — outside the population above) | 97 | — |
-| **total** | **769** | 100% |
+| prose `verified rNNNN` claims (a round tag, no test file — outside the population above) | 66 | — |
+| **total** | **800** | 100% |
 
-**97 method(s) claim verification in prose this report cannot check** (r1858): the marker
+**66 method(s) claim verification in prose this report cannot check** (r1858): the marker
 reads `— verified r1332.` instead of naming a test file, so neither the tracker nor a reader saw it.
 Each one is re-pinned to a test (`verified, unit-tested (x.test.js)`) or re-worded to `reviewed
 against upstream` — never silently dropped (`docs/engine/audit-prose-markers-2026-12-06.md`).
@@ -116,9 +116,9 @@ against upstream` — never silently dropped (`docs/engine/audit-prose-markers-2
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 769 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **769 (100.0%) are proven** (1 code-review,
-   768 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 800 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **800 (100.0%) are proven** (1 code-review,
+   799 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -130,6 +130,7 @@ against upstream` — never silently dropped (`docs/engine/audit-prose-markers-2
 | core/Scriptable/Actor.js | 0 | 0 | 140 |
 | core/GameScript/StatTriggerLinks.js | 0 | 0 | 124 |
 | core/GameScript/ActionLinks.js | 0 | 0 | 74 |
+| core/GUI/GameControl.js | 0 | 0 | 42 |
 | core/CharAnimations.js | 0 | 0 | 41 |
 | core/Video/Video.js | 0 | 0 | 37 |
 | core/GameScript/GSUtils.js | 0 | 0 | 32 |
@@ -141,7 +142,6 @@ against upstream` — never silently dropped (`docs/engine/audit-prose-markers-2
 | core/Scriptable/Door.js | 0 | 0 | 15 |
 | core/GameScript/DialogLinks.js | 0 | 0 | 12 |
 | core/Scriptable/Movable.js | 0 | 0 | 12 |
-| core/GUI/GameControl.js | 0 | 0 | 11 |
 | core/Game.js | 0 | 0 | 11 |
 | core/GameData.js | 0 | 0 | 10 |
 | core/GameScript/GameScript.js | 0 | 0 | 10 |

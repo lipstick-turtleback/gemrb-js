@@ -560,7 +560,10 @@ then fix and pin with mutation-checked tests. Order by player impact:
    re-word, file by file (`docs/engine/audit-prose-markers-2026-12-06.md`). Two of them were also the only
    ones no test named — `addLRSuffix2`, `addMMR2Suffix` — read against `:2246–2309`/`:2512–2583` and
    pinned (`r1858-charanimations-suffix2.test.js`, 12 tests); `copy8` is a closure inside the already
-   verified `setupPaperdollColours`.
+   verified `setupPaperdollColours`. **r1859/r1860:** `CharAnimations.js` and `GUI/GameControl.js` are
+   fully re-pinned (0 prose claims each); GameControl needed seven fresh pins because five methods were
+   reached only through `onMouseUp`/`updateCursor`. Verified 799 of 800, backlog 66 (Actor 55,
+   Projectile 11).
    **Progress r1857 (GameControl's unmentioned six).** 105 methods, 99 named by a suite, six not
    (`getMainSelectedActor`, `getTalkInitiator`, `commandSelectedMovement`, `flagsChanged`,
    `getTargetActionCursor`, `scaleViewport`) — read and pinned, **all clean**

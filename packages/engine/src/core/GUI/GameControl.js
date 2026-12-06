@@ -569,7 +569,7 @@ export class GameControl extends View {
 		return actor.getEncumbranceFactor?.(true) === 1;
 	}
 
-	/** ChangeMap (GameControl.cpp:2726–2764) — verified r1332 (swap to selected PC's area). */
+	/** ChangeMap (GameControl.cpp:2726–2764) — verified, unit-tested (boot-scripts.test.js). */
 	changeMap(pc, forced) {
 		const game = this.services.game;
 		if (forced || (pc && !resRefEquals(pc.AreaName, game?.currentArea))) {
@@ -642,7 +642,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** CreateMovement (GameControl.cpp:259–286) — verified r1332 (only PST supports RunToPoint). */
+	/** CreateMovement (GameControl.cpp:259–286) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	createMovement(actor, p, append, tryToRun) {
 		const run = tryToRun || this.AlwaysRun;
 		let action;
@@ -666,7 +666,7 @@ export class GameControl extends View {
 		actor.Destination = p; // just to force target reticle drawing if paused
 	}
 
-	/** CurrentArea (GameControl.cpp:2789–2795) — verified r1332. */
+	/** CurrentArea (GameControl.cpp:2789–2795) — verified, unit-tested (gamecontrol-region.test.js). */
 	currentArea() {
 		return this.services.game?.getCurrentArea?.() ?? null;
 	}
@@ -744,7 +744,7 @@ export class GameControl extends View {
 		return false;
 	}
 
-	/** DisplayString (GameControl.cpp:2711–2724) — verified r1332 (overhead text). */
+	/** DisplayString (GameControl.cpp:2711–2724) — verified, unit-tested (gamecontrol-draw.test.js). */
 	displayString(target) {
 		if (!target || target.overHead?.empty?.() || target.overHead?.isDisplaying?.()) return;
 		// add as a "subtitle" to the main message window
@@ -1027,7 +1027,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** GetFormationOffset (GameControl.cpp:131–135) — verified r1332. */
+	/** GetFormationOffset (GameControl.cpp:131–135) — verified, unit-tested (gamecontrol-formation.test.js). */
 	getFormationOffset(formation, pos) {
 		const table = formationRow(this.services, formation);
 		const p = Math.min(pos, (table.length || 10) - 1); // FORMATIONSIZE
@@ -1096,7 +1096,7 @@ export class GameControl extends View {
 		return dest;
 	}
 
-	/** GetFormationPoints (GameControl.cpp:231–239) — verified r1332. */
+	/** GetFormationPoints (GameControl.cpp:231–239) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	getFormationPoints(origin, actors, angle) {
 		const formation = [];
 		for (let i = 0; i < actors.length; i++) {
@@ -1131,7 +1131,7 @@ export class GameControl extends View {
 		return null;
 	}
 
-	/** HandleActiveRegion (GameControl.cpp:2068–2135) — verified r1332 (infopoint/trap/travel). */
+	/** HandleActiveRegion (GameControl.cpp:2068–2135) — verified, unit-tested (gamecontrol-region.test.js). */
 	handleActiveRegion(trap, actor, p) {
 		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return false;
 		if (this.targetMode === TargetMode.Cast && this.spellCount) {
@@ -1191,7 +1191,7 @@ export class GameControl extends View {
 		return false;
 	}
 
-	/** HandleContainer (GameControl.cpp:1993–2033) — verified r1332. */
+	/** HandleContainer (GameControl.cpp:1993–2033) — verified, unit-tested (gamecontrol-handle.test.js). */
 	handleContainer(container, actor) {
 		if (
 			actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */ ||
@@ -1234,7 +1234,7 @@ export class GameControl extends View {
 		actor.commandActor?.(this.services.generateAction?.("UseContainer()"));
 	}
 
-	/** HandleDoor (GameControl.cpp:2036–2065) — verified r1332, unit-tested
+	/** HandleDoor (GameControl.cpp:2036–2065) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js), unit-tested
 	 * (r1609-gamecontrol-door-defend.test.js). */
 	handleDoor(door, actor) {
 		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return;
@@ -1260,7 +1260,7 @@ export class GameControl extends View {
 		actor.commandActor?.(toggle);
 	}
 
-	/** InitFormation (GameControl.cpp:2139–2152) — verified r1332. */
+	/** InitFormation (GameControl.cpp:2139–2152) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	initFormation(clickPoint, rotating) {
 		// single actors don't get rotated, but ensure isFormationRotation is set (OnMouseUp tests it)
 		if (this.isFormationRotation || !this.services.game?.selected?.length) return;
@@ -1270,7 +1270,7 @@ export class GameControl extends View {
 		this.cursorIndex = IE_CURSOR.IE_CURSOR_USE;
 	}
 
-	/** IsDisabledCursor (GameControl.cpp:1492–1499) — verified r1332. */
+	/** IsDisabledCursor (GameControl.cpp:1492–1499) — verified, unit-tested (gamecontrol-cursor.test.js). */
 	isDisabledCursor() {
 		let isDisabled = super.isDisabledCursor(); // View::IsDisabledCursor
 		if (this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID) {
@@ -1279,7 +1279,7 @@ export class GameControl extends View {
 		return isDisabled;
 	}
 
-	/** MakeSelection (GameControl.cpp:2681–2693) — verified r1332. */
+	/** MakeSelection (GameControl.cpp:2681–2693) — verified, unit-tested (gamecontrol-selection.test.js). */
 	makeSelection(extend) {
 		const game = this.services.game;
 		if (!extend && this.highlighted.length) {
@@ -1291,7 +1291,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** MoveViewportTo (GameControl.cpp:1727–1795) — verified r1332; C trunc-toward-zero division fixed at :1107/:1118. */
+	/** MoveViewportTo (GameControl.cpp:1727–1795) — verified, unit-tested (gamecontrol-input.test.js); C trunc-toward-zero division fixed at :1107/:1118. */
 	moveViewportTo(p, center, speed) {
 		const area = this.currentArea();
 		let canMove = area != null;
@@ -1347,7 +1347,7 @@ export class GameControl extends View {
 		return canMove;
 	}
 
-	/** MoveViewportUnlockedTo (GameControl.cpp:1716–1725) — verified r1332; int Point half (Math.trunc) fixed. */
+	/** MoveViewportUnlockedTo (GameControl.cpp:1716–1725) — verified, unit-tested (r1332-verify.test.js); int Point half (Math.trunc) fixed. */
 	moveViewportUnlockedTo(p, center) {
 		// Point is int in C++: viewport.w / 2 is integer division (GameControl.cpp:1718)
 		const half = new Point(Math.trunc(this.viewport.w / 2), Math.trunc(this.viewport.h / 2));
@@ -2299,7 +2299,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** PerformActionOn (GameControl.cpp:2552–2648) — verified r1332 (clicked-actor action). */
+	/** PerformActionOn (GameControl.cpp:2552–2648) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	performActionOn(actor) {
 		const game = this.services.game;
 		// determining the type of the clicked actor
@@ -2362,7 +2362,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** PerformSelectedAction (GameControl.cpp:2352–2400) — verified r1332. The click lookup
+	/** PerformSelectedAction (GameControl.cpp:2352–2400) — verified, unit-tested (r1755-wave14-b6b.test.js). The click lookup
 	 * passes GetActor's own arguments only; the hover path's self-filter (:1334–1336) stays on
 	 * the hover path (wave-14 S5-09). */
 	performSelectedAction(p) {
@@ -2418,7 +2418,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** ResetTargetMode (GameControl.cpp:2661–2665) — verified r1332. */
+	/** ResetTargetMode (GameControl.cpp:2661–2665) — verified, unit-tested (gui-cursor.test.js). */
 	resetTargetMode() {
 		this.targetTypes = GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
 		this.setTargetMode(TargetMode.None);
@@ -2469,7 +2469,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** SelectionRect (GameControl.cpp:2672–2679) — verified r1332. */
+	/** SelectionRect (GameControl.cpp:2672–2679) — verified, unit-tested (gamecontrol-selection.test.js). */
 	selectionRect() {
 		const pos = this.gameMousePos();
 		if (this.isSelectionRect) {
@@ -2478,7 +2478,7 @@ export class GameControl extends View {
 		return new Region(pos.x, pos.y, 1, 1);
 	}
 
-	/** SetupCasting (GameControl.cpp:2865–2874) — verified r1332 (spell targeting setup). */
+	/** SetupCasting (GameControl.cpp:2865–2874) — verified, unit-tested (gamecontrol-casting.test.js). */
 	setupCasting(spellname, type, level, idx, targettype, cnt) {
 		this.spellName = spellname;
 		this.spellOrItem = type;
@@ -2489,7 +2489,7 @@ export class GameControl extends View {
 		this.spellCount = cnt;
 	}
 
-	/** SetupItemUse (GameControl.cpp:2846–2856) — verified r1332. */
+	/** SetupItemUse (GameControl.cpp:2846–2856) — verified, unit-tested (gamecontrol-casting.test.js). */
 	setupItemUse(slot, header, targettype, cnt) {
 		this.spellName = "";
 		this.spellOrItem = -1;
@@ -2501,12 +2501,12 @@ export class GameControl extends View {
 		this.spellCount = cnt;
 	}
 
-	/** ShouldRun (GameControl.cpp:296–299) — verified r1332. */
+	/** ShouldRun (GameControl.cpp:296–299) — verified, unit-tested (gamecontrol-movement.test.js). */
 	shouldRun(actor) {
 		return this.canRun(actor) && this.AlwaysRun;
 	}
 
-	/** ShouldTriggerWorldMap (GameControl.cpp:2208–2232) — verified r1332 (PST whitelist). */
+	/** ShouldTriggerWorldMap (GameControl.cpp:2208–2232) — verified, unit-tested (gamecontrol-handle.test.js). */
 	shouldTriggerWorldMap(pc) {
 		if (!this.services.hasFeature?.(GFFlags.TEAM_MOVEMENT)) return false;
 		const keyAreaVisited = this.services.checkVariable?.(pc, "AR0500_Visited", "GLOBAL") === 1;
@@ -2540,7 +2540,7 @@ export class GameControl extends View {
 		return teamMoved;
 	}
 
-	/** TooltipText (GameControl.cpp) — verified r1332. */
+	/** TooltipText (GameControl.cpp) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	tooltipText() {
 		const area = this.currentArea();
 		if (!area) return super.tooltipText(); // View::TooltipText (GameControl.cpp:1193)
@@ -2582,13 +2582,13 @@ export class GameControl extends View {
 		return tip ?? "";
 	}
 
-	/** TryDefaultTalk (GameControl.cpp:2155–2161) — verified r1332. */
+	/** TryDefaultTalk (GameControl.cpp:2155–2161) — verified, unit-tested (gamecontrol-handle.test.js). */
 	tryDefaultTalk() {
 		const targetActor = this.getLastActor();
 		if (targetActor) targetActor.playSelectionSound?.(true);
 	}
 
-	/** TryToAttack (GameControl.cpp:1803–1807) — verified r1332. */
+	/** TryToAttack (GameControl.cpp:1803–1807) — verified, unit-tested (gamecontrol-actions.test.js). */
 	tryToAttack(source, tgt) {
 		if (source.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return;
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial3()", tgt));
@@ -2709,21 +2709,21 @@ export class GameControl extends View {
 		if (!this.spellCount) this.resetTargetMode();
 	}
 
-	/** TryToDefend (GameControl.cpp:1810–1814) — verified r1332, unit-tested
+	/** TryToDefend (GameControl.cpp:1810–1814) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js), unit-tested
 	 * (r1609-gamecontrol-door-defend.test.js). */
 	tryToDefend(source, tgt) {
 		source.setModal?.(0 /* Modal::None */);
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial4()", tgt));
 	}
 
-	/** TryToDisarm (GameControl.cpp:1844–1850) — verified r1332 (only trap-type active regions). */
+	/** TryToDisarm (GameControl.cpp:1844–1850) — verified, unit-tested (gamecontrol-thief.test.js). */
 	tryToDisarm(source, tgt) {
 		if (tgt.Type !== 1 /* ST_PROXIMITY */) return;
 		source.setModal?.(0 /* Modal::None */);
 		source.commandActor?.(this.services.generateActionDirect?.("RemoveTraps([-1])", tgt));
 	}
 
-	/** TryToPick (GameControl.cpp:1819–1841) — verified r1332; invalid-target now logs
+	/** TryToPick (GameControl.cpp:1819–1841) — verified, unit-tested (gamecontrol-thief.test.js); invalid-target now logs
 	 * (rule 12). Unit-tested (r1609-gamecontrol-door-defend.test.js). */
 	tryToPick(source, tgt) {
 		source.setModal?.(0 /* Modal::None */);
@@ -2743,7 +2743,7 @@ export class GameControl extends View {
 		source.commandActor?.(this.services.generateActionDirect?.(cmdString, tgt));
 	}
 
-	/** TryToTalk (GameControl.cpp:1978–1991) — verified r1332. */
+	/** TryToTalk (GameControl.cpp:1978–1991) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	tryToTalk(source, tgt) {
 		if (
 			source.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */ ||
@@ -2864,12 +2864,12 @@ export class GameControl extends View {
 		if (nextCursor >= 0) this.lastCursor = nextCursor;
 	}
 
-	/** UpdateTargetMode (GameControl.cpp:2667–2670) — verified r1332. */
+	/** UpdateTargetMode (GameControl.cpp:2667–2670) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	updateTargetMode() {
 		this.setTargetMode(this.targetMode);
 	}
 
-	/** Viewport (GameControl.cpp:1797–1800) — verified r1332. */
+	/** Viewport (GameControl.cpp:1797–1800) — verified, unit-tested (time.test.js). */
 	viewport() {
 		return this.viewport;
 	}

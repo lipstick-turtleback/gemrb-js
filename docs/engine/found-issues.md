@@ -9,6 +9,16 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1860 — GameControl's 31 prose claims: five methods had no pin behind the claim
+
+[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1860 slice. All 31
+`verified rNNNN` doc-blocks in `GameControl.js` re-pinned; **no divergence from the oracle**, but five
+claimed methods had no test naming them (`TryToTalk`, `UpdateTargetMode`, `GetFormationPoints`,
+`InitFormation`, `PerformActionOn` — the last three are reached only through `onMouseUp`/`updateCursor`),
+and two more were named only in a header comment (`CreateMovement`) or by an unrelated `Button` method
+(`TooltipText`). All seven pinned by `r1860-gamecontrol-prose.test.js` (11 tests). Verified 768 → 799,
+backlog 97 → 66.
+
 ## 2026-12-06 · r1859 — CharAnimations' 29 prose claims: all clean, all re-pinned
 
 [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1859 slice. All 29 remaining

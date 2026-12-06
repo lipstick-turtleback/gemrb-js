@@ -1226,3 +1226,19 @@ said "verified".
 Result of the first slice: `CharAnimations.js` has 0 prose claims left (29 re-pinned), verified 737 → 768,
 and only one code-quality gap surfaced, `AddLR2Suffix`'s single-arm pin, which r1859 widened to all five
 cycle blocks plus the `g1e` gate that reads the _halved_ orient (`orient >= 8`).
+
+## 2026-12-06 — a call-site scan, not a name scan, decides a prose conversion (r1860)
+
+GameControl taught the sharper version of r1859's lesson: a **name** in a test file means nothing, and
+even a name in a test _title_ can be a header comment (`CreateMovement` was "named" only in a file's
+first line) or a different class's method (`TooltipText` was the only `tooltipText` any suite touched, and
+it was `Button`'s). The rule that now decides a conversion:
+
+1. find a **call site** — `.name(`, `prototype.name.call(`, `name(` — inside a `test()` block;
+2. read the assertion that follows it, and the enclosing `test()` title, to confirm it covers _this_ law;
+3. otherwise the claim is audit work: read against the oracle, pin it, then convert.
+
+That found five methods with no pin at all behind a "verified" doc-block, all reachable only through
+`onMouseUp`/`updateCursor` — precisely the shape that hides. Cheap to fix here, but the general point is
+that indirect reachability is where a false verification claim can survive longest: every caller test
+passes, and the method itself is never named.

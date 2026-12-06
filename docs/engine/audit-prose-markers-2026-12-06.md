@@ -43,12 +43,12 @@ scan is a **pre-filter, not evidence**: the CharAnimations suffix family is exer
 closures defined outside the `test()` blocks, so a name match cannot show that an assertion covers the
 branch — exactly the mistake GS-2 recorded. Each file therefore gets its own read:
 
-| File                  | Plan                                                                                                                         |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `CharAnimations.js`   | **done r1859** — all 29 re-pinned (below)                                                                                    |
-| `Actor.js` (55)       | sliced by cluster (identity/animation, state, palette, quick slots …) against `actor-*.test.js` and the round pins           |
-| `GameControl.js` (31) | one read of `gamecontrol-*.test.js`; the six methods with **no** test (`TryToTalk`, `UpdateTargetMode`) are audit work first |
-| `Projectile.js` (11)  | four have no test at all (`AddTrail`, `DrawExplosion`, `DrawLine`, `DrawPopping`) — audit then pin                           |
+| File                 | Plan                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `CharAnimations.js`  | **done r1859** — all 29 re-pinned (below)                                                                          |
+| `Actor.js` (55)      | sliced by cluster (identity/animation, state, palette, quick slots …) against `actor-*.test.js` and the round pins |
+| `GameControl.js`     | **done r1860** — all 31 re-pinned (below)                                                                          |
+| `Projectile.js` (11) | four have no test at all (`AddTrail`, `DrawExplosion`, `DrawLine`, `DrawPopping`) — audit then pin                 |
 
 The two rules the conversions follow: a marker is re-pointed only after the named test's assertion is
 read in the same session, and a claim that turns out to be false is re-worded to `reviewed against
@@ -73,3 +73,32 @@ builder through `CharAnimations.prototype.<name>.call(...)` with a fake `this` a
 
 All 29 match the oracle; no code changed. `CharAnimations.js` now has **zero** prose claims.
 Verified 737 → **768**, prose backlog 128 → **97** (Actor 55, GameControl 31, Projectile 11).
+
+## r1860 slice — GameControl, all 31 re-pinned (five had no direct pin)
+
+GameControl's claims were the hardest of the three files because its helpers are dispatched from
+`onMouseUp`/`updateCursor`, so a test can exercise a method without ever naming it. The scan therefore
+looked for **call sites** (`gc.<name>(`, `prototype.<name>(`), printed the enclosing `test()` title for
+each, and five came back with nothing behind them:
+
+| Method               | Oracle       | What was missing                                                                                                                                                                                                           | Pinned by                         |
+| -------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `TryToTalk`          | `:1978–1991` | no test at all — including the two early returns (a `SEX_ILLUSION` speaker, a `puppetRef` param-3 effect) that keep an illusion from starting a dialogue                                                                   | `r1860-gamecontrol-prose.test.js` |
+| `UpdateTargetMode`   | `:2667–2670` | no test at all (one line: re-apply the current mode)                                                                                                                                                                       | same                              |
+| `GetFormationPoints` | `:231–239`   | reached only through `CommandSelectedMovement`; the **accumulating** vector (each point dodges the ones already placed) had no pin                                                                                         | same                              |
+| `InitFormation`      | `:2139–2152` | reached only through `OnMouseDown/Up`; both guard halves, the angle source and the `IE_CURSOR_USE` write                                                                                                                   | same                              |
+| `PerformActionOn`    | `:2552–2648` | reached only through `OnMouseUp`; the EA derivation (`EA_EVILCUTOFF`/`EA_GOODBUTRED`/`EA_CHARMED`), the five target-mode overrides, the single `ValidTarget` gate and the "don't reset for Cast with a spell pending" rule | same                              |
+| `CreateMovement`     | `:259–286`   | named only in a header comment; the append/run/fallback ladder, the travel-distance hack (`MAX_TRAVELING_DISTANCE/10`) and `commandActor(action, !append)`                                                                 | same                              |
+| `TooltipText`        | `:1193–1250` | the only `tooltipText` any test named was `Button`'s; the four skip arms, `MC_NO_TOOLTIPS`, the invisible non-party rule, the party `hp/maxhp` vs `?` rule and the PST name source                                         | same                              |
+
+The remaining 24 had a titled test naming the law (`gamecontrol-thief`, `-selection`, `-handle`, `-cursor`,
+`-casting`, `-movement`, `-region`, `-formation`, `-input`, `-draw`, `-actions`, `r1609-…-door-defend`,
+`r1755-wave14-b6b`, `gui-cursor`, `r1332-verify`, `time`, `boot-scripts`) and were re-pointed to it.
+
+One port-side detail worth recording: `hasFeature` takes a **feature id** (`GFFlags.ONSCREEN_TEXT` = 43,
+`PST_STATE_FLAGS` = 53), not a bit — the first draft of the tooltip pin used `(features & f)` and passed by
+accident because `43 & 53 ≠ 0`. The pin now asserts the two ids independently (`Minsc\n12/34`,
+`PST-NASM\n12/34`, `PST-NASM: 12/34`).
+
+All 31 match the oracle; no code changed. `GameControl.js` now has **zero** prose claims.
+Verified 768 → **799**, prose backlog 97 → **66** (Actor 55, Projectile 11).
