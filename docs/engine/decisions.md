@@ -768,3 +768,23 @@ fidelity fix the pin exposed:
 
 Matrix after the batch: **159/320 pinned, 137 used rows left**. Pinning proceeds family by family,
 highest-use first (§4) — `Color:SetPalette` (2,549) and `State:Set` (1,204) are the next two.
+
+## 2026-12-06 · r1790 — Phase 2 pin batch 2: the colour opcodes and State:Set
+
+The next four rows of matrix §4 by BG2:EE usage: `Color:SetPalette` (2,549), `State:Set` (1,204),
+`Color:PulseRGB` (506), `Color:SetRGB` (305). Bodies again faithful (`fxSetColorGradient` →
+`Actor::SetColor`, `fx_set_state` → `SetSpellState`/`EXTSTATE_SET`); the batch is pins, one law per
+guard:
+
+- `Actor::SetColor`'s two silent guards (`index > 6` "would crash original IE", `shift > 3`) and its
+  `shift == 15` "write all seven colours" branch are each pinned, so a future "cleanup" of that
+  fiddly bit math fails loudly.
+- `Color:SetRGB` / `Color:PulseRGB` pin the `Parameter2` packing (`& 0xff` location, `>> 16 & 0xff`
+  speed) through a `setColorMod` spy — the presentation itself stays a seam.
+- `State:Set` pins all three branches (`RULES_3ED`/`IsVariable` → `SetSpellState`, `< 11` → HoW
+  extstate bit `0x40000 << n`, `>= 11` → no state) plus the `SS_KAI` damage-luck side effect that
+  runs on both.
+
+Matrix: **163/320 pinned**, 133 used rows left. Two expectation traps worth remembering: the
+`value |= value << 16` chain yields `0x5A5A5A5A` (four bytes, not three), and `Color` instances do
+not `deepEqual` a plain object literal under `assert/strict`.
