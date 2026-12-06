@@ -8,6 +8,8 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
 import { controlSetVarAssoc, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { isPST } from "./GameCheck.js";
 
@@ -117,7 +119,20 @@ export function showOptionsDialog(
 	svc,
 	{ done, cancel, help, onClose = null, onCancel = onClose },
 ) {
-	window.getControl(svc.helpControl).setText(svc.getString(help));
+	// OptHelpText (GUIOPTControls.py:133–140) for the GUIOPT pages; GUIOPTExtra's pages set
+	// their help themselves and pass none, as upstream's OptDone/OptCancel never touch it.
+	if (help != null) {
+		const helpText = window.getControl(svc.helpControl);
+		if (helpText) helpText.setText(svc.getString(help));
+		else
+			Log(
+				LogLevel.ERROR,
+				"GUIOPTControls",
+				"showOptionsDialog: help textarea {} is missing; help {} not shown",
+				svc.helpControl,
+				help,
+			);
+	}
 	const doneAction = () => {
 		window.close();
 		onClose?.();

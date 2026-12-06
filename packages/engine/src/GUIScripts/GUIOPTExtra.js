@@ -41,7 +41,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point, Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
-import { setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { isBG1, isBG2, isBG2EE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import {
 	createButton,
@@ -284,7 +284,7 @@ export function prepareBlankWindow(title, introText, usedControls, usedPSTContro
 		);
 		return null;
 	}
-	window.setBackground?.(new Color(0, 0, 0, 180));
+	viewSetBackground(window, new Color(0, 0, 0, 180)); // GUIOPTExtra.py:80 — a colour dict
 	window.setFrame(new Region(0, 0, screenW, screenH));
 	window.setFlags(WindowFlags.Borderless, BitOp.OR);
 	viewAddAlias(window, "SUB_WIN", 1, true);
@@ -304,13 +304,20 @@ export function prepareBlankWindow(title, introText, usedControls, usedPSTContro
 	}
 	// GUIOPTExtra.py:76–79 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
 	// plain Window.Close, so tearing the window down must not write the config (r1702 H4).
-	showOptionsDialog(window, svc, {
-		done: ids.done,
-		cancel: ids.cancel,
-		help: introText,
-		onClose: () => closeConfigWindow(svc),
-		onCancel: () => {},
-	});
+	// The help text is already set above (OptHelpText, :88); upstream's OptDone/OptCancel
+	// never touch it, so no help is passed. `helpControl` names the OPTHELP textarea the
+	// shared GUIOPTControls helpers write to (GemRB.GetView("OPTHELP")).
+	showOptionsDialog(
+		window,
+		{ ...svc, helpControl: ids.help },
+		{
+			done: ids.done,
+			cancel: ids.cancel,
+			help: null,
+			onClose: () => closeConfigWindow(svc),
+			onCancel: () => {},
+		},
+	);
 
 	// GUIOPTExtra.py:87–100 — the unused-control sweep.
 	for (let cid = 1; cid < 40; cid++) {
@@ -662,17 +669,20 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		viewAddAlias(help, "OPTHELP", 0, true);
 		help.setValue(intro);
 	}
-	showOptionsDialog(window, svc, {
+	// The intro is already set above (OptHelpText); OptDone/OptCancel never touch it.
+	// The option helpers write their help to the OPTHELP textarea (GemRB.GetView("OPTHELP")).
+	const page = { ...svc, helpControl: ids.help };
+	showOptionsDialog(window, page, {
 		done: ids.done,
 		cancel: ids.cancel,
-		help: intro,
+		help: null,
 		onClose: () => closeConfigWindow(svc),
 		onCancel: () => {}, // GUIOPTExtra.py:76–79 — Cancel never saves the config
 	});
 
 	const rows = ["1", "2", "3", "4", "5", "6", "7"];
 	for (const [index, row] of rows.entries()) {
-		optCheckbox(window, svc, {
+		optCheckbox(window, page, {
 			id: ids[row],
 			label: ids[`${row}t`],
 			name: null,

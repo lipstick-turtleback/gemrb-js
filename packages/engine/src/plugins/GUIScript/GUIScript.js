@@ -1695,6 +1695,22 @@ export function textAreaSetOptions(gs, ta, list) {
 	return null;
 }
 
+/** GemRB.View_SetBackground (GUIScript.cpp:2242–2266): None clears the background,
+ * a colour dict (PyDict_Check, :2254) becomes `SetBackground(nullptr, &color)` — a flat
+ * fill with no sprite — and anything else is the background sprite. A colour handed to
+ * View::setBackground as the sprite would be blitted (its missing Frame threw while
+ * drawing GUIOPTExtra's full-screen window). A colour carries r/g/b and no Frame; a
+ * Sprite2D always has a Frame. */
+export function viewSetBackground(view, background) {
+	if (background == null) {
+		view.setBackground(null); // :2252–2253
+	} else if (typeof background.r === "number" && !background.Frame) {
+		view.setBackground(null, background); // :2254–2256 ColorFromPy
+	} else {
+		view.setBackground(background); // :2257–2263
+	}
+}
+
 /** GemRB.Control_SetVarAssoc (GUIScript.cpp:1854–1885) — bind a GUI dictionary
  * variable (and optionally a value range) to the control; SetValue then mirrors
  * the value into the dictionary. Sliders keep the variable as a multiplier. */
@@ -2725,7 +2741,7 @@ export const PY_BINDINGS = Object.freeze({
 	 * paints a flat colour, anything else is a sprite. */
 	View_SetBackground: (_gs, view, background) => {
 		if (!view) return scriptError("View_SetBackground", "no view");
-		view.setBackground(background ?? null);
+		viewSetBackground(view, background);
 		return null;
 	},
 	/** View_SetEventProxy (GUIScript.cpp:2137–2152). */
