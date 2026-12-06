@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1816 — Interface.js's bare cites: half a claim with no witness (fixed)
+
+Phase-1 item 1.2 (Interface.cpp audit). 402 cites in `Interface.js` name no file (`// :2813–2818`), which is
+why 10 of the file's 27 census flags were `UNCITED`.
+
+| id   | Sev | Port                      | Finding                                                                                                                                                                                                                                                                                                     | Status                                                                                                                                                                                   |
+| ---- | --- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-4 | P4  | `core/Interface.js` cites | Bare `:NNN` cites cannot be attributed, and a third of them had also **drifted**: `AskAndExit` cited `:1093`/`:1095–1098` for a body that is `:1988–2007`, and the `QuerySlot*` family was 1–2 lines stale (`:2827–2832` for `:2829–2835`, `:2848–2853` for `:2853–2859`). Eleven bodies had no cite at all | fixed r1816 — 251 cites auto-named by span (`port-depth --fix-bare-cites`), 11 stale ones corrected against the oracle, 11 added; `bareCiteEdits` pinned in `scripts/port-depth.test.js` |
+
 ## 2026-12-07 · r1814 — the ability-score PCFs never moved the save / luck / hp they govern (fixed)
 
 Phase-1 item 1.1 (Actor.cpp audit). Found after r1813 removed 20 false `UNCITED` flags from the census.

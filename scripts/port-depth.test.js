@@ -14,6 +14,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	bareCiteEdits,
 	bodyMetrics,
 	censusFile,
 	citeCoversSpan,
@@ -653,6 +654,59 @@ test("a range cite that overlaps a span counts even when its start is above it",
 	);
 	// Another file never counts, whatever the line.
 	assert.equal(citeCoversSpan(cite, "Map.cpp", 4241, 4280), false);
+});
+
+test("bareCiteEdits names only the cites that sit in the paired upstream span", () => {
+	// Interface.js writes `// :2813–2818` instead of `// Interface.cpp:2813–2818`;
+	// the census cannot attribute those, so the body scores UNCITED even though it
+	// documents exactly the right lines. The fix is only safe for the ones inside
+	// the span of the upstream function the definition is paired with.
+	const raw = [
+		"\tfunction querySlot(idx) {",
+		"\t\treturn entry(idx)?.slot ?? 0; // :2813–2818",
+		"}",
+		"\t// :4000 belongs to another body",
+	].join("\n");
+	const scan = { raw };
+	const definition = { bodyStart: 0, bodyEnd: raw.indexOf("\t// :4000") };
+	const planned = [
+		{
+			up: { name: "QuerySlot", file: "Interface.cpp", startLine: 2813, endLine: 2819 },
+			resolved: { scan, definition },
+		},
+	];
+	const edits = bareCiteEdits(scan, planned);
+	assert.equal(edits.length, 1, "only the in-span cite is named");
+	assert.equal(edits[0].text, "Interface.cpp:2813–2818");
+	assert.equal(raw.slice(edits[0].offset, edits[0].offset + edits[0].length), ":2813–2818");
+});
+
+test("bareCiteEdits keeps the tightest span and skips other files' scans", () => {
+	const raw = "\t// :100\n\t// :120";
+	const scan = { raw };
+	const definition = { bodyStart: 0, bodyEnd: raw.length };
+	const wide = {
+		up: { name: "Wide", file: "Map.cpp", startLine: 1, endLine: 200 },
+		resolved: { scan, definition },
+	};
+	const tight = {
+		up: { name: "Tight", file: "Interface.cpp", startLine: 90, endLine: 130 },
+		resolved: { scan, definition },
+	};
+	// The wide row is only a fallback: the tight span owns the definition.
+	const edits = bareCiteEdits(scan, [tight, wide]);
+	assert.deepEqual(
+		edits.map((e) => e.text),
+		["Interface.cpp:100", "Interface.cpp:120"],
+	);
+	// A row resolved into another file's scan must not touch this one.
+	const elsewhere = [
+		{
+			up: { name: "Other", file: "Map.cpp", startLine: 1, endLine: 200 },
+			resolved: { scan: { raw: "" }, definition },
+		},
+	];
+	assert.deepEqual(bareCiteEdits(scan, elsewhere), []);
 });
 
 // --- opcode tables -------------------------------------------------------

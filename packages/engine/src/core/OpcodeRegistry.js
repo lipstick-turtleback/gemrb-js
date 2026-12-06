@@ -71,7 +71,8 @@ export class OpcodeRegistry {
 	}
 
 	/**
-	 * EffectQueue_RegisterOpcodes (EffectQueue.cpp:34–48) — append + sort by name
+	 * EffectQueue_RegisterOpcodes (EffectQueue.cpp:34–48, the Interface::RegisterOpcodes
+	 * forwarder at Interface.cpp:4103–4106) — append + sort by name
 	 * (case-insensitive), so findEffect can binary-search.
 	 */
 	registerOpcodes(descs) {

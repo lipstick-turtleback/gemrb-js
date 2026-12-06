@@ -1398,3 +1398,34 @@ twin of an overload.
 
 Census at close: 8 flags, 0 `UNCITED`, depth 60.9 %, one documented fold unresolved (`GetClabIWD2`). Phase-1
 item 1.1 is done; the audit doc's §8 is the record.
+
+## 2026-12-07 — r1816: Phase-1 item 1.2 opens — Interface.cpp is the boot sequence, and its bare cites were half-claims
+
+The `Interface.cpp` census (4,292 LOC, 166 functions, depth 46 %) reads alarming at the top: `Interface::Interface`
+is 296 lines against 58 in `Interface.js`. Reading it settles the question the same way `InitActorTables` did — the
+ctor **is the boot sequence** (plugins, video, the fifteen `AddSource` mounts, `LoadGemRBINI`, the item-type and
+game-time tables, audio, fonts, sprites, the GUI script engine, the pathfinder scheduler). The port runs that order
+in `boot.js` and keeps the state plus the `init*` helpers in `Interface.js`; every section was checked by name
+against its home (audit doc §2). `LoadGemRBINI` is the same story one level down: it is split by _what it sets_
+into `loadGemRBFeatures` + `loadGemRBINIScalars`, both cited and both already pinned. `SanitizeItem` and `Roll` fold
+into the modules that own their data (`Inventory.js`, `RNG.js`) and `Interface.js` re-exports them, which is the
+canonical-home rule, not a deviation.
+
+The real finding is AC-4, and it is about evidence rather than behaviour. `Interface.js` writes **402** cites as
+bare `:NNN` — the D-4b family — so the census cannot attribute them and ten bodies scored `UNCITED` on nothing but
+formatting. Triage split them in two: 251 pointed at the right lines and only lacked the file name, while a third
+of the rest had **drifted** (`AskAndExit` cited `:1093` for a body at `:1988–2007`; the whole `QuerySlot*` family
+was 1–2 lines stale) and eleven bodies had no cite at all.
+
+The safe half is now mechanical: `scripts/port-depth.mjs` gained `bareCiteEdits` and a
+`--fix-bare-cites [--dry-run]` mode that names a bare cite **only when the cited line falls inside the span of the
+upstream function the JS definition is paired with** — the census's own proof of attribution, never a guess. It
+refused 151 cites (merged bodies citing neighbouring functions), which stay bare on purpose. The unsafe half was
+read against the oracle and corrected one by one. Two fold-registry entries (`Interface::LoadGame`,
+`Interface::AbilityTables`) plus the Actor audit's `GetClabIWD2` close both files' unresolved rows.
+
+Census after: Interface **12 flags / 0 unresolved / 6 folded / depth 46.1 %** (from 27 / 3 / 4 / 46 %);
+Actor 8 flags / 0 unresolved / 14 folded. Item 1.2's remaining inch is `InitAudio`'s `SOUNDS_INI`/`RESDATA_INI`/
+`HAS_SONGLIST` branches, which belong to Phase 3's SDL/audio work, not to this file.
+
+Found-issues row: AC-4.

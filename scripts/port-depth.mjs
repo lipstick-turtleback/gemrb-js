@@ -365,6 +365,54 @@ export function citeCoversSpan(cite, file, spanStart, spanEnd) {
 	return cite.line <= spanEnd && cite.endLine >= spanStart;
 }
 
+/**
+ * Bare `:NNN` cites a JS body carries for its own upstream span.
+ *
+ * The census cannot attribute a cite that names no file, so a port that writes
+ * `// :1471` instead of `// Actor.cpp:1471` scores UNCITED on every such body
+ * (the D-4b family). This finds the ones that are safe to name: the cited line
+ * must fall inside the span of the upstream function the definition is paired
+ * with, so the attribution is the census's own, not a guess. Overlapping spans
+ * keep the tightest one.
+ *
+ * @param {{raw: string}} scan the JS scan the definition came from
+ * @param {{up: object, resolved: object|null}[]} planned rows from planResolutions
+ * @returns {{offset: number, length: number, text: string, file: string}[]} edits, by offset
+ */
+export function bareCiteEdits(scan, planned) {
+	const best = new Map();
+	const seen = new Set();
+	for (const entry of planned) {
+		const def = entry.resolved?.definition;
+		if (!def || seen.has(def) || entry.resolved.scan !== scan) continue;
+		seen.add(def);
+		const file = basename(entry.up.file ?? "", ".cpp");
+		if (!file) continue;
+		const from = def.docStart ?? def.bodyStart;
+		const text = scan.raw.slice(from, def.bodyEnd);
+		const spanStart = entry.up.signatureLine ?? entry.up.startLine;
+		const spanEnd = entry.up.endLine;
+		const spanSize = spanEnd - spanStart;
+		for (const m of text.matchAll(/(^|[\s(]):(\d{1,5})(?:\s*[–-]\s*(\d{1,5}))?/g)) {
+			const line = Number(m[2]);
+			const endLine = m[3] ? Number(m[3]) : line;
+			if (line > spanEnd || endLine < spanStart) continue;
+			const offset = from + m.index + m[1].length;
+			const previous = best.get(offset);
+			if (previous && previous.spanSize <= spanSize) continue;
+			const cited = m[3] ? `${line}–${endLine}` : `${line}`;
+			best.set(offset, {
+				offset,
+				length: m[0].length - m[1].length,
+				text: `${file}.cpp:${cited}`,
+				file: `${file}.cpp`,
+				spanSize,
+			});
+		}
+	}
+	return [...best.values()].sort((a, b) => a.offset - b.offset);
+}
+
 /** Case- and underscore-insensitive form, for the port's spelling of a flag. */
 function normalizeFlagToken(text) {
 	return text.toLowerCase().replace(/_/g, "");
@@ -1553,6 +1601,8 @@ function parseArgs(argv) {
 		else if (arg === "--check") options.check = true;
 		else if (arg === "--seams") options.seams = true;
 		else if (arg === "--json") options.json = true;
+		else if (arg === "--fix-bare-cites") options.fixBareCites = true;
+		else if (arg === "--dry-run") options.dryRun = true;
 		else if (arg === "--out") options.out = argv[++i];
 		else if (arg === "--top") options.top = Number(argv[++i]);
 		else if (arg.startsWith("--")) {
@@ -1651,6 +1701,46 @@ function main(argv) {
 		return;
 	}
 
+	if (options.fixBareCites) {
+		if (selected.length !== 1) {
+			process.stderr.write("port-depth: --fix-bare-cites takes exactly one upstream file\n");
+			process.exitCode = 64;
+			return;
+		}
+		const [rel, rec] = selected[0];
+		const source = readFileSync(join(ORACLE, rel), "utf8");
+		const { functions } = scanCppFunctions(source, rel);
+		const targets = (rec.target ?? "").split("+").map((s) => s.trim());
+		const scans = loadJsScans(targets);
+		for (const scan of scans.values()) scan.upstreamFile = rel;
+		const planned = planResolutions(functions, {
+			rel,
+			className: classNameFor(rel),
+			targets,
+			scans,
+		});
+		let total = 0;
+		for (const [path, scan] of scans) {
+			const edits = bareCiteEdits(scan, planned);
+			if (!edits.length) continue;
+			let text = scan.raw;
+			for (let i = edits.length - 1; i >= 0; i--) {
+				const e = edits[i];
+				text = text.slice(0, e.offset) + e.text + text.slice(e.offset + e.length);
+			}
+			if (options.dryRun) {
+				for (const e of edits) process.stdout.write(`  ${path}@${e.offset}: :NNN → ${e.text}\n`);
+			} else {
+				writeFileSync(join(ROOT, path), text);
+			}
+			total += edits.length;
+			process.stdout.write(
+				`port-depth: ${path}: ${options.dryRun ? "would name" : "named"} ${edits.length} bare cite(s)\n`,
+			);
+		}
+		process.stdout.write(`port-depth: ${total} bare cite(s) attributed to ${basename(rel)}\n`);
+		return;
+	}
 	const results = [];
 	for (const [rel, rec] of selected) results.push(censusFile(rel, rec));
 
