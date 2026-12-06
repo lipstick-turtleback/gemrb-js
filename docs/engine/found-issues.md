@@ -9,6 +9,21 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1780 — GameData slice (1.10): two cite rows, file done
+
+Report: [`audit-gamedata-2026-12-06.md`](audit-gamedata-2026-12-06.md). Plan §4 item 1.10.
+Four census flags → 2: `SaveAllStores` and `AddLOS` were **cite-off-by-N** again (the ranges began
+on the `EraseStore` tail and on the blank line above the signature), fixed here; `GetEffect` and
+`GetSpecialSpell` are documented seam folds (`loadEffect`, `getSpecialSpells`) whose branch counts
+are now explained at the body. The plan's named items all exist (`LoadCreature` 37→39 LOC,
+`GetMonkBonus` 25→28, `ReadSpellProtTable`/`GetSpellProt` and `GetItemUse`). Rows:
+[`found-issues-archive.md`](found-issues-archive.md#2026-12-06--r1780--gamedata-slice-110-two-cite-rows-fixed-two-folds-documented).
+
+**Verified clean this round (census + branch granularity — do not re-audit blindly):**
+`core/GameData.cpp` — 51 rows, 0 unresolved, 61.3 %; the store save/load pair, the `splspec`
+latch, `LoadCreature`'s full path (`.chr` vs `GetCreature`, `creVersion`, stance, orientation,
+`AddNPC` vs `JoinParty(JP_JOIN | JP_INITPOS)`) read against their spans.
+
 ## 2026-12-06 · r1779 — Inventory slice (1.9): 13 cite rows + D-5, file done
 
 Report: [`audit-inventory-2026-12-06.md`](audit-inventory-2026-12-06.md). Plan §4 item 1.9.

@@ -188,7 +188,7 @@ export class Explore {
 		}
 	}
 
-	/** AddLOS (GameData.cpp:1099–1112) — one ray, C++ integer division. */
+	/** AddLOS (GameData.cpp:1100–1112) — one ray, C++ integer division. */
 	addLOS(destx, desty, slot) {
 		for (let i = 0; i < MAX_VISIBILITY; i++) {
 			// C++ int division truncates toward zero (| 0 also avoids a -0)
@@ -871,7 +871,10 @@ export class GameData {
 		this.SpellCache.decRef(name, free);
 	}
 
-	/** GetEffect (GameData.cpp:211–235) — returns a fresh copy of a cached effect. */
+	/** GetEffect (GameData.cpp:211–235) — returns a fresh copy of a cached effect. The
+	 * stream/`EffectMgr` plumbing (`GetResourceStream` + `Open` + `GetEffect`) is the
+	 * `loadEffect` seam; the cache stores the original and every caller gets a clone,
+	 * exactly as upstream copies before caching (`:232–234`). */
 	getEffect(resname) {
 		if (this.EffectCache.has(resname)) return this.EffectCache.get(resname).clone();
 		const { loadEffect } = this.svc();
@@ -923,7 +926,8 @@ export class GameData {
 		this.stores.delete(store.Name);
 	}
 
-	/** SaveAllStores (GameData.cpp:402–407). */
+	/** SaveAllStores (GameData.cpp:405–410) — drain the store map, saving each; `SaveStore`
+	 * erases its own entry, so the loop advances toward empty (rule-21 progress bound). */
 	saveAllStores() {
 		while (this.stores.size) this.saveStore(this.stores.values().next().value);
 	}
@@ -1167,7 +1171,9 @@ export class GameData {
 		return this.SpecialSpells;
 	}
 
-	/** GetSpecialSpell (GameData.cpp:717–747). */
+	/** GetSpecialSpell (GameData.cpp:717–747) — the `splspec` load is folded into
+	 * `getSpecialSpells()` (`:721–733`: row name + the three signed columns, and the
+	 * missing-table `ignore` latch that makes every later call answer -1). */
 	getSpecialSpell(resref) {
 		if (this._ignoreSpecial) return -1;
 		// ResRef operator== is case-insensitive (strnicmp, GameData.cpp:741)

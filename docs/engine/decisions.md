@@ -540,3 +540,22 @@ the C++ just spells the last step `if / return false`), `GetWeaponSlot` (the r17
 - **Pin.** `port-depth.test.js` "a template expression is code, not literal text (D-5)" — the
   interpolation's `&&`/`?:` survive, and a literal `}`, a string `"}"`, a comment and a nested
   template inside it do not end the literal early. Suite 41 → 42.
+
+## 2026-12-06 · r1780 — item 1.10 (`GameData.cpp`) closed
+
+Plan §4 item 1.10. 51 rows, 0 unresolved, **61.3 %** — four flags, two of them cite hygiene and
+two documented folds.
+
+- **Cite-off-by-N twice more** (`SaveAllStores` cited the `EraseStore` tail `:402–407` for a body at
+  `:405–410`; `AddLOS` cited the blank line `:1099` for `:1100`). This is now the third file in a row
+  where the flag was the doc range, not the body — the family is recorded in r1778/r1779 and the
+  census's `UNCITED` should be read as "check the range" before "check the body".
+- **Two seam folds, now stated at the body:** `GetEffect` (the stream + `EffectMgr` holder branches
+  belong to the `loadEffect` service; the cache stores the original and every caller gets a clone,
+  `:232–234`) and `GetSpecialSpell` (the `splspec` load — row name, three signed columns, the
+  missing-table `ignore` latch — is `getSpecialSpells()`, and the branch count is unchanged at 4/4).
+- **The plan's named items all exist and read clean:** `LoadCreature` is a composition at
+  `GameData.js:1697` (39 LOC against 37 — `.chr` vs `GetCreature`, `creVersion` override, `AreaName`,
+  dead→`TWITCH`/else→`AWAKE`, `SetOrientation(S)`, `AddNPC` vs `JoinParty(JP_JOIN | JP_INITPOS)`),
+  `GetMonkBonus` 25→28, `ReadSpellProtTable`/`GetSpellProt` (the `IWDIDSEntry` table) and `GetItemUse`
+  (the `ItemUseType` vector) present with their structures.

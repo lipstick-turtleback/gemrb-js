@@ -1,5 +1,16 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-06 · r1780 — GameData slice (1.10): two cite rows fixed, two folds documented
+
+Report: [`audit-gamedata-2026-12-06.md`](audit-gamedata-2026-12-06.md).
+
+| #   | Sev | Port                                     | What (oracle)                                                                                                             | Status                                                                                                              |
+| --- | --- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| G-3 | P4  | `core/GameData.js` `saveAllStores` doc   | cited `GameData.cpp:402–407`, which is the `EraseStore` tail; `SaveAllStores` is `:405–410`                               | fixed r1780 — `:405–410`, with upstream's drain loop named as the rule-21 progress bound                            |
+| G-4 | P4  | `core/GameData.js` `addLOS` doc          | cited `:1099–1112`; the signature is at `:1100`                                                                           | fixed r1780 — `:1100–1112`                                                                                          |
+| G-5 | P4  | `core/GameData.js` `getEffect` doc       | `SHALLOW` (20 LOC / 4 branches upstream against 6 / 2) with no statement of _why_ the two plugin-holder branches are gone | fixed r1780 — the doc names the `loadEffect` seam and the "store the original, hand out a clone" order (`:232–234`) |
+| G-6 | P4  | `core/GameData.js` `getSpecialSpell` doc | `SHALLOW` (25 LOC against 2) although the branch count is equal (4/4)                                                     | fixed r1780 — the doc names the `getSpecialSpells()` fold (`:721–733`, incl. the missing-table `ignore` latch)      |
+
 ## 2026-12-06 · r1779 — Inventory slice (1.9): thirteen cite rows + D-5 (14 rows, all closed)
 
 Report: [`audit-inventory-2026-12-06.md`](audit-inventory-2026-12-06.md).
