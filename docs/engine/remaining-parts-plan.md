@@ -825,6 +825,12 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1903 (`DCProfsDonePress`'s spell limb).** `DualClass.py:511–534` hoisted to
+   `dualClassSpellPicks` and pinned (`r1903-dualclass-spells.test.js`, 6 tests): the mage
+   picker at level 1/diff 1/kit 0 plus the row-0 wizard count, and the priest limb's `break`
+   — the first non-`"*"` of (cleric, druid) decides, so a non-castable cleric table hides the
+   druid one, while a lone druid table resolves through `GetPriestSpellTable`. No divergence;
+   verified 947 → 948.
    **r1902 (the dual-class sub-windows' Done gates).** `DCProfsRedraw`/`DCSkillsRedraw`
    (`DualClass.py:491–503`, `:598–608`) hoisted to `dcProfsRedrawWindow`/`dcSkillsRedrawWindow` and
    pinned (`r1902-dualclass-redraw.test.js`, 4 tests). The law is the asymmetry: proficiencies need

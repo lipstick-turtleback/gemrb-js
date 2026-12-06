@@ -367,34 +367,67 @@ function dcProfsRedraw() {
 	dcProfsRedrawWindow(flow.profsWindow, flow.profsSel?.pointsLeft ?? -1);
 }
 
-/** DCProfsDonePress (DualClass.py:507–541): spells limb, skills window, Done on main. */
-function dcProfsDonePress() {
-	const { pc, svc } = flow;
-	const clskills = svc.gameData?.loadTable("clskills", true);
-	// DualClass.py:515–519 opens the picker before setting the wizard slots.
-	const mageTable = clskills?.queryField(flow.className, "MAGESPELL") ?? "*";
+/**
+ * DCProfsDonePress's spell limb (DualClass.py:511–534) — which spell tables a dual-classed
+ * caster learns, and the two globals (`NewMageSpells`, `NewPriestMask`) that remember the pick
+ * for `DCMainDonePress`.
+ *
+ * Two separate laws live here. A **mage** table that is not `"*"` opens the picker (level 1,
+ * difficulty 1, kit 0) and grants the row-0 memorisable count for the wizard book. A **priest**
+ * table is the *first* of (cleric, druid) that is not `"*"` — the `break` is upstream's and it
+ * is what makes a paladin/ranger's later divine casting wait: if that first table's row 0 is not
+ * the string `"1"`, the mask stays 0 and the second table is never even looked at. The druid
+ * table alone is resolved through `GetPriestSpellTable` (`Spellbook.py:627–633`), because EE
+ * ships no `MXSPLDRU`.
+ *
+ * Port seam: upstream reads the `pc`/`ClassName` globals; the port hands the same state in, and
+ * returns the writes instead of performing them, so both laws are reachable from a test.
+ * — verified, unit-tested (r1903-dualclass-spells.test.js).
+ */
+export function dualClassSpellPicks({
+	className,
+	clskills,
+	pc,
+	svc,
+	openSpells = openSpellsWindow,
+} = {}) {
+	const picks = { newMageSpells: 0, newPriestMask: 0 };
+	const mageTable = clskills?.queryField(className, "MAGESPELL") ?? "*";
 	if (mageTable !== "*") {
-		openSpellsWindow(pc, mageTable, 1, 1, 0, svc);
-		const table = svc.gameData?.loadTable(mageTable, true);
-		pc.spellbook?.setMemorizableSpellsCount(
+		// :515–519 — the picker opens *before* the wizard slots are set.
+		openSpells(pc, mageTable, 1, 1, 0, svc);
+		const table = svc?.gameData?.loadTable(mageTable, true);
+		pc?.spellbook?.setMemorizableSpellsCount(
 			table?.queryFieldSigned(0, 0) ?? 0,
 			IE_SPELL_TYPE_WIZARD,
 			0,
 		);
-		flow.newMageSpells = 1;
+		picks.newMageSpells = 1;
 	}
-	// Priest/druid casting (:522–534): the level-0 row of the spell table says
-	// whether the class casts at all (paladins and rangers start later).
-	const clericTable = clskills?.queryField(flow.className, "CLERICSPELL") ?? "*";
-	const druidTable = clskills?.queryField(flow.className, "DRUIDSPELL") ?? "*";
+
+	const clericTable = clskills?.queryField(className, "CLERICSPELL") ?? "*";
+	const druidTable = clskills?.queryField(className, "DRUIDSPELL") ?? "*";
 	for (const tableName of [clericTable, druidTable]) {
 		if (tableName === "*") continue;
 		const flag = getClassFlag(tableName);
 		const resolved = tableName === druidTable ? getPriestSpellTable(tableName, svc) : tableName;
-		const table = svc.gameData?.loadTable(resolved, true);
-		if (table?.getRowName(0) === "1") flow.newPriestMask = flag;
+		const table = svc?.gameData?.loadTable(resolved, true);
+		// :529–532 — "make sure we can cast spells at this level (paladins, rangers)".
+		if (table?.getRowName(0) === "1") picks.newPriestMask = flag;
 		break;
 	}
+	return picks;
+}
+
+/** DCProfsDonePress (DualClass.py:507–541): spells limb, skills window, Done on main. */
+function dcProfsDonePress() {
+	const { pc, svc } = flow;
+	const clskills = svc.gameData?.loadTable("clskills", true);
+	const picks = dualClassSpellPicks({ className: flow.className, clskills, pc, svc });
+	// The limb's only two writes; step 1 of the chain zeroed both (DualClass.py:57–58), so
+	// writing a 0 back is the same as not writing it.
+	flow.newMageSpells = picks.newMageSpells;
+	flow.newPriestMask = picks.newPriestMask;
 	openSkillsWindow();
 	flow.window?.getControl(2)?.setState(ButtonState.UNPRESSED);
 	flow.profsWindow?.close();

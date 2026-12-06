@@ -2327,3 +2327,37 @@ distinct (76 proficiency, 25 skill) and each redraw is pinned to touch only its 
 bug a copy-paste between the twins would produce.
 
 No divergence. Verified **945 → 947**.
+
+## 2026-12-07 — the priest limb's `break` is the "casts later" law (r1903)
+
+`DCProfsDonePress` (`DualClass.py:511–534`) answers two independent questions in one block,
+and the tempting refactor is to answer the priest one with a loop that _keeps going_:
+
+```python
+for tableName in (ClericTable, DruidTable):
+    if tableName == "*":
+        continue
+    flag = Spellbook.GetClassFlag (tableName)
+    if tableName == DruidTable:
+        tableName = Spellbook.GetPriestSpellTable (tableName)
+    table = GemRB.LoadTable (tableName)
+    # make sure we can cast spells at this level (paladins, rangers)
+    if table.GetRowName (0) == "1":
+        NewPriestMask = flag
+    break
+```
+
+The `break` sits **outside** the `if`, so the first non-`"*"` table is decisive even when it
+says the class cannot cast at level 1 yet: a paladin's `MXSPLPAL` has a row 0 of `"2"`, the
+mask stays 0, and the ranger/druid table beside it is never even loaded. Drop the `break` (or
+turn the loop into "first table with row 0 == 1") and a dual-classed paladin silently gains
+divine spells it has not earned — a bug no assertion about `NewPriestMask` alone would catch,
+which is why the pin asserts the **load list**, not just the returned picks.
+
+The mage half has its own order to preserve: `OpenSpellsWindow` runs _before_ the row-0
+memorisable count is written (`:515–519`), because the picker reads the slots it is given.
+Both halves are now `dualClassSpellPicks(...)`, returning the two writes the flow wrapper
+applies — the same seam shape as r1902 — while the flow keeps `OpenSkillsWindow` → main Done
+→ profs close in upstream's order.
+
+No divergence. Verified **947 → 948**.

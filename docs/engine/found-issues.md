@@ -9,6 +9,21 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1903 — `DCProfsDonePress`'s spell limb (verified clean, no rows)
+
+`DualClass.py:511–534` decides what a dual-classed caster learns. Read against the
+oracle line by line, the port was already faithful, but the limb was inline inside
+`dcProfsDonePress` and therefore untestable. It is now `dualClassSpellPicks({className,
+clskills, pc, svc, openSpells})`, returning the two writes (`NewMageSpells`,
+`NewPriestMask`) the flow wrapper applies, pinned by
+`r1903-dualclass-spells.test.js` (6 tests). Two laws, both pinned:
+a mage table ≠ `"*"` opens the picker at level 1 / diff 1 / kit 0 and writes the row-0
+wizard slot count; and the priest limb takes the **first** of (cleric, druid) that is not
+`"*"` — when that table's row 0 is not the string `"1"`, the mask stays 0 and the second
+table is never loaded (the paladin/ranger "casts later" law). The druid table alone is
+resolved through `GetPriestSpellTable`, so a missing `MXSPLDRU` reads `MXSPLPRS` while the
+mask still says druid (`0x8000`). **No divergence.** Verified 947 → 948.
+
 ## 2026-12-07 · r1902 — the dual-class sub-windows' Done gates (verified clean, no rows)
 
 `DCProfsRedraw`/`DCSkillsRedraw` (`DualClass.py:491–503`, `:598–608`) were closures over the
