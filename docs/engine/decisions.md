@@ -891,3 +891,20 @@ vetoes — berserk first, then `FIXED_MORALE_OPCODE`'s `BASE_SET(IE_MORALE, 10)`
 `ShouldModifyMorale` is consulted even when it then refuses the write.
 
 Matrix: **195/320 pinned**, 102 used rows left.
+
+## 2026-12-06 · r1796 — Phase 2 pin batch 8: save throws, SaveBonus, the STAT_MOD pair
+
+The save-throw family (`ops 33–37`, one `makeSaveModifier` body) was already touched by
+`fxopcodes.test.js`, but only shallowly; this round pins the law it actually follows — `HandleBonus`
+(`FXOpcodes.cpp:876–890`), which is _not_ a plain STAT_MOD: under `REVERSE_TOHIT` (BG2's
+`gemrb.ini:146`) a positive, beneficial Parameter1 **subtracts** from the descending save, and
+`INSTANT_PERMANENT` writes the base while every other timing writes the live stat. The return is
+`FX_PERMANENT`.
+
+`SaveBonus` (325) is pinned as the odd one out on purpose: upstream calls five plain `STAT_MOD`s with
+**no** `HandleBonus`, so a positive Parameter1 _adds_ even under `REVERSE_TOHIT`, and the return is
+`FX_APPLIED` rather than `FX_PERMANENT`. That asymmetry looks like a bug and is not ours to fix; the
+pin fails if someone "harmonises" it. `HideInShadows`/`DetectIllusions` (275/276) complete the
+`makeStatModApplied` body: plain STAT_MOD, `FX_APPLIED`, no saved-base variant.
+
+Matrix: **196/320 pinned**, 101 used rows left.
