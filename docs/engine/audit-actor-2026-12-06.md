@@ -102,7 +102,37 @@ Mostly one-liners (`pcf_stat_*`, tiny getters). They are cite work, not behaviou
 names its upstream span. Same shape as the FXOpcodes `UNCITED` wave (r1787), which found no behaviour
 change behind the flags.
 
-## 4. Status
+## 4. A1 `InitActorTables` — the split, section by section (r1812)
+
+The 522 vs 105 LOC gap is mostly a **structural split**, not a behaviour gap: the port distributes the
+one upstream function across the module that owns each table. Verified section map:
+
+| oracle span  | section                                                                                                                                                               | port home                                                                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `:1656–1685` | `UpdateActorConfig`, `pstflags`/`nocreate`/`third`/`iwd2class`, the iwd2 `isclassnames` swap, `CFGCache.stateInvisible`, `ReverseToHit`, `checkAbilities`, `IWDSound` | `boot.js` (`hf(GFFlags.…)` at every consumer), `Actor.js` (`stateInvisible`, `checkAbilities`, `IWDSound`), `CharGen.js` (`classNamesFor`, r1812)             |
+| `:1687–1770` | `clskills` pass: `classcount`, `noProfPenalty`, `turnLevelOffset`, `bookTypes`, `castingStat`, `iwd2SPLTypes`, `class2kits`, the 13 `isclass` bit sets                | `CharGen.js` `buildClass2Kits` + the `isclass` pass (`:60–115`), verified line-for-line incl. `strnicmp("CLABMO")` case-insensitivity and `-ZERO_SKILL_THAC0` |
+| `:1772–1781` | ability maxima + `maximum_values[IE_ARMORCLASS]` 20/199                                                                                                               | `boot.js` `applyMaximumValues(...)` (`Actor.cpp:1772–1781` cite in place)                                                                                     |
+| `:1783–1830` | `damage.2da` (`MAIN`/`SPARKS`/`GRADIENT`/`BLEND`)                                                                                                                     | `boot.js` `applyDamageTable`                                                                                                                                  |
+| `:1832–1860` | `overlay.2da`                                                                                                                                                         | `Actor.js` (overlay table)                                                                                                                                    |
+| `:1862–1880` | `csound.2da` only when `!SOUNDFOLDERS`                                                                                                                                | `boot.js`                                                                                                                                                     |
+| `:1882–1920` | `qslots`/`qslot2` → `GUIBTDefaults`                                                                                                                                   | `Actor.js`                                                                                                                                                    |
+| `:1922–1960` | `mdfeats`/`featreq`, iwd2 `classes.2da` TOHIT tables                                                                                                                  | `boot.js`                                                                                                                                                     |
+| `:1962–2110` | `xpcap`/`classes`/`clastext` class system, `numwslot`                                                                                                                 | `CharGen.js` `initActorTables`                                                                                                                                |
+| `:2112–2305` | `kitlist` → `class2kits`, `GetIWD2KitIndex`, `GetClab` helpers                                                                                                        | `CharGen.js` `buildClass2Kits`, `getIWD2KitIndex`, `getClabForKitRow`                                                                                         |
+
+### 4.1 Finding AC-1 (fixed r1812): the `isclassnames` swap never reached the resolver
+
+`InitActorTables` rewrites two entries of the global `isclassnames` under iwd2 — `ISTHIEF` → `"ROGUE"`,
+`ISMAGE` → `"WIZARD"` (`:1664–1668`) — and `IsClassFromName` (`:1561–1568`) reads that mutated table.
+The port's `isClassFromName` always indexed the frozen BG2 list, so an iwd2 `classes.2da` row named
+`ROGUE`/`WIZARD` resolved to `-1`, its `levelStats` slot and `classesiwd2` entry stayed empty, and the
+IWD2 TOHIT/BAB lookup for those two classes would silently miss. Fixed with `classNamesFor(iwd2class)`
+in `CharGen.js` (the swapped copy is used where the resolver is called, which is only inside
+`initActorTables`); pinned both ways in `r1812-actor-iwd2-classnames.test.js` — the second test asserts
+the pre-fix miss, so the swap is the thing under test rather than an accident.
+
+## 5. Status
 
 - r1811: audit opened, census captured, `GetClabIWD2` folded. No code change.
-- Next: A1 (`InitActorTables`), then A2–A9 in order; every fix lands with its pin in the same round.
+- r1812: A1 section map verified; **AC-1** found and fixed (iwd2 class-name swap) with its pin.
+- Next: continue A1 with `checkAbilities`/`IWDSound`/`qslotTranslation` consumers, then A2 `ChunkActor`.

@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1812 — the iwd2 class-name swap never reached IsClassFromName (fixed)
+
+Phase-1 item 1.1 (Actor.cpp audit, row A1).
+
+| id   | Sev | Port                                | Finding                                                                                                                                                                                                                                                                                                                                                                    | Status                                                                                              |
+| ---- | --- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| AC-1 | P3  | `core/CharGen.js` `isClassFromName` | `InitActorTables` rewrites `isclassnames[ISTHIEF] = "ROGUE"` and `[ISMAGE] = "WIZARD"` for iwd2 (`Actor.cpp:1664–1668`), and `IsClassFromName` reads that mutated table. The port always indexed the frozen BG2 list, so an iwd2 `classes.2da` row named ROGUE/WIZARD resolved to -1: its level slot and `classesiwd2` entry stayed empty and the IWD2 TOHIT lookup missed | fixed r1812 — `classNamesFor(iwd2class)`; pinned both ways in `r1812-actor-iwd2-classnames.test.js` |
+
 ## 2026-12-06 · r1807 — the gold/reputation party arithmetic skipped the ieDword wrap (fixed)
 
 Pin batch 19 (`State:Infravision` 63 · `GoldModifier` 105 · `ReputationModifier` 108 · `SetMapNote` 253 ·

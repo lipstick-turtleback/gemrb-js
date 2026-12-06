@@ -130,7 +130,21 @@ export const ISCLASS_NAMES = Object.freeze([
 	"SHAMAN",
 	"CLASS13",
 ]);
-const isClassFromName = (name) => ISCLASS_NAMES.indexOf(name); // Actor.cpp:1561–1568
+/**
+ * IsClassFromName (Actor.cpp:1561–1568) over the *mutable* isclassnames table.
+ * InitActorTables rewrites two entries for iwd2 (`:1664–1668`): ISTHIEF becomes
+ * "ROGUE" and ISMAGE "WIZARD", so `classes.2da` rows named that way resolve to the
+ * right class slots there. Upstream mutates the global array; the port builds the
+ * swapped copy where it is used, which is only inside initActorTables (r1812).
+ */
+function classNamesFor(iwd2class) {
+	if (!iwd2class) return ISCLASS_NAMES;
+	const names = [...ISCLASS_NAMES];
+	names[ISCLASS.MAGE] = "WIZARD";
+	names[ISCLASS.THIEF] = "ROGUE";
+	return names;
+}
+const isClassFromNameIn = (names, name) => names.indexOf(name); // Actor.cpp:1561–1568
 
 /** GemRB.Roll(rolls, sides, bonus) — the engine RAND is uniform(min,max), not dice. */
 const rollDice = (rolls, sides, bonus = 0) => {
@@ -440,6 +454,9 @@ export function getClabForKitRow(class2kits, row) {
  * vendored GemRB fallback when the install lacks it (the demo does).
  */
 export function initActorTables(gameData) {
+	// Actor.cpp:1664–1668 — the iwd2 class-name swap; `isClassFromName` reads it below.
+	const classNames = classNamesFor(gameData.hasFeature?.(GFFlags.LEVELSLOT_PER_CLASS));
+	const isClassFromName = (name) => isClassFromNameIn(classNames, name);
 	const classes = gameData.loadTable("classes", true);
 	if (!classes) {
 		// Actor.cpp:1900 is error() (FATAL/exit) — same marked deviation as kitlist

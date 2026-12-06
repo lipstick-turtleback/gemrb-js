@@ -1318,3 +1318,28 @@ constructor's `GameType` drop, and `GetArmorSkillPenalty`'s overload. The 32 `UN
 hygiene, the same shape as the FXOpcodes wave r1787.
 
 No code change in r1811 — the next round starts A1.
+
+## 2026-12-07 — r1812: Phase-1 item 1.1 opens — `InitActorTables` section map, and AC-1 (the iwd2 class-name swap)
+
+Round A's census flags `core/Scriptable/Actor.cpp` at 60.7 % depth: `InitActorTables` is 522 upstream lines against 105
+JS lines, the second-largest gap in the file. Reading the whole span (`Actor.cpp:1654–2305`) settles the question the
+census raises: the gap is a **structural split, not missing behaviour**. The port distributes the single upstream
+function across the module that owns each table — `boot.js` for the `hf(GFFlags.…)`-gated tables (`UpdateActorConfig`
+flags, ability maxima, `damage`, `csound`, `mdfeats`/`featreq`, the iwd2 TOHIT tables), `Actor.js` for the instance
+tables (`stateInvisible`, `checkAbilities`, `IWDSound`, `overlay`, `qslots`/`qslot2`) and `CharGen.js` for the class
+system (`classes`/`clastext`/`xpcap`/`numwslot`, `clskills`/`kitlist` → `class2kits`, the 13 `isclass` bits). Full
+section-by-section map: [`audit-actor-2026-12-06.md`](audit-actor-2026-12-06.md) §4.
+
+One real defect fell out of that verification (**AC-1**): `InitActorTables` rewrites two entries of the global
+`isclassnames` for iwd2 — `ISTHIEF` → `"ROGUE"`, `ISMAGE` → `"WIZARD"` (`:1664–1668`) — and `IsClassFromName`
+(`:1561–1568`) resolves names through that mutated table. The port kept `ISCLASS_NAMES` frozen at the BG2 values, so an
+iwd2 `classes.2da` row named `ROGUE`/`WIZARD` resolved to `-1`: `levelStats` stayed empty for that class, `classesiwd2`
+got no entry, and the IWD2 TOIT/BAB lookup silently missed. Fixed the faithful way — the swap is part of
+`InitActorTables`, so it stays there: `CharGen.js` gained `classNamesFor(iwd2class)` (a copy of the frozen list with the
+two iwd2 names applied) and `isClassFromNameIn(names, name)`, and `initActorTables` builds one resolver for its own
+passes. Nothing global is mutated, which keeps BG2 behaviour bit-identical. Pinned both ways in
+`r1812-actor-iwd2-classnames.test.js`: with `LEVELSLOT_PER_CLASS` the ROGUE/WIZARD rows fill their class slots, without
+it they stay 0 — so the test fails if the swap is either lost or applied unconditionally.
+
+Found-issues row: AC-1 (fixed r1812). Next rows in the Actor audit: A2 `ChunkActor` (28 upstream lines, 2 JS lines, no
+cite), then A3–A9 in the order listed in the audit doc.
