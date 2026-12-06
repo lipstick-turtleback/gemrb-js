@@ -18,7 +18,7 @@ map/persistence, effects/rules, GUI/render, script layer + GUIScripts), oracle
 `_blobs_/gemrb-master/gemrb/` @ `cf82209`. Batches landed: **B1 (dead DI wiring) and B2 (the Python surface) in r1749, B3 (the two
 gameplay P2s) in r1750, B4 (the rule-21/12 debt) in r1751, B5 (the ARE writer) in r1752 and the V9.1/PST half in r1753, B6 (the stale-cite/deviation drain) in r1754 and the font/GameControl/GUI half in r1755**; **no rows remain open** — the wave-14 ledger is drained, batch order in the report's §10.
 
-Headline: **61 findings — 0 P0 · 0 P1 · 9 P2 · 52 P3**; **61 closed** (batches B1+B2 in r1749, B3 in r1750, B4 in r1751, B5 in r1752–r1753, B6 in r1754–r1755, B8 in r1756–r1757); 59 fixed, 2 disproven; kinds `BUG` 20 · `STALE` 18 · `TEST-GAP` 6
+Headline: **61 findings — 0 P0 · 0 P1 · 9 P2 · 52 P3**; **61 closed** (batches B1+B2 in r1749, B3 in r1750, B4 in r1751, B5 in r1752–r1753, B6 in r1754–r1755, B8 in r1756–r1757, the closure pin pass in r1758); 59 fixed, 2 disproven; kinds `BUG` 20 · `STALE` 18 · `TEST-GAP` 6
 · `DEVIATION-UNDOCUMENTED` 6 · `MISSING-FEATURE` 5 · `SILENT-FAILURE` 3 · `LOOP-OOM` 3 · `GAP` 1 ·
 `HOST-LEAK` 1. The machinery is complete (132/132 `core/*.cpp` homed, 46/47 plugin dirs, 98.2 %
 method names outside the link tables, 426/629/139/14 script names exact, 375/113/25 opcodes bound);
