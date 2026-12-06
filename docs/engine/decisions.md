@@ -1344,3 +1344,19 @@ single source of truth:
 
 Standing rule from this: a marker is written on one line wherever the grammar allows, and every file
 that gets a first read ends with an explicit statement of what the report does _not_ measure about it.
+
+## 2026-12-06 — two fixture traps that would have produced false findings (r1868)
+
+Pinning `ScriptedAnimation`'s bodies hit two ways a _test_ can mislead, both now recorded in the audit:
+
+1. **A shared stub object across phases.** The same `Animation` serves onset, hold and release in the
+   fixture, so a plain `endReached: true` makes the retry loop expire through all three phases — the test
+   then reports a "cascade" that the engine does not have. The fix is a getter keyed on the current phase.
+2. **Reading a frame counter as milliseconds.** `Delay -= inc` where `inc` is a **frame** count means
+   `Delay` is in frames (`ScriptedAnimation.cpp:456`), not milliseconds — the first draft asserted
+   `500 → 200` when the real answer is `500 → 497`. The port is faithful; the finding would have been mine.
+
+Both belong to the same family as the earlier `(features & f)` hasFeature mistake: a stub that is
+_plausible_ rather than _modelled_ turns a green suite into a false witness. The rule that catches them:
+when a fixture stands in for a shared collaborator, make it answer per-invocation state (getter, counter),
+and when a number is compared with another, check the unit on both sides before writing the expectation.

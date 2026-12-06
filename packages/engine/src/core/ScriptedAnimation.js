@@ -495,7 +495,9 @@ export class ScriptedAnimation {
 		return true;
 	}
 
-	/** UpdatePhase (ScriptedAnimation.cpp:434–505) — the phase timing machine. */
+	/** UpdatePhase (ScriptedAnimation.cpp:434–505) — the phase timing machine. `Delay` is measured in
+	 * FRAMES, not milliseconds (it is subtracted with the frame count `inc`, :456).
+	 * — verified, unit-tested (r1868-scriptedanimation-bodies.test.js). */
 	updatePhase() {
 		const game = this.game;
 		if (this.justCreated) {
@@ -569,7 +571,7 @@ export class ScriptedAnimation {
 		this.Phase++;
 	}
 
-	/** UpdateDrawingState (ScriptedAnimation.cpp:550–568). */
+	/** UpdateDrawingState (ScriptedAnimation.cpp:550–568) — verified, unit-tested (r1868-scriptedanimation-bodies.test.js). */
 	updateDrawingState(orientation) {
 		if (!(this.OrientationFlags & IE_VVC_FACE.FIXED)) this.setOrientation(orientation);
 		if (this.twin) this.twin.updateDrawingState(orientation);
@@ -579,7 +581,8 @@ export class ScriptedAnimation {
 		return false;
 	}
 
-	/** Draw (ScriptedAnimation.cpp:570–649) — through the injected video driver. */
+	/** Draw (ScriptedAnimation.cpp:586–649) — through the injected video driver.
+	 * — verified, unit-tested (r1868-scriptedanimation-bodies.test.js). */
 	draw(vp, tint, height, flags) {
 		// ScriptedAnimation.cpp:588 takes `Color tint` BY VALUE, so the COLOR_MOD step
 		// below only modifies this entry's copy. The port mutated the caller's object,

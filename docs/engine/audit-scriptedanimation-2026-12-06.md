@@ -31,8 +31,20 @@ built. It now carries a `// port addition:` comment (rule 1) at the assignment.
    honestly: the report's population is _marked_ doc-blocks, not methods. Item 5's remaining work is to
    read the file and decide, method by method, what it needs.
 
+## Second slice (r1868) — the three bodies
+
+| Method               | Oracle     | Verdict                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UpdatePhase`        | `:434–505` | clean — the `P_NOTINITED` log-and-expire; the frame accumulator (`inc` only when `time - starttime >= 1000/FrameRate`, `starttime += inc*1000/FrameRate`); **`Delay` is counted in FRAMES** (`Delay -= inc`, `:456` — an easy thing to read as milliseconds); the `Duration += GameTime` shift unless `0xffffffff`; and the whole `goto retry` machine: `Phase > P_RELEASE` expire, missing entry advance, timestop freeze, explicit HOLD duration, `IE_VVC_FREEZE`, the ice-dagger fade on HOLD, live frame → false |
+| `UpdateDrawingState` | `:550–568` | clean — re-orient unless `IE_VVC_FACE_FIXED` (0x8), twin recursion, `UpdatePhase` first, delayed VVC skips `UpdateSound`                                                                                                                                                                                                                                                                                                                                                                                             |
+| `Draw`               | `:586–649` | clean — the `Transparency` → `BlitFlags` chain (with `NO_TIMESTOP` beating `GREYSCALE` and `NO_SEPIA` clearing `SEPIA`), the `ShaderTint` multiply done on a **copy** (C++ takes `Color tint` by value; the caller's object is untouched, `Pixels.h:120–125` leaves alpha alone), the `Pos - vp + offsets` position with `ZOffset` and the `IE_VVC_HEIGHT` lift, `NOCOVER`'s stencil clear, and the two mirror windows (`MIRRORX` needs `Orientation >= N`, `MIRRORY` the `[WNW, E)` range)                          |
+
+20 tests (`r1868-scriptedanimation-bodies.test.js`). One test-side trap worth keeping: the same
+`Animation` object serves all three phases in a fixture, so `endReached` has to be a **getter keyed on the
+current phase** — a plain boolean makes onset-→hold look like a triple expiry.
+
 ## Next in item 5
 
-`updatePhase` (`:464–520`, the `goto retry` state machine), `updateDrawingState`, `draw`'s tint chain and
-`loadAnimationFactory`'s cycle-type switch — each read against the file and pinned, then the whole file's
-marker question settled.
+`loadAnimationFactory`'s cycle-type switch (`:69–171`), `loadVVC`'s parser, `updateSound`/`stopSound`, and
+the palette helpers (`getPaletteCopy`, `setFullPalette*`, `setPalette`, `alterPalette`) — then the file is
+read end to end and its marker question settled for good.

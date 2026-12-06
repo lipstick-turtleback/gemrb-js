@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-06 · r1868 — ScriptedAnimation's three bodies: all clean, now pinned
+
+[`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md) § second slice. `UpdatePhase`
+(`:434–505`), `UpdateDrawingState` (`:550–568`) and `Draw` (`:586–649`) read against the oracle and pinned by
+`r1868-scriptedanimation-bodies.test.js` (20 tests) — **no divergence**. Two subtleties the pins now hold:
+`Delay` is measured in **frames** (subtracted with the frame count `inc`, `:456`), and `Draw`'s `ShaderTint`
+step runs on a copy because C++ takes `Color tint` by value (`Pixels.h:120–125` leaves alpha untouched).
+Verified 867 → 870.
+
 ## 2026-12-06 · r1867 — a wrapped `verified` marker never counted (report grammar)
 
 **SA-1 · Severity P2 (reporting) · `scripts/verify-status-core.mjs` · fixed r1867.** The marker grammar

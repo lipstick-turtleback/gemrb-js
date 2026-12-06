@@ -591,6 +591,10 @@ then fix and pin with mutation-checked tests. Order by player impact:
    third slices of the file are still to read (`updatePhase`, `updateDrawingState`, `draw`'s tint chain,
    `loadAnimationFactory`). Note recorded there: the file carries **no marker at all**, so it sits outside
    every tier of the report — see [`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md).
+   **r1868 (second slice):** `updatePhase` (`:434–505`), `updateDrawingState` (`:550–568`) and `draw`
+   (`:586–649`) read and pinned — all clean (`r1868-scriptedanimation-bodies.test.js`, 20 tests). Still to
+   read: `loadAnimationFactory`'s cycle-type switch, `loadVVC`'s parser, the sound helpers and the palette
+   helpers.
 6. `Projectile.js` (2,358), which overlaps §4 item 1.8.
 7. 78 of the 82 GUIScript bodies. Read them per window family: HUD and portraits → inventory →
    records/level-up/dual-class → spellbook → store → journal/map → options → chargen. Use
