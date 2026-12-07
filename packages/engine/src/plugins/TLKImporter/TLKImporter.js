@@ -22,6 +22,7 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { STRING_FLAGS as SF, StringBlock } from "../../core/StringMgr.js";
+import { stringFromEncodedData } from "../../core/Strings/StringConversion.js";
 import { IE } from "../../includes/ie_stats.js";
 import { TlkOverride } from "./TlkOverride.js";
 
@@ -104,7 +105,10 @@ export class Tlk {
 		const entry = this.getEntrySync(strref);
 		if (!entry || entry.length === 0 || !(entry.flags & TLK_FLAG_PRESENT)) return "";
 		const text = this.file.readSync(this.stringsOffset + entry.offset, entry.length);
-		return new TextDecoder(this.encoding).decode(text);
+		// StringFromEncodedData (StringConversion.cpp:11–47) — the one decoder home: it maps
+		// GemRB's table names onto decoder labels and logs a charset it cannot read (r2055).
+		// Building a TextDecoder here crashed on korean.ini's "EUCKR".
+		return stringFromEncodedData(text, this.encoding);
 	}
 
 	async getEntry(strref) {

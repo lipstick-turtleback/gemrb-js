@@ -29,10 +29,38 @@ export class EncodingStruct {
 	}
 }
 
-// TextDecoder has no "ASCII" label; windows-1252 is its superset.
+/**
+ * The GemRB encoding table names (`unhardcoded/shared/{chinese,japanese,korean}.ini`,
+ * `LoadEncoding`'s `[encoding] TLKEncoding`) mapped onto the labels the platform decoder
+ * knows. GemRB names an iconv charset; the port decodes through TextDecoder, whose labels are
+ * the WHATWG set: "EUCKR" is not one of them ("euc-kr" is), while GBK/BIG5/SJIS/UTF-8/
+ * ISO-8859-1 are accepted as-is (marked port addition — the charset name is the same bytes-
+ * to-text law either way). `StringConversion.cpp:28–47`.
+ */
+const DECODER_LABELS = Object.freeze({
+	EUCKR: "euc-kr",
+});
+
+/**
+ * TextDecoder has no "ASCII" label; windows-1252 is its superset. A charset outside the
+ * WHATWG set (an iconv-only name a host configured) is a logged refusal, not a silent empty
+ * string (rule 12).
+ */
 function decoderFor(encoding) {
-	const label = encoding.toUpperCase() === "ASCII" ? "windows-1252" : encoding;
-	return new TextDecoder(label);
+	const name = String(encoding ?? "").trim();
+	const upper = name.toUpperCase();
+	if (upper === "ASCII") return new TextDecoder("windows-1252");
+	const label = DECODER_LABELS[upper] ?? name;
+	try {
+		return new TextDecoder(label);
+	} catch (err) {
+		Log(
+			LogLevel.ERROR,
+			"StringConversion",
+			`unknown text encoding '${name}' (no decoder label); reading as windows-1252: ${err?.message ?? err}`,
+		);
+		return new TextDecoder("windows-1252");
+	}
 }
 
 /** StringFromEncodedData (StringConversion.cpp:11–47) — bytes → string. */

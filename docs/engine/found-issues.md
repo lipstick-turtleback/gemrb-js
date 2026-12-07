@@ -4491,3 +4491,31 @@ though both sets have been vendored since r1961/r2020. Upstream picks no table b
 Nothing was re-ported for BG2:EE itself — its table was already the one being read, and the
 round's bg2ee regression case keeps it that way (rule 15: an IWD2/PST branch must not become
 every game's behaviour).
+
+## 2026-12-07 · r2055 — text decoding had two laws, and GemRB's Korean charset did not decode at all
+
+`Interface::LoadEncoding` (`Interface.cpp:1606–1629`) has one job: fill `TLKEncoding`. The port had
+the ported function but two other rules doing its work. Boot froze a local
+`const gameEncoding = gameType === "bg2ee" ? "utf-8" : "windows-1252"` and handed that string to the
+CRE/GAM/TLK seams, so **every EE game that is not BG2:EE** read its text as windows-1252 —
+"Grüße" came out "GrÃ¼ÃŸe". The TLK cache decided the charset from the _path_ it found
+`dialog.tlk` at (`dialog.tlk` → windows-1252, `lang/xx_YY/dialog.tlk` → UTF-8), which happens to
+match BG2:EE by accident and nothing else. Neither asked the struct LoadEncoding fills.
+
+Two smaller defects fell out of the read:
+
+- `korean.ini` says `TLKEncoding = EUCKR`. `EUCKR` is an iconv name, not a WHATWG/TextDecoder
+  label, and nothing mapped it: `Tlk.getStringSync` built `new TextDecoder("EUCKR")` directly
+  and threw `ERR_ENCODING_NOT_SUPPORTED` on the first Korean string (the console showed
+  `RangeError` from `probeEndingNewline` at boot).
+- `stringFromEncodedData` caught such a throw and returned `""` silently at DEBUG level, so a
+  mislabelled charset looked like an empty talk table.
+
+| Id    | Severity | Port location                                                                                    | Oracle                                | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Status        |
+| ----- | -------- | ------------------------------------------------------------------------------------------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GFF-2 | P2       | `boot.js` (`gameEncoding`, TLK cache), `plugins/TLKImporter`, `core/Strings/StringConversion.js` | `Interface.cpp:1606–1629`, `:492–494` | Two parallel encoding rules (a bg2ee-only guess and a TLK-path heuristic) stood in for `Interface::TLKEncoding`, so bgee/iwdee/pstee text decoded as windows-1252, and GemRB's `EUCKR` table name had no decoder label at all. Fixed r2055: one exported `textEncodingLabelFor(gameType, config.Encoding)` implements LoadEncoding's law (EE by suffix, else the vendored `unhardcoded/shared/{chinese,japanese,korean}.ini` table, else `EncodingStruct`'s ISO-8859-1), the TLK cache and every importer ask it, `StringConversion` maps `EUCKR` → `euc-kr` and logs an unreadable charset, and `Tlk.getStringSync` decodes through that one home. | `fixed r2055` |
+
+Pinned by `r2055-text-encoding-law.test.js`: the label per game type and per `Encoding` table, the
+EUCKR/GBK/SJIS decodes, a BG2:EE boot over a UTF-8 `dialog.tlk`, a classic boot over the same text in
+windows-1252, and a `korean` boot decoding EUCKR bytes. `buildTlk` (test helper) gained an `encode`
+hook so a fixture can carry any charset.

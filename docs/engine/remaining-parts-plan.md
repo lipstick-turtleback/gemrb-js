@@ -1961,3 +1961,21 @@ next wave what to skip.
    `IWDOpcodes.cpp:280`, `FXOpcodes.cpp:780`). With `isUnresolved()` as the single definition, the
    report is clean (0 across the 26 must-port partials) and `--check` now fails on a real gap. The
    LB-1 percentage re-baseline is the next unit and has an honest instrument to read against.
+
+6. **The read-out era (r2053–r2055): what a read row pays off.** With the census read out and the
+   phases closed, the sweep's rows still produced three rounds of real work — each time because a
+   _ported mechanism had no caller, and a shortcut had taken its place_:
+   - **r2053 — IF-1.** `Video.createDisplay` was ported and pinned but nothing called it in
+     production, so `LoadGemRBINI`'s `WindowTitle` was inert and every host built its own canvas.
+     Boot is now the caller (`Interface.cpp:457–465`), and the adapters route the title to
+     `SetWindowTitle`.
+   - **r2054 — GFF-1.** `loadGemRBINI` still picked its table with a `bg2ee ? … : bg2` ternary, so
+     an IWD2 or PST boot parsed **BG2's** `[resources]` — every feature flag, step time, fist stat,
+     cursor resref — and its own `3EdRules` / `PSTStateFlags` branches could never fire.
+   - **r2055 — GFF-2.** `Interface::LoadEncoding` was ported, but boot froze a `bg2ee`-only
+     `gameEncoding` string and the TLK cache guessed the charset from the file path; bgee/iwdee/
+     pstee text decoded as windows-1252, and `EUCKR` (GemRB's Korean table) had no decoder label,
+     so it threw.
+     The pattern is the one to keep hunting: **a law with two homes**. `port-depth`'s FEATURE-DROP
+     flag is where it shows up, and a `grep` for a literal `GameType`/`gameType` comparison against
+     `IsAnyEE`/`GetFeature`/the game's own table is how to find the next one.

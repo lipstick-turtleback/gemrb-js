@@ -148,9 +148,15 @@ export function buildBif({ files }) {
  * `language` is the header's language id (8 = German, …): TLKImporter::HasAltTLK
  * (TLKImporter.cpp:426–430) is "id is not 0", so a non-zero id marks an install
  * that also ships dialogf.tlk.
- * @param {{ strings: { text: string, flags?: number, sound?: string }[], language?: number }} spec
+ * @param {{ strings: { text: string, flags?: number, sound?: string }[], language?: number,
+ *   encode?: (text: string) => Uint8Array }} spec
  */
-export function buildTlk({ strings, language = 0 }) {
+export function buildTlk({
+	strings,
+	language = 0,
+	// UTF-8 by default; a test that pins a charset passes its own encoder (r2055).
+	encode = (text) => new TextEncoder().encode(text),
+}) {
 	const headerSize = 18;
 	const tableSize = strings.length * 26;
 	const stringsRegionOffset = headerSize + tableSize;
@@ -158,7 +164,7 @@ export function buildTlk({ strings, language = 0 }) {
 	const textRegion = bufferWriter();
 	let textCursor = 0;
 	for (const s of strings) {
-		const textBytes = new TextEncoder().encode(s.text);
+		const textBytes = encode(s.text);
 		table
 			.u16(s.flags ?? 1)
 			.push(resRef(s.sound ?? ""))

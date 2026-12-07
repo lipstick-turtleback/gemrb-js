@@ -6660,3 +6660,38 @@ Pin: `packages/engine/test/r2054-gemrb-ini-per-gametype.test.js` — the titles
 ("GemRB running Icewind Dale 2" / "… Planescape: Torment" / "… Baldur's Gate 2" / "… Baldur's
 Gate 2 EE", which proves *which* ini answered), `RULES_3ED` on iwd2 only, `PST_STATE_FLAGS` on
 pst only, `HAS_EE_EFFECTS` on bg2ee only, and the fallback warning. Recorded as **GFF-1**.
+
+## 2026-12-07 · r2055 — text decoding: one law (`Interface::TLKEncoding`) instead of two guesses
+
+`Interface::LoadEncoding` (`Interface.cpp:1606–1629`) exists to fill one struct, and the port had it
+— but two other rules were doing its job, and both were BG2:EE-shaped:
+
+- boot froze `const gameEncoding = gameType === "bg2ee" ? "utf-8" : "windows-1252"` and handed that
+  string to the CRE/GAM/TLK seams, so **bgee/iwdee/pstee** text decoded as windows-1252;
+- the TLK cache chose the charset by the *path* it found `dialog.tlk` at (root → windows-1252,
+  `lang/xx_YY/` → UTF-8), which matches BG2:EE by accident and nothing else.
+
+Both now ask one exported function, `textEncodingLabelFor(gameType, config.Encoding)`, which is
+LoadEncoding's law spelled out in one place: an EE game type is UTF-8 by suffix (`:1608–1612`);
+otherwise the `config.Encoding` table from the vendored `unhardcoded/shared` set — the same INI
+upstream opens through the mount, `chinese/japanese/korean.ini` — decides; otherwise the
+`EncodingStruct` default ISO-8859-1 (`StringConversion.h:13–18`). The TLK cache takes it as a
+`textEncoding` option (a standalone cache, e.g. a preview, still defaults to the classic charset),
+and every importer seam reads it at use time rather than at boot's line 2552.
+
+Two defects fell out of following the law through:
+
+- **`EUCKR` had no decoder label.** `korean.ini` says `TLKEncoding = EUCKR` — an iconv name, not a
+  WHATWG label, and `Tlk.getStringSync` built `new TextDecoder("EUCKR")` directly, so the first
+  Korean string threw `ERR_ENCODING_NOT_SUPPORTED` (seen at boot as a `RangeError` inside
+  `probeEndingNewline`). `StringConversion` now owns the mapping (`EUCKR → euc-kr`; GBK/BIG5/SJIS/
+  UTF-8/ISO-8859-1 are already labels) and the TLK importer decodes through that one home.
+- **An unreadable charset was silent.** The old catch returned `""` at DEBUG, so a mislabelled
+  encoding looked exactly like an empty talk table; it is an ERROR now (rule 12) that still reads.
+
+Pin: `packages/engine/test/r2055-text-encoding-law.test.js` — the label per game type and per
+`Encoding` table, the three charset decodes, a BG2:EE boot over a UTF-8 `dialog.tlk`, a classic boot
+over the same text in windows-1252, and a `korean` boot decoding EUCKR bytes (which is the pin that
+would have caught the RangeError). The test helper `buildTlk` gained an `encode` hook so a fixture
+can carry any charset. Recorded as **GFF-2**; plan §15 item 6 now lists the read-out era's three
+"law with two homes" rounds.

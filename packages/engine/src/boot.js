@@ -1090,13 +1090,35 @@ const resref = (name) =>
 		.toLowerCase();
 
 /**
+ * The one text encoding (Interface::LoadEncoding, Interface.cpp:1606–1629): every EE game type
+ * is UTF-8 by game-type suffix (:1608–1612), a classic install reads `config.Encoding`'s table
+ * — the same vendored `unhardcoded/shared` INI LoadEncoding opens through the mount
+ * (`unhardcoded/shared/{chinese,japanese,korean}.ini`) — and otherwise keeps `EncodingStruct`'s
+ * ISO-8859-1 default (StringConversion.h:13–18). Boot's TLK cache and every importer ask this
+ * one function, so a bg2ee-shaped guess and a TLK-path heuristic cannot disagree again (r2055).
+ * A missing table is LoadEncoding's own silent `false` (:1620–1622); boot logs that at the
+ * caller (:492–494) when a non-default encoding was requested.
+ * @param {string} gameType `bg2`, `bg2ee`, `iwd2`, `pst`, `bgee`, `iwdee`, …
+ * @param {string} [encoding] `config.Encoding` (`default` when unset)
+ * @returns {string} a decoder label (`UTF-8`, `ISO-8859-1`, `EUCKR`, `GBK`, `SJIS`, `BIG5`)
+ */
+export function textEncodingLabelFor(gameType, encoding = "default") {
+	if (String(gameType).slice(-2) === "ee") return "UTF-8"; // :1608–1612
+	const table = UNHARDCODED_SHARED[`${String(encoding ?? "default")}.ini`];
+	if (typeof table === "string") {
+		return parseIni(table).getKeyAsString("encoding", "TLKEncoding", "ISO-8859-1");
+	}
+	return "ISO-8859-1"; // EncodingStruct default
+}
+
+/**
  * dialog.tlk string access, read synchronously on first use and memoised (TLKImporter::GetString
  * reads its FileStream on demand). `prefetchString` is the same read behind a promise for hosts
  * that still await.
  */
 export function createTlkStringCache(
 	filesystem,
-	{ logger = mainLogger, languagePath = "lang/en_US" } = {},
+	{ logger = mainLogger, languagePath = "lang/en_US", textEncoding = null } = {},
 ) {
 	const strings = new Map();
 	const soundRefs = new Map();
@@ -1105,19 +1127,19 @@ export function createTlkStringCache(
 	// <root>/<config.GameLanguagePath>/dialog.tlk — the EE multi-language
 	// deployment. r1648 W10-SVC-1: the language dir used to be hardcoded to
 	// `lang/en_US`, so any non-English install booted with no TLK at all and
-	// therefore empty text for every string in the game. LoadEncoding
-	// (Interface.cpp:1606–1612) decodes EE TLKs as UTF-8, classic as
-	// windows-1252; until boot has run it the path itself stands in for the
-	// game type (marked port deviation — same rule, earlier clock).
+	// therefore empty text for every string in the game. The charset is not a
+	// property of the path: it is `Interface::TLKEncoding`, which LoadEncoding
+	// fills (Interface.cpp:1606–1629), so boot passes that law in
+	// (`textEncoding`, r2055). A standalone cache (tests, previews) keeps the
+	// classic default when the caller names none.
 	// The TLK is opened/parsed once and shared across all strref reads.
 	let tlk;
 	function loadTlk() {
 		if (tlk !== undefined) return tlk;
 		tlk = null; // missing/invalid TLK degrades to empty strings
-		for (const [path, encoding] of [
-			["dialog.tlk", "windows-1252"],
-			[`${languagePath.replace(/\/+$/u, "")}/dialog.tlk`, "UTF-8"],
-		]) {
+		const encoding =
+			typeof textEncoding === "function" ? textEncoding() : (textEncoding ?? "windows-1252");
+		for (const path of ["dialog.tlk", `${languagePath.replace(/\/+$/u, "")}/dialog.tlk`]) {
 			let file;
 			try {
 				file = filesystem.openSync(path);
@@ -1186,10 +1208,9 @@ export function createTlkStringCache(
 		const main = loadTlk();
 		if (!main?.language) return altTlk; // HasAltTLK() is false for English
 		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Loading DialogF.tlk file...");
-		for (const [path, encoding] of [
-			["dialogf.tlk", "windows-1252"],
-			[`${languagePath.replace(/\/+$/u, "")}/dialogf.tlk`, "UTF-8"],
-		]) {
+		const encoding =
+			typeof textEncoding === "function" ? textEncoding() : (textEncoding ?? "windows-1252");
+		for (const path of ["dialogf.tlk", `${languagePath.replace(/\/+$/u, "")}/dialogf.tlk`]) {
 			let file;
 			try {
 				file = filesystem.openSync(path);
@@ -2549,7 +2570,8 @@ export async function bootEngine({
 	// (`:25–29`). Its hint is simply ignored here — the type was given, not detected.
 	if (gameType === "bg2" && config.gameType !== "auto") runAutodetect(config.GamePath ?? "");
 	const bg2Demo = gameType === "bg2" && isBg2Demo();
-	const gameEncoding = gameType === "bg2ee" ? "utf-8" : "windows-1252";
+	// Interface::TLKEncoding (Interface.cpp:1606–1629) — one law for every text read (r2055).
+	const textEncodingLabel = () => textEncodingLabelFor(gameType, config.Encoding);
 	if (key) {
 		logger.message(
 			"Boot",
@@ -2732,6 +2754,8 @@ export async function bootEngine({
 		logger,
 		// Interface.cpp:504–507 — the EE layout is <GamePath>/<GameLanguagePath>/dialog.tlk
 		languagePath: config.GameLanguagePath ?? "lang/en_US",
+		// Interface::TLKEncoding (Interface.cpp:1606–1629) — one law for every text read
+		textEncoding: textEncodingLabel,
 	});
 	// core->GetString(strref, flags) → TLKImporter::GetString (TLKImporter.cpp:356): tag
 	// resolution for RESOLVE_TAGS or entries flagged with tokens. The importer needs the game
@@ -3648,7 +3672,7 @@ export async function bootEngine({
 				{ name: path, bytes: stream.read(stream.size) },
 				actorServices,
 				slot,
-				gameEncoding,
+				textEncodingLabel(),
 			);
 		} catch (error) {
 			Log(LogLevel.ERROR, "CREImporter", "Could not read character {}: {}", path, error.message);
@@ -5377,7 +5401,7 @@ export async function bootEngine({
 
 	// TLKImporter (TLKImporter.cpp:24–452): <TOKEN> resolution over the live game state.
 	// Built last: it reads gender.2da, the dialog speaker, the party, the calendar.
-	const auxOptions = { encoding: gameEncoding, combined: gameType === "bg2ee" };
+	const auxOptions = { encoding: textEncodingLabel(), combined: gameType === "bg2ee" };
 	tlkImporter = new TLKImporter({
 		// TLKImporter.cpp:83 — the importer's own Open() keeps the dialog.tlk language word,
 		// which HasAltTLK() returns (:426–431); parseTlk has already read it in.
@@ -5779,7 +5803,7 @@ export async function bootEngine({
 					{
 						config: characterConfig,
 						hasFeature: hf,
-						putActor: (a) => putCharacter(a, { hasFeature: hf }, gameEncoding),
+						putActor: (a) => putCharacter(a, { hasFeature: hf }, textEncodingLabel()),
 						getString,
 						userProfilePath,
 						writeFile: writeCharacterFile,
@@ -6942,7 +6966,7 @@ export async function bootEngine({
 	// GAMImporter.cpp:53–64 — "GAMEV1.1" is shared by IWD/PST/ToTSC, so the feature table picks the
 	// header layout; the EE suffix is the HAS_EE_EFFECTS gate at :146–155.
 	const gamOptions = {
-		encoding: gameEncoding,
+		encoding: textEncodingLabel(),
 		enhancedEdition: hf(GFFlags.HAS_EE_EFFECTS),
 		hasFeature: hf,
 	};
