@@ -432,6 +432,7 @@ import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/In
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as QuitGameIwd2Gui from "./GUIScripts/iwd2/QuitGame.js";
 import * as SongsIwd2Gui from "./GUIScripts/iwd2/Songs.js";
+import * as StartIwd2Gui from "./GUIScripts/iwd2/Start.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
 import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
@@ -565,6 +566,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/Songs.py is IWD2-only: it lists the MUSIC table (songs instead of credits) on the
 		// GUIMOVIE window. Nothing else in the tree loads MUSIC.
 		Songs: SongsIwd2Gui,
+		// iwd2/Start.py is the main menu itself: no campaign chooser (bg2's Start.py picks
+		// SoA/ToB), a SaveDir of mpsave, the defend default bar and New Game → SPParty.
+		Start: StartIwd2Gui,
 	}),
 });
 
@@ -5503,6 +5507,11 @@ export async function bootEngine({
 			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:24)
 			getScrollbarTemplate: cache.peekScrollbarTemplate, // ScrollView.cpp:114–118
 			getMosaic: (name) => cache.peekMosSprite(name),
+			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
+			 * Python's calendar call has no C++ counterpart, and "time" is one of the
+			 * closed platform boundaries (platform-interface.md) — the precedent inside
+			 * the engine is Interface.js's `Date.now()` timer clock (:4403). */
+			getLocalHour: () => new Date().getHours(),
 			/** gamedata->GetResourceHolder<ImageMgr> (PythonConversions.cpp:94–107):
 			 * every ImageMgr plugin in the order the engine tries them — MOS first
 			 * (MOSImporter : ImageMgr, so `SetBackground("STARTOLD")` is a mosaic),

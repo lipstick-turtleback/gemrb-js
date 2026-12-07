@@ -1371,8 +1371,11 @@ The order follows AGENTS.md "Default target and sequencing".
    pane, `GameExpansion` straight to 3). `SetSaveDir` is shared code and landed with it
    (`GUICommon.py:723–729`). `iwd2/Songs` is the third (r1967: the MUSIC song-list window — a
    `GUIMOVIE` text area fed straight from the table, `Play` → `LoadMusicPL` of the row's column 0,
-   `Credits` → `PlayMovie("CREDITS")`). **3 of 42 ported.** Next windows: pick by what the boot path
-   touches first (Main/Start/Menu), then chargen.
+   `Credits` → `PlayMovie("CREDITS")`). `iwd2/Start` is the fourth and the one that matters most
+   (r1969): IWD2 has no campaign chooser, so `Start.py` (195 lines) _is_ the main menu — the intro
+   movies once, the IWD2 default action bar before a game starts, the night artwork from 18:00 to
+   06:00, the quicksave scan, and New Game → `SPParty` (not bg2's SoA/ToB choice). **4 of 42 ported.**
+   Next windows: `SPParty` (what New Game loads), `Options`, then chargen.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

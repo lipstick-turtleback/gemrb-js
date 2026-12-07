@@ -3766,3 +3766,29 @@ picture!")`, which its own scripts ignore, so a logged refusal is the faithful J
 default, then a cleared picture plus the refusal at `:3391–3395`) — the NOPORTSM law the portrait
 windows rely on. The old r1720 pin asserted the pre-fix behaviour (a raw string reaching `setPicture`),
 so it was corrected with the fix, not worked around. Pinned by `r1968-sprite-from-py.test.js` (6).
+
+## 2026-12-07 — iwd2's main menu: the window that has no bg2 counterpart at all (r1969)
+
+`iwd2/Start.py` is not bg2's `Start.py` with different strings. bg2's file is a _campaign chooser_
+(SoA/ToB, then `Start2`); IWD2's is the main menu itself — it plays the four intro movies, sets the
+IWD2 action bar before any game exists (`SetDefaultActions(1, ACT_DEFEND, ACT_WEAPON1, ACT_OFFHAND)`,
+`:26–28`, "this has to be set before a game is started"), paints the night castle after 18:00, scans
+the save list for the row whose `SaveID` is 1, and sends New Game to **`SPParty`** (`:193–195`), the
+party-creation path, where bg2 would open a campaign. On a live IWD2 mount this file is the entire
+entry path, which makes it item 5's most load-bearing window; the three already ported (`QuitGame`,
+`Game`, `Songs`) are reachable from it.
+
+**One port addition, declared:** `:33` calls Python's `datetime.now()` and branches on the hour. The
+engine owns no calendar — Python's stdlib call has no C++ counterpart — and time is one of the closed
+platform boundaries, so the hour arrives through the facade as `getLocalHour` (`boot.js`, `Date.now`
+precedent at `Interface.js:4403`). A host that supplies none gets a logged WARNING and the day artwork,
+never a crash (rule 12); the boundary is inclusive on both ends upstream (`>= 18 or <= 6`), and that
+inclusivity is pinned.
+
+The `STARTN` background is a **resref**, exactly as upstream writes it — this round could only make
+that faithful because r1968 taught the binding `SpriteFromPy`'s string branch. `AddAlias("STARTWIN")`,
+the runtime `CreateButton(0xfff0001)`/`CreateLabel(0x0fff0000)` views and the `OnFocus(RefreshProtocol)`
+window action all go through the ported mechanisms (`viewAddAlias`, `createButton`, `createWindowLabel`,
+`WindowAction.GainedFocus`), not stand-ins.
+
+**Ported count for item 5: 4 of 42.** Pinned by `r1969-iwd2-start.test.js` (10).
