@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1918 — GUISTORE's heal pane (**ST-1..ST-4 fixed r1918**, ST-5 open)
+
+First read of the temple cure pane plus the shared `ItemButtonCount` law; the slice report is
+[`audit-store-heal-2026-12-07.md`](audit-store-heal-2026-12-07.md). Four divergences:
+
+| Id   | Severity | Port location                          | Oracle                                                     | Finding                                                                                                                                                                           | Status                                     |
+| ---- | -------- | -------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| ST-1 | P2       | `spellDescRef` (was `spell.SpellDesc`) | `GUISTORE.py:783–785`, `GUIScript.cpp:7800–7807,7839–7840` | The cure list showed the SPL's own description; upstream's `GetStoreCure` fills `Description` from `speldesc.2da`'s DESCRIPTION (the cure modal keeps the SPL desc — on purpose). | `fixed r1918` (`r1918-store-heal.test.js`) |
+| ST-2 | P3       | `buyHeal`'s sound chain                | `GUISTORE.py:1894–1901`, `:206–209`                        | The middle arm was missing and `storespl` was loaded even on IWD2: upstream is storespl.SOUND (not IWD2) → PST speldesc.SOUND_EFFECT → the spell's `Completion`.                  | `fixed r1918`                              |
+| ST-3 | P2       | `itemButtonCount` (five call sites)    | `GUISTORE.py:44–48`                                        | `ItemButtonCount` is `IsIWD2 () or IsAnyEE ()` → 6 else 4; the port tested `isEE` only, so IWD2 lost two rows in all five store panes.                                            | `fixed r1918`                              |
+| ST-4 | P2       | `realCurePrice`                        | `GUISTORE.py:1734–1741`                                    | A missing `raisdead.2da` fell back to the STO price with no log (rule 12). Now a WARNING names the price and the cure.                                                            | `fixed r1918`                              |
+| ST-5 | P3       | `positionStoreWinRelativeTo`           | `GUISTORE.py:146–162`                                      | The IWD2 branch's `SetFlags (WF_ALPHA_CHANNEL, OP_OR)` half is missing; left for the store-placement round (the module-level `storeWindow` makes it unpinnable here).             | `open`                                     |
+
+Two deliberate port corrections are **kept** and now recorded (decisions r1918): Heal is gated on
+the same dead/non-living test that shades the row (upstream enables it and `BuyHeal` never
+re-checks), and the scrollbar range is `CuresCount - ItemButtonCount` (upstream hardcodes `- 4`).
+Verified stays **966** — GUISTORE.js carries no marker, so nothing enters the population.
+
 ## 2026-12-07 · r1917 — `ReactivateBaseClass`'s proficiency block (verified clean, no rows)
 
 `LevelUp.py:529–550` restores the stored proficiency ranks in six lines with three family

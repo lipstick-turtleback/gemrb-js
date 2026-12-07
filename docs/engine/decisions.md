@@ -2758,3 +2758,40 @@ into the proficiency list and failed a correct implementation. The pin now filte
 set the fixture's `weapprof` can produce (both shifted and unshifted), not by a numeric threshold.
 
 No divergence. Verified **966**.
+
+## 2026-12-07 — the store family opens with the temple pane (r1918)
+
+`GUIScripts/GUISTORE.js` is 1,860 lines and carried no verification marker, so the whole store
+family sat outside every tier of the report. r1918 read the temple cure pane (the smallest,
+most self-contained one) and the shared `ItemButtonCount` law first.
+
+Four divergences were found and fixed. The interesting one is the cure **description**: upstream's
+list text is `Cure['Description']` (`GUISTORE.py:783–785`) and that dictionary field is
+`GetSpellDesc`, i.e. `speldesc.2da`'s `DESCRIPTION` column (`GUIScript.cpp:7800–7807`,
+`:7839–7840`) — not the SPL's own description, which is what the port printed. The cure modal
+does use the SPL desc (`:1849–1850`), so the original deliberately shows two different strings
+for one cure; the port now reproduces that split. `ItemButtonCount` was the second: the Python
+condition is `IsIWD2 () or IsAnyEE ()` (`:44–48`), and five panes tested `isEE` only, which
+short-changed IWD2 by two rows everywhere. `storespl` is likewise not loaded on IWD2 (`:206–209`),
+so the purchase sound falls through to the spell's completion there and to `speldesc`'s
+`SOUND_EFFECT` on PST.
+
+Two deviations are **kept on purpose** and are now on the record:
+
+- **Heal follows the row's own availability test.** Upstream shades a cure the selected PC cannot
+  receive but then sets `HEALBTN` enabled for whatever row `Index` lands on (`:787–793`), and
+  `BuyHeal` never re-checks (`:1872–1904`) — scrolling can therefore charge the party for a spell
+  that cannot apply. The port gates the button on the same test the shading uses. Revert this if
+  the project ever decides that upstream's bug is the law; the pin asserts the port's behaviour
+  explicitly so the reversal is a one-line change plus one assertion.
+- **The scrollbar range is `CuresCount - ItemButtonCount`.** Upstream hardcodes `- 4`
+  (`:740–743`) while the 6-row windows show six rows, so its last pages can only show blanks. The
+  port's count cannot expose a page whose rows are all empty.
+
+Harness notes for the next store slice: `Button.setDisabled` sets the **view** flag, not
+`button.state` (assert `isDisabled()`); a shaded radio row cannot be clicked, so any test that
+needs a raise-dead row must make the PC dead (`IE_STATE_ID & STATE_DEAD`); and the row tokens
+`ITEMNAME`/`ITEMCOST` are set per row, so the _last_ drawn row owns them.
+
+Open: `ST-5` — the IWD2 `WF_ALPHA_CHANNEL` half of `PositionStoreWinRelativeTo` (`:152`) is still
+missing; it needs the module-level `storeWindow`, so it waits for the placement round.

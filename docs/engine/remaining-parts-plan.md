@@ -825,6 +825,16 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1918 (GUISTORE's heal pane — the store family opens).** `GUISTORE.js` (1,860 lines) had
+   **no marker at all**; the temple cure pane was read first: `InitStoreHealWindow`/
+   `UpdateStoreHealWindow`/`GetRealCurePrice`/`BuyHeal`/`InfoHealWindow`
+   (`GUISTORE.py:704–800,1734–1746,1838–1904`) plus the shared `ItemButtonCount` law (`:44–48`).
+   Four fixed (**ST-1** the list description is `speldesc.2da`'s DESCRIPTION, not the SPL's;
+   **ST-2** the sound chain's IWD2 skip and PST arm; **ST-3** `IsIWD2 () or IsAnyEE ()` → 6 rows,
+   which IWD2 was losing in all five panes; **ST-4** the silent `raisdead` fallback) and one left
+   open (**ST-5** the IWD2 `WF_ALPHA_CHANNEL` half of the placement branch). Pinned by
+   `r1918-store-heal.test.js` (8 tests). Verified stays 966 (no marker yet). Next store slice:
+   the shopping redraw, then steal/identify/donate/rumour/rent.
    **r1917 (`ReactivateBaseClass`'s proficiency restore).** The six-line block behind
    `LevelUp.py:529–550` (BG2/EE offset 8 vs 0, the BG1 stat shift, effect vs base write) was
    ported correctly but unpinned — r1895's harness had an empty `weapprof`. New pin,

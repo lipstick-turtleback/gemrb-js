@@ -36,7 +36,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
+import { isAnyEE, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
@@ -127,6 +127,19 @@ function press(win, id, text, action) {
 	button.setText(text);
 	button.setAction(ControlAction.Click, action);
 	return button;
+}
+
+/**
+ * ItemButtonCount (GUISTORE.py:44–48): `if GameCheck.IsIWD2 () or GameCheck.IsAnyEE ()`
+ * then 6 else 4 — the IWD2 half is *not* an EE check, so `isEE` alone short-changes IWD2
+ * by two rows in every store pane (shopping, identify, steal, heal, rumour).
+ */
+function itemButtonCount(svc) {
+	// Both spellings: the boot svc carries the frozen flags *and* `gameType`, so a harness
+	// that only knows one of them still gets the law (see boot's guiGameFamilyFlags).
+	const iwd2 = isIWD2(svc) || svc?.isIWD2 === true;
+	const anyEE = isAnyEE(svc) || svc?.isEE === true;
+	return iwd2 || anyEE ? 6 : 4;
 }
 
 /**
@@ -274,7 +287,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 	resetStorePC(); // seed the shopper exactly like the shopping pane (see bindStoreShoppingWindow)
 	const { session, getString } = svc;
 	const { store } = session;
-	const rows = svc.isEE ? 6 : 4;
+	const rows = itemButtonCount(svc);
 	const offset = Number(svc.isEE);
 	const bars = [win.getControl(9 + offset), win.getControl(10 + offset)];
 	const backpack = win.getControl(37);
@@ -434,7 +447,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	resetStorePC(); // a freshly opened pane seeds the shopper, so the first focus cannot fire a reset
 	const { session, getString } = svc;
 	const bag = session.store.isBag();
-	const rows = svc.isEE ? 6 : 4;
+	const rows = itemButtonCount(svc);
 	const selected = [new Map(), new Map()];
 	const lists = [[], []];
 	const bars = [win.getControl(11), win.getControl(12)];
@@ -936,7 +949,7 @@ function updateStoreIdentifyLabels(win, svc, bag) {
  * 0x1000000c+i, bar 7, button 5, textarea 23, price 0x10000003). */
 export function bindStoreIdentifyWindow(win, footer, svc) {
 	const { session, getString } = svc;
-	const rows = svc.isEE ? 6 : 4;
+	const rows = itemButtonCount(svc);
 	const bar = win.getControl(7);
 	const identify = win.getControl(5);
 	const textarea = win.getControl(23);
@@ -1111,7 +1124,18 @@ export function openStoreIdentifyWindow(svc, button = null) {
  * spells by the selected PC's class level sum. */
 function realCurePrice(cure, pc, svc) {
 	const table = svc.gameData?.loadTable?.("raisdead", true) ?? null;
-	if (!table) return cure.Price;
+	if (!table) {
+		// Upstream would fail on the None.GetValue; the port falls back to the STO price
+		// (rule 12: a fallback is still a refusal and must name itself).
+		Log(
+			LogLevel.WARNING,
+			"GUISTORE",
+			"GetRealCurePrice: raisdead.2da is unavailable; using the STO price {} for {}",
+			cure.Price,
+			cure.CureResRef,
+		);
+		return cure.Price;
+	}
 	const levelSum = pc?.getStat?.(IE.IE_CLASSLEVELSUM) ?? 0;
 	const raising = Number(table.queryField(String(levelSum), "VALUE") ?? 0);
 	const ref = String(cure.CureResRef).toLowerCase();
@@ -1120,13 +1144,28 @@ function realCurePrice(cure, pc, svc) {
 	return cure.Price;
 }
 
+const INVALID_STRREF = 0xffffffff;
+
+/**
+ * GetSpellDesc (GUIScript.cpp:7800–7807, used by GetStoreCure at :7839–7840): a store
+ * cure's description is `speldesc.2da`'s DESCRIPTION column, **not** the SPL's own
+ * description — the temple list and the cure modal therefore show different strings in
+ * the original. A missing table yields INVALID (nothing drawn), exactly like upstream.
+ */
+function spellDescRef(ref, svc) {
+	const table = svc.gameData?.loadTable?.("speldesc", true) ?? null;
+	if (!table) return INVALID_STRREF;
+	const value = table.queryFieldAsStrRef?.(String(ref).toUpperCase(), "DESCRIPTION");
+	return value === undefined || value === null ? INVALID_STRREF : Number(value) >>> 0;
+}
+
 /** bindStoreHealWindow (GUISTORE.py:704–738 init, :747–800 update/redraw,
  * :1734–1746 price, :1838–1904 info/purchase; BG2/EE ids: HWSBAR 7, HEALBTN 5, HWTA
  * 23, HWPRICE 0x10000003, gold 0x10000001, title 0x10000000, rows 8+i, labels
  * 0x1000000c+i). */
 export function bindStoreHealWindow(win, footer, svc) {
 	const { session, getString } = svc;
-	const rows = svc.isEE ? 6 : 4;
+	const rows = itemButtonCount(svc);
 	viewAddAlias(win, "WINHEAL", 0, false);
 	const bar = win.getControl(7);
 	const heal = win.getControl(5);
@@ -1207,7 +1246,9 @@ export function bindStoreHealWindow(win, footer, svc) {
 				svc.setToken?.("ITEMCOST", curePrice);
 				row.label.setText(getString(10162));
 				if (top + i === index) {
-					description = getString(spell?.SpellDesc ?? -1);
+					// GUISTORE.py:783–785 — `TextArea.SetText (Cure['Description'])`, i.e.
+					// GetStoreCure's speldesc lookup (GUIScript.cpp:7840), not the SPL's desc.
+					description = getString(spellDescRef(cure.CureResRef, svc));
 					price = curePrice;
 					canBuy = available;
 				}
@@ -1267,12 +1308,18 @@ export function bindStoreHealWindow(win, footer, svc) {
 			);
 		}
 		svc.applySpell?.(cure.CureResRef, pc, owner ?? pc, 0);
-		// Sound: storespl.2da SOUND (:1894–1901), else the spell's own completion.
-		const spellTable = svc.gameData?.loadTable?.("storespl", true) ?? null;
-		const sound =
-			spellTable?.queryField(String(cure.CureResRef).toUpperCase(), "SOUND") ??
-			spell?.CompletionSound ??
-			"";
+		// Sound: GUISTORE.py:1894–1901 — storespl.2da's SOUND when that table is loaded
+		// (everything but IWD2, :206–209), otherwise the PST speldesc SOUND_EFFECT, and
+		// only when neither table exists the spell's own completion sound.
+		const ref = String(cure.CureResRef).toUpperCase();
+		const iwd2 = isIWD2(svc) || svc?.isIWD2 === true;
+		const spellTable = iwd2 ? null : (svc.gameData?.loadTable?.("storespl", true) ?? null);
+		const cureTable =
+			spellTable || !isPST(svc) ? null : (svc.gameData?.loadTable?.("speldesc", true) ?? null);
+		let sound;
+		if (spellTable) sound = spellTable.queryField(ref, "SOUND");
+		else if (cureTable) sound = cureTable.queryField(ref, "SOUND_EFFECT");
+		else sound = spell?.CompletionSound ?? "";
 		if (sound) svc.playSound?.(sound);
 		update();
 	}
@@ -1451,7 +1498,7 @@ export function openStoreDonateWindow(svc, button = null) {
  * :1906–1930 GulpDrink). */
 export function bindStoreRumourWindow(win, footer, svc) {
 	const { session, getString } = svc;
-	const rows = svc.isEE ? 7 : 5; // ItemButtonCount + 1 (GUISTORE.py:849–854)
+	const rows = itemButtonCount(svc) + 1; // ItemButtonCount + 1 (GUISTORE.py:849–854)
 	viewAddAlias(win, "WINRUMOR", 0, false);
 	const heading = win.getControl(11);
 	const textarea = win.getControl(13); // GUISTORE.py:1909 — rumour and refusal text
