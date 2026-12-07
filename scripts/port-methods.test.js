@@ -9,6 +9,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { loadManifest } from "./manifest-io.mjs";
 import { censusMethods } from "./port-methods.mjs";
 
 test("r1928: every upstream method of the class-based partial files resolves", () => {
@@ -24,6 +25,32 @@ test("r1928: every upstream method of the class-based partial files resolves", (
 	// Pinned so a ledger/oracle change that drops a name fails loudly instead of
 	// silently shrinking the measured population.
 	assert.equal(total, 1259);
+});
+
+test("r1945: the measured population is explicit, so a finished file stays measured (LB-4)", () => {
+	const rows = censusMethods();
+	const manifest = loadManifest();
+	const flagged = Object.entries(manifest.files)
+		.filter(([, rec]) => rec.methodsCensus === true)
+		.map(([rel]) => rel)
+		.sort();
+	assert.equal(flagged.length, 20, "twenty class-based files opt in to the census");
+	assert.deepEqual(
+		rows.map((r) => r.rel).sort(),
+		flagged,
+		"the census measures exactly the flagged records — not `status === partial`",
+	);
+	for (const rel of flagged) {
+		const rec = manifest.files[rel];
+		assert.equal(rec.kind, "port", `${rel} is a mechanical port`);
+		assert.ok(rec.target, `${rel} names its target file`);
+	}
+	// `core/Scriptable/Container.cpp` is `ported` (r1944/1945) and must stay in the
+	// population: a status flip used to drop it, shrinking the evidence.
+	const container = rows.find((r) => r.rel === "core/Scriptable/Container.cpp");
+	assert.ok(container, "a ported file is still measured");
+	assert.equal(container.missing, 0);
+	assert.equal(container.total, 13);
 });
 
 test("r1928: a single-file census keeps the hand percentage beside the measurement", () => {

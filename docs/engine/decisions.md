@@ -3452,3 +3452,27 @@ Two smaller decisions from the same round:
   `GameControlDefs.js`; a magic number next to a comment naming it is a citation that cannot be
   checked, and the map from `TargetMode` to cursor precedence is exactly what `GetCursor`
   (`Container.cpp:64–81`) encodes.
+
+## 2026-12-07 — A census population must be curated, not derived from status (r1945)
+
+`port-methods.mjs` picked its files with `rec.status === "partial"`. That reads like "the files
+still being worked on", but in practice it made **finishing a file destroy evidence**:
+`core/Scriptable/Container.cpp` reaching `ported` would drop the census from 20 files / 1259 methods
+to 19 / 1246 and — because `port-status.mjs` only renders the table when the census is non-empty —
+take the report's whole "Method presence (measured)" section with it.
+
+The fix is an explicit, curated population: `methodsCensus: true` on the twenty class-based files,
+and `censusMethods()` filters on that flag alone. Two details were load-bearing:
+
+- **The flag has to be durable.** `port-ledger.mjs` rebuilds each record and copies only the fields
+  in its `durable` set; the first attempt lost all twenty flags on the next ledger run, and the
+  symptom was an empty census rather than an error. `methodsCensus` is now in that set, with a
+  comment saying why a status flip must not shrink the population.
+- **Widening the filter instead was wrong.** Selecting `ported` too pulls in thirty records that
+  were never method-complete (161 missing names) and would have turned a "nothing is absent" claim
+  into a false one. A census needs a membership rule, not a status query.
+
+`scripts/port-methods.test.js` now pins the membership: the measured set equals the flagged set,
+each flagged record is a `port` with a target, and the ported `Container.cpp` still measures
+13/13. That is the shape any future census should copy — the same lesson the `FOLDED` table taught
+in r1930: when a measurement's population matters, write the population down.

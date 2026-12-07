@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Container.cpp core/Scriptable/Container.h
 // Purpose: Container implementation for world entities and their state.
-// Readiness: 99% (partial) / 85% (partial)
+// Readiness: 100% (ported) / 85% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

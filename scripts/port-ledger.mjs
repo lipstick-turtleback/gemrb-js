@@ -287,6 +287,9 @@ const durable = new Set([
 	"purpose",
 	// measured by scripts/port-depth.mjs (plan §3.1.4); a census figure, not a judgement
 	"depthPercent",
+	// curated: the file belongs to the method census's population (LB-4). A status
+	// flip must not silently shrink that population, so the opt-in is durable.
+	"methodsCensus",
 ]);
 let preserved = 0;
 for (const [rel, rec] of Object.entries(files)) {

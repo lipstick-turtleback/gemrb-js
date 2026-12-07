@@ -9,6 +9,28 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1945 — the census population is now explicit, not status-derived (LB-4 fixed)
+
+`port-methods.mjs` selected its twenty files by `status === "partial"`, so finishing a file removed
+it from the census — and, because `port-status.mjs` only renders the method table when the census is
+non-empty, it also took the report's whole "Method presence (measured)" section with it.
+
+- `methodsCensus: true` on the twenty class-based files, added to `port-ledger.mjs`'s **durable**
+  field set. The first attempt lost every flag on the next `port:ledger` run, because a record is
+  rebuilt from that set and anything outside it is dropped; the symptom was an empty census, not an
+  error.
+- `censusMethods()` filters on the flag, never on status. Widening the status filter to `ported` was
+  rejected in the same round: it drags in thirty records whose methods were never complete (161
+  missing names).
+- `core/Scriptable/Container.cpp` is now **`ported` / 100 %** and still measures 13/13, 0 missing.
+- `scripts/port-methods.test.js` pins the membership: measured set == flagged set (twenty), every
+  flagged record is a `port` with a target, and the ported `Container.cpp` stays measured.
+
+The report's table is back at 20 rows (`Container.cpp | 13/13 (100%) | 100% | 0`).
+
+Verified: `npm test` 7129/0/211, `npm run check` clean, `verify-status` 966 ports / 965 verified,
+`port:report` regenerated.
+
 ## 2026-12-07 · r1944 — LB-1's first file, and the schema that blocks "done" (LB-4)
 
 Started the per-file `portPercent` re-baseline with the smallest clean file,
@@ -17,10 +39,10 @@ against the oracle and are faithful — including `RefreshGroundIcons`' `GetBAMS
 `Draw`'s palette-index-1 hide/restore, `TryUnlock`'s non-consuming borrow and `CanDetectTrap`'s
 `RULES_3ED` branch — so the record's 82 % was the LB-1 lag in its purest form.
 
-| Id   | Severity | Port location                                             | Oracle                 | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Status        |
-| ---- | -------- | --------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| LB-1 | P2       | `Container.cpp` ledger record                             | `Container.cpp:23–178` | Re-baselined 82 → 99 with the thirteen spans enumerated in the note. Two defects fixed while reading: a **duplicated doc block** on `RefreshGroundIcons` (the r1821 prepended-annotation class; the surviving block also carried a drifted `117–134`) and `targetMode === 5` now reads `TargetMode.Pick`. The r1610 test title carried the same drifted span.                                                                                                                                                                                                                                                                                                                                                                                                                                    | `open` (1/20) |
-| LB-4 | P3       | `port-files.mjs`, `port-methods.mjs`, `verify-status.mjs` | —                      | The ledger schema refuses `portPercent: 100` on a `partial` record (`port-files.mjs:96` throws), while moving the record to `ported` **removes it from both measured populations**: `port-methods` selects `partial` only (19 files, 1246 methods instead of 20/1259) and `verify-status` loses the file's two markers (967 → 965). So a file that genuinely finishes cannot be recorded as finished without shrinking the instruments that prove the port's coverage. The record therefore stays `partial`/99 as the schema's ceiling. The fix is a tooling round: the censuses must keep `ported` files in their populations (the naive widening pulls 30 never-method-complete `ported` files in — 161 missing methods — so it needs a "done by this census" criterion, not a status filter). | `open`        |
+| Id   | Severity | Port location                                           | Oracle                 | Finding                                                                                                                                                                                                                                                                                                                                                       | Status        |
+| ---- | -------- | ------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| LB-1 | P2       | `Container.cpp` ledger record                           | `Container.cpp:23–178` | Re-baselined 82 → 99 with the thirteen spans enumerated in the note. Two defects fixed while reading: a **duplicated doc block** on `RefreshGroundIcons` (the r1821 prepended-annotation class; the surviving block also carried a drifted `117–134`) and `targetMode === 5` now reads `TargetMode.Pick`. The r1610 test title carried the same drifted span. | `open` (1/20) |
+| LB-4 | P3       | `port-files.mjs`, `port-methods.mjs`, `port-ledger.mjs` | —                      | The ledger schema refuses `portPercent: 100` on a `partial` record (`port-files.mjs:96` throws), while moving the record to `ported` **removed it from the measured population**: `port-methods` selected `partial` only (19 files, 1246 methods instead of 20/1259), so a file that genuinely finishes shrank the evidence as it improved.                   | `fixed r1945` |
 
 A marker-count side effect worth recording: merging the duplicated `RefreshGroundIcons` doc block
 removed one of its two `verified, unit-tested` phrases, which is honest (one law, one marker) but

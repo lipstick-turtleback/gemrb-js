@@ -121,7 +121,12 @@ function jsLinkNames() {
 export function censusMethods({ only = null } = {}) {
 	const results = [];
 	for (const [rel, rec] of Object.entries(manifest.files)) {
-		if (rec.status !== "partial") continue;
+		// The population is explicit, not status-derived (LB-4): a file that finishes
+		// its re-baseline moves to `ported` and would otherwise vanish from both this
+		// census and the report's measured column, shrinking the evidence as the port
+		// improves. `methodsCensus` pins the twenty class-based files; new ones are
+		// added deliberately, with their pinning test.
+		if (rec.methodsCensus !== true) continue;
 		if (rec.kind !== "port") continue;
 		if (!rec.target) continue;
 		if (only && rel !== only) continue;

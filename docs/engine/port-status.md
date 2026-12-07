@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **91.4%** (130,495 / 142,756 must-port LOC).
-- **Remaining structural work:** **12,261 LOC** across 48 partial files.
+- **Realistic structural coverage:** **91.4%** (130,497 / 142,756 must-port LOC).
+- **Remaining structural work:** **12,259 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
@@ -23,8 +23,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 372 (142,756 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 324 files · 76,151 LOC · **53.3%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 48 files · 66,605 LOC · 46.7%                         |
+| Faithful counterparts done (ported + verified)                | 325 files · 76,332 LOC · **53.5%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 47 files · 66,424 LOC · 46.5%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
 | Host seams (GUI/Video/Audio boundaries)                       | 71 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 49 files — reasons in the ledger                      |
@@ -41,8 +41,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 130,495 | **91.4%**      |
-| Remaining (realistic)                                        | 12,261  | 8.6%           |
+| **Realistic done** (full files + assessed partial slices)    | 130,497 | **91.4%**      |
+| Remaining (realistic)                                        | 12,259  | 8.6%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -62,7 +62,6 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `core/PathFinder.cpp`                    | **46.7%**      | 85%              | 1,035  |
 | `plugins/SDLVideo/SDL20Video.cpp`        | **47.9%**      | 90%              | 1,122  |
 | `plugins/FXOpcodes/FXOpcodes.cpp`        | **48.3%**      | 56%              | 8,678  |
-| `core/Scriptable/Container.cpp`          | **48.6%**      | 99%              | 181    |
 | `core/Interface.cpp`                     | **49.4%**      | 99%              | 4,292  |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp`      | **50.8%**      | 50%              | 3,373  |
 | `core/Scriptable/InfoPoint.cpp`          | **51.2%**      | 90%              | 261    |
@@ -108,7 +107,7 @@ Every upstream method name of the class-based partial files, resolved against th
 | `core/Scriptable/Highlightable.cpp`      | 12/12 (100%)    | 87%              | 0       |
 | `core/Scriptable/InfoPoint.cpp`          | 12/12 (100%)    | 90%              | 0       |
 | `plugins/TTFImporter/TTFFont.cpp`        | 4/4 (100%)      | 75%              | 0       |
-| `core/Scriptable/Container.cpp`          | 13/13 (100%)    | 99%              | 0       |
+| `core/Scriptable/Container.cpp`          | 13/13 (100%)    | 100%             | 0       |
 | `plugins/TTFImporter/TTFFontManager.cpp` | 3/3 (100%)      | 75%              | 0       |
 
 **Total: 1259/1259 methods present, 0 missing across 20 files.** Where a hand percentage sits far below its presence row, the note trail in the ledger is the arbiter — see `LB-1` in [`found-issues.md`](found-issues.md).
@@ -222,7 +221,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
 | 0    | Foundations (streams, RNG, geometry, utils)               | 86    | 24,487 | 43   | 3       | 0           | 40            | 22.1%    |
 | 1    | Data & formats (items, spells, stores, timers, importers) | 102   | 28,843 | 91   | 9       | 0           | 2             | 69.3%    |
-| 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 10   | 14      | 0           | 0             | 7.2%     |
+| 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 11   | 13      | 0           | 0             | 8.1%     |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 3       | 0           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 11   | 2       | 0           | 0             | 83.1%    |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
@@ -356,7 +355,7 @@ The import and export halves are ported (r1518): GAMEV1.1 resolves PST by featur
 
 ## Prioritized remaining work (by remaining LOC)
 
-Top 20 of 48 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
+Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
 
 | #   | File                                | Remaining LOC | Total LOC | Ported | Wave | Current coverage                                                                                                |
 | --- | ----------------------------------- | ------------- | --------- | ------ | ---- | --------------------------------------------------------------------------------------------------------------- |

@@ -1182,6 +1182,12 @@ class-based partial files, against hand values of 68–99 %. The census counts _
 proves nothing is absent — the hand percentages stay the fidelity assessment until each file
 is re-read against its notes.
 
+**LB-4 fixed (r1945):** the method census's twenty files now opt in explicitly
+(`methodsCensus: true`, a durable ledger field), so `core/Scriptable/Container.cpp` could move
+to **`ported` / 100 %** without leaving the measured population — the report's method table
+stays at 20 files / 1259 methods / 0 missing, pinned by `scripts/port-methods.test.js`. Remaining
+LB-1 work: the other nineteen files' per-file re-read (Container's is the model).
+
 **LB-1 progress (r1944):** the first file is re-baselined — `core/Scriptable/Container.cpp`
 82 → 99 after all thirteen bodies were re-read against the oracle (two doc defects fixed
 on the way). 100 is unreachable while the record is `partial`: the schema forbids it and the
