@@ -484,6 +484,7 @@ import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
 import * as MessageWindowPstGui from "./GUIScripts/pst/MessageWindow.js";
 import * as PortraitWindowPstGui from "./GUIScripts/pst/PortraitWindow.js";
 import * as QuitGamePstGui from "./GUIScripts/pst/QuitGame.js";
+import * as StartPstGui from "./GUIScripts/pst/Start.js";
 import * as QuitGameGui from "./GUIScripts/QuitGame.js";
 import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
@@ -731,6 +732,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// own HUD; CheckKarachUpgrade is Dak'kon's blade upgrade, run by Actions.cpp with three
 		// arguments (which is what made the `Game` dispatch drop them a bug).
 		Game: GamePstGui,
+		// pst/Start.py — the three-movie intro chain, the single START window 0 menu (New Life,
+		// Resume, Quit + Escape), the fixed 640×30 version label on FONTDLG and `Main.mus`; the Quit
+		// press is a grey-shadowed modal START window 3.
+		Start: StartPstGui,
 	}),
 });
 

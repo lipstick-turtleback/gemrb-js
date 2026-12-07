@@ -24,7 +24,10 @@ export function addVersionLabel(window, svc, y, width, x = 0) {
 		y,
 		width,
 		30,
-		svc.getFont?.("REALMS") ?? null,
+		// Upstream passes the fonts.2da resref here and the CreateLabel binding resolves it
+		// (GUIScript.cpp:2008–2019); the port used to thunk `svc.getFont`, which no facade publishes,
+		// so every version label was created font-less and drew nothing.
+		"REALMS",
 		svc.version ?? "",
 		IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,
 	);

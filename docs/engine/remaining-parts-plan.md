@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025), 6 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026), 7 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1656,9 +1656,13 @@ The order follows AGENTS.md "Default target and sequencing".
    plus the thirteen-button formation picker in pack window 27. They needed `GameGetFormation` and
    `GameGetPartyGold` as real exports — FA-20. `Game.py` is the sixth: `EnterGame` (party size,
    protagonist mode 0, then PST's own HUD) and `CheckKarachUpgrade`, the Dak'kon blade upgrade that
-   needed the `Game` dispatch to stop dropping its three arguments — PC-1. Remaining: the other 15 files
-   (`Start`, `Maze`, `GUIINV`, `GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`, `GUIOPT`,
-   `GUIJRNL`, `FloatMenuWindow`, `LoadScreen`, `NewLife`, `Autodetect`).
+   needed the `Game` dispatch to stop dropping its three arguments — PC-1. `Start` is the seventh: the
+   three-movie intro chain, the single START window 0 (New Life / Resume / Quit + Escape), the fixed
+   640×30 version label on `FONTDLG` and `Main.mus`, plus the grey-shadowed modal quit window 3. It also
+   uncovered PC-2 — `CreateLabel` takes a font _resref_ and the C binding resolves it, so the port's every
+   version label had been created font-less. Remaining: the other 14 files (`Maze`, `GUIINV`, `GUIREC`,
+   `GUIMA`, `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`, `GUIOPT`, `GUIJRNL`, `FloatMenuWindow`, `LoadScreen`,
+   `NewLife`, `Autodetect`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 

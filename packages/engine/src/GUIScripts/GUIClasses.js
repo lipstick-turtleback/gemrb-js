@@ -12,6 +12,7 @@ import { ScrollBar } from "../core/GUI/ScrollBar.js";
 import { TextArea } from "../core/GUI/TextArea.js";
 import { View } from "../core/GUI/View.js";
 import { WorldMapControl } from "../core/GUI/WorldMapControl.js";
+import { getFont } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
@@ -262,13 +263,28 @@ export function reparentSubview(window, view, newParent) {
 /**
  * GWindow.CreateLabel (GUIClasses.py:171–173): a label child at an explicit
  * frame, `(id, x, y, w, h, font, text, alignment)`.
+ *
+ * `font` is what the GUIScripts pass — a fonts.2da **resref** like `"REALMS"`/`"FONTDLG"`, which the
+ * C binding resolves itself (`Case IE_GUI_LABEL: … new Label(rgn, core->GetFont(ResRefFromPy(font)), …)`,
+ * GUIScript.cpp:2008–2019). An already-resolved Font is accepted too, so callers that thunk one are not
+ * forced to change; a resref that is not in the map is logged and leaves the label font-less rather than
+ * throwing (rule 12).
  */
 export function createWindowLabel(window, labelId, x, y, w, h, font, text, align) {
-	const label = new Label(new Region(x, y, w, h), font, text);
+	const resolved = typeof font === "string" ? resolveFont(font) : (font ?? null);
+	const label = new Label(new Region(x, y, w, h), resolved, text);
 	label.controlId = labelId;
 	label.setAlignment(align);
 	window.addSubview(label);
 	return label;
+}
+
+/** Interface::GetFont (Interface.cpp:1665–1672) with a named miss (rule 12). */
+function resolveFont(resref) {
+	const font = getFont(resref);
+	if (!font)
+		Log(LogLevel.WARNING, "GUIClasses", "CreateLabel: font {} is not in fonts.2da", resref);
+	return font;
 }
 
 /**

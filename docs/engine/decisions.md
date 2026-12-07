@@ -5601,3 +5601,42 @@ facade at all when the caller supplied arguments). That is now one exported
 to and which the test drives directly — so the law is pinned without booting a game, from both sides:
 the three arguments reach `CheckKarachUpgrade` and produce `nkarach3`, and an unbound module with no
 arguments still receives the facade in its first parameter.
+
+## 2026-12-07 · r2026 — PST's intro and menu, and the label bug it flushed out of every pack
+
+`pst/Start.py` (71 lines) is the smallest Start in the tree — one START window with three buttons — and
+it still found a defect that had been sitting in *three* other scripts.
+
+**The script.** `OnLoad` plays `BISLOGO`, `TSRLOGO`, `OPENING` unless `SkipIntroVideos` is set, and the
+same call sets it, so a second entry never replays them; the three are chained (`playMovie` returns a
+promise in hosts that own movie support, and upstream blocks on each). Then START window 0: New Life
+(control 0), Resume (2) and Quit (3, also the Escape key), the version label, `Focus()`, and **`Main.mus`**
+— PST's own title theme, not the shared `Theme.mus`. `QuitPress` opens START window 3 as a **grey-shadowed
+modal** (`ShowModal(MODAL_SHADOW_GRAY)`) with strref 20582 in the text area, Confirm (1, strref 23787) wired
+to `GemRB.Quit` as the default press, and Cancel (2, strref 23789) closing the window on Escape.
+`NewLifePress` and `ResumeLifePress` both clear `PlayMode` first — upstream's comment says the variable
+distinguishes an initial start from an in-game change — then pick `NewLife` (via `LoadGame(None)`) and
+`GUILOAD` respectively.
+
+**PC-2, the real find.** `CreateLabel(…, "FONTDLG", …)` passes a fonts.2da **resref**, and the C binding
+resolves it itself (`Case IE_GUI_LABEL: new Label(rgn, core->GetFont(ResRefFromPy(font)), …)`,
+GUIScript.cpp:2008–2019). The port's `createWindowLabel` handed the argument straight to `new Label(...)`,
+so a resref became `label.font` — a string where a Font belongs — and every caller had to pre-resolve.
+`addVersionLabel` (a port addition reached from `Start.js`, `Start2.js` and `StartOpt.js`) did
+`svc.getFont?.("REALMS") ?? null`, and **no facade publishes `getFont`**, so every version label in every
+pack was created font-less and drew nothing. The fix is at the binding's home: `createWindowLabel` resolves
+a string through `Interface::GetFont` and logs a miss (rule 12), while still accepting an already-resolved
+Font; `addVersionLabel` now passes `"REALMS"` exactly as upstream does. Pinned by
+`r2026-pst-start.test.js` on both sides (an unknown resref → font-less label, a Font object → passthrough,
+`null` → null, and the version label itself).
+
+**Recorded, not "fixed": `GemRB.Version` is a dead attribute.** `pst/Start.py:33` — and `bg2/Start.py:46,
+:82, :148`, `GUIOPT.py:75`, `iwd2/Start.py:56`, `iwd2/Options.py:27`, `demo/Start.py:32` — read
+`GemRB.Version`, while the module registers only `GEMRB_VERSION` (`GUIScript.cpp:13204`). Upstream therefore
+raises `AttributeError` on that line, which aborts `OnLoad` *before* `Focus()` and `LoadMusicPL`: no title
+music, no focused menu, in every game. The port keeps going with the empty string and logs the miss at
+DEBUG. Matching upstream's exception here would mean aborting a GUI script on a typo, which is not a
+behaviour worth reproducing; the deviation is one line and cited.
+
+Next: `pst/Maze.py`, then the inventory/record panes (`GUIINV`, `GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`) and
+the save/load pair.
