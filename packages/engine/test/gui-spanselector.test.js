@@ -91,6 +91,9 @@ test("SpanSelector mouse law: hover recolors, release selects, leave clears (Tex
 		{ value: 4, text: "Reply B" },
 	]);
 	const sel = ta.selectOptions;
+	// TextArea.cpp:160–169 reads subViews from rbegin, and the options go in with
+	// AddSubviewInFrontOfView (:50) — so option 0 is the *last* subView.
+	assert.equal(sel.spans[0], sel.subViews.at(-1), "option order is subViews back-to-front");
 	assert.equal(sel.onMouseOver(spanPoint(sel, 1)), true);
 	assert.equal(sel.hoverSpan, sel.textAtIndex(1));
 	assert.ok(sel.textAtIndex(1).colors.fg.equals(ta.colors.hover), "span under the pointer hovers");

@@ -171,6 +171,9 @@ export class SpanSelector extends ContentContainer {
 		return { id: this.id, selected: this.selected };
 	}
 
+	/** TextAtIndex (TextArea.cpp:160–169) — upstream walks `subViews.rbegin()`, and the
+	 * options go in with AddSubviewInFrontOfView (:50), so subViews is back-to-front and
+	 * `spans` (option order) is the same list read the other way. Out of range is NULL. */
 	textAtIndex(idx) {
 		return idx >= 0 && idx < this.spans.length ? this.spans[idx] : null;
 	}
@@ -218,7 +221,7 @@ export class SpanSelector extends ContentContainer {
 		return this.subviewAt(p, true, false);
 	}
 
-	/** OnMouseOver (TextArea.cpp:165–178) — hover recolors the span under the
+	/** OnMouseOver (TextArea.cpp:171–185) — hover recolors the span under the
 	 * pointer; the selector-local point arrives already converted by the window. */
 	onMouseOver(point) {
 		const span = this.textAtPoint(point);
@@ -231,7 +234,10 @@ export class SpanSelector extends ContentContainer {
 		return true;
 	}
 
-	/** OnMouseUp (TextArea.cpp:187–202) — release over a span selects it. */
+	/** OnMouseUp (TextArea.cpp:187–202) — release over a span selects it. Upstream derives the
+	 * index by walking `subViews.rbegin()` until it meets the span (:193–197), which is the
+	 * same number as `spans.indexOf(span)`; a miss would run off the end upstream, so the port
+	 * simply skips the selection. This is why the row reads SHALLOW: 16 upstream lines, 4 here. */
 	onMouseUp(point) {
 		const span = this.textAtPoint(point);
 		if (span) this.makeSelection(this.spans.indexOf(span));
@@ -508,20 +514,22 @@ export class TextArea extends Control {
 		}
 	}
 
-	/** LineHeight / TextHeight / OptionsHeight / ContentHeight
-	 * (TextArea.cpp:520–530,614–621). */
+	/** LineHeight (TextArea.cpp:520–523). */
 	lineHeight() {
 		return this.font?.LineHeight ?? 1;
 	}
 
+	/** TextHeight (TextArea.cpp:609–612) — `Dimensions().h` is frame.h. */
 	textHeight() {
 		return this.textContainer ? this.textContainer.frame.h : 0;
 	}
 
+	/** OptionsHeight (TextArea.cpp:613–616). */
 	optionsHeight() {
 		return this.selectOptions ? this.selectOptions.frame.h : 0;
 	}
 
+	/** ContentHeight (TextArea.cpp:618–621) — text + options. */
 	contentHeight() {
 		return this.textHeight() + this.optionsHeight();
 	}
@@ -789,15 +797,17 @@ export class TextArea extends Control {
 		this.scrollview.setVScroll(sb); // TextArea.cpp:678 — end of SetScrollbar
 	}
 
-	/** ScrollDelta / ScrollTo / ScrollToY (TextArea.cpp:525–545). */
+	/** ScrollDelta (TextArea.cpp:525–528). */
 	scrollDelta(point) {
 		this.scrollview.scrollDelta(point);
 	}
 
+	/** ScrollTo (TextArea.cpp:530–533). */
 	scrollTo(point) {
 		this.scrollview.scrollTo(point);
 	}
 
+	/** ScrollToY (TextArea.cpp:536–539) — vertical scroll over `duration` ms. */
 	scrollToY(y, duration = 0) {
 		this.scrollview.scrollTo(new Point(0, y), duration);
 	}

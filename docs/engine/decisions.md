@@ -3287,3 +3287,26 @@ Same round, two smaller things worth keeping:
 
 `core/GUI/ScrollView.cpp`: UNCITED 5 → 0, OVERLOAD 2 → 0, 0 flagged rows of any kind. GUI seam
 UNCITED 32 → 26.
+
+## 2026-12-07 — Option 0 is the last subview, and that is the whole index law (r1938)
+
+`SpanSelector` numbers its options through `TextAtIndex` (`TextArea.cpp:160–169`), which walks
+`subViews.rbegin()`. That reads backwards until you pair it with the ctor: every option is inserted
+with `AddSubviewInFrontOfView` (`:50`), and without a `back` argument that puts it at the front of
+the list — meaning new options end up _behind_ the earlier ones in `subViews`. `rbegin` therefore
+walks them in the order the dialog handler supplied, and "option 0" is the last subView. The port
+keeps an explicit `spans` array in option order and indexes it forwards; that is the same mapping,
+but it is only the same because of the insertion direction, so the assertion
+`spans[0] === subViews.at(-1)` now sits in `gui-spanselector.test.js` to keep the two lists from
+drifting apart.
+
+`onMouseUp` is flagged SHALLOW for the same reason `appendText` was in the TextContainer read: the
+upstream body walks `rbegin` counting steps to the clicked span (`:193–197`) where the port calls
+`spans.indexOf(span)`. Same index, no loop — and the upstream loop has no bound at all, which is why
+the port is the safer form of the same law (rule 21).
+
+Six citation rows were rewritten to per-body blocks (`onMouseOver` was drifted to `165–178`; the
+two "group" doc comments only ever counted for the first body of their group, the r1933 trap in
+another shape).
+
+`core/GUI/TextArea.cpp`: UNCITED 5 → 0 (one documented SHALLOW). GUI seam UNCITED 26 → 21.

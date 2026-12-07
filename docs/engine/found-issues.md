@@ -9,6 +9,32 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1938 — `TextArea.cpp` read: the option index counts backwards, and does so here too
+
+Sixth per-file GUI read (plan §8 item 4). Five UNCITED rows and the `OnMouseUp` SHALLOW row were
+read against the oracle; all faithful. The round's real content is one index-order law and the doc
+drift around it.
+
+| Id    | Severity | Port location                     | Oracle                      | Finding                                                                                                                                                                                                                                                                                                                              | Status        |
+| ----- | -------- | --------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| GUI-9 | P3       | `TextArea.js` doc blocks (5 rows) | `TextArea.cpp:171–185` etc. | `onMouseOver` cited `165–178` (the pre-r1932 span; upstream's is `171–185`), the `LineHeight/TextHeight/OptionsHeight/ContentHeight` group shared one `520–530,614–621` block that fires for no body but the first, and the `ScrollDelta / ScrollTo / ScrollToY` group had the same shape. Split into per-body cites; no code moved. | `fixed r1938` |
+
+The index law (`TextArea.cpp:160–169`): the option spans go into the selector with
+`AddSubviewInFrontOfView` (`:50`), which inserts each new one at the _start_ of `subViews`, so the
+list ends up back-to-front and `TextAtIndex` — which walks `subViews.rbegin()` — reads it as option
+order. The port keeps `spans` in option order and indexes it forwards, which is the same answer by
+construction; `onMouseUp` derives the index as `spans.indexOf(span)` where upstream walks `rbegin`
+until it meets the span (`:193–197`), and that is also why its row is SHALLOW (16 upstream lines vs
+4 — the loop is what is missing, not the behaviour). A miss would run past the end upstream; the
+port just skips the selection, and now says so.
+
+`gui-spanselector.test.js` gained the missing assertion that pins the order itself
+(`spans[0] === subViews.at(-1)`), so a future refactor of either list cannot silently reverse the
+option numbering.
+
+Verified-clean area (do not re-audit blindly): `core/GUI/TextArea.cpp` — 0 UNCITED, the one SHALLOW
+explained above.
+
 ## 2026-12-07 · r1937 — `ScrollView.cpp` read: the content-view box, one upstream quirk pinned
 
 Fifth per-file GUI read (plan §8 item 4). Five UNCITED rows, the `Update` row and two OVERLOAD

@@ -1084,6 +1084,10 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **TextArea.cpp read clean r1938**: 0 UNCITED; the option-index law (`TextArea.cpp:160–169`,
+   `subViews` back-to-front because of `AddSubviewInFrontOfView`) is now asserted in
+   `gui-spanselector.test.js`, and six drifted/grouped doc blocks were split per body. GUI
+   UNCITED 26 → 21.
    **ScrollView.cpp read clean r1937**: 0 flagged rows left; its `ResizeToSubviews` quirk (the
    content takes the hull's _width/height_, so a lone far subview grows nothing) is pinned by
    `r1937-scrollview-content.test.js`, and three drifted doc spans plus a dead doc block were
