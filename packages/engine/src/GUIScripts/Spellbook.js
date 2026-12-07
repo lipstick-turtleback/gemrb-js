@@ -321,18 +321,21 @@ export function getIWD2Spells(kit, usability, level, baseClass = -1, svc) {
 	return spells;
 }
 
-/** GetMageSpells (Spellbook.py:515–552), the classic/EE arcane spell walk. */
-export function getMageSpells(kit, alignment, level, svc) {
+/**
+ * GetMageSpells (Spellbook.py:515–552) — the arcane spell walk.
+ *
+ * IWD2 has no `spells.2da` list at all: `:522–523` hands the whole walk to `GetIWD2Spells`, whose
+ * answer is `[resref, type]` pairs. The port normalizes them to the same `{ref, spell, type}`
+ * records the classic limb returns, so the picker has one shape to read whichever game it is in.
+ */
+export function getMageSpells(kit, alignment, level, svc, baseClass = -1) {
 	const usability = kit | spellAlignmentMask(alignment);
 	if (isIWD2(svc)) {
-		// :528–529 — upstream hands IWD2 to GetIWD2Spells and returns its pairs. The picker that
-		// consumes them (LUSpellSelection's IWD2 branch) is the next slice, so this walk says so
-		// rather than pretending the classic `spells.2da` rows are IWD2's lists.
-		Log(
-			LogLevel.WARNING,
-			"Spellbook",
-			"GetMageSpells: the IWD2 spell picker is not ported yet; using the classic walk",
-		);
+		return getIWD2Spells(kit, usability, level, baseClass, svc).map(([ref, type]) => ({
+			ref,
+			spell: svc.getSpell ? svc.getSpell(ref, true) : svc.gameData?.getSpell?.(ref, true),
+			type,
+		}));
 	}
 	const spells = svc.gameData.loadTable("spells", true);
 	const hidden = svc.gameData.loadTable("hidespl", true);

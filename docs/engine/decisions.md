@@ -4509,3 +4509,23 @@ wizard (excluded school, specialist school, usability), all three `LearnPriestSp
 domain + the `sppr103` hack, the twin-column skip, the druid shapes plus `FEAT_EXTRA_SHAPESHIFTING`), and
 `SetupSpellsWindow`'s three paths (chargen's domain wipe and `CharGen7`, the non-sorcerer `FinishLevelUp`,
 the sorcerer picker). `boot.js` registers `iwd2/Spells`, and `Feats.NextPress` now opens it.
+
+## 2026-12-07 — the arcane walk on IWD2 is the divine one, and a wrong window number
+
+`Spellbook.GetMageSpells` (`:515–552`) has no IWD2 limb of its own: `:522–523` returns
+`GetIWD2Spells(Kit, Usability, Level, baseClass)` outright, because IWD2 has no `spells.2da` list to walk.
+The port had logged "the IWD2 spell picker is not ported yet; using the classic walk" and carried on with
+`spells.2da` — a `WARNING` that named the gap but left the wrong data flowing. The hand-off is now real, and
+it normalizes `GetIWD2Spells`' `[resref, type]` pairs into the same `{ref, spell, type}` records the classic
+limb returns, so the picker reads one shape whichever game it runs on. `baseClass` is the fourth argument
+upstream already had; the picker passes the class row (`IE_CLASS` in chargen, `LUClassID` on a level-up,
+`:158–165`).
+
+Also corrected: the deferral note in `OpenSpellsWindow` called the IWD2 level-up window `GUIREC:60`. It is
+**`GUIREC:8`** (`:130`) with `ButtonCount` raised to 30 (`:77–80`) and its own control ids (`:131–134`). The
+earlier number came from a misread of the button count as a window id; the note is fixed, and the committed
+decision entry above keeps the old text rather than being rewritten (this log is append-only).
+
+Pinned by `gui-spellbook.test.js` (a wizard and a cleric walk through `getMageSpells` on IWD2, and the
+returned record still carries the whole spell).
+

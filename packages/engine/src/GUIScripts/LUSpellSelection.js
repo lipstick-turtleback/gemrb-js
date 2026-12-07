@@ -52,10 +52,11 @@ export function openSpellsWindow(
 	svc,
 	{ chargen = false, recommend = true, bookType = 0 } = {},
 ) {
-	// :48–80 — everything below is the BG2/EE layout (GUICG:7 / GUIREC:24, up to nine pages of
-	// `SpellsPickButton`s). On IWD2 upstream keeps the caller's book and switches to the
-	// thirty-button `GUIREC:60` layout, which is the next slice; report the gap instead of
-	// drawing the classic window over an IWD2 spellbook (rule 12).
+	// :48–92 — everything below is the classic layout: `GUICG:7` in chargen, `GUIREC:8` on a
+	// level-up, at most nine pages of `SpellsPickButton`s. On IWD2 upstream keeps the caller's
+	// book, raises `ButtonCount` to 30 (`:77–80`) and reads the level-up window's own control ids
+	// (`:131–134`), none of which is ported yet; report the gap instead of drawing the classic
+	// window over an IWD2 spellbook (rule 12).
 	if (isIWD2(svc)) {
 		Log(
 			LogLevel.WARNING,

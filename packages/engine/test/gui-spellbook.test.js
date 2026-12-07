@@ -319,3 +319,51 @@ test("HasSorcererBook falls back to loaded CommonTables (Spellbook.py:691–705)
 		resetCommonTables();
 	}
 });
+
+test("Spellbook.py:522–523 — on IWD2 GetMageSpells *is* GetIWD2Spells, in the picker's shape", (t) => {
+	resetCommonTables();
+	t.after(resetCommonTables);
+	const tables = new Map([
+		["classes", new Table("2DA V1.0\n*\nCLASS CLASSID\nFIGHTER 0 1\nCLERIC 0 2\nWIZARD 0 3")],
+		[
+			"clskills",
+			new Table(
+				"2DA V1.0\n*\nMAGESPELL CLERICSPELL SPLTYPE BOOKTYPE\nWIZARD mxplwiz * 6 0\nCLERIC * mxplclr 1 0",
+			),
+		],
+		[
+			"listspll",
+			new Table(
+				"2DA V1.0\n*\n0 1 2 3 4 5 6 SPELL_RES_REF\nSPWI101 0 0 0 0 0 0 1 SPWI101\nSPPR101 0 1 0 0 0 0 0 SPPR101",
+			),
+		],
+		["magesch", new Table("2DA V1.0\n*\nKIT EXCLUSION\nGENERALIST 16384 0")],
+	]);
+	loadCommonTables({
+		loadTable: (name) => tables.get(name),
+		hasResource: (name) => tables.has(name),
+		gameType: "iwd2",
+	});
+	const spells = new Map([
+		["SPWI101", { PrimaryType: 3, ExclusionSchool: 0, SpellLevel: 1 }],
+		["SPPR101", { PrimaryType: 0, ExclusionSchool: 0, SpellLevel: 1 }],
+	]);
+	const svc = {
+		gameType: "iwd2",
+		getSpell: (ref) => spells.get(ref),
+		gameData: { loadTable: (name) => tables.get(name) },
+	};
+	// the fourth argument is the CLASSID the class row above it names (Spellbook.py:471–472)
+	const wizard = getMageSpells(0, 0, 1, svc, 3);
+	assert.deepEqual(
+		wizard.map(({ ref, type }) => [ref, type]),
+		[["SPWI101", 1]],
+	);
+	// the classic walk's record shape is kept, so one picker reads both games
+	assert.equal(wizard[0].spell.PrimaryType, 3);
+	// and a cleric book reads its own listspll column
+	assert.deepEqual(
+		getMageSpells(0, 0, 1, svc, 2).map(({ ref, type }) => [ref, type]),
+		[["SPPR101", 1]],
+	);
+});
