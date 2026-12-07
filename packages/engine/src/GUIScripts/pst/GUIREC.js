@@ -491,9 +491,7 @@ export function openInformationWindow(svc) {
 
 	// :648–650 — SetCurrentDateTokens(stat, True) only fills GAMEDAYS/HOUR; the label
 	// then shows strref 41277 with those tokens substituted.
-	const game = svc.game ?? gsOf(svc)?.game ?? null;
-	const time = svc.time ?? game?.time ?? null;
-	if (game && time) setCurrentDateTokens(stats, game, time, (r) => svc.getString(r), true);
+	if (svc.GetGameTime) setCurrentDateTokens(svc, stats, true);
 	else Log(LogLevel.WARNING, "pst/GUIREC", "OpenInformationWindow: no clock for the time spent");
 	set(CID_INFO.TIME, svc.getString(41277));
 

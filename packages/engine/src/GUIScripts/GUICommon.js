@@ -465,24 +465,45 @@ export function getActorClassTitle(actor, gameData, getString, tables = null) {
 	return getString(classTextRef(className));
 }
 
-/** SetCurrentDateTokens / SetFullDateTokens (GUICommon.py:682–722). */
-export function setCurrentDateTokens(stats, game, time, getString, plural = false) {
-	// GUIScript.cpp:4775–4781 converts the game clock to seconds.
-	const seconds = Math.floor(game.gameTime / time.defaultTicksPerSec);
-	const partyTime = seconds - Math.floor((stats.JoinDate - stats.AwayTime) / 15);
+/**
+ * SetCurrentDateTokens (GUICommon.py:682–700) — `stat`'s party-time day/hour, published
+ * as GAMEDAYS/HOUR and returned as the composed label; `plural` sets the tokens alone.
+ *
+ * `svc` is the `GemRB` global the Python original reaches for: `GetGameTime()` is SECONDS
+ * (`GUIScript.cpp:4775–4782`), while `JoinDate`/`AwayTime` are in script ticks, which is why
+ * upstream divides them by 15 (:689–691) and counts 7200 seconds a day with five minutes an
+ * hour (:683–687).
+ *
+ * @param {object} svc the GUI-script facade
+ * @param {object} stats the PC's PCStats (`JoinDate`/`AwayTime`)
+ * @param {boolean} [plural] set the tokens only, return nothing
+ * @returns {string|undefined} the label, or undefined in the plural arm
+ */
+export function setCurrentDateTokens(svc, stats, plural = false) {
+	if (typeof svc?.GetGameTime !== "function" || typeof svc?.SetToken !== "function") {
+		// Port addition (rule 12): upstream would raise on the missing `GemRB` global.
+		Log(
+			LogLevel.ERROR,
+			"GUICommon",
+			"SetCurrentDateTokens: the facade has no GetGameTime/SetToken",
+		);
+		return plural ? undefined : "";
+	}
+	const currentTime = Math.floor(Number(svc.GetGameTime() ?? 0));
+	const joinTime = (stats?.JoinDate ?? 0) - (stats?.AwayTime ?? 0);
+	const partyTime = currentTime - Math.floor(joinTime / 15);
 	const days = Math.floor(partyTime / 7200);
 	const hours = Math.floor((partyTime - days * 7200) / 300);
-	const tokens = game.services.getTokenDictionary();
-	tokens.set("GAMEDAYS", String(days));
-	tokens.set("HOUR", String(hours));
+	svc.SetToken("GAMEDAYS", String(days));
+	svc.SetToken("HOUR", String(hours));
 	if (plural) return undefined; // SetCurrentDateTokens(stat, plural=True) only sets tokens
-	const hourText = getString(hours === 1 ? 10701 : 10700);
-	if (!days) return hourText;
-	return [getString(days === 1 ? 10698 : 10697), getString(10699), hourText].join(" ");
+	return fullDateTokens(svc, days, hours, true);
 }
 
-/** SetFullDateTokens (GUICommon.py:703–716) — folded helper for the DURATION tokens. */
-function fullDateTokens(days, hours, getString, anded) {
+/** SetFullDateTokens (GUICommon.py:703–716) — `~<GAMEDAYS> days~, ~<HOUR> hours~` through
+ * the TLK (10697/10698 day forms, 10699 "and", 10700/10701 hour forms). */
+function fullDateTokens(svc, days, hours, anded) {
+	const getString = (ref) => svc.getString?.(ref) ?? "";
 	let time = getString(days === 1 ? 10698 : 10697) + " ";
 	if (anded) time += getString(10699) + " ";
 	if (days === 0) time = ""; // only display hours
@@ -490,24 +511,34 @@ function fullDateTokens(days, hours, getString, anded) {
 	return time;
 }
 
-/** SetGamedaysAndHourToken (GUICommon.py:115–131) — all seven date tokens from
- * `GemRB.GetGameTime()`, which is SECONDS (`game->GameTime / core->Time.defaultTicksPerSec`,
- * GUIScript.cpp:4782), not the raw tick counter: with ticks the whole calendar read 15×
- * too large (W10-GUISC3-2). The host's clock seam (gui-window.js) calls this (w6-guiopt F7). */
-export function setGamedaysAndHourToken(game, getString) {
-	const ticksPerSec = game.time?.defaultTicksPerSec ?? 15;
-	const currentTime = Math.trunc((game.gameTime >>> 0) / ticksPerSec);
-	const days = Math.trunc(currentTime / 7200);
-	const hours = Math.trunc((currentTime % 7200) / 300);
-	const tokens = game.services.getTokenDictionary();
-	tokens.set("GAMEDAY", String(days));
-	tokens.set("GAMEDAYS", String(days));
-	tokens.set("HOUR", String(hours));
+/**
+ * SetGamedaysAndHourToken (GUICommon.py:117–131) — all seven date tokens from
+ * `GemRB.GetGameTime()`: GAMEDAY, GAMEDAYS, HOUR, and the three EE extras (DAY, MINUTE,
+ * DURATION, DURATIONNOAND). The clock dial refreshes it before refetching its tooltip,
+ * because the tokens live inside the TLK string (`Clock.py:48–51`).
+ *
+ * @param {object} svc the GUI-script facade
+ */
+export function setGamedaysAndHourToken(svc) {
+	if (typeof svc?.GetGameTime !== "function" || typeof svc?.SetToken !== "function") {
+		Log(
+			LogLevel.ERROR,
+			"GUICommon",
+			"SetGamedaysAndHourToken: the facade has no GetGameTime/SetToken",
+		);
+		return;
+	}
+	const currentTime = Math.floor(Number(svc.GetGameTime() ?? 0));
+	const days = Math.floor(currentTime / 7200);
+	const hours = Math.floor((currentTime % 7200) / 300);
+	svc.SetToken("GAMEDAY", String(days));
+	svc.SetToken("GAMEDAYS", String(days));
+	svc.SetToken("HOUR", String(hours));
 	// ee extras
-	tokens.set("DAY", String(days));
-	tokens.set("MINUTE", String(Math.trunc(currentTime / 60) % 60));
-	tokens.set("DURATION", fullDateTokens(days, hours, getString, true));
-	tokens.set("DURATIONNOAND", fullDateTokens(days, hours, getString, false));
+	svc.SetToken("DAY", String(days));
+	svc.SetToken("MINUTE", String(Math.floor(currentTime / 60) % 60));
+	svc.SetToken("DURATION", fullDateTokens(svc, days, hours, true));
+	svc.SetToken("DURATIONNOAND", fullDateTokens(svc, days, hours, false));
 }
 
 /** SelectAllOnPress (GUICommon.py:92–94) — `GemRB.GameSelectPC(0, 1)`: every party

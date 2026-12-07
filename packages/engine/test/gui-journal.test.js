@@ -351,7 +351,6 @@ test("BG2:EE stock GUIJRNL opens from the authored menu button and restores the 
 		getScriptingView,
 		parseChu,
 		selectionChanged,
-		setCurrentDateTokens,
 		SV_HEIGHT,
 		SV_WIDTH,
 		toggleJournalWindow,

@@ -63,8 +63,6 @@ import {
 	STRING_FLAGS,
 	StartLoadScreen,
 	selectionChanged,
-	setCurrentDateTokens,
-	setGamedaysAndHourToken,
 	TextContainer,
 	toggleInventoryWindow,
 	toggleJournalWindow,
@@ -612,19 +610,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getSingleSelection,
 		// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782); the engine clock is ticks.
 		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
-		setGamedaysAndHourToken() {
-			// SetGamedaysAndHourToken (GUICommon.py:115–131) sets all seven date tokens
-			// from the raw game clock; setCurrentDateTokens still renders the label
-			// (and its party-time GAMEDAYS/HOUR), so run it after (w6-guiopt F7).
-			const pc = eng.game.getSelectedPCSingle();
-			if (!pc?.PCStats) {
-				mainLogger.event(LOG_LEVEL.DEBUG, "GUI", {}, "Date tokens have no selected character");
-				return false;
-			}
-			setCurrentDateTokens(pc.PCStats, eng.game, eng.time, (ref) => eng.getString(ref));
-			setGamedaysAndHourToken(eng.game, (ref) => eng.getString(ref));
-			return true;
-		},
 		updatePortraitWindow: () => portraitBinding?.refresh() ?? false,
 		closeContainerWindow: () => closeContainerWindow(windowServices),
 		// GemRB.PlaySound (GUIScript.cpp:3738–3751) routes Records voice previews to speech.
@@ -730,7 +715,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		gameControlSetScreenFlags: (flag, mode) => eng.control.setScreenFlags(flag, mode),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		getSingleSelection,
-		setGamedaysAndHourToken: () => hostWindowServices.setGamedaysAndHourToken(),
 		closeTopWindow: () => (hud.closeTop ? hud.closeTop() : closeTopWindow(hostWindowServices)),
 		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
 		setTimedEvent: (handler, count) => eng.game.setTimedEvent(handler, count),

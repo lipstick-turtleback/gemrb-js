@@ -1058,7 +1058,6 @@ test("BG2:EE stock GUIMAP opens from the authored menu button and restores the H
 		parseChu,
 		Point,
 		selectionChanged,
-		setCurrentDateTokens,
 		SV_HEIGHT,
 		SV_WIDTH,
 		SearchmapPoint,
@@ -1169,12 +1168,6 @@ test("BG2:EE stock GUIMAP opens from the authored menu button and restores the H
 		gameControl: eng.control,
 		gamePause,
 		getGameTime: () => eng.game.gameTime,
-		setGamedaysAndHourToken() {
-			const pc = eng.game.getSelectedPCSingle();
-			if (!pc?.PCStats) return false;
-			setCurrentDateTokens(pc.PCStats, eng.game, eng.time, (ref) => eng.getString(ref));
-			return true;
-		},
 		RevealArea: (x, y, radius, flags) => {
 			const map = eng.game.getCurrentArea();
 			if (!map) return false;

@@ -115,7 +115,7 @@ function openInformationWindow(actor, services) {
 	set(0x10000000, actor.getLongName());
 	set(0x10000018, getActorClassTitle(actor, gameData, text));
 	set(0x10000005, text(stats.BestKilledName));
-	set(0x10000006, setCurrentDateTokens(stats, game, time, text));
+	set(0x10000006, setCurrentDateTokens(services, stats)); // GUIREC.py:700 SetCurrentDateTokens(stat)
 	const spell = favouriteResource(stats.FavouriteSpells);
 	const weapon = favouriteResource(stats.FavouriteWeapons);
 	set(0x10000007, spell ? text(gameData.getSpell(spell, true)?.SpellName) : "");

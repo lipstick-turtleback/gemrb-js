@@ -386,6 +386,10 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		game,
 		gameData,
 		time: { defaultTicksPerSec: 15 },
+		// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782); GemRB.SetToken publishes
+		// the GAMEDAYS/HOUR the information page's date label is composed from (:3909–3922).
+		GetGameTime: () => Math.trunc(game.gameTime / 15),
+		SetToken: (name, value) => tokens.set(name, String(value)),
 		loadWindow: (id) =>
 			createWindowFromChu(
 				chu,

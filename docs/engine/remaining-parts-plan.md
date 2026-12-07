@@ -2261,3 +2261,14 @@ next wave what to skip.
     `Clock.js:66` calls `svc.setGamedaysAndHourToken?.()` — a host-bag name no facade defines, so the
     clock tooltip's date tokens never refresh. Folding the two into `svc.SetToken` and pointing
     `Clock.js` at the ported `GUICommon` function is the natural next round.
+25. **r2077 — `FA-23` slice 11: the clock's date law lived in the host.** `Clock.py:48–51` imports
+    `GUICommon` and calls `SetGamedaysAndHourToken()`; the port called `svc.setGamedaysAndHourToken?.()`,
+    so the law sat in `apps/game/gui-window.js` and no headless boot ever refreshed the tokens — and
+    the host version also ran an unrelated party-date `setCurrentDateTokens(pc.PCStats, …)` write as a
+    side effect of a clock refresh. Both GUICommon helpers now take the facade (`GetGameTime()` in
+    seconds, `SetToken`, `getString`) with a logged refusal (rule 12), `Clock.js` imports the ported
+    function, and the host seam plus its bag entry are gone (rule 13). The invented `svc.time`
+    disappears with it. Pin: `r2077-clock-date-tokens.test.js`. Census **46 → 44 names / 116 → 113
+    sites**; FA-23 is 26/70. **Next:** the 48 `svc.setToken` + 16 `svc.getToken` camel reads are the
+    same FA-23 shape-1 sweep and are purely mechanical — one round can move all 64 to the binding
+    spellings, which also lets `GUICommon.setSaveDir`/`setToken` callers stop mixing the two.

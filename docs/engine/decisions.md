@@ -7426,3 +7426,36 @@ into `svc.SetToken` and pointing `Clock.js` at the ported `GUICommon` function i
 Census **47 → 46 names / 120 → 116 sites**; FA-23 is 24/70. Verified: `npm test` **8019 passed / 0
 failed / 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
 `npm run port:report`.
+
+## r2077 — FA-23 slice 11: the clock's date law lived in the host
+
+`Clock.py:48–51` refreshes the dial's tokenised tooltip by calling the **module** function
+`GUICommon.SetGamedaysAndHourToken()` — a plain import, no engine seam. The port's `Clock.js` asked the
+host instead (`svc.setGamedaysAndHourToken?.()`), which had two consequences: the law lived in
+`apps/game/gui-window.js`, so a headless boot never refreshed the tokens and the clock tooltip showed
+raw `<GAMEDAYS>`/`<HOUR>`; and the host version additionally ran
+`setCurrentDateTokens(pc.PCStats, …)` (a party-date write) as a side effect of a *clock* refresh, which
+upstream never does at that point.
+
+The helpers themselves were shaped around a back channel: `setCurrentDateTokens(stats, game, time,
+getString)` and `setGamedaysAndHourToken(game, getString)` reached for `game.services` and a `Time`
+object. Upstream reaches the `GemRB` global: `GetGameTime()` — which returns SECONDS
+(`GUIScript.cpp:4775–4782`) — `GetString`, and `SetToken` (`:3909–3922`). Both are now
+facade-shaped, refuse with a logged line when a seam is missing (rule 12), and write through
+`svc.SetToken`. `Clock.js` imports `setGamedaysAndHourToken` from `GUICommon.js`; the host seam, its
+bag entry and the two `apps/game` imports are deleted. `svc.time` — a fabricated payload two call
+sites read off the facade — disappears with the refactor.
+
+Three tests changed shape with the law: `r1626` and `r1655` now hand the helper a facade, and the
+`gui-spellbook-window` pin no longer asserts that closing a spell page writes `GAMEDAYS` (that was the
+host stand-in's side effect, not upstream's behaviour). `gui-records`, `r1980`, `r2040` and
+`ee-real-data` fakes gained the two seams their modules now ask for.
+
+Pin: `r2077-clock-date-tokens.test.js` — CLOCKTOKENS-1 the seven date tokens from game seconds;
+CLOCKTOKENS-2 `UpdateClock` refreshing them against a real `Button` dial; CLOCKTOKENS-3 the refusal is
+logged, not silent; CLOCKTOKENS-4 `Clock.js` imports the module law and `apps/game` declares no such
+seam; CLOCKTOKENS-5 no GUI script reads `svc.time`.
+
+Census **46 → 44 names / 113 sites** (116 → 113); FA-23 is 26/70. Verified: `npm test` **8024 passed /
+0 failed / 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
+`npm run port:report`.

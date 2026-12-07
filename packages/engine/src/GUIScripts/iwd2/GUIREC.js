@@ -1888,15 +1888,9 @@ export function displayMisc(svc, pc, area = recordsTextArea) {
 	area?.append?.(delimitedStrRefs(svc, 11947, stat.BestKilledName, 0));
 
 	// :882–883 — time spent: SetCurrentDateTokens fills the DURATION tokens and returns the text
-	const game = svc.game ?? null;
-	if (game) {
-		const time = svc.time ?? game.time ?? null;
-		const when =
-			time && typeof svc.getString === "function"
-				? setCurrentDateTokens(stat, game, time, (ref) => svc.getString(ref))
-				: "";
-		area?.append?.(delimitedText(svc, 11948, when, 0));
-	} else Log(LogLevel.ERROR, "iwd2/GUIREC", "DisplayMisc: no game for the time spent");
+	const when = typeof svc.GetGameTime === "function" ? setCurrentDateTokens(svc, stat) : "";
+	if (!when) Log(LogLevel.ERROR, "iwd2/GUIREC", "DisplayMisc: no clock for the time spent");
+	area?.append?.(delimitedText(svc, 11948, when, 0));
 
 	// :885–890 — the kill totals
 	area?.append?.(delimitedText(svc, 11953, stat.KillsTotalXP ?? 0, 0));

@@ -271,6 +271,10 @@ test("Records opens Information as a modal with live party shares and closes by 
 		gameData,
 		time: { defaultTicksPerSec: 15 },
 		getString,
+		// GemRB.GetGameTime is SECONDS and GemRB.SetToken writes the token dictionary the
+		// information page's date label is composed from (GUIScript.cpp:4775–4782, 3909–3922)
+		GetGameTime: () => Math.trunc(game.gameTime / 15),
+		SetToken: (name, value) => tokens.set(name, String(value)),
 	});
 	assert.equal(records.getControl(1).text, "[11946]");
 	const click = (x, y) => {

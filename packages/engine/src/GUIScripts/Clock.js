@@ -10,12 +10,13 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
 import { setAnimation, setBAM, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import { setGamedaysAndHourToken } from "./GUICommon.js";
 
 /** Interface::GamePause modes used by the dial (Clock.py:20 `GemRB.GamePause(2, 0)`). */
 export const GEM_PAUSE_ONCE = 2;
 
 /** CreateClockButton (Clock.py:10–28). svc seams: getAnimation, gamePause,
- * isIWD2, isBG2OrEE, getMilliseconds, isPaused, getView, setGamedaysAndHourToken. */
+ * isIWD2, isBG2OrEE, getMilliseconds, isPaused, getView. */
 export function createClockButton(button, svc) {
 	if (!button) return null;
 
@@ -60,10 +61,11 @@ export function updateClock(svc) {
 	if (!clock) return false;
 
 	// Clock.py:48–51 — one CDIAL frame per game hour ("(Hours+12)%24" maps midnight
-	// to the top of the dial). SetGamedaysAndHourToken refreshes the tokenised
-	// tooltip, so the string is refetched afterwards.
+	// to the top of the dial). GUICommon.SetGamedaysAndHourToken refreshes the tokenised
+	// tooltip, so the string is refetched afterwards — upstream imports the module
+	// function, so the port calls it here instead of asking the host for a seam.
 	const hours = Math.trunc(((svc.GetGameTime?.() ?? 0) % 7200) / 300);
-	svc.setGamedaysAndHourToken?.();
+	setGamedaysAndHourToken(svc);
 	setBAM(svc.gs, clock, "CDIAL", 0, Math.trunc((hours + 12) % 24));
 	setViewTooltip(svc.gs, clock, 16041);
 	return true;

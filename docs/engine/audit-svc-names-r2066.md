@@ -25,7 +25,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2070 (4 slices landed)**                       | **52 names / 205 sites**   |
 | of the 52, names whose upstream counterpart _is_ on the facade | **12**                     |
 | of the 52, names with no upstream counterpart at all           | **50**                     |
-| **remaining at r2076 (10 slices landed)**                      | **46 names / 116 sites**   |
+| **remaining at r2077 (11 slices landed)**                      | **44 names / 113 sites**   |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -45,6 +45,21 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ### Slices landed
 
+- **r2077 — `setGamedaysAndHourToken` + `time` (2 names, 3 sites): the clock's law lived in the host.**
+  `Clock.py:48–51` calls `GUICommon.SetGamedaysAndHourToken()` — a module import — before refetching
+  its tokenised tooltip, and that function writes seven tokens with `GemRB.SetToken`
+  (`GUICommon.py:117–131`). The port's `Clock.js` instead called `svc.setGamedaysAndHourToken?.()`, so
+  the law lived in `apps/game/gui-window.js`, and a headless boot never refreshed the tokens at all;
+  the host's version also ran an unrelated `setCurrentDateTokens(pc.PCStats, …)` party-date write as a
+  side effect of refreshing a clock. Both helpers now take the facade (`GemRB`) — `GetGameTime()` in
+  SECONDS (`GUIScript.cpp:4775–4782`), `GetString`, `SetToken` (`:3909–3922`) — and log a refusal when
+  the seam is missing (rule 12). `Clock.js` imports the ported function; the host seam and its bag
+  entry are deleted (rule 13: the stand-in goes once the mechanism lands). `svc.time` (the fake
+  `Time` object two call sites read off the facade) disappears with it. Pin:
+  `r2077-clock-date-tokens.test.js` — the seven tokens from game seconds, `UpdateClock` refreshing
+  them on a real `Button`, the logged refusal, `Clock.js` importing the module law and `apps/game`
+  declaring no seam, and a source scan proving `svc.time` is gone. Census **46 → 44 names /
+  116 → 113 sites**.
 - **r2076 — `getTokenDictionary` (4 sites, 19 writes): the dictionary no binding provides.** GUI
   scripts write TLK tokens with `GemRB.SetToken(name, value)` (`GUIScript.cpp:3909–3922`): a `None`
   value ERASES the entry (`:3915–3917`), anything else is stored stringified (`:3918`). There is no

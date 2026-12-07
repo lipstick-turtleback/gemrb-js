@@ -94,6 +94,10 @@ function spySvc({ pcStats = {}, partySize = 0, game = null } = {}) {
 		strings: { 11946: "info", 18003: "bio", 13956: "export", 10645: "custom", 7175: "level up" },
 		GetString: (ref) => `str${ref}`,
 		getString: (ref) => `str${ref}`,
+		// GemRB.GetGameTime is SECONDS and GemRB.SetToken writes the dictionary the
+		// date helpers publish into (GUIScript.cpp:4775–4782, 3909–3922).
+		GetGameTime: () => Math.trunc((game?.gameTime ?? 0) / (svc.time?.defaultTicksPerSec || 15)),
+		SetToken: (name, value) => game?.services?.getTokenDictionary?.()?.set(name, String(value)),
 		SetVar: (name, value) => {
 			varMap.set(name, value);
 			calls.push(["SetVar", name, value]);

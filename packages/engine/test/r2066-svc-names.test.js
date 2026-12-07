@@ -47,7 +47,6 @@ const UNBOUND = [
 	"pressQuickWeapon",
 	"returnToStart",
 	"storeExists",
-	"time",
 	"canDualClass",
 	"displayOverview",
 	"evalConsoleCommand",
@@ -62,7 +61,6 @@ const UNBOUND = [
 	"loadReplacesSession",
 	"onPaneChange",
 	"reopenInventory",
-	"setGamedaysAndHourToken",
 	"Spellbook_GetKnownSpells",
 	"storeRef",
 	"tab",
@@ -120,10 +118,10 @@ test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, 
 	assert.ok(used.size > 200, `the scan found the GUI scripts' facade reads (${used.size})`);
 	const unbound = [...used].filter((name) => svc[name] === undefined).sort();
 	assert.deepEqual(unbound, [...UNBOUND].sort());
-	// The remaining 46 are Python module helpers and host-bag contracts the port
+	// The remaining 44 are Python module helpers and host-bag contracts the port
 	// flattened onto svc and never wrote; each needs its .py read (GUISTORE.py:990
 	// `def GetPC()` is the largest). Until then this is the census.
-	assert.equal(unbound.length, 46);
+	assert.equal(unbound.length, 44);
 });
 
 test("the upstream spellings behind the r2067–r2070 renames stay bound", { skip }, async () => {

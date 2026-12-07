@@ -171,6 +171,10 @@ function makeSvc({
 			services: { getTokenDictionary: () => tokens },
 		},
 		time: { defaultTicksPerSec: 15 },
+		// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782); GemRB.SetToken writes the
+		// dictionary SetCurrentDateTokens publishes GAMEDAYS/HOUR into (:3909–3922).
+		GetGameTime: () => Math.trunc(7200 * 3 + 300 * 2),
+		SetToken: (name, value) => tokens.set(name, String(value)),
 		gs: {
 			gameData: {
 				loadTable: (name) => tables[String(name).toLowerCase()] ?? null,
