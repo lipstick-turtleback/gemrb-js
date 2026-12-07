@@ -3574,3 +3574,41 @@ new and `index.js` gains one export). This is the same failure family as MS-2/FD
 artifact was right and its generator had drifted — so the pin is the generator, not the file. Also
 noted: `port:report` writes unaligned markdown tables and `npm run check` runs `prettier --check`, so
 the report must be formatted after every regeneration; r1961 normalizes the one that had drifted.
+
+## 2026-12-07 — Phase 7 item 2, the ARE half: three IWD2 branches and the pin that caught a crash (r1962)
+
+Phase 7 item 2 asks for the ARE/CRE feature branches on synthetic fixtures. This round takes the ARE
+half and leaves the CRE version (V2.2) for the next one; the split is recorded in
+[`remaining-parts-plan.md`](remaining-parts-plan.md) §10 item 2 so the order is visible.
+
+**Ported this round.** `IWD2_SCRIPTNAME` changes the InfoPoint record, not just the actor: right after
+`UsePoint` an iwd area stores `AlternatePoint` as **two scalars** (dwords, not a word pair — it is a
+`Point`, and `ReadScalar` reads `sizeof(field)`), and the reserved tail is then 26 bytes instead of 36
+(`AREImporter.cpp:592–600`). The writer mirrors it (`:2150–2153`). Worth stating because the two halves
+of upstream do **not** agree: the writer emits 28 fill bytes where the reader skips 26, so an
+INFOPOINT_DIALOGS tail in an iwd area would sit two bytes early. No iwd game sets that feature, and the
+port reproduces both halves rather than quietly reconciling them (rule 11: the port is not the place to
+fix upstream). `FORCE_AREA_SCRIPT` is the newly ported _behaviour_: an area whose `Script` resref is
+empty gets its own resource name as the script name, except in library mode (`:1499–1505`), and that
+script still runs from the last slot (`:1507–1512`). The `RULES_3ED` actor block and the
+`IWD2_SCRIPTNAME` name override were already ported in r1702 — the W16-S2-01 note calling them
+"unported" was stale, and the comment now says so instead of hiding a finished body behind a TODO.
+
+**What the pin found.** Writing the `RULES_3ED` fixture crashed: `importCreature` stored
+`parsed.scriptName` verbatim, so a CRE with an all-NUL scripting-name block — i.e. most monsters — got
+`undefined` where upstream has an `ieVariable` char buffer. Every later `.toLowerCase()` on it threw.
+Fixed at the source (`?? ""`), recorded as `SC-1` in [`found-issues.md`](found-issues.md), and pinned.
+That is the value of a synthetic fixture: there is no IWD2 data in `_blobs_`, but the _branch_ runs the
+same code BG2:EE does, so a bug in it is a BG2:EE bug too.
+
+**The `"NONE"` guard on the area script** stays, and is now documented where it sits: GemRB builds a
+`GameScript` for the literal resref `NONE`, which fails to open (a rule-12 log line per area) and never
+runs; the port keeps the empty-script outcome instead. Rule 13's order applies — the faithful mechanism
+is `Scriptable::setScript`, which already carries upstream's own `useAsLibrary || name != "none"` rule
+(`Scriptable.cpp:120–138`), and the importer's guard only avoids the failed open.
+
+**Not done, next.** The IWD2 CRE version `V2_2` (22): `exportCreature` still throws the logged
+`UnsupportedFormatError` (`CREImporter.js:483–484`) that r1960 measured as unreachable for BG2:EE.
+Reading and writing it means the 3ED creature fields (feats, skills, the V2.2 stat block), which is a
+round of its own — `Actor.cpp`'s `third` branches and `RULES_3ED`'s effect format are already in place
+to build on.

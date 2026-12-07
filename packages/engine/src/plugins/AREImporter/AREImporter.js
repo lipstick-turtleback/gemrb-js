@@ -261,13 +261,17 @@ export function importArea(record, deps = {}) {
 
 	// (Object order follows GemRB GetMap: script, regions, containers, doors, actors, animations,
 	// entrances, variables, notes, door state — AREImporter.cpp:1505–1636.)
-	// The area's own script runs from the last slot (AREImporter.cpp:1507–1512).
-	if (
-		map.services.scriptRuntime &&
-		header.scriptName &&
-		header.scriptName.toUpperCase() !== "NONE"
-	) {
-		map.setScript(header.scriptName, 7 /* MAX_SCRIPTS - 1 */);
+	// AREImporter.cpp:1499–1505 — an IWD2 area with an empty Script field gets its own resource
+	// name as the script name ("this works only in the iwd branch of the games"), unless the area
+	// is being loaded as a library. Then the script runs from the last slot (:1507–1512).
+	// The "NONE" test is a port addition: GemRB would build a GameScript for the literal resref,
+	// which neither loads nor runs; the port keeps the empty-script outcome instead of logging a
+	// failed resource open for every such area (rule 12 would otherwise fire once per area).
+	let areaScript = header.scriptName ?? "";
+	const useAsLibrary = map.services.useAsLibrary ?? map.services.config?.UseAsLibrary ?? false;
+	if (!areaScript && hasFeature?.(GFFlags.FORCE_AREA_SCRIPT) && !useAsLibrary) areaScript = name;
+	if (map.services.scriptRuntime && areaScript && areaScript.toUpperCase() !== "NONE") {
+		map.setScript(areaScript, 7 /* MAX_SCRIPTS - 1 */);
 	}
 
 	// AREImporter.cpp:615–699: regions are live scriptables, not just host
@@ -435,8 +439,10 @@ export function importArea(record, deps = {}) {
 			actor.ignoredFields.origScriptName = ent.name;
 			actor.setScriptName(ent.name);
 		}
-		// AREImporter.cpp:1137–1161 — IWD2 specific hacks (RULES_3ED). Unported until wave 16
-		// (W16-S2-01): no MC flags, no EA_EVILCUTOFF, and every per-difficulty variant spawned.
+		// AREImporter.cpp:1137–1161 — IWD2 specific hacks (RULES_3ED): MC flags from the entry's
+		// area flags, EA_EVILCUTOFF + MC_ENABLED for an enabled actor, and the difficulty margin
+		// that destroys every variant the area's AreaDifficulty does not select (r1962 pins it).
+		// W16-S2-01's note that this was unported was stale — the body landed in r1702.
 		if (hasFeature?.(GFFlags.RULES_3ED)) {
 			if (ent.flags & 2 /* AF_SEEN_PARTY, Map.h:100 */) actor.setMCFlag(IE.MC_SEENPARTY, BitOp.OR);
 			if (ent.flags & 4 /* AF_INVULNERABLE */) actor.setMCFlag(IE.MC_INVULNERABLE, BitOp.OR);

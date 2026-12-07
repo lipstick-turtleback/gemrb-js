@@ -412,10 +412,21 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const keyResRef = rd.readResRef();
 		const script = rd.readResRef();
 		const usePoint = { x: rd.readWordSigned(), y: rd.readWordSigned() }; // TransitionWalkTo
+		// AREImporter.cpp:592–600 — the iwds ("all iwds have the alt point") store the
+		// AlternatePoint as two scalars right after UsePoint and then skip only 26 bytes;
+		// every other game skips the whole 36-byte tail. The stride stays 0xC4 either way,
+		// so the two layouts only disagree about where the INFOPOINT_DIALOGS fields start
+		// (which no iwd game sets). ReadScalar is a dword: AlternatePoint is a Point, not a
+		// word pair, so its x/y are full ieDwords here.
+		let altPoint;
+		if (hasFeature(GFFlags.IWD2_SCRIPTNAME)) {
+			altPoint = { x: rd.readDwordSigned(), y: rd.readDwordSigned() };
+			rd.seek(rd.Pos + 26, GEM_STREAM_START);
+		}
 		// AREImporter.cpp:603–612 — bg2 seeks the 36 reserved bytes FIRST, then reads the
 		// four INFOPOINT_DIALOGS fields (PST and, per its gemrb.ini, BG2:EE) at 0xAC–0xC4,
 		// the LAST 24 bytes of the 60-byte tail. The record stride is 0xC4 either way.
-		rd.seek(rd.Pos + 36, GEM_STREAM_START);
+		if (!hasFeature(GFFlags.IWD2_SCRIPTNAME)) rd.seek(rd.Pos + 36, GEM_STREAM_START);
 		let enterWav;
 		let talkPos;
 		let dialogName;
@@ -470,6 +481,9 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 			keyResRef,
 			script,
 			usePoint,
+			// Present only with IWD2_SCRIPTNAME (AREImporter.cpp:594–597); the writer emits
+			// it again at :2150–2153.
+			...(altPoint ? { altPoint } : {}),
 			// Present only with INFOPOINT_DIALOGS (AREImporter.cpp:607–612, 686–695).
 			...(talkPos ? { enterWav, talkPos, dialogName, dialog } : {}),
 		};
@@ -1003,6 +1017,12 @@ export function serializeAre(input) {
 	// set the feature (PST, BG2:EE); the caller passes it in (top-level or under entities).
 	const writeInfopointDialogs =
 		input.hasInfopointDialogs === true || e.hasInfopointDialogs === true;
+	// PutInfoPoint's IWD2 tail (AREImporter.cpp:2150–2153): the game writes the AlternatePoint
+	// back as two dwords plus 28 reserved bytes instead of the 36-byte fill. Note what upstream
+	// does NOT do: the reader skips 26 bytes there (:594–597) while the writer emits 28, so an
+	// iwd area's INFOPOINT_DIALOGS tail would sit two bytes early — no iwd game sets that
+	// feature, and the port reproduces both halves rather than reconciling them.
+	const writeIwd2InfoPoint = input.hasIwd2Scriptname === true || e.hasIwd2Scriptname === true;
 	// PutDoors' linkedInfo variant is AUTOMAP_INI-only on the writer side
 	// (AREImporter.cpp:885–891 — the reader also admits V9_1, the writer does not).
 	const writeAutomapIni = input.hasAutomapIni === true;
@@ -1209,7 +1229,13 @@ export function serializeAre(input) {
 		w.i16(ip.usePoint?.x ?? 0).i16(ip.usePoint?.y ?? 0);
 		// PutInfoPoint (AREImporter.cpp:2149–2160): WriteFilling(36) FIRST, then with
 		// INFOPOINT_DIALOGS the wav/talkPos/dialogName/dialog fields, else WriteFilling(24).
-		w.pad(36);
+		if (writeIwd2InfoPoint) {
+			w.u32(ip.altPoint?.x ?? 0)
+				.u32(ip.altPoint?.y ?? 0)
+				.pad(28);
+		} else {
+			w.pad(36);
+		}
 		if (writeInfopointDialogs) {
 			w.resRef(ip.enterWav ?? "")
 				.i16(ip.talkPos?.x ?? 0)

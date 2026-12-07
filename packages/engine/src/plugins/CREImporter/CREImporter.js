@@ -325,7 +325,12 @@ export function importCreature(
 	warmStringCache(actor.ShortStrRef);
 	// ReadDialog (CREImporter.cpp:802–810): "NONE" (case-insensitive) resets empty.
 	actor.setDialog((parsed.dialogResRef ?? "").toUpperCase() === "NONE" ? "" : parsed.dialogResRef);
-	actor.scriptName = parsed.scriptName;
+	// Scriptable::SetScriptName (Scriptable.cpp:86–88) copies an ieVariable, which is never
+	// absent: a CRE with an all-NUL scripting-name block stores the empty string, not
+	// undefined. Assigning `undefined` here left every nameless creature (most monsters) with
+	// a null name, and the first `.toLowerCase()` on it — AREImporter.cpp:1159's Troll_11 hack,
+	// Game.cpp's FindNPC(name) and Matching.cpp's checks — threw (found-issues 2026-12-07).
+	actor.scriptName = parsed.scriptName ?? "";
 	actor.creScripts = parsed.scripts;
 	actor.XP = parsed.xp;
 	actor.Gold = parsed.gold;

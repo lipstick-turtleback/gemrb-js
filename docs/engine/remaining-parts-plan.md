@@ -1315,10 +1315,16 @@ The order follows AGENTS.md "Default target and sequencing".
    count, the tables' presence and the script's absence cannot drift. This closes the `W16-S4-02`
    deferral for IWD2. **Next: item 2**, the ARE/CRE feature branches (`IWD2_SCRIPTNAME`,
    `FORCE_AREA_SCRIPT`, the IWD2 CRE version, `RULES_3ED`), which need only synthetic fixtures.
-2. **ARE/CRE feature branches:** `IWD2_SCRIPTNAME` (`AREImporter.cpp:594,1133`),
-   `FORCE_AREA_SCRIPT` (`:1503`), the IWD2 CRE version and the `RULES_3ED` paths that r1766 opened
-   (`AREImporter.cpp:1138–1161`). Pin them on synthetic fixtures, because there is no IWD2 data in
-   `_blobs_`. Ask the owner for an IWD2:EE install before the live checks.
+2. **ARE/CRE feature branches.** — **ARE half DONE r1962**, CRE half open.
+   Ported and pinned on synthetic fixtures (`r1962-iwd2-are-branches.test.js`, 8 cases, each with its
+   BG2:EE counterpart showing the branch is not taken): the InfoPoint `IWD2_SCRIPTNAME` layout (two
+   scalars + a 26-byte skip, `AREImporter.cpp:592–600`, writer `:2150–2153`), `FORCE_AREA_SCRIPT`
+   (`:1499–1505`), the `IWD2_SCRIPTNAME` name override (`:1131–1136`) and the `RULES_3ED` actor block
+   (`:1137–1161` — MC flags, `EA_EVILCUTOFF`, the difficulty margin, the ar6104 `Troll_11` hack). The
+   `RULES_3ED` pin found and fixed `SC-1` (`found-issues.md`): a nameless CRE carried `undefined` as its
+   script name. **Next: the IWD2 CRE version `V2_2`** — `exportCreature` still throws the logged
+   `UnsupportedFormatError` (`CREImporter.js:483–484`); reading/writing it needs the 3ED creature fields
+   (feats, skills, the V2.2 stat block). Then ask the owner for an IWD2:EE install before the live checks.
 3. **IWDOpcodes depth** (1,687 LOC left): the `OV_BOUNCE`/`OV_BOUNCE2` TODO arms
    (`IWDOpcodes.js:1792–1793`), the modal feats, summons and the eye spells. Use the §5.1 method and
    order by IWD2 `effects.ids` usage.

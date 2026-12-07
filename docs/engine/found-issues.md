@@ -9,6 +9,17 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1962 — a nameless creature had no script name (and the ARE branch crashed on it)
+
+While pinning the `RULES_3ED` actor branch the port threw
+`Cannot read properties of undefined (reading 'toLowerCase')` on a synthetic CRE that carries no
+scripting name — most monsters. `Actor::scriptName` is an `ieVariable` upstream, a char buffer that
+always exists, so `GetScriptName()` can be compared without a guard.
+
+| Id   | Severity | Port location        | Oracle                                          | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Status        |
+| ---- | -------- | -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| SC-1 | P2       | `CREImporter.js:328` | `Scriptable.cpp:86–88`, `Strings/CString.h:236` | `importCreature` assigned `parsed.scriptName` verbatim, which is `undefined` when the CRE's 32-byte scripting-name block is all NULs, clobbering the empty string `Scriptable`'s ctor sets. Every later `.toLowerCase()`/`.startsWith()` on the name then threw: `AREImporter.cpp:1159`'s Troll_11 comparison, `Game::FindNPC`, `Matching.cpp`'s name checks. Fixed at the source with `?? ""` (faithful: upstream's buffer is never absent); pinned by `r1962-iwd2-are-branches.test.js`. | `fixed r1962` |
+
 ## 2026-12-07 · r1960 — Phase 4 closes: the CRE write path, closed by counting
 
 The last open slice of Phase 4's item 8 was "the `CREImporter` write path for each version". Rather
