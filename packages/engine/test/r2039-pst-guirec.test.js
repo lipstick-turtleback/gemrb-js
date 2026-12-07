@@ -753,10 +753,16 @@ test("the level-up entry point is still a named refusal (rule 12)", () => {
 test("the loaders hand the module state to the next slice and reset drops it", () => {
 	assert.equal(typeof toggleRecordsWindow, "function");
 	assert.equal(typeof openRecordsWindow, "function");
-	setLevelUpState({ levelDiff: 2, level: 7, classes: 1, numClasses: 2, newCharacteristicPts: 4 });
+	setLevelUpState({
+		levelDiff: [1, 0, 0],
+		level: [7, 3, 1],
+		classes: 1,
+		numClasses: 2,
+		newCharacteristicPts: 4,
+	});
 	const state = getLevelUpState();
-	assert.equal(state.levelDiff, 2);
-	assert.equal(state.level, 7);
+	assert.deepEqual(state.levelDiff, [1, 0, 0]);
+	assert.deepEqual(state.level, [7, 3, 1]);
 	assert.equal(state.newCharacteristicPts, 4);
 	assert.equal(state.levelUpWindow, null);
 
@@ -774,8 +780,8 @@ test("the loaders hand the module state to the next slice and reset drops it", (
 		SecoNextLevXP: 0,
 	});
 	assert.deepEqual(getLevelUpState(), {
-		levelDiff: 0,
-		level: 0,
+		levelDiff: [],
+		level: [],
 		classes: 0,
 		numClasses: 0,
 		newCharacteristicPts: 0,

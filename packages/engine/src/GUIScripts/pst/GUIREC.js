@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/pst/GUIREC.py — PST's record sheet (GUIREC 3).
 //
-// Slices 1–2 of the file: the module state, the records window's init and update, the nine
+// Slices 1–3a of the file: the module state, the records window's init and update, the nine
 // help handlers and the two data builders (`GetCharacterHeader`, `GetStatOverview`) at
-// `GUIREC.py:43–599`, then the information page (`:600–707`) and the biography
-// (`:708–740`). The level-up chain (`:741–1300`) is the last slice; until it lands the
-// module is deliberately **not** registered in the game-script overlay, so a Level Up press
-// still reaches `pst/FloatMenuWindow.js`'s logged refusal rather than a half-bound window.
+// `GUIREC.py:43–599`, then the information page (`:600–707`), the biography (`:708–740`),
+// `RedrawSkills` (`:881–888`) and the six level-up helpers (`:1184–1297`: TNO's saves, the
+// new-level test, the HP roll, the CON bonus, THAC0 and the proficiency points). What is still
+// missing is the level-up window itself (`AcceptLevelUp`, `HandleSpecializationBonuses`,
+// `OpenLevelUpWindow`), so the module stays **unregistered** in the game-script overlay and a
+// Level Up press still reaches `pst/FloatMenuWindow.js`'s logged refusal rather than a
+// half-bound window.
 //
 // `svc` seams: loadWindow, getView, getString, getOption, getVar, setVar, canLevelUp,
 // getCombatDetails, loadSymbol, getPCStats, getPartySize, gameGetSelectedPCSingle, getImage,
@@ -47,8 +50,9 @@ let informationWindow = null;
 let biographyWindow = null;
 
 /** GUIREC.py:50–55 — the level-up module state and the three level statistics. */
-let levelDiff = 0;
-let level = 0;
+/** `Level`/`LevelDiff` are *per class* upstream (`LUCommon.GetNextLevels` answers a list). */
+let levelDiff = [];
+let level = [];
 let classes = 0;
 let numClasses = 0;
 let newCharacteristicPts = 0;
@@ -115,6 +119,8 @@ const CID_INFO = Object.freeze({
 	LAST_WHITE: 0x10000012,
 });
 const CID_BIO = Object.freeze({ TEXT: 0, DONE: 2 });
+/** The level-up page's controls this slice touches (GUIREC.py:893, :1157). */
+const CID_LEVELUP = Object.freeze({ DONE: 0, TEXT: 3 });
 
 const WINDOW_ID = 3;
 const WINDOW_INFO = 5; // GUIREC.py:613
@@ -871,6 +877,200 @@ export function getStatOverview(svc, pc) {
 	return typeSetStats(stats, pc, svc, true); // :597
 }
 
+/**
+ * GetNewTNOSaves (GUIREC.py:1184–1217) — TNO takes the best saving throw of *every* class he
+ * has reached, each table read at that class's (possibly just raised) level. `savThrows` is
+ * updated in place, like upstream's out-parameter, and the answer says whether any row moved.
+ * @param {object} svc the GUI-script facade
+ * @param {object} pc the levelling PC
+ * @param {string} className the class being levelled ("FIGHTER" | "MAGE" | anything = thief)
+ * @param {number[]} savThrows the five saves, mutated
+ * @param {number} nextLevel the class level being reached
+ * @returns {boolean} true when at least one save improved
+ */
+export function getNewTNOSaves(svc, pc, className, savThrows, nextLevel) {
+	const figSaves = svc.loadTable?.("SAVEWAR") ?? null; // :1186–1188
+	const magSaves = svc.loadTable?.("SAVEWIZ") ?? null;
+	const thiSaves = svc.loadTable?.("SAVEROG") ?? null;
+	if (!figSaves || !magSaves || !thiSaves)
+		Log(LogLevel.ERROR, "pst/GUIREC", "GetNewTNOSaves: a SAVE table is missing");
+
+	// :1190–1200 — the three class levels, minus one because the tables are 0-based; the class
+	// being levelled is the one that moves.
+	let fighterLevel = stat(pc, IE.IE_LEVEL) - 1;
+	let mageLevel = stat(pc, IE.IE_LEVEL2) - 1;
+	let thiefLevel = stat(pc, IE.IE_LEVEL3) - 1;
+	if (className === "FIGHTER") fighterLevel = nextLevel - 1;
+	else if (className === "MAGE") mageLevel = nextLevel - 1;
+	else thiefLevel = nextLevel - 1;
+
+	// :1202–1216 — the table runs out at level 21, after which the save stays put
+	let updated = false;
+	for (const [table, level] of [
+		[figSaves, fighterLevel],
+		[magSaves, mageLevel],
+		[thiSaves, thiefLevel],
+	]) {
+		if (level >= 21) continue;
+		for (let i = 0; i < 5; i++) {
+			const value = Number(table?.queryField?.(i, level) ?? 0);
+			if (value < savThrows[i]) {
+				savThrows[i] = value;
+				updated = true;
+			}
+		}
+	}
+	return updated;
+}
+
+/**
+ * IsNewMaxTNOLevel (GUIREC.py:1220–1224) — how many of the levels gained are levels TNO has
+ * never reached in *any* class (`max(Level - LevelDiff)` is his previous best).
+ * @param {number} levelDiff the levels gained this time
+ * @returns {number} the part of `levelDiff` that is genuinely new ground
+ */
+export function isNewMaxTNOLevel(gained) {
+	// :1221 — max(map(lambda x, y: x - y, Level, LevelDiff)), i.e. the *module* arrays
+	const oldLevels = level.map((lvl, i) => lvl - (levelDiff[i] ?? 0));
+	const maxOldLevel = Math.max(...(oldLevels.length ? oldLevels : [0])); // :1221
+	const newLevel = avatarHeader.PrimLevel + gained; // :1222
+	return Math.max(0, newLevel - maxOldLevel); // :1223
+}
+
+/**
+ * GetSingleClassHP (GUIREC.py:1226–1251) — the HP roll for `levelDiff` levels of one class.
+ * TNO only rolls for genuinely new levels and gets a flat 1 HP for the repeats.
+ * @param {object} svc the GUI-script facade
+ * @param {object} pc the levelling PC
+ * @param {string} className the class row
+ * @param {number} level the level he is at
+ * @param {number} levelDiff the levels gained
+ * @returns {number} the HP gained
+ */
+export function getSingleClassHP(svc, pc, className, level, levelDiff) {
+	let total = 0;
+	let diff = levelDiff;
+	if (isNamelessOne(pc, svc?.gameType === "pst")) {
+		// :1229–1234
+		const newHighPrimLevels = isNewMaxTNOLevel(levelDiff);
+		if (newHighPrimLevels === 0) return levelDiff;
+		total = levelDiff - newHighPrimLevels;
+		diff = newHighPrimLevels;
+	}
+
+	const hpClassTable = svc.loadTable?.("hpclass") ?? null; // :1236–1237
+	const tableName = hpClassTable?.queryField?.(className, "TABLE") ?? null;
+	const hpTable = tableName ? (svc.loadTable?.(String(tableName)) ?? null) : null;
+	if (!hpTable) {
+		Log(LogLevel.ERROR, "pst/GUIREC", "GetSingleClassHP: no hpclass table for {}", className);
+		return total;
+	}
+
+	for (let i = 0; i < diff; i++) {
+		// :1239–1244 — the table stops at level 20, the formula does not
+		const row = String(Math.min(level + i, 20));
+		const sides = Number(hpTable?.queryField?.(row, "SIDES") ?? 0);
+		const rolls = Number(hpTable?.queryField?.(row, "ROLLS") ?? 0);
+		const modifier = Number(hpTable?.queryField?.(row, "MODIFIER") ?? 0);
+		total += svc.roll?.(rolls, sides, modifier) ?? 0; // :1250
+	}
+	return total;
+}
+
+/**
+ * GetConHPBonus (GUIREC.py:1253–1269) — the CON bonus per level, from the half-rate row for a
+ * multi-class pair. `levelUpType` is 0 for a pure fighter, 1 for mage/priest/thief and 2 for a
+ * multiclass pair (warrior half + other half).
+ * @param {object} svc the GUI-script facade
+ * @param {object} pc the levelling PC
+ * @param {number} numPrimLevels primary levels gained
+ * @param {number} numSecoLevels secondary levels gained
+ * @param {number} levelUpType 0 fighter, 1 other, 2 multiclass
+ * @returns {number} the bonus HP
+ */
+export function getConHPBonus(svc, pc, numPrimLevels, numSecoLevels, levelUpType) {
+	let prim = numPrimLevels;
+	if (isNamelessOne(pc, svc?.gameType === "pst")) {
+		// :1255–1258 — only genuinely new levels carry a CON bonus
+		prim = isNewMaxTNOLevel(prim);
+		if (prim === 0) return 0;
+	}
+	const table = svc.loadTable?.("HPCONBON") ?? null; // :1260
+	if (!table) {
+		Log(LogLevel.ERROR, "pst/GUIREC", "GetConHPBonus: HPCONBON is missing");
+		return 0;
+	}
+	const con = String(stat(pc, IE.IE_CON)); // :1262
+	if (levelUpType === 0) return Number(table.queryField?.(con, "WARRIOR") ?? 0) * prim;
+	if (levelUpType === 1) return Number(table.queryField?.(con, "OTHER") ?? 0) * prim;
+	// :1269 — the pair's two halves are floored separately
+	return (
+		Math.trunc((Number(table.queryField?.(con, "WARRIOR") ?? 0) * prim) / 2) +
+		Math.trunc((Number(table.queryField?.(con, "OTHER") ?? 0) * numSecoLevels) / 2)
+	);
+}
+
+/**
+ * GetThac0 (GUIREC.py:1271–1279) — the THAC0 table's cell for a class at a level, clamped at 60
+ * because the table runs out there.
+ * @param {object} svc the GUI-script facade
+ * @param {string} className the class row
+ * @param {number} level the level to read
+ * @returns {number} the THAC0
+ */
+export function getThac0(svc, className, level) {
+	const table = svc.loadTable?.("THAC0") ?? null; // :1273
+	if (!table) {
+		Log(LogLevel.ERROR, "pst/GUIREC", "GetThac0: the THAC0 table is missing");
+		return 0;
+	}
+	const row = Math.min(level, 60); // :1275–1277
+	return Number(table.queryField?.(className, String(row)) ?? 0);
+}
+
+/**
+ * GainedWeapProfs (GUIREC.py:1281–1297) — the proficiency points a level hands out. TNO only
+ * gains them while he is a fighter (and after level 20 at one point per three levels);
+ * everyone else follows `charprof.2da`'s per-level row.
+ * @param {object} svc the GUI-script facade
+ * @param {object} pc the levelling PC
+ * @param {number} currProf the points already held
+ * @param {number} currLevel the current class level
+ * @param {string} avatarName the `bios` row name (upstream's TNO test)
+ * @returns {number} the points gained
+ */
+export function gainedWeapProfs(svc, pc, currProf, currLevel, avatarName) {
+	// :1282–1283 — upstream compares the *lowercased* PrimClass with "FIGHTER", so this arm is
+	// always taken for TNO, i.e. GemRB never grants him proficiency points. Mirrored on purpose
+	// (parity is the law); see GR-2 in found-issues.md.
+	if (avatarName === "NAMELESS" && avatarHeader.PrimClass !== "FIGHTER") return 0;
+	const nextLevel = currLevel + 1; // :1286
+	if (nextLevel < 21) {
+		// :1288–1290 — the table stops at level 20
+		const charProfs = getCommonTables()?.CharProfs ?? svc.loadTable?.("charprof") ?? null;
+		const maxProf = Number(charProfs?.queryField?.(String(nextLevel), avatarName) ?? 0);
+		return maxProf - currProf;
+	}
+	// :1294–1296 — TNO keeps gaining one point every three levels
+	if (isNamelessOne(pc, svc?.gameType === "pst") && currProf - 3 <= Math.trunc(nextLevel / 3))
+		return 1;
+	return 0;
+}
+
+/**
+ * RedrawSkills (GUIREC.py:881–888) — Done only unlocks once the thief-skill pool is empty.
+ * @param {object} svc the GUI-script facade
+ */
+export function redrawSkills(svc) {
+	const done = levelUpWindow?.getControl(CID_LEVELUP.DONE) ?? null; // :882
+	if (!done) {
+		Log(LogLevel.WARNING, "pst/GUIREC", "RedrawSkills: no level-up window to redraw");
+		return;
+	}
+	const left = svc.getVar?.("SkillPointsLeft"); // :884 — GetVar answers None when unset
+	done.setState(left === 0 ? ButtonState.ENABLED : ButtonState.DISABLED);
+}
+
 /** The module state, for the next slice and the tests (GUIREC.py:43–55, :111–114). */
 export function getRecordsWindow() {
 	return recordsWindow;
@@ -886,6 +1086,10 @@ export function getAvatarHeader() {
 }
 export function getLevelUpWindow() {
 	return levelUpWindow;
+}
+/** Install the level-up window (GUIREC.py:899) — slice 3's own state, shared with its pins. */
+export function setLevelUpWindow(window) {
+	levelUpWindow = window;
 }
 /** The level-up module state (:50–55), so the next slice shares one truth. */
 export function getLevelUpState() {
@@ -932,8 +1136,8 @@ export function resetRecordsWindow() {
 		PrimNextLevXP: 0,
 		SecoNextLevXP: 0,
 	});
-	levelDiff = 0;
-	level = 0;
+	levelDiff = [];
+	level = [];
 	classes = 0;
 	numClasses = 0;
 	newCharacteristicPts = 0;

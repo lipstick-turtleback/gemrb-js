@@ -6227,3 +6227,41 @@ Done toggle; the biography's `bios.2da` row, its Done toggle and its modal; and 
 (no stats, no GUIREC:5, no GUIREC:12, no `bios` table, no `bios` row, closing a biography with no
 information page under it). `r2039-pst-guirec.test.js` keeps 19 (its combined refusal test became the
 Level-Up-only one) and `r1720` gains the actor-handle assertion.
+
+## 2026-12-07 — r2041: PST's level-up arithmetic (GUIREC slice 3a) and upstream's proficiency quirk
+
+`pst/GUIREC.js` slice 3a ports everything `OpenLevelUpWindow` computes before it paints, so the window
+round can stay about wiring: `GetNewTNOSaves` (`GUIREC.py:1184–1217`), `IsNewMaxTNOLevel` (`:1220–1224`),
+`GetSingleClassHP` (`:1226–1251`), `GetConHPBonus` (`:1253–1269`), `GetThac0` (`:1271–1279`),
+`GainedWeapProfs` (`:1281–1297`) and `RedrawSkills` (`:881–888`).
+
+Four laws worth naming, each pinned rather than tidied:
+
+- **TNO's saves are a best-of-three.** `GetNewTNOSaves` reads `SAVEWAR`, `SAVEWIZ` *and* `SAVEROG` at each
+  class's own level (the levelling class at the level being reached) and keeps the lowest value per row;
+  a class at level 21 or past it is skipped because the tables end there. So the answer is the
+  per-row minimum across all three, not the levelling class's table.
+- **New ground, not raw levels.** `IsNewMaxTNOLevel` compares the level being reached with
+  `max(Level - LevelDiff)` — TNO's previous best in *any* class — and `GetSingleClassHP`/
+  `GetConHPBonus` use it twice: repeats pay a flat 1 HP and no CON bonus, and only the genuinely new
+  levels roll `hpclass` → the per-class table (`SIDES`/`ROLLS`/`MODIFIER` through `core->Roll`, with the
+  *row* clamped at 20 while the level keeps climbing).
+- **`Level`/`LevelDiff` are arrays.** Upstream's `LUCommon.GetNextLevels` answers one entry per class and
+  the helpers index them positionally, so the module state (and `getLevelUpState`) now carries arrays;
+  r2039's pin was re-pinned to that shape.
+- **`RedrawSkills` treats an unset `SkillPointsLeft` as locked.** `GetVar` answers `None` for a missing
+  key and `None == 0` is false upstream, so "no variable" must not unlock Done. The port compares
+  `=== 0` rather than `?? 0` for exactly that reason.
+
+**GR-2 (recorded as `disproven`, mirrored).** `GainedWeapProfs`' first arm tests
+`avatar_header['PrimClass'] != "FIGHTER"`, but `GetCharacterHeader` lowercases `PrimClass` before storing
+it (`:420–421`), so the arm is always true for TNO: GemRB never grants him proficiency points, neither
+from `charprof` nor from the after-level-20 one-per-three-levels rate. That is upstream's behaviour, and
+parity is the law, so the port mirrors it with a comment naming the quirk and a pin that would fail if
+someone "fixed" it locally. A real fix has to change GemRB first.
+
+Pinned by `r2041-pst-guirec-level-helpers.test.js` (14): the three-table save minimum and the level-21
+skip; TNO's new-ground maths both ways; the HP roll, its level-20 clamp and the flat repeat; the CON
+columns and the paired halves; THAC0's clamp; `charprof`'s level-row/name-column shape; TNO's
+zero-points arm; the after-20 rate; and `RedrawSkills` with 0, a positive pool and an unset variable,
+plus each helper's logged refusal when its table is missing.

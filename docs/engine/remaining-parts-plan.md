@@ -1762,11 +1762,22 @@ The order follows AGENTS.md "Default target and sequencing".
    `SPECIFIC` row. Both are toggles with a biography-on-top rule: closing the information page first
    closes the biography, and closing the biography re-shows the information page’s grey shadow. It also
    flushed **FA-21**: the facade had no `GetPCStats` at all, so the page’s performance dict was
-   unreachable (the binding now also accepts the actor handle the port’s scripts carry instead of
-   upstream’s party slot). **Slice 3 (next)** is `:741–1300`: `AcceptLevelUp` and its six helpers
-   (`:1184–1300`), `HandleSpecializationBonuses`, `RedrawSkills` and `OpenLevelUpWindow` itself. Until
-   it lands the module is still **not** registered in the `GAME_SCRIPT_MODULES.pst` overlay and the
-   Level Up press is a named rule-12 refusal, so it never opens a half-bound window.
+   unreachable (the binding now also accepts the actor handle the port’s scripts carry instead of upstream’s party slot).
+   **Slice 3a (r2041)** is the level-up arithmetic the window needs, all of it pinned headlessly:
+   `GetNewTNOSaves` (`:1184–1217`, the best save of _all three_ class tables, each read at its own
+   level and skipped past 21), `IsNewMaxTNOLevel` (`:1220–1224`, the levels that are genuinely new
+   ground measured against `max(Level - LevelDiff)`), `GetSingleClassHP` (`:1226–1251`, the `hpclass`
+   → per-class table roll clamped at level 20, with TNO's flat 1 HP on repeat levels),
+   `GetConHPBonus` (`:1253–1269`, warrior/other columns and the floored halves of a pair),
+   `GetThac0` (`:1271–1279`, clamped at 60) and `GainedWeapProfs` (`:1281–1297`, `charprof` by level
+   row and avatar-name column) plus `RedrawSkills` (`:881–888`, Done unlocks only on an empty
+   “pool” — and an _unset_ `SkillPointsLeft` is `None`, which keeps it locked). `Level`/`LevelDiff`
+   became arrays, as upstream's `LUCommon` answers a list per class. The round also recorded **GR-2**:
+   `GainedWeapProfs` compares the _lowercased_ `PrimClass` with “FIGHTER”, so GemRB never grants TNO
+   proficiency points at all; mirrored on purpose and pinned. **Slice 3b (next)** is the window itself:
+   `AcceptLevelUp` (`:741–784`), `HandleSpecializationBonuses` (`:785–880`) and `OpenLevelUpWindow`
+   (`:890–1183`) with its `LUCommon`/`LevelUp`/`LUSkillsSelection` wiring; that round registers the
+   module in the `GAME_SCRIPT_MODULES.pst` overlay and deletes the Level Up refusal.
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 
