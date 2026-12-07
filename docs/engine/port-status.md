@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **92.2%** (131,576 / 142,756 must-port LOC).
-- **Remaining structural work:** **11,180 LOC** across 47 partial files.
+- **Realistic structural coverage:** **92.2%** (131,663 / 142,756 must-port LOC).
+- **Remaining structural work:** **11,093 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
@@ -41,8 +41,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 131,576 | **92.2%**      |
-| Remaining (realistic)                                        | 11,180  | 7.8%           |
+| **Realistic done** (full files + assessed partial slices)    | 131,663 | **92.2%**      |
+| Remaining (realistic)                                        | 11,093  | 7.8%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -56,9 +56,9 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | Upstream file                            | Measured depth | Hand portPercent | LOC    |
 | ---------------------------------------- | -------------- | ---------------- | ------ |
 | `core/GameScript/GameScript.cpp`         | **18.2%**      | 91%              | 2,405  |
-| `plugins/TTFImporter/TTFFont.cpp`        | **22.4%**      | 75%              | 199    |
+| `plugins/TTFImporter/TTFFont.cpp`        | **22.4%**      | 99%              | 199    |
 | `core/System/VFS.cpp`                    | **26.7%**      | 55%              | 778    |
-| `plugins/TTFImporter/TTFFontManager.cpp` | **32.8%**      | 75%              | 166    |
+| `plugins/TTFImporter/TTFFontManager.cpp` | **32.8%**      | 99%              | 166    |
 | `core/PathFinder.cpp`                    | **46.7%**      | 85%              | 1,035  |
 | `plugins/SDLVideo/SDL20Video.cpp`        | **47.9%**      | 90%              | 1,122  |
 | `plugins/FXOpcodes/FXOpcodes.cpp`        | **48.3%**      | 56%              | 8,678  |
@@ -106,9 +106,9 @@ Every upstream method name of the class-based partial files, resolved against th
 | `core/Scriptable/Door.cpp`               | 23/23 (100%)    | 80%              | 0       |
 | `core/Scriptable/Highlightable.cpp`      | 12/12 (100%)    | 99%              | 0       |
 | `core/Scriptable/InfoPoint.cpp`          | 12/12 (100%)    | 99%              | 0       |
-| `plugins/TTFImporter/TTFFont.cpp`        | 4/4 (100%)      | 75%              | 0       |
+| `plugins/TTFImporter/TTFFont.cpp`        | 4/4 (100%)      | 99%              | 0       |
 | `core/Scriptable/Container.cpp`          | 13/13 (100%)    | 100%             | 0       |
-| `plugins/TTFImporter/TTFFontManager.cpp` | 3/3 (100%)      | 75%              | 0       |
+| `plugins/TTFImporter/TTFFontManager.cpp` | 3/3 (100%)      | 99%              | 0       |
 
 **Total: 1259/1259 methods present, 0 missing across 20 files.** Where a hand percentage sits far below its presence row, the note trail in the ledger is the arbiter — see `LB-1` in [`found-issues.md`](found-issues.md).
 

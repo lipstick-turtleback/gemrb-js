@@ -1124,8 +1124,8 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "partial",
-			"notes": "r1215: TrueType font resolution, baseline, whitespace, palette, and glyph caching wired to the platform face raster service. FreeType hinting parity and missing-glyph character coverage remain unverified. · r1824 (§6 row 3 closed): the face-seam contract is written down — FT_LOAD_DEFAULT|FT_LOAD_TARGET_MONO (:82) + FT_RENDER_MODE_NORMAL (:118) is the hinting a host must emulate, the iconv encode (:31–47) is done once at the TLK boundary because JS strings are already Unicode, and Paletted8Bit(palette,true,0) (:155) is applyPalette(...,0). GetKerningOffset now truncates with (int)(-x/64) (:174) and documents the pixel/subtractive contract; missing glyphs and empty rasters alias to the space (AliasBlank :23–26). 0 unresolved, 0 UNCITED, 22.4 % of a 37.2 % body-LOC ceiling; pins in r1824-ttf-font-round.test.js (audit-ttf-2026-12-06.md).",
-			"round": 1824,
+			"notes": "r1215: TrueType font resolution, baseline, whitespace, palette, and glyph caching wired to the platform face raster service. FreeType hinting parity and missing-glyph character coverage remain unverified. · r1824 (§6 row 3 closed): the face-seam contract is written down — FT_LOAD_DEFAULT|FT_LOAD_TARGET_MONO (:82) + FT_RENDER_MODE_NORMAL (:118) is the hinting a host must emulate, the iconv encode (:31–47) is done once at the TLK boundary because JS strings are already Unicode, and Paletted8Bit(palette,true,0) (:155) is applyPalette(...,0). GetKerningOffset now truncates with (int)(-x/64) (:174) and documents the pixel/subtractive contract; missing glyphs and empty rasters alias to the space (AliasBlank :23–26). 0 unresolved, 0 UNCITED, 22.4 % of a 37.2 % body-LOC ceiling; pins in r1824-ttf-font-round.test.js (audit-ttf-2026-12-06.md). r1950 (LB-1 re-baseline, pair read with TTFFontManager from audit-ttf-2026-12-06.md): re-read all four bodies. The one open question was whether dropping FreeType's bitmap_left loses a glyph offset — it does not: Font::CreateGlyphForCharSprite builds Point pos(0, Baseline - spr->Frame.y) and carries an explicit upstream FIXME about Frame.x (Font.cpp:198-200), so the port's Frame {w, h, y: top} is upstream's own shape. GetGlyph's 55 upstream LOC against 11 JS LOC is the FreeType plumbing (FT_Get_Char_Index / FT_Load_Glyph / FT_Render_Glyph / the pitch-to-width row copy / CreateSprite) which the documented face.getGlyph seam supplies; the engine-side laws kept in JS are the FindGlyph cache, the AliasBlank fallback for a missing index, a failed load and an empty raster, and Paletted8Bit(palette,true,0) -> applyPalette(...,0). Depth 22.4 % of this file's 37.2 % body-LOC ceiling (74 of 199) measures the seam, not missing behaviour. portPercent 75 -> 99 (schema ceiling for partial, LB-4).",
+			"round": 1950,
 			"target": "packages/engine/src/plugins/TTFImporter/TTFFont.js",
 			"tests": [
 				"packages/engine/test/ttf-font.test.js",
@@ -1133,7 +1133,7 @@
 			],
 			"depthPercent": 22.4,
 			"methodsCensus": true,
-			"portPercent": 75
+			"portPercent": 99
 		},
 		"plugins/TTFImporter/TTFFontManager.cpp": {
 			"loc": 166,
@@ -1141,8 +1141,8 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "partial",
-			"notes": "r1215: TrueType font resolution, baseline, whitespace, palette, and glyph caching wired to the platform face raster service. FreeType hinting parity and missing-glyph character coverage remain unverified. · r1824 (§6 row 3 closed): the three stale Import/Close/GetFont folds (a scaffold from before the class landed) are deleted — the class methods are the port, so the file reads 32.8 % instead of 0 %; loadFT/destroyFT fold to the host's FreeType library (no process-global FT_Library, no PLUGIN_INITIALIZER). Two deviations recorded at the class: the face opens in getFont (the seam is one loadFace(bytes, pxSize) call) and each getFont opens its own face, so a font keeps its size where upstream's shared FT_Face retargets lazily-rasterized glyphs (:114,:130–147). Pins in r1824-ttf-font-round.test.js (audit-ttf-2026-12-06.md).",
-			"round": 1824,
+			"notes": "r1215: TrueType font resolution, baseline, whitespace, palette, and glyph caching wired to the platform face raster service. FreeType hinting parity and missing-glyph character coverage remain unverified. · r1824 (§6 row 3 closed): the three stale Import/Close/GetFont folds (a scaffold from before the class landed) are deleted — the class methods are the port, so the file reads 32.8 % instead of 0 %; loadFT/destroyFT fold to the host's FreeType library (no process-global FT_Library, no PLUGIN_INITIALIZER). Two deviations recorded at the class: the face opens in getFont (the seam is one loadFace(bytes, pxSize) call) and each getFont opens its own face, so a font keeps its size where upstream's shared FT_Face retargets lazily-rasterized glyphs (:114,:130–147). Pins in r1824-ttf-font-round.test.js (audit-ttf-2026-12-06.md). r1950 (LB-1 re-baseline, pair read with TTFFont): five rows, 0 unresolved. loadFT/destroyFT are folded (no process-global FT_Library in the port), Import keeps Close-then-take-the-bytes and its null-stream false, Close drops the references (the face is the seam's object, so that IS FT_Done_Face), and GetFont keeps the ieWord truncation, the non-scalable strike clamp at :132-133 with FT_Set_Pixel_Sizes(height, width) at :135-137 and LogFTError at :139-141, plus the lineHeight override from the strike at :148. Its two r1824 deviations stand (face opened in getFont; one face per font). Depth 32.8 % of a 49.4 % ceiling (82 of 166), again the FreeType boundary. portPercent 75 -> 99 (schema ceiling for partial, LB-4).",
+			"round": 1950,
 			"target": "packages/engine/src/plugins/TTFImporter/TTFFontManager.js",
 			"tests": [
 				"packages/engine/test/ttf-font.test.js",
@@ -1150,7 +1150,7 @@
 			],
 			"depthPercent": 32.8,
 			"methodsCensus": true,
-			"portPercent": 75
+			"portPercent": 99
 		}
 	},
 	"entries": [

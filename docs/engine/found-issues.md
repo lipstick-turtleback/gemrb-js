@@ -9,6 +9,38 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1950 — LB-1 files 6–7: the TTF pair, where a low depth is a seam
+
+`plugins/TTFImporter/TTFFont.cpp` and `TTFFontManager.cpp` were the two lowest depths left in the
+census (22.4 % and 32.8 %) and their records read 75 %. Both were audited at r1824
+([`audit-ttf-2026-12-06.md`](audit-ttf-2026-12-06.md)); this round re-read all nine bodies and found
+**no new finding** — but it settled the one question the numbers raise, which is why they are recorded
+here.
+
+**A low depth can mean "the body lives on the other side of a seam", not "half the behaviour is
+missing".** `GetGlyph` is 55 upstream LOC against 11 JS LOC because `FT_Get_Char_Index` →
+`FT_Load_Glyph` → `FT_Render_Glyph` → the pitch-to-width row copy → `CreateSprite` are one
+`face.getGlyph(chr)` host call. What stays engine-side is exactly the law: the `FindGlyph` cache hit,
+the three `AliasBlank` fallbacks (missing index, failed load, empty raster) and
+`Paletted8Bit(palette, true, 0)` → `applyPalette(…, 0)`. Those are pinned in
+`r1824-ttf-font-round.test.js` (4 tests) and `ttf-font.test.js`.
+
+**The one detail worth checking, and it checks out.** Upstream builds the glyph sprite from
+`Region(glyph->bitmap_left, glyph->bitmap_top, w, h)` but `Font::CreateGlyphForCharSprite` reads only
+`Frame.w/h/y`, hard-codes `Point pos(0, Baseline - spr->Frame.y)` and carries an explicit FIXME —
+"should we adjust for spr->Frame.x too?" (`Font.cpp:198–200`). So dropping `bitmap_left`, as the seam
+contract does, is upstream's own shape rather than a lost offset.
+
+`TTFFontManager` keeps every branch of `GetFont` across the boundary: the `ieWord` truncation of the
+requested size, the non-scalable strike clamp (`:132–133`), `FT_Set_Pixel_Sizes(height, width)`
+(`:135–137`), the error log (`:139–141`) and the `lineHeight` override from the strike (`:148`). Its
+two r1824 deviations stand (the face opens in `getFont`; one face per font, because upstream's shared
+`FT_Face` silently retargets a font's not-yet-rasterized glyphs).
+
+Both re-baselined **75 → 99** (LB-4's schema ceiling). Depth stays 22.4 % of a 37.2 % ceiling and
+32.8 % of a 49.4 % ceiling — those two numbers now record _where the seam is_, and the ledger notes say
+so instead of leaving a reader to guess.
+
 ## 2026-12-07 · r1949 — LB-1 file 5: `GameData.cpp`, and a save that forgot to forget
 
 `core/GameData.cpp` is the second file whose rows were already read end to end

@@ -1187,6 +1187,11 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 files 6–7 (r1950):** the TTFImporter pair (`TTFFont.cpp`, `TTFFontManager.cpp`) 75 → 99. No
+new finding; the round settled what the two lowest depths in the census actually measure — the
+FreeType boundary, not missing behaviour — and that is now written into both ledger notes. 7/20 files
+re-baselined.
+
 **LB-1 file 5 (r1949):** `core/GameData.cpp` 70 → 99, from `audit-gamedata-2026-12-06.md` plus a
 fresh read of the two flags it leaves (the documented `loadEffect` and `getSpecialSpells` folds) and
 of `SaveStore`, which produced **GD-1** — a host without the `forgetStore` seam kept serving the

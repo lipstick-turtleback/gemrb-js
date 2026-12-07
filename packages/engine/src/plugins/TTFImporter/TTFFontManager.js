@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/TTFImporter/TTFFontManager.cpp plugins/TTFImporter/TTFFontManager.h
 // Purpose: TTFFontManager implementation for resource or engine plugin behavior.
-// Readiness: 75% (partial) / seam
+// Readiness: 99% (partial) / seam
 // Priority: wave 0
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
