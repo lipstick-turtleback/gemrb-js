@@ -12,14 +12,28 @@
 
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { IE_IWD2_SPELL_INNATE, LS_MEMO } from "../../core/Spellbook.js";
-import { Feat } from "../../includes/ie_feats.js";
+import {
+	IE_IWD2_SPELL_CLERIC,
+	IE_IWD2_SPELL_DOMAIN,
+	IE_IWD2_SPELL_DRUID,
+	IE_IWD2_SPELL_INNATE,
+	IE_IWD2_SPELL_SHAPE,
+	LS_MEMO,
+} from "../../core/Spellbook.js";
+import { FEAT, Feat } from "../../includes/ie_feats.js";
 import { IE } from "../../includes/ie_stats.js";
-import { actorOf, GTV } from "../../plugins/GUIScript/GUIScript.js";
+import { actorOf, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { getAbilityBonus, getClassRowName } from "../GUICommon.js";
 import { RES } from "../ieRestype.js";
-import { learnSpellCopies } from "../Spellbook.js";
+import {
+	getSpellLearningTable,
+	hasSorcererBook,
+	hasSpell,
+	learnPriestSpells,
+	learnSpellCopies,
+	setupSpellLevels,
+} from "../Spellbook.js";
 
 /** MAX_FEATS (IDLUCommon.py:217, 225) — the feat-spell scan bound: 3 × 32 bitfield words. */
 const MAX_FEATS = 96;
@@ -265,6 +279,81 @@ export function getRace(svc, pc, tables) {
 	// back null for every character — found-issues FA-1.)
 	const index = table?.Races?.findTableValue?.("ID", race) ?? -1;
 	return index < 0 ? null : index;
+}
+
+/**
+ * LearnAnySpells (IDLUCommon.py:88–148) — give a class its spell book: memorisable counts, the
+ * priest spells it should already know, the healer's `sppr103` hack, the druid's shapes and a
+ * cleric's domain list.
+ *
+ * The loop walks `(MageTable, ClericTable)` in that order and skips the priest half by *comparing
+ * the table name to the mage table* (`:106–115`), so a class whose two columns name the same table
+ * never learns its priest spells — upstream behaviour, kept. `Level` is the caster level to reach:
+ * 1 in chargen, otherwise `LevelDiff` plus the class's existing level in that book (`:97–103`).
+ */
+export function learnAnySpells(svc, pc, baseClassName, chargen = 1) {
+	const tables = getCommonTables();
+	const mageTableRaw = tableGetValue(tables?.ClassSkills, baseClassName, "MAGESPELL", GTV.STR); // :89
+	const clericTable = tableGetValue(tables?.ClassSkills, baseClassName, "CLERICSPELL", GTV.STR); // :90
+	// :92–95 — sorcerer books learn from their own table, so they do not get too many spells
+	const mageTable = hasSorcererBook(pc, baseClassName, tables)
+		? getSpellLearningTable(mageTableRaw)
+		: mageTableRaw;
+
+	let level = 1; // :98
+	if (!chargen) {
+		// :100–103 — LevelDiff plus whatever caster level of this type the actor had
+		level = svc.GetVar("LevelDiff") || 0;
+		const classIndex = tables?.Classes?.getRowIndex?.(baseClassName) ?? -1;
+		if (classIndex < 0 || !LEVELS[classIndex]) {
+			Log(LogLevel.ERROR, "iwd2/IDLUCommon", "LearnAnySpells: no class row for {}", baseClassName);
+			return;
+		}
+		level += svc.GetPlayerStat(pc, LEVELS[classIndex], 1);
+	}
+
+	const bonus = 0; // :105 — ignore the high-stat bonus slots here
+	for (const table of [mageTable, clericTable]) {
+		if (table === "*") continue; // :107–108
+		const booktype = tableGetValue(tables?.ClassSkills, baseClassName, "SPLTYPE", GTV.INT); // :110
+		setupSpellLevels(pc, table, booktype, level, svc); // :112
+		if (table === mageTable) continue; // :114–115
+
+		// :117–122 — learn the priest spells up to the first level without a slot
+		for (let slevel = 0; slevel < 9; slevel++) {
+			if (svc.GetMemorizableSpellsCount(pc, booktype, slevel, bonus) <= 0) {
+				learnPriestSpells(pc, slevel, booktype, svc, baseClassName);
+				break;
+			}
+		}
+
+		// :124–127 — the healing-spell hack, until there is a memorisation phase of its own
+		const idx = hasSpell(pc, booktype, 0, "sppr103");
+		if (idx !== -1) svc.MemorizeSpell(pc, booktype, 0, idx, 1);
+
+		// :129–135 — druid shapes
+		if (!chargen && booktype === IE_IWD2_SPELL_DRUID) {
+			const shapeTable = svc.LoadTable("mxdrdshp");
+			if (!shapeTable) {
+				Log(LogLevel.ERROR, "iwd2/IDLUCommon", "LearnAnySpells: mxdrdshp is missing");
+			} else {
+				const newUses = tableGetValue(shapeTable, String(level), "USES_PER_DAY", GTV.INT); // :132
+				const extras = svc.HasFeat(pc, FEAT.FEAT_EXTRA_SHAPESHIFTING); // :134
+				svc.SetMemorizableSpellsCount(pc, newUses + extras, IE_IWD2_SPELL_SHAPE, 0); // :135
+			}
+		}
+
+		if (booktype !== IE_IWD2_SPELL_CLERIC) return; // :137–138
+
+		// :140–148 — every cleric gets its domain book as well
+		setupSpellLevels(pc, table, IE_IWD2_SPELL_DOMAIN, level, svc);
+		for (let slevel = 0; slevel < 9; slevel++) {
+			if (svc.GetMemorizableSpellsCount(pc, IE_IWD2_SPELL_DOMAIN, slevel, bonus) <= 0) {
+				learnPriestSpells(pc, slevel, IE_IWD2_SPELL_DOMAIN, svc, baseClassName);
+				break;
+			}
+		}
+	}
 }
 
 /**

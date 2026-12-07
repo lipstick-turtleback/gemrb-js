@@ -18,7 +18,7 @@ import { ControlAction } from "../../core/GUI/Control.js";
 import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { Feat as FEATS } from "../../includes/ie_feats.js";
+import { FEAT } from "../../includes/ie_feats.js";
 import { IE } from "../../includes/ie_stats.js";
 import { actorOf, GTV, setBAM, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
@@ -26,6 +26,7 @@ import { deleteControl } from "../GUIClasses.js";
 import { getClassRowName, getRaceRowName } from "../GUICommon.js";
 import { positionCharGenWin } from "./CharOverview.js";
 import { LEVELS, learnFeatInnates } from "./IDLUCommon.js";
+import { setupSpellsWindow } from "./Spells.js";
 
 /** MODAL_SHADOW_GRAY (GUIDefines.py) — the level-up mode's shadow (`:334`). */
 const MODAL_SHADOW_GRAY = 1;
@@ -342,7 +343,7 @@ export function openFeatsWindow(svc, chargen = 0) {
 		const classes = getCommonTables()?.Classes;
 		const monkName = classes?.getRowName(classIndex) ?? null;
 		if (tableGetValue(classes, monkName, "TOHIT") === "BAATMKU") {
-			if (level <= 9 && level + levelDiff >= 9) svc.SetFeat(pc, FEATS.FEAT_IMPROVED_EVASION, 1);
+			if (level <= 9 && level + levelDiff >= 9) svc.SetFeat(pc, FEAT.FEAT_IMPROVED_EVASION, 1);
 		}
 	}
 
@@ -580,8 +581,8 @@ export function nextPress(svc, save = 1) {
 	// :409–410 — "for chargen we do it at the last phase instead", so setup = 2 here
 	learnFeatInnates(svc, pc, pc, 2);
 
-	// :412–413 — iwd2/Spells.py's window; a later slice, so it names the gap
-	Log(LogLevel.WARNING, "iwd2/Feats", "NextPress: the Spells window is not ported yet");
+	// :412–413 — open the next level-up window, iwd2/Spells.py's spell step
+	setupSpellsWindow(svc, 0);
 }
 
 /* ------------------------------------------------ upstream's custom callbacks */
@@ -674,7 +675,7 @@ export function Check_Cleave(svc, pl, ..._garbage) {
 	if (cleave === 0 && !selectedCleave) {
 		// :474–480 — level 1
 		if (svc.GetPlayerStat(pl, IE.IE_STR, 1) < 13) return false;
-		const learned = svc.HasFeat(pl, FEATS.FEAT_POWER_ATTACK);
+		const learned = svc.HasFeat(pl, FEAT.FEAT_POWER_ATTACK);
 		const selected = svc.GetVar("Feat 47");
 		return Boolean(learned || selected);
 	}

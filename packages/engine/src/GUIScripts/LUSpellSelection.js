@@ -36,7 +36,13 @@ const GENERALIST_KIT = 0x4000;
 const PROHIBITED = new Color(200, 0, 0, 100);
 const SPECIALIST = new Color(0, 200, 0, 100);
 
-/** OpenSpellsWindow (LUSpellSelection.py:47–223), BG2/EE. */
+/**
+ * OpenSpellsWindow (LUSpellSelection.py:47–223), the BG2/EE picker.
+ *
+ * `bookType` is upstream's eighth parameter (`:47`): the IWD2 spellbook the picks go into. The IWD2
+ * *layout* (thirty buttons, `listspll`'s pairs, `GUIREC:60`) is not ported yet, so on IWD2 this
+ * reports the gap instead of drawing a BG2 window over an IWD2 spellbook (rule 12).
+ */
 export function openSpellsWindow(
 	pc,
 	table,
@@ -44,8 +50,21 @@ export function openSpellsWindow(
 	diff,
 	kit,
 	svc,
-	{ chargen = false, recommend = true } = {},
+	{ chargen = false, recommend = true, bookType = 0 } = {},
 ) {
+	// :48–80 — everything below is the BG2/EE layout (GUICG:7 / GUIREC:24, up to nine pages of
+	// `SpellsPickButton`s). On IWD2 upstream keeps the caller's book and switches to the
+	// thirty-button `GUIREC:60` layout, which is the next slice; report the gap instead of
+	// drawing the classic window over an IWD2 spellbook (rule 12).
+	if (isIWD2(svc)) {
+		Log(
+			LogLevel.WARNING,
+			"LUSpellSelection",
+			"OpenSpellsWindow: the IWD2 picker is not ported yet (book type {})",
+			bookType,
+		);
+		return null;
+	}
 	const advance = () => {
 		if (chargen) svc.setNextScript("GUICG6");
 	};
@@ -64,11 +83,16 @@ export function openSpellsWindow(
 		return null;
 	}
 	const kitMask = kit || GENERALIST_KIT;
-	const bookType = isIWD2(svc) ? IE_IWD2_SPELL_WIZARD : IE_SPELL_TYPE_WIZARD;
+	// :41, :77–79 — the book defaults to the mage book; on IWD2 it is the caller's spellbook (the
+	// class that matches the table), whatever that is.
+	let spellBookType = IE_SPELL_TYPE_WIZARD;
+	if (isIWD2(svc)) spellBookType = bookType;
 	// :181–185 — specialists get one extra pick per level in chargen (IWD2 counts it only
 	// for a wizard spellbook). BonusPoints[] is what the memorisation pass later reads.
 	const specialistBonus =
-		chargen && kitMask !== GENERALIST_KIT && (!isIWD2(svc) || bookType === IE_IWD2_SPELL_WIZARD);
+		chargen &&
+		kitMask !== GENERALIST_KIT &&
+		(!isIWD2(svc) || spellBookType === IE_IWD2_SPELL_WIZARD);
 	const pages = [];
 	for (let i = 1; i <= 9; i++) {
 		const col = String(i);
@@ -80,7 +104,7 @@ export function openSpellsWindow(
 		// the ones already known. The memorisation pass is not a second list chosen up front;
 		// it is entered after the picks are spent (:288–305) and calls ShowKnownSpells().
 		const spells = getMageSpells(kitMask, pc.getStat(IE.IE_ALIGNMENT), i, svc).filter(
-			({ ref }) => hasSpell(pc, bookType, i - 1, ref) < 0,
+			({ ref }) => hasSpell(pc, spellBookType, i - 1, ref) < 0,
 		);
 		pages.push({
 			level: i,
@@ -218,7 +242,7 @@ export function openSpellsWindow(
 			} else {
 				if (!page.points) return;
 				page.points--;
-				page.memo.set(index, hasSpell(pc, bookType, page.level - 1, entry.ref) + 1);
+				page.memo.set(index, hasSpell(pc, spellBookType, page.level - 1, entry.ref) + 1);
 				if (page.points === 0) done.setDisabled(false);
 			}
 			mark();
@@ -372,7 +396,7 @@ export function openSpellsWindow(
 			const book = pc.spellbook ?? pc.Spellbook;
 			for (const [index, knownPlus1] of page.memo) {
 				if (!knownPlus1) continue; // spell not in the known book — upstream skips
-				const known = book?.getKnownSpell?.(bookType, page.level - 1, knownPlus1 - 1);
+				const known = book?.getKnownSpell?.(spellBookType, page.level - 1, knownPlus1 - 1);
 				const spl = known ?? page.spells[index]?.spell;
 				if (spl && !book?.memorizeSpell?.(spl, true)) {
 					Log(
@@ -392,7 +416,7 @@ export function openSpellsWindow(
 			return;
 		}
 		// :264–269 — learn the picks (LearnSpell(pc, ref, 0, SpellBookType if IWD2 else -1))
-		const sbt = bookType === IE_IWD2_SPELL_WIZARD ? bookType : -1;
+		const sbt = spellBookType === IE_IWD2_SPELL_WIZARD ? spellBookType : -1;
 		for (const [index, entry] of page.spells.entries()) {
 			if (!page.selected.has(index)) continue;
 			const result = pc.learnSpell(entry.ref, 0, sbt);
@@ -410,7 +434,7 @@ export function openSpellsWindow(
 			return;
 		}
 		// :288–305 — BG1 and IWD2 wizard chargen also memorise what they just learned.
-		if (chargen && (isBG1(svc) || bookType === IE_IWD2_SPELL_WIZARD)) {
+		if (chargen && (isBG1(svc) || spellBookType === IE_IWD2_SPELL_WIZARD)) {
 			startMemorization();
 			return;
 		}

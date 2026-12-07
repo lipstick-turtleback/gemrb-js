@@ -4470,3 +4470,42 @@ both windows' furniture, the two pools, the monk's evasion at the level-9 bounda
 the three row states with their colours and buttons, the star frames and flags, the empty-pool sweep,
 the scrollbar, the three presses, `BackPress`, `NextPress` in both modes (Toughness included), the four
 missing-table reports, all seven callbacks, and the game-aware resolution that FA-8 was about.
+
+## 2026-12-07 — the IWD2 spell step: one overloaded argument, three learn forms
+
+`iwd2/Spells.py` (the level-up spell page) is a dispatcher, not a window: it wipes what chargen left
+behind, hands the class its books through `IDLUCommon.LearnAnySpells`, and then either opens the picker
+or moves on. Porting it (r1993) exposed three upstream shapes the port had not needed before.
+
+- **`LearnPriestSpells`' third parameter is overloaded, and that is the law** (`Spellbook.py:749–768`).
+  A classic game passes the cleric/druid **class flag** and the book is `IE_SPELL_TYPE_PRIEST`; IWD2
+  passes the **book type** (`booktype = mask`) and zeroes the class mask, because IWD2's books are per
+  book type. The port had treated it as a class flag on both games, which meant an IWD2 character's
+  priest spells were looked up and learned into a book nothing reads (FA-9, `found-issues.md`). It is
+  recorded rather than "cleaned up": collapsing the two meanings into a second parameter would have been
+  a home-grown signature, and every future caller would have to remember the deviation.
+- **`LearnPriestSpell` has three forms** (`:738–748`), not one: the classic plain `LearnSpell(pc, spell)`,
+  IWD2 with the book type, and IWD2 domain spells with the book type _and_ the level (IWD2 cleric schools
+  grant some spells at another level than `listspll` says). It is its own exported function now, so the
+  forms are visible where they are chosen instead of hidden behind one call with a `-1`.
+- **`listdomn` is indexed by the kit's absolute `classes.2da` row offset by the first cleric kit**
+  (`GetLearnableDomainSpells`, `:562–588`). `GUICommonWindows.GetKitIndex` already answers the absolute
+  row, so the offset is a subtraction, and a kit that cannot be resolved is upstream's "bailing out"
+  print — logged here (rule 12) rather than reading column 0 and granting a stranger's domain.
+- **`LearnAnySpells` sets the slots up for _both_ columns before the mage-skip** (`IDLUCommon.py:106–115`):
+  `SetupSpellLevels` runs at `:112` and only then does `table == MageTable` continue. A class whose two
+  columns name the same table therefore gets its slot table written twice and learns no priest spells —
+  upstream's shape, kept, and pinned so a later "tidy-up" cannot quietly change the order.
+- **The IWD2 picker stops at a logged gap.** `LUSpellSelection.OpenSpellsWindow` switches to a
+  thirty-button `GUIREC:60` layout on IWD2 (`:77–80`), which is not ported yet. Rather than draw the
+  classic `GUICG:7` window over an IWD2 spellbook — a wrong layout that would look like a bug in the
+  game — the port logs the gap and returns. `GetMageSpells` says the same for its IWD2 hand-off. Both
+  disappear when the layout lands.
+
+Pinned by `r1993-iwd2-spells.test.js` (14): `UnsetupSpellLevels` (including the `MXSPLDRU` → `MXSPLPRS`
+fallback), the domain walk's kit offset and its no-kit bail-out, `GetIWD2Spells` for a cleric and for a
+wizard (excluded school, specialist school, usability), all three `LearnPriestSpell` forms, the IWD2
+`LearnPriestSpells` branch (book type, already-known skip, level cap), `LearnAnySpells` (cleric book +
+domain + the `sppr103` hack, the twin-column skip, the druid shapes plus `FEAT_EXTRA_SHAPESHIFTING`), and
+`SetupSpellsWindow`'s three paths (chargen's domain wipe and `CharGen7`, the non-sorcerer `FinishLevelUp`,
+the sorcerer picker). `boot.js` registers `iwd2/Spells`, and `Feats.NextPress` now opens it.

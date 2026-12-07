@@ -42,7 +42,7 @@ import {
 	scrollBarPress,
 } from "../src/GUIScripts/iwd2/Feats.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
-import { Feat as FEATS } from "../src/includes/ie_feats.js";
+import { FEAT } from "../src/includes/ie_feats.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 /* ---------------------------------------------------------------- fixtures */
@@ -52,7 +52,7 @@ function captureLogs(fn) {
 	toggleLogging(true);
 	addLogWriter({
 		writeLogMessage(m) {
-			lines.push({ level: m.level, message: m.message ?? "" });
+			lines.push({ level: m.level, message: m.message ?? "", context: m.context ?? "" });
 		},
 		flush() {},
 	});
@@ -199,7 +199,17 @@ function installTables() {
 					KIT_FIGHTER: { CLASS: 2, CLASSID: 40, TOHIT: "BAATMK" },
 				});
 			}
-			if (name === "clskills") return table(["HATERACE"], { FIGHTER: { HATERACE: "*" } });
+			if (name === "clskills") {
+				// iwd2/Spells.py reads MAGESPELL/CLERICSPELL/SPLTYPE/BOOKTYPE off this row; a
+				// fighter has no spellbook at all, which is the "*" upstream checks for.
+				const noBook = { MAGESPELL: "*", CLERICSPELL: "*", SPLTYPE: 0, BOOKTYPE: 0 };
+				return table(["HATERACE", "MAGESPELL", "CLERICSPELL", "SPLTYPE", "BOOKTYPE"], {
+					FIGHTER: { HATERACE: "*", ...noBook },
+					MONK: { HATERACE: "*", ...noBook },
+					CLERIC: { HATERACE: "*", ...noBook },
+					KIT_FIGHTER: { HATERACE: "*", ...noBook },
+				});
+			}
 			if (name === "racetext") {
 				// feats.2da's race column IS SKILL_COLUMN (skills.2da's is one past it)
 				return table(["ID", "SKILL_COLUMN", "FEATBONUS"], {
@@ -280,6 +290,15 @@ function fakeSvc({ windows = {}, vars = {}, base = {}, tables = featBag() } = {}
 		Tag: "PC",
 		getStat: (stat) => base[stat] ?? 0,
 		getBase: (stat) => base[stat] ?? 0,
+		// `setupHP`/`setCreatureStat` write the base value through the actor itself
+		// FinishLevelUp's stat plumbing (iwd2/GUIREC.py:1432+) recomputes the derived stats
+		createDerivedStats: () => {},
+		setBase: (stat, value) => {
+			base[stat] = value;
+		},
+		setStat: (stat, value) => {
+			base[stat] = value;
+		},
 	};
 	const svc = {
 		actor,
@@ -293,6 +312,10 @@ function fakeSvc({ windows = {}, vars = {}, base = {}, tables = featBag() } = {}
 		modal: null,
 		tables,
 		gameData: {
+			// iwd2/Spells.py hands over to Spellbook/IDLUCommon, which load their MXSPLxxx tables
+			// through the 2DA loader; a class with no spellbook never gets that far, but the port
+			// still asks, so the stub answers like any other missing table.
+			loadTable: (name) => tables?.[name] ?? table(["X"], { ROW: { X: 0 } }),
 			getAnySprite: (resref, cycle, frame) => ({
 				resref,
 				cycle,
@@ -315,6 +338,10 @@ function fakeSvc({ windows = {}, vars = {}, base = {}, tables = featBag() } = {}
 		getPlayerStat: (who, stat, b = 0) => (b ? (base[stat] ?? 0) : (base[stat] ?? 0)),
 		SetPlayerStat: (who, stat, value, pcf = 1) => writes.push([stat, value, pcf]),
 		HasFeat: (_who, feat) => base[`feat${feat}`] ?? 0,
+		// the spellbook seams iwd2/Spells.py's hand-off walks into
+		GetMemorizableSpellsCount: () => 0,
+		SetMemorizableSpellsCount: () => {},
+		MemorizeSpell: () => {},
 		SetFeat: (who, feat, value) => feats.push([feat, value]),
 		CheckFeatCondition: (
 			pc,
@@ -688,8 +715,8 @@ test("Feats.py:224–229 — a monk crossing level 9 gets improved evasion for f
 	});
 	openFeatsWindow(svc, 0);
 	assert.deepEqual(
-		svc.feats.filter(([feat]) => feat === FEATS.FEAT_IMPROVED_EVASION),
-		[[FEATS.FEAT_IMPROVED_EVASION, 1]],
+		svc.feats.filter(([feat]) => feat === FEAT.FEAT_IMPROVED_EVASION),
+		[[FEAT.FEAT_IMPROVED_EVASION, 1]],
 	);
 });
 
@@ -716,8 +743,11 @@ test("Feats.py:277–281 — an empty pool skips the window without saving", () 
 	});
 	const lines = captureLogs(() => openFeatsWindow(svc, 0));
 	assert.equal(getFeatState().window, null, "no window");
+	// :277–280 → NextPress(0) → iwd2/Spells.py:19–70. A fighter has no spellbook, so the spell
+	// step takes the "nothing to pick" branch (Spells.py:59–66) and completes the level-up
+	// itself: FinishLevelUp is the observable end of the hand-off.
 	assert.ok(
-		lines.some((l) => l.message.includes("Spells window is not ported")),
+		lines.some((l) => l.message.includes("FinishLevelUp")),
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
 });
@@ -921,10 +951,10 @@ test("Feats.py:401–413 — NextPress pays Toughness out before handing over to
 		[IE.IE_MAXHITPOINTS, 15, 0],
 		[IE.IE_HITPOINTS, 13, 0],
 	]);
+	// :412–413 — the page hands over to iwd2/Spells.py, whose "no spellbook" branch finishes the
+	// level-up. (The feats page itself is why the Toughness points were paid first.)
 	assert.ok(
-		lines.some(
-			(l) => l.level === LogLevel.WARNING && l.message.includes("Spells window is not ported"),
-		),
+		lines.some((l) => l.message.includes("FinishLevelUp")),
 		`got ${JSON.stringify(lines)}`,
 	);
 });

@@ -1446,7 +1446,17 @@ The order follows AGENTS.md "Default target and sequencing".
    evasion at level 9, Toughness' three hit points per level) plus upstream's seven custom `Check_*`
    requirement callbacks, which `GemRB.CheckFeatCondition` resolves by name — and which exposed a seam
    bug: the `feats` proxy looked the module up in the flat table only, so IWD2's callbacks could never
-   resolve (FA-8, fixed). Next: `iwd2/Spells.py`, the chain's last window before `FinishLevelUp`.
+   resolve (FA-8, fixed).
+   **r1993 ported `iwd2/Spells.py`** — the chain's last step before `FinishLevelUp`, and a dispatcher
+   rather than a window: chargen's domain-slot wipe (`UnsetupSpellLevels`), the per-`SPLTYPE`
+   `RemoveKnownSpells` sweep, `IDLUCommon.LearnAnySpells` (the mage/priest columns, the `sppr103` hack,
+   the druid's `mxdrdshp` shapes, the cleric's domain book), then either `CharGen7`, the record sheet's
+   `FinishLevelUp`, or `LUSpellSelection.OpenSpellsWindow` with the class' spellbook. That walk exposed
+   the overloaded third argument of `LearnPriestSpells` and the three `LearnPriestSpell` forms (FA-9,
+   fixed), plus `GetIWD2Spells`, `GetLearnableDomainSpells` and `UnsetupSpellLevels` in `Spellbook.js`.
+   The IWD2 _picker layout_ (`GUIREC:60`, thirty buttons) is the next slice; until it lands the picker
+   logs the gap instead of drawing the classic window. Next: that layout, then `GUIREC`'s
+   `DisplaySkills`/help windows.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
