@@ -4136,3 +4136,29 @@ The decisions worth recording:
 
 Pinned by `r1983-iwd2-weapons.test.js` (20). Remaining GUIREC slices: `DisplaySkills`, the help window
 and the level-up windows.
+
+## 2026-12-07 — the skills and feats page (r1984, GUIREC slice 6)
+
+`DisplaySkills` (GUIREC.py:809–852) closes the record: one printer runs twice, over `skillsta`/`skills`
+and over `featreq`/`feats`. The tables are split because the _stat_ and the _name_ live in different
+files — `skillsta.2da` column 0 holds the stat name (`ALCHEMY`, resolved through `TranslateStat` by
+`GTV_STAT`), `skills.2da` column 1 the name strref and column 3 the `UNTRAINED` flag.
+
+The three row shapes are the whole page, and they are not interchangeable (`:833–837`):
+
+- trained (or `UNTRAINED` 0) with a positive base → `value (base)`;
+- untrained, modified value still equal to the base and positive → the bare `value` (a skill nobody has
+  spent points on must not read as `0 (0)`);
+- anything whose value is zero and whose base is zero → no row at all.
+
+Feats have no base: a taken feat prints its stat as the level when its `featreq` row carries one (the
+modal feats do, through `EXTRASETTINGS`), and its bare name otherwise. Rows are sorted by name, matching
+Python's tuple sort — the second element is a number for feats and a string for skills, which Python
+itself could only have compared when the names tie, and they do not.
+
+A missing table is reported by name and the half is skipped (rule 12); upstream would raise out of
+`GemRB.LoadTable`'s `None` on the first `getRowCount` and lose the whole page.
+
+Pinned by `r1984-iwd2-skills.test.js` (5): the three skill shapes, the hidden zero rows, the feat
+stat/level and bare-name forms, the name sort, and the missing-table report. This completes the four
+record pages; the remaining GUIREC limbs are the help window and the level-up windows.

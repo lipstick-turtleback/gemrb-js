@@ -302,13 +302,19 @@ test("r1981 SelectWindow chooses the page, and the unported ones name themselves
 	updateRecordsWindow(weapons, weaponsWin);
 	assert.match(weaponsWin.getControl(45).text, /str9457/, ":1032 → DisplayWeapons");
 
-	// 3 is still a later slice: it logs which page is missing (rule 12)
+	// 3 is the skills page (r1984): with no table stubs it reports which table is missing
+	// instead of claiming the page is unported (rule 12)
 	const skills = spySvc({ pc: actor(), vars: { SelectWindow: 3 } });
 	const lines = captureLogs(() => updateRecordsWindow(skills, recordWindow()));
-	assert.deepEqual(
-		lines.map((l) => l.message).filter((m) => m.includes("not ported yet")),
-		["DisplaySkills: the skills page is not ported yet"],
-		"page 3",
+	const messages = lines.map((l) => l.message);
+	assert.equal(
+		messages.filter((m) => m.includes("not ported yet")).length,
+		0,
+		"no page of the record is unported any more",
+	);
+	assert.ok(
+		messages.some((m) => m.includes("DisplaySkills: skills is missing")),
+		`page 3 paints from its tables — got ${JSON.stringify(messages)}`,
 	);
 });
 

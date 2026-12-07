@@ -975,9 +975,74 @@ export function displayWeapons(svc, pc, area = recordsTextArea) {
 	displaySavingThrows(svc, pc, area); // :799
 }
 
-/** DisplaySkills (GUIREC.py:809–852) — the skills and feats page; a later slice. */
-export function displaySkills(_svc, _pc, _area) {
-	Log(LogLevel.WARNING, "iwd2/GUIREC", "DisplaySkills: the skills page is not ported yet");
+/**
+ * DisplaySkills (GUIREC.py:809–852) — the skills and feats page. Both halves share one printer:
+ * `skillsta` (skills) and `featreq` (feats) hold the stat behind each row, `skills`/`feats` hold
+ * the name and, for skills, the training flag.
+ *
+ * The skill rows have three shapes upstream (`:832–837`): a trained skill shows `value (base)`,
+ * an untrained one shows a bare `value` when the modified value still equals the base, and
+ * anything at zero is hidden. Feats have no base — a feat taken shows its level when the row
+ * carries a stat (the modal feats do), and a bare name otherwise.
+ */
+export function displaySkills(svc, pc, area = recordsTextArea) {
+	/** PrintStatTable (GUIREC.py:811–845) — one half of the page. */
+	const printStatTable = (title, tabname) => {
+		const feats = tabname === "feats"; // :812
+		const lookup = feats ? "featreq" : "skillsta"; // :813
+
+		const nameTab = svc.LoadTable(tabname); // :815
+		const itemTab = svc.LoadTable(lookup); // :816
+		if (!nameTab || !itemTab) {
+			// rule 12: upstream would raise on the missing table; the record reports it instead
+			Log(
+				LogLevel.ERROR,
+				"iwd2/GUIREC",
+				"DisplaySkills: {} is missing",
+				!nameTab ? tabname : lookup,
+			);
+			return;
+		}
+		const rows = itemTab.getRowCount(); // :817
+
+		area?.append?.(`[color=ffff00]${title}[/color]\n`); // :819
+
+		const items = []; // :821
+		for (let i = 0; i < rows; i++) {
+			const item = tableGetValue(itemTab, i, 0, GTV.STAT); // :823 — the stat, or -1
+			const name = tableGetValue(nameTab, i, 1, GTV.REF, (ref) => svc.GetString(ref)); // :824
+
+			if (feats && svc.HasFeat(pc, i)) {
+				// :826–828 — a feat with a stat behind its row prints that stat as its level
+				items.push(item ? [name, svc.getPlayerStat(pc, item)] : [name]);
+			} else if (!feats) {
+				const value = svc.getPlayerStat(pc, item); // :830
+				const base = svc.getPlayerStat(pc, item, 1); // :831 — the unmodified stat
+				const untrained = tableGetValue(nameTab, i, 3); // :832 — skills.2da UNTRAINED
+				// :833–837 — only positive (modified) skills that either need no training or
+				// already had it
+				if (untrained && value === base && value > 0) {
+					items.push([name, String(value)]);
+				} else if ((value > 0 && untrained) || (!untrained && base)) {
+					items.push([name, `${value} (${base})`]);
+				}
+			}
+		}
+
+		// :839 — Python sorts the (name, value) tuples; the names are unique, so it is a
+		// name sort (the second element may be a number for feats and a string for skills,
+		// which Python itself could only compare when the names tie).
+		items.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+		for (const row of items) {
+			// :840–844
+			if (row.length > 1) area?.append?.(`[p]${row[0]}: ${row[1]}[/p]`);
+			else area?.append?.(`[p]${row[0]}[/p]`);
+		}
+	};
+
+	printStatTable(svc.GetString(11983), "skills"); // :847
+	area?.append?.("\n");
+	printStatTable(svc.GetString(36361), "feats"); // :849
 }
 
 /**
