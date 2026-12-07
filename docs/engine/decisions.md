@@ -3612,3 +3612,35 @@ is `Scriptable::setScript`, which already carries upstream's own `useAsLibrary |
 Reading and writing it means the 3ED creature fields (feats, skills, the V2.2 stat block), which is a
 round of its own — `Actor.cpp`'s `third` branches and `RULES_3ED`'s effect format are already in place
 to build on.
+
+## 2026-12-07 — Phase 7 item 2 splits: the V2.2 layout is documented, the reader waits for one byte (r1963)
+
+Item 2's CRE half looked like a mechanical port of `GetActorIWD2` (220 lines of `ReadScalar`) until the
+layout was written down. Writing it found a genuine source contest: GemRB's read order and
+NearInfinity's offset table disagree by **two bytes** about where the EA/class/scriptname tail of an
+IWD2 creature starts (894 vs 892), and IESDP's page for the format stops before that region. Recorded as
+`CR-1` in [`found-issues.md`](found-issues.md).
+
+**The decision is to not guess.** Two readings are possible and both are self-consistent: GemRB reads an
+extra `u16` in the middle of the block. If GemRB is right, NI's table is off; if NI is right, GemRB
+misreads EA, class, alignment and the scripting name of every IWD2 creature — which an engine that ships
+IWD2 cannot plausibly do, so most likely one of my own assumptions about a preceding field size is
+wrong. Either way, a 300-line reader written against the wrong layout would be pinned by a fixture I
+built from the same wrong reading — circular, and the exact failure mode rule 11 warns about ("do not
+design substitutes"). One real IWD2 `.CRE` answers it in a minute, and a synthetic fixture then becomes
+a _test_ of the reader instead of a mirror of it.
+
+So item 2 becomes 2a/2b/2c ([`remaining-parts-plan.md`](remaining-parts-plan.md) §10):
+[`specs/cre-v22.md`](specs/cre-v22.md) is **2a, done this round** — dispatch table, the fixed part byte
+by byte (60 → 944) with both sources side by side, the 63-dword spell-page table, the section sizes, and
+the list of BG-only branches V2.2 must bypass (the ×2/`>10→−11` APR fold, `STREXTRA`, the kit word swap,
+the `"NONE"` portrait fill). 2b is the reader, 2c the writer. **The owner is asked for an IWD2:EE
+install**: it unblocks 2b, item 3's live checks and item 6's exit criteria at once, and until then the
+port keeps refusing `CRE V2.2` with a logged, named error instead of half-decoding it.
+
+**The code this round:** `Actor.creVersion` now comes from the stored signature
+(`creVersionFromSignature`, `CREImporter.js`) instead of from the TotSCEFF flag alone. Today the two are
+equivalent — only V1.0 is decoded — but the writer switches its whole layout on that value, so a V2.2 or
+V9.0 body that reached `importCreature` would previously have been written back as BG2 bytes. The helper
+throws a logged `UnsupportedFormatError` for any signature without a decoded layout, and
+`r1963-cre-version-signature.test.js` pins the mapping, the promotion and both refusals.

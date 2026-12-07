@@ -192,8 +192,12 @@ export function importCreature(
 	base[IE.IE_MORALEBREAK] = parsed.moraleBreak ?? 0; // :1361–1363
 	base[IE.IE_HATEDRACE] = parsed.racialEnemy ?? 0;
 	base[IE.IE_MORALERECOVERYTIME] = parsed.moraleRecovery ?? 0;
-	// CREImporter.cpp:861–868: TotSCEFF marks BG2's V1.0 (V1_1); SaveAsOriginal keeps it.
-	actor.creVersion = parsed.totSceff ? CREVersion.V1_1 : CREVersion.V1_0;
+	// CREImporter.cpp:861–868: a V1.0 body with TotSCEFF set is BG2's "fake" V1.1. The version is
+	// derived from the parsed signature, not from the flag alone, so a later V2.2/V9.0 decoder can
+	// never masquerade as V1.0 in the writer's layout switch (see docs/engine/specs/cre-v22.md).
+	// A record built by hand (unit fixtures, `importCreature({strength, hp, …})`) carries no
+	// signature; the only layout such a body can be is the decoded one, so it takes V1.0's rule.
+	actor.creVersion = creVersionFromSignature(parsed.version ?? CRE_V1_0, parsed.totSceff);
 	// fields GemRB keeps only to write them back (CREImporter.cpp:1354,1384–1389)
 	actor.ignoredFields = {
 		IgnoredGender: parsed.sexByte ?? 0,
@@ -1020,6 +1024,36 @@ function sectionSize(kind, cre) {
  * @param {{ name: string, bytes: Uint8Array }} resource
  * @returns {Cre}
  */
+/**
+ * CREVersion from the stored signature (CREImporter.cpp:452–471, 861–868).
+ *
+ * Upstream keeps one `version` field: the signature decode sets it, and a V1.0 file whose TotSCEFF
+ * byte is set is promoted to the fake V1.1 (`:861–863`). The port had only the promotion and
+ * claimed V1.0/V1.1 for every body it decoded, which is true today (only V1.0 is decoded) but would
+ * silently report the wrong layout once V2.2 (IWD2) or V9.0 (IWD) lands — the writer switches on
+ * this value (`exportCreature`). Any signature this decoder does not produce is a programming
+ * error, so it is logged and thrown rather than guessed (rule 12).
+ *
+ * @param {string} signature the eight-byte CRE signature, e.g. `"CRE V1.0"`
+ * @param {number} [totSceff] the TotSCEFF byte (1 selects BG2's V1.1)
+ * @returns {number} a `CREVersion` value
+ */
+export function creVersionFromSignature(signature, totSceff = 0) {
+	if (signature === CRE_V1_0) return totSceff ? CREVersion.V1_1 : CREVersion.V1_0;
+	Log(
+		LogLevel.ERROR,
+		"CREImporter",
+		"creVersionFromSignature: signature '{}' has no decoded layout (only '{}' is decoded)",
+		signature,
+		CRE_V1_0,
+	);
+	throw new UnsupportedFormatError(
+		`No decoded CRE layout for signature ${JSON.stringify(signature)}`,
+	);
+}
+
+/** Parse a CRE V1.0 body (BG1/BG2/BG2:EE). Signatures this decoder does not carry are refused with a
+ * logged, named error — V1.2/V2.2/V9.0 belong to later phases (see docs/engine/specs/cre-v22.md). */
 export function parseCre({ name, bytes }) {
 	const ms = new MemoryStream(name, bytes);
 	const version = ms.readRTrimString(8);

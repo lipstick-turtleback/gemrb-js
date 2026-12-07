@@ -1323,8 +1323,25 @@ The order follows AGENTS.md "Default target and sequencing".
    (`:1137–1161` — MC flags, `EA_EVILCUTOFF`, the difficulty margin, the ar6104 `Troll_11` hack). The
    `RULES_3ED` pin found and fixed `SC-1` (`found-issues.md`): a nameless CRE carried `undefined` as its
    script name. **Next: the IWD2 CRE version `V2_2`** — `exportCreature` still throws the logged
-   `UnsupportedFormatError` (`CREImporter.js:483–484`); reading/writing it needs the 3ED creature fields
-   (feats, skills, the V2.2 stat block). Then ask the owner for an IWD2:EE install before the live checks.
+   `UnsupportedFormatError` (`CREImporter.js:483–484`). **Split r1963** into three sub-items, because
+   the design work showed the layout cannot be ported blind:
+   - **2a — the layout spec (DONE r1963).** [`specs/cre-v22.md`](specs/cre-v22.md) carries the whole
+     record: the dispatch table (`CREImporter.cpp:461,479–489,874–906`), the fixed part byte by byte
+     (60 → 944) with GemRB's read order _and_ NearInfinity's offset table side by side
+     (`CreResource.java:1200–1420`), the 63-dword spell-page table and the section sizes, and the
+     BG-only branches V2.2 must not inherit (rule 15). The same round derived `Actor.creVersion` from
+     the stored signature (`creVersionFromSignature`, pinned by
+     `r1963-cre-version-signature.test.js`) so a future V2.2 body can never be written back with the
+     BG2 layout.
+   - **2b — the reader (blocked on one byte sample).** GemRB and NearInfinity disagree by **two
+     bytes** about where the EA/class/scriptname tail starts (894 vs 892); IESDP's page stops before
+     that region, so it cannot arbitrate, and there is no IWD2 data in `_blobs_`. One real IWD2 CRE
+     settles it in a minute (§4 of the spec says exactly which field to look at). **Ask the owner for
+     an IWD2:EE install** — it unblocks 2b, item 3's live checks and item 6's exit criteria at once.
+   - **2c — the writer** (`PutActorIWD2`/`PutHeader` V2.2), after 2b's byte fidelity is pinned.
+
+   Until 2b, the reader refuses `CRE V2.2` with a logged, named error rather than half-decoding it.
+
 3. **IWDOpcodes depth** (1,687 LOC left): the `OV_BOUNCE`/`OV_BOUNCE2` TODO arms
    (`IWDOpcodes.js:1792–1793`), the modal feats, summons and the eye spells. Use the §5.1 method and
    order by IWD2 `effects.ids` usage.
