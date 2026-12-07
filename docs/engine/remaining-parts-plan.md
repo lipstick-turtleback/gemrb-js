@@ -1164,8 +1164,18 @@ not host work.
    **Per-file reads: started r1931.** `core/GUI/View.cpp`'s six flagged rows were read
    ([§7](audit-gui-seams-2026-12-07.md)): two real gaps fixed (`IsDisabledCursor`'s missing
    `DebugMode::VIEWS` arm, `RemoveSubview`'s `superView` guard), four artefacts pinned by
-   `r1931-view-gui-rows.test.js`. Next: the other 18 seam files' flagged sets, largest first
-   (`TextContainer` 37, `TextArea` 17, `Control` 17, `ScrollView` 13, `EventMgr` 13, `Window` 12).
+   `r1931-view-gui-rows.test.js`.
+   **TextContainer.cpp read r2044**: its five census flags (`ImageSpan::DrawContentsInRegions`,
+   both `RemoveContent` overloads, `DeleteContentsInRect`, `AppendText`, `DrawContents`) are all
+   faithful bodies — four are overload-pair or "the JS does more" artefacts, and
+   `DeleteContentsInRect`'s SHALLOW score is the adding-a-guard case — pinned by
+   `r2044-textcontainer-gui-rows.test.js` (12). The read also settled **26 drifted cite ranges**
+   (GUI-5): the port had been written against an older revision of the file, so spans like
+   `RemoveContent`'s `378–382` are now `396–399` and `DrawContents`'s `702–729` is now `734–760`;
+   `--cite-outside` for the file went 7 → **0**. One wrong doc claim fell out of it (**GUI-7**,
+   `found-issues.md`): the `LayoutInFrameAtPoint` guard said "upstream asserts a font", which
+   upstream never does. Next: the other 17 seam files' flagged sets, largest first
+   (`TextArea` 17, `Control` 17, `ScrollView` 13, `EventMgr` 13, `Window` 12).
 
 ---
 

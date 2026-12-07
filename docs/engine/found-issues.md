@@ -4209,3 +4209,15 @@ Verified clean (one line each, so later rounds do not re-audit blindly): `GUIScr
 `getNextLevelExp`/`getNextLevelFromExp` against `LUCommon.py:15–25,250–260` (PST's own
 `GetNextLevelExp` is a _different_ law — `pst/GUIREC.py:425–436`, and the port keeps them apart);
 `GUICommon.getClassRowName` against `GUICommon.py:342–356` (clastext row name, not the Classes row).
+
+## 2026-12-07 · r2044 — `TextContainer.cpp`'s five flagged rows read: one wrong doc claim, no code gap
+
+| id    | Sev             | Port                                      | Oracle                                             | Finding                                                                                                                                                                                                                                                                                                                                                                                                     | Status                                      |
+| ----- | --------------- | ----------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| GUI-7 | LOW (doc truth) | `core/GUI/TextSystem/TextContainer.js:83` | `TextContainer.cpp:50–79` (`LayoutInFrameAtPoint`) | The port's font guard was commented "upstream asserts a font (TextContainer.cpp:46)". Upstream asserts no font: it dereferences the holder `LayoutFont()` answers and asserts only the region sizes it computes (`:60, :64, :71, :75`); `:46` is inside `LayoutFont`. A reader following that comment would look for an assert that does not exist — the guard is a rule-12 seam addition, and now says so. | fixed r2044 (comment only; the guard stays) |
+
+The same read settled 26 drifted cite ranges in the file (the plan's GUI-5 class: the port was written
+against an older revision of the oracle). `port-depth --cite-outside` now reports **0** cites outside
+their row's span for `TextContainer.cpp`, down from 7. Two doc blocks legitimately cite two spans at
+once (`TextSpan`'s two ctors `:24–27`/`:29–32`, `DidFocus`/`DidUnFocus` `:816–826`) and are left as
+they are; the census pairs each with one overload, so its own mismatch report will keep listing them.

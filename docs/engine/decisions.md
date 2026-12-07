@@ -6333,3 +6333,46 @@ lines (HP, CON, THAC0 written on open, the specialist text, GR-2's missing profi
 multiclass arm's halved HP and both save tables; the two logged refusals; the flat-XPGAP bound; the
 Accept wiring and Done gate; and the state the accept press reads. r2039's refusal pin became the
 "no GUIREC:4" refusal it now is, and r2037's records-press title follows the wiring.
+
+## 2026-12-07 — r2044: `TextContainer.cpp` read, and why the port's GUI cites were stale
+
+§8's per-file loop reached the largest remaining seam file. The census flagged five of its 58 rows;
+all five are faithful, and the read's real product was the cite sweep around them.
+
+- **The flags were questions, and the answers were "no gap".** `ImageSpan::DrawContentsInRegions`
+  scores OVERLOAD because the port's one body serves both upstream overloads; `RemoveContent`'s two
+  rows are the 1-arg/2-arg pair the port spells `removeContent`/`removeContentInternal`;
+  `DeleteContentsInRect` scores SHALLOW because the port carries a logged no-layout guard upstream
+  asserts against (`:618`), which *adds* branches while removing none; `AppendText` is the same
+  overload-pair story and `TextContainer::DrawContents` scores *above* upstream for the same reason.
+- **The port's GUI cites had drifted because it was written against an older oracle.** The GUI files
+  were ported before the `_blobs_/gemrb-master` checkout reached its current revision, so a doc block
+  naming a function carried the span that function had *then*. `TextContainer.cpp` gained lines
+  steadily (its `RemoveContent` was `378–382`, it is `396–399` now; `DrawContents` was `702–729`, it
+  is `734–760`), so a single offset cannot repair them — each range has to be re-derived from the
+  function the doc block names. This round did that for the 26 mismatches the census's span pairing
+  reported, including the inline cites inside the bodies (`:392` → `:410`, `:600` → `:629`,
+  `:609` → `:640`, `:636` → `:664`, `:725–727` → `:756–757`, `:728` → `:759`) and the two duplicated
+  doc blocks the drift had left behind (`SizeChanged`, `FindContentForChar`, `setMargin`).
+  `port-depth --cite-outside` now reports 0 for the file, down from 7.
+- **The checker cannot see everything, so the read still matters.** Two doc blocks legitimately cite
+  two spans at once (`TextSpan`'s ctors `:24–27`/`:29–32`, `DidFocus`/`DidUnFocus` `:816–826`) and
+  stay as they are: the census pairs each with one overload, so its mismatch report will keep
+  listing them. That is the documented limit of the instrument, not a defect to paper over.
+- **A wrong claim, not a wrong cite (GUI-7).** The `LayoutInFrameAtPoint` guard was commented
+  "upstream asserts a font (TextContainer.cpp:46)". Upstream asserts no font at all — it takes the
+  holder `LayoutFont()` answers and asserts the *sizes* it computes (`:60, :64, :71, :75`); line 46 is
+  inside `LayoutFont`. The guard itself is a legitimate rule-12 seam addition (missing metrics must
+  be reported, not dereferenced), so only the comment changed.
+
+One side effect worth stating: the doubled doc blocks were also *double-counted* by
+  `verify-status` as mechanical ports, so its population moves 971 → 970 with this round. That is a
+  corrected double-count, not lost coverage — the single surviving marker still names the same pin.
+
+Pinned by `r2044-textcontainer-gui-rows.test.js` (12): the first-region-only image blit with the draw
+offset; `RemoveContent`'s removal/parent-clear/layout-drop, its `doLayout` switch (false skips the
+relayout, the 1-arg overload always asks from the removed slot) and the foreign-span `null`;
+`DeleteContentsInRect`'s intersection loop with the RESIZE_HEIGHT reset plus its logged no-layout
+path; `AppendText`'s empty-string no-op, alignment/colour inheritance and `TextLen` accumulation;
+`DrawContents`' caret gating (editable + focused + inside), the sprite's own `Frame.y`, the `printPos`
+advance and the logged missing-sprite refusal; and the two `SetMargin` overloads.
