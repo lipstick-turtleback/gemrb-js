@@ -9,6 +9,33 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1949 — LB-1 file 5: `GameData.cpp`, and a save that forgot to forget
+
+`core/GameData.cpp` is the second file whose rows were already read end to end
+([`audit-gamedata-2026-12-06.md`](audit-gamedata-2026-12-06.md): 51 rows, 0 unresolved, 4 flags → 2
+documented folds + 2 fixed cite ranges). The two flags the census still reports are those folds, and
+the file's most load-bearing write path produced one rule-12 defect.
+
+| Id   | Severity | Port location        | Oracle                 | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Status        |
+| ---- | -------- | -------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GD-1 | P4       | `GameData.saveStore` | `GameData.cpp:378–403` | Upstream ends by erasing the cached `Store` and deleting it (`:400–402`), so the next `GetStore` re-reads the STO that was just written. In the port the parsed-STO cache is host-side, so that eviction is the `forgetStore` seam — and the call was `this.svc().forgetStore?.(name)`: a host without the seam kept serving the **pre-save** store, silently. Now the skip is logged (`SaveStore: no forgetStore seam — a later GetStore may serve the pre-save …`), and the boot seam's inner `cache.forgetParsed?.()` became a direct call, since both live in one closure object and the `?.` could only ever hide a rename. | `fixed r1949` |
+
+Read clean in this round, beyond the audit's rows: `SaveStore`'s four remaining limbs are faithful —
+the null early return, the "Saving a store that wasn't cached." `error()`, the dead plugin-holder limb
+(`putStore` is a direct function in the port; documented at the body), and `FileStream::Create`'s
+implicit `CachePath` join, which is why the port writes `pathJoinExt(CachePath, name, "sto")`:
+`Streams/FileStream.cpp:86–95` resolves `Create(fname, ClassID)` to
+`Create(core->config.CachePath, fname, ClassID)`. Also confirmed: `GetSpecialSpell` keeps upstream's
+asymmetry between `-1` (the `ignore` latch is set) and `0` (the first failing call), and its quirk of
+re-reading `splspec` on every call when the loaded table has zero rows.
+
+No new decision entry: GD-1 is the same class as GUI-16 (r1946), whose rule — `?.` on an engine service
+must log — already covers it.
+
+Census: 51 rows, 0 unresolved, depth **61.3 %** of a **65.0 %** ceiling (725 body LOC of 1115),
+**94.3 % of reachable**. Re-baselined **70 → 99**; `port:report` shows `GameData.cpp 49/49 (100%) | 99% | 0` in the method
+census, with `61.3%` in the measured-depth table.
+
 ## 2026-12-07 · r1948 — LB-1 file 4: `Inventory.cpp`, the lag LB-1 was named for
 
 No new findings: this is LB-1's own case, closed from an existing audit rather than a new read.

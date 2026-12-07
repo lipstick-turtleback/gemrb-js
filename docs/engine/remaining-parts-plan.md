@@ -1187,6 +1187,11 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 file 5 (r1949):** `core/GameData.cpp` 70 → 99, from `audit-gamedata-2026-12-06.md` plus a
+fresh read of the two flags it leaves (the documented `loadEffect` and `getSpecialSpells` folds) and
+of `SaveStore`, which produced **GD-1** — a host without the `forgetStore` seam kept serving the
+pre-save parsed store, silently. 5/20 files re-baselined.
+
 **LB-1 file 4 (r1948):** `core/Inventory.cpp` 68 → 99. This is the file LB-1 named as its clearest
 case, and it needed no new read: `audit-inventory-2026-12-06.md` had already covered all rows
 (0 unresolved, 4 artifacts), and today's four census flags are those same four. 4/20 files

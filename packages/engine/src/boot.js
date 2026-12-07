@@ -1698,7 +1698,7 @@ export function createGameDataServices(cache, opts = {}) {
 		},
 		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
 		// SaveStore wrote the STO into CachePath; the next GetStore reads that file
-		forgetStore: (ref) => cache.forgetParsed?.(ref, "sto"),
+		forgetStore: (ref) => cache.forgetParsed(ref, "sto"), // same closure object; a `?.` here would only hide a rename
 		// StoreMgr::GetStore(new Store()) (STOImporter): a Store built from the parsed STO
 		loadStore: (ref) => {
 			const rec = cache.peekStore(ref);

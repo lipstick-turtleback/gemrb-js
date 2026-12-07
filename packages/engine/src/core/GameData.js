@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: 70% (partial) / 58% (partial)
+// Readiness: 99% (partial) / 58% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -924,7 +924,21 @@ export class GameData {
 			error("GameData", "Error saving store."); // :397–399
 		}
 		str.close();
-		this.svc().forgetStore?.(store.Name);
+		// Port addition (rule 12): upstream erases the Store object and lets the next
+		// GetStore re-read the file it just wrote (:400–402). The parsed-STO cache lives
+		// host-side, so the invalidation is a seam — and a missing seam used to be skipped
+		// silently, leaving the host to serve the pre-save copy. GD-1 (r1949).
+		const { forgetStore } = this.svc();
+		if (forgetStore) {
+			forgetStore(store.Name);
+		} else {
+			Log(
+				LogLevel.WARNING,
+				"GameData",
+				"SaveStore: no forgetStore seam — a later GetStore may serve the pre-save {}",
+				store.Name,
+			);
+		}
 		this.stores.delete(store.Name);
 	}
 
