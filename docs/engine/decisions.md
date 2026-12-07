@@ -6941,3 +6941,28 @@ static at runtime: `getDebugFlags: () => GameControl.DebugFlags`. The pin is a r
 The general lesson has a second half now. r2062 said *a seam supplied to one consumer is not supplied to
 all of them*; r2063 adds *a seam wrapping a process static must wrap the static itself* — a `?? 0`
 fallback on a debug/option static is not tolerance, it is a law that cannot be turned on.
+
+## 2026-12-07 · r2064 — the flag-name bridge gets a pin, and the ratchet is turned
+
+Two small pieces of housekeeping that make the gate honest, both found by reading rather than by a
+failing test.
+
+**1. The GFFlag loader's case bridge.** `Interface::LoadGemRBINI` sets every flag from its
+`[resources]` key and clears it otherwise (`Interface.cpp:1584–1591`), so the *spelling* is the law. The
+port keeps upstream's key names in one table (`core/Interface.js` `game_flags`, `"HasBeastsIni"`,
+`"HasPartyIni"`), while the vendored `unhardcoded/*/gemrb.ini` files spell those two `HasBeastsINI` and
+`HasPartyINI`. It works only because the INI tag keeps a case-insensitive key map (`INIImporter`'s
+`set`, the *tag* map — `INIImporter.cpp:60–65` is just the section lookup), and nothing pinned that. If
+the map went away, `HAS_BEASTS_INI`/`HAS_PARTY_INI` would silently read false and both INI-driven laws
+(beast.ini quests/bestiary reload, iwd2 Party.ini) would stop. `r2064-flag-name-case.test.js` pins the
+loop in both spellings plus the real vendored `bg2ee/gemrb.ini` (HAS_EE_EFFECTS on,
+EnhancedEffects/3EdRules off — the file's own values).
+
+**2. The verification ratchet.** `verify-status --strict` has printed "improved to 969 verified … run
+`--update-baseline` to ratchet" for several rounds; the baseline file still said 965, so the gate only
+hinted. It now records **969 verified / 0 unsupported**: a lost pin fails `npm run check` instead of
+printing advice. This is the deliberate direction for that file — it may only rise unless a round lowers
+it on purpose with a reason here.
+
+Verified: `npm test` **7978 passed / 0 failed / 211 skipped**; `npm run test:data` **8189 passed / 0
+failed**; `npm run check` (with the new floor), `npm run build:web`, `npm run port:report`.

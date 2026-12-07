@@ -2058,3 +2058,11 @@ next wave what to skip.
     (`r2063-debug-flags.test.js`). **The rule:** when a ported law needs a global, supply the global
     itself (live) rather than a captured copy behind an optional call — `x?.() ?? 0` on an option or a
     debug static reads like tolerance and behaves like a law that is permanently off.
+12. **r2064 — two gate-honesty items, both from reading rather than a failing test.** (a) The GFFlag
+    loader's names differ from the vendored inis' spellings for two flags (`HasBeastsIni` vs
+    `HasBeastsINI`, `HasPartyIni` vs `HasPartyINI`) and work only because the INI tag keeps a
+    case-insensitive key map — the bridge had no pin, so a tidy-up of either side would silently clear
+    `HAS_BEASTS_INI`/`HAS_PARTY_INI`. `r2064-flag-name-case.test.js` now pins the loop in both spellings
+    plus the real `bg2ee/gemrb.ini` values. (b) The verification baseline is ratcheted 965 → **969
+    verified / 0 unsupported**, so `verify-status --strict` fails a lost pin instead of printing advice;
+    that file may only rise unless a round lowers it deliberately with a reason in `decisions.md`.

@@ -9,6 +9,17 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r2064 — the flag-name case bridge pinned, and the verification ratchet turned (`verified clean`)
+
+The GFFlag loader's names and the vendored inis' spellings differ in case for two flags, and only the INI
+tag's own case-insensitive map keeps them working — that bridge had no pin. The verification baseline also
+still sat at 965 while `--strict` reported 969.
+
+| Id    | Scope                                                                                                                                                                                                                                                          | Evidence                                                                                                                                                                 | Status           |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| GFF-5 | The `[resources]` → GFFlags loop (`Interface.cpp:1584–1591`) resolves `HasBeastsINI` / `HasPartyINI` (the vendored spelling) to `GFFlags.HAS_BEASTS_INI` / `HAS_PARTY_INI` (the table's `…Ini` spelling), in either direction, and leaves unnamed flags clear. | `r2064-flag-name-case.test.js` tests 1–2: synthetic INIs in three spellings, plus the real vendored `bg2ee/gemrb.ini` (HAS_EE_EFFECTS on, EnhancedEffects/3EdRules off). | `verified clean` |
+| VER-1 | The verification ratchet: `docs/engine/verification-baseline.json` moves 965 → **969 verified / 0 unsupported**, so `npm run check`'s `verify-status --strict` now fails if a pin is lost instead of only hinting.                                             | `node scripts/verify-status.mjs --update-baseline`; `npm run check` green with the new floor (the "improved to 969 … ratchet" hint is gone).                             | `verified clean` |
+
 ## 2026-12-07 · r2063 — the debug-flag law read a seam nothing supplied (`fixed`)
 
 The same family as r2062, one bag further out: a **process static** was turned into a service seam, and
