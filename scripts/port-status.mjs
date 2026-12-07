@@ -11,6 +11,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { loadManifest } from "./manifest-io.mjs";
+import { censusMethods } from "./port-methods.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const manifest = loadManifest();
@@ -371,6 +372,34 @@ if (depthRows.length) {
 	L.push(``);
 	L.push(
 		`Clearing a \`SHALLOW\`/\`FEATURE-DROP\`/\`STUB\` flag is a branch-level read plus a pinning test, never a threshold change (plan §14).`,
+	);
+	L.push(``);
+}
+// Method presence (measured, r1928/LB-1). The census counts upstream method *names*
+// that resolve in the engine — a measurement, unlike the hand `portPercent`, which
+// assesses body fidelity. Both are published so the "remaining LOC" figure is read
+// with the fact that no method is absent.
+const methodRows = censusMethods();
+if (methodRows.length) {
+	const methodTotal = methodRows.reduce((s, r) => s + r.total, 0);
+	const methodPresent = methodRows.reduce((s, r) => s + r.present, 0);
+	const methodMissing = methodTotal - methodPresent;
+	L.push(`### Method presence (measured)`);
+	L.push(``);
+	L.push(
+		`Every upstream method name of the class-based partial files, resolved against the engine (\`npm run port:methods\`, \`scripts/port-methods.mjs\`): target file, a relocated sibling module, or a documented folded port. **This counts names, not bodies** — it answers "is anything absent?", not "is the body faithful?", which is what the hand \`portPercent\` above and the verification section below measure.`,
+	);
+	L.push(``);
+	L.push(`| Upstream file | Methods present | Hand portPercent | Missing |`);
+	L.push(`| --- | --- | --- | --- |`);
+	for (const r of [...methodRows].sort((a, b) => b.loc - a.loc)) {
+		L.push(
+			`| ${sourceLink(r.rel)} | ${r.present}/${r.total} (${r.methodPercent}%) | ${r.oldPercent ?? "—"}% | ${r.missing} |`,
+		);
+	}
+	L.push(``);
+	L.push(
+		`**Total: ${methodPresent}/${methodTotal} methods present, ${methodMissing} missing across ${methodRows.length} files.** Where a hand percentage sits far below its presence row, the note trail in the ledger is the arbiter — see \`LB-1\` in [\`found-issues.md\`](found-issues.md).`,
 	);
 	L.push(``);
 }

@@ -1113,6 +1113,13 @@ Each capability still needs proxy code in `@grb/sdl`, a web adapter in
 | VVC rotated/sequenced subset (P0 residual) | **Verified r1927**: no upstream construct carries that name. The VEF/VVC phase machine — `P_ONSET`/`P_HOLD`/`P_RELEASE`, `SetPhase` (`ScriptedAnimation.cpp:314–326`), `UpdatePhase` (`:435–516`) — is ported in `ScriptedAnimation.js:53,301,506`.                                                           |
 | Remaining preservation parsers             | Port each when its first consumer needs it (unchanged): BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV. Movies and sounds stay deferred under the boot plan; ACM renaming waits for the audio milestone.                                                                                                   |
 
+**LB-1 (r1928)** — the generated report now carries a **Method presence (measured)**
+table beside the hand `portPercent` (`scripts/port-methods.mjs` exports `censusMethods()`;
+`port-status.mjs` renders it): 1259/1259 upstream methods present, 0 missing across the 20
+class-based partial files, against hand values of 68–99 %. The census counts _names_, so it
+proves nothing is absent — the hand percentages stay the fidelity assessment until each file
+is re-read against its notes.
+
 **Carried forward as LB-1** ([`found-issues.md`](found-issues.md)): the ledger's hand
 `portPercent` lags the evidence in its own notes — the method census is 1259/1259 present,
 0 missing, against 68–99 % hand values. The next ledger work is a per-file re-baseline from

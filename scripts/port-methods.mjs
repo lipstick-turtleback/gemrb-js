@@ -16,6 +16,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { loadManifest } from "./manifest-io.mjs";
 import {
 	ALIASES,
@@ -29,11 +30,6 @@ import {
 } from "./port-resolve.mjs";
 
 const manifest = loadManifest();
-
-const args = process.argv.slice(2);
-const asJson = args.includes("--json");
-const only = args.find((a) => !a.startsWith("--"));
-const audit = args.includes("--audit");
 
 // Extract upstream method names defined as Class::method( in a .cpp file.
 function upstreamMethods(cppPath, className) {
@@ -114,111 +110,134 @@ function jsLinkNames() {
 	return names;
 }
 
-const results = [];
-for (const [rel, rec] of Object.entries(manifest.files)) {
-	if (rec.status !== "partial") continue;
-	if (rec.kind !== "port") continue;
-	if (!rec.target) continue;
-	if (only && rel !== only) continue;
-	const cppPath = join(ORACLE, rel);
-	let up;
-	let js;
-	let isLink = false;
-	if (LINK_TABLES[rel]) {
-		isLink = true;
-		up = upstreamLinkNames(LINK_TABLES[rel]);
-		js = jsLinkNames();
-	} else {
-		const className = classNameFor(rel);
-		up = upstreamMethods(cppPath, className);
-		if (!up.length) continue; // unsupported file shape
-		js = jsMethods(rec.target);
-	}
-	const missing = [];
-	const present = [];
-	const relocated = [];
-	const folded = [];
-	const className = classNameFor(rel);
-	for (const name of up) {
-		if (name.startsWith("~")) continue; // destructors
-		const camel = isLink ? name : (ALIASES[name] ?? toCamel(name));
-		// C++ constructors (Class::Class) are JS `constructor`s; jsMethods drops the
-		// keyword on purpose, so the target sources are tested directly.
-		const keys = name === className ? ["constructor"] : [camel, name];
-		if (name === className && hasConstructor(rec.target)) present.push(name);
-		else if (keys.some((k) => js.has(k))) present.push(name);
-		else if (FOLDED[`${rel}:${name}`]) folded.push({ name, where: FOLDED[`${rel}:${name}`] });
-		else if (name === className)
-			missing.push(name); // no constructor at all is a real gap
-		else {
-			const elsewhere = resolveElsewhere(camel, rec.target);
-			if (elsewhere.length) relocated.push({ name, files: elsewhere });
-			else missing.push(name);
+/**
+ * Method-level census over the ledger's class-based partial files.
+ * Exported so the generated report can render the same numbers (r1928, LB-1):
+ * the presence column is a measurement, the ledger's `portPercent` stays the
+ * hand assessment of body fidelity.
+ * @param {{ only?: string|null }} [opts]
+ * @returns {object[]} one record per measured file
+ */
+export function censusMethods({ only = null } = {}) {
+	const results = [];
+	for (const [rel, rec] of Object.entries(manifest.files)) {
+		if (rec.status !== "partial") continue;
+		if (rec.kind !== "port") continue;
+		if (!rec.target) continue;
+		if (only && rel !== only) continue;
+		const cppPath = join(ORACLE, rel);
+		let up;
+		let js;
+		let isLink = false;
+		if (LINK_TABLES[rel]) {
+			isLink = true;
+			up = upstreamLinkNames(LINK_TABLES[rel]);
+			js = jsLinkNames();
+		} else {
+			const className = classNameFor(rel);
+			up = upstreamMethods(cppPath, className);
+			if (!up.length) continue; // unsupported file shape
+			js = jsMethods(rec.target);
 		}
+		const missing = [];
+		const present = [];
+		const relocated = [];
+		const folded = [];
+		const className = classNameFor(rel);
+		for (const name of up) {
+			if (name.startsWith("~")) continue; // destructors
+			const camel = isLink ? name : (ALIASES[name] ?? toCamel(name));
+			// C++ constructors (Class::Class) are JS `constructor`s; jsMethods drops the
+			// keyword on purpose, so the target sources are tested directly.
+			const keys = name === className ? ["constructor"] : [camel, name];
+			if (name === className && hasConstructor(rec.target)) present.push(name);
+			else if (keys.some((k) => js.has(k))) present.push(name);
+			else if (FOLDED[`${rel}:${name}`]) folded.push({ name, where: FOLDED[`${rel}:${name}`] });
+			else if (name === className)
+				missing.push(name); // no constructor at all is a real gap
+			else {
+				const elsewhere = resolveElsewhere(camel, rec.target);
+				if (elsewhere.length) relocated.push({ name, files: elsewhere });
+				else missing.push(name);
+			}
+		}
+		const total = present.length + relocated.length + folded.length + missing.length;
+		results.push({
+			rel,
+			target: rec.target,
+			loc: rec.loc,
+			oldPercent: rec.portPercent,
+			total,
+			present: present.length + relocated.length + folded.length,
+			inTarget: present.length,
+			relocated: relocated.length,
+			folded: folded.length,
+			missing: missing.length,
+			methodPercent: total
+				? Math.round((100 * (present.length + relocated.length + folded.length)) / total)
+				: 0,
+			missingMethods: missing.sort(),
+			relocatedMethods: relocated.sort((a, b) => a.name.localeCompare(b.name)),
+			foldedMethods: folded.sort((a, b) => a.name.localeCompare(b.name)),
+		});
 	}
-	const total = present.length + relocated.length + folded.length + missing.length;
-	results.push({
-		rel,
-		target: rec.target,
-		loc: rec.loc,
-		oldPercent: rec.portPercent,
-		total,
-		present: present.length + relocated.length + folded.length,
-		inTarget: present.length,
-		relocated: relocated.length,
-		folded: folded.length,
-		missing: missing.length,
-		methodPercent: total
-			? Math.round((100 * (present.length + relocated.length + folded.length)) / total)
-			: 0,
-		missingMethods: missing.sort(),
-		relocatedMethods: relocated.sort((a, b) => a.name.localeCompare(b.name)),
-		foldedMethods: folded.sort((a, b) => a.name.localeCompare(b.name)),
-	});
+
+	results.sort((a, b) => b.missing - a.missing);
+	return results;
 }
 
-results.sort((a, b) => b.missing - a.missing);
+function main() {
+	const args = process.argv.slice(2);
+	const asJson = args.includes("--json");
+	const only = args.find((a) => !a.startsWith("--")) ?? null;
+	const audit = args.includes("--audit");
+	const results = censusMethods({ only });
 
-if (asJson) {
-	console.log(JSON.stringify(results, null, 2));
-} else {
-	let totMissing = 0;
-	let totMethods = 0;
-	for (const r of results) {
-		totMissing += r.missing;
-		totMethods += r.total;
-		if (only) {
-			console.log(
-				`\n${r.rel}  (${r.present}/${r.total} methods, ${r.methodPercent}%; was ${r.oldPercent}%)`,
-			);
-			console.log(`  missing (${r.missing}):`);
-			for (const name of r.missingMethods) console.log(`    ${name}`);
-			if (r.relocatedMethods.length) {
-				console.log(`  ported in another module (${r.relocated}):`);
-				for (const m of r.relocatedMethods) console.log(`    ${m.name} → ${m.files.join(", ")}`);
+	if (asJson) {
+		console.log(JSON.stringify(results, null, 2));
+	} else {
+		let totMissing = 0;
+		let totMethods = 0;
+		for (const r of results) {
+			totMissing += r.missing;
+			totMethods += r.total;
+			if (only) {
+				console.log(
+					`\n${r.rel}  (${r.present}/${r.total} methods, ${r.methodPercent}%; was ${r.oldPercent}%)`,
+				);
+				console.log(`  missing (${r.missing}):`);
+				for (const name of r.missingMethods) console.log(`    ${name}`);
+				if (r.relocatedMethods.length) {
+					console.log(`  ported in another module (${r.relocated}):`);
+					for (const m of r.relocatedMethods) console.log(`    ${m.name} → ${m.files.join(", ")}`);
+				}
+				if (r.foldedMethods.length) {
+					console.log(`  folded into a merged port (${r.folded}):`);
+					for (const m of r.foldedMethods) console.log(`    ${m.name}: ${m.where}`);
+				}
+			} else if (audit) {
+				if (!r.missing && !r.relocated && !r.folded) continue;
+				console.log(`${r.rel}  (${r.present}/${r.total})`);
+				for (const name of r.missingMethods) console.log(`  MISSING     ${name}`);
+				for (const m of r.relocatedMethods)
+					console.log(`  relocated   ${m.name} → ${m.files.join(", ")}`);
+				for (const m of r.foldedMethods) console.log(`  folded      ${m.name}: ${m.where}`);
+			} else {
+				// `ledger=` is the manifest's reviewed behaviour estimate (docs/engine/README.md, the
+				// `Readiness:` header value). The first column only counts method NAMES present, so
+				// it does not supersede the estimate (wave-16 W16-S2-06 read the old `was=` label as
+				// "superseded").
+				console.log(
+					`${String(r.methodPercent).padStart(3)}%  ${String(r.present).padStart(3)}/${String(r.total).padStart(3)}  missing=${String(r.missing).padStart(3)}  ledger=${String(r.oldPercent).padStart(3)}%  ${r.rel}`,
+				);
 			}
-			if (r.foldedMethods.length) {
-				console.log(`  folded into a merged port (${r.folded}):`);
-				for (const m of r.foldedMethods) console.log(`    ${m.name}: ${m.where}`);
-			}
-		} else if (audit) {
-			if (!r.missing && !r.relocated && !r.folded) continue;
-			console.log(`${r.rel}  (${r.present}/${r.total})`);
-			for (const name of r.missingMethods) console.log(`  MISSING     ${name}`);
-			for (const m of r.relocatedMethods)
-				console.log(`  relocated   ${m.name} → ${m.files.join(", ")}`);
-			for (const m of r.foldedMethods) console.log(`  folded      ${m.name}: ${m.where}`);
-		} else {
-			// `ledger=` is the manifest's reviewed behaviour estimate (docs/engine/README.md, the
-			// `Readiness:` header value). The first column only counts method NAMES present, so
-			// it does not supersede the estimate (wave-16 W16-S2-06 read the old `was=` label as
-			// "superseded").
-			console.log(
-				`${String(r.methodPercent).padStart(3)}%  ${String(r.present).padStart(3)}/${String(r.total).padStart(3)}  missing=${String(r.missing).padStart(3)}  ledger=${String(r.oldPercent).padStart(3)}%  ${r.rel}`,
-			);
 		}
+		console.log(
+			`\nTOTAL: ${totMethods - totMissing}/${totMethods} methods present, ${totMissing} missing across ${results.length} class-based partial files`,
+		);
 	}
-	console.log(
-		`\nTOTAL: ${totMethods - totMissing}/${totMethods} methods present, ${totMissing} missing across ${results.length} class-based partial files`,
-	);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+	main();
 }

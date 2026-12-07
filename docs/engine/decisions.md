@@ -3017,3 +3017,23 @@ tests. Recorded as **LB-1** rather than bumped wholesale in this round, because 
 raised without that reading would be a status claim the round cannot support. The re-baseline
 is the next ledger unit of work; its evidence table is
 [`audit-ledger-baseline-2026-12-07.md`](audit-ledger-baseline-2026-12-07.md).
+
+## 2026-12-07 — the report publishes the method census beside the hand percentages (r1928)
+
+LB-1 (r1927) was that the ledger's hand `portPercent` lags its own notes: 68 % for
+`core/Inventory.cpp` whose every slice is recorded as ported or verified. Raising those
+numbers by judgement would be a status claim without a reading, and leaving them alone
+leaves the "12,291 LOC remaining" headline unexplained.
+
+So the report now carries both measures instead. `scripts/port-methods.mjs` is no longer
+CLI-only: its census is `censusMethods({ only })`, exported and pinned by
+`scripts/port-methods.test.js` (3 tests, including a deliberate `1259` total so a dropped
+name fails loudly), and `scripts/port-status.mjs` renders a **Method presence (measured)**
+table — per file `present/total`, the hand `portPercent` beside it, and the missing count,
+lowest-coverage first by LOC. The section says plainly that it counts names, not bodies:
+it answers "is anything absent?" (no), while the hand percentage and the verification
+section answer "is the body faithful?".
+
+That is the honest split. The remaining LB-1 work is the per-file re-assessment from the
+notes and named tests, which stays open and is now trivial to do against a report that
+prints both numbers side by side.

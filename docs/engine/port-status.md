@@ -84,6 +84,35 @@ How much of each upstream function body's _shape_ the port carries: branch point
 
 Clearing a `SHALLOW`/`FEATURE-DROP`/`STUB` flag is a branch-level read plus a pinning test, never a threshold change (plan §14).
 
+### Method presence (measured)
+
+Every upstream method name of the class-based partial files, resolved against the engine (`npm run port:methods`, `scripts/port-methods.mjs`): target file, a relocated sibling module, or a documented folded port. **This counts names, not bodies** — it answers "is anything absent?", not "is the body faithful?", which is what the hand `portPercent` above and the verification section below measure.
+
+| Upstream file                            | Methods present | Hand portPercent | Missing |
+| ---------------------------------------- | --------------- | ---------------- | ------- |
+| `core/Scriptable/Actor.cpp`              | 290/290 (100%)  | 95%              | 0       |
+| `core/Interface.cpp`                     | 153/153 (100%)  | 99%              | 0       |
+| `core/Map.cpp`                           | 139/139 (100%)  | 90%              | 0       |
+| `core/GUI/GameControl.cpp`               | 87/87 (100%)    | 98%              | 0       |
+| `core/Game.cpp`                          | 97/97 (100%)    | 81%              | 0       |
+| `core/EffectQueue.cpp`                   | 62/62 (100%)    | 95%              | 0       |
+| `core/GameScript/GameScript.cpp`         | 7/7 (100%)      | 91%              | 0       |
+| `core/Projectile.cpp`                    | 64/64 (100%)    | 94%              | 0       |
+| `core/Inventory.cpp`                     | 87/87 (100%)    | 68%              | 0       |
+| `core/Scriptable/Scriptable.cpp`         | 64/64 (100%)    | 97%              | 0       |
+| `core/Spellbook.cpp`                     | 44/44 (100%)    | 92%              | 0       |
+| `core/GameData.cpp`                      | 49/49 (100%)    | 70%              | 0       |
+| `core/PathFinder.cpp`                    | 22/22 (100%)    | 85%              | 0       |
+| `core/Scriptable/Movable.cpp`            | 27/27 (100%)    | 95%              | 0       |
+| `core/Scriptable/Door.cpp`               | 23/23 (100%)    | 80%              | 0       |
+| `core/Scriptable/Highlightable.cpp`      | 12/12 (100%)    | 87%              | 0       |
+| `core/Scriptable/InfoPoint.cpp`          | 12/12 (100%)    | 90%              | 0       |
+| `plugins/TTFImporter/TTFFont.cpp`        | 4/4 (100%)      | 75%              | 0       |
+| `core/Scriptable/Container.cpp`          | 13/13 (100%)    | 82%              | 0       |
+| `plugins/TTFImporter/TTFFontManager.cpp` | 3/3 (100%)      | 75%              | 0       |
+
+**Total: 1259/1259 methods present, 0 missing across 20 files.** Where a hand percentage sits far below its presence row, the note trail in the ledger is the arbiter — see `LB-1` in [`found-issues.md`](found-issues.md).
+
 ### Effect-queue opcode census (live)
 
 - **Faithful engine** (`@grb/engine`): **324 / 324** BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
