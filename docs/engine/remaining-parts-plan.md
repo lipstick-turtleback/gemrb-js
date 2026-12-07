@@ -1384,8 +1384,12 @@ The order follows AGENTS.md "Default target and sequencing".
    `iwd2/SPParty2` is the seventh (r1972), which needed the first slice of the **IWD2 level-up core**:
    `IDLUCommon.LearnFeatInnates` and the four helpers under it (`SetSpell`, `MakeSpellCount`,
    `LearnExtraFeats`, `SetSpellFocus`), plus the shared `GUICommon.GetAbilityBonus` they call.
-   `iwd2/SPPartyFormation` is the next window on that path, then the rest of `IDLUCommon` with the
-   level-up flow. **7 of 42 ported.**
+   `iwd2/LoadScreen` is the eighth (r1973) — the load screen the party flow exits through, ported as
+   its own overlay because three laws differ from the shared bg2 file: `SetLoadScreen` fills the
+   picture from `areaload`, the skull is `GTRBPSK2`, and the hint is appended into `MsgSys` before the
+   window pauses the game. **8 of 42 ported.** `iwd2/SPPartyFormation` stays queued behind the
+   unported `iwd2/GUIREC.py` (1495 lines — its review pane calls `DisplayGeneral`/`DisplaySkills`),
+   which is now the single biggest item-5 block; the rest of `IDLUCommon` follows with level-up.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

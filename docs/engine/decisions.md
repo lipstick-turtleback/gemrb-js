@@ -3868,3 +3868,22 @@ to its shared home with them.
 
 **Ported count for item 5: 7 of 42.** Pinned by `r1972-idlu-feat-innates.test.js` (9) and
 `r1972-iwd2-spparty2.test.js` (5).
+
+## 2026-12-07 — IWD2's load screen is its own file, not the shared one (r1973)
+
+The port already had `GUIScripts/LoadScreen.js`, and it is `bg2/LoadScreen.py` (its header says so).
+IWD2 ships a **separate** `iwd2/LoadScreen.py`, 57 lines, and the three differences are behavioural, not
+cosmetic: `SetLoadScreen` actually sets a picture there (`areaload` by area name, `*` meaning "leave it
+alone") where bg2's is an empty function; the lit skull is `GTRBPSK2` where bg2 picks `GTRSK00N`; and
+the hint is appended into the `MsgSys` text area with a colour tag before the window pauses the game on
+close. So the file lands in the per-game overlay (rule 15) and both modules now exist, answering for
+their own game — bg2 keeps the shared one, IWD2 gets this one, and the pin asserts they are two
+implementations rather than one clever one.
+
+The upstream `EndLoadScreen` is a closure defined _inside_ `StartLoadScreen` (`:40–50`); it is hoisted
+to a module export here so the law can be pinned directly, which is the only structural change.
+
+`SetLoadScreen` runs after `StartLoadScreen` (`Game.cpp:869–872` opens the window first), so its
+`LOADWIN` lookup uses the scripting alias rather than a handle, and every miss is logged (rule 12).
+
+**Ported count for item 5: 8 of 42.** Pinned by `r1973-iwd2-loadscreen.test.js` (7).
