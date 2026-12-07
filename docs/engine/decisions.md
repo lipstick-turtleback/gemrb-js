@@ -6775,3 +6775,37 @@ refresh entry after the six-round streak, with the two families worth a pre-flig
 with two homes** (the r2053–r2057 class, with the `rg 'gameType\s*==='` recipe and the ported-module
 answer) and **the joint doc block** (one block per body, full file name per span, re-measure UNCITED
 after any annotation pass).
+
+## 2026-12-07 · r2059 — the classic data gate, run at last: one regression, three stale pins, one leaky fixture
+
+`npm run test:data` (classic BG2 demo, `GRB_TEST_DATA=1`) had not been run during this streak — rule 8
+wants it before a final commit, and it did its job: **3 failures against 8169 passes** on the first run
+(two stale pins), then **2 against 8171** once they were re-pinned, and **8173 / 0** when the round closed —
+none of those failures visible in the EE-default suite.
+
+**One was a real regression from r2055.** `Interface::TLKEncoding` now gives a classic install
+`ISO-8859-1` (`StringConversion.h:13–18`), but `recodedStringFromString` special-cased only the literal
+label `"windows-1252"`, so `TlkOverride`'s writer took the mod-256 latin-1 projection while the reader
+decoded through `TextDecoder` — whose canonical name for `ISO-8859-1`/`latin1` *is* `windows-1252`. A
+biography's `œ` came back as `S` and its `—` as `\x14`. The fix is not a second table but a single law:
+`canonicalDecoderLabel(label)` wraps `new TextDecoder(label).encoding`, and the cp1252 branch asks it. An
+unknown label keeps its spelling and falls through to the existing logged projection — one refusal line
+per encoding, not two (that is why the new helper does not log: the caller already does, and GemRB's own
+`RecodedStringFromWideStringBytes` logs once per failure, `StringConversion.cpp:94–124`). Pinned in
+`r2055-text-encoding-law.test.js`; the `GRB_DEBUG_ENCODING` probe line added while chasing it is gone.
+
+**Two pins had stopped describing the port** — `bam-font.test.js` still asserted the pre-unification
+`fnt.glyphs.size` (`loadBamFont` returns a `Font` with an `Atlas` now) and `boot-scripts.test.js`
+asserted that a Thieving self-click does not spend the mode, which the oracle contradicts
+(`GameControl.cpp:2353–2355` has no self-checker, `:2585` calls `ResetTargetMode()` before the switch
+queues `PickPockets([-1])`). Both re-pinned to the law; neither engine body changed.
+
+**The guard's own fixture was load-sensitive.** `scripts/mem-guard.test.js` built its 320 MiB on a 10 ms
+`setInterval`; with four workers and two suites the timers stretched past the test's 30 s wall-clock bound,
+so the run reported `143` (the helper's SIGTERM) instead of the guard's `137`. The fixture now allocates in
+one tick — the breach is visible on the next 250 ms snapshot on any machine, and the test runs in 308 ms
+instead of 30 s. That is a pin made honest, not a ceiling moved: rule 22's 4 GB stands untouched.
+
+Verified: `npm test` 7962 passed / 211 skipped, `npm run test:data` **8173 passed / 0 failed**, `npm run
+check`, `npm run build:web`, `npm run port:report`. The classic gate stays green from here on; it is the
+only suite that exercises the demo's latin-1 text end to end.

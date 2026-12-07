@@ -13,7 +13,11 @@ import test from "node:test";
 import { bootEngine, textEncodingLabelFor } from "../src/boot.js";
 import { getString, getTLKEncoding, loadEncoding } from "../src/core/Interface.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { stringFromEncodedData } from "../src/core/Strings/StringConversion.js";
+import {
+	canonicalDecoderLabel,
+	stringFromEncodedData,
+	tlkStringFromString,
+} from "../src/core/Strings/StringConversion.js";
 import { buildTlk } from "./helpers/fixtures.js";
 
 const quiet = {
@@ -100,4 +104,27 @@ test("a named classic encoding table decides the charset (korean.ini -> EUCKR)",
 		await bootAndRead("bg2", Uint8Array.from([0xc7, 0xd1]), { Encoding: "korean" }),
 		"한",
 	);
+});
+
+test("the write side decodes by the same canonical label as the read side (r2059)", () => {
+	// A regression the classic data gate caught: after r2055 a classic install writes with
+	// `ISO-8859-1`, but RecodedStringFromString only knew the literal "windows-1252" spelling
+	// and fell into the mod-256 latin-1 projection — 'œ' (U+0153) became 0x53 'S' and '—'
+	// (U+2014) became 0x14, so a saved biography read back as "CSur \x14 from Athkatla".
+	// StringConversion.cpp:94–124 hands every encoding to iconv, so what one label decodes,
+	// the same label must encode: TextDecoder's canonical name is the single law.
+	assert.equal(canonicalDecoderLabel("ISO-8859-1"), "windows-1252");
+	assert.equal(canonicalDecoderLabel("latin1"), "windows-1252");
+	assert.equal(canonicalDecoderLabel("windows-1252"), "windows-1252");
+	assert.equal(canonicalDecoderLabel("UTF-8"), "utf-8");
+
+	const text = "Cœur — from Athkatla";
+	for (const label of ["ISO-8859-1", "latin1", "windows-1252"]) {
+		const encoded = { encoding: label, multibyte: false };
+		const bytes = tlkStringFromString(text, encoded);
+		assert.equal(stringFromEncodedData(bytes, label), text, label);
+	}
+	// An encoding the platform has no table for still projects (logged once, rule 12) —
+	// the refusal must stay visible, not become a silent cp1252 guess.
+	assert.equal(canonicalDecoderLabel("not-a-charset"), "not-a-charset");
 });

@@ -1988,3 +1988,19 @@ next wave what to skip.
          The pattern is the one to keep hunting: **a law with two homes**. `port-depth`'s FEATURE-DROP
          flag is where it shows up, and a `grep` for a literal `GameType`/`gameType` comparison against
          `IsAnyEE`/`GetFeature`/the game's own table is how to find the next one.
+7. **r2059 — the classic gate finally run, and the fourth "two homes" home.** `npm run test:data` had
+   not been run during the whole read-out era; rule 8 wants it before a final commit, and it caught
+   what the EE-default suite structurally cannot: the classic demo's latin-1 text. r2055's one-encoding
+   law gave a classic install the `ISO-8859-1` label (`StringConversion.h:13–18`), but the **writer** in
+   `StringConversion.js` still knew only the literal `"windows-1252"` spelling while the **reader**
+   decoded through `TextDecoder` — so a biography's `œ`/`—` were written as `S`/`\x14` and only a real
+   save/reload could see it. Both sides now ask `canonicalDecoderLabel()` (WHATWG canonical name), an
+   unknown label still falls through to the existing logged projection, and the `ENCY` pin in
+   `r2055-text-encoding-law.test.js` round-trips through all three spellings of that charset. Two more
+   rows of the same family showed up around it — a pin asserting a pre-unification `Font` shape, and a
+   pin asserting a Thieving self-click the oracle contradicts (`GameControl.cpp:2353–2355`, `:2585`) —
+   plus a load-sensitive `mem-guard` fixture (`143` instead of `137` under four workers). All four are
+   `fixed r2059` rows in `found-issues.md`. **Read the two gates as one law**: a behaviour that only
+   shows up under classic data (an encoding, a demo-only resource, a latin-1 string) is invisible to
+   `npm test`, so the classic gate belongs in the round that changes a string/text path, not only
+   before a final commit.

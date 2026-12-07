@@ -119,6 +119,25 @@ const CP1252_REVERSE = (() => {
 	return map;
 })();
 
+/**
+ * The label `TextDecoder` actually decodes `label` with (WHATWG canonical name).
+ * The write side of every conversion must agree with the read side: `ISO-8859-1`
+ * and `latin1` both canonicalise to `windows-1252`, so a string written with the
+ * cp1252 table reads back unchanged. A label the platform does not know keeps its
+ * own spelling — the caller then reports the refusal once, in its own words
+ * (the unmappedEncodings line below, or stringFromEncodedData's error), so a
+ * broken encoding name is still never silent (rule 12) and never logged twice.
+ * @param {string} label
+ * @returns {string}
+ */
+export function canonicalDecoderLabel(label) {
+	try {
+		return new TextDecoder(label).encoding;
+	} catch {
+		return label;
+	}
+}
+
 export function windows1252Byte(character) {
 	const code = character.charCodeAt(0);
 	return code < 0x80 || (code >= 0xa0 && code <= 0xff) ? code : CP1252_REVERSE.get(character);
@@ -135,7 +154,7 @@ export function recodedStringFromString(str, encoding, encode = null) {
 	if (str.length === 0) return new Uint8Array(0);
 	if (encoding.toUpperCase() === "UTF-8") return new TextEncoder().encode(str);
 	if (encode) return encode(str, encoding);
-	if (encoding.toLowerCase() === "windows-1252") {
+	if (canonicalDecoderLabel(encoding) === "windows-1252") {
 		const bytes = new Uint8Array(str.length);
 		for (let i = 0; i < str.length; i++) {
 			const byte = windows1252Byte(str[i]);
