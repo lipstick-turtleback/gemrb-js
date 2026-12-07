@@ -5772,3 +5772,39 @@ three picture families and the `STR_LOADMOS` preference, the `LOAD_PROG` bar wit
 close law, and `Autodetect`'s file list, priority and its win in the real `autodetectGameType` walk.
 
 Next: `GUIREC` (1300 lines, the biggest remaining PST file), then `GUIMA`/`GUIMG`/`GUIPR`.
+
+## 2026-12-07 · r2030 — PST's map page, and the world-map slot `GUIMACommon` was reading from the wrong game
+
+`pst/GUIMA.py` (122 lines) is the twelfth PST script and the second whose law spills out of its own
+file, but for a different reason than `GUIINV`'s `SlotMap`: **`GUIMACommon.MoveToNewArea` reads the
+world-map control from the game's own `GUIMA` module** — upstream's `import GUIMA` resolves through
+`sys.path` per GameType, so on a PST install it is `pst/GUIMA.py` that owns `WorldMapControl`. The port
+had a static `import { getWorldMapControl } from "./GUIMA.js"` in `GUIMACommon.js`, which meant a travel
+click on PST's pane read the BG2 module's global — always `null`, so the click did nothing at all
+(`MA-1`). The slot now lives in `GUIMACommon.js` (`setWorldMapControl`/`getWorldMapControl`), both GUIMA
+variants install their control there, and the `GUIMA.js → GUIMACommon.js` direction is the only one left,
+which also removed a module cycle.
+
+The page itself is PST's own shape. It is GUIMA **window 3** (BG2's is GUIMAP:2), and the note editor is
+not a modal: control 4 is the editor, it is handed to the map control as its `LinkedLabel`
+(`ReplaceSubview(3, IE_GUI_MAP, Edit)`, :39), and then both it and the name label are **reparented under
+the map** (:59–60) so they scroll with it. The Add-Note button is the SET_NOTE switch for the map's
+`ShowMapNotes` variable (:30): pressing the map in that mode clears the editor's `IGNORE_EVENTS` and
+focuses it (:108–118), and the editor's Done action (`TextEdit.Action.Done`) clears the text, restores the
+`MAMOSED1` background, writes the note at `MapControlX/Y` with colour 1 and puts the map back into
+VIEW_NOTES (:93–106). The map name comes from `MAPNAME.2D`'s `STRING` column keyed by the current area
+(:48–49) — an empty answer is left as an empty label rather than a crash.
+
+The travel pane is GUIWMAP:0 under its own alias `WIN_PSTWMAP` (:74) — the alias `GUIMACommon` looks for
+when it closes the pane after a trip — with the world map built from `FONTDLG`/`WMPTY` and **one** brown
+colour `{30, 8, 0, 0xff}` passed for the normal, selected and not-visited entries (:76–77). `Travel` binds
+INVALID_VALUE on the free-browse call (:78, `GUIScript.cpp:1865–1875`) and the press action only exists
+when a destination was given (:82–83).
+
+`r2030-pst-guima.test.js` (8 tests) pins the registry, the map built around the editor with both
+reparented children and the `MAPNAME` label, the SET_NOTE handshake from both sides, the travel pane's
+alias/colours/`Travel` binding/click action, the MA-1 handshake (PST's control *is* the one GUIMACommon
+answers, and clearing it leaves none), and the note write plus its logged refusal. `gui-guima.test.js`
+(41 tests, bg2/IWD) stays green over the moved slot.
+
+Next: `GUIREC` (1300 lines), then `GUIMG`/`GUIPR`/`GUISAVE`/`GUILOAD`.

@@ -7,7 +7,23 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { ColorWhite } from "../core/RGBAColor.js";
 import { closeTopWindow } from "./GUICommonWindows.js";
-import { getWorldMapControl } from "./GUIMA.js";
+
+// GUIMACommon.py reads the *game's own* GUIMA module for `WorldMapControl` (`import GUIMA`
+// resolves per GameType through sys.path, :12–57). The port keeps that one live slot here,
+// where both GUIMA variants install their control, instead of importing one of them — the
+// old static `./GUIMA.js` import meant a PST travel click read the BG2 module's
+// always-null global (MA-1, r2030).
+let worldMapControl = null;
+
+/** Install the open page's world-map control (GUIMA.WorldMapControl / pst's same global). */
+export function setWorldMapControl(control) {
+	worldMapControl = control ?? null;
+}
+
+/** The current game's world-map control, or null when no travel pane is open. */
+export function getWorldMapControl() {
+	return worldMapControl;
+}
 
 /** GUIDefines.py:311 STR_AREANAME — GemRB.GetGameString index (GUIScript.cpp:289). */
 const STR_AREANAME = 1;

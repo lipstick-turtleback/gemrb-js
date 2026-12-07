@@ -482,6 +482,7 @@ import * as AutodetectPstGui from "./GUIScripts/pst/Autodetect.js";
 import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
 import * as GamePstGui from "./GUIScripts/pst/Game.js";
 import * as GuiInvPstGui from "./GUIScripts/pst/GUIINV.js";
+import * as GuiMaPstGui from "./GUIScripts/pst/GUIMA.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
 import * as LoadScreenPstGui from "./GUIScripts/pst/LoadScreen.js";
 import * as MazePstGui from "./GUIScripts/pst/Maze.js";
@@ -748,6 +749,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// character's SPECIFIC row), the 0-based ItemButton var, the blue/red stack border
 		// pair, the ten ground buttons and PST's own OnAutoEquip dustman-robe hack.
 		GUIINV: GuiInvPstGui,
+		// pst/GUIMA.py — GUIMA:3 (BG2's page is GUIMAP:2): the authored note editor is
+		// control 4, linked to a map control built around it and reparented under it, with
+		// the MAPNAME row as the name label; the travel pane is GUIWMAP:0 under WIN_PSTWMAP.
+		GUIMA: GuiMaPstGui,
 		// pst/LoadScreen.py — PST's load screen: no loadhint table at all, the game's own
 		// STR_LOADMOS mosaic or one of three random families by screen kind (GUILS/GUISG/
 		// GUIDS10), and the GSKULOFF→GSKULON skull on the bar's EndReached.

@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029), 11 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030), 12 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1678,7 +1678,13 @@ The order follows AGENTS.md "Default target and sequencing".
    priority-100 hint. Porting the load screen flushed **LS-1**: IWD2's page stored the MOS resref as a
    `View` background instead of resolving it through `SpriteFromPy`, so the draw would hand a string to the
    video driver.
-   Remaining: the other 10 files (`GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`,
+   `GUIMA` is the twelfth and the second PST law to spill into a shared module: `GUIMACommon` reads the
+   game's own `GUIMA` module for `WorldMapControl`, so the port's static bg2 import made a PST travel click
+   dead (**MA-1**, now one slot in `GUIMACommon` that both variants write). The page itself is GUIMA:3, with
+   the authored note editor linked to the map and reparented under it, the Add-Note button switching the
+   map to SET_NOTE, and the travel pane GUIWMAP:0 under `WIN_PSTWMAP` with one brown colour for all three
+   entry states.
+   Remaining: the other 9 files (`GUIREC`, `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`,
    `GUIOPT`, `GUIJRNL`, `FloatMenuWindow`, `NewLife`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
