@@ -4048,3 +4048,28 @@ the test asserts those exact lines.
 
 Pinned by `r1980-iwd2-guirec-window.test.js` (6). Next slice: `UpdateRecordsWindow` and the general page,
 which is where the labels, the portrait and the AC/HP rows come from.
+
+## 2026-12-07 — the record frame repaints itself (r1981, GUIREC slice 3)
+
+`UpdateRecordsWindow` and `DisplayCommon`. This is the frame every page hangs on: the name, the portrait,
+AC and the hit-point pair (each with its tooltip strref), the level-up button's availability, the six ability
+scores with their difference against the **base** stat, the six bonuses from `GetAbilityBonus`, then the
+shared text area — emptied, coloured `ColorWhitish` at `TA_COLOR_INITIALS` and installed as the window's
+event proxy — and finally the page the `SelectWindow` radio chose (`:1027–1036`).
+
+Two details that decide correctness. The level-up button compares `GetNextLevelExp(levelsum, GetECL(pc))`
+against `IE_XP` (`:930–934`), i.e. it reuses the two helpers from slice 1 — which is why those landed first.
+And the score labels take `ColorDiff2` (yellow only when the score differs from its base) while the bonus
+labels take `ColorDiff` (green up, red down, white level): the two colour helpers are not interchangeable,
+and swapping them would paint every score yellow for everyone.
+
+`DisplayCommon` is the pair of rows no page can omit: the race title via `GetActorRaceTitle` and the export
+button's enabled state via `Exportable`.
+
+`DisplayGeneral`, `DisplayWeapons` and `DisplaySkills` stay named gaps for now, so `SelectWindow` 1–3 says
+which painter is missing instead of blanking the page (rule 12); page 4 (`DisplayMisc`, r1980) already
+paints.
+
+Pinned by `r1981-iwd2-guirec-frame.test.js` (6). Next slice: `DisplayGeneral` (267–480) — levels, xp,
+states, modal feats, race/alignment, saves, class features, favoured enemies, bonus spells, resistances and
+damage reduction.

@@ -100,7 +100,9 @@ function spySvc({ pcStats = {}, partySize = 0, game = null } = {}) {
 		},
 		GetPartySize: () => partySize,
 		GetPCStats: (who) => pcStats[who] ?? null,
-		GameGetSelectedPCSingle: () => ({ id: "pc" }),
+		// the frame itself is r1981's; here the stub only has to show that the page button
+		// reaches it, so the selection is empty and UpdateRecordsWindow refuses (and logs)
+		GameGetSelectedPCSingle: () => null,
 		Button_SetState: (ctrl, state) => {
 			ctrl?.setState?.(state);
 			calls.push(["Button_SetState", ctrl?.id, state]);
@@ -210,19 +212,24 @@ test("r1980 the page buttons repaint through UpdateRecordsWindow (GUIREC.py:79�
 		"level up → OpenLevelUpWindow",
 	);
 
-	// the parts that are still slices name themselves instead of failing silently (rule 12)
+	// the parts that are still slices name themselves instead of failing silently (rule 12).
+	// The page button now runs the real frame (r1981), which has no selected PC in this stub —
+	// that refusal is its own line, and the page never silently no-ops.
 	const lines = captureLogs(() => {
 		win.getControl(1).actions.get("click")();
 		win.getControl(60).actions.get("click")();
 		win.getControl(37).actions.get("click")();
 	});
 	assert.deepEqual(
-		lines.map((l) => l.message),
+		lines.filter((l) => l.message.includes("not ported yet")).map((l) => l.message),
 		[
 			"OpenHelpWindow: the help pane is not ported yet",
-			"UpdateRecordsWindow: the record pages are not ported yet",
 			"OpenLevelUpWindow: the level-up pane is not ported yet",
 		],
+	);
+	assert.ok(
+		lines.some((l) => l.message === "no single selected PC for the record window"),
+		"the page button reached UpdateRecordsWindow",
 	);
 });
 

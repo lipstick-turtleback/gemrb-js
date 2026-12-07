@@ -15,14 +15,22 @@
 // falls back to its global.
 
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
+import { COLOR_TYPE } from "../../core/GUI/TextArea.js";
 import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
+import { Color } from "../../core/RGBAColor.js";
 import { IE } from "../../includes/ie_stats.js";
 import { GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
-import { getClassRowName, getRaceRowName, setCurrentDateTokens } from "../GUICommon.js";
-import { getActorClassTitle } from "../GUICommonWindows.js";
+import {
+	adjustWindowVisibility,
+	getAbilityBonus,
+	getClassRowName,
+	getRaceRowName,
+	setCurrentDateTokens,
+} from "../GUICommon.js";
+import { getActorClassTitle, getActorRaceTitle } from "../GUICommonWindows.js";
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "../GUIRECCommon.js";
 import { LEVELS } from "./IDLUCommon.js";
 
@@ -315,9 +323,157 @@ export function openLevelUpWindow(_svc) {
 	Log(LogLevel.WARNING, "iwd2/GUIREC", "OpenLevelUpWindow: the level-up pane is not ported yet");
 }
 
-/** UpdateRecordsWindow (GUIREC.py:909–1038) — the page repaint; slice 3. */
-export function updateRecordsWindow(_svc, _window) {
-	Log(LogLevel.WARNING, "iwd2/GUIREC", "UpdateRecordsWindow: the record pages are not ported yet");
+/** GUIDefines.py:71 `ColorWhitish` — the record text area's normal text colour. */
+const COLOR_WHITISH = new Color(215, 215, 215, 255);
+
+/** The six ability rows: stat, score control, bonus control (GUIREC.py:947–1016, 950–1016). */
+const ABILITY_ROWS = Object.freeze([
+	[IE.IE_STR, 0x1000002f, 0x10000035], // STR
+	[IE.IE_DEX, 0x10000009, 0x10000036], // DEX
+	[IE.IE_CON, 0x1000000a, 0x10000037], // CON
+	[IE.IE_INT, 0x1000000b, 0x10000038], // INT
+	[IE.IE_WIS, 0x1000000c, 0x10000039], // WIS
+	[IE.IE_CHR, 0x1000000d, 0x1000003a], // CHR
+]);
+
+/** DisplayGeneral (GUIREC.py:267–480) — the general page; the next slice. */
+export function displayGeneral(_svc, _pc, _area) {
+	Log(LogLevel.WARNING, "iwd2/GUIREC", "DisplayGeneral: the general page is not ported yet");
+}
+
+/** DisplayWeapons (GUIREC.py:669–808) — the weapons and armour page; a later slice. */
+export function displayWeapons(_svc, _pc) {
+	Log(LogLevel.WARNING, "iwd2/GUIREC", "DisplayWeapons: the weapons page is not ported yet");
+}
+
+/** DisplaySkills (GUIREC.py:809–852) — the skills and feats page; a later slice. */
+export function displaySkills(_svc, _pc, _area) {
+	Log(LogLevel.WARNING, "iwd2/GUIREC", "DisplaySkills: the skills page is not ported yet");
+}
+
+/**
+ * DisplayCommon (GUIREC.py:235–246) — the two things every page shows: the race title label
+ * and whether the character may be exported.
+ */
+export function displayCommon(svc, pc) {
+	const window = recordsWindow;
+	if (!window) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "DisplayCommon: no record window");
+		return;
+	}
+	// :238–239
+	const raceLabel = window.getControl(0x1000000f);
+	svc.Control_SetText?.(raceLabel, getActorRaceTitle(pc, svc));
+
+	// :241–245 — the export button follows Exportable
+	const exportButton = window.getControl(36);
+	svc.Button_SetState?.(
+		exportButton,
+		exportable(svc, pc) ? ButtonState.ENABLED : ButtonState.DISABLED,
+	);
+}
+
+/** The selected PC's page button (GUIREC.py:1030–1037). */
+const PAGE_PAINTERS = Object.freeze({
+	1: "general",
+	2: "weapons",
+	3: "skills",
+	4: "misc",
+});
+
+/**
+ * UpdateRecordsWindow (GUIREC.py:909–1038) — the whole record frame repaints from the selected
+ * PC: the name, the portrait, AC and the hit-point pair, the level-up button's availability,
+ * the six ability scores with their differences against the base value, then the page the
+ * `SelectWindow` radio chose.
+ *
+ * The two colour helpers are also GUIREC's: `ColorDiff2` on the scores (yellow when the score
+ * differs from the base) and `ColorDiff` on the bonuses (green/red/white by sign).
+ */
+export function updateRecordsWindow(svc, window) {
+	const pc = selectedPC(svc); // :911
+	if (!pc) return;
+	setRecordsWindow(window); // the `global RecordsWindow` the pages read
+
+	// :914–915 — name
+	svc.Control_SetText?.(window.getControl(0x1000000e), svc.GetPlayerName(pc, 0));
+
+	// :917–919 — portrait
+	const portrait = svc.GetPlayerPortrait?.(pc, 0);
+	svc.Button_SetPicture?.(window.getControl(2), portrait?.Sprite ?? null);
+
+	// :921–926 — AC, hit points and the pair's tooltips
+	svc.Control_SetText?.(
+		window.getControl(0x10000028),
+		String(svc.getPlayerStat(pc, IE.IE_ARMORCLASS)),
+	);
+	svc.View_SetTooltip?.(window.getControl(0x10000028), 17183);
+	svc.Control_SetText?.(
+		window.getControl(0x10000029),
+		String(svc.getPlayerStat(pc, IE.IE_HITPOINTS)),
+	);
+	svc.View_SetTooltip?.(window.getControl(0x10000029), 17184);
+	svc.Control_SetText?.(
+		window.getControl(0x1000002a),
+		String(svc.getPlayerStat(pc, IE.IE_MAXHITPOINTS)),
+	);
+	svc.View_SetTooltip?.(window.getControl(0x1000002a), 17378);
+
+	// :928–934 — level up is offered once the next level's xp is reached
+	const levelSum = svc.getPlayerStat(pc, IE.IE_CLASSLEVELSUM);
+	const nextExp = getNextLevelExp(svc, levelSum, getECL(svc, pc));
+	svc.Button_SetState?.(
+		window.getControl(37),
+		nextExp <= svc.getPlayerStat(pc, IE.IE_XP) ? ButtonState.ENABLED : ButtonState.DISABLED,
+	);
+
+	// :936–1016 — the six scores, each with its difference against the base and its bonus
+	for (const [stat, scoreControl, bonusControl] of ABILITY_ROWS) {
+		const score = svc.getPlayerStat(pc, stat);
+		const base = svc.getPlayerStat(pc, stat, 1);
+		const diff = score - base;
+		const scoreLabel = window.getControl(scoreControl);
+		svc.Control_SetText?.(scoreLabel, String(score));
+		colorDiff2(scoreLabel, diff);
+
+		// :961–1016 — GetAbilityBonus(pc, stat) is the lookup-table bonus, not the raw `/2-5`
+		const bonus = getAbilityBonus(svc, pc, stat);
+		const bonusLabel = window.getControl(bonusControl);
+		svc.Control_SetText?.(bonusLabel, plusMinusStat(bonus));
+		colorDiff(bonusLabel, bonus);
+	}
+
+	// :1018–1021 — the shared text area: emptied, whitish, and the window's event proxy
+	const area = window.getControl(45);
+	setRecordsTextArea(area);
+	svc.Control_SetText?.(area, "");
+	svc.Control_SetColor?.(area, COLOR_WHITISH, COLOR_TYPE.INITIALS);
+	svc.View_SetEventProxy?.(window, area);
+
+	// :1023–1025 — everything the record always shows
+	displayCommon(svc, pc);
+
+	// :1027–1036 — the page the radio buttons chose
+	const selectWindow = svc.GetVar("SelectWindow") ?? 1;
+	switch (PAGE_PAINTERS[selectWindow]) {
+		case "general":
+			displayGeneral(svc, pc, area);
+			break;
+		case "weapons":
+			displayWeapons(svc, pc);
+			break;
+		case "skills":
+			displaySkills(svc, pc, area);
+			break;
+		case "misc":
+			displayMisc(svc, pc, area);
+			break;
+		default:
+			Log(LogLevel.ERROR, "iwd2/GUIREC", "UpdateRecordsWindow: unknown page {}", selectWindow);
+	}
+
+	// :1038 — an uncontrollable actor greys the whole window
+	adjustWindowVisibility(window, pc, 0, svc); // GUICommon.py:734–739
 }
 
 /**
