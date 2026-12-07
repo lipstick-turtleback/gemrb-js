@@ -1210,10 +1210,16 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 		},
 		leaveStore: () => {},
 		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
-		applySpell: (ref, target, caster, level) =>
-			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
+		// GemRB.ApplySpell (globalID, resref[, casterID]) — the binding, not the engine face
+		// (GUIScript.cpp:11282–11320; r2089/FA-51).
+		ApplySpell: (globalID, ref, casterID = 0) =>
+			eng.scriptRuntime?.applySpell?.(
+				ref,
+				globalID,
+				casterID ? (eng.game.getActorByGlobalID?.(casterID) ?? globalID) : globalID,
+				0,
+			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		getActorById: (id) => eng.game.getActorByGlobalID?.(id) ?? null,
 	};
 
 	const bar = openStoreWindow(svc);
@@ -1386,10 +1392,16 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 		},
 		leaveStore: () => {},
 		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
-		applySpell: (ref, target, caster, level) =>
-			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
+		// GemRB.ApplySpell (globalID, resref[, casterID]) — the binding, not the engine face
+		// (GUIScript.cpp:11282–11320; r2089/FA-51).
+		ApplySpell: (globalID, ref, casterID = 0) =>
+			eng.scriptRuntime?.applySpell?.(
+				ref,
+				globalID,
+				casterID ? (eng.game.getActorByGlobalID?.(casterID) ?? globalID) : globalID,
+				0,
+			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		getActorById: (id) => eng.game.getActorByGlobalID?.(id) ?? null,
 		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 	};
 
@@ -1547,10 +1559,16 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 		},
 		leaveStore: () => {},
 		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
-		applySpell: (ref, target, caster, level) =>
-			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
+		// GemRB.ApplySpell (globalID, resref[, casterID]) — the binding, not the engine face
+		// (GUIScript.cpp:11282–11320; r2089/FA-51).
+		ApplySpell: (globalID, ref, casterID = 0) =>
+			eng.scriptRuntime?.applySpell?.(
+				ref,
+				globalID,
+				casterID ? (eng.game.getActorByGlobalID?.(casterID) ?? globalID) : globalID,
+				0,
+			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		getActorById: (id) => eng.game.getActorByGlobalID?.(id) ?? null,
 		getRumour: (percent, ref) => {
 			rumourRequests.push([percent, ref]);
 			return session.store.getDrink(1).DrinkName;
@@ -1706,10 +1724,16 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 		},
 		leaveStore: () => {},
 		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
-		applySpell: (ref, target, caster, level) =>
-			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
+		// GemRB.ApplySpell (globalID, resref[, casterID]) — the binding, not the engine face
+		// (GUIScript.cpp:11282–11320; r2089/FA-51).
+		ApplySpell: (globalID, ref, casterID = 0) =>
+			eng.scriptRuntime?.applySpell?.(
+				ref,
+				globalID,
+				casterID ? (eng.game.getActorByGlobalID?.(casterID) ?? globalID) : globalID,
+				0,
+			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		getActorById: (id) => eng.game.getActorByGlobalID?.(id) ?? null,
 		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 		// The inn pin stubs RestParty (GUIScript.cpp:11597–11635) so no area check
 		// or day advance runs; the RentConfirm law around it stays engine-owned.

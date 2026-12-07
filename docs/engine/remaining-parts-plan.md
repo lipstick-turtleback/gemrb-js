@@ -2402,3 +2402,19 @@ next wave what to skip.
     `getWindow` as a throwing getter, so the name cannot come back. Lesson recorded in
     `lessons-learned.md`: a test fake that authors the name under test cannot see this class of bug —
     a throwing getter can.
+36. **r2089 — `getActorById`: the surname was a workaround for a wrong binding.** `GUISTORE.js`'s
+    temple cures looked the store owner up themselves (`svc.getActorById(session.store.StoreOwnerID)`)
+    because the binding table carried `ApplySpell: "applySpell"` — a bare alias to the _engine_ face,
+    whose order is `(ref, target, caster, level)`. Upstream's binding is
+    `GemRB.ApplySpell (globalID, resref[, casterID])` (`GUIScript.cpp:11282–11320`): the target and
+    the optional caster are ids resolved through GET_ACTOR_GLOBAL, with the caster chain
+    `casterID < 1000 → FindPC`, else the current area's actor, then the game's, then the target itself
+    (`:11310–11318`). Five scripts called the alias in upstream's order — `bg2/Game.py:40,46`,
+    `GUICommon.py:197`, `LUHLASelection`, the temple cures — so each passed an actor object where a
+    resref belonged: a silent no-cast, or (in the engine face) a resref of `[object Object]`. Fixed at
+    the binding, not at the callers: it now speaks upstream's signature and resolves ids or live
+    actors; the five sites call it in upstream order; the host's own `applySpell`/`getActorById`
+    store-bag members are deleted. Census **31 → 30 names / 49 → 48 sites**; FA-51. Pins:
+    `r2089-applyspell-binding.test.js` (APPLY-1 the order and caster default, APPLY-2 `FindPC`,
+    APPLY-3 the area→game→target chain, APPLY-4 the two logged refusals, APPLY-5 that the
+    engine-face order is gone), `r1918-store-heal.test.js` re-pinned on `casterID`.

@@ -152,10 +152,10 @@ export function gameExpansion(svc) {
 				svc.executeString("GivePartyAllEquipment()", pc);
 				break;
 			case "EDWIN":
-				svc.applySpell(pc, "SPIN661");
+				svc.ApplySpell(pc, "SPIN661"); // bg2/Game.py:40 — GemRB.ApplySpell (idx, resref)
 				break;
 			case "ANOMEN":
-				if (pc.getStat(IE.IE_ALIGNMENT) === 0x12) svc.applySpell(pc, "SPIN678");
+				if (pc.getStat(IE.IE_ALIGNMENT) === 0x12) svc.ApplySpell(pc, "SPIN678"); // :46
 				break;
 		}
 	}

@@ -1399,17 +1399,12 @@ export function bindStoreHealWindow(win, footer, svc) {
 		svc.game?.addGold?.(-price);
 		const target = cureTarget(spell);
 		// GUISTORE.py:1885–1892: non-living spells cast from the store owner so the
-		// temple teleport works; everything else casts from the PC itself.
-		const owner = target === 3 ? (svc.getActorById?.(session.store.StoreOwnerID) ?? null) : pc;
-		if (target === 3 && !owner) {
-			Log(
-				LogLevel.WARNING,
-				"GUISTORE",
-				"BuyHeal: temple owner {} is not reachable; casting without a caster",
-				session.store.StoreOwnerID,
-			);
-		}
-		svc.applySpell?.(cure.CureResRef, pc, owner ?? pc, 0);
+		// temple teleport works; everything else casts from the PC itself. Upstream passes
+		// `Store['StoreOwner']` (an id) as ApplySpell's casterID and lets the binding resolve
+		// it (GET_ACTOR_GLOBAL + the FindPC/area/game chain, GUIScript.cpp:11310–11318), so
+		// the port does not look the actor up itself.
+		const ownerId = target === 3 ? (session.store.StoreOwnerID ?? 0) : 0;
+		svc.ApplySpell?.(pc, cure.CureResRef, ownerId);
 		// Sound: GUISTORE.py:1894–1901 — storespl.2da's SOUND when that table is loaded
 		// (everything but IWD2, :206–209), otherwise the PST speldesc SOUND_EFFECT, and
 		// only when neither table exists the spell's own completion sound.

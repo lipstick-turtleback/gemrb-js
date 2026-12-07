@@ -41,7 +41,6 @@ const UNBOUND = [
 	"executeStringForActor",
 	"gamePath",
 	"gears",
-	"getActorById",
 	"getIniText",
 	"getRaceRowName",
 	"inCombat",
@@ -105,10 +104,10 @@ test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, 
 	assert.ok(used.size > 200, `the scan found the GUI scripts' facade reads (${used.size})`);
 	const unbound = [...used].filter((name) => svc[name] === undefined).sort();
 	assert.deepEqual(unbound, [...UNBOUND].sort());
-	// The remaining 31 are Python module helpers and host-bag contracts the port
+	// The remaining 30 are Python module helpers and host-bag contracts the port
 	// flattened onto svc and never wrote; each needs its .py read (GUISTORE.py:990
 	// `def GetPC()` is the largest). Until then this is the census.
-	assert.equal(unbound.length, 31);
+	assert.equal(unbound.length, 30);
 });
 
 test("the upstream spellings behind the r2067–r2070 renames stay bound", { skip }, async () => {

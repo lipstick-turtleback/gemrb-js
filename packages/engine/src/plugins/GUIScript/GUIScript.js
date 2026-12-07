@@ -4535,7 +4535,29 @@ export const PY_BINDINGS = Object.freeze({
 	 * 67 were reachable only under the port's own spelling (wave-14 S5-02/S6-02). */
 	ActOnPC: "actOnPC",
 	AddNewArea: "addNewArea",
-	ApplySpell: "applySpell",
+	// ApplySpell (GUIScript.cpp:11282–11320) — upstream's argument order is
+	// `(globalID, resref[, casterID])`, and both ids go through GET_ACTOR_GLOBAL: the
+	// port's actorOf accepts the live Actor a script here holds, or a global/party id.
+	// The caster chain is upstream's: casterID < 1000 → FindPC, else the current area's
+	// actor, then the game's, and the target itself when none resolves (:11310–11318).
+	ApplySpell: (gs, globalID, ref, casterID = 0) => {
+		const target = actorOf(gs, globalID);
+		if (!target) return scriptError("ApplySpell", "actor not found", String(globalID));
+		if (!ref) return scriptError("ApplySpell", "no spell resref", String(globalID));
+		let caster = null;
+		if (casterID) {
+			caster =
+				casterID < 1000
+					? (gs.game?.findPC?.(casterID) ?? null)
+					: (gs.game?.currentArea?.getActorByGlobalID?.(casterID) ??
+						gs.game?.getActorByGlobalID?.(casterID) ??
+						null);
+		}
+		if (!caster) caster = target;
+		const applied = gs.applySpell?.(String(ref), target, caster, 0);
+		if (applied === undefined) return scriptError("ApplySpell", "no spell service", String(ref));
+		return null;
+	},
 	// ChargeSpells (GUIScript.cpp:11645–11656) — a global id, like every binding here.
 	ChargeSpells: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);

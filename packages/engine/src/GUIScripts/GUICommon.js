@@ -671,7 +671,8 @@ export function addClassAbility(pc, ability, svc) {
 	const kind = ab.slice(0, 3);
 	const ref = ab.slice(3);
 	if (kind === "AP_") {
-		if (svc?.applySpell) svc.applySpell(pc, ref);
+		if (svc?.ApplySpell)
+			svc.ApplySpell(pc, ref); // GUICommon.py:197
 		else Log(LogLevel.ERROR, "GUICommon", "AddClassAbility: no ApplySpell service for {}", ref);
 	} else if (kind === "GA_") {
 		learnSpellCopies(pc, ref, IE_SPELL_TYPE_INNATE, 0, 1, LS_MEMO);

@@ -510,12 +510,13 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GemRB.Button.SetSprites (GUIScript.cpp:2386–2414) loads the BAM through
 		// gamedata->GetFactoryResourceAs<AnimationFactory>; the cache seam mirrors it.
 		getAnimationFactory: eng.cache.peekBamFactory,
-		// GemRB.GetSpell / ApplySpell / PlaySound (GUIScript.cpp:8349–8377) — the
-		// temple cure pane needs these on the svc seam.
+		// GemRB.GetSpell / PlaySound (GUIScript.cpp:8349–8377) — the temple cure pane
+		// reads the spell (for its target type) and plays the purchase sound. ApplySpell
+		// itself is the engine binding under its upstream name: the pane calls
+		// `ApplySpell(pc, resref, ownerID)` and the binding resolves both actors
+		// (GUIScript.cpp:11282–11320). The host's own applySpell/getActorById members are
+		// gone — they re-implemented that binding's GET_ACTOR_GLOBAL half (r2089/FA-51).
 		getSpell: (ref) => eng.gameData?.getSpell?.(ref, true) ?? null,
-		applySpell: (ref, target, caster, level) =>
-			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
-		getActorById: (id) => eng.game?.getActorByGlobalID?.(id) ?? null,
 		// GemRB.GetRumour (GUIScript.cpp:7815–7831) behind Interface::GetRumour
 		// (Interface.cpp:3551–3569) — tavern/donate rumour generation.
 		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,

@@ -7876,3 +7876,45 @@ distinguish a fixed path from a broken one.
 Pins: `r1883-inventory-slots.test.js`, `r1893-guiinv-refresh.test.js`, `r2028-pst-guiinv.test.js`
 (aliased fake windows + throwing `getWindow`), plus the census test. Census 32 → 31 names,
 52 → 49 sites; the PST family reads zero.
+
+## 2026-12-07 · r2089 — a binding that spoke the engine's signature, and the names invented around it
+
+The store family's smallest census name was `getActorById` (one site): the temple cure pane looked the
+store owner up itself before passing it as the spell's caster. That lookup existed because the binding
+table carried `ApplySpell: "applySpell"` — a bare alias to the port's *engine* face, whose signature is
+`(ref, target, caster, level)`. Upstream's binding is a different function:
+
+```
+GemRB.ApplySpell (globalID, resref[, casterID])
+```
+
+`PARSE_ARGS(args, "iO|i")` (`GUIScript.cpp:11305`), the target resolved by GET_ACTOR_GLOBAL (:11308),
+and the caster by upstream's own chain — `casterID < 1000 → game->FindPC`, otherwise the **current
+area's** `GetActorByGlobalID`, then the game's, and the target itself when nothing resolves
+(:11310–11318) — then `core->ApplySpell(resref, actor, caster, 0)`. So in upstream's world the caller
+passes *ids*, and the binding owns every lookup.
+
+Five scripts in the port call it in upstream's order — `bg2/Game.py:40,46` (the Edwin and Anomen
+epilogue spells), `GUICommon.py:197` (`AddClassAbility`'s `AP_*` arm), `LUHLASelection`'s `AP_*` list,
+and `GUISTORE.py:1885–1892`'s temple cures — so each one handed an actor object to the *resref*
+parameter. Through the bare alias that meant `core->ApplySpell("[object Object]", …)`: a lookup miss and
+a silent no-cast, on paths that run in the real game (companion epilogues, class abilities, temple
+healing). The one site that used the engine's order had to re-implement GET_ACTOR_GLOBAL in script
+code, which is where `getActorById` came from.
+
+Decision: fix the binding, not the five callers. It now takes upstream's signature, accepts a live
+Actor or an id on each side through the port's `actorOf` (the established GET_ACTOR_GLOBAL equivalent),
+follows the caster chain exactly, and answers `null` with a rule-12 log for an unresolvable target or a
+missing resref instead of casting into the void. The five sites call it in upstream order; the temple
+pane passes `StoreOwnerID` and lets the binding resolve it; the host's `applySpell` and `getActorById`
+store-bag members are deleted.
+
+Worth recording as a pattern: three of this sweep's findings (`svc.refresh`, `svc.getWindow`,
+`svc.getActorById`) were *compensations* — script-side code working around a binding or seam that did
+not match upstream. The census name is the symptom; the defect is one layer underneath, in the binding
+table, and only reading the `.cpp` signature shows it. The same table still carries a few aliases whose
+upstream argument shapes have not been compared — that comparison is the next sweep of this family.
+
+Pins: `r2089-applyspell-binding.test.js` (APPLY-1..5, including the whole caster chain and both logged
+refusals), `r1918-store-heal.test.js` re-pinned on `casterID`, and `gui-inventory.test.js`'s four store
+fakes moved to the binding's shape. Census 31 → 30 names, 49 → 48 sites.

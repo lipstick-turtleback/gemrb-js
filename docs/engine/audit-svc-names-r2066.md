@@ -29,6 +29,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2086 (18 slices landed)**                      | **33 names / 55 sites**    |
 | **remaining at r2087 (19 slices landed)**                      | **32 names / 52 sites**    |
 | **remaining at r2088 (20 slices landed)**                      | **31 names / 49 sites**    |
+| **remaining at r2089 (21 slices landed)**                      | **30 names / 48 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -144,6 +145,20 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
   now has **zero** census sites. Census **32 → 31 names / 52 → 49 sites**. FA-50. Pins: the three
   harnesses (`r1883-inventory-slots`, `r1893-guiinv-refresh`, `r2028-pst-guiinv`) alias their fake
   window the way `GUIINV.py:27` does and read `getWindow` through a **throwing** getter.
+
+- **r2089 — `getActorById` (1 site), and the `ApplySpell` binding it was compensating for.** The
+  temple cure pane looked the store owner up itself (`svc.getActorById(StoreOwnerID)`) because the
+  binding table carried `ApplySpell: "applySpell"` — a bare alias to the _engine_ face, whose order is
+  `(ref, target, caster, level)`. Upstream's binding is `GemRB.ApplySpell (globalID, resref[,
+casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET_ACTOR_GLOBAL, with
+  the caster chain `FindPC` → current area → game → the target itself (`:11310–11318`). Every script
+  that called the alias in upstream's order therefore passed an actor object as the _resref_:
+  `bg2/Game.py:40,46` (the Edwin/Anomen epilogues), `GUICommon.py:197` (class abilities),
+  `LUHLASelection`, and the temple cures — five sites, all silently casting nothing or the wrong
+  thing. The binding now speaks upstream's signature and resolves ids or live actors; the five sites
+  call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
+  Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
+  (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
 
 ### Camel spellings that resolve (r2078)
 

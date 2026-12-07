@@ -173,9 +173,11 @@ function mkSvc({
 		setVar: (name, value) => vars.set(name, value),
 		GameGetSelectedPCSingle: () => pc,
 		getSpell: (ref) => SPELLS[ref] ?? null,
-		getActorById: (id) => (id === 77 ? { id: 77, name: "temple owner" } : null),
 		playSound: (ref) => played.push(ref),
-		applySpell: (ref, target, owner, level) => applied.push({ ref, target, owner, level }),
+		// GemRB.ApplySpell (globalID, resref[, casterID]) — the binding resolves both sides
+		// through GET_ACTOR_GLOBAL, so the script hands over ids and the fake records them
+		// (GUIScript.cpp:11282–11320; r2089/FA-51).
+		ApplySpell: (globalID, ref, casterID = 0) => applied.push({ ref, target: globalID, casterID }),
 		gameData: {
 			loadTable: (name) => tableSet[name] ?? null,
 			getSpell: (ref) => SPELLS[ref] ?? null,
@@ -329,10 +331,11 @@ test("r1918: BuyHeal refuses on gold, else casts from the store owner for the no
 	assert.equal(rich.applied.length, 1);
 	assert.equal(rich.applied[0].ref, "SPPR712");
 	assert.equal(
-		rich.applied[0].owner?.id,
+		rich.applied[0].casterID,
 		77,
-		"GUISTORE.py:1885–1888 — temple teleport needs the owner",
+		"GUISTORE.py:1885–1888 — the temple teleport casts from Store['StoreOwner']",
 	);
+	assert.equal(rich.applied[0].target, rich.pc, "the spell still lands on the PC");
 	assert.deepEqual(rich.played, ["TEMPLE2"], "the storespl SOUND arm");
 });
 
@@ -344,7 +347,11 @@ test("r1918: the purchase sound chain is storespl → (PST) speldesc → the spe
 	selectRow(win, 2); // cure light wounds, Target 0 → cast from the pc
 	win.getControl(5).performAction(ControlAction.Click);
 	assert.deepEqual(run.played, ["CAS_CURE"], "IWD2 falls through to Completion");
-	assert.equal(run.applied[0].owner, run.pc, "a living cure casts from the PC itself");
+	assert.equal(
+		run.applied[0].casterID,
+		0,
+		"a living cure passes no caster: the binding uses the target",
+	);
 
 	// PST uses speldesc's SOUND_EFFECT arm.
 	win = mkHealWindow("pst");

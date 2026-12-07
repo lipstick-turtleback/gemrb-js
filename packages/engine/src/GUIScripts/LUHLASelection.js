@@ -235,7 +235,7 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 			if (!selected) continue;
 			const resref = ref.slice(3);
 			if (ref.startsWith("AP_")) {
-				if (svc.applySpell) svc.applySpell(resref, pc, pc);
+				if (svc.ApplySpell) svc.ApplySpell(pc, resref, pc);
 				else Log(LogLevel.WARNING, "LUHLASelection", "ApplySpell unavailable for {}", resref);
 			} else if (ref.startsWith("GA_")) {
 				const book = ref.slice(5, 7);
