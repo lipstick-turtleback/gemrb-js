@@ -347,7 +347,7 @@
 				"packages/engine/test/r1522-console-gui-wired.test.js",
 				"packages/engine/test/r1615-timestruct-schedule.test.js"
 			],
-			"depthPercent": 49.4,
+			"depthPercent": 49.7,
 			"methodsCensus": true,
 			"portPercent": 99
 		},

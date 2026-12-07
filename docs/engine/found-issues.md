@@ -4472,3 +4472,22 @@ keyless harness detects bg2) and `"GemRB running Baldur's Gate 2 EE"` under
 `gameType: "bg2ee"` — the title follows the game type's own table, rule 15 — plus the
 `Cannot initialize shaders.` refusal. The verbatim row moved to
 [`found-issues-archive.md`](found-issues-archive.md).
+
+## 2026-12-07 · r2054 — an IWD2/PST boot read BG2's `gemrb.ini`
+
+The r2053 close noted that `loadGemRBINI` still picked its vendored table with a two-way
+`gameType === "bg2ee" ? BG2EE : BG2` ternary. That is not a cosmetic shortcut: the table it
+reads _is_ `LoadGemRBINI`'s whole input — every `[resources]` feature flag, the fist stat, the
+step time, the cursor/font resrefs, the palettes — so an IWD2 or PST boot was running on BG2's
+engine setup and could never take its own branches (`RULES_3ED`, `PST_STATE_FLAGS`, …), even
+though both sets have been vendored since r1961/r2020. Upstream picks no table by name:
+`LoadGemRBINI` asks for the `gemrb` resref (`Interface.cpp:1499`) and the mounted
+`unhardcoded/<GameType>` set answers (`:388–402`).
+
+| Id    | Severity | Port location            | Oracle                       | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Status        |
+| ----- | -------- | ------------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GFF-1 | P2       | `boot.js` `loadGemRBINI` | `Interface.cpp:1499,388–402` | The vendored `unhardcoded/<gameType>/gemrb.ini` lookup was a bg2ee/bg2 pair, so a non-BG2 boot read the wrong engine setup and every per-game `GFFlags` branch stayed off. Fixed r2054: `GEMRB_INI_BY_TYPE` covers `bg2`/`bg2ee`/`iwd2`/`pst`, a type with no vendored set falls back to bg2 **with a logged warning** (rule 12), and the pin proves each boot reads its own table (titles "Icewind Dale 2" / "Planescape: Torment" / "Baldur's Gate 2 (EE)") plus `RULES_3ED` on iwd2 only and `PST_STATE_FLAGS` on pst only. Pinned by `r2054-gemrb-ini-per-gametype.test.js`. | `fixed r2054` |
+
+Nothing was re-ported for BG2:EE itself — its table was already the one being read, and the
+round's bg2ee regression case keeps it that way (rule 15: an IWD2/PST branch must not become
+every game's behaviour).

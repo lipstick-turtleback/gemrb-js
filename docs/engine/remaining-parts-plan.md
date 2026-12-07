@@ -1397,8 +1397,10 @@ The order follows AGENTS.md "Default target and sequencing".
    plus `shared` (`Interface.cpp:393–402`). The same round vendored `override/iwd2`'s three 3ED tables
    (`efftext`, `skillrac`, `drmtxt2`) and allowlisted its 781 KB `41parena.bcs` out — decision and
    reversal noted in `decisions.md` (r1961); `unhardcoded.test.js` pins both halves, so the 474-file
-   count, the tables' presence and the script's absence cannot drift. This closes the `W16-S4-02`
-   deferral for IWD2. **Next: item 2**, the ARE/CRE feature branches (`IWD2_SCRIPTNAME`,
+   count, the tables' presence and the script's absence cannot drift. **The set is also the one the boot
+   reads since r2054** (`loadGemRBINI`'s per-game-type lookup, `r2054-gemrb-ini-per-gametype.test.js`), so
+   IWD2's own `[resources]` — `3EdRules`, `MinWidth`, `WindowTitle`, the step time — reach an IWD2 boot
+   instead of BG2's (GFF-1). This closes the `W16-S4-02` deferral for IWD2. **Next: item 2**, the ARE/CRE feature branches (`IWD2_SCRIPTNAME`,
    `FORCE_AREA_SCRIPT`, the IWD2 CRE version, `RULES_3ED`), which need only synthetic fixtures.
 2. **ARE/CRE feature branches.** — **ARE half DONE r1962**, CRE half open.
    Ported and pinned on synthetic fixtures (`r1962-iwd2-are-branches.test.js`, 8 cases, each with its
@@ -1713,7 +1715,9 @@ The order follows AGENTS.md "Default target and sequencing".
    `found-issues.md`). Decision and provenance: `decisions.md` (r2020), which also records that
    `override/pst`'s seven files were **not** vendored: four are game resources (`ar1200.ini`,
    `cannon.mve`, `spwi506.spl`, `wmmos1.mos`) and the three engine tables (`efftext.2da`,
-   `drmtxt2.2da`, `rndtreas.2da`) need a rule-2 decision when the PST milestone starts.
+   `drmtxt2.2da`, `rndtreas.2da`) need a rule-2 decision when the PST milestone starts. **A PST boot
+   reads this set's `gemrb.ini` since r2054** (`PSTStateFlags = 1` now turns on `PST_STATE_FLAGS`), the
+   same per-game-type lookup IWD2 got (GFF-1).
 2. **BESTIARY — verified r2021, no work left.** The block is in the port and pinned:
    `BESTIARY_SIZE` 260 (`Game.js:75`, `Game.h:35,236`), the gate (`Interface.js` `getBeastsIni`,
    Interface.h:465–468), the read (`GAMImporter.js:986–993`, GAMImporter.cpp:281–288) and the write

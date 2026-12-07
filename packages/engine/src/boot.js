@@ -355,6 +355,8 @@ import { GAMVersion } from "./core/versions.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
+	UNHARDCODED_IWD2,
+	UNHARDCODED_PST,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 import * as ActionsWindowGui from "./GUIScripts/ActionsWindow.js";
@@ -2192,11 +2194,37 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  *   hasFeature?: (flag:number)=>boolean, logger?: object }} deps
  */
 /**
+ * The vendored `unhardcoded/<gameType>/gemrb.ini` sets boot may read. Upstream never picks a
+ * table by name: `LoadGemRBINI` asks for the `gemrb` resref (`Interface.cpp:1499`) and the
+ * resource manager answers with the mounted `unhardcoded/<GameType>` set (`:388–402`), so the
+ * setup is always the running game's own. The port mounts the same sets as data, and this map
+ * is the resref lookup over them.
+ */
+const GEMRB_INI_BY_TYPE = Object.freeze({
+	bg2: UNHARDCODED_BG2,
+	bg2ee: UNHARDCODED_BG2EE,
+	iwd2: UNHARDCODED_IWD2,
+	pst: UNHARDCODED_PST,
+});
+
+/**
  * LoadGemRBINI's feature half for a GameType (Interface.cpp:1497–1591): parse the vendored
  * `unhardcoded/<gameType>/gemrb.ini` for feature and cursor resource names.
  */
 function loadGemRBINI(gameType, logger = mainLogger) {
-	const text = (gameType === "bg2ee" ? UNHARDCODED_BG2EE : UNHARDCODED_BG2)["gemrb.ini"];
+	const set = GEMRB_INI_BY_TYPE[gameType];
+	if (!set) {
+		// A type with no vendored set (bg1/how/iwd, the unsequenced packs of §12) keeps BG2's
+		// engine setup, which is what the always-bg2ee-first mount + bg2 fallback gave it
+		// before; a missing setup must be visible, not silent (rule 12).
+		logTo(
+			logger,
+			LOG_LEVEL.WARNING,
+			"Core",
+			`No vendored unhardcoded/${gameType}/gemrb.ini; using unhardcoded/bg2's setup`,
+		);
+	}
+	const text = (set ?? UNHARDCODED_BG2)["gemrb.ini"];
 	if (typeof text !== "string") {
 		// upstream ThrowException("could not open gemrb.ini")
 		throw new Error(`could not open gemrb.ini for game type ${gameType}`);

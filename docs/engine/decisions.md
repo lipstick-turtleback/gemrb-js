@@ -6639,3 +6639,24 @@ branches, the boot-level call (`"GemRB running Baldur's Gate 2"` on the keyless 
 `"GemRB running Baldur's Gate 2 EE"` under `gameType: "bg2ee"`, so the title follows the
 game's own table per rule 15), and the `Cannot initialize shaders.` refusal. **IF-1 closed**;
 the row is archived.
+
+## 2026-12-07 · r2054 — `LoadGemRBINI` reads the running game's own setup
+
+`LoadGemRBINI` never names a table: it asks the resource manager for the `gemrb` resref
+(`Interface.cpp:1499`) and the mounted `unhardcoded/<GameType>` set answers (`:388–402`). The
+port has carried the same sets as data since r1961 (iwd2) and r2020 (pst), but `boot.js`'
+`loadGemRBINI` still chose between bg2ee and bg2 with a ternary, so an IWD2 or PST boot parsed
+BG2's `[resources]` — and that section is the function's entire input: every `GFFlags` feature,
+`FistStat`, `StepTime`, `MaxFXOpcode`, the cursor/font resrefs and the palettes. Both games'
+branches (`3EdRules`, `PSTStateFlags`, and everything gated on them) could therefore never be
+taken by their own boots, which is precisely what rule 15 forbids in the other direction.
+
+`GEMRB_INI_BY_TYPE` now maps `bg2`, `bg2ee`, `iwd2` and `pst` to their vendored sets, and a
+type with no set (the unsequenced packs of §12: `bg1`, `how`, `iwd`) keeps bg2's setup with a
+logged warning — the old silent fallback made visible (rule 12). Nothing about BG2:EE changes:
+its table was already the one read, and the pin keeps a bg2ee case beside the two new ones.
+
+Pin: `packages/engine/test/r2054-gemrb-ini-per-gametype.test.js` — the titles
+("GemRB running Icewind Dale 2" / "… Planescape: Torment" / "… Baldur's Gate 2" / "… Baldur's
+Gate 2 EE", which proves *which* ini answered), `RULES_3ED` on iwd2 only, `PST_STATE_FLAGS` on
+pst only, `HAS_EE_EFFECTS` on bg2ee only, and the fallback warning. Recorded as **GFF-1**.
