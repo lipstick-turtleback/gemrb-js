@@ -3127,7 +3127,14 @@ export const PY_BINDINGS = Object.freeze({
 	GetMemorizedSpellsCount: getMemorizedSpellsCount,
 	GetPlayerPortrait: getPlayerPortrait,
 	GetSlotType: getSlotType,
-	GetSlots: getSlots,
+	// GetSlots (GUIScript.cpp:8993–9050) reads the slot table through `gs.getGame()`
+	// and asks the actor for each slot, and upstream's GET_ACTOR_GLOBAL (:123–130) is the
+	// id law, so the binding resolves a party slot / global id as well as a live actor.
+	GetSlots: (gs, globalID, ...rest) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.inventory) return scriptError("GetSlots", "actor not found", String(globalID));
+		return getSlots(gs, actor, ...rest);
+	},
 	GetSpellCastOn: getSpellCastOn,
 	HasSpecialItem: hasSpecialItem,
 	HasSpecialSpell: hasSpecialSpell,

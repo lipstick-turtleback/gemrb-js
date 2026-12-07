@@ -277,7 +277,11 @@ function mkSvc(vars = new Map()) {
 		isEE: true,
 		getString: String,
 		GameGetSelectedPCSingle: () => pc,
-		getBackpack: () => [],
+		GetSlots: (pc, _slotType, flag = 1) =>
+			[].filter((index) => {
+				const item = pc?.inventory?.getSlotItem?.(index) ?? null;
+				return flag === 0 ? true : flag > 0 ? Boolean(item) : !item;
+			}),
 		getFont: () => null,
 		playDefaultSound: () => {},
 		getVar: (name) => vars.get(name) ?? 0,
@@ -374,7 +378,11 @@ test("r1694 P0-4c: the identify window's scrollbar binds TopIndex (GUISTORE.py:5
 		...mkSvc(vars),
 		session,
 		GameGetSelectedPCSingle: () => pc,
-		getBackpack: () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+		GetSlots: (pc, _slotType, flag = 1) =>
+			[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((index) => {
+				const item = pc?.inventory?.getSlotItem?.(index) ?? null;
+				return flag === 0 ? true : flag > 0 ? Boolean(item) : !item;
+			}),
 	};
 	bindStoreIdentifyWindow(win, null, svc);
 	const bar = win.getControl(7);

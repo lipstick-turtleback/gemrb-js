@@ -87,6 +87,18 @@ export function getRighthandStore() {
  * positions and bag (r1702 H3). Returns the active PC and whether it changed.
  */
 let previousPC = null;
+/** GetSlots answers slot-TABLE ROWS (GUIScript.cpp:9029 pushes the loop index), while
+ * Inventory.getSlotItem takes the slot ID. `core->QuerySlot(i)` (Interface.cpp:2813–2819) is
+ * the row→id translation `GemRB.GetSlotItem` itself performs (:8851) — the store does it at the
+ * boundary so every index it stores is already an id.
+ * @param {object} svc the facade
+ * @param {number[]} rows slot-table rows
+ * @returns {number[]} slot ids
+ */
+function slotIds(svc, rows) {
+	return rows.map((row) => svc.game?.slotTable?.querySlot?.(row) ?? row);
+}
+
 function storePC(svc) {
 	// GUISTORE.py:993/1006 — GemRB.GameGetSelectedPCSingle().
 	const pc = svc.GameGetSelectedPCSingle?.() ?? null;
@@ -414,9 +426,12 @@ export function bindStoreStealWindow(win, footer, svc) {
 
 	function refresh() {
 		const pc = storePC(svc).pc;
-		const backpackSlots = svc.getBackpack().map((index) => pc.inventory.getSlotItem(index));
-		slots = backpackSlots.filter(Boolean); // GetSlots(SLOT_INVENTORY) defaults to occupied slots.
-		hasRoom = slots.length < backpackSlots.length;
+		// GUISTORE.py:451 — GemRB.GetSlots(pc, SLOT_INVENTORY) is the FILLED backpack, and the
+		// bag button's state comes from the empty ones (:1239).
+		slots = slotIds(svc, svc.GetSlots(pc, SLOT.INVENTORY)).map((id) =>
+			pc.inventory.getSlotItem(id),
+		);
+		hasRoom = svc.GetSlots(pc, SLOT.INVENTORY, -1).length > 0;
 		if (!store.items.includes(selected)) selected = null;
 		setupScrollBar(bars[0], store.items.length - rows, "LeftTopIndex", svc);
 		setupScrollBar(bars[1], slots.length - rows, "RightTopIndex", svc);
@@ -600,11 +615,8 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		return row.needsIdentification ? 1 : price; // :1232–1234
 	};
 	const total = (side) => getSelection(side).reduce((sum, row) => sum + subtotal(side, row), 0);
-	// len(GemRB.GetSlots(pc, SLOT_INVENTORY, -1)) — empty backpack slots (:1238)
-	const freeSlots = () => {
-		const pc = storePC(svc).pc;
-		return svc.getBackpack().filter((index) => !pc.inventory.getSlotItem(index)).length;
-	};
+	// len(GemRB.GetSlots(pc, SLOT_INVENTORY, -1)) — empty backpack slots (:1238–1239)
+	const freeSlots = () => svc.GetSlots(storePC(svc).pc, SLOT.INVENTORY, -1).length;
 	// Stock (left side) buttons enable on SHOP_BUY — store flag Buy(1) gates the party
 	// buying FROM the store (GUISTORE.py:1679); Sell(2) gates the right-side sell.
 	const stockAvailable = (entry) =>
@@ -790,7 +802,11 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 
 	function refresh() {
 		const pc = storePC(svc).pc;
-		const slots = svc.getBackpack().map((index) => [index, pc.inventory.getSlotItem(index)]);
+		// GUISTORE.py:616 — the steal pane lists the PC's FILLED backpack slots.
+		const slots = slotIds(svc, svc.GetSlots(pc, SLOT.INVENTORY)).map((id) => [
+			id,
+			pc.inventory.getSlotItem(id),
+		]);
 		lists[0] = session.store.items.map((entry, index) => ({
 			entry,
 			index,
@@ -1174,8 +1190,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 
 	function update() {
 		// GetSlots defaults to filled slots (GUISTORE.py:524, GUIScript.cpp:8993–9050).
-		const pc = storePC(svc).pc;
-		slots = svc.getBackpack().filter((index) => pc?.inventory.getSlotItem(index));
+		slots = slotIds(svc, svc.GetSlots(storePC(svc).pc, SLOT.INVENTORY));
 		setupScrollBar(bar, slots.length - rows, "TopIndex", svc);
 		redraw();
 	}
@@ -2009,7 +2024,7 @@ export function openStoreStealWindow(svc, button = null) {
 }
 
 /** OpenStoreWindow (GUISTORE.py:166–260), BG2/EE law. svc carries the store
- * session (`svc.session`), GameGetSelectedPCSingle, getBackpack, loadWindow, getView, setVar,
+ * session (`svc.session`), GameGetSelectedPCSingle, GetSlots, loadWindow, getView, setVar,
  * gamePause, leaveStore, and optionally reopenInventory. The service bar (GUISTORE:3)
  * loads after the top window so the placement snap (PositionStoreWinRelativeTo,
  * :146–162) lands; footer tabs re-run the service law through openService, which

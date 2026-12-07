@@ -131,7 +131,11 @@ function mkSvc(session, { gameType = "bg2ee", flags = 0 } = {}) {
 		getString: (ref) => (ref === 0xffffffff ? "" : `name${ref}`),
 		SetToken: (name, value) => tokens.set(name, value),
 		GameGetSelectedPCSingle: () => pc,
-		getBackpack: () => [0],
+		GetSlots: (pc, _slotType, flag = 1) =>
+			[0].filter((index) => {
+				const item = pc?.inventory?.getSlotItem?.(index) ?? null;
+				return flag === 0 ? true : flag > 0 ? Boolean(item) : !item;
+			}),
 		getFont: () => null,
 		playDefaultSound: () => {},
 		getVar: (name) => vars.get(name) ?? 0,

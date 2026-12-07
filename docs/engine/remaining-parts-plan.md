@@ -2285,3 +2285,15 @@ next wave what to skip.
     slot list), `getBackgroundSprite` (4, `TextScreen`/`MessageWindow`), then the `MessageWindow`
     window-global family (`optionsWin`/`portraitWin`/`actionsWin`/`helpControl`/`pack`/`onPaneChange`
     = 32 sites), which needs `GUIScripts/CommonWindow.py`'s module globals ported as one shared home.
+27. **r2079 — `FA-23` slice 12: `getBackpack` did not exist, and its callers disagreed.** The store,
+    identify and steal windows read `svc.getBackpack()` (4 sites) — `undefined` on a real boot, so a
+    `TypeError` on every store refresh (FA-34). The law is
+    `GemRB.GetSlots(pc, SLOT_INVENTORY[, flag])` (`GUIScript.cpp:8993–9050`): filled for the party
+    column (`GUISTORE.py:451,524,616`), `-1` for the bag button's room (`:1239`). The binding also
+    gained GET_ACTOR_GLOBAL's id law. **The discovery worth carrying forward — FA-35, `open`:**
+    `GetSlots` answers slot-table ROWS, and upstream's `GetSlotItem` _translates_ row→id through
+    `core->QuerySlot` unless `translated` is set (`GUIScript.cpp:8851`); the port's seam never
+    translates (it always behaves as `translated=1`), and real BG2:EE data differs for essentially
+    every row (row 0 → id 10). r2079 translates explicitly at the four store sites; the seam and the
+    remaining callers need their own round — first decide per site which space it speaks. Pin:
+    `r2079-svc-getslots.test.js`. Census **44 → 43 names / 113 → 109 sites**; FA-23 is 27/70.

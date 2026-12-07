@@ -149,7 +149,11 @@ function mkSvc(session, { gameType = "bg2ee", inventoryMode, winInv = null } = {
 		isIWD2: gameType === "iwd2",
 		getString: (ref) => String(ref),
 		GameGetSelectedPCSingle: () => PC,
-		getBackpack: () => [0, 1, 2, 3],
+		GetSlots: (pc, _slotType, flag = 1) =>
+			[0, 1, 2, 3].filter((index) => {
+				const item = pc?.inventory?.getSlotItem?.(index) ?? null;
+				return flag === 0 ? true : flag > 0 ? Boolean(item) : !item;
+			}),
 		getFont: () => null,
 		playDefaultSound: () => {},
 		getVar: (name) => vars.get(name) ?? 0,

@@ -25,7 +25,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2070 (4 slices landed)**                       | **52 names / 205 sites**   |
 | of the 52, names whose upstream counterpart _is_ on the facade | **12**                     |
 | of the 52, names with no upstream counterpart at all           | **50**                     |
-| **remaining at r2077 (11 slices landed)**                      | **44 names / 113 sites**   |
+| **remaining at r2079 (12 slices landed)**                      | **43 names / 109 sites**   |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -42,6 +42,17 @@ The real family is the **other direction**: 60 camelCase names that a GUI script
 2. **50 names with no upstream counterpart** — these are **Python module helpers the port flattened onto `svc` and never wrote**. Example: `getPC` (40 sites) is `def GetPC()` in `GUISTORE.py:990`, a module-local helper, not a `GemRB` binding; `getFont` (34 sites) is the same shape. Every one of these is a `TypeError` (or, where the value is passed rather than called, `undefined`) the moment its window path runs — e.g. `GUIINV.js:93` calls `svc.getPC()` inside a colour-picker click, and `Container.js:109` hands `svc.getFont` (undefined) to `setEncumbranceLabels`.
 
 Neither shape is caught by the unit suite because GUI-script tests build their own `svc` fake, and the fake authors the names the module reads — the exact hiding mechanism `FA-22` named, one layer over.
+
+### Slices landed
+
+- **r2079 — `getBackpack` (4 sites): a name with a TypeError behind it.** The store, identify and
+  steal windows asked `svc.getBackpack()` — defined nowhere — so `GUISTORE.js` threw the moment a
+  store refreshed on a real boot. Its callers also disagreed about what they wanted: two wanted the
+  _filled_ backpack, one the _empty_ rows, and one needed both counts. The law is
+  `GemRB.GetSlots(pc, SLOT_INVENTORY[, flag])` (`GUIScript.cpp:8993–9050`), upstream's five calls
+  being `GUISTORE.py:451` (filled, for the column), `:1239` (`-1`, the bag button's room), `:524`
+  (identify) and `:616` (steal). Restored verbatim, with GET_ACTOR_GLOBAL's id law on the binding
+  (id or live actor). Pin: `r2079-svc-getslots.test.js`. Census **44 → 43 names / 113 → 109 sites**.
 
 ### Camel spellings that resolve (r2078)
 

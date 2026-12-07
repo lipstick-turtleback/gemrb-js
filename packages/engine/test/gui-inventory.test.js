@@ -298,10 +298,14 @@ function bindShopping(eng, session, windowId = 2, services = {}) {
 	const shop = bind(window, footer, {
 		session,
 		gs: eng.guiScript,
+		// GemRB.GetSlots answers slot-table ROWS; GUISTORE translates them with the game's
+		// slot table (Interface.cpp:2813–2819), so the harness bag needs the real game
+		game: eng.game,
 		gameType: eng.gameType, // GameCheck reads GemRB.GameType, as the host svc carries it
 		isEE: eng.isEE,
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		getBackpack: () => eng.slotLayout().backpack,
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		// GemRB.SetToken (GUIScript.cpp:3909–3922) — the store rows publish ITEMNAME/ITEMCOST
 		SetToken: (name, value) => eng.getTokenDictionary().set(name, String(value)),
 		getFont: eng.cache.peekBamFont,
@@ -525,7 +529,10 @@ test("BG2:EE GUISTORE deposits and withdraws with no gold and follows the select
 	const transfer = window.getControl(3);
 	const stock = session.store.items.length;
 	const gold = eng.game.partyGold;
-	const slots = eng.slotLayout().backpack;
+	// the right column follows GemRB.GetSlots' slot-table ROW order (GUISTORE.py:451), mapped to
+	// the ids Inventory.getSlotItem takes (:8851), not the id-ordered slot layout
+	const rows = eng.guiScriptSvc().GetSlots(first, 32768);
+	const slots = rows.map((row) => eng.game.slotTable.querySlot(row));
 	const potionIndex = slots.filter((i) => first.inventory.getSlotItem(i)).indexOf(potion);
 	assert.ok(potionIndex >= 0 && potionIndex < 6);
 	window.getControl(13 + potionIndex).performAction(ControlAction.Click);
@@ -946,7 +953,8 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		getBackpack: () => eng.slotLayout().backpack,
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
 			eng.setPause(mode === 1, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
@@ -1191,7 +1199,8 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		getBackpack: () => eng.slotLayout().backpack,
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
 			eng.setPause(mode === 1, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
@@ -1366,7 +1375,8 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		getBackpack: () => eng.slotLayout().backpack,
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
 			eng.setPause(mode === 1, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
@@ -1526,7 +1536,8 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		getBackpack: () => eng.slotLayout().backpack,
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
 			eng.setPause(mode === 1, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
@@ -1684,7 +1695,8 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		getBackpack: () => eng.slotLayout().backpack,
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
 			eng.setPause(mode === 1, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });

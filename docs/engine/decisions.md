@@ -7490,3 +7490,35 @@ the facade and never through the engine-side `guiScript`; the string-keyed dispa
 Census unchanged at **44 names / 113 sites**; FA-23 stays 26/70. Verified: `npm test` **8028 passed /
 0 failed / 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
 `npm run port:report`.
+
+## r2079 — FA-23 slice 12: the store's backpack accessor, and the row/id law underneath it
+
+Four store-window sites (`GUISTORE.js:417,606,793,1178`) read `svc.getBackpack()`, a name no facade
+defines, so opening a store, the identify picker or the steal pane threw a `TypeError` on a real boot
+(the unit suite hid it: every store fake authored `getBackpack`). The callers had also drifted apart
+about what they wanted — two the filled backpack, one the empty rows, one both counts.
+
+The law is `GemRB.GetSlots(pc, SLOT_INVENTORY[, flag])` (`GUIScript.cpp:8993–9050`): the slot-table
+rows whose type matches the mask, `flag > 0` filled (the default), `0` all, `< 0` empty. Upstream's
+five store calls are `GUISTORE.py:451` (filled, the party column), `:1239` (`-1`, the empty rows behind
+the bag button), `:524` (identify) and `:616` (steal). All restored; the binding now also applies
+GET_ACTOR_GLOBAL's id law (`:123–130`), so a party slot, a global id and a live actor resolve alike.
+
+**The larger find (FA-35, left `open`):** `GetSlots` answers slot-TABLE ROWS (upstream pushes the loop
+index, `:9029`), while the inventory is keyed by slot ID, and `GemRB.GetSlotItem(globalID, idx[,
+translated])` translates via `core->QuerySlot` unless `translated` is set (`:8851`). The port's
+`getSlotItem` seam never translates — it always behaves as `translated=1`. Real BG2:EE data makes the
+difference unavoidable: 39 slot-table rows, essentially none of which maps to itself (row 0 → id 10,
+row 22 → id 18). So every ported script that hands a GetSlots row to `GetSlotItem` reads the wrong
+slot. r2079 fixes the four store sites with an explicit `slotIds()` translation citing
+Interface.cpp:2813–2819, and the seam plus the remaining callers get their own round — that one needs a
+per-site decision (which space each site speaks), not a blanket change.
+
+Pin: `r2079-svc-getslots.test.js` — the three flag arms partition the backpack; a party slot, a global
+id and a live actor answer the same rows; the four store sites call the binding with upstream's flags;
+`svc.getBackpack` was never defined. `gui-inventory`'s harness now delegates `GetSlots` to the real
+binding and derives its column order the same way the store does.
+
+Census **44 → 43 names / 113 → 109 sites**; FA-23 is 27/70. Verified: `npm test` **8032 passed / 0
+failed / 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
+`npm run port:report`.

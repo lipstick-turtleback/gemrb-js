@@ -134,7 +134,11 @@ function mkSvc(
 		isIWD2: gameType === "iwd2",
 		getString: (ref) => String(ref),
 		GameGetSelectedPCSingle: () => mkPc(slots),
-		getBackpack: () => backpack,
+		GetSlots: (pc, _slotType, flag = 1) =>
+			backpack.filter((index) => {
+				const item = pc?.inventory?.getSlotItem?.(index) ?? null;
+				return flag === 0 ? true : flag > 0 ? Boolean(item) : !item;
+			}),
 		getFont: () => null,
 		playDefaultSound: () => {},
 		getVar: (name) => vars.get(name) ?? 0,

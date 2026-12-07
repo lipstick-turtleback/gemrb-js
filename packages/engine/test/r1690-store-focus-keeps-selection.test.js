@@ -143,7 +143,11 @@ function mkSvc(session, extra = {}) {
 		isEE: true,
 		getString: String,
 		GameGetSelectedPCSingle: () => defaultPC,
-		getBackpack: () => [0, 1, 2, 3, 4, 5, 6, 7],
+		GetSlots: (pc, _slotType, flag = 1) =>
+			[0, 1, 2, 3, 4, 5, 6, 7].filter((index) => {
+				const item = pc?.inventory?.getSlotItem?.(index) ?? null;
+				return flag === 0 ? true : flag > 0 ? Boolean(item) : !item;
+			}),
 		getFont: () => null,
 		playDefaultSound: () => {},
 		SetToken: () => {},
