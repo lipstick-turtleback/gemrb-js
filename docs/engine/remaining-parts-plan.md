@@ -825,6 +825,14 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1907 (`DCOpenProfsWindow`).** The merged skills-press/open-profs handler is split back
+   into upstream's two functions (`dcMainSkillsPressIn`, `dcOpenProfsWindowIn`) and pinned
+   (`r1907-dualclass-profswindow.test.js`, 6 tests): button off + step 3 before the load, the
+   `:461` re-read of `NewClassId`, the exact `SetupProfsWindow` arguments, Done 76 / Cancel 77
+   wiring, the end-of-open redraw, and the missing-window path. **Found (open, next round):**
+   `setupProfsWindow` lacks upstream's `scroll`/`profTableOffset` parameters and hardcodes
+   offset 8, while the non-EE callers pass `False, 0` (`DualClass.py:469–471`, `LevelUp.py:250`).
+   Verified 953 → 955.
    **r1906 (`DCMainClassPress`/`DCClassBackPress`).** The class window's build is pinned
    (`r1906-dualclass-classwindow.test.js`, 6 tests): the six `LOWER` labels with the injected
    `CanDualInto` verdict per button, click→index, Done 11973/Return + Back 15416/Escape, text

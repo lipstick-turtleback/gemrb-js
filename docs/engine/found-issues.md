@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1907 — `DCOpenProfsWindow`, and a `SetupProfsWindow` parameter gap (**open**)
+
+| Field         | Value                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Severity      | P2 (classic BG2 / non-EE paths)                                                                                                                                                                                                                                                                                                                                                                      |
+| Subsystem     | GUI scripts — proficiency selection (`GUIScripts/LUProfsSelection.js`)                                                                                                                                                                                                                                                                                                                               |
+| Port location | `setupProfsWindow` signature and `buildRows`                                                                                                                                                                                                                                                                                                                                                         |
+| Oracle        | `LUProfsSelection.py:51` — `SetupProfsWindow (pc, proftype, window, callback, level1, level2, classid=0, scroll=True, profTableOffset=8)`; used at `:73` (`ProfsTableOffset = profTableOffset`), `:241/247/256/276/324/328/415/432/434/459` (row math) and the `if (scroll)` guards at `:86,109,122,137,149,160`                                                                                     |
+| Finding       | The JS signature stops at `svc` — no `scroll`, no `profTableOffset` — and `buildRows` hardcodes `BG2_PROFS_TABLE_OFFSET` (8). Upstream's non-EE callers pass `scroll=False, profTableOffset=0`: `DualClass.py:469–471`, `LevelUp.py:250`, and the same shape in `GUICG9`. On classic BG2 the port therefore reads weapprof rows 8+ instead of 0+ and wires a scrollbar upstream would leave unwired. |
+| Fix           | **Not fixed yet** — the change threads two parameters through `setupProfsWindow` + `buildRows` and branches three callers on `isBG2OrEE`; it is its own round (r1908 candidate). Recorded here first, per rule 20.                                                                                                                                                                                   |
+| Status        | `open`                                                                                                                                                                                                                                                                                                                                                                                               |
+
+The same round hoisted `DCOpenProfsWindow`/`DCMainSkillsPress` (`DualClass.py:446–493`) to
+`dcOpenProfsWindowIn`/`dcMainSkillsPressIn` — the port had merged the two, hiding upstream's
+order (button off and step 3 **before** the load, so a missing window does not rewind the chain).
+`NewClassId` is now re-read from `clastext` by class name at `:461` as upstream does, instead of
+trusted from the caller. Pinned by `r1907-dualclass-profswindow.test.js` (6 tests). Verified
+953 → 955.
+
 ## 2026-12-07 · r1906 — `DCMainClassPress`/`DCClassBackPress` (verified clean, no rows)
 
 The class window's build (`DualClass.py:292–349`) is where the six-way `CanDualInto` gate becomes

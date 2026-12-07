@@ -392,38 +392,71 @@ function dcClassBackPress() {
 	dcClassBackPressIn(flow);
 }
 
-/** DCMainSkillsPress (DualClass.py:446–456) → DCOpenProfsWindow (:458–493). */
-function dcMainSkillsPress() {
-	flow.window?.getControl(4)?.setState(ButtonState.DISABLED);
-	flow.step = 3;
-	const window = flow.svc.loadWindow(15, "GUIREC");
+/**
+ * DCOpenProfsWindow (DualClass.py:458–493) — the proficiency window (GUIREC 15).
+ *
+ * `DCMainSkillsPress` has already turned the main skills button off and set `DCMainStep = 3`,
+ * so a missing window still leaves the chain on step 3 (upstream's order). The window itself:
+ * `NewClassId` is re-read from `clastext` by `ClassName` (`:461`) rather than trusted from the
+ * caller; the selection grid comes from `SetupProfsWindow` with the dual-class type and the
+ * default level vectors; Done (76) starts `DISABLED` on 11973 with the Return default, Cancel
+ * (77) is on with 13727/Escape; then the window takes the gray modal shadow and `DCProfsRedraw`
+ * runs once so Done reflects the starting budget.
+ * — verified, unit-tested (r1907-dualclass-profswindow.test.js).
+ */
+export function dcOpenProfsWindowIn(state, { setup = setupProfsWindow } = {}) {
+	if (!state) return;
+	const window = state.svc?.loadWindow(15, "GUIREC");
 	if (!window) {
 		Log(LogLevel.WARNING, "DualClass", "DCOpenProfsWindow: GUIREC window 15 is unavailable");
 		return;
 	}
-	flow.profsWindow = window;
-	flow.profsSel = setupProfsWindow(
-		flow.pc,
+	state.profsWindow = window;
+	// :461 — the class id is looked up again here, not carried over from DCClassDonePress.
+	const classText = state.svc?.gameData?.loadTable("clastext", true);
+	const classId = classText?.queryFieldSigned(state.className, "CLASSID");
+	if (classId !== undefined) state.newClassId = classId;
+	const redraw = () => dcProfsRedrawWindow(window, state.profsSel?.pointsLeft ?? -1);
+	state.profsSel = setup(
+		state.pc,
 		LUPROFS_TYPE_DUALCLASS,
 		window,
-		() => dcProfsRedraw(),
+		redraw,
 		[0, 0, 0],
 		[1, 1, 1],
-		flow.newClassId,
-		flow.svc,
+		state.newClassId,
+		state.svc,
 	);
 	const done = window.getControl(76);
-	done?.setText(flow.svc.getString(11973));
+	done?.setText(state.svc.getString(11973));
 	done?.setState(ButtonState.DISABLED);
 	done?.setAction(ControlAction.Click, () => dcProfsDonePress());
 	done?.setHotKey(GEM_KEY.RETURN);
 	const cancel = window.getControl(77);
-	cancel?.setText(flow.svc.getString(13727));
+	cancel?.setText(state.svc.getString(13727));
 	cancel?.setState(ButtonState.UNPRESSED);
 	cancel?.setAction(ControlAction.Click, () => dcProfsCancelPress());
 	cancel?.setHotKey(GEM_KEY.ESCAPE);
 	window.displayModal(ModalShadow.Gray);
-	flow.profsSel?.redraw();
+	state.profsSel?.redraw?.();
+}
+
+/**
+ * DCMainSkillsPress (DualClass.py:446–456) — leave the class step behind and open the
+ * proficiency window. The button is disabled and the step moved **before** the open, so a
+ * window that cannot be loaded does not rewind the chain.
+ * — verified, unit-tested (r1907-dualclass-profswindow.test.js).
+ */
+export function dcMainSkillsPressIn(state, deps = {}) {
+	if (!state) return;
+	state.window?.getControl(4)?.setState(ButtonState.DISABLED);
+	state.step = 3;
+	dcOpenProfsWindowIn(state, deps);
+}
+
+/** The flow wrapper for `dcMainSkillsPressIn` — `DCMainSkillsPress()` over the live globals. */
+function dcMainSkillsPress() {
+	dcMainSkillsPressIn(flow);
 }
 
 /**

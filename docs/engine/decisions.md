@@ -2443,3 +2443,31 @@ the step survive Back, because only the next `DCMainClassPress` resets the pick 
 Back silently discard a class the player had already chosen.
 
 No divergence. Verified **951 → 953**.
+
+## 2026-12-07 — the skills press and the profs window are two functions again (r1907)
+
+The port had merged `DCMainSkillsPress` (`DualClass.py:446–456`) and `DCOpenProfsWindow`
+(`:458–493`) into one handler, which quietly merged their order too: the merged body disabled the
+skills button, set `DCMainStep = 3` and _then_ loaded the window, so a window that fails to load
+leaves the chain on step 3 with no profs window — the same outcome upstream reaches, but by
+accident rather than because the two steps are separate. They are separate again
+(`dcMainSkillsPressIn` → `dcOpenProfsWindowIn`), and the pin asserts the split explicitly: with
+`loadWindow` returning null the step is still 3, the main skills button is still off, and
+`SetupProfsWindow` is never called.
+
+While splitting, one line was aligned to the oracle: `NewClassId` is re-read from `clastext` by
+`ClassName` at `:461` instead of trusting the value `DCClassDonePress` stored. Both produce the
+same number today, but the re-read is what upstream does, and it is what makes
+`dcOpenProfsWindowIn` correct when called with a flow whose class id is stale — which the pin
+checks by seeding a deliberately wrong 99 and asserting the grid is built for 22.
+
+Reading `SetupProfsWindow` for this round turned up a **separate** gap worth its own round: the
+JS signature stops at `svc`, so upstream's `scroll=True` and `profTableOffset=8` parameters do
+not exist, and `buildRows` hardcodes the BG2 offset. That matters only for the non-EE callers
+(`DualClass.py:469–471`, `LevelUp.py:250`, `GUICG9`), which pass `False, 0`; on classic BG2 the
+port would read weapprof from row 8 and wire a scrollbar upstream leaves unwired. It is recorded
+as an **open** found-issues row rather than fixed here (rule 20: report first, then fix), because
+threading two parameters through the shared function and branching three callers is a round of
+its own.
+
+Verified **953 → 955**.
