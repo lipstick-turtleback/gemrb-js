@@ -2889,3 +2889,23 @@ Recorded and deferred: the IWD1/IWD2 identify rows' `SetSprites ("GUISTMSC", 0,1
 CHU packs; and upstream's `IdentifyPressed` charges `IDPrice × len(toID)` _before_ the transfers
 (`:1458–1483`), so a refused identify is still paid for — the port charges per success, and the
 pre-filter makes the difference unreachable short of a failing transfer.
+
+## 2026-12-07 — the donate pane is faithful, except its number entry (r1922)
+
+The temple donate pane turned out to be one of the store's better-ported slices: the clamp against
+the party's gold (`GUISTORE.py:688–698`), the reputation purchase (repmod.2da row 8 as the floor,
+row 4 as the gain — `GUIScript.cpp:4852–4858`), the `donarumr` chance `min (factor × donation, 100)`
+with its original cap (`:1815–1818`), the 10468/10469 feedback pair with `DS_DONATE1`/`DS_DONATE2`,
+and the temple rumour table (`Store['TempleRumour']` ↔ `store.RumoursTemple`) all match the oracle.
+
+The one defect was the number entry. Upstream's +/− handlers call `Field.QueryInteger()`
+(`GUIScript.cpp:10536–10542`), which reads an empty or non-numeric field as 0. The port used
+`Number(field.queryText())`, so an empty field made "+" compute `NaN + 1` → `NaN`, and `setAmount`
+wrote the literal text `NaN` into the donation field — after which every parse in the pane read 0
+again while the player saw `NaN` sitting in the box. One tolerant parse (`Number.parseInt` with a
+finite check, i.e. `QueryInteger`) now feeds the +/− buttons, the clamp, the enable state and
+`DonateGold` alike, so the three readers cannot drift apart again.
+
+Recorded while reading: `UpdateStoreDonateWindow` fetches the entry through raw control 5 instead of
+the `STOTEDIT` alias (`:690`), which on PST reads the wrong control. The port uses its own
+alias-bound handle, so the quirk is not reproducible here; it is noted rather than imitated.

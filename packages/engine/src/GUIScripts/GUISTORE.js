@@ -1491,9 +1491,15 @@ export function bindStoreDonateWindow(win, footer, svc) {
 	field.setFlags(TextEditFlags.Alpha, BitOp.NAND); // numeric-only entry (GUISTORE.py:662)
 	win.setFocused(field);
 
+	// QueryInteger (GUIScript.cpp:10536–10542) — an empty or non-numeric entry reads 0, where
+	// `Number(text)` is NaN and made "+" write "NaN" into the field (DT-1, r1922).
+	const queryInteger = () => {
+		const value = Number.parseInt(field.queryText?.() ?? "", 10);
+		return Number.isFinite(value) ? value : 0;
+	};
 	const setAmount = (amount) => {
 		const max = svc.game?.partyGold ?? 0;
-		let number = amount;
+		let number = Number.isFinite(amount) ? amount : 0;
 		if (number < 0) number = 0;
 		else if (number > max) number = max;
 		field.setText(String(number));
@@ -1501,9 +1507,9 @@ export function bindStoreDonateWindow(win, footer, svc) {
 	};
 	const plus = win.getControl(6);
 	const minus = win.getControl(7);
-	plus.setAction(ControlAction.Click, () => setAmount(Number(field.queryText?.() ?? "0") + 1));
+	plus.setAction(ControlAction.Click, () => setAmount(queryInteger() + 1));
 	plus.setActionInterval(50);
-	minus.setAction(ControlAction.Click, () => setAmount(Number(field.queryText?.() ?? "0") - 1));
+	minus.setAction(ControlAction.Click, () => setAmount(queryInteger() - 1));
 	minus.setActionInterval(50);
 
 	function update() {
@@ -1511,8 +1517,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 		if (title !== null) win.getControl(0x10000007).setText(title);
 		win.getControl(0x10000008).setText(String(svc.game?.partyGold ?? 0));
 		// int("0"+text) tolerates empty/garbage entries the way upstream does.
-		let donation = Number.parseInt(field.queryText?.() ?? "0", 10);
-		if (!Number.isFinite(donation)) donation = 0;
+		let donation = queryInteger();
 		const gold = svc.game?.partyGold ?? 0;
 		if (donation > gold) {
 			donation = gold;
@@ -1528,8 +1533,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 			Log(LogLevel.WARNING, "GUISTORE", "DonateGold: donate window has no textarea control 0");
 		}
 		if (graphics) setAnimation(svcInner.gs, graphics, "DONATE", 0, AnimationFlags.Once);
-		let donation = Number.parseInt(field.queryText?.() ?? "0", 10);
-		if (!Number.isFinite(donation)) donation = 0;
+		const donation = queryInteger();
 
 		// Donations can buy a rumour (donarumr.2da factor, capped at 100 —
 		// GUISTORE.py:1815–1821, the cap is from the original).

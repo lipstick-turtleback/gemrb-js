@@ -825,6 +825,14 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1922 (the donate pane).** Read `InitStoreDonateWindow`/`UpdateStoreDonateWindow`/
+   `DonateGold` (`GUISTORE.py:634–698,1802–1835`) and the `IncreaseReputation` law it calls
+   (`GUIScript.cpp:4845–4860`): the clamp, the repmod rows 8/4, the `donarumr` chance with its
+   100 cap, the good/bad feedback pair and the temple rumour table are all faithful. **DT-1**
+   fixed: the +/− handlers parsed the field with `Number(text)`, so an empty entry gave `NaN` and
+   "+" wrote `NaN` into the field where upstream's `QueryInteger` reads 0. Pinned by
+   `r1922-store-donate.test.js` (5 tests). Next store slices: rumour/drinks, then rent and the
+   placement branch (ST-5).
    **r1921 (the identify pane + the title law).** `UpdateStoreCommon`'s title
    (`GUISTORE.py:969–988`) is now one `storeTitleText()` — upper case everywhere **except
    IWD2**, which passes the raw StrRef (`:973–977`) — applied at all seven title sites (the

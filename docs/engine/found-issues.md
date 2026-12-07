@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1922 — GUISTORE's donate pane (**DT-1 fixed**)
+
+Fourth store slice: `InitStoreDonateWindow` / `UpdateStoreDonateWindow` / `DonateGold`
+(`GUISTORE.py:634–698`, `:1802–1835`) and the `IncreaseReputation` law they call
+(`GUIScript.cpp:4845–4860`). The pane is otherwise faithful — the clamp, the reputation rows, the
+`donarumr` chance with its 100 cap, the good/bad feedback pair and the store's own rumour table all
+match — with one real defect:
+
+| Id   | Severity | Port location                  | Oracle                                       | Finding                                                                                                                                                                                                                                                                                                                                    | Status                                       |
+| ---- | -------- | ------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| DT-1 | P2       | the donate pane's +/− handlers | `GUIScript.cpp:10536–10542` (`QueryInteger`) | The handlers read the field with `Number(text)`, so an empty or non-numeric entry gave `NaN` and "+" wrote the literal string `NaN` into the donation field (with Donate left in a state the player could not recover from). `QueryInteger` reads 0; one tolerant parse now feeds the field, the clamp, the enable state and `DonateGold`. | `fixed r1922` (`r1922-store-donate.test.js`) |
+
+Also noted while reading (no change): `UpdateStoreDonateWindow` reads the field through raw
+control 5 rather than the `STOTEDIT` alias (`:690`), so on PST it reads the wrong control — an
+upstream quirk the port sidesteps by using its own alias-bound handle.
+
+Verified stays **966**.
+
 ## 2026-12-07 · r1921 — GUISTORE's identify pane + the shared title law (**ST-15..ST-19 fixed**)
 
 Third store slice. Slice report:
