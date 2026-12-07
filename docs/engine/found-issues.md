@@ -9,6 +9,23 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1921 — GUISTORE's identify pane + the shared title law (**ST-15..ST-19 fixed**)
+
+Third store slice. Slice report:
+[`audit-store-identify-2026-12-07.md`](audit-store-identify-2026-12-07.md).
+
+| Id    | Severity | Port location                 | Oracle                  | Finding                                                                                                                                                                                                   | Status                                         |
+| ----- | -------- | ----------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| ST-15 | P2       | `storeTitleText` (was inline) | `GUISTORE.py:969–988`   | The title is upper-cased except on **IWD2**, which passes the raw StrRef (`:973–977`); the port upper-cased everywhere and two panes (shopping, steal) not at all. One helper now serves all seven sites. | `fixed r1921` (`r1921-store-identify.test.js`) |
+| ST-16 | P2       | identify row labels           | `GUISTORE.py:1405–1412` | The caption ids move with the family (0x1000000c / 0x1000000d on IWD2 / 0x10000009 on PST); the port always used 0x1000000c, so IWD2/PST wrote to a control that does not exist.                          | `fixed r1921`                                  |
+| ST-17 | P2       | cure row labels               | `GUISTORE.py:753–755`   | The cure pane's own triple: +1 on IWD2 and **0x10000008** on PST (not the identify pane's 0x10000009). Found because both binders shared one expression.                                                  | `fixed r1921`                                  |
+| ST-18 | P2       | `updateStoreIdentifyLabels`   | `GUISTORE.py:978–985`   | A container's identify pane must show the **bag's** name; the port always passed `null` and showed the PC's.                                                                                              | `fixed r1921`                                  |
+| ST-19 | P2       | `updateStoreIdentifyLabels`   | `GUISTORE.py:983–984`   | The name label read `pc.Name`, which the actor record does not carry — an empty label. `GetPlayerName (pc, 0)` is `pc.getName()`.                                                                         | `fixed r1921`                                  |
+| ST-20 | P3       | identify row sprites          | `GUISTORE.py:499–500`   | IWD1/IWD2 rows get `SetSprites ("GUISTMSC", 0,1,2,0,3)`; `Button` has no `SetSprites` port yet, so this waits for the IWD CHU sprite pack.                                                                | `open`                                         |
+| ST-21 | P3       | `identifyPressed`             | `GUISTORE.py:1458–1483` | Upstream charges `IDPrice × len(toID)` before the per-item transfer, so a refused identify is paid for; the port charges per success. Only reachable on a failing transfer.                               | `open` (recorded)                              |
+
+Verified stays **966**.
+
 ## 2026-12-07 · r1920 — GUISTORE's mode flags (**ST-6, ST-8, ST-10–ST-13 fixed**, ST-14 recorded)
 
 The round r1919 deferred: the four laws that read `Inventory`, plus the container pricing they need.

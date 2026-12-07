@@ -825,6 +825,17 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1921 (the identify pane + the title law).** `UpdateStoreCommon`'s title
+   (`GUISTORE.py:969–988`) is now one `storeTitleText()` — upper case everywhere **except
+   IWD2**, which passes the raw StrRef (`:973–977`) — applied at all seven title sites (the
+   shopping and steal panes had no upper case at all). The identify rows' caption ids follow
+   the family (`:1405–1412`: 0x1000000c / 0x1000000d / 0x10000009), and the cure pane turned out
+   to have its own triple (`:753–755`: 0x10000008 on PST) — the two binders had shared one
+   expression. A container's identify pane now shows the bag's name (`:978–985`) and the name
+   label uses `pc.getName()` instead of the non-existent `pc.Name`. Pinned by
+   `r1921-store-identify.test.js` (5 tests). Two findings recorded and deferred: the IWD row
+   sprites (`SetSprites`, needs the IWD CHU pack) and upstream charging for a refused identify.
+   Next store slices: donate, rumour, then rent + placement (ST-5).
    **r1920 (the mode-flag round — ST-6/ST-8/ST-10 closed).** All four laws that read
    `Inventory` changed together: the flag is now the `WIN_INV` view (`:174`), the left column
    re-quotes the sell price without a window (`:1669–1671`), the two captions follow

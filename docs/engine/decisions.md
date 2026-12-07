@@ -2859,3 +2859,33 @@ Two harness lessons from the pins: give each backpack slot its **own item object
 sharing one object made a single click select four rows, quadrupling SellSum), and note that an
 empty `getBackpack()` means **zero free slots** — `GetSlots(pc, SLOT_INVENTORY)` yields no indices,
 so the free-slot gate reads 0 and BUY stays disabled.
+
+## 2026-12-07 — the store's caption ids are per pane, not per family alone (r1921)
+
+The identify pane looked like a small slice and turned into the round where the store's _control
+ids_ became a first-class fact. Three of them are per family, and two panes disagree about one:
+
+- the title (`UpdateStoreCommon`, `GUISTORE.py:969–988`) is the store name in upper case, except on
+  IWD2, which hands the raw StrRef to `SetText` because Targos' name "wouldn't fit as uppercase
+  either" (`:973–977`). The port upper-cased everywhere, and the shopping and steal panes did not
+  upper-case at all. All seven title writes now go through `storeTitleText()`;
+- the identify rows' captions are 0x1000000c, 0x1000000d on IWD2 (`grrr`) and 0x10000009 on PST
+  (`:1405–1412`);
+- the cure rows' captions are 0x1000000c, 0x1000000d on IWD2 and **0x10000008** on PST
+  (`:753–755`).
+
+The last two matter because they were the same expression in the port: fixing the identify pane
+silently pointed the cure pane at the identify pane's PST id, and the r1918 fixtures — written with
+only the BG2 ids — exposed it as a null control. Each binder now owns its base with its own cite, and
+r1918's fixtures take the game family so they can assert it.
+
+Two more, both in `updateStoreIdentifyLabels`: a container's identify pane must show the **bag's**
+name (`:978–985`; the port always passed `null`), and the name label read `pc.Name`, a field the
+actor record does not carry — it rendered an empty label for the plain inventory pane. The accessor
+is `pc.getName()` (`GetPlayerName (pc, 0)`), as every other pane already used.
+
+Recorded and deferred: the IWD1/IWD2 identify rows' `SetSprites ("GUISTMSC", 0,1,2,0,3)`
+(`:499–500`) needs a `Button::SetSprites` port that does not exist yet, and it belongs with the IWD
+CHU packs; and upstream's `IdentifyPressed` charges `IDPrice × len(toID)` _before_ the transfers
+(`:1458–1483`), so a refused identify is still paid for — the port charges per success, and the
+pre-filter makes the difference unreachable short of a failing transfer.

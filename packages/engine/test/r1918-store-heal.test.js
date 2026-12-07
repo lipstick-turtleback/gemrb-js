@@ -66,8 +66,9 @@ function add(win, id, control) {
 }
 
 /** GUISTORE:5 — HWSBAR 7, HEALBTN 5, HWTA 23, HWPRICE 0x10000003, gold 0x10000001,
- * title 0x10000000, row buttons 8+i, row labels 0x1000000c+i (GUISTORE.py:718–722). */
-function mkHealWindow() {
+ * title 0x10000000, row buttons 8+i, row labels 0x1000000c+i on BG2 — the caption ids move
+ * with the family (GUISTORE.py:753–755): 0x1000000d on IWD2, 0x10000008 on PST. */
+function mkHealWindow(gameType = "bg2ee") {
 	const win = new WindowManager().createWindow(5, new Region(0, 0, 640, 480));
 	add(win, 0x10000000, new Label(new Region(0, 0, 200, 20)));
 	add(win, 0x10000001, new Label(new Region(0, 20, 80, 20)));
@@ -75,9 +76,10 @@ function mkHealWindow() {
 	add(win, 23, new TextArea(new Region(100, 100, 300, 120)));
 	add(win, 5, new Button(new Region(0, 300, 80, 24)));
 	add(win, 7, new ScrollBar(new Region(400, 100, 16, 200)));
+	const labelBase = gameType === "iwd2" ? 0x1000000d : gameType === "pst" ? 0x10000008 : 0x1000000c;
 	for (let i = 0; i < 6; i++) {
 		add(win, 8 + i, new Button(new Region(0, 60 + i * 30, 40, 28)));
-		add(win, 0x1000000c + i, new Label(new Region(45, 60 + i * 30, 200, 28)));
+		add(win, labelBase + i, new Label(new Region(45, 60 + i * 30, 200, 28)));
 	}
 	add(win, 99, new Label(new Region(0, 0, 1, 1))); // AddScrollbarProxy's sibling
 	return win;
@@ -212,7 +214,7 @@ test("r1918: ItemButtonCount is IsIWD2 OR IsAnyEE → 6 rows, everything else 4"
 		["pstee", 6],
 		["iwd2", 6],
 	]) {
-		const win = mkHealWindow();
+		const win = mkHealWindow(gameType);
 		const { svc } = mkSvc({ gameType, cures });
 		bindStoreHealWindow(win, null, svc);
 		// GUISTORE.py:740–743 — ScrollBar range is CuresCount - ItemButtonCount, so the
@@ -299,7 +301,7 @@ test("r1918: the dead/non-living shading is BG2-only and gates Heal with it", ()
 
 	// IWD1 and PST skip the whole target test (GUISTORE.py:768–770).
 	for (const gameType of ["iwd", "pst"]) {
-		win = mkHealWindow();
+		win = mkHealWindow(gameType);
 		({ svc } = mkSvc({ gameType }));
 		bindStoreHealWindow(win, null, svc);
 		assert.equal(win.getControl(8).isDisabled(), false, `${gameType} offers raise dead`);
@@ -336,7 +338,7 @@ test("r1918: BuyHeal refuses on gold, else casts from the store owner for the no
 
 test("r1918: the purchase sound chain is storespl → (PST) speldesc → the spell's completion", () => {
 	// IWD2 does not load storespl (GUISTORE.py:206–209) and is not PST: the SPL's own sound.
-	let win = mkHealWindow();
+	let win = mkHealWindow("iwd2");
 	let run = mkSvc({ gameType: "iwd2", gold: 1000 });
 	bindStoreHealWindow(win, null, run.svc);
 	selectRow(win, 2); // cure light wounds, Target 0 → cast from the pc
@@ -345,7 +347,7 @@ test("r1918: the purchase sound chain is storespl → (PST) speldesc → the spe
 	assert.equal(run.applied[0].owner, run.pc, "a living cure casts from the PC itself");
 
 	// PST uses speldesc's SOUND_EFFECT arm.
-	win = mkHealWindow();
+	win = mkHealWindow("pst");
 	run = mkSvc({
 		gameType: "pst",
 		gold: 1000,

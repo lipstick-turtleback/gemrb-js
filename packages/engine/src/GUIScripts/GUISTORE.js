@@ -123,6 +123,18 @@ function setupScrollBar(bar, count, varName = "TopIndex", svc = null) {
 }
 
 /**
+ * UpdateStoreCommon's title (GUISTORE.py:969–988): the store's name in upper case — except on
+ * IWD2, which passes the raw StrRef to `SetText` because Targos' name "wouldn't fit as uppercase
+ * either" (:973–977). Every pane's title goes through here.
+ * @returns {string|null} text to draw, or null when the store has no name (StoreName == -1)
+ */
+function storeTitleText(svc, getString, storeName) {
+	if (storeName === -1 || storeName == null) return null;
+	const text = getString(storeName);
+	return isIWD2(svc) ? text : text.toUpperCase();
+}
+
+/**
  * SetupItems' label text (GUISTORE.py:1711–1727). Three tiers, and the order matters:
  * the inventory/steal pair first (PST excluded), then IWD1/IWD2's shared 24890, then
  * BG2/EE's 28337, and only for the games no tier claims the steal arm shows the item
@@ -346,7 +358,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 
 	function redraw() {
 		const pc = svc.getPC();
-		win.getControl(0x10000002).setText(getString(store.StoreName));
+		win.getControl(0x10000002).setText(storeTitleText(svc, getString, store.StoreName) ?? "");
 		win.getControl(0x10000027).setText(pc.getName());
 		win.getControl(0x10000023).setText(String(session.game.partyGold));
 		steal.setState(selected && hasRoom ? ButtonState.UNPRESSED : ButtonState.DISABLED);
@@ -659,7 +671,9 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 
 	/** SetupItems (GUISTORE.py:1643–1734), item art, names, selection and prices. */
 	function redraw() {
-		win.getControl(0x10000003).setText(getString(session.store.StoreName));
+		win
+			.getControl(0x10000003)
+			.setText(storeTitleText(svc, getString, session.store.StoreName) ?? "");
 		win.getControl(0x1000002e).setText(svc.getPC().getName());
 		win.getControl(0x1000002a).setText(String(session.game.partyGold));
 		for (const side of [0, 1]) {
@@ -993,10 +1007,13 @@ function eligible(pc, item, session) {
 /** UpdateStoreCommon (GUISTORE.py:969–988) for the identify window ids. */
 function updateStoreIdentifyLabels(win, svc, bag) {
 	const { store } = svc.session;
-	if (store.StoreName !== -1)
-		win.getControl(0x10000000).setText(svc.getString(store.StoreName).toUpperCase());
+	const title = storeTitleText(svc, svc.getString, store.StoreName);
+	if (title !== null) win.getControl(0x10000000).setText(title);
 	const pc = svc.getPC();
-	win.getControl(0x10000005).setText(bag ? svc.getString(bag.StoreName) : (pc?.Name ?? ""));
+	// GetPlayerName(pc, 0) — the long name, the same accessor every other pane uses (:983–984).
+	win
+		.getControl(0x10000005)
+		.setText(bag ? svc.getString(bag.StoreName) : (pc?.getName?.() ?? pc?.Name ?? ""));
 	win.getControl(0x10000001).setText(String(svc.game?.partyGold ?? 0));
 }
 
@@ -1020,6 +1037,9 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 		infoIdentifyWindow(getGuiDictionary().get("Index")),
 	);
 
+	// GUISTORE.py:1405–1412 — the row caption's control id moves with the game family:
+	// 0x1000000c normally, 0x1000000d on IWD2 (`grrr`) and 0x10000009 on PST.
+	const labelBase = isIWD2(svc) ? 0x1000000d : isPST(svc) ? 0x10000009 : 0x1000000c;
 	const rowButtons = Array.from({ length: rows }, (_, i) => {
 		const button = win.getControl(8 + i);
 		button.bindDictVariable("Index", i); // GUISTORE.py:502–516
@@ -1029,14 +1049,16 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 		button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
 		button.setAction(ControlAction.Click, selectID);
 		button.setAction(ControlAction.RightClick, (btn) => infoIdentifyWindow(btn.value));
-		return { button, label: win.getControl(0x1000000c + i) };
+		return { button, label: win.getControl(labelBase + i) };
 	});
 	getGuiDictionary().delete("Index"); // GemRB.SetVar("Index", None), GUISTORE.py:516
 
 	let slots = [];
 
 	function redraw() {
-		updateStoreIdentifyLabels(win, svc, null);
+		// UpdateStoreCommon's name arm (:978–985): `if Bag: Label.SetText (Bag['StoreName'])` —
+		// the identify pane is reachable for a container too, and it must show the bag's name.
+		updateStoreIdentifyLabels(win, svc, session.store.isBag() ? session.store : null);
 		const pc = svc.getPC();
 		const top = Number(svc.getVar?.("TopIndex") ?? 0);
 		const idPrice = session.store.IDPrice;
@@ -1233,6 +1255,9 @@ export function bindStoreHealWindow(win, footer, svc) {
 	heal.setText(getString(8786));
 	heal.setAction(ControlAction.Click, buyHeal);
 
+	// GUISTORE.py:753–755 — the cure rows' caption ids: 0x1000000c normally, +1 on IWD2
+	// ("grrr") and 0x10000008 on PST.
+	const labelBase = isIWD2(svc) ? 0x1000000d : isPST(svc) ? 0x10000008 : 0x1000000c;
 	const initialIndex = svc.getVar?.("Index") ?? 0;
 	const rowButtons = Array.from({ length: rows }, (_, i) => {
 		const button = win.getControl(8 + i);
@@ -1248,7 +1273,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 			svc.setVar?.("Index", i);
 			infoHealWindow();
 		});
-		return { button, label: win.getControl(0x1000000c + i) };
+		return { button, label: win.getControl(labelBase + i) };
 	});
 	svc.setVar?.("Index", initialIndex);
 	// GUISTORE.py:740–743 — bind TopIndex and forward the cure column's wheel input.
@@ -1271,8 +1296,8 @@ export function bindStoreHealWindow(win, footer, svc) {
 
 	function update() {
 		const store = session.store;
-		if (store.StoreName !== -1)
-			win.getControl(0x10000000).setText(getString(store.StoreName).toUpperCase());
+		const title = storeTitleText(svc, getString, store.StoreName);
+		if (title !== null) win.getControl(0x10000000).setText(title);
 		win.getControl(0x10000001).setText(String(svc.game?.partyGold ?? 0));
 
 		const pc = svc.getPC();
@@ -1482,8 +1507,8 @@ export function bindStoreDonateWindow(win, footer, svc) {
 	minus.setActionInterval(50);
 
 	function update() {
-		if (session.store.StoreName !== -1)
-			win.getControl(0x10000007).setText(getString(session.store.StoreName).toUpperCase());
+		const title = storeTitleText(svc, getString, session.store.StoreName);
+		if (title !== null) win.getControl(0x10000007).setText(title);
 		win.getControl(0x10000008).setText(String(svc.game?.partyGold ?? 0));
 		// int("0"+text) tolerates empty/garbage entries the way upstream does.
 		let donation = Number.parseInt(field.queryText?.() ?? "0", 10);
@@ -1584,8 +1609,8 @@ export function bindStoreRumourWindow(win, footer, svc) {
 	bar?.setAction(ControlAction.ValueChange, update);
 
 	function update() {
-		if (session.store.StoreName !== -1)
-			win.getControl(0x10000011).setText(getString(session.store.StoreName).toUpperCase());
+		const title = storeTitleText(svc, getString, session.store.StoreName);
+		if (title !== null) win.getControl(0x10000011).setText(title);
 		win.getControl(0x10000012).setText(String(svc.game?.partyGold ?? 0));
 		const top = Number(svc.getVar?.("TopIndex") ?? 0);
 		for (const [i, button] of rowButtons.entries()) {
@@ -1716,8 +1741,8 @@ export function bindStoreRentWindow(win, footer, svc) {
 	function update() {
 		const portwin = view("PORTWIN", svc);
 		if (portwin) portwin.setDisabled(true); // :938–940
-		if (session.store.StoreName !== -1)
-			win.getControl(0x10000008).setText(getString(session.store.StoreName).toUpperCase());
+		const title = storeTitleText(svc, getString, session.store.StoreName);
+		if (title !== null) win.getControl(0x10000008).setText(title);
 		win.getControl(0x10000009).setText(String(svc.game?.partyGold ?? 0));
 		const index = svc.getVar?.("RentIndex");
 		// Synchronize the authored radios after a scripted RentIndex write.
