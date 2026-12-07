@@ -27,7 +27,11 @@ import {
 	SLOT,
 	Sprite2D,
 } from "@grb/engine";
-import { setTimerClock, updateTimers } from "../../packages/engine/src/core/Interface.js";
+import {
+	getNextScript,
+	setTimerClock,
+	updateTimers,
+} from "../../packages/engine/src/core/Interface.js";
 import { MemoryFilesystem } from "../../packages/engine/src/core/Resources/memory-fs.js";
 import { SCR } from "../../packages/engine/src/core/Scriptable/Scriptable.js";
 import { IE } from "../../packages/engine/src/includes/ie_stats.js";
@@ -189,6 +193,13 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		},
 	});
 	setVideoDriver(video);
+	// The campaign exit is engine law (GUICommonWindows.returnToStart runs
+	// GemRB.QuitGame + GemRB.SetNextScript("Start"), GUIOPT.py:475–476), so the host has no
+	// seam to watch for it: the assertion reads the engine's own next-script field
+	// (Interface.h:344). Each phase clears it first so a stale value cannot pass.
+	const rootSvc = () => eng.guiScriptSvc();
+	const clearExit = () => rootSvc().setNextScript("");
+	const exitTarget = () => getNextScript();
 	await loadGameFonts({
 		loadTable: (name) => eng.gameData.loadTable(name),
 		loadBam: eng.cache.peekBamFont,
@@ -212,7 +223,6 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	let navigation = Promise.withResolvers();
 	const savedNames = [];
 	let saveOutcome = Promise.withResolvers();
-	let exits = 0;
 	const previewSprite = new Sprite2D(new Region(0, 0, 4, 2));
 	let captures = 0;
 	eng.saveGame = (name, _slot, preview) => {
@@ -232,7 +242,6 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 			write();
 			return saveOutcome.promise;
 		},
-		onQuitGame: () => exits++,
 		onLoadGame: (slot) => {
 			loadRequests.push(slot);
 			return navigation.promise;
@@ -1091,7 +1100,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	};
 	click(openSaveAndQuit(), 34);
 	assert.equal(eng.guiScript.getVar("QuitAfterSave"), 0, "cancel disarms Save and Quit");
-	assert.equal(exits, 0);
+	assert.notEqual(exitTarget(), "Start", "cancelling Save and Quit leaves the campaign");
 	key(GEM_KEY.ESCAPE);
 	const confirmSaveAndQuit = (name) => {
 		click(openSaveAndQuit(), 26);
@@ -1100,27 +1109,30 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		click(confirm, 7);
 	};
 	confirmSaveAndQuit("Before exiting");
-	assert.equal(exits, 0, "the running session remains until the save commits");
+	assert.notEqual(exitTarget(), "Start", "the running session remains until the save commits");
 	saveOutcome.resolve(false);
 	await saveOutcome.promise;
-	assert.equal(exits, 0, "a failed write keeps the session open");
+	assert.notEqual(exitTarget(), "Start", "a failed write keeps the session open");
 	saveOutcome = Promise.withResolvers();
 	confirmSaveAndQuit("After retry");
 	assert.deepEqual(savedNames, ["Before exiting", "After retry"]);
 	assert.equal(captures, 3, "the Options path captures a preview when the list opens");
+	clearExit();
 	saveOutcome.resolve(true);
 	await saveOutcome.promise;
-	assert.equal(exits, 1, "successful Save and Quit returns to the start screen");
+	assert.equal(exitTarget(), "Start", "successful Save and Quit returns to the start screen");
 
 	click(hud.menuWin, 7);
 	const quitOptions = getScriptingView("GUIOPT", 2);
+	clearExit();
 	click(quitOptions, 10);
 	key(GEM_KEY.ESCAPE);
 	assert.equal(hud.manager.modalWindow(), null);
-	assert.equal(exits, 1, "Escape cancels the Quit confirmation");
+	assert.notEqual(exitTarget(), "Start", "Escape cancels the Quit confirmation");
+	clearExit();
 	click(quitOptions, 10);
 	key(GEM_KEY.RETURN);
-	assert.equal(exits, 2, "Enter confirms Quit without writing a save");
+	assert.equal(exitTarget(), "Start", "Enter confirms Quit without writing a save");
 	assert.equal(savedNames.length, 2);
 
 	const loadSlots = ["Older save", "Selected save"].map((name) => ({
@@ -1204,6 +1216,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	await navigation.promise;
 	assert.equal(retryLoad.getControl(27).isDisabled(), false);
 	key(GEM_KEY.ESCAPE);
+	clearExit();
 	click(gameOver, 2);
-	assert.equal(exits, 3, "Quit on the game-over window returns to Start");
+	assert.equal(exitTarget(), "Start", "Quit on the game-over window returns to Start");
 });

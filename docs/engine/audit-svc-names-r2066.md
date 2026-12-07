@@ -26,6 +26,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | of the 52, names whose upstream counterpart _is_ on the facade | **12**                     |
 | of the 52, names with no upstream counterpart at all           | **50**                     |
 | **remaining at r2085 (17 slices landed)**                      | **34 names / 57 sites**    |
+| **remaining at r2086 (18 slices landed)**                      | **33 names / 55 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -107,6 +108,13 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
   It is a module-level `setInventoryRefreshHandler` now (the `setSelectionChangeHandler` shape), so
   the name is gone from the scripts. Census **35 → 34 names / 64 → 57 sites**. Pin:
   `r2085-inventory-refresh-handler.test.js`.
+
+- **r2086 — `returnToStart` (2 sites): the exit pair stood behind a host seam.** Upstream inlines
+  `GemRB.QuitGame ()` then `GemRB.SetNextScript ("Start")` at all three campaign exits
+  (`GUIOPT.py:475–476`, `GUISAVE.py:315–317`, `GUIWORLD.py:144–147`); the port's helper consulted an
+  invented `svc.returnToStart` first, and `apps/game` filled it with a page reload, so the upstream
+  pair never ran. The helper is the pair, unconditionally (FA-47). Census **34 → 33 names /
+  57 → 55 sites**. Pins: `r2086-exit-pair.test.js` (EXIT-1..4), `r1881-guicommonwindows-tail.test.js`.
 
 ### Camel spellings that resolve (r2078)
 

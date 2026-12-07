@@ -7753,3 +7753,47 @@ installed repaint), REFRESH-2 (a non-party target returns before it, `:164–165
 handler is a logged no-op; re-installing re-arms it), REFRESH-4 (a throwing `refresh` getter proves
 the drop path never reads the old name). Suite 8057 passed / 0 failed / 211 skipped. Census
 35 → 34 names, 64 → 57 sites.
+
+## 2026-12-07 · r2086 — the campaign exit belongs to the engine, and the host reload was a stand-in
+
+The r2066 facade census listed `returnToStart` among the names a GUI script reads and the facade
+never defines. Reading it upstream flips the finding: there is no helper to name. `GUIOPT.py:475–476`,
+`GUISAVE.py:315–317` and `GUIWORLD.py:144–147` each inline the same two calls, in this order:
+
+```python
+GemRB.QuitGame ()
+GemRB.SetNextScript ("Start")
+```
+
+`QuitGame` assigns `QuitFlag = QF_QUITGAME` (`GUIScript.cpp:377–381`). The next `HandleFlags` sees
+`QF_QUITGAME | QF_EXITGAME`, closes every window first (the close handlers still need `game` and
+`gamectrl` alive), runs `Interface::QuitGame(exit=false)` and then, for the whole
+`QUITGAME|EXITGAME|LOADGAME|ENTERGAME` set, removes the game control, hides the game window, resets
+the `GlobalTimer` and clears `QF_QUITGAME` (`Interface.cpp:821–838`). In the same pass
+`QF_CHANGESCRIPT` is consumed to `LoadScript(nextScript)` + `RunFunction(nextScript, "OnLoad")`
+(`:889–893`). `Start` is the campaign chooser, so the pair takes the player back to the start screen
+*inside this process* — nothing about it needs a host to "go back".
+
+The port had that pair, but as the fallback: `returnToStart` first asked `svc.returnToStart`, and
+`apps/game` always supplied it (`returnToCampaign` = delete the URL params + `location.assign`). So
+on the real host the engine's exit never ran, and the host owned a decision the engine already makes
+— rule 13's exact shape (a host stand-in in front of an upstream mechanism, with the stand-in
+chosen first).
+
+Decision: the helper is the pair, unconditionally. The host members are deleted
+(`hostWindowServices.returnToStart`, `main.js`'s `onQuitGame` wiring), and the rule-12 refusal stays
+for a facade that lacks either call — a broken boot should say so, not throw. `returnToCampaign`
+survives where it belongs: the campaign button's own navigation.
+
+Not done here, deliberately: the host's `openLoadWindow` member (`GUIOPT.js:90`, `GUIWORLD.js:202`)
+is the same family — upstream's `LoadGamePress` is a bare `GemRB.SetNextScript ("GUILOAD")`
+(`GUIOPT.py:454–456`) and `LoadPress` is `QuitGame` + that (`GUIWORLD.py:149–152`) — but removing it
+moves the load list from a host-built window to the engine's `CHANGESCRIPT` pump, which also retires
+`GUILOAD.openLoadWindow`'s `afterGameOver` parameter (`GUILOAD.py:22–67` has neither the flag nor the
+modal). That is its own round, with its own host-test re-pin, and it stays on the census.
+
+Pins: `r2086-exit-pair.test.js` (EXIT-1 order, EXIT-2 `QuitPress`, EXIT-3 the logged refusal,
+EXIT-4 a source guard against either host member returning); `r1881-guicommonwindows-tail.test.js`
+rewritten — a throwing `returnToStart` getter proves the seam is never read. The host's
+`hud-entergame.test.js` now asserts the engine's `nextScript` (`Interface.h:344`) instead of counting
+a host callback. Census 34 → 33 names, 57 → 55 sites.

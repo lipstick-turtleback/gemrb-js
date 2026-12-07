@@ -198,16 +198,19 @@ test("OpenPSTDeathWindow: PST only, and it reuses window 25 with the finale stri
 	assert.deepEqual(calls.at(-1), ["exec", "EndCredits()"]);
 });
 
-test('ReturnToStart: the host seam wins; otherwise QuitGame + SetNextScript("Start")', () => {
+test('ReturnToStart: QuitGame + SetNextScript("Start"), never a host seam', () => {
 	const calls = [];
-	returnToStart({ returnToStart: () => calls.push("seam") });
-	assert.deepEqual(calls, ["seam"]);
-
+	// GUIOPT.py:475–476 / GUISAVE.py:315–317 / GUIWORLD.py:144–147 are the same two
+	// calls. An invented `returnToStart` member used to win; reading it now must be fatal
+	// (FA-47), so a throwing getter is the proof that the pair runs unconditionally.
 	returnToStart({
+		get returnToStart() {
+			throw new Error("returnToStart must not be consulted");
+		},
 		quitGame: () => calls.push("quit"),
 		setNextScript: (name) => calls.push(["next", name]),
 	});
-	assert.deepEqual(calls.slice(1), ["quit", ["next", "Start"]]);
+	assert.deepEqual(calls, ["quit", ["next", "Start"]]);
 
 	// Neither seam: a logged refusal (rule 12), never a throw.
 	taken();

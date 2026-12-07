@@ -1635,9 +1635,10 @@ async function boot(gameFilesystem, label, source = {}) {
 				},
 				// GUIOPT.py:32–75's Load/Save/Quit buttons are the engine's own now
 				// (r1659 W10-GUISB-4); only the slot-level load and the config save stay
-				// host seams, because they write browser storage.
+				// host seams, because they write browser storage. There is no campaign-exit
+				// seam: returning to Start is the engine's QuitGame + SetNextScript pair
+				// (GUICommonWindows.returnToStart, r2086/FA-47).
 				onLoadGame: loadFromSlot,
-				onQuitGame: returnToCampaign,
 				saveConfig: saveGameplayConfig,
 				// GUIREC.py:46: the level-up refresh; the .chr export now runs through
 				// Interface::WriteCharacter (boot writeCharacterFile seam).

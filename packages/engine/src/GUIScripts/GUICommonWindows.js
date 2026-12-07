@@ -268,15 +268,22 @@ export function closeTopWindow(svc) {
 	}
 }
 
-/** GUIOPT.py:475–476 and GUISAVE.py:315–317 — leave the running campaign (the same
- * QuitGame + SetNextScript ("Start") pair; `svc.returnToStart` is an optional host
- * seam, which boot does not supply).
- * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
+/** GUIOPT.py:475–476, GUISAVE.py:315–317 and GUIWORLD.py:144–147 — leave the running
+ * campaign. Upstream inlines the same two calls in all three places, in this order:
+ *
+ *     GemRB.QuitGame ()
+ *     GemRB.SetNextScript ("Start")
+ *
+ * `QuitGame` assigns QuitFlag = QF_QUITGAME (GUIScript.cpp:377–381); `HandleFlags` then
+ * closes every window, runs Interface::QuitGame(exit=false) and detaches the game
+ * control, while `SetNextScript` raises QF_CHANGESCRIPT for the same pass to load and run
+ * the `Start` script (Interface.cpp:821–838, :889–893). Start is the campaign chooser, so
+ * the pair really does return the player to the start screen inside this process — the
+ * port needs no host to "go back". It must not delegate: an earlier revision consulted an
+ * invented `svc.returnToStart`, which the interim host filled with a page reload, so the
+ * upstream pair never ran (FA-47).
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js, r2086-exit-pair.test.js). */
 export function returnToStart(svc) {
-	if (svc.returnToStart) {
-		svc.returnToStart();
-		return;
-	}
 	if (!svc.quitGame || !svc.setNextScript) {
 		Log(LogLevel.ERROR, "GUICommonWindows", "Return to Start: campaign exit is unavailable");
 		return;

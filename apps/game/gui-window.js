@@ -471,7 +471,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	const hostWindowServices = {
 		...createSaveWindowServices(eng, services.saves, services.saveOperation),
 		gamePreview: () => manager.getScreenshotPreview(eng.video),
-		returnToStart: services.onQuitGame,
+		// No `returnToStart` here: the campaign exit is engine law (GUICommonWindows'
+		// returnToStart runs GemRB.QuitGame + SetNextScript("Start"), GUIOPT.py:475–476).
+		// The browser host used to fill an invented member with a page reload, which kept
+		// the upstream pair from ever running (FA-47).
 		gs: eng.guiScript,
 		game: eng.game,
 		// GameCheck reads GemRB.GameType directly.

@@ -4842,3 +4842,25 @@ All three bodies were already faithful and already pinned (`gui-control-window.t
 changed documentation only. After it the census reads **62 flags, UNCITED 0**, and
 `port-depth --check` stays at 0 drifted / 0 unresolved. The generic prevention rule is in
 [`lessons-learned.md`](lessons-learned.md) ("a law with two homes, and the joint doc block").
+
+## 2026-12-07 · r2086 — the campaign exit ran a page reload, and upstream's pair never did
+
+Found by the r2066 facade census: `GUICommonWindows.returnToStart` read an invented
+`svc.returnToStart` before falling back to the upstream pair, and `apps/game` always filled that
+member (`returnToCampaign`, a `location.assign`). So on the real host every campaign exit — Options
+Quit, Save-and-Quit, game over Quit — reloaded the page instead of running the engine's own exit.
+The engine half was already there and unpumped: `QuitGame` sets `QF_QUITGAME`, `HandleFlags` closes
+the windows, runs `Interface::QuitGame(exit=false)` and detaches the game control, and the same
+pass consumes `QF_CHANGESCRIPT` to load and run `Start` — the campaign chooser.
+
+| Id    | Severity | Port location                                                                                    | Oracle                                                                                                                     | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Status        |
+| ----- | -------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| FA-47 | P2       | `GUIScripts/GUICommonWindows.js` `returnToStart`; `apps/game/gui-window.js`, `apps/game/main.js` | `GUIOPT.py:475–476`; `GUISAVE.py:315–317`; `GUIWORLD.py:144–147`; `Interface.cpp:821–838,889–893`; `GUIScript.cpp:377–381` | Upstream inlines the same two calls at all three exits: `GemRB.QuitGame ()` then `GemRB.SetNextScript ("Start")`, in that order. The port's helper consulted an invented `svc.returnToStart` first, which the browser host filled with a page reload — a host stand-in in front of an engine mechanism (rule 13), so the pair never ran and the process-level `Start` script path was never exercised from a quit. Fixed: the helper is the pair, unconditionally (the rule-12 refusal stays for a facade lacking either call), `svc.returnToStart`/`services.onQuitGame` are deleted from both host files, and the host's `openLoadWindow` stand-in stays on the census for the next slice. | `fixed r2086` |
+
+Pinned by `r2086-exit-pair.test.js`: EXIT-1 the order (`quitGame` then `setNextScript:Start`), EXIT-2
+`QuitPress` (`GUIWORLD.py:144–147`), EXIT-3 the logged refusal when a facade lacks the pair, EXIT-4 a
+source guard that neither host file re-adds `returnToStart:`/`onQuitGame:`. `r1881-guicommonwindows-tail.test.js`
+was rewritten to the new law: a **throwing** `returnToStart` getter proves the seam is never read.
+`apps/game/hud-entergame.test.js` now reads the engine's own `nextScript` field (`Interface.h:344`)
+instead of counting a host callback, so the four exit assertions check upstream's law rather than the
+stand-in.

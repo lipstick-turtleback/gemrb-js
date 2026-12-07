@@ -2357,3 +2357,18 @@ next wave what to skip.
     installed one. Census **35 → 34 names / 64 → 57 sites**; FA-46. Pin:
     `r2085-inventory-refresh-handler.test.js` (REFRESH-1..4, incl. a throwing `refresh` getter that
     proves the drop path never reads the old name).
+33. **r2086 — the campaign exit is the engine's pair, and the host reload stood in front of it.**
+    Upstream inlines the same two calls at every campaign exit — `GemRB.QuitGame ()` then
+    `GemRB.SetNextScript ("Start")` (`GUIOPT.py:475–476`, `GUISAVE.py:315–317`,
+    `GUIWORLD.py:144–147`). `QuitGame` assigns `QuitFlag = QF_QUITGAME` (`GUIScript.cpp:377–381`);
+    the next `HandleFlags` closes every window, runs `Interface::QuitGame(exit=false)` and detaches
+    the game control, and the same pass consumes `QF_CHANGESCRIPT` to load and run `Start`
+    (`Interface.cpp:821–838`, `:889–893`) — the campaign chooser, i.e. the player is back at the
+    start screen inside this process. The port's `returnToStart` helper instead consulted an
+    invented `svc.returnToStart`, which `apps/game` filled with a page reload, so the pair never ran
+    and the host owned a decision the engine already makes (rule 13). The helper is now the pair,
+    unconditionally, with the rule-12 refusal kept for a facade that lacks it; the host's
+    `returnToStart`/`onQuitGame` members are gone. Census **34 → 33 names / 57 → 55 sites**; FA-47.
+    Pins: `r2086-exit-pair.test.js` (EXIT-1..4 — the order, `QuitPress`, the logged refusal, and a
+    source guard that no host re-adds either member), `r1881-guicommonwindows-tail.test.js`
+    (rewritten: a throwing `returnToStart` getter proves the seam is never read).
