@@ -429,6 +429,7 @@ import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+import * as QuitGameIwd2Gui from "./GUIScripts/iwd2/QuitGame.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
 import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
@@ -536,6 +537,45 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 });
 
 /**
+ * GameType → the GUIScripts directory that game uses (GUIScript.cpp:13232–13240).
+ *
+ * Upstream puts the generic `GUIScripts/` directory on `sys.path` first and then inserts the
+ * game's own directory BEFORE it, so a game-specific file wins over the shared one. Three game
+ * types share another game's directory: `how` uses `iwd`, and both `bg2ee` and `bgee` use `bg2`
+ * (their scripts are the BG2 ones).
+ */
+export const GUI_SCRIPT_GAME_DIR = Object.freeze({ how: "iwd", bg2ee: "bg2", bgee: "bg2" });
+
+/**
+ * The per-game GUIScript tables, tried before the generic one (`sys.path` order,
+ * GUIScript.cpp:13245). A window only appears here when its Python original differs between
+ * games; everything else resolves through the flat table, which holds the bg2 scripts the port
+ * was built against. Keyed by the ALIASED directory name (`GUI_SCRIPT_GAME_DIR`).
+ */
+const GAME_SCRIPT_MODULES = Object.freeze({
+	iwd2: Object.freeze({
+		// iwd2/QuitGame.py:10–12 is a pure hand-off to the shared death window, where bg2's
+		// QuitGame quits and then chooses DemoEnd/Start by the QuitGame3 var.
+		QuitGame: QuitGameIwd2Gui,
+	}),
+});
+
+/**
+ * Resolve a window's module for a game: the game's own table first, the generic one second
+ * (GUIScript.cpp:13245's `sys.path` order). An unknown game type has no table of its own and
+ * therefore always lands on the generic one, which is what upstream's directory fallback does.
+ *
+ * @param {string} gameType `bg2`, `bg2ee`, `iwd2`, `how`, …
+ * @param {string} moduleName the window/module name, e.g. `"QuitGame"`
+ * @param {object} [overlay] per-game tables (tests inject their own)
+ * @returns {object|undefined} the module namespace
+ */
+export function resolveGuiScriptModule(gameType, moduleName, overlay = GAME_SCRIPT_MODULES) {
+	const dir = GUI_SCRIPT_GAME_DIR[gameType] ?? gameType;
+	return overlay[dir]?.[moduleName] ?? GUI_SCRIPT_MODULES[moduleName];
+}
+
+/**
  * The SoundMgr resource extensions music is looked up under, in plugin registration
  * order: ACMReader registers acm + wav (ACMReader.cpp:130–131), OGGReader ogg
  * (OGGReader.cpp:163). MUSImporter::PlayMusic asks the ResourceManager for a SoundMgr
@@ -599,8 +639,12 @@ function indexGUIScriptModule(mod) {
 	return index;
 }
 
-export function resolveGUIScriptFunction(moduleName, fnName) {
-	const mod = GUI_SCRIPT_MODULES[moduleName];
+export function resolveGUIScriptFunction(moduleName, fnName, gameType = null) {
+	// The game-aware form is what engine dispatch uses (a window may differ per game); the
+	// two-argument form stays for callers that only know a module name (tests, Feats).
+	const mod = gameType
+		? resolveGuiScriptModule(gameType, moduleName)
+		: GUI_SCRIPT_MODULES[moduleName];
 	if (!mod) return undefined;
 	const direct = mod[fnName] ?? mod[fnName.charAt(0).toLowerCase() + fnName.slice(1)];
 	if (direct) return direct;
@@ -3837,7 +3881,7 @@ export async function bootEngine({
 	/** RunFunction (ScriptEngine.cpp) — the named-GUIScript dispatch that
 	 * Interface::HandleEvents uses (Interface.cpp:754). Modules our loop drives. */
 	function runGUIScript(moduleName, fnName, ...args) {
-		const fn = resolveGUIScriptFunction(moduleName, fnName);
+		const fn = resolveGUIScriptFunction(moduleName, fnName, gameType);
 		if (!fn) {
 			// Engine-side refusal (rule 12): Log works headless, hosts project it.
 			Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
@@ -5758,12 +5802,12 @@ export async function bootEngine({
 	 */
 	const guiScriptEngine = {
 		loadScript(name) {
-			if (GUI_SCRIPT_MODULES[name]) return true;
+			if (resolveGuiScriptModule(gameType, name)) return true;
 			Log(LogLevel.ERROR, "GUIScript", "LoadScript: script {} is not ported", name);
 			return false;
 		},
 		runFunction(moduleName, fnName, params = []) {
-			const fn = resolveGUIScriptFunction(moduleName, fnName);
+			const fn = resolveGUIScriptFunction(moduleName, fnName, gameType);
 			if (!fn) {
 				Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
 				return null;
@@ -6697,7 +6741,7 @@ export async function bootEngine({
 		// RunPyFunction prints a Python error and keeps going (GUIScript.cpp:13440+), so a
 		// failing handler is logged and the key still counts as consumed instead of
 		// unwinding the input loop.
-		if (resolveGUIScriptFunction(moduleName, functionName)) {
+		if (resolveGUIScriptFunction(moduleName, functionName, gameType)) {
 			try {
 				runGUIScript(moduleName, functionName);
 			} catch (error) {

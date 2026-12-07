@@ -1350,10 +1350,24 @@ The order follows AGENTS.md "Default target and sequencing".
    it was disproven. Two notes: the `OV_BOUNCE`/`OV_BOUNCE2` "TODO arms" (`IWDOpcodes.js:1792–1793`) are
    _upstream's own_ comments and already faithful, so they are not work; and ordering is by **body
    depth** (the `port-depth` census), not by absent names.
-4. **3ED rules:** feats (`gs.feats`, landed r1766), the `CheckFeatCondition` callbacks, BAB
-   (`SetLevelBAB`), skills, `Actor.cpp` IWD2 branches and `GetIWD2BoonBonus`.
-5. **GUIScripts:** port `GUIScripts/iwd2/*` window by window. Shared modules stay generic, and each
-   game difference goes through `GameCheck`.
+4. **3ED rules — DONE, measured r1965.** Every item of this list is already in the port:
+   `gs.feats` (`GUIScript.js:3759` `CheckFeatCondition` plus the `Feats` callback binding in
+   `boot.js:5784`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:727,738`), the IWD2 skill stats,
+   and the `Actor.cpp` `third` branches. The measurement, so the claim is checkable: `Actor.cpp`
+   carries a `third` branch in **53 functions**; a script mapped each to the port's method of the same
+   name and looked for a `third` test within its body — 51 matched directly, and the two that did not
+   (`pcf_level_*`'s 3ED callbacks and the `IE_SUBRACE` clause of the creator comparison) were read by
+   hand and are ported (`Actor.js:380,3582`). No gap was found, so this item is closed rather than
+   re-ported.
+5. **GUIScripts:** port `GUIScripts/iwd2/*` window by window — **42 authored files, 0 ported before
+   r1965**. The seam they need is now in place instead of being improvised per file: GemRB puts the
+   generic `GUIScripts/` dir on `sys.path` and inserts the game's own dir _before_ it, aliasing
+   `how`→`iwd` and `bg2ee`/`bgee`→`bg2` (`GUIScript.cpp:13232–13245`); the port mirrors that as
+   `GUI_SCRIPT_GAME_DIR` + `GAME_SCRIPT_MODULES` + `resolveGuiScriptModule` in `boot.js`, with the
+   engine's own dispatch (`runGUIScript`, the keymap probe, `guiScriptEngine.loadScript/runFunction`)
+   passing the mount's `gameType`. `iwd2/QuitGame` is the first window on it (12 lines upstream: a
+   hand-off to the shared death window, where bg2's same-named script quits and picks DemoEnd/Start).
+   Next windows: pick by what the boot path touches first (Main/Game/Start), then chargen.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

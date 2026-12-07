@@ -3671,3 +3671,36 @@ afterwards — that leftover is what the `while (…)`'s terminating post-decrem
 is persisted with the effect. Two pins came with it: the registry's exact size plus a duplicate check
 (a duplicate is a dead row that `FindEffect` can never reach, and the round nearly introduced two), and
 the ids-coverage count (370 names, none orphaned) so a rename in any of the three plugins fails loudly.
+
+## 2026-12-07 — the per-game GUIScript seam, and Phase 7 items 3–4 measured shut (r1965)
+
+Two plan items had gone stale, and measuring beat guessing again. **Item 4 (the 3ED rules) is
+done**: its list — `gs.feats`, the `CheckFeatCondition` callbacks, `SetLevelBAB`, the skills,
+`Actor.cpp`'s IWD2 branches, `GetIWD2BoonBonus` — is all ported already (`Actor.js:380,727,738,3582`,
+`GUIScript.js:3759`). The check, recorded in the plan so it can be repeated: `Actor.cpp` has a `third`
+branch in 53 functions; a name-mapped scan of `Actor.js` found 51 with a `third` test in the body, and
+the two that did not — the `pcf_level_*` 3ED callbacks and the `IE_SUBRACE` clause of the creator
+comparison — are ported and were confirmed by reading them. With item 3's coverage result (r1964), the
+only Phase 7 work left that is not blocked is **item 5, the 42 authored `iwd2` GUIScripts**, none of
+which was ported.
+
+**That work needs a seam first, and the seam is upstream's, not ours.** GemRB's `GUIScript::Init`
+puts the generic `GUIScripts/` directory on `sys.path` and then inserts the game's own directory
+_before_ it, aliasing `how` → `iwd` and `bg2ee`/`bgee` → `bg2` (`GUIScript.cpp:13232–13245`). The port
+had a single flat name→module table, which works only while every window is the bg2 one. It now mirrors
+upstream: `GUI_SCRIPT_GAME_DIR` holds the aliases, `GAME_SCRIPT_MODULES` holds the per-game overlays,
+`resolveGuiScriptModule(gameType, name)` tries the game's table and falls through to the generic one,
+and the engine's own dispatch (`runGUIScript`, the keymap probe, `guiScriptEngine.loadScript` and
+`runFunction`) passes the mount's `gameType`. The two-argument `resolveGUIScriptFunction` keeps its old
+meaning for callers that have no mount (tests, the `Feats` table).
+
+**The first window on it** is `iwd2/QuitGame.py`: twelve lines that hand over to the shared
+`GUIWORLD.DeathWindowEnd`, where bg2's same-named script quits and then chooses `DemoEnd` or `Start` by
+the `QuitGame3` var. Two scripts, one name, two laws — exactly the case a flat table cannot express,
+and the reason the seam had to exist before the other 41 files. Pinned by
+`r1965-gui-script-game-dispatch.test.js`: the alias table, overlay-before-generic ordering, the
+fall-through for a window a game does not override, and both `QuitGame` bodies.
+
+Rule 15 check: nothing game-specific entered shared code. The overlay is data keyed by `GameType`, the
+generic table stays the bg2 scripts the port was built against, and a game with no overlay behaves
+exactly as before.
