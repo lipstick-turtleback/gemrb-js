@@ -1082,13 +1082,27 @@ not host work.
 
 ## 9. Phase 6 — platform drivers and P3 queue items (~6–10 rounds; some are profiling-gated)
 
-### 9.1 SDL driver surface (rule 23; spec in [`specs/sdl-compat.md`](specs/sdl-compat.md))
+### 9.1 SDL driver surface (rule 23; spec in [`specs/sdl-compat.md`](specs/sdl-compat.md)) — **CLOSED r1926**
 
-- `SDL20Video.cpp`: `ProcessControllerEvent`, the touch and gesture branches, `GetTouchFingers`,
-  gamepad init, KMSDRM soft fullscreen and the GL branch (`OPENGL_BACKEND`).
-- `SDLVideo.cpp`: `ProcessAxisMotion`.
-- Each capability needs proxy code in `@grb/sdl`, a web adapter in `@grb/platform-web/sdl-*` and a
-  headless test. A capability the host truly lacks fails as `SDL_Unsupported`, with a log line.
+Verified item by item ([`audit-sdl-driver-2026-12-07.md`](audit-sdl-driver-2026-12-07.md)):
+
+- `SDL20Video.cpp`: `ProcessControllerEvent` (`:780–860` → `SDL20Video.js:792`, pinned by
+  `r1337`), the touch/gesture branches and `GetTouchFingers` (`:758–776,862–930` →
+  `:868+`, pinned by `r1338`), gamepad init (`:100–107` → `:314`) and the KMSDRM
+  soft-fullscreen probe (`:150–166` → `:353`) are all ported.
+- The GL branch is deliberately absent: the default build passes `OPENGL_BACKEND=None`
+  (`CMakeLists.txt:53`), so `GLSLProgram.cpp` never compiles; likewise `SDL12Video.cpp`
+  belongs to the non-SDL2 backend. Five headers have no `.cpp` at all (`OpenGLEnv.h`,
+  `SDL12GamepadMappings.h`, `SDLPixelIterator.h`, `SDLSpriteRendererRLE.h`,
+  `SDLSurfaceDrawing.h`), so their metadata-only records are the whole port.
+- `SDLVideo.cpp`'s `ProcessAxisMotion` (`:273–341` → `SDLVideo.js:247–322`) was ported but
+  **unpinned**; `r1926-sdl-axis-motion.test.js` now covers the cursor law, the screen clamp,
+  the four scroll-key transitions and the dead-zone asymmetry that dispatches a zero-delta
+  motion event for a resting stick (`SDLVideo.cpp:281–282` + `GamepadControl.cpp:36–43`).
+
+Each capability still needs proxy code in `@grb/sdl`, a web adapter in
+`@grb/platform-web/sdl-*` and a headless test; a capability the host truly lacks fails as
+`SDL_Unsupported`, with a log line.
 
 ### 9.2 Pending-queue P3 items (`port-manifest.json → pending`)
 

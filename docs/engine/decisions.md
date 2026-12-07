@@ -2968,3 +2968,24 @@ error (upstream leaves the gold label stale). PST's rent ids and its own room
 name/description tuples, plus BG1's `GUISTROC` room sprites, are ported rather than
 inherited from the BG2 branch. Pinned by `r1924-store-rent.test.js` (10 tests) and
 `r1924-store-placement.test.js` (4 tests).
+
+## 2026-12-07 — the SDL driver's axis law gets its pin, and its quirk documented (r1926)
+
+Phase 6 §9.1 asked for an audit of `plugins/SDLVideo`. Read name by name it is already
+complete: `ProcessControllerEvent` (`SDL20Video.cpp:780–860`), `GetTouchFingers`
+(`:758–776`), the touch/gesture branches (`:862–930`), gamepad init (`:100–107`) and the
+KMSDRM soft-fullscreen probe (`:150–166`) are all ported, and the two files still marked
+`replaced` are out of the build this port mirrors — `CMakeLists.txt:9–53` compiles
+`SDL20Video.cpp` for SDL2 and `SDL12Video.cpp` only for the SDL1.2 backend, and
+`GLSLProgram.cpp` joins it only when `OPENGL_BACKEND != None`. Five headers have no `.cpp`.
+
+The one real gap was a missing test: `ProcessAxisMotion` (`SDLVideo.cpp:273–341`) had no
+pin at all. Writing it surfaced an upstream quirk worth recording, because it is the kind
+of thing a later "cleanup" would happily delete: `HandleAxisEvent` stores 0 for a stick
+inside its dead zone (`GamepadControl.cpp:36–43`), and the sign is computed as
+`(v > dz) - (v < dz)`, so a _resting_ stick yields `0 - 1 = -1` — the motion branch runs with
+a `|0|^accel = 0` delta and dispatches a zero-delta motion event at the current pointer
+position on **every** tick. The port reproduces that; `r1926-sdl-axis-motion.test.js` pins
+it explicitly, along with the `|v|^accel · sign · dt · speed` cursor law, the screen clamp
+and the four scroll-key press/release transitions (with the no-repeat rule while a stick is
+held). §9.1 is closed; §9.2's P3 queue is untouched.

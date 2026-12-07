@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1926 — Phase 6 §9.1's SDL driver surface (**SD-1 fixed**)
+
+Report: [`audit-sdl-driver-2026-12-07.md`](audit-sdl-driver-2026-12-07.md). Every name in
+§9.1 checked against `plugins/SDLVideo/`:
+
+| Id   | Severity | Port location                | Oracle                                             | Finding                                                                                                                                                                                                                                                                                                                                                                                                          | Status                                          |
+| ---- | -------- | ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| SD-1 | P2       | `SDLVideo.processAxisMotion` | `SDLVideo.cpp:273–341`, `GamepadControl.cpp:36–43` | The axis law was ported but had **no pin** — `r1337` covered the controller events, `r1338` the touch path, nothing covered held-stick cursor motion, the screen clamp or the scroll-key transitions. Six tests added; they also pin upstream's dead-zone asymmetry (`(0 > dz) - (0 < dz)` is -1, so a resting stick dispatches a zero-delta motion event every tick) so a "fix" cannot change the event stream. | `fixed r1926` (`r1926-sdl-axis-motion.test.js`) |
+
+Verified clean in the same pass: `ProcessControllerEvent` (`SDL20Video.cpp:780–860`),
+`GetTouchFingers` (`:758–776`) and the touch/gesture branches (`:862–930`) are ported and
+pinned by `r1337`/`r1338`; gamepad init (`:100–107`) and the KMSDRM probe (`:150–166`) are
+ported. `GLSLProgram.cpp` and `SDL12Video.cpp` belong to builds this port does not mirror
+(`CMakeLists.txt:9–53`: `OPENGL_BACKEND=None` by default; `SDL12Video` is the non-SDL2
+backend), and five headers have no `.cpp` at all — their `Readiness: replaced` records are
+correct.
+
+Verified stays **966** (no ledger marker changes).
+
 ## 2026-12-07 · r1925 — Phase 5 §8's named GUI-seam gaps (verified clean)
 
 Verification pass, no engine change. Report:
