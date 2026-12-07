@@ -430,6 +430,7 @@ import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 import * as AlignmentIwd2Gui from "./GUIScripts/iwd2/Alignment.js";
+import * as AppearanceIwd2Gui from "./GUIScripts/iwd2/Appearance.js";
 import * as CharGenIwd2Gui from "./GUIScripts/iwd2/CharGen.js";
 import * as CharGen2Iwd2Gui from "./GUIScripts/iwd2/CharGen2.js";
 import * as CharGen3Iwd2Gui from "./GUIScripts/iwd2/CharGen3.js";
@@ -614,6 +615,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/Class.py — the class/kit page the "Class" step opens: two passes over the
 		// same buttons, the first from `clsrcreq` and the second from the picked class's kits.
 		Class: ClassIwd2Gui,
+		// iwd2/Appearance.py — the colour page: the paperdoll seeded from the chosen
+		// portrait, in the IWD2 "G11" stance, saved only by Done.
+		Appearance: AppearanceIwd2Gui,
 		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 		// record sheet) rather than a window of its own.

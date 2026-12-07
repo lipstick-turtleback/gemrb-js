@@ -4683,3 +4683,34 @@ Pinned by `r1999-iwd2-class.test.js` (8): the base-class pass with its `clsrcreq
 its label and stays shut for an elf), the kit rewrite with its row-index bindings, the kit-less class
 unlocking Done, `ClassPress2`/`BackPress2`, `BaseClass` for a kit against a base class, the Back tail
 that zeroes `IE_CLASS`/`IE_KIT`, and the two refusals as named log lines.
+
+## 2026-12-07 — the colour page, and three functions that were living in the wrong file
+
+`iwd2/Appearance.py` (GUICG13, r2000) is 46 lines and almost all hand-off, but porting it turned up
+three placement problems that would have turned into divergent copies:
+
+- **`ColorStatsFromPortrait` / `ColorStatsFromEETables` were in `GUICG13.js`.** They are `PaperDoll.py`
+  functions (`:19–63`) and the IWD2 colour page needs the first one, so `GUICG13.js` was on its way to
+  becoming the home of a shared colour law. Both moved to `PaperDoll.js`, `GUICG13.js` now imports
+  `colorStatsFromPortrait`, and its tests stayed green (they never named the function directly — which is
+  exactly why the wrong home survived this long).
+- **`FindPortraitTableRowName` was not ported at all** (`GUIPortraitCommon.py:155–160`). The page needs
+  the row *name*, not the index `FindPortraitRow` answers, plus the gender fallback: if the row the
+  portrait file lands on is the wrong gender, the first row of the wanted one is used. It now sits next
+  to `FindPortraitRow` in `GUIPortraitCommon.js`, and a test pins the fallback (a male portrait name with
+  a female character reads the female row's colours).
+- **`PaperDoll.StanceAnim = "G11"` is an import-time assignment upstream** (`Appearance.py:16`) because
+  GemRB loads a GUI script when it runs it. The port imports every GUI module once at boot, so the same
+  line at module scope would change the paperdoll of *every* game — BG2's included. It is therefore set
+  at `OnLoad` (the moment this page appears) with the reason in the file header and in the test
+  (`getStanceAnim()` is `"G11"` after the page loads). This is a load-order deviation forced by the
+  port's eager imports, not a change of behaviour.
+
+Two smaller findings worth recording: `colorStatsFromPortrait` spreads its fixed colours over **all four
+bytes** (`0x17` → `0x17171717`), which is easy to get wrong in an expectation and was — the first draft
+of the test asserted `0x171717`; and only Done writes the colours (`NextPress` → `SaveStats`), so Back
+must leave the actor untouched, which the test asserts by checking nothing was written at all.
+
+Pinned by `r2000-iwd2-appearance.test.js` (5): the portrait row's colour set (including the three fixed
+bands), the gender fallback, Done writing all seven stats and advancing to `CSound`, Back leaving them
+alone and returning to `CharGen7`, and the missing `pictures.2da` refusal as a named log line.

@@ -25,7 +25,9 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import {
 	fillPlayerInfo,
+	GTV,
 	getPlayerPortrait,
+	tableGetValue,
 	textAreaListResources,
 } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
@@ -230,6 +232,21 @@ export function findPortraitRow(table, portraitName, svc) {
 		if (name === table.getRowName(i).toUpperCase()) return i;
 	}
 	return 0;
+}
+
+/**
+ * FindPortraitTableRowName (GUIPortraitCommon.py:155–160) — the row *name* of the portrait
+ * the file name lands on, and when that row is the wrong gender, the first row of the
+ * wanted one (`FindValue("GENDER", gender)`). The IWD2 chargen colour page seeds the
+ * paperdoll from this name, so it needs the name and not the index `FindPortraitRow`
+ * answers.
+ */
+export function findPortraitTableRowName(table, portraitName, genderToFind, svc) {
+	const position = findPortraitRow(table, portraitName, svc);
+	const rowName = table.getRowName(position);
+	if (tableGetValue(table, rowName, "GENDER", GTV.INT) !== genderToFind)
+		return table.getRowName(table.findTableValue("GENDER", genderToFind));
+	return rowName;
 }
 
 /** RandomPortrait (:162–175) — females follow the first GENDER 2 row. */

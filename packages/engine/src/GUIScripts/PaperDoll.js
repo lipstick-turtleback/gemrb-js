@@ -17,8 +17,16 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { getSlotItem, setBAM, setCreatureStat, setPlt } from "../plugins/GUIScript/GUIScript.js";
-import { getClassRowName } from "./GUICommon.js";
+import {
+	GTV,
+	getSlotItem,
+	setBAM,
+	setCreatureStat,
+	setPlt,
+	tableGetValue,
+} from "../plugins/GUIScript/GUIScript.js";
+import { isAnyEE, isIWD1 } from "./GameCheck.js";
+import { getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
 import { getEquippedQuickSlot } from "./InventoryCommon.js";
 
 // ColorTable (PaperDoll.py:10) — the BG2/EE colour bands.
@@ -54,6 +62,76 @@ export function colorStatsFromPC(pc) {
 	const stats = {};
 	for (const stat of COLOR_STATS) stats[stat] = pc.getStat(stat);
 	return stats;
+}
+
+/** A GUI-script table read: the facade first, then the game data directly. */
+const loadColorTable = (svc, name) =>
+	svc.loadTable?.(name) ?? svc.gameData?.loadTable?.(name, true) ?? null;
+
+/**
+ * ColorStatsFromEETables (PaperDoll.py:44–63) — the EE games colour a character by race
+ * and class instead of by portrait: `racecolr`/`clascolr` are keyed by those row names.
+ */
+function colorStatsFromEETables(svc, pc) {
+	const raceColorTable = loadColorTable(svc, "racecolr");
+	const classColorTable = loadColorTable(svc, "clascolr");
+	if (!raceColorTable || !classColorTable) {
+		Log(LogLevel.ERROR, "PaperDoll", "ColorStatsFromEETables: racecolr or clascolr is missing");
+		return null;
+	}
+	let raceName = getRaceRowName(pc);
+	if (raceName === "HALF_ORC") raceName = "HALFORC"; // why be consistent?
+	const className = getKitRowName(pc); // class or kit name
+	const cls = (row) => tableGetValue(classColorTable, row, className, GTV.INT);
+	const race = (row) => tableGetValue(raceColorTable, row, raceName, GTV.INT);
+	return {
+		[IE.IE_METAL_COLOR]: cls("METAL"),
+		[IE.IE_MINOR_COLOR]: cls("MINOR_CLOTH"),
+		[IE.IE_MAJOR_COLOR]: cls("MAIN_CLOTH"),
+		[IE.IE_SKIN_COLOR]: race("SKIN"),
+		[IE.IE_LEATHER_COLOR]: cls("LEATHER"),
+		[IE.IE_ARMOR_COLOR]: cls("ARMOR"),
+		[IE.IE_HAIR_COLOR]: race("HAIR"),
+	};
+}
+
+/**
+ * ColorStatsFromPortrait (PaperDoll.py:19–42) — the seven colour stats a portrait implies.
+ * IWD1 keys `PORTCOLR` by row *index*, the EE games go through the race/class tables, and
+ * every other game reads `pictures` by the portrait row name. Metal/leather/armour are
+ * fixed: part of the SetPLT payload, not editable in the GUI (`:35–40`).
+ */
+export function colorStatsFromPortrait(svc, pc, portraitName) {
+	let table;
+	let name = portraitName;
+	if (isIWD1(svc)) {
+		table = loadColorTable(svc, "PORTCOLR");
+		name = table?.getRowName(portraitName);
+	} else if (isAnyEE(svc)) {
+		return colorStatsFromEETables(svc, pc);
+	} else {
+		table = loadColorTable(svc, "pictures");
+	}
+	if (!table) {
+		Log(LogLevel.ERROR, "PaperDoll", "ColorStatsFromPortrait: the portrait table is missing");
+		return null;
+	}
+	const getColorForStat = (color) => {
+		let rgb = color & 0xff;
+		rgb |= rgb << 8;
+		rgb |= rgb << 16;
+		return rgb;
+	};
+	const get = (col) => tableGetValue(table, name, col, GTV.INT);
+	return {
+		[IE.IE_METAL_COLOR]: getColorForStat(0x17), // not editable in GUI, but part of the SetPLT payload
+		[IE.IE_MINOR_COLOR]: get("MINOR"),
+		[IE.IE_MAJOR_COLOR]: get("MAJOR"),
+		[IE.IE_SKIN_COLOR]: get("SKIN"),
+		[IE.IE_LEATHER_COLOR]: getColorForStat(0x1b),
+		[IE.IE_ARMOR_COLOR]: getColorForStat(0x16),
+		[IE.IE_HAIR_COLOR]: get("HAIR"),
+	};
 }
 
 /** SaveStats (:219–221) / ResetStats (:223–229). */

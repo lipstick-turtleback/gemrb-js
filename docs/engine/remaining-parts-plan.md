@@ -1480,9 +1480,14 @@ The order follows AGENTS.md "Default target and sequencing".
    GUICG:2 buttons, the first filling base classes from `clsrcreq` (labelled from `ClassText.LOWER`,
    bound to their 1-based row index) and the second rewriting them with the picked class's kit rows
    (`CLASS` == the class's `CLASSID`); Done stays shut while a kit is still owed, and `NextPress`
-   resolves a kit back to its base class index for `BaseClass`. **32 of 42 iwd2 scripts ported**; left
-   are `Appearance`, `Autodetect`, `ImportFile`, `CSound`, `GUILOAD` plus the five big overlays
-   (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`).
+   resolves a kit back to its base class index for `BaseClass`. **32 of 42 iwd2 scripts ported**.
+   **r2000 added `Appearance`** — the colour page: it seeds the paperdoll from the portrait already
+   chosen (`GUIPortraitCommon.FindPortraitTableRowName`, ported next to `FindPortraitRow`), installs the
+   IWD2 `G11` stance at OnLoad rather than at import (the port loads every GUI module at boot), and
+   stores the seven colour stats only on Done. The colour helpers themselves were moved to their upstream
+   home, `PaperDoll.js` (`ColorStatsFromPortrait`, `ColorStatsFromEETables` were sitting in `GUICG13.js`).
+   **33 of 42 iwd2 scripts ported**; left are `Autodetect`, `ImportFile`, `CSound`, `GUILOAD` plus the
+   five big overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`).
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

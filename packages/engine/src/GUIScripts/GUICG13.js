@@ -12,71 +12,10 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { isAnyEE, isBG1, isBG2, isIWD1, isIWD2 } from "./GameCheck.js";
-import { getKitRowName, getRaceRowName } from "./GUICommon.js";
-import { openPaperDollWindow, saveStats } from "./PaperDoll.js";
-
-const load = (svc, name) => svc.loadTable?.(name) ?? svc.gameData?.loadTable?.(name, true) ?? null;
-
-/** ColorStatsFromEETables (PaperDoll.py:44–63). */
-function colorStatsFromEETables(svc, pc) {
-	const raceColorTable = load(svc, "racecolr");
-	const classColorTable = load(svc, "clascolr");
-	if (!raceColorTable || !classColorTable) {
-		Log(LogLevel.ERROR, "PaperDoll", "ColorStatsFromEETables: racecolr or clascolr is missing");
-		return null;
-	}
-	let raceName = getRaceRowName(pc);
-	if (raceName === "HALF_ORC") raceName = "HALFORC"; // why be consistent?
-	const className = getKitRowName(pc); // class or kit name
-	const cls = (row) => tableGetValue(classColorTable, row, className, GTV.INT);
-	const race = (row) => tableGetValue(raceColorTable, row, raceName, GTV.INT);
-	return {
-		[IE.IE_METAL_COLOR]: cls("METAL"),
-		[IE.IE_MINOR_COLOR]: cls("MINOR_CLOTH"),
-		[IE.IE_MAJOR_COLOR]: cls("MAIN_CLOTH"),
-		[IE.IE_SKIN_COLOR]: race("SKIN"),
-		[IE.IE_LEATHER_COLOR]: cls("LEATHER"),
-		[IE.IE_ARMOR_COLOR]: cls("ARMOR"),
-		[IE.IE_HAIR_COLOR]: race("HAIR"),
-	};
-}
-
-/** ColorStatsFromPortrait (PaperDoll.py:19–42). */
-export function colorStatsFromPortrait(svc, pc, portraitName) {
-	let table;
-	let name = portraitName;
-	if (isIWD1(svc)) {
-		table = load(svc, "PORTCOLR");
-		name = table?.getRowName(portraitName);
-	} else if (isAnyEE(svc)) {
-		return colorStatsFromEETables(svc, pc);
-	} else {
-		table = load(svc, "pictures");
-	}
-	if (!table) {
-		Log(LogLevel.ERROR, "PaperDoll", "ColorStatsFromPortrait: the portrait table is missing");
-		return null;
-	}
-	const getColorForStat = (color) => {
-		let rgb = color & 0xff;
-		rgb |= rgb << 8;
-		rgb |= rgb << 16;
-		return rgb;
-	};
-	const get = (col) => tableGetValue(table, name, col, GTV.INT);
-	return {
-		[IE.IE_METAL_COLOR]: getColorForStat(0x17), // not editable in GUI, but part of the SetPLT payload
-		[IE.IE_MINOR_COLOR]: get("MINOR"),
-		[IE.IE_MAJOR_COLOR]: get("MAJOR"),
-		[IE.IE_SKIN_COLOR]: get("SKIN"),
-		[IE.IE_LEATHER_COLOR]: getColorForStat(0x1b),
-		[IE.IE_ARMOR_COLOR]: getColorForStat(0x16),
-		[IE.IE_HAIR_COLOR]: get("HAIR"),
-	};
-}
+import { colorStatsFromPortrait, openPaperDollWindow, saveStats } from "./PaperDoll.js";
 
 /** OnLoad (GUICG13.py:11–48). */
 export function onLoad(svc) {
