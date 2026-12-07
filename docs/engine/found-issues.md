@@ -4544,3 +4544,31 @@ and `IsIWD2` (`:27–28`) had the same treatment.
 is probably `HasFeature(GFFlags.ALL_STRINGS_TAGGED)` or an EE test. It needs an oracle read of
 `TlkOverride.cpp`'s `LocateString`/`GetAuxTlk` path (not a grep) before it changes, because a
 feature test would also switch IWD2.
+
+## 2026-12-07 · r2057 — the "combined" aux talk table is a port-side EE save format, and now says so
+
+r2056 left one literal type test in boot: `auxOptions.combined = gameType === "bg2ee"`. The
+follow-up read of the oracle settles what that flag is:
+
+- `CTlkOverride::Init` opens a **pair** — `default.toh` and `default.tot`
+  (`TlkOverride.cpp:23–31, 287–330`) — and `ResolveAuxString` locates one entry by strref in the
+  TOH records (`:251–284`). There is no combined table anywhere in the class.
+- `TLKImporter::GetString` consults the override **only** for reserved refs: `empty`,
+  `strref >= OVERRIDE_START` and the `BIO_START..BIO_END` window (`TLKImporter.cpp:359–372`).
+  Every other ref is the base `dialog.tlk` entry.
+- A tree-wide search for "combined" finds only unrelated words (a text-area region, a colour note).
+
+So "combined" is not GemRB behaviour at all: it is the port's reading of how an **EE save** stores
+its talk-table strings, which is also why `TlkOverride.js`'s combined branch has
+`COMBINED_ENTRY_SIZE` and a `TLK V2`-style version. What was wrong was only the _condition_: the
+EE save layout is a property of the game's feature set, and the same function already decided it
+that way two lines later (`gamOptions.enhancedEdition = hf(GFFlags.HAS_EE_EFFECTS)`).
+
+| Id    | Severity | Port location                                                | Oracle                                                     | Finding                                                                                                                                                                                                                                                                                                                                                                                        | Status        |
+| ----- | -------- | ------------------------------------------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GFF-4 | P4       | `boot.js` `auxOptions`; `plugins/TLKImporter/TlkOverride.js` | `TlkOverride.cpp:23–31,251–330`; `TLKImporter.cpp:359–372` | `combined` is a port-side adaptation of EE saves, not an upstream flag, and it was keyed off the game-type name while the GAM/SAV writer keyed the identical EE question off `GFFlags.HAS_EE_EFFECTS`. Fixed r2057: one `const enhancedEdition = hf(GFFlags.HAS_EE_EFFECTS)` feeds both, so the aux format and the save layout can never disagree, and the last literal family test left boot. | `fixed r2057` |
+
+Pinned by `r2057-boot-no-literal-gametype.test.js` (a `gameType === "…"` scan of `boot.js` returns
+nothing, `HAS_EE_EFFECTS` is evaluated once, and the aux `combined` reads that value); the two
+mechanisms themselves stay pinned by `tlk-override.test.js` (combined and TOH/TOT formats) and
+`gam-write.test.js` (`hasEEEffects`).

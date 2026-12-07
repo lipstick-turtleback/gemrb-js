@@ -5406,7 +5406,14 @@ export async function bootEngine({
 
 	// TLKImporter (TLKImporter.cpp:24–452): <TOKEN> resolution over the live game state.
 	// Built last: it reads gender.2da, the dialog speaker, the party, the calendar.
-	const auxOptions = { encoding: textEncodingLabel(), combined: gameType === "bg2ee" };
+	// The EE save layout is one property of the game, not two type tests: `HasEEEffects` is
+	// GemRB's own EE flag (GFFlags 13, set by each game's gemrb.ini) and every other EE gate in
+	// this function already reads it. `combined` marks an EE save's single combined TOH table --
+	// a port-side reading of the EE save format, since upstream's CTlkOverride only knows the
+	// TOH/TOT pair (TlkOverride.cpp:23-31); it is not a game-type test there and must not be one
+	// here (GFF-4).
+	const enhancedEdition = hf(GFFlags.HAS_EE_EFFECTS);
+	const auxOptions = { encoding: textEncodingLabel(), combined: enhancedEdition };
 	tlkImporter = new TLKImporter({
 		// TLKImporter.cpp:83 — the importer's own Open() keeps the dialog.tlk language word,
 		// which HasAltTLK() returns (:426–431); parseTlk has already read it in.
@@ -6975,7 +6982,7 @@ export async function bootEngine({
 	// header layout; the EE suffix is the HAS_EE_EFFECTS gate at :146–155.
 	const gamOptions = {
 		encoding: textEncodingLabel(),
-		enhancedEdition: hf(GFFlags.HAS_EE_EFFECTS),
+		enhancedEdition, // the same One EE flag the aux options above use
 		hasFeature: hf,
 	};
 	const saveGames = new SaveGameIterator({

@@ -6726,3 +6726,28 @@ which is a behaviour change that must not ride in on a dispatch cleanup. Recorde
 Pin: `packages/engine/test/r2056-gamecheck-single-home.test.js` — `IsAnyEE`/`IsBG2OrEE`/`IsBG1OrEE`/
 `IsIWD2` over all eleven game types (including the IWD:EE quirk), the façade's `isEE` per booted
 type, and the family object the façade carries.
+
+## 2026-12-07 · r2057 — "combined" aux talk tables are the port's EE save reading, not a game type
+
+The last literal family test in boot was `auxOptions.combined = gameType === "bg2ee"`. Reading the
+oracle to settle it changed what the flag is:
+
+`CTlkOverride` knows exactly one layout: the `default.toh`/`default.tot` pair
+(`TlkOverride.cpp:23–31, 287–330`), with `ResolveAuxString` locating a strref in the TOH records
+(`:251–284`), and `TLKImporter::GetString` consulting it **only** for reserved refs — the empty
+ref, `>= OVERRIDE_START`, and the `BIO_START..BIO_END` window (`TLKImporter.cpp:359–372`). There is
+no combined table anywhere in the tree. So `TlkOverride.js`'s combined branch (`COMBINED_ENTRY_SIZE`,
+a `TLK V2`-style version) is the port's reading of how an **EE save** stores its strings — a real
+format difference, but a port-side adaptation, which is exactly the kind of deviation rule 11 wants
+stated at the seam rather than hidden behind `gameType === …`.
+
+The EE save layout is a property of the game's feature set, and the same function had already
+decided it that way two lines below (`gamOptions.enhancedEdition = hf(GFFlags.HAS_EE_EFFECTS)`).
+One `const enhancedEdition = hf(GFFlags.HAS_EE_EFFECTS)` now feeds both: the aux format and the
+GAM/SAV writer cannot disagree, and a game whose ini sets `HasEEEffects` gets the EE layout
+regardless of its type name (which is what bgee/pstee will need).
+
+`boot.js` now holds **no** `gameType === "…"` comparison at all; a scan test keeps it that way so
+the family cannot grow a third home again (recorded as **GFF-4**). The mechanism pins stay where
+they were: `tlk-override.test.js` (combined and TOH/TOT formats) and `gam-write.test.js`
+(`hasEEEffects`).

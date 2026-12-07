@@ -1980,6 +1980,11 @@ next wave what to skip.
        inline (`isAnyEE: gameType === "bg2ee"` at three sites and in the GUIScripts façade,
        `isBG1`, the BIO strref's `IsBG2OrEE`, one `IsIWD2`). `IsAnyEE` is bg2ee **or bgee or
        pstee**, so bgee/pstee read `false` everywhere; every site now asks the ported module.
-       The pattern is the one to keep hunting: **a law with two homes**. `port-depth`'s FEATURE-DROP
-       flag is where it shows up, and a `grep` for a literal `GameType`/`gameType` comparison against
-       `IsAnyEE`/`GetFeature`/the game's own table is how to find the next one.
+       - **r2057 — GFF-4.** The last literal family test (`auxOptions.combined = gameType ===
+"bg2ee"`) turned out to be a port-side reading of the **EE save** format — the oracle has no
+         combined aux table at all (`TlkOverride.cpp:23–31`, `TLKImporter.cpp:359–372`) — so it now
+         reads the same `hf(GFFlags.HAS_EE_EFFECTS)` the GAM/SAV writer uses, and a scan test keeps
+         `boot.js` free of `gameType === "…"`.
+         The pattern is the one to keep hunting: **a law with two homes**. `port-depth`'s FEATURE-DROP
+         flag is where it shows up, and a `grep` for a literal `GameType`/`gameType` comparison against
+         `IsAnyEE`/`GetFeature`/the game's own table is how to find the next one.
