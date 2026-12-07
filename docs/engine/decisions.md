@@ -3887,3 +3887,20 @@ to a module export here so the law can be pinned directly, which is the only str
 `LOADWIN` lookup uses the scripting alias rather than a handle, and every miss is logged (rule 12).
 
 **Ported count for item 5: 8 of 42.** Pinned by `r1973-iwd2-loadscreen.test.js` (7).
+
+## 2026-12-07 — the name page, and the measured shape of what is left (r1974)
+
+`iwd2/Name.py` (60 lines) is the character-generation name step, and it turned out to be the only
+window in that family that stands alone: Back → `CharGen8`, Done → `CharGen9`, and the name lives in the
+`CHARNAME` token (`:49`, with upstream's own "seems like a good idea to store it here for the time
+being"). Done is gated on `len(Name) == 0` rather than on a trimmed name (`:56`), so a field of spaces
+still enables it — pinned, because "trim it" is exactly the kind of tidying that would diverge.
+
+The round also produced the measurement the last two rounds were guessing at: an import scan over every
+remaining `iwd2/*.py` shows **`CharOverview.py` (315 lines) is imported by fifteen of the windows still
+to port** — the whole chargen family plus Enemy, CSound and ImportFile — and `GUIREC.py` (1495 lines)
+blocks `SPPartyFormation` and the record panes. Those two files are therefore the entire remaining item-5
+block, and picking windows by "which one looks small" was going to keep colliding with them. The plan's
+ordering now says so explicitly.
+
+**Ported count for item 5: 9 of 42.** Pinned by `r1974-iwd2-name.test.js` (6).

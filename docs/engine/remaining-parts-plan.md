@@ -1387,9 +1387,13 @@ The order follows AGENTS.md "Default target and sequencing".
    `iwd2/LoadScreen` is the eighth (r1973) — the load screen the party flow exits through, ported as
    its own overlay because three laws differ from the shared bg2 file: `SetLoadScreen` fills the
    picture from `areaload`, the skull is `GTRBPSK2`, and the hint is appended into `MsgSys` before the
-   window pauses the game. **8 of 42 ported.** `iwd2/SPPartyFormation` stays queued behind the
-   unported `iwd2/GUIREC.py` (1495 lines — its review pane calls `DisplayGeneral`/`DisplaySkills`),
-   which is now the single biggest item-5 block; the rest of `IDLUCommon` follows with level-up.
+   window pauses the game. `iwd2/Name` is the ninth (r1974) — the chargen name page and the only one in
+   that family with no `CharOverview` dependency. **9 of 42 ported.**
+   **Measured blocker (r1974 dependency scan):** `iwd2/CharOverview.py` (315 lines) is imported by
+   **fifteen** of the remaining windows (CharGen, CharGen2–9, Race, SubRaces, Gender, Alignment, Class,
+   Abilities, Skills, Feats, Spells, Appearance, Enemy, CSound, ImportFile), and
+   `iwd2/GUIREC.py` (1495 lines) blocks `SPPartyFormation` plus the record panes. Those two files are
+   the whole remaining item-5 block; port them before the windows that import them.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
