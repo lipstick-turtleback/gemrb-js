@@ -9,6 +9,32 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1940 — `GUIAnimation.cpp` read: faithful, and a cite that is too _wide_ hides its own drift
+
+Eighth per-file GUI read (plan §8 item 4). Ten rows; four UNCITED. All ten bodies are faithful, and
+the round turned up an instrument lesson that matters beyond this file.
+
+| Id     | Severity | Port location                | Oracle                        | Finding                                                                                                                                                                                                                                                                                                                                                                                                                            | Status        |
+| ------ | -------- | ---------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GUI-11 | P4       | `GUIAnimation.js` cites (14) | `GUIAnimation.cpp:34–48` etc. | Fourteen upstream spans pointed at an older revision: every method after `ColorCycle` was off by 4–8 lines (`PointAnimation::GenerateNext` cited `34–53`, real `34–48`; `ColorAnimation`'s pair `55–58`/`60–63`, real `50–54`/`56–59`; `SpriteAnimation`'s ctor markers `70`/`72`/`73`, real `62`/`64`/`65`; its `GenerateNext` `76–80`, real `68–72`; `ColorCycleSteps` `14`, real `10`). Re-read and rewritten; no body changed. | `fixed r1940` |
+
+The lesson: `PointAnimation::GenerateNext` cited `34–53`, which **contains** upstream's `34–48`, so
+`citeCoversSpan` accepted it and the row stayed clean while the range was wrong — the census only
+ever asks "does a cite contain the upstream span", never "is the cite tight". A too-wide cite is
+therefore invisible to every mechanical check (`check-oracle-cites` only validates
+`1 ≤ start ≤ end ≤ lines`), and the drift is only found by reading the body against the oracle, which
+is why this round-by-round pass exists. `docs/engine/lessons-learned.md` gets that as a generic rule
+at the next refresh.
+
+What the read confirms, for the record: `ColorAnimation::GenerateNext` blends in reverse
+(`cycle.Blend(end, begin)`, `GUIAnimation.cpp:53`) — the shimmer starts at the _end_ color — and
+`HasEnded` is `repeat ? false : current == end` (`:56–59`), so a repeating tint never ends;
+`SpriteAnimation::GenerateNext` keeps the current frame when `NextFrame()` returns null (`:68–72`),
+and `HasEnded` reads `anim->endReached` (`:74–77`). All already pinned by `gui-button-draw.test.js`
+and the r1680 wave tests.
+
+Verified-clean area (do not re-audit blindly): `core/GUI/GUIAnimation.cpp` — 0 flagged rows.
+
 ## 2026-12-07 · r1939 — `WindowManager.cpp` read: the stack bookkeeping is right, and the list points the other way
 
 Seventh per-file GUI read (plan §8 item 4). Five UNCITED rows, all faithful; the round pins the

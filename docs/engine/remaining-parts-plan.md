@@ -1084,6 +1084,10 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **GUIAnimation.cpp read clean r1940**: 0 flagged rows; fourteen drifted spans corrected, and the
+   round's lesson is that a cite _wider_ than its body is invisible to every mechanical check — the
+   census only asks whether a cite contains the span, never whether it is tight. GUI UNCITED
+   16 → 12.
    **WindowManager.cpp read clean r1939**: 0 flagged rows; the stack direction (`windows[0]` is
    the topmost, `MakeWindow` push_back's) and the four bookkeeping laws are pinned by
    `r1939-windowmanager-core.test.js`, and `ModalWindow`'s empty-list guard is marked as a port

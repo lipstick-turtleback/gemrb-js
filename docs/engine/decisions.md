@@ -3332,3 +3332,20 @@ Two smaller notes from the same read:
   what the tooltip/cursor gates (`:467`, `:496`) read back.
 
 `core/GUI/WindowManager.cpp`: UNCITED 5 → 0. GUI seam UNCITED 21 → 16.
+
+## 2026-12-07 — A cite wider than its body passes every check (r1940)
+
+`check-oracle-cites` validates that a cite points at an existing range; the census asks whether a
+cite _contains_ the upstream span. Neither asks whether the cite is tight, so
+`PointAnimation::GenerateNext` could cite `GUIAnimation.cpp:34–53` — an eight-line window around a
+fifteen-line function — and stay green forever while every other cite in the file drifted by 4–8
+lines from an older upstream revision. The four rows the census did flag were the ones whose drifted
+spans no longer contained the body; the ones that merely over-covered were invisible.
+
+Practical rule for future cite sweeps: when re-reading a file, rewrite the span to the body's own
+first and last line rather than nudging it, and treat a citation that is conspicuously wider than the
+function as a red flag — it usually means nobody re-read it after an upstream rewrite. The generic
+version of this goes into `docs/engine/lessons-learned.md` at the next refresh (rule 17) alongside
+the "a class comment is not a cite" and "a dead doc block is still drift" entries from r1936/r1937.
+
+`core/GUI/GUIAnimation.cpp`: UNCITED 4 → 0 (fourteen spans corrected). GUI seam UNCITED 16 → 12.
