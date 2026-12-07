@@ -4617,3 +4617,33 @@ Pinned by `r1997-iwd2-chargen-pages.test.js` (11): both radio pairs and the shar
 enable/Done gate, `IE_SEX`, both `Race` branches with `BaseRace`/`Race` and the `DESCSTR` lookup, the
 `ALIGNMNT` matrix read for a paladin against a fighter, the 1-based `Alignment` binding and its
 `IE_ALIGNMENT` round trip, and every back/next hand-off.
+
+## 2026-12-07 — the subrace page, where `PURE_RACE` turned out to be a row name
+
+`iwd2/SubRaces.py` (GUICG54, r1998) is the page `Race.py:68` hands over to, and reading it changed what
+the previous round's race page is doing: in `SUBRACES.2DA`, `PURE_RACE` is **0 on a race without
+subraces and the pure row's own name on one with them** — not a boolean, and not (as I had assumed while
+porting `Race.py`) "the base race id". The page then builds each subrace's racetext row by string
+concatenation, `{PURE}_{SUBRACE<n>}` (`:51`), so the elf's wild-elf button reads `RACETEXT.ELF_WILD`
+for its `UPPERCASE` label, its `ID` (the value bound to `Race`) and its `DESCSTR`. `Race.py`'s
+`!= 0` test works on both shapes, so nothing in `Race.js` had to change — but the r1997 test fixture did:
+it had `ELF 1`, which no real table contains. It now carries the honest shape, and the branch is pinned
+against a name rather than a flag.
+
+Three details of the page are worth keeping:
+
+- **An absent subrace keeps its button.** `SUBRACE<n>` == 0 disables the button, ORs in `NO_IMAGE` and
+  clears its text (`:46–49`) instead of leaving the control out, so the page's layout is identical for a
+  human and an elf. A port that skipped the missing buttons would look right only for the races whose
+  subraces happen to fill slots 2–4.
+- **`GetValue` on a cell the table does not have is 0.** The C++ returns an int, and the 2DA default
+  marker `*` is that same "no value" case; the port's `tableGetValue` returns the marker string, so
+  `SubRaces.cellInt` maps `*`/absent to 0 and leaves any real name (`WILD`) non-zero. Without it the
+  empty case would take the subrace branch and build a racetext row named `ELF_*`.
+- **The value bound to `Race` here is the row's `ID`**, not the row index — the same law as `Race.py`'s
+  `BaseRace`, and the one `CharGen3` then splits into `IE_RACE` (`BaseRace`) and `IE_SUBRACE`
+  (`Race`, low byte, or 0 when it equals the base). Back scraps both.
+
+Pinned by `r1998-iwd2-subraces.test.js` (5): the pure plus named-subrace fill with its `{PURE}_{SUBRACE}`
+rows and `Race` ids, the emptied-but-present absent subraces, the per-pick description, both back/next
+tails, and the two refusals (missing `subraces.2da`, unknown base race) as named log lines.

@@ -456,6 +456,7 @@ import * as SPParty2Iwd2Gui from "./GUIScripts/iwd2/SPParty2.js";
 import * as SPPartyFormationIwd2Gui from "./GUIScripts/iwd2/SPPartyFormation.js";
 import * as SpellsIwd2Gui from "./GUIScripts/iwd2/Spells.js";
 import * as StartIwd2Gui from "./GUIScripts/iwd2/Start.js";
+import * as SubRacesIwd2Gui from "./GUIScripts/iwd2/SubRaces.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
 import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
@@ -606,6 +607,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		Gender: GenderIwd2Gui,
 		Race: RaceIwd2Gui,
 		Alignment: AlignmentIwd2Gui,
+		// iwd2/SubRaces.py — what Race hands over to when SUBRACES.PURE_RACE is non-zero:
+		// four buttons (the pure race + three named subraces) that all bind `Race`.
+		SubRaces: SubRacesIwd2Gui,
 		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 		// record sheet) rather than a window of its own.

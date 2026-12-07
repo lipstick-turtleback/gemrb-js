@@ -1471,9 +1471,13 @@ The order follows AGENTS.md "Default target and sequencing".
    seven buttons filled from `RACETEXT` where the bound value is the `ID` column and not the row index,
    and the subrace branch that closes the window and hands to `SubRaces`) and `Alignment` (GUICG3, nine
    buttons whose live set is the class row of `ALIGNMNT`, `Alignment` bound 1-based and turned back into
-   the `IE_ALIGNMENT` value through `ALIGNS` column 3). **30 of 42 iwd2 scripts ported**; left are
-   `Class`, `SubRaces`, `Appearance`, `Autodetect`, `ImportFile`, `CSound`, `GUILOAD` plus the five big
-   overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`).
+   the `IE_ALIGNMENT` value through `ALIGNS` column 3). **30 of 42 iwd2 scripts ported**.
+   **r1998 added `SubRaces`** — what `Race` hands over to: `PURE_RACE` is a row _name_, not a flag, and
+   the three subrace buttons read racetext rows named `{PURE}_{SUBRACE<n>}`; an absent subrace keeps its
+   button in place, emptied and disabled with `NO_IMAGE`, so the page draws the same layout for every
+   race. **31 of 42 iwd2 scripts ported**; left are `Class`, `Appearance`, `Autodetect`, `ImportFile`,
+   `CSound`, `GUILOAD` plus the five big overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`,
+   `GUIJRNL`).
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
