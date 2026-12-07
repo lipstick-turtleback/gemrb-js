@@ -178,14 +178,18 @@ function windowHarness({
 	const containerReads = [];
 	const svc = {
 		isEE: ee,
-		vars: {
-			values: new Map(),
-			get(k) {
-				return this.values.get(k);
-			},
-			set(k, v) {
-				this.values.set(k, v);
-			},
+		// The GUI variable dictionary through the upstream binding only (bg2/GUIINV.py:100,115,195
+		// are GemRB.SetVar/GetVar). `vars` is a throwing getter: the port's invented facade bag
+		// must never come back (r2087, FA-48).
+		get vars() {
+			throw new Error("GUIINV must use SetVar/GetVar, not a facade vars bag");
+		},
+		dict: new Map(),
+		SetVar(k, v) {
+			svc.dict.set(k, v);
+		},
+		GetVar(k) {
+			return svc.dict.has(k) ? svc.dict.get(k) : null;
 		},
 		GameGetSelectedPCSingle: () => pc,
 		getWindow: () => window,
@@ -369,7 +373,7 @@ test("UpdateInventoryWindow clamps TopIndex to the pile and closes through Inven
 	scrollBar.bindDictVariable = (name, value, range) => {
 		scrollBar.bound = [name, value, range];
 	};
-	h.svc.vars.set("TopIndex", 1);
+	h.svc.SetVar("TopIndex", 1);
 	updateInventoryWindow(h.window, h.svc);
 	assert.deepEqual(scrollBar.bound, ["TopIndex", 1, [0, 2]], "max(0, ItemCount - 4)");
 	assert.equal(h.closes.length, 1, "Window.OnClose(InventoryCommon.InventoryClosed) (:107)");
@@ -419,7 +423,7 @@ test("InitInventoryWindow binds the EE feedback control, the slots and TopIndex 
 		slotButtons.map((button) => button.value),
 		[1, 2, 3, 4, 5],
 	);
-	assert.equal(h.svc.vars.get("TopIndex"), 0, 'GemRB.SetVar("TopIndex", 0) (:100)');
+	assert.equal(h.svc.GetVar("TopIndex"), 0, 'GemRB.SetVar("TopIndex", 0) (:100)');
 });
 
 test("InitInventoryWindow logs a pack with no feedback control (rule 12)", () => {

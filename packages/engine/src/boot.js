@@ -5935,6 +5935,11 @@ export async function bootEngine({
 		return result;
 	}
 
+	// Py_NoneAsInt (GUIScript.cpp:3924): the magic int32 standing in for Python None
+	// inside the GUI variable dictionary. Both facades (guiScriptSvc and guiScript) read
+	// it, so it is declared once, above them.
+	const PY_NONE_AS_INT = -12345;
+
 	function guiScriptSvc() {
 		const svc = {
 			...dialogGuiSvc(),
@@ -5968,10 +5973,26 @@ export async function bootEngine({
 				);
 				return null;
 			},
-			getVar: (name) => dictionary.get(name) ?? null,
+			/** GemRB.GetVar/SetVar (GUIScript.cpp:4053–4074, 3971–3978) — the GUI variable
+			 * dictionary the controls bind to. Python None round-trips through the `Py_NoneAsInt`
+			 * magic (GUIScript.cpp:3924): SetVar(None) stores it and GetVar answers None for it
+			 * or for a missing key (:4060–4066). SetVar ends with UpdateActorConfig ()
+			 * (:3974, upstream's own comment: "this is a hack to update the settings deeper in
+			 * the core"), so a slider that writes Difficulty Level or Effect Text Level takes
+			 * effect at once instead of at the next load. */
+			getVar: (name) => {
+				const value = dictionary.get(String(name));
+				return value === undefined || value === PY_NONE_AS_INT ? null : value;
+			},
 			setVar: (name, value) => {
-				if (value === null || value === undefined) dictionary.delete(name);
-				else dictionary.set(name, value);
+				const key = String(name);
+				const stored = value === null || value === undefined ? PY_NONE_AS_INT : Number(value) | 0;
+				dictionary.set(key, stored);
+				// Game::difficulty is the canonical store for the difficulty slider (the same
+				// two-write law setGameplayOption follows), and UpdateActorConfig reads it from
+				// there through refreshActorConfig's getter.
+				if (key === "Difficulty Level") game.difficulty = stored;
+				refreshActorConfig();
 			},
 			/** GemRB.SetFullScreen (GUIScript.cpp:11518–11524) → Video::SetFullscreenMode
 			 * (Video.h:125) — the GUIOPT Full Screen checkbox (GUIOPT.py:176–178). */
@@ -6584,9 +6605,6 @@ export async function bootEngine({
 	}
 
 	// The GUIScript module's `core` and `displaymsg` services.
-	// Py_NoneAsInt (GUIScript.cpp:3924): the magic int32 standing in for Python None
-	// inside the GUI variable dictionary.
-	const PY_NONE_AS_INT = -12345;
 
 	const guiScript = {
 		gameControl: coreGameControl,

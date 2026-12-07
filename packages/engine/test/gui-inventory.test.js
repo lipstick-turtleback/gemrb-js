@@ -673,7 +673,10 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIINV", pos),
 		gamePause,
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		vars: eng.dictionary,
+		// bg2/GUIINV.py:100,115,195 — the real bindings; the port's invented `vars` bag is
+		// gone (r2087/FA-48) and GUIINV must not read it back.
+		SetVar: (name, value) => eng.dictionary.set(name, value),
+		GetVar: (name) => eng.dictionary.get(name) ?? null,
 		getWindow: () => getScriptingView("WIN_INV", 0),
 		inCombat: () => inCombat,
 		updatePortraitWindow: () => false,

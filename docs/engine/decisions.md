@@ -7797,3 +7797,45 @@ EXIT-4 a source guard against either host member returning); `r1881-guicommonwin
 rewritten — a throwing `returnToStart` getter proves the seam is never read. The host's
 `hud-entergame.test.js` now asserts the engine's `nextScript` (`Interface.h:344`) instead of counting
 a host callback. Census 34 → 33 names, 57 → 55 sites.
+
+## 2026-12-07 · r2087 — one law, two facades: `SetVar` gets its `UpdateActorConfig` back
+
+The r2066 census listed `vars` (3 sites, all `GUIINV.js`) as a facade name the scripts read and the
+facade never defines. Upstream's three sites are plain bindings —
+`GemRB.SetVar ("TopIndex", 0)` (`bg2/GUIINV.py:100`), `GemRB.GetVar ("TopIndex")` (`:115`), `:195` —
+so the slice looked mechanical. It was not: reading the binding showed the port had **two**
+implementations of it in `boot.js`, and the GUI scripts were getting the wrong one.
+
+- `guiScriptSvc()` — the object every GUI script receives — wrote the dictionary and stopped.
+- `guiScript` (the object the GUIScript plugin helpers take as `self`) carried the faithful law.
+
+`GemRB_SetVar` (`GUIScript.cpp:3971–3978`) is not just a dictionary write: it ends with
+`UpdateActorConfig ()`, and upstream's comment says why — *"this is a hack to update the settings
+deeper in the core"*. `UpdateActorConfig` (`Actor.cpp:1570–1633`) refreshes `CFGCache` from the
+dictionary: the critical-hit shake strength, the feedback level (`core->SetFeedbackLevel`), the
+selection/command sound frequencies, the footsteps/war-cries flags, and the difficulty trio
+(`gameDifficulty`, `difficultyDamageMod`, `difficultyLuckMod`, plus the Story Mode immunities). The
+port re-ran it at `LoadGame` (`Interface.cpp:2583`) and through GUIOPT's slider seam
+(`setGameplayOption`), and nowhere else — so a control whose `OnMouseUp` calls `SetVar` (the
+autopause toggles, the effect-text level, anything a later script writes) left the cached values
+stale until the next load. `GetVar` had the same split: the faithful version round-trips
+`Py_NoneAsInt` (`GUIScript.cpp:3924`), the script-facing one deleted the key instead.
+
+Decision: the script-facing facade adopts the faithful law — `String(name)`, `Number(value) | 0`
+coercion, `PY_NONE_AS_INT` for None, `getVar` mapping the magic and missing keys to `null`, and the
+`UpdateActorConfig` call. `PY_NONE_AS_INT` moved above both objects so there is one declaration for
+it. Because `refreshActorConfig`'s getter reads `Game::difficulty` for the `Difficulty Level` key
+(the canonical store an earlier round established), `setVar` writes that too — the same two-write
+law `setGameplayOption` already followed — otherwise a script-written difficulty would land in the
+dictionary and never reach the cache.
+
+Not done here, deliberately: the two facades still exist, and only the `getVar`/`setVar` pair was
+reconciled. Whether `guiScript` and `guiScriptSvc()` should be one object is a structural question
+(a rule 11/13 "one canonical home" sweep of `boot.js`), not a bug fix; it is recorded as the next
+step of this family rather than guessed at now.
+
+Pins: `r2087-svc-setvar-law.test.js` — SETVAR-1 the cached shake strength follows `SetVar`,
+SETVAR-2 the difficulty trio (slider 2 → `CFGCache.gameDifficulty` 3, 0 → `Difficulty.Easy`),
+SETVAR-3 the None round-trip and a missing key, SETVAR-4 no `vars` bag on a real facade.
+`r1893-guiinv-refresh.test.js` keeps the three inventory sites honest: its fake svc now has a
+throwing `vars` getter. Census 33 → 32 names, 55 → 52 sites.

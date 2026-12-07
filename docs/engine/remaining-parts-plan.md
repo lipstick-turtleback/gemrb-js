@@ -2372,3 +2372,20 @@ next wave what to skip.
     Pins: `r2086-exit-pair.test.js` (EXIT-1..4 — the order, `QuitPress`, the logged refusal, and a
     source guard that no host re-adds either member), `r1881-guicommonwindows-tail.test.js`
     (rewritten: a throwing `returnToStart` getter proves the seam is never read).
+34. **r2087 — `vars`: a dictionary bag the facade never had, and the binding law it hid.** The three
+    `svc.vars` reads in `GUIINV.js` are upstream `GemRB.SetVar ("TopIndex", 0)` (`bg2/GUIINV.py:100`),
+    `GemRB.GetVar ("TopIndex")` (`:115`) and `:195`. The bag only existed because the host passed
+    `vars: eng.dictionary`, which meant the real binding was never exercised — and it was wrong:
+    `guiScriptSvc().setVar` wrote the dictionary and stopped. `GemRB_SetVar` ends with
+    `UpdateActorConfig ()` (`GUIScript.cpp:3971–3978`, upstream's own comment: "this is a hack to
+    update the settings deeper in the core"), so a control's `SetVar` of **Effect Text Level**,
+    **Difficulty Level** or the sound frequencies had to move the cached `CFGCache` values at once —
+    the port only did that for GUIOPT's slider seam (`setGameplayOption`) and at `LoadGame`
+    (`Interface.cpp:2583`). A second facade object (`boot.js` `guiScript`) already carried the
+    faithful `getVar`/`setVar`; the script-facing `guiScriptSvc()` now matches it (`Py_NoneAsInt`
+    round-trip `GUIScript.cpp:3924`, `Number(value)|0` coercion, the `UpdateActorConfig` call, and the
+    `Difficulty Level` write into `Game::difficulty` that the cache getter reads). Census
+    **33 → 32 names / 55 → 52 sites**; FA-48, FA-49. Pins: `r2087-svc-setvar-law.test.js`
+    (SETVAR-1 the cache follows `SetVar`, SETVAR-2 the difficulty trio, SETVAR-3 the None round-trip,
+    SETVAR-4 no `vars` bag on a real facade); `r1893-guiinv-refresh.test.js`'s fake now throws on
+    `vars`, so the three sites cannot drift back.

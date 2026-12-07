@@ -557,7 +557,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		setFullScreen: (enabled) => eng.video.setFullscreenMode(enabled),
 		// GUIINV/InventoryCommon seams: the top window is the inventory window here.
 		getPC: () => eng.game.getSelectedPCSingle(),
-		vars: eng.dictionary,
 		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
 		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
 		// DCMainDonePress numeric core (boot DualClass.js port): the GUI chain
@@ -756,7 +755,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			...hudServices,
 			getString: (ref) => eng.getString(ref),
 			gc: eng.control ?? services.gameControl,
-			vars: eng.dictionary,
 			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
 			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
 			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),

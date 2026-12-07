@@ -27,6 +27,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | of the 52, names with no upstream counterpart at all           | **50**                     |
 | **remaining at r2085 (17 slices landed)**                      | **34 names / 57 sites**    |
 | **remaining at r2086 (18 slices landed)**                      | **33 names / 55 sites**    |
+| **remaining at r2087 (19 slices landed)**                      | **32 names / 52 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -115,6 +116,20 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
   invented `svc.returnToStart` first, and `apps/game` filled it with a page reload, so the upstream
   pair never ran. The helper is the pair, unconditionally (FA-47). Census **34 → 33 names /
   57 → 55 sites**. Pins: `r2086-exit-pair.test.js` (EXIT-1..4), `r1881-guicommonwindows-tail.test.js`.
+
+- **r2087 — `vars` (3 sites): a dictionary bag the facade never had, and the law it hid.** The
+  inventory window read `svc.vars.get`/`set` for `TopIndex`; upstream's three sites are
+  `GemRB.SetVar ("TopIndex", 0)` (`bg2/GUIINV.py:100`), `GemRB.GetVar ("TopIndex")` (`:115`) and
+  `:195`. The name existed only because the host passed `vars: eng.dictionary`, so the binding the
+  scripts should have used was never exercised — and it was wrong: `guiScriptSvc().setVar` wrote the
+  dictionary and stopped, while `GemRB_SetVar` ends with `UpdateActorConfig ()`
+  (`GUIScript.cpp:3974`, upstream's own "hack to update the settings deeper in the core"), so a
+  slider that wrote **Effect Text Level** or **Difficulty Level** changed nothing until the next load.
+  A second facade object (`boot.js` `guiScript`) carried the faithful version — one law, two homes;
+  the script-facing one now matches it (`Py_NoneAsInt` round-trip, numeric coercion, the
+  `UpdateActorConfig` call, the `Difficulty Level` write into `Game::difficulty`).
+  Census **33 → 32 names / 55 → 52 sites**. FA-48/FA-49. Pins: `r2087-svc-setvar-law.test.js`
+  (SETVAR-1..4), `r1893-guiinv-refresh.test.js` (its fake now has a throwing `vars` getter).
 
 ### Camel spellings that resolve (r2078)
 
