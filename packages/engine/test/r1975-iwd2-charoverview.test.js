@@ -1,0 +1,315 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// r1975 — iwd2/CharOverview.py: the chargen frame fifteen windows import. Pins the step
+// wiring, the persistent-button exceptions, the geometry helper and the navigation laws.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { resolveGuiScriptModule } from "../src/boot.js";
+import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { BitOp } from "../src/core/globals.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
+import {
+	backPress,
+	cancelPress,
+	importPress,
+	nextPress,
+	positionCharGenWin,
+	startOver,
+	updateOverview,
+} from "../src/GUIScripts/iwd2/CharOverview.js";
+
+function captureLogs(fn) {
+	const lines = [];
+	const writer = {
+		writeLogMessage(m) {
+			lines.push({ level: m.level, message: m.message ?? "" });
+		},
+		flush() {},
+	};
+	addLogWriter(writer);
+	try {
+		fn();
+	} finally {
+		removeLogWriter(writer);
+	}
+	return lines;
+}
+
+function control(id, frame = { x: 0, y: 0, w: 100, h: 20 }) {
+	return {
+		id,
+		frame,
+		text: null,
+		state: undefined,
+		flags: 0,
+		hotkey: null,
+		picture: undefined,
+		actions: new Map(),
+		appended: "",
+		setText(t) {
+			this.text = t;
+		},
+		setState(s) {
+			this.state = s;
+		},
+		setFlags(v, op) {
+			this.flags = op === BitOp.SET ? v : (this.flags | v) >>> 0;
+		},
+		setHotKey(key, mod, glob) {
+			this.hotkey = { key, mod, glob };
+		},
+		setAction(kind, fn) {
+			this.actions.set(kind, fn);
+		},
+		setPicture(p) {
+			this.picture = p;
+		},
+		append(v) {
+			this.appended += typeof v === "number" ? `[${v}]` : String(v);
+		},
+		clear() {
+			this.appended = "";
+		},
+		getFrame() {
+			return this.frame;
+		},
+	};
+}
+
+/** GUICG window 0: steps 0–7, persistent 8/11/13/15/16, description 9, portrait 12. */
+function frameWindow() {
+	const controls = new Map();
+	for (const id of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 15, 16]) {
+		controls.set(id, control(id));
+	}
+	const win = {
+		controls,
+		focused: false,
+		closed: false,
+		proxy: undefined,
+		frame: { x: 10, y: 20, w: 800, h: 600 },
+		getControl: (id) => controls.get(id) ?? null,
+		focus() {
+			this.focused = true;
+		},
+		close() {
+			this.closed = true;
+		},
+		setEventProxy(p) {
+			this.proxy = p;
+		},
+		getFrame() {
+			return this.frame;
+		},
+	};
+	return win;
+}
+
+function spySvc({ win = frameWindow(), vars = {} } = {}) {
+	const calls = [];
+	const varMap = new Map(Object.entries({ Slot: 1, ...vars }));
+	const tokens = new Map();
+	const svc = {
+		calls,
+		win,
+		varMap,
+		tokens,
+		getString: (ref) => `str${ref}`,
+		GetString: (ref) => `str${ref}`,
+		getVar: (name) => varMap.get(name) ?? 0,
+		setVar: (name, v) => {
+			varMap.set(name, v);
+			calls.push(["setVar", name, v]);
+		},
+		getToken: (name) => tokens.get(name) ?? null,
+		setToken: (name, v) => {
+			tokens.set(name, v);
+			calls.push(["setToken", name, v]);
+		},
+		GetPlayerStat: () => 0,
+		SetPlayerStat: (pc, stat, v) => calls.push(["SetPlayerStat", pc, stat, v]),
+		HasFeat: () => 0,
+		loadTable: () => null,
+		setNextScript: (name) => calls.push(["setNextScript", name]),
+		createPlayer: (ref, slot) => calls.push(["createPlayer", ref, slot]),
+		loadWindow: (id, pack) => {
+			calls.push(["loadWindow", id, pack]);
+			if (id === 0 && pack === "GUICG") return win;
+			if (id === 53 && pack === "GUICG") return startOverWindow;
+			return null;
+		},
+	};
+	const startOverWindow = {
+		closed: false,
+		controls: new Map([0, 1, 2].map((id) => [id, control(id)])),
+		getControl(id) {
+			return this.controls.get(id) ?? null;
+		},
+		close() {
+			this.closed = true;
+		},
+	};
+	svc.startOverWindow = startOverWindow;
+	return svc;
+}
+
+test("r1975 UpdateOverview lights only the completed step and defaults it (CharOverview.py:44–72)", () => {
+	const svc = spySvc();
+	const win = updateOverview(svc, 3);
+	assert.equal(win, svc.win);
+	assert.deepEqual(svc.calls[0], ["loadWindow", 0, "GUICG"]);
+	// step index 2 (Class) is currentStep-1 → enabled + MakeDefault + OnPress
+	assert.equal(win.getControl(2).state, ButtonState.ENABLED, ":68");
+	assert.equal(win.getControl(2).hotkey?.key, GEM_KEY.RETURN, ":70 MakeDefault");
+	assert.equal(typeof win.getControl(2).actions.get(ControlAction.Click), "function", ":71");
+	for (const i of [0, 1, 3, 4, 5, 6, 7]) {
+		assert.equal(win.getControl(i).state, ButtonState.DISABLED, `step ${i} stays disabled`);
+	}
+	assert.equal(win.getControl(0).text, "str11956", "the Gender label (:63–64)");
+	assert.equal(win.proxy, win.getControl(9), ":127 the pane is the event proxy");
+	assert.equal(win.focused, true, ":254 Focus()");
+});
+
+test("r1975 the persistent buttons follow the per-step exceptions (CharOverview.py:77–122)", () => {
+	const svc = spySvc();
+	const win = updateOverview(svc, 1);
+	const c = win.getControl;
+	assert.equal(c(11).state, ButtonState.DISABLED, "Back is off on the first step (:102)");
+	assert.equal(c(15).text, "str13727", "Start becomes Cancel on step 1 (:114)");
+	assert.equal(c(15).hotkey?.key, GEM_KEY.ESCAPE, ":116 MakeEscape");
+	assert.equal(c(13).state, ButtonState.ENABLED, "Import is live on step 1 (:97)");
+	assert.equal(typeof c(13).actions.get(ControlAction.Click), "function", "→ ImportPress");
+
+	const mid = spySvc();
+	const midWin = updateOverview(mid, 4);
+	assert.equal(midWin.getControl(11).state, ButtonState.ENABLED, "Back is live later (:105)");
+	assert.equal(midWin.getControl(11).hotkey?.key, GEM_KEY.ESCAPE, ":104 MakeEscape");
+
+	const last = spySvc();
+	const lastWin = updateOverview(last, 9);
+	assert.equal(lastWin.getControl(8).state, ButtonState.ENABLED, "Next is live on step 9 (:108)");
+	assert.equal(lastWin.getControl(8).hotkey?.key, GEM_KEY.RETURN, ":109 MakeDefault");
+	assert.equal(lastWin.getControl(16).state, ButtonState.ENABLED, "Bio is live on step 9 (:92)");
+});
+
+test("r1975 the portrait button is set up and disabled past step 1 (CharOverview.py:52–60)", () => {
+	const svc = spySvc();
+	const win = updateOverview(svc, 1);
+	const portrait = win.getControl(12);
+	assert.equal(
+		portrait.flags,
+		ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE,
+		":53 the flag pair, set not or-ed",
+	);
+	assert.equal(portrait.state, undefined, "step 1 leaves it live");
+
+	const later = spySvc();
+	const w2 = updateOverview(later, 2);
+	assert.equal(w2.getControl(12).state, ButtonState.DISABLED, ":59");
+});
+
+test("r1975 PositionCharGenWin pins the pane to the frame's lower right (CharOverview.py:36–42)", () => {
+	const svc = spySvc();
+	updateOverview(svc, 2);
+	const target = {
+		pos: null,
+		frame: { x: 0, y: 0, w: 100, h: 50 },
+		getFrame() {
+			return this.frame;
+		},
+		setPos(x, y) {
+			this.pos = [x, y];
+		},
+	};
+	positionCharGenWin(target);
+	// x = 10 + 800 - 100 - 18 = 692 ; y = 0 + 20 + (600 - 50 - 24) = 546
+	assert.deepEqual(target.pos, [692, 546]);
+	positionCharGenWin(target, 7);
+	assert.deepEqual(target.pos, [692, 553], "the offset shifts y only");
+});
+
+test("r1975 NextPress walks the step order and stops at the last page (CharOverview.py:254–261)", () => {
+	const svc = spySvc();
+	updateOverview(svc, 2);
+	nextPress(svc);
+	assert.deepEqual(svc.calls.at(-1), ["setNextScript", "Race"], "step 2 → Race (:256)");
+
+	const last = spySvc();
+	updateOverview(last, 9);
+	const lines = captureLogs(() => nextPress(last));
+	assert.equal(lines.at(-1).level, LogLevel.ERROR);
+	assert.match(lines.at(-1).message, /CharGen9 is not ported yet/);
+});
+
+test("r1975 CancelPress drops the half-built character and returns to the party (CharOverview.py:262–269)", () => {
+	const svc = spySvc({ vars: { Slot: 3 } });
+	updateOverview(svc, 1);
+	cancelPress(svc);
+	const created = svc.calls.find((c) => c[0] === "createPlayer");
+	assert.deepEqual(created, ["createPlayer", "", 3 | 0x8000], ":266 the high bit");
+	assert.equal(svc.win.closed, true);
+	assert.deepEqual(svc.calls.at(-1), ["setNextScript", "SPPartyFormation"]);
+});
+
+test("r1975 StartOver's dialog restarts generation only on Yes (CharOverview.py:271–290)", () => {
+	const svc = spySvc();
+	updateOverview(svc, 4);
+	startOver(svc);
+	const dlg = svc.startOverWindow;
+	assert.equal(dlg.getControl(0).text, "str13912", "Yes (:279)");
+	assert.equal(dlg.getControl(1).text, "str13913", "No (:283)");
+	assert.equal(dlg.getControl(2).text, "str40275", "the question (:287)");
+	dlg.getControl(1).actions.get(ControlAction.Click)();
+	assert.equal(dlg.closed, true, "No just closes");
+	startOver(svc);
+	svc.startOverWindow.controls.get(0).actions.get(ControlAction.Click)();
+	assert.equal(svc.win.closed, true, "Yes closes the frame too (:275)");
+	assert.deepEqual(svc.calls.at(-1), ["setNextScript", "CharGen"]);
+});
+
+test("r1975 BackPress clears the variable of the step being left (CharOverview.py:297–314)", () => {
+	const gender = spySvc();
+	updateOverview(gender, 2);
+	backPress(gender);
+	assert.deepEqual(gender.calls.filter((c) => c[0] === "setVar").slice(0, 1), [
+		["setVar", "Gender", 0],
+	]);
+	assert.deepEqual(
+		gender.calls.at(-1),
+		["setNextScript", "CharGen"],
+		":312 step 2 goes to CharGen",
+	);
+
+	const abilities = spySvc();
+	updateOverview(abilities, 6);
+	backPress(abilities);
+	assert.deepEqual(
+		abilities.calls.filter((c) => c[0] === "setVar").map((c) => c[1]),
+		["Ability 0", "Ability 1", "Ability 2", "Ability 3", "Ability 4", "Ability 5", "Ability 6"],
+		":307–308 the seven ability variables",
+	);
+	assert.deepEqual(abilities.calls.at(-1), ["setNextScript", "CharGen5"]);
+});
+
+test("r1975 ImportPress stores the return script in a token (CharOverview.py:292–295)", () => {
+	const svc = spySvc();
+	importPress(svc);
+	assert.deepEqual(svc.calls.at(-2), ["setToken", "NextScript", "CharGen"]);
+	assert.deepEqual(svc.calls.at(-1), ["setNextScript", "ImportFile"]);
+});
+
+test("r1975 a missing GUICG 0 is a logged refusal (rule 12)", () => {
+	const svc = spySvc();
+	svc.loadWindow = () => null;
+	const lines = captureLogs(() => updateOverview(svc, 1));
+	assert.equal(lines.at(-1).level, LogLevel.ERROR);
+	assert.match(lines.at(-1).message, /GUICG window 0/);
+});
+
+test("r1975 CharOverview resolves from the iwd2 overlay only (rule 15)", () => {
+	assert.equal(typeof resolveGuiScriptModule("iwd2", "CharOverview").updateOverview, "function");
+	assert.equal(resolveGuiScriptModule("bg2", "CharOverview"), undefined);
+});

@@ -3904,3 +3904,28 @@ block, and picking windows by "which one looks small" was going to keep collidin
 ordering now says so explicitly.
 
 **Ported count for item 5: 9 of 42.** Pinned by `r1974-iwd2-name.test.js` (6).
+
+## 2026-12-07 — the chargen frame that fifteen windows import (r1975)
+
+`iwd2/CharOverview.py` (315 lines) is the character-generation frame: `UpdateOverview` builds GUICG
+window 0, lights exactly the step just completed, sets up the five persistent buttons with their
+per-step exceptions and then writes the running description that every later page appends to. Fifteen
+of the remaining windows import it — the whole chargen family plus Enemy, CSound and ImportFile — so it
+was ported before any of them, which is the ordering the r1974 scan produced.
+
+The laws worth naming, all pinned: only step `CurrentStep - 1` is live and default (`:68–71`), the
+description pane doubles as the window's event proxy (`:127`), `Start` becomes `Cancel` with text 13727
+on the first step (`:114`), `Back` is off on the first step and Escape-keyed afterwards (`:102–104`),
+`Next` only appears on step 9 (`:108`), `NextPress` walks the step list and step 2 goes back to `CharGen`
+rather than `CharGen1` (`:312`), and `CancelPress` deletes the half-built character by re-creating the
+slot with the high bit set (`:266`).
+
+Two structural notes. The description half of `UpdateOverview` is a named local
+(`appendOverviewDetails`) so the button law and the text law can be pinned separately — same function,
+same order, upstream keeps it inline. And the Bio button's handler is `CharGen9.BioPress` (`:92`), which
+cannot be imported because that window is not ported: the port logs the gap (rule 12, marked port
+addition) instead of leaving a button that silently does nothing. `CharGen9` is the next window on the
+chargen path.
+
+**Ported count for item 5: 10 of 42** (the frame is not a window; the count covers the windows). Pinned
+by `r1975-iwd2-charoverview.test.js` (11).

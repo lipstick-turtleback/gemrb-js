@@ -1389,11 +1389,12 @@ The order follows AGENTS.md "Default target and sequencing".
    picture from `areaload`, the skull is `GTRBPSK2`, and the hint is appended into `MsgSys` before the
    window pauses the game. `iwd2/Name` is the ninth (r1974) — the chargen name page and the only one in
    that family with no `CharOverview` dependency. **9 of 42 ported.**
-   **Measured blocker (r1974 dependency scan):** `iwd2/CharOverview.py` (315 lines) is imported by
-   **fifteen** of the remaining windows (CharGen, CharGen2–9, Race, SubRaces, Gender, Alignment, Class,
-   Abilities, Skills, Feats, Spells, Appearance, Enemy, CSound, ImportFile), and
-   `iwd2/GUIREC.py` (1495 lines) blocks `SPPartyFormation` plus the record panes. Those two files are
-   the whole remaining item-5 block; port them before the windows that import them.
+   **`iwd2/CharOverview` landed in r1975** — the shared chargen frame (steps, persistent buttons,
+   description, geometry, navigation), which unblocks the fifteen windows that import it. Its Bio
+   button's handler lives in `CharGen9` and is a named gap until that window lands. What remains for
+   item 5: **`iwd2/GUIREC.py`** (1495 lines — blocks `SPPartyFormation` and the record panes),
+   `CharGen9`, the chargen step windows themselves (now unblocked), and the message/journal/inventory
+   overlays.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

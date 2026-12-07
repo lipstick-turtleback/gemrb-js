@@ -429,6 +429,7 @@ import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+import * as CharOverviewIwd2Gui from "./GUIScripts/iwd2/CharOverview.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
 import * as NameIwd2Gui from "./GUIScripts/iwd2/Name.js";
@@ -584,6 +585,8 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		LoadScreen: LoadScreenIwd2Gui,
 		// iwd2/Name.py — the chargen name page: the only one with no CharOverview dependency.
 		Name: NameIwd2Gui,
+		// iwd2/CharOverview.py — the shared chargen frame every chargen window builds on.
+		CharOverview: CharOverviewIwd2Gui,
 		// iwd2/Options.py — GUIOPT 13 with the keyboard button, reached from Start's
 		// Options and the only page that disables the STARTWIN alias while it is up.
 		Options: OptionsIwd2Gui,
