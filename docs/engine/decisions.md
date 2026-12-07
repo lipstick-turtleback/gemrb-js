@@ -3165,3 +3165,30 @@ Why the gate could not catch it: `check-oracle-cites` proves the file exists and
 is the same lesson as r1929/r1930 one level up: an instrument checks what it was told to check.
 
 Report: [`audit-gui-cites-2026-12-07.md`](audit-gui-cites-2026-12-07.md).
+
+## 2026-12-07 — a joint doc block is one citation for several bodies (r1933)
+
+`core/GUI/Control.cpp`'s ten UNCITED rows were eight false alarms. The port writes one comment
+per related pair — `OnMouseEnter / OnMouseLeave (Control.cpp:296–304)` — and a doc block is
+attributed to the definition it precedes, so `onMouseLeave` (one line below) read as "no cite at
+all" while its citation was the comment above its sibling.
+
+`sharedDocsFor(scan)` now maps each definition to the preceding definition's doc block, and
+`jsFunctionMetrics` counts cites from that block **only when the block names this upstream
+method** (`sharedDoc.includes(upstream.name)`). That guard is what keeps the rule honest: the
+comment demonstrably names the method, so the citation is the port's own, not one borrowed from a
+neighbour it happened to sit under. The alternative — adding a duplicate one-line cite inside
+every second body — would have cleared the flag by padding the source instead of fixing the
+instrument, which §14's first risk row forbids.
+
+Effect: the GUI seam set's UNCITED rows go 128 → 82 without touching a body that was already
+faithful. Six `Control.js` cites were still real work: `setActionInterval` cited `Control.cpp:52–55`,
+which is `RemoveAction`'s tail (`SetActionInterval` is `:57–63` — the r1932 drift class), and
+`supportsAction`, `performAction`, `isDictBound` and `handleTouchActionTimer` had no individual
+cite at all. All ten bodies were read against the oracle while doing it: they are faithful, and
+`Control.cpp` is now the first GUI file with zero flagged rows.
+
+Pinned by `scripts/port-depth.test.js` "a joint doc block cites the later methods it names
+(r1933)": the map's line keys (a doc block spanning several lines, keyed by the _following_
+definition's start line), the no-doc and own-doc cases, the covered row, and the refusal when the
+block names a different method.

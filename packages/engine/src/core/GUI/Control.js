@@ -249,6 +249,7 @@ export class Control extends View {
 		if (current !== undefined) this.updateStateForVar(this.varName, current);
 	}
 
+	/** IsDictBound (Control.cpp:202–205) — every control with a var name is bound. */
 	isDictBound() {
 		return this.varName !== null;
 	}
@@ -294,14 +295,16 @@ export class Control extends View {
 		return "";
 	}
 
-	/** Control.cpp:52–55 — retime the live timer to the new interval. */
+	/** SetActionInterval (Control.cpp:57–63) — retime the live timer to the new interval. */
 	setActionInterval(interval) {
 		this.repeatDelay = interval;
 		if (this.actionTimer) this.actionTimer.setInterval(this.repeatDelay);
 	}
+	/** SupportsAction (Control.cpp:65–68) — is an action registered for this key. */
 	supportsAction(key) {
 		return this.actions.has(toActionKey(key));
 	}
+	/** PerformAction (Control.cpp:70–92) — the no-arg overload is the default key. */
 	performAction(key = ACTION_DEFAULT_KEY) {
 		if (this.isDisabled()) return false;
 		const h = this.actions.get(toActionKey(key));
@@ -325,7 +328,7 @@ export class Control extends View {
 		return true;
 	}
 
-	/** ClearActionTimer / StartActionTimer (Control.cpp:215–232). */
+	/** ClearActionTimer (Control.cpp:207–213) / StartActionTimer (Control.cpp:215–230). */
 	clearActionTimer() {
 		if (this.actionTimer) this.actionTimer.invalidate();
 		this.actionTimer = null;
@@ -461,6 +464,7 @@ export class Control extends View {
 		}
 		return false; // touch was already handled as a long press
 	}
+	/** HandleTouchActionTimer (Control.cpp:335–345) — the long press as a MENU click. */
 	handleTouchActionTimer() {
 		this.clearActionTimer();
 		const key = controlActionKey(ControlAction.Click, 0, GEM_MB.MENU, 1);

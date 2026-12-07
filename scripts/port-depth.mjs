@@ -974,13 +974,55 @@ export function scanJsFunctions(source) {
 }
 
 /** Metrics for one JS definition, with the upstream span for cite accounting. */
-export function jsFunctionMetrics(jsScan, definition, upstream) {
+/**
+ * Joint doc blocks: a comment that names several upstream methods
+ * ("OnMouseEnter / OnMouseLeave (Control.cpp:296–304)") is written once, above
+ * the first of them, so the later bodies would read as UNCITED although the port
+ * did cite them. Map each definition to the doc text of the definition before it
+ * in the file; the citation only counts for a row whose upstream name appears in
+ * that text (jsFunctionMetrics checks).
+ *
+ * @param {{raw: string, definitions: Map<string, object>}} scan
+ * @returns {Map<object, string>} definition → the preceding definition's doc block
+ */
+export function sharedDocsFor(scan) {
+	// Every definition of every name, so an overload list (`all`) and the
+	// first-per-name map agree; keyed by start line because the resolver hands
+	// back a definition object that need not be the map's own instance.
+	const seen = new Set();
+	const byLine = [];
+	for (const list of scan.all.values())
+		for (const def of list) {
+			if (seen.has(def.startLine)) continue;
+			seen.add(def.startLine);
+			byLine.push(def);
+		}
+	byLine.sort((a, b) => a.startLine - b.startLine);
+	const out = new Map();
+	for (let i = 1; i < byLine.length; i++) {
+		const prev = byLine[i - 1];
+		if (prev.docStart == null) continue;
+		// docStart is a character offset, startLine a line number (scan.lines
+		// holds each line's start offset).
+		const doc = scan.raw.slice(prev.docStart, scan.lines[prev.startLine - 1]);
+		if (doc.trim()) out.set(byLine[i].startLine, doc);
+	}
+	return out;
+}
+
+export function jsFunctionMetrics(jsScan, definition, upstream, sharedDoc = "") {
 	const metrics = bodyMetrics(jsScan.masked, definition.bodyStart, definition.bodyEnd);
 	// Cites live in comments, which masking blanks — read them from the raw
 	// slice, including the doc block above the definition.
 	const rawBody = jsScan.raw.slice(definition.bodyStart, definition.bodyEnd);
 	const rawDoc = jsScan.raw.slice(definition.docStart ?? definition.bodyStart, definition.bodyEnd);
-	const cites = extractCites(rawDoc);
+	// A joint doc block ("OnMouseEnter / OnMouseLeave (Control.cpp:296–304)") is
+	// written once above the FIRST of the methods it names, so the later bodies
+	// would read as UNCITED although the port did cite them. The shared block
+	// counts only when it names this upstream function (r1933).
+	const sharedCites =
+		sharedDoc && upstream && sharedDoc.includes(upstream.name) ? extractCites(sharedDoc) : [];
+	const cites = [...extractCites(rawDoc), ...sharedCites];
 	const inside = upstream
 		? cites.filter((cite) =>
 				citeCoversSpan(cite, upstream.file, upSpanStart(upstream), upstream.endLine),
@@ -1348,7 +1390,13 @@ export function censusFile(rel, rec) {
 	for (const { up, folded, resolved: match, forwarded } of planned) {
 		rowReason = null;
 		let resolved = match;
-		let js = resolved ? jsFunctionMetrics(resolved.scan, resolved.definition, up) : null;
+		let js = null;
+		if (resolved) {
+			// Cache the joint-doc map per scan (see sharedDocsFor).
+			if (!resolved.scan.sharedDocs) resolved.scan.sharedDocs = sharedDocsFor(resolved.scan);
+			const sharedDoc = resolved.scan.sharedDocs.get(resolved.definition.startLine) ?? "";
+			js = jsFunctionMetrics(resolved.scan, resolved.definition, up, sharedDoc);
+		}
 		// An abstract base (`SaveGameMgr.loadGame` throws "a concrete importer must
 		// override it") is an interface declaration, not this body's port, so it
 		// cannot satisfy the row. Only a relocated match can be that unlucky: a

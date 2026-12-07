@@ -1084,6 +1084,10 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **Control.cpp read clean r1933**: its ten UNCITED rows were eight false alarms — the port cites
+   related pairs with one joint doc block, and the census attributed a doc block only to the
+   definition it precedes (`sharedDocsFor`, finding LB-3). The instrument fix cuts the GUI seam
+   set's UNCITED rows 128 → 82, and `Control.cpp` is the first GUI file with zero flagged rows.
    **Cite drift swept r1932** ([report](audit-gui-cites-2026-12-07.md)): the GUI ports cite an
    older upstream revision, so 41 doc-block spans were provably shifted and are fixed
    (`TextContainer.js` 21 worst; `--strict-names` 1018 → 994); the rest are settled per body

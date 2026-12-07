@@ -9,6 +9,26 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1933 — the UNCITED flag could not see joint doc blocks (**LB-3 fixed**)
+
+Reading `core/GUI/Control.cpp`'s ten UNCITED rows showed the flag was wrong about eight of them:
+the port writes one doc comment per _related pair_ ("OnMouseEnter / OnMouseLeave
+(Control.cpp:296–304)"), it sits above the first method, and the census only attributed a doc block
+to the definition it precedes — so every second body read as "no cite at all". The bodies were
+faithful; the instrument was counting citations by adjacency.
+
+| Id   | Severity | Port location                    | Oracle / tool            | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                       | Status                             |
+| ---- | -------- | -------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| LB-3 | P3       | `scripts/port-depth.mjs` UNCITED | the census, GUI seam set | A joint doc block cites several upstream methods but counted for one, inflating UNCITED: 128 GUI rows before, 82 after. Fixed with `sharedDocsFor()`: each definition is handed the preceding definition's doc block, and `jsFunctionMetrics` counts those cites **only when that block names this upstream method**, so the rule cannot hand a body a citation it never made. Pinned by one test in `scripts/port-depth.test.js` (61 tests). | `fixed r1933` (instrument + 1 pin) |
+
+Verified clean in the same pass: all ten `Control.cpp` UNCITED bodies read faithful against the
+oracle (`SetActionInterval`, `SupportsAction`, `PerformAction`, `IsFocused`, `IsDictBound`,
+`ClearActionTimer`, `StartActionTimer`, `OnMouseLeave`, `OnTouchUp`, `HandleTouchActionTimer`).
+Six cites were added or corrected so each body names its own source (`Control.cpp:57–63`,
+`:65–68`, `:70–92`, `:202–205`, the Clear/Start pair, `:335–345` — the old `52–55` pointed at
+`RemoveAction`'s tail, i.e. the r1932 drift class again). `core/GUI/Control.cpp` is now the first
+GUI file with **0 flagged rows**.
+
 ## 2026-12-07 · r1932 — the GUI cites point at an older upstream (**GUI-5: 41 fixed, remainder open**)
 
 The two drifted cites found in r1930 were the visible edge of a class: the GUI ports were written

@@ -28,6 +28,7 @@ import {
 	flagsFor,
 	isAbstractThrowBody,
 	isUnresolved,
+	jsFunctionMetrics,
 	looksStub,
 	makeLineIndex,
 	maskSource,
@@ -43,6 +44,7 @@ import {
 	scanUpstreamOpcodeTable,
 	selectBranches,
 	selectTargets,
+	sharedDocsFor,
 	splitArgs,
 	THRESHOLDS,
 } from "./port-depth.mjs";
@@ -884,6 +886,51 @@ test("the ledger check fails only on rows with no body and no documented reason"
 		drifted.missing.map((m) => m.rel),
 		["core/B.cpp"],
 		"a seam without a stored depth is not unmeasured",
+	);
+});
+
+test("a joint doc block cites the later methods it names (r1933)", () => {
+	// The port writes one comment above the first of a related pair
+	// ("OnMouseEnter / OnMouseLeave (Control.cpp:296–304)"), so the second body
+	// would read UNCITED although it did cite its source. sharedDocsFor hands
+	// each definition the preceding doc block; jsFunctionMetrics counts it only
+	// when that block names the upstream method.
+	const src = [
+		"class C {",
+		"\t/** Alpha / Beta (Control.cpp:296–304). */",
+		"\talpha() {",
+		"\t\treturn 1;",
+		"\t}",
+		"",
+		"\tbeta() {",
+		"\t\treturn 2;",
+		"\t}",
+		"",
+		"\t/** Gamma (Control.cpp:400–405). */",
+		"\tgamma() {",
+		"\t\treturn 3;",
+		"\t}",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(src);
+	const docs = sharedDocsFor(scan);
+	assert.match(docs.get(7) ?? "", /Alpha \/ Beta \(Control\.cpp:296–304\)/);
+	assert.equal(docs.has(3), false, "the first definition has no preceding doc");
+	assert.equal(docs.get(12), undefined, "gamma has its own doc, not a shared one");
+
+	const beta = scan.definitions.get("beta");
+	const alpha = scan.definitions.get("alpha");
+	const upBeta = { name: "Beta", file: "Control.cpp", startLine: 301, endLine: 304 };
+	const upGamma = { name: "Gamma", file: "Control.cpp", startLine: 400, endLine: 405 };
+	const shared = docs.get(7) ?? "";
+	const covered = jsFunctionMetrics(scan, beta, upBeta, shared);
+	assert.equal(covered.citesInside, 1, "the pair's cite covers Beta");
+	const notNamed = jsFunctionMetrics(scan, beta, upGamma, shared);
+	assert.equal(notNamed.citesInside, 0, "a block that does not name Gamma does not cite it");
+	assert.equal(
+		jsFunctionMetrics(scan, alpha, upBeta, "").citesInside,
+		1,
+		"Alpha keeps its own doc",
 	);
 });
 
