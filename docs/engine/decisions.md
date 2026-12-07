@@ -4293,3 +4293,36 @@ Pinned by `r1988-iwd2-finish-levelup.test.js` (7): the racial resistance arithme
 the class-level write, both clssrsmd branches, the flag reset plus the repaint report, the missing-PC and
 missing-raceflag reports, and the missing-BAB-table report that leaves the class level alone. Record
 `row` FA-4 in [found-issues.md](found-issues.md).
+
+## 2026-12-07 — the ability-point window (r1989, iwd2/Abilities.py)
+
+`iwd2/Abilities.py` is one window with two modes, and the differences are all in the numbers around it:
+
+- **Chargen (GUICG:4)** spends a pool of points (`DefaultCharGenPointsPool`, 16 in IWD2's ini) inside a
+  range the tables narrow: `ABCLASRQ` per kit row, `ABRACERQ` per race (a min and a max column per
+  score), then `ABRACEAD`'s per-race adjustment shifts _both_ ends (`:57–63`). A level-up (GUIREC:7)
+  instead floors each score at the actor's **base** and caps it at 25 (`:32–35`).
+- **`Add` is a module global that only the chargen path writes** (`:28–60`). The level-up path returns
+  before touching it, so `RollPress`'s `10 + Add` is chargen-only arithmetic and the level-up branch
+  overwrites `v` with the base score (`:83–85`). Treating `Add` as local to `CalcLimits` would leave the
+  rolled scores at 10 for every chargen.
+- **The score's bonus is `value // 2 - 5`**, printed `"%+d"` and coloured by `GetModColor` — red down,
+  green up, white flat (`:66–72`, `:87`, `:92–94`). The colouring is not decoration: the same helper
+  paints the bonus labels after every press.
+- **`btn.Value` becomes a closure.** Upstream stores the ability index on the control and reads it back
+  in the handler; the port wires `() => leftPress(svc, i)` per button and still sets `Control_SetValue`
+  so a host that reads the value sees the same number.
+- **The kit lookup needs an actor, the Python had a global id.** `GUICommon.GetKitRowName(Slot, True,
+Kit)` is a port helper that takes the actor, so `Slot` is resolved through `svc.getPlayer` and a miss
+  is logged (rule 12). (The same trap as FA-2, one layer down.)
+
+`NextPress` writes all six scores onto the actor — including the ones the player never touched — and then
+hands over to `iwd2/Enemy.py`, which is the chain's next slice; until it lands that step names the gap.
+
+`LUNextPress` in GUIREC now opens this window when `rankDiff > 0`, so the level-up chain runs from the
+record sheet through the kit step into the ability pane.
+
+Pinned by `r1989-iwd2-abilities.test.js` (12): the colour law, the level-up window's furniture (no Back,
+Done disabled, the description proxy, the modal shadow), the six rolled scores and their bonus colours,
+`LeftPress`/`RightPress` with their caps, floors, sum-label colours and Done gating, the row help text and
+its MINIMUM/MAXIMUM tokens, `NextPress` in both modes, `BackPress`, and the missing-window report.

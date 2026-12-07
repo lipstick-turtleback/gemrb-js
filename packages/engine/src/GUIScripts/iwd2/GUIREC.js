@@ -36,6 +36,7 @@ import {
 import { getActorClassTitle, getActorRaceTitle, getKitIndex } from "../GUICommonWindows.js";
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "../GUIRECCommon.js";
 import { getNextLevelFromExp, setupHP } from "../LUCommon.js";
+import { openAbilitiesWindow } from "./Abilities.js";
 import { addResistances, LEVELS, setupSavingThrows } from "./IDLUCommon.js";
 
 // GUIREC.py:22–35 — the module globals.
@@ -764,9 +765,8 @@ export function handleSpecFlagExclusion(svc, pc, lucls, lukit) {
 
 /**
  * LUNextPress (GUIREC.py:1406–1428) — the kit step is done: close the frame, publish `LevelDiff`,
- * apply a just-picked kit, and open the ability (or enemy) window, which carries the rest of the
- * chain. Both of those windows belong to `iwd2/Abilities.py` / `iwd2/Enemy.py`, which are later
- * slices; until they land the step names the gap after doing its own work (rule 12).
+ * apply a just-picked kit, and open the ability window when a point is due (`iwd2/Abilities.py`,
+ * ported r1989) or name the enemy window's gap when none is (`iwd2/Enemy.py`, still a later slice).
  */
 export function lunetPress(svc) {
 	closeLevelUpWindow(); // :1407
@@ -789,16 +789,15 @@ export function lunetPress(svc) {
 		svc.SetVar("LUKitJustSet", 0);
 	}
 
-	// :1424–1428 — one ability point per four levels gained
+	// :1424–1428 — one ability point per four levels gained, then the chain's next window
 	const levelSum = svc.getPlayerStat(pc, IE.IE_CLASSLEVELSUM);
 	const rankDiff = Math.trunc((levelSum + levelDiff) / 4) - Math.trunc(levelSum / 4);
-	Log(
-		LogLevel.WARNING,
-		"iwd2/GUIREC",
-		"LUNextPress: the {} window is not ported yet (rankDiff {})",
-		rankDiff > 0 ? "Abilities" : "Enemy",
-		rankDiff,
-	);
+	if (rankDiff > 0) {
+		openAbilitiesWindow(svc, 0, rankDiff); // :1427 — iwd2/Abilities.py
+	} else {
+		// :1429 — iwd2/Enemy.py, a later slice; the step names the gap (rule 12)
+		Log(LogLevel.WARNING, "iwd2/GUIREC", "LUNextPress: the Enemy window is not ported yet");
+	}
 }
 
 /**

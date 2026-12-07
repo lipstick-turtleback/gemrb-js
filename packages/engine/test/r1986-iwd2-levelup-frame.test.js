@@ -368,8 +368,10 @@ test("GUIREC.py:1195 — Next opens the kit step, which runs the chain (r1987)",
 	// windows are the chain's next slices, so the step names that gap (rule 12)
 	svc.SetVar("LUClass", 4); // FIGHTER
 	const lines = captureLogs(() => svc.window.getControl(0).actions.get("press")());
+	// the chain's next window is the ability pane (r1989); this stub has no window 7, so the
+	// miss is reported instead of the step no-oping (rule 12)
 	assert.ok(
-		lines.some((l) => l.message.includes("the Abilities window is not ported yet")),
+		lines.some((l) => l.message.includes("OpenAbilitiesWindow: the GUIREC:7 window is missing")),
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
 	assert.equal(svc.vars.get("LevelDiff"), 2, ":1410 the difference is published for the chain");

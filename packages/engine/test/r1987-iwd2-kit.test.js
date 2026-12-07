@@ -18,6 +18,7 @@ import {
 	loadCommonTables,
 	resetCommonTables,
 } from "../src/GUIScripts/CommonTables.js";
+import { getAbilityState, resetAbilityState } from "../src/GUIScripts/iwd2/Abilities.js";
 import {
 	handleSpecFlagExclusion,
 	lukitPress,
@@ -340,8 +341,10 @@ test("GUIREC.py:1326–1338 — a class with no kit rows goes straight on to LUN
 	assert.equal(svc.modal, 0, "no kit window was shown");
 	assert.equal(lu.closed, 1, "the class frame closed (LUNextPress)");
 	assert.equal(svc.varMap.get("LevelDiff"), 2, ":1410 the level difference is published");
+	// levelSum 2 with LevelDiff 2 → rankDiff 1, so the ability window is the chain's next step;
+	// this stub has no window 7 and the miss is reported (rule 12)
 	assert.ok(
-		lines.some((l) => l.message.includes("the Abilities window is not ported yet")),
+		lines.some((l) => l.message.includes("OpenAbilitiesWindow: the GUIREC:7 window is missing")),
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
 });
@@ -421,6 +424,7 @@ test("GUIREC.py:1414–1428 — a just-picked kit is added to IE_KIT and the fla
 	svc.SetVar("LUClass", classRow("PALADIN"));
 	svc.SetVar("LUKitJustSet", classIdOf("PALADIN"));
 	svc.SetVar("LUKit", 2); // HELM
+	resetAbilityState();
 	const lines = captureLogs(() => lunetPress(svc));
 
 	assert.ok(
@@ -429,9 +433,11 @@ test("GUIREC.py:1414–1428 — a just-picked kit is added to IE_KIT and the fla
 	);
 	assert.equal(svc.varMap.get("LUKitJustSet"), 0, ":1421 the marker is consumed");
 	assert.equal(svc.varMap.get("LevelDiff"), 2, ":1410 published before the chain");
+	// rankDiff 2//4=0, (2+2)//4=1 → the ability window opens with one point to spend
+	assert.equal(getAbilityState().pointsLeft, 1, ":1427 the ability point reaches its window");
 	assert.ok(
-		lines.some((l) => l.message.includes("the Abilities window is not ported yet")),
-		"rankDiff 2//4=0, (2+2)//4=1 → an ability point is due",
+		lines.some((l) => l.message.includes("GUIREC:7 window is missing")),
+		`the stub has no window 7, and the miss is reported — got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
 });
 

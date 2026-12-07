@@ -1429,7 +1429,10 @@ The order follows AGENTS.md "Default target and sequencing".
    level, the per-level racial spell resistance, a new class's `clssrsmd` resistances, the BAB delta and
    the class level write, then the record repaint; it is also the entry point the ability/enemy windows
    will call. **GUIREC itself is complete**; what remains of the level-up chain are the
-   `iwd2/Abilities.py` and `iwd2/Enemy.py` windows.
+   `iwd2/Abilities.py` and `iwd2/Enemy.py` windows. **r1989 ported `iwd2/Abilities.py`** — the
+   ability-point window in both modes (GUICG:4 in chargen with the ABCLASRQ/ABRACERQ/ABRACEAD limits,
+   GUIREC:7 on a level-up up to the 25 cap), and `LUNextPress` now opens it when a point is due.
+   Next: `iwd2/Enemy.py` (166 lines), which closes the chain into `FinishLevelUp`.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
