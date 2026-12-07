@@ -4772,3 +4772,37 @@ round with the filesystem seam rather than a page-shaped shortcut.
 Pinned by `r2002-iwd2-csound.test.js` (6): the table-ordered constants with the female and male defaults,
 Play's `SetPlayerSound` plus the advancing constant, selecting doing the same, the wrapping cursor, both
 back/next tails, and the two refusals as named log lines.
+
+## 2026-12-07 — the load window: the row index lives in the button, and the list is `mpsave`
+
+`iwd2/GUILOAD.py` (GUILOAD 0/1, r2003) is the first page ported here that reaches into the save system
+rather than a 2DA, and its shape is decided by two upstream choices:
+
+- **The row index travels in the button.** Each of the five rows gets `SetValue(i)` on its Load and its
+  Delete button (`:36`, `:42`) and the handler reads `btn.Value` (`:112`, `:145`) instead of closing over
+  the loop variable. That is also why the delete confirmation copies the *sender's* value onto its own
+  Delete button (`:174`): the confirmation knows nothing but the offset, and it must survive the page
+  being redrawn underneath it. The port keeps the argument-passing shape (`loadGamePress(svc, btn)`),
+  which is what `Control::PerformAction` gives every handler anyway (`h(this)`,
+  `core/GUI/Control.js:320`).
+- **The save directory is fixed before anything is read.** `SetToken("SaveDir", "mpsave")` (`:23`) runs
+  before `GetSaveGames()`, and IWD2 has no campaign chooser to change it — so the same `mpsave` the
+  party-formation page enters the game with is the one the load window lists.
+
+The redraw (`:68–107`) is one loop over five rows and a nested one over `min(6, MAX_PARTY_SIZE)`
+portraits; everything it paints comes off `SaveGame`'s own accessors (`core/SaveGame.js:49–95`:
+`getSaveID`, `getName`, `getDate`, `getGameDate`, `getPortrait`, `getPreview`), so the page has no save
+knowledge of its own. Two refusals were added on the port side and logged (rule 12) where upstream would
+have thrown an `IndexError` past the end of the list: a Load or Delete whose row no longer exists.
+
+Quick load lives in the same file and has the quirk worth naming: the quick save is `GetSaveID() == 1`,
+**except in the expansions, where it is simply the second entry** (`:127`) — so the walk breaks on the
+first match of either rule rather than sorting.
+
+One vestigial upstream global, `TextAreaControl` (`:16`), is never assigned in this file; the port
+omits it rather than carrying dead state.
+
+Pinned by `r2003-iwd2-guiload.test.js` (7): the five rows with their values and locked previews, the
+redraw's filled and empty rows, Load's `TopIndex + value`, the delete flow through the confirmation with
+its stepped top index, the confirmation's own wiring and modal shadow, quick load's three cases, and the
+two out-of-range refusals as named log lines.

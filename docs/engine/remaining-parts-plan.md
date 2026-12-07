@@ -1495,10 +1495,15 @@ The order follows AGENTS.md "Default target and sequencing".
    **r2002 added `CSound`** — the voice-set page: the `CHR_SOUNDS` listing is the list's content but
    `CHARSND.2DA`'s **row order** is the preview order, the default entry is the gender's first set (0 or
    21), selecting an entry _is_ Play (`SelectSound` calls `PlayPress`), and the preview cursor wraps at
-   the table's size. **35 of 42 iwd2 scripts ported**; left are `Autodetect`, `GUILOAD` plus the five
-   big overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`). `Autodetect` is not a page
-   but a boot mechanism (`AutodetectCommon.CheckFiles` over a directory listing + `AddGameTypeHint`), so
-   it needs the filesystem seam before it can be ported honestly.
+   the table's size. **35 of 42 iwd2 scripts ported**.
+   **r2003 added `GUILOAD`** — the load window over the fixed `mpsave` directory: five rows redrawn from
+   `GetSaveGames()` (screenshot, slot name, game date, save date, six 21×21 portraits), each row's index
+   carried in its own button `value` rather than closed over, the delete confirmation in GUILOAD 1
+   carrying only that offset, and `GetQuickLoadSlot`'s "id 1, or the second entry in the expansions".
+   **36 of 42 iwd2 scripts ported**; left are `Autodetect` plus the five big overlays (`GUISPL`,
+   `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`). `Autodetect` is not a page but a boot mechanism
+   (`AutodetectCommon.CheckFiles` over a directory listing + `AddGameTypeHint`), so it needs the
+   filesystem seam before it can be ported honestly.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

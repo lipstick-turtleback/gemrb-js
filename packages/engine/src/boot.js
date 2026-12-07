@@ -446,6 +446,7 @@ import * as CSoundIwd2Gui from "./GUIScripts/iwd2/CSound.js";
 import * as FeatsIwd2Gui from "./GUIScripts/iwd2/Feats.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as GenderIwd2Gui from "./GUIScripts/iwd2/Gender.js";
+import * as GUILOADIwd2Gui from "./GUIScripts/iwd2/GUILOAD.js";
 import * as GUIRECIwd2Gui from "./GUIScripts/iwd2/GUIREC.js";
 import * as ImportFileIwd2Gui from "./GUIScripts/iwd2/ImportFile.js";
 import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
@@ -626,6 +627,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/CSound.py — the voice-set page: CHR_SOUNDS in the window, CHARSND order for
 		// the previews, and the gender's first set preselected.
 		CSound: CSoundIwd2Gui,
+		// iwd2/GUILOAD.py — the load window over `mpsave`: five rows redrawn from the save
+		// list, each row carrying its own index in the button value.
+		GUILOAD: GUILOADIwd2Gui,
 		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 		// record sheet) rather than a window of its own.
