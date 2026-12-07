@@ -1199,6 +1199,15 @@ not host work.
    `onMouseLeave`'s doc blocks (the same documented instrument limit). `ScrollView.cpp` and
    `Control.cpp` census clean, so the seam set's remaining work is the cite sweeps of the files not
    yet read plus the GUI-6 autoresize law and the tooltip/cursor stand-in retirements.
+   **View.cpp's frame law corrected r2048** (**VIEW-1**, `found-issues.md`): r1931/r1935 had accepted the
+   port's one-method `setFrame` fold as faithful, but upstream runs `SetFrame` as two steps with their own
+   early returns (`View.cpp:604–632`) — the fold never called `OriginChanged` (`:618`, a virtual with no
+   overrides anywhere) and marked an **unchanged** view dirty, where upstream returns at `:612`/`:623`
+   before touching `dirty`. The three methods now mirror the two steps, the raw-size comparison (`:623`,
+   which is why a permanently-negative request re-fires `SizeChanged` upstream) is preserved, and the whole
+   law is pinned by `r2048-view-setframe.test.js` (9). The census's STUB flag on `SetFrameSize` went with
+   the fix (43.0 → 44.2 %); the file's remaining four flags are the read artefacts above, and its six
+   `--cite-outside` hits are paired doc blocks naming two upstream functions (the r2044 limit).
 
 ---
 

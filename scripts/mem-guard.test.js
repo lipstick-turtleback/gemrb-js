@@ -138,7 +138,13 @@ test("guard kills the whole tree on a ceiling breach and exits 137", () => {
 });
 
 test("guard kills worker-shaped grandchildren too, leaving no survivors", () => {
-	const outer = `const {spawn}=require("node:child_process");spawn(${JSON.stringify(NODE)},["-e",${JSON.stringify(HOG)}],{stdio:"ignore"});setTimeout(()=>process.exit(0),7000);`;
+	// The leader must outlive the breach by a wide margin: the hog has to allocate
+	// past the 300M ceiling, and under a loaded machine (two suites, four workers)
+	// a 7 s leader exited first and the guard reported a clean exit instead of the
+	// kill — a flake in this pin, not in the guard. 30 s leaves room for the
+	// sampling to see the breach on any machine; the guard's own kill ends the run,
+	// so the worst case is the test failing after 30 s rather than passing wrongly.
+	const outer = `const {spawn}=require("node:child_process");spawn(${JSON.stringify(NODE)},["-e",${JSON.stringify(HOG)}],{stdio:"ignore"});setTimeout(()=>process.exit(0),30000);`;
 	const { code } = guard([
 		"--limit",
 		"300M",

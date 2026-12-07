@@ -6481,3 +6481,32 @@ Result: `node scripts/port-depth.mjs plugins/IWDOpcodes/IWDOpcodes.cpp` → `113
 SHALLOW=1 UNCITED=0` (the unbound row is the `EffectDesc` table's `nullptr` terminator, not a handler), and
 `--cite-outside` reports the two statics above. Verified with `batch58-iwdopcodes`, `r1456`, `r1514`
 (registry: every `fx_` handler is still registered) and `r1590` — 53 tests, all green.
+
+## 2026-12-07 — `View::SetFrame` split back into upstream's two steps (r2048)
+
+`core/GUI/View.cpp` had been read twice (r1931's flagged rows, r1935's UNCITED sweep) and both times the
+port's one-method `setFrame` was accepted as an equivalent fold of upstream's `SetFrame` →
+`SetFrameOrigin` → `SetFrameSize` chain. Re-reading it for this round's census pass showed the fold was
+equivalent only for frames that actually changed:
+
+- **Upstream returns early, twice** (`View.cpp:612`, `:623`). A `setFrame` with the same origin and the same
+  size therefore never reaches `MarkDirty`. The fold had no early returns and dirtied the view, so a no-op
+  move requested a repaint of an unchanged view. That is invisible in a screenshot and cheap in a frame, but
+  it is a different invalidation law, and the dirty flag is what `NeedsDraw()` (and therefore the whole
+  `Draw` path and the VIEWS debug overlay's red/green) reads.
+- **`OriginChanged` was dropped.** It is a virtual no-op with **no overrides anywhere in GemRB**
+  (`View.h:116`) — grep of `core/` + `plugins/` finds exactly the declaration and the one call — so nothing
+  was drawn wrong, but the hook belongs to the shape of `SetFrameOrigin` and is now there (a marked no-op
+  with the cite) so the method reads like upstream's.
+- **The size comparison is raw, the clamp comes after** (`:623` vs `:626–627`). The fold compared the
+  clamped size against the stored one, which quietly fixed an upstream quirk: a permanently-negative
+  request never converges upstream — every call compares `-5` with the clamped `0`, runs the body and fires
+  `SizeChanged`. The port now keeps the quirk, and the pin asserts it, because "upstream looks wrong here"
+  is not a porting reason (rule 13) and a later reader should see the behaviour on purpose.
+
+The dirty law that survives is upstream's: an origin change dirties from `SetFrameOrigin` (`:616`) and a
+size change dirties from `ResizeSubviews`' trailing `MarkDirty` (`:601`) — the same trailing call r1935 had
+to add. `setFrameSize` is a real body again (the census's STUB flag on it is gone), so the round's only new
+test file, `r2048-view-setframe.test.js` (9), pins the two-step order, both early returns, the raw-vs-clamped
+comparison, both `ResizeSubviews` arms (a single side moves, both sides stretch), both `MarkDirty`
+overloads, the redundancy of `ContainsView`'s direct-child test, and that `setFrameSize` alone resizes.

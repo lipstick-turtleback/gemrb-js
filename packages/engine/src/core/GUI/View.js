@@ -686,29 +686,43 @@ export class View {
 		return this.superView ? this.superView.convertPointFromScreen(n) : n;
 	}
 
-	/** SetFrame (View.cpp) — resize subviews per autoresize flags. */
-	/** SetFrame (View.cpp:604–608) — move, clamp and resize; SetFrameSize is the
-	 * size-only form (`setFrameSize` delegates here). */
+	/** SetFrame (View.cpp:604–608) — upstream's two steps, in its order:
+	 * SetFrameOrigin(r.origin) then SetFrameSize(r.size). Kept as two calls because
+	 * each step has its own early-return and its own dirty rule. */
 	setFrame(r) {
-		const oldSize = new Size(this.frame.w, this.frame.h);
-		// View.cpp:626–627 — frame.w/h are clamped with std::max(0, …)
-		this.frame = new Region(r.x, r.y, Math.max(0, r.w), Math.max(0, r.h));
-		if (!oldSize.equals(this.frame.size)) {
-			this.resizeSubviews(oldSize);
-			// View::SetFrameSize (View.cpp:621–632): ResizeSubviews then the
-			// virtual SizeChanged hook, which subclasses use to relayout content
-			// their autoresize flags cannot express (SpanSelector, TextArea.cpp:78–95).
-			this.sizeChanged(oldSize);
-		}
-		this.markDirty();
+		this.setFrameOrigin(new Point(r.x, r.y));
+		this.setFrameSize(new Size(r.w, r.h));
 	}
-	/** SetFrameOrigin (View.cpp:610–619) — move, then OriginChanged. */
+
+	/** SetFrameOrigin (View.cpp:610–619) — an unchanged origin is a no-op (no
+	 * MarkDirty, no OriginChanged); otherwise move, MarkDirty, then the
+	 * OriginChanged hook. */
 	setFrameOrigin(p) {
-		this.setFrame(new Region(p.x, p.y, this.frame.w, this.frame.h));
+		if (this.frame.x === p.x && this.frame.y === p.y) return; // :612
+		const oldP = new Point(this.frame.x, this.frame.y);
+		this.frame = new Region(p.x, p.y, this.frame.w, this.frame.h); // :614
+		this.markDirty(); // :616
+		this.originChanged(oldP); // :618
 	}
+
+	/** SetFrameSize (View.cpp:621–632) — the early return compares upstream's raw
+	 * (unclamped) size (:623), then the frame is clamped with std::max(0, …)
+	 * (:626–627), ResizeSubviews runs — which ends with MarkDirty (:601), so any
+	 * size change dirties the view even with no subviews — and the virtual
+	 * SizeChanged hook fires (:631). */
 	setFrameSize(s) {
-		this.setFrame(new Region(this.frame.x, this.frame.y, s.w, s.h));
+		const oldSize = new Size(this.frame.w, this.frame.h);
+		if (oldSize.equals(s)) return; // :623
+		this.frame = new Region(this.frame.x, this.frame.y, Math.max(0, s.w), Math.max(0, s.h)); // :626–627
+		this.resizeSubviews(oldSize); // :629 (ends with MarkDirty, :601)
+		// View::SizeChanged (View.cpp:631): subclasses relayout content their
+		// autoresize flags cannot express (SpanSelector, TextArea.cpp:78–95).
+		this.sizeChanged(oldSize);
 	}
+
+	/** OriginChanged (View.h:116) — a virtual hook with no overrides anywhere in
+	 * GemRB; kept so `setFrameOrigin` mirrors upstream's call order (rule 11). */
+	originChanged(_oldP) {}
 
 	/** SizeChanged (View.h — virtual) — fired by SetFrameSize after ResizeSubviews
 	 * (View.cpp:631). The base does nothing; content-relaying views override it. */

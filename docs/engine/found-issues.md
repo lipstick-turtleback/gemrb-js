@@ -4268,3 +4268,27 @@ both present, and the JS body carries **more** branch points than upstream (4 vs
 the LOC ratio alone (5 vs 15 lines, because upstream spreads one statement per line), which is the
 instrument's documented bias, not a port gap. The census's `bound=112/113` is also expected: the 113th row
 is the `nullptr` terminator of the `EffectDesc` table (`IWDOpcodes.cpp` table row 280), not a handler.
+
+## 2026-12-07 · r2048 — `View::SetFrame`'s fold was not faithful (`fixed r2048`)
+
+The plan's §8 items are read file by file, and `core/GUI/View.cpp` was read twice already: r1931 read six
+flagged rows (`IsDisabledCursor` and `RemoveSubview` were real gaps) and r1935 swept the file's 24 UNCITED
+bodies, fixing `ResizeSubviews`' missing trailing `MarkDirty` (GUI-6). One row of those reads was accepted
+too quickly, though — `SetFrameSize` (:621–632) was called "a delegation to `setFrame`, which does the
+clamp/ResizeSubviews/SizeChanged order" — and `setFrame` is not upstream's shape.
+
+| Id     | Severity | Port location                                                     | Oracle             | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Status        |
+| ------ | -------- | ----------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| VIEW-1 | P4       | `core/GUI/View.js` `setFrame` / `setFrameOrigin` / `setFrameSize` | `View.cpp:604–632` | The port folded `SetFrame` (`:604–608`) into one method, which lost three upstream details: (1) `OriginChanged(oldP)` (`:618`) was never called — a virtual with **no overrides anywhere in GemRB** (`View.h:116`), so nothing was drawn wrong, but the hook was simply absent; (2) the fold had **no early returns**, so a `setFrame` with an unchanged frame still ran `markDirty()` — upstream returns from `SetFrameOrigin` (`:612`) and from `SetFrameSize` (`:623`) before touching `dirty`, so a no-op move repainted an unchanged view here; (3) the size comparison used the **clamped** size, while upstream compares the raw request (`:623`) and clamps afterwards (`:626–627`), so a permanently-negative request re-runs the body — and fires `SizeChanged` — on every call upstream (kept, and now pinned). The three methods are now upstream's two steps with their own early returns and dirty rules; `ResizeSubviews` still supplies the `MarkDirty` (`:601`) that makes any real size change dirty. | `fixed r2048` |
+
+Verified clean, so no row: the file's four remaining census flags are all read — `MarkDirty` (`:79–90`) is
+upstream's two overloads behind one optional-argument method (the region is unused upstream too: "this
+method takes the dirty region so the framework exists"), `DrawBackground` (`:204–235`) keeps its whole law
+(the `rgn` branches are dead — `Draw` is the only caller and passes `nullptr`, `:258`; the port always clips
+with the drawing frame, a documented deviation), `Draw` (`:237–308`) is a compression plus the extracted
+`#drawViewDebugOverlay`, and `ContainsView` (`:534–553`) drops upstream's direct-child test because the
+recursion answers it (`subView->ContainsView(view)` checks `this == view` first). `--cite-outside` reports
+six cites in the file, all deliberate: four are paired doc blocks that name two upstream functions at once
+(`ConvertPointToWindow`/`FromWindow`, `ConvertRegionToWindow`/`FromWindow`, `ConvertRegionToScreen`/
+`FromScreen`, `ConvertRegionToSuper`/`FromSuper`) and two are `DirtySuperViewRegions` (`:162`) named inside
+`markDirty`'s comment. The census's STUB flag on `SetFrameSize` disappeared with the fix (43.0 → 44.2 %).
