@@ -1438,6 +1438,12 @@ function stringLiteral(rawSlice) {
 	return m ? m[1] : null;
 }
 
+// A null handler is not a missing port: these tables keep a placeholder row for
+// every opcode number the plugin itself leaves unhandled
+// (`EffectDesc(nullptr, nullptr, 0, 0)` — PSTOpcodes.cpp:79, IWDOpcodes.cpp:280,
+// spelled `NULL` in FXOpcodes.cpp:780). The port is right to have no JS row.
+const NULL_HANDLERS = new Set(["nullptr", "NULL", "0"]);
+
 /**
  * Upstream `EffectDesc("Name", fx_fn, flags, -1)` rows of one plugin, deduped by
  * handler. `table` is the array name (`effectnames`, `iwdopcodes`, …).
@@ -1473,6 +1479,9 @@ export function scanUpstreamOpcodeTable(source) {
 				rows.push(row);
 			}
 			seen.get(key).names.push(name);
+		} else if (NULL_HANDLERS.has(handler)) {
+			// One row per placeholder line: they carry no name to dedupe on.
+			rows.push({ name: handler, handler, flags, line, names: [], placeholder: true });
 		} else {
 			rows.push({ name: "<unnamed>", handler, flags, line, names: [], bad: "no name literal" });
 		}
@@ -1544,6 +1553,15 @@ function inlineBodySpan(masked, start, end) {
 	return { bodyStart: arrow + 2, bodyEnd: end };
 }
 
+/**
+ * A row with no JS body and no documented reason for it — the only rows the
+ * census reports as real gaps. A fold names where the behavior lives; an
+ * upstream placeholder has no behavior to begin with (NULL_HANDLERS).
+ */
+export function isUnresolved(row) {
+	return !row.js && !row.folded && !row.placeholder;
+}
+
 /** Depth census for an opcode plugin (rows deduped by upstream handler). */
 export function censusOpcodes(rel, rec) {
 	const source = readFileSync(join(ORACLE, rel), "utf8");
@@ -1563,6 +1581,24 @@ export function censusOpcodes(rel, rec) {
 	const rows = [];
 	let bound = 0;
 	for (const upRow of upstream.rows) {
+		if (upRow.placeholder) {
+			// Nothing to port and nothing to measure: the plugin's own table says
+			// this opcode number is unhandled (see NULL_HANDLERS).
+			rows.push({
+				name: upRow.name,
+				opcodes: [],
+				handler: upRow.handler,
+				upFunc: null,
+				placeholder: true,
+				span: `${basename(rel)}:table row ${upRow.line}`,
+				up: { loc: 0, branches: 0, parts: {}, features: {} },
+				js: null,
+				folded: null,
+				resolution: "upstream placeholder",
+				flags: [],
+			});
+			continue;
+		}
 		const up = byName.get(upRow.handler);
 		const portRow = port.get(upRow.names[0]) ?? null;
 		let js = null;
@@ -1671,9 +1707,13 @@ export function renderOpcodesReport(census) {
 			`${census.declared} declared functions · **depth ${census.depthPercent ?? "?"} %**`,
 	);
 	lines.push("");
+	const placeholders = census.rows.filter((r) => r.placeholder).length;
 	lines.push(
 		`${census.functions} registered handlers (deduped) · ${census.bound} bound to a JS handler · ` +
-			`${census.covered} have an upstream body`,
+			`${census.covered} have an upstream body` +
+			(placeholders
+				? ` · ${placeholders} upstream placeholders (null handler, nothing to port)`
+				: ""),
 	);
 	if (Object.keys(counts).length) {
 		lines.push("");
@@ -1685,7 +1725,11 @@ export function renderOpcodesReport(census) {
 	}
 	const reasons = {};
 	for (const row of census.rows) {
-		const key = row.js ? `bound: ${row.resolution}` : row.resolution.split(" ")[0];
+		const key = row.placeholder
+			? "placeholder"
+			: row.js
+				? `bound: ${row.resolution}`
+				: row.resolution.split(" ")[0];
 		reasons[key] = (reasons[key] ?? 0) + 1;
 	}
 	lines.push("");
@@ -1725,7 +1769,7 @@ export function renderFileReport(census) {
 	if (census.kind === "opcodes") return renderOpcodesReport(census);
 	const lines = [];
 	const flagged = census.rows.filter((r) => r.flags.length);
-	const unresolved = census.rows.filter((r) => !r.js && !r.folded);
+	const unresolved = census.rows.filter(isUnresolved);
 	const folded = census.rows.filter((r) => r.folded);
 	lines.push(`# Depth census — ${census.rel}`);
 	lines.push("");
@@ -1780,7 +1824,7 @@ function printSummary(results) {
 		const flagged = census.rows.filter((r) => r.flags.length);
 		const counts = {};
 		for (const row of flagged) for (const flag of row.flags) counts[flag] = (counts[flag] ?? 0) + 1;
-		const unresolved = census.rows.filter((r) => !r.js && !r.folded).length;
+		const unresolved = census.rows.filter(isUnresolved).length;
 		const summary = Object.entries(counts)
 			.map(([flag, n]) => `${flag}=${n}`)
 			.join(" ");
@@ -1839,35 +1883,75 @@ function parseArgs(argv) {
 }
 
 /**
- * Report-only ledger check (plan §3.4): every partial `.cpp` must carry the
- * depth the census measures today. Drift means the stored figure went stale, so
- * this prints it and never fails the gate — re-run `npm run port:ledger` to
- * refresh. Exit 0 either way; a missing figure is reported too.
+ * The ledger half of `--check` (plan §3.4), split from the printing so the laws
+ * can be pinned without the oracle checkout. `censusOf(rel, rec)` returns one
+ * file's census.
+ *
+ * Three answers per must-port `.cpp`:
+ * - **drift** — the stored `depthPercent` no longer matches the measurement
+ *   (refresh with `npm run port:ledger`; reported, not fatal);
+ * - **unmeasured** — no stored figure at all (reported);
+ * - **gap** — a row with no JS body and no documented reason. That is a real
+ *   missing port, so it is fatal: the ledger's own risk table (§14, "Stale
+ *   ledger again") says the check becomes a hard failure once the report is
+ *   clean (it is, r1929 — 0 unresolved across the 26 must-port partials).
+ *
+ * @param {{files: Record<string, object>}} manifest
+ * @param {(rel: string, rec: object) => {depthPercent: number|null, rows: object[]}} censusOf
+ */
+export function collectLedgerGaps(manifest, censusOf) {
+	const drift = [];
+	const missing = [];
+	const stale = [];
+	const gaps = [];
+	for (const [rel, rec] of selectTargets(manifest)) {
+		const census = censusOf(rel, rec);
+		const measured = census.depthPercent;
+		if (rec.depthPercent == null) missing.push({ rel, measured });
+		else if (Math.abs(rec.depthPercent - measured) >= 0.05)
+			drift.push({ rel, stored: rec.depthPercent, measured });
+		if (measured == null) stale.push(rel);
+		for (const row of census.rows.filter(isUnresolved)) {
+			gaps.push({ rel, name: row.qualified ?? row.name, span: row.span });
+		}
+	}
+	return { drift, missing, stale, gaps };
+}
+
+/**
+ * `--check`: print the drift/missing report and fail the gate on a real gap.
+ * The oracle is required — a checkout without `_blobs_` cannot answer the
+ * question, and a silent skip would let the ledger rot again (rule 12).
  */
 function checkLedger(manifest) {
-	let drift = 0;
-	let missing = 0;
-	let stale = 0;
-	for (const [rel, rec] of Object.entries(manifest.files)) {
-		if (rec.status !== "partial" || rec.kind !== "port" || !rec.target) continue;
-		if (rel.endsWith(".h")) continue;
-		const measured = censusFile(rel, rec).depthPercent;
-		if (rec.depthPercent == null) {
-			missing++;
-			process.stdout.write(
-				`port-depth --check: ${rel} has no stored depthPercent (measured ${measured}%)\n`,
-			);
-		} else if (Math.abs(rec.depthPercent - measured) >= 0.05) {
-			drift++;
-			process.stdout.write(
-				`port-depth --check: ${rel} stored ${rec.depthPercent}% vs measured ${measured}%\n`,
-			);
-		}
-		if (measured == null) stale++;
+	let result;
+	try {
+		result = collectLedgerGaps(manifest, censusFile);
+	} catch (error) {
+		process.stderr.write(
+			`port-depth --check: cannot measure the ledger (${error.message}) — the GemRB oracle checkout is required\n`,
+		);
+		process.exitCode = 65;
+		return;
 	}
+	const { drift, missing, stale, gaps } = result;
+	for (const { rel, measured } of missing)
+		process.stdout.write(
+			`port-depth --check: ${rel} has no stored depthPercent (measured ${measured}%)\n`,
+		);
+	for (const { rel, stored, measured } of drift)
+		process.stdout.write(`port-depth --check: ${rel} stored ${stored}% vs measured ${measured}%\n`);
+	for (const gap of gaps)
+		process.stdout.write(
+			`port-depth --check: UNRESOLVED ${gap.rel}:${gap.name} (${gap.span}) — port it, or document the fold in scripts/port-resolve.mjs FOLDED, or a null-handler table row upstream\n`,
+		);
 	process.stdout.write(
-		`port-depth --check: ${drift} drifted, ${missing} unmeasured, ${stale} with no ratio (report only; refresh with \`npm run port:ledger\`)\n`,
+		`port-depth --check: ${drift.length} drifted, ${missing.length} unmeasured, ${stale.length} with no ratio (report only; refresh with \`npm run port:ledger\`)\n`,
 	);
+	process.stdout.write(
+		`port-depth --check: ${gaps.length} unresolved row(s) — ${gaps.length ? "FAIL" : "ok"}\n`,
+	);
+	if (gaps.length) process.exitCode = 1;
 }
 
 /**
@@ -2012,7 +2096,8 @@ function main(argv) {
 						functions: census.functions,
 						depthPercent: census.depthPercent,
 						flagged: census.rows.filter((r) => r.flags.length).length,
-						unresolved: census.rows.filter((r) => !r.js && !r.folded).length,
+						unresolved: census.rows.filter(isUnresolved).length,
+						placeholders: census.rows.filter((r) => r.placeholder).length,
 					})),
 				},
 				null,

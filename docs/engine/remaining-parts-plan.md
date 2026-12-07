@@ -175,7 +175,9 @@ Interface-hub helpers that resolve only in `boot.js`/`index.js` (§1.2) are chec
 
 ### 3.4 Phase 0 exit criteria
 
-- `port-depth.mjs` lands with tests and runs in `npm run check` in report-only mode.
+- `port-depth.mjs` lands with tests and runs in `npm run check` — drift report-only, an
+  **unresolved row fatal** (r1929: the report went clean, so §14's "make it a hard failure"
+  promise is live; a fold or an upstream null-handler placeholder is an answer, not a gap).
 - Every partial file has a measured `depthPercent`, and its ledger note lists only real gaps.
 - `port-status.md` is regenerated, and the new realistic figure replaces the 91.4 % snapshot.
 - This plan's §4–§6 batch order is re-sorted by measured remaining depth. Change the order in this
@@ -1194,14 +1196,14 @@ next wave what to skip.
 
 ## 14. Risks and how to contain them
 
-| Risk                                                                            | Containment                                                                                                                                                                            |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The depth heuristic is gamed: bodies are padded to pass the ratio               | The census ranks reading; it never closes an item alone. A flag clears only with a branch-level cite and a pin that kills mutants.                                                     |
-| Deeper opcode or Actor bodies break pins that encoded the old shallow behaviour | Treat a broken pin as a parity question. Re-read the oracle; if upstream agrees with the new code, re-pin and record it. Never weaken the port to keep an old pin green.               |
-| IWD2/PST branches leak into BG2:EE behaviour (rule 15)                          | Every new branch sits behind `HasFeature`/`GameType`. Add a BG2:EE regression pin per family showing that the branch is not taken.                                                     |
-| Memory regressions from larger bodies, more vendored tables and caches          | Rule 21 review on every round, the guarded test runs, and an armed `npm run mem:watchdog` in every session that runs Node work. Vendored tables load lazily through `ResourceManager`. |
-| Stale ledger again                                                              | `port-depth.mjs` runs in `npm run check`. A note that names a "missing" method the census finds is reported. Once that report is clean, make it a hard failure.                        |
-| No IWD2/PST data to check against                                               | Use synthetic fixtures for structure, then ask the owner for retail installs before the milestone live checks. Never commit game data (rule 2).                                        |
+| Risk                                                                            | Containment                                                                                                                                                                             |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The depth heuristic is gamed: bodies are padded to pass the ratio               | The census ranks reading; it never closes an item alone. A flag clears only with a branch-level cite and a pin that kills mutants.                                                      |
+| Deeper opcode or Actor bodies break pins that encoded the old shallow behaviour | Treat a broken pin as a parity question. Re-read the oracle; if upstream agrees with the new code, re-pin and record it. Never weaken the port to keep an old pin green.                |
+| IWD2/PST branches leak into BG2:EE behaviour (rule 15)                          | Every new branch sits behind `HasFeature`/`GameType`. Add a BG2:EE regression pin per family showing that the branch is not taken.                                                      |
+| Memory regressions from larger bodies, more vendored tables and caches          | Rule 21 review on every round, the guarded test runs, and an armed `npm run mem:watchdog` in every session that runs Node work. Vendored tables load lazily through `ResourceManager`.  |
+| Stale ledger again                                                              | `port-depth.mjs` runs in `npm run check`. A note that names a "missing" method the census finds is reported; an unresolved row is a hard failure since r1929 (drift stays report-only). |
+| No IWD2/PST data to check against                                               | Use synthetic fixtures for structure, then ask the owner for retail installs before the milestone live checks. Never commit game data (rule 2).                                         |
 
 ---
 
@@ -1220,3 +1222,11 @@ next wave what to skip.
    recorded as a scheduling exception in `decisions.md`.
 4. **Next rounds:** work §4's rows top down. For each file, write the slice report first (rule 20), then
    deepen and pin. A `SHALLOW`/`FEATURE-DROP`/`STUB` row is the entry point; the read decides the item.
+5. **Round D (r1929) — the instrument was lying, so it was fixed first.** Re-running the census before
+   trusting its numbers showed four "unresolved" rows that were all tool errors, not missing ports
+   (**LB-2**, `found-issues.md`): `PrintAction` is a `static` formatter the method census cannot see
+   (`GameScript.cpp:2175–2178`, folded at `GameScript.js:605–614`) and the three opcode plugins keep a
+   null-handler placeholder row for the opcodes they do not handle (`PSTOpcodes.cpp:79`,
+   `IWDOpcodes.cpp:280`, `FXOpcodes.cpp:780`). With `isUnresolved()` as the single definition, the
+   report is clean (0 across the 26 must-port partials) and `--check` now fails on a real gap. The
+   LB-1 percentage re-baseline is the next unit and has an honest instrument to read against.

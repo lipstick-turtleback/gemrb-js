@@ -117,6 +117,8 @@ export const FOLDED = {
 		"inlined in GameScript.executeAction, GameScript.js:544 (GameScript.cpp:2223–2232)",
 	"core/GameScript/GameScript.cpp:CleanupIEScript":
 		"no process-global table exists: initializeIEScript returns them and GC owns them (GameScript.cpp:1314–1321,1738)",
+	"core/GameScript/GameScript.cpp:PrintAction":
+		"no buffer to append to: the trace passes PrintAction's own format string to logData, `Action: {} {}\\nSender: {}` — GameScript.js:605–614 (calls at GameScript.cpp:2278,2287) — and the unknown-action path renders the same text inline, GameScript.js:637",
 	"core/Map.cpp:Spawns":
 		"readSpawnGroups, core/Spawn.js:31 — the spawngrp 2DA reader (Map.cpp:59–83)",
 	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:243 (Map.cpp:144–157)",

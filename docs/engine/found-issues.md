@@ -9,6 +9,41 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1929 — the depth census stops calling documented answers "unresolved" (**LB-2 fixed**)
+
+The Phase 0 instrument (`scripts/port-depth.mjs`) was re-run before trusting its
+"unresolved" column for the LB-1 re-baseline. Four rows came back unresolved, and none of
+them was a missing port:
+
+| Id   | Severity | Port location                            | Oracle / tool                                                                         | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Status                                                 |
+| ---- | -------- | ---------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| LB-2 | P3       | `scripts/port-depth.mjs` `--all` row set | `GameScript.cpp:2175`, `PSTOpcodes.cpp:79`, `IWDOpcodes.cpp:280`, `FXOpcodes.cpp:780` | The unresolved bucket mixed three different things. (a) `PrintAction` is a `static` formatter — invisible to the method census and never a JS function, because the port hands its own format string to `logData` (`GameScript.js:605–614`; upstream calls at `:2278`, `:2287`). (b) The three opcode plugins keep a **null-handler placeholder row** for opcode numbers the plugin itself leaves unhandled (`EffectDesc(nullptr, nullptr, 0, 0)`; FXOpcodes spells it `NULL`), so having no JS handler is correct. Nothing was missing; the tool was asking the wrong question. | `fixed r1929` (`scripts/port-depth.test.js`, 60 tests) |
+
+What changed: `PrintAction` is registered in `scripts/port-resolve.mjs` `FOLDED`; a null
+handler is now an `upstream placeholder` row (counted in the report header and in
+`summary.json`, never as a gap); `isUnresolved()` is the single definition of a real gap;
+and `port-depth --check` — which runs inside `npm run check` — now **fails** on a gap
+instead of printing it, which the ledger's own risk table (§14, "Stale ledger again") asked
+for once the report was clean. It is: **0 unresolved across the 26 must-port partials**,
+0 drifted, 0 unmeasured.
+
+Two adjacent readings from the same pass (both clean, recorded so a later round does not
+re-dig them):
+
+- `core/Inventory.cpp`'s three SHALLOW rows are LOC-formatting artifacts, not thin bodies:
+  `hasItemInSlot` (`Inventory.cpp:233–246`, 11 up LOC vs 4 JS LOC, branches 4/4),
+  `getEquipExclusion` (`:1896–1909`, branches 2/2) and `Init` (`:74–87`) — the last is the
+  module-level slot statics (a JS class has no per-instance `Init()`), and `getEquipExclusion`'s
+  upstream `gamedata->FreeItem` is RCCache reference bookkeeping the port documents at
+  `Inventory.js:1179` (the cache owns the lifetime). `GetWeaponSlot` stays OVERLOAD: the
+  documented overload-pairing artifact.
+- A stale `grb-tmp/port-depth/` set from ~r1767 claimed 14 unresolved `GameScript.cpp`
+  names; the current census finds none, because those bodies were folded into
+  `ScriptTables.js` and registered. Regenerate before trusting a stored report.
+
+LB-1 stays open: the instrument is now honest, the per-file percentage re-baseline (a
+note-trail reading, `core/Inventory.cpp` first) is the next ledger unit.
+
 ## 2026-12-07 · r1927 — Phase 6 §9.2 verified; the ledger's hand percentages lag it (**LB-1 open**)
 
 Report: [`audit-ledger-baseline-2026-12-07.md`](audit-ledger-baseline-2026-12-07.md).

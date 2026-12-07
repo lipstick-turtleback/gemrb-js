@@ -20,12 +20,14 @@ import {
 	censusFile,
 	citeCoversSpan,
 	citesOutsideSpan,
+	collectLedgerGaps,
 	countParams,
 	depthPercent,
 	docBlockStart,
 	extractCites,
 	flagsFor,
 	isAbstractThrowBody,
+	isUnresolved,
 	looksStub,
 	makeLineIndex,
 	maskSource,
@@ -44,6 +46,7 @@ import {
 	splitArgs,
 	THRESHOLDS,
 } from "./port-depth.mjs";
+import { FOLDED } from "./port-resolve.mjs";
 
 const lines = (text) => text.split("\n").length;
 
@@ -765,6 +768,104 @@ test("upstream opcode table rows are deduped by handler and keep every name", ()
 	const acid = table.rows.find((r) => r.handler === "fx_acid_resistance_modifier");
 	assert.deepEqual(acid.names, ["AcidResistanceModifier"]);
 	assert.equal(acid.flags, "EFFECT_SPECIAL_UNDO");
+});
+
+test("a null-handler table row is an upstream placeholder, not a missing port", () => {
+	// PSTOpcodes.cpp:745 area spells its unhandled opcode numbers
+	// `EffectDesc(nullptr, nullptr, 0, 0)`; FXOpcodes.cpp:780 spells the same row
+	// `NULL`. Both mean "this plugin never handles this opcode", so the port is
+	// right to have no JS row and the census must not report one.
+	const source = [
+		"static EffectDesc effectnames[] = {",
+		"\tEffectDesc(nullptr, nullptr, 0, 0),",
+		'\tEffectDesc("Real", fx_real, 0, -1),',
+		"\tEffectDesc(NULL, NULL, 0, 0),",
+		"};",
+	].join("\n");
+	const table = scanUpstreamOpcodeTable(source);
+	const placeholders = table.rows.filter((r) => r.placeholder);
+	assert.equal(placeholders.length, 2);
+	assert.deepEqual(
+		placeholders.map((r) => r.line),
+		[2, 4],
+		"each placeholder keeps its own table line",
+	);
+	assert.ok(
+		table.rows.every((r) => !r.bad),
+		"a null handler is documented upstream, not a broken row",
+	);
+	assert.equal(table.rows[1].placeholder, undefined);
+	assert.deepEqual(table.rows[1].names, ["Real"]);
+});
+
+test("isUnresolved reports only rows with no body and no documented reason", () => {
+	const bound = { js: { loc: 3 }, folded: null };
+	const folded = { js: null, folded: "lives in X (Foo.cpp:1-2)" };
+	const placeholder = { js: null, folded: null, placeholder: true };
+	const gap = { js: null, folded: null };
+	assert.equal(isUnresolved(bound), false);
+	assert.equal(isUnresolved(folded), false, "a fold names where the behavior lives");
+	assert.equal(isUnresolved(placeholder), false, "nothing upstream to port");
+	assert.equal(isUnresolved(gap), true);
+});
+
+test("every folded-port key is a well-formed upstream name with a real reason", () => {
+	// A typo in one of these keys silently turns a documented fold back into an
+	// "unresolved" row, which is how stale depth artefacts mislead a re-baseline.
+	const shapes = /^[\w./-]+\.(cpp|h):[\w#]+$/;
+	for (const [key, why] of Object.entries(FOLDED)) {
+		assert.match(key, shapes);
+		assert.ok(
+			typeof why === "string" && why.length >= 20,
+			`${key} must say where the behavior lives`,
+		);
+	}
+	// The GameScript diagnostic helper: a static formatter, invisible to the
+	// method census, whose text the port passes to logData instead.
+	assert.ok(FOLDED["core/GameScript/GameScript.cpp:PrintAction"]);
+});
+
+test("the ledger check fails only on rows with no body and no documented reason", () => {
+	// A gap row is a real missing port, so `npm run check` must fail on it; a
+	// fold and an upstream placeholder are answers and must not (r1929).
+	const manifest = {
+		files: {
+			"core/A.cpp": { status: "partial", kind: "port", target: "src/A.js", depthPercent: 50 },
+			"core/B.cpp": { status: "partial", kind: "port", target: "src/B.js" },
+			"core/A.h": { status: "partial", kind: "port", target: "src/A.js" },
+			"core/S.cpp": { status: "partial", kind: "seam", target: "src/S.js" },
+		},
+	};
+	const censused = [];
+	const censusOf = (rel) => {
+		censused.push(rel);
+		if (rel === "core/A.cpp")
+			return {
+				depthPercent: 50,
+				rows: [
+					{ name: "Bound", js: {}, folded: null },
+					{ name: "Folded", js: null, folded: "lives in B (B.cpp:1-2)" },
+					{ name: "Placeholder", js: null, folded: null, placeholder: true },
+				],
+			};
+		return { depthPercent: 33.3, rows: [{ name: "Missing", span: "B.cpp:10–20" }] };
+	};
+	const { drift, missing, stale, gaps } = collectLedgerGaps(manifest, censusOf);
+	assert.deepEqual(censused, ["core/A.cpp", "core/B.cpp"], "only must-port .cpp records");
+	assert.deepEqual(drift, []);
+	assert.equal(missing.length, 1, "an unmeasured file is reported");
+	assert.equal(missing[0].rel, "core/B.cpp");
+	assert.equal(missing[0].measured, 33.3);
+	assert.deepEqual(stale, []);
+	assert.equal(gaps.length, 1, "the documented rows are not gaps");
+	assert.deepEqual(gaps[0], { rel: "core/B.cpp", name: "Missing", span: "B.cpp:10–20" });
+
+	// Drift is reported, not fatal (refresh via `npm run port:ledger`).
+	const drifted = collectLedgerGaps(manifest, (rel) =>
+		rel === "core/A.cpp" ? { depthPercent: 61.4, rows: [] } : { depthPercent: null, rows: [] },
+	);
+	assert.deepEqual(drifted.drift, [{ rel: "core/A.cpp", stored: 50, measured: 61.4 }]);
+	assert.deepEqual(drifted.gaps, []);
 });
 
 test("port opcode rows read the name and the handler expression", () => {

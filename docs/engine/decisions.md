@@ -3037,3 +3037,39 @@ section answer "is the body faithful?".
 That is the honest split. The remaining LB-1 work is the per-file re-assessment from the
 notes and named tests, which stays open and is now trivial to do against a report that
 prints both numbers side by side.
+
+## 2026-12-07 — the depth census asks "is anything missing?" and the gate answers (r1929)
+
+Before starting the LB-1 percentage re-baseline (r1927) the Phase 0 instrument was re-run,
+because a percentage read off a stale census is the same error one layer up. Four rows came
+back "unresolved" and all four were the tool's mistake, not the port's (**LB-2**):
+
+- `GameScript.cpp:2175–2178` `PrintAction` is a `static void` that formats
+  `"Action: {id} {ids value}\n"` into a caller's `std::string`. A class-method census cannot
+  see a free function, and a JS port has no buffer to append to: the trace passes the same
+  format to `logData` (`GameScript.js:605–614`, upstream calls at `GameScript.cpp:2278,2287`)
+  and the unknown-action warning renders the same text inline (`GameScript.js:637`). It is a
+  documented fold now, so the row stops reading as work.
+- The three opcode plugins keep one **placeholder** table row for the opcode numbers the
+  plugin itself leaves unhandled — `EffectDesc(nullptr, nullptr, 0, 0)`
+  (`PSTOpcodes.cpp:79`, `IWDOpcodes.cpp:280`; FXOpcodes spells the same row `NULL`,
+  `FXOpcodes.cpp:780`). Having no JS handler there is the correct port, so a null handler is
+  now classified as an upstream placeholder and reported apart from both "bound" and
+  "folded"; it never counts as a gap.
+
+`isUnresolved(row)` is now the single definition of a real gap (no body, no fold, no
+placeholder), used by the per-file report, the stdout summary and `summary.json`. And the
+gate closes: `npm run port:depth -- --check`, which already runs inside `npm run check`,
+used to print drift and gaps and exit 0. Drift stays report-only (it is refreshed by
+`npm run port:ledger`), but an unresolved row now **fails** the check, naming the port
+location, the upstream cite and the two legitimate answers — port it, or document the fold
+in `scripts/port-resolve.mjs` `FOLDED`. That is the ledger's own risk-table promise (§14,
+"Stale ledger again": _"Once that report is clean, make it a hard failure"_), and the report
+is clean: 0 unresolved across the 26 must-port partials, 0 drifted, 0 unmeasured.
+
+Deliberately not done here: touching any `portPercent`. The re-baseline needs a per-file
+note-trail reading (LB-1), and this round only made the instrument that reading depends on
+trustworthy. Three `core/Inventory.cpp` SHALLOW rows were read while checking the
+instrument — `hasItemInSlot`, `getEquipExclusion`, `Init` — and are LOC-formatting
+artifacts (branches match; `Init` is the module-level slot statics; the missing `FreeItem`
+is RCCache bookkeeping the port documents at `Inventory.js:1179`).
