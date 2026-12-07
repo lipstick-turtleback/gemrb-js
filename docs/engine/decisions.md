@@ -5640,3 +5640,44 @@ behaviour worth reproducing; the deviation is one line and cited.
 
 Next: `pst/Maze.py`, then the inventory/record panes (`GUIINV`, `GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`) and
 the save/load pair.
+
+## 2026-12-07 · r2027 — PST's modron maze, and the three loops that needed a bound
+
+`pst/Maze.py` (445 lines) plus the shared `maze_defs.py` is PST's biggest non-UI script and its least
+Python-ish: it does not draw anything. It fills the engine's 64-entry maze block (Game.h) with a randomly
+grown spanning tree and then rewrites each maze area's exits the first time the player walks in. Every call
+it makes is a `GemRB.*` binding, and `guiScriptSvc` runs through `installPythonBindings` (GUIScript.js),
+which publishes every name from the module table — so this port reads like the Python, with
+`svc.SetMazeEntry(...)` and `svc.GetMazeEntry(...)` rather than a bespoke seam per call.
+
+Three laws are worth writing down because a translation gets them wrong quietly:
+
+- **positions are packed `x * MAZE_MAX_DIM + y`**, except in the area names, which go through
+  `ConvertPos(pos) = ((pos & 7) << 3) | (pos >> 3)`. That function is an involution, which is why the same
+  call converts area names in both directions; the test asserts the involution for all 64 cells rather
+  than a few sample points.
+- **`ME_WALLS` records the wall on the room's own side**, so growing into `pos + 1` sets *south* and into
+  `pos - 1` sets *north*. The generator's `WALLBITS` table is indexed in the axis order
+  (north/east/south/west) while `WALL_SOUTH` is 1 and `WALL_NORTH` is 2 — two different orderings in the
+  same file, and both are preserved.
+- **`GetPossible` prepends** (`possible[:0] = [newpos]`), so the candidate list comes out in the reverse of
+  the check order. That is not cosmetic: the caller picks with `Roll(1, len, -1)`, so a list built with
+  `push` would grow a different maze from the same seed.
+
+**MB-1, the round's one deviation.** Upstream has three `while` loops with no termination argument:
+
+- the trap probe walks forward from a random cell and *wraps to 0* at the end of the table — if every cell
+  were taken it would never exit. Bounded at one full sweep (64 probes) with a named log.
+- `while not MainRoomFits(...)` re-rolls a random 2×1 slot until one lands; on a crowded grid that is
+  unbounded. Bounded at `dims²` rolls, falling back to the last slot with a log.
+- the foyer `while x != nordomx and dims-1 != nordomy` has a **conjunct** condition — note the `and`, which
+  makes it exit as soon as `x == nordomx`. The port reproduces the condition as written (its oddity
+  included) and only adds a sweep bound.
+
+That is the whole deviation surface: nothing else about the maze is "improved". The `easymaze` 2da path,
+the 4/6/8 × 5/12/20 difficulty table, the `AR13FD`/`AR13WZ`/`AR13FY`/`AR13EN` special-area links, the
+`CLOW`/`CMOD`/`CHIGH` spawn with its `RNDTRE06`/`RNDTRE07` treasure, the `Trap<letter>`/`1300trp<n>` region
+and the `ME_VISITED` one-shot guard are all pinned by `r2027-pst-maze.test.js` (14 tests).
+
+Next: the inventory/record panes (`GUIINV`, `GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`), then the save/load pair
+and the options/journal panes.

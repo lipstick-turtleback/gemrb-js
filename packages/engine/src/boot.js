@@ -481,6 +481,7 @@ import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
 import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
 import * as GamePstGui from "./GUIScripts/pst/Game.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
+import * as MazePstGui from "./GUIScripts/pst/Maze.js";
 import * as MessageWindowPstGui from "./GUIScripts/pst/MessageWindow.js";
 import * as PortraitWindowPstGui from "./GUIScripts/pst/PortraitWindow.js";
 import * as QuitGamePstGui from "./GUIScripts/pst/QuitGame.js";
@@ -736,6 +737,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// Resume, Quit + Escape), the fixed 640×30 version label on FONTDLG and `Main.mus`; the Quit
 		// press is a grey-shadowed modal START window 3.
 		Start: StartPstGui,
+		// pst/Maze.py + maze_defs.py — the modron maze generator: a random spanning tree over the 8×8
+		// table (4/6/8 per difficulty, 5/12/20 traps), then per-area exit rewiring the first time a
+		// room is entered.
+		Maze: MazePstGui,
 	}),
 });
 
