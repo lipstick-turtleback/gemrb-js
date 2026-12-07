@@ -54,6 +54,18 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
   (identify) and `:616` (steal). Restored verbatim, with GET_ACTOR_GLOBAL's id law on the binding
   (id or live actor). Pin: `r2079-svc-getslots.test.js`. Census **44 → 43 names / 113 → 109 sites**.
 
+- **r2080 — `getSlotItem` (3 sites): census-neutral, behaviour not.** The name was already bound, so
+  the census could not see it; the finding (`FA-35`) was that the seam's index argument went straight
+  into the inventory. `GemRB.GetSlotItem` takes the slot-table ROW and translates it through
+  `core->QuerySlot` unless the optional third argument says it is already an id (`GUIScript.cpp:8851`),
+  and on real BG2:EE data the two spaces differ for almost every row (row 0 → id 10, row 22 → id 18).
+  The seam now routes through the engine's `GUIScript.js` `getSlotItem`, so the translation, the
+  GET_ACTOR_GLOBAL id law and the `translated` flag all live in their GemRB home. The round also
+  completed the dictionary it returns (`FA-36`: `Usages0–2`, `Header`, `LauncherSlot`,
+  `GUIScript.cpp:8862–8872`), which the iwd2 weapon pane reads. Census unchanged **43 names / 109
+  sites** — a _bound_ name with the wrong law is invisible to a name census, which is the limit
+  `FA-22` already named. Pin: `r2080-svc-getslotitem.test.js`.
+
 ### Camel spellings that resolve (r2078)
 
 The census's "unbound" metric cannot see a name the facade _does_ define, which is why the token

@@ -1038,6 +1038,7 @@ import {
 	getJournalEntry,
 	getJournalSize,
 	getQuickWeapon,
+	actorOf as guiActorOf,
 	addNewArea as guiAddNewArea,
 	countEffects as guiCountEffects,
 	createItem as guiCreateItem,
@@ -1045,6 +1046,7 @@ import {
 	fillPlayerInfo as guiFillPlayerInfo,
 	getGameString as guiGetGameString,
 	getPlayerStat as guiGetPlayerStat,
+	getSlotItem as guiGetSlotItem,
 	getSystemVariable as guiGetSystemVariable,
 	prepareSpontaneousCast as guiPrepareSpontaneousCast,
 	restParty as guiRestParty,
@@ -5720,7 +5722,21 @@ export async function bootEngine({
 				}
 				return interfaceFindSlot(ret);
 			},
-			getSlotItem: (pc, slot) => pc?.inventory?.getSlotItem?.(slot) ?? null,
+			// GemRB.GetSlotItem (GUIScript.cpp:8837–8880) — the index is a slot-TABLE ROW
+			// unless `translated` says it is already a slot id (:8851), and the answer is
+			// upstream's dict, not the raw CREItem. A global id / party slot resolves through
+			// GET_ACTOR_GLOBAL (:123–130); id 0 reads the dragged item. Declared as a method
+			// because the Python binding calls it as `svc.GetSlotItem(globalID, slot[, t])`
+			// (installPythonBindings' callAlias binds `this` to the facade), and the ported
+			// law needs that facade for `getGame()`/`gameData`.
+			getSlotItem(globalID, slot, translated = 0) {
+				const actor = globalID ? guiActorOf(this, globalID) : null;
+				if (globalID && !actor?.inventory) {
+					Log(LogLevel.ERROR, "GUIScript", "GetSlotItem: actor not found for {}", globalID);
+					return null;
+				}
+				return guiGetSlotItem(this, actor, slot, Boolean(translated));
+			},
 			getItem: (ref) => gameData.getItem(String(ref).toUpperCase(), true),
 			gameData,
 			getVar: (name) => Number(dictionary.get(name) ?? 0),

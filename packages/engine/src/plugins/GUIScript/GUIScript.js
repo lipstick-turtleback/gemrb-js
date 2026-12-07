@@ -1153,17 +1153,28 @@ function itemDict(ci) {
 	};
 }
 
-/** GemRB.GetSlotItem (GUIScript.cpp:8837–8880); actor 0 reads the dragged item. */
+/**
+ * GemRB.GetSlotItem(globalID, idx[, translated]) (GUIScript.cpp:8837–8880).
+ *
+ * The two index spaces are the whole law: `GemRB.GetSlots` answers slot-TABLE ROWS
+ * (`:9029` pushes the loop index) while the inventory is keyed by slot ID, so the
+ * binding translates through `core->QuerySlot` unless the caller says the index is
+ * already translated (`:8851`). The dict carries `Slot` (the index as passed),
+ * `Header` (`PCStats->GetHeaderForSlot`, :8853) and `LauncherSlot` (:8855–8858, reset
+ * to 0 when it is the fist slot). `globalID` 0 reads the dragged item (:8848–8850).
+ */
 export function getSlotItem(gs, actor, idx, translated = false) {
 	if (!actor) {
 		const dragged = getDraggedItem(gs.gameData);
-		return dragged ? { ...itemDict(dragged.item), Slot: idx } : null;
+		return dragged ? { ...itemDict(dragged.item), Slot: idx, LauncherSlot: 0 } : null;
 	}
 	const slot = translated ? idx : gs.getGame().slotTable.querySlot(idx);
 	const si = actor.inventory.getSlotItem(slot);
-	return si
-		? { ...itemDict(si), Slot: idx, Header: actor.PCStats?.getHeaderForSlot(slot) ?? -1 }
-		: null;
+	if (!si) return null;
+	let launcherSlot = actor.inventory.findSlotRangedWeapon?.(slot) ?? 0;
+	if (launcherSlot === Inventory.getFistSlot()) launcherSlot = 0;
+	const header = actor.PCStats?.getHeaderForSlot?.(slot) ?? -1;
+	return { ...itemDict(si), Slot: idx, Header: header, LauncherSlot: launcherSlot };
 }
 
 /** GetContainer (GUIScript.cpp:6753–6787) — the current container, or the pile

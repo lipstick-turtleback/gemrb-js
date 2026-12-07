@@ -2297,3 +2297,16 @@ next wave what to skip.
     every row (row 0 → id 10). r2079 translates explicitly at the four store sites; the seam and the
     remaining callers need their own round — first decide per site which space it speaks. Pin:
     `r2079-svc-getslots.test.js`. Census **44 → 43 names / 113 → 109 sites**; FA-23 is 27/70.
+28. **r2080 — `FA-35` closed: the two index spaces, and the dict `GetSlotItem` never had.** The facade
+    seam now delegates to the engine's `GUIScript.js` `getSlotItem` (`GUIScript.cpp:8837–8880`), so the
+    row→id translation (`:8851`), GET_ACTOR_GLOBAL's id law and the `translated` flag live in their
+    GemRB home instead of being re-decided per call site; the three script sites keep the space they
+    actually speak (`GUICommonWindows.js:150` passes a row, `iwd2/GUIREC.js:1331` passes a translated
+    id, `:1343` a row from `GetEquippedAmmunition`). Two traps paid for on the way: **(a)** the seam
+    must be a _method_, because `installPythonBindings`' `callAlias` does `fn.apply(svc, args)` — a
+    `(gs, …)`-shaped arrow silently read the global id as the facade (the same `this` trap the
+    `setToken` seam already documents); **(b)** the dict was the raw `CREItem`, missing
+    `Usages0–2`/`Header`/`LauncherSlot` (`:8862–8872`, `FA-36`), which the iwd2 ammo line reads.
+    Census **unchanged 43 names / 109 sites** — a _bound_ name carrying the wrong law is invisible to
+    a name census, the limit `FA-22` named. Pin: `r2080-svc-getslotitem.test.js` (4 cases, real
+    BG2:EE data, asserts row ≠ id).

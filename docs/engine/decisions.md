@@ -7522,3 +7522,42 @@ binding and derives its column order the same way the store does.
 Census **44 → 43 names / 113 → 109 sites**; FA-23 is 27/70. Verified: `npm test` **8032 passed / 0
 failed / 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
 `npm run port:report`.
+
+## 2026-12-07 — r2080: `GetSlotItem` speaks two index spaces, and its dict is not a `CREItem`
+
+`FA-35`/`FA-36`. `GemRB.GetSlots` answers slot-table **rows** (`GUIScript.cpp:8993–9050`) while the
+identity machinery and `Inventory` are keyed by slot **id**; `Interface::QuerySlot`
+(`Interface.cpp:2813–2819`) is the binding between them. Upstream's `GetSlotItem`
+(`GUIScript.cpp:8837–8880`) therefore translates its index through `core->QuerySlot` **unless** the
+caller passes the optional third argument, and it answers a dictionary, not the item.
+
+The r2079 store round found the seam translating differently: it passed the argument straight into
+`inventory.getSlotItem`, i.e. it always behaved as `translated=1`. On real BG2:EE data the two spaces
+differ for essentially every one of the 39 slot-table rows (row 0 → id 10, row 22 → id 18), so the
+first counter row a store script read was the wrong item.
+
+Decision: the facade seam stops re-deciding the law and delegates to the already-ported
+`plugins/GUIScript/GUIScript.js` `getSlotItem`, which carries the translation (`:8851`), the
+`GET_ACTOR_GLOBAL` id law and the `translated` flag. Each script site keeps the space it actually
+speaks: `GUICommonWindows.js:150` passes a row from `GetSlots`, `iwd2/GUIREC.js:1331` passes a
+translated id, `:1343` a row from `GetEquippedAmmunition`. That is upstream's own split, not a
+convention we invented.
+
+The dict it returns was wrong in a second way (`FA-36`): the port answered the raw `CREItem`, and the
+engine helper's dictionary omitted `LauncherSlot` (`:8855–8858`, `Inventory::FindSlotRangedWeapon`,
+reset to 0 when the slot is the fist slot). The BG2:EE panes read only `ItemResRef`/`Flags` and so
+never noticed; the iwd2 weapon pane's ammo line reads `Usages0`/`Header`/`LauncherSlot` and got
+nothing. The dict is now complete: `ItemResRef`, `Usages0–2`, `Flags`, `Slot` (the index as passed),
+`Header` (`PCStats->GetHeaderForSlot`), `LauncherSlot`.
+
+Trap worth recording for every future facade seam: it must be a **method**, not a
+`(gs, …)`-shaped arrow. `installPythonBindings` resolves the camel alias through
+`callAlias(svc, name, impl, args)` → `impl.apply(svc, args)`, so a function whose first parameter is
+the facade reads the script's first argument instead. The pin caught it immediately
+(`getSlotItem(4001, 0)` → `undefined`), but the shape is easy to write again for the ~40 names still
+queued.
+
+Pins: `r2080-svc-getslotitem.test.js` — SLOTITEM-1 (row vs `translated=1` id agree, and asserts
+`row !== id` on real data), SLOTITEM-2 (wrong index space answers null), SLOTITEM-3 (dict keys incl.
+`LauncherSlot`, `Usages0 ≥ 1`), SLOTITEM-4 (global id resolves; emptied slot contrasts; `99999`
+logs and answers null).
