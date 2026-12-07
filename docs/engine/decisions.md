@@ -5734,3 +5734,41 @@ now installs a `SlotMap` for its PST `IVSLOT` case, since that path only exists 
 there.
 
 Next: `GUIREC`, then `GUIMA`/`GUIMG`/`GUIPR`, the save/load pair and the options/journal panes.
+
+## 2026-12-07 · r2029 — PST's load screen, its `Autodetect` body, and the IWD2 background bug they exposed
+
+`pst/LoadScreen.py` (51 lines) is the third load screen in the port and the smallest, but it is a genuine
+overlay: **PST has no `loadhint` table at all**. The shared bg2 file and `iwd2/LoadScreen.py` both roll a
+hint row and print it into `MsgSys`; PST rolls nothing, prints nothing and jumps straight from the game's
+own `STR_LOADMOS` mosaic to the skull animation. Its picture law is the other difference: when the game
+string is empty the picture comes from *what is happening* — twenty `GUILS%02d` for `LS_TYPE_LOADING`, ten
+`GUISG%02d` for `LS_TYPE_SAVING`, the single `GUIDS10` for `LS_TYPE_UNLOADING` (`:25–31`) — with the `%02d`
+applied to `Roll(1, 20, 0)`/`Roll(1, 10, 0)`, so the ranges are 1..20 and 1..10 and the last frames are
+`GUILS20`/`GUISG10`. `SetLoadScreen` is empty here (`:16–17`): unlike IWD2 there is no per-area `areaload`
+lookup, the picture is fixed for the whole screen.
+
+The end-of-load half is the closure upstream defines inside `StartLoadScreen` (`:35–42`): the skull at
+control 1 goes from `GSKULOFF` (:49) to `GSKULON` (:37), the window is re-read through its `LOADWIN` alias,
+its close pauses the game (`GamePause(0, 0)`) and `SetTimer(Close, 500, 0)` closes it half a second later.
+The port hoists that closure as `EndLoadScreen(svc)` so the 500 ms law can be pinned exactly
+(`setTimerClock` + `updateTimers`: still open at 499 ms, closed at 500).
+
+`pst/Autodetect.py` (21 lines) is the sixth `GameType=auto` module and the simplest: six files — the three
+start-up files every game shares plus PST's `VAR.VAR`, `RESDATA.INI` and `BEAST.INI` — for a priority-100
+hint. `AUTODETECT_MODULES` now carries `pst`, and it is exported so the registry itself can be asserted
+(the previous registry test could only reach the runner's behaviour, not the table).
+
+**LS-1, found in the sibling file.** IWD2's load screen called `loadScreen.setBackground(loadPic)` with the
+*resref string*, where upstream's `SetBackground` is the C binding (`GUIScript.cpp:2242–2266`) that resolves
+the resref through `SpriteFromPy` first. `View.setBackground` stores whatever it is given, so IWD2's load
+screen handed a string to the video driver's sprite blit. The port now goes through `viewSetBackground` —
+the same seam GUIOPTExtra already used, for exactly this reason (a colour dict vs a sprite) — and
+`r1973-iwd2-loadscreen.test.js` asserts the resolved sprite instead of the string it used to pin. PST's own
+page uses the same seam from the start.
+
+`r2029-pst-loadscreen-autodetect.test.js` (9 tests) pins the registry (three distinct load screens), the
+three picture families and the `STR_LOADMOS` preference, the `LOAD_PROG` bar with its `Progress` binding and
+`EndReached` handler, the unlit skull and the modal shadow, the two logged refusals, the skull/pause/500 ms
+close law, and `Autodetect`'s file list, priority and its win in the real `autodetectGameType` walk.
+
+Next: `GUIREC` (1300 lines, the biggest remaining PST file), then `GUIMA`/`GUIMG`/`GUIPR`.

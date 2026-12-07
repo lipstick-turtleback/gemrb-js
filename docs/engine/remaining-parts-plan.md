@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028), 9 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029), 11 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1671,8 +1671,15 @@ The order follows AGENTS.md "Default target and sequencing".
    quirks are preserved deliberately: the 0-based `ItemButton` var (the shared hover handlers subtract one,
    `InventoryCommon.py:219`) and the single mutated border-colour dict. Three upstream raises became logged
    refusals (PST-1), and the ground pile reuses the shared `bindItemSlotActions`.
-   Remaining: the other 12 files (`GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`,
-   `GUIOPT`, `GUIJRNL`, `FloatMenuWindow`, `LoadScreen`, `NewLife`, `Autodetect`).
+   `LoadScreen` and `Autodetect` are the tenth and eleventh and both small but genuinely different: PST's
+   load screen has **no `loadhint` table at all** (its picture is the game's `STR_LOADMOS` mosaic or one of
+   three families by screen kind — twenty `GUILSnn`, ten `GUISGnn`, one `GUIDS10` — and the skull goes
+   `GSKULOFF`→`GSKULON` when the bar ends, then a 500 ms close), and its `Autodetect` probes six files for a
+   priority-100 hint. Porting the load screen flushed **LS-1**: IWD2's page stored the MOS resref as a
+   `View` background instead of resolving it through `SpriteFromPy`, so the draw would hand a string to the
+   video driver.
+   Remaining: the other 10 files (`GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`,
+   `GUIOPT`, `GUIJRNL`, `FloatMenuWindow`, `NewLife`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 

@@ -134,7 +134,9 @@ test("r1973 StartLoadScreen builds the guils window, its MOS background and the 
 	const win = StartLoadScreen(svc);
 	assert.equal(win, svc.win);
 	assert.deepEqual(svc.calls[0], ["loadWindow", 0, "guils"]);
-	assert.equal(win.background, "LOADMOS1", ":28 SetBackground(STR_LOADMOS)");
+	// :28 SetBackground(STR_LOADMOS) — the resref is resolved through SpriteFromPy
+	// (GUIScript.cpp:2242–2266), not stored as a string (LS-1).
+	assert.equal(win.background?.ref, "LOADMOS1");
 	assert.equal(win.getControl(2).text, "str7", "the rolled loadhint row (:33–36)");
 });
 

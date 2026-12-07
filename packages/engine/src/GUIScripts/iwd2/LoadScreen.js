@@ -16,7 +16,11 @@ import { ModalShadow, WindowAction } from "../../core/GUI/Window.js";
 import { roll, setTimer } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { controlSetVarAssoc, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
+import {
+	controlSetVarAssoc,
+	tableGetValue,
+	viewSetBackground,
+} from "../../plugins/GUIScript/GUIScript.js";
 
 /** GUIDefines.py:310–311 — the two game strings this file reads. */
 const STR_LOADMOS = 0;
@@ -88,9 +92,12 @@ export function StartLoadScreen(svc) {
 	}
 	viewAddAlias(loadScreen, "LOADWIN", 0); // :24
 
-	// :26–28 — the area's load MOS, when the game supplies one
+	// :26–28 — the area's load MOS, when the game supplies one. `SetBackground` is the C
+	// binding, so the resref goes through SpriteFromPy (GUIScript.cpp:2242–2266); handing
+	// the string to `View::setBackground` stored a resref where the draw wants a sprite
+	// (LS-1, r2029).
 	const loadPic = svc.getGameString?.(STR_LOADMOS) ?? "";
-	if (loadPic !== "") loadScreen.setBackground?.(loadPic);
+	if (loadPic !== "") viewSetBackground(loadScreen, loadPic, svc.gs ?? svc);
 
 	// :30–33 — one hint row, uniformly chosen
 	const table = svc.loadTable?.("loadhint");

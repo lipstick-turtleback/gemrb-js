@@ -478,10 +478,12 @@ import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as PartyReformGui from "./GUIScripts/PartyReform.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
+import * as AutodetectPstGui from "./GUIScripts/pst/Autodetect.js";
 import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
 import * as GamePstGui from "./GUIScripts/pst/Game.js";
 import * as GuiInvPstGui from "./GUIScripts/pst/GUIINV.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
+import * as LoadScreenPstGui from "./GUIScripts/pst/LoadScreen.js";
 import * as MazePstGui from "./GUIScripts/pst/Maze.js";
 import * as MessageWindowPstGui from "./GUIScripts/pst/MessageWindow.js";
 import * as PortraitWindowPstGui from "./GUIScripts/pst/PortraitWindow.js";
@@ -746,6 +748,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// character's SPECIFIC row), the 0-based ItemButton var, the blue/red stack border
 		// pair, the ten ground buttons and PST's own OnAutoEquip dustman-robe hack.
 		GUIINV: GuiInvPstGui,
+		// pst/LoadScreen.py — PST's load screen: no loadhint table at all, the game's own
+		// STR_LOADMOS mosaic or one of three random families by screen kind (GUILS/GUISG/
+		// GUIDS10), and the GSKULOFF→GSKULON skull on the bar's EndReached.
+		LoadScreen: LoadScreenPstGui,
 	}),
 });
 
@@ -755,9 +761,12 @@ const GAME_SCRIPT_MODULES = Object.freeze({
  * dictionary `AutodetectCommon` built from the game path and adds a weighted hint. The flat
  * directory is BG2's, the way every other bg2 script in this port is flat.
  */
-const AUTODETECT_MODULES = Object.freeze({
+export const AUTODETECT_MODULES = Object.freeze({
 	bg2: AutodetectBg2Gui,
 	iwd2: AutodetectIwd2Gui,
+	// pst/Autodetect.py — START.CHU + STARTPOS/STARTARE.2DA and the three PST-only files
+	// VAR.VAR, RESDATA.INI, BEAST.INI, for a priority-100 hint.
+	pst: AutodetectPstGui,
 });
 
 /**
