@@ -11,7 +11,9 @@ import { Button } from "../src/core/GUI/Button.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { WindowFlags } from "../src/core/GUI/Window.js";
 import { Region } from "../src/core/Region.js";
+import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { bindPortraitWindow } from "../src/GUIScripts/PortraitWindow.js";
+import { IE } from "../src/includes/ie_stats.js";
 
 const font = { LineHeight: 10 };
 
@@ -26,10 +28,14 @@ const windowStub = ({ h = 480, controls = {} } = {}) => {
 			win.flags |= flags;
 			return op;
 		},
-		assignScriptingRef: () => ({ getObject: () => win }),
+		assignScriptingRef: () => ({ getObject: () => win, Id: 0 }),
 		removeScriptingRef: () => {},
+		firstScriptingRef: () => null,
+		window: null,
 		getControl: (id) => map.get(id) ?? null,
 		addSubview: (v) => map.set(v.controlId, v),
+		// Control.bindDictVariable (Control.js:245) re-reads the variable through the window.
+		redrawControls: () => {},
 		created: () => [...map.values()],
 	};
 	return win;
@@ -51,10 +57,19 @@ const svcStub = (over = {}) => {
 	const vars = new Map();
 	const flags = { gui: 0 };
 	const restarts = [];
+	const sprites = [];
 	const svc = {
 		gs: {
 			getString: (ref) => `str${ref}`,
-			gameData: { getFactoryResource: () => ({ getFrame: () => ({}) }) },
+			gameData: {
+				getFactoryResource: () => ({ getFrame: () => ({}) }),
+				// GemRB.GetSprite's BAM branch (GUIScript.cpp:3526–3531) — Button.SetBAM
+				// (GUIClasses.py:343–344) and Button_SetSprites both land here.
+				getAnySprite: (ref, cycle, frame, silent) => {
+					sprites.push([ref, cycle, frame, silent]);
+					return { ref, cycle, frame, Frame: { w: 50, h: 6 } };
+				},
+			},
 		},
 		getFont: () => font,
 		getTarget: () => null,
@@ -73,11 +88,22 @@ const svcStub = (over = {}) => {
 			else if (op === 4) flags.gui &= ~f;
 			else if (op === 3) flags.gui ^= f;
 		},
-		closeTopWindow: () => restarts.push(["close"]),
 		runRestScripts: () => true,
 		...over,
 	};
-	return { svc, vars, flags, calls: restarts };
+	// The facade carries the game data too: GemRB.Button.SetBAM (GUIClasses.py:343–344) is
+	// `GetSprite` on the GemRB module, which the port's setBAM helper reads as `gs.gameData`.
+	svc.gameData = svc.gs.gameData;
+	// RestPress closes the top window through GUICommonWindows.CloseTopWindow, which
+	// reads WIN_TOP from the scripting registry (GemRB.GetView = getScriptingRef,
+	// scoped to the facade it is handed), not from a facade member. Register a focused
+	// WIN_TOP so "close the top window first" (PortraitWindow.py:258–260) is observable.
+	const topWindow = {
+		hasFocus: () => true,
+		close: () => restarts.push(["close"]),
+	};
+	ScriptEngine.GUIDict.set("win_top", new Map([[0, { getObject: () => topWindow, scope: svc }]]));
+	return { svc, vars, flags, sprites, calls: restarts };
 };
 
 test("bindPortraitWindow: the pane is borderless and ignores its own events (:263)", () => {
@@ -176,4 +202,51 @@ test("bindPortraitWindow: the AI branch runs InitOptionButton then AIPress(0) (:
 	bindPortraitWindow(windowStub({ controls: { 6: six } }), svc, 1);
 	// AIPress(0) reads the current GS_PARTY_AI flag and stores the next value in "AI"
 	assert.equal(vars.get("AI"), 1, "GS_PARTYAI is 1 (MenuWindow.js:20) and the flag starts clear");
+});
+
+test('SetupDamageInfo: IWD2\'s hp bar is SetBAM("GUIHITPT", band, 0), the band is the cycle (:66–71)', () => {
+	// One hp bar per portrait slot, at `pc - 1 + 50` (:69).
+	const bars = Array.from({ length: 6 }, (_, i) => {
+		const bar = new Button(new Region(0, 0, 50, 6));
+		bar.controlId = 50 + i;
+		return bar;
+	});
+	const slots = Array.from({ length: 6 }, (_, i) => {
+		const slot = buttonStub();
+		slot.controlId = i;
+		return slot;
+	});
+	const controls = Object.fromEntries([
+		...slots.map((s, i) => [i, s]),
+		...bars.map((b) => [b.controlId, b]),
+	]);
+	const actor = {
+		SmallPortrait: "PORTSM",
+		copyPortrait: () => null,
+		getName: () => "PC1",
+		getStat: (stat) => (stat === IE.IE_HITPOINTS ? 20 : stat === IE.IE_MAXHITPOINTS ? 100 : 0), // ratio 0.2 → band 4
+		PCStats: { getStateString: () => "" },
+	};
+	const { svc, sprites } = svcStub({
+		isIWD2: true,
+		getPartySize: () => 1,
+		game: { findPC: (id) => (id === 1 ? actor : null) },
+	});
+
+	// SetupDamageInfo resolves the bar as `Button.Window.GetControl(pc - 1 + 50)`, off the
+	// PORTRAIT button's window, so the controls have to know it (a CHU window does that in
+	// AddSubview).
+	const win = windowStub({ controls });
+	for (const c of [...slots, ...bars]) c.window = win;
+	bindPortraitWindow(win, svc, 1);
+
+	// hp/max = 0.2 → band 4 (PortraitWindow.py:53–54); SetBAM passes it as the cycle and
+	// frame 0, through GemRB.GetSprite's silent BAM lookup (GUIClasses.py:343–344).
+	assert.deepEqual(
+		sprites.find(([ref]) => ref === "GUIHITPT"),
+		["GUIHITPT", 4, 0, true],
+		"GUIHITPT frame 4 through SetBAM",
+	);
+	assert.ok(bars[0].picture, "the bar received the authored frame");
+	assert.equal(bars[0].clipping, 0.2, "SetPictureClipping(ratio) (:70)");
 });

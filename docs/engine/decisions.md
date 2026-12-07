@@ -7949,3 +7949,38 @@ regression is invisible to behaviour tests (a NaN flag word simply resolves fewe
 is what keeps it fixed.
 
 Census 30 → 29 names, 48 → 45 sites. FA-52, FA-53.
+
+## 2026-12-07 · r2091 — three module calls the facade was standing in for
+
+The `svc.*` census (`audit-svc-names-r2066.md`) keeps finding names the port invented, but these three
+are a different shape from the previous slices: they are not misspelled or missing **bindings**, they
+are Python **module** calls (`GUICommonWindows.CloseTopWindow`, `Button.SetBAM`, `Button.SetSprites`)
+that a script reaches through an `import`, so no `GemRB.*` binding was ever going to exist. The port
+had flattened each into a facade member, and the flattening also moved the law:
+
+- `MenuWindow.py:93,308` → `GUICommonWindows.CloseTopWindow` (`GUICommonWindows.py:130–136`). The port
+  already exports `closeTopWindow(svc)`; `restPress` and the Esc button now call it. The new
+  `MenuWindow → GUICommonWindows` edge is upstream's own `import GUICommonWindows`, and it closes the
+  cycle that already ran the other way (`GUICommonWindows → MenuWindow` for
+  `UpdateMenuWindowControls`); both sides are function declarations, so the ESM cycle is harmless at
+  call time. The old `svc.closeTopWindow?.()` was additionally silent on a real boot (rule 12).
+- `PortraitWindow.py:69` → `hpBar.SetBAM("GUIHITPT", band, 0)`. `Button.SetBAM` is
+  `SetPicture(GetSprite(resref, pal, cycle, frame))` (`GUIClasses.py:343–344`), so the severity band is
+  the **cycle**. The port's `getAnimationFactory(...).getFrame(band, 0)` passed the band as the *frame*
+  — a wrong argument slot that only an IWD2 boot would have shown. It now calls `setBAM`. Rule 12's
+  warning survives as `!hpBar.picture` after the call (upstream's `GetSprite` is silent).
+- `LUProfsSelection.py:365` → `Star.SetSprites("GUIPFC", 0,0,0,0,0)`, i.e. `Button_SetSprites`
+  (`GUIScript.cpp:2386–2419`). The pre-check on the BAM goes away because upstream calls
+  unconditionally and the binding logs its own missing-resource error.
+
+**The one that had to stay indirect.** `GUICommonWindows.py:288–291` is
+`import GUIINV; GUIINV.OpenInventoryWindow ()` inside a **shared** module. Python's `sys.path` puts the
+game's own GUIScripts directory first (`GUIScript.cpp:13245`), which the port mirrors in
+`resolveGuiScriptModule` — so a static `./GUIINV.js` import would have been a BG2-ism leaking into
+PST/IWD2 (rule 15), exactly the class of bug the old host seam was hiding: the host always filled
+`hudServices.openInventoryWindow` with the BG2 window. The click now dispatches
+`RunFunction("GUIINV", "OpenInventoryWindow")` (`Interface.cpp:1959–1967`) — the port's own resolution
+of that same order, and an argument-less call passes the facade, which is the binding law upstream
+relies on. The host member is deleted (rule 13).
+
+Census 29 → 26 names, 45 → 39 sites. FA-54, FA-55, FA-56.

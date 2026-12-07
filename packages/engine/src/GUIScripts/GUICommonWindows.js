@@ -14,13 +14,14 @@
 //   gameGetFirstSelectedPC / gameIsPCSelected / gameSwapPCs / actOnPC
 //   gameControl.{getTargetMode}, gameControlSetScreenFlags, gameControlToggleAlwaysRun
 //   updatePortraitWindow, closeContainerWindow, getPartySize, getView
-//   openInventoryWindow, executeString, getSingleSelection
+//   executeString, getSingleSelection
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { getGuiScriptEngine } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
@@ -490,8 +491,19 @@ export function snapPortraitWindow(snap, svc) {
  * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function openInventoryWindowClick(btn, svc) {
 	svc.gameSelectPC?.(controlValue(btn), true, SELECT_REPLACE);
-	if (svc.openInventoryWindow) svc.openInventoryWindow();
-	else Log(LogLevel.WARNING, "GUICommonWindows", "OpenInventoryWindow is not wired");
+	// `import GUIINV; GUIINV.OpenInventoryWindow ()` — Python's `sys.path` order makes the
+	// game's OWN GUIINV win over the shared one (GUIScript.cpp:13245), so the module cannot
+	// be imported statically here: a plain `./GUIINV.js` would pin every game to BG2's
+	// window. RunFunction is that same resolution (Interface.cpp:1959–1967), so the call
+	// goes through it — an argument-less call passes the facade (GUIScript.cpp binding
+	// law). No host seam: an earlier revision consulted an invented
+	// `svc.openInventoryWindow`, which only the interim host ever filled.
+	const gui = getGuiScriptEngine(); // core->GetGUIScriptEngine()
+	if (!gui?.runFunction) {
+		Log(LogLevel.WARNING, "GUICommonWindows", "OpenInventoryWindowClick: no GUI script engine");
+		return;
+	}
+	gui.runFunction("GUIINV", "OpenInventoryWindow");
 }
 
 /** ButtonDragSourceHandler (GUICommonWindows.py:312–314).

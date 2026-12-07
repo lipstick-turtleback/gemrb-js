@@ -2435,3 +2435,29 @@ next wave what to skip.
     Census **30 → 29 names / 48 → 45 sites**; FA-52, FA-53. Pin: `r2090-gui-seam-args.test.js`
     (GETSTRING-1 the binding forwards the flag word, GETSTRING-2 a source guard that the facade never
     passes `undefined` again, CLASSTABLES-1/2 the helpers resolving CommonTables' own globals).
+38. **r2091 — three upstream module calls the census saw as facade members.**
+    `closeTopWindow` (2 sites), `getAnimationFactory` (2) and `openInventoryWindow` (1) were reads of a
+    facade that defines none of them. All three are Python **module** calls, not `GemRB.*` bindings, so
+    there was never a name to bind:
+    `MenuWindow.py:93,308` is `GUICommonWindows.CloseTopWindow` (`GUICommonWindows.py:130–136`) — the
+    port already exports it, so Rest and Esc call the module function (the MenuWindow↔GUICommonWindows
+    cycle is upstream's own `import GUICommonWindows`), and the old `svc.closeTopWindow?.()` made the
+    miss silent on a real boot (rule 12).
+    `PortraitWindow.py:69` is `hpBar.SetBAM("GUIHITPT", band, 0)`: the severity band is the **cycle**,
+    and `Button.SetBAM` is `SetPicture(GetSprite(resref, pal, cycle, frame))` (`GUIClasses.py:343–344`),
+    so the port's `setBAM` helper is the law — the invented `getAnimationFactory(...).getFrame(band, 0)`
+    had the arguments in the wrong slots. `LUProfsSelection.py:365` is
+    `Star.SetSprites("GUIPFC", 0,0,0,0,0)`, i.e. `Button_SetSprites` (`GUIScript.cpp:2386–2419`), called
+    unconditionally on every redraw; the pre-check disappears with it (the binding logs its own
+    missing-BAM error).
+    The fifth site cannot be a static import: `GUICommonWindows.py:288–291`'s `import GUIINV` resolves
+    through `sys.path`, where the game's own directory wins (`GUIScript.cpp:13245`) — a shared module
+    importing `./GUIINV.js` would pin PST and IWD2 to BG2's window. The click therefore dispatches
+    `RunFunction("GUIINV", "OpenInventoryWindow")` (`Interface.cpp:1959–1967`), the port's own
+    resolution of the same order, and the host's `hudServices.openInventoryWindow` seam is deleted
+    (rule 13).
+    Census **29 → 26 names / 45 → 39 sites**; FA-54, FA-55, FA-56. Pins:
+    `r1881-guicommonwindows-tail.test.js` (throwing getter + the dispatch pair),
+    `r1876-portrait-branches.test.js` (GUIHITPT as cycle = band, and Rest closing an aliased `WIN_TOP`),
+    `r1908-profs-offset.test.js` (one GUIPFC frame into all four button states),
+    `gui-hud.test.js` (the right-click dispatches the module call on a real BG2:EE boot).

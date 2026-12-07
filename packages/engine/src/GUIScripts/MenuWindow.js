@@ -14,6 +14,7 @@ import { setKeymapHotKey, setSprites, setViewTooltip } from "../plugins/GUIScrip
 import { createClockButton, makeDialRefresher } from "./Clock.js";
 import { isIWD2, isPST } from "./GameCheck.js";
 import { cantUseSpellbookWindow, selectAllOnPress } from "./GUICommon.js";
+import { closeTopWindow } from "./GUICommonWindows.js";
 
 // Game.h:68 GS_PARTYAI — the party-AI game flag (the port maps GS_* onto the
 // game control-status bits, PortraitWindow.js:11).
@@ -185,7 +186,7 @@ export function initOptionButton(win, index, svc, hotKey = true) {
 /** RestPress (MenuWindow.py:307–313): close the top window and run party
  * pre-rest scripts. Schedule normal rest only when no script handled it. */
 export function restPress(svc) {
-	svc.closeTopWindow?.(); // GUICommonWindows.CloseTopWindow
+	closeTopWindow(svc); // GUICommonWindows.CloseTopWindow (:130–136)
 	if (!svc.RunRestScripts?.()) {
 		// MenuWindow.py:311–313 SetTimedEvent(RealRestPress, 2).
 		svc.setTimedEvent?.(() => realRestPress(svc), 2);
@@ -310,7 +311,7 @@ export function setupMenuWindowControls(win, svc) {
 
 	// MenuWindow.py:92–94 — the Escape button closes the top window.
 	const esc = createButton(win, 99, 0, 0, 0, 0);
-	esc.setAction(ControlAction.Click, () => svc.closeTopWindow?.());
+	esc.setAction(ControlAction.Click, () => closeTopWindow(svc));
 	esc.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape (GUIClasses.py:349–350)
 
 	if (iwd2) {

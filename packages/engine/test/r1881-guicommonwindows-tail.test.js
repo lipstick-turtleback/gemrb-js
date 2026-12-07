@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { getGuiScriptEngine, setGuiScriptEngine } from "../src/core/Interface.js";
 import { addLogWriter } from "../src/core/Logging/Logging.js";
 import {
 	getActorPortrait,
@@ -87,19 +88,39 @@ test("GetActorPortrait: a missing table, row or column answers an empty resref a
 	assert.match(taken()[0], /no "NOPE" column/);
 });
 
-test("OpenInventoryWindowClick: select the PC, then open the inventory (:288–291)", () => {
+test("OpenInventoryWindowClick: select the PC, then GUIINV.OpenInventoryWindow (:288–291)", () => {
 	const calls = [];
+	const prior = getGuiScriptEngine();
+	// The call is upstream's `import GUIINV; GUIINV.OpenInventoryWindow ()`, resolved by
+	// sys.path — i.e. RunFunction, which picks the game's own GUIINV (:288–291,
+	// GUIScript.cpp:13245). A facade member would be an invented name: the getter throws,
+	// so any `svc.openInventoryWindow` read fails the test instead of passing silently.
 	const svc = {
 		gameSelectPC: (...args) => calls.push(["select", ...args]),
-		openInventoryWindow: () => calls.push(["open"]),
+		get openInventoryWindow() {
+			throw new Error("svc.openInventoryWindow is not an upstream name");
+		},
 	};
-	openInventoryWindowClick({ getValue: () => 3 }, svc);
-	assert.deepEqual(calls, [["select", 3, true, SELECT_REPLACE], ["open"]]);
+	setGuiScriptEngine({ runFunction: (...args) => calls.push(["run", ...args]) });
+	try {
+		openInventoryWindowClick({ getValue: () => 3 }, svc);
+		assert.deepEqual(calls, [
+			["select", 3, true, SELECT_REPLACE],
+			["run", "GUIINV", "OpenInventoryWindow"],
+		]);
+	} finally {
+		setGuiScriptEngine(prior);
+	}
 
-	// An unwired facade is a logged refusal, not a silent no-op (rule 12).
+	// No engine at all is a logged refusal, not a silent no-op (rule 12).
 	taken();
-	openInventoryWindowClick({ getValue: () => 4 }, { gameSelectPC: () => {} });
-	assert.match(taken()[0], /OpenInventoryWindow is not wired/);
+	setGuiScriptEngine(null);
+	try {
+		openInventoryWindowClick({ getValue: () => 4 }, { gameSelectPC: () => {} });
+	} finally {
+		setGuiScriptEngine(prior);
+	}
+	assert.match(taken()[0], /no GUI script engine/);
 });
 
 test("OpenWaitForDiscWindow: PST's insert-disc box opens, then a second call closes it (:381–387)", () => {

@@ -31,6 +31,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2088 (20 slices landed)**                      | **31 names / 49 sites**    |
 | **remaining at r2089 (21 slices landed)**                      | **30 names / 48 sites**    |
 | **remaining at r2090 (22 slices landed)**                      | **29 names / 45 sites**    |
+| **remaining at r2091 (23 slices landed)**                      | **26 names / 39 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -160,6 +161,28 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2091 — `closeTopWindow`, `getAnimationFactory`, `openInventoryWindow` (3 names, 5 sites): three
+  upstream module functions the port had flattened onto the facade.** All three are Python
+  _module_ calls, not `GemRB.*` bindings, so no facade ever defined them:
+  `MenuWindow.py:93,308` calls `GUICommonWindows.CloseTopWindow` (`GUICommonWindows.py:130–136`) —
+  `CloseTopWindow` is exported by `GUICommonWindows.js`, so `restPress` and the Esc button now call
+  the module function (the MenuWindow↔GUICommonWindows cycle is upstream's own `import
+GUICommonWindows`); `PortraitWindow.py:69` is `hpBar.SetBAM("GUIHITPT", band, 0)`, i.e.
+  `SetPicture(GetSprite(resref, pal, cycle, frame))` (`GUIClasses.py:343–344`), so the IWD2 hp bar now
+  goes through the port's `setBAM` helper — the band is the _cycle_, not a frame index;
+  `LUProfsSelection.py:365` is `Star.SetSprites("GUIPFC", 0,0,0,0,0)`, so each of the five star
+  buttons per row goes through `Button_SetSprites` (`GUIScript.cpp:2386–2419`), which also replaces
+  the invented `getAnimationFactory(...).getFrame(0, 0)` and its pre-check with upstream's
+  unconditional call (the binding logs its own missing-BAM error, rule 12).
+  `GUICommonWindows.py:288–291`'s `import GUIINV; GUIINV.OpenInventoryWindow ()` cannot be a static
+  import in a _shared_ module — that would pin PST/IWD2 to BG2's window — so the click resolves the
+  game's own module through `RunFunction` (`Interface.cpp:1959–1967`, the `sys.path` order of
+  `GUIScript.cpp:13245`); the host's `hudServices.openInventoryWindow` seam is deleted with it
+  (rule 13). Census **29 → 26 names / 45 → 39 sites**. FA-54/FA-55/FA-56. Pins:
+  `r1881-guicommonwindows-tail.test.js` (a throwing getter proves the facade name is unread),
+  `r1876-portrait-branches.test.js` (GUIHITPT through `getAnySprite` as cycle = band),
+  `r1908-profs-offset.test.js` (four state frames from one GUIPFC frame).
 
 - **r2090 — `classTables` (3 sites), and a flag word the `GetString` seam dropped.** The three sites
   handed a `{Classes, ClassText, KitList, …}` bag to `GUICommon`'s lookup helpers; upstream keeps those

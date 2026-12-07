@@ -836,10 +836,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			handler(button);
 			return true;
 		};
-		if (hudServices) {
-			// OpenInventoryWindow seam for GUICommonWindows.OpenInventoryWindowClick.
-			hudServices.openInventoryWindow = () => openInventoryWindow(windowServices);
-		}
 	}
 
 	return {

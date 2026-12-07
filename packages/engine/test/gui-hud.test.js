@@ -38,7 +38,7 @@ import {
 } from "@grb/engine";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { BitOp } from "../src/core/globals.js";
-import { updateTimers } from "../src/core/Interface.js";
+import { getGuiScriptEngine, updateTimers } from "../src/core/Interface.js";
 import { Point, Region } from "../src/core/Region.js";
 import { setSelectionChangeHandler } from "../src/GUIScripts/GUICommonWindows.js";
 import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
@@ -129,7 +129,6 @@ for (const [edition, install, env, packs] of [
 
 		const invoked = [];
 		const picked = [];
-		const openedInv = [];
 		const selected = new Set();
 		const active = null;
 		const paused = false;
@@ -181,7 +180,6 @@ for (const [edition, install, env, packs] of [
 			gameIsPCSelected: (pcID) => selected.has(pcID),
 			getTargetMode: () => target ?? 0,
 			actOnPC: (pcID) => picked.push(["act", pcID]),
-			openInventoryWindow: () => openedInv.push("window"),
 			swapPortraits: (from, to) => swaps.push([from, to]),
 			dropItemToPC: (pcID) => drops.push(pcID),
 			// the shared module-level DragButton handlers (GUICommonWindows.py:303–329)
@@ -193,6 +191,15 @@ for (const [edition, install, env, packs] of [
 			setGUIFlags: (value, mode) => eng.game.setControlStatus(value, mode),
 			getGUIFlags: () => eng.game.controlStatus,
 			gameControlSetScreenFlags: (flag, mode) => eng.control.setScreenFlags(flag, mode),
+		};
+		// Interface::RunFunction is the port's sys.path resolution (the boot's GUI script
+		// engine); record what the script bodies dispatch through it.
+		const runCalls = [];
+		const guiEngine = getGuiScriptEngine();
+		const realRunFunction = guiEngine.runFunction.bind(guiEngine);
+		guiEngine.runFunction = (mod, fn, params) => {
+			runCalls.push([mod, fn]);
+			return realRunFunction(mod, fn, params);
 		};
 		// The keymap rows the authored buttons/hotkeys resolve (keymap.2da): the
 		// host's RunFunction seam maps them onto its window actions.
@@ -438,7 +445,14 @@ for (const [edition, install, env, packs] of [
 			[1, true, undefined],
 			[1, true, SELECT_REPLACE],
 		]);
-		assert.deepEqual(openedInv, ["window"]);
+		// GUICommonWindows.py:288–291 is `import GUIINV; GUIINV.OpenInventoryWindow ()` — the
+		// game's own module, resolved the way Python's sys.path resolves it, i.e. through
+		// RunFunction (Interface.cpp:1959–1967); there is no facade member behind it.
+		assert.deepEqual(
+			runCalls.filter(([mod, fn]) => mod === "GUIINV" && fn === "OpenInventoryWindow"),
+			[["GUIINV", "OpenInventoryWindow"]],
+			"the right-click dispatched GUIINV.OpenInventoryWindow",
+		);
 
 		// PortraitWindow.py:218–220 — the global digit hotkeys select the PC
 		// (GetPortraitButtons :92 + the per-PC binding share 0x31+slot upstream).

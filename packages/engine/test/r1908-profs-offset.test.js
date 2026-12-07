@@ -36,6 +36,10 @@ function control(id) {
 		setVisible() {},
 		bindDictVariable() {},
 		setSprites() {},
+		images: [],
+		setImage(type, image) {
+			c.images.push([type, image]);
+		},
 		setPicture() {},
 		setFlags() {},
 		setTooltip() {},
@@ -52,6 +56,7 @@ function control(id) {
 function fakeWindow(touched) {
 	const controls = new Map();
 	return {
+		controls,
 		getControl: (id) => {
 			touched.push(id);
 			if (!controls.has(id)) controls.set(id, control(id));
@@ -71,12 +76,14 @@ function fixture() {
 			if (name === "profs") return new Table("2DA V1.0\n0\nRATE FIRST_LEVEL\nFIGHTER 4 4");
 			return null; // clasweap is BG1/IWD1-only
 		},
+		// ProfsRedraw's Star.SetSprites("GUIPFC", …) reads the BAM through gameData
+		// (GemRB.Button_SetSprites, GUIScript.cpp:2386–2419).
+		getFactoryResource: () => ({ getFrame: () => null }),
 	};
 	const svc = {
 		gameData,
 		getString: (ref) => `s:${ref}`,
 		setVar() {},
-		getAnimationFactory: () => null,
 	};
 	// CommonTables.py:41–54 — the class tables are the module's own globals, not a bag on the
 	// facade; the harness loads them the way CommonTables.Load() does at boot (r2090/FA-52).
@@ -95,11 +102,11 @@ function fixture() {
 	return { touched, gameData, svc, pc };
 }
 
-function run(f, opts = {}) {
+function run(f, opts = {}, win = fakeWindow(f.touched)) {
 	return setupProfsWindow(
 		f.pc,
 		LUPROFS_TYPE_LEVELUP,
-		fakeWindow(f.touched),
+		win,
 		() => {},
 		[1],
 		[2],
@@ -179,4 +186,30 @@ test("DCClass's profs window branches on IsBG2OrEE — which is BG2 families onl
 	assert.equal(other[7], false, "BG1 passes False");
 	assert.equal(other[8], 0, "BG1 passes 0");
 	assert.equal(other[9].gameType, "bg1");
+});
+
+test("ProfsRedraw gives every star GUIPFC's frame in all four states, via Button_SetSprites (:365)", () => {
+	const f = fixture();
+	const asked = [];
+	// GemRB.Button_SetSprites (GUIScript.cpp:2386–2419) resolves the BAM once and copies
+	// the same frame into Unpressed/Pressed/Selected/Disabled.
+	f.gameData.getFactoryResource = (ref, type, silent) => {
+		asked.push([ref, type, silent]);
+		return { getFrame: (cycle, frame) => ({ cycle, frame }) };
+	};
+	const win = fakeWindow(f.touched);
+	run(f, { offset: 0 }, win);
+
+	// One Button_SetSprites call per star button, each resolving the BAM itself.
+	assert.ok(asked.length > 0, "the star BAM was resolved");
+	for (const call of asked) assert.deepEqual(call, ["GUIPFC", 0x3e8 /* IE_BAM_CLASS_ID */, false]);
+	const stars = [...win.controls.values()].filter((c) => c.images.length);
+	assert.ok(stars.length > 0, "the star buttons were reached");
+	for (const star of stars) {
+		assert.equal(star.images.length, 4, "one frame per button state (:365)");
+		for (const [type, image] of star.images) {
+			assert.deepEqual(image, { cycle: 0, frame: 0 }, 'SetSprites("GUIPFC", 0,0,0,0,0)');
+			assert.ok(type >= 0 && type <= 3, `button image slot ${type}`);
+		}
+	}
 });

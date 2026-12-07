@@ -14,7 +14,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { applyNamedEffect } from "../plugins/GUIScript/GUIScript.js";
+import { applyNamedEffect, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { isAnyEE, isBG2 } from "./GameCheck.js";
@@ -274,12 +274,6 @@ export function setupProfsWindow(
 	const invalidCount = rows.filter((r) => !r.valid).length;
 	const profCount = rows.length - num - invalidCount;
 
-	// Star.SetSprites("GUIPFC", 0,0,0,0,0) (ProfsRedraw :365): one frame for
-	// every button state (GUIScript.cpp:2386–2414 loads the BAM).
-	const starBam = svc.getAnimationFactory?.("GUIPFC") ?? null;
-	if (!starBam)
-		Log(LogLevel.WARNING, "LUProfsSelection", "GUIPFC star BAM not found; stars stay flag-only");
-
 	let topIndex = 0;
 	const area = window.getControl(offsets.textarea);
 	/** ProfsRedraw (:339–373): disable/no-image on unusable rows, labels, stars,
@@ -306,13 +300,10 @@ export function setupProfsWindow(
 			window.getControl(0x10000000 + offsets.label + i)?.setText(r?.valid ? getString(r.name) : "");
 			for (let j = 0; j < 5; j++) {
 				const star = window.getControl(i * 5 + j + offsets.star);
-				if (star && starBam) {
-					const frame = starBam.getFrame?.(0, 0) ?? null;
-					star.setImage(ButtonImage.Unpressed, frame);
-					star.setImage(ButtonImage.Pressed, frame);
-					star.setImage(ButtonImage.Selected, frame);
-					star.setImage(ButtonImage.Disabled, frame);
-				}
+				// Star.SetSprites("GUIPFC", 0,0,0,0,0) (:365) — one GUIPFC frame for every
+				// button state, re-set on each redraw (GemRB.Button_SetSprites,
+				// GUIScript.cpp:2386–2419; it logs its own missing-BAM error).
+				setSprites(svc, star, "GUIPFC", 0, 0, 0, 0, 0);
 				star?.setFlags(ButtonFlags.NO_IMAGE, r && r.current > j ? BitOp.NAND : BitOp.OR);
 			}
 		}

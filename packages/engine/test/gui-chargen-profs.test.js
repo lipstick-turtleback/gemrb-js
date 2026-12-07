@@ -158,7 +158,8 @@ function makeHarness({
 	const loads = [];
 	const services = {
 		gameType,
-		gameData: { loadTable },
+		// GemRB.Button_SetSprites reads GUIPFC through gameData (GUIScript.cpp:2386–2419).
+		gameData: { loadTable, getFactoryResource: () => ({ getFrame: () => null }) },
 		getString: (ref) => `String ${ref}`,
 		getVar: (name) => vars.get(name),
 		setVar: (name, value) => vars.set(name, value),

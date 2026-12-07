@@ -22,7 +22,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Point, Region, Size } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
-import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import { setBAM, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { SV_HEIGHT } from "./GameCheck.js";
 import { selectAllOnPress } from "./GUICommon.js";
 import {
@@ -355,9 +355,11 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 		// GetSprite, GUIClasses.py:343–344) clipped to `ratio`
 		const hpBar = button.window?.getControl(button.value - 1 + 50);
 		if (hpBar) {
-			const barAnim = svc.getAnimationFactory?.("GUIHITPT");
-			if (barAnim) hpBar.setPicture(barAnim.getFrame(band, 0));
-			else
+			// hpBar.SetBAM ("GUIHITPT", band, 0) — GUIHITPT has 5 frames, one per severity
+			// band; Button::SetBAM is SetPicture(GetSprite(resref, pal, cycle, frame))
+			// (GUIClasses.py:343–344), i.e. cycle = band, frame = 0.
+			setBAM(svc, hpBar, "GUIHITPT", band, 0);
+			if (!hpBar.picture)
 				Log(
 					LogLevel.WARNING,
 					"GUI",
