@@ -429,6 +429,7 @@ import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+import * as CharGen9Iwd2Gui from "./GUIScripts/iwd2/CharGen9.js";
 import * as CharOverviewIwd2Gui from "./GUIScripts/iwd2/CharOverview.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
@@ -587,6 +588,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		Name: NameIwd2Gui,
 		// iwd2/CharOverview.py — the shared chargen frame every chargen window builds on.
 		CharOverview: CharOverviewIwd2Gui,
+		// iwd2/CharGen9.py — the last chargen page: it finalises the character (resistances,
+		// saves, hp, gold, level, biography) and hands over to SPPartyFormation, and owns
+		// the GUICG 51 bio editor. bg2's CharGen9 only shows the overview.
+		CharGen9: CharGen9Iwd2Gui,
 		// iwd2/Options.py — GUIOPT 13 with the keyboard button, reached from Start's
 		// Options and the only page that disables the STARTWIN alias while it is up.
 		Options: OptionsIwd2Gui,

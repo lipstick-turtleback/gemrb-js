@@ -118,7 +118,17 @@ function spySvc({ win = frameWindow(), vars = {} } = {}) {
 		varMap,
 		tokens,
 		getString: (ref) => `str${ref}`,
-		GetString: (ref) => `str${ref}`,
+		CreateString: (ref, text) => {
+			calls.push(["createString", ref, text]);
+			return ref;
+		},
+		SetPlayerString: (globalID, index, ref) =>
+			calls.push(["setPlayerString", globalID, index, ref]),
+		SetPlayerName: (globalID, name) => calls.push(["setPlayerName", globalID, name]),
+		FillPlayerInfo: (globalID) => calls.push(["fillPlayerInfo", globalID]),
+		ChargeSpells: (globalID) => calls.push(["chargeSpells", globalID]),
+		LoadTable: () => null,
+		SetNextScript: (name) => calls.push(["setNextScript", name]),
 		getVar: (name) => varMap.get(name) ?? 0,
 		setVar: (name, v) => {
 			varMap.set(name, v);
@@ -129,6 +139,19 @@ function spySvc({ win = frameWindow(), vars = {} } = {}) {
 			tokens.set(name, v);
 			calls.push(["setToken", name, v]);
 		},
+		// the upstream-named spellings CharGen9's nextPress uses (the real facade installs
+		// them through PY_BINDINGS); this stub only needs the pass-through
+		GetVar: (name) => varMap.get(name) ?? null,
+		SetVar: (name, v) => {
+			varMap.set(name, v);
+			calls.push(["setVar", name, v]);
+		},
+		GetToken: (name) => tokens.get(name) ?? null,
+		SetToken: (name, v) => {
+			tokens.set(name, v);
+			calls.push(["setToken", name, v]);
+		},
+		GetString: (ref) => `str${ref}`,
 		GetPlayerStat: () => 0,
 		SetPlayerStat: (pc, stat, v) => calls.push(["SetPlayerStat", pc, stat, v]),
 		HasFeat: () => 0,
@@ -237,11 +260,22 @@ test("r1975 NextPress walks the step order and stops at the last page (CharOverv
 	nextPress(svc);
 	assert.deepEqual(svc.calls.at(-1), ["setNextScript", "Race"], "step 2 → Race (:256)");
 
-	const last = spySvc();
+	// the last step is CharGen9's page: it finalises the character and hands over to the
+	// party formation (:258–260 → iwd2/CharGen9.py:138–147, the imported branch, which is
+	// the short one and needs no table work)
+	const last = spySvc({ vars: { ImportedChar: 1 } });
 	updateOverview(last, 9);
-	const lines = captureLogs(() => nextPress(last));
-	assert.equal(lines.at(-1).level, LogLevel.ERROR);
-	assert.match(lines.at(-1).message, /CharGen9 is not ported yet/);
+	nextPress(last);
+	assert.deepEqual(
+		last.calls.find((c) => c[0] === "setVar"),
+		["setVar", "ImportedChar", 0],
+		"CharGen9.NextPress ran",
+	);
+	assert.deepEqual(last.calls.at(-1), ["chargeSpells", 1], ":147 ChargeSpells is the last step");
+	assert.deepEqual(last.calls.filter((c) => c[0] === "setNextScript").at(-1), [
+		"setNextScript",
+		"SPPartyFormation",
+	]);
 });
 
 test("r1975 CancelPress drops the half-built character and returns to the party (CharOverview.py:262–269)", () => {

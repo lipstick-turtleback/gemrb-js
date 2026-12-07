@@ -2426,10 +2426,25 @@ function loadSymbol(gs, resref) {
 
 /** GET_ACTOR_GLOBAL (GUIScript.cpp:1180–1200): ids above the PC range are global
  * actor ids, the rest are party slots. */
-/** GetActor (GUIScript.cpp's `GetActor<Actor>` helper): an id above 1000 is any
+/**
+ * GetActor (GUIScript.cpp's `GetActor<Actor>` helper): an id above 1000 is any
  * actor, below it a party slot. Exported for the script-layer ports that need the
- * object behind an id (IDLUCommon's Spellbook calls). */
+ * object behind an id (IDLUCommon's Spellbook calls).
+ *
+ * Port addition: a live actor passes through unchanged. Upstream's binding layer only
+ * ever sees ids, because Python hands it ints; the port's own script modules already
+ * hold actors and pass them to the same seams (CharGenCommon's `setPlayerStat(svc, pc,
+ * …)`), so the facade accepts both and never mis-reads an object as a slot number —
+ * `undefined > 1000` is false, which used to send an actor into `game.findPC(actor)` and
+ * come back `null` (a silent no-stat, rule 12).
+ *
+ * @param {object} gs the GUI-script facade
+ * @param {number|object} globalID a party slot, a global actor id, or a live actor
+ * @returns {object|null} the actor
+ */
 export function actorOf(gs, globalID) {
+	if (globalID && typeof globalID === "object" && typeof globalID.getStat === "function")
+		return globalID;
 	const game = gs.game ?? gs.getGame?.();
 	if (!game) return null;
 	return globalID > 1000
@@ -2923,9 +2938,20 @@ export const PY_BINDINGS = Object.freeze({
 	LeaveParty: leaveParty,
 	MemorizeSpell: memorizeSpell,
 	PrepareSpontaneousCast: prepareSpontaneousCast,
-	RemoveSpell: removeSpell,
+	// RemoveSpell (GUIScript.cpp:8613–8635) — a global id, like every binding here; the
+	// script layer calls it with `GemRB.GetVar("Slot")` (`IDLUCommon.setSpell`).
+	RemoveSpell: (gs, globalID, ...rest) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.spellbook) return scriptError("RemoveSpell", "no spellbook", String(globalID));
+		return removeSpell(gs, actor, ...rest);
+	},
 	RunRestScripts: runRestScripts,
-	SetEquippedQuickSlot: setEquippedQuickSlot,
+	// SetEquippedQuickSlot (GUIScript.cpp:10930–11000) — takes the actor's global id.
+	SetEquippedQuickSlot: (gs, globalID, slot, ability = -1) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("SetEquippedQuickSlot", "actor not found", String(globalID));
+		return setEquippedQuickSlot(gs, actor, slot, ability);
+	},
 	SetupQuickItemSlot: setupQuickItemSlot,
 	SetupQuickSlot: setupQuickSlot,
 	SetupQuickSpell: setupQuickSpell,
@@ -4287,12 +4313,22 @@ export const PY_BINDINGS = Object.freeze({
 	ActOnPC: "actOnPC",
 	AddNewArea: "addNewArea",
 	ApplySpell: "applySpell",
-	ChargeSpells: "chargeSpells",
+	// ChargeSpells (GUIScript.cpp:11645–11656) — a global id, like every binding here.
+	ChargeSpells: (gs, globalID) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor?.spellbook) return scriptError("ChargeSpells", "no spellbook", String(globalID));
+		return actor.spellbook.chargeAllSpells();
+	},
 	CheckVar: "checkVar",
 	ConsoleWindowLog: "consoleWindowLog",
 	CountEffects: "countEffects",
 	CreateCreature: "createCreature",
-	CreateItem: "createItem",
+	// CreateItem (GUIScript.cpp:5600–5650) — takes the actor's global id.
+	CreateItem: (gs, globalID, ref, row = -1, count = 1, charge1 = 0, charge2 = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("CreateItem", "actor not found", String(globalID));
+		return createItem(gs, actor, ref, row, count, charge1, charge2);
+	},
 	CreatePlayer: "createPlayer",
 	CreateString: "createString",
 	DeleteSaveGame: "deleteSaveGame",
@@ -4301,7 +4337,12 @@ export const PY_BINDINGS = Object.freeze({
 	EnterGame: "enterGame",
 	EvaluateString: "evaluateString",
 	ExecuteString: "executeString",
-	FillPlayerInfo: "fillPlayerInfo",
+	// FillPlayerInfo (GUIScript.cpp:6294–6379) — takes the actor's global id.
+	FillPlayerInfo: (gs, globalID, portrait1 = null, portrait2 = null, clear = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("FillPlayerInfo", "actor not found", String(globalID));
+		return fillPlayerInfo(gs, actor, portrait1, portrait2, clear);
+	},
 	GameControlSetScreenFlags: "gameControlSetScreenFlags",
 	GameControlSetTargetMode: "gameControlSetTargetMode",
 	GameControlToggleAlwaysRun: "gameControlToggleAlwaysRun",
@@ -4320,7 +4361,16 @@ export const PY_BINDINGS = Object.freeze({
 	GetGameString: "getGameString",
 	GetItem: "getItem",
 	GetPartySize: "getPartySize",
-	GetPlayerStat: "getPlayerStat",
+	// GetPlayerStat (GUIScript.cpp:6118–6147) — upstream takes a *global id*, so this
+	// resolves the id to its actor first. The camelCase seam takes an actor, which is what
+	// the port's own module code holds (`CharGenCommon.setPlayerStat`); aliasing it raw sent
+	// every `GemRB.GetPlayerStat(slot, …)` in the iwd2 chargen windows a slot number where an
+	// actor was expected, and the read came back as a phantom 0.
+	GetPlayerStat: (gs, globalID, statID, base = 0) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("GetPlayerStat", "actor not found", String(globalID));
+		return getPlayerStat(actor, statID, base, gs.hasFeature ?? null);
+	},
 	GetSaveGames: "getSaveGames",
 	GetSlotItem: "getSlotItem",
 	GetSpell: "getSpell",
@@ -4345,7 +4395,12 @@ export const PY_BINDINGS = Object.freeze({
 	SetFullScreen: "setFullScreen",
 	SetMasterScript: "setMasterScript",
 	SetNextScript: "setNextScript",
-	SetPlayerStat: "setPlayerStat",
+	// SetPlayerStat (GUIScript.cpp:6170–6185) — same global-id contract as the read above.
+	SetPlayerStat: (gs, globalID, statID, value, pcf = 1) => {
+		const actor = actorOf(gs, globalID);
+		if (!actor) return scriptError("SetPlayerStat", "actor not found", String(globalID));
+		return setCreatureStat(actor, statID, value, Boolean(pcf), gs.hasFeature ?? null);
+	},
 	SetTimedEvent: "setTimedEvent",
 	SetToken: "setToken",
 	SetVar: "setVar",

@@ -12,6 +12,7 @@ import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isBG1, isBG2OrEE, isHOW, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { RES } from "./ieRestype.js";
+import { getRace as getIwd2RaceRow } from "./iwd2/IDLUCommon.js";
 import { learnSpellCopies } from "./Spellbook.js";
 
 /** MC_WAS_ANY_CLASS (GUIScripts/ie_stats.py:45) — engine flag MC_WAS_ANY. */
@@ -142,14 +143,21 @@ export function openFloatMenuWindow(_point, svc) {
 }
 
 /** GetRaceRowName (GUICommon.py:249–261) — racetext row for an actor/race id. */
-export function getRaceRowName(actor, race = -1, tables = null, isIWD2Game = false) {
+export function getRaceRowName(actor, race = -1, tables = null, isIWD2Game = false, svc = null) {
 	const t = resolveTables(tables);
 	if (!t?.Races) return null;
 	if (race === -1 && isIWD2Game) {
-		// upstream imports IDLUCommon.GetRace; that module is not ported yet
-		// (deviation, docs/engine/decisions.md r1051).
-		Log(LogLevel.WARNING, "GUICommon", "IWD2 race lookup needs IDLUCommon (unported)");
-		return null;
+		// GUICommon.py:256 — the IWD2 branch asks IDLUCommon.GetRace, which packs the subrace
+		// into the id (`iwd2/IDLUCommon.py:41–46`, ported r1976). The import is static and
+		// therefore circular (IDLUCommon imports GetClassRowName from here), which is safe
+		// because both sides only touch the binding inside a function body — the same shape
+		// as upstream's function-local `import IDLUCommon`.
+		if (!svc) {
+			Log(LogLevel.ERROR, "GUICommon", "IWD2 race lookup needs the GemRB facade");
+			return null;
+		}
+		const raceIndex = getIwd2RaceRow(svc, actor, t);
+		return raceIndex === null ? null : (t.Races.getRowName(raceIndex) ?? null);
 	}
 	// GUICommon.py:256 — GetPlayerStat(actor, IE_RACE, 1): the BASE stat, not modified
 	const raceId = race !== -1 ? race : (actor.Base?.[IE.IE_RACE] ?? actor.getStat(IE.IE_RACE));

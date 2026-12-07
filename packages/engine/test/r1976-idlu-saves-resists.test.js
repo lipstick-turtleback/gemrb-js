@@ -22,11 +22,15 @@ function table(rows, columns = {}) {
 			const i = Object.keys(rows).indexOf(name);
 			return i < 0 ? 0 : i;
 		},
-		findValue: (col, value, start = 0) => {
-			for (const [name, cells] of Object.entries(rows).slice(start)) {
-				if (cells[col] === value) return name;
+		// Table::FindValue (TableMgr.h) answers the ROW INDEX — the port's name is
+		// findTableValue. The old stub here modelled a `findValue` method no table ever had,
+		// which is how the real bug (and this test) stayed green.
+		findTableValue: (col, value, start = 0) => {
+			const names = Object.keys(rows);
+			for (let i = start; i < names.length; i++) {
+				if (rows[names[i]][col] === value) return i;
 			}
-			return null;
+			return -1;
 		},
 		queryField: (row, col) => {
 			const key = typeof row === "number" ? Object.keys(rows)[row] : row;
@@ -93,12 +97,15 @@ test("r1976 GetRace packs the subrace into the race id (IDLUCommon.py:41–46)",
 	const races = table({ HUMAN: { ID: 1 } });
 	const common = { Races: races };
 	const svc = spySvc({ stats: { [IE.IE_RACE]: 1 } });
-	assert.equal(getRace(svc, 1, common), "HUMAN");
+	const index = getRace(svc, 1, common);
+	assert.equal(index, 0, "FindValue answers the row index");
+	assert.equal(races.getRowName(index), "HUMAN");
 
 	// a subrace shifts the race up 16 bits and or-s in its id (:45)
 	const subSvc = spySvc({ stats: { [IE.IE_RACE]: 2, [IE.IE_SUBRACE]: 5 } });
 	const packed = table({ SUBRACE: { ID: (2 << 16) | 5 } });
-	assert.equal(getRace(subSvc, 1, { Races: packed }), "SUBRACE");
+	const subIndex = getRace(subSvc, 1, { Races: packed });
+	assert.equal(packed.getRowName(subIndex), "SUBRACE");
 });
 
 test("r1976 SetupSavingThrows writes the race row, then the class difference (IDLUCommon.py:48–93)", () => {

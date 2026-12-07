@@ -8,9 +8,9 @@
 //
 // Two structural notes, both recorded in decisions.md: the description half of
 // `UpdateOverview` lives in `appendOverviewDetails` (same function, split so the button law
-// and the text law can be pinned separately), and the Bio button's handler is CharGen9's,
-// which is not ported yet — the port logs that instead of leaving a dead button silent
-// (rule 12, port addition).
+// and the text law can be pinned separately), and the Bio button's handler plus the last
+// step's Next live in `iwd2/CharGen9.js`, wired the way upstream's function-local
+// `import CharGen9` does (`:92`, `:259`).
 
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
@@ -22,6 +22,10 @@ import { IE } from "../../includes/ie_stats.js";
 import { GTV } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { getClassRowName, getRaceRowName } from "../GUICommon.js";
+// CharOverview.py:92 / :259 do `import CharGen9` inside the function; a static import here
+// is the same cycle the lazy one avoids, and is safe because both files only touch the
+// binding inside a function body.
+import { bioPress as charGen9BioPress, nextPress as charGen9NextPress } from "./CharGen9.js";
 
 /** CharOverview.py:18–28 — the module state every chargen window shares. */
 let charGenWindow = null;
@@ -99,19 +103,22 @@ function appendOverviewDetails(svc, currentStep) {
 		addText(1049 + (svc.GetPlayerStat?.(myChar, IE.IE_SEX) ?? 0), 1); // :146–147
 	}
 
-	const raceName = getRaceRowName?.(myChar, undefined, tables, true) ?? ""; // :149
+	const raceName = getRaceRowName?.(myChar, undefined, tables, true, svc) ?? ""; // :149
 	if (currentStep > 2 && tables?.Races) {
 		addText(1048); // :151 — "Race"
 		addText(": ");
-		addText(tables.Races.queryField?.(raceName, "UPPERCASE", GTV.INT), 1);
+		// GetValue(raceName, "UPPERCASE") is a strref, which AddText resolves
+		const upper = Number(tables.Races.queryField?.(raceName, "UPPERCASE") ?? 0);
+		addText(Number.isFinite(upper) && upper > 0 ? upper : (raceName ?? ""), 1);
 	}
 
 	// :154–164 — the kit names the class row while the class step is still open
 	const kit = svc.GetPlayerStat?.(myChar, IE.IE_KIT) ?? 0;
 	let classRowName = "";
 	if (kit && tables?.ClassText) {
-		const row = tables.ClassText.findValue?.("CLASSID", kit, 10);
-		classRowName = row === null || row === undefined ? "" : tables.ClassText.getRowName(row);
+		// Table::FindValue(column, value, start) — the port's name, and -1 for "no row"
+		const row = tables.ClassText.findTableValue?.("CLASSID", kit, 10) ?? -1;
+		classRowName = row < 0 ? "" : (tables.ClassText.getRowName(row) ?? "");
 	}
 	if (classRowName === "" && currentStep > 3)
 		classRowName = getClassRowName?.(myChar, "class", tables) ?? "";
@@ -128,9 +135,10 @@ function appendOverviewDetails(svc, currentStep) {
 
 	const alignValue = svc.GetPlayerStat?.(myChar, IE.IE_ALIGNMENT) ?? 0;
 	if (tables?.Aligns) {
-		const alignName = tables.Aligns.findValue?.("VALUE", alignValue); // :171
-		if (alignName !== null && alignName !== undefined && alignName !== "") {
-			const row = tables.Aligns.getRowName(alignName);
+		// :171 — FindValue answers the row index (the old `findValue` name never existed)
+		const alignRow = tables.Aligns.findTableValue?.("VALUE", alignValue) ?? -1;
+		if (alignRow >= 0) {
+			const row = tables.Aligns.getRowName(alignRow);
 			const ref = tables.Aligns.queryField?.(row, "NAME_REF", GTV.INT);
 			if (ref !== null && ref !== undefined && ref !== 0) {
 				addText(11958); // "Alignment"
@@ -337,10 +345,9 @@ export function updateOverview(svc, currentStep) {
 /** CharOverview.py:254–261 — the step just completed, or the last one starting the game. */
 export function nextPress(svc) {
 	if (STEPS.length > globalStep - 1) svc.setNextScript?.(STEPS[globalStep - 1]);
-	else {
-		// :258–260 — CharGen9 owns the last step
-		Log(LogLevel.ERROR, "iwd2/CharOverview", "NextPress: CharGen9 is not ported yet");
-	}
+	// :258–260 — the last step is CharGen9's: it finalises the character and hands over
+	// to SPPartyFormation.
+	else charGen9NextPress(svc);
 }
 
 /** CharOverview.py:262–269 — drop the half-built character and return to the party. */
@@ -404,16 +411,11 @@ export function backPress(svc) {
 }
 
 /**
- * The Bio button's handler, which lives in iwd2/CharGen9.py (`:92`). That window is not
- * ported yet, so the port names the gap instead of leaving the button silently dead
- * (rule 12 — port addition).
+ * The Bio button's handler, which lives in iwd2/CharGen9.py (`:92`). Kept as a named
+ * export because UpdateOverview wires the button through it (`:92`).
  */
 export function bioPress(svc) {
-	Log(
-		LogLevel.WARNING,
-		"iwd2/CharOverview",
-		"BioPress needs iwd2/CharGen9, which is not ported yet",
-	);
+	return charGen9BioPress(svc);
 }
 
 /** The shared frame window (CharOverview.py:18), for the chargen windows and tests. */
@@ -423,6 +425,11 @@ export function getCharGenWindow() {
 /** The description pane (CharOverview.py:19). */
 export function getTextAreaControl() {
 	return textAreaControl;
+}
+/** The persistent buttons (CharOverview.py:20), keyed `Bio`, `Back`, `Next`, … — CharGen9's
+ * OnLoad unpresses the Next button through this map (`iwd2/CharGen9.py:24–26`). */
+export function getPersistButtons() {
+	return persistButtons;
 }
 /** The current step (CharOverview.py:28). */
 export function getGlobalStep() {

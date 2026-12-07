@@ -3950,3 +3950,37 @@ race/racetext lookup then unpacks — and the pin covers that arithmetic rather 
 
 **Item 5 ordering:** `iwd2/CharGen9` is now the next unblocked window. Pinned by
 `r1976-idlu-saves-resists.test.js` (5).
+
+## 2026-12-07 — IWD2's last chargen page, and the global-id law for the bindings (r1977)
+
+`iwd2/CharGen9.py` is the page that actually finishes a character: resistances, the race flags/AC/innates,
+the saving throws, toughness hit points, the starting staff, reputation, gold, portraits, the class level,
+starting xp and the biography, then `SPPartyFormation`. Porting it meant walking the whole finalisation
+chain, and that walk found two silent-null families in what r1975/r1976 had just added (found-issues
+FA-1/FA-2) — both fixed here, because a chargen page on top of them would have produced a character with
+no race, no resistances and zero stats, silently.
+
+**The global-id law.** Upstream's `GemRB.*` bindings take a _global id_ and resolve it themselves
+(`GET_ACTOR_GLOBAL`, GUIScript.cpp:1180–1200); the port's camelCase seams take an actor. Where a binding
+was a plain alias (`GetPlayerStat`, `SetPlayerStat`, `CreateItem`, `FillPlayerInfo`,
+`SetEquippedQuickSlot`, `ChargeSpells`, `RemoveSpell`), a script calling it with `GemRB.GetVar("Slot")` —
+which is what every iwd2 chargen script does — got a phantom 0 or a `TypeError`. The bindings now resolve
+through `actorOf`, so both spellings work, and **that is the law for the binding table: resolve the id at
+the binding, never in the script.**
+
+`actorOf` itself now passes a live actor through unchanged. That is a port addition (upstream only ever
+sees ints), but the port's own modules hold actors and call the same seams (`CharGenCommon.setPlayerStat`),
+and `undefined > 1000` quietly sent them to `game.findPC` as if they were slot numbers.
+
+**Two order-dependent details in `NextPress`** are worth stating because tidying them changes the result:
+the hit points are _set_ to `HasFeat(Toughness) * 3` **before** `SetupHP` layers the class hit dice on top
+(`:169–173`), and the class level is written twice — base 0 then derived 1 (`:219–221`) — so the class
+`pcf` effects re-apply; that double write is why `GUICommon.ResolveClassAbilities` needs no port at all.
+
+**`CharOverview` ↔ `CharGen9`** are mutually recursive upstream (`import CharGen9` inside the function at
+`:92`/`:259`). The port uses static imports, which is the same cycle resolved at module link time; both
+sides only touch the binding inside a function body.
+
+**Item 5 ordering:** `iwd2/GUIREC` (1495 lines, blocks `SPPartyFormation` and the record panes) is the
+next block; `CharOverview`'s PCStats pane and the remaining overlays follow. Pinned by
+`r1977-iwd2-chargen9.test.js` (11).

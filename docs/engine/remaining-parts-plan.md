@@ -1395,8 +1395,10 @@ The order follows AGENTS.md "Default target and sequencing".
    item 5: **`iwd2/GUIREC.py`** (1495 lines — blocks `SPPartyFormation` and the record panes),
    `CharGen9`, the chargen step windows themselves (now unblocked), and the message/journal/inventory
    overlays. **r1976 closed the rest of IDLUCommon's chargen half** (`LEVELS`, `AddResistances`,
-   `GetRace`, `SetupSavingThrows`) — the four things `CharGen9.NextPress` calls — so that window is the
-   next unblocked one; only `LearnAnySpells` (level-up only) remains unported in that file.
+   `GetRace`, `SetupSavingThrows`) — the four things `CharGen9.NextPress` calls — and **r1977 ported that
+   page itself** (`iwd2/CharGen9.js`: the full finalisation sequence plus the GUICG 51 bio editor), so the
+   chargen family now ends where upstream ends: `SPPartyFormation`. `GUIREC` (1495 lines) is the next
+   block — it gates `SPPartyFormation` and the record panes.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

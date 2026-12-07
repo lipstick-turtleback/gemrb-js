@@ -255,7 +255,11 @@ export function getRace(svc, pc, tables) {
 	const subrace = svc.GetPlayerStat?.(pc, IE.IE_SUBRACE) ?? 0;
 	if (subrace) race = ((race << 16) | subrace) >>> 0; // :45
 	const table = tables ?? svc.tables ?? null;
-	return table?.Races?.findValue?.("ID", race) ?? null;
+	// Table::FindValue (TableMgr.h) — the port's table is `findTableValue`, which answers the
+	// row index or -1. (`findValue` never existed on it, so the IWD2 race row used to come
+	// back null for every character — found-issues FA-1.)
+	const index = table?.Races?.findTableValue?.("ID", race) ?? -1;
+	return index < 0 ? null : index;
 }
 
 /**
