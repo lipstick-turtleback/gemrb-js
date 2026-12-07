@@ -1543,6 +1543,15 @@ The order follows AGENTS.md "Default target and sequencing".
    the bottom HUD through the shared binder, so `GAME_SCRIPT_MODULES.iwd2.MessageWindow` stays unset
    (an engine-side `OnLoad` caller is the next slice; the pin asserts the registry is still shared, so
    flipping it is a deliberate act).
+   **r2010 started `GUIINV`, slice 1 of ~4** — IWD2's inventory is 268 lines against bg2's file and
+   begins with a correction table: its five ground slots are authored transposed with one outlier
+   (`68→68, 69→70, 70→72, 71→69, 72→71, 81→81`, `iwd2/GUIINV.py:29–31`, the real order stored in the
+   CHU's Cycle field). Slice 1 ports that table with a `horizontalSlot(id)` lookup, the IWD2 paperdoll
+   stance (`PaperDoll.StanceAnim = "G11"`, `:23` — applied by a call because the port imports every
+   GUI module before a game type exists), `ChangeWeaponPressed` (`:132–137`, including upstream's `-1`
+   header argument) and the quick-slot law (`:150–162`): publish the actor's slot into `Equipped`, bind
+   the four radios 109–112 to it, then paint exactly the equipped one selected. Next slices: the
+   ground-slot scrollbar and items, the colour pickers, and `RefreshInventoryWindow`.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

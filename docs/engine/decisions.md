@@ -5066,3 +5066,37 @@ from the names: a `Window` parents its controls through `window`/`controls`, not
 `subViews` — `subViews` is the draw list, which for a window holds its content view; and the
 scripting registry (`ScriptEngine.GUIDict`) is process-global, so a test that moves views by name
 must clear it per case or a previous case's ref answers `GetControl`.
+
+## 2026-12-07 — IWD2's inventory starts with a transposition table
+
+`iwd2/GUIINV.py` opens with a puzzle worth stating before any code: the game's five ground-item
+buttons are authored **transposed**, with one outlier, and the real order hides in the CHU's `Cycle`
+field (`:26–31`). The table is `68→68, 69→70, 70→72, 71→69, 72→71, 81→81`; control 66 is the ground
+scrollbar and 81 is its own slot. **r2010 ports slice 1** of the file — that table with a
+`horizontalSlot(id)` lookup, the IWD2 paperdoll stance, `ChangeWeaponPressed` and the quick-slot law —
+and leaves the window itself for the following slices.
+
+Two decisions inside the small slice:
+
+- **`PaperDoll.StanceAnim = "G11"` is a call, not an import side effect.** Upstream assigns the module
+  global when `GUIINV.py` is imported (`:23`), and every later `GetActorPaperDoll` appends it. The port
+  imports every GUI module once at boot, before a game type exists, so assigning at import would put
+  IWD2's stance on a BG2 paperdoll. `applyInventoryStance()` sets it, the value is the same constant,
+  and the window slice calls it when an IWD2 mount opens — the same pattern `Appearance` (r2000) uses
+  for its stance.
+- **The quick-slot state is painted twice, on purpose.** `UpdateInventoryWindow` writes
+  `SetVar("Equipped", Equipped)` and calls `SetVarAssoc("Equipped", i)` on the four radios
+  (`:150–156`), and *then* loops again to `SetState` exactly one of them (`:157–161`) — upstream's own
+  comment calls the radios "eeh, radio buttons" because the association alone does not settle their
+  visual state after the variable is rewritten. The port keeps both loops and pins both: the variable
+  write, each binding's `varName`/`value`, and the single `SELECTED` on row `Equipped` with the other
+  three merely `ENABLED`. Collapsing the loops would look correct and would leave the previously
+  selected radio lit.
+
+The two refusals are the port's (rule 12): `ChangeWeaponPressed` with no selected PC names it instead
+of throwing on the actor, and a missing radio in 109–112 is logged per control and skipped, where
+upstream would raise `AttributeError` and lose the rest of the loop.
+
+Pinned by `r2010-iwd2-guiinv-slice1.test.js` (5): the table cell by cell plus the two non-slots, the
+stance, the `-1` weapon change with its refusal, the quick-slot write/bind/paint triple, and the
+missing-radio refusal.
