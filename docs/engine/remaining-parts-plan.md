@@ -1533,8 +1533,16 @@ The order follows AGENTS.md "Default target and sequencing".
    deliberately parked and logs its own gap**: reparenting needs `View_AddSubview`'s scripting-id
    half, where upstream _replaces_ the view's ref with the new id while the port registers a second
    ref that the engine refuses (`Alias Control 1 refused: id already taken in that group`; probe:
-   `grb-tmp/r2007-swap-probe.mjs`). The module is therefore **not registered** yet — an IWD2 mount
-   keeps the shared binder until slice 2 lands, so the switch is deliberate, not an oversight.
+   `grb-tmp/r2007-swap-probe.mjs`).
+   **r2008 closed slice 2** by fixing the primitive instead of working around it: `View_AddSubview`
+   now takes upstream's optional third argument and, when it is given, **replaces** the view's
+   scripting ref with the new id (GUIScript.cpp:1009–1085's net effect, without the stale twin the
+   port cannot use). With that in place the HUD's own body is complete — the swap of the two text
+   areas (`:113–122`), the inventory `MsgSys` overlay (`:86–99`) and the portrait-button tail
+   (`:124–138`) are ported and pinned. What remains is **wiring, not porting**: the host still builds
+   the bottom HUD through the shared binder, so `GAME_SCRIPT_MODULES.iwd2.MessageWindow` stays unset
+   (an engine-side `OnLoad` caller is the next slice; the pin asserts the registry is still shared, so
+   flipping it is a deliberate act).
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

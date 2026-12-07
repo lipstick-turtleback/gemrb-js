@@ -6,7 +6,7 @@
 // windows, because the whole point of the file is view surgery.
 
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
@@ -17,8 +17,16 @@ import { LogLevel } from "../src/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import { Region } from "../src/core/Region.js";
 import { ColorRed } from "../src/core/RGBAColor.js";
+import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import * as Iwd2 from "../src/GUIScripts/iwd2/MessageWindow.js";
 import { GS } from "../src/GUIScripts/MessageWindow.js";
+
+// The scripting registry is process-global (ScriptEngine.cpp:11), so every case starts clean:
+// a stale ref from an earlier HUD would answer `GetControl` by name instead of by position.
+beforeEach(() => {
+	ScriptEngine.GUIDict.clear();
+	Iwd2.resetIwd2MessageWindow();
+});
 
 function captureLogs(fn) {
 	const lines = [];
@@ -188,28 +196,66 @@ test("OnLoad (iwd2/MessageWindow.py:17–65) loads three windows and aliases the
 	assert.equal(getScriptingView("ACTWIN", 0), act, ":45");
 });
 
-test("UpdateControlStatus (:67–84): a dialogue shows the large pane; the swap is a named gap", () => {
+test("UpdateControlStatus (:67–84, :113–122): a dialogue swaps the two text areas", () => {
 	Iwd2.resetIwd2MessageWindow();
 	const svc = makeSvc();
 	Iwd2.onLoad(svc);
+	const small = svc.views.get("GUIW:0");
 	const dlg = svc.views.get("GUIW:7");
 	wireViews(svc);
+	// The areas themselves, not a scripting-ref lookup (those are process-global here).
+	// `Window.subViews` is the draw list; authored controls live in `Window.controls`.
+	const areaIn = (win) =>
+		Array.from(win.controls ?? []).find((view) => view instanceof TextArea) ?? null;
+	const smallArea = areaIn(small);
+	const largeArea = areaIn(dlg);
+	assert.ok(smallArea && largeArea, "both windows carry a text area");
 
 	svc.game.controlStatus = GS.DIALOG | GS.MEDIUMDIALOG;
-	const lines = captureLogs(() => Iwd2.updateControlStatus());
+	svc.gameGetFirstSelectedPC = () => null;
+	Iwd2.updateControlStatus();
 
 	assert.equal(dlg.isVisible(), true, ":81 largeMW.SetVisible(True)");
 	assert.equal(dlg.isDisabled?.(), false, ":82 largeMW.SetDisabled(False)");
-	// :104–139 is the next slice: reparenting the two areas. Until then it says so itself.
-	assert.ok(
-		lines.some((line) => /the text-area swap/.test(line.message)),
-		"the unported half names itself (rule 12)",
-	);
+	assert.equal(Iwd2.getHudState().mtasize, GS.LARGEDIALOG, ":80,104 — a dialogue is LARGEDIALOG");
+	assert.equal(areaIn(dlg), smallArea, ":116–118 the small area now lives in the large window");
+	assert.equal(areaIn(small), largeArea, ":120–122 the large area now lives in the small window");
+	assert.equal(dlg.getControl(11).state, ButtonState.LOCKED, ":132 the portrait locks");
 
-	// Leaving the dialogue hides the large window again (:84).
+	// An unchanged size does no work at all (:101–102).
+	const before = small.subViews.length + dlg.subViews.length;
+	Iwd2.updateControlStatus();
+	assert.equal(small.subViews.length + dlg.subViews.length, before, ":101–102 no second swap");
+
+	// Leaving the dialogue hides the large window and scrolls the small pane to the bottom.
+	let scrolled = null;
+	largeArea.scrollTo = (x, y) => {
+		scrolled = [x, y];
+	};
 	svc.game.controlStatus = GS.SMALLDIALOG;
 	Iwd2.updateControlStatus();
 	assert.equal(dlg.isVisible(), false, ":84 largeMW.SetVisible(False)");
+	assert.deepEqual(scrolled, [0, -9999], ":138 ScrollTo(0, -9999)");
+});
+
+test("UpdateControlStatus (:86–99): an inventory sheet gets its own MsgSys overlay", () => {
+	Iwd2.resetIwd2MessageWindow();
+	const svc = makeSvc();
+	const opt = Iwd2.onLoad(svc);
+	wireViews(svc);
+	svc.aliasViews.set("WIN_INV:0", { isVisible: () => true });
+
+	const before = Array.from(opt.controls).length;
+	Iwd2.updateControlStatus();
+	const overlay = getScriptingView("MsgSys", 1);
+	assert.ok(overlay, ':96 AddAlias("MsgSys", 1)');
+	assert.equal(Array.from(opt.controls).length, before + 1, ":93 one CreateTextArea");
+	assert.equal(svc.getView("MsgSys", 0).isVisible(), false, ":98 the main area hides behind it");
+	assert.equal(
+		Iwd2.getHudState().mtasize,
+		GS.SMALLDIALOG,
+		":99 — the overlay branch returns before the size logic",
+	);
 });
 
 test("UpdateControlStatus refuses when the HUD was never bound (rule 12)", () => {

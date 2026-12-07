@@ -5009,3 +5009,40 @@ Pinned by `r2007-iwd2-messagewindow.test.js` (4): the three loads with their pos
 aliases and the ids they carry, the cheat field's removal and the scrollbar's resize flags, the
 portrait pane's frame shift, the dialog flag's effect on the large window in both directions, the
 named swap gap, the unbound refusal, and the "not registered yet" switch.
+
+## 2026-12-07 — `View_AddSubview` takes the id, so a control can change windows
+
+IWD2's HUD moves a control from one window to another and passes the *new* scripting id with it:
+`largeMW.AddSubview(smallMTA, None, largeID)` (`iwd2/MessageWindow.py:116`, mirrored at `:120`). That
+id is upstream's optional third argument to `View_AddSubview` (`GUIScript.cpp:1009–1085`), and the
+port ignored it — the binding took `(superView, subView, sibling)` only. **r2008 adds it.**
+
+What upstream does with it (`GUIScript.cpp:1045–1066`): after `AddSubviewInFrontOfView`, a control with
+an id gets `RegisterScriptableControl(subView, id)` — a **new** ref under the given id, while the old
+ref stays registered (it lives in the previous window's group, and Python objects may still hold it).
+The port cannot keep that twin: `registerScriptableControl` → `assignScriptingRef` refuses an id that
+is already taken in the target group (`View.js:986–989`), and in a process whose windows are not
+registered as scripting windows (`registerScriptableWindow`) both refs land in the same generic
+`control` group, so the new one is refused outright — the alias then keeps pointing at the old window
+and the HUD would half-swap. The probe under `grb-tmp/r2007-swap-probe.mjs` shows exactly that
+(`Alias Control 1 refused: id already taken in that group`).
+
+So the port **replaces** the ref: `registerScriptableControl(subView, id, subView.firstScriptingRef())`
+— one ref per view, carrying the new id in the new group. Recorded as a deviation with its reason: the
+port has no scripting objects that outlive the move, a stale ref has no reader, and the refusal it
+causes is worse than the missing twin. This is `View.cpp:894–912`'s `ReplaceScriptingRef`, which the
+C++ side already has for the `__DEL__` branch of the same binding.
+
+With that, IWD2's HUD body is finished and pinned: the pane swap in both directions, the inventory
+`MsgSys` overlay (`createTextArea(0x0fff0000, x+3, y+3, w, h, "NORMAL")`, its whitish colour, the
+`msgta` background and the main area hidden behind it), and the dialogue portrait tail (locked button,
+`NO_IMAGE` when nobody is talking, else the speaker's sprite). Two things are deliberately *not* done:
+the module is still not in `GAME_SCRIPT_MODULES.iwd2` — the host builds the bottom HUD through the
+shared binder, and wiring is a host change, not a port one — and the pin asserts that switch, so
+flipping it is a deliberate act next round rather than a silent one.
+
+Pinned by `r2007-iwd2-messagewindow.test.js` (5, up from 4): the three loads and their aliases, the
+dialog-flag visibility pair, the swap with both areas found in their new windows and the portrait
+button locked, the no-op on an unchanged size, the scroll-to-bottom on leaving a dialogue, the
+inventory overlay (one created area, `MsgSys` 1 aliased, the main area hidden, `MTASize` untouched by
+that branch), the unbound refusal and the still-shared registry.

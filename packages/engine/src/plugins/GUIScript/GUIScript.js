@@ -2824,10 +2824,23 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 	/** View_AddSubview (GUIScript.cpp:1009–1085): AddSubviewInFrontOfView(sub,
-	 * sibling), keeping the subview's scripting ref. */
-	View_AddSubview: (_gs, superView, subView, sibling = null) => {
+	 * sibling), and when an `id` is passed the subview takes a new scripting ref under it —
+	 * upstream's optional third argument, which `GView.ReparentSubview` and IWD2's HUD use
+	 * to move a control into another window without keeping its old id
+	 * (`GUIClasses.py:221–231`; `iwd2/MessageWindow.py:116`).
+	 *
+	 * Deviation, stated: upstream leaves the old ref registered (it lives in the previous
+	 * window's group and Python objects may still hold it, GUIScript.cpp:1054–1066). The port
+	 * has no such holders, and a stale twin turns the new registration into an alias refusal
+	 * (`registerScriptableControl` -> assignScriptingRef, View.js:986–989), so the ref is
+	 * *replaced*: one ref per view, the new id. */
+	View_AddSubview: (_gs, superView, subView, sibling = null, id = null) => {
 		if (!superView || !subView) return scriptError("View_AddSubview", "no view");
 		superView.addSubviewInFrontOfView(subView, sibling);
+		const numeric = id === null || id === undefined ? null : Number(id);
+		if (numeric !== null && numeric !== -1) {
+			registerScriptableControl(subView, numeric, subView.firstScriptingRef?.() ?? null);
+		}
 		return null;
 	},
 	/** View_Focus (GUIScript.cpp:2352–2365). */

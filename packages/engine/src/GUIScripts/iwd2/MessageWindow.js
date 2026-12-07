@@ -234,20 +234,56 @@ export function updateControlStatus() {
 	}
 
 	if (mtasize === expand) return; // :101–102
+	mtasize = expand; // :104
 
-	// :104–139 — the swap itself. Slice 1 stops here on purpose: reparenting the two text
-	// areas (`RemoveSubview` + `AddSubview(view, None, otherID)` + `AddAlias` with overwrite)
-	// needs the scripting-id half of `View_AddSubview` nailed down first — upstream replaces
-	// the view's ref with a new id, and the current port registers a *second* ref, which the
-	// engine then refuses ("Alias Control 1 refused: id already taken"). Tracked as the next
-	// slice of this file in docs/engine/remaining-parts-plan.md §10 item 5; nothing here is
-	// silently skipped, the gap names itself.
-	Log(
-		LogLevel.ERROR,
-		"iwd2/MessageWindow",
-		"UpdateControlStatus: the text-area swap ({}) is not ported yet",
-		expand,
-	);
+	const smallMTA = svc.getView?.("MTA_SM", 0) ?? null;
+	const largeMTA = svc.getView?.("MTA_LG", 0) ?? null;
+	if (!smallMTA || !largeMTA) {
+		Log(LogLevel.ERROR, "iwd2/MessageWindow", "UpdateControlStatus: the message areas are missing");
+		return;
+	}
+	const smallFrame = smallMTA.frame; // :107
+	const largeFrame = largeMTA.frame; // :110
+
+	// :113–122 — take both areas out and put each into the other window, under the *other's*
+	// id (`AddSubview(view, None, otherID)`, GUIScript.cpp:1009–1085). The ref is replaced, not
+	// doubled, so the alias below cannot collide with the id the view is leaving behind.
+	smallMW.removeSubview(smallMTA);
+	largeMW.removeSubview(largeMTA);
+
+	largeMW.addSubview(smallMTA);
+	registerScriptableControl(smallMTA, largeID, smallMTA.firstScriptingRef?.() ?? null);
+	smallMTA.setFrame(largeFrame);
+	viewAddAlias(smallMTA, "MTA_LG", 0, true); // :118
+
+	smallMW.addSubview(largeMTA);
+	registerScriptableControl(largeMTA, smallID, largeMTA.firstScriptingRef?.() ?? null);
+	largeMTA.setFrame(smallFrame);
+	viewAddAlias(largeMTA, "MTA_SM", 0, true); // :122
+
+	if (inDialog) {
+		// :124–136 — the dialogue branch pins the speaker's portrait on the large window.
+		const pc = svc.gameGetFirstSelectedPC?.() ?? null;
+		const portrait = pc
+			? (svc.getPlayerPortrait?.(pc, 1)?.Sprite ??
+				(svc.gs ? (getPlayerPortrait(svc.gs, pc, 1)?.Sprite ?? null) : null))
+			: null;
+		const button = largeMW.getControl(11);
+		if (!button) {
+			Log(
+				LogLevel.WARNING,
+				"iwd2/MessageWindow",
+				"UpdateControlStatus: no portrait button on the large window",
+			);
+			return;
+		}
+		button.setState(ButtonState.LOCKED); // :132
+		if (!portrait)
+			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET); // :134
+		else button.setPicture(portrait); // :136
+	} else {
+		largeMTA.scrollTo?.(0, -9999); // :138 scroll to the bottom
+	}
 }
 
 /** RunFunction (GUIScript.cpp) resolves the Python-capitalized names. */
