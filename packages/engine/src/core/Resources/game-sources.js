@@ -19,10 +19,16 @@
  * non-BG2 game through the lowest-priority source.
  */
 
-import { OVERRIDE_BG2, OVERRIDE_BG2EE, OVERRIDE_SHARED } from "../../data/override/index.js";
+import {
+	OVERRIDE_BG2,
+	OVERRIDE_BG2EE,
+	OVERRIDE_IWD2,
+	OVERRIDE_SHARED,
+} from "../../data/override/index.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
+	UNHARDCODED_IWD2,
 	UNHARDCODED_SHARED,
 } from "../../data/unhardcoded/index.js";
 import { keyMapKey } from "../../plugins/KEYImporter/KEYImporter.js";
@@ -154,6 +160,10 @@ export function detectGameType(filesystem, config = {}) {
 const OVERRIDE_BY_TYPE = Object.freeze({
 	bg2ee: OVERRIDE_BG2EE,
 	bg2: OVERRIDE_BG2,
+	// Phase 7 item 1 (r1961): the IWD2 3ED tables (`efftext`, `skillrac`). Mounted
+	// ABOVE the game files (Interface.cpp:347–360); its 781 KB arena script is
+	// deliberately not vendored — see scripts/vendor-override.mjs and decisions.md.
+	iwd2: OVERRIDE_IWD2,
 });
 
 /**
@@ -163,6 +173,11 @@ const OVERRIDE_BY_TYPE = Object.freeze({
 const UNHARDCODED_BY_TYPE = Object.freeze({
 	bg2ee: UNHARDCODED_BG2EE,
 	bg2: UNHARDCODED_BG2,
+	// Phase 7 item 1 (r1961): IWD2's own 474-file set. Upstream mounts
+	// `unhardcoded/<GameType>` then `unhardcoded/shared` (Interface.cpp:393–402), so a
+	// game type without an entry gets only the shared tables — which is why adding the
+	// key is the whole wiring step.
+	iwd2: UNHARDCODED_IWD2,
 });
 
 /**

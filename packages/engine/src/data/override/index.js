@@ -10,4 +10,5 @@
 
 export { OVERRIDE_BG2 } from "./bg2.js";
 export { OVERRIDE_BG2EE } from "./bg2ee.js";
+export { OVERRIDE_IWD2 } from "./iwd2.js";
 export { OVERRIDE_SHARED } from "./shared.js";

@@ -3536,3 +3536,41 @@ a perfect 1:1 port would read 54.0 %, and the port is at **98 % of that ceiling*
 constructor's 2-of-3 branch ratio (the port collapses three `HasFeature` probes into a ternary chain).
 Always report a depth next to its ceiling — a bare percentage invites someone to "fix" it by padding
 branches, which is the one thing the census must never incentive.
+
+## 2026-12-07 — IWD2's engine tables join the vendored set, and one script stays out (r1961)
+
+Phase 7 item 1 is "vendor GemRB's `unhardcoded/iwd2` under `packages/engine/src/data/` with the licence
+and provenance note, then set `UNHARDCODED_BY_TYPE` for IWD2". Done: `scripts/vendor-unhardcoded.mjs`
+now carries a `["iwd2", "UNHARDCODED_IWD2"]` row and the regenerated `iwd2.js` holds **474 files,
+546 KB of source** (against bg2's 102 files / 147 KB and bg2ee's 89 / 126 KB). `UNHARDCODED_BY_TYPE`
+gained the `iwd2` key, so a mount with `GameType: "iwd2"` receives its own set plus `shared`
+(`Interface.cpp:393–402`). The licence position is unchanged from the two existing rows and needs
+re-stating only because the volume is larger: these are **GemRB's own engine-distribution files**
+(GPL-2.0-or-later, vendored verbatim from the pinned checkout), never game bytes — the sanctioned
+rule-2 exception, not a new one.
+
+**The judgement call, recorded so it is visible.** `override/iwd2/` is four files, and one of them,
+`41parena.bcs`, is **781 KB of compiled bytecode** — three quarters of the entire vendored payload and
+the least reviewable content in the repo. Nothing in the engine names it (it is the IWD2 arena's
+script, loaded by resref from data). So the IWD2 override row vendors the three tables
+(`drmtxt2.2da`, `efftext.2da`, `skillrac.2da` — the 3rd-edition effect-text and skill/race tables the
+game itself lacks) and allowlists the arena script out. This is deliberately _not_ a silent omission:
+the script row carries the reason and the exact one-line change to include it, `unhardcoded.test.js`
+asserts both the presence of the three tables and the absence of the script, and if an IWD2 arena test
+ever needs the bytecode, the payload decision gets revisited with that test as its justification.
+
+Why the asymmetry is acceptable here and would not be for engine code: this is _data the engine reads
+lazily by resref_, not a law. Rule 13 governs mechanisms; rule 2 governs bytes in git. Nothing about
+the IWD2 port's behaviour depends on a vendored copy of a script that is also present in any real IWD2
+install at the same resref (and, unlike the `unhardcoded` tables, is a _game-facing_ script that the
+game's own data provides).
+
+**Two generator bugs the regeneration exposed, fixed at the source.** `scripts/vendor-unhardcoded.mjs`
+emitted a body header that had lost the `// Upstream: unhardcoded/<dir>/ …` first line the committed
+files carried, and its generated `index.js` never had one at all — so a plain regeneration broke
+`scripts/port-metadata.test.js`'s provenance rule (L-8) on five files. Both templates now emit the line
+themselves; regenerating bg2/bg2ee/shared is byte-identical to HEAD again (verified: only `iwd2.js` is
+new and `index.js` gains one export). This is the same failure family as MS-2/FD-1 — the committed
+artifact was right and its generator had drifted — so the pin is the generator, not the file. Also
+noted: `port:report` writes unaligned markdown tables and `npm run check` runs `prettier --check`, so
+the report must be formatted after every regeneration; r1961 normalizes the one that had drifted.

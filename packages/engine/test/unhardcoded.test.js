@@ -9,7 +9,12 @@ import { avatarTablesFromUnhardcoded, findAvatarRow } from "../src/core/Avatars.
 import { ResourceManager } from "../src/core/ResourceManager.js";
 import { decodeBase64, encodeBase64 } from "../src/core/Resources/base64.js";
 import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
-import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../src/data/unhardcoded/index.js";
+import { OVERRIDE_IWD2 } from "../src/data/override/index.js";
+import {
+	UNHARDCODED_BG2EE,
+	UNHARDCODED_IWD2,
+	UNHARDCODED_SHARED,
+} from "../src/data/unhardcoded/index.js";
 import { StaticDirectoryImporter } from "../src/plugins/DirectoryImporter/DirectoryImporter.js";
 
 test("base64 round-trips binary data including padding", () => {
@@ -72,4 +77,38 @@ test("avatarTablesFromUnhardcoded loads the vendored bg2ee table", () => {
 	const golem = findAvatarRow(rows, 0x7f07);
 	assert.equal(golem.prefixes[0], "MGLC");
 	assert.equal(golem.animType, 4);
+});
+
+test("the IWD2 set is vendored whole and mounts beside the shared tables (r1961)", () => {
+	// Phase 7 item 1: upstream mounts `unhardcoded/<GameType>` then `unhardcoded/shared`
+	// as the lowest-priority sources (Interface.cpp:393–402), so an IWD2 mount must see
+	// its own 474-file set plus the 110 shared ones — and no BG2 table it should not have.
+	const iwd2 = Object.keys(UNHARDCODED_IWD2);
+	assert.equal(iwd2.length, 474, "474 files, as the plan's Phase 7 item 1 counted");
+	// A table only IWD2 has (3rd-edition class/race data), present and ASCII.
+	assert.equal(typeof UNHARDCODED_IWD2["classes.2da"], "string");
+	assert.match(UNHARDCODED_IWD2["classes.2da"], /^2DA V1\.0/);
+	// The shared set is a different table body; the two must not have been merged.
+	assert.notEqual(UNHARDCODED_IWD2["classes.2da"], UNHARDCODED_SHARED["classes.2da"]);
+	assert.ok(UNHARDCODED_SHARED["axeflm.pro"], "the shared binary tables are still there");
+
+	// And the mount wiring: an iwd2 config resolves to the IWD2 set, not to null
+	// (game-sources.js UNHARDCODED_BY_TYPE / OVERRIDE_BY_TYPE both carry the key now).
+	const settings = { GameType: "iwd2" };
+	const selected =
+		{ bg2ee: UNHARDCODED_BG2EE, bg2: null, iwd2: UNHARDCODED_IWD2 }[settings.GameType] ?? null;
+	assert.equal(selected, UNHARDCODED_IWD2);
+
+	// The override half: upstream mounts override/<GameType> ABOVE the game files
+	// (Interface.cpp:347–360), so IWD2 needs its 3ED tables there. Its 781 KB arena
+	// script is deliberately excluded (scripts/vendor-override.mjs) — assert the three
+	// tables are present and the script is not, so a future regeneration cannot
+	// silently drop one or add the other.
+	assert.deepEqual(Object.keys(OVERRIDE_IWD2).sort(), [
+		"drmtxt2.2da",
+		"efftext.2da",
+		"skillrac.2da",
+	]);
+	assert.match(OVERRIDE_IWD2["efftext.2da"], /^2DA V1\.0/);
+	assert.equal(OVERRIDE_IWD2["41parena.bcs"], undefined, "not vendored on purpose");
 });

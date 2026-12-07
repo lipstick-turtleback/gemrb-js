@@ -1307,10 +1307,14 @@ the notes + named tests ([`audit-ledger-baseline-2026-12-07.md`](audit-ledger-ba
 
 The order follows AGENTS.md "Default target and sequencing".
 
-1. **Engine tables.** Vendor GemRB's `unhardcoded/iwd2` (474 files) under
-   `packages/engine/src/data/` with the license and provenance note in `decisions.md` (rule 2 exception). Then
-   set `UNHARDCODED_BY_TYPE` for IWD2 (`core/Resources/game-sources.js:163–166`). This closes the
-   `W16-S4-02` deferral for IWD2.
+1. **Engine tables — DONE r1961.** `unhardcoded/iwd2` (474 files, 546 KB of source) is vendored as
+   `data/unhardcoded/iwd2.js` and `UNHARDCODED_BY_TYPE` carries the `iwd2` key, so a mount receives it
+   plus `shared` (`Interface.cpp:393–402`). The same round vendored `override/iwd2`'s three 3ED tables
+   (`efftext`, `skillrac`, `drmtxt2`) and allowlisted its 781 KB `41parena.bcs` out — decision and
+   reversal noted in `decisions.md` (r1961); `unhardcoded.test.js` pins both halves, so the 474-file
+   count, the tables' presence and the script's absence cannot drift. This closes the `W16-S4-02`
+   deferral for IWD2. **Next: item 2**, the ARE/CRE feature branches (`IWD2_SCRIPTNAME`,
+   `FORCE_AREA_SCRIPT`, the IWD2 CRE version, `RULES_3ED`), which need only synthetic fixtures.
 2. **ARE/CRE feature branches:** `IWD2_SCRIPTNAME` (`AREImporter.cpp:594,1133`),
    `FORCE_AREA_SCRIPT` (`:1503`), the IWD2 CRE version and the `RULES_3ED` paths that r1766 opened
    (`AREImporter.cpp:1138–1161`). Pin them on synthetic fixtures, because there is no IWD2 data in
