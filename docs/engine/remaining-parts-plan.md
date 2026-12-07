@@ -1435,8 +1435,13 @@ The order follows AGENTS.md "Default target and sequencing".
    **r1990 ported `iwd2/Enemy.py`** — the racial-enemy picker (GUICG:15 in chargen, GUIREC:16 on a
    level-up: eleven rows over the class's `haterace` table, the already-picked races locked, the
    level-up's fifth-ranger-level gate, `GenerateHateLists`' nine slots written into the
-   `IE_HATEDRACE`/`IE_HATEDRACE2…` stats), and `Abilities.NextPress` now opens it. Next:
-   `iwd2/Skills.py`, the chain's last window before `FinishLevelUp`.
+   `IE_HATEDRACE`/`IE_HATEDRACE2…` stats), and `Abilities.NextPress` now opens it.
+   **r1991 ported `iwd2/Skills.py`** — the skill-point window in both modes (GUICG:6 with ten rows,
+   GUIREC:55 with nine): the `skillpts`/INT/floor/×4/`racskill`/`IE_UNUSED_SKILLPTS` pool arithmetic
+   in upstream's order, the `maxSkill = Level + 3` cap compared against `ActPoint × Cost`, the
+   sixteen-entry `StatLowerLimit` floor array, and the race-bonus column at `NextPress`. `Enemy.NextPress`
+   now opens it and the "Skills" script name is registered for IWD2. Next: `iwd2/Feats.py`, the chain's
+   last window before `FinishLevelUp`.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

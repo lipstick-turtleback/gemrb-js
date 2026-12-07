@@ -346,9 +346,9 @@ test("Enemy.py:82–85 — a level-up that crosses no fifth ranger level skips",
 	assert.equal(window.closed, 1, ":151–152 — the loaded window is closed again");
 	assert.equal(window.getControl(11).text, undefined, "nothing was wired");
 	assert.equal(svc.writes.length, 0, "no save on the skip path");
-	// :165–166 — the next chain step names its gap (rule 12)
+	// :164–165 — the chain hands over to iwd2/Skills.py, whose own stub misses its tables (r1991)
 	assert.ok(
-		lines.some((l) => l.message.includes("Skills window is not ported yet")),
+		lines.some((l) => l.message.includes("skillpts is missing")),
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
 });
@@ -468,7 +468,7 @@ test("Enemy.py:150–155 — NextPress in chargen moves on to the skills page", 
 	assert.equal(svc.writes.length, 0, "chargen writes no racial enemy");
 });
 
-test("Enemy.py:157–163 — NextPress writes the first free slot's stat and names the Skills gap", () => {
+test("Enemy.py:157–163 — NextPress writes the first free slot's stat and opens the skills window", () => {
 	installTables({ hate: "haterace" });
 	resetEnemyState();
 	const svc = levelUpSvc();
@@ -479,8 +479,9 @@ test("Enemy.py:157–163 — NextPress writes the first free slot's stat and nam
 	assert.equal(window.closed, 1);
 	// the actor hates race 3 in slot 0, so slot 1 (IE_HATEDRACE2) takes the pick
 	assert.deepEqual(svc.writes, [[IE.IE_HATEDRACE2, 6]]);
+	// :164–165 — the tail opens the skills window; this stub has no skillpts for it
 	assert.ok(
-		lines.some((l) => l.message.includes("Skills window is not ported yet")),
+		lines.some((l) => l.message.includes("skillpts is missing")),
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
 });

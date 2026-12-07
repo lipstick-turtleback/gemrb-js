@@ -19,6 +19,7 @@ import { getCommonTables } from "../CommonTables.js";
 import { deleteControl } from "../GUIClasses.js";
 import { getClassRowName } from "../GUICommon.js";
 import { positionCharGenWin } from "./CharOverview.js";
+import { openSkillsWindow } from "./Skills.js";
 
 /** Enemy.py:25–26 — nine racial-enemy slots, the last one never generated (`:111`). */
 const SLOTS = 9;
@@ -260,6 +261,7 @@ export function backPress(svc) {
  * `save` is upstream's optional argument: the two skip paths call `NextPress(0)` so a class that has
  * no racial enemies does not write one. The stat written is the one of the **first empty slot**
  * (`RacialEnemies.index(0)`); if there is no empty slot upstream raises, and the port logs instead.
+ * The tail opens `iwd2/Skills.py`'s window, which continues the level-up chain.
  */
 export function nextPress(svc, save = 1) {
 	if (raceWindow) raceWindow.close?.(); // :151–152
@@ -282,6 +284,6 @@ export function nextPress(svc, save = 1) {
 		}
 	}
 
-	// :165–166 — iwd2/Skills.py, the chain's next step; a later slice, so it names the gap
-	Log(LogLevel.WARNING, "iwd2/Enemy", "NextPress: the Skills window is not ported yet");
+	// :164–165 — `import Skills; Skills.OpenSkillsWindow (0)`, the chain's next step
+	openSkillsWindow(svc, 0);
 }

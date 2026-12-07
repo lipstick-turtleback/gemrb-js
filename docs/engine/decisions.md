@@ -4372,3 +4372,47 @@ cannot both win: the report's committed form is the generator's compact one, so 
 on it in every round after the check chain's own rewrite. The report is generated and never hand-edited
 (rule 7), so it now sits in `.prettierignore` with the other generated trees — the gate stops formatting a
 file whose shape belongs to its generator, and `npm run check` is green on a fresh `npm run port:report`.
+
+## 2026-12-07 — the skill-point window (r1991, iwd2/Skills.py)
+
+The last of the IWD2 level-up windows, and the one where the arithmetic _order_ is the whole law:
+
+- **The pool is built in five steps and cannot be rearranged** (`:121–141`): `skillpts[0][ClassColumn]`,
+  then `INT//2 - 5` per level, then the **floor of one point** (`:126–127`), then the chargen ×4
+  (`:130`) and the per-level multiply (`:132`), then the race's `BONUS × LevelDiff` plus
+  `LEVEL1_BONUS` when `Level < 2` (`:135–139`), and finally `IE_UNUSED_SKILLPTS` (`:141`). The floor
+  sits **before** both multiplies, so a level-up with a negative INT bonus still hands out one point
+  and chargen then makes it four. Hoisting the floor to the end, or merging the two multiplies, would
+  change every IWD2 character's skills.
+- **`ClassColumn` is 1-based in chargen and 0-based in a level-up** — `GetVar ("BaseClass") - 1` versus
+  `GetVar ("LUClass") or 0` (`:113`, `:119`). The two variables come from different pages, so the
+  asymmetry is not a typo to normalise.
+- **`maxSkill = Level + 3` is compared against `ActPoint * Cost`** (`:37–38`, `:68`, `:249`). That
+  product is how cross-class skills are capped without a second table: a cost-2 skill stops at half the
+  rows a cost-1 one reaches. The same product gates the row's colour and the raise button.
+- **The pair is raise-then-lower, and the ids are 14/15**: 14 runs `LeftPress` and is shut at the cap or
+  with an empty pool (`:68`), 15 runs `RightPress` and is shut at the row's floor (`:70`). Reading them
+  as "−/+" gets the gating backwards.
+- **`StatLowerLimit` is a fixed sixteen-entry list** (`:23`) and the scrollbar's clamp is
+  `newTopIndex + ButtonCount <= len(StatLowerLimit)` (`:90`) — the _array_, not the table, is the bound.
+  A `skills` table longer than sixteen rows would index past it upstream; the port caps the loop, names
+  the mismatch, and leaves the array at sixteen (rule 21).
+- **The row index travels in the dictionary.** Every row button binds `Skill` to its index and the
+  handler reads `GetVar ("Skill") + TopIndex`; the publish-on-press is `Button::DoToggle`
+  (`Button.cpp:592–595`), which the port's `Button.onMouseUp` already calls, so the port keeps
+  upstream's shape instead of threading the index through a closure (the Abilities window's choice, and
+  here unnecessary). Pinned against a real `Button` and the GUI dictionary.
+- **Chargen adds the race's bonus column**, one past `SKILL_COLUMN` because `skills.2da` has one fewer
+  intro column than `feats.2da` (`:272–277`); a level-up adds nothing and stores the unspent pool in
+  `IE_UNUSED_SKILLPTS` before opening the feats window (`:297–299`).
+
+`Enemy.NextPress` now calls `OpenSkillsWindow (0)` and `boot.js` registers `Skills` in the IWD2 script
+map, so the `SetNextScript ("Skills")` paths (Enemy's chargen skip and Feats' back button) resolve.
+`Skills.NextPress`'s level-up tail (`Feats.OpenFeatsWindow`) is the remaining seam and logs that (rule 12).
+
+Pinned by `r1991-iwd2-skills.test.js` (19): the press-to-dictionary law against a real button, both
+windows' furniture, the two pools hand-computed (8 in a level-up, 22 in chargen) plus the floor-before-×4
+case, the stat zeroing and floor read, the redraw's names/costs/values/colours and the raise/lower gating,
+the `ActPoint × Cost` cap, the scrollbar clamp and its refusal, `RightPress`'s refund and floor,
+`LeftPress`'s pool and cap, `JustPress`, `BackPress`, `NextPress` in both modes (including the racial
+bonus column), the missing-table reports and the seventeen-row `skills` table bound.

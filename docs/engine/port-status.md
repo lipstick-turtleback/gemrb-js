@@ -18,16 +18,16 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## Completeness
 
-| Measure                                                       | Value                                                 |
-| ------------------------------------------------------------- | ----------------------------------------------------- |
-| Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
-| Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 372 (142,756 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 325 files · 76,332 LOC · **53.5%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 47 files · 66,424 LOC · 46.5%                         |
-| Not started                                                   | 0 files · 0 LOC                                       |
-| Host seams (GUI/Video/Audio boundaries)                       | 71 files — interface ported, implementation host-side |
-| Deliberately replaced (drivers, Python GUI, movies, profiler) | 49 files — reasons in the ledger                      |
+| Measure | Value |
+| --- | --- |
+| Oracle source files (core + plugins + includes, .cpp/.h) | 492 |
+| Oracle lines of code | 192,072 |
+| Must-port files (kind port + parser) | 372 (142,756 LOC) |
+| Faithful counterparts done (ported + verified) | 325 files · 76,332 LOC · **53.5%** |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 47 files · 66,424 LOC · 46.5% |
+| Not started | 0 files · 0 LOC |
+| Host seams (GUI/Video/Audio boundaries) | 71 files — interface ported, implementation host-side |
+| Deliberately replaced (drivers, Python GUI, movies, profiler) | 49 files — reasons in the ledger |
 
 <details><summary>Status vocabulary</summary>
 
@@ -39,11 +39,11 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 Full files count at 100%; each partial file contributes its assessed `portPercent`. This avoids treating a large partial file as complete.
 
-| Measure                                                      | LOC     | % of must-port |
-| ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 133,737 | **93.7%**      |
-| Remaining (realistic)                                        | 9,019   | 6.3%           |
-| · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
+| Measure | LOC | % of must-port |
+| --- | --- | --- |
+| **Realistic done** (full files + assessed partial slices) | 133,737 | **93.7%** |
+| Remaining (realistic) | 9,019 | 6.3% |
+| · of which unassessed partials (0 files, counted as 0 above) | 0 | 0.0% |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
 
@@ -51,35 +51,35 @@ All partial files have an assessed faithful-port percentage, so the realistic fi
 
 ### Measured depth (function-body census)
 
-How much of each upstream function body's _shape_ the port carries: branch points, LOC and game-type checks per function, weighted by upstream size (`npm run port:depth`, produced by `scripts/port-depth.mjs` through `npm run port:ledger`). **Depth is not parity** — a port can reproduce a law with fewer branches by delegating or reading a table — so this column ranks reading; the hand `portPercent` stays the estimate until the census is reviewed function by function.
+How much of each upstream function body's *shape* the port carries: branch points, LOC and game-type checks per function, weighted by upstream size (`npm run port:depth`, produced by `scripts/port-depth.mjs` through `npm run port:ledger`). **Depth is not parity** — a port can reproduce a law with fewer branches by delegating or reading a table — so this column ranks reading; the hand `portPercent` stays the estimate until the census is reviewed function by function.
 
-| Upstream file                            | Measured depth | Hand portPercent | LOC    |
-| ---------------------------------------- | -------------- | ---------------- | ------ |
-| `core/GameScript/GameScript.cpp`         | **18.2%**      | 99%              | 2,405  |
-| `plugins/TTFImporter/TTFFont.cpp`        | **22.4%**      | 99%              | 199    |
-| `core/System/VFS.cpp`                    | **26.7%**      | 55%              | 778    |
-| `plugins/TTFImporter/TTFFontManager.cpp` | **32.8%**      | 99%              | 166    |
-| `core/PathFinder.cpp`                    | **46.7%**      | 99%              | 1,035  |
-| `plugins/SDLVideo/SDL20Video.cpp`        | **47.9%**      | 90%              | 1,122  |
-| `plugins/FXOpcodes/FXOpcodes.cpp`        | **48.3%**      | 56%              | 8,678  |
-| `core/Interface.cpp`                     | **49.4%**      | 99%              | 4,292  |
-| `plugins/IWDOpcodes/IWDOpcodes.cpp`      | **50.8%**      | 50%              | 3,373  |
-| `core/Game.cpp`                          | **52.4%**      | 99%              | 2,622  |
-| `core/Scriptable/InfoPoint.cpp`          | **52.9%**      | 99%              | 261    |
-| `core/Scriptable/Door.cpp`               | **54.2%**      | 99%              | 389    |
-| `plugins/PSTOpcodes/PSTOpcodes.cpp`      | **54.3%**      | 57%              | 1,257  |
-| `core/EffectQueue.cpp`                   | **58.3%**      | 99%              | 2,521  |
-| `core/Scriptable/Actor.cpp`              | **59.1%**      | 99%              | 11,905 |
-| `core/Map.cpp`                           | **59.2%**      | 99%              | 3,518  |
-| `plugins/SDLVideo/SDLVideo.cpp`          | **59.4%**      | 90%              | 499    |
-| `core/Scriptable/Movable.cpp`            | **60.9%**      | 99%              | 994    |
-| `core/GameData.cpp`                      | **61.3%**      | 99%              | 1,115  |
-| `core/Scriptable/Scriptable.cpp`         | **61.6%**      | 99%              | 1,688  |
-| `core/Scriptable/Highlightable.cpp`      | **62.4%**      | 99%              | 320    |
-| `core/Projectile.cpp`                    | **64.8%**      | 99%              | 2,258  |
-| `core/Spellbook.cpp`                     | **64.8%**      | 99%              | 1,157  |
-| `core/Inventory.cpp`                     | **65.5%**      | 99%              | 2,237  |
-| `core/GUI/GameControl.cpp`               | **65.8%**      | 99%              | 2,931  |
+| Upstream file | Measured depth | Hand portPercent | LOC |
+| --- | --- | --- | --- |
+| `core/GameScript/GameScript.cpp` | **18.2%** | 99% | 2,405 |
+| `plugins/TTFImporter/TTFFont.cpp` | **22.4%** | 99% | 199 |
+| `core/System/VFS.cpp` | **26.7%** | 55% | 778 |
+| `plugins/TTFImporter/TTFFontManager.cpp` | **32.8%** | 99% | 166 |
+| `core/PathFinder.cpp` | **46.7%** | 99% | 1,035 |
+| `plugins/SDLVideo/SDL20Video.cpp` | **47.9%** | 90% | 1,122 |
+| `plugins/FXOpcodes/FXOpcodes.cpp` | **48.3%** | 56% | 8,678 |
+| `core/Interface.cpp` | **49.4%** | 99% | 4,292 |
+| `plugins/IWDOpcodes/IWDOpcodes.cpp` | **50.8%** | 50% | 3,373 |
+| `core/Game.cpp` | **52.4%** | 99% | 2,622 |
+| `core/Scriptable/InfoPoint.cpp` | **52.9%** | 99% | 261 |
+| `core/Scriptable/Door.cpp` | **54.2%** | 99% | 389 |
+| `plugins/PSTOpcodes/PSTOpcodes.cpp` | **54.3%** | 57% | 1,257 |
+| `core/EffectQueue.cpp` | **58.3%** | 99% | 2,521 |
+| `core/Scriptable/Actor.cpp` | **59.1%** | 99% | 11,905 |
+| `core/Map.cpp` | **59.2%** | 99% | 3,518 |
+| `plugins/SDLVideo/SDLVideo.cpp` | **59.4%** | 90% | 499 |
+| `core/Scriptable/Movable.cpp` | **60.9%** | 99% | 994 |
+| `core/GameData.cpp` | **61.3%** | 99% | 1,115 |
+| `core/Scriptable/Scriptable.cpp` | **61.6%** | 99% | 1,688 |
+| `core/Scriptable/Highlightable.cpp` | **62.4%** | 99% | 320 |
+| `core/Projectile.cpp` | **64.8%** | 99% | 2,258 |
+| `core/Spellbook.cpp` | **64.8%** | 99% | 1,157 |
+| `core/Inventory.cpp` | **65.5%** | 99% | 2,237 |
+| `core/GUI/GameControl.cpp` | **65.8%** | 99% | 2,931 |
 
 Clearing a `SHALLOW`/`FEATURE-DROP`/`STUB` flag is a branch-level read plus a pinning test, never a threshold change (plan §14).
 
@@ -87,28 +87,28 @@ Clearing a `SHALLOW`/`FEATURE-DROP`/`STUB` flag is a branch-level read plus a pi
 
 Every upstream method name of the class-based partial files, resolved against the engine (`npm run port:methods`, `scripts/port-methods.mjs`): target file, a relocated sibling module, or a documented folded port. **This counts names, not bodies** — it answers "is anything absent?", not "is the body faithful?", which is what the hand `portPercent` above and the verification section below measure.
 
-| Upstream file                            | Methods present | Hand portPercent | Missing |
-| ---------------------------------------- | --------------- | ---------------- | ------- |
-| `core/Scriptable/Actor.cpp`              | 290/290 (100%)  | 99%              | 0       |
-| `core/Interface.cpp`                     | 153/153 (100%)  | 99%              | 0       |
-| `core/Map.cpp`                           | 139/139 (100%)  | 99%              | 0       |
-| `core/GUI/GameControl.cpp`               | 87/87 (100%)    | 99%              | 0       |
-| `core/Game.cpp`                          | 97/97 (100%)    | 99%              | 0       |
-| `core/EffectQueue.cpp`                   | 62/62 (100%)    | 99%              | 0       |
-| `core/GameScript/GameScript.cpp`         | 7/7 (100%)      | 99%              | 0       |
-| `core/Projectile.cpp`                    | 64/64 (100%)    | 99%              | 0       |
-| `core/Inventory.cpp`                     | 87/87 (100%)    | 99%              | 0       |
-| `core/Scriptable/Scriptable.cpp`         | 64/64 (100%)    | 99%              | 0       |
-| `core/Spellbook.cpp`                     | 44/44 (100%)    | 99%              | 0       |
-| `core/GameData.cpp`                      | 49/49 (100%)    | 99%              | 0       |
-| `core/PathFinder.cpp`                    | 22/22 (100%)    | 99%              | 0       |
-| `core/Scriptable/Movable.cpp`            | 27/27 (100%)    | 99%              | 0       |
-| `core/Scriptable/Door.cpp`               | 23/23 (100%)    | 99%              | 0       |
-| `core/Scriptable/Highlightable.cpp`      | 12/12 (100%)    | 99%              | 0       |
-| `core/Scriptable/InfoPoint.cpp`          | 12/12 (100%)    | 99%              | 0       |
-| `plugins/TTFImporter/TTFFont.cpp`        | 4/4 (100%)      | 99%              | 0       |
-| `core/Scriptable/Container.cpp`          | 13/13 (100%)    | 100%             | 0       |
-| `plugins/TTFImporter/TTFFontManager.cpp` | 3/3 (100%)      | 99%              | 0       |
+| Upstream file | Methods present | Hand portPercent | Missing |
+| --- | --- | --- | --- |
+| `core/Scriptable/Actor.cpp` | 290/290 (100%) | 99% | 0 |
+| `core/Interface.cpp` | 153/153 (100%) | 99% | 0 |
+| `core/Map.cpp` | 139/139 (100%) | 99% | 0 |
+| `core/GUI/GameControl.cpp` | 87/87 (100%) | 99% | 0 |
+| `core/Game.cpp` | 97/97 (100%) | 99% | 0 |
+| `core/EffectQueue.cpp` | 62/62 (100%) | 99% | 0 |
+| `core/GameScript/GameScript.cpp` | 7/7 (100%) | 99% | 0 |
+| `core/Projectile.cpp` | 64/64 (100%) | 99% | 0 |
+| `core/Inventory.cpp` | 87/87 (100%) | 99% | 0 |
+| `core/Scriptable/Scriptable.cpp` | 64/64 (100%) | 99% | 0 |
+| `core/Spellbook.cpp` | 44/44 (100%) | 99% | 0 |
+| `core/GameData.cpp` | 49/49 (100%) | 99% | 0 |
+| `core/PathFinder.cpp` | 22/22 (100%) | 99% | 0 |
+| `core/Scriptable/Movable.cpp` | 27/27 (100%) | 99% | 0 |
+| `core/Scriptable/Door.cpp` | 23/23 (100%) | 99% | 0 |
+| `core/Scriptable/Highlightable.cpp` | 12/12 (100%) | 99% | 0 |
+| `core/Scriptable/InfoPoint.cpp` | 12/12 (100%) | 99% | 0 |
+| `plugins/TTFImporter/TTFFont.cpp` | 4/4 (100%) | 99% | 0 |
+| `core/Scriptable/Container.cpp` | 13/13 (100%) | 100% | 0 |
+| `plugins/TTFImporter/TTFFontManager.cpp` | 3/3 (100%) | 99% | 0 |
 
 **Total: 1259/1259 methods present, 0 missing across 20 files.** Where a hand percentage sits far below its presence row, the note trail in the ledger is the arbiter — see `LB-1` in [`found-issues.md`](found-issues.md).
 
@@ -130,22 +130,22 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | --- | --- | --- |
 | unchecked (transcribed, never checked) | 0 | 0.0% |
 | reviewed (code-review proven faithful) | 1 | 0.1% |
-| verified (named headless test exists) | 965 | 99.9% |
+| verified (named headless test exists) | 966 | 99.9% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
-| **total** | **966** | 100% |
+| **total** | **967** | 100% |
 
 **Realistic working parity — two separate gaps:**
 1. **Structural:** engine-wide faithful-port coverage is ~93.7% LOC; the "Remaining
    (realistic)" line above is the ~6.3% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 966 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **966 (100.0%) are proven** (1 code-review,
-   965 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 967 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **967 (100.0%) are proven** (1 code-review,
+   966 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Per-file marker counts (61 files)</summary>
+<summary>Per-file marker counts (62 files)</summary>
 
 | File | unchecked | reviewed | verified |
 | --- | --- | --- | --- |
@@ -200,6 +200,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | GUIScripts/LUProfsSelection.js | 0 | 0 | 1 |
 | GUIScripts/LUSkillsSelection.js | 0 | 0 | 1 |
 | GUIScripts/PaperDoll.js | 0 | 0 | 1 |
+| GUIScripts/iwd2/Skills.js | 0 | 0 | 1 |
 | core/GUI/Control.js | 0 | 0 | 1 |
 | core/GUI/ScrollBar.js | 0 | 0 | 1 |
 | core/GameScript/ScriptTables.js | 0 | 0 | 1 |
@@ -217,17 +218,17 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Waves (default queue; rounds may pull files forward when a behavior demands it)
 
-| Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
-| ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
-| 0    | Foundations (streams, RNG, geometry, utils)               | 86    | 24,487 | 43   | 3       | 0           | 40            | 22.1%    |
-| 1    | Data & formats (items, spells, stores, timers, importers) | 102   | 28,843 | 91   | 9       | 0           | 2             | 69.3%    |
-| 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 11   | 13      | 0           | 0             | 8.1%     |
-| 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 3       | 0           | 0             | 0.0%     |
-| 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 11   | 2       | 0           | 0             | 83.1%    |
-| 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
-| 6    | Projectiles & animation law                               | 36    | 12,011 | 32   | 4       | 0           | 0             | 74.8%    |
-| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 43   | 4       | 0           | 77            | 23.9%    |
-| 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 91   | 3       | 0           | 1             | 45.6%    |
+| Wave | Scope | Files | LOC | Done | Partial | Not started | Seam/replaced | LOC done |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | Foundations (streams, RNG, geometry, utils) | 86 | 24,487 | 43 | 3 | 0 | 40 | 22.1% |
+| 1 | Data & formats (items, spells, stores, timers, importers) | 102 | 28,843 | 91 | 9 | 0 | 2 | 69.3% |
+| 2 | Scriptables (Actor, Movable, doors/containers/infopoints) | 24 | 19,159 | 11 | 13 | 0 | 0 | 8.1% |
+| 3 | Effects (EffectQueue + all opcode plugins) | 3 | 13,308 | 0 | 3 | 0 | 0 | 0.0% |
+| 4 | GameScript (actions, triggers, objects, matching) | 13 | 22,822 | 11 | 2 | 0 | 0 | 83.1% |
+| 5 | Orchestration (Game, Map, Interface, world map) | 9 | 13,913 | 3 | 6 | 0 | 0 | 11.3% |
+| 6 | Projectiles & animation law | 36 | 12,011 | 32 | 4 | 0 | 0 | 74.8% |
+| 7 | Host seams (GUI/Video/Audio boundaries, input) | 124 | 29,435 | 43 | 4 | 0 | 77 | 23.9% |
+| 8 | Campaign, variants & leftovers | 95 | 28,094 | 91 | 3 | 0 | 1 | 45.6% |
 
 ## Pending work queue (prioritized)
 
@@ -297,6 +298,7 @@ GFFlags sweep (r1521): flag-level matrix across the tree shows 91 upstream flags
 
 **Source:** [gameplay-gap-review.md P2](./archive/gameplay-gap-review.md)
 
+
 ### P2 · IWD2-specific effect opcodes (~50)
 
 **Focus:** Registered-name parity is closed (r1514): buildIwdOpcodes now names every EffectDesc row in IWDOpcodes.cpp, including the four that had been ported but never registered (TurnUndead2 :206, AreaEffect :241, ProjectileUseEffectList :251,…
@@ -319,6 +321,7 @@ Registered-name parity is closed (r1514): buildIwdOpcodes now names every Effect
 
 **Oracle cites:** `Map.cpp:424–646`, `Actor.cpp:5788`, `PathFinderScheduler.cpp:823`
 
+
 ### P3 · Deferred PathFinderScheduler worker-thread loop
 
 **Focus:** The live TraversabilityCache incremental diff is complete (r1228). Only the scheduler's dedicated worker-thread loop remains deferred; the single-realm queue preserves request behavior. Port only if profiling demands.
@@ -326,6 +329,7 @@ Registered-name parity is closed (r1514): buildIwdOpcodes now names every Effect
 **Source:** [port-manifest.json census notes (r863, r1228)](../../port-manifest.json)
 
 **Oracle cites:** `PathFinderScheduler.cpp`
+
 
 ### P3 · PST GAM bestiary block and native-save byte fidelity
 
@@ -347,38 +351,41 @@ The import and export halves are ported (r1518): GAMEV1.1 resolves PST by featur
 
 **Source:** [AGENTS.md rule 8](../../AGENTS.md)
 
+
 ### P3 · Remaining preservation parsers
 
 **Focus:** BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio).
 
 **Source:** [format-coverage.md gaps](./archive/format-coverage.md)
 
+
+
 ## Prioritized remaining work (by remaining LOC)
 
 Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
 
-| #   | File                                | Remaining LOC | Total LOC | Ported | Wave | Current coverage                                                                                                |
-| --- | ----------------------------------- | ------------- | --------- | ------ | ---- | --------------------------------------------------------------------------------------------------------------- |
-| 1   | `plugins/FXOpcodes/FXOpcodes.cpp`   | 3,818         | 8,678     | 56%    | 3    | 375 of 375 active opcodes (Cure:ImprovedInvisible is commented out upstream) ported (handlers.js,…              |
-| 2   | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 1,687         | 3,373     | 50%    | 3    | stages 1-20: 56 prior handlers + cutscene/protection_from_evil/armor_of_faith + HandleSaveBoni +…               |
-| 3   | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 541           | 1,257     | 57%    | 3    | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_… |
-| 4   | `core/Interface.h`                  | 423           | 755       | 44%    | 5    | Central hub: behavioral declarations distributed across engine modules…                                         |
-| 5   | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog +…  |
-| 6   | `core/System/VFS.cpp`               | 350           | 778       | 55%    | 0    | FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem…                       |
-| 7   | `core/Map.h`                        | 207           | 647       | 68%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |
-| 8   | `core/Inventory.h`                  | 160           | 373       | 57%    | 1    | All vocabularies (ASI/SLOT/IE_INV_ITEM/EQUIP/ieInventoryType), CREItem (+CopySTOItem/ResolveExpiry),…           |
-| 9   | `core/Scriptable/Actor.cpp`         | 119           | 11,905    | 99%    | 2    | Bulk mechanical translation complete (r1604's own note: 'ALL methods now have bodies … unverified'). Not…       |
-| 10  | `core/GameScript/GameScript.h`      | 117           | 1,457     | 92%    | 4    | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS…  |
-| 11  | `core/GameData.h`                   | 114           | 272       | 58%    | 1    | SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36…  |
-| 12  | `plugins/SDLVideo/SDL20Video.cpp`   | 112           | 1,122     | 90%    | 7    | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +…        |
-| 13  | `core/GUI/GameControl.h`            | 104           | 260       | 60%    | 7    | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene +…                      |
-| 14  | `core/Projectile.h`                 | 92            | 459       | 80%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
-| 15  | `core/PathFinder.h`                 | 91            | 456       | 80%    | 8    | PF flags, PathNode/Path (in Movable.js), SearchMapFixupTable (RadiusFixup folded into…                          |
-| 16  | `core/System/VFS.h`                 | 87            | 193       | 55%    | 8    | COMPLETE on the engine side (re-assessed r665): path helpers PathDelimiter/PathListSeparator,…                  |
-| 17  | `core/Game.h`                       | 61            | 508       | 88%    | 5    | COMPLETE on the engine side: all inline accessors ported (GetNPCCount/IsBeastKnown/SetBeastKnown/GetFormation/… |
-| 18  | `core/EffectQueue.h`                | 50            | 388       | 87%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved…     |
-| 19  | `plugins/SDLVideo/SDLVideo.cpp`     | 50            | 499       | 90%    | 7    | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +…        |
-| 20  | `core/Interface.cpp`                | 43            | 4,292     | 99%    | 5    | Central hub implementations distributed across engine modules: HasFeature (GFFlags),…                           |
+| # | File | Remaining LOC | Total LOC | Ported | Wave | Current coverage |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `plugins/FXOpcodes/FXOpcodes.cpp` | 3,818 | 8,678 | 56% | 3 | 375 of 375 active opcodes (Cure:ImprovedInvisible is commented out upstream) ported (handlers.js,… |
+| 2 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 1,687 | 3,373 | 50% | 3 | stages 1-20: 56 prior handlers + cutscene/protection_from_evil/armor_of_faith + HandleSaveBoni +… |
+| 3 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 541 | 1,257 | 57% | 3 | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_… |
+| 4 | `core/Interface.h` | 423 | 755 | 44% | 5 | Central hub: behavioral declarations distributed across engine modules… |
+| 5 | `core/Scriptable/Actor.h` | 357 | 1,116 | 68% | 2 | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog +… |
+| 6 | `core/System/VFS.cpp` | 350 | 778 | 55% | 0 | FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem… |
+| 7 | `core/Map.h` | 207 | 647 | 68% | 5 | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +… |
+| 8 | `core/Inventory.h` | 160 | 373 | 57% | 1 | All vocabularies (ASI/SLOT/IE_INV_ITEM/EQUIP/ieInventoryType), CREItem (+CopySTOItem/ResolveExpiry),… |
+| 9 | `core/Scriptable/Actor.cpp` | 119 | 11,905 | 99% | 2 | Bulk mechanical translation complete (r1604's own note: 'ALL methods now have bodies … unverified'). Not… |
+| 10 | `core/GameScript/GameScript.h` | 117 | 1,457 | 92% | 4 | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS… |
+| 11 | `core/GameData.h` | 114 | 272 | 58% | 1 | SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36… |
+| 12 | `plugins/SDLVideo/SDL20Video.cpp` | 112 | 1,122 | 90% | 7 | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +… |
+| 13 | `core/GUI/GameControl.h` | 104 | 260 | 60% | 7 | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene +… |
+| 14 | `core/Projectile.h` | 92 | 459 | 80% | 6 | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +… |
+| 15 | `core/PathFinder.h` | 91 | 456 | 80% | 8 | PF flags, PathNode/Path (in Movable.js), SearchMapFixupTable (RadiusFixup folded into… |
+| 16 | `core/System/VFS.h` | 87 | 193 | 55% | 8 | COMPLETE on the engine side (re-assessed r665): path helpers PathDelimiter/PathListSeparator,… |
+| 17 | `core/Game.h` | 61 | 508 | 88% | 5 | COMPLETE on the engine side: all inline accessors ported (GetNPCCount/IsBeastKnown/SetBeastKnown/GetFormation/… |
+| 18 | `core/EffectQueue.h` | 50 | 388 | 87% | 1 | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved… |
+| 19 | `plugins/SDLVideo/SDLVideo.cpp` | 50 | 499 | 90% | 7 | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +… |
+| 20 | `core/Interface.cpp` | 43 | 4,292 | 99% | 5 | Central hub implementations distributed across engine modules: HasFeature (GFFlags),… |
 
 ## Curated behavioral ledger (entries)
 
