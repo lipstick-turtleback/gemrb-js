@@ -7682,3 +7682,43 @@ Pins: `r2084-gemrb-version.test.js` — VER-1 (the constant's value and the bare
 VER-2 (the booted facade publishes `GEMRB_VERSION` and no `version`), VER-3 (`addVersionLabel` writes
 it into the `0x0fff0000` label, and an empty facade leaves the label empty rather than writing
 "undefined"). Suite 8048 passed / 0 failed / 211 skipped. Census 36 → 35 names, 72 → 64 sites.
+
+## 2026-12-07 — the camera that walked off the map: JS references where C++ copies
+
+Live-play report: during a fight the camera jumped to a random spot and the map stayed black
+until a portrait click re-centred it. It is not a host bug — the engine was writing the
+invalid sentinel into its own viewport.
+
+`GlobalTimer` keeps three views of the camera while panning and shaking it, and GemRB stores
+all three **by value** (`GlobalTimer.cpp`): `currentVP = gc->Viewport()` (`:46`, `:104`,
+`:266`), `goal = gc->Viewport().origin` (`:88`), and `Point shakeP = gc->Viewport().origin`
+(`:99`). The port assigned the live `Region` and its live `origin` `Point` instead, so `goal`
+was an alias of the camera position rather than a snapshot of it. From there the failure is
+mechanical: `DoStep` pans by calling `MoveViewportTo(currentVP.origin, false)`, which for an
+already-current position returns false (`GameControl.cpp:1733`), and that limb refreshes
+`goal`. The next `DoStep` finds nothing to move, takes the `!ViewportIsMoving()` early return
+and runs `goal.Invalidate()` (`:64`) — straight into the camera, `(-1,-1)`, an off-map origin
+the world raster draws as black.
+
+The reachable trigger is ordinary combat: a critical hit sets `attackProjectile.Shake = 10`
+(`Actor.cpp:11762`) and the projectile payload calls `SetScreenShake(Point(Shake, Shake),
+Shake)` (`Projectile.cpp:413–416`), whose shake ticks enter exactly that limb. The shake also
+mutated the live origin object (`shakeP.x += rnd.x`) instead of a copy, so it moved the camera
+outside `MoveViewportUnlockedTo` — no listener-position update, and `currentVP` stopped
+snapshotting anything.
+
+The fix restores the value semantics at the four sites (a `snapshotViewport` helper for the
+Region copies; fresh `Point`s for the goal and the shake point) and records why in the code,
+because the same shape recurs anywhere a C++ getter returns by value and JS returns an
+object reference.
+
+Verified in the real host (`?game=/game&debug=1&area=AR0300`, three real mephits with their
+BCS scripts): before the fix the camera sat at `(-1,-1)` from the first crit and the map was
+black; after it, the shake fires 18 times through `moveViewportUnlockedTo`, jitters ±10 px
+and returns to exactly its pre-shake origin, with two mephit deaths rendering normally.
+
+Pinned by `globaltimer-viewport-aliasing.test.js` (5): the shake leaves the camera inside its
+pre-shake neighbourhood and never `(-1,-1)`; `goal`, `currentVP` and `currentVP.origin` are
+copies, never the live objects; a pan the control cannot reach (the clamped limb) does not let
+`goal.Invalidate()` touch the camera; the shake point is not the live origin; and
+`SetMoveViewPort` centres on the _snapshot_ size.
