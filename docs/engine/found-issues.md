@@ -9,6 +9,32 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1952 — LB-1 file 9: `Game.cpp`, and a measurement that was biased against JS
+
+`core/Game.cpp` is the largest file in the census (108 rows, 1641 body LOC) and was audited at r1819
+([`audit-game-2026-12-06.md`](audit-game-2026-12-06.md)). Every one of its six flags was re-read this
+round and all six are artifacts; the round's finding is not in the game logic but in the instrument.
+
+| Id   | Severity         | Port location            | Oracle | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Status             |
+| ---- | ---------------- | ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| MS-1 | P4 (measurement) | `scripts/port-depth.mjs` | —      | The branch count is unfair to idiomatic JS in one specific shape: an upstream `for` loop with an `if` inside costs two branch points, while the faithful port of the same scan — `arr.find(cb)`, `indexOf`, `some` — puts the comparison in a callback and scores **0**. In `core/Game.cpp` five such rows (`FindPlayer`, `InStore`, `InParty`, `FindMap`, `EveryoneStopped`) carry **30 of the file's 117 missing depth points** — a quarter of the deficit, from bodies that are exactly right. Counting the callback's branches was rejected: it would also score every `.map(x => cond ? a : b)` and inflate one-expression bodies. The bias is now written into the instrument's header and plan §3.1 so no later round reads a low depth as a verdict. | `documented r1952` |
+
+The five remaining SHALLOW flags are the compact accessors the audit already explained, re-read here
+against `Game.cpp:207–220` (`GetGlobalActorByGlobalID`), `:222–237` (`GetPC` — the `onlyAlive` quirk
+still holds: `--slot` runs outside the `IsAlive` test, so a dead occupant yields null, GM-1 stays
+disproven), `:259–274` (`DelPC`, keeps the selection pass), `:276–290` (`DelNPC`, no selection pass;
+its `autoFree` only ever chose whether to `delete`) and `:510–523` (`GetPartySize`). The sixth, the
+`GetSelectedPCSingle` OVERLOAD, is an honest merge of the `int` form (`:547–550`, which is the
+`selectedSingle` field) with the `Actor*` form (`:552–561`); documenting both spans cleared it, as with
+`Door::StatePolygon` in r1951.
+
+These are not unprotected laws: `game-area.test.js` already pins `findPlayer`/`inStore`/`inParty`/
+`getPC`/`getPartySize` slot semantics and `findMap`'s **last-wins** rule (upstream walks `Maps`
+backwards, so the newest copy of a resref wins).
+
+Re-baselined **81 → 99** (LB-4's schema ceiling); depth 52.4 % of a 62.6 % ceiling = 83.7 % of
+reachable, which MS-1 now explains rather than leaving as an unexplained gap.
+
 ## 2026-12-07 · r1951 — LB-1 file 8: `Door.cpp`, crushed actors with no trace
 
 `core/Scriptable/Door.cpp` is the first LB-1 file to reach **0 flags, 0 unresolved and 100.0 % of its

@@ -35,6 +35,15 @@
 // A flag is cleared by a human/agent read plus a pinning test, never by
 // loosening the threshold (docs/engine/remaining-parts-plan.md §14).
 //
+// Known bias, measured rather than assumed (r1952): an upstream `for` loop with
+// an `if` inside counts two branch points, while the idiomatic JS spelling —
+// `arr.find(cb)` / `indexOf` / `some` — has none in the body, so a faithful
+// body scores 0. In core/Game.cpp five such rows (FindPlayer, InStore, InParty,
+// FindMap, EveryoneStopped) carry 30 of the file's 117 missing depth points
+// between them. Counting the callback's own branches was rejected: it would
+// also score every `.map(x => cond ? a : b)` and inflate bodies that are one
+// expression. Read a low depth as a question, never as a verdict.
+//
 // Bounds (rule 21): the C++/JS scanner is a single linear pass with a
 // brace-depth counter that clamps at end of file. No backtracking regex parser,
 // no recursion over input; the backward header walk is capped. Unterminated

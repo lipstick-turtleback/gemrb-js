@@ -147,6 +147,16 @@ Permanent tooling with its own `scripts/port-depth.test.js` (rule 8):
      The rule now needs the port to _collapse_ upstream work to fire: a `TODO`/`FIXME` marker the
      upstream body also carries, a `TODO(unverified)` deviation record, and a thin body that matches
      a thin upstream body are all exempt (see `docs/engine/audit-actor-flags-2026-12-06.md` §3).
+     3a. **Known bias — the branch count is unfair to idiomatic JS (MS-1, r1952).** An upstream
+     `for` loop with an `if` inside costs two branch points; the faithful port of the same scan
+     (`arr.find(cb)`, `indexOf`, `some`) puts the comparison in a callback and scores **0**. Measured on
+     `core/Game.cpp`: five such rows (`FindPlayer`, `InStore`, `InParty`, `FindMap`, `EveryoneStopped`)
+     carry 30 of the file's 117 missing depth points — a quarter of the deficit, from bodies that are
+     exactly right. Counting the callback's own branches was considered and rejected: it would also score
+     every `.map(x => cond ? a : b)` and inflate one-expression bodies. So a low depth is a **question to
+     read**, never a verdict, and a depth is only meaningful next to the file's own body-LOC ceiling
+     (`depth ÷ (body LOC ÷ file LOC)`).
+
 4. **Output:** a per-file table under `grb-tmp/port-depth/` while the tool is being built. Once it
    is stable, add a generated section to `port-status.md`, written by `port-status.mjs` like the
    other generated sections. Compute `depthPercent` = Σ(min(1, JS branches / upstream branches) ×
@@ -1186,6 +1196,12 @@ is re-read against its notes.
 were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-16), with
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
+
+**LB-1 file 9 (r1952):** `core/Game.cpp` 81 → 99 (108 rows, 1641 body LOC, 0 unresolved). All six flags
+are the r1819 audit's artifacts, re-read; the round's finding is about the instrument instead — **MS-1**:
+an upstream `for`+`if` scan costs two branch points while its faithful `arr.find(cb)` spelling scores
+zero, and five such rows carry 30 of this file's 117 missing depth points. The bias is now in
+`port-depth.mjs`'s header and in §3.1. 9/20 files re-baselined.
 
 **LB-1 file 8 (r1951):** `core/Scriptable/Door.cpp` 80 → 99 and the first file at **0 flags / 100.0 %
 of its ceiling** (54.2 % of 54.2 %). Two flags were documentation (a missing ctor cite; an honest

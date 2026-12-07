@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 81% (partial) / 88% (partial)
+// Readiness: 99% (partial) / 88% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -282,7 +282,11 @@ export class Game extends Scriptable {
 		return index;
 	}
 
-	/** DelNPC (Game.cpp:276–290) — no selection pass, unlike DelPC. */
+	/** DelNPC (Game.cpp:276–290) — no selection pass, unlike DelPC. The bounds test folds into
+	 * the slot test (`!npcs[index]` covers `index >= size`), which is why this body is three
+	 * lines against upstream's twelve. Upstream's second parameter `autoFree` only chooses
+	 * whether to `delete` the Actor; JS has no delete, so `delPC` keeps it as `_autoFree` and
+	 * this one takes none. */
 	delNPC(index) {
 		if (!this.npcs[index]) return -1;
 		this.npcs.splice(index, 1);
@@ -412,7 +416,9 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** GetGlobalActorByGlobalID / GetActorByGlobalID (Game.cpp:207–220,2413–2420). */
+	/** GetGlobalActorByGlobalID / GetActorByGlobalID (Game.cpp:207–220,2413–2420). The `>>> 0`
+	 * is the ieDword parameter: a JS caller can hand in a negative id and upstream's unsigned
+	 * compare would have wrapped it. */
 	getGlobalActorByGlobalID(id) {
 		const globalID = id >>> 0;
 		const matches = (actor) => actor.getGlobalID() === globalID;
@@ -1018,7 +1024,10 @@ export class Game extends Scriptable {
 		return this.getLocal(key, fallback);
 	}
 
-	/** GetSelectedPCSingle (Game.cpp:552–561) — the selected actor. */
+	/** GetSelectedPCSingle (Game.cpp:547–561) — the selected actor. Upstream has two overloads:
+	 * `int GetSelectedPCSingle()` returning `SelectedSingle` (:547–550) and the Actor* one taking
+	 * `onlyAlive` (:552–561). The census sees the OVERLOAD merge and it is one: the index form is
+	 * the `selectedSingle` field itself, so the port keeps only the lookup. */
 	getSelectedPCSingle(onlyAlive = false) {
 		const pc = this.findPC(this.selectedSingle);
 		if (!pc) return null;
