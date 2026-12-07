@@ -6542,3 +6542,32 @@ credits the shim's doc block when it covers the row's span (the same `citeCovers
 census uses), bounded by the existing `FORWARD_LIMIT`. Engine-wide UNCITED went 9 → 7 with no other flag
 moving, and `scripts/port-depth.test.js` pins both directions — a covering cite counts, a cite naming a
 different span does not.
+
+## 2026-12-07 — the opcode census asks the helpers, and PST's spans are re-derived (r2050)
+
+`plugins/FXOpcodes/FXOpcodes.cpp` was the next-largest flagged file (8 flags over 334 rows, 48.3 % depth) and
+every flag turned out to be about *where* the census looks, not about missing opcode behaviour: two factory
+rows whose law lives in the `pre` function they are handed (`chrPre`/`strPre`), one handler whose
+`RULES_3ED` arm is a named helper (`diseaseSlowArm`), one whose `IWD_MAP_DIMENSIONS` choice is a boot seam
+(`panicFlee`), and four compressions that are faithful bodies (one statement per upstream line, or a shared
+prelude pulled into `eyeOfFortitude`).
+
+Two of those were the instrument's fault and are fixed (**LB-5**), in the same spirit as r1954's fix on the
+regular path:
+
+- **The opcode path never filled `helperText`.** `censusOpcodes` went straight from `jsFunctionMetrics` to
+  `flagsFor`, so any feature check the handler moved into a named helper counted as FEATURE-DROP. It now
+  runs `helperBodiesFor` for function, factory and inline rows alike.
+- **A factory row's arguments are part of its body.** `makeMainStatModifier(IE_CHR, chrPre)` keeps the PST
+  de-dup and the IWD 18/00 clamp in `chrPre`/`strPre`; `parseHandlerExpr` now returns the call's `args`, and
+  `factoryArgBodies` reads the bodies of the identifiers among them (unknown names such as `IE_CHR` are
+  skipped, the same rule `helperBodiesFor` follows; bounded at 8 bodies).
+
+Engine-wide FEATURE-DROP went **8 → 5** with no flag increasing anywhere, and the one remaining opcode
+FEATURE-DROP (`State:Panic`) is the boot seam, which the census cannot follow by design — a service seam is
+listed as such rather than taught to the scanner.
+
+The same pass swept `plugins/PSTOpcodes/PSTOpcodes.js`: its 19 handler doc spans were written against an older
+oracle revision (`fx_prayer` `:573–600` → `:1073–1105`, …), which had put three faithful bodies in UNCITED.
+Re-derived from the census map, the plugin is now **clean** (0 flags, `--cite-outside` 0), so all three
+opcode plugins read clean except FXOpcodes' recorded artefacts.

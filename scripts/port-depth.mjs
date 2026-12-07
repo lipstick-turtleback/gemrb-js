@@ -485,6 +485,33 @@ export function helperBodiesFor(jsBody, scan, limit = 8) {
 }
 
 /**
+ * Bodies of the identifiers a factory call receives (LB-5): `wrap(makeModifier(IE_CHR,
+ * chrPre))` keeps its law in `chrPre`, so a factory row's feature checks live in the
+ * arguments, not in the factory body. Unknown identifiers (imports, constants) are
+ * skipped, the same way {@link helperBodiesFor} skips names it cannot resolve.
+ *
+ * @param {string} args the factory call's argument source
+ * @param {{definitions: Map<string, object>, raw: string}} scan
+ * @param {number} limit rule-21 bound on the number of bodies
+ * @returns {string}
+ */
+export function factoryArgBodies(args, scan, limit = 8) {
+	if (!args || !scan?.definitions?.size) return "";
+	const out = [];
+	const seen = new Set();
+	for (const m of args.matchAll(/\b([A-Za-z_$][\w$]*)\s*(?=[,)]|$)/g)) {
+		const name = m[1];
+		if (seen.has(name)) continue;
+		const definition = scan.definitions.get(name);
+		if (!definition) continue;
+		seen.add(name);
+		out.push(scan.raw.slice(definition.bodyStart, definition.bodyEnd));
+		if (seen.size >= limit) break;
+	}
+	return out.join("\n");
+}
+
+/**
  * Does a JS body reproduce the given upstream flag names? The token is compared
  * exactly first, then modulo case and underscores — the port writes
  * `this.pst_flags` where upstream's local is `pstflags`, and `gameType` for
@@ -1673,8 +1700,8 @@ export function parseHandlerExpr(expr) {
 	const unwrapped = /^wrap\s*\(([\s\S]*)\)$/.exec(text);
 	if (unwrapped) text = unwrapped[1].trim();
 	if (/^[A-Za-z_$][\w$]*$/.test(text)) return { kind: "function", name: text };
-	const factory = /^([A-Za-z_$][\w$]*)\s*\(/.exec(text);
-	if (factory) return { kind: "factory", name: factory[1] };
+	const factory = /^([A-Za-z_$][\w$]*)\s*\(([\s\S]*)\)$/.exec(text);
+	if (factory) return { kind: "factory", name: factory[1], args: factory[2] };
 	if (text.startsWith("(") || /^(?:async\s+)?\(/.test(text) || /^async\b/.test(text)) {
 		return { kind: "inline" };
 	}
@@ -1758,6 +1785,9 @@ export function censusOpcodes(rel, rec) {
 					js = jsFunctionMetrics(portRow.scan, definition, up);
 					js.path = portRow.path;
 					js.handler = parsed.name;
+					// LB-5: a flag moved into a named helper is not a dropped branch (the
+					// regular path has done this since r1954; the opcode path never did).
+					js.helperText = helperBodiesFor(js.body, portRow.scan);
 					resolution = "function";
 					bound++;
 				} else resolution = `handler ${parsed.name} not defined in ${portRow.path}`;
@@ -1767,6 +1797,14 @@ export function censusOpcodes(rel, rec) {
 					js = jsFunctionMetrics(portRow.scan, definition, up);
 					js.path = portRow.path;
 					js.handler = `${parsed.name} (factory)`;
+					// LB-5: a factory handler keeps its law in the arguments it is built
+					// with (`makeMainStatModifier(IE_CHR, chrPre)`), so read those too.
+					js.helperText = [
+						helperBodiesFor(js.body, portRow.scan),
+						factoryArgBodies(parsed.args ?? "", portRow.scan),
+					]
+						.filter(Boolean)
+						.join("\n");
 					resolution = "factory";
 					bound++;
 				} else resolution = `factory ${parsed.name} not defined in ${portRow.path}`;
@@ -1781,6 +1819,7 @@ export function censusOpcodes(rel, rec) {
 					js = jsFunctionMetrics(portRow.scan, definition, up);
 					js.path = portRow.path;
 					js.handler = "inline closure";
+					js.helperText = helperBodiesFor(js.body, portRow.scan); // LB-5
 					resolution = "inline";
 					bound++;
 				} else resolution = "inline closure with no body";

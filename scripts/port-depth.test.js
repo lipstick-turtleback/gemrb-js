@@ -25,6 +25,7 @@ import {
 	depthPercent,
 	docBlockStart,
 	extractCites,
+	factoryArgBodies,
 	flagsFor,
 	forwardedShimCiteCount,
 	helperBodiesFor,
@@ -438,6 +439,35 @@ test("a thin body that matches a thin upstream body is not a stub", () => {
 	const jsRaw = "\tif (inDebugMode(DebugMode.PATHFINDER)) log(LogLevel.DEBUG, owner, message);";
 	const js = { branches: 1, loc: 1 };
 	assert.ok(!looksStub(jsRaw, js, jsRaw, upFunction({ loc: 5, branches: 1 }), upRaw));
+});
+
+test("a factory handler expression keeps its arguments, and their bodies count (LB-5)", () => {
+	const parsed = parseHandlerExpr("wrap(makeMainStatModifier(IE_CHR, chrPre))");
+	assert.equal(parsed.kind, "factory");
+	assert.equal(parsed.name, "makeMainStatModifier");
+	assert.equal(parsed.args.trim(), "IE_CHR, chrPre");
+	// the law of a factory handler often lives in the function it is handed
+	const scan = scanJsFunctions(
+		[
+			"function chrPre(target, fx, ctx) {",
+			"\tif (ctx.hasFeature(GFFlags.PST_STATE_FLAGS) && fx.SourceType === 2) return;",
+			"}",
+			"",
+			"function makeMainStatModifier(stat, pre) {",
+			"\treturn (_o, target, fx, ctx) => {",
+			"\t\tif (pre) pre(target, fx, ctx);",
+			"\t\thandleMainStatBonus(target, stat, fx, ctx);",
+			"\t\treturn 0;",
+			"\t};",
+			"}",
+		].join("\n"),
+	);
+	const text = factoryArgBodies(parsed.args, scan);
+	assert.match(text, /PST_STATE_FLAGS/, "the pre-function body is read");
+	assert.doesNotMatch(text, /handleMainStatBonus/, "only the arguments, not the factory");
+	// unknown identifiers (imports, constants) are skipped, not resolved by guess
+	assert.equal(factoryArgBodies("IE_CHR, notDefined", scan), "");
+	assert.equal(factoryArgBodies("", scan), "");
 });
 
 test("a forwarded shim's own doc cite counts (LB-4)", () => {
@@ -1030,6 +1060,7 @@ test("parseHandlerExpr unwraps wrap(): function, factory and inline closures", (
 	assert.deepEqual(parseHandlerExpr("wrap(makeMainStatModifier(IE.IE_STR))"), {
 		kind: "factory",
 		name: "makeMainStatModifier",
+		args: "IE.IE_STR",
 	});
 	assert.equal(parseHandlerExpr("wrap(() => 1)").kind, "inline");
 	assert.equal(parseHandlerExpr("wrap((_o, _t, fx) => fx.Parameter2 = 0)").kind, "inline");

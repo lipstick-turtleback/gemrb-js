@@ -290,6 +290,17 @@ to a JS body. The matrix is committed:
 
 Every BG2:EE-resolved FX opcode has no census flag, or a recorded reason. The opcode matrix is
 committed, and every row names an existing test.
+**Post-close read, r2050.** The opcode matrix was re-censused: `FXOpcodes.cpp` carried 8 flags over 334 rows
+(48.3 %) and every one is a **look-up artefact**, not missing behaviour — two factory rows keep their law in
+the `pre` function they are handed, one handler's `RULES_3ED` arm is a named helper, one's `IWD_MAP_DIMENSIONS`
+choice is boot's `panicFlee` seam, and four are faithful compressions. Two of those were the instrument's
+fault and are fixed (**LB-5**): the opcode census path never filled `helperText` (the r1954 fix covered only
+the regular path), and a factory row now also reads the bodies of the identifiers its factory call receives
+(`parseHandlerExpr` gained `args`). Engine-wide FEATURE-DROP went 8 → 5 with nothing increasing; the one
+remaining opcode FEATURE-DROP is the boot seam, recorded rather than taught to the scanner. The same pass
+re-derived `PSTOpcodes.js`'s **19 stale handler spans** (GUI-5 drift), so that plugin is now **clean** —
+and with `IWDOpcodes` clean since r2047, all three opcode plugins are flag-free except FXOpcodes' four
+recorded compressions plus that seam.
 
 ---
 
