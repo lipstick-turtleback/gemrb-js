@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033) and `pst/GUISAVE.py` (r2034), 16 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033) and `pst/GUISAVE.py` (r2034) and `pst/GUIJRNL.py` (r2035), 17 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1706,8 +1706,15 @@ The order follows AGENTS.md "Default target and sequencing".
    they find), the delete question _hides_ the page and takes the focus instead of shadowing it (GUISAVE 3,
    no `ShowModal`), and `CloseSaveWindow` re-enters the page to close it before quitting to `Start`
    (`QuitAfterSave`) or handing over to `GUIOPT.OpenOptionsWindow`.
-   Remaining: the other 5 files (`GUIREC`,
-   `GUIOPT`, `GUIJRNL`, `FloatMenuWindow`, `NewLife`).
+   `GUIJRNL` is the seventeenth and has almost nothing in common with the shared journal: PST has no
+   chapters, sections or user entries, so its quests and beasts are recomputed from `quests.ini` /
+   `beasts.ini` on every open. Two traps are pinned: the ending suffix is `chr(ord('A') + e)`, so the first
+   suffixed ending is **B**, and a check block with zero checks counts as satisfied (a quest with no
+   `completeChecks` is "completed" with description "0"). The bestiary's picture button is not authored at
+   all (`CreateButton(8, 19, 19, 281, 441)`), and the log walks 250 indices regardless of the journal's
+   length, relying on `GetJournalEntry` answering None.
+   Remaining: the other 4 files (`GUIREC`,
+   `GUIOPT`, `FloatMenuWindow`, `NewLife`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 

@@ -482,6 +482,7 @@ import * as AutodetectPstGui from "./GUIScripts/pst/Autodetect.js";
 import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
 import * as GamePstGui from "./GUIScripts/pst/Game.js";
 import * as GuiInvPstGui from "./GUIScripts/pst/GUIINV.js";
+import * as GuiJrnlPstGui from "./GUIScripts/pst/GUIJRNL.js";
 import * as GuiLoadPstGui from "./GUIScripts/pst/GUILOAD.js";
 import * as GuiMaPstGui from "./GUIScripts/pst/GUIMA.js";
 import * as GuiMgPstGui from "./GUIScripts/pst/GUIMG.js";
@@ -773,6 +774,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// 14–17 (`SaveIdx`), delete 18–21, previews 1–4, portraits 22+i*6+j, detail window 1,
 		// delete question on window 3 (the page is hidden, not shadowed), and both windows toggling.
 		GUISAVE: GuiSavePstGui,
+		// pst/GUIJRNL.py — no chapters, sections or user entries: quests and beasts are recomputed
+		// from quests.ini/beasts.ini on every open, and the log prints the last 250 chapter-0
+		// entries with a day counter from the YEARS table.
+		GUIJRNL: GuiJrnlPstGui,
 		// pst/LoadScreen.py — PST's load screen: no loadhint table at all, the game's own
 		// STR_LOADMOS mosaic or one of three random families by screen kind (GUILS/GUISG/
 		// GUIDS10), and the GSKULOFF→GSKULON skull on the bar's EndReached.

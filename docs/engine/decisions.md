@@ -5960,3 +5960,43 @@ the logged empty name); the slot-form quick save; the delete question (hidden pa
 escape, focus without a modal); the confirmed delete (removal, the dictionary write the load page does not
 do, the `len - 4 + 1` range, the redraw, the page left hidden); cancel vs confirm's global; both
 `CloseSaveWindow` paths; and the three refusals.
+
+## 2026-12-07 — PST's journal has no chapters: quests and beasts are recomputed (r2035)
+
+`pst/GUIJRNL.py` (361 lines) is the seventeenth PST script and shares almost nothing with the shared
+journal: PST has **no chapters, sections or user entries**. Its four windows (menu 0, quests 1, bestiary 2,
+log 3) recompute their contents from `quests.ini` / `beasts.ini` every time they open, and the log is a
+read-only dump of the last entries.
+
+The quest law (`:156–234`) has two traps that a "tidy" implementation would lose, both pinned:
+
+- **The ending suffix is `chr(ord('A') + e)` for the loop index `e`** (`:185–188`), so the first *suffixed*
+  ending is `B`, not `A`: `possibleEndings = 2` reads `completeChecks` (plain) and `completeChecksB`.
+- **A block with zero checks counts as satisfied.** `completed`/`assigned` start at 1 and the loop may not
+  run, so a quest whose `completeChecks` is absent is *completed* with the default description "0"
+  (`:189–199`), and one that has completion checks but no `assignedChecks` is *assigned* (`:207–218`). A
+  quest is only invisible when a real check fails in both blocks — which is why the two lists are rebuilt,
+  never patched.
+
+The bestiary (`:313–325`) filters by `GameIsBeastKnown` and files each beast under its own INI `class` cell
+(0 = PC-side, 1 = NPC-side), then sorts both lists; the picture button is not authored in the CHU at all —
+`CreateButton(8, 19, 19, 281, 441)` (`:266–267`) — and its `SetPicture` goes through `SpriteFromPy`
+(`GUIScript.cpp:3371–3399`), so the port resolves the resref (`svc.getImage`) and logs a miss instead of
+handing a string to the button.
+
+The log (`:330–361`) walks `range(size - 250, size)`, i.e. **250 iterations even for a short journal**;
+`GetJournalEntry` answers None for the negative indices and the loop skips them, so nothing is printed for
+entries that do not exist. The day header is `[color=FFFF00]` + strref 19310 + ` 1 + int((STARTTIME +
+GameTime) / 86400)` + `:[/color]`, with `STARTTIME/VALUE` read from the `YEARS` table when the menu page
+opens (`:53–55`) — the log page depends on that module global, which is why it never reads the table itself.
+
+Port additions (rule 12): a missing `YEARS` table, an unknown quest condition, a cleared selection in either
+list and every unauthored control are logged; upstream raises or prints.
+
+Pinned by `r2035-pst-guijrnl.test.js` (17): the registry; the `YEARS` read and the menu wiring; both
+"missing table" and "missing control" refusals; the four conditions plus the unknown one; the suffix-B
+ending, the assigned fallback and the both-blocks-fail case; the rebuild-not-append law; the quests page
+(filters, Back/Escape/focus, Done, the `SelectedQuest` binding, the event proxy); the `- <title>` list and
+its cleared pane; the description select; the bestiary (known-only, class split, sort, the runtime
+`CreateButton` frame and flags, `default` → `imageKnown` pictures, the PC/NPC switch); the log (250-frame
+walk, the day header, the strref text, the focus) and its empty case; and the two top-window loaders.
