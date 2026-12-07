@@ -1374,8 +1374,11 @@ The order follows AGENTS.md "Default target and sequencing".
    `Credits` → `PlayMovie("CREDITS")`). `iwd2/Start` is the fourth and the one that matters most
    (r1969): IWD2 has no campaign chooser, so `Start.py` (195 lines) _is_ the main menu — the intro
    movies once, the IWD2 default action bar before a game starts, the night artwork from 18:00 to
-   06:00, the quicksave scan, and New Game → `SPParty` (not bg2's SoA/ToB choice). **4 of 42 ported.**
-   Next windows: `SPParty` (what New Game loads), `Options`, then chargen.
+   06:00, the quicksave scan, and New Game → `SPParty` (not bg2's SoA/ToB choice). `iwd2/SPParty` is
+   the fifth (r1970): six radio rows over `party.ini`'s `Party N` tags, a `Descr1–8` description pane,
+   and Done → `SPParty2` (or `SPPartyFormation` for the first, pre-made entry) after
+   `LoadGame(None, 22)`. **5 of 42 ported.** Next windows: `SPParty2`/`SPPartyFormation` (the rest of
+   that flow), then `Options` and chargen.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

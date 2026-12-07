@@ -432,6 +432,7 @@ import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/In
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as QuitGameIwd2Gui from "./GUIScripts/iwd2/QuitGame.js";
 import * as SongsIwd2Gui from "./GUIScripts/iwd2/Songs.js";
+import * as SPPartyIwd2Gui from "./GUIScripts/iwd2/SPParty.js";
 import * as StartIwd2Gui from "./GUIScripts/iwd2/Start.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
@@ -569,6 +570,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/Start.py is the main menu itself: no campaign chooser (bg2's Start.py picks
 		// SoA/ToB), a SaveDir of mpsave, the defend default bar and New Game → SPParty.
 		Start: StartIwd2Gui,
+		// iwd2/SPParty.py is what that menu's New Game loads: the party.ini list, whose
+		// Done hands over to SPParty2 (or SPPartyFormation for the first entry).
+		SPParty: SPPartyIwd2Gui,
 	}),
 });
 

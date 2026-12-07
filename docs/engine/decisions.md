@@ -3792,3 +3792,25 @@ window action all go through the ported mechanisms (`viewAddAlias`, `createButto
 `WindowAction.GainedFocus`), not stand-ins.
 
 **Ported count for item 5: 4 of 42.** Pinned by `r1969-iwd2-start.test.js` (10).
+
+## 2026-12-07 — the party select behind IWD2's New Game (r1970)
+
+`iwd2/SPParty.py` (124 lines) is the first window whose whole content is a data table the engine
+already parses: `GetINIPartyCount`/`GetINIPartyKey` over `party.ini`. The six rows are radio buttons
+bound to `PartyIdx` through `Control_SetVarAssoc` (`:40–44`), the scrollbar to `TopIndex` (`:37–38`),
+and `ScrollBarPress` (`:54–71`) is the state law — `SELECTED` for the selected row, `ENABLED` for the
+other live ones, `DISABLED` and blank beyond the count. `PartyIdx` is reset to 0 before the first
+paint (`:46`), because the var outlives the window and would otherwise preselect last visit's row;
+the pin exercises exactly that.
+
+Two upstream shapes were kept rather than "improved": `ModifyPress` only implements row 0 and its own
+comment leaves the rest for later, so the port logs that the click had no effect instead of inventing
+a modifier (rule 12 — the old behaviour was an unmarked silent no-op); and `LoadPartyCharacters`
+(`:116–124`) is exported but _not_ called from this file — upstream never calls it here either, and
+the `min(6, MAX_PARTY_SIZE)` cap is kept verbatim rather than replaced by the resolved party size.
+
+`DonePress`/`ModifyPress` leave through the same three calls upstream makes: close, `LoadGame(None, 22)`
+— no save plus a GAM version override (`Interface::SetupLoadGame`'s second argument), which the facade
+already takes — then `SetNextScript` to `SPParty2` or `SPPartyFormation`.
+
+**Ported count for item 5: 5 of 42.** Pinned by `r1970-iwd2-spparty.test.js` (8).
