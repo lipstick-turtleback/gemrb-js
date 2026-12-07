@@ -53,6 +53,19 @@ export function setSaveDir(svc) {
  * widescreen-mod branch (:42–46) are ported but boot only supports BG2, so
  * the game checks arrive as flags the host derives from the game type.
  */
+/**
+ * GetAbilityBonus (GUICommon.py:95–97) — the AD&D ability modifier: `Ability // 2 - 5`.
+ * Called by IWD2's feat innates (IDLUCommon.py:264) and the level-up paths.
+ * @param {object} svc the GUI-script facade
+ * @param {number} actor the actor global id
+ * @param {number} stat the IE_* ability stat
+ * @returns {number} the modifier, negative below 10
+ */
+export function getAbilityBonus(svc, actor, stat) {
+	const ability = svc.GetPlayerStat?.(actor, stat) ?? 0;
+	return Math.trunc(ability / 2) - 5; // integer division upstream
+}
+
 export function getWindowPack({
 	width,
 	height,

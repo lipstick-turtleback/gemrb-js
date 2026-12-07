@@ -2426,7 +2426,10 @@ function loadSymbol(gs, resref) {
 
 /** GET_ACTOR_GLOBAL (GUIScript.cpp:1180–1200): ids above the PC range are global
  * actor ids, the rest are party slots. */
-function actorOf(gs, globalID) {
+/** GetActor (GUIScript.cpp's `GetActor<Actor>` helper): an id above 1000 is any
+ * actor, below it a party slot. Exported for the script-layer ports that need the
+ * object behind an id (IDLUCommon's Spellbook calls). */
+export function actorOf(gs, globalID) {
 	const game = gs.game ?? gs.getGame?.();
 	if (!game) return null;
 	return globalID > 1000

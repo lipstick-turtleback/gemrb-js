@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/iwd2/IDLUCommon.py — the IWD2 feat-innate half.
+//
+// This file carries the part of IDLUCommon the party-creation flow needs
+// (`SPParty2.py:27` calls `LearnFeatInnates(j, j, True)` so a pre-made character gets
+// the feat spells its CRE predates). The rest of upstream's IDLUCommon — saving throws,
+// resistances, spell levels, level-up — lands with the level-up flow, in this same home.
+//
+// Faithful quirks kept on purpose: the `FeatSPLs` cache is module state (IDLUCommon.py:18,
+// :216–220) and only fills when the cast is not `setup`; `setup == True` returns *after*
+// the fixed SPIN list but before the payload scan (:212–213).
+
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
+import { IE_IWD2_SPELL_INNATE, LS_MEMO } from "../../core/Spellbook.js";
+import { Feat } from "../../includes/ie_feats.js";
+import { IE } from "../../includes/ie_stats.js";
+import { actorOf } from "../../plugins/GUIScript/GUIScript.js";
+import { getAbilityBonus } from "../GUICommon.js";
+import { RES } from "../ieRestype.js";
+import { learnSpellCopies } from "../Spellbook.js";
+
+/** MAX_FEATS (IDLUCommon.py:217, 225) — the feat-spell scan bound: 3 × 32 bitfield words. */
+const MAX_FEATS = 96;
+
+/** IDLUCommon.py:18 — the feat-payload cache, filled once per session. */
+let featSPLs = null;
+
+/** IDLUCommon.py:196–205 — the nine fixed feat spells, in file order. */
+const FIXED_FEAT_SPELLS = Object.freeze([
+	["SPIN111", Feat.WildshapeBoar],
+	["SPIN197", Feat.MaximizedAttacks],
+	["SPIN231", Feat.EnvenomWeapon],
+	["SPIN245", Feat.WildshapePanther],
+	["SPIN246", Feat.WildshapeShambler],
+	["SPIN275", Feat.PowerAttack],
+	["SPIN276", Feat.Expertise],
+	["SPIN277", Feat.ArterialStrike],
+	["SPIN278", Feat.Hamstring],
+	["SPIN279", Feat.RapidShot],
+]);
+
+/** `FEAT{:02x}` — the payload spell's resref (IDLUCommon.py:218, :229). */
+function featSpellName(i) {
+	return `FEAT${i.toString(16).padStart(2, "0").toUpperCase()}`;
+}
+
+/**
+ * MakeSpellCount (IDLUCommon.py:170–176) — top the innate's count up to `count`, never
+ * down: the spell is learned in the innate book at level 0 with `LS_MEMO`.
+ */
+export function makeSpellCount(svc, pc, spell, count) {
+	const have = svc.CountSpells?.(pc, spell, -1, 1) ?? 0; // :172
+	if (count <= have) return;
+	const actor = actorOf(svc.gs ?? svc, pc); // Spellbook.LearnSpell gets the actor
+	if (!actor) {
+		Log(LogLevel.ERROR, "iwd2/IDLUCommon", "MakeSpellCount: no actor for {}", pc);
+		return;
+	}
+	// only used for innates, which are all level 1 (:174)
+	learnSpellCopies(actor, spell, IE_IWD2_SPELL_INNATE, 0, count - have, LS_MEMO); // :174
+}
+
+/**
+ * SetSpell (IDLUCommon.py:164–168) — a feat with a payload spell gets it, a feat without
+ * loses it. The removal is the half that makes the call idempotent after a respec.
+ */
+export function setSpell(svc, pc, spellName, feat) {
+	if (svc.HasFeat?.(pc, feat)) makeSpellCount(svc, pc, spellName, 1);
+	else svc.RemoveSpell?.(pc, spellName);
+}
+
+/**
+ * LearnExtraFeats (IDLUCommon.py:237–276) — the counted class innates: rage (the GREATER
+ * copy above level 15), smiting, turning and stunning fist. Each branch removes the spell
+ * when the class is absent, so a level-up that loses the class cleans up.
+ */
+export function learnExtraFeats(svc, myChar) {
+	// extra rage (:238–251)
+	const barbarian = svc.GetPlayerStat?.(myChar, IE.IE_LEVELBARBARIAN) ?? 0;
+	if (barbarian > 0) {
+		const spell = barbarian >= 15 ? "SPIN260" : "SPIN236";
+		svc.RemoveSpell?.(myChar, barbarian >= 15 ? "SPIN236" : "SPIN260");
+		const count =
+			(svc.GetPlayerStat?.(myChar, IE.IE_FEAT_EXTRA_RAGE) ?? 0) + Math.trunc((barbarian + 3) / 4); // integer division upstream
+		makeSpellCount(svc, myChar, spell, count);
+	} else {
+		svc.RemoveSpell?.(myChar, "SPIN236");
+		svc.RemoveSpell?.(myChar, "SPIN260");
+	}
+
+	// extra smiting (:253–259)
+	const paladin = svc.GetPlayerStat?.(myChar, IE.IE_LEVELPALADIN) ?? 0;
+	if (paladin > 1) {
+		const count = (svc.GetPlayerStat?.(myChar, IE.IE_FEAT_EXTRA_SMITING) ?? 0) + 1;
+		makeSpellCount(svc, myChar, "SPIN152", count);
+	} else {
+		svc.RemoveSpell?.(myChar, "SPIN152");
+	}
+
+	// extra turning (:261–269)
+	const turnLevel = svc.GetPlayerStat?.(myChar, IE.IE_TURNUNDEADLEVEL) ?? 0;
+	if (turnLevel > 0) {
+		let count = getAbilityBonus(svc, myChar, IE.IE_CHR) + 3;
+		if (count < 1) count = 1; // :265
+		count += svc.GetPlayerStat?.(myChar, IE.IE_FEAT_EXTRA_TURNING) ?? 0;
+		makeSpellCount(svc, myChar, "SPIN970", count);
+	} else {
+		svc.RemoveSpell?.(myChar, "SPIN970");
+	}
+
+	// stunning fist (:271–276)
+	if (svc.HasFeat?.(myChar, Feat.StunningFist)) {
+		const count = Math.trunc((svc.GetPlayerStat?.(myChar, IE.IE_CLASSLEVELSUM) ?? 0) / 4);
+		makeSpellCount(svc, myChar, "SPIN232", count);
+	} else {
+		svc.RemoveSpell?.(myChar, "SPIN232");
+	}
+}
+
+/**
+ * SetSpellFocus (IDLUCommon.py:178–188) — the `splfocus` table maps a feat stat to the
+ * column holding its bonus; the effect is cumulative, so it is only re-applied when the
+ * same row/bonus is not already on the actor, and an upgraded focus (greater spell focus)
+ * replaces the weaker one first.
+ */
+export function setSpellFocus(svc, pc) {
+	const table = svc.LoadTable?.("splfocus");
+	if (!table) {
+		Log(LogLevel.ERROR, "iwd2/IDLUCommon", "splfocus table is missing");
+		return;
+	}
+	for (let i = 0; i < table.getRowCount(); i++) {
+		const row = table.getRowName(i); // :181
+		const stat = table.queryField(row, "STAT"); // :182 GTV_STAT
+		if (!stat) continue;
+		const column = svc.GetPlayerStat?.(pc, Number(stat)) ?? 0; // :184
+		if (!column) continue;
+		const bonus = table.queryField(i, column); // :186
+		if (!bonus) continue;
+		// :190–195 — never duplicate the effect, it is cumulative
+		if (svc.CountEffects?.(pc, "SpellFocus", bonus, i)) continue;
+		if (svc.CountEffects?.(pc, "SpellFocus", -1, i)) {
+			svc.DispelEffect?.(pc, "SpellFocus", i);
+		}
+		svc.ApplyEffect?.(pc, "SpellFocus", bonus, i, "", "", "", "SPLFOCUS", 1);
+	}
+}
+
+/**
+ * LearnFeatInnates (IDLUCommon.py:190–234) — give a character the feat spells its CRE
+ * does not carry. NPCs are missing them (`00solbas` has no power attack); party members
+ * are handled during chargen and level-up.
+ *
+ * @param {object} svc the GUI-script facade
+ * @param {number} pc the actor global id
+ * @param {number|boolean} party whether the actor is a party member
+ * @param {boolean|number} setup `True` for chargen (fixed spells only), `2` during level-up
+ */
+export function learnFeatInnates(svc, pc, party, setup) {
+	// :195–209 — "npcs don't have these feat spells yet"
+	if (setup || !party) {
+		for (const [spell, feat] of FIXED_FEAT_SPELLS) setSpell(svc, pc, spell, feat);
+		learnExtraFeats(svc, pc);
+		setSpellFocus(svc, pc); // :209 — "recheck if we need to do anything"
+	}
+
+	// :212–213 — everything else waits for area entry
+	if (setup === true) return;
+
+	// :216–220 — the payload cache, filled once
+	if (!featSPLs) {
+		featSPLs = [];
+		for (let i = 0; i < MAX_FEATS; i++) {
+			const featSPL = featSpellName(i);
+			if (svc.HasResource?.(featSPL, RES.RES_SPL, 1)) featSPLs.push(featSPL);
+		}
+	}
+
+	// :225–233 — the spells have non-permanent timing and do not survive saves, so they
+	// are re-applied on everyone who has the feat
+	for (let i = 0; i < MAX_FEATS; i++) {
+		if (!svc.HasFeat?.(pc, i)) continue;
+		const featSPL = featSpellName(i);
+		if (!featSPLs.includes(featSPL)) continue;
+		// :232 — "make sure it's not applied already if called from level up"
+		if (setup !== 2 || !svc.CountEffects?.(pc, "", -1, -1, "", featSPL)) {
+			svc.ApplySpell?.(pc, featSPL, pc);
+		}
+	}
+}
+
+/** The payload cache (IDLUCommon.py:18), for tests and a host restart. */
+export function featSpellCache() {
+	return featSPLs;
+}
+
+/** Reset the module cache — a test seam, never called by engine code. */
+export function resetFeatSpellCache() {
+	featSPLs = null;
+}

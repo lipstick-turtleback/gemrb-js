@@ -1381,8 +1381,11 @@ The order follows AGENTS.md "Default target and sequencing".
    button, the only page that disables the `STARTWIN` alias while it is up, plus the two GUIOPT
    openers it needed (`openMovieWindow` — upstream duplicates GUIMOVIE there, the port keeps one
    canonical home — and `openHotkeyOptionsWindow`, which upstream itself leaves as a printed TODO).
-   **6 of 42 ported.** Next windows: `SPParty2`/`SPPartyFormation` (blocked on the unported IWD2
-   level-up core `IDLUCommon.LearnFeatInnates`), then chargen.
+   `iwd2/SPParty2` is the seventh (r1972), which needed the first slice of the **IWD2 level-up core**:
+   `IDLUCommon.LearnFeatInnates` and the four helpers under it (`SetSpell`, `MakeSpellCount`,
+   `LearnExtraFeats`, `SetSpellFocus`), plus the shared `GUICommon.GetAbilityBonus` they call.
+   `iwd2/SPPartyFormation` is the next window on that path, then the rest of `IDLUCommon` with the
+   level-up flow. **7 of 42 ported.**
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

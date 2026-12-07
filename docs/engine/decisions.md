@@ -3838,3 +3838,33 @@ case be pinned at all. One test-ordering note is recorded in the pin: the alias 
 process-wide `ScriptEngine`, so the "no alias" case has to run before any case registers one.
 
 **Ported count for item 5: 6 of 42.** Pinned by `r1971-iwd2-options.test.js` (7).
+
+## 2026-12-07 — the first slice of IWD2's level-up core, and the party it builds (r1972)
+
+`iwd2/SPParty2.py` is 28 lines, but its one call is `IDLUCommon.LearnFeatInnates(j, j, True)` — so the
+window was the doorway into `IDLUCommon.py` (276 lines), the IWD2 level-up core. This round ported the
+feat-innate half only, in its own canonical home (`GUIScripts/iwd2/IDLUCommon.js`): `SetSpell`,
+`MakeSpellCount`, `LearnExtraFeats`, `SetSpellFocus`, `LearnFeatInnates`. The rest of the file — saving
+throws, resistances, spell levels, the level-up entry points — belongs to the level-up flow and will
+land in the same module.
+
+Three things were worth being careful about, and all three are pinned:
+
+- `MakeSpellCount` only ever **tops up** (`:172`), so calling the innates twice is harmless — that is
+  the idempotence the whole file leans on.
+- `LearnFeatInnates` has three modes, not two: `setup` truthy runs the fixed SPIN list and stops
+  (`:212–213`), `setup == 2` runs the payload scan but skips a payload that is already applied
+  (`:232`), and the `FeatSPLs` cache (`:216–220`) fills once per session. Getting the `True`/`2`
+  distinction wrong would double-apply non-permanent feat spells on every level-up.
+- `LearnExtraFeats` **removes** each class innate when the class is absent (`:250–251`, `:259`, `:269`,
+  `:276`), so a rebuilt character cannot keep a rage it no longer qualifies for.
+
+Two port-level choices: the shipped `includes/ie_feats.js` (the `ie_feats.h` transcription, keyed
+`Feat.PowerAttack`) already carries this exact numbering, so `IDLUCommon` uses it rather than shipping
+the Python file's `FEAT_*` aliases a second time; and `Spellbook.LearnSpell` takes an actor object in
+this port, so the id is resolved through the binding's own `GetActor` helper (`actorOf`, now exported)
+instead of inventing a second lookup. `GUICommon.GetAbilityBonus` (`:95–97`, `Ability // 2 - 5`) moved
+to its shared home with them.
+
+**Ported count for item 5: 7 of 42.** Pinned by `r1972-idlu-feat-innates.test.js` (9) and
+`r1972-iwd2-spparty2.test.js` (5).

@@ -434,6 +434,7 @@ import * as OptionsIwd2Gui from "./GUIScripts/iwd2/Options.js";
 import * as QuitGameIwd2Gui from "./GUIScripts/iwd2/QuitGame.js";
 import * as SongsIwd2Gui from "./GUIScripts/iwd2/Songs.js";
 import * as SPPartyIwd2Gui from "./GUIScripts/iwd2/SPParty.js";
+import * as SPParty2Iwd2Gui from "./GUIScripts/iwd2/SPParty2.js";
 import * as StartIwd2Gui from "./GUIScripts/iwd2/Start.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
@@ -574,6 +575,8 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/SPParty.py is what that menu's New Game loads: the party.ini list, whose
 		// Done hands over to SPParty2 (or SPPartyFormation for the first entry).
 		SPParty: SPPartyIwd2Gui,
+		// iwd2/SPParty2.py — the create-then-form second half of that select.
+		SPParty2: SPParty2Iwd2Gui,
 		// iwd2/Options.py — GUIOPT 13 with the keyboard button, reached from Start's
 		// Options and the only page that disables the STARTWIN alias while it is up.
 		Options: OptionsIwd2Gui,
