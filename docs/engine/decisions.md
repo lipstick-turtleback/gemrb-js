@@ -6852,3 +6852,32 @@ feature is always on while the rest think it is always off.
 Verified: `npm test` 7968 passed / 0 failed / 211 skipped; `npm run test:data` **8179 passed / 0 failed**;
 `npm run check`, `npm run build:web`, `npm run port:report`; `port-depth --all --seams` unchanged
 (62 flags, UNCITED 0, UAL-1 the only known artefact).
+
+## 2026-12-07 · r2061 — the opcode surface, measured instead of claimed
+
+The ledger's `opcodes-iwd2` pending note has said since r1514 that registration parity is closed and
+that only behavioural depth remains (it needs a live IWD2 run). Nothing pinned that on a **real
+install**, and the failure it guards is silent: `EffectQueue::ApplyEffect` looks a handler up by the
+name `effects.ids` gives the opcode, so a body that was ported — and even pinned — but never wrapped
+into an `EffectDesc` resolves to "no handler" and the effect simply does nothing. r1650 W10-OPC-5 was
+one instance (`PSTOpcodes` exported, never registered).
+
+This round turned the claim into `test/r2061-opcode-surface.test.js`:
+
+- **counts**: FXOpcodes 375, IWDOpcodes 113, PSTOpcodes 25 — exactly the live `EffectDesc` rows of
+  `effectnames[]` in each oracle plugin (`IWDOpcodes.cpp:260`'s `PreventAISlowDown` stays out because
+  upstream comments it out), and no name is claimed by two plugins (513 distinct descriptors feeding
+  the one registry, as `Globals::Init` does);
+- **no orphan bodies**: every `function fx_*(` in the IWD/PST modules is referenced by a `wrap(...)`
+  (105 and 22 today) — the scan form is the guard for the r1650 class;
+- **the real install**: booting `_blobs_/Baldur's Gate II Enhanced Edition` and walking its
+  `effects.ids` gives **354 symbols, 0 unresolved**, and `State:Panic` answers a real descriptor — the
+  first time the whole BG2:EE surface is proven to resolve, not sampled.
+
+No production code changed, so the pins are the whole product; that is the point of a read-out round.
+Recorded as OPS-1..3 (`verified clean`) in `found-issues.md`. The pending item stays: what it names as
+remaining is behavioural depth inside registered handlers, which this round neither claims nor touches.
+
+Verified: `npm test` **7971 passed / 0 failed / 211 skipped**; `npm run test:data` **8182 passed / 0
+failed**; `npm run check`, `npm run build:web`, `npm run port:report` (port-depth `--check`: 0 drifted,
+0 unresolved).

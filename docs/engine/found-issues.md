@@ -9,6 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r2061 — the opcode surface measured: 354/354 real EE symbols resolve (`verified clean`)
+
+The ledger's `opcodes-iwd2` note already claimed registration parity (r1514) and said what remained was
+behavioural depth, not coverage. That claim had no pin on the _real install_ side, so this round measured
+it end to end and turned it into one.
+
+| Id    | Scope                                                                                                                                                                                                                                                | Evidence                                                                                                                                                                                                  | Status           |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| OPS-1 | The three effect plugins against their oracles' `effectnames[]` tables: FXOpcodes 375/375, IWDOpcodes 113/113, PSTOpcodes 25/25 — no missing name, no extra name, and no name claimed by two plugins (513 distinct descriptors in the one registry). | `r2061-opcode-surface.test.js` test 1; diff of `makeEffectDesc(...)` names against `EffectDesc(...)` lines (comments excluded: `PreventAISlowDown`, `IWDOpcodes.cpp:260`, is upstream's own comment-out). | `verified clean` |
+| OPS-2 | No ported handler body is orphaned from the registry — the r1650 W10-OPC-5 class (a body ported and pinned, never wrapped into a descriptor). IWDOpcodes 105 `fx_*` bodies, PSTOpcodes 22: all wrapped.                                              | `r2061-opcode-surface.test.js` test 2 (scan: every `function fx_*(` has a `wrap(fx_*)`).                                                                                                                  | `verified clean` |
+| OPS-3 | On the real BG2:EE install, **every one of the 354 `effects.ids` symbols resolves to a registered handler** (0 unresolved), and the registry the game dispatches through answers a real descriptor (`State:Panic`).                                  | `r2061-opcode-surface.test.js` test 3 (boots `_blobs_/Baldur's Gate II Enhanced Edition`; skipped when the data is absent).                                                                               | `verified clean` |
+
 ## 2026-12-07 · r2060 — `UseAsLibrary`: one flag, two shapes, five homes (`fixed`, one `open`)
 
 Read out of the census's `SanitizeItem` row (which turned out to be an instrument artefact, UAL-1).

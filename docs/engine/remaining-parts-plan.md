@@ -2023,3 +2023,13 @@ next wave what to skip.
    **shape** of the flag on the bags the reader can see — a truthy function where a `bool` belongs
    reads as "feature always on" to some consumers and "always off" to the rest, and neither shows up
    in a single-bag unit test.
+9. **r2061 — measure the opcode surface, do not trust the note.** The `opcodes-iwd2` pending item has
+   claimed registration parity since r1514, and the failure it guards is silent: the queue resolves a
+   handler by the name `effects.ids` gives the opcode, so a body ported (even pinned) but never wrapped
+   into an `EffectDesc` does nothing at all (r1650 W10-OPC-5, `PSTOpcodes` exported but unregistered).
+   `test/r2061-opcode-surface.test.js` now holds three invariants: the plugin counts match the oracles'
+   live `effectnames[]` rows (375 / 113 / 25, 513 distinct names in one registry), no `function fx_*(`
+   in the IWD/PST modules lacks its `wrap(...)`, and a real BG2:EE boot resolves **354/354** of the
+   install's own `effects.ids` symbols. **The transferable rule:** a "registered/closed" claim in a
+   pending note is only a claim until a test walks the _game's_ table — the registry and the install's
+   IDS are two different files, and only the pair proves the effect can run.
