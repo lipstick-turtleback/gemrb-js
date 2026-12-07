@@ -452,6 +452,7 @@ import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as GenderIwd2Gui from "./GUIScripts/iwd2/Gender.js";
 import * as GUILOADIwd2Gui from "./GUIScripts/iwd2/GUILOAD.js";
 import * as GUIRECIwd2Gui from "./GUIScripts/iwd2/GUIREC.js";
+import * as GUIWORLDIwd2Gui from "./GUIScripts/iwd2/GUIWORLD.js";
 import * as ImportFileIwd2Gui from "./GUIScripts/iwd2/ImportFile.js";
 import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
 import * as NameIwd2Gui from "./GUIScripts/iwd2/Name.js";
@@ -634,6 +635,11 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/GUILOAD.py — the load window over `mpsave`: five rows redrawn from the save
 		// list, each row carrying its own index in the button value.
 		GUILOAD: GUILOADIwd2Gui,
+		// iwd2/GUIWORLD.py — IWD2's own world overlay: the pack places the continue button
+		// (the shared file moves it under the message pane), GS_DIALOG refreshes the pane's
+		// control status, and the death reason travels in `QuitGame1` because IWD2 alone has
+		// a plot-critical death window (`Actor.cpp:5746–5749` asks for it by name).
+		GUIWORLD: GUIWORLDIwd2Gui,
 		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 		// record sheet) rather than a window of its own.
@@ -674,16 +680,6 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 });
 
 /**
- * Resolve a window's module for a game: the game's own table first, the generic one second
- * (GUIScript.cpp:13245's `sys.path` order). An unknown game type has no table of its own and
- * therefore always lands on the generic one, which is what upstream's directory fallback does.
- *
- * @param {string} gameType `bg2`, `bg2ee`, `iwd2`, `how`, …
- * @param {string} moduleName the window/module name, e.g. `"QuitGame"`
- * @param {object} [overlay] per-game tables (tests inject their own)
- * @returns {object|undefined} the module namespace
- */
-/**
  * The per-game `Autodetect` modules `GameType=auto` runs (GUIScript.cpp:13256–13283 walks
  * the same set on disk). Each entry is the game's `Autodetect.py` body: it probes the file
  * dictionary `AutodetectCommon` built from the game path and adds a weighted hint. The flat
@@ -709,6 +705,16 @@ function runAutodetect(gamePath) {
 	return autodetectGameType(hintFace, Object.values(AUTODETECT_MODULES));
 }
 
+/**
+ * Resolve a window's module for a game: the game's own table first, the generic one second
+ * (GUIScript.cpp:13245's `sys.path` order). An unknown game type has no table of its own and
+ * therefore always lands on the generic one, which is what upstream's directory fallback does.
+ *
+ * @param {string} gameType `bg2`, `bg2ee`, `iwd2`, `how`, …
+ * @param {string} moduleName the window/module name, e.g. `"QuitGame"`
+ * @param {object} [overlay] per-game tables (tests inject their own)
+ * @returns {object|undefined} the module namespace
+ */
 export function resolveGuiScriptModule(gameType, moduleName, overlay = GAME_SCRIPT_MODULES) {
 	const dir = GUI_SCRIPT_GAME_DIR[gameType] ?? gameType;
 	return overlay[dir]?.[moduleName] ?? GUI_SCRIPT_MODULES[moduleName];

@@ -1506,8 +1506,16 @@ The order follows AGENTS.md "Default target and sequencing".
    a weighted hint (`bg2` 5 files → 90, `iwd2` 8 files → 100), and `GUIScript::Autodetect` keeps the
    heaviest. `GameType=auto` now runs it instead of guessing from `engine.lua`. The listing is the
    `os.listdir` seam (`VFS.js` `listDirectory`), because `DirExists("")` is false and the game path is
-   usually the mount root. **37 of 42 iwd2 scripts ported**; left are the five big overlays (`GUISPL`,
-   `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`).
+   usually the mount root.
+   **r2005 added IWD2's `GUIWORLD`** — its own copy of the world overlay, which upstream keeps as a
+   separate module rather than a branch: the pack places the continue button
+   (`WINDOW_BOTTOM|WINDOW_HCENTER`) instead of the shared file's move-under-the-message-pane, there is
+   no demo strref, no `NO_TOOLTIP` flag and no MSGWIN focus hand-off, `DialogStarted` refreshes the
+   pane's control status after setting `GS_DIALOG`, no death movie plays, and the death reason travels
+   in `QuitGame1` because IWD2 alone defines `DeathWindowPlot` (strref 32848) — the name `Actor.cpp:5746–5749`
+   and `FXOpcodes.cpp:1507–1509, 4346–4349` call on every game. `CloseContinueWindow`/`QuitPress`/`LoadPress`
+   are imported from the shared module (identical bodies). **38 of 42 iwd2 scripts ported**; left are the
+   four big overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIJRNL`).
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

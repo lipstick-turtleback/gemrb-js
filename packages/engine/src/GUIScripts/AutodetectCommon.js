@@ -32,7 +32,8 @@ let fdict = null;
 export function loadFileDict(gamePath) {
 	fdict = new Set();
 	const names = listDirectory(gamePath);
-	if (!names.length) Log(LogLevel.WARNING, "AutodetectCommon", "cannot list game directory '{}'", gamePath);
+	if (!names.length)
+		Log(LogLevel.WARNING, "AutodetectCommon", "cannot list game directory '{}'", gamePath);
 	for (const entry of names) {
 		const name = String(entry);
 		const ufile = name.toUpperCase();

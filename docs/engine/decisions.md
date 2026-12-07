@@ -4862,3 +4862,55 @@ place. Pinned by `r2004-gametype-autodetect.test.js` (7): the dictionary over a 
 with `Silent=True`, BG2's five files and the demo pair, IWD2's eight and `SUBRACES.2DA`, the
 heaviest-hint-wins and tie-keeps-first rule, the runner's two announcements and its failure line, and
 `detectGameType`'s three cases (explicit type untouched, hint wins, no-hint fallback named).
+
+## 2026-12-07 — IWD2 keeps its own world overlay, and its plot death is a strref away
+
+Upstream ships `GUIScripts/GUIWORLD.py` for BG2/PST and a *separate* `GUIScripts/iwd2/GUIWORLD.py`;
+they share function names and little else. **r2005 ports IWD2's copy** as
+`GUIScripts/iwd2/GUIWORLD.js` and registers it under `GAME_SCRIPT_MODULES.iwd2.GUIWORLD`, so every
+`RunFunction("GUIWORLD", …)` the core makes (`Interface.cpp:1934–1954`, `DialogHandler.cpp:167`,
+`Game.cpp:1660`, `Actor.cpp:5746–5749`, `FXOpcodes.cpp:1507–1509, 4346–4349`) resolves to the IWD2
+body when the mount is IWD2 — the same `sys.path`-order trick the port already uses for `QuitGame`,
+`Game`, `Start` and the rest.
+
+The differences are all structural, which is why a branch in the shared file would have been wrong
+(rule 15):
+
+- **The pack places the continue button.** IWD2 calls `LoadWindow(9, pack, WINDOW_BOTTOM|WINDOW_HCENTER)`
+  (`iwd2/GUIWORLD.py:23`) and does nothing else; the shared file loads it unpositioned and then moves it
+  under `MSGWIN` (`GUIWORLD.py:32–42`). The port passes the position flags through and never touches the
+  frame.
+- **`DialogStarted` sizes the pane, it does not close the top window.** IWD2 omits the shared
+  `CloseTopWindow()` and instead calls `MessageWindow.UpdateControlStatus()` after setting `GS_DIALOG`
+  (`iwd2/GUIWORLD.py:28–39`), which is what grows the message pane to `LARGEDIALOG`. Because the port's
+  `MessageWindow.updateControlStatus` is the bound pane handler, the effect is observable: the same
+  facade that leaves `controlStatus` at `GS_DIALOG` under the shared module reaches
+  `GS.LARGEDIALOG | GS.DIALOG` under IWD2's — that pair is the pin.
+- **No demo, no tooltip suppression, no focus hand-off.** The two openers use strrefs 9371/9372
+  unconditionally (the shared file swaps in 67/66 for the GemRB demo and sets
+  `IE_GUI_BUTTON_NO_TOOLTIP`), and `NextDialogState` does not push focus to `MSGWIN`. Ported as
+  written, with the demo case pinned as a contrast against the shared module.
+- **Two death entries, one window.** IWD2 has `DeathWindow` (reason 16498) *and* `DeathWindowPlot`
+  (reason 32848, a plot-critical creature died). Both change the music instead of playing the death
+  movie, hide the GUI, store the reason in `QuitGame1`, and schedule `DeathWindowEnd` ten ticks out;
+  `DeathWindowEnd` reads the variable back (`:103`) instead of hardcoding 16498 as the shared file does.
+  This matters beyond IWD2: `Actor.cpp:5746–5749` and the two wipe checks in FXOpcodes call
+  `DeathWindowPlot` **on every game**, so on BG2 it is a no-op — upstream `RunFunction(..., false)` is
+  silent about it (`GUIScript.cpp:13424–13430` only logs when `report_error`), and the port's existing
+  named-miss log for a missing GUI function is the rule-12 addition there, not a new behaviour.
+- **`DeathWindowEnd` loads window 17 with no position flags** (`:100`), where the shared file passes
+  `WINDOW_BOTTOM|WINDOW_HCENTER` (`GUIWORLD.py:119–122`) — IWD2's CHU carries its own geometry.
+
+Three functions are the shared ones verbatim (`CloseContinueWindow`, `QuitPress`, `LoadPress`, whose
+upstream copies differ only in whitespace) and are imported rather than duplicated — including the
+port's `returnToStart`/`openLoadWindow` host seams, which keep working the same on both games. The one
+place the port adds a refusal is `DialogEnded`: IWD2 indexes `ContinueWindow` without checking, so a
+close without an open button would raise `AttributeError` after the action-bar refresh; the port names
+it and keeps the refresh (rule 12).
+
+Pinned by `r2005-iwd2-guiworld.test.js` (9): the resolver picking IWD2's module for `iwd2` and the
+shared one for `bg2`/`how`, the position flags and the untouched frame against the shared move, the
+`GS_DIALOG` pane sizing with the shared module as the contrast, no top-window close, the two strrefs
+against the shared demo pair, `DialogChoose` from `DialogOption` with the window left open, both death
+entries' `QuitGame1` values, the modal death window with its Load/Quit pair and the three shared
+functions, and `DialogEnded`'s named refusal.
