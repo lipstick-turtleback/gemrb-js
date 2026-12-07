@@ -6088,3 +6088,50 @@ GROUP mode selection; the five page buttons; the records refusal; the group acti
 the weapons painter with Guard; `SelectItem`'s toggle and touch close; `refreshSpellList`'s book choice; the
 spell row (icon, memo text, encoded `Spell` var, decode); the three `Use*` helpers; the OnClose use; the
 pager wrap; the portrait pagers; and the mode switches with the touch dialog close.
+
+## r2038 — PST's options pages (`GUIScripts/pst/GUIOPT.py` → `pst/GUIOPT.js`)
+
+Eight pages and two packs in one upstream file (`:8–17`), all built on `GUIOPTControls`. The port keeps
+one exported function per Python `def`; the two module-level `CreateTopWinLoader` values (`:85–86`) become
+`toggleOptionsWindow`/`openOptionsWindow`, because the Python constants are closures over the `GemRB` global
+the facade replaces.
+
+- **The main page pauses once and force-saves** (`:34–35`): `GamePause(1, 1)` then `SaveConfig`, and it
+  closes an open container window first (`:37`). Its Load Game label is whitespace-normalised —
+  `" ".join(GetString(2592).split())` (`:52–54`) — to squeeze the German double space.
+- **The GemRB-options button is laid out from the Audio button's frame** (`:80–81`):
+  `AddGemRBOptionsButton(Window, frame, 115, 80, "OSSAVE")`, which is why the port asserts the created
+  `Button` lands at `(frame.x + 115, frame.y + 80)`.
+- **Audio Cancel restores a snapshot**: the seven volume/processing variables are read into a module
+  dictionary when the page opens (`:145–146`) and written back only when the `Cancel` var is 1 (`:135–137`),
+  then the ambients are refreshed (`:138`). `Done` keeps the new values — both are pinned.
+- **The gamma sliders act as they move** (`:118–121`): brightness is the raw value / 5 (the 0–40 range
+  `GemRB.SetGamma` validates, `GUIScript.cpp:10930–10950`) and contrast / 20 (0–5), so the port clamps to
+  those and calls the facade's `SetGamma`.
+- **The feedback page is a pair of shifted variables**: `Circle Feedback` is set from
+  `GUI Feedback Level - 1` on open (`:219`) and written back as `+1` from its OnChange (`:243`); the five
+  checkboxes are bits 1/2/8/32/64 of `Effect Text Level`, in PST's own order (`:234–238`).
+- **The autopause page is seven bits of one variable** (`:258–264`) — "checkboxes OR the values if they
+  associate to the same variable".
+- **The key map is data, not a window**: a literal `key_list` of `(label, key)` pairs with `None` marking a
+  section header (`:339–356`), 60 rows per page, headers painting the name cell cyan and leaving the key
+  cell blank, actions binding both cells to `KeyAction` (`:399–416`). `OnActionLabelPress` (`:420–436`) is
+  ported but deliberately unbound — upstream's two `OnPress` lines are comments (`:410`, `:415`).
+- **The movie list is the `MOVIDESC` table**: options are column 0 of every row (`:464`), `SelectedMovie`
+  starts at 0, and Play resolves the row *name* (`:473`) — the movie resref — before `PlayMovie(key, 1)`.
+
+New helpers in the shared `GUIOPTControls.js` (rule 4 — the canonical home upstream is
+`GUIOPTControls.py`): `optHelpText` (`:133–141`, aliases `OPTHELP` and keeps the strref as the control's
+value so mouse-leave handlers can restore it), `optBuddyLabel` (`:143–164`, PST paints the buddy with
+`GPERBU10` and sets its text because only drawn pixels take events) and `hasMouseOver` (`:170–171`).
+
+Deviations (rule 12): a missing `MOVIDESC` table is a logged refusal on both the open and the play paths
+(upstream would raise on `GetRowCount`); `TrySavingConfiguration` logs a failed `SaveConfig` where upstream
+`print`s; the quiet path when the page has no help textarea is logged by the shared helper.
+
+Pinned by `r2038-pst-guiopt.test.js` (15): the key-list constants; the save-config log; the main page's
+pause/save/buttons/squished label/version/extra button; the Quit and Load presses opening their windows; the
+video page's help alias, Done/Cancel with PST's `Cancel` binding, modal and focus; the gamma mapping; the
+audio snapshot and Cancel/Done; `UpdateVolume`'s two groups; the gameplay page's live tooltip delay and mouse
+speed plus the PST page-button help; the feedback slider mapping; the autopause bits; the load/quit strrefs,
+Save's `GC` gate, `QuitAfterSave` and `Start`; the key map's cells and bindings; and the movie list.

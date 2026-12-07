@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033) and `pst/GUISAVE.py` (r2034) and `pst/GUIJRNL.py` (r2035) and `pst/NewLife.py` (r2036) and `pst/FloatMenuWindow.py` (r2037), 19 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033) and `pst/GUISAVE.py` (r2034) and `pst/GUIJRNL.py` (r2035) and `pst/NewLife.py` (r2036) and `pst/FloatMenuWindow.py` (r2037) and `pst/GUIOPT.py` (r2038), 20 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1731,7 +1731,17 @@ The order follows AGENTS.md "Default target and sequencing".
    casts the spell. It reads `Spellbook.GetUsableMemorizedSpells` (now canonical in `Spellbook.js`) and
    `GUICommon.SetButtonAnchor`/`UsingTouchInput` (also new); the records press is a logged refusal until
    GUIREC lands.
-   Remaining: the other 2 files (`GUIREC`, `GUIOPT`).
+   `GUIOPT` is the twentieth: the "peacock tail" main window (`GamePause(1,1)` then `SaveConfig`, the
+   whitespace-squished Load Game label, the GemRB-options button sized off the Audio frame) plus the
+   video/audio/gameplay/feedback/autopause modals, the load/quit questions (Quit's Save is disabled without
+   a live `GC` view; leaving the game hands `Start` the next launch) and the two data pages — the key map
+   (GUIKEYS 0, a literal `key_list` of 60-row pages with section headers) and the movie list (GUIMOVIE 0
+   over `MOVIDESC`, black shadow, play-by-row-name). Audio Cancel restores a snapshot of the seven volume /
+   processing variables; the gamma sliders re-apply `brightness/5, contrast/20` as they move. The shared
+   `GUIOPTControls.js` gained the three helpers PST's pages need from upstream's file — `OptHelpText`
+   (aliasing `OPTHELP` and keeping its strref as the control's value), `OptBuddyLabel` (PST paints the buddy
+   with `GPERBU10` and sets its text) and `HasMouseOver`.
+   Remaining: the last file (`GUIREC`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 

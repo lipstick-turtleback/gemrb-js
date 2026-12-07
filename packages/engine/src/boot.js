@@ -487,6 +487,7 @@ import * as GuiJrnlPstGui from "./GUIScripts/pst/GUIJRNL.js";
 import * as GuiLoadPstGui from "./GUIScripts/pst/GUILOAD.js";
 import * as GuiMaPstGui from "./GUIScripts/pst/GUIMA.js";
 import * as GuiMgPstGui from "./GUIScripts/pst/GUIMG.js";
+import * as GuiOptPstGui from "./GUIScripts/pst/GUIOPT.js";
 import * as GuiPrPstGui from "./GUIScripts/pst/GUIPR.js";
 import * as GuiSavePstGui from "./GUIScripts/pst/GUISAVE.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
@@ -723,6 +724,11 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 	// credits tail) — bg2's quits straight away and iwd2's hands off to GUIWORLD.
 	pst: Object.freeze({
 		QuitGame: QuitGamePstGui,
+		// pst/GUIOPT.py — the options pages: the "peacock tail" main window (it pauses once and
+		// force-saves the config), the video/audio/gameplay/feedback/autopause modals, the
+		// load/quit questions (the Load Game label is whitespace-squished), the key map
+		// (GUIKEYS 0, data-driven pages) and the movie list (GUIMOVIE 0).
+		GUIOPT: GuiOptPstGui,
 		// pst/Clock.py — PST's dial, not the shared CGEAR/CDIAL one: the WMTIME animation, an
 		// unpause-on-press, and the three CLOCK_* tokens of a 12-hour game day.
 		Clock: ClockPstGui,
