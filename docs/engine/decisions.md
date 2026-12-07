@@ -5046,3 +5046,23 @@ dialog-flag visibility pair, the swap with both areas found in their new windows
 button locked, the no-op on an unchanged size, the scroll-to-bottom on leaving a dialogue, the
 inventory overlay (one created area, `MsgSys` 1 aliased, the main area hidden, `MTASize` untouched by
 that branch), the unbound refusal and the still-shared registry.
+
+## 2026-12-07 — the `View_AddSubview` id, pinned at the binding
+
+r2008 changed the binding to honour upstream's optional id; r2009 pins it where the law lives
+instead of only through IWD2's HUD. Four cases in `r2009-view-addsubview-id.test.js`:
+
+- **no id** (`GUIScript.cpp:1045–1053`): the view moves and keeps the ref it had — same object, same
+  `controlId`, still reachable by name;
+- **with an id** (`:1054–1066`): the move happens, the view answers to the new id, one ref carries it,
+  the old id no longer reaches the moved view, and no alias-refusal line appears — the refusal is what
+  the previous "add a second ref" shape produced, so its absence is the pin for the replace decision
+  r2008 recorded;
+- **`-1`** (`:1016–1018`): upstream's sentinel for "no id" changes nothing;
+- **a missing view**: the named refusal every binding gives (rule 12).
+
+Two facts about the engine worth writing down, because both cost time to find and neither is obvious
+from the names: a `Window` parents its controls through `window`/`controls`, not through
+`subViews` — `subViews` is the draw list, which for a window holds its content view; and the
+scripting registry (`ScriptEngine.GUIDict`) is process-global, so a test that moves views by name
+must clear it per case or a previous case's ref answers `GetControl`.
