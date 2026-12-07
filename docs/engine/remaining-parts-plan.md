@@ -1049,20 +1049,34 @@ not host work.
      1–2 unresolved upstream rows each.
 
    The `.h` half of each pair is measured with `--headers`; `Control.h`, `TextArea.h` and
-   `Font.h` remain `partial` and are the §8 item-2 note targets.
+   `Font.h` were the §8 item-2 note targets and are verified at item 2 below. The three
+   files this rule left as "real signal" were measured at r1925 and are **larger** than
+   their upstream `.cpp` (`GUIAnimation.js` 212 vs 84, `GUIFactory.js` 70 vs 25,
+   `TextContainer.js` 1109 vs 1010), i.e. the same resolution artefact as `D-1`, not thin
+   ports — see [`audit-gui-seams-2026-12-07.md`](audit-gui-seams-2026-12-07.md).
 
-2. **Known gaps from the notes**, to confirm: `TextArea.h` `SetFont`/`ClearText`/
-   `MarkDialogStart`/`TextHeight`/`InsertText` and the `SelectOption` pair type ·
-   `GUIScriptInterface` `ControlScriptingRef.ScriptingClass()` and `GetScriptGroupFromObject` ·
-   `GUIFactory` `DestroyWindow` path · `EventMgr` View-side controller consumption · `Control.h`
-   `QueryText` default · `Font` glyph atlas (r1762 made the atlas a driver sprite again; check the
-   remaining `Font.h` declarations).
-3. **Retire stand-ins** in rule 13's order (port → make visible → delete). The AGENTS.md list names
-   the native `title=` hint (replaced by `WindowManager.cpp:531–586` + `Tooltip.cpp`) and the host
-   DOM cursor canvas (replaced by `WindowManager.cpp:499–527`). Before porting, check `apps/game`
-   for any remaining DOM projections of state that engine code already owns.
-4. **Exit criteria:** every GUI file meets §2.1. `apps/game` draws CHU windows, tooltips and the
-   cursor only through the video seam. `grep -r "title=" apps/game` finds no tooltip stand-in.
+2. **Known gaps from the notes — verified and CLOSED at r1925.** Each name was checked
+   against the oracle and the port ([`audit-gui-seams-2026-12-07.md`](audit-gui-seams-2026-12-07.md)):
+   `TextArea.h`'s `SetFont`/`ClearText`/`MarkDialogStart`/`TextHeight` and the
+   `SelectOption` pair are faithfully ported; **`InsertText` is commented out upstream**
+   (`TextArea.h:144`) and **`SetSelectable` has a declaration but no definition or caller**
+   (`:160`) — both are dead declarations, nothing to port. `GetScriptGroupFromObject` and
+   `GUIFactory::DestroyWindow` **do not exist anywhere in the oracle** (the only
+   `DestroyWindow` is `SDL_DestroyWindow`, `SDL20Video.cpp:85`). `ScriptingClass()` is an
+   already-documented Python-proxy deviation. `EventMgr`'s view-side controller
+   consumption (`View.h:150–152`, `View.cpp:793–801`, the `EventMgr.cpp:76–148` mappings)
+   and `Control.h:157`'s `QueryText` default are ported, and the `Font.h` declarations are
+   all present with the atlas drawing through the video seam.
+3. **Retire stand-ins** in rule 13's order (port → make visible → delete) — **verified done at
+   r1925**. No host code assigns a `title` to an engine-drawn control: the remaining
+   `.title` writes in `apps/game` are host chrome only (`main.js:348` status bar, `:1565`
+   save, `:2493` imported copy, `:335` shader options, `log-console.js:224`). The cursor is
+   engine-drawn (`main.js:1762–1767`; the host only hides the native pointer,
+   `style.css:589`). Re-check this whenever `apps/game` gains a control.
+4. **Exit criteria:** every GUI file meets §2.1; `apps/game` draws CHU windows, tooltips and
+   the cursor only through the video seam; and **no `title=` or other host hint sits on a
+   control the engine draws** (the r1925 formulation — the earlier literal `grep -r
+"title=" apps/game` could never pass, because the host titles its own chrome).
 
 ---
 

@@ -9,6 +9,32 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1925 — Phase 5 §8's named GUI-seam gaps (verified clean)
+
+Verification pass, no engine change. Report:
+[`audit-gui-seams-2026-12-07.md`](audit-gui-seams-2026-12-07.md). The §8 item-2 gap list was
+carried from the r1772 notes; checked one by one against `_blobs_/gemrb-master/gemrb/` it is
+now closed — and four of its thirteen names were never gaps at all:
+
+| Name                                                                | Verdict                                                                                  |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `TextArea.h` `InsertText`                                           | **stale** — commented out upstream (`TextArea.h:144`), no definition                     |
+| `TextArea.h` `SetSelectable`                                        | **stale** — declared (`:160`) but never defined or called anywhere in the oracle         |
+| `GUIScriptInterface` `GetScriptGroupFromObject`                     | **stale** — does not exist in the oracle                                                 |
+| `GUIFactory` `DestroyWindow`                                        | **stale** — does not exist in the oracle (only `SDL_DestroyWindow`, `SDL20Video.cpp:85`) |
+| `ScriptingClass()`                                                  | already-documented Python-proxy deviation (`GUIScriptInterface.js:19,35,46`)             |
+| `SetFont`/`ClearText`/`MarkDialogStart`/`TextHeight`/`SelectOption` | ported (`TextArea.js:388,340,378,517,640–681`)                                           |
+| `EventMgr` view-side controller consumption                         | ported (`View.js:293–300`; `EventMgr.js:48–100,142–190,345–352`)                         |
+| `Control.h:157` `QueryText` default                                 | ported (`Control.js:293–295`)                                                            |
+| `Font.h` declarations                                               | ported, atlas drawing through the video seam (`Font.js:227–255,308–662`)                 |
+
+Item 3 verified done too: no `title=` on any engine-drawn control (the remaining `.title`
+writes are host chrome: `apps/game/main.js:348,335,1565,2493`, `log-console.js:224`), and the
+cursor is engine-drawn (`main.js:1762–1767`, `style.css:589`). Item 4's exit criterion was
+re-worded accordingly — the literal `grep -r "title=" apps/game` could never pass.
+
+Verified stays **966** (no engine file touched).
+
 ## 2026-12-07 · r1924 — GUISTORE's rent pane + store placement (**RT-1..RT-4, ST-5 fixed**)
 
 Sixth store slice, and the one that closes §7.2 item 8 for BG2:EE. Slice report:

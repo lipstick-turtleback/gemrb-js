@@ -1,0 +1,80 @@
+# Phase 5 (§8) verification — the named GUI-seam gaps and the stand-ins (r1925)
+
+Scope: `remaining-parts-plan.md` §8 items 2 and 3 as written at r1772. The point of this
+round is to check each _named_ gap against the oracle before porting anything: a stale gap
+list sends later rounds to re-do finished work, which is exactly what §2.1's definition of
+done is supposed to prevent. Every verdict below is a grep/read against
+`_blobs_/gemrb-master/gemrb/` and the port, cited in place.
+
+## 1. Item 2 — "known gaps from the notes"
+
+| Named gap                                                   | Oracle                                                                                                                                                                                                                      | Port                                                                                                                                      | Verdict                                                                                                     |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `TextArea.h` `SetFont(newFont, which)`                      | `TextArea.h:134`; body `TextArea.cpp:408–417` — `which` picks the caps font (`finit`) vs the text font (`ftext`) and then resets the parser's two font/colour pairs                                                         | `TextArea.js:388–392` `setFont(newFont, which = 0)`; `resetMarkupAttributes()` right after                                                | faithful                                                                                                    |
+| `TextArea.h` `ClearText`                                    | `TextArea.h:139`; `TextArea.cpp:729–750`                                                                                                                                                                                    | `TextArea.js:340–376`                                                                                                                     | faithful                                                                                                    |
+| `TextArea.h` `MarkDialogStart`                              | `TextArea.h:166` (+ `ClearDialogStart` inline `dialogScrollTarget = -1`)                                                                                                                                                    | `TextArea.js:378–382`, `:383`                                                                                                             | faithful                                                                                                    |
+| `TextArea.h` `TextHeight`                                   | private helper, `TextArea.h:209`                                                                                                                                                                                            | `TextArea.js:517–522`                                                                                                                     | faithful (returns the options' height when the selector is up)                                              |
+| `TextArea.h` `InsertText`                                   | **commented out** at `TextArea.h:144` — no definition anywhere                                                                                                                                                              | absent                                                                                                                                    | **stale gap** (dead declaration upstream; nothing to port)                                                  |
+| `TextArea.h` `SetSelectable(bool)`                          | declared `TextArea.h:160`, but **no definition and no caller** in the whole oracle (`grep -rn "SetSelectable" gemrb/` → the declaration only)                                                                               | absent                                                                                                                                    | **stale gap** (dead declaration; a port would invent behaviour)                                             |
+| `SelectOption` pair type                                    | `TextArea.h:21 using SelectOption = std::pair<int, String>`; options installed by `SetSelectOptions` (`TextArea.cpp:687–714`), read back by `QueryText` (`:623–635`)                                                        | `TextArea.js:640–681` `setSelectOptions(opts, numbered)` over `{value, text}`; `queryText()` `:315–322`                                   | faithful                                                                                                    |
+| `GUIScriptInterface` `ControlScriptingRef.ScriptingClass()` | Python-proxy class id, only meaningful for the C++ Python binding                                                                                                                                                           | deliberately absent, **documented** at `GUIScriptInterface.js:19,35,46`                                                                   | deviation, already recorded                                                                                 |
+| `GUIScriptInterface` `GetScriptGroupFromObject`             | **does not exist** in the oracle (`grep -rn "GetScriptGroupFromObject" gemrb/` → nothing; `ScriptGroup` appears nowhere)                                                                                                    | absent                                                                                                                                    | **stale gap**                                                                                               |
+| `GUIFactory` `DestroyWindow` path                           | **does not exist** in the oracle — the only `DestroyWindow` is `SDL_DestroyWindow` (`SDL20Video.cpp:85`)                                                                                                                    | absent                                                                                                                                    | **stale gap**                                                                                               |
+| `EventMgr` view-side controller consumption                 | `View.h:150–152` (`OnControllerAxis`/`OnControllerButtonDown`/`Up`), `View.cpp:793–801` (`ControllerButtonDown/Up` → `HandleEvent1`); `EventMgr.cpp:76–148` (button/axis → mouse/key mapping), `:498–520` (event factories) | `View.js:293–300` (`controllerAxis`/`controllerButtonDown`/`Up` with the superview chain); `EventMgr.js:48–100,142–190,345–352`           | faithful                                                                                                    |
+| `EventMgr` controller state                                 | `EventMgr.cpp:54,170–173` `ControllerButtonState`                                                                                                                                                                           | `EventMgr.js:126,142–143`                                                                                                                 | faithful                                                                                                    |
+| `Control.h` `QueryText` default                             | inline `return String()` (`Control.h:157`)                                                                                                                                                                                  | `Control.js:293–295`                                                                                                                      | faithful                                                                                                    |
+| `Font` / `Font.h` declarations                              | `Font.h:149–196` — `FindGlyph`, `CreateGlyphIndex`, `CreateGlyphForCharSprite`, `CreateAliasForChar`, `GetGlyph`, `GetKerningOffset`, `StringSize`, `StringSizeWidth`, `RenderText`, `RenderLine`, `Print`                  | `Font.js:308,315,336,344,355,366,373,395,557,497,662` (glyph atlas per page, `ensureSheets`/`draw` over the video seam at `:227,234,255`) | faithful — the r1762 atlas change is reflected: sheets are drawn through the video seam, not a host surface |
+
+So **§8 item 2 is closed**: four of the thirteen named gaps were stale (three did not exist
+upstream at all, one was a dead declaration), one is an already-documented deviation, and
+the rest are ported and were only assumed missing.
+
+## 2. Item 3 — the stand-ins
+
+Rule 13's order (port → make visible → delete) is already complete for the two names the
+AGENTS.md gives:
+
+- **Native `title=` tooltip on CHU buttons**: no host code assigns `title` to an
+  engine-drawn control. The remaining `.title` writes in `apps/game` are host chrome and
+  host state only — `main.js:348` (status bar's truncated text), `:1565` (save button),
+  `:2493` (the imported-copy button), `:335`/`harness/shader.js:74` (shader option values)
+  and `log-console.js:224` (log entry text). The engine's tooltip is
+  `WindowManager::DrawTooltip` over `Tooltip`/`TooltipBackground`, drawn through the video
+  seam.
+- **Host DOM cursor**: `main.js:1762–1767` states the engine draws the cursor
+  (`WindowManager::DrawMouse` → `DrawCursor`) and the host only hides the native pointer
+  (`style.css:589 cursor: none` on the game canvas); there is no host-side cursor painter
+  left.
+
+## 3. Item 4 — the exit criterion needed one word
+
+`grep -r "title=" apps/game` cannot be the criterion: `apps/game` legitimately titles its
+own chrome (Open/Save/Zoom/Shader…). The criterion is now "**no `title=` (or other host
+hint) on a control the engine draws**", which is what the grep above establishes. The rest
+of §8's exit criteria (every GUI file meets §2.1, the CHU windows/tooltips/cursor go out
+only through the video seam) stay as written.
+
+## 4. The three "genuinely thin" files are not thin either
+
+Item 1's reading rules left three files as real signal — `GUIAnimation` (12.9 %),
+`GUIFactory` (26.9 %) and `TextContainer`'s layout family (35.3 %). Measured by size, all
+three port files are **larger** than their upstream `.cpp`:
+
+| file                          | port LOC | oracle LOC |
+| ----------------------------- | -------- | ---------- |
+| `core/GUI/GUIAnimation.js`    | 212      | 84         |
+| `core/GUI/GUIFactory.js`      | 70       | 25         |
+| `TextSystem/TextContainer.js` | 1109     | 1010       |
+
+`GUIFactory` is a one-function record (the census's own table says `fns 1`), and
+`GUIAnimation`'s 10 functions are all present with bodies. The low percentages are the same
+resolution artefact as `D-1`: a JS class body measured against a different upstream class,
+or a delegation, not a thin port. So §8 item 1 needs no follow-up slices on those names
+either — what remains in §8 is genuinely item 3's standing rule (re-check `apps/game` when
+it gains a control) and the per-file §2.1 checks that the rest of the port runs.
+
+## 5. What this changes
+
+Nothing in the engine: the round is a verification pass, and its product is the corrected
+plan + a `verified-clean` record so no later round re-ports a method that does not exist,
+and so no round chases a census row that a line count refutes.
