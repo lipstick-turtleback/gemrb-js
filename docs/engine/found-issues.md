@@ -4232,3 +4232,16 @@ way the array is ordered. The port indexes `spans` forward in all four places (`
 `r2045-textarea-gui-rows.test.js` pins it, including the last-span case that a one-sided reversal
 would break. The census's SHALLOW flag on `OnMouseUp` is the compression, not a dropped branch.
 The 17 drifted cite ranges the read settled are the already-recorded GUI-5 class, not a new finding.
+
+## 2026-12-07 · r2046 — `Window.cpp`'s two flags read: both documented folds, 15 more cites settled
+
+Verified clean, so no row: `Window::TrySetFocus` (`:293–314`) — the port's `setFocused` implements
+upstream's three exits in the same order (same target; the target cannot lock; the current focus
+cannot unlock) and folds the transition into `#changeFocus`, which calls the old view's `DidUnFocus`
+before the new one's `DidFocus`; and `Window::RegisterHotKeyCallback` (`:629–644`) — upstream's
+find-then-erase before `HotKeys[key] = std::move(cb)` is dead against a `std::map`, so the port's
+`hotKeys.set` is the same law, with the `key < ' '` refusal (`:631–633`) preserved and now pinned.
+`r2046-window-gui-rows.test.js` holds both. The 15 cite ranges the read re-derived are the recorded
+GUI-5 class (`Close` `27–46` → `31–52`, `DidDraw` `191–213` → `181–210`, `DispatchEvent` `489–611` →
+`485–616`, …): the file's doc-block mismatch count is now 0, while `--cite-outside` keeps listing 16
+cites that are deliberate cross-references inside `DispatchEvent`'s and `onMouseLeave`'s blocks.

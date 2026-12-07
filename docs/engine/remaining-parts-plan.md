@@ -1186,8 +1186,19 @@ not host work.
    `SetSelectOptions` `687–714` → `680–715`, …) plus two inline ones; `--cite-outside` keeps listing
    five, all of them class-level doc blocks that legitimately cite a function outside the row the
    census attributed them to (`102–115` = KeyEvent+OnKeyPress, `245–265` = DrawSelf+SetSpeakerPicture,
-   `:326` a line inside `UpdateScrollview`). Next: the other 16 seam files' flagged sets, largest
-   first (`Control` 17, `ScrollView` 13, `EventMgr` 13, `Window` 12).
+   `:326` a line inside `UpdateScrollview`).
+   **Window.cpp read r2046**: both census flags are documented folds, not gaps. `TrySetFocus`
+   (`:293–314`) is the port's `setFocused` + `#changeFocus`, whose three guards are upstream's three
+   exits (same target, cannot lock, cannot unlock); `RegisterHotKeyCallback` (`:629–644`) scores
+   SHALLOW because upstream's find-then-erase before `HotKeys[key] = cb` is redundant against a
+   `std::map` — the port's `set` is the same law, and the `key < ' '` refusal is pinned. Pinned by
+   `r2046-window-gui-rows.test.js` (9). The read also re-derived **15 drifted cite ranges**
+   (`Close` `27–46` → `31–52`, `DidDraw` `191–213` → `181–210`, `DispatchEvent` `489–611` →
+   `485–616`, `UseScaleBuffer` `718–736` → `718–735`, …), turning the file's doc-block mismatches
+   from 15 to 0; `--cite-outside` still lists 16 cross-function cites inside `DispatchEvent`'s and
+   `onMouseLeave`'s doc blocks (the same documented instrument limit). `ScrollView.cpp` and
+   `Control.cpp` census clean, so the seam set's remaining work is the cite sweeps of the files not
+   yet read plus the GUI-6 autoresize law and the tooltip/cursor stand-in retirements.
 
 ---
 

@@ -123,7 +123,7 @@ export class Window extends ScrollView {
 	}
 
 	/**
-	 * SetPosition (Window.cpp:262–280): start at the screen's top-left, then
+	 * SetPosition (Window.cpp:262–282): start at the screen's top-left, then
 	 * Hmid/Right (then Vmid/Bottom) shift the frame onto the screen edge or
 	 * middle using integer halves (C++ int division). Left/Top need no test —
 	 * the frame already sits at (0,0). Loaded via WindowManager::LoadWindow
@@ -147,7 +147,7 @@ export class Window extends ScrollView {
 		this.setFrame(newFrame);
 	}
 
-	/** RecreateBuffer (Window.cpp:130–148). Port seam: upstream creates the buffer
+	/** RecreateBuffer (Window.cpp:139–148). Port seam: upstream creates the buffer
 	 * in the ctor through the global VideoDriver; here the buffer comes from the
 	 * Video threaded into Draw, created lazily on the first WillDraw. */
 	recreateBuffer() {
@@ -190,7 +190,7 @@ export class Window extends ScrollView {
 		if (oldW !== this.frame.w || oldH !== this.frame.h) this.recreateBuffer();
 	}
 
-	/** FlagsChanged (Window.cpp:119–128) — toggling AlphaChannel switches the
+	/** FlagsChanged (Window.cpp:126–137) — toggling AlphaChannel switches the
 	 * back buffer's format, so it is recreated. */
 	flagsChanged(oldFlags) {
 		super.flagsChanged(oldFlags);
@@ -220,7 +220,7 @@ export class Window extends ScrollView {
 		}
 	}
 
-	/** DidDraw (Window.cpp:191–213): pop the scale buffer and blit it onto the
+	/** DidDraw (Window.cpp:181–210): pop the scale buffer and blit it onto the
 	 * back buffer at full opacity — the composition step upstream (:206–209). */
 	didDraw(video, drawFrame, clip) {
 		super.didDraw?.(video, drawFrame, clip);
@@ -306,7 +306,7 @@ export class Window extends ScrollView {
 		this.backBuffer = null;
 	}
 
-	/** UseScaleBuffer(percent, force) (Window.cpp:718–736): recreate a scaled
+	/** UseScaleBuffer(percent, force) (Window.cpp:718–735): recreate a scaled
 	 * buffer when the percent changes (or is forced), matching the window's
 	 * AlphaChannel format. */
 	useScaleBuffer(percent, force = false) {
@@ -371,7 +371,7 @@ export class Window extends ScrollView {
 		}
 	}
 
-	/** FocusLost / FocusGained (Window.cpp:54–66) — the window-level handlers. */
+	/** FocusLost / FocusGained (Window.cpp:54–59 + 61–66) — the window-level handlers. */
 	focusLost() {
 		this.#runEventHandler(WindowAction.LostFocus);
 	}
@@ -415,7 +415,7 @@ export class Window extends ScrollView {
 		this.eventHandlers.set(action, handler);
 	}
 
-	/** SubviewAdded and SubviewRemoved (Window.cpp:79–119). */
+	/** SubviewAdded and SubviewRemoved (Window.cpp:80–91 + 93–119). */
 	subviewAdded(view) {
 		// ScrollView attaches its private content view during base construction.
 		if (view === this.contentView) return;
@@ -489,7 +489,7 @@ export class Window extends ScrollView {
 		return false;
 	}
 
-	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (Window.cpp:629–654). Upstream's
+	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (Window.cpp:629–644 + 646–654). Upstream's
 	 * `find` + `erase` before the insert is what a Map.set already does; a key below
 	 * `' '` is refused (:631–633), which is the SHALLOW flag's whole story. */
 	registerHotKeyCallback(callback, key) {
@@ -539,7 +539,7 @@ export class Window extends ScrollView {
 		return this.eventProxy ? this.keyPress(key, mod) : false;
 	}
 
-	/** TooltipText (Window.cpp:226–231) — the hovered control's text, else the
+	/** TooltipText (Window.cpp:226–232) — the hovered control's text, else the
 	 * window's own tooltip (ScrollView forwards to View). */
 	tooltipText() {
 		if (this.hoverView) return this.hoverView.tooltipText();
@@ -566,7 +566,7 @@ export class Window extends ScrollView {
 		this.hoverView = null;
 	}
 
-	/** Window::DispatchEvent (Window.cpp:489–611): text, keys, touch gestures,
+	/** Window::DispatchEvent (Window.cpp:485–616): text, keys, touch gestures,
 	 * controller buttons, then the screen-event path (positions are screen
 	 * coordinates; ConvertPointFromWindow converts once per hop).
 	 */
@@ -808,7 +808,7 @@ export class Window extends ScrollView {
 		this.trackingView = null;
 	}
 
-	/** DispatchTouchGesture (Window.cpp:453–462) — straight to the target; the
+	/** DispatchTouchGesture (Window.cpp:453–461) — straight to the target; the
 	 * drag/drop slice is upstream-incomplete for gestures too. */
 	dispatchTouchGesture(target, gesture) {
 		target.touchGesture(gesture);
@@ -876,13 +876,13 @@ export class Window extends ScrollView {
 		return this.hoverView?.cursor?.() ?? null;
 	}
 
-	/** IsDisabledCursor (Window.cpp:246–253) — the window or the hovered view. */
+	/** IsDisabledCursor (Window.cpp:247–255) — the window or the hovered view. */
 	isDisabledCursor() {
 		return super.isDisabledCursor() || (this.hoverView?.isDisabledCursor?.() ?? false);
 	}
 
 	/**
-	 * IsDraggable (Window.cpp:316–325): only a press that tracked the **window
+	 * IsDraggable (Window.cpp:316–324): only a press that tracked the **window
 	 * itself** (not a control) drags it — and then either the CHU `Draggable`
 	 * flag or Ctrl held with the action button down, which is how the originals
 	 * let you reposition any window. The old port stand-in ("not modal ⇒
@@ -897,7 +897,7 @@ export class Window extends ScrollView {
 	}
 
 	/**
-	 * OnMouseDrag (Window.cpp:658–669): dragging the window to a new position —
+	 * OnMouseDrag (Window.cpp:656–666): dragging the window to a new position —
 	 * "only happens with left mouse" — otherwise the base ScrollView scroll.
 	 */
 	onMouseDrag(me) {
@@ -930,7 +930,7 @@ export class Window extends ScrollView {
 		return super.onControllerButtonDown(ce);
 	}
 
-	/** Close (Window.cpp:27–46) — fire onclose only while the window still has a
+	/** Close (Window.cpp:31–52) — fire onclose only while the window still has a
 	 * scripting ref, then destroy (clearing every alias) or order it back hidden
 	 * so the caller can show it later. The trailing reset drops input capture. */
 	close() {

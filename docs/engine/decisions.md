@@ -6407,3 +6407,38 @@ Pinned by `r2045-textarea-gui-rows.test.js` (13): the option spans in option ord
 span keeping the selection; the digit keyboard law and its refusals; the recolour of old/new spans
 and the already-selected no-op; hover/leave restoring the plain *or* selected colour; `textAtIndex`'s
 bounds; the plain append; and a fresh `TextArea` having no options installed.
+
+## 2026-12-07 — r2046: `Window.cpp` read — two folds confirmed, 15 cites re-derived
+
+`core/GUI/Window.cpp` (47 rows) carried the seam set's last two census flags, and both are
+compressions the port documents rather than gaps:
+
+- **`TrySetFocus` (`:293–314`) is `setFocused` + `#changeFocus`.** Upstream's three exits are the port's
+  three guards in the same order (same target; the target `CanLockFocus()` false; the current focus
+  `CanUnlockFocus()` false), and the happy path calls the old view's `DidUnFocus` before the new one's
+  `DidFocus`. The one shape difference is that upstream assigns `focusView = newFocus` on *every* path
+  — with `newFocus` still the old focus when a guard trips, so it is a no-op there; the port returns
+  early instead, which is the same state.
+- **`RegisterHotKeyCallback` (`:629–644`) scores SHALLOW on a dead branch.** Upstream looks the key up
+  and erases it before `HotKeys[key] = std::move(cb)`; a `std::map` assignment replaces the value
+  anyway, so the erase only costs a lookup. The port's `hotKeys.set(key, callback)` is the same law,
+  and the guard that matters — `key < ' '` refused (`:631–633`) — is preserved.
+- **15 drifted cites, the GUI-5 class again.** The port was written against an older revision, so its
+  doc blocks named spans that have since moved (`Close` `27–46` → `31–52`, `DidDraw` `191–213` →
+  `181–210`, `DispatchEvent` `489–611` → `485–616`, `SetPosition` `262–280` → `262–282`,
+  `UseScaleBuffer` `718–736` → `718–735`, `OnMouseDrag` `658–669` → `656–666`, …). The two blocks
+  that cite a *pair* of upstream functions now say both spans
+  (`FocusLost / FocusGained` `54–59 + 61–66`, `SubviewAdded / SubviewRemoved` `80–91 + 93–119`,
+  `RegisterHotKeyCallback / UnRegisterHotKeyCallback` `629–644 + 646–654`). Doc-block mismatches for
+  the file: 15 → 0.
+- **What stays reported.** `--cite-outside` still lists 16 hits, all deliberate cross-references: the
+  `DispatchEvent` doc names the sub-laws it dispatches to (`DispatchMouseMotion`'s `:350–384`,
+  `:373–376`, `:379–381`, the key/touch arms at `:395–419`) and `onMouseLeave` cites the shared
+  drag-radius test (`:372`, `:379–381`). Same instrument limit as r2044/r2045, recorded rather than
+  "fixed" by deleting honest cross-references.
+
+Pinned by `r2046-window-gui-rows.test.js` (9): the no-op focus set; the cannot-lock and cannot-unlock
+guards each leaving the seat untouched and calling nothing; the happy path's old-then-new order;
+`setFocused(null)`; the hotkey `' '` boundary both ways; a second registration replacing the first in
+one map slot; `dispatchKey` reaching the window hotkey first; and `unRegisterHotKeyCallback` removing
+only the callback that matches.
