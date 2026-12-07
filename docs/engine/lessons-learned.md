@@ -875,6 +875,32 @@ separator. Two rules follow: put `— verified, unit-tested (<file>).` on one li
 above it), and when a batch re-point reports fewer markers than expected, check that the edit did not
 wrap the suite onto a new comment line before assuming the law is unpinned.
 
+## Round refresh (r2083): a getter that answers an object is a live view — copy before you store
+
+One live-play bug, one generic family: **the C++ getter returned by value and the JS getter
+returns a reference**, so a snapshot became an alias and a later write-through hit the real
+object.
+
+`GlobalTimer` stored `gc->Viewport()` and `gc->Viewport().origin` as its pan/shake snapshots
+(`GlobalTimer.cpp:46,88,99,104,266`). In JS those are the camera's own `Region`/`Point`, so
+`goal` _was_ the camera: `DoStep`'s `goal.Invalidate()` wrote `(-1,-1)` into the viewport and
+the world drew black until a portrait click re-centred it (a critical hit's shake reaches that
+limb every time — `Projectile.cpp:413–416`).
+
+- **Prevention.** When porting an assignment from an upstream getter, ask what C++ _returns_:
+  a value type (copy it: `new Point(p.x, p.y)`, `new Region(r)`, the type's copy idiom) or a
+  pointer/reference it genuinely owns (alias it). Grep the receiver afterwards for mutators —
+  `invalidate()`, `+=`, `x =`, `scale()` — because the aliasing only bites on a write, and the
+  read-only version looks correct for months.
+- **Detection.** The failure shape is a _sentinel in the camera/state_: a coordinate of
+  `(-1,-1)`, a sprite losing its colorkey to index 0, a store reverting to the caller's object.
+  When a symptom looks like "state jumped to a value nothing assigns", search for the sentinel
+  writers (`invalidate()`, `reset()`, `Invalidate()`) before hunting for the mover.
+- **Verification.** Unit pins on the owner are necessary but not sufficient here: this bug was
+  invisible to every existing `GlobalTimer` test and only appeared in the real host. Reproduce
+  in the browser (`?game=/game&debug=1&area=…`, Playwright, wrap the camera setters) before
+  claiming a viewport/visual fix, and re-run it afterwards.
+
 ## Round refresh (r2059–r2060): the seam-shape family — one flag, two shapes, every bag
 
 r2059 was a gate lesson, r2060 a seam lesson. Both are worth a pre-flight check.
