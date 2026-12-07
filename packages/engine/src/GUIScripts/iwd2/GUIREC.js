@@ -21,7 +21,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Color } from "../../core/RGBAColor.js";
 import { IE } from "../../includes/ie_stats.js";
-import { GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
+import { EXTRASETTINGS, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import {
 	adjustWindowVisibility,
@@ -336,9 +336,258 @@ const ABILITY_ROWS = Object.freeze([
 	[IE.IE_CHR, 0x1000000d, 0x1000003a], // CHR
 ]);
 
-/** DisplayGeneral (GUIREC.py:267–480) — the general page; the next slice. */
-export function displayGeneral(_svc, _pc, _area) {
-	Log(LogLevel.WARNING, "iwd2/GUIREC", "DisplayGeneral: the general page is not ported yet");
+/**
+ * GUIREC.py:298–300 — the five stats that carry a modal feat. They are EXTRASETTINGS ids
+ * (`ie_stats.py:367–371`), i.e. `0x1000 + 3…7`: the modal features live in the PCStats
+ * ExtraSettings block, not in the ordinary stat space.
+ */
+const MODAL_FEATS = Object.freeze([
+	EXTRASETTINGS + 3, // IE_EXPERTISE
+	EXTRASETTINGS + 4, // IE_POWERATTACK
+	EXTRASETTINGS + 5, // IE_ARTERIAL_STRIKE
+	EXTRASETTINGS + 6, // IE_HAMSTRING
+	EXTRASETTINGS + 7, // IE_RAPID_SHOT
+]);
+/** GUIREC.py:308 — the strref each modal feat prints at (`mfStrings`). */
+const MODAL_FEAT_STRREFS = Object.freeze([39818, 39817, 39819, 39820, 39821]);
+/**
+ * GUIREC.py:441–455 — the fourteen resistances, in upstream's print order, with the two
+ * flags that make a row unconditional: Magic always prints (`GNZS(..., True)`).
+ */
+const RESIST_ROWS = Object.freeze([
+	[15581, IE.IE_RESISTMAGIC, true], // magic
+	[14012, IE.IE_RESISTFIRE, false],
+	[14077, IE.IE_RESISTMAGICFIRE, false],
+	[14014, IE.IE_RESISTCOLD, false],
+	[14078, IE.IE_RESISTMAGICCOLD, false],
+	[14013, IE.IE_RESISTELECTRICITY, false],
+	[14015, IE.IE_RESISTACID, false],
+	[40319, IE.IE_MAGICDAMAGERESISTANCE, false],
+	[11767, IE.IE_RESISTMISSILE, false],
+	[11768, IE.IE_RESISTSLASHING, false],
+	[11769, IE.IE_RESISTPIERCING, false],
+	[11770, IE.IE_RESISTCRUSHING, false],
+	[14017, IE.IE_RESISTPOISON, false],
+]);
+
+/**
+ * DisplayGeneral (GUIREC.py:267–480) — the record's first page: the class levels (and which one
+ * is highest), the effective character level, the favoured class, xp and the next level, the
+ * multiclassing penalty, the active states, the modal feats, race, alignment, saving throws, the
+ * class features, the ranger's favoured enemies, the bonus-spell matrix, weight/hit-point
+ * bonuses, the fourteen resistances and the damage reduction.
+ *
+ * Two upstream idioms read oddly and are kept: the state string is a run of raw characters whose
+ * code is `state + 66`, so a state is recovered as `charCodeAt(0) - 66` (`:283–287`), and the
+ * favoured class comes from the race row's `FAVORED_CLASS` cell as a packed sex-dependent
+ * nibble pair, which `getFavoredClass` unpacks (`:303–310`).
+ */
+export function displayGeneral(svc, pc, area = recordsTextArea) {
+	const tables = getCommonTables();
+	// :271–276 — levels: the header carries the summed level
+	const adj = getECL(svc, pc);
+	const levelSum = svc.getPlayerStat(pc, IE.IE_CLASSLEVELSUM);
+	area?.append?.(
+		`[color=ffff00]${svc.GetString(40308)} - ${svc.GetString(40309)}: ${levelSum}[/color]\n`,
+	);
+
+	// :279–294 — every class with a level, the highest one remembered
+	let highest = null;
+	let highestLevel = 0;
+	for (let i = 0; i < LEVELS.length; i++) {
+		const level = svc.getPlayerStat(pc, LEVELS[i]); // :284
+		if (!level) continue;
+		const classTitle = getActorClassTitle(pc, i); // :287
+		area?.append?.(delimitedText(svc, classTitle, level, 0));
+		if (highestLevel < level) {
+			highest = i;
+			highestLevel = level;
+		}
+	}
+	area?.append?.("\n"); // :296
+
+	// :298–300 — the effective character level, only when the race has an adjustment
+	if (adj) area?.append?.(delimitedText(svc, 40311, levelSum + adj, 0));
+
+	// :303–311 — the favoured class: the race row's cell, or the highest class when it is -1
+	const raceName = getRaceRowName(pc, -1, tables, true, svc); // :304
+	let favClass = tableGetValue(tables?.RaceData, raceName, "FAVORED_CLASS", GTV.INT) ?? -1;
+	if (favClass === -1) favClass = highest;
+	else favClass = getFavoredClass(svc, pc, favClass);
+	const lower =
+		favClass === null
+			? ""
+			: (tableGetValue(
+					tables?.ClassText,
+					tables?.ClassText?.getRowName?.(favClass),
+					"LOWER",
+					GTV.INT,
+				) ?? "");
+	area?.append?.(delimitedStrRefs(svc, 40310, lower, 0));
+
+	// :313–330 — experience and the next level
+	area?.append?.(`\n[color=ffff00]${svc.GetString(17089)}[/color]\n`);
+	const xp = svc.getPlayerStat(pc, IE.IE_XP);
+	area?.append?.(delimitedText(svc, 36928, xp, 0, ""));
+	area?.append?.(delimitedText(svc, 17091, getNextLevelExp(svc, levelSum, adj, 1), 0));
+
+	// :331–334 — the multiclassing penalty is a *token*, because the strref carries the number
+	const penalty = svc.GetMultiClassPenalty?.(pc) ?? 0;
+	if (penalty !== 0) {
+		svc.SetToken("XPPENALTY", `${penalty}%`);
+		area?.append?.(delimitedText(svc, 39418, "", 0, ""));
+	}
+
+	// :336–344 — the active states, each as a `[cap][int=N]%[/cap]` icon plus its description
+	const effects = stateCodes(svc, pc);
+	if (effects.length) {
+		area?.append?.(`\n[color=ffff00]${svc.GetString(32052)}[/color]\n`);
+		const stateTable = svc.LoadTable?.("statdesc") ?? null;
+		if (!stateTable) Log(LogLevel.ERROR, "iwd2/GUIREC", "DisplayGeneral: statdesc is missing");
+		else {
+			for (const code of effects) {
+				// :341 — the row is `cycle - 66`, and the cell is a strref
+				const row = String(code - 66);
+				const ref = stateTable.queryFieldAsStrRef?.(row, "DESCRIPTION") ?? -1;
+				const description = ref >= 0 ? svc.GetString(ref) : "";
+				area?.append?.(`[cap][int=${code}]%[/cap][p]${description}[/p]`);
+			}
+		}
+	}
+
+	// :346–358 — the modal feat (power attack 4, expertise 2, …), the first one found wins
+	let modalFeat = 0;
+	for (const stat of MODAL_FEATS) {
+		if (svc.getPlayerStat(pc, stat)) {
+			modalFeat = stat;
+			break;
+		}
+	}
+	if (modalFeat) {
+		area?.append?.(`\n[color=ffff00]${svc.GetString(40312)}[/color]\n`);
+		// :355–357 — only power attack and expertise print their level
+		const isLeveled = modalFeat === EXTRASETTINGS + 4 || modalFeat === EXTRASETTINGS + 3;
+		const featLevel = isLeveled ? svc.getPlayerStat(pc, modalFeat) : "";
+		area?.append?.(
+			delimitedText(svc, MODAL_FEAT_STRREFS[modalFeat - (EXTRASETTINGS + 3)], featLevel, 0, " "),
+		);
+	}
+
+	// :360–363 — race (the UPPERCASE cell is a strref)
+	const raceCap = tableGetValue(tables?.Races, raceName, "UPPERCASE", GTV.REF, (r) =>
+		svc.GetString(r),
+	);
+	area?.append?.(`\n[color=ffff00]${svc.GetString(1048)}[/color]\n`);
+	area?.append?.(`[p]${raceCap}[/p]`);
+
+	// :365–370 — alignment: FindValue(3, alignment) then the NAME column at index 2
+	area?.append?.(`\n[color=ffff00]${svc.GetString(1049)}[/color]\n`);
+	const alignRow =
+		tables?.Aligns?.findTableValue?.(3, svc.getPlayerStat(pc, IE.IE_ALIGNMENT)) ?? -1;
+	const align =
+		alignRow < 0
+			? ""
+			: (tableGetValue(tables?.Aligns, alignRow, 2, GTV.REF, (r) => svc.GetString(r)) ?? "");
+	area?.append?.(`[p]${align}[/p]`);
+
+	// :372–373 — the three saving throws
+	displaySavingThrows(svc, pc, area);
+
+	// :375–388 — the class features block: turning, backstab dice, lay on hands, monk AC
+	if (hasClassFeatures(svc, pc)) {
+		area?.append?.(`\n[color=ffff00]${svc.GetString(40314)}[/color]\n`);
+		const turning = svc.getPlayerStat(pc, IE.IE_TURNUNDEADLEVEL);
+		if (turning) area?.append?.(delimitedText(svc, 12126, turning, 0));
+
+		// :381–384 — 1d6 at level 1 and one more every two extra rogue levels
+		const thief = svc.getPlayerStat(pc, IE.IE_LEVELTHIEF);
+		if (thief) {
+			const dice = Math.trunc((thief + 1) / 2);
+			area?.append?.(delimitedText(svc, 24898, `${dice}d6`, 0));
+		}
+
+		const layOnHands = svc.getPlayerStat(pc, IE.IE_LAYONHANDSAMOUNT);
+		if (layOnHands) area?.append?.(delimitedText(svc, 12127, layOnHands, 0));
+
+		// :386–393 — the monk's wisdom AC and wholeness of body
+		const monkLevel = svc.getPlayerStat(pc, IE.IE_LEVELMONK);
+		if (monkLevel) {
+			const details = svc.GetCombatDetails?.(pc, 0) ?? null;
+			if (details?.AC) {
+				svc.SetToken("number", plusMinusStat(details.AC.Wisdom ?? 0));
+				area?.append?.(delimitedText(svc, 39431, "", 0, ""));
+				area?.append?.(delimitedText(svc, 39749, monkLevel * 2, 0));
+			}
+		}
+	}
+
+	// :395–410 — the ranger's favoured enemies: the heading changes past level 5
+	const rangerLevel = svc.getPlayerStat(pc, IE.IE_LEVELRANGER);
+	if (rangerLevel) {
+		const heading = rangerLevel > 5 ? svc.GetString(15982) : svc.GetString(15897); // :399–403
+		area?.append?.(`\n[color=ffff00]${heading}[/color]\n`);
+		displayFavouredEnemy(svc, pc, rangerLevel, -1, area); // :404
+		for (let i = 0; i < 7; i++) displayFavouredEnemy(svc, pc, rangerLevel, i, area); // :405–406
+	}
+
+	// :412–425 — the bonus-spell matrix, one block per casting class
+	const { bonusSpells, classes } = getBonusSpells(svc, pc);
+	if (Object.keys(bonusSpells).length) {
+		area?.append?.(`\n[color=ffff00]${svc.GetString(10344)}[/color]\n`);
+		for (const classTitle of classes) {
+			const row = bonusSpells[classTitle] ?? [];
+			if (!row.length) continue;
+			area?.append?.(`[p]${svc.GetString(classTitle)}[/p]`); // :418
+			for (let level = 0; level < row.length; level++) {
+				addIndent(area);
+				// :422 — "Level X: +Y", the level glued to the delimiter
+				area?.append?.(delimitedText(svc, 7192, `+${row[level]}`, 0, ` ${level + 1}: `));
+			}
+		}
+	}
+
+	// :427–440 — the ability statistics block
+	area?.append?.(`\n[color=ffff00]${svc.GetString(40315)}[/color]\n`);
+	// :430–431 — weight allowance comes from the strength table's column 3
+	const weight = svc.GetAbilityBonus?.(IE.IE_STR, 3, svc.getPlayerStat(pc, IE.IE_STR)) ?? 0;
+	area?.append?.(delimitedText(svc, 10338, `${weight} lb.`));
+	const conBonus = getAbilityBonus(svc, pc, IE.IE_CON); // :433
+	area?.append?.(delimitedText(svc, 10342, plusMinusStat(conBonus)));
+
+	// :435–455 — the fourteen resistances (magic always prints, the rest only when non-zero)
+	for (const [strref, stat, force] of RESIST_ROWS) gnzs(svc, pc, strref, stat, force, area);
+
+	// :457–478 — damage reduction: general first, then missile, highest bypass level only
+	let displayedHeader = false;
+	for (let damageType = 0; damageType < 2; damageType++) {
+		const baseString = damageType ? 11767 : 40316; // :461–466
+		// :468–472 — "cheat a bit": the +10 reduction stands for every non-enchantment bonus
+		let mod = svc.GetDamageReduction?.(pc, 10, damageType) ?? -1;
+		if (mod === -1) mod = 0;
+		for (let enchantment = 5; enchantment >= 0; enchantment--) {
+			const damage = svc.GetDamageReduction?.(pc, enchantment, damageType) ?? -1;
+			if (damage === -1 || damage - mod <= 0) continue; // :473–474
+			if (!displayedHeader) {
+				area?.append?.(`\n[color=ffff00]${svc.GetString(39325)}[/color]\n`);
+				displayedHeader = true;
+			}
+			// :477–482 — the printed enchantment is "what bypasses it", so +1 and "-" at 0
+			const printed = enchantment + 1 === 0 ? "-" : `+${enchantment + 1}`;
+			area?.append?.(delimitedText(svc, baseString, `${damage - mod}/${printed}`));
+			break; // :486 — only the highest is shown
+		}
+	}
+}
+
+/**
+ * The state string as state codes. `PCStats.getStateString` builds a run of raw characters whose
+ * code is `state + 66` (PCStatStruct.cpp), which is what upstream's Python iterated over as ints
+ * (`GUIREC.py:283`).
+ */
+function stateCodes(svc, pc) {
+	const raw = svc.GetPlayerStates?.(pc) ?? "";
+	if (typeof raw !== "string") return [];
+	return [...raw].map((ch) => ch.charCodeAt(0));
 }
 
 /** DisplayWeapons (GUIREC.py:669–808) — the weapons and armour page; a later slice. */

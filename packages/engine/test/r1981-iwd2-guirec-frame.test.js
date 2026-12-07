@@ -286,9 +286,15 @@ test("r1981 SelectWindow chooses the page, and the unported ones name themselves
 	updateRecordsWindow(misc, miscWin);
 	assert.match(miscWin.getControl(45).text, /str40320/, ":1034 → DisplayMisc");
 
-	// 1, 2 and 3 are later slices: each logs which page is missing (rule 12)
+	// 1 is the general page (r1982): it paints, and its first row is the level header
+	installTables();
+	const general = spySvc({ pc: actor(), vars: { SelectWindow: 1 } });
+	const generalWin = recordWindow();
+	updateRecordsWindow(general, generalWin);
+	assert.match(generalWin.getControl(45).text, /str40308/, ":1030 → DisplayGeneral");
+
+	// 2 and 3 are later slices: each logs which page is missing (rule 12)
 	for (const [page, message] of [
-		[1, "DisplayGeneral: the general page is not ported yet"],
 		[2, "DisplayWeapons: the weapons page is not ported yet"],
 		[3, "DisplaySkills: the skills page is not ported yet"],
 	]) {

@@ -4073,3 +4073,31 @@ paints.
 Pinned by `r1981-iwd2-guirec-frame.test.js` (6). Next slice: `DisplayGeneral` (267–480) — levels, xp,
 states, modal feats, race/alignment, saves, class features, favoured enemies, bonus spells, resistances and
 damage reduction.
+
+## 2026-12-08 — the general record page (r1982, GUIREC slice 4)
+
+`DisplayGeneral` (GUIREC.py:267–480) is the biggest painter in GUIREC and the one a player sees first:
+the level block, the effective character level, the favoured class, xp and the next level, the
+multiclassing penalty, the active states, the modal feat, race, alignment, saves, class features, the
+ranger's favoured enemies, the bonus-spell matrix, the weight/hit-point bonuses, the fourteen resistances
+and the damage reduction.
+
+Three things needed a decision rather than a transcription:
+
+- **The modal-feat stats are EXTRASETTINGS ids.** `IE_EXPERTISE … IE_RAPID_SHOT` are
+  `EXTRASETTINGS + 3…7` (`ie_stats.py:367–371`) — they live in `PCStats.ExtraSettings`, not in the
+  ordinary stat space, which is also where `Actor` reads them for the modal penalties. Writing them as
+  plain stat constants would have read zero for everyone.
+- **The state run is characters, not ints.** `PCStats.getStateString()` returns raw characters whose code
+  is `state + 66` (PCStatStruct.cpp), which Python 2 iterated as ints; the port maps `charCodeAt(0) - 66`
+  and then reads `statdesc`'s `DESCRIPTION` cell as a strref. The same trap was already documented for
+  bg2's `GetEffectIcons`.
+- **Damage reduction prints "what bypasses it".** The loop walks enchantments 5→0 and prints
+  `enchantment + 1` (`:477–482`), so the +10 entry is only a baseline to subtract (`mod`) — printing the
+  raw index would shift every row by one and show a `+11`.
+
+`getFavoredClass` is the other subtlety: the race row's `FAVORED_CLASS` cell packs the male nibble low and
+everyone else's in the second byte, and `-1` means "the highest class".
+
+Pinned by `r1982-iwd2-guirec-general.test.js` (7). Remaining GUIREC slices: `DisplayWeapons`, `DisplaySkills`,
+the help window and the level-up windows.

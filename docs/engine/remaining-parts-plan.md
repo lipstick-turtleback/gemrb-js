@@ -1405,7 +1405,10 @@ The order follows AGENTS.md "Default target and sequencing".
    `InitRecordsWindow` (the window's furniture, against the upstream-named `Control_*`/`View_*` bindings)
    and `DisplayMisc`; **slice 3** (r1981) is `UpdateRecordsWindow` + `DisplayCommon` — the frame (name,
    portrait, AC/HP, level-up gate, the six scores and bonuses, the shared text area, the page dispatch).
-   Next: `DisplayGeneral` (267–480), then weapons/skills, the help window and the level-up windows.
+   **slice 4** (r1982) is `DisplayGeneral` (267–480) — levels/ECL/favoured class, xp and the multiclass
+   penalty, states, modal feats, race/alignment, saves, class features, favoured enemies, the bonus-spell
+   matrix, the resistances and damage reduction. Next: `DisplayWeapons`, `DisplaySkills`, the help window
+   and the level-up windows.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
