@@ -9,6 +9,17 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1988 — a 2DA cell added to a stat as text
+
+`FinishLevelUp` (iwd2/GUIREC.py:1456–1465) is the first caller that exercises
+`IDLUCommon.AddResistances`, and its writes came out as strings: `"05"`, `"0"`, `"0NaN"`-shaped values
+instead of numbers. The 2DA plugin's `queryField` answers the cell _text_; GemRB's `Table.GetValue`
+with no type converts a numeric cell to a number. Two arithmetic sites read the text.
+
+| Id   | Severity | Port location                                                                            | Oracle                                                  | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Status        |
+| ---- | -------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| FA-4 | P2       | `iwd2/IDLUCommon.addResistances` (`:36–37`), `iwd2/IDLUCommon.setupSavingThrows` (`:62`) | `GUIScript.cpp:630–672` (`Table_GetValue` default type) | `AddResistances` computed `base + extra` with `extra` read through `queryField`, i.e. a **string**: `10 + "5"` is `"105"`, `0 + "5"` is `"05"`. Every class/race resistance an IWD2 actor gained was therefore stored as text, and `SetupSavingThrows`'s racial bonus wrote the cell text straight into the save stat. Both now read through `queryFieldSigned` (falling back to `Number(queryField)` on a stub without it), the number `Table.GetValue` answers upstream. Pinned by `r1988-iwd2-finish-levelup.test.js` (the clssrsmd row lands as `[IE_RESISTFIRE, 5]`). | `fixed r1988` |
+
 ## 2026-12-07 · r1983 — the damage-opcode dict published the C++ field name
 
 Found while porting `iwd2/GUIREC.DisplayWeapons`, whose damage block reads `dos["NumDice"]`. The port

@@ -4263,3 +4263,33 @@ Pinned by `r1987-iwd2-kit.test.js` (11): the no-levels early exit, both spec fla
 early exits, the loud second-kit failure, the favourite-class paths (including the `0x8000` reading),
 the no-kits short circuit, the kit window's own-rows-only law, the kit press storing the value twice,
 and `LUNextPress`'s kit application with both rank-diff branches.
+
+## 2026-12-07 — FinishLevelUp, and the end of GUIREC (r1988, slice 10)
+
+`FinishLevelUp` (GUIREC.py:1430–1491) closes the level-up chain: saving throws, hit points, the racial
+spell resistance, a new class's resistances, base attack and the class level, then the record repaint.
+It is the function the ability/enemy windows call, so it is exported and pinned even though nothing in
+the port calls it yet.
+
+Three notes:
+
+- **`SetupHP` expects the target level, not the difference.** `Levels[LUClass] += LevelDiff` happens
+  _before_ the call (`:1446–1447`) and `LevelDiffs` carries the delta separately; passing the current
+  level would give a character their hit points one level late.
+- **The id/index conflation is deliberate.** `LUClass` is a classes.2da _row index_, `LUClassID` its
+  `CLASSID` cell; upstream hands the **id** to `IDLUCommon.SetupSavingThrows`, which indexes
+  `IDLUCommon.Levels` as `Class - 1`, and the **index** to `Levels[LUClass]` a few lines later. Both
+  quirks are upstream's and both are kept, with the same one-line comment the Python carries.
+- **The BAB write is a delta, not an assignment** (`:1470–1474`): the class's table names the row per
+  level, and the actor keeps whatever bonus effects sit on top — `currentBAB + newBAB - oldBAB`.
+
+Found here and fixed (FA-4): `IDLUCommon.AddResistances` added a 2DA cell read as _text_ to a stat
+number, so every IWD2 class/race resistance was stored as `"05"` — and the racial save bonus in
+`SetupSavingThrows` wrote the cell text straight into the save. Both now read the cell the way
+`Table_GetValue` does without a type: as a number (`queryFieldSigned`, with a `Number(queryField)`
+fallback for a stub without it).
+
+Pinned by `r1988-iwd2-finish-levelup.test.js` (7): the racial resistance arithmetic, the BAB delta and
+the class-level write, both clssrsmd branches, the flag reset plus the repaint report, the missing-PC and
+missing-raceflag reports, and the missing-BAB-table report that leaves the class level alone. Record
+`row` FA-4 in [found-issues.md](found-issues.md).

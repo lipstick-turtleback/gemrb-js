@@ -35,8 +35,8 @@ import {
 } from "../GUICommon.js";
 import { getActorClassTitle, getActorRaceTitle, getKitIndex } from "../GUICommonWindows.js";
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "../GUIRECCommon.js";
-import { getNextLevelFromExp } from "../LUCommon.js";
-import { LEVELS } from "./IDLUCommon.js";
+import { getNextLevelFromExp, setupHP } from "../LUCommon.js";
+import { addResistances, LEVELS, setupSavingThrows } from "./IDLUCommon.js";
 
 // GUIREC.py:22–35 — the module globals.
 let topic = null;
@@ -619,6 +619,86 @@ export function lukitPress(svc) {
 	const kitId = tableGetValue(classText, kitName, "CLASSID", GTV.INT); // :1410
 	svc.SetVar("LUKit", kitId);
 	svc.SetVar("LUKitJustSet", luClassId);
+}
+
+/**
+ * FinishLevelUp (GUIREC.py:1430–1491) — the end of the level-up chain: saves, hit points, the racial
+ * spell resistance that grows per level, a new class's own resistances, base attack, and the class
+ * level itself, then the record repaints.
+ *
+ * The chain reaches here from the ability/enemy windows (`iwd2/Abilities.py`, `iwd2/Enemy.py`, later
+ * slices), so this is the port's entry point for them; nothing calls it internally.
+ */
+export function finishLevelUp(svc) {
+	const pc = svc.GameGetSelectedPCSingle?.() ?? null; // :1432
+	if (!pc) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "FinishLevelUp: no selected PC");
+		return;
+	}
+	const luKit = svc.GetVar("LUKit") || 0; // :1433
+
+	// :1435–1439 — saving throws. `LUClass` is an index into classes.2da, `LUClassID` its
+	// CLASSID; upstream hands the id to SetupSavingThrows, which indexes IDLUCommon.Levels with
+	// `Class - 1` — the same id/index conflation the kit step lives with, kept as is.
+	const luClass = svc.GetVar("LUClass") || 0; // :1436 — index, not ID
+	const luClassName = getCommonTables()?.Classes?.getRowName(luClass); // :1437
+	const luClassId = tableGetValue(getCommonTables()?.ClassText, luClassName, "CLASSID"); // :1438
+	setupSavingThrows(svc, pc, luClassId); // :1439
+
+	// :1441–1447 — hit points: SetupHP expects the *target* level, so the chosen class is already
+	// moved by LevelDiff before the call
+	const levels = LEVELS.map((stat) => svc.getPlayerStat(pc, stat)); // :1442
+	const diff = svc.GetVar("LevelDiff") || 0; // :1443
+	const levelDiffs = new Array(levels.length).fill(0); // :1444
+	levelDiffs[luClass] = diff;
+	levels[luClass] += diff;
+	setupHP(pc, svc, levels, levelDiffs); // :1447
+
+	// :1449–1453 — racial spell resistance grows per level (hardcoded in the original)
+	const raceFlagTable = svc.LoadTable("raceflag"); // :1450
+	if (!raceFlagTable) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "FinishLevelUp: raceflag is missing");
+	} else {
+		const raceName = getRaceRowName(pc, -1, getCommonTables(), true, svc); // :1451
+		const orig = svc.getPlayerStat(pc, IE.IE_RESISTMAGIC, 1); // :1452
+		const perLevel = tableGetValue(raceFlagTable, raceName, "MAGICRES"); // :1453
+		svc.SetPlayerStat(pc, IE.IE_RESISTMAGIC, orig + diff * perLevel); // :1454
+	}
+
+	// :1456–1464 — class/kit resistances, only when the class is new to the actor
+	const levelStat = LEVELS[luClass]; // :1457
+	const oldLevel = svc.getPlayerStat(pc, levelStat, 1); // :1458
+	let luKitName = luClassName; // :1460
+	if (luKit !== 0) {
+		// :1461–1463 — the kit's own row, looked up by its CLASSID
+		const kitIndex = getCommonTables()?.ClassText?.findTableValue?.("CLASSID", luKit) ?? -1;
+		luKitName = getCommonTables()?.Classes?.getRowName(kitIndex) ?? luKitName;
+	}
+	if (oldLevel === 0) addResistances(svc, pc, luKitName, "clssrsmd"); // :1464–1465
+
+	// :1467–1472 — base attack: the class names its BAB table in the TOHIT column
+	const babName = tableGetValue(getCommonTables()?.Classes, luClassName, "TOHIT"); // :1468
+	const babTable = babName ? svc.LoadTable(babName) : null; // :1469
+	if (!babTable) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "FinishLevelUp: the BAB table ({}) is missing", babName);
+	} else {
+		const currentBAB = svc.getPlayerStat(pc, IE.IE_TOHIT, 1); // :1470
+		const oldBAB = tableGetValue(babTable, String(oldLevel), "BASE_ATTACK", GTV.INT); // :1471
+		const newLevel0 = oldLevel + diff; // :1472
+		const newBAB = tableGetValue(babTable, String(newLevel0), "BASE_ATTACK", GTV.INT); // :1473
+		svc.SetPlayerStat(pc, IE.IE_TOHIT, currentBAB + newBAB - oldBAB); // :1474
+		// :1477 — and the class level itself
+		svc.SetPlayerStat(pc, levelStat, newLevel0);
+	}
+
+	// :1480–1482 — the chain is done; the flags go home
+	svc.SetVar("LevelDiff", 0);
+	svc.SetVar("LUClass", null);
+	svc.SetVar("LUKit", 0);
+
+	// :1484 — repaint the record
+	if (recordsWindow) updateRecordsWindow(svc, recordsWindow);
+	else Log(LogLevel.ERROR, "iwd2/GUIREC", "FinishLevelUp: no record window to repaint");
 }
 
 /**

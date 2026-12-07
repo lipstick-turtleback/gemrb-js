@@ -1425,8 +1425,11 @@ The order follows AGENTS.md "Default target and sequencing".
    `HandleSpecFlagExclusion` (the paladin/monk order favourites and the `SPECF_*OFF` flags),
    `OpenLUKitWindow` + `LUKitPress` (window 6: the class's own kit rows, the rest locked) and the head
    of `LUNextPress` (close, publish `LevelDiff`, apply a just-picked kit, the per-four-levels ability
-   point). Next: `FinishLevelUp` (`:1430–1491`) and the `Abilities`/`Enemy` windows that carry the rest
-   of the chain.
+   point). **slice 10** (r1988) is `FinishLevelUp` (`:1430–1491`) — saves, hit points at the target
+   level, the per-level racial spell resistance, a new class's `clssrsmd` resistances, the BAB delta and
+   the class level write, then the record repaint; it is also the entry point the ability/enemy windows
+   will call. **GUIREC itself is complete**; what remains of the level-up chain are the
+   `iwd2/Abilities.py` and `iwd2/Enemy.py` windows.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

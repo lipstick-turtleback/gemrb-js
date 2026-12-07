@@ -244,7 +244,12 @@ export function addResistances(svc, myChar, rowname, table) {
 	}
 	for (const [column, stat] of Object.entries(RESIST_STATS)) {
 		const base = svc.GetPlayerStat?.(myChar, stat, 1) ?? 0; // :35
-		const extra = resistances.queryField?.(rowname, column) ?? 0; // :36
+		// :36 — Table.GetValue with no type answers a *number* when the cell parses (the 2DA
+		// plugin's default), so the cell must be read as a number here: `queryField` is text and
+		// `base + "5"` would store `"05"` (found-issues FA-4).
+		const extra = resistances.queryFieldSigned
+			? resistances.queryFieldSigned(rowname, column)
+			: Number(resistances.queryField?.(rowname, column) ?? 0);
 		svc.SetPlayerStat?.(myChar, stat, base + extra); // :37
 	}
 }
@@ -283,7 +288,10 @@ export function setupSavingThrows(svc, pc, cls, chargen = false) {
 		} else {
 			const raceRow = raceSaveTable.getRowIndex?.(raceName);
 			for (let i = 0; i < 3; i++) {
-				const racialBonus = raceSaveTable.queryField?.(raceRow, i) ?? 0; // :62
+				// :62 — a number, like every other Table.GetValue cell (FA-4)
+				const racialBonus = raceSaveTable.queryFieldSigned
+					? raceSaveTable.queryFieldSigned(raceRow, i)
+					: Number(raceSaveTable.queryField?.(raceRow, i) ?? 0);
 				svc.SetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, racialBonus); // :63
 			}
 		}
