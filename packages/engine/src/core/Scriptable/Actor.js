@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 95% (partial) / 68% (partial)
+// Readiness: 99% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2476,7 +2476,7 @@ export class Actor extends Movable {
 		let magical = false;
 		const armorSlot = inventory?.getArmorSlot?.() ?? 0;
 		const armorItem = inventory?.getSlotItem?.(armorSlot);
-		if (armorItem) magical = armorItem.Flags & 0x4000; // IE_INV_ITEM_MAGICAL
+		if (armorItem) magical = armorItem.Flags & IE_INV_ITEM.MAGICAL; // Inventory.h:94
 		if (magical) {
 			penalty -= 1;
 			if (penalty < 0) penalty = 0;
@@ -2489,7 +2489,7 @@ export class Actor extends Movable {
 		const shieldSlot = inventory?.getShieldSlot?.() ?? -1;
 		if (shieldSlot !== -1) {
 			const shieldItem = inventory?.getSlotItem?.(shieldSlot);
-			if (shieldItem) magical = shieldItem.Flags & 0x4000;
+			if (shieldItem) magical = shieldItem.Flags & IE_INV_ITEM.MAGICAL; // Inventory.h:94
 		}
 		if (magical) shieldPenalty = Math.max(0, shieldPenalty - 1);
 		if (profcheck && this.hasFeat?.(Feat.ShieldProf)) shieldPenalty = 0;

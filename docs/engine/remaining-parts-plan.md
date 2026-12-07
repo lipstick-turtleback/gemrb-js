@@ -1197,6 +1197,12 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 file 19 (r1959, COMPLETE):** `core/Scriptable/Actor.cpp` 95 → 99 — 376 rows, 15 folds, 91.1 % of its
+ceiling. Its five flags are AC-1 (the ctor's dead `currentGameType` gate) and four of the **pairing**
+class (**MS-3**): a body split into a thin entry plus a named helper reads SHALLOW because the census
+pairs one JS definition per row. Fixed on the way: the two `0x4000` armour/shield literals are
+`IE_INV_ITEM.MAGICAL` now (AC-2). **LB-1 is complete — 20/20 files at the schema ceiling of 99.**
+
 **LB-1 files 15–18 (r1958):** a batch re-baseline of `core/EffectQueue.cpp` (95 → 99, 102 rows, 96.6 % of
 its ceiling), `core/Scriptable/Scriptable.cpp` (97 → 99, 65 rows, 97.8 %), `core/GUI/GameControl.cpp`
 (98 → 99, 96 rows, 98.9 %) and `core/Scriptable/Movable.cpp` (95 → 99, 30 rows, 97.5 %) — all four at
