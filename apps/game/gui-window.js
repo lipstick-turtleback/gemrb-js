@@ -565,7 +565,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
 		prepareLevelUp: (pc) => eng.prepareLevelUp(pc),
 		onLevelUp: services.onLevelUp ? (pc) => services.onLevelUp(pc) : undefined,
-		getWindow: () => getScriptingView("WIN_INV", 0),
 		refresh: () => {
 			const win = getScriptingView("WIN_INV", 0);
 			if (win) updateInventoryWindow(win, windowServices);

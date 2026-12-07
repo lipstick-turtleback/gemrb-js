@@ -380,11 +380,17 @@ export function onAutoEquip(svc, btn = null) {
 	if (ret === 2 && item && item.ItemResRef === "DUSTROBE") {
 		svc.SetGlobal?.("APPEARANCE", "GLOBAL", 2); // :256–257
 	}
-	// :259 — upstream passes `btn.Window`; the facade's getWindow is WIN_TOP, which is
-	// the same window whenever the button lives on the inventory page.
-	const window = btn?.window ?? svc.getWindow?.() ?? null;
+	// :259 — `UpdateInventoryWindow (btn.Window)`: the repaint target is the control's own
+	// window. A control without a window is a wiring error upstream would AttributeError on;
+	// the port names it (rule 12) instead of guessing a view.
+	const window = btn?.window ?? null;
 	if (window) updateInventoryWindow(window, svc);
-	else Log(LogLevel.WARNING, "pst/GUIINV", "OnAutoEquip: no inventory window to repaint");
+	else
+		Log(
+			LogLevel.WARNING,
+			"pst/GUIINV",
+			"OnAutoEquip: the auto-equip button has no window to repaint",
+		);
 }
 
 /** ToggleInventoryWindow (GUIINV.py:154) — top window 3, not pausing, default position. */

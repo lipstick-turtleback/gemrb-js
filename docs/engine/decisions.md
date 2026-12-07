@@ -7839,3 +7839,40 @@ SETVAR-2 the difficulty trio (slider 2 → `CFGCache.gameDifficulty` 3, 0 → `D
 SETVAR-3 the None round-trip and a missing key, SETVAR-4 no `vars` bag on a real facade.
 `r1893-guiinv-refresh.test.js` keeps the three inventory sites honest: its fake svc now has a
 throwing `vars` getter. Census 33 → 32 names, 55 → 52 sites.
+
+## 2026-12-07 · r2088 — `getWindow`: the host mirrored the engine, so nobody noticed
+
+The census listed `getWindow` as an unbound facade name with three sites. Upstream's three sites are
+all `GemRB.GetView`:
+
+- non-PST `UpdateSlot` — `Window = GemRB.GetView ("WIN_INV")` (`InventoryCommon.py:756`);
+- PST map notes — `MapWindow = GemRB.GetView ("WIN_MAP")` (`pst/GUIMA.py:112`);
+- PST auto-equip — `UpdateInventoryWindow (btn.Window)` (`pst/GUIINV.py:259`), the control's own
+  window.
+
+And `bg2/GUIINV.py:27` is where `WIN_INV` comes from: `Window.AddAlias("WIN_INV")` on the inventory
+page itself. So the registry is the law, and every module that needs the page reads the alias.
+
+The port's `apps/game` supplied `getWindow: () => getScriptingView("WIN_INV", 0)` — an exact mirror of
+that law, which is precisely why nothing broke and why the name survived: the HUD path got the right
+window through a substitute, the engine path was never exercised, and the PST variant
+(`svc.getWindow?.() ?? null` after a real `WIN_MAP` read) was dead weight. Two of the three sites had
+already been written "the right way, with a fallback to the wrong way", which is the signature of a
+seam somebody meant to retire.
+
+Decision: all three read the registry, no facade name. The PST auto-equip keeps `btn.Window` (as
+upstream) and logs a control with no window instead of guessing a view (rule 12). The host member is
+deleted.
+
+Test consequence worth recording: three harnesses built plain-object "windows" and handed them to
+`svc.getWindow`, so the alias path was never exercised. Each now gives its fake the two `View` methods
+a real window has (`assignScriptingRef`, and a `removeScriptingRef` that really unregisters, since
+`View.AddAlias`'s overwrite path evicts the incumbent), clears the process-global group first
+(`ScriptEngine.GUIDict.delete("win_inv")` — the registry outlives a harness), registers it as
+`WIN_INV`, and exposes `getWindow` as a **throwing** getter. That last part is the general
+prevention now in `lessons-learned.md`: a fake that quietly authorises the name under test cannot
+distinguish a fixed path from a broken one.
+
+Pins: `r1883-inventory-slots.test.js`, `r1893-guiinv-refresh.test.js`, `r2028-pst-guiinv.test.js`
+(aliased fake windows + throwing `getWindow`), plus the census test. Census 32 → 31 names,
+52 → 49 sites; the PST family reads zero.

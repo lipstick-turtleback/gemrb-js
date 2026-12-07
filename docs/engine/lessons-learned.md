@@ -998,3 +998,23 @@ Two verification rounds produced one wrong-law class and one fixture class worth
   a variable and reopen for writing (`s = open(p).read(); open(p, "w").write(s.replace(...))`), or use
   the edit tool; after any scripted rewrite of a tracked file, run `git diff --stat` — a diff that shows
   only deletions is a truncation, not an edit.
+- **Lesson — a fake that authors the name under test cannot see the bug (r2086–r2088, the FA-22 family).**
+  Every GUI-script defect this sweep found had the same hiding mechanism one layer down: the module's
+  own test built an `svc` fake that supplied exactly the name the module read (`vars`, `getWindow`,
+  `refresh`, `returnToStart`), so a name no script owner defines looked exercised. `FA-22` described the
+  fake's _value_ half; the census sees only names with no seam _at all_, and a bound name with the wrong
+  law is invisible to both.
+  **Prevention:** when a facade name's provenance is in question, make the fake's member a **throwing
+  getter** (`get vars() { throw ... }`) and let the positive assertion run through the real binding /
+  registry. A fake that answers the call quietly will pass either way — the throw is what proves the
+  production path never reads it.
+- **Lesson — the host is the only thing that can make an invented name look correct (r2086–r2088).**
+  `svc.returnToStart`, `svc.vars` and `svc.getWindow` all "worked" in the browser because `apps/game`
+  supplied them (a page reload, `eng.dictionary`, `getScriptingView("WIN_INV", 0)`) — the same value the
+  engine would have produced on its own, which is why nothing failed visibly. A host-side member that
+  re-implements or merely mirrors an engine call is not harmless: it hides the engine path from ever
+  running, so its bugs (the missing `UpdateActorConfig` in `SetVar`, the missing `WIN_INV` alias read)
+  stay latent.
+  **Prevention:** for every `svc.<name>` a script reads, ask which `.py` line it is; if upstream has a
+  binding / `GetView` / module helper for it, the host must not supply a substitute. Grep the host for
+  `name:` before trusting a green host test.

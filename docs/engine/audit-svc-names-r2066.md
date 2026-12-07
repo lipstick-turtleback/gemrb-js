@@ -28,6 +28,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2085 (17 slices landed)**                      | **34 names / 57 sites**    |
 | **remaining at r2086 (18 slices landed)**                      | **33 names / 55 sites**    |
 | **remaining at r2087 (19 slices landed)**                      | **32 names / 52 sites**    |
+| **remaining at r2088 (20 slices landed)**                      | **31 names / 49 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -130,6 +131,19 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
   `UpdateActorConfig` call, the `Difficulty Level` write into `Game::difficulty`).
   Census **33 → 32 names / 55 → 52 sites**. FA-48/FA-49. Pins: `r2087-svc-setvar-law.test.js`
   (SETVAR-1..4), `r1893-guiinv-refresh.test.js` (its fake now has a throwing `vars` getter).
+
+- **r2088 — `getWindow` (3 sites): the view registry, not a bag on the script facade.** The three
+  sites are `GemRB.GetView` calls upstream: `Window = GemRB.GetView ("WIN_INV")`
+  (`InventoryCommon.py:756`, the non-PST `UpdateSlot`), `MapWindow = GemRB.GetView ("WIN_MAP")`
+  (`pst/GUIMA.py:112`) and `UpdateInventoryWindow (btn.Window)` (`pst/GUIINV.py:259`). The port read
+  `svc.getWindow` — a name the host happened to supply (`apps/game` mapped it to `WIN_INV`), so it
+  worked on the HUD path and would `TypeError` anywhere boot's own facade ran the same code. Two of
+  the three already preferred `getScriptingView` and fell back to the invented name; the third used
+  it directly. All three read the alias now, and the PST auto-equip repaint takes the control's own
+  window as upstream does (a control without one is a logged wiring error, rule 12). The PST family
+  now has **zero** census sites. Census **32 → 31 names / 52 → 49 sites**. FA-50. Pins: the three
+  harnesses (`r1883-inventory-slots`, `r1893-guiinv-refresh`, `r2028-pst-guiinv`) alias their fake
+  window the way `GUIINV.py:27` does and read `getWindow` through a **throwing** getter.
 
 ### Camel spellings that resolve (r2078)
 

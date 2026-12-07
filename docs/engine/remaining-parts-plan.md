@@ -2389,3 +2389,16 @@ next wave what to skip.
     (SETVAR-1 the cache follows `SetVar`, SETVAR-2 the difficulty trio, SETVAR-3 the None round-trip,
     SETVAR-4 no `vars` bag on a real facade); `r1893-guiinv-refresh.test.js`'s fake now throws on
     `vars`, so the three sites cannot drift back.
+35. **r2088 — `getWindow`: the view registry, not a bag on the script facade.** Upstream reaches the
+    page it repaints through `GemRB.GetView`: `Window = GemRB.GetView ("WIN_INV")`
+    (`InventoryCommon.py:756`), `MapWindow = GemRB.GetView ("WIN_MAP")` (`pst/GUIMA.py:112`) and
+    `UpdateInventoryWindow (btn.Window)` (`pst/GUIINV.py:259`). The port read `svc.getWindow`, which
+    only ever resolved because `apps/game` mapped the name to `getScriptingView("WIN_INV", 0)` — the
+    same value by luck, so the HUD path worked and any path running boot's own facade would have
+    thrown. All three read the alias directly now; the PST auto-equip keeps the control's own window
+    and logs when a control has none (rule 12). The PST family has no census sites left. Census
+    **32 → 31 names / 52 → 49 sites**; FA-50. Pins: `r1883-inventory-slots`, `r1893-guiinv-refresh`
+    and `r2028-pst-guiinv` now alias their fake window the way `GUIINV.py:27` does and expose
+    `getWindow` as a throwing getter, so the name cannot come back. Lesson recorded in
+    `lessons-learned.md`: a test fake that authors the name under test cannot see this class of bug —
+    a throwing getter can.

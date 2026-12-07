@@ -15,12 +15,14 @@ import test from "node:test";
 import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label, LabelFlags } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { Window, WindowAction } from "../src/core/GUI/Window.js";
 import { dragItem, releaseDraggedItem } from "../src/core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
 import { Region } from "../src/core/Region.js";
+import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import * as SharedGuiInv from "../src/GUIScripts/GUIINV.js";
 import { getSlotMap, setSlotMap, updateSlot } from "../src/GUIScripts/InventoryCommon.js";
@@ -186,7 +188,11 @@ function harness({ rows = 60, avCell = "0,1,2", patch = {} } = {}) {
 		gs,
 		gameType: "pst",
 		gameData,
-		getWindow: () => window,
+		// InventoryCommon.py:756 — `Window = GemRB.GetView ("WIN_INV")`; the harness aliases
+		// its window the way bg2/GUIINV.py:27 does, and the retired facade name throws.
+		get getWindow() {
+			throw new Error("UpdateSlot must read the WIN_INV view alias, not svc.getWindow");
+		},
 		GameGetSelectedPCSingle: () => pc,
 		getVar: (name) => vars.get(name) ?? 0,
 		setVar: (name, value) => vars.set(name, value),
@@ -199,6 +205,22 @@ function harness({ rows = 60, avCell = "0,1,2", patch = {} } = {}) {
 		hasResource: (name) => name === "clastext",
 		loadTable: (name) => gameData.loadTable(name),
 	};
+	// bg2/GUIINV.py:27 — the window aliases itself WIN_INV, which is how UpdateSlot finds it
+	// (InventoryCommon.py:756).
+	window.removeScriptingRef = (ref) => ScriptEngine.unregisterScriptingRef(ref);
+	window.assignScriptingRef = (id, group) => {
+		const ref = {
+			Id: id,
+			scriptingGroup: () => group,
+			getObject: () => window,
+			removeScriptingRef: (self) => ScriptEngine.unregisterScriptingRef(self),
+		};
+		return ScriptEngine.registerScriptingRef(ref) ? ref : null;
+	};
+	// A previous harness in this file may still own the group; the registry is process-global
+	// (ScriptEngine.GUIDict), so the fake clears it before aliasing itself.
+	ScriptEngine.GUIDict.delete("win_inv");
+	viewAddAlias(window, "WIN_INV", 0, true);
 	return {
 		svc,
 		gs,

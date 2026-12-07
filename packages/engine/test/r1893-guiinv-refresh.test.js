@@ -19,9 +19,11 @@ import test from "node:test";
 
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { WindowAction } from "../src/core/GUI/Window.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
+import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import {
 	initInventoryWindow,
 	refreshInventoryWindow,
@@ -192,7 +194,11 @@ function windowHarness({
 			return svc.dict.has(k) ? svc.dict.get(k) : null;
 		},
 		GameGetSelectedPCSingle: () => pc,
-		getWindow: () => window,
+		// InventoryCommon.py:756 — `Window = GemRB.GetView ("WIN_INV")`. A facade
+		// `getWindow` is an invented name (r2088/FA-50), so reading it must be fatal.
+		get getWindow() {
+			throw new Error("UpdateSlot must read the WIN_INV view alias, not svc.getWindow");
+		},
 		getString: (ref) => `<${ref}>`,
 		getFont: () => ({ name: "NUMBER" }),
 		gameData: { getMiscRule: () => 0 },
@@ -276,6 +282,24 @@ function windowHarness({
 		getCurrentArea: () => ({ getPile: () => pile }),
 	};
 	svc.gameData = svc.gs.gameData;
+	// bg2/GUIINV.py:27 — `Window.AddAlias("WIN_INV")`: the alias is how every other module
+	// reaches the inventory page (InventoryCommon.py:756), so the harness registers it the
+	// same way the window itself does. The window is a plain object here, so it carries the
+	// one View method the alias needs.
+	window.removeScriptingRef = (ref) => ScriptEngine.unregisterScriptingRef(ref);
+	window.assignScriptingRef = (id, group) => {
+		const ref = {
+			Id: id,
+			scriptingGroup: () => group,
+			getObject: () => window,
+			removeScriptingRef: (self) => ScriptEngine.unregisterScriptingRef(self),
+		};
+		return ScriptEngine.registerScriptingRef(ref) ? ref : null;
+	};
+	// A previous harness in this file may still own the group; the registry is process-global
+	// (ScriptEngine.GUIDict), so the fake clears it before aliasing itself.
+	ScriptEngine.GUIDict.delete("win_inv");
+	viewAddAlias(window, "WIN_INV", 0, true);
 	return {
 		svc,
 		window,

@@ -262,10 +262,7 @@ test("BG2:EE equipment categories and bag transfers use GemRB's slot rules", {
 	dragItem(gs, pc, potion);
 	assert.equal(dropDraggedItem(gs, pc, quick), ASI.SUCCESS);
 	dragItem(gs, pc, quick);
-	onDragItem(
-		{ gs, GameGetSelectedPCSingle: () => pc, getWindow: () => null, refresh() {} },
-		{ value: bag },
-	);
+	onDragItem({ gs, GameGetSelectedPCSingle: () => pc, refresh() {} }, { value: bag });
 	assert.equal(isDraggingItem(gs), false);
 	assert.equal(pc.inventory.getSlotItem(bagSlot).ItemResRef, "BAG06");
 	const session = await eng.openStoreSession("BAG06");
@@ -677,7 +674,6 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 		// gone (r2087/FA-48) and GUIINV must not read it back.
 		SetVar: (name, value) => eng.dictionary.set(name, value),
 		GetVar: (name) => eng.dictionary.get(name) ?? null,
-		getWindow: () => getScriptingView("WIN_INV", 0),
 		inCombat: () => inCombat,
 		updatePortraitWindow: () => false,
 		closeContainerWindow: () => false,

@@ -9,8 +9,10 @@ import test from "node:test";
 
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { SLOT } from "../src/core/Inventory.js";
 import { Region } from "../src/core/Region.js";
+import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { setSlotMap, updateSlot } from "../src/GUIScripts/InventoryCommon.js";
 
 const sprite = (ref, which = 0) => ({ ref, which, Frame: { x: 0, y: 0, w: 40, h: 40 } });
@@ -75,11 +77,35 @@ function harness({ gameType = "bg2ee", slot = makeSlot(), item = null, equipSlot
 		PCStats: { QuickWeaponSlots: [], getHeaderForSlot: () => -1 },
 		getStat: () => 0,
 	};
+	// InventoryCommon.py:756 — `Window = GemRB.GetView ("WIN_INV")`, so the harness aliases a
+	// window the way bg2/GUIINV.py:27 does. `getWindow` is a throwing getter: that facade name
+	// is retired (r2088/FA-50) and reading it must fail.
+	const window = {
+		getControl: (id) => (id === slot.id ? button : null),
+		// The eviction path of View.AddAlias calls this on the incumbent, so it has to really
+		// unregister — a no-op would leave the previous harness's window aliased.
+		removeScriptingRef: (ref) => ScriptEngine.unregisterScriptingRef(ref),
+		assignScriptingRef: (id, group) => {
+			const ref = {
+				Id: id,
+				scriptingGroup: () => group,
+				getObject: () => window,
+				removeScriptingRef: (self) => ScriptEngine.unregisterScriptingRef(self),
+			};
+			return ScriptEngine.registerScriptingRef(ref) ? ref : null;
+		},
+	};
+	// A previous harness in this file may still own the group; the registry is process-global
+	// (ScriptEngine.GUIDict), so the fake clears it before aliasing itself.
+	ScriptEngine.GUIDict.delete("win_inv");
+	viewAddAlias(window, "WIN_INV", 0, true);
 	const svc = {
 		gs,
 		gameType,
 		getFont: () => ({}),
-		getWindow: () => ({ getControl: (id) => (id === slot.id ? button : null) }),
+		get getWindow() {
+			throw new Error("UpdateSlot must read the WIN_INV view alias, not svc.getWindow");
+		},
 		GameGetSelectedPCSingle: () => pc,
 		refresh: () => {},
 	};

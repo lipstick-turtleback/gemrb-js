@@ -1513,7 +1513,9 @@ export function setSlotMap(map) {
  * — verified, unit-tested (r1883-inventory-slots.test.js for the non-PST arm,
  * r2028-pst-guiinv.test.js for the PST remap). */
 export function updateSlot(svc, pc, slot) {
-	const window = svc.getWindow();
+	// InventoryCommon.py:756 — `Window = GemRB.GetView ("WIN_INV")`: the view alias the
+	// inventory window registers on itself (bg2/GUIINV.py:27), not a facade accessor.
+	const window = getScriptingView("WIN_INV", 0);
 	let usingFists = false;
 	let slotType;
 	let slotItem;

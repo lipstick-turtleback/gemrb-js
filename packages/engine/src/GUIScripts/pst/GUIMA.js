@@ -242,7 +242,7 @@ export function noteChanged(svc, edit) {
 export function setMapNote(svc) {
 	if ((svc.getVar?.("ShowMapNotes") ?? 0) !== MapNoteState.SET_NOTE) return; // :109–110
 
-	const mapWindow = getScriptingView("WIN_MAP", 0) ?? svc.getWindow?.() ?? null; // :112
+	const mapWindow = getScriptingView("WIN_MAP", 0); // :112 — GemRB.GetView ("WIN_MAP")
 	const edit = mapWindow?.getControl?.(4) ?? null; // :114
 	if (!edit) {
 		Log(LogLevel.WARNING, "pst/GUIMA", "SetMapNote: no note editor on the map window");
