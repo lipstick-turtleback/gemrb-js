@@ -145,7 +145,7 @@ function harness({ berserkAfterEquip = true, slot = 1 } = {}) {
 		gameType: "bg2ee",
 		getPC: () => pc,
 		inCombat: () => false,
-		setGlobal: (name, area, value) => globals.push([name, area, value]),
+		SetGlobal: (name, area, value) => globals.push([name, area, value]),
 		refresh: () => {},
 		hasResource: () => true,
 	};

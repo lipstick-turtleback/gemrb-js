@@ -212,7 +212,7 @@ test("OnDragItem: a deposit that consumed the cursor aborts the tail (upstream r
 		gameType: "bg2ee",
 		getPC: () => pc,
 		refresh: () => {},
-		setGlobal: (name, area, value) => globals.push([name, area, value]),
+		SetGlobal: (name, area, value) => globals.push([name, area, value]),
 	};
 	dragItem(SWORD, gs.gameData);
 	onDragItem(svc, { value: 4 });

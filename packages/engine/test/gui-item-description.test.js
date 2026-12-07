@@ -176,7 +176,7 @@ test("LearnFromScroll learns with the stats flags, consumes one scroll, fires th
 		inventory: { removeItem: (slot, count) => calls.push({ slot, count }) },
 	};
 	const globals = [];
-	const svc = { setGlobal: (name, area, value) => globals.push({ name, area, value }) };
+	const svc = { SetGlobal: (name, area, value) => globals.push({ name, area, value }) };
 	assert.equal(learnFromScroll(svc, pc, 12, "scr01", "spcl701"), LSR_OK);
 	assert.equal(calls[0].ref, "spcl701");
 	assert.equal(calls[0].flags, 4 | 1); // LS_STATS | LS_ADDXP
@@ -262,7 +262,7 @@ test("The item description window dispatches special uses in the upstream order 
 			return 1;
 		},
 		gameType: "bg2", // GameCheck reads GemRB.GameType
-		setGlobal: () => {},
+		SetGlobal: () => {},
 	};
 	const scrollItem = fakeItem(
 		"scr01",

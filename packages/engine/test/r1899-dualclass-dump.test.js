@@ -131,7 +131,7 @@ function harness({
 			}),
 		}),
 	};
-	const svc = { gs, gameType: "bg2ee", setGlobal: (a, b, c) => globals.push([a, b, c]) };
+	const svc = { gs, gameType: "bg2ee", SetGlobal: (a, b, c) => globals.push([a, b, c]) };
 	return { pc, svc, deposits, drops, globals };
 }
 

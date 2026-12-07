@@ -1520,7 +1520,7 @@ export function acceptLevelUp(svc) {
  * @returns {string} the feedback text
  */
 export function handleSpecializationBonuses(svc, pc, className, _oldLevel, newLevel) {
-	const specialist = Number(svc.getGameVar?.("Specialist") ?? 0); // :810
+	const specialist = Number(svc.GetGameVar?.("Specialist") ?? 0); // :810
 	if (specialist >= 4) return ""; // :811–813 — every upgrade is already spent
 
 	let feedback = "";
@@ -1551,7 +1551,7 @@ export function handleSpecializationBonuses(svc, pc, className, _oldLevel, newLe
 			bumpStat(IE.IE_INT, 1);
 			specVal = 3;
 		}
-		svc.setGlobal?.("Specialist", "GLOBAL", specBase + specVal);
+		svc.SetGlobal?.("Specialist", "GLOBAL", specBase + specVal);
 	};
 
 	if (specialist === 0) {
@@ -1570,19 +1570,19 @@ export function handleSpecializationBonuses(svc, pc, className, _oldLevel, newLe
 			bumpStat(IE.IE_CON, 1);
 			bumpStat(IE.IE_MAXHITPOINTS, 3);
 			bumpStat(IE.IE_HITPOINTS, 3); // the original never drew this one
-			svc.setGlobal?.("Specialist", "GLOBAL", 4);
+			svc.SetGlobal?.("Specialist", "GLOBAL", 4);
 		} else grantFirstBonus(6);
 	} else if (className === "THIEF") {
 		if (specialist === 2) {
 			bumpStat(IE.IE_DEX, 2);
 			bumpStat(IE.IE_LUCK, 1);
-			svc.setGlobal?.("Specialist", "GLOBAL", 5);
+			svc.SetGlobal?.("Specialist", "GLOBAL", 5);
 		} else grantFirstBonus(6);
 	} else if (specialist === 3) {
 		bumpStat(IE.IE_INT, 2);
 		bumpStat(IE.IE_WIS, 1);
 		bumpStat(IE.IE_LORE, 5);
-		svc.setGlobal?.("Specialist", "GLOBAL", 6);
+		svc.SetGlobal?.("Specialist", "GLOBAL", 6);
 	} else grantFirstBonus(6);
 	return feedback;
 }

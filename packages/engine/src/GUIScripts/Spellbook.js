@@ -212,7 +212,7 @@ export function learnFromScroll(svc, pc, slot, itemResRef, spellRef) {
 	const ret = pc.learnSpell(spellRef, LS_STATS | LS_ADDXP, -1);
 	pc.inventory.removeItem(slot, 1);
 	if (String(itemResRef).toLowerCase() === "ttscrl01") {
-		svc.setGlobal?.("TutorialLesson", "GLOBAL", 20);
+		svc.SetGlobal?.("TutorialLesson", "GLOBAL", 20);
 	}
 	return ret;
 }

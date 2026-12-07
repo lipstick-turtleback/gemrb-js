@@ -152,7 +152,7 @@ export function initJournalWindow(journalWindow, svc) {
 	setTextRef(orderButton, 4627, svc);
 	orderButton?.setAction(ControlAction.Click, () => toggleOrderWindow(svc));
 
-	chapter = svc.getGameVar?.("chapter") ?? 0;
+	chapter = svc.GetGameVar?.("chapter") ?? 0;
 	if (chapter > 65535) chapter = 0;
 
 	updateLogWindow(journalWindow, svc);
@@ -395,7 +395,7 @@ export function prevChapterPress(svc) {
 
 /** NextChapterPress (GUIJRNL.py:270–276). */
 export function nextChapterPress(svc) {
-	if (chapter < (svc.getGameVar?.("chapter") ?? 0)) {
+	if (chapter < (svc.GetGameVar?.("chapter") ?? 0)) {
 		chapter += 1;
 		updateLogWindow(null, svc);
 	}

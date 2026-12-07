@@ -97,7 +97,7 @@ function makeSvc(win, flags = {}) {
 		},
 		getVar: (name) => calls.vars.get(name) ?? 0,
 		setVar: (name, value) => calls.vars.set(name, value),
-		getGameVar: (name) => calls.gameVars.get(name) ?? 0,
+		GetGameVar: (name) => calls.gameVars.get(name) ?? 0,
 		gamePause: (...args) => calls.pauses.push(args),
 		displayString: (...args) => calls.display.push(args),
 		hardEndPL: () => calls.music.push("hardEndPL"),

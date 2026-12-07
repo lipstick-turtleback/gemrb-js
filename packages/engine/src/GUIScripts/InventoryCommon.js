@@ -381,12 +381,12 @@ export function onAutoEquip(svc) {
  */
 export function applyDisguiseAfterDrop(svc, slot, dragged, itemData) {
 	if (slot === 2 && dragged?.ItemResRef === "DUSTROBE") {
-		svc.setGlobal?.("APPEARANCE", "GLOBAL", 2);
+		svc.SetGlobal?.("APPEARANCE", "GLOBAL", 2);
 		// GUICommonWindows.SelectionChangeHandler () — the installed handler, not
 		// SelectionChanged(), so only the paperdoll repaint runs.
 		getSelectionChangeHandler()?.();
 	} else if (slot < 21 && itemData?.AnimationType) {
-		svc.setGlobal?.("APPEARANCE", "GLOBAL", 0);
+		svc.SetGlobal?.("APPEARANCE", "GLOBAL", 0);
 	}
 }
 
@@ -432,7 +432,7 @@ export function onDragItem(svc, btn) {
 			return;
 		}
 		dragItem(svc.gs, pc, slot, 0, 0);
-		if (slot === 2) svc.setGlobal?.("APPEARANCE", "GLOBAL", 0); // reset disguise
+		if (slot === 2) svc.SetGlobal?.("APPEARANCE", "GLOBAL", 0); // reset disguise
 	} else {
 		// special monk check
 		if (

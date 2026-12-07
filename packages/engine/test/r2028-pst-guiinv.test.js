@@ -195,7 +195,7 @@ function harness({ rows = 60, avCell = "0,1,2", patch = {} } = {}) {
 			if (!fonts.has(name)) fonts.set(name, { fontName: name });
 			return fonts.get(name);
 		},
-		setGlobal: (name, area, value) => globals.push([name, area, value]),
+		SetGlobal: (name, area, value) => globals.push([name, area, value]),
 		hasResource: (name) => name === "clastext",
 		loadTable: (name) => gameData.loadTable(name),
 	};

@@ -7115,3 +7115,41 @@ Verified: `npm test` **7985 passed / 0 failed / 211 skipped**; `npm run test:dat
 failed** (three runs; one earlier run reported a single failure while the fakes were mid-edit and did
 not reproduce); `npm run check` (970 mechanical ports, 0 unsupported markers), `npm run build:web`,
 `npm run port:report` (no report change).
+
+## 2026-12-07 · r2068 — `SetGlobal` had no variable store
+
+`FA-23` slice 2 renamed the GUI scripts' `setGlobal`/`getGameVar` (24 sites) to the upstream
+`SetGlobal`/`GetGameVar`. The rename is behaviour-safe on real data: the port's `ieVarsMap` folds keys to
+upper case, exactly like upstream's `unordered_map<ieVariable, ieDword, CstrHashCI>` (`ie_types.h:108`),
+so the camel seam's extra `.toUpperCase()` guarded nothing, and the binding's `Number(value) | 0` is what
+`SetGlobal` stores anyway.
+
+Switching the callers exposed why the binding had never been exercised, and it is `FA-24`: `SetGlobal`
+resolved its store with `gs.getGame?.()?.variables ?? gs.variables`, and the port keeps the store on the
+script runtime (`ScriptVariables`, `GSUtils.js:2147` — the peer of upstream's `GSUtils.cpp:1753–1795`),
+so **both** lookups were `undefined` and every GUI `GemRB.SetGlobal` answered the logged refusal
+`SetGlobal: no variable store`. The APPEARANCE disguise pair (`InventoryCommon.py:111,148`), PST's
+Specialist (`GUIREC.py:810`) and the tutorial lesson flag therefore wrote nothing through the binding.
+`boot.js`'s `guiScriptSvc()` now exposes `variables` — the same instance the script engine writes
+through — so the binding addresses `game->locals` (GLOBAL), an actor's or an area's store through the
+ported `ScriptVariables`, and `GetGameVar` reads back what `SetGlobal` wrote.
+
+Two boundaries the slice had to draw, both from breaking tests:
+
+- **A module-internal option bag keeps its camel keys.** `GUISAVE`'s `bindSaveWindow`/`saveTime`
+  (`GUISAVE.js:113,136,272`) take `{ getGameVar }` from their callers and translate it to the facade's
+  `svc.GetGameVar`. Renaming those test bags broke `r1661`; they are module contracts, not facade
+  names, and only the sites reading the facade were renamed.
+- **The host's facade bag is a second home for the same interface.** `apps/game/gui-window.js`
+  answered `getGameVar` but not the upstream name, so the HUD journal (which reads
+  `svc.GetGameVar("chapter")`) broke the moment the GUI script used the real name. The bag now supplies
+  `GetGameVar` and the previously missing `SetGlobal`, both delegating to the engine's own seams.
+
+`r2068-svc-globals.test.js` pins the law on a real boot: `SetGlobal` then `GetGameVar` under three
+spellings of the name, an unknown variable reads 0, the engine seam and the binding share one store, and
+the camel names are absent from the facade. Census 69 → **67 names / 231 sites** (17 mechanical, 50
+helpers), report and allowlist updated together.
+
+Verified: `npm test` **7987 passed / 0 failed / 211 skipped**; `npm run test:data` **8198 passed / 0
+failed**; `npm run check` (970 mechanical ports, 0 unsupported markers), `npm run build:web`,
+`npm run port:report` (no report change).

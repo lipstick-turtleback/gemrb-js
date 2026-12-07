@@ -586,7 +586,11 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		setToken: (name, value) => eng.guiScript.setToken(name, value),
 		// GameCheck.IsTOB (GameCheck.py:65–66) and GUIJRNL.py's chapter law.
 		hasResource: (ref, type) => eng.gameData.exists(ref, type, true),
-		getGameVar: (name) => eng.guiScript.getGameVar(name),
+		// The GUI-script facade speaks the upstream Python binding names (GemRBMethods[],
+		// GUIScript.cpp:12810–13136) — the engine's own facade installs them all
+		// (installPythonBindings), so the host bag must answer to the same names.
+		GetGameVar: (name) => eng.guiScript.getGameVar(name),
+		SetGlobal: (name, context, value) => eng.guiScript.setGlobal(name, context, value),
 		isTOB: isTOB(gameProbe),
 		// The journal bindings (GUIScript.cpp:4985–5121) GUIJRNL.js reads and writes.
 		getJournalSize: (chapter, section) => eng.guiScript.getJournalSize(chapter, section),

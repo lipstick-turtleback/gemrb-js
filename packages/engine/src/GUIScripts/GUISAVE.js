@@ -269,7 +269,7 @@ export function openSaveWindow(svc) {
 		preview,
 		layout,
 		gameType: svc.gameType,
-		getGameVar: (name) => svc.getGameVar?.(name) ?? 0,
+		getGameVar: (name) => svc.GetGameVar?.(name) ?? 0,
 		getToken: (name) => svc.getToken?.(name) ?? null,
 		async onSave(slot, name, screenshot) {
 			// ConfirmedSaveGame (GUISAVE.py:187–197): close the Options top window

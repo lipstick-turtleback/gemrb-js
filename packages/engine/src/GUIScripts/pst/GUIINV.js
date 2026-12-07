@@ -378,7 +378,7 @@ export function onAutoEquip(svc, btn = null) {
 	const item = getSlotItem(svc.gs, null, 0); // :252 — the item on the cursor
 	const ret = dropDraggedItem(svc.gs, pc, -1); // :253
 	if (ret === 2 && item && item.ItemResRef === "DUSTROBE") {
-		svc.setGlobal?.("APPEARANCE", "GLOBAL", 2); // :256–257
+		svc.SetGlobal?.("APPEARANCE", "GLOBAL", 2); // :256–257
 	}
 	// :259 — upstream passes `btn.Window`; the facade's getWindow is WIN_TOP, which is
 	// the same window whenever the button lives on the inventory page.

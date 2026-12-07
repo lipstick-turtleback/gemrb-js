@@ -97,7 +97,7 @@ function makeSvc(overrides = {}) {
 		entries,
 		gameData: { loadTable: (ref) => (ref === "YEARS" ? yearsTable : null) },
 		getString: (ref) => `strref:${ref}`,
-		getGameVar: (name) => (name === "chapter" ? 3 : 0),
+		GetGameVar: (name) => (name === "chapter" ? 3 : 0),
 		setToken: (name, value) => tokens.push([name, value]),
 		setVar: (name, value) => vars.set(name, value),
 		getJournalSize: () => entries.length,
@@ -224,7 +224,7 @@ test("the chapter arrows (iwd2/GUIJRNL.py:83–99) clamp at both ends", () => {
 
 test("a press with no journal window is named, not silently dropped (rule 12)", () => {
 	Iwd2.resetIwd2Journal(); // chapter 0, no window
-	const svc = makeSvc({ getGameVar: () => 3 });
+	const svc = makeSvc({ GetGameVar: () => 3 });
 	// Prev at chapter 0 is a no-op upstream as well: no log at all.
 	const quiet = captureLogs(() => Iwd2.journalPrevSectionPress(svc));
 	assert.deepEqual(quiet, []);

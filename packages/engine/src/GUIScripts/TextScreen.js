@@ -112,7 +112,7 @@ export function toggleAmbients(svc, state) {
 /** StartTextScreen (TextScreen.py:30–154). */
 export function startTextScreen(svc) {
 	// for easier development
-	if (svc.isGemRBDemo && svc.getVar?.("SkipIntroVideos") && !svc.getGameVar?.("completed")) {
+	if (svc.isGemRBDemo && svc.getVar?.("SkipIntroVideos") && !svc.GetGameVar?.("completed")) {
 		svc.gamePause?.(0, 3);
 		return;
 	}
@@ -175,7 +175,7 @@ export function startTextScreen(svc) {
 		}
 	} else if (id === -1) {
 		// default: try to determine ID from the current chapter
-		id = (svc.getGameVar?.("CHAPTER") ?? 0) & 0x7fffffff;
+		id = (svc.GetGameVar?.("CHAPTER") ?? 0) & 0x7fffffff;
 		chapter = id + 1;
 	}
 

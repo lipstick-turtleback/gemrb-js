@@ -78,7 +78,7 @@ function harness({
 		getPC: () => pc,
 		getFont: () => ({}),
 		inCombat: () => inCombat,
-		setGlobal: (name, area, value) => globals.push([name, area, value]),
+		SetGlobal: (name, area, value) => globals.push([name, area, value]),
 		refresh: () => {},
 	};
 	return { svc, gs, pc, strings, globals };

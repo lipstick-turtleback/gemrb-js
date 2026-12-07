@@ -258,7 +258,7 @@ export function aiPress(toggle, svc) {
 		setViewTooltip(svc.gs, button, table.ai.Enable);
 		button?.setState(ButtonState.UNPRESSED);
 	}
-	if (isPST(svc)) svc.setGlobal?.("partyScriptsActive", "GLOBALS", ai);
+	if (isPST(svc)) svc.SetGlobal?.("partyScriptsActive", "GLOBALS", ai);
 	// MenuWindow.py:304 Button.SetVarAssoc("AI", GS_PARTYAI) — forces a redraw
 	// when a hotkey triggered the toggle.
 	button?.bindDictVariable("AI", GS_PARTY_AI);

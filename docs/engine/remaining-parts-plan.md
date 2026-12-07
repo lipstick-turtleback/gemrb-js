@@ -2116,17 +2116,33 @@ next wave what to skip.
     object, not the fake — and a text scan of code must strip comments before it counts.
 15. **r2067 — the first `FA-23` slice, and the clock that always read midnight.** The census's size-1
     ratio hid a user-visible defect: `svc.getGameTime` was **not on the GUI facade at all** (the camel
-    name is the *effect* seam's, a different bag), so every `svc.getGameTime?.() ?? 0` read answered
+    name is the _effect_ seam's, a different bag), so every `svc.getGameTime?.() ?? 0` read answered
     **0** — the BG2 and PST dials' hour were stuck at 0 and the journal title always printed
     `0 days, hour 0`. Four call sites (`Clock.js` ×2, `GUIJRNL.js`, `pst/Clock.js`) now call the
     upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`), and the ten test fakes that stand in for
     the facade author the same upstream key — which is what makes the fix visible in `gui-hud` and
     `gui-journal` (their assertions changed from "hour 0" to the real hour/day). Two laws behind it:
     the binding divides with `??` where the port's seam used `|| 15` (upstream has no guard, so the
-    binding is the faithful one), and the *effect* seam keeps `getGameTime`
+    binding is the faithful one), and the _effect_ seam keeps `getGameTime`
     (`r1456`/`r1516`/`r1517`) — renaming those three fakes broke them, which is how the two objects
     were told apart. Pinned by `r2067-svc-getgametime.test.js` (live clock, live re-read,
     `svc.getGameTime === undefined`). Census 70 → 69 names, 254 → 250 sites.
     **The rule:** an "optional call with `?? default`" on a facade name is the quietest failure shape in
     the port — a misspelling answers a plausible number instead of throwing, so a name census (not a
     smoke test) is what finds it, and each fix must land the pin against the real facade.
+16. **r2068 — `FA-23` slice 2, and the binding that had no store.** `setGlobal`/`getGameVar` (24 sites)
+    became `SetGlobal`/`GetGameVar`, and the rename immediately paid for itself: `SetGlobal`
+    (`GUIScript.cpp:4111–4152`) resolved its store as `gs.getGame?.()?.variables ?? gs.variables`, and
+    **neither exists in the port** — the store lives on the runtime (`ScriptVariables`, `GSUtils.js:2147`,
+    the peer of upstream's `GSUtils.cpp:1753–1795`). So every GUI `GemRB.SetGlobal` was the logged
+    refusal `SetGlobal: no variable store`: the APPEARANCE disguise pair, PST's Specialist and the
+    tutorial flag wrote nothing (`FA-24`, fixed in the same round by exposing `variables` on the
+    facade). The rename is behaviour-safe on real data because `ieVarsMap` folds keys to upper case
+    exactly like upstream's `CstrHashCI` (`ie_types.h:108`) — which is also what makes the pin
+    (`r2068-svc-globals.test.js`: write then read under three spellings) meaningful.
+    Two structural lessons: (a) a **module-internal option bag** keeps its camel keys (`GUISAVE`'s
+    `bindSaveWindow`/`saveTime` bags at `GUISAVE.js:113,136,272`) — renaming those broke `r1661`, which
+    is how the boundary between "facade name" and "module contract" got drawn; and (b) the host's own
+    facade bag (`apps/game/gui-window.js`) is a **second home** for the same interface — it answered
+    `getGameVar` but not the upstream name, so the HUD journal broke until the bag supplied
+    `GetGameVar` (and the previously missing `SetGlobal`). Census 69 → **67 names / 231 sites**.

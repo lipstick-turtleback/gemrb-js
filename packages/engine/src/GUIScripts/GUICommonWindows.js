@@ -139,7 +139,7 @@ export function updateAnimation(svc) {
 	// not the GUI dictionary GetVar reads (GUIScript.cpp:4053–4065). The writers are
 	// GemRB.SetGlobal calls (InventoryCommon.py:111, 148), so a GetVar read here
 	// would never see a disguise at all.
-	const disguise = svc.getGameVar?.("APPEARANCE") ?? 0;
+	const disguise = svc.GetGameVar?.("APPEARANCE") ?? 0;
 	let animId = "";
 	if (disguise === 2)
 		animId = "DR"; // dustman

@@ -65,7 +65,7 @@ export function initJournalWindow(window, svc) {
 	next?.setAction(ControlAction.Click, () => journalNextSectionPress(svc));
 	next?.setHotKey(GEM_KEY.RIGHT, 0, true);
 
-	chapter = Number(svc.getGameVar?.("chapter") ?? 0); // :44
+	chapter = Number(svc.GetGameVar?.("chapter") ?? 0); // :44
 
 	updateJournalWindow(window, svc); // :45
 }
@@ -133,7 +133,7 @@ export function journalPrevSectionPress(svc) {
  * @param {object} svc the GUI-script facade
  */
 export function journalNextSectionPress(svc) {
-	const last = Number(svc.getGameVar?.("chapter") ?? 0);
+	const last = Number(svc.GetGameVar?.("chapter") ?? 0);
 	if (chapter < last) {
 		chapter += 1;
 		if (journalWindow) updateJournalWindow(journalWindow, svc);

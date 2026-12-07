@@ -109,7 +109,7 @@ function harness({
 		getString: (ref) => `s${ref}`,
 		refresh: () => redraws.push("page"),
 		updateSlot: (s, sl) => redraws.push(sl),
-		setGlobal: () => {},
+		SetGlobal: () => {},
 		inCombat: () => false,
 		loadWindow: (id) => {
 			const win = {

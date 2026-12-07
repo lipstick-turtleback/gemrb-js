@@ -121,8 +121,8 @@ function makeSvc({ pc = makePc(), gameVar = 0 } = {}) {
 		},
 		getPlayerStat: (who, statID, base = 0) => (base ? who.getBase(statID) : who.getStat(statID)),
 		getString: (ref) => `STR:${ref}`,
-		getGameVar: (name) => (name === "Specialist" ? gameVar : 0),
-		setGlobal: (name, context, value) => {
+		GetGameVar: (name) => (name === "Specialist" ? gameVar : 0),
+		SetGlobal: (name, context, value) => {
 			globals.push([name, context, value]);
 		},
 		executeString: (text, sender) => {

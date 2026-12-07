@@ -5908,6 +5908,15 @@ export async function bootEngine({
 	function guiScriptSvc() {
 		const svc = {
 			...dialogGuiSvc(),
+			/** GemRB.SetGlobal (GUIScript.cpp:4111–4152) reaches the variable store through
+			 * GSUtils' SetVariable (`GSUtils.cpp:1753–1795`), which addresses `game->locals`,
+			 * an area's or an actor's. The port owns that law on the script runtime
+			 * (`ScriptVariables`), so the facade hands the binding the same instance the
+			 * script engine uses — without it the binding logged "no variable store" and
+			 * every GUI write (the APPEARANCE disguise pair, the PST Specialist) was a no-op. */
+			get variables() {
+				return script?.runtime?.variables ?? null;
+			},
 			/** GemRB.LoadWindow (GUIScript.cpp:520–529): WindowManager::LoadWindow
 			 * (WindowManager.cpp:87–100, the AlphaChannel flag folded in at
 			 * :527–529). The host's own manager wins when it supplies the seam

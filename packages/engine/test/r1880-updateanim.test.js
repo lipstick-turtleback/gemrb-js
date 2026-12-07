@@ -32,7 +32,7 @@ function makeSvc(over = {}) {
 	const svc = {
 		hasResource: (ref, type) => ref === "ANIMS" && type === RES_2DA,
 		gameGetSelectedPCSingle: () => ({ getStat: (id) => (id === IE.IE_SPECIFIC ? 5 : 0) }),
-		getGameVar: () => 0,
+		GetGameVar: () => 0,
 		getVar: () => 0,
 		getEquippedQuickSlot: (pc) => {
 			calls.push(["quickSlot", pc]);
@@ -70,7 +70,7 @@ test("UpdateAnimation: no ANIMS table means no work at all (:32–35)", () => {
 });
 
 test("UpdateAnimation: the dustman and zombie disguises pick the DR/ZO rows (:40–43)", () => {
-	const dustman = makeSvc({ getGameVar: (name) => (name === "APPEARANCE" ? 2 : 0) });
+	const dustman = makeSvc({ GetGameVar: (name) => (name === "APPEARANCE" ? 2 : 0) });
 	updateAnimation(dustman.svc);
 	assert.deepEqual(dustman.calls.at(-1), ["setStat", IE.IE_ANIMATION_ID, 0x2000], "row DR");
 	assert.equal(
@@ -79,7 +79,7 @@ test("UpdateAnimation: the dustman and zombie disguises pick the DR/ZO rows (:40
 		"a disguise never consults the quick slot",
 	);
 
-	const zombie = makeSvc({ getGameVar: (name) => (name === "APPEARANCE" ? 1 : 0) });
+	const zombie = makeSvc({ GetGameVar: (name) => (name === "APPEARANCE" ? 1 : 0) });
 	updateAnimation(zombie.svc);
 	assert.deepEqual(zombie.calls.at(-1), ["setStat", IE.IE_ANIMATION_ID, 0x2100], "row ZO");
 });
@@ -111,7 +111,7 @@ test("UpdateAnimation: APPEARANCE is a GAME GLOBAL, not a GUI-dictionary variabl
 	// says none. Reading the dictionary — the old bug — would answer 0x2000.
 	const { svc, calls } = makeSvc({
 		getVar: (name) => (name === "APPEARANCE" ? 2 : 0),
-		getGameVar: () => 0,
+		GetGameVar: () => 0,
 	});
 	updateAnimation(svc);
 	assert.deepEqual(
@@ -121,7 +121,7 @@ test("UpdateAnimation: APPEARANCE is a GAME GLOBAL, not a GUI-dictionary variabl
 	);
 
 	// And the converse: the global is honoured even when the dictionary is empty.
-	const global = makeSvc({ getVar: () => 0, getGameVar: () => 2 });
+	const global = makeSvc({ getVar: () => 0, GetGameVar: () => 2 });
 	updateAnimation(global.svc);
 	assert.deepEqual(global.calls.at(-1), ["setStat", IE.IE_ANIMATION_ID, 0x2000]);
 });
