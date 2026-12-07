@@ -22,6 +22,7 @@ import { deleteControl } from "../GUIClasses.js";
 import { getRaceRowName } from "../GUICommon.js";
 import { formatRollFeedback } from "../InventoryCommon.js";
 import { positionCharGenWin } from "./CharOverview.js";
+import { openFeatsWindow } from "./Feats.js";
 
 /** Skills.py:23 — `StatLowerLimit = [0] * 16`, the fixed size the scrollbar's clamp relies on. */
 const LOWER_LIMIT_SIZE = 16;
@@ -416,8 +417,7 @@ export function backPress(svc) {
  *
  * Chargen adds the race's `skills.2da` column, one column past `SKILL_COLUMN` because `skills` has
  * one fewer intro column than `feats` (`:272–277`). A level-up instead stores the unspent points in
- * `IE_UNUSED_SKILLPTS` and opens the feats window, which is not ported yet, so that step names the
- * gap (rule 12).
+ * `IE_UNUSED_SKILLPTS` and opens the feats window, which continues the chain.
  */
 export function nextPress(svc) {
 	let myChar;
@@ -460,6 +460,6 @@ export function nextPress(svc) {
 		return;
 	}
 	svc.SetPlayerStat(myChar, IE.IE_UNUSED_SKILLPTS, pointsLeft); // :297
-	// :298–299 — `iwd2/Feats.py`, the chain's next step; a later slice, so it names the gap
-	Log(LogLevel.WARNING, "iwd2/Skills", "NextPress: the Feats window is not ported yet");
+	// :298–299 — `import Feats; Feats.OpenFeatsWindow ()`, the chain's next step
+	openFeatsWindow(svc, 0);
 }

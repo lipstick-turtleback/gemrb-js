@@ -4416,3 +4416,57 @@ case, the stat zeroing and floor read, the redraw's names/costs/values/colours a
 the `ActPoint × Cost` cap, the scrollbar clamp and its refusal, `RightPress`'s refund and floor,
 `LeftPress`'s pool and cap, `JustPress`, `BackPress`, `NextPress` in both modes (including the racial
 bonus column), the missing-table reports and the seventeen-row `skills` table bound.
+
+## 2026-12-07 — the feat window and its callbacks (r1992, iwd2/Feats.py)
+
+`iwd2/Feats.py` is the largest of the IWD2 level-up windows and the first user of
+`GemRB.CheckFeatCondition`'s callback limb, so it settled two seams as well as the window:
+
+- **A feat requirement is four stat pairs plus four operators, and `A_STAT` can be a callback name.**
+  A negative `A_VALUE` turns `A_STAT` from a stat id into the name of one of the module's `Check_*`
+  functions (`:37–43`). The engine then passes `pl` and `p[3..12]` (`GUIScript.cpp:10216–10224`), i.e.
+  the three _B/C/D_ pairs — so `Check_AnyOfThree(pl, ass, a, bs, b, cs, c)` really receives B/C/D under
+  names that say a/b/c. That is upstream's own naming, and `Check_MaximizedAttacks(pl, a, ass)` reads its
+  two parameters in the opposite order from every other callback: the _value_ first, the _stat_ second.
+  Both are kept; "fixing" either would silently change which feats an IWD2 character can take.
+- **The level-up feigns the level it is granting.** When one of the four stats is the class-advancement
+  stat (`IDLUCommon.Levels[ClassIndex]`), its required value drops by `LevelDiff` and is floored at zero
+  (`:63–75`), which is how a feat that needs level 5 passes while the actor is still 4. The port writes
+  the four values back into the scalars exactly as the Python does (the list aliasing upstream complains
+  about at `:69` is not needed in JS either, but the shape is the same).
+- **`GetBaseValue` grants what the class, race or kit already gives, and the bonuses do not stack** — the
+  maximum wins (`:84–100`). `feats.2da` is transposed: its three intro columns put the class columns at
+  `ClassIndex + 3` (base class) or `ClassColumn + 3` (kit), the race column is `racetext.SKILL_COLUMN`
+  (skills.2da's is one _past_ it), and the kit column is looked up by the class/kit row name with
+  `CLERIC_` shortened to `C_`. Upstream assigns that lookup to a **local** `KitColumn` (`:91`, no
+  `global`), so the module global stays 0 and `OpenFeatsWindow`'s cleric-only column adjustment
+  (`:260–265`) is dead code; the port keeps both halves and records it here rather than reviving it.
+- **The five stars are drawn back-to-front.** The controls follow each other right-to-left while the
+  `GUIPFC` frames fill left-to-right, so the loop counts `j` down from 4 and decides "this star exists"
+  with `5 - j - 1 < MAX_LEVEL` (`:155–179`). A star for an existing level gets `LOCKED` and a `GUIPFC`
+  frame (0 = taken, 1 = empty); a star past `MAX_LEVEL` is `DISABLED` and loses `PICTURE` while gaining
+  `NO_IMAGE`. Note that nothing ever clears `NO_IMAGE` — the open blanks all five (`:305–307`) and the
+  redraw only adds `PICTURE`, which is upstream's own sequence.
+- **The pool is `featlvl["Level"]` + `featclas[Level - 1][ClassColumn]` per level, plus the race's
+  `FEATBONUS` in chargen only** (`:272–275`). A pool of zero skips the window with `NextPress (0)` — no
+  window, no save — before anything is built (`:277–280`).
+- **Toughness is paid out before the spells window** (`:401–406`): `Feat 69` minus its base is the extra
+  levels, three hit points each, written onto `IE_MAXHITPOINTS` and `IE_HITPOINTS` as base values. Feat
+  69 is hardcoded upstream ("hp is tricky"), so it stays hardcoded here — this is game-script code, not
+  shared engine code (rule 15).
+
+**Seam fix (FA-8).** The first call to `CheckFeatCondition` with a callback name exposed that the
+`feats` proxy resolved the module through the two-argument `resolveGUIScriptFunction`, which only reads
+the flat (bg2) table. IWD2's `Feats` lives in its own directory, so every `Check_*` would have answered
+"Callback failed" and silently disabled those feats. The lookup is now game-aware, and the resolved
+function is called with the facade first, which is the shape every ported GUI-script module has.
+
+`Skills.NextPress` now opens this window, and `boot.js` registers `Feats` in the IWD2 script map.
+`Feats.NextPress`'s level-up tail (`Spells.SetupSpellsWindow`) is the remaining seam and logs that.
+
+Pinned by `r1992-iwd2-feats.test.js` (30): `MAX_LEVEL`, the argument composition of `IsFeatUsable`
+(including the callback limb and both feint cases), `GetBaseValue` in both modes and the kit column,
+both windows' furniture, the two pools, the monk's evasion at the level-9 boundary, the zero-pool skip,
+the three row states with their colours and buttons, the star frames and flags, the empty-pool sweep,
+the scrollbar, the three presses, `BackPress`, `NextPress` in both modes (Toughness included), the four
+missing-table reports, all seven callbacks, and the game-aware resolution that FA-8 was about.

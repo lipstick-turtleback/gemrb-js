@@ -579,7 +579,7 @@ test("Skills.py:268–299 — NextPress in chargen adds the race column and goes
 	);
 });
 
-test("Skills.py:288–299 — NextPress in a level-up stores the pool and names the Feats gap", () => {
+test("Skills.py:288–299 — NextPress in a level-up stores the pool and opens the feats window", () => {
 	installTables();
 	resetSkillState();
 	const svc = levelUpSvc();
@@ -602,11 +602,10 @@ test("Skills.py:288–299 — NextPress in a level-up stores the pool and names 
 		svc.writes.some(([stat, value]) => stat === IE.IE_UNUSED_SKILLPTS && value === 8),
 		":297 — the unspent pool goes back to the stat",
 	);
+	// :298–299 — the chain hands over to iwd2/Feats.py, whose own stub misses its tables (r1992)
 	assert.ok(
-		lines.some(
-			(l) => l.level === LogLevel.WARNING && l.message.includes("Feats window is not ported"),
-		),
-		`got ${JSON.stringify(lines)}`,
+		lines.some((l) => l.message.includes("feats is missing")),
+		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
 });
 

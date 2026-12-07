@@ -103,7 +103,10 @@ test("W16-S5-03/04/05 the GUIScript facade carries getGame, feats and resetActio
 		boot.indexOf("return installPythonBindings(svc);"),
 	);
 	assert.match(facade, /\n\t\t\tgetGame: \(\) => gameRef\.game,/);
-	assert.match(facade, /resolveGUIScriptFunction\("Feats", name\)/);
+	// r1992 (FA-8): the callback lookup must be game-aware — IWD2's Feats lives in its own
+	// directory — and the resolved function takes the facade first, which the proxy supplies
+	assert.match(facade, /resolveGUIScriptFunction\("Feats", name, gameType\)/);
+	assert.match(facade, /\(\.\.\.args\) => fn\(svc, \.\.\.args\)/);
 	assert.match(facade, /\n\t\t\tresetActionBar,\n/);
 });
 

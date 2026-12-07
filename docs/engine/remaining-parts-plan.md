@@ -1440,8 +1440,13 @@ The order follows AGENTS.md "Default target and sequencing".
    GUIREC:55 with nine): the `skillpts`/INT/floor/×4/`racskill`/`IE_UNUSED_SKILLPTS` pool arithmetic
    in upstream's order, the `maxSkill = Level + 3` cap compared against `ActPoint × Cost`, the
    sixteen-entry `StatLowerLimit` floor array, and the race-bonus column at `NextPress`. `Enemy.NextPress`
-   now opens it and the "Skills" script name is registered for IWD2. Next: `iwd2/Feats.py`, the chain's
-   last window before `FinishLevelUp`.
+   now opens it and the "Skills" script name is registered for IWD2.
+   **r1992 ported `iwd2/Feats.py`** — the feat window (GUICG:55 / GUIREC:56: ten or nine rows, five star
+   buttons per row over `GUIPFC`, the `featlvl`/`featclas`/race-`FEATBONUS` pool, the monk's free improved
+   evasion at level 9, Toughness' three hit points per level) plus upstream's seven custom `Check_*`
+   requirement callbacks, which `GemRB.CheckFeatCondition` resolves by name — and which exposed a seam
+   bug: the `feats` proxy looked the module up in the flat table only, so IWD2's callbacks could never
+   resolve (FA-8, fixed). Next: `iwd2/Spells.py`, the chain's last window before `FinishLevelUp`.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

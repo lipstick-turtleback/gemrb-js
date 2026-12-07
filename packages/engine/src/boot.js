@@ -439,6 +439,7 @@ import * as CharGen7Iwd2Gui from "./GUIScripts/iwd2/CharGen7.js";
 import * as CharGen8Iwd2Gui from "./GUIScripts/iwd2/CharGen8.js";
 import * as CharGen9Iwd2Gui from "./GUIScripts/iwd2/CharGen9.js";
 import * as CharOverviewIwd2Gui from "./GUIScripts/iwd2/CharOverview.js";
+import * as FeatsIwd2Gui from "./GUIScripts/iwd2/Feats.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as GUIRECIwd2Gui from "./GUIScripts/iwd2/GUIREC.js";
 import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
@@ -592,6 +593,7 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/SPParty2.py — the create-then-form second half of that select.
 		SPParty2: SPParty2Iwd2Gui,
 		Skills: SkillsIwd2Gui,
+		Feats: FeatsIwd2Gui,
 		// iwd2/LoadScreen.py — the load screen on the way into a game: areaload picture,
 		// GTRBPSK2 skull and a pause as the window closes.
 		LoadScreen: LoadScreenIwd2Gui,
@@ -5854,12 +5856,19 @@ export async function bootEngine({
 			// CheckFeatCondition's callback (GUIScript.cpp:10216–10224): RunPyFunction("Feats",
 			// "Check_<cb>", …). The port's modules stand in for Python's; an absent Feats module
 			// (BG2 ships none) resolves to undefined and the binding reports "Callback failed",
-			// as RunPyFunction's missing-module path does (wave-16 W16-S5-03).
+			// as RunPyFunction's missing-module path does (wave-16 W16-S5-03). Two port-side
+			// details: the lookup is game-aware (iwd2's Feats lives in its own directory, and the
+			// flat table must not answer for it — r1992), and the resolved function is called with
+			// the facade first, which is what the ported modules take where the Python reached the
+			// `GemRB` module global.
 			feats: new Proxy(
 				{},
 				{
-					get: (_, name) =>
-						typeof name === "string" ? resolveGUIScriptFunction("Feats", name) : undefined,
+					get: (_, name) => {
+						if (typeof name !== "string") return undefined;
+						const fn = resolveGUIScriptFunction("Feats", name, gameType);
+						return typeof fn === "function" ? (...args) => fn(svc, ...args) : fn;
+					},
 				},
 			),
 			// core->ResetActionBar() (GUIScript.cpp:10723) for
