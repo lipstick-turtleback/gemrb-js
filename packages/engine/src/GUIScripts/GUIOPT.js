@@ -17,6 +17,7 @@ import {
 	returnToStart,
 	toggleWindow,
 } from "./GUICommonWindows.js";
+import * as GUIMOVIE from "./GUIMOVIE.js";
 import {
 	optButton,
 	optCheckbox,
@@ -569,4 +570,22 @@ export function openAutopauseOptions(svc) {
 		});
 	}
 	showOptionsDialog(window, controls, { done: 11, cancel: 14, help: 18044 });
+}
+
+/**
+ * OpenMovieWindow (GUIOPT.py:422–449) — the movies page. Upstream *duplicates* the whole
+ * GUIMOVIE body here; the port keeps one canonical home (GUIMOVIE.onLoad) and this opener
+ * is only the name the options windows call.
+ */
+export function openMovieWindow(svc) {
+	return GUIMOVIE.onLoad(svc);
+}
+
+/**
+ * OpenHotkeyOptionsWindow (GUIOPT.py:528–531) — upstream's own stub: `print("TODO:
+ * implement OpenHotkeyOptionsWindow!")` and return. The port logs the same TODO instead
+ * of inventing a keyboard-mapping window (rule 11).
+ */
+export function openHotkeyOptionsWindow() {
+	Log(LogLevel.MESSAGE, "GUIOPT", "TODO: OpenHotkeyOptionsWindow is not implemented upstream");
 }

@@ -3814,3 +3814,27 @@ the `min(6, MAX_PARTY_SIZE)` cap is kept verbatim rather than replaced by the re
 already takes — then `SetNextScript` to `SPParty2` or `SPPartyFormation`.
 
 **Ported count for item 5: 5 of 42.** Pinned by `r1970-iwd2-spparty.test.js` (8).
+
+## 2026-12-07 — IWD2's options page, and two GUIOPT openers it forced (r1971)
+
+`iwd2/Options.py` (61 lines) is the page `Start.py:173` sends the menu to. It is GUIOPT 13 with five
+page buttons — graphics, sound, gameplay, movies and **keyboard mappings** — plus Return, which
+re-enables the `STARTWIN` alias `Start.py:32` assigns and then closes; the same alias is disabled at
+`:59` so the menu behind the page cannot be clicked. That disable/restore pair is the part with no bg2
+counterpart (bg2's `StartOpt` does not touch the alias), and it is what the pins exercise.
+
+Two GUIOPT entries had to exist for the page to be honest:
+
+- `openMovieWindow` (`GUIOPT.py:422–449`). Upstream **duplicates the whole GUIMOVIE body** inside
+  GUIOPT; the port keeps one canonical home (`GUIMOVIE.onLoad`) and the opener is only the name the
+  options windows call (rule: no duplicated implementations).
+- `openHotkeyOptionsWindow` (`GUIOPT.py:528–531`), where upstream's entire body is
+  `print("TODO: implement OpenHotkeyOptionsWindow!")`. The port logs the same TODO rather than
+  inventing a keyboard-mapping window (rule 11) — this is upstream's gap, not ours.
+
+`GetView("STARTWIN")` is indexed without a guard upstream, so a missing alias would raise there; the
+port names the miss at both call sites (rule 12) and carries on, which is also what let the missing-alias
+case be pinned at all. One test-ordering note is recorded in the pin: the alias lives in the
+process-wide `ScriptEngine`, so the "no alias" case has to run before any case registers one.
+
+**Ported count for item 5: 6 of 42.** Pinned by `r1971-iwd2-options.test.js` (7).

@@ -1377,8 +1377,12 @@ The order follows AGENTS.md "Default target and sequencing".
    06:00, the quicksave scan, and New Game → `SPParty` (not bg2's SoA/ToB choice). `iwd2/SPParty` is
    the fifth (r1970): six radio rows over `party.ini`'s `Party N` tags, a `Descr1–8` description pane,
    and Done → `SPParty2` (or `SPPartyFormation` for the first, pre-made entry) after
-   `LoadGame(None, 22)`. **5 of 42 ported.** Next windows: `SPParty2`/`SPPartyFormation` (the rest of
-   that flow), then `Options` and chargen.
+   `LoadGame(None, 22)`. `iwd2/Options` is the sixth (r1971): GUIOPT 13 with the keyboard-mappings
+   button, the only page that disables the `STARTWIN` alias while it is up, plus the two GUIOPT
+   openers it needed (`openMovieWindow` — upstream duplicates GUIMOVIE there, the port keeps one
+   canonical home — and `openHotkeyOptionsWindow`, which upstream itself leaves as a printed TODO).
+   **6 of 42 ported.** Next windows: `SPParty2`/`SPPartyFormation` (blocked on the unported IWD2
+   level-up core `IDLUCommon.LearnFeatInnates`), then chargen.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
