@@ -4959,3 +4959,53 @@ Pinned by `r2006-iwd2-guijrnl.test.js` (6): the resolver for `iwd2`/`bg2`/`bg2ee
 seed + event proxy + two global hotkeys + first paint from the game's chapter, the `GAMEDAY`/`HOUR`/
 `YEAR`/`DAYANDMONTH` stamps with the year roll at day 366, the in-loop repaint counts, the null-entry
 skip, both arrows' clamps, and the two named refusals.
+
+## 2026-12-07 — IWD2 builds its own HUD; the pane swap waits for the scripting-id half of AddSubview
+
+Every other GUI file this port has taken from `GUIScripts/iwd2/` differs from its bg2 twin in
+details. `iwd2/MessageWindow.py` differs in *architecture*: it takes no window from the host, it
+loads the entire bottom HUD — the options pane (which carries the small message area), the portrait
+pane stacked above it, and a separate hidden window carrying the large message area
+(`iwd2/MessageWindow.py:17–65`) — and its `UpdateControlStatus` (`:67–140`) never resizes a pane. It
+**swaps the two text areas between the windows** when a dialogue starts, and fills the speaker's
+portrait into the large window while it is up.
+
+**r2007 ports the first half** — `GUIScripts/iwd2/MessageWindow.js` with `onLoad` and the flag half of
+`updateControlStatus` — and stops, on purpose, before the swap:
+
+- The three loads, the seven aliases and the cheat-field removal are ported as written, including
+  `OptionsWindow.AddAlias("MSGWIN")` (`:27`), which is the whole trick: the options pane *is* the
+  small message window, so `GetView("MSGWIN")` in `updateControlStatus` returns it.
+- The portrait pane is `PortraitWindow.OpenPortraitWindow(0, WINDOW_BOTTOM|WINDOW_HCENTER)` (`:43`),
+  whose `needcontrols = 0` selects **window 1** of the pack (`PortraitWindow.py:255–260`; window 26
+  only for HOW with controls). The port's portrait module splits load from bind, so this file loads
+  window 1 and calls `bindPortraitWindow(act, svc, 0)` with the same flag.
+- `UpdateControlStatus` reads `GetGUIFlags()` once and keeps the size and the dialog flag apart
+  (`:70–73`); a dialogue forces `GS_LARGEDIALOG` and shows the large window (`:78–84`), otherwise the
+  large window hides. `MTASize` short-circuits an unchanged size (`:101–102`).
+- **The swap is parked, and says so.** `:104–139` does
+  `smallMW.RemoveSubview(smallMTA)`, `largeMW.AddSubview(smallMTA, None, largeID)` and
+  `AddAlias(..., True)` in both directions. The port has every primitive, but upstream's `AddSubview`
+  *replaces* the view's scripting ref with the new id, while `registerScriptableControl` adds a second
+  ref — the engine then refuses it (`Alias Control 1 refused: id already taken in that group`) and the
+  alias keeps pointing at the old window. A standalone probe of the four-step swap
+  (`grb-tmp/r2007-swap-probe.mjs`) reproduces exactly that, so the slice ends with a named ERROR line
+  instead of half-moving views. Slice 2 is: port the id half of `View_AddSubview` (remove-then-add, as
+  `View::AddSubview` does), then the swap, the inventory `MsgSys` overlay (`:86–99`) and the
+  portrait-button tail (`:124–138`).
+- **The module is not registered yet**, and that is deliberate: `GAME_SCRIPT_MODULES.iwd2.MessageWindow`
+  would replace the working shared binder with a file whose half of `UpdateControlStatus` is missing,
+  so an IWD2 mount keeps bg2's pane until slice 2 lands. The pin asserts the registry still resolves
+  the shared module, so registering early would fail loudly.
+
+Two smaller notes. `UpdateControlStatus` reaches the engine through the global `GemRB` module upstream
+and takes no arguments, while the port's dispatcher calls name-resolved functions without a facade —
+so the services are bound by `onLoad` into a module global, the same shape the shared
+`bindMessageWindow` uses. And `resetIwd2MessageWindow()` also drops the scripting aliases `onLoad`
+installed (they are process-global by design), because two HUDs in one process would otherwise find
+each other's windows by name; that is test-isolation scaffolding, marked as such.
+
+Pinned by `r2007-iwd2-messagewindow.test.js` (4): the three loads with their position flags, the
+aliases and the ids they carry, the cheat field's removal and the scrollbar's resize flags, the
+portrait pane's frame shift, the dialog flag's effect on the large window in both directions, the
+named swap gap, the unbound refusal, and the "not registered yet" switch.

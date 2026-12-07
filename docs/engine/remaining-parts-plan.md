@@ -1521,6 +1521,20 @@ The order follows AGENTS.md "Default target and sequencing".
    16202+chapter, the pane is cleared and repainted once per entry (upstream calls `SetText` _inside_
    the loop), and the two arrows clamp at 0 and at `GetGameVar("chapter")`. **39 of 42 iwd2 scripts
    ported**; left are `GUISPL`, `GUIINV` and `MessageWindow`.
+   **r2007 started `MessageWindow`, slice 1 of 2** — IWD2's file is not a variant of bg2's: it
+   _loads the whole bottom HUD itself_ (the options pane that also carries the small message area,
+   the portrait pane above it, and a hidden window with the large area) instead of taking a pane the
+   host built, and `UpdateControlStatus` then **swaps the two text areas between the windows** when a
+   dialogue starts rather than resizing one pane. Slice 1 ports `OnLoad` (three loads at
+   `WINDOW_BOTTOM|WINDOW_HCENTER`, every alias — `OPTWIN`/`MSGWIN`/`MsgSys`/`MTA_SM`/`ACTWIN`/
+   `MSGWINLG`/`MTA_LG` — the cheat field's removal, the scrollbar's resize flags and the portrait
+   pane's frame shift) and the flag half of `UpdateControlStatus` (dialog → the large window shows and
+   enables, otherwise it hides; the same-size early return). **Slice 2 — the swap itself — is
+   deliberately parked and logs its own gap**: reparenting needs `View_AddSubview`'s scripting-id
+   half, where upstream _replaces_ the view's ref with the new id while the port registers a second
+   ref that the engine refuses (`Alias Control 1 refused: id already taken in that group`; probe:
+   `grb-tmp/r2007-swap-probe.mjs`). The module is therefore **not registered** yet — an IWD2 mount
+   keeps the shared binder until slice 2 lands, so the switch is deliberate, not an oversight.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
