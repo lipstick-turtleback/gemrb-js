@@ -5323,3 +5323,37 @@ slots (upstream sets icon, tooltip, both press handlers and the counter label on
 GUIScript-owned message rather than inventing an index. And `GemRB.MemorizeSpell`'s `enabled` defaults to 0
 (`GUIScript.cpp:8700`), which the screen passes through untouched; `spellbook.memorizeSpell(ks, 0)` is the
 faithful call, not `false`.
+
+## r2019 — IWD2's own bottom HUD, wired through the game directory
+
+The last unwired IWD2 script was `MessageWindow`, and it was unwired in a way that reads as correct until you
+follow the import: `iwd2/Game.py` does `import MessageWindow` and then `MessageWindow.OnLoad()`, and GemRB
+puts the game's own `GUIScripts` dir *before* the generic one on `sys.path` (`GUIScript.cpp:13232–13245`), so
+inside that file the name is **`iwd2/MessageWindow.py`** — the module that loads the whole bottom HUD itself
+(windows 0, 1 and 7, and the two text areas it swaps on a dialogue) instead of binding bg2's already-mounted
+pane. The port's `iwd2/Game.js` imported `../MessageWindow.js` explicitly, and `GAME_SCRIPT_MODULES.iwd2` had
+no `MessageWindow` entry, so an IWD2 boot loaded GUIW **window 12** — the very pane the host mounts for bg2 —
+and IWD2's own three windows never existed. `Interface.cpp:752`'s name-resolved `UpdateControlStatus` would
+have run the shared body for the same reason. FA-18 in `found-issues.md` records it.
+
+The fix is the seam's own law applied to JS imports: `iwd2/Game.js` now imports the sibling
+`./MessageWindow.js`, and the registry names that module under `iwd2`, so both the `import` and the
+`RunFunction` resolve the way upstream's `sys.path` does. The pin
+(`r2019-iwd2-message-window-wiring.test.js`) asserts the resolution for iwd2 *and* for bg2/bg2ee/bgee (which
+must keep the shared binder), the `EnterGame` call order, and the contrast that matters — the shared module
+asks for window 12, the IWD2 one for window 0 — so the two paths can never quietly converge again. `r1966`'s
+assertion had pinned the shared window, which was the bug written down as a law; it now pins IWD2's options
+pane and says why.
+
+Two notes on the `MessageWindow` module's facade use, for later rounds. It reads `svc.windowPack()`, while the
+shared binder reads `svc.getWindowPack() ?? svc.pack`; the boot's facade publishes **both** names
+(`boot.js`'s `windowPack` and `getWindowPack`), so the IWD2 body works on a real boot, but a test facade that
+offers only one of them gets an empty pack and the module's own named ERROR — which is how this round noticed.
+And the IWD2 body keeps its own module state (`mtasize`/`smallID`/`largeID`) plus the windows it loaded,
+because `UpdateControlStatus` takes no arguments upstream; `resetIwd2MessageWindow()` exists for test
+isolation only and drops the aliases with it, since `View::AddAlias` is process-global
+(`ScriptEngine.cpp:11`).
+
+With this, **42 of 42 `GUIScripts/iwd2/*` files are ported and wired**. The other two IWD2 loose ends are not
+work: the `openItemInfoWindow` coverage read is closed with evidence (INV-14/INV-16/INV-17 already pin the
+three IWD2 branches, 13/13 green), and `CRE V2.2` needs one byte sample from a real IWD2:EE install.

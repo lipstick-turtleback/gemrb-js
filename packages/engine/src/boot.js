@@ -459,6 +459,7 @@ import * as GUISPLIwd2Gui from "./GUIScripts/iwd2/GUISPL.js";
 import * as GUIWORLDIwd2Gui from "./GUIScripts/iwd2/GUIWORLD.js";
 import * as ImportFileIwd2Gui from "./GUIScripts/iwd2/ImportFile.js";
 import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
+import * as MessageWindowIwd2Gui from "./GUIScripts/iwd2/MessageWindow.js";
 import * as NameIwd2Gui from "./GUIScripts/iwd2/Name.js";
 import * as OptionsIwd2Gui from "./GUIScripts/iwd2/Options.js";
 import * as QuitGameIwd2Gui from "./GUIScripts/iwd2/QuitGame.js";
@@ -691,6 +692,12 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/Options.py — GUIOPT 13 with the keyboard button, reached from Start's
 		// Options and the only page that disables the STARTWIN alias while it is up.
 		Options: OptionsIwd2Gui,
+		// iwd2/MessageWindow.py — not a variant of the shared file: IWD2 loads the whole bottom
+		// HUD itself (windows 0, 1 and 7) and swaps the two text areas between them when a
+		// dialogue starts. `iwd2/Game.py`'s `import MessageWindow` resolves here because GemRB
+		// puts the game's own dir first on sys.path (GUIScript.cpp:13232–13245), and
+		// Interface.cpp:752's UpdateControlStatus call resolves through this table.
+		MessageWindow: MessageWindowIwd2Gui,
 	}),
 });
 

@@ -37,6 +37,8 @@ function enterSpy() {
 		setToken: (name, value) => calls.push(["setToken", name, value]),
 		getVar: (name) => (name === "MaxPartySize" ? 6 : 0),
 		getWindowPack: () => "GUIW",
+		// The IWD2 HUD reads `windowPack` (boot's facade publishes both spellings).
+		windowPack: () => "GUIW",
 		loadWindow: (...args) => {
 			calls.push(["loadWindow", ...args]);
 			return null;
@@ -75,8 +77,10 @@ test("r1966 iwd2's EnterGame asks for protagonist mode 2 (Game.py:13–20)", () 
 		["setToken", "SaveDir", "mpsave"],
 		"SetSaveDir runs before the pane",
 	);
-	// MessageWindow.OnLoad's window position: Bottom(8) | Hmid(4) | Vc(2) (Window.h position bits)
-	assert.deepEqual(svc.calls[3], ["loadWindow", 12, "GUIW", 8 | 4 | 2], "MessageWindow.OnLoad");
+	// iwd2/MessageWindow.OnLoad loads the *options pane* first (MessageWindow.py:19), not bg2's
+	// window 12: the game's own dir wins the `import MessageWindow` (GUIScript.cpp:13232–13245,
+	// rewired in r2019). Position: Bottom(8) | Hmid(4) | Vc(2) (Window.h position bits).
+	assert.deepEqual(svc.calls[3], ["loadWindow", 0, "GUIW", 8 | 4 | 2], "iwd2 MessageWindow.OnLoad");
 });
 
 test("r1966 iwd2's GameExpansion upgrades straight to 3 (Game.py:22–25)", () => {

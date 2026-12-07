@@ -1579,6 +1579,32 @@ The order follows AGENTS.md "Default target and sequencing".
    learning is gated by `IE_LEVELMAGE` rather than by class name (`:502–508`). The rule the
    round leaves behind, for every later dependency census: search for the _behaviour_ (the call, the
    comment, the binding), not for the export keyword.
+   **r2016 finished `GUIINV`** — the window itself (`initInventoryWindow`, `refreshInventoryWindow`,
+   the four colour pickers, the ground slots and their scrollbar, the radio sprites) plus the two
+   seams it reads that nobody had published (FA-15 `GetEquippedQuickSlot`'s `NoTrans`, FA-16
+   `IDLUCommon.GetRace`'s facade spelling) and the IWD2 paperdoll arm. **r2017–r2018 finished
+   `GUISPL`** — the book model (`BookNames`, `GetActiveSpellBooks`, `GetBookType`,
+   `GetMemorizedSpellsCount`, the two list wrappers, `UpdateSpellBooksRow`) and every window
+   (`Init`/`New`/`Update`, the cycle, `SelectedNewPlayer`, the info and remove pages, and the three
+   memorisation transactions), registered in `GAME_SCRIPT_MODULES.iwd2` so the
+   `Spellbook GUISPL ToggleSpellBookWindow` keymap row (`unhardcoded/shared.js:754`) resolves. Pinning
+   the update found FA-17: `Control_SetVarAssoc`'s range is unsigned (`GUIScript.cpp:1858–1861`), so
+   `GUISPL.py:241`'s `known_cnt - 8` wraps to `0xfffffffb` and keeps the scroll position instead of
+   collapsing it to 0. **r2019 wired `MessageWindow`** — the last unwired IWD2 script. Its body
+   (`OnLoad`'s three loads and every alias, the two-text-area swap, the inventory `MsgSys` overlay and
+   the portrait tail) had landed in r2007–r2008, but `iwd2/Game.js` imported the *shared* module and
+   the registry left `GAME_SCRIPT_MODULES.iwd2.MessageWindow` unset, so an IWD2 boot asked for GUIW
+   window 12 (bg2's host-mounted pane) and never built its own HUD. `iwd2/Game.py`'s
+   `import MessageWindow` resolves inside the game's dir first (`GUIScript.cpp:13232–13245`), so
+   `iwd2/Game.js` now calls the sibling module and the registry names it — which is also what
+   `Interface.cpp:752`'s `UpdateControlStatus` resolves (FA-18, `found-issues.md`).
+   **42 of 42 iwd2 scripts ported and wired.** The `openItemInfoWindow` coverage read above is
+   **closed with evidence, not code**: all three IWD2 branches are present and pinned by
+   `r1887-item-info-window.test.js`'s INV-14 (24891 for IWD2/HoW, 44002 for BG2/EE), INV-16 (the
+   description icon skipped on IWD1/IWD2) and INV-17 (`IE_LEVELMAGE` instead of the class name) — 13/13
+   green. What is left for the IWD2 item overall is `CRE V2.2` (item 2b, blocked on an IWD2:EE install
+   for one byte sample) and the live-boot exit criteria, which need the same install.
+
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

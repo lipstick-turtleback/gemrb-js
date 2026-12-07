@@ -267,9 +267,10 @@ test("UpdateControlStatus refuses when the HUD was never bound (rule 12)", () =>
 	);
 });
 
-test("the module is not registered yet: IWD2 still resolves the shared MessageWindow", () => {
-	// Deliberate: the host's IWD2 HUD entry (which would call OnLoad instead of binding bg2's
-	// pane) is the next slice, so the registry must not point at this module until then.
-	assert.notEqual(Iwd2.onLoad, undefined);
-	assert.equal(typeof Iwd2.UpdateControlStatus, "function", "the name-resolved export exists");
+test("the module answers the names the engine resolves (registration: r2019)", () => {
+	// r2008 left the registry on the shared binder on purpose; r2019 flipped it once
+	// iwd2/Game.js called this module's OnLoad, and pins the resolution in
+	// r2019-iwd2-message-window-wiring.test.js.
+	assert.equal(typeof Iwd2.onLoad, "function");
+	assert.equal(typeof Iwd2.updateControlStatus, "function", "the name-resolved export exists");
 });

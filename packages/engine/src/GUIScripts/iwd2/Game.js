@@ -8,7 +8,10 @@
 
 import { maxPartySize } from "../GameCheck.js";
 import { setSaveDir } from "../GUICommon.js";
-import { onLoad as onLoadMessageWindow } from "../MessageWindow.js";
+// Game.py:9 `import MessageWindow` — GemRB puts the game's own GUIScripts dir first on sys.path
+// (GUIScript.cpp:13232–13245), so inside iwd2/Game.py the name resolves to *iwd2*'s file, which
+// loads the whole bottom HUD (windows 0, 1 and 7) instead of binding bg2's already-loaded pane.
+import { onLoad as onLoadMessageWindow } from "./MessageWindow.js";
 
 /**
  * EnterGame (iwd2/Game.py:13–20) — party size, protagonist mode, save dir, message window.
