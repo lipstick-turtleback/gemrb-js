@@ -5100,3 +5100,22 @@ upstream would raise `AttributeError` and lose the rest of the loop.
 Pinned by `r2010-iwd2-guiinv-slice1.test.js` (5): the table cell by cell plus the two non-slots, the
 stance, the `-1` weapon change with its refusal, the quick-slot write/bind/paint triple, and the
 missing-radio refusal.
+
+## 2026-12-07 — reading the call graph before the next inventory slice
+
+No code this round: the reading that decides the next one. `iwd2/GUIINV.py`'s `RefreshInventoryWindow`
+(`:172–265`) looks like straight-line label painting, but its ground-slot loop installs three shared
+callbacks per button — `InventoryCommon.OnDragItemGround` and, on right/shift/double press,
+`OpenGroundItemInfoWindow`/`OpenGroundItemAmountWindow` (`:238–250`). Of those, `OnDragItemGround` and
+the amount window are ported (`InventoryCommon.js:601` `openItemAmountWindow`); **the info window is
+not** — it is `DisplayItem` (`InventoryCommon.py:369–381`), which is `UpdateItemDisplay`
+(`:383–470`), the item-description window with its own seven strrefs, per-itemtype layout and
+identification state.
+
+So the remaining inventory work is not "three more scenes of the same window": it is one shared seam
+first. The plan's slice order is rewritten accordingly — item-description window, then
+`InitInventoryWindow`, then `RefreshInventoryWindow` — because porting the refresh first would mean
+either calling a function that does not exist or writing a throwaway description pane that the real
+`DisplayItem` would then replace, which is exactly the "port a stand-in, then delete it" churn rule 13
+tells us to avoid. Slice 1's `horizontalSlot` lookup and `applyInventoryStance` are the pieces the
+init slice will consume.

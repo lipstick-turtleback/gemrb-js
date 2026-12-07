@@ -1552,6 +1552,18 @@ The order follows AGENTS.md "Default target and sequencing".
    header argument) and the quick-slot law (`:150–162`): publish the actor's slot into `Equipped`, bind
    the four radios 109–112 to it, then paint exactly the equipped one selected. Next slices: the
    ground-slot scrollbar and items, the colour pickers, and `RefreshInventoryWindow`.
+   **r2011 re-ordered that list after reading the call graph**, because `RefreshInventoryWindow`
+   (`iwd2/GUIINV.py:172–265`) is not the leaf it looks like: its ground-slot loop gives each button
+   `InventoryCommon.OpenGroundItemInfoWindow` on right-press and
+   `InventoryCommon.OpenGroundItemAmountWindow` on shift/double press (`:247–250`), and of that trio
+   only the _amount_ window is ported (`openItemAmountWindow`, `InventoryCommon.js:601`). The info
+   window is `DisplayItem` (`InventoryCommon.py:369–381`) and that is `UpdateItemDisplay`
+   (`:383–470`), the whole item-description window — a shared bg2/iwd2 seam that has to land before
+   the inventory refresh can be called complete. New order for the remaining slices: **(3) the
+   item-description window** (`DisplayItem` + `UpdateItemDisplay`, shared), **(4) `InitInventoryWindow`**
+   (`:32–130`: ground handlers, the four colour pickers, the paperdoll/portrait buttons, the slot loop
+   and the four radio sprites), **(5) `RefreshInventoryWindow`** over (3) and (4). Slice 1's helpers are
+   already in place for (4) — `horizontalSlot` and `applyInventoryStance` were ported with it.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
