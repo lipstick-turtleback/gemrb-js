@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **92.6%** (132,209 / 142,756 must-port LOC).
-- **Remaining structural work:** **10,547 LOC** across 47 partial files.
+- **Realistic structural coverage:** **92.7%** (132,354 / 142,756 must-port LOC).
+- **Remaining structural work:** **10,402 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
@@ -41,8 +41,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 132,209 | **92.6%**      |
-| Remaining (realistic)                                        | 10,547  | 7.4%           |
+| **Realistic done** (full files + assessed partial slices)    | 132,354 | **92.7%**      |
+| Remaining (realistic)                                        | 10,402  | 7.3%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -59,7 +59,7 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `plugins/TTFImporter/TTFFont.cpp`        | **22.4%**      | 99%              | 199    |
 | `core/System/VFS.cpp`                    | **26.7%**      | 55%              | 778    |
 | `plugins/TTFImporter/TTFFontManager.cpp` | **32.8%**      | 99%              | 166    |
-| `core/PathFinder.cpp`                    | **46.7%**      | 85%              | 1,035  |
+| `core/PathFinder.cpp`                    | **46.7%**      | 99%              | 1,035  |
 | `plugins/SDLVideo/SDL20Video.cpp`        | **47.9%**      | 90%              | 1,122  |
 | `plugins/FXOpcodes/FXOpcodes.cpp`        | **48.3%**      | 56%              | 8,678  |
 | `core/Interface.cpp`                     | **49.4%**      | 99%              | 4,292  |
@@ -101,7 +101,7 @@ Every upstream method name of the class-based partial files, resolved against th
 | `core/Scriptable/Scriptable.cpp`         | 64/64 (100%)    | 97%              | 0       |
 | `core/Spellbook.cpp`                     | 44/44 (100%)    | 92%              | 0       |
 | `core/GameData.cpp`                      | 49/49 (100%)    | 99%              | 0       |
-| `core/PathFinder.cpp`                    | 22/22 (100%)    | 85%              | 0       |
+| `core/PathFinder.cpp`                    | 22/22 (100%)    | 99%              | 0       |
 | `core/Scriptable/Movable.cpp`            | 27/27 (100%)    | 95%              | 0       |
 | `core/Scriptable/Door.cpp`               | 23/23 (100%)    | 99%              | 0       |
 | `core/Scriptable/Highlightable.cpp`      | 12/12 (100%)    | 99%              | 0       |
@@ -135,8 +135,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | **total** | **966** | 100% |
 
 **Realistic working parity — two separate gaps:**
-1. **Structural:** engine-wide faithful-port coverage is ~92.6% LOC; the "Remaining
-   (realistic)" line above is the ~7.4% LOC still un-transcribed (unported slices of the
+1. **Structural:** engine-wide faithful-port coverage is ~92.7% LOC; the "Remaining
+   (realistic)" line above is the ~7.3% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 966 bulk-translated methods all have bodies, but "has a body" ≠
    "works". Only **966 (100.0%) are proven** (1 code-review,
@@ -370,15 +370,15 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 | 9   | `core/GameScript/GameScript.cpp`    | 216           | 2,405     | 91%    | 4    | Essentially complete: FindLink/FindIdentifier/LoadActionFlags/CheckSynonym,…                                    |
 | 10  | `core/Map.h`                        | 207           | 647       | 68%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |
 | 11  | `core/Inventory.h`                  | 160           | 373       | 57%    | 1    | All vocabularies (ASI/SLOT/IE_INV_ITEM/EQUIP/ieInventoryType), CREItem (+CopySTOItem/ResolveExpiry),…           |
-| 12  | `core/PathFinder.cpp`               | 155           | 1,035     | 85%    | 8    | Direct terrain queries, position adjustment (X/Y as scanEdges), Theta*/A* routes, flee probes, random walk…     |
-| 13  | `core/Projectile.cpp`               | 135           | 2,258     | 94%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
-| 14  | `core/EffectQueue.cpp`              | 126           | 2,521     | 95%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved…     |
-| 15  | `core/GameScript/GameScript.h`      | 117           | 1,457     | 92%    | 4    | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS…  |
-| 16  | `core/GameData.h`                   | 114           | 272       | 58%    | 1    | SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36…  |
-| 17  | `plugins/SDLVideo/SDL20Video.cpp`   | 112           | 1,122     | 90%    | 7    | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +…        |
-| 18  | `core/GUI/GameControl.h`            | 104           | 260       | 60%    | 7    | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene +…                      |
-| 19  | `core/Spellbook.cpp`                | 93            | 1,157     | 92%    | 1    | data structures + constants + page/slot bookkeeping + resref & spellid queries +…                               |
-| 20  | `core/Projectile.h`                 | 92            | 459       | 80%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
+| 12  | `core/Projectile.cpp`               | 135           | 2,258     | 94%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
+| 13  | `core/EffectQueue.cpp`              | 126           | 2,521     | 95%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved…     |
+| 14  | `core/GameScript/GameScript.h`      | 117           | 1,457     | 92%    | 4    | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS…  |
+| 15  | `core/GameData.h`                   | 114           | 272       | 58%    | 1    | SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36…  |
+| 16  | `plugins/SDLVideo/SDL20Video.cpp`   | 112           | 1,122     | 90%    | 7    | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +…        |
+| 17  | `core/GUI/GameControl.h`            | 104           | 260       | 60%    | 7    | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene +…                      |
+| 18  | `core/Spellbook.cpp`                | 93            | 1,157     | 92%    | 1    | data structures + constants + page/slot bookkeeping + resref & spellid queries +…                               |
+| 19  | `core/Projectile.h`                 | 92            | 459       | 80%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
+| 20  | `core/PathFinder.h`                 | 91            | 456       | 80%    | 8    | PF flags, PathNode/Path (in Movable.js), SearchMapFixupTable (RadiusFixup folded into…                          |
 
 ## Curated behavioral ledger (entries)
 

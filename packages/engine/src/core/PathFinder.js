@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/PathFinder.cpp core/PathFinder.h
 // Purpose: PathFinder implementation for core engine behavior.
-// Readiness: 85% (partial) / 80% (partial)
+// Readiness: 99% (partial) / 80% (partial)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -139,11 +139,22 @@ const randomY = [
 ];
 export const GL = Object.freeze({ NORMAL: 0, PASS: 1, REBOUND: 2 }); // Map.h:111–114
 
-/** ScaleDeltas (PathFinder.cpp:612–622) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
+/** StepRadius (PathFinder.cpp:613) — navmap pixels along x, an eighth of a tile. */
+const STEP_RADIUS = 2.0;
+
+/**
+ * ScaleDeltas (PathFinder.cpp:612–622) — verified, unit-tested (r1828-pathfinder-helpers.test.js).
+ *
+ * `Math.hypot` is deliberate and upstream's own: this function measures in tile space with
+ * `std::hypotf` (:623–624) because the navmap is anisotropic (16 px wide, 12 tall). Do **not**
+ * "unify" it with the `Math.sqrt` in `fixedDistance` above — upstream keeps `std::hypotf` out of
+ * the cost path on purpose (the `getHeuristic` comment at :414–417 explains why) while using it
+ * here. Two square roots, two laws.
+ */
 export function scaleDeltas(dx, dy, factor = 1) {
 	if (!dx && !dy) return [dx, dy];
 	const length = f(Math.hypot(f(dx / SEARCHMAP_TILE_WIDTH), f(dy / SEARCHMAP_TILE_HEIGHT)));
-	const scale = Math.min(f(f(2 / SEARCHMAP_TILE_WIDTH / length) * factor), 1);
+	const scale = Math.min(f(f(STEP_RADIUS / SEARCHMAP_TILE_WIDTH / length) * factor), 1);
 	return [f(dx * scale), f(dy * scale)];
 }
 
@@ -308,6 +319,12 @@ export function calculateLineEnd(tileProps, source, steps, orientation) {
 	);
 	return pathNode(point, getOrient(source, point));
 }
+
+/** The A* heuristic weight (PathFinder.cpp:390 `constexpr float_t HEURISTIC_WEIGHT = 1.5`).
+ * Named rather than inlined because it is the one number in the search that is a *choice*:
+ * weight 1 makes A* optimal, 1.5 makes it cheaper and slightly suboptimal, which is what
+ * upstream ships. */
+const HEURISTIC_WEIGHT = 1.5;
 
 function fixedDistance(a, b, weight = 1) {
 	const dx = a.x - b.x;
@@ -553,7 +570,11 @@ export function findPath(
 			closed[childIndex] = 0;
 			parents[childIndex] = bestParent;
 			distances[childIndex] = bestDistance;
-			open.push(child, childIndex, (bestDistance + fixedDistance(child, goal, 1.5)) >>> 0);
+			open.push(
+				child,
+				childIndex,
+				(bestDistance + fixedDistance(child, goal, HEURISTIC_WEIGHT)) >>> 0,
+			);
 		}
 	}
 	logDebugPathfinder("FindPath", "Pathing failed for {}", actorContext.scriptName);

@@ -1197,6 +1197,13 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 file 10 (r1953):** `core/PathFinder.cpp` 85 → 99 — 0 flags, no doc work needed, so the round
+spent itself on the claim r1782 left untested: `FindPath` (43.7 of the file's 57.7 missing depth
+points) read statement by statement. No defect; the A* timeout bound (25 iterations / 15 000 ms,
+`:429–442`), the float32 heuristic and the deliberate `hypotf`-vs-`sqrtf` split were verified and the
+last is now written at the body. `HEURISTIC_WEIGHT` and `STEP_RADIUS` are named constants. 10/20 files
+re-baselined.
+
 **LB-1 file 9 (r1952):** `core/Game.cpp` 81 → 99 (108 rows, 1641 body LOC, 0 unresolved). All six flags
 are the r1819 audit's artifacts, re-read; the round's finding is about the instrument instead — **MS-1**:
 an upstream `for`+`if` scan costs two branch points while its faithful `arr.find(cb)` spelling scores

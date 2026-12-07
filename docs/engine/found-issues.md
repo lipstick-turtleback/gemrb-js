@@ -9,6 +9,40 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1953 — LB-1 file 10: `PathFinder.cpp`, the row the audit only named
+
+`core/PathFinder.cpp` was audited at r1782 (33 rows, 12 flags → 1) and its ledger said 85 %. The census
+now reports 0 flags and the file needs no doc work — but the audit's closing line, "the remaining and
+largest rows (`FindPath` 193→157, `AdjustPosition*`) … r1231–r1236 already read and pinned", was the
+one claim that had not itself been re-read, and `FindPath` carries **43.7 of the file's 57.7 missing
+depth points** on its own. So this round read it statement by statement. No defect.
+
+What the read _did_ verify, rather than assume:
+
+- **The loop is bounded by upstream's own limit** (rule 21): one timeout check every
+  `ITERATION_FREQUENCY_OF_CHECKING_TIMEOUT = 25` iterations against
+  `FindPathTimeThresholdMs = 15 * 1000` (`:429–442`). The port's `++iterations % 25` matches, and the
+  arithmetic is `elapsed > 15000` — a port-invented smaller bound would have looked identical in a
+  passing test.
+- **The heuristic is float32-faithful**: `floor(HEURISTIC_WEIGHT * sqrt(dx²+dy²) * COST_SCALE + 0.5)`
+  with the float wraps in that order. `Math.round` would be wrong at half-values and
+  `Math.hypot` would be a different (slower, differently-rounded) call — upstream's `:414–417` comment
+  is explicit about not using it here.
+- **Two square roots, two laws.** `ScaleDeltas` measures in tile space with `std::hypotf`
+  (`:623–624`) because the navmap is anisotropic (16 px wide, 12 tall); the cost path uses `sqrtf`.
+  The port already had both right, but nothing said why, so a future "unification" was one tidy-up
+  away. It is now written at the body.
+
+Two inline numbers became named constants with their cites: `HEURISTIC_WEIGHT = 1.5` (`:390`) — the
+one number in the search that is a _choice_, since weight 1 makes A* optimal and 1.5 makes it cheaper
+and slightly suboptimal — and `STEP_RADIUS = 2.0` (`:613`). Fourth and fifth magic-number fixes of the
+sweep, after `TargetMode.Pick`, `DNJ.JUMP` and `MAX_OPERATING_DISTANCE`.
+
+Re-baselined **85 → 99** (LB-4's schema ceiling). Depth 46.7 % of a 53.7 % ceiling = 86.9 % of
+reachable, and MS-1 (r1952) explains most of that residual: this file is dense with tight scans.
+Five pin files already cover it (`r1828-pathfinder-helpers`, `upstream-pathfinder-pins`,
+`pathfinder-scheduler`, `pathfinder-worker`, `r1770-pathfinder-debug-log`), 29 tests green here.
+
 ## 2026-12-07 · r1952 — LB-1 file 9: `Game.cpp`, and a measurement that was biased against JS
 
 `core/Game.cpp` is the largest file in the census (108 rows, 1641 body LOC) and was audited at r1819
