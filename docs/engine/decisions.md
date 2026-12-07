@@ -5252,3 +5252,37 @@ Known follow-up, not a defect of this round: the interim host HUD still imports 
 `initInventoryWindow`/`updateInventoryWindow` directly (`apps/game/gui-window.js`), so its own inventory pane
 stays bg2-shaped even on IWD2 until the CHU window path replaces that mirror. The engine now has the right
 law; the host projection is the part that has not moved yet, and it is recorded here rather than papered over.
+
+## r2017 — IWD2's spellbook opens with its book model, not with a window
+
+The spellbook window was the largest untouched GUI module in the tree — eleven hundred lines of Python
+across the shared `GUIScripts/GUISPL.py` and `iwd2/GUISPL.py`, with no `GUISPL.js` anywhere, so the
+`Spellbook GUISPL ToggleSpellBookWindow` keymap row in `unhardcoded/shared.js` resolved to nothing. Landing
+it in one round would have meant porting six windows and their memorisation transactions at once, which is
+how a parity round turns into an untestable blob. So the split follows the module's own seam: this round is
+the *model* the window paints from, and the next ones are the window, then the memorise/remove/info windows.
+
+What landed: `BookNames` (`:18`), `GetActiveSpellBooks` (`:73–74`), `GetBookType` (`:79–82`),
+`GetMemorizedSpellsCount` (`:243–253`), the two list wrappers (`:255–259`) and `UpdateSpellBooksRow`
+(`:111–126`) — the four-radio book selector in full. Plus `Spellbook.GetKnownSpellsLevel`
+(`Spellbook.py:105–119`) in the shared module, because the port had the whole-book `GetKnownSpells`
+(`:75–91`) and the memorised list (`:127–148`) but not the level-scoped listing the window's right column
+reads; that is a missing sibling, not a second implementation of the same thing.
+
+Two details are worth stating because they are exactly the kind a mechanical translation gets wrong.
+`GetActiveSpellBooks` probes `GetMemorizableSpellsCount(pc, type, 0)` — the arguments are (PartyID,
+SpellType, **Level**), so this asks for *level 0* of each of the eight book types with `Bonus` left at its
+default, not "any level" and not "type 0". The test pins the full argument triple for all eight types, so a
+future refactor cannot quietly turn it into a level-1 scan. And `GetMemorizedSpellsCount` floors each stack
+at one: a fully depleted spell still occupies a page (`max(MemoCount, 1)`), which is why neither `len()` nor
+a plain sum of counters is correct.
+
+Where Python would raise mid-redraw — `GetBookType` indexing the active list with an out-of-range
+`SelectedBook`, `UpdateSpellBooksRow` looking up a radio the pack does not have — the port logs the named
+refusal and keeps painting (rule 12), the same contract the rest of the GUI ports use.
+
+The module is deliberately **not** registered in `GAME_SCRIPT_MODULES.iwd2` yet: it has no `OnLoad`, no
+`ToggleSpellBookWindow` and no window, and `runGUIScript`'s missing-function WARNING is the honest behaviour
+until the window slice lands. That is the next round: `InitSpellBookWindow` (`:21–65`),
+`NewSpellBookWindow` (`:67–71`), `UpdateSpellBookWindow` (`:128–242`), `SelectedNewPlayer` (`:84–96`),
+`SpellBookCycle` (`:102–109`) and the two loaders (`:99–100`).

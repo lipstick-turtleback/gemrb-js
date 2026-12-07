@@ -77,6 +77,41 @@ export function getKnownSpells(pc, bookType, svc) {
 }
 
 /**
+ * GetKnownSpellsLevel (Spellbook.py:105–119) — one book type at one level, deduplicated by resref
+ * in slot order. Used by the IWD2 spellbook window's right column (GUISPL.py:258–259).
+ * `svc.getSpell` stands in for GemRB.GetSpell (GUIScript.cpp:8352–8380); a spell the game data
+ * cannot resolve is logged and skipped, where GetSpell raises upstream (rule 12 port addition).
+ */
+export function getKnownSpellsLevel(pc, bookType, level, svc) {
+	const knownSpells = [];
+	const spellResRefs = [];
+	const book = pc?.spellbook;
+	if (!book) {
+		Log(LogLevel.ERROR, "Spellbook", "GetKnownSpellsLevel: actor has no spellbook");
+		return knownSpells;
+	}
+	const spellCount = book.getKnownSpellsCount(bookType, level);
+	for (let i = 0; i < spellCount; i++) {
+		const spell0 = book.getKnownSpell(bookType, level, i);
+		if (!spell0 || spellResRefs.includes(spell0.SpellResRef)) continue;
+		spellResRefs.push(spell0.SpellResRef);
+		const spell = svc?.getSpell?.(spell0.SpellResRef);
+		if (!spell) {
+			Log(
+				LogLevel.WARNING,
+				"Spellbook",
+				"GetKnownSpellsLevel: {} is unavailable",
+				spell0.SpellResRef,
+			);
+			continue;
+		}
+		// :116–117 — `Spell['BookType'] = BookType` is "just another sorting key" upstream.
+		knownSpells.push({ ...spell, SpellResRef: spell0.SpellResRef, BookType: bookType });
+	}
+	return knownSpells;
+}
+
+/**
  * GetKnownSpellsDescription (Spellbook.py:93–103) — the chargen spell listing:
  * reverse the known spells, then stable-sort them by SpellLevel (Python's
  * list.sort is stable, as is Array.prototype.sort).
