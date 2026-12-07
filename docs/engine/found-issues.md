@@ -9,6 +9,31 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1955 — LB-1 file 12: `GameScript.cpp`, where 43 % of the file lives elsewhere
+
+`core/GameScript/GameScript.cpp` has the lowest depth in the whole census (18.2 %) and the plan's §4
+order singled it out: "the ledger says only the debug dumps remain, but the census finds the JS
+carrying a fraction of upstream's branch shape". The truth is neither: **14 of its 36 rows are
+documented folds**, carrying 340 of the file's 788 upstream LOC (43 %), and the whole file's missing
+depth is **11 points**. The port does not carry that fraction — `ScriptTables.js` and
+`GameScript.js` do, as the fold reasons say (`SetupTriggers`/`SetupActions`/`SetupObjects` →
+`createOpcodeTable`, four `Setup*` rows → `applyOverrides`/`applyFlags`, the two `InitializeObjectIDS`
+rows → `readObjectLayouts`, `FindIdentifier`/`CheckSynonym` → the identifier and function-identity
+lookups).
+
+| Id   | Severity         | Port location            | Oracle | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Status             |
+| ---- | ---------------- | ------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| MS-2 | P4 (measurement) | `scripts/port-depth.mjs` | —      | A **folded** row contributes its upstream LOC to the denominator and nothing to the numerator, so a file whose laws live in a shared table module reads low no matter how faithful it is. This is the mirror of MS-1 (r1952, the scan-body bias): one depresses bodies that are written idiomatically, the other depresses files that are structured to share. A fold-heavy file's depth must be read next to the fold census — `GameScript` is 18.2 % of a 32.8 % ceiling _with_ 43 % of its LOC folded; its 22 carried rows are at 100 % of their branch shape (total gap 11 points). | `documented r1955` |
+
+The three rows that do carry a gap were read: `CacheScript` (`:1816–1849`, 5 points) hands the
+byte-level read to the BCS parser and adds a rule-12 log where GemRB is silent (`:1828–1830`);
+`Response::Execute` (`:2142–2173`, 3 points) keeps all three action-flow limbs — `AF_IMMEDIATE`-or-
+`AF_SCR_INSTANT`, `AF_NONE`, `AF_MASK` — and turns upstream's `static bool startActive` latch (`:2144`)
+into a per-call question, documented at the body for the AC-1 reason; `CheckSleepException`
+(`:2209–2220`, 2 points).
+
+Re-baselined **91 → 99** (LB-4's schema ceiling).
+
 ## 2026-12-07 · r1954 — LB-1 file 11: `Map.cpp`, a false FEATURE-DROP, and a dead gate
 
 `core/Map.cpp` (156 rows, 2188 body LOC) had five flags. Four are artifacts; the fifth was a bug in

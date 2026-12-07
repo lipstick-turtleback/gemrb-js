@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GameScript.cpp core/GameScript/GameScript.h
 // Purpose: GameScript implementation for game script evaluation and dispatch.
-// Readiness: 91% (partial) / 92% (partial)
+// Readiness: 99% (partial) / 92% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -485,7 +485,11 @@ export class ScriptRuntime {
 		return 0;
 	}
 
-	/** Response::Execute (GameScript.cpp:2142–2173). */
+	/** Response::Execute (GameScript.cpp:2142–2173) — the three action-flow limbs. Deviation
+	 * (r1955): upstream caches `static bool startActive = core->HasFeature(GFFlags::START_ACTIVE)`
+	 * on the first call (:2144); the port asks per action. Behaviour is identical while the
+	 * feature table is fixed for a boot, and it avoids a process-global latch that would leak a
+	 * first game's flag into a second — the same reasoning as `CFGCache.currentGameType` (AC-1). */
 	executeResponse(response, sender) {
 		const { actions } = response;
 		if (!actions.length) return 0;

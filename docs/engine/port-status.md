@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **92.9%** (132,671 / 142,756 must-port LOC).
-- **Remaining structural work:** **10,085 LOC** across 47 partial files.
+- **Realistic structural coverage:** **93.1%** (132,863 / 142,756 must-port LOC).
+- **Remaining structural work:** **9,893 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
@@ -41,8 +41,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 132,671 | **92.9%**      |
-| Remaining (realistic)                                        | 10,085  | 7.1%           |
+| **Realistic done** (full files + assessed partial slices)    | 132,863 | **93.1%**      |
+| Remaining (realistic)                                        | 9,893   | 6.9%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -55,7 +55,7 @@ How much of each upstream function body's _shape_ the port carries: branch point
 
 | Upstream file                            | Measured depth | Hand portPercent | LOC    |
 | ---------------------------------------- | -------------- | ---------------- | ------ |
-| `core/GameScript/GameScript.cpp`         | **18.2%**      | 91%              | 2,405  |
+| `core/GameScript/GameScript.cpp`         | **18.2%**      | 99%              | 2,405  |
 | `plugins/TTFImporter/TTFFont.cpp`        | **22.4%**      | 99%              | 199    |
 | `core/System/VFS.cpp`                    | **26.7%**      | 55%              | 778    |
 | `plugins/TTFImporter/TTFFontManager.cpp` | **32.8%**      | 99%              | 166    |
@@ -95,7 +95,7 @@ Every upstream method name of the class-based partial files, resolved against th
 | `core/GUI/GameControl.cpp`               | 87/87 (100%)    | 98%              | 0       |
 | `core/Game.cpp`                          | 97/97 (100%)    | 99%              | 0       |
 | `core/EffectQueue.cpp`                   | 62/62 (100%)    | 95%              | 0       |
-| `core/GameScript/GameScript.cpp`         | 7/7 (100%)      | 91%              | 0       |
+| `core/GameScript/GameScript.cpp`         | 7/7 (100%)      | 99%              | 0       |
 | `core/Projectile.cpp`                    | 64/64 (100%)    | 94%              | 0       |
 | `core/Inventory.cpp`                     | 87/87 (100%)    | 99%              | 0       |
 | `core/Scriptable/Scriptable.cpp`         | 64/64 (100%)    | 97%              | 0       |
@@ -135,8 +135,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | **total** | **966** | 100% |
 
 **Realistic working parity — two separate gaps:**
-1. **Structural:** engine-wide faithful-port coverage is ~92.9% LOC; the "Remaining
-   (realistic)" line above is the ~7.1% LOC still un-transcribed (unported slices of the
+1. **Structural:** engine-wide faithful-port coverage is ~93.1% LOC; the "Remaining
+   (realistic)" line above is the ~6.9% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 966 bulk-translated methods all have bodies, but "has a body" ≠
    "works". Only **966 (100.0%) are proven** (1 code-review,
@@ -366,19 +366,19 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 | 5   | `core/Interface.h`                  | 423           | 755       | 44%    | 5    | Central hub: behavioral declarations distributed across engine modules…                                         |
 | 6   | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog +…  |
 | 7   | `core/System/VFS.cpp`               | 350           | 778       | 55%    | 0    | FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem…                       |
-| 8   | `core/GameScript/GameScript.cpp`    | 216           | 2,405     | 91%    | 4    | Essentially complete: FindLink/FindIdentifier/LoadActionFlags/CheckSynonym,…                                    |
-| 9   | `core/Map.h`                        | 207           | 647       | 68%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |
-| 10  | `core/Inventory.h`                  | 160           | 373       | 57%    | 1    | All vocabularies (ASI/SLOT/IE_INV_ITEM/EQUIP/ieInventoryType), CREItem (+CopySTOItem/ResolveExpiry),…           |
-| 11  | `core/Projectile.cpp`               | 135           | 2,258     | 94%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
-| 12  | `core/EffectQueue.cpp`              | 126           | 2,521     | 95%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved…     |
-| 13  | `core/GameScript/GameScript.h`      | 117           | 1,457     | 92%    | 4    | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS…  |
-| 14  | `core/GameData.h`                   | 114           | 272       | 58%    | 1    | SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36…  |
-| 15  | `plugins/SDLVideo/SDL20Video.cpp`   | 112           | 1,122     | 90%    | 7    | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +…        |
-| 16  | `core/GUI/GameControl.h`            | 104           | 260       | 60%    | 7    | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene +…                      |
-| 17  | `core/Spellbook.cpp`                | 93            | 1,157     | 92%    | 1    | data structures + constants + page/slot bookkeeping + resref & spellid queries +…                               |
-| 18  | `core/Projectile.h`                 | 92            | 459       | 80%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
-| 19  | `core/PathFinder.h`                 | 91            | 456       | 80%    | 8    | PF flags, PathNode/Path (in Movable.js), SearchMapFixupTable (RadiusFixup folded into…                          |
-| 20  | `core/System/VFS.h`                 | 87            | 193       | 55%    | 8    | COMPLETE on the engine side (re-assessed r665): path helpers PathDelimiter/PathListSeparator,…                  |
+| 8   | `core/Map.h`                        | 207           | 647       | 68%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |
+| 9   | `core/Inventory.h`                  | 160           | 373       | 57%    | 1    | All vocabularies (ASI/SLOT/IE_INV_ITEM/EQUIP/ieInventoryType), CREItem (+CopySTOItem/ResolveExpiry),…           |
+| 10  | `core/Projectile.cpp`               | 135           | 2,258     | 94%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
+| 11  | `core/EffectQueue.cpp`              | 126           | 2,521     | 95%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved…     |
+| 12  | `core/GameScript/GameScript.h`      | 117           | 1,457     | 92%    | 4    | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS…  |
+| 13  | `core/GameData.h`                   | 114           | 272       | 58%    | 1    | SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36…  |
+| 14  | `plugins/SDLVideo/SDL20Video.cpp`   | 112           | 1,122     | 90%    | 7    | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +…        |
+| 15  | `core/GUI/GameControl.h`            | 104           | 260       | 60%    | 7    | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene +…                      |
+| 16  | `core/Spellbook.cpp`                | 93            | 1,157     | 92%    | 1    | data structures + constants + page/slot bookkeeping + resref & spellid queries +…                               |
+| 17  | `core/Projectile.h`                 | 92            | 459       | 80%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
+| 18  | `core/PathFinder.h`                 | 91            | 456       | 80%    | 8    | PF flags, PathNode/Path (in Movable.js), SearchMapFixupTable (RadiusFixup folded into…                          |
+| 19  | `core/System/VFS.h`                 | 87            | 193       | 55%    | 8    | COMPLETE on the engine side (re-assessed r665): path helpers PathDelimiter/PathListSeparator,…                  |
+| 20  | `core/Game.h`                       | 61            | 508       | 88%    | 5    | COMPLETE on the engine side: all inline accessors ported (GetNPCCount/IsBeastKnown/SetBeastKnown/GetFormation/… |
 
 ## Curated behavioral ledger (entries)
 

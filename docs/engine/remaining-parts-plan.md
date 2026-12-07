@@ -1197,6 +1197,12 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 file 12 (r1955):** `core/GameScript.cpp` 91 → 99. Its 18.2 % depth — the lowest in the census,
+and the row §4 singled out — is structural, not missing work: **14 of 36 rows are documented folds**
+carrying 43 % of the file's upstream LOC into `ScriptTables.js`/`GameScript.js`, and the missing depth
+is 11 points in total. **MS-2** records the bias (a folded row feeds the denominator, never the
+numerator) beside MS-1. 12/20 files re-baselined.
+
 **LB-1 file 11 (r1954):** `core/Map.cpp` 90 → 99 (156 rows). Four flags were artifacts; the fifth was
 the instrument's — **FD-1**: `UpdateScripts` asks a named helper (`#isThirdEdition`) that names
 `RULES_3ED`, and the census only read the caller. It now follows one level of helpers, bounded, with a
