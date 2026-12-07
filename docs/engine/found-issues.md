@@ -9,6 +9,34 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1934 — `EventMgr.cpp`'s eleven UNCITED bodies read clean
+
+Second per-file GUI read (plan §8 item 4). The eleven UNCITED factory/monitor rows were read
+against the oracle; all eleven are faithful, so the round's product is the citation they were
+missing plus one documented shape conversion:
+
+| area                                                         | verdict                                                                                                                                                            |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CreateMouseMotionEvent` (`:387–404`)                        | faithful — live `mouseButtonFlags`, `delta = MousePos() − pos`; its inline note cited `:413`, which is inside `CreateMouseWheelEvent` (drift, fixed to `:398–399`) |
+| `CreateMouseWheelEvent` (`:406–413`)                         | faithful — a motion event retagged with the wheel vector as its delta                                                                                              |
+| `CreateKeyEvent` (`:415–434`)                                | faithful — printable window `' ' … GEM_LEFT`, SHIFT case; its note cited `:437–444` (drift → `:429–431`)                                                           |
+| `CreateTouchGesture` (`:471–482`)                            | faithful — a copy of the touch with `mod` cleared and `dTheta`/`dDist` added                                                                                       |
+| `CreateTextEvent` (`:484–496`) ×2                            | faithful — the `const char*` overload only converts, both land one payload                                                                                         |
+| `CreateControllerAxisEvent` (`:498–507`)                     | faithful — `{axis, axisPct, axisDelta}` + `isScreen`                                                                                                               |
+| `CreateControllerButtonEvent` (`:509–525`)                   | faithful — the static mask is stamped before the pressed bit is applied, so A (bit 0) never records; already pinned in `gui-eventmgr.test.js`                      |
+| `CreateRedrawRequestEvent` (`:527–533`)                      | faithful                                                                                                                                                           |
+| `RegisterEventMonitor`/`UnRegisterEventMonitor` (`:356–367`) | faithful — upstream's function-static `id` is the instance counter                                                                                                 |
+| `KeyEventFromController` (`:115–139`)                        | faithful — DPad only, `keycode = 0` otherwise; SHALLOW is the switch-vs-map artifact                                                                               |
+
+**Documented deviation (new in this round):** C++'s `Event` is a tagged union and every helper
+zeroes it first (`Event e = {}`). A JS object has no union, so payload fields live at the top level
+(`event.deltaX`, `event.button`, `event.numFingers`, `event.dTheta`) and unset fields read as their
+zero default — including `isScreen: false` on non-screen events. That convention was implied by
+every helper and written nowhere; it is now a header note in `EventMgr.js`.
+
+GUI seam set: UNCITED rows 82 → 71 (128 at r1933's start). `core/GUI/EventMgr.cpp` is down to its
+single SHALLOW artifact.
+
 ## 2026-12-07 · r1933 — the UNCITED flag could not see joint doc blocks (**LB-3 fixed**)
 
 Reading `core/GUI/Control.cpp`'s ten UNCITED rows showed the flag was wrong about eight of them:

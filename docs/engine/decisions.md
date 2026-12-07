@@ -3192,3 +3192,21 @@ Pinned by `scripts/port-depth.test.js` "a joint doc block cites the later method
 (r1933)": the map's line keys (a doc block spanning several lines, keyed by the _following_
 definition's start line), the no-doc and own-doc cases, the covered row, and the refusal when the
 block names a different method.
+
+## 2026-12-07 — the event object is the C++ union flattened (r1934)
+
+`EventMgr.cpp`'s eleven UNCITED rows read clean, and the read turned up a convention that every
+helper relies on and nothing wrote down: C++'s `Event` is a tagged union, each helper zeroes it
+(`Event e = {}`) and fills one member, so `e.mouse.deltaX` and `e.touch.numFingers` are the same
+bytes. JavaScript has no union, so the port puts the payload fields at the top level
+(`event.deltaX`, `event.button`, `event.numFingers`, `event.dTheta`), and "zeroed" means "absent,
+reads as its default" — including `isScreen: false` for the non-screen events (`KeyDown`,
+`TextInput`, `RedrawRequest`).
+
+That is now a header note in `EventMgr.js`, because a reader comparing a consumer to upstream has to
+know the translation rule to check it: `event.mouse.<field>` upstream is `event.<field>` here. Two
+drifted inline cites in the same file were fixed while there (`:413` → `:398–399` for the motion
+delta, `:437–444` → `:429–431` for the printable window) — the r1932 drift class again, and each
+was re-read rather than shifted.
+
+No behavior changed. GUI seam UNCITED rows 82 → 71.

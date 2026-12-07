@@ -1084,6 +1084,9 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **EventMgr.cpp read clean r1934**: its eleven UNCITED factory/monitor rows are faithful (the
+   read is in [`found-issues.md`](found-issues.md)), and the event-union convention is now
+   documented in `EventMgr.js`; two drifted inline cites fixed. GUI UNCITED 82 → 71.
    **Control.cpp read clean r1933**: its ten UNCITED rows were eight false alarms — the port cites
    related pairs with one joint doc block, and the census attributed a doc block only to the
    definition it precedes (`sharedDocsFor`, finding LB-3). The instrument fix cuts the GUI seam

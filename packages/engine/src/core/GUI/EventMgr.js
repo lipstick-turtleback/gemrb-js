@@ -10,6 +10,15 @@
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 
+// Event shape (port deviation, r1934): C++'s `Event` is a union of payload
+// structs under one tag, and every helper zeroes the whole union first
+// (`Event e = {}`) before filling one member. A JS object has no union, so the
+// payload members live at the TOP level (`event.deltaX`, `event.button`,
+// `event.numFingers`, `event.dTheta`) and an unset field reads as its zero
+// default — including `isScreen`, which is false on every non-screen event.
+// Consumers therefore read `event.<field>` where upstream reads
+// `event.mouse.<field>` or `event.touch.<field>`.
+
 /** Mouse buttons, modifiers and special keys shared by GUI controls (EventMgr.h:31–58). */
 export const GEM_MB = Object.freeze({ ACTION: 1, MIDDLE: 2, MENU: 4 });
 export const GEM_MOD = Object.freeze({ SHIFT: 1, CTRL: 2, ALT: 4 });
@@ -252,6 +261,8 @@ export class EventMgr {
 		e.button = button;
 		return e;
 	}
+	/** CreateMouseMotionEvent (EventMgr.cpp:387–404) — live button flags plus the
+	 * point-relative delta. */
 	static createMouseMotionEvent(pos, mod = 0) {
 		const p = mousePos();
 		return {
@@ -259,12 +270,14 @@ export class EventMgr {
 			pos,
 			mod,
 			buttonStates: mouseButtonFlags,
-			// delta = MousePos() - pos, the upstream direction (EventMgr.cpp:413)
+			// delta = MousePos() - pos, the upstream direction (EventMgr.cpp:398–399)
 			deltaX: p.x - pos.x,
 			deltaY: p.y - pos.y,
 			isScreen: true,
 		};
 	}
+	/** CreateMouseWheelEvent (EventMgr.cpp:406–413) — a motion event retagged, with
+	 * the wheel vector replacing the motion delta. */
 	static createMouseWheelEvent(vec, mod = 0) {
 		const e = EventMgr.createMouseMotionEvent(mousePos(), mod);
 		e.type = EventType.MouseScroll;
@@ -272,10 +285,11 @@ export class EventMgr {
 		e.deltaY = vec.y;
 		return e;
 	}
+	/** CreateKeyEvent (EventMgr.cpp:415–434) — printable window plus SHIFT case. */
 	static createKeyEvent(keycode, down, mod = 0) {
 		let character = 0;
 		if (keycode >= 0x20 && keycode < GEM_KEY.LEFT) {
-			// printable — SHIFT uppercases it (EventMgr.cpp:437–444; the raw
+			// printable — SHIFT uppercases it (EventMgr.cpp:429–431; the raw
 			// keycode stays as-is, only the character translates)
 			character = keycode;
 			if (mod & GEM_MOD.SHIFT)
@@ -329,6 +343,8 @@ export class EventMgr {
 		}
 		return e;
 	}
+	/** CreateTouchGesture (EventMgr.cpp:471–482) — the gesture rides a copy of the
+	 * touch event with mod cleared and the rotation/pinch deltas added. */
 	static createTouchGesture(touch, rotation, pinch) {
 		return {
 			...touch,
@@ -339,12 +355,17 @@ export class EventMgr {
 			isScreen: true,
 		};
 	}
+	/** CreateTextEvent (EventMgr.cpp:484–496) — the `const char*` overload only
+	 * converts to String, so both forms land one text payload. */
 	static createTextEvent(text) {
 		return { type: EventType.TextInput, text, isScreen: false };
 	}
+	/** CreateControllerAxisEvent (EventMgr.cpp:498–507). */
 	static createControllerAxisEvent(axis, delta, pct) {
 		return { type: EventType.ControllerAxis, axis, axisPct: pct, axisDelta: delta, isScreen: true };
 	}
+	/** CreateControllerButtonEvent (EventMgr.cpp:509–525) — the static button mask
+	 * is stamped before the pressed bit is applied, and both are local. */
 	static createControllerButtonEvent(button, down) {
 		let states = controllerButtonFlags;
 		if (down) states |= button;
@@ -356,6 +377,7 @@ export class EventMgr {
 			isScreen: true,
 		};
 	}
+	/** CreateRedrawRequestEvent (EventMgr.cpp:527–533). */
 	static createRedrawRequestEvent() {
 		return { type: EventType.RedrawRequest, isScreen: false };
 	}
@@ -383,7 +405,8 @@ export class EventMgr {
 			);
 	}
 
-	/** RegisterEventMonitor / UnRegisterEventMonitor (EventMgr.cpp). */
+	/** RegisterEventMonitor / UnRegisterEventMonitor (EventMgr.cpp:356–367) — the
+	 * upstream `static size_t id` is this instance's counter. */
 	registerEventMonitor(cb, mask = -1) {
 		const id = this.nextMonitorId++;
 		this.monitors.set(id, { mask, cb });
