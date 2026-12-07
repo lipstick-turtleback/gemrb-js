@@ -119,7 +119,7 @@ function harness() {
 				queryField: (row, col) => (row === 2 && col === 1 ? "The Hive" : "?"),
 			};
 		},
-		setMapnote: (x, y, color, text) => notes.push([x, y, color, text]),
+		SetMapnote: (x, y, color, text) => notes.push([x, y, color, text]),
 		gamePause: () => {},
 		getWindow: () => mapWindow,
 	};

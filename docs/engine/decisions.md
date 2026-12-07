@@ -7153,3 +7153,34 @@ helpers), report and allowlist updated together.
 Verified: `npm test` **7987 passed / 0 failed / 211 skipped**; `npm run test:data` **8198 passed / 0
 failed**; `npm run check` (970 mechanical ports, 0 unsupported markers), `npm run build:web`,
 `npm run port:report` (no report change).
+
+## 2026-12-07 · r2069 — `FA-23` slice 3: four bindings nothing called
+
+Seven `svc.*` names moved to their upstream spellings (14 sites): the journal trio
+(`GetJournalSize`/`GetJournalEntry`/`SetJournalEntry`, `GUIScript.cpp:4985–5121`), `SetMapnote`,
+`RevealArea`, `SetMouseScrollSpeed` (`:11559–11569`) and `UpdateTooltipDelay`. The journal trio is a
+straight swap because both the binding and the port's seam call the same three helpers
+(`plugins/GUIScript/GUIScript.js:2064/2079/2106`). The other four had **no** camel seam on the facade
+at all, so their old call sites (`svc.setMapnote?.()`, `svc.revealArea?.()`, `svc.setMouseScrollSpeed?.()`,
+`svc.updateTooltipDelay?.()`) were the `?.`-with-default no-op shape: map notes never appeared, the
+unexplored fog never cleared, and the GUIOPT sliders changed nothing.
+
+`r2069-svc-bindings.test.js` pins the surface: all seven are facade members, their camel spellings are
+absent, the map bindings answer `null` with a *named* console refusal on a menu boot (`SetMapnote: no
+map`, `RevealArea: no map` — rule 12), an empty journal reads 0, and both GUIOPT setters are callable.
+
+**One rename was reverted, on evidence.** `createMovement` (2 sites) has a facade-visible binding, but
+the host drives travel through its own `windowServices` bag: pointing the module at `svc.CreateMovement`
+made the *engine* binding run instead of the host's seam, and the GUIW10 travel test lost its
+`prepareArea` request (`gui-guima.test.js:1383`) — the module consumed the click and the binding failed
+before the host path could. That is a host-seam question (which bag the GUI scripts receive), not a
+rename, so `createMovement` stays in the allowlist for its own round.
+
+The slice also drew the census's own limit: a text scan cannot tell *which* bag a `svc.<name>` is read
+from, and several of the remaining rows are local-bag contracts rather than facade names (`leaveStore`
+on the store bag, `refresh`/`portraitWin` on window bags). A rename that ignores ownership trades a
+no-op for a wrong-law.
+
+Census 67 → **60 names / 217 sites** (10 mechanical, 50 helpers). Verified: `npm test` **7991 passed /
+0 failed / 211 skipped**; `npm run test:data` **8202 passed / 0 failed**; `npm run check` (970 mechanical
+ports, 0 unsupported markers), `npm run build:web`, `npm run port:report` (no report change).

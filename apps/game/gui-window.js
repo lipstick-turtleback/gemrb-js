@@ -505,7 +505,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		restParty: (flags, dream, hp) => eng.syncRestParty?.(flags, dream, hp) ?? null,
 		// GemRB.RevealArea (GUIScript.cpp:10042–10054) — ExploreMapChunk on the
 		// current area's searchmap; the farsight reveal behind GUIMA.py:RevealMap.
-		revealArea: (x, y, radius, flags) => {
+		RevealArea: (x, y, radius, flags) => {
 			const map = eng.game.getCurrentArea();
 			if (!map) {
 				mainLogger.warning("GUI", "RevealArea: no current area to explore");
@@ -515,7 +515,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			return true;
 		},
 		// GemRB.SetMapnote (GUIScript.cpp:9845–9862) — add or clear a map note.
-		setMapnote: (x, y, color, text) => {
+		SetMapnote: (x, y, color, text) => {
 			const map = eng.game.getCurrentArea();
 			if (!map) {
 				mainLogger.warning("GUI", "SetMapnote: no current area for the note");
@@ -593,10 +593,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		SetGlobal: (name, context, value) => eng.guiScript.setGlobal(name, context, value),
 		isTOB: isTOB(gameProbe),
 		// The journal bindings (GUIScript.cpp:4985–5121) GUIJRNL.js reads and writes.
-		getJournalSize: (chapter, section) => eng.guiScript.getJournalSize(chapter, section),
-		getJournalEntry: (chapter, index, section) =>
+		GetJournalSize: (chapter, section) => eng.guiScript.getJournalSize(chapter, section),
+		GetJournalEntry: (chapter, index, section) =>
 			eng.guiScript.getJournalEntry(chapter, index, section),
-		setJournalEntry: (refOrText, section, chapter, feedback) =>
+		SetJournalEntry: (refOrText, section, chapter, feedback) =>
 			eng.guiScript.setJournalEntry(refOrText, section, chapter, feedback),
 		updateJournalNote: (ref, chapter, text) => eng.guiScript.updateJournalNote(ref, chapter, text),
 		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),

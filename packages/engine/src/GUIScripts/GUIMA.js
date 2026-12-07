@@ -55,7 +55,7 @@ export function revealMap(svc) {
 	const posX = svc.getVar?.("MapControlX") ?? 0;
 	const posY = svc.getVar?.("MapControlY") ?? 0;
 
-	if (svc.revealArea) svc.revealArea(posX, posY, 30, 1);
+	if (svc.RevealArea) svc.RevealArea(posX, posY, 30, 1);
 	else Log(LogLevel.ERROR, "GUIMA", "RevealMap: no RevealArea seam");
 	svc.gamePause?.(0, 0);
 
@@ -323,7 +323,7 @@ export function addNoteWindow(svc) {
 		const posX = svc.getVar?.("MapControlX") ?? 0;
 		const posY = svc.getVar?.("MapControlY") ?? 0;
 		const color = svc.getVar?.("Color") ?? 0;
-		if (svc.setMapnote) svc.setMapnote(posX, posY, color, noteText);
+		if (svc.SetMapnote) svc.SetMapnote(posX, posY, color, noteText);
 		else Log(LogLevel.ERROR, "GUIMA", "SetMapNote: no SetMapnote seam");
 		noteWindow.close();
 	};

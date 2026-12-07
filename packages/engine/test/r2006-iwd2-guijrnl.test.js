@@ -100,8 +100,8 @@ function makeSvc(overrides = {}) {
 		GetGameVar: (name) => (name === "chapter" ? 3 : 0),
 		setToken: (name, value) => tokens.push([name, value]),
 		setVar: (name, value) => vars.set(name, value),
-		getJournalSize: () => entries.length,
-		getJournalEntry: (chapter, index) => entries[index] ?? null,
+		GetJournalSize: () => entries.length,
+		GetJournalEntry: (chapter, index) => entries[index] ?? null,
 		...overrides,
 	};
 	return svc;
@@ -185,7 +185,7 @@ test("UpdateJournalWindow: one repaint per entry, and a null entry is skipped (i
 	const svc = makeSvc();
 	const win = fakeJournalWindow();
 	svc.entries.push({ GameTime: 4500 * 25, Text: 7001 }, { GameTime: 4500 * 49, Text: 7002 });
-	svc.getJournalEntry = (chapter, index) => (index === 1 ? null : (svc.entries[index] ?? null));
+	svc.GetJournalEntry = (chapter, index) => (index === 1 ? null : (svc.entries[index] ?? null));
 
 	Iwd2.initJournalWindow(win, svc);
 	const text = win.getControl(1);

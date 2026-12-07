@@ -106,7 +106,7 @@ function makeSvc({ game = makeGame(), worldmap = makeWorldMap(), ...flags } = {}
 	setGuiDictionary(dict);
 	const calls = {
 		loads: [],
-		revealArea: [],
+		RevealArea: [],
 		pauses: [],
 		mapnotes: [],
 		tokens: new Map(),
@@ -148,9 +148,9 @@ function makeSvc({ game = makeGame(), worldmap = makeWorldMap(), ...flags } = {}
 			return svc.loaders?.(id, pack) ?? null;
 		},
 		getView: (group) => svc.views?.[group] ?? null,
-		revealArea: (...args) => calls.revealArea.push(args),
+		RevealArea: (...args) => calls.RevealArea.push(args),
 		gamePause: (...args) => calls.pauses.push(args),
-		setMapnote: (...args) => calls.mapnotes.push(args),
+		SetMapnote: (...args) => calls.mapnotes.push(args),
 		setToken: (name, value) => calls.tokens.set(name, value),
 		createMovement: (...args) => calls.movements.push(args),
 		executeString: (...args) => calls.exec.push(args),
@@ -557,7 +557,7 @@ test("ShowMap locks the note buttons, clears the label and reveals on click", ()
 
 	const map = win.getControl(2);
 	map.performAction();
-	assert.deepEqual(svc.calls.revealArea, [[7, 9, 30, 1]]); // RevealArea(x, y, 30, 1)
+	assert.deepEqual(svc.calls.RevealArea, [[7, 9, 30, 1]]); // RevealArea(x, y, 30, 1)
 	assert.ok(svc.calls.pauses.length >= 2);
 	assert.deepEqual(win.manager.closed, [win]);
 });
@@ -1175,7 +1175,7 @@ test("BG2:EE stock GUIMAP opens from the authored menu button and restores the H
 			setCurrentDateTokens(pc.PCStats, eng.game, eng.time, (ref) => eng.getString(ref));
 			return true;
 		},
-		revealArea: (x, y, radius, flags) => {
+		RevealArea: (x, y, radius, flags) => {
 			const map = eng.game.getCurrentArea();
 			if (!map) return false;
 			map.exploreMapChunk(new SearchmapPoint(new Point(x, y)), radius, Boolean(flags));

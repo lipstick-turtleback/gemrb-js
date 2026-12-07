@@ -6,7 +6,7 @@
 // on the window path that uses it, and the unit suite cannot see it because each GUI-script test
 // builds its own svc fake that authors the names the module reads (the FA-22 hiding mechanism).
 //
-// The census (docs/engine/audit-svc-names-r2066.md): 257 distinct names read, 67 unbound, 231 sites.
+// The census (docs/engine/audit-svc-names-r2066.md): 255 distinct names read, 60 unbound, 217 sites.
 // The allowlist below is that read-out and is shrink-only: a rename to the upstream name or a ported
 // helper removes entries, and a new unbound call fails this test.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -21,7 +21,7 @@ const GAME = decodeURIComponent(
 	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 );
 
-/** The measured unbound set (67 names) — shrink-only, see the audit report. */
+/** The measured unbound set (60 names) — shrink-only, see the audit report. */
 const UNBOUND = [
 	"getPC",
 	"getFont",
@@ -39,7 +39,6 @@ const UNBOUND = [
 	"helpControl",
 	"openLoadWindow",
 	"session",
-	"setMapnote",
 	"classTables",
 	"combatDetails",
 	"getWindow",
@@ -50,14 +49,10 @@ const UNBOUND = [
 	"createMovement",
 	"gameControl",
 	"getAnimationFactory",
-	"getJournalEntry",
-	"getJournalSize",
 	"openInventoryWindow",
 	"openService",
 	"pressQuickWeapon",
 	"returnToStart",
-	"revealArea",
-	"setJournalEntry",
 	"storeExists",
 	"time",
 	"canDualClass",
@@ -82,25 +77,18 @@ const UNBOUND = [
 	"runRestScripts",
 	"setEquippedQuickSlot",
 	"setGamedaysAndHourToken",
-	"setMouseScrollSpeed",
 	"Spellbook_GetKnownSpells",
 	"storeRef",
 	"tab",
 	"tables",
 	"toggleRevealDetails",
 	"updateJournalNote",
-	"updateTooltipDelay",
 ];
 
-/** The 17 unbound names whose upstream spelling IS on the facade: the fix is the rename. */
+/** The 10 unbound names whose upstream spelling IS on the facade: the fix is the rename. */
 const UPSTREAM_SPELLING = [
 	"useItem",
-	"setMapnote",
 	"createMovement",
-	"getJournalEntry",
-	"getJournalSize",
-	"revealArea",
-	"setJournalEntry",
 	"getCombatDetails",
 	"getPlayerPortrait",
 	"leaveStore",
@@ -109,8 +97,6 @@ const UPSTREAM_SPELLING = [
 	"restParty",
 	"runRestScripts",
 	"setEquippedQuickSlot",
-	"setMouseScrollSpeed",
-	"updateTooltipDelay",
 ];
 
 test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, async () => {

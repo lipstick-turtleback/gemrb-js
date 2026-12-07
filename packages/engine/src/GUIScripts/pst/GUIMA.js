@@ -219,8 +219,8 @@ export function noteChanged(svc, edit) {
 	if (edit) viewSetBackground(edit, "MAMOSED1", svc.gs ?? svc);
 	const posX = svc.getVar?.("MapControlX") ?? 0; // :98
 	const posY = svc.getVar?.("MapControlY") ?? 0; // :99
-	if (svc.setMapnote)
-		svc.setMapnote(posX, posY, 1, text); // :100
+	if (svc.SetMapnote)
+		svc.SetMapnote(posX, posY, 1, text); // :100
 	else Log(LogLevel.ERROR, "pst/GUIMA", "NoteChanged: no SetMapnote seam");
 
 	// :102–104 — through the MAP alias: the page may have replaced the control since.

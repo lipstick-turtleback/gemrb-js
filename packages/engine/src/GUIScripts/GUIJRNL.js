@@ -208,9 +208,9 @@ export function updateLogWindow(journalWindow, svc) {
 	text?.clearSelectOptions();
 	text?.clearText();
 	const entryList = [];
-	const size = svc.getJournalSize?.(chapter, section) ?? 0;
+	const size = svc.GetJournalSize?.(chapter, section) ?? 0;
 	for (let i = 0; i < size; i++) {
-		const je = svc.getJournalEntry?.(chapter, i, section);
+		const je = svc.GetJournalEntry?.(chapter, i, section);
 		if (je) entryList.push(je);
 	}
 
@@ -280,7 +280,7 @@ export function updateLogWindow(journalWindow, svc) {
 /** SaveEntry (GUIJRNL.py:118–122) — commit the editor text as a journal entry
  * in the current section/chapter, then refresh the list. */
 export function saveEntry(window, text, svc) {
-	if (text) svc.setJournalEntry?.(text, section, chapter, 61434);
+	if (text) svc.SetJournalEntry?.(text, section, chapter, 61434);
 	window.close();
 	updateLogWindow(null, svc);
 }
@@ -298,7 +298,7 @@ export function deleteEntry(window, svc, entry = null) {
 		return;
 	}
 	const confirmDeleteEntry = () => {
-		if (entry) svc.setJournalEntry(entry.Text, -1, entry.Chapter, 25301);
+		if (entry) svc.SetJournalEntry(entry.Text, -1, entry.Chapter, 25301);
 		confirmWindow.close();
 		window.close();
 		if (entry) updateLogWindow(null, svc);

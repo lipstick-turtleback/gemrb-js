@@ -2146,3 +2146,19 @@ next wave what to skip.
     facade bag (`apps/game/gui-window.js`) is a **second home** for the same interface — it answered
     `getGameVar` but not the upstream name, so the HUD journal broke until the bag supplied
     `GetGameVar` (and the previously missing `SetGlobal`). Census 69 → **67 names / 231 sites**.
+17. **r2069 — `FA-23` slice 3: the bindings nothing was calling.** Seven names moved: the journal trio
+    (`GetJournalSize`/`GetJournalEntry`/`SetJournalEntry`), `SetMapnote`, `RevealArea`,
+    `SetMouseScrollSpeed` and `UpdateTooltipDelay` (14 sites). Four of them had **no** camel seam on
+    the facade, so every old `svc.setMapnote?.()` / `svc.revealArea?.()` was the `?.`-no-op shape again;
+    the journal trio was 1:1 because both sides call the same three helpers
+    (`plugins/GUIScript/GUIScript.js:2064/2079/2106`). Pin: `r2069-svc-bindings.test.js` — facade
+    membership, the map bindings' *named* refusals on a menu boot (`SetMapnote: no map`,
+    `RevealArea: no map`, rule 12), an empty journal reading 0, and both GUIOPT setters callable.
+    **One name was deliberately left un-renamed: `createMovement`.** It has a facade-visible binding,
+    but the host drives travel through its own `windowServices` bag, and pointing the module at
+    `svc.CreateMovement` made the *engine* binding run instead of the host seam — the GUIW10 travel
+    test lost its `prepareArea` request (`gui-guima.test.js:1383`). Which bag the GUI scripts receive
+    is a host-seam design question, not a rename, so it keeps its allowlist row until that round.
+    **The rule:** a census name is not automatically a facade read — 5 of the 60 remaining rows are
+    local-bag contracts (`leaveStore` on the store bag, `refresh`/`portraitWin` on window bags), and a
+    rename that ignores which object owns the name trades a no-op for a wrong-law.

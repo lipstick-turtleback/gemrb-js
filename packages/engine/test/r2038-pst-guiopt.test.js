@@ -215,10 +215,10 @@ function makeSvc({ views = {} } = {}) {
 		},
 		updateVolume: (group) => calls.updateVolume.push(group),
 		SetGamma: (brightness, contrast) => calls.gamma.push([brightness, contrast]),
-		updateTooltipDelay: () => {
+		UpdateTooltipDelay: () => {
 			calls.tooltipDelay += 1;
 		},
-		setMouseScrollSpeed: (speed) => calls.mouseSpeed.push(speed),
+		SetMouseScrollSpeed: (speed) => calls.mouseSpeed.push(speed),
 		quitGame: () => {
 			calls.quit += 1;
 		},

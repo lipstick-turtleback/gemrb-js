@@ -89,9 +89,9 @@ export function updateJournalWindow(window, svc) {
 	text?.clearText();
 
 	let journalText = "";
-	const size = svc.getJournalSize?.(chapter) ?? 0;
+	const size = svc.GetJournalSize?.(chapter) ?? 0;
 	for (let i = 0; i < size; i++) {
-		const je = svc.getJournalEntry?.(chapter, i);
+		const je = svc.GetJournalEntry?.(chapter, i);
 		if (!je) continue; // :63
 
 		// :66–73 — the game clock is 4500 ticks to the hour, 24 hours to the day, and the

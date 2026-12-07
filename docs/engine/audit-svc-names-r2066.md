@@ -16,16 +16,16 @@ So the public surface is the **upstream** name set; the camel names are internal
 
 | metric                                                         | value                      |
 | -------------------------------------------------------------- | -------------------------- |
-| distinct `svc.*` names read by the GUI scripts                 | 257                        |
-| names absent from the facade                                   | **67**                     |
-| call sites behind those names                                  | **231**                    |
-| of the 67, names whose upstream counterpart _is_ on the facade | **20**                     |
-| of the 67, names with no upstream counterpart at all           | **50**                     |
-| sites by family                                                | bg2 196 · pst 22 · iwd2 13 |
+| distinct `svc.*` names read by the GUI scripts                 | 255                        |
+| names absent from the facade                                   | **60**                     |
+| call sites behind those names                                  | **217**                    |
+| of the 60, names whose upstream counterpart _is_ on the facade | **20**                     |
+| of the 60, names with no upstream counterpart at all           | **50**                     |
+| sites by family                                                | bg2 188 · pst 18 · iwd2 11 |
 
 Both halves are real defects, but they are **not** what `FA-22` describes. `FA-22` claimed the `iwd2/` family's capitalised calls (`svc.GetVar`, `svc.GetString`, …) have no facade behind them; the facade carries the whole upstream name set, so those calls resolve (measured: `typeof svc.GetVar === "function"`, likewise `GetString`, `SetVar`, `LoadTable`, `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty`, `GetCombatDetails`). The one real capitalised gap is `Spellbook_GetKnownSpells` (`iwd2/CharOverview.js:245`), which has no upstream `METHOD` row at all (`GUIScript.cpp:12810–13136`) — a port-invented name.
 
-The real family is the **other direction**: 67 camelCase names that a GUI script reads and the facade never defines. Two shapes:
+The real family is the **other direction**: 60 camelCase names that a GUI script reads and the facade never defines. Two shapes:
 
 1. **20 names that are simply the wrong spelling** — the upstream name exists, the script uses a camelCase form nobody defines. These are mechanical: call the upstream name. Examples: `setGlobal` → `SetGlobal`, `getGameVar` → `GetGameVar`, `useItem` → `UseItem`, `restParty` → `RestParty`, `loadSymbol` → `LoadSymbol`.
 2. **50 names with no upstream counterpart** — these are **Python module helpers the port flattened onto `svc` and never wrote**. Example: `getPC` (40 sites) is `def GetPC()` in `GUISTORE.py:990`, a module-local helper, not a `GemRB` binding; `getFont` (34 sites) is the same shape. Every one of these is a `TypeError` (or, where the value is passed rather than called, `undefined`) the moment its window path runs — e.g. `GUIINV.js:93` calls `svc.getPC()` inside a colour-picker click, and `Container.js:109` hands `svc.getFont` (undefined) to `setEncumbranceLabels`.
@@ -34,6 +34,19 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ### Slices landed
 
+- **r2069 — the journal trio, map notes and three direct bindings (7 names, 14 sites).** `getJournalSize`,
+  `getJournalEntry`, `setJournalEntry`, `setMapnote`, `revealArea`, `setMouseScrollSpeed` and
+  `updateTooltipDelay` moved to `GetJournalSize`, `GetJournalEntry`, `SetJournalEntry`, `SetMapnote`,
+  `RevealArea`, `SetMouseScrollSpeed`, `UpdateTooltipDelay`. The journal trio is the same three helpers
+  on both sides (`plugins/GUIScript/GUIScript.js:2064/2079/2106`), so the signatures line up 1:1;
+  `SetMapnote`, `RevealArea`, `SetMouseScrollSpeed` and `UpdateTooltipDelay` had **no** camel seam at
+  all, so their old call sites were `undefined` (`?.`) no-ops.
+  Deferred, with the reason recorded: **`createMovement`** (2 sites). It does have a facade-visible
+  name, but the host drives travel through its own `windowServices` bag, and switching the module to
+  `svc.CreateMovement` made the engine facade's binding run instead of the host's seam — the
+  GUIW10 travel test lost its `prepareArea` request (`gui-guima.test.js:1383`). That is a host-seam
+  design question (which bag the GUI scripts receive), not a rename, so it stays in the allowlist
+  until its own round.
 - **r2068 — `setGlobal` + `getGameVar` (24 sites).** Renamed to `SetGlobal` / `GetGameVar`
   (`GUIScript.cpp:4111–4147`, `:4156–4192`). Both are safe renames on real installs: `ieVarsMap`
   folds keys to upper case, exactly like upstream's `unordered_map<ieVariable, …, CstrHashCI>`
@@ -48,7 +61,7 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 - **r2067 — `getGameTime` (4 sites).** Renamed to the upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`) in `Clock.js` (both dial updates), `GUIJRNL.js` and `pst/Clock.js`; the six test fakes that supply it now author the upstream key too (they stand in for the facade, so they have to speak the facade's name). Deliberate side effect: the binding divides by `game.time.defaultTicksPerSec` with `??` where the port's camel seam used `|| 15` — upstream has no guard there, so the binding is the faithful one. Three fx-context fakes (`r1456`, `r1516`, `r1517`) keep the camel `getGameTime`: those are the **effect** seam, a different object from the GUI facade.
   The user-visible half: the camel `getGameTime` was never on the GUI facade at all (`svc.getGameTime === undefined`, now pinned by `r2067-svc-getgametime.test.js`), so every `svc.getGameTime?.() ?? 0` read silently produced **0** — the BG2 and PST dials' hour was stuck at 0 and the journal title's time was 0. This is what the `?.`-with-`?? fallback shape hides: a misspelled seam does not throw, it answers a plausible default.
 
-## The 67 names
+## The 60 names
 
 `class` column: `upstream name is X` = the counterpart exists on the facade, so the fix is to call it; `no upstream counterpart` = a Python helper the port never wrote (needs its `.py` read and a home in the module or the shared `*Common.js`).
 
@@ -70,7 +83,6 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 | `helpControl`              | 4     | no upstream counterpart                   | bg2/GUIOPTControls.js:28, bg2/GUIOPTControls.js:120, bg2/GUIOPTControls.js:127, …     |
 | `openLoadWindow`           | 4     | no upstream counterpart                   | bg2/GUIOPT.js:89, bg2/GUIOPT.js:89, bg2/GUIWORLD.js:202, …                            |
 | `session`                  | 4     | no upstream counterpart                   | bg2/GUISTORE.js:218, bg2/GUISTORE.js:933, bg2/GUISTORE.js:997, …                      |
-| `setMapnote`               | 4     | upstream name is `SetMapnote`             | bg2/GUIMA.js:324, bg2/GUIMA.js:324, pst/GUIMA.js:203, …                               |
 | `classTables`              | 3     | no upstream counterpart                   | bg2/DualClass.js:163, bg2/DualClass.js:220, bg2/LUProfsSelection.js:194               |
 | `combatDetails`            | 3     | no upstream counterpart                   | bg2/GUICommon.js:171, bg2/GUIREC.js:543, bg2/GUIREC.js:741                            |
 | `getWindow`                | 3     | no upstream counterpart                   | bg2/InventoryCommon.js:1304, pst/GUIINV.js:349, pst/GUIMA.js:221                      |
@@ -81,14 +93,10 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 | `createMovement`           | 2     | upstream name is `CreateMovement`         | bg2/GUIMACommon.js:63, bg2/GUIMACommon.js:72                                          |
 | `gameControl`              | 2     | no upstream counterpart                   | bg2/Container.js:231, bg2/GUICommonWindows.js:456                                     |
 | `getAnimationFactory`      | 2     | no upstream counterpart                   | bg2/LUProfsSelection.js:254, bg2/PortraitWindow.js:303                                |
-| `getJournalEntry`          | 2     | upstream name is `GetJournalEntry`        | bg2/GUIJRNL.js:206, iwd2/GUIJRNL.js:81                                                |
-| `getJournalSize`           | 2     | upstream name is `GetJournalSize`         | bg2/GUIJRNL.js:204, iwd2/GUIJRNL.js:79                                                |
 | `openInventoryWindow`      | 2     | no upstream counterpart                   | bg2/GUICommonWindows.js:430, bg2/GUICommonWindows.js:430                              |
 | `openService`              | 2     | no upstream counterpart                   | bg2/GUISTORE.js:256, bg2/GUISTORE.js:1976                                             |
 | `pressQuickWeapon`         | 2     | no upstream counterpart                   | bg2/ActionsWindow.js:232, bg2/ActionsWindow.js:597                                    |
 | `returnToStart`            | 2     | no upstream counterpart                   | bg2/GUICommonWindows.js:253, bg2/GUICommonWindows.js:254                              |
-| `revealArea`               | 2     | upstream name is `RevealArea`             | bg2/GUIMA.js:58, bg2/GUIMA.js:58                                                      |
-| `setJournalEntry`          | 2     | upstream name is `SetJournalEntry`        | bg2/GUIJRNL.js:275, bg2/GUIJRNL.js:292                                                |
 | `storeExists`              | 2     | no upstream counterpart                   | bg2/GUISTORE.js:490, bg2/GUISTORE.js:490                                              |
 | `time`                     | 2     | no upstream counterpart                   | iwd2/GUIREC.js:1732, pst/GUIREC.js:467                                                |
 | `canDualClass`             | 1     | no upstream counterpart                   | bg2/GUIREC.js:272                                                                     |
@@ -113,17 +121,15 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 | `runRestScripts`           | 1     | upstream name is `RunRestScripts`         | bg2/MenuWindow.js:181                                                                 |
 | `setEquippedQuickSlot`     | 1     | upstream name is `SetEquippedQuickSlot`   | pst/FloatMenuWindow.js:157                                                            |
 | `setGamedaysAndHourToken`  | 1     | no upstream counterpart                   | bg2/Clock.js:64                                                                       |
-| `setMouseScrollSpeed`      | 1     | upstream name is `SetMouseScrollSpeed`    | pst/GUIOPT.js:381                                                                     |
 | `Spellbook_GetKnownSpells` | 1     | no upstream counterpart                   | iwd2/CharOverview.js:235                                                              |
 | `storeRef`                 | 1     | no upstream counterpart                   | bg2/GUISTORE.js:2009                                                                  |
 | `tab`                      | 1     | no upstream counterpart                   | bg2/GUISTORE.js:1924                                                                  |
 | `tables`                   | 1     | no upstream counterpart                   | iwd2/IDLUCommon.js:253                                                                |
 | `toggleRevealDetails`      | 1     | no upstream counterpart                   | bg2/PortraitWindow.js:398                                                             |
 | `updateJournalNote`        | 1     | no upstream counterpart                   | bg2/GUIJRNL.js:352                                                                    |
-| `updateTooltipDelay`       | 1     | upstream name is `UpdateTooltipDelay`     | pst/GUIOPT.js:375                                                                     |
 
 ## Fix order
 
-1. **The 17 remaining mechanical spellings** first: rename each call site to the upstream name. They need no new behaviour, and each rename removes a guaranteed `TypeError`.
+1. **The 10 remaining mechanical spellings** first: rename each call site to the upstream name. They need no new behaviour, and each rename removes a guaranteed `TypeError`.
 2. **The 50 helpers**, highest site count first (`getPC` 40, `getFont` 34, then `optionsWin`, `portraitWin`, `actionsWin`, `refresh`, …), each with its Python source read: a module-local helper stays module-local; a helper several modules share belongs in the family's `*Common.js`, never on the facade (the facade is the upstream `GemRB` module, not a bag of script helpers).
 3. Re-run the census after each slice; the allowlist in `r2066-svc-names.test.js` only ever shrinks.

@@ -411,7 +411,7 @@ test("r1702 H2: the journal's section restore is documented, not silently claime
 		getVar: (name) => (name === "Section" ? 4 : 0),
 		setVar: (name) => order.push(`setVar:${name}`),
 		getString: () => "",
-		getJournalSize: () => 0,
+		GetJournalSize: () => 0,
 		GetGameVar: () => 0,
 		setToken: () => {},
 		gameData: { loadTable: () => null },

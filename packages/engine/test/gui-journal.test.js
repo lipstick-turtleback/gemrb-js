@@ -80,9 +80,9 @@ function makeSvc({ game, strings, font, loadWindow }) {
 		setToken: (name, value) => tokens.set(name, value),
 		getVar: (name) => dict.get(name) ?? null,
 		setVar: (name, value) => dict.set(name, value),
-		getJournalSize: (chapter, section) => getJournalSize(game, chapter, section),
-		getJournalEntry: (chapter, index, section) => getJournalEntry(game, chapter, index, section),
-		setJournalEntry: (text, section, chapter, feedback) => {
+		GetJournalSize: (chapter, section) => getJournalSize(game, chapter, section),
+		GetJournalEntry: (chapter, index, section) => getJournalEntry(game, chapter, index, section),
+		SetJournalEntry: (text, section, chapter, feedback) => {
 			calls.push({ text, section, chapter, feedback });
 			setJournalEntry(game, text, section, chapter, feedback, (t) => {
 				const ref = 500 + calls.length - 1;
@@ -460,10 +460,10 @@ test("BG2:EE stock GUIJRNL opens from the authored menu button and restores the 
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
 		getView: (name) => views[name] ?? null,
 		loadWindow: (id, packName, pos) => manager.loadWindow(id, packName, pos),
-		getJournalSize: (chapter, section) => eng.guiScript.getJournalSize(chapter, section),
-		getJournalEntry: (chapter, index, section) =>
+		GetJournalSize: (chapter, section) => eng.guiScript.getJournalSize(chapter, section),
+		GetJournalEntry: (chapter, index, section) =>
 			eng.guiScript.getJournalEntry(chapter, index, section),
-		setJournalEntry: (refOrText, section, chapter, feedback) =>
+		SetJournalEntry: (refOrText, section, chapter, feedback) =>
 			eng.guiScript.setJournalEntry(refOrText, section, chapter, feedback),
 		gamePause,
 		gameControl: eng.control,

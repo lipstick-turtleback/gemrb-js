@@ -397,13 +397,13 @@ export function openGameplayOptionsWindow(svc) {
 /** UpdateTooltips (GUIOPT.py:204–206) — help line plus `GemRB.UpdateTooltipDelay`. */
 export function updateTooltips(svc, window) {
 	window.getControl(12)?.setText(svc.getString(31232)); // :205
-	svc.updateTooltipDelay?.(); // :206
+	svc.UpdateTooltipDelay?.(); // :206
 }
 
 /** UpdateMouseSpeed (GUIOPT.py:208–210) — help line plus the live edge-scroll speed. */
 export function updateMouseSpeed(svc, window) {
 	window.getControl(12)?.setText(svc.getString(31230)); // :209
-	svc.setMouseScrollSpeed?.(svc.getVar?.("Mouse Scroll Speed") ?? 0); // :210
+	svc.SetMouseScrollSpeed?.(svc.getVar?.("Mouse Scroll Speed") ?? 0); // :210
 }
 
 /** OpenFeedbackOptionsWindow (GUIOPT.py:214–240) — the "states / misc" feedback page. */
