@@ -36,7 +36,7 @@ test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUI
 	};
 	const pictures = [];
 	const svc = {
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getString: (ref) => `[${ref}]`,
 		loadWindow: () => win,
 		gameType: "bg2ee",

@@ -143,7 +143,7 @@ function harness({ berserkAfterEquip = true, slot = 1 } = {}) {
 	const svc = {
 		gs,
 		gameType: "bg2ee",
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		inCombat: () => false,
 		SetGlobal: (name, area, value) => globals.push([name, area, value]),
 		refresh: () => {},

@@ -230,7 +230,7 @@ test("The item description window dispatches special uses in the upstream order 
 			resolveEffect: (ref) => (ref === "Spell:Learn" ? LEARN_OPCODE : -1),
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 		},
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		loadWindow: (id, pack) => {
 			packs.push([id, pack]);
 			const win = {
@@ -339,7 +339,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 			resolveEffect: () => -1,
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 		},
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		loadWindow: (id) => {
 			const win = {
 				getControl: (id2) => {
@@ -472,7 +472,7 @@ test("The identify chain marks items identified through spell or scroll (Invento
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 			getVar: () => 0,
 		},
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		loadWindow: makeWindow,
 		getString: (ref) => `str${ref}`,
 		refresh: () => {},
@@ -537,7 +537,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 			getVar: (name) => (name === "GUIEnhancements" ? 2 : 0), // GE_TRY_IDENTIFY_ON_TRANSFER
 		},
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 	};
 	bindItemSlotActions(svc, button, 4, "inventory");
 	assert.ok(entry.Flags & IE_INV_ITEM.IDENTIFIED, "the transfer bit auto-identifies");
@@ -560,7 +560,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 			getVar: (name) => (name === "GUIEnhancements" ? 4 : 0),
 		},
-		getPC: () => ({
+		GameGetSelectedPCSingle: () => ({
 			getStat: () => 20,
 			inventory: { getSlotItem: () => bagEntry, changeItemFlag: () => {} },
 		}),

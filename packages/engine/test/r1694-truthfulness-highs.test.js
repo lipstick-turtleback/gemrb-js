@@ -190,7 +190,7 @@ test("r1694 P0-4d: ButtonState.ENABLED is the GUIDefines alias, and an invalid s
 
 test("r1694 P0-5b: slot 0 (helmet) gets its press/right/shift handlers", () => {
 	const gs = { gameData: {} };
-	const svc = { gs, getPC: () => null };
+	const svc = { gs, GameGetSelectedPCSingle: () => null };
 	const helmet = new Button(new Region(0, 0, 20, 20));
 	bindItemSlotActions(svc, helmet, 0, "inventory", true);
 	for (const action of [
@@ -276,7 +276,7 @@ function mkSvc(vars = new Map()) {
 		vars,
 		isEE: true,
 		getString: String,
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getBackpack: () => [],
 		getFont: () => null,
 		playDefaultSound: () => {},
@@ -373,7 +373,7 @@ test("r1694 P0-4c: the identify window's scrollbar binds TopIndex (GUISTORE.py:5
 	const svc = {
 		...mkSvc(vars),
 		session,
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getBackpack: () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
 	};
 	bindStoreIdentifyWindow(win, null, svc);

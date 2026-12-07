@@ -37,6 +37,22 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ### Slices landed
 
+- **r2071 — `getPC` (42 sites): the store's own shopper.** Upstream has exactly one `def GetPC()`
+  (`GUISTORE.py:990–1008`) and every other module calls `GemRB.GameGetSelectedPCSingle()`
+  (`GUIRECCommon.py:57,123`+`:165,171,187,265,301,314`, `InventoryCommon.py:35,48,70,88,198…`,
+  `bg2/GUIINV.py:108,130`, `PaperDoll.py:331`, `GUIPortraitCommon.py`, `pst/GUIINV.py`). The port had
+  flattened all 42 onto a facade-level `svc.getPC` that exists nowhere, so **everything** that needs the
+  selected PC got `undefined`: the store panes had no shopper (see **FA-27** in
+  [found-issues](found-issues.md)), `InventoryClosed`/drag handlers threw on `getSlotItem`, and the
+  records/portrait pages fell back to their constructor actor. Fixed by routing the 17 store reads
+  through the module's own `storePC()` (the r1702 port of `GetPC`'s change law) and the other 25 to
+  `svc.GameGetSelectedPCSingle()`. Two port laws had to be re-seated while doing it:
+  `openStoreWindow` now seeds `PreviousPC` (a stale shopper fired a mid-`GulpDrink` index reset — the
+  tavern test caught it charging the wrong drink), and `Store::IsItemAvailable` accepts the facade
+  binding before its camel fallbacks (`Store.cpp:59` uses `game->GetSelectedPCSingle`; GUI callers hand
+  the facade in). Pin: `r2071-svc-getpc.test.js` (a source-shape scan that no GUI script reads a
+  facade-level `getPC`, plus the `storePC`/`resetStorePC` laws), mutation-checked by re-introducing one
+  call site. Census **52 → 51 names / 205 → 163 sites**.
 - **r2070 — the actor/global-id trio, five mechanical names, and the two-facade defect they exposed (8 names, 12 sites).**
   `getCombatDetails`, `getPlayerPortrait`, `setEquippedQuickSlot`, `useItem`, `loadSymbol`,
   `prepareSpontaneousCast`, `runRestScripts` and `restParty` moved to their upstream spellings; `RestParty`
@@ -83,7 +99,7 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 - **r2067 — `getGameTime` (4 sites).** Renamed to the upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`) in `Clock.js` (both dial updates), `GUIJRNL.js` and `pst/Clock.js`; the six test fakes that supply it now author the upstream key too (they stand in for the facade, so they have to speak the facade's name). Deliberate side effect: the binding divides by `game.time.defaultTicksPerSec` with `??` where the port's camel seam used `|| 15` — upstream has no guard there, so the binding is the faithful one. Three fx-context fakes (`r1456`, `r1516`, `r1517`) keep the camel `getGameTime`: those are the **effect** seam, a different object from the GUI facade.
   The user-visible half: the camel `getGameTime` was never on the GUI facade at all (`svc.getGameTime === undefined`, now pinned by `r2067-svc-getgametime.test.js`), so every `svc.getGameTime?.() ?? 0` read silently produced **0** — the BG2 and PST dials' hour was stuck at 0 and the journal title's time was 0. This is what the `?.`-with-`?? fallback shape hides: a misspelled seam does not throw, it answers a plausible default.
 
-## The 60 names (the r2066 measurement; 52 remain at r2070)
+## The 60 names (the r2066 measurement; 51 remain at r2071)
 
 `class` column: `upstream name is X` = the counterpart exists on the facade, so the fix is to call it; `no upstream counterpart` = a Python helper the port never wrote (needs its `.py` read and a home in the module or the shared `*Common.js`).
 

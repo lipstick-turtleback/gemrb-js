@@ -98,6 +98,9 @@ function mkPc(ref = "SW1H01") {
 	};
 }
 
+/** One stable Actor instance: GameGetSelectedPCSingle never invents a new one. */
+const defaultPC = mkPc();
+
 function mkSvc(session, extra = {}) {
 	const vars = new Map();
 	const calls = [];
@@ -113,7 +116,7 @@ function mkSvc(session, extra = {}) {
 		getString: String,
 		setVar: (name, value) => vars.set(name, value),
 		getVar: (name) => vars.get(name) ?? 0,
-		getPC: () => mkPc(),
+		GameGetSelectedPCSingle: () => defaultPC,
 		getBackpack: () => [0, 1, 2, 3],
 		getFont: () => null,
 		playDefaultSound: () => {},
@@ -227,7 +230,9 @@ test("r1666: a container item in the pack becomes the righthand store (GUISTORE.
 		ref === bagItem.Name ? bagItem : { Name: ref, ItemType: 20, MaxStackAmount: 1, Price: 10 };
 	session.isValidStoreItem = () => 0xffff;
 	const svc = mkSvc(session, { storeExists: (ref) => ref === "BAG03" });
-	svc.getPC = () => mkPc("BAG03");
+	const bagPC = mkPc("BAG03");
+	// one stable Actor: the PC-change law compares identity (GUISTORE.py:995)
+	svc.GameGetSelectedPCSingle = () => bagPC;
 	const bagStore = mkStore({ bag: true });
 	const saved = [];
 	svc.gameData = {
@@ -267,7 +272,7 @@ test("r1666: temples get no double-press bag opening (GUISTORE.py:360–363)", (
 	const bagItem = { Name: "BAG03", ItemType: 30, IsBag: true };
 	const session = mkSession(mkStore({ type: StoreType.Temple }), { containerItem: bagItem });
 	const svc = mkSvc(session, { storeExists: () => true });
-	svc.getPC = () => mkPc("BAG03");
+	svc.GameGetSelectedPCSingle = () => mkPc("BAG03");
 	let loaded = null;
 	svc.gameData = { getStore: (ref) => (loaded = ref) };
 	bindStoreShoppingWindow(win, null, svc);

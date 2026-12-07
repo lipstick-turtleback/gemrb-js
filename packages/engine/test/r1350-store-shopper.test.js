@@ -57,7 +57,7 @@ test("r1350: GUIScript-side getPC fallback still works for GUI callers", () => {
 	};
 	s.items = [sto({ ItemResRef: "A", triggers: trig })];
 	s.HasTriggers = true;
-	const services = { getPC: () => shopper };
+	const services = { GameGetSelectedPCSingle: () => shopper };
 	assert.equal(s.isItemAvailable(s.items[0], services), true);
 	assert.equal(seen, shopper);
 });

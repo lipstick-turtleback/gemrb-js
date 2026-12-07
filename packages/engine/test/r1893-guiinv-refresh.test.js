@@ -187,7 +187,7 @@ function windowHarness({
 				this.values.set(k, v);
 			},
 		},
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getWindow: () => window,
 		getString: (ref) => `<${ref}>`,
 		getFont: () => ({ name: "NUMBER" }),

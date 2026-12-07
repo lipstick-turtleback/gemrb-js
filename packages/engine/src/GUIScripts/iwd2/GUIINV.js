@@ -179,7 +179,9 @@ export function initInventoryWindow(window, svc) {
 			continue;
 		}
 		button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
-		button.setAction(ControlAction.Click, () => selectPickerColor(svc, stat, svc.getPC?.()));
+		button.setAction(ControlAction.Click, () =>
+			selectPickerColor(svc, stat, svc.GameGetSelectedPCSingle?.()),
+		);
 		setViewTooltip(svc.gs, button, tip);
 	}
 	// :68–71 — the paperdoll is the auto-equip drop target.

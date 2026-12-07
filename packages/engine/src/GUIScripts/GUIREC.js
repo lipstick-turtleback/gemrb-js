@@ -215,7 +215,7 @@ function capability(fn, actor) {
 export function bindRecordsWindow(window, actor, services) {
 	const { getString } = services;
 	// GUIREC.py:691 and the customization/level-up scripts resolve the PC when pressed.
-	const selectedPC = () => services.getPC?.() ?? actor;
+	const selectedPC = () => services.GameGetSelectedPCSingle?.() ?? actor;
 	const button = (id, label, onClick, enabled = true) => {
 		const ctrl = window.getControl(id);
 		if (!ctrl) return;
@@ -265,7 +265,7 @@ let recordsLastPC = null;
 /** UpdateRecordsWindow (GUIREC.py:88–215): button eligibility, portrait, labels,
  * stat colours, race/alignment/gender, and the description on PC change. */
 export function updateRecordsWindow(window, svc) {
-	const pc = svc.getPC?.();
+	const pc = svc.GameGetSelectedPCSingle?.();
 	if (!pc) {
 		// Upstream GetSelectedPCSingle returns 0 and the labels crash; rule 12 names it.
 		Log(LogLevel.WARNING, "GUIScript", "Records window has no selected PC");
@@ -399,7 +399,7 @@ export function openRecordsWindow(svc, button = null) {
 
 /** InitRecordsWindow (GUIREC.py:33–74): bind the buttons, then the description. */
 function initRecordsWindow(window, svc) {
-	const pc = svc.getPC?.();
+	const pc = svc.GameGetSelectedPCSingle?.();
 	if (!pc) {
 		Log(LogLevel.WARNING, "GUIScript", "Records window has no selected PC");
 		return;

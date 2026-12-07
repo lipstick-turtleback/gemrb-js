@@ -248,7 +248,7 @@ export function inventoryClosed(svc, win = null) {
 	// stays in one place.
 	svc.gs.closeCurrentContainer?.();
 	if (isDraggingItem(svc.gs)) {
-		const pc = svc.getPC();
+		const pc = svc.GameGetSelectedPCSingle();
 		// store the item in the inventory before window is closed
 		dropDraggedItem(svc.gs, pc, -3);
 		// dropping on ground if cannot store in inventory
@@ -265,7 +265,7 @@ export function inventoryClosed(svc, win = null) {
  */
 export function mouseEnterSlot(svc, button) {
 	if (!isDraggingItem(svc.gs)) return;
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	const drag = getSlotItem(svc.gs, null, 0);
 	const slotType = updateSlot(svc, pc, button.value - 1);
 	if (!drag || !slotType) return;
@@ -279,7 +279,7 @@ export function mouseEnterSlot(svc, button) {
  * — verified, unit-tested (r1886-inventory-closed.test.js).
  */
 export function mouseLeaveSlot(svc, button) {
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	if (!pc) {
 		// Upstream would raise on a null selection here (InventoryCommon.py:230–235).
 		Log(LogLevel.DEBUG, "GUIScript", "MouseLeaveSlot without a selected PC");
@@ -333,7 +333,7 @@ export function onDropItemToPC(svc, pc) {
  * — verified, unit-tested (r1886-inventory-closed.test.js).
  */
 export function onDragItemGround(svc, btn) {
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	const slot = btn.value;
 	clearMsgSys();
 	if (!isDraggingItem(svc.gs)) {
@@ -365,7 +365,7 @@ export function onDragItemGround(svc, btn) {
 export function onAutoEquip(svc) {
 	if (!isDraggingItem(svc.gs)) return;
 	// -1 : drop stuff in equipable slots (but not inventory)
-	dropDraggedItem(svc.gs, svc.getPC(), -1);
+	dropDraggedItem(svc.gs, svc.GameGetSelectedPCSingle(), -1);
 	// GAM_47 (failed equip) is a sound; sounds are a no-op seam for now
 	if (isDraggingItem(svc.gs)) Log(LogLevel.DEBUG, "GUIScript", "Auto-equip found no slot");
 	svc.refresh?.();
@@ -411,7 +411,7 @@ export function onDragItem(svc, btn) {
 		return;
 	}
 	const slot = btn.value;
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	const slotItem = getSlotItem(svc.gs, pc, slot);
 	const slotType = getSlotType(svc.gs, slot, pc);
 	// :91–104 — "no armor switching during combat", but the refusal exists only for the
@@ -550,7 +550,7 @@ export function bindItemSlotActions(svc, button, slot, location, hasItem = slot 
 	if (hasItem && !ground) {
 		// "characters should auto-identify any item they receive" (:795–804);
 		// TryAutoIdentification gets the 1-based slot (slot+1, InventoryCommon.py:800)
-		const pc = svc.getPC();
+		const pc = svc.GameGetSelectedPCSingle();
 		const entry = getSlotItem(svc.gs, pc, slot + 1);
 		if (!entry) return;
 		const item = svc.gs.gameData.getItem(entry.ItemResRef, true);
@@ -600,7 +600,7 @@ function itemAmountWindowClosed() {
  */
 export function openItemAmountWindow(svc, button, ground) {
 	const { gs } = svc;
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	const slot = button.value;
 	usedSlot = slot; // :677
 	// :680–687 — an item on the cursor is pushed into the slot first (emergency drop),
@@ -675,7 +675,7 @@ export function openItemAmountWindow(svc, button, ground) {
  */
 function dragItemAmount(svc, slotItem, ground) {
 	const { gs } = svc;
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	const window = itemAmountWindow;
 	const edit = window?.getControl(6);
 	if (isDraggingItem(gs)) {
@@ -891,7 +891,7 @@ function itemPress(window, action) {
 export function openItemInfoWindow(svc, button, ground) {
 	const { gs } = svc;
 	if (isDraggingItem(gs)) return;
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	const slot = button.value;
 	const entry = readSlot(svc, pc, slot, ground);
 	const item = entry && gs.gameData.getItem(entry.ItemResRef, true);
@@ -1076,7 +1076,7 @@ function cycleDisplayItem(svc, slot, direction) {
 		next += direction;
 		if (next > 53) next = 0;
 		else if (next < 0) next = 53;
-		if (getSlotItem(svc.gs, svc.getPC(), next)) {
+		if (getSlotItem(svc.gs, svc.GameGetSelectedPCSingle(), next)) {
 			openItemInfoWindow(svc, { value: next }, false);
 			return;
 		}

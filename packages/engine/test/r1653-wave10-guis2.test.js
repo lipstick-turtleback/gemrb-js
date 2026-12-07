@@ -141,7 +141,7 @@ test("BG2:EE GUIINV binds the colour pickers, the drag hovers and the close hook
 		getView: (name) => views[name] ?? null,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIINV", pos),
 		gamePause,
-		getPC: () => eng.game.getSelectedPCSingle(),
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		vars: eng.dictionary,
 		getWindow: () => getScriptingView("WIN_INV", 0),
 		refresh: () => {

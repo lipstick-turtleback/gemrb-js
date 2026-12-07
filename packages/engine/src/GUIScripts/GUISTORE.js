@@ -88,7 +88,8 @@ export function getRighthandStore() {
  */
 let previousPC = null;
 function storePC(svc) {
-	const pc = svc.getPC() ?? null;
+	// GUISTORE.py:993/1006 — GemRB.GameGetSelectedPCSingle().
+	const pc = svc.GameGetSelectedPCSingle?.() ?? null;
 	if (!previousPC) {
 		previousPC = pc;
 		return { pc, changed: false };
@@ -338,7 +339,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
 
 	const steal = press(win, 1, getString(14179), () => {
-		const result = session.steal(svc.getPC(), store.items.indexOf(selected));
+		const result = session.steal(storePC(svc).pc, store.items.indexOf(selected));
 		if (result.closed) {
 			// GUISTORE.py:1598–1599 — StealFailed closes the WHOLE store, not just the
 			// top window: the module teardown plus this window (a no-op when they're
@@ -357,7 +358,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 	});
 
 	function redraw() {
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		win.getControl(0x10000002).setText(storeTitleText(svc, getString, store.StoreName) ?? "");
 		win.getControl(0x10000027).setText(pc.getName());
 		win.getControl(0x10000023).setText(String(session.game.partyGold));
@@ -412,7 +413,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 	}
 
 	function refresh() {
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		const backpackSlots = svc.getBackpack().map((index) => pc.inventory.getSlotItem(index));
 		slots = backpackSlots.filter(Boolean); // GetSlots(SLOT_INVENTORY) defaults to occupied slots.
 		hasRoom = slots.length < backpackSlots.length;
@@ -601,7 +602,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	const total = (side) => getSelection(side).reduce((sum, row) => sum + subtotal(side, row), 0);
 	// len(GemRB.GetSlots(pc, SLOT_INVENTORY, -1)) — empty backpack slots (:1238)
 	const freeSlots = () => {
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		return svc.getBackpack().filter((index) => !pc.inventory.getSlotItem(index)).length;
 	};
 	// Stock (left side) buttons enable on SHOP_BUY — store flag Buy(1) gates the party
@@ -623,7 +624,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	}
 
 	function transact(side) {
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		const chosen = getSelection(side);
 		if (!bag && side === 0 && total(0) > session.game.partyGold) {
 			showError("gold");
@@ -674,7 +675,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		win
 			.getControl(0x10000003)
 			.setText(storeTitleText(svc, getString, session.store.StoreName) ?? "");
-		win.getControl(0x1000002e).setText(svc.getPC().getName());
+		win.getControl(0x1000002e).setText(storePC(svc).pc.getName());
 		win.getControl(0x1000002a).setText(String(session.game.partyGold));
 		for (const side of [0, 1]) {
 			// RedrawStoreShoppingWindow (GUISTORE.py:1231–1257): BuySum/SellSum drive the buttons;
@@ -704,7 +705,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					isContainer(session.sv.getItem(entry.ItemResRef));
 				label.setVisible(Boolean(entry));
 				if (entry) {
-					const pc = svc.getPC();
+					const pc = storePC(svc).pc;
 					// :1667–1668 — not usable by this PC
 					if (!svc.gs.itemTypes.canUseItemType(SLOT.ANY, item, pc)) button.enableBorder(1, true);
 					// :1701–1702 — the right (PC) side greys what the store will not take
@@ -788,7 +789,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	}
 
 	function refresh() {
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		const slots = svc.getBackpack().map((index) => [index, pc.inventory.getSlotItem(index)]);
 		lists[0] = session.store.items.map((entry, index) => ({
 			entry,
@@ -1012,7 +1013,7 @@ function updateStoreIdentifyLabels(win, svc, bag) {
 	const { store } = svc.session;
 	const title = storeTitleText(svc, svc.getString, store.StoreName);
 	if (title !== null) win.getControl(0x10000000).setText(title);
-	const pc = svc.getPC();
+	const pc = storePC(svc).pc;
 	// GetPlayerName(pc, 0) — the long name, the same accessor every other pane uses (:983–984).
 	win
 		.getControl(0x10000005)
@@ -1064,7 +1065,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 		// UpdateStoreCommon's name arm (:978–985): `if Bag: Label.SetText (Bag['StoreName'])` —
 		// the identify pane is reachable for a container too, and it must show the bag's name.
 		updateStoreIdentifyLabels(win, svc, session.store.isBag() ? session.store : null);
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		const top = Number(svc.getVar?.("TopIndex") ?? 0);
 		const idPrice = session.store.IDPrice;
 		let selected = 0;
@@ -1106,7 +1107,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 	}
 
 	function selectID(btn) {
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		const index = slots[btn.value + Number(svc.getVar?.("TopIndex") ?? 0)];
 		const item = pc?.inventory.getSlotItem(index);
 		if (!(eligible(pc, item, session) & F.ID)) {
@@ -1119,7 +1120,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 	}
 
 	function identifyPressed() {
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		const toID = slots.filter((index) => {
 			const item = pc?.inventory.getSlotItem(index);
 			const flags = eligible(pc, item, session);
@@ -1161,7 +1162,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 		// GUISTORE.py:1488–1496 omits TopIndex. Use the same offset as SelectID (:1029).
 		const top = Number(svc.getVar?.("TopIndex") ?? 0);
 		const slot = Number.isInteger(row)
-			? svc.getPC()?.inventory.getSlotItem(slots[top + row])
+			? storePC(svc).pc?.inventory.getSlotItem(slots[top + row])
 			: null;
 		const item = slot && session.sv.getItem(slot.ItemResRef);
 		if (!item) {
@@ -1173,7 +1174,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 
 	function update() {
 		// GetSlots defaults to filled slots (GUISTORE.py:524, GUIScript.cpp:8993–9050).
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		slots = svc.getBackpack().filter((index) => pc?.inventory.getSlotItem(index));
 		setupScrollBar(bar, slots.length - rows, "TopIndex", svc);
 		redraw();
@@ -1305,7 +1306,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 		if (title !== null) win.getControl(0x10000000).setText(title);
 		win.getControl(0x10000001).setText(String(svc.game?.partyGold ?? 0));
 
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		const top = Number(svc.getVar?.("TopIndex") ?? 0);
 		const index = Number(svc.getVar?.("Index") ?? 0) + top;
 		let description = "";
@@ -1362,7 +1363,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 			Log(LogLevel.WARNING, "GUISTORE", "BuyHeal: cure {} is missing", index);
 			return;
 		}
-		const pc = svc.getPC();
+		const pc = storePC(svc).pc;
 		const spell = svc.getSpell?.(cure.CureResRef) ?? null;
 		if (!canReceiveCure(pc, spell)) {
 			Log(
@@ -1711,7 +1712,7 @@ export function bindStoreRumourWindow(win, footer, svc) {
 		} else {
 			Log(LogLevel.WARNING, "GUISTORE", "GulpDrink: rumour window has no textarea control 13");
 		}
-		const pc = svcInner.getPC?.();
+		const pc = storePC(svcInner).pc;
 		if (!pc) {
 			Log(LogLevel.WARNING, "GUISTORE", "GulpDrink: no selected PC");
 			return;
@@ -2008,7 +2009,7 @@ export function openStoreStealWindow(svc, button = null) {
 }
 
 /** OpenStoreWindow (GUISTORE.py:166–260), BG2/EE law. svc carries the store
- * session (`svc.session`), getPC, getBackpack, loadWindow, getView, setVar,
+ * session (`svc.session`), GameGetSelectedPCSingle, getBackpack, loadWindow, getView, setVar,
  * gamePause, leaveStore, and optionally reopenInventory. The service bar (GUISTORE:3)
  * loads after the top window so the placement snap (PositionStoreWinRelativeTo,
  * :146–162) lands; footer tabs re-run the service law through openService, which
@@ -2025,6 +2026,10 @@ export function openStoreWindow(svc) {
 		return null;
 	}
 	storeSvc = svc;
+	// A fresh store window seeds its own shopper (GetPC's `PreviousPC`, GUISTORE.py:993–1007):
+	// without it a PreviousPC left over from an earlier store fires a spurious
+	// index reset on the first read and GulpDrink's TopIndex+row pick goes wrong (r2071).
+	resetStorePC();
 	// The first StoreButtons action is the store's own service (temple: cures).
 	storeTab = svc.tab ?? storeButtons(store)[0]?.tab ?? "buy";
 	const inventory = svc.inventoryMode ?? Boolean(view("WIN_INV", svc));

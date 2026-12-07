@@ -148,7 +148,7 @@ function mkSvc(session, { gameType = "bg2ee", inventoryMode, winInv = null } = {
 		isEE: gameType === "bg2ee" || gameType === "bgee" || gameType === "pstee",
 		isIWD2: gameType === "iwd2",
 		getString: (ref) => String(ref),
-		getPC: () => PC,
+		GameGetSelectedPCSingle: () => PC,
 		getBackpack: () => [0, 1, 2, 3],
 		getFont: () => null,
 		playDefaultSound: () => {},

@@ -90,7 +90,9 @@ export function initInventoryWindow(window, svc) {
 		setSprites(svc.gs, button, "INVBUT", 0, 0, 1, 0, 0);
 		button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
 		// PaperDoll.py:330–334 reads the single selected PC inside SelectPickerColor.
-		button.setAction(ControlAction.Click, () => selectPickerColor(svc, stat, svc.getPC()));
+		button.setAction(ControlAction.Click, () =>
+			selectPickerColor(svc, stat, svc.GameGetSelectedPCSingle()),
+		);
 		setViewTooltip(svc.gs, button, tip);
 	}
 	// portrait: the paperdoll is a drop target for auto-equip
@@ -150,7 +152,7 @@ export function updateInventoryWindow(window, svc) {
 	// close hook drops a cursor-held item back into the inventory (then on the
 	// ground) before TopWindowClosed runs.
 	window.setEventHandler(WindowAction.Closed, () => inventoryClosed(svc, window));
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	if (!pc) {
 		Log(LogLevel.WARNING, "GUIScript", "Inventory window has no selected PC");
 		return;
@@ -212,7 +214,7 @@ export function openInventoryWindow(svc, button = null) {
  * — verified, unit-tested (r1893-guiinv-refresh.test.js, r1653-wave10-guis2.test.js).
  */
 export function refreshInventoryWindow(window, svc) {
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	if (!pc) return;
 	const set = (id, text) => window.getControl(id)?.setText(String(text));
 	set(0x10000032, pc.getName()); // GetPlayerName(pc, 0)

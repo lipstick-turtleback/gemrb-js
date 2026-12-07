@@ -253,7 +253,7 @@ function nextSound(sequence) {
 /** OpenSoundWindow (GUIRECCommon.py:120–156): GUIREC window 20, the voice list,
  * the preselected current set, play/done/cancel. */
 export function openSoundWindow(svc) {
-	const pc = svc.getPC?.();
+	const pc = svc.GameGetSelectedPCSingle?.();
 	if (!pc) {
 		Log(LogLevel.WARNING, "GUIRECCommon", "OpenSoundWindow: no selected PC");
 		return null;
@@ -326,7 +326,7 @@ export function openSoundWindow(svc) {
  * built from SCRPDESC rows (with the manual "none" entry first, to keep the display
  * order), the selected-script preview, and Done applying SetPlayerScript. */
 export function openScriptWindow(svc) {
-	const pc = svc.getPC?.();
+	const pc = svc.GameGetSelectedPCSingle?.();
 	if (!pc) {
 		Log(LogLevel.WARNING, "GUIRECCommon", "OpenScriptWindow: no selected PC");
 		return null;

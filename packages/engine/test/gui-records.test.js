@@ -742,7 +742,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 		getView: (name) => views[name] ?? null,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIREC", pos),
 		gamePause,
-		getPC: () => eng.game.getSelectedPCSingle(),
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
 		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,

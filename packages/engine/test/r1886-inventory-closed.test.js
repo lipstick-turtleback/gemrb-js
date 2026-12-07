@@ -119,7 +119,7 @@ function harness({ partySize = 6, inParty = 1, pileItem = null, drops = [] } = {
 	const svc = {
 		gs,
 		gameType: "bg2ee",
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getPartySize: () => partySize,
 		refresh: () => {},
 	};
@@ -216,7 +216,7 @@ test("MouseLeaveSlot: a null selection is a logged no-op, not a throw (:230–23
 	withDebug(() => {
 		taken();
 		const { svc } = harness();
-		svc.getPC = () => null;
+		svc.GameGetSelectedPCSingle = () => null;
 		mouseLeaveSlot(svc, { value: 1 });
 		assert.match(taken()[0], /MouseLeaveSlot without a selected PC/);
 	});

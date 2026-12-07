@@ -123,7 +123,7 @@ function harness({
 		// GameCheck's family probes read GameCheck.py's GemRB.HasResource directly on the
 		// service object (boot's svc carries it at the top level).
 		hasResource: (ref) => worlds.includes(ref),
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getString: (ref) => (typeof ref === "number" ? `s${ref}` : String(ref)),
 		getFont: (ref) => ({ ref }),
 		refresh: () => {},

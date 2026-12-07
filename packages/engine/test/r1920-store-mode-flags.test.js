@@ -133,7 +133,7 @@ function mkSvc(
 		isEE: gameType === "bg2ee" || gameType === "bgee" || gameType === "pstee",
 		isIWD2: gameType === "iwd2",
 		getString: (ref) => String(ref),
-		getPC: () => mkPc(slots),
+		GameGetSelectedPCSingle: () => mkPc(slots),
 		getBackpack: () => backpack,
 		getFont: () => null,
 		playDefaultSound: () => {},

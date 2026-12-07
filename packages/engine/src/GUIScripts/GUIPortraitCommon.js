@@ -104,7 +104,9 @@ function setPicture(button, pic, defaultPic) {
 
 /** The PC GetGender and the GUIREC paths read (GameGetSelectedPCSingle or Slot). */
 function currentPC(svc) {
-	return InGUIRECMode ? (svc.getPC?.() ?? null) : slotActor(svc, "GUIPortraitCommon");
+	return InGUIRECMode
+		? (svc.GameGetSelectedPCSingle?.() ?? null)
+		: slotActor(svc, "GUIPortraitCommon");
 }
 
 /** OnLoad (GUIPortraitCommon.py:47–136). */
@@ -318,7 +320,12 @@ function saveCustomPortrait() {
 	const portraitLarge = PortraitList1?.queryText() ?? "";
 	const portraitSmall = PortraitList2?.queryText() ?? "";
 	if (InGUIRECMode) {
-		fillPlayerInfo(services.gs, services.getPC(), portraitLarge, portraitSmall);
+		fillPlayerInfo(
+			services.gs,
+			services.GameGetSelectedPCSingle?.() ?? null,
+			portraitLarge,
+			portraitSmall,
+		);
 		return undefined;
 	}
 	services.setToken?.("LargePortrait", portraitLarge);
@@ -350,7 +357,7 @@ function portraitApplySelection() {
 	if (InGUIRECMode) {
 		fillPlayerInfo(
 			services.gs,
-			services.getPC(),
+			services.GameGetSelectedPCSingle?.() ?? null,
 			portraitName + suffix.large,
 			portraitName + suffix.small,
 		);

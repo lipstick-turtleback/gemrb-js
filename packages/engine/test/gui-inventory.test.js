@@ -228,7 +228,7 @@ test("BG2 inventory lifts stacks, swaps equipment, passes items, and drops them 
 	assert.equal(getContainerItem(gs, pc, 0).Usages0, 5);
 	assert.equal(isDraggingItem(gs), false);
 	dragItem(gs, pc, 0, 0, 1);
-	inventoryClosed({ gs, getPC: () => pc });
+	inventoryClosed({ gs, GameGetSelectedPCSingle: () => pc });
 	assert.equal(isDraggingItem(gs), false);
 	assert.ok(pc.inventory.Slots.some((i) => i?.ItemResRef === "AROW01" && i.Usages[0] === 5));
 	assert.equal(getContainerItem(gs, pc, 0), null);
@@ -241,7 +241,7 @@ test("BG2 inventory lifts stacks, swaps equipment, passes items, and drops them 
 	assert.equal(dropDraggedItem(gs, pc, slots.findSlot(swapSlot)), ASI.SWAPPED);
 	assert.equal(pc.inventory.getSlotItem(swapSlot), equipped);
 	assert.equal(getSlotItem(gs, null, 0).ItemResRef, existing.ItemResRef);
-	inventoryClosed({ gs, getPC: () => pc });
+	inventoryClosed({ gs, GameGetSelectedPCSingle: () => pc });
 });
 
 test("BG2:EE equipment categories and bag transfers use GemRB's slot rules", {
@@ -262,7 +262,10 @@ test("BG2:EE equipment categories and bag transfers use GemRB's slot rules", {
 	dragItem(gs, pc, potion);
 	assert.equal(dropDraggedItem(gs, pc, quick), ASI.SUCCESS);
 	dragItem(gs, pc, quick);
-	onDragItem({ gs, getPC: () => pc, getWindow: () => null, refresh() {} }, { value: bag });
+	onDragItem(
+		{ gs, GameGetSelectedPCSingle: () => pc, getWindow: () => null, refresh() {} },
+		{ value: bag },
+	);
 	assert.equal(isDraggingItem(gs), false);
 	assert.equal(pc.inventory.getSlotItem(bagSlot).ItemResRef, "BAG06");
 	const session = await eng.openStoreSession("BAG06");
@@ -297,7 +300,7 @@ function bindShopping(eng, session, windowId = 2, services = {}) {
 		gs: eng.guiScript,
 		gameType: eng.gameType, // GameCheck reads GemRB.GameType, as the host svc carries it
 		isEE: eng.isEE,
-		getPC: () => eng.game.getSelectedPCSingle(),
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		getBackpack: () => eng.slotLayout().backpack,
 		getFont: eng.cache.peekBamFont,
 		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
@@ -659,7 +662,7 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 		getView: (name) => views[name] ?? null,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIINV", pos),
 		gamePause,
-		getPC: () => eng.game.getSelectedPCSingle(),
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		vars: eng.dictionary,
 		getWindow: () => getScriptingView("WIN_INV", 0),
 		refresh: () => {
@@ -940,7 +943,7 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 		getView: (name) =>
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
-		getPC: () => eng.game.getSelectedPCSingle(),
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		getBackpack: () => eng.slotLayout().backpack,
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
@@ -1185,7 +1188,7 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 		getView: (name) =>
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
-		getPC: () => eng.game.getSelectedPCSingle(),
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		getBackpack: () => eng.slotLayout().backpack,
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
@@ -1360,7 +1363,7 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 		getView: (name) =>
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
-		getPC: () => eng.game.getSelectedPCSingle(),
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		getBackpack: () => eng.slotLayout().backpack,
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
@@ -1520,7 +1523,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 		getView: (name) =>
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
-		getPC: () => eng.game.getSelectedPCSingle(),
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		getBackpack: () => eng.slotLayout().backpack,
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
@@ -1678,7 +1681,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 		getView: (name) =>
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
-		getPC: () => eng.game.getSelectedPCSingle(),
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		getBackpack: () => eng.slotLayout().backpack,
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;

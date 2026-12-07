@@ -7230,3 +7230,40 @@ dream script owns the rest again, and the refusal reaches the stock message pane
 
 Census **60 → 52**; FA-23 is 18/70 names done. Verified: `npm test` **7998 passed / 0 failed /
 211 skipped**; `npm run check:fix && npm run check`; `npm run build:web`; `npm run port:report`.
+
+## r2071 — FA-23 slice 5: `getPC` and the store shopper that never was
+
+The biggest remaining name in the census, 42 sites. Upstream defines `GetPC()` exactly once
+(`GUISTORE.py:990–1008`) and every other module calls `GemRB.GameGetSelectedPCSingle()` directly
+(`GUIRECCommon.py:57,123…`, `InventoryCommon.py:35,48,70…`, `bg2/GUIINV.py:108,130`,
+`PaperDoll.py:331`, `GUIPortraitCommon.py`, `pst/GUIINV.py`, `iwd2/GUIINV.py`). The port had flattened
+all 42 onto a facade-level `svc.getPC` — a name that exists nowhere — so **every consumer of the
+selected PC got `undefined`**: the store panes had no shopper at all (FA-27: `undefined` reached
+`getSlotItem`, the buy/sell/steal handlers and `GulpDrink`), `InventoryClosed` and the drag handlers
+threw, and the records/portrait pages fell back to their constructor actor.
+
+The fixed shape follows upstream: the 17 store reads go through the module's own `storePC()` — the r1702
+port of `GetPC`'s PC-change law (four indices, `closeRighthandStore`, unselect) — and the other 25 call
+`svc.GameGetSelectedPCSingle()`. Two port laws had to be re-seated as a consequence, both found by tests:
+
+- `openStoreWindow` now seeds `PreviousPC`. Without the seed a shopper left over from the *previous*
+  store fired the reset **inside** `GulpDrink`'s own `GetPC` call, zeroing `TopIndex` between "read the
+  row" (`TopIndex + row`) and "charge for the row": the tavern test caught it paying for the wrong drink.
+  `GUISTORE.py:993–1007` is the same trap upstream; its `PreviousPC` is the module global, and the port's
+  module outlives a store, so the open is the equivalent of a fresh interpreter.
+- `Store::IsItemAvailable` accepts `services.GameGetSelectedPCSingle` ahead of its camel fallbacks.
+  `Store.cpp:59` uses `game->GetSelectedPCSingle()`; GUI callers hand the facade in, so the binding is
+  the faithful name to read first (the camel pair stays for engine-side callers, marked as a port fallback).
+
+Pin: `r2071-svc-getpc.test.js` — GETPC-1 is a *source-shape* scan (no `svc.getPC` / `services.getPC` reads
+anywhere in `GUIScripts/`), GETPC-2/3 pin `storePC`'s binding read, its reset and the open's seed. GETPC-1
+was mutation-checked by re-introducing one call site in `GUIREC.js` (fails, then restored). Behaviour stays
+pinned by `r1666`/`r1690`/`gui-inventory`/`gui-records`.
+
+The lesson worth keeping: **a ported helper that nothing calls is not a ported law.** `storePC` existed and
+was correct; two of nineteen call sites used it. Grepping the helper's name across its module is now part
+of reading a slice before declaring it live.
+
+Census **52 → 51 names / 205 → 163 sites**; FA-23 is 19/70 names done. Verified: `npm test` **8001 passed /
+0 failed / 211 skipped**; `npm run test:data` **8212 passed / 0 failed**; `npm run check:fix && npm run check`;
+`npm run build:web`; `npm run port:report`.

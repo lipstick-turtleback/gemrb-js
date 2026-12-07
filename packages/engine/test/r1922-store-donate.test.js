@@ -97,7 +97,7 @@ function mkSvc({ gold = 1000, repMods = { 4: 1, 8: 100 }, rumour = 42, factor = 
 			return rumour;
 		},
 		playSound: (ref) => sounds.push(ref),
-		getPC: () => ({ getName: () => "CHARNAME", getStat: () => 40 }),
+		GameGetSelectedPCSingle: () => ({ getName: () => "CHARNAME", getStat: () => 40 }),
 		playDefaultSound: () => {},
 		gs: {
 			gameData: { getItem: () => null, getAnySprite: () => null, getFactoryResource: () => null },

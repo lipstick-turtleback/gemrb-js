@@ -75,7 +75,7 @@ function harness({
 	const svc = {
 		gs,
 		gameType,
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getFont: () => ({}),
 		inCombat: () => inCombat,
 		SetGlobal: (name, area, value) => globals.push([name, area, value]),

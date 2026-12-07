@@ -2179,3 +2179,20 @@ next wave what to skip.
     **Two names still wait, and both are the same design question** `createMovement` raised in r2069:
     `createMovement` and `leaveStore` are read by the _host_ bag on purpose (`windowServices`), so they
     get their own round on host-vs-engine seam ownership, not a rename.
+19. **r2071 — `FA-23` slice 5: `getPC`, the store's shopper, and the seed it was missing.** 42 sites, the
+    biggest single name in the census. Upstream defines `GetPC()` once (`GUISTORE.py:990–1008`) and every
+    other module calls `GemRB.GameGetSelectedPCSingle()` directly (`GUIRECCommon.py:57,123…`,
+    `InventoryCommon.py:35,48,70…`, `bg2/GUIINV.py:108,130`, `PaperDoll.py:331`). The port had flattened
+    all 42 onto a facade-level `svc.getPC` that exists nowhere — so the **store panes had no shopper at
+    all** (FA-27): `undefined` reached `getSlotItem`, the buy/sell/steal handlers and `GulpDrink`, and the
+    r1702 port of the change law (`storePC()`) only ran on the two paths that called it. Fixed by routing
+    the 17 store reads through `storePC(svc).pc` and the other 25 to `svc.GameGetSelectedPCSingle()`.
+    Two re-seated laws, both found by tests rather than by reading: `openStoreWindow` now clears
+    `PreviousPC` (a shopper left over from the _previous_ store fired the reset inside `GulpDrink`'s own
+    `GetPC` call, zeroing `TopIndex` between "read the row" and "charge for the row" — the tavern test
+    caught it charging the wrong drink), and `Store::IsItemAvailable` accepts `services.GameGetSelectedPCSingle`
+    ahead of its camel fallbacks (`Store.cpp:59`; GUI callers hand in the facade). Pin:
+    `r2071-svc-getpc.test.js` — a _source-shape_ scan (no `svc.getPC`/`services.getPC` reads anywhere in
+    `GUIScripts/`) plus the two `GUISTORE` laws; mutation-checked by re-introducing one call site.
+    **Lesson:** a ported helper that nothing calls is not a ported law — `grep` the helper's name across
+    the module before believing the behaviour is live.

@@ -47,7 +47,7 @@ test("the script page builds the SCRPDESC list, preselects, and applies on Done 
 		};
 		let token = null;
 		const svc = {
-			getPC: () => pc,
+			GameGetSelectedPCSingle: () => pc,
 			getString: (ref) => (ref === 17167 ? "Custom script" : `str${ref}`),
 			loadWindow: (id) => (id === 17 ? customize : win),
 			setToken: (name, value) => {

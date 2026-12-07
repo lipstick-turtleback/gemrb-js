@@ -168,7 +168,7 @@ function harness({
 	const svc = {
 		gs,
 		gameType,
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getString: (ref) => (typeof ref === "number" ? `@${ref}` : String(ref)),
 		refresh: () => calls.push(["refresh"]),
 		loadWindow: (id, pack) => {

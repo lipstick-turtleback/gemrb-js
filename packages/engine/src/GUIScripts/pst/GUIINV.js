@@ -211,7 +211,7 @@ export function updateInventoryWindow(window, svc) {
 	window.setEventHandler(WindowAction.Closed, () => inventoryClosed(svc, window));
 	updateAnimation(svc); // :133
 
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	if (!pc) {
 		Log(LogLevel.WARNING, "pst/GUIINV", "UpdateInventoryWindow: no selected PC");
 		return;
@@ -276,7 +276,7 @@ function parseSlotMap(cell, row) {
  * @param {object} svc the GUI-script facade
  */
 export function refreshInventoryWindow(window, svc) {
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	if (!pc) {
 		Log(LogLevel.WARNING, "pst/GUIINV", "RefreshInventoryWindow: no selected PC");
 		return;
@@ -370,7 +370,7 @@ export function refreshInventoryWindow(window, svc) {
  */
 export function onAutoEquip(svc, btn = null) {
 	if (!isDraggingItem(svc.gs)) return; // :247–248
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	if (!pc) {
 		Log(LogLevel.WARNING, "pst/GUIINV", "OnAutoEquip: no selected PC");
 		return;

@@ -81,7 +81,7 @@ function harness({ bag = makeBag(), partyGold = 100, slotItem = STORED } = {}) {
 		itemTypes: { canUseItemType: () => 0, checkItemType: () => true },
 		hasFeature: () => false,
 	};
-	const svc = { gs, gameType: "bg2ee", getPC: () => pc, refresh: () => {} };
+	const svc = { gs, gameType: "bg2ee", GameGetSelectedPCSingle: () => pc, refresh: () => {} };
 	return { svc, gs, pc, bag, saved, strings, removed, added, game };
 }
 
@@ -91,7 +91,7 @@ test("putItemInBag: an accepted deposit goes through the store session and close
 	const { svc, saved, removed, added } = harness();
 	assert.equal(getCurrentStore(), null, "no store before the deposit");
 
-	putItemInBag(svc, svc.getPC(), 4, BAG_ITEM);
+	putItemInBag(svc, svc.GameGetSelectedPCSingle(), 4, BAG_ITEM);
 
 	assert.equal(getCurrentStore(), null, ":139 LeaveStore ran (the current store is cleared again)");
 	assert.deepEqual(saved, ["BAG01"], "LeaveStore saves the bag through gamedata->SaveStore");
@@ -107,7 +107,7 @@ test("putItemInBag: an accepted deposit goes through the store session and close
 test("putItemInBag: an unsellable item is refused with 9375 and never moved (:133–138)", () => {
 	// No purchased category, so AcceptableItemType clears Sell and the bag refuses.
 	const { svc, saved, removed, added, strings } = harness({ bag: makeBag({ categories: [] }) });
-	putItemInBag(svc, svc.getPC(), 4, BAG_ITEM);
+	putItemInBag(svc, svc.GameGetSelectedPCSingle(), 4, BAG_ITEM);
 	assert.deepEqual(strings, [9375], "the plain refusal string");
 	assert.deepEqual(removed, [], "nothing left the pc slot");
 	assert.deepEqual(added, [], "nothing entered the bag");
@@ -120,7 +120,7 @@ test("putItemInBag: a full bag refuses through the same path, not through SHOP_F
 	// a container — a full bag always answers 9375.
 	const bag = makeBag({ capacity: 1, items: [{ ItemResRef: "X", Usages: [1, 0, 0] }] });
 	const { svc, strings, removed } = harness({ bag });
-	putItemInBag(svc, svc.getPC(), 4, BAG_ITEM);
+	putItemInBag(svc, svc.GameGetSelectedPCSingle(), 4, BAG_ITEM);
 	assert.deepEqual(strings, [9375]);
 	assert.deepEqual(removed, []);
 });
@@ -130,7 +130,7 @@ test("putItemInBag: a family switch cannot change the message a bag refusal prod
 	for (const gameType of ["bg2ee", "iwd2", "tob"]) {
 		const { svc, strings } = harness({ bag: makeBag({ categories: [] }) });
 		svc.gameType = gameType;
-		putItemInBag(svc, svc.getPC(), 4, BAG_ITEM);
+		putItemInBag(svc, svc.GameGetSelectedPCSingle(), 4, BAG_ITEM);
 		assert.deepEqual(strings, [9375], gameType);
 	}
 });
@@ -210,7 +210,7 @@ test("OnDragItem: a deposit that consumed the cursor aborts the tail (upstream r
 	const svc = {
 		gs,
 		gameType: "bg2ee",
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		refresh: () => {},
 		SetGlobal: (name, area, value) => globals.push([name, area, value]),
 	};

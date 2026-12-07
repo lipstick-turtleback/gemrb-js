@@ -255,7 +255,7 @@ function harness({ grRefs = [], items = {} } = {}) {
 	const svc = {
 		gs,
 		isIWD2: true,
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		gameGetSelectedPCSingle: () => pc,
 		getFont: () => ({ font: true }),
 		getString: (ref) => `str${ref}`,

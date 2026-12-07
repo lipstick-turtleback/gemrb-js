@@ -158,13 +158,16 @@ export class Store {
 	/**
 	 * IsItemAvailable (Store.cpp:50–63) — infinite/conditional stock: triggers
 	 * evaluate against the selected PC. Upstream: `game->GetSelectedPCSingle(false)`
-	 * (Store.cpp:59) — resolved through the engine Game (services.game), with the
-	 * GUIScript-side getPC/getSelectedPC accessors as fallbacks for GUI callers.
+	 * (Store.cpp:59) — resolved through the engine Game (services.game). GUI callers
+	 * hand in the GemRB facade instead, so the port also accepts the binding
+	 * (`GameGetSelectedPCSingle`, GUIScript.cpp:1985–2000) — the camel pair below is
+	 * the pre-r2071 port spelling, kept for engine-side callers (marked port addition).
 	 */
 	isItemAvailable(item, services = {}) {
 		if (item.triggers) {
 			const shopper =
 				services.game?.getSelectedPCSingle?.(false) ??
+				services.GameGetSelectedPCSingle?.() ??
 				services.getSelectedPC?.() ??
 				services.getPC?.() ??
 				null;

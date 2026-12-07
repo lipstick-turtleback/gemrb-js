@@ -171,7 +171,7 @@ function mkSvc({
 		setToken: (name, value) => tokens.set(name, value),
 		getVar: (name) => vars.get(name) ?? 0,
 		setVar: (name, value) => vars.set(name, value),
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getSpell: (ref) => SPELLS[ref] ?? null,
 		getActorById: (id) => (id === 77 ? { id: 77, name: "temple owner" } : null),
 		playSound: (ref) => played.push(ref),

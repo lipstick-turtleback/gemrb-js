@@ -47,7 +47,7 @@ test("the paperdoll window picks a colour band and Done saves the stats (PaperDo
 		getPalette: () => ({ colors: [], copyColors() {} }),
 	};
 	const svc = {
-		getPC: () => actor,
+		GameGetSelectedPCSingle: () => actor,
 		getString: (ref) => `[${ref}]`,
 		loadWindow: (id) => windows.get(id) ?? null,
 		isBG2: true,

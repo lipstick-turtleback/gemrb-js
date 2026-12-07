@@ -130,6 +130,11 @@ function mkPc() {
 	};
 }
 
+/** The default shopper, created ONCE: `GameGetSelectedPCSingle` answers the same
+ * Actor instance every call (the engine's Game does), so the port's PC-change
+ * law — `storePC` comparing identity, GUISTORE.py:995 — does not fire spuriously. */
+const defaultPC = mkPc();
+
 function mkSvc(session, extra = {}) {
 	const vars = new Map();
 	return {
@@ -137,7 +142,7 @@ function mkSvc(session, extra = {}) {
 		vars,
 		isEE: true,
 		getString: String,
-		getPC: () => mkPc(),
+		GameGetSelectedPCSingle: () => defaultPC,
 		getBackpack: () => [0, 1, 2, 3, 4, 5, 6, 7],
 		getFont: () => null,
 		playDefaultSound: () => {},
@@ -214,7 +219,7 @@ test("r1690: SELL keeps the marked party row across the press's focus (GUISTORE.
 	// exactly like Inventory::GetSlotItem returns the same object every call
 	const potion = { ItemResRef: "POTN08", Usages: [1], Flags: 0x10 };
 	pc.inventory = { getSlotItem: (i) => (i === 0 ? potion : null) };
-	const svc = mkSvc(session, { getPC: () => pc });
+	const svc = mkSvc(session, { GameGetSelectedPCSingle: () => pc });
 	const bound = bindStoreShoppingWindow(win, null, svc);
 	const sell = win.getControl(3);
 	const price = win.getControl(0x1000002c);

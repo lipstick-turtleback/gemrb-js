@@ -105,7 +105,7 @@ function harness({
 	const windows = [];
 	const svc = {
 		gameType,
-		getPC: () => ({ InParty: 1 }),
+		GameGetSelectedPCSingle: () => ({ InParty: 1 }),
 		getString: (ref) => `s${ref}`,
 		refresh: () => redraws.push("page"),
 		updateSlot: (s, sl) => redraws.push(sl),
@@ -206,7 +206,7 @@ function harness({
 		},
 	};
 	svc.gs.getGame = () => svc.gs.game;
-	svc.getPC = () => pc;
+	svc.GameGetSelectedPCSingle = () => pc;
 	return { svc, pc, redraws, closes, windows, controls, displays };
 }
 

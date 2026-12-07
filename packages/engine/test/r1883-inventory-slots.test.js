@@ -80,7 +80,7 @@ function harness({ gameType = "bg2ee", slot = makeSlot(), item = null, equipSlot
 		gameType,
 		getFont: () => ({}),
 		getWindow: () => ({ getControl: (id) => (id === slot.id ? button : null) }),
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		refresh: () => {},
 	};
 	return { svc, gs, pc, button, drawn, spriteSheets, sheets };

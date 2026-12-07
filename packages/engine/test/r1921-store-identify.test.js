@@ -130,7 +130,7 @@ function mkSvc(session, { gameType = "bg2ee", flags = 0 } = {}) {
 		// Upper case comes from the port, so the fixture must not pre-upper-case.
 		getString: (ref) => (ref === 0xffffffff ? "" : `name${ref}`),
 		setToken: (name, value) => tokens.set(name, value),
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getBackpack: () => [0],
 		getFont: () => null,
 		playDefaultSound: () => {},

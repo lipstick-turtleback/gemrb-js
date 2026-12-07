@@ -187,7 +187,7 @@ function harness({ rows = 60, avCell = "0,1,2", patch = {} } = {}) {
 		gameType: "pst",
 		gameData,
 		getWindow: () => window,
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		getVar: (name) => vars.get(name) ?? 0,
 		setVar: (name, value) => vars.set(name, value),
 		getString: (ref) => `s${ref}`,
