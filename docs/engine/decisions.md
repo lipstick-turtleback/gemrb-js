@@ -3259,3 +3259,31 @@ already read at r1932) explains why `ContentContainer::SizeChanged` is safe on t
 that needed r1935's `MarkDirty`. No behavior changed; the round is citations plus this record.
 
 `core/GUI/TextSystem/TextContainer.cpp`: UNCITED 15 → 0. GUI seam UNCITED 47 → 32.
+
+## 2026-12-07 — The content view takes the hull, not the far edge (r1937)
+
+`ScrollView::ContentView::ResizeToSubviews` (`ScrollView.cpp:39–68`) reads like "the content grows
+to enclose its subviews", and it half is: `bounds` starts as the **first subview's frame** and
+`ExpandToRegion` grows it by corner points, so the hull is right — but the next line is
+`newSize.w = std::max(newSize.w, bounds.w)`, which takes the hull's _width_, not its far edge. A
+lone child at `(150,150,50,30)` therefore leaves a 100×100 content view untouched, because its hull
+is 50×30. That is upstream's law, so it is ours; the port (which folds the child frames through
+`Region.regionEnclosingRegions` and then takes `bounds.w`) already matches, and
+`r1937-scrollview-content.test.js` now states the quirk with its cite instead of the intuition.
+
+Same round, two smaller things worth keeping:
+
+- **`ContentView::SizeChanged` is overridden as `setFrame` in the port.** Upstream overrides the
+  virtual `SizeChanged`, which `View::SetFrameSize` calls after `ResizeSubviews`
+  (`View.cpp:621–632`). The JS `setFrame` is where both steps happen, and a `sizeChanged` override
+  would fire _after_ the subviews had been autoresized — a different order — so the port derives
+  `dx`/`dy` itself and keeps upstream's order. The guard `if (dx || dy)` is exactly upstream's
+  trigger condition, because `SetFrameSize` returns early unless the size changed.
+- **A dead doc block still counts as drift.** `canScroll` had two doc comments; the later one wins
+  in the census (`docBlockStart` scans upward from the definition), so the correct `:294–299` block
+  was invisible. Merging them fixed the row and removed a trap for the next reader. The same drift
+  lived in `r1616-scrollview-laws.test.js`'s header and test titles (`126–131`, `126–217`), which
+  are not machine-checked and so survived last round's sweep — test titles carry cites too.
+
+`core/GUI/ScrollView.cpp`: UNCITED 5 → 0, OVERLOAD 2 → 0, 0 flagged rows of any kind. GUI seam
+UNCITED 32 → 26.

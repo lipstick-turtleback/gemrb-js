@@ -9,6 +9,34 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1937 — `ScrollView.cpp` read: the content-view box, one upstream quirk pinned
+
+Fifth per-file GUI read (plan §8 item 4). Five UNCITED rows, the `Update` row and two OVERLOAD
+artefacts were read; the port is faithful, and the round's product is a pin for a law that reads
+wrong at first sight.
+
+| Id    | Severity | Port location                       | Oracle                      | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                    | Status        |
+| ----- | -------- | ----------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| GUI-8 | P4       | `ScrollView.js` doc blocks (4 rows) | `ScrollView.cpp:70–84` etc. | Three doc spans were drifted by one rewrite of upstream (`ContentView` class `15–91` → `15–89`, `WillDraw` `72–86` → `70–84`, `DidDraw` `88–91` → `86–89`), and `canScroll` carried **two** doc comments — the earlier one (`CanScroll 294–299`) was dead because a later block masks it. Fixed, and `r1616-scrollview-laws.test.js` carries the same drift in its header and two test titles (`126–131`/`126–217` → `294–299`/`294–402`). | `fixed r1937` |
+| GUI-8 | P4       | `ScrollView.js` bodies (11 rows)    | `ScrollView.cpp:39–68`      | No behavioral divergence: `ContentView::SizeChanged`, `SubviewAdded`/`Removed`, `ResizeToSubviews`, `RemoveSubview`, `SubviewAt`, `Update`, `ScrollOffset`, `SetScrollIncrement`, `ScrollDelta` and `ScrollTo` all match, including the clamped `[viewport - content, 0]` origin range.                                                                                                                                                    | `fixed r1937` |
+
+Read clean and cited in place: `SizeChanged` (`ScrollView.cpp:15–27`), `SubviewAdded` (`:29–32`),
+`SubviewRemoved` (`:34–37`), `ResizeToSubviews` (`:39–68`), `CanScroll` (`:294–299`),
+`ScrollOffset` (`:301–304`), `SetScrollIncrement` (`:306–314`), `ScrollDelta` (`:316–319`,
+`:321–324`), `ScrollTo` (`:326–329`, `:331–352`), `RemoveSubview` (`:278–281`), `SubviewAt`
+(`:283–287`), `Update` (`:289–292`).
+
+The law worth naming is `ResizeToSubviews` (`:39–68`): the content view takes the **hull's width and
+height**, not its far edge — `newSize.w = std::max(newSize.w, bounds.w)` where `bounds` starts as the
+first subview's frame. A lone child at `(150,150,50,30)` therefore grows a 100×100 content view
+**not at all** (hull 50×30 is smaller than the viewport); two children spanning `(0,0)–(200,180)` do.
+My first draft of the test asserted the intuitive "grows to enclose the far child" and failed — the
+port was right and upstream is quirky, so the test now states the quirk with its cite. Pinned by
+`r1937-scrollview-content.test.js` (5 tests: the hull law, the resize-scrolls-content law, the
+content-view mask in `SubviewAt`, the scroll clamp, and the shared step increment).
+
+Verified-clean area (do not re-audit blindly): `core/GUI/ScrollView.cpp` — 0 flagged rows of any kind.
+
 ## 2026-12-07 · r1936 — `TextContainer.cpp` read: fifteen bodies clean, no behavior change
 
 Fourth per-file GUI read (plan §8 item 4). The file's 15 UNCITED rows and its `DeleteContentsInRect`

@@ -1084,6 +1084,10 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **ScrollView.cpp read clean r1937**: 0 flagged rows left; its `ResizeToSubviews` quirk (the
+   content takes the hull's _width/height_, so a lone far subview grows nothing) is pinned by
+   `r1937-scrollview-content.test.js`, and three drifted doc spans plus a dead doc block were
+   fixed. GUI UNCITED 32 → 26.
    **TextContainer.cpp read clean r1936**: its fifteen UNCITED bodies were read against the oracle
    and every one is faithful (the read is in [`found-issues.md`](found-issues.md)); the citations were
    the defect — seven pointed at the pre-r1932 revision and four lived only in a class comment, which

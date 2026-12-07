@@ -27,13 +27,13 @@ import { GEM_KEY, GEM_MB } from "./EventMgr.js";
 import { PointAnimation } from "./GUIAnimation.js";
 import { AutoresizeFlags, View, ViewFlags } from "./View.js";
 
-/** ScrollView::ContentView (ScrollView.cpp:15–91). */
+/** ScrollView::ContentView (ScrollView.cpp:15–89). */
 class ContentView extends View {
 	canLockFocus() {
 		return false; // ScrollView.h:29.
 	}
 
-	/** ContentView::WillDraw (ScrollView.cpp:72–86) — clip content to the
+	/** ContentView::WillDraw (ScrollView.cpp:70–84) — clip content to the
 	 * parent's ContentRegion (window coordinates), restoring in DidDraw. */
 	willDraw(video, drawFrame, clip) {
 		const parent = this.superView;
@@ -49,13 +49,20 @@ class ContentView extends View {
 		video.setScreenClip(intersect);
 	}
 
-	/** ContentView::DidDraw (ScrollView.cpp:88–91) — restore View::Draw's saved clip. */
+	/** ContentView::DidDraw (ScrollView.cpp:86–89) — restore View::Draw's saved clip. */
 	didDraw(video, drawFrame, clip) {
 		video.setScreenClip(clip);
 	}
 
 	/** SizeChanged (ScrollView.cpp:15–27): a resized content view scrolls the
-	 * parent by the size delta so the content keeps the same position. */
+	 * parent by the size delta so the content keeps the same position.
+	 *
+	 * Port shape: upstream overrides the virtual `SizeChanged`, which `View::SetFrameSize`
+	 * calls only after the size really changed (`View.cpp:621–632`). This port overrides
+	 * `setFrame` instead and subtracts the old size itself, because `View.setFrame` is the
+	 * one place where both the assign and the `resizeSubviews` pass happen (the JS
+	 * `sizeChanged` hook would fire after the subviews had already moved). Same order,
+	 * same guard: the delta is non-zero exactly when upstream's hook would run. */
 	setFrame(frame) {
 		const dx = frame.w - this.frame.w;
 		const dy = frame.h - this.frame.h;
@@ -66,10 +73,12 @@ class ContentView extends View {
 		}
 	}
 
+	/** SubviewAdded (ScrollView.cpp:29–32) — the content always resizes, flags ignored. */
 	subviewAdded() {
 		this.resizeToSubviews();
 	}
 
+	/** SubviewRemoved (ScrollView.cpp:34–37). */
 	subviewRemoved() {
 		this.resizeToSubviews();
 	}
@@ -280,41 +289,49 @@ export class ScrollView extends View {
 		this.contentView.addSubviewInFrontOfView(front, back);
 	}
 
+	/** RemoveSubview (ScrollView.cpp:278–281) — forwards to the content view. */
 	removeSubview(view) {
 		return this.contentView.removeSubview(view);
 	}
 
+	/** SubviewAt (ScrollView.cpp:283–287) — the content view itself is never a hit. */
 	subviewAt(point, ignoreTransparency, recursive) {
 		const view = super.subviewAt(point, ignoreTransparency, recursive);
 		return view === this.contentView ? null : view;
 	}
 
+	/** Update (ScrollView.cpp:289–292) — re-run the content resize on demand. */
 	update() {
 		this.contentView.resizeToSubviews();
 	}
 
-	/** CanScroll (ScrollView.cpp:294–299). */
-	/** CanScroll (ScrollView.cpp:126–131) — verified, unit-tested (r1616-scrollview-laws.test.js). */
+	/** CanScroll (ScrollView.cpp:294–299) — both axes must overflow by the delta;
+	 * verified, unit-tested (r1616-scrollview-laws.test.js). */
 	canScroll(delta) {
 		const viewport = this.contentRegion();
 		const content = this.contentView.frame;
 		return content.h > viewport.h + delta.y && content.w > viewport.w + delta.x;
 	}
 
-	/** ScrollOffset, SetScrollIncrement, ScrollDelta and ScrollTo (ScrollView.cpp:301–352). */
+	/** ScrollOffset (ScrollView.cpp:301–304). */
 	scrollOffset() {
 		return this.contentView.frame.origin;
 	}
 
+	/** SetScrollIncrement (ScrollView.cpp:306–314) — both bars take the same step. */
 	setScrollIncrement(increment) {
 		if (this.hscroll) this.hscroll.stepIncrement = increment;
 		if (this.vscroll) this.vscroll.stepIncrement = increment;
 	}
 
+	/** ScrollDelta (ScrollView.cpp:321–324, reached from the one-argument form at
+	 * ScrollView.cpp:316–319 with duration 0). */
 	scrollDelta(delta, duration = 0) {
 		this.scrollTo(this.contentView.frame.origin.add(delta), duration);
 	}
 
+	/** ScrollTo (ScrollView.cpp:331–352; the one-argument form is ScrollView.cpp:326–329
+	 * with duration 0). Clamp first, then animate. */
 	scrollTo(point, duration = 0) {
 		const content = this.contentView.frame;
 		// clamp values so we dont scroll beyond the content (ScrollView.cpp:333–339)
