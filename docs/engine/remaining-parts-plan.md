@@ -1486,8 +1486,15 @@ The order follows AGENTS.md "Default target and sequencing".
    IWD2 `G11` stance at OnLoad rather than at import (the port loads every GUI module at boot), and
    stores the seven colour stats only on Done. The colour helpers themselves were moved to their upstream
    home, `PaperDoll.js` (`ColorStatsFromPortrait`, `ColorStatsFromEETables` were sitting in `GUICG13.js`).
-   **33 of 42 iwd2 scripts ported**; left are `Autodetect`, `ImportFile`, `CSound`, `GUILOAD` plus the
-   five big overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`).
+   **33 of 42 iwd2 scripts ported**.
+   **r2001 added `ImportFile`** — the overview's Import button: the frame stays up with three buttons
+   disabled behind the GUICG:20 `.CHR` list, a selection creates the file into the chargen slot with
+   `CreatePlayer(name, slot | 0x8000, 1)` and mirrors its portraits into the tokens, and only then does
+   Done unlock (it flags `ImportedChar` and hands to `CharGen7`; Cancel returns to the `NextScript`
+   token). **34 of 42 iwd2 scripts ported**; left are `Autodetect`, `CSound`, `GUILOAD` plus the five
+   big overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`). `Autodetect` is not a page
+   but a boot mechanism (`AutodetectCommon.CheckFiles` over a directory listing + `AddGameTypeHint`), so
+   it needs the filesystem seam before it can be ported honestly.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

@@ -4714,3 +4714,32 @@ must leave the actor untouched, which the test asserts by checking nothing was w
 Pinned by `r2000-iwd2-appearance.test.js` (5): the portrait row's colour set (including the three fixed
 bands), the gender fallback, Done writing all seven stats and advancing to `CSound`, Back leaving them
 alone and returning to `CharGen7`, and the missing `pictures.2da` refusal as a named log line.
+
+## 2026-12-07 — the import page: a page that makes a character instead of editing one
+
+`iwd2/ImportFile.py` (GUICG20, r2001) is the only chargen page that does not edit a character — it
+**creates** one. `CharOverview`'s Import button records `NextScript` in a token and switches to this
+page (`CharOverview.py:292–295`), which keeps the overview frame open behind it with three of its
+buttons disabled (`ImportFile.py:44–47`); picking an entry from the `CHR_EXPORTS` list calls
+`CreatePlayer(name, slot | 0x8000, 1)`. The high bit is GemRB's "this is a PC being created" flag
+(`GUIScript.cpp:5305–5345`, ported as `createPlayer` in r1590), and it is what makes the created
+creature land in the chargen slot rather than beside it. Only after that call do the portraits exist,
+so `SelectFile` copies them into `CHARNAME`/`SmallPortrait`/`LargePortrait` and only then unlocks Done.
+
+Three things the port keeps rather than tidies:
+
+- **Done and Cancel are both two-window closes.** `DonePress` closes the page and the frame and sets
+  `ImportedChar` (`:66`) before handing to `CharGen7`; `CancelPress` closes the same two and returns to
+  `GetToken("NextScript")` (`:75`). Closing only one of the two leaves the overview frame up with its
+  buttons disabled — a dead end — so the test asserts both counters.
+- **Upstream's own comment says the hand-off is fuzzy** (`:60–65`): the character is a complete object
+  while chargen has no object of its own. The port keeps the behaviour and the note, and does not invent
+  a stat-merge that upstream explicitly declined to write.
+- **The list is `CHR_EXPORTS`, wired through `ControlAction.Select`.** `TextArea::Action::Select` is
+  `ACTION_CUSTOM(0)` (`TextArea.h:220`), which is why `OnSelect` maps to the same numeric key as
+  `CustomAction` — the port spells the constant `ControlAction.Select` so the page reads like upstream.
+
+Pinned by `r2001-iwd2-import-file.test.js` (5): the two windows with the frame's three buttons dark and
+Done shut, the selection's `0x8000` call with its three tokens and the portrait, Done's flag plus
+`CharGen7`, Cancel's return through the token, and the two refusals (missing frame, missing list) as
+named log lines.

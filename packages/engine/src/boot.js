@@ -446,6 +446,7 @@ import * as FeatsIwd2Gui from "./GUIScripts/iwd2/Feats.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as GenderIwd2Gui from "./GUIScripts/iwd2/Gender.js";
 import * as GUIRECIwd2Gui from "./GUIScripts/iwd2/GUIREC.js";
+import * as ImportFileIwd2Gui from "./GUIScripts/iwd2/ImportFile.js";
 import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
 import * as NameIwd2Gui from "./GUIScripts/iwd2/Name.js";
 import * as OptionsIwd2Gui from "./GUIScripts/iwd2/Options.js";
@@ -618,6 +619,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/Appearance.py — the colour page: the paperdoll seeded from the chosen
 		// portrait, in the IWD2 "G11" stance, saved only by Done.
 		Appearance: AppearanceIwd2Gui,
+		// iwd2/ImportFile.py — the overview's Import button: a .CHR list that creates the
+		// picked character straight into the chargen slot.
+		ImportFile: ImportFileIwd2Gui,
 		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 		// record sheet) rather than a window of its own.
