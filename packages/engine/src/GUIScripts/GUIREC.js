@@ -412,14 +412,15 @@ function initRecordsWindow(window, svc) {
 }
 
 /** GetClassTitles (GUIREC.py:283–397): the class/level/XP header of the record
- * sheet, for multi-, dual- and single-classed characters. Tokens CLASS/LEVEL/
- * EXPERIENCE/NEXTLEVEL resolve through the TLK dictionary (:1114). */
+ * sheet, for multi-, dual- and single-classed characters. The token writes are
+ * upstream's `GemRB.SetToken` calls (`GUIREC.py:291,316–323,346–354,364–390`); the
+ * strings that carry `<CLASS>`/`<LEVEL>` are fetched from the TLK afterwards, where
+ * `Interface::GetString` substitutes from the same dictionary. */
 function getClassTitles(pc, levelDiff, svc, tables) {
 	const getString = (ref) => svc.getString?.(ref) ?? "";
-	const tokens = svc.getTokenDictionary?.();
 	const stats = [];
 	const classTitle = getActorClassTitle(pc, svc.gameData, getString, tables);
-	tokens?.set("CLASS", classTitle);
+	svc.SetToken?.("CLASS", classTitle);
 	const cls = getClassRowName(pc, -1, tables);
 	const dual = isDualClassedDetailed(pc, true, tables);
 	const multi = isMultiClassed(pc, 1, tables, isIWD2(svc));
@@ -445,17 +446,17 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 				kit !== "0" && kitClass === classId
 					? mixedTitle(tables?.KitList, kit)
 					: mixedTitle(tables?.ClassText, classRow); // GUIREC.py:307–315
-			tokens?.set("CLASS", title);
-			tokens?.set(
+			svc.SetToken?.("CLASS", title);
+			svc.SetToken?.(
 				"LEVEL",
 				String(levels[i] + (levelDiff[i] ?? 0) - Math.floor(levelDrain / multi[0])),
 			);
-			tokens?.set("EXPERIENCE", String(Math.floor(xp / multi[0])));
+			svc.SetToken?.("EXPERIENCE", String(Math.floor(xp / multi[0])));
 			if (levelDrain) {
 				stats.push([getString(19720), 1, "d"]);
 				stats.push([getString(57435), 1, "d"]); // LEVEL DRAINED
 			} else {
-				tokens?.set(
+				svc.SetToken?.(
 					"NEXTLEVEL",
 					String(getNextLevelExp(levels[i] + (levelDiff[i] ?? 0), classRow, tables)),
 				);
@@ -472,14 +473,14 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 		const oldLevel = levels[swapped ? 0 : 1];
 		const newTitle =
 			status === 3 ? mixedTitle(tables?.KitList, kit) : mixedTitle(tables?.ClassText, newClass);
-		tokens?.set("CLASS", newTitle);
-		tokens?.set("LEVEL", String(newLevel - levelDrain));
-		tokens?.set("EXPERIENCE", String(xp));
+		svc.SetToken?.("CLASS", newTitle);
+		svc.SetToken?.("LEVEL", String(newLevel - levelDrain));
+		svc.SetToken?.("EXPERIENCE", String(xp));
 		if (levelDrain) {
 			stats.push([getString(19720), 1, "d"]);
 			stats.push([getString(57435), 1, "d"]);
 		} else {
-			tokens?.set("NEXTLEVEL", String(getNextLevelExp(newLevel, newClass, tables)));
+			svc.SetToken?.("NEXTLEVEL", String(getNextLevelExp(newLevel, newClass, tables)));
 			stats.push([getString(16480), "", "d"]);
 		}
 		stats.push("\n");
@@ -487,23 +488,23 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 		// the original class, shown second (GUIREC.py:358–380)
 		const oldTitle =
 			status === 1 ? mixedTitle(tables?.KitList, kit) : mixedTitle(tables?.ClassText, oldClass);
-		tokens?.set("CLASS", oldTitle);
-		tokens?.set("LEVEL", String(oldLevel));
+		svc.SetToken?.("CLASS", oldTitle);
+		svc.SetToken?.("LEVEL", String(oldLevel));
 		// the XP table holds classes only; the first class' XP is its level minimum (:370–374)
 		const xpEntry = tables?.NextLevel?.queryField(oldClass, String(oldLevel)) ?? "0";
 		const { ok, val } = validSignedNumber(xpEntry, 54); // GetValue's automatic type, GUIScript.cpp:660–671
-		tokens?.set("EXPERIENCE", ok ? String(val) : xpEntry);
+		svc.SetToken?.("EXPERIENCE", ok ? String(val) : xpEntry);
 		stats.push([newLevel <= oldLevel ? 19719 : 19720, 1, "c"]); // inactive / active
 		stats.push("\n");
 	} else {
 		const level = pc.getStat(IE.IE_LEVEL) + (levelDiff[0] ?? 0);
-		tokens?.set("LEVEL", String(level - levelDrain));
-		tokens?.set("EXPERIENCE", String(xp));
+		svc.SetToken?.("LEVEL", String(level - levelDrain));
+		svc.SetToken?.("EXPERIENCE", String(xp));
 		if (levelDrain) {
 			stats.push([19720, 1, "c"]);
 			stats.push([57435, 1, "c"]); // LEVEL DRAINED
 		} else {
-			tokens?.set("NEXTLEVEL", String(getNextLevelExp(level, cls, tables)));
+			svc.SetToken?.("NEXTLEVEL", String(getNextLevelExp(level, cls, tables)));
 			stats.push([16480, 1, "c"]);
 		}
 		stats.push("\n");

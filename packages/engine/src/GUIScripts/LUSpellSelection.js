@@ -224,7 +224,6 @@ export function openSpellsWindow(
 	// reads for the scroll offset; the port tracked it locally, leaving the shared
 	// dictionary stale for every other script that looks at it (r1489).
 	svc.setVar?.("SpellTopIndex", 0);
-	const tokens = svc.getTokenDictionary?.();
 	let pageIndex = 0;
 	let offset = 0;
 	// The recommend button exists only in chargen (`SpellsPickButton`, :168–170); the
@@ -363,12 +362,14 @@ export function openSpellsWindow(
 			);
 		}
 		mark();
-		tokens?.set("number", String(page.points));
+		// LUSpellSelection.py:372,472 — the remaining-points token; the memorisation
+		// pane and the picker share it through the TLK dictionary.
+		svc.SetToken?.("number", String(page.points));
 		hint.setText(svc.getString(17250));
 		// :336–338 — ShowKnownSpells() owns the title during the memorisation pass
 		// (17189); ShowSpells() only relabels it for a learn page.
 		if (title && !page.memoizing) {
-			tokens?.set("SPELLLEVEL", String(page.level));
+			svc.SetToken?.("SPELLLEVEL", String(page.level)); // LUSpellSelection.py:476
 			title.setText(svc.getString(10345));
 		}
 	}

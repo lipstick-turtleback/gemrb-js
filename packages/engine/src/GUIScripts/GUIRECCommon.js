@@ -559,16 +559,16 @@ export function getAbilityBonuses(pc, svc, expand = true) {
 }
 
 /** GetBonusSpells (GUIRECCommon.py:567–589): the priest bonus-slot block; nothing
- * without level-1 priest slots. SPELLLEVEL tokens resolve via the TLK dictionary. */
+ * without level-1 priest slots. `GemRB.SetToken("SPELLLEVEL", …)` is upstream's
+ * own call (`GUIRECCommon.py:577`); the TLK string substitutes it back. */
 export function getBonusSpells(pc, svc, expand = true) {
 	const stats = [];
 	if (!pc.spellbook?.getMemorizableSpellsCount?.(IE_SPELL_TYPE_PRIEST, 0, 0)) {
 		return expand ? typeSetStats(stats, pc, svc) : [];
 	}
 	if (!isPST(svc)) stats.push(10344); // title always displayed in pst (:573–574)
-	const tokens = svc.getTokenDictionary?.();
 	for (let level = 0; level < 7; level++) {
-		tokens?.set("SPELLLEVEL", String(level + 1));
+		svc.SetToken?.("SPELLLEVEL", String(level + 1));
 		const base = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level, 0);
 		const bonus = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level) - base;
 		if (bonus)

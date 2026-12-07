@@ -25,7 +25,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2070 (4 slices landed)**                       | **52 names / 205 sites**   |
 | of the 52, names whose upstream counterpart _is_ on the facade | **12**                     |
 | of the 52, names with no upstream counterpart at all           | **50**                     |
-| **remaining at r2075 (9 slices landed)**                       | **47 names / 120 sites**   |
+| **remaining at r2076 (10 slices landed)**                      | **46 names / 116 sites**   |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -45,6 +45,22 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ### Slices landed
 
+- **r2076 — `getTokenDictionary` (4 sites, 19 writes): the dictionary no binding provides.** GUI
+  scripts write TLK tokens with `GemRB.SetToken(name, value)` (`GUIScript.cpp:3909–3922`): a `None`
+  value ERASES the entry (`:3915–3917`), anything else is stored stringified (`:3918`). There is no
+  `GetTokenDictionary` in `GemRBMethods[]` — `Interface::GetTokenDictionary`
+  (`Interface.cpp:2016–2019`) is C++-internal — yet four scripts reached for
+  `svc.getTokenDictionary?.()`, which is `undefined` on a real boot, so all 19 writes were silent
+  no-ops behind the optional call: the records sheet's `CLASS`/`LEVEL`/`EXPERIENCE`/`NEXTLEVEL`
+  header (`GUIREC.py:291,316–323,346–354,364–390` → `GUIREC.js`), the priest bonus-slot `SPELLLEVEL`
+  (`GUIRECCommon.py:577`), the HLA points counter (`bg2/LUHLASelection.py:181`) and the spell
+  picker's `number`/`SPELLLEVEL` (`LUSpellSelection.py:372,476`). Every `<CLASS>`/`<LEVEL>`/`<number>`
+  string therefore painted its raw token. Fixed by calling `svc.SetToken` at the four sites (the
+  binding `installPythonBindings` already installs) and by giving the seam upstream's None arm on
+  **both** facade bags — one `setTokenSeam` over the one shared dictionary, since upstream has exactly
+  one. Pin: `r2076-svc-settoken.test.js` (SetToken → GetToken → `eng.getTokenDictionary()`;
+  `null` erases, `"null"` never appears; a number stores its printed form; a source scan proves no GUI
+  script reads a dictionary accessor). Census **47 → 46 names / 120 → 116 sites**.
 - **r2075 — `combatDetails` (3 sites): the third name for one binding.** `GemRB.GetCombatDetails`
   (`GUIScript.cpp:12089–12179`) is installed on the facade, and the port called it three different
   ways: `svc.GetCombatDetails` (the binding, correct), `svc.getCombatDetails` (removed at r2070) and

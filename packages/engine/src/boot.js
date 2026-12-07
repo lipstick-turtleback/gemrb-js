@@ -3431,6 +3431,18 @@ export async function bootEngine({
 	const coreFlags = { DitherSprites: true };
 	// Interface's token dictionary (core->GetTokenDictionary), shared by engine and scripts
 	const tokenDictionary = getTokenDictionary();
+	/**
+	 * GemRB.SetToken (GUIScript.cpp:3909–3922) — the one writer of that dictionary from
+	 * the script side. `Py_None` ERASES the entry (:3915–3917); any other value is stored
+	 * as its string form (`PyString_AsStringObj`, :3918), which is why a number or bool
+	 * keeps its printed shape. Both facade bags (the option bag and the GUI-script bag)
+	 * install this same seam, because upstream has exactly one dictionary.
+	 */
+	const setTokenSeam = (name, value) => {
+		const key = String(name);
+		if (value === null || value === undefined) tokenDictionary.delete(key);
+		else tokenDictionary.set(key, String(value));
+	};
 	const actorServices = {
 		onDebugEvent: emitDebugEvent,
 		log: (level, message) =>
@@ -5951,7 +5963,8 @@ export async function bootEngine({
 			setOption: setGameplayOption,
 			saveConfig: guiHooks.windowServices?.saveConfig ?? (() => saveConfig({ config, dictionary })),
 			getToken: (name) => tokenDictionary.get(name) ?? null,
-			setToken: (name, value) => tokenDictionary.set(name, String(value)),
+			// GemRB.SetToken (GUIScript.cpp:3909–3922): a None value ERASES the token (:3915–3917).
+			setToken: setTokenSeam,
 			setNextScript: (name) => interfaceSetNextScript(name),
 			loadTable: (name) => gameData.loadTable(name, true),
 			getSpell: (ref) => gameData.getSpell(ref, true),
@@ -6590,7 +6603,7 @@ export async function bootEngine({
 		// Interface::WriteCharacter (Interface.cpp:3780–3811); the host may redirect
 		// the user-profile dir and the file write (platform filesystem boundary).
 		writeCharacter: writeCharacterExport,
-		setToken: (name, value) => tokenDictionary.set(name, String(value)),
+		setToken: setTokenSeam,
 		/** GemRB.GetVar/SetVar (GUIScript.cpp:4053–4074, 3971–3978) — the GUI
 		 * variable dictionary controls bind to. Python None round-trips through
 		 * the `Py_NoneAsInt` magic (GUIScript.cpp:3924): SetVar(None) stores

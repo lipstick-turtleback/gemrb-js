@@ -386,7 +386,7 @@ for (const [edition, install, env] of [
 		bindRecordsWindow(records, pc, {
 			loadWindow,
 			getString: eng.getString,
-			getTokenDictionary: () => eng.getTokenDictionary(),
+			SetToken: (name, value) => eng.getTokenDictionary().set(name, value),
 			gameData: eng.gameData,
 			gameType: eng.gameType,
 			canLevelUp: eng.canLevelUp,
@@ -750,7 +750,7 @@ test("BG2 EE Level Up commits spell progression, reactivation and high-level abi
 	const services = {
 		loadWindow,
 		getString: eng.getString,
-		getTokenDictionary: () => eng.getTokenDictionary(),
+		SetToken: (name, value) => eng.getTokenDictionary().set(name, value),
 		gameData: eng.gameData,
 		gameType: eng.gameType,
 		prepareLevelUp: (actor) => eng.prepareLevelUp(actor),

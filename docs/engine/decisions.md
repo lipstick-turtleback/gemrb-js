@@ -7393,3 +7393,36 @@ script families. The GUI-script test fakes were renamed with it (`gui-control-wi
 Census **48 → 47 names / 123 → 120 sites**; FA-23 is 23/70. Verified: `npm test` **8015 passed / 0 failed /
 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
 `npm run port:report`.
+
+## r2076 — FA-23 slice 10: nineteen token writes behind an `?.`
+
+GUI scripts write TLK tokens with `GemRB.SetToken(name, value)` (`GUIScript.cpp:3909–3922`). The
+binding's shape is the whole law: `Py_None` **erases** the entry (`:3915–3917`), anything else is
+stored as its string form (`PyString_AsStringObj`, :3918). There is no `GetTokenDictionary` in
+`GemRBMethods[]` at all — `Interface::GetTokenDictionary` (`Interface.cpp:2016–2019`) is C++-internal.
+
+Four scripts nevertheless reached for `svc.getTokenDictionary?.()`, which is `undefined` on a real
+boot, so the optional call swallowed 19 writes: the records sheet's `CLASS`/`LEVEL`/`EXPERIENCE`/
+`NEXTLEVEL` header (`GUIREC.py:291,316–323,346–354,364–390` → 15 writes), the priest bonus-slot
+`SPELLLEVEL` (`GUIRECCommon.py:577`), the HLA points counter (`bg2/LUHLASelection.py:181`) and the
+spell picker's `number`/`SPELLLEVEL` (`LUSpellSelection.py:372,476`). Every TLK string that embeds
+those tokens painted the raw `<CLASS>`/`<LEVEL>`/`<number>` text.
+
+Fixed by calling `svc.SetToken` at the four sites. The seam itself was also wrong: it stringified
+`null` into `"null"` instead of deleting, so both facade bags (the option bag and the GUI-script bag)
+now install one `setTokenSeam` over the one shared dictionary — upstream has exactly one.
+
+Pins: `r2076-svc-settoken.test.js` — SETTOKEN-1 `SetToken` → `GetToken` → `eng.getTokenDictionary()`
+(the dictionary `Interface::GetString` substitutes from); SETTOKEN-2 a `null` value erases, and
+`"null"` never appears; SETTOKEN-3 a number stores its printed form; SETTOKEN-4 a source scan proves
+no GUI script reads a dictionary accessor while the four writers call `SetToken` (19 writes).
+
+Known divergence left for the next slice: `GUICommon.setCurrentDateTokens` /
+`setGamedaysAndHourToken` still write through `game.services.getTokenDictionary()` (the engine's own
+`core->GetTokenDictionary`), and `Clock.js:66` calls `svc.setGamedaysAndHourToken?.()` — a host-bag
+name no facade defines, so the clock tooltip's `<GAMEDAYS>`/`<HOUR>` never refresh. Folding those
+into `svc.SetToken` and pointing `Clock.js` at the ported `GUICommon` function is r2077's work.
+
+Census **47 → 46 names / 120 → 116 sites**; FA-23 is 24/70. Verified: `npm test` **8019 passed / 0
+failed / 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
+`npm run port:report`.

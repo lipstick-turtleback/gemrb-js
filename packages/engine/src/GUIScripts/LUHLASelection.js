@@ -154,7 +154,6 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 	// LUHLASelection.py:27 initializes the offset. Reset it on each open so
 	// a previous long list cannot offset the next character's short list.
 	vars.set("HLATopIndex", 0);
-	const tokens = svc.getTokenDictionary?.();
 	if (list.length > 25) {
 		const scrollbar = createScrollbarTemplate((ref) =>
 			svc.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
@@ -201,7 +200,9 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 						: ButtonState.LOCKED,
 			);
 		}
-		tokens?.set("number", String(points));
+		// bg2/LUHLASelection.py:181–182 — the points token, then the hint strref that
+		// carries `<number>` is refetched from the TLK so the substitution lands.
+		svc.SetToken?.("number", String(points));
 		hint.setText(svc.getString(63817));
 		remaining.setText(String(points));
 		done.setDisabled(points !== 0);

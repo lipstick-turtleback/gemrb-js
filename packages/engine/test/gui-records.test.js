@@ -119,7 +119,7 @@ test("Records class overview resolves each class title, level and XP with its ow
 	const svc = {
 		gameType: "bg2ee",
 		gameData: { loadTable: table },
-		getTokenDictionary: () => tokens,
+		SetToken: (name, value) => tokens.set(name, value),
 		getString(ref) {
 			if (ref === 16480) return expand("CLASS", "LEVEL", "EXPERIENCE", "NEXTLEVEL");
 			if (ref === 19719 || ref === 19720)
@@ -736,7 +736,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		getString: (ref) => eng.getString(ref),
-		getTokenDictionary: () => eng.getTokenDictionary(),
+		SetToken: (name, value) => eng.getTokenDictionary().set(name, value),
 		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
 		getView: (name) => views[name] ?? null,

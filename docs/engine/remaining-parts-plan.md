@@ -2247,3 +2247,17 @@ next wave what to skip.
     _both_ a capitalised and a camel spelling is not two names — check which one upstream installs
     before writing anything new (`combatDetails`, `getFont`'s neighbours, and `getWindow` are the
     remaining candidates of that shape).
+24. **r2076 — `FA-23` slice 10: nineteen token writes behind an `?.`.** Token writes are
+    `GemRB.SetToken(name, value)` (`GUIScript.cpp:3909–3922`) — there is no `GetTokenDictionary`
+    binding, so the four scripts that reached for `svc.getTokenDictionary?.()` wrote nothing on a
+    real boot: the records sheet's `CLASS`/`LEVEL`/`EXPERIENCE`/`NEXTLEVEL` header
+    (`GUIREC.py:291,316–323,346–354,364–390`), the priest `SPELLLEVEL` (`GUIRECCommon.py:577`), the
+    HLA counter (`bg2/LUHLASelection.py:181`) and the spell picker's `number`/`SPELLLEVEL`
+    (`LUSpellSelection.py:372,476`) — every tokenised string painted raw (FA-32). The seam also
+    stringified `null` into `"null"` where upstream's `Py_None` arm erases (`:3915–3917`); both
+    facade bags now share one `setTokenSeam`. Pin: `r2076-svc-settoken.test.js`. **Known divergence
+    left for a later slice:** `GUICommon.setCurrentDateTokens`/`setGamedaysAndHourToken` still write
+    through `game.services.getTokenDictionary()` (the engine's own `core->GetTokenDictionary`), and
+    `Clock.js:66` calls `svc.setGamedaysAndHourToken?.()` — a host-bag name no facade defines, so the
+    clock tooltip's date tokens never refresh. Folding the two into `svc.SetToken` and pointing
+    `Clock.js` at the ported `GUICommon` function is the natural next round.
