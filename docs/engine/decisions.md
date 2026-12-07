@@ -4326,3 +4326,49 @@ Pinned by `r1989-iwd2-abilities.test.js` (12): the colour law, the level-up wind
 Done disabled, the description proxy, the modal shadow), the six rolled scores and their bonus colours,
 `LeftPress`/`RightPress` with their caps, floors, sum-label colours and Done gating, the row help text and
 its MINIMUM/MAXIMUM tokens, `NextPress` in both modes, `BackPress`, and the missing-window report.
+
+## 2026-12-07 — the racial-enemy picker (r1990, iwd2/Enemy.py)
+
+`iwd2/Enemy.py` is the last window of the IWD2 level-up chain before `Skills`, and it is shaped by two
+preconditions that run _before_ anything is drawn:
+
+- **The class must know the concept.** `CommonTables.ClassSkills.GetValue (ClassRow, "HATERACE")` names
+  the 2DA the rows come from, and a `"*"` (fighters, wizards…) is a real skip, not an empty window: the
+  window already loaded is closed and `NextPress (0)` continues the chain (`:74–79`). The second gate is
+  IWD2-specific and numeric: a ranger gains a racial enemy at level 5 and every fifth level after, so a
+  level-up computes `rankDiff = (rangerLevel + LevelDiff)//5 - rangerLevel//5` and skips when it is 0
+  (`:70–72, :82–85`). Both skips pass `save = 0`, which is what keeps a skipped class from writing a
+  stat — `NextPress`'s optional argument is the whole reason it has one.
+- **`GenerateHateLists` reads nine slots but fills eight.** Slot 0 is `IE_HATEDRACE` raw; the loop is
+  `range (1, len - 1)`, so slots 1..7 read `IE_HATEDRACE2 + i - 1` modulo 255 (the upper byte is junk)
+  and slot 8 stays the initial 255 (`:125–133`). That asymmetry is load-bearing: `NextPress` writes to
+  `RacialStats [RacialEnemies.index (0)]`, i.e. the _first empty_ slot, and because slot 8 is never
+  read it can never be picked as the target — the ninth `IE_HATEDRACE*` stat is unreachable by design.
+  The port keeps both facts and logs upstream's `ValueError` instead of throwing (rule 12).
+- **Rows are three-way, not two-way.** A strref of 0 blanks and disables the row; a race id already in
+  `RacialEnemies` shows its text but stays disabled (no duplicate picks); everything else enables,
+  wires the press and binds `HatedRace` to the row's race id (`:33–46`). The "already picked" test is
+  against the list, so it also locks the races the actor was born with.
+- **`RacePress` needs a row index, and the port's table answers -1.** `FindValue` returns `None`
+  upstream; a truthiness test on the port's `-1`/row-0 pair would be a bug (the FA family), so the miss
+  is `row < 0` and logged, leaving Done shut (`:135–141`).
+- **Chargen and level-up differ in furniture only**: GUICG:15 gets a Back button (`CharGen6`) and a
+  focus, GUIREC:16 deletes control 10 and shows modally with the grey shadow (`:97–122`).
+
+`Abilities.NextPress` now calls `Enemy.OpenEnemyWindow (0)` instead of naming the gap, so the chain runs
+record sheet → kit → abilities → racial enemies. `NextPress`'s own tail (`Skills.OpenSkillsWindow (0)`)
+is the remaining seam: `iwd2/Skills.py` is not ported, and the step logs that (rule 12) rather than
+pretending the window opened.
+
+Pinned by `r1990-iwd2-enemy.test.js` (15): the eleven-row paint in all three states, `RaceCount` and
+its clamp, the radio-button flags, both windows' furniture (Back deleted / present, Done disabled, the
+help text, the `TopIndex` scroll binding, the modal shadow versus the focus), both skip paths, the
+missing-table report, `GenerateHateLists`' modulo and untouched ninth slot, `RacePress` with a hit and a
+miss, `BackPress`, and `NextPress` in chargen, with a free slot, and with a full list.
+
+**Gate fix.** `scripts/verify-status.mjs` rewrites `docs/engine/port-status.md` on every invocation, and
+`npm run check` calls it (`--strict`), while `npm run port:report` ends with a prettier pass. The two
+cannot both win: the report's committed form is the generator's compact one, so `prettier --check` failed
+on it in every round after the check chain's own rewrite. The report is generated and never hand-edited
+(rule 7), so it now sits in `.prettierignore` with the other generated trees — the gate stops formatting a
+file whose shape belongs to its generator, and `npm run check` is green on a fresh `npm run port:report`.

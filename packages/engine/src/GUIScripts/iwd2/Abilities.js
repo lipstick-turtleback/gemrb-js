@@ -17,6 +17,7 @@ import { getCommonTables } from "../CommonTables.js";
 import { deleteControl } from "../GUIClasses.js";
 import { getKitRowName, getRaceRowName } from "../GUICommon.js";
 import { positionCharGenWin } from "./CharOverview.js";
+import { openEnemyWindow } from "./Enemy.js";
 
 /** Abilities.py:22 — the six scores, in the window's row order. */
 export const STATS = Object.freeze([
@@ -353,7 +354,7 @@ export function backPress(svc) {
 /**
  * NextPress (Abilities.py:235–250) — close, then either move on to the skills page (chargen) or
  * write the six scores onto the actor and open the enemy window, which continues the level-up
- * chain. `iwd2/Enemy.py` is a later slice, so that last step names the gap (rule 12).
+ * chain (`Enemy.OpenEnemyWindow (0)`).
  */
 export function nextPress(svc) {
 	if (abilityWindow) abilityWindow.close?.(); // :236–237
@@ -371,6 +372,6 @@ export function nextPress(svc) {
 			svc.SetPlayerStat(pc, STATS[i], newValue); // :245
 		}
 		// :246–248 — the next level-up window
-		Log(LogLevel.WARNING, "iwd2/Abilities", "NextPress: the Enemy window is not ported yet");
+		openEnemyWindow(svc, 0);
 	}
 }

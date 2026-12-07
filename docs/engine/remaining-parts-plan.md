@@ -1432,7 +1432,11 @@ The order follows AGENTS.md "Default target and sequencing".
    `iwd2/Abilities.py` and `iwd2/Enemy.py` windows. **r1989 ported `iwd2/Abilities.py`** — the
    ability-point window in both modes (GUICG:4 in chargen with the ABCLASRQ/ABRACERQ/ABRACEAD limits,
    GUIREC:7 on a level-up up to the 25 cap), and `LUNextPress` now opens it when a point is due.
-   Next: `iwd2/Enemy.py` (166 lines), which closes the chain into `FinishLevelUp`.
+   **r1990 ported `iwd2/Enemy.py`** — the racial-enemy picker (GUICG:15 in chargen, GUIREC:16 on a
+   level-up: eleven rows over the class's `haterace` table, the already-picked races locked, the
+   level-up's fifth-ranger-level gate, `GenerateHateLists`' nine slots written into the
+   `IE_HATEDRACE`/`IE_HATEDRACE2…` stats), and `Abilities.NextPress` now opens it. Next:
+   `iwd2/Skills.py`, the chain's last window before `FinishLevelUp`.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

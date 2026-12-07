@@ -360,8 +360,10 @@ test("Abilities.py:235–250 — NextPress writes the scores and hands over to t
 		],
 		"every score is written, including the untouched ones",
 	);
+	// :246–248 — the chain hands over to iwd2/Enemy.py (r1990); the stub's ranger is level 0, so the
+	// enemy window takes its own skip path and its Skills gap speaks instead
 	assert.ok(
-		lines.some((l) => l.message.includes("the Enemy window is not ported yet")),
+		lines.some((l) => l.message.includes("Skills window is not ported yet")),
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
 });
