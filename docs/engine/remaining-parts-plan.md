@@ -1407,8 +1407,11 @@ The order follows AGENTS.md "Default target and sequencing".
    portrait, AC/HP, level-up gate, the six scores and bonuses, the shared text area, the page dispatch).
    **slice 4** (r1982) is `DisplayGeneral` (267–480) — levels/ECL/favoured class, xp and the multiclass
    penalty, states, modal feats, race/alignment, saves, class features, favoured enemies, the bonus-spell
-   matrix, the resistances and damage reduction. Next: `DisplayWeapons`, `DisplaySkills`, the help window
-   and the level-up windows.
+   matrix, the resistances and damage reduction. **slice 5** (r1983) is `DisplayWeapons` (669–808) — the
+   `CascadeToHit` attack chain (five per attack, three for an unarmed monk, rapid shot rotating the extra
+   attack to the max base), `ToHitOfHand`, `WeaponOfHand` (name, damage opcodes, potential, critical range)
+   and the page itself: the AC components, the four AC modifiers, arcane spell failure and the saving
+   throws. Next: `DisplaySkills`, the help window and the level-up windows.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

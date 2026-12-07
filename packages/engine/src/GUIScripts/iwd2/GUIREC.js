@@ -17,6 +17,7 @@
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { COLOR_TYPE } from "../../core/GUI/TextArea.js";
 import { BitOp } from "../../core/globals.js";
+import { IE_INV_ITEM } from "../../core/Inventory.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Color } from "../../core/RGBAColor.js";
@@ -590,9 +591,388 @@ function stateCodes(svc, pc) {
 	return [...raw].map((ch) => ch.charCodeAt(0));
 }
 
-/** DisplayWeapons (GUIREC.py:669–808) — the weapons and armour page; a later slice. */
-export function displayWeapons(_svc, _pc) {
-	Log(LogLevel.WARNING, "iwd2/GUIREC", "DisplayWeapons: the weapons page is not ported yet");
+/**
+ * CascadeToHit (GUIREC.py:490–507) — the successive attack values `+15/+10/+5`: the first is the
+ * to-hit total, each later one five worse, dropped once it would no longer be positive ("skips
+ * negative ones, meaning a lower number of attacks can be displayed", `:498`). A monk fighting
+ * unarmed (slot 10, nothing equipped, `:492–493`) loses three per attack instead of five.
+ *
+ * Rapid shot (`:501–504`) moves an extra attack to the *max* BAB: the list is rotated by
+ * duplicating the first entry and dropping the last, so `+15/+10/+5` becomes `+15/+15/+10`.
+ */
+export function cascadeToHit(svc, total, ac, apr, slot, flags = 0) {
+	const babs = [plusMinusStat(total)]; // :491
+	let babDec = 5;
+	if (ac?.Wisdom && slot === 10) babDec = 3; // :492–493 — fist slot, nothing is equipped
+
+	for (let i = 1; i < apr; i++) {
+		// :496–498 — the loop bound is upstream's `range(1, apr)`; apr comes from
+		// GetNumberOfAttacks, so it is a small engine number and the index always advances.
+		if (total - i * babDec > 0) babs.push(plusMinusStat(total - i * babDec));
+	}
+
+	const pc = svc.GameGetSelectedPCSingle?.() ?? null; // :500
+	// :501–504 — `flags & 15 == 2` is Python's (flags & 15) == 2: the ranged weapon style.
+	if (pc && (flags & 15) === 2 && svc.getPlayerStat(pc, EXTRASETTINGS + 7 /* IE_RAPID_SHOT */)) {
+		babs.unshift(babs[0]);
+		babs.pop();
+	}
+
+	return babs.join("/"); // :506
+}
+
+/**
+ * ToHitOfHand (GUIREC.py:508–555) — one hand's attack chain and its modifiers. The main hand's
+ * displayed APR is half the total (the engine's APR counts both hands), minus the one off-hand
+ * attack a dual wielder gets; the off-hand itself always shows exactly one attack (`:514–515`).
+ */
+export function toHitOfHand(svc, combatdet, dualwielding, left = 0, area = recordsTextArea) {
+	const ac = combatdet.AC; // :509
+	const tohit = combatdet.ToHitStats; // :510
+
+	let apr;
+	if (left) {
+		apr = 1; // :514–515 — offhand gives just one extra attack
+		area?.append?.(
+			delimitedText(svc, 733, cascadeToHit(svc, tohit.Total, ac, apr, combatdet.Slot), 0),
+		);
+	} else {
+		// :518–521 — the total apr contains the one for the other hand too
+		if (dualwielding) apr = Math.trunc(combatdet.APR / 2) - 1;
+		else apr = Math.trunc(combatdet.APR / 2);
+		area?.append?.(
+			delimitedText(
+				svc,
+				734,
+				cascadeToHit(svc, tohit.Total, ac, apr, combatdet.Slot, combatdet.Flags),
+				0,
+			),
+		);
+	}
+
+	// :524–526 — Base
+	addIndent(area);
+	area?.append?.(
+		delimitedText(svc, 31353, cascadeToHit(svc, tohit.Base, ac, apr, combatdet.Slot), 0),
+	);
+	// :527–529 — Weapon bonus
+	if (tohit.Weapon) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 32560, plusMinusStat(tohit.Weapon), 0));
+	}
+	// :530–532 — Proficiency bonus
+	if (tohit.Proficiency) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 32561, plusMinusStat(tohit.Proficiency), 0));
+	}
+	// :533–535 — Armor Penalty
+	if (tohit.Armor) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 39816, plusMinusStat(tohit.Armor), 0));
+	}
+	// :536–538 — Shield Penalty (no shield proficiency feat)
+	if (tohit.Shield) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 39822, plusMinusStat(tohit.Shield), 0));
+	}
+	// :539–541 — Ability bonus
+	if (tohit.Ability) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 33547, plusMinusStat(tohit.Ability), 0));
+	}
+	// :542–544 — Others
+	if (tohit.Generic) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 33548, plusMinusStat(tohit.Generic), 0));
+	}
+	area?.append?.("\n"); // :545
+}
+
+/**
+ * `str.title()` (GUIREC.py:629) — the damage type name title-cased word by word; upstream relies
+ * on Python's own string method, so the port spells the rule out instead of inventing a case.
+ */
+export function pythonTitleCase(text) {
+	return String(text ?? "").replace(
+		/(\p{L}[\p{L}]*)/gu,
+		(word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+	);
+}
+
+/**
+ * WeaponOfHand (GUIREC.py:556–668) — one hand's weapon statistics: the weapon (or, for a ranged
+ * weapon, the ammunition) name, the damage breakdown including any fx_damage opcodes, the damage
+ * potential, and the critical range. Upstream bails out of a hand with no slot item — logged, with
+ * the slot number, exactly as the Python's print says (`:559–561`).
+ */
+export function weaponOfHand(svc, pc, combatdet, dualwielding, left = 0, area = recordsTextArea) {
+	const slot = combatdet.Slot; // :557
+	const slotItem = svc.GetSlotItem(pc, slot, 1); // :558
+	if (!slotItem) {
+		Log(LogLevel.WARNING, "iwd2/GUIREC", "WeaponOfHand: no slot item at slot {}", slot); // :560
+		return;
+	}
+	const item = svc.getItem(slotItem.ItemResRef); // :562
+
+	let ammo = null;
+	if (!left) {
+		// :564–569 — only the main hand can have ranged weapons, even one-handed
+		const ammoslot = svc.GetEquippedAmmunition(pc);
+		if (ammoslot !== -1) {
+			const ammosi = svc.GetSlotItem(pc, ammoslot);
+			ammo = svc.getItem(ammosi.ItemResRef);
+		}
+	}
+
+	// :572–583 — the weapon name, or the ammo when this is a ranged weapon
+	const name = slotItem.Flags & IE_INV_ITEM.IDENTIFIED ? "ItemNameIdentified" : "ItemName";
+	if ((combatdet.Flags & 15) === 2 && ammo) {
+		area?.append?.(delimitedStrRefs(svc, 41123, ammo[name], 0, " - "));
+	} else if (dualwielding && left) {
+		area?.append?.(delimitedStrRefs(svc, 733, item[name], 0, " - "));
+	} else {
+		area?.append?.(delimitedStrRefs(svc, 734, item[name], 0, " - "));
+	}
+
+	// :585–590 — don't spoil it for unidentified items
+	if (!(slotItem.Flags & IE_INV_ITEM.IDENTIFIED)) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 41121, "", 0, ""));
+		return;
+	}
+
+	// :592–601 — Damage: the unresolved string (2d6); for a ranged weapon this is the ammo
+	const wdice = combatdet.HitHeaderNumDice;
+	const wsides = combatdet.HitHeaderDiceSides;
+	const wbonus = combatdet.HitHeaderDiceBonus;
+	addIndent(area);
+	if (wbonus) {
+		area?.append?.(delimitedText(svc, 39518, `${wdice}d${wsides}${plusMinusStat(wbonus)}`, 0));
+	} else {
+		area?.append?.(delimitedText(svc, 39518, `${wdice}d${wsides}`, 0));
+	}
+
+	// :602–629 — any extended headers with damage, eg. Fire: +1d6, also counted into the total
+	// (00arow08). The key is absent only when the hand has no usable hitting header, which
+	// CombatDetails has already logged (`GetCombatDetails`, GUIScript.cpp:12112–12115).
+	const alldos = combatdet.DamageOpcodes ?? [];
+	let dosmin = 0;
+	let dosmax = 0;
+	for (const dos of alldos) {
+		const ddice = dos.NumDice; // GUIScript.cpp:12176 — the dict key, not the C++ field name
+		const dsides = dos.DiceSides;
+		const dbonus = dos.DiceBonus;
+		let dchance = dos.Chance;
+		addIndent(area);
+		// :611–614 — only display the chance when it isn't 100 %
+		if (dchance === 100) {
+			dchance = "";
+			dosmin += ddice + dbonus;
+		} else {
+			dchance = ` (${dchance}%)`;
+		}
+		let dicestr = "";
+		if (ddice) dicestr = `+${ddice}d${dsides}`;
+
+		dicestr = `${pythonTitleCase(dos.TypeName)}: ${dicestr}`;
+		if (dbonus) dicestr += plusMinusStat(dbonus) + dchance;
+		else dicestr += dchance;
+		area?.append?.(`[p]${dicestr}[/p]`);
+
+		dosmax += ddice * dsides + dbonus;
+	}
+
+	// :631–635 — Strength
+	const abonus = combatdet.WeaponStrBonus;
+	if (abonus) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 1145, plusMinusStat(abonus), 0));
+	}
+	// :636–640 — Proficiency (bonus)
+	const pbonus = combatdet.ProfDmgBon;
+	if (pbonus) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 32561, plusMinusStat(pbonus), 0));
+	}
+	// :641–645 — Launcher
+	const lbonus = combatdet.LauncherDmgBon;
+	if (lbonus) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 41408, plusMinusStat(lbonus), 0));
+	}
+	const paBonus = svc.getPlayerStat(pc, EXTRASETTINGS + 4 /* IE_POWERATTACK */); // :646
+	if (paBonus) {
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 39817, plusMinusStat(paBonus), 0));
+	}
+
+	// :648–655 — Damage Potential (2-12), with every other bonus of the ammo damage calc
+	addIndent(area);
+	const wmin = wdice + wbonus + abonus + pbonus + lbonus + dosmin + paBonus;
+	const wmax = wdice * wsides + wbonus + abonus + pbonus + lbonus + dosmax + paBonus;
+	area?.append?.(delimitedText(svc, 41120, `${wmin}-${wmax}`, 0));
+
+	// :656–665 — Critical Hit (19-20 / x2)
+	let crange = combatdet.CriticalRange;
+	const cmulti = combatdet.CriticalMultiplier;
+	if (crange === 20) crange = `20 / x${cmulti}`;
+	else crange = `${crange}-20 / x${cmulti}`;
+	addIndent(area);
+	area?.append?.(delimitedText(svc, 41122, crange, 0));
+
+	if (!left && dualwielding) area?.append?.("\n"); // :666–667
+}
+
+/**
+ * DisplayWeapons (GUIREC.py:669–808) — the weapons and armour page: the attack-roll chain for
+ * each hand, the number of attacks, the armour class with its components, the class modifiers,
+ * arcane spell failure for the casting classes, and the weapon statistics. Everything lands in
+ * the record's single text area, exactly as upstream appends to `RecordsTextArea`.
+ */
+export function displayWeapons(svc, pc, area = recordsTextArea) {
+	const GS = (stat) => svc.getPlayerStat(pc, stat); // :670
+
+	// :672–674 — Attack Roll Modifiers
+	area?.append?.(`[color=ffff00]${svc.GetString(9457)}[/color]\n`);
+
+	const combatdet = svc.GetCombatDetails(pc, 0); // :676
+	let combatdet2 = combatdet; // :677 — placeholder for the potential offhand numbers
+	const dualwielding = svc.IsDualWielding(pc); // :678
+	// Python's `if combatdet:` is an emptiness test; the report is `{}` when the hand has no
+	// hitting header (CombatDetails.js, GUIScript.cpp:12112–12115).
+	const hasReport = Boolean(combatdet && Object.keys(combatdet).length);
+	if (hasReport) {
+		const ac = combatdet.AC; // :680
+		if (dualwielding) combatdet2 = svc.GetCombatDetails(pc, 1); // :681–682
+
+		// :684–685 — Main Hand
+		toHitOfHand(svc, combatdet, dualwielding, 0, area);
+
+		// :687–689 — Off Hand
+		if (dualwielding) toHitOfHand(svc, combatdet2, dualwielding, 1, area);
+
+		// :691–698 — Number of Attacks: the off-hand's single attack shows as eg. 2+1
+		if (dualwielding) {
+			area?.append?.(delimitedText(svc, 9458, `${Math.trunc(combatdet.APR / 2) - 1}+1`));
+		} else {
+			area?.append?.(delimitedText(svc, 9458, `${Math.trunc(combatdet.APR / 2)}`));
+		}
+	}
+
+	// :700–704 — Armor Class (outside the report test, like upstream)
+	area?.append?.(`[color=ffff00]${svc.GetString(33553)}[/color]\n`);
+	area?.append?.(delimitedText(svc, 33553, String(GS(IE.IE_ARMORCLASS)), 0)); // same as ac["Total"]
+
+	// :706–730 — the AC components
+	if (hasReport) {
+		const ac = combatdet.AC;
+		addIndent(area);
+		area?.append?.(delimitedText(svc, 31353, String(ac.Natural), 0)); // :708–709 Base
+		if (ac.Armor) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 11997, plusMinusStat(ac.Armor), 0)); // :711–712
+		}
+		if (ac.Shield) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 6347, plusMinusStat(ac.Shield), 0)); // :714–715
+		}
+		if (ac.Deflection) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 33551, plusMinusStat(ac.Deflection), 0)); // :717–718
+		}
+		if (ac.Generic) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 33552, plusMinusStat(ac.Generic), 0)); // :720–721
+		}
+		if (ac.Dexterity) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 1151, plusMinusStat(ac.Dexterity), 0)); // :723–724
+		}
+		// :726–729 — Monk Wisdom Bonus: <number> to AC
+		if (ac.Wisdom) {
+			svc.SetToken("number", plusMinusStat(ac.Wisdom));
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 39431, "", 0, ""));
+		}
+	}
+
+	// :731–751 — Armor Class Modifiers, only when any of the four is non-zero
+	const stat =
+		GS(IE.IE_ACMISSILEMOD) +
+		GS(IE.IE_ACSLASHINGMOD) +
+		GS(IE.IE_ACPIERCINGMOD) +
+		GS(IE.IE_ACCRUSHINGMOD);
+	if (stat) {
+		area?.append?.(`\n[color=ffff00]${svc.GetString(11766)}[/color]\n`);
+		// :736–737 — Missile
+		if (GS(IE.IE_ACMISSILEMOD)) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 11767, plusMinusStat(GS(IE.IE_ACMISSILEMOD)), 0));
+		}
+		// :739–740 — Slashing
+		if (GS(IE.IE_ACSLASHINGMOD)) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 11768, plusMinusStat(GS(IE.IE_ACSLASHINGMOD)), 0));
+		}
+		// :742–743 — Piercing
+		if (GS(IE.IE_ACPIERCINGMOD)) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 11769, plusMinusStat(GS(IE.IE_ACPIERCINGMOD)), 0));
+		}
+		// :745–746 — Bludgeoning
+		if (GS(IE.IE_ACCRUSHINGMOD)) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 11770, plusMinusStat(GS(IE.IE_ACCRUSHINGMOD))));
+		}
+	}
+
+	// :753–756 — Arcane spell failure, for the casting classes only
+	if (GS(IE.IE_LEVELBARD) + GS(IE.IE_LEVELSORCERER) + GS(IE.IE_LEVELMAGE)) {
+		area?.append?.(`\n[color=ffff00]${svc.GetString(41391)}[/color]\n`);
+
+		// :759–768 — casting failure, with armored arcana eating into the misc bonus
+		const failure = svc.GetSpellFailure(pc);
+		let total = failure.Total;
+		const arcana = 5 * svc.HasFeat(pc, IE.IE_FEAT_ARMORED_ARCANA); // :761
+		const armor = 5 * (failure.Armor + failure.Shield); // :762
+		let other = armor - arcana; // :763
+		// :764–767 — account for armored arcana only if it doesn't cause a negative value
+		if (other < 0) other = total;
+		else other = total - other;
+
+		if (total < 0) total = 0; // :769–770
+		area?.append?.(delimitedText(svc, 41390, `${total}%`, 0));
+		// :772–774 — Armor Penalty (same as for skills and everything else)
+		if (failure.Armor) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 39816, `${plusMinusStat(5 * failure.Armor)}%`, 0));
+		}
+		// :776–778 — Shield Penalty
+		if (failure.Shield) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 39822, `${plusMinusStat(5 * failure.Shield)}%`, 0));
+		}
+		// :779–781 — Armored Arcana
+		if (armor && arcana) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 36352, `${plusMinusStat(-arcana)}%`, 0));
+		}
+		// :782–784 — Other, just a guess to show the remainder
+		if (other) {
+			addIndent(area);
+			area?.append?.(delimitedText(svc, 33548, `${plusMinusStat(other)}%`, 0));
+		}
+	}
+
+	// :786–789 — Weapon Statistics
+	area?.append?.(`\n[color=ffff00]${svc.GetString(41119)}[/color]\n`);
+
+	if (hasReport) {
+		weaponOfHand(svc, pc, combatdet, dualwielding, 0, area); // :792–793 main hand
+		if (dualwielding) weaponOfHand(svc, pc, combatdet2, dualwielding, 1, area); // :795–797
+	}
+
+	displaySavingThrows(svc, pc, area); // :799
 }
 
 /** DisplaySkills (GUIREC.py:809–852) — the skills and feats page; a later slice. */

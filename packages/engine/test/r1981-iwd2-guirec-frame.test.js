@@ -293,21 +293,23 @@ test("r1981 SelectWindow chooses the page, and the unported ones name themselves
 	updateRecordsWindow(general, generalWin);
 	assert.match(generalWin.getControl(45).text, /str40308/, ":1030 → DisplayGeneral");
 
-	// 2 and 3 are later slices: each logs which page is missing (rule 12)
-	for (const [page, message] of [
-		[2, "DisplayWeapons: the weapons page is not ported yet"],
-		[3, "DisplaySkills: the skills page is not ported yet"],
-	]) {
-		const svc = spySvc({ pc: actor(), vars: { SelectWindow: page } });
-		const lines = captureLogs(() => updateRecordsWindow(svc, recordWindow()));
-		// the xp row also complains about the missing xplevel in this stub; the page's own line
-		// is what identifies which painter ran
-		assert.deepEqual(
-			lines.map((l) => l.message).filter((m) => m.includes("not ported yet")),
-			[message],
-			`page ${page}`,
-		);
-	}
+	// 2 is the weapons page (r1983): it paints from the combat report
+	const weapons = spySvc({ pc: actor(), vars: { SelectWindow: 2 } });
+	// a report-less hand still prints the AC heading and the saving throws
+	weapons.GetCombatDetails = () => ({});
+	weapons.IsDualWielding = () => false;
+	const weaponsWin = recordWindow();
+	updateRecordsWindow(weapons, weaponsWin);
+	assert.match(weaponsWin.getControl(45).text, /str9457/, ":1032 → DisplayWeapons");
+
+	// 3 is still a later slice: it logs which page is missing (rule 12)
+	const skills = spySvc({ pc: actor(), vars: { SelectWindow: 3 } });
+	const lines = captureLogs(() => updateRecordsWindow(skills, recordWindow()));
+	assert.deepEqual(
+		lines.map((l) => l.message).filter((m) => m.includes("not ported yet")),
+		["DisplaySkills: the skills page is not ported yet"],
+		"page 3",
+	);
 });
 
 test("r1981 DisplayCommon writes the race title and gates the export button (GUIREC.py:235–246)", () => {

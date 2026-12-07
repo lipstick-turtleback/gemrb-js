@@ -4101,3 +4101,38 @@ everyone else's in the second byte, and `-1` means "the highest class".
 
 Pinned by `r1982-iwd2-guirec-general.test.js` (7). Remaining GUIREC slices: `DisplayWeapons`, `DisplaySkills`,
 the help window and the level-up windows.
+
+## 2026-12-07 — the weapons page (r1983, GUIREC slice 5)
+
+`DisplayWeapons` (GUIREC.py:669–808) is the record's combat page: the attack chain for each hand, the
+number of attacks, the armour class with every component, the four class AC modifiers, arcane spell
+failure and the weapon statistics. It drags three helpers with it — `CascadeToHit` (:490–507),
+`ToHitOfHand` (:508–555) and `WeaponOfHand` (:556–668).
+
+The decisions worth recording:
+
+- **`flags & 15 == 2` is `(flags & 15) === 2`.** The Python mixes the C-style style mask with Python's
+  comparison precedence; both readings agree here, but the port states the mask explicitly and keeps
+  upstream's literal `15`/`2` with the comment the Python already carries (`:576`,
+  `wi.wflags & WEAPON_STYLEMASK == WEAPON_RANGED`) rather than inventing named constants the script
+  never had.
+- **The APR is halved twice for a reason.** `GetCombatDetails` reports `GetNumberOfAttacks()`, which
+  counts both hands; the main hand displays `APR//2 - 1` when dual wielding and the off hand always
+  exactly one attack (`:514–521`). Rapid shot then rotates the extra attack onto the _max_ base by
+  duplicating the first entry and popping the last (`:501–504`) — not by appending.
+- **`str.title()` is a law, not a nicety.** The damage-type rows print `dos["TypeName"].title()`
+  (`:629`); the port spells Python's title-casing out in `pythonTitleCase` instead of relying on a
+  locale-dependent case helper.
+- **The dict key is `NumDice`, not the C++ field.** Found here (FA-3): the port built the
+  `DamageOpcodes` tuple inside `Item.getDamageOpcodesDetails`, whose struct field is `DiceThrown`
+  (`Item.cpp:284`), and handed it to the report without the dict translation `GetCombatDetails`
+  performs (`GUIScript.cpp:12176`). No consumer existed yet, so nothing failed loudly — the first
+  reader would have printed `undefined+1d6` and `NaN-NaN`. Fixed in `getCombatDetailsReport`
+  (the port of `GetCombatDetails`), leaving the Item method on the struct's own field names.
+- **Python's `if combatdet:` is an emptiness test.** The report is `{}` when the hand has no hitting
+  header (`CombatDetails.js`, `GUIScript.cpp:12112–12115`), and a JS object is always truthy, so the
+  page tests `Object.keys(report).length`. The AC total row prints either way, exactly as upstream
+  leaves it outside the guard (`:700–704`).
+
+Pinned by `r1983-iwd2-weapons.test.js` (20). Remaining GUIREC slices: `DisplaySkills`, the help window
+and the level-up windows.

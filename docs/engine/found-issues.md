@@ -9,6 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1983 — the damage-opcode dict published the C++ field name
+
+Found while porting `iwd2/GUIREC.DisplayWeapons`, whose damage block reads `dos["NumDice"]`. The port
+builds the `DamageOpcodes` tuple inside `Item.getDamageOpcodesDetails` — the C++ struct's field is
+`DiceThrown` (`Item.cpp:284`) — and hands it straight to the report, skipping the dict translation that
+`GetCombatDetails` performs. No consumer existed yet, so nothing failed loudly: the first reader would
+have printed `undefined+1d6` and a damage potential of `NaN-NaN`.
+
+| Id   | Severity | Port location                           | Oracle                                          | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Status        |
+| ---- | -------- | --------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| FA-3 | P2       | `core/CombatDetails.js` `DamageOpcodes` | `GUIScript.cpp:12170–12178`, `Item.cpp:279–289` | The C++ builds `DMGOpcodeInfo` (field `DiceThrown`) and _then_ copies it into a Python dict under the key `NumDice` (`:12176`). The port skipped the second step, so `report.DamageOpcodes[i].NumDice` was `undefined` — every consumer of the record's damage rows (`iwd2/GUIREC.py:607–633`) would have printed `undefined+NdM`. Fixed by translating the tuple in `getCombatDetailsReport` (where `GetCombatDetails` lives), leaving `Item.getDamageOpcodesDetails` on the struct's own field names; pinned by `r1983-iwd2-weapons.test.js`. | `fixed r1983` |
+
 ## 2026-12-07 · r1977 — two silent-null families in the IWD2 chargen path
 
 Porting `iwd2/CharGen9.py` exercised the two helpers the chargen family had just gained, and both were
