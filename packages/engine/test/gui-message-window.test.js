@@ -41,7 +41,7 @@ test("SetMWSize resizes the authored views without forcing scroll positions", ()
 	const sprite = { Frame: { w: 400, h: 160 } };
 	const binding = bindMessageWindow(win, {
 		game,
-		pack: "GUIW",
+		getWindowPack: () => "GUIW",
 		// MessageWindow.py:108,118 — HasResource(bg, RES_MOS) and the size flag of
 		// GetSprite, whose dict carries WinSizes[size] (GUIScript.cpp:3533–3541).
 		getImage: () => sprite,

@@ -7611,3 +7611,42 @@ MWBG-4 (SetMWSize takes the pane height from the size dict at both expansions), 
 4..15 of a copy take the gradient, and a snapshot proves the cached source kept its own), MWBG-6
 (`SetBackground(resref)` → `SpriteFromPy`, `None` clears). Suite 8042 passed / 0 failed / 211
 skipped. Census 43 → 42 names, 109 → 105 sites.
+
+## 2026-12-07 — r2082: the HUD's panes and help text are view aliases, and the port held them as properties
+
+`FA-42`/`FA-43`. Six census names, one shape: `optionsWin`, `portraitWin`, `actionsWin`,
+`helpControl`, `pack`, `onPaneChange` — 33 reads that the port invented where upstream calls
+`GemRB.GetView`, `GUICommon.GetWindowPack` or nothing at all.
+
+**The panes.** `MessageWindow.py` does not receive the HUD's side panes; `OnLoad` *creates* them
+(`:44–63`: LoadWindow 25 or 0 for the options pane, `PortraitWindow.OpenPortraitWindow`, LoadWindow 3)
+and every later use is an alias read: `ToggleMenuWindow` (`:81–82`), `ToggleWindowMinimize`'s
+`key == GemRB.GetView("OPTWIN").ID` (`:144` — ids, not object identity),
+`ToggleActionbarClock`'s `actwin.GetControl(62)` (`:148–152`), and `UpdateControlStatus`'s two
+minimize flags (`:222–225`). The port read `svc.optionsWin`/`portraitWin`/`actionsWin`, none of which
+any facade defines, so the side panes never minimized and the clock never toggled.
+
+Decision: the panes reach the binder as its third argument — the port's honest stand-in for the
+windows upstream builds itself, because the host mounts the CHU HUD today (`apps/game/gui-window.js`
+and every harness). Everything *after* binding reads the alias, so a pane the tree registered itself
+works whether or not the binder was told about it; the bound pane is only the fallback for a tree
+whose alias is not up yet. The host's repaint hook (`onPaneChange`) moved into that same argument:
+it is a view concern, not a facade member, and rule 14 keeps it out of the engine's namespace.
+
+**The help text.** Each options page's first statement after `LoadWindow` is
+`GUIOPTControls.OptHelpText(<textarea id>, <default strref>)` (`GUIOPT.py:138,214,248,300,349,386`),
+which writes the default *and* aliases the textarea `OPTHELP` (`GUIOPTControls.py:139`); the helpers
+and the sub-pages then find it with `GetView("OPTHELP")` (`:36`, `:88`, `:159`). The port skipped the
+registration and threaded the bare control id through a `{...svc, helpControl: N}` bag, so a page
+opened through `GUIOPT.js` had no alias at all — exactly the mechanism whose absence also hid
+`FA-37`'s `GetSprite`. The six pages now call `optHelpText` at upstream's own lines and the helpers
+read the alias.
+
+`pack` went the same way: it is `GUICommon.GetWindowPack()` (`MessageWindow.py:88–90`), the facade's
+`getWindowPack` seam, and the MWinBG retry names its fallback pack as an argument (upstream's second
+positional), never as a facade property.
+
+Pins: `r2082-window-alias-globals.test.js` — WIN-1 (OPTWIN minimize → the ACTWIN clock through the
+alias, then `GS_PORTRAITPANE` minimizing PORTWIN on init), WIN-2 (`ToggleMenuWindow`), WIN-3
+(`optHelpText` registers OPTHELP, and the buddy label's click writes through it). Suite 8045
+passed / 0 failed / 211 skipped. Census 42 → 36 names, 105 → 72 sites.

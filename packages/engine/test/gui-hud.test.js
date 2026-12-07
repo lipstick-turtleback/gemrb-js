@@ -808,17 +808,20 @@ for (const [edition, install, env, packs] of [
 		// (MessageWindow.py:108) and GetSprite(bg, -1, 0, 0, 1) (":118) — the size flag is
 		// part of the binding, so a fake returning a sprite would report no height at all.
 		const facade = eng.guiScriptSvc();
-		const binding = bindMessageWindow(msg, {
-			game: eng.game,
-			pack,
-			hasResource: facade.hasResource,
-			getImage: facade.getImage,
-			getSprite: (...args) => facade.getSprite(...args),
-			isAnyEE: edition === "EE",
-			optionsWin: options,
-			portraitWin: portraits,
-			actionsWin: actions,
-		});
+		const binding = bindMessageWindow(
+			msg,
+			{
+				game: eng.game,
+				getWindowPack: () => pack, // GUICommon.GetWindowPack() for this harness
+				hasResource: facade.hasResource,
+				getImage: facade.getImage,
+				getSprite: (...args) => facade.getSprite(...args),
+				isAnyEE: edition === "EE",
+			},
+			// The panes MessageWindow.py:44–63 creates; the harness mounts them and hands
+			// them in (the interim-UI deviation, decisions.md r2082).
+			{ options, portrait: portraits, actions },
+		);
 		const area = msg.getControl(1);
 		assert.ok(area.flags & TextAreaFlags.AutoScroll);
 		assert.ok(area.flags & TextAreaFlags.ClearHistory);

@@ -85,11 +85,11 @@ function mwBackgroundName(size, pack, isAnyEE) {
 /** MWinBG (MessageWindow.py:85–122) — resolve the background MOS name, filling
  * WinSizes[size] with the sprite height on first use. The demo lacks the GUIW10
  * art, so a miss retries the 800-px GUIW08 pack (IsBG2OrEE) once. */
-function mwBG(size, winSizes, svc) {
-	// MessageWindow.py:88–90 — the caller may pass no pack, in which case upstream
-	// resolves it through GUICommon.GetWindowPack(); the port's facade exposes that
-	// as getWindowPack, and a bound pane carries the resolved name as `pack`.
-	const pack = svc.pack ?? svc.getWindowPack?.() ?? "";
+function mwBG(size, winSizes, svc, packOverride = null) {
+	// MessageWindow.py:88–90 — `pack` defaults to GUICommon.GetWindowPack(), which the
+	// facade exposes as the `getWindowPack` seam; the retry below names the fallback pack
+	// explicitly (that is upstream's second positional argument, not a facade property).
+	const pack = packOverride ?? svc.getWindowPack?.() ?? "";
 	const name = mwBackgroundName(size, pack, svc.isAnyEE ?? false);
 	if (!name) return null;
 	// MessageWindow.py:108 — GemRB.HasResource(bg, RES_MOS); the MOS type is the whole
@@ -112,11 +112,11 @@ function mwBG(size, winSizes, svc) {
 		mwTries += 1;
 		if (mwTries > 1) {
 			// MessageWindow.py:112–113 — upstream raises RuntimeError here.
-			Log(LogLevel.ERROR, "GUI", "MWinBG: cannot find message window background for {}", svc.pack);
+			Log(LogLevel.ERROR, "GUI", "MWinBG: cannot find message window background for {}", pack);
 			return null;
 		}
 		// MessageWindow.py:115–118 — BG2/EE falls back to the 800-px pack.
-		return mwBG(size, winSizes, { ...svc, pack: svc.isBG2OrEE === false ? "GUIW" : "GUIW08" });
+		return mwBG(size, winSizes, svc, svc.isBG2OrEE === false ? "GUIW" : "GUIW08");
 	}
 	if (winSizes[size] === 0) {
 		// MessageWindow.py:117–118 — WinSizes[size] = GemRB.GetSprite (bg, -1, 0, 0, 1)["h"].
@@ -149,7 +149,7 @@ export function onLoad(svc) {
 		Log(LogLevel.MESSAGE, "MessageWindow", "OnLoad: the message pane is already mounted");
 		return null;
 	}
-	const pack = svc?.getWindowPack?.() ?? svc?.pack ?? "";
+	const pack = svc?.getWindowPack?.() ?? "";
 	const win = svc?.loadWindow?.(12, pack, WindowPosition.Bottom | WindowPosition.Hmid) ?? null;
 	if (!win) {
 		Log(
@@ -162,16 +162,26 @@ export function onLoad(svc) {
 	// MessageWindow.py:27–29 — borderless, ignoring window-level events, then the aliases.
 	win.setFlags(ViewFlags.Borderless | ViewFlags.IgnoreEvents, BitOp.OR);
 	win.setPosition?.(WindowPosition.Bottom | WindowPosition.Hmid);
-	return bindMessageWindow(win, { ...svc, pack });
+	return bindMessageWindow(win, svc);
 }
 
 /** Bind the message pane (MessageWindow.py:22–79,177–245).
- * svc: { game, pack, getImage, getSprite?, hasResource?, isAnyEE?, isBG2OrEE?,
- *        optionsWin, portraitWin, actionsWin }.
+ * svc: { game, getImage, getSprite?, hasResource?, isAnyEE?, isBG2OrEE?, getWindowPack,
+ *        GetView } — the last is upstream's view-alias lookup (`GemRB.GetView`).
+ * bindings: { options, portrait, actions, onPaneChange } — the port's stand-in for the
+ * windows MessageWindow.py:44–63 *creates* itself (LoadWindow 25/0, OpenPortraitWindow,
+ * LoadWindow 3); the host mounts the CHU HUD today, so it hands them in here instead of
+ * the module loading them (the interim-UI deviation, decisions.md).
  * hasResource is GemRB.HasResource(bg, RES_MOS) (ResourceManager::Exists);
  * isAnyEE/isBG2OrEE are GameCheck seam flags (MWinBG suffix/fallback). */
-export function bindMessageWindow(win, svc) {
+export function bindMessageWindow(win, svc, bindings = {}) {
 	const { game } = svc;
+	const {
+		options: optionsWin = null,
+		portrait: portraitWin = null,
+		actions: actionsWin = null,
+		onPaneChange = null,
+	} = bindings;
 	// MessageWindow.py:28–29 — the pane's scripting aliases. Upstream's OnLoad runs
 	// once per process; the host may rebind a fresh pane into the same group+id
 	// (pack change), so every alias overwrites its slot (deviation, decisions.md).
@@ -212,13 +222,18 @@ export function bindMessageWindow(win, svc) {
 			target.scrollTo(new Point()); // MessageWindow.py:135 — ScrollTo(0,0)
 			if (gsFlag) game.setControlStatus(gsFlag, BitOp.OR);
 		}
-		if (target === svc.optionsWin) toggleActionbarClock(minimized.has(key));
-		svc.onPaneChange?.();
+		// MessageWindow.py:144–145 — `if key == GemRB.GetView("OPTWIN").ID`. Comparing
+		// window ids (not objects) is upstream's own rule; the bound panes below are only
+		// the fallback for a tree whose OPTWIN alias is not registered yet.
+		if (key === svc.GetView?.("OPTWIN")?.windowId || target === optionsWin)
+			toggleActionbarClock(minimized.has(key));
+		onPaneChange?.(); // port addition: the host repaints the SHP side panes (interim UI)
 	}
 
-	/** ToggleActionbarClock (MessageWindow.py:148–152). */
+	/** ToggleActionbarClock (MessageWindow.py:148–152) — `actwin.GetControl(62)`. */
 	function toggleActionbarClock(show) {
-		svc.actionsWin?.getControl(62)?.setVisible(show);
+		const actwin = svc.GetView?.("ACTWIN") ?? actionsWin;
+		actwin?.getControl(62)?.setVisible(show);
 	}
 
 	/** SetMWSize (MessageWindow.py:154–174) — the bottom edge stays fixed. */
@@ -235,7 +250,7 @@ export function bindMessageWindow(win, svc) {
 				"GUI",
 				"SetMWSize {}: no message-window background for {}",
 				size,
-				svc.pack,
+				svc.getWindowPack?.() ?? "",
 			);
 			return;
 		}
@@ -272,9 +287,13 @@ export function bindMessageWindow(win, svc) {
 		const { rest: gsFlags, expand: size } = gsFlagsOf();
 		if (init) {
 			setMWSize(size, gsFlags);
-			if (gsFlags & GS.OPTIONPANE) toggleMinimize(svc.optionsWin, 0);
+			// MessageWindow.py:222–225 — the two panes come back through their aliases
+			// (OPTWIN, PORTWIN); the bound panes cover a tree that has not registered them.
+			const optwin = svc.GetView?.("OPTWIN") ?? optionsWin;
+			const portwin = svc.GetView?.("PORTWIN") ?? portraitWin;
+			if (gsFlags & GS.OPTIONPANE) toggleMinimize(optwin, 0);
 			else toggleActionbarClock(false);
-			if (gsFlags & GS.PORTRAITPANE) toggleMinimize(svc.portraitWin, 0);
+			if (gsFlags & GS.PORTRAITPANE) toggleMinimize(portwin, 0);
 		} else if (size === GS.LARGEDIALOG) {
 			if (mtaRestoreSize !== null && !(gsFlags & GS.DIALOG)) {
 				setMWSize(mtaRestoreSize, gsFlags);
@@ -303,43 +322,44 @@ export function bindMessageWindow(win, svc) {
 
 	// MessageWindow.py:44–45,56–58,62–63 — the HUD side-pane aliases. The HIDE_CUT
 	// ids (actions=1, options=2, portrait=3) are what ToggleViewsVisible toggles.
-	if (svc.actionsWin) {
-		viewAddAlias(svc.actionsWin, "HIDE_CUT", 1, true);
-		viewAddAlias(svc.actionsWin, "NOT_DLG", 0, true);
+	if (actionsWin) {
+		viewAddAlias(actionsWin, "ACTWIN", 0, true);
+		viewAddAlias(actionsWin, "HIDE_CUT", 1, true);
+		viewAddAlias(actionsWin, "NOT_DLG", 0, true);
 	}
-	if (svc.optionsWin) {
-		viewAddAlias(svc.optionsWin, "OPTWIN", 0, true);
-		viewAddAlias(svc.optionsWin, "HIDE_CUT", 2, true);
-		viewAddAlias(svc.optionsWin, "NOT_DLG", 1, true);
+	if (optionsWin) {
+		viewAddAlias(optionsWin, "OPTWIN", 0, true);
+		viewAddAlias(optionsWin, "HIDE_CUT", 2, true);
+		viewAddAlias(optionsWin, "NOT_DLG", 1, true);
 	}
-	if (svc.portraitWin) {
-		viewAddAlias(svc.portraitWin, "HIDE_CUT", 3, true);
-		viewAddAlias(svc.portraitWin, "NOT_DLG", 2, true);
+	if (portraitWin) {
+		viewAddAlias(portraitWin, "PORTWIN", 0, true);
+		viewAddAlias(portraitWin, "HIDE_CUT", 3, true);
+		viewAddAlias(portraitWin, "NOT_DLG", 2, true);
 	}
 
 	// OnLoad wires the side-pane minimize buttons (MessageWindow.py:66–78).
 	// MessageWindow.py:75–78 wires only OnPress; the CHU-authored state is kept.
-	const optMin = svc.optionsWin?.getControl(10);
+	const optMin = optionsWin?.getControl(10);
 	if (optMin) {
-		optMin.setAction(ControlAction.Click, () => toggleMinimize(svc.optionsWin, GS.OPTIONPANE));
+		optMin.setAction(ControlAction.Click, () => toggleMinimize(optionsWin, GS.OPTIONPANE));
 	}
-	const portMin = svc.portraitWin?.getControl(8);
+	const portMin = portraitWin?.getControl(8);
 	if (portMin) {
-		portMin.setAction(ControlAction.Click, () => toggleMinimize(svc.portraitWin, GS.PORTRAITPANE));
+		portMin.setAction(ControlAction.Click, () => toggleMinimize(portraitWin, GS.PORTRAITPANE));
 	}
 	// MessageWindow.py:65–69 binds restore controls where the CHU has them.
-	const restoreMenu = svc.actionsWin?.getControl(60);
-	const restoreParty = svc.actionsWin?.getControl(61);
-	if (restoreMenu && svc.optionsWin)
-		restoreMenu.setAction(ControlAction.Click, () => toggleMinimize(svc.optionsWin, GS.OPTIONPANE));
-	if (restoreParty && svc.portraitWin)
-		restoreParty.setAction(ControlAction.Click, () =>
-			toggleMinimize(svc.portraitWin, GS.PORTRAITPANE),
-		);
+	const restoreMenu = actionsWin?.getControl(60);
+	const restoreParty = actionsWin?.getControl(61);
+	if (restoreMenu && optionsWin)
+		restoreMenu.setAction(ControlAction.Click, () => toggleMinimize(optionsWin, GS.OPTIONPANE));
+	if (restoreParty && portraitWin)
+		restoreParty.setAction(ControlAction.Click, () => toggleMinimize(portraitWin, GS.PORTRAITPANE));
 
 	boundUpdateControlStatus = updateControlStatus;
 	// MessageWindow.py:81–82 — ToggleMenuWindow reads OPTWIN and minimizes it.
-	boundToggleMenuWindow = () => toggleMinimize(svc.optionsWin, GS.OPTIONPANE);
+	boundToggleMenuWindow = () =>
+		toggleMinimize(svc.GetView?.("OPTWIN") ?? optionsWin, GS.OPTIONPANE);
 	// Port addition: upstream's OnLoad runs before the first MainLoop tick, so the
 	// fresh windows start with the current truth; the host binds mid-loop, so we
 	// apply the current CS_HIDEGUI state here (Interface.cpp:1839–1847).

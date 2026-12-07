@@ -2325,3 +2325,16 @@ next wave what to skip.
     Census **43 → 42 names / 109 → 105 sites**; FA-37…FA-41. Pin:
     `r2081-messagewindow-background.test.js` (6 cases on real BG2:EE data, incl. a source-palette
     snapshot proving the copy did not recolour the cache).
+30. **r2082 — the window globals are view aliases.** Six names (`optionsWin`, `portraitWin`,
+    `actionsWin`, `helpControl`, `pack`, `onPaneChange`; 33 sites) that upstream spells as
+    `GemRB.GetView(...)`. `MessageWindow.py` creates the side panes itself (`:44–63`) and thereafter
+    reads them by alias (`:81–82` ToggleMenuWindow, `:144–152` the action-bar clock,
+    `:222–225` the init minimize), comparing **window ids**, not objects; `GUIOPTControls.py` finds
+    its help textarea the same way (`:36,88,159`) because `OptHelpText` aliases it (`:139`) — a
+    registration the port skipped by passing the raw control id, so `GUIOPT.js`'s six pages never
+    had an `OPTHELP` to read. The panes now arrive as `bindMessageWindow`'s third argument (the
+    port's stand-in for the windows upstream _creates_, `onPaneChange` included) and every runtime
+    read is `svc.GetView(...)`; `pack` became `getWindowPack()`. Census **42 → 36 names / 105 → 72
+    sites**; FA-42/FA-43. Pin: `r2082-window-alias-globals.test.js` — WIN-1 (OPTWIN minimize drives
+    the ACTWIN clock through the alias, then GS_PORTRAITPANE minimizes PORTWIN on init), WIN-2
+    (ToggleMenuWindow), WIN-3 (OPTHELP registration + the buddy-label click writing through it).

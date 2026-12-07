@@ -23,18 +23,13 @@ const GAME = decodeURIComponent(
 
 /** The measured unbound set (60 names) — shrink-only, see the audit report. */
 const UNBOUND = [
-	"optionsWin",
-	"portraitWin",
 	"version",
 	"refresh",
-	"actionsWin",
-	"helpControl",
 	"openLoadWindow",
 	"session",
 	"classTables",
 	"getWindow",
 	"inventoryMode",
-	"pack",
 	"vars",
 	"closeTopWindow",
 	"createMovement",
@@ -57,7 +52,6 @@ const UNBOUND = [
 	"inCombat",
 	"leaveStore",
 	"loadReplacesSession",
-	"onPaneChange",
 	"reopenInventory",
 	"Spellbook_GetKnownSpells",
 	"storeRef",
@@ -119,7 +113,7 @@ test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, 
 	// The remaining 42 are Python module helpers and host-bag contracts the port
 	// flattened onto svc and never wrote; each needs its .py read (GUISTORE.py:990
 	// `def GetPC()` is the largest). Until then this is the census.
-	assert.equal(unbound.length, 42);
+	assert.equal(unbound.length, 36);
 });
 
 test("the upstream spellings behind the r2067–r2070 renames stay bound", { skip }, async () => {

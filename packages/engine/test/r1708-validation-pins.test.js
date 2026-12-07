@@ -223,7 +223,7 @@ test("row 11: a GUIW10 pane on the classic demo falls back to the GUIW08 backgro
 	};
 	const binding = bindMessageWindow(win, {
 		game,
-		pack: "GUIW10",
+		getWindowPack: () => "GUIW10",
 		isBG2OrEE: true,
 		isAnyEE: false,
 		getImage: sprite,

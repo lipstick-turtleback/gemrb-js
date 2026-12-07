@@ -25,7 +25,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2070 (4 slices landed)**                       | **52 names / 205 sites**   |
 | of the 52, names whose upstream counterpart _is_ on the facade | **12**                     |
 | of the 52, names with no upstream counterpart at all           | **50**                     |
-| **remaining at r2081 (14 slices landed)**                      | **42 names / 105 sites**   |
+| **remaining at r2082 (15 slices landed)**                      | **36 names / 72 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -78,6 +78,18 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
   to resolve, no `getPalette16` seam for either gradient path, and `Sprite2D.copy` shared its
   `PixelFormat` so a recoloured copy rewrote the cached sprite. Census **43 → 42 names / 109 → 105
   sites**. Pin: `r2081-messagewindow-background.test.js`.
+
+- **r2082 — the window-global family (33 sites, 6 names): `GetView` was the answer all along.**
+  `optionsWin`/`portraitWin`/`actionsWin` are not facade properties upstream at all:
+  `MessageWindow.py` _creates_ the panes (`:44–63`) and then reads them back as
+  `GemRB.GetView("OPTWIN"/"ACTWIN"/"PORTWIN")` (`:81–82`, `:144–152`, `:222–225`), comparing window
+  ids rather than objects. The same shape hides `helpControl`: `GUIOPTControls.py` resolves the
+  help textarea through `GetView("OPTHELP")` (`:36`, `:88`, `:159`), which its own `OptHelpText`
+  aliases (`:139`) — the port passed the raw control id around instead, so a page opened through
+  `GUIOPT.js` never registered the alias. `pack` is `GUICommon.GetWindowPack()` (`:88–90`) and
+  `onPaneChange` is the host's repaint hook, now carried by the same bind argument as the panes
+  instead of as a facade read. Census **42 → 36 names / 105 → 72 sites**. Pins:
+  `r2082-window-alias-globals.test.js` (WIN-1..3).
 
 ### Camel spellings that resolve (r2078)
 

@@ -25,6 +25,7 @@ import {
 	setGuiDictionary,
 	WindowManager,
 } from "@grb/engine";
+import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
@@ -145,6 +146,10 @@ test("Gameplay Options: the Tooltips slider reapplies the delay as it moves (GUI
 		openGameplayOptions({
 			loadWindow: () => window,
 			getString: (ref) => `[${ref}]`,
+			// OptHelpText registers the page's textarea as OPTHELP (GUIOPTControls.py:139) and
+			// the helpers read it back through GemRB.GetView — scoped to this test's manager,
+			// because the alias registry is a process global.
+			GetView: (name, id = 0) => getScriptingView(name, id, manager),
 			gs: { gameData: { getFactoryResource: () => factory } },
 			getOption: (name) => options.get(name) ?? gameplayOptionDefaults[name],
 			setOption: (name, value) => options.set(name, value),

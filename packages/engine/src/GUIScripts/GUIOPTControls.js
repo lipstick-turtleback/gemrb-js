@@ -24,8 +24,8 @@ export function optButton(window, svc, id, strref, action) {
 
 /** OptHelpText / OptBuddyLabel (GUIOPTControls.py:133–164). */
 function bindHelp(window, svc, control, label, help, copyTooltip = true) {
-	const show = () =>
-		window.getControl(svc.helpControl).setText(help == null ? "" : svc.getString(help));
+	// :159 / :88 — the help textarea is the OPTHELP alias, not a control of this window.
+	const show = () => svc.GetView?.("OPTHELP")?.setText(help == null ? "" : svc.getString(help));
 	const buddy = window.getControl(label);
 	buddy.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 	buddy.setState(ButtonState.LOCKED);
@@ -122,14 +122,14 @@ export function showOptionsDialog(
 	// OptHelpText (GUIOPTControls.py:133–140) for the GUIOPT pages; GUIOPTExtra's pages set
 	// their help themselves and pass none, as upstream's OptDone/OptCancel never touch it.
 	if (help != null) {
-		const helpText = window.getControl(svc.helpControl);
+		// :138 — GUIOPTControls.OptHelpText writes through GemRB.GetView("OPTHELP").
+		const helpText = svc.GetView?.("OPTHELP") ?? null;
 		if (helpText) helpText.setText(svc.getString(help));
 		else
 			Log(
 				LogLevel.ERROR,
 				"GUIOPTControls",
-				"showOptionsDialog: help textarea {} is missing; help {} not shown",
-				svc.helpControl,
+				"showOptionsDialog: no OPTHELP view; help {} not shown",
 				help,
 			);
 	}
@@ -212,7 +212,7 @@ export function optBuddyLabel(
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET); // :155
 	button.setState(ButtonState.LOCKED); // :156
 	if (strref && isPST(svc)) button.setText(svc.getString(strref)); // :157–158
-	const help = window.getControl(svc.helpControl) ?? null; // :159 GetView("OPTHELP")
+	const help = svc.GetView?.("OPTHELP") ?? null; // :159 GemRB.GetView("OPTHELP")
 	if (!help) {
 		Log(LogLevel.WARNING, "GUIOPTControls", "OptBuddyLabel: no help textarea on the page");
 		return button;

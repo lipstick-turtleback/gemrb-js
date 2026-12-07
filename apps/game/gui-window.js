@@ -333,20 +333,29 @@ export async function loadHudWindows(eng, chuName, prepared, bottomServices = nu
 	// registered by the ported engine scripts themselves — MessageWindow.js:121–266
 	// (MessageWindow.py:28–63) and PortraitWindow.js:312 (PortraitWindow.py:262).
 	// The host adds none (rule 13: engine owns the mechanism).
+	const facade = eng.guiScriptSvc();
 	const messageBinding =
 		msgWin &&
-		bindMessageWindow(msgWin, {
-			game: eng.game,
-			pack: chuName,
-			getBackgroundSprite: eng.cache.peekMosSprite,
-			// MWinBG probes HasResource(bg, RES_MOS) (MessageWindow.py:112).
-			hasResource: (name) => Boolean(eng.gameData?.exists?.(name, SClassID.IE_MOS_CLASS_ID, true)),
-			isAnyEE: eng.isEE,
-			optionsWin: menuWin,
-			portraitWin: partyWin,
-			actionsWin: actWin,
-			onPaneChange: () => bottomServices?.onPaneChange?.(),
-		});
+		bindMessageWindow(
+			msgWin,
+			{
+				game: eng.game,
+				// MWinBG's two GemRB calls (MessageWindow.py:108,118) and SetBackground's
+				// SpriteFromPy (:174) come from the engine's own facade, not from host fakes.
+				hasResource: facade.hasResource,
+				getImage: facade.getImage,
+				getSprite: (...args) => facade.getSprite(...args),
+				isAnyEE: eng.isEE,
+			},
+			// The panes MessageWindow.py:44–63 creates itself; the host mounts them and
+			// hands them in instead (the interim-UI deviation, decisions.md r2082).
+			{
+				options: menuWin,
+				portrait: partyWin,
+				actions: actWin,
+				onPaneChange: () => bottomServices?.onPaneChange?.(),
+			},
+		);
 	prepared.windows = { chu, menuWin, partyWin, msgWin, actWin, messageBinding };
 	return prepared.windows;
 }

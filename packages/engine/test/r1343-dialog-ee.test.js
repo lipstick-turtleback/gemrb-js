@@ -114,15 +114,18 @@ async function bootDialogArenaEE(errors) {
 	// MWinBG's two engine calls come from the real facade (MessageWindow.py:108,118):
 	// HasResource(bg, RES_MOS) and GetSprite's size dictionary.
 	const facade = eng.guiScriptSvc();
-	const messageBinding = bindMessageWindow(pane, {
-		game: eng.game,
-		pack: "GUIW10",
-		isAnyEE: true,
-		hasResource: facade.hasResource,
-		getImage: facade.getImage,
-		getSprite: (...args) => facade.getSprite(...args),
-		actionsWin: actions,
-	});
+	const messageBinding = bindMessageWindow(
+		pane,
+		{
+			game: eng.game,
+			hasResource: facade.hasResource,
+			getImage: facade.getImage,
+			getSprite: (...args) => facade.getSprite(...args),
+			isAnyEE: true,
+			getWindowPack: () => "GUIW10",
+		},
+		{ actions },
+	);
 	const pump = (ticks = 60) => {
 		for (let t = 0; t < ticks; t++) {
 			clock += 66;

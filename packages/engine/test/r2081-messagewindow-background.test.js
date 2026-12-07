@@ -110,7 +110,7 @@ test("MWBG-4: SetMWSize takes the pane's height from GetSprite's size dictionary
 	const msg = loadMessageWindow(eng);
 	const binding = bindMessageWindow(msg, {
 		game: eng.game,
-		pack: "GUIW13",
+		getWindowPack: () => "GUIW13",
 		hasResource: svc.hasResource,
 		getImage: svc.getImage,
 		getSprite: (...args) => svc.getSprite(...args),
