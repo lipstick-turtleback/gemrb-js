@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1923 — GUISTORE's rumour/drinks pane (**RS-1..RS-5 fixed**)
+
+Fifth store slice. Slice report:
+[`audit-store-rumour-2026-12-07.md`](audit-store-rumour-2026-12-07.md). The pane had no pins at
+all before this round; the authored window was measured from the shipped BG2:EE `GUISTORE.CHU`
+(window 8) through the port's own importer to settle the scrollbar question.
+
+| Id   | Severity | Port location                           | Oracle                                 | Finding                                                                                                                                                                                                                                                                                        | Status                                       |
+| ---- | -------- | --------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| RS-1 | P3       | tavern-quality image                    | `GUISTORE.py:826–831`                  | `TVRNQUL%d` is BG1 and BG2/EE only; the port loaded it for every game, so IWD2/PST asked for a BAM they do not ship (a `Button_SetSprites` failure per open). Gated, with the missing-control case logged.                                                                                     | `fixed r1923` (`r1923-store-rumour.test.js`) |
+| RS-2 | P2       | the five classic price labels           | `GUISTORE.py:820–823`                  | Upstream **deletes** 0x10000005–9 unless IWD2/BG1 fills them; the port hid them for every game (its "no DeleteControl binding to port" comment had gone stale — `GUIClasses.deleteControl` exists). BG1 lost the price column it is meant to show.                                             | `fixed r1923`                                |
+| RS-3 | P2       | drink-list scrollbar id/range           | `GUISTORE.py:833–844`                  | Upstream arms control 5 with `StoreDrinkCount - 5`; on BG2:EE control 5 is the sixth drink row and the authored scrollbar is control 7. **Documented deviation**: the port keeps the authored control and a range that matches the visible rows.                                               | deviation (`decisions.md` 2026-12-07)        |
+| RS-4 | P2       | `SetFlags(IE_GUI_TEXTAREA_AUTOSCROLL)`  | `GUISTORE.py:489–490, 1806, 1910`      | Python's `SetFlags` defaults to `BitOp::SET` (`GUIScript.cpp:2290–2310`) — it **replaces** the TextArea flag word. The port or-ed `AutoScroll` in at all three GUISTORE sites. Now SET at all three.                                                                                           | `fixed r1923`                                |
+| RS-5 | P2       | rumour row drawing + PST aliases        | `GUISTORE.py:806–817`, `:851–885`      | Five family branches were flattened into the BG2 shape: PST's title/gold remap (0x1000000a/0x1000000b) + `DeleteControl(16)`; the "rumors" caption on control 13 for IWD2/PST (not 11); the IWD2 row offset 40 with its extra row and 0x10000000+29+i price labels; BG1's own name/price pair. | `fixed r1923`                                |
+| RS-6 | P4       | `Console.js:99`, `MessageWindow.js:162` | `Console.py:29`, `MessageWindow.py:32` | The same `SetFlags` SET-vs-OR law, still or-ed in two other modules. Both call it at init on a CHU-authored text area, so the effect depends on the authored flag word; recorded, not changed in this slice.                                                                                   | `open`                                       |
+
+Verified stays **966** (GUISTORE.js carries no `verified` markers).
+
 ## 2026-12-07 · r1922 — GUISTORE's donate pane (**DT-1 fixed**)
 
 Fourth store slice: `InitStoreDonateWindow` / `UpdateStoreDonateWindow` / `DonateGold`

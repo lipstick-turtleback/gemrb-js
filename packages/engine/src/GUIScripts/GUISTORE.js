@@ -36,7 +36,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
@@ -1027,7 +1027,9 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 	const identify = win.getControl(5);
 	const textarea = win.getControl(23);
 	const price = win.getControl(0x10000003);
-	textarea?.setFlags(TextAreaFlags.AutoScroll, BitOp.OR);
+	// GUISTORE.py:489–490 — `SetFlags(IE_GUI_TEXTAREA_AUTOSCROLL)`: View_SetFlags'
+	// Operation defaults to SET, so the identify pane's flag word is replaced too (RS-4).
+	textarea?.setFlags(TextAreaFlags.AutoScroll, BitOp.SET);
 
 	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
 	if (footer) bindStoreFooter(footer, svc, () => win.close(), "identify");
@@ -1528,7 +1530,10 @@ export function bindStoreDonateWindow(win, footer, svc) {
 
 	function donateGold(svcInner) {
 		if (textarea) {
-			textarea.setFlags(TextAreaFlags.AutoScroll, BitOp.OR);
+			// GUISTORE.py:1806 — `SetFlags(IE_GUI_TEXTAREA_AUTOSCROLL)` goes through
+			// View_SetFlags (GUIScript.cpp:2290–2310), whose Operation defaults to SET: the
+			// flag word is *replaced*, not or-ed (RS-4).
+			textarea.setFlags(TextAreaFlags.AutoScroll, BitOp.SET);
 		} else {
 			Log(LogLevel.WARNING, "GUISTORE", "DonateGold: donate window has no textarea control 0");
 		}
@@ -1583,57 +1588,123 @@ export function openStoreDonateWindow(svc, button = null) {
  * :1906–1930 GulpDrink). */
 export function bindStoreRumourWindow(win, footer, svc) {
 	const { session, getString } = svc;
+	const pst = isPST(svc);
+	const iwd2 = isIWD2(svc);
+	const bg1 = isBG1(svc);
 	const rows = itemButtonCount(svc) + 1; // ItemButtonCount + 1 (GUISTORE.py:849–854)
 	viewAddAlias(win, "WINRUMOR", 0, false);
-	const heading = win.getControl(11);
+	// GUISTORE.py:806–817 — PST remaps the title/gold labels (its window has no 0x10000011
+	// pair) and drops control 16; every other game aliases the two high labels.
+	const titleId = pst ? 0x1000000a : 0x10000011;
+	const goldId = pst ? 0x1000000b : 0x10000012;
+	if (pst) deleteControl(win, 16, "GUISTORE");
+	const titleLabel = win.getControl(titleId);
+	const goldLabel = win.getControl(goldId);
+	if (!titleLabel)
+		Log(LogLevel.WARNING, "GUISTORE", "Rumour window has no title control {}", titleId);
+	if (!goldLabel) Log(LogLevel.WARNING, "GUISTORE", "Rumour window has no gold control {}", goldId);
 	const textarea = win.getControl(13); // GUISTORE.py:1909 — rumour and refusal text
+	// GUISTORE.py:825–829: the "rumors" caption goes on control 13 for IWD2 and PST,
+	// on control 11 everywhere else — that control *is* the pane's text area on BG2.
+	const caption = win.getControl(iwd2 || pst ? 13 : 11);
 	const quality = win.getControl(12);
-	// GUISTORE:8 authors the drink list scrollbar immediately after its rows.
-	// GUISTORE.py:833 kept the classic id (5), which is a drink button in BG2:EE.
-	const bar = win.getControl(rows);
-	// Upstream deletes the BG1 price labels (:820–823); the engine Window has
-	// no DeleteControl binding upstream to port, so the labels are hidden.
-	for (let i = 0; i < 5; i++) win.getControl(0x10000005 + i)?.setVisible(false);
-	if (heading) heading.setText(getString(14144));
-	else Log(LogLevel.WARNING, "GUISTORE", "Rumour window has no heading control 11");
-	if (quality) {
-		// Tavern quality image (:827–831): TVRNQUL0–3 chosen by flags bits 9–10.
-		setSprites(svc.gs, quality, `TVRNQUL${(session.store.Flags >> 9) & 3}`, 0, 0, 0, 0, 0);
-		quality.setState(ButtonState.LOCKED);
+	// GUISTORE.py:820–823 — the five classic price labels are deleted unless IWD2 or BG1
+	// fills them. (An earlier port revision hid them for every game, keeping them alive
+	// under BG1's own price path; Window.DeleteControl now exists — see RS-2.)
+	if (!(iwd2 || bg1)) {
+		for (let i = 0; i < 5; i++) deleteControl(win, 0x10000005 + i, "GUISTORE");
 	}
+	if (caption) caption.setText(getString(14144));
+	else {
+		Log(
+			LogLevel.WARNING,
+			"GUISTORE",
+			"Rumour window has no caption control {}",
+			iwd2 || pst ? 13 : 11,
+		);
+	}
+	// GUISTORE.py:826–831 — the tavern-quality BAM is loaded for BG1 and BG2/EE only.
+	if (bg1 || isBG2OrEE(svc)) {
+		if (quality) {
+			// Tavern quality image: TVRNQUL0–3 chosen by flags bits 9–10.
+			setSprites(svc.gs, quality, `TVRNQUL${(session.store.Flags >> 9) & 3}`, 0, 0, 0, 0, 0);
+			quality.setState(ButtonState.LOCKED);
+		} else {
+			Log(LogLevel.WARNING, "GUISTORE", "Rumour window has no tavern-quality control 12");
+		}
+	}
+	// Deviation (documented in docs/engine/decisions.md, RS-3): GUISTORE.py:833–844 arms
+	// the drink list through control 5 and a `StoreDrinkCount - 5` range. On BG2:EE's
+	// GUISTORE window 8 control 5 is the sixth *drink row*; the authored scrollbar follows
+	// the rows (control 7 = ItemButtonCount + 1), so the port takes that control and gives
+	// it the range that matches the visible rows. Measured from the shipped CHU.
+	const bar = win.getControl(rows);
 	bar?.setVisible(true); // "falsely linked to a TextArea" (:833–835)
 	setupScrollBar(bar, session.store.DrinksCount - rows, "TopIndex", svc); // GUISTORE.py:840–844
-	const rowButtons = Array.from({ length: rows }, (_, i) => {
-		const button = win.getControl(i);
+	// GUISTORE.py:851–858 — BG2/EE and PST list the drinks on controls 0..rows−1; IWD2
+	// starts at control 40 and keeps one extra row.
+	const offset = iwd2 ? 40 : 0;
+	const drinkButtonCount = rows + (iwd2 ? 1 : 0);
+	const rowButtons = [];
+	for (let i = 0; i < drinkButtonCount; i++) {
+		const button = win.getControl(i + offset);
+		if (!button) {
+			Log(LogLevel.WARNING, "GUISTORE", "Rumour window has no drink row control {}", i + offset);
+			rowButtons.push(null);
+			continue;
+		}
 		button.bindDictVariable("Index", i);
 		button.setAction(ControlAction.Click, () => gulpDrink(svc, i));
-		return button;
-	});
+		rowButtons.push(button);
+	}
 
 	bar?.setAction(ControlAction.ValueChange, update);
 
 	function update() {
 		const title = storeTitleText(svc, getString, session.store.StoreName);
-		if (title !== null) win.getControl(0x10000011).setText(title);
-		win.getControl(0x10000012).setText(String(svc.game?.partyGold ?? 0));
+		if (title !== null) titleLabel?.setText(title);
+		goldLabel?.setText(String(svc.game?.partyGold ?? 0));
 		const top = Number(svc.getVar?.("TopIndex") ?? 0);
 		for (const [i, button] of rowButtons.entries()) {
+			if (!button) continue;
 			const drink = session.store.getDrink(top + i);
+			// GUISTORE.py:860–885 — IWD2 and BG1 draw the price in a separate label;
+			// every other game shows the `itemnamecost` caption with the two tokens.
+			const costLabel = iwd2
+				? win.getControl(0x10000000 + 29 + i)
+				: bg1
+					? win.getControl(0x10000005 + i)
+					: null;
 			if (drink) {
-				svc.setToken?.("ITEMNAME", getString(drink.DrinkName));
-				svc.setToken?.("ITEMCOST", String(drink.Price));
-				button.setText(getString(10162));
+				if (iwd2) {
+					button.setText(getString(drink.DrinkName));
+					costLabel?.setText(String(drink.Price));
+				} else {
+					svc.setToken?.("ITEMNAME", getString(drink.DrinkName));
+					svc.setToken?.("ITEMCOST", String(drink.Price));
+					button.setText(getString(10162));
+					if (bg1) {
+						// :871–874 — BG1 overwrites the caption with the drink's own name
+						// and writes the price beside it.
+						costLabel?.setText(String(drink.Price));
+						button.setText(getString(drink.DrinkName));
+					}
+				}
 				button.setState(ButtonState.ENABLED);
 			} else {
 				button.setText("");
 				button.setDisabled(true);
+				if (iwd2 || bg1) costLabel?.setText("");
 			}
 		}
 	}
 
 	function gulpDrink(svcInner, row) {
 		if (textarea) {
-			textarea.setFlags(TextAreaFlags.AutoScroll, BitOp.OR);
+			// GUISTORE.py:1911 — `SetFlags(IE_GUI_TEXTAREA_AUTOSCROLL)` replaces the flag
+			// word (View_SetFlags defaults to SET, GUIScript.cpp:2290–2310), it does not
+			// or it in (RS-4).
+			textarea.setFlags(TextAreaFlags.AutoScroll, BitOp.SET);
 		} else {
 			Log(LogLevel.WARNING, "GUISTORE", "GulpDrink: rumour window has no textarea control 13");
 		}

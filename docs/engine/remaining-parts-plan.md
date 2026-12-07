@@ -825,6 +825,20 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1923 (the rumour/drinks pane).** `InitStoreRumourWindow`/`UpdateStoreRumourWindow`/
+   `GulpDrink` (`GUISTORE.py:806–886,1906–1930`) had no pins and five flattened family
+   branches. Fixed: the tavern-quality BAM is BG1/BG2-EE only (`:826–831`); the five classic
+   price labels are **deleted**, not hidden, unless IWD2/BG1 fills them (`:820–823`); PST's
+   title/gold remap + `DeleteControl(16)` (`:806–817`); the IWD2 offset-40 rows with their own
+   price labels and BG1's name/price pair (`:851–885`); and `SetFlags(AUTOSCROLL)` now SETs the
+   TextArea flag word at all three GUISTORE sites (`View_SetFlags` defaults to SET,
+   `GUIScript.cpp:2290–2310`). The drink-list scrollbar is a documented deviation (**RS-3**):
+   the shipped BG2:EE `GUISTORE.CHU` window 8 was dumped and control 5 — the id upstream asks
+   for — is a drink row, the authored scrollbar being control 7. Pinned by
+   `r1923-store-rumour.test.js` (11 tests). Slice report:
+   [`audit-store-rumour-2026-12-07.md`](audit-store-rumour-2026-12-07.md). Next store slices:
+   the rent pane, then placement (ST-5), with **RS-6** (the same `SetFlags` law in `Console.js`
+   and `MessageWindow.js`) still open.
    **r1922 (the donate pane).** Read `InitStoreDonateWindow`/`UpdateStoreDonateWindow`/
    `DonateGold` (`GUISTORE.py:634–698,1802–1835`) and the `IncreaseReputation` law it calls
    (`GUIScript.cpp:4845–4860`): the clamp, the repmod rows 8/4, the `donarumr` chance with its

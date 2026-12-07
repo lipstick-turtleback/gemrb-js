@@ -2909,3 +2909,33 @@ finite check, i.e. `QueryInteger`) now feeds the +/− buttons, the clamp, the e
 Recorded while reading: `UpdateStoreDonateWindow` fetches the entry through raw control 5 instead of
 the `STOTEDIT` alias (`:690`), which on PST reads the wrong control. The port uses its own
 alias-bound handle, so the quirk is not reproducible here; it is noted rather than imitated.
+
+## 2026-12-07 — the rumour pane, and the scrollbar that is not where upstream says (r1923)
+
+The tavern rumour pane (`GUISTORE.py:806–886`, `:1906–1930`) had no pins and, read
+against the oracle, five flattened family branches. Four were plain port defects —
+the tavern-quality BAM loaded on every game instead of BG1/BG2-EE (`:826–831`), the
+five classic price labels hidden instead of deleted (`:820–823`, and BG1 thereby lost
+the price column it fills), PST's title/gold remap and `DeleteControl(16)` missing
+(`:806–817`), and the IWD2 row offset 40 / extra row / price labels plus BG1's own
+name-and-price pair (`:851–885`). All are fixed and pinned by
+`r1923-store-rumour.test.js` (11 tests).
+
+The fifth is the reason this entry exists. Upstream arms the drink list's scrollbar
+through `Window.GetControl(5)` with a `StoreDrinkCount - 5` range (`:833–844`), and the
+port had followed a different control without recording why. Rather than argue, the
+shipped BG2:EE `GUISTORE.CHU` window 8 was dumped through the port's own importer:
+controls 0–6 are the seven drink rows, control 5 is a _drink row_, control 7 is the
+authored `GUISCRCW` scrollbar and control 14 is the text area's. So upstream's id is a
+classic-CHU leftover that the EE CHU grew out of; binding it would put a variable range
+on a button and leave the real scrollbar dead. **Deviation RS-3**: the port takes
+control `ItemButtonCount + 1` and a range of `DrinksCount - rows` — the authored
+control, and the number that matches what is actually visible. The classic games author
+their rows in the same order (5 rows, scrollbar at 5), so the rule is generic, not a
+BG2:EE special case.
+
+Also recorded: Python's `SetFlags` defaults to `BitOp::SET` (`GUIScript.cpp:2290–2310`),
+so `SetFlags(IE_GUI_TEXTAREA_AUTOSCROLL)` _replaces_ a TextArea's flag word. All three
+GUISTORE sites (identify `:490`, donate `:1806`, rumour `:1910`) or-ed it in; they now
+SET (RS-4). The same law is still or-ed in `Console.js` and `MessageWindow.js` — open
+as RS-6, both init-time on a CHU-authored text area, so it needs its own probe.
