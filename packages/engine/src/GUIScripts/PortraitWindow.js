@@ -401,7 +401,9 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 	const { locateActor } = svc;
 	button.bindDictVariable("portrait", pcID); // :187 (also sets Value)
-	button.font = svc.getFont(statesFont); // :188
+	// PortraitWindow.py:185 — Button.SetFont (StatesFont): the binding resolves the
+	// resref through core->GetFont (GUIScript.cpp:2552–2572), it never hands back a Font.
+	svc.Control_SetFont?.(button, statesFont);
 	button.setFlags(
 		ButtonFlags.PICTURE |
 			ButtonFlags.HORIZONTAL |

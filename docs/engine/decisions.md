@@ -7267,3 +7267,39 @@ of reading a slice before declaring it live.
 Census **52 → 51 names / 205 → 163 sites**; FA-23 is 19/70 names done. Verified: `npm test` **8001 passed /
 0 failed / 211 skipped**; `npm run test:data` **8212 passed / 0 failed**; `npm run check:fix && npm run check`;
 `npm run build:web`; `npm run port:report`.
+
+## r2072 — FA-23 slice 6: `getFont` becomes a declared port addition
+
+The fourth-largest census name (34 sites) is the first one that is **not** a misspelling of a GemRB
+binding. There is no `GemRB.GetFont` upstream: `core->GetFont` is C++-internal, and every binding that
+takes a font ResRef resolves it itself (`Control_SetFont`, GUIScript.cpp:2552–2572; the TextArea/Label
+constructors, :2005–2015; `SetButtonFont`, :2563). Upstream's scripts never need a Font because they hand
+over the *name*: `Button.SetFont("NUMBER")`, and `Window.CreateLabel(id, …)` → `CreateSubview`
+(`GUIClasses.py:154–158`) → `GemRB.CreateView(id, IE_GUI_LABEL, frame, "NUMBER", text, flags)`
+(`GUIClasses.py:352–355`).
+
+The port's label helper — `createButtonLabel(button, id, font, text, flags)`, the `Button.CreateLabel`
+port in `InventoryCommon.js` — takes the resolved Font, and 34 call sites read it from `svc.getFont(...)`.
+That name existed nowhere, so every one of them handed `undefined` to the text painter: the container,
+store, spellbook and portrait labels drew nothing, and the PST icon fonts were unset.
+
+Decision, in two parts:
+
+- **`getFont` is a port addition**, declared as such in `boot.js` `guiScriptSvc()` and wrapping
+  `Interface::GetFont` (Interface.cpp:1665–1672) over the fonts.2da map, with a logged miss. It is the
+  thinnest seam that lets the ported label helper keep upstream's *effect* while our label creation is a
+  module helper instead of a Python wrapper. `Control_SetFont` stays the preferred path wherever a script
+  is setting a control's font, which is what upstream's call sites actually do.
+- **The five sites that match an upstream `Button.SetFont(...)`** now call the real binding
+  (`svc.Control_SetFont`): `Container.py:156,165,183`, `PortraitWindow.py:185`,
+  `InventoryCommon.py:1075`. The remaining 29 are label construction and `createView` font options, where
+  no upstream binding exists to route through.
+
+Pin: `r2072-svc-font.test.js` — FONT-1 resolves `NUMBER` on a real BG2:EE boot and checks the Font's
+metrics surface, FONT-2 asserts an unknown ResRef is a quiet `null` with a logged line (rule 12), and
+FONT-3 asserts `GetFont` is **not** in `GemRBMethods[]` (`PY_BINDINGS`), so the deviation cannot silently
+become "a binding we forgot to port".
+
+Census **51 → 50 names / 163 → 129 sites**; FA-23 is 20/70. Verified: `npm test` **8004 passed / 0 failed /
+211 skipped**; `npm run test:data` **8212 passed / 0 failed**; `npm run check:fix && npm run check`;
+`npm run build:web`; `npm run port:report`.

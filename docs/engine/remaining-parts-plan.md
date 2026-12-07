@@ -2196,3 +2196,19 @@ next wave what to skip.
     `GUIScripts/`) plus the two `GUISTORE` laws; mutation-checked by re-introducing one call site.
     **Lesson:** a ported helper that nothing calls is not a ported law — `grep` the helper's name across
     the module before believing the behaviour is live.
+20. **r2072 — `FA-23` slice 6: `getFont`, and the one name that has no upstream binding.** 34 sites, and
+    the first census name that cannot simply be renamed: `core->GetFont` is C++-internal
+    (GUIScript.cpp:2005,2015,2069,2563) and every binding that takes a font ResRef resolves it itself,
+    because upstream's scripts hand over the _name_ (`Button.SetFont("NUMBER")` → `Control_SetFont`;
+    `Window.CreateLabel(…,"NUMBER",…)` → `CreateSubView` → `CreateView`, GUIClasses.py:154–158,352–355).
+    The port's label helper (`createButtonLabel`, the `Button.CreateLabel` port) needs the resolved Font,
+    so `svc.getFont(...)` — read 34 times, defined nowhere — passed `undefined` to the text painter at
+    every one of them. Decision: **`getFont` is a declared port addition** on the GUI-script facade
+    (wrapping `Interface::GetFont`, Interface.cpp:1665–1672, over the fonts.2da map, logged on a miss),
+    and the five sites that _do_ correspond to an upstream `Button.SetFont(...)` moved to the real
+    binding: `Container.py:156,165,183`, `PortraitWindow.py:185`, `InventoryCommon.py:1075`. Pin:
+    `r2072-svc-font.test.js` — FONT-1/2 on a real EE boot (a resolved Font with metrics; an unknown ref
+    is a logged miss), FONT-3 asserts `GetFont` is _not_ in `GemRBMethods[]`, so the deviation stays
+    visible instead of pretending to be a binding. **The rule:** when the census shows a name with no
+    upstream counterpart, the answer is either a _ported mechanism_ (the helper's real home) or a
+    _declared deviation with a cite_ — never a quiet `?.()` no-op, which is what 34 `undefined` fonts were.

@@ -6280,6 +6280,18 @@ export async function bootEngine({
 			// core->ResetActionBar() (GUIScript.cpp:10723) for
 			// Window_SetupEquipmentIcons with no equipment (wave-16 W16-S5-05).
 			resetActionBar,
+			/** **Port addition** — there is no `GemRB.GetFont` upstream: `core->GetFont` is
+			 * C++-internal and the bindings that take a font ResRef resolve it themselves
+			 * (`Control_SetFont`, GUIScript.cpp:2552–2572; the TextArea/Label constructors,
+			 * :2005–2015; `SetButtonFont`, :2563). Upstream's GUI scripts never ask for a
+			 * Font because they hand the *name* to a binding or to the Python
+			 * `CreateLabel` helper — which this oracle does not implement at all (no
+			 * binding registers it; `grep -ri createlabel` finds only a docstring). The
+			 * port's label helper (`createButtonLabel`, GUIScripts/GUICommon.js) needs the
+			 * resolved Font, so the facade carries Interface::GetFont
+			 * (Interface.cpp:1665–1672, over the fonts.2da map). Prefer
+			 * `svc.Control_SetFont(control, name)` when the script sets a control's font. */
+			getFont: (ref) => getFont(ref) ?? cache.peekBamFont?.(ref) ?? null,
 		};
 		// The Python module surface the C++ method table registers
 		// (GUIScript.cpp:12811–13136): every binding is reachable under its own name.

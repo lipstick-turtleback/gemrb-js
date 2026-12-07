@@ -37,6 +37,23 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ### Slices landed
 
+- **r2072 — `getFont` (34 sites): the resolver that did not exist, and a declared port addition.** Every
+  label, icon and stat count in the port's container/store/spellbook windows is built with
+  `createButtonLabel(button, id, font, text, flags)` (the port of `GUIClasses.py:352–355`,
+  `Button.CreateLabel`) and passed a Font from `svc.getFont(...)` — a name the facade never defined, so
+  34 sites handed `undefined` to the text painter. There is **no `GemRB.GetFont` upstream**:
+  `core->GetFont` is C++-internal and each binding that takes a font ResRef resolves it itself
+  (`Control_SetFont`, GUIScript.cpp:2552–2572; the TextArea/Label constructors, :2005–2015;
+  `SetButtonFont`, :2563), because upstream's scripts hand over the _name_ (`Button.SetFont("NUMBER")`,
+  `Window.CreateLabel(…, "NUMBER", …)` → `CreateView`, GUIClasses.py:154–158). The port cannot always
+  keep the name (its label helper needs the object and there is no Python-side `CreateLabel` layer to
+  resolve it in), so `getFont` is now a **declared port addition** on the GUI-script facade
+  (`boot.js`, wrapping `Interface::GetFont`, Interface.cpp:1665–1672, over the fonts.2da map) — and the
+  five sites that _do_ match an upstream `Button.SetFont(...)` call were moved to the real binding
+  (`svc.Control_SetFont`): `Container.py:156,165,183` and `PortraitWindow.py:185`,
+  `InventoryCommon.py:1075`. Pin: `r2072-svc-font.test.js` (FONT-1/2 resolve a real fonts.2da name and
+  log an unknown one; FONT-3 asserts `GetFont` is **not** in `GemRBMethods[]`, so the deviation stays
+  marked). Census **51 → 50 names / 163 → 129 sites**.
 - **r2071 — `getPC` (42 sites): the store's own shopper.** Upstream has exactly one `def GetPC()`
   (`GUISTORE.py:990–1008`) and every other module calls `GemRB.GameGetSelectedPCSingle()`
   (`GUIRECCommon.py:57,123`+`:165,171,187,265,301,314`, `InventoryCommon.py:35,48,70,88,198…`,
@@ -99,7 +116,7 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 - **r2067 — `getGameTime` (4 sites).** Renamed to the upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`) in `Clock.js` (both dial updates), `GUIJRNL.js` and `pst/Clock.js`; the six test fakes that supply it now author the upstream key too (they stand in for the facade, so they have to speak the facade's name). Deliberate side effect: the binding divides by `game.time.defaultTicksPerSec` with `??` where the port's camel seam used `|| 15` — upstream has no guard there, so the binding is the faithful one. Three fx-context fakes (`r1456`, `r1516`, `r1517`) keep the camel `getGameTime`: those are the **effect** seam, a different object from the GUI facade.
   The user-visible half: the camel `getGameTime` was never on the GUI facade at all (`svc.getGameTime === undefined`, now pinned by `r2067-svc-getgametime.test.js`), so every `svc.getGameTime?.() ?? 0` read silently produced **0** — the BG2 and PST dials' hour was stuck at 0 and the journal title's time was 0. This is what the `?.`-with-`?? fallback shape hides: a misspelled seam does not throw, it answers a plausible default.
 
-## The 60 names (the r2066 measurement; 51 remain at r2071)
+## The 60 names (the r2066 measurement; 50 remain at r2072)
 
 `class` column: `upstream name is X` = the counterpart exists on the facade, so the fix is to call it; `no upstream counterpart` = a Python helper the port never wrote (needs its `.py` read and a home in the module or the shared `*Common.js`).
 

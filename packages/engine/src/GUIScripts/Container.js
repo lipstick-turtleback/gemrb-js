@@ -257,7 +257,8 @@ export function openContainerWindow(svc = boundSvc) {
 		button.bindDictVariable("LeftIndex", i);
 		button.setAction(ControlAction.Click, () => takeItemContainer());
 		if (pst) {
-			button.font = svc.getFont("NUMBER");
+			// Container.py:156/165 — Button.SetFont ("NUMBER").
+			svc.Control_SetFont?.(button, "NUMBER");
 			button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
 		}
 	}
@@ -269,7 +270,8 @@ export function openContainerWindow(svc = boundSvc) {
 		button.bindDictVariable("RightIndex", i);
 		button.setAction(ControlAction.Click, () => dropItemContainer());
 		if (pst) {
-			button.font = svc.getFont("NUMBER");
+			// Container.py:165 — Button.SetFont ("NUMBER").
+			svc.Control_SetFont?.(button, "NUMBER");
 			button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
 		}
 	}
@@ -287,7 +289,8 @@ export function openContainerWindow(svc = boundSvc) {
 	const icon = window.getControl(54);
 	if (icon) {
 		if (pst) {
-			icon.font = svc.getFont("NUMBER");
+			// Container.py:183 — Button.SetFont ("NUMBER").
+			svc.Control_SetFont?.(icon, "NUMBER");
 			icon.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 		}
 		createButtonLabel(

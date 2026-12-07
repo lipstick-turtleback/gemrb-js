@@ -1362,7 +1362,8 @@ const GE_MARK_SCROLLS = 16;
  * the IWD2 magical-icon branch (:1145–1152).
  */
 export function updateInventorySlot(svc, button, slot, type, pc = null, equipped = false) {
-	button.font = svc.getFont("NUMBER");
+	// InventoryCommon.py:1075 — Button.SetFont("NUMBER") through the binding.
+	svc.Control_SetFont?.(button, "NUMBER");
 
 	button.setBorder(0, new Color(128, 128, 255, 64), false, true);
 	const colorUnusable = new Color(255, 128, 128, 64);
