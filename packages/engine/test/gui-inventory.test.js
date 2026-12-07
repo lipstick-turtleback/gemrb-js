@@ -1708,8 +1708,11 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 	assert.equal(bar.frame.y, rent.frame.y + rent.frame.h, "bar snaps under the rent pane");
 	assert.equal(rent.getControl(11)?.text, eng.getString(14293).toUpperCase(), "Rent button label");
 	assert.equal(rent.getControl(4)?.text, eng.getString(14294).toUpperCase(), "first room name");
-	assert.equal(rent.getControl(0x1000000d)?.text, "1", "price label for room 0");
-	assert.equal(rent.getControl(4).state, ButtonState.SELECTED, "selection matches the quoted room");
+	// RT-1 (GUISTORE.py:906–913 + GUIScript.cpp:1871–1882): the seed lands on tier 0 and
+	// the SetVarAssoc loop then leaves RentIndex on the LAST truthy-price tier — BERNARD
+	// offers rooms 0 and 1, so the pane opens on room 1.
+	assert.equal(rent.getControl(0x1000000d)?.text, "6", "price label for the seeded room");
+	assert.equal(rent.getControl(5).state, ButtonState.SELECTED, "selection matches the quoted room");
 	assert.equal(
 		rent.getControl(11)?.state,
 		ButtonState.ENABLED,
@@ -1719,7 +1722,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 	assert.equal(rent.getControl(2).state, ButtonState.DISABLED, "unavailable room icon");
 	assert.equal(rent.getControl(6).state, ButtonState.DISABLED, "unavailable room radio");
 	assert.equal(rent.getControl(6).performAction(ControlAction.Click), false);
-	assert.equal(rent.getControl(0x1000000d).text, "1", "unavailable room leaves price unchanged");
+	assert.equal(rent.getControl(0x1000000d).text, "6", "unavailable room leaves price unchanged");
 
 	const click = (control) => {
 		const point = control.convertPointToScreen(
@@ -1733,9 +1736,11 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 		events.dispatchEvent(EventMgr.createKeyEvent(code, true));
 		events.dispatchEvent(EventMgr.createKeyEvent(code, false));
 	};
-	click(rent.getControl(1)); // room 1's picture updates the matching radio label
-	assert.equal(rent.getControl(0x1000000d)?.text, "6", "price follows RentIndex");
-	assert.equal(rent.getControl(5).state, ButtonState.SELECTED);
+	click(rent.getControl(0)); // room 0's picture updates the matching radio label
+	assert.equal(rent.getControl(0x1000000d)?.text, "1", "price follows RentIndex");
+	assert.equal(rent.getControl(4).state, ButtonState.SELECTED);
+	click(rent.getControl(1)); // back to room 1, the one this test rents below
+	assert.equal(rent.getControl(0x1000000d)?.text, "6", "price follows RentIndex back");
 
 	rent.getControl(11).performAction(ControlAction.Click); // RentRoom
 	const confirm = manager.windows.find((w) => w.windowId === 11 && !w.closed);

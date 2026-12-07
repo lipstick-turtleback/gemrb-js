@@ -825,6 +825,20 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1924 (the rent pane + the store join — ST-5 closed).** `InitStoreRentWindow`/
+   `UpdateStoreRentWindow`/`RentRoom`/`RentConfirm` (`GUISTORE.py:890–963,1935–1994`) with
+   four findings: **RT-1** the `RentIndex` seed (`None or 0` always picks tier 0, and the
+   `SetVarAssoc` loop's SET mirroring then leaves the **last** truthy-price tier — the port
+   seeded the first available tier after the loop); **RT-2** `if not ok` disables a
+   zero-priced room too; **RT-3** PST's rent ids + its own room texts; **RT-4** BG1's
+   `GUISTROC` room sprites. **ST-5** closed: `PositionStoreWinRelativeTo` now does IWD2's
+   `WF_ALPHA_CHANNEL` overlap and creates the zero-size Escape button (:146–162), reading
+   `GetView("WIN_STORE")` like upstream so it is pinnable. Pinned by
+   `r1924-store-rent.test.js` (10 tests) and `r1924-store-placement.test.js` (4 tests).
+   Slice report: [`audit-store-rent-2026-12-07.md`](audit-store-rent-2026-12-07.md).
+   **§7.2 item 8 (the store family) is complete for BG2:EE**; what remains there is
+   **RS-6** (`SetFlags` SET-vs-OR in `Console.js`/`MessageWindow.js`) and **ST-20**
+   (`Button::SetSprites`' IWD row sprites, needs the IWD CHU pack), both deferred with rows.
    **r1923 (the rumour/drinks pane).** `InitStoreRumourWindow`/`UpdateStoreRumourWindow`/
    `GulpDrink` (`GUISTORE.py:806–886,1906–1930`) had no pins and five flattened family
    branches. Fixed: the tavern-quality BAM is BG1/BG2-EE only (`:826–831`); the five classic

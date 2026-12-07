@@ -9,6 +9,28 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1924 — GUISTORE's rent pane + store placement (**RT-1..RT-4, ST-5 fixed**)
+
+Sixth store slice, and the one that closes §7.2 item 8 for BG2:EE. Slice report:
+[`audit-store-rent-2026-12-07.md`](audit-store-rent-2026-12-07.md). It also closes the
+**ST-5** placement row from r1918 — the IWD2 `WF_ALPHA_CHANNEL` half and the zero-size
+Escape button (`CreateButton(99,0,0,0,0)` + `MakeEscape`, `GUISTORE.py:151–157`), pinned
+by `r1924-store-placement.test.js`; the row is archived.
+
+| Id   | Severity | Port location                 | Oracle                                                         | Finding                                                                                                                                                                                                                                                                                                             | Status                                     |
+| ---- | -------- | ----------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| RT-1 | P2       | `bindStoreRentWindow` seeding | `GUISTORE.py:906–913`, `GUIScript.cpp:7129–7141`, `:1871–1882` | The store dictionary spells an unavailable room `None`, `None or 0` is 0, so the seed always picks tier 0 — and the `SetVarAssoc` loop (SET mirroring) then leaves `RentIndex` on the **last** truthy-price tier. The port seeded the first available tier _after_ the loop, opening the pane on the cheapest room. | `fixed r1924` (`r1924-store-rent.test.js`) |
+| RT-2 | P3       | room enable law               | `GUISTORE.py:919–921`, `:932–934`                              | `if not ok` disables a **zero**-priced room too; the port only refused `null`/negative prices.                                                                                                                                                                                                                      | `fixed r1924`                              |
+| RT-3 | P3       | PST ids + room texts          | `GUISTORE.py:893–901`, `:72–73`, `:85–86`                      | PST remaps RENTBTN 8 / RENTTA 9 / STOTITLE 0x1000000a / STOGOLD 0x1000000b / RENTLBL 0x1000000c and has its own room name/description tuples; the port used the BG2 ids and texts everywhere.                                                                                                                       | `fixed r1924`                              |
+| RT-4 | P3       | BG1 room-label sprites        | `GUISTORE.py:928–931`                                          | BG1's `SetSprites("GUISTROC", 0,1,2,0,3)` on each room radio was missing entirely.                                                                                                                                                                                                                                  | `fixed r1924`                              |
+
+Registered as deviations (not defects), each with the oracle cite in the code:
+RT-2's unavailable-tier guard in `RentRoom` (upstream would rent a `None`-priced room for
+0 gold), RT-3's double-click guard (upstream's `RestParty` is synchronous), RT-4's redraw
+before the rest error (upstream shows it over a stale gold label).
+
+Verified stays **966** (GUISTORE.js carries no `verified` markers).
+
 ## 2026-12-07 · r1923 — GUISTORE's rumour/drinks pane (**RS-1..RS-5 fixed**)
 
 Fifth store slice. Slice report:
@@ -97,7 +119,7 @@ The three open rows are one job, measured: turning ST-6 on alone broke `gui-inve
 `:983` (`'150' !== '10500'`), because `Inventory` drives the two sums, the price labels, the quote
 and the captions together. Verified stays **966**.
 
-## 2026-12-07 · r1918 — GUISTORE's heal pane (**ST-1..ST-4 fixed r1918**, ST-5 open)
+## 2026-12-07 · r1918 — GUISTORE's heal pane (**ST-1..ST-4 fixed r1918**; ST-5 fixed r1924, archived)
 
 First read of the temple cure pane plus the shared `ItemButtonCount` law; the slice report is
 [`audit-store-heal-2026-12-07.md`](audit-store-heal-2026-12-07.md). Four divergences:
@@ -108,7 +130,7 @@ First read of the temple cure pane plus the shared `ItemButtonCount` law; the sl
 | ST-2 | P3       | `buyHeal`'s sound chain                | `GUISTORE.py:1894–1901`, `:206–209`                        | The middle arm was missing and `storespl` was loaded even on IWD2: upstream is storespl.SOUND (not IWD2) → PST speldesc.SOUND_EFFECT → the spell's `Completion`.                  | `fixed r1918`                              |
 | ST-3 | P2       | `itemButtonCount` (five call sites)    | `GUISTORE.py:44–48`                                        | `ItemButtonCount` is `IsIWD2 () or IsAnyEE ()` → 6 else 4; the port tested `isEE` only, so IWD2 lost two rows in all five store panes.                                            | `fixed r1918`                              |
 | ST-4 | P2       | `realCurePrice`                        | `GUISTORE.py:1734–1741`                                    | A missing `raisdead.2da` fell back to the STO price with no log (rule 12). Now a WARNING names the price and the cure.                                                            | `fixed r1918`                              |
-| ST-5 | P3       | `positionStoreWinRelativeTo`           | `GUISTORE.py:146–162`                                      | The IWD2 branch's `SetFlags (WF_ALPHA_CHANNEL, OP_OR)` half is missing; left for the store-placement round (the module-level `storeWindow` makes it unpinnable here).             | `open`                                     |
+| ST-5 | P3       | `positionStoreWinRelativeTo`           | `GUISTORE.py:146–162`                                      | The IWD2 branch's `SetFlags (WF_ALPHA_CHANNEL, OP_OR)` half is missing; left for the store-placement round (the module-level `storeWindow` makes it unpinnable here).             | `fixed r1924` — archived                   |
 
 Two deliberate port corrections are **kept** and now recorded (decisions r1918): Heal is gated on
 the same dead/non-living test that shades the row (upstream enables it and `BuyHeal` never

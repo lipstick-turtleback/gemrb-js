@@ -2939,3 +2939,32 @@ so `SetFlags(IE_GUI_TEXTAREA_AUTOSCROLL)` _replaces_ a TextArea's flag word. All
 GUISTORE sites (identify `:490`, donate `:1806`, rumour `:1910`) or-ed it in; they now
 SET (RS-4). The same law is still or-ed in `Console.js` and `MessageWindow.js` — open
 as RS-6, both init-time on a CHU-authored text area, so it needs its own probe.
+
+## 2026-12-07 — the rent pane's default room, and the store join's missing halves (r1924)
+
+The inn pane's room selection looked arbitrary in the port and turned out to be a chain
+of three upstream facts. `GemRB.GetStore` spells an unavailable tier as `None`
+(`GUIScript.cpp:7129–7141`); the seed test is `Store['StoreRoomPrices'][i] or 0` so
+`None → 0 → 0 >= 0` and the seed always picks tier 0 (`GUISTORE.py:906–913`); and then
+every available tier's `SetVarAssoc("RentIndex", i)` mirrors its index into the
+dictionary (buttons are `BitOp::SET`, `Button.cpp:564–572` + `Control.cpp:179–200`), so
+the loop leaves `RentIndex` on the **last** tier with a truthy price. The port seeded
+the first available tier after the loop and therefore opened the pane on the cheapest
+room. It now reproduces the chain (RT-1), and `if not ok` disables a zero-priced room
+too, not just an unavailable one (RT-2).
+
+The same slice closed **ST-5** (`PositionStoreWinRelativeTo`, `GUISTORE.py:146–162`):
+IWD2 raises `WF_ALPHA_CHANNEL` and overlaps the two windows instead of stacking them,
+and every joined pane gets upstream's zero-size Escape button
+(`CreateButton(99, 0, 0, 0, 0)` + `MakeEscape`). The function now reads
+`GetView("WIN_STORE")` like upstream and takes the svc, which is what makes the law
+pinnable at all — the old note that a `CreateButton` port did not exist had gone stale.
+
+Three deviations are kept and cited in place: `RentRoom`'s unavailable-tier guard
+(upstream reads `StoreRoomPrices[RentIndex] or 0` and would rest the party for free on a
+scripted bad index), the confirm button's disable-before-pay guard (upstream's
+`RestParty` is synchronous, ours returns a promise), and the redraw before a `RestParty`
+error (upstream leaves the gold label stale). PST's rent ids and its own room
+name/description tuples, plus BG1's `GUISTROC` room sprites, are ported rather than
+inherited from the BG2 branch. Pinned by `r1924-store-rent.test.js` (10 tests) and
+`r1924-store-placement.test.js` (4 tests).

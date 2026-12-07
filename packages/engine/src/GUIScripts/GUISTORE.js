@@ -2,7 +2,7 @@
 // GemRB port: GUIScripts/GUISTORE.py — BG2 shopping, stealing and inventory-opened containers.
 
 import { AnimationFlags } from "../core/Animation.js";
-import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import {
 	getGuiDictionary,
@@ -17,7 +17,7 @@ import {
 	IE_FONT_ALIGN_TOP,
 } from "../core/GUI/TextSystem/Font.js";
 import { ViewFlags } from "../core/GUI/View.js";
-import { ModalShadow, WindowAction, WindowPosition } from "../core/GUI/Window.js";
+import { ModalShadow, WindowAction, WindowFlags, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -909,28 +909,31 @@ function storeWindowPlacement(svc) {
 }
 
 /** PositionStoreWinRelativeTo (GUISTORE.py:146–162) — the service window sits
- * above the store bar, which snaps below it (IWD2 overlaps instead).
- * Deviation: upstream's zero-size escape button (CreateButton(99,0,0,0,0)) has
- * no engine CreateButton port yet; the host keymap already closes top windows
- * on Escape. */
-function positionStoreWinRelativeTo(topwin) {
-	if (!storeWindow) return;
-	const frame = new Region(
-		topwin.frame.x,
-		topwin.frame.y,
-		storeWindow.frame.w,
-		storeWindow.frame.h,
-	);
-	if (!svcIsIWD2()) frame.y = topwin.frame.y + topwin.frame.h;
-	storeWindow.setFrame(frame);
+ * above the store bar, which snaps below it; IWD2 overlaps instead and joins the two
+ * windows with the alpha channel (ST-5). Exported so the placement law can be pinned
+ * without a live store (the harness passes the svc the module global would hold). */
+export function positionStoreWinRelativeTo(topwin, svc = storeSvc) {
+	const storewin = view("WIN_STORE", svc); // :147 — GetView("WIN_STORE")
+	if (!storewin) return;
+	// :151–153 — a zero-size Escape button, so Esc closes the joined pane.
+	const esc = new Button(new Region(0, 0, 0, 0));
+	esc.controlId = 99;
+	topwin.addSubview(esc);
+	esc.makeEscape(); // MakeEscape = SetHotKey(GEM_ESCAPE, 0, false), GUIClasses.py:349–350
+	const iwd2 = svc?.isIWD2 === true;
+	// :157 — IWD2 blends the two windows instead of stacking them.
+	if (iwd2) topwin.setFlags(WindowFlags.AlphaChannel, BitOp.OR);
+	const frame = new Region(topwin.frame.x, topwin.frame.y, storewin.frame.w, storewin.frame.h);
+	if (!iwd2) frame.y = topwin.frame.y + topwin.frame.h; // :159–161
+	storewin.setFrame(frame);
 }
 
 let storeWindow = null;
 let storeTab = "buy";
 let storeSvc = null;
 
-function svcIsIWD2() {
-	return Boolean(storeSvc?.isIWD2);
+function svcIsIWD2(svc = storeSvc) {
+	return Boolean(svc?.isIWD2);
 }
 
 /** OpenStoreShoppingWindow (GUISTORE.py:468) + InitStoreShoppingWindow's WINSHOP
@@ -1771,33 +1774,73 @@ export function openStoreRumourWindow(svc, button = null) {
 }
 
 /** BG2/BG2:EE room tables (GUISTORE.py:72–73). */
-const roomNamesBG2 = [14294, 14295, 14296, 14297];
-const roomDescBG2 = [17389, 17517, 17521, 17519];
+/** The room name/description strrefs: GUISTORE.py:72–73, with PST's own pair at
+ * :85–86. IWD1/IWD2 use the classic tuple (they only remap their CHUs, not the text). */
+const roomNamesClassic = [14294, 14295, 14296, 14297];
+const roomDescClassic = [17389, 17517, 17521, 17519];
+const roomNamesPST = [45308, 45310, 45313, 45316];
+const roomDescPST = [66865, 66866, 66867, 66868];
 
 /** bindStoreRentWindow (GUISTORE.py:890–935 init, :937–963 update,
- * RentRoom :1965–1994 and RentConfirm :1935–1963; BG2 ids: room icons 0–3, radio
+ * RentRoom :1965–1994 and RentConfirm :1935–1963). BG2 ids: room icons 0–3, radio
  * labels 4–7, RentBTN 11, RENTTA 12, title 0x10000008, gold 0x10000009,
- * RENTLBL 0x1000000d). */
+ * RENTLBL 0x1000000d; PST remaps RentBTN 8 / RENTTA 9 / title 0x1000000a /
+ * gold 0x1000000b / RENTLBL 0x1000000c (:893–901). */
 export function bindStoreRentWindow(win, footer, svc) {
 	const { session, getString } = svc;
+	const pst = isPST(svc);
+	const roomNames = pst ? roomNamesPST : roomNamesClassic;
+	const roomDesc = pst ? roomDescPST : roomDescClassic;
 	viewAddAlias(win, "WINRENT", 0, false);
-	const rentBtn = win.getControl(11);
-	const rentTA = win.getControl(12);
-	const rentLbl = win.getControl(0x1000000d);
+	const rentBtn = win.getControl(pst ? 8 : 11);
+	const rentTA = win.getControl(pst ? 9 : 12);
+	const rentLbl = win.getControl(pst ? 0x1000000c : 0x1000000d);
+	const titleId = pst ? 0x1000000a : 0x10000008;
+	const goldId = pst ? 0x1000000b : 0x10000009;
+	const titleLabel = win.getControl(titleId);
+	const goldLabel = win.getControl(goldId);
+	if (!titleLabel)
+		Log(LogLevel.WARNING, "GUISTORE", "Rent window has no title control {}", titleId);
+	if (!goldLabel) Log(LogLevel.WARNING, "GUISTORE", "Rent window has no gold control {}", goldId);
 	if (footer) bindStoreFooter(footer, svc, () => win.close(), "rooms");
 
-	// GUISTORE.py:907–935 and GUIScript.cpp:7134–7145. Skip unavailable tiers
-	// when seeding RentIndex, so the first selected room can actually be rented.
-	const roomPrices = roomNamesBG2.map((_, tier) => session.getRoomPrice(tier));
-	const firstRoom = roomPrices.findIndex((price) => price !== null && price >= 0);
+	// GUISTORE.py:906–913 — RentIndex is seeded *before* the SetVarAssoc loop, and the
+	// seed's test is `Store['StoreRoomPrices'][i] or 0 >= 0`. The store dictionary spells
+	// an unavailable room as None (GUIScript.cpp:7129–7141), which `or 0` turns into 0,
+	// so the seed always lands on tier 0; the loop below then overwrites it with the last
+	// tier that has a truthy price (SetVarAssoc writes the variable back, GUIScript.cpp
+	// :1871–1882). Pinned by r1924-store-rent.test.js (RT-1).
+	let rentIndex = 0;
+	for (let tier = 0; tier < 4; tier++) {
+		const ok = session.getRoomPrice(tier) ?? 0; // None → 0
+		if (ok >= 0) {
+			rentIndex = tier;
+			break;
+		}
+	}
+	svc.setVar?.("RentIndex", rentIndex);
 
-	for (let i = 0; i < roomPrices.length; i++) {
+	const bg1 = isBG1(svc);
+	for (let i = 0; i < 4; i++) {
+		const price = session.getRoomPrice(i); // None when the AvailableRooms bit is clear
 		const icon = win.getControl(i);
 		const radio = win.getControl(i + 4);
-		radio.setText(getString(roomNamesBG2[i]));
-		radio.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
-		for (const button of [icon, radio]) {
-			if (roomPrices[i] === null || roomPrices[i] < 0) {
+		if (radio) {
+			radio.setText(getString(roomNames[i]));
+			radio.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
+			// GUISTORE.py:928–931 — BG1's room label needs its own sprites.
+			if (bg1) setSprites(svc.gs, radio, "GUISTROC", 0, 1, 2, 0, 3);
+		}
+		for (const [label, button] of [
+			["icon", icon],
+			["radio", radio],
+		]) {
+			if (!button) {
+				Log(LogLevel.WARNING, "GUISTORE", "Rent window has no room {} control {}", label, i);
+				continue;
+			}
+			if (!price) {
+				// :919–921/:932–934 — `if not ok`, i.e. a None *or zero* price is disabled.
 				button.setState(ButtonState.DISABLED);
 				continue;
 			}
@@ -1809,34 +1852,43 @@ export function bindStoreRentWindow(win, footer, svc) {
 		}
 	}
 
-	svc.setVar?.("RentIndex", firstRoom < 0 ? null : firstRoom);
-	rentBtn.setText(getString(14293));
-	rentBtn.setAction(ControlAction.Click, () => rentRoom(svc));
+	rentBtn?.setText(getString(14293));
+	rentBtn?.setAction(ControlAction.Click, () => rentRoom(svc));
+	if (!rentBtn) Log(LogLevel.WARNING, "GUISTORE", "Rent window has no RENTBTN control");
 
 	function update() {
 		const portwin = view("PORTWIN", svc);
 		if (portwin) portwin.setDisabled(true); // :938–940
 		const title = storeTitleText(svc, getString, session.store.StoreName);
-		if (title !== null) win.getControl(0x10000008).setText(title);
-		win.getControl(0x10000009).setText(String(svc.game?.partyGold ?? 0));
+		if (title !== null) titleLabel?.setText(title);
+		goldLabel?.setText(String(svc.game?.partyGold ?? 0));
 		const index = svc.getVar?.("RentIndex");
 		// Synchronize the authored radios after a scripted RentIndex write.
 		// SetVar does not redraw the controls bound through SetVarAssoc.
 		win.redrawControls("RentIndex");
-		const price = session.getRoomPrice(index);
-		if (price !== null && price >= 0) {
-			rentTA?.setText(getString(roomDescBG2[index]));
-			rentLbl.setText(String(price));
+		// GUISTORE.py:951–962 — `if RentIndex is not None:`; the price is read again from
+		// the store dictionary, where an unavailable room is None → `or 0` → 0.
+		if (index !== null && index !== undefined && rentBtn) {
+			if (rentTA) {
+				// Python's negative index wraps (:957); a -1 seed reaches the last room.
+				const descIndex = ((Number(index) % 4) + 4) % 4;
+				rentTA.setText(getString(roomDesc[descIndex]));
+			}
+			rentLbl?.setText(String(session.getRoomPrice(index) ?? 0));
 			rentBtn.setState(ButtonState.ENABLED);
 		} else {
-			rentLbl.setText("0");
-			rentBtn.setState(ButtonState.DISABLED);
+			rentLbl?.setText("0");
+			rentBtn?.setState(ButtonState.DISABLED);
 		}
 	}
 
 	async function rentRoom(svcInner) {
 		const index = svcInner.getVar?.("RentIndex");
 		const price = session.getRoomPrice(index);
+		// Port guard (deviation RT-2): upstream (:1967–1977) reads `StoreRoomPrices[RentIndex] or 0`
+		// and would open the confirm modal for 0 gold when the tier is unavailable, then rest the
+		// party for free. The port refuses with a log instead; the pane's own enable law already
+		// keeps an unavailable tier out of reach, so this is only a scripted-write backstop.
 		if (price === null || price < 0) {
 			Log(
 				LogLevel.WARNING,
@@ -1866,6 +1918,9 @@ export function bindStoreRentWindow(win, footer, svc) {
 	}
 
 	async function rentConfirm(svcInner, confirm, index) {
+		// Port guard (deviation RT-3): upstream's RestParty is synchronous (:1935–1963), so the
+		// confirm button cannot be pressed twice; the port's rest seam returns a promise, so the
+		// button is disabled before the payment to keep a double click from charging twice.
 		confirm.getControl(0).setDisabled(true);
 		const result = session.rentRoom(index);
 		if (!result.ok) {
@@ -1893,7 +1948,9 @@ export function bindStoreRentWindow(win, footer, svc) {
 		};
 		confirm.close();
 		if (info.Error) {
-			update(); // Keep the paid balance visible when RestParty refuses the stay.
+			// Deviation RT-4: upstream shows the error over the stale gold label (:1950–1952);
+			// the port redraws first so the paid balance stays visible.
+			update();
 			showStoreError(svcInner, getString(info.ErrorMsg ?? -1));
 			return;
 		}
