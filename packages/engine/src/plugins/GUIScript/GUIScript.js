@@ -13,7 +13,7 @@
 // { gameControl, hasFeature, displaymsg, applySpell, log }; the inventory entry points
 // (DragItem … SetItemIcon) also read { gameData, getGame, itemTypes, setEventFlag }.
 
-import { AnimationFlags } from "../../core/Animation.js";
+import { ANI_DEFAULT_FRAMERATE, Animation, AnimationFlags } from "../../core/Animation.js";
 import {
 	getPaperdollImages,
 	setupPaperdollColours,
@@ -1620,6 +1620,21 @@ export function setAnimation(gs, btn, resref, cycle = 0, flags = 0, cols = null)
 		btn.setAnimation(null);
 		return null;
 	}
+	// GUIScript.cpp:3610–3619 — the *list* form: the sprites become an Animation whose fps is
+	// derived from the requested duration (`fps = frames.size() / (cycle / 1000.0)`), so `cycle`
+	// is a duration in milliseconds here, not a cycle number. PST's portrait animation is the
+	// only caller (`pst/PortraitWindow.py:125`).
+	if (Array.isArray(resref)) {
+		const frames = resref.filter(Boolean);
+		if (frames.length === 0) return scriptError("Button_SetAnimation", "empty sprite list");
+		const fps = cycle > 0 ? frames.length / (cycle / 1000) : ANI_DEFAULT_FRAMERATE;
+		const anim = new Animation(frames, fps);
+		anim.fps = fps;
+		anim.flags = (flags | AnimationFlags.Active) & ~AnimationFlags.Unused;
+		anim.gameAnimation = Boolean(flags & AnimationFlags.Unused);
+		btn.setAnimation(new SpriteAnimation(anim));
+		return btn;
+	}
 	const af = gs.gameData.getFactoryResource(resref, SClassID.IE_BAM_CLASS_ID, false);
 	if (!af) return scriptError("Button_SetAnimation", `${resref} BAM not found!`);
 	const anim = af.getCycle?.(cycle);
@@ -1637,6 +1652,37 @@ export function setAnimation(gs, btn, resref, cycle = 0, flags = 0, cols = null)
 	}
 	btn.setAnimation(new SpriteAnimation(anim));
 	return btn;
+}
+
+/**
+ * GemRB.GameControlLocateActor (GUIScript.cpp:3211–3229) — `-1` clears the last actor, anything
+ * else makes that party slot the sender for the next SetGlobal. The portrait pane's hover actions
+ * are the negative form (`pst/PortraitWindow.py:55`).
+ */
+export function gameControlLocateActor(gs, globalID = -1) {
+	const gc = gs.gameControl;
+	if (!gc?.setLastActor) return scriptError("GameControlLocateActor", "no game control");
+	if (globalID === -1) {
+		gc.setLastActor(null);
+		return null;
+	}
+	const actor = actorOf(gs, globalID);
+	if (!actor) return scriptError("GameControlLocateActor", "actor not found", String(globalID));
+	gc.setLastActor(actor);
+	return null;
+}
+
+/**
+ * GemRB.GetSprite (GUIScript.cpp:5650–5700) — a BAM resref (or an already-made sprite) plus the
+ * palette/cycle/frame arguments; a missing BAM reads as None. The palette index is a no-op here
+ * (as upstream's own `palidx < 0` fast path); `pst/PortraitWindow.py:125` is the caller that
+ * turns one sprite into a one-frame animation whose *duration* is the frame time.
+ */
+export function getSprite(gs, source, palidx = -1, cycle = 0, frame = 0) {
+	if (typeof source !== "string") return source ?? null;
+	if (palidx !== -1)
+		Log(LogLevel.MESSAGE, "GUIScript", "GetSprite: palette {} is a port no-op", palidx);
+	return gs.gameData?.getBAMSprite?.(source, cycle, frame, true) ?? null;
 }
 
 /** GControl.SetBAM (GUIClasses.py:343–344) — SetPicture(GetSprite(...)). */
@@ -3393,20 +3439,8 @@ export const PY_BINDINGS = Object.freeze({
 		if (!gs.game) return scriptError("GameSetScreenFlags", "no game");
 		return gs.game.setControlStatus(flags, operation);
 	},
-	/** GameControlLocateActor (GUIScript.cpp:3211–3229) — id -1 clears the last
-	 * actor, anything else makes it the sender for the next SetGlobal. */
-	GameControlLocateActor: (gs, globalID = -1) => {
-		const gc = gs.gameControl;
-		if (!gc?.setLastActor) return scriptError("GameControlLocateActor", "no game control");
-		if (globalID === -1) {
-			gc.setLastActor(null);
-			return null;
-		}
-		const actor = actorOf(gs, globalID);
-		if (!actor) return scriptError("GameControlLocateActor", "actor not found", String(globalID));
-		gc.setLastActor(actor);
-		return null;
-	},
+	/** GameControlLocateActor (GUIScript.cpp:3211–3229) — see the exported helper. */
+	GameControlLocateActor: gameControlLocateActor,
 	/** GetEquippedAmmunition (GUIScript.cpp:5700–5715) — the inventory slot index of
 	 * the equipped missile, or -1 when the equipped slot is not a missile. */
 	GetEquippedAmmunition: (gs, globalID) => {
@@ -4132,14 +4166,8 @@ export const PY_BINDINGS = Object.freeze({
 		actor.inventory.unEquipItem(real, false);
 		return actor.inventory.removeItem(real, count) ? 1 : 0;
 	},
-	/** GetSprite (GUIScript.cpp:5650–5700) — a BAM resref (or a sprite) plus the
-	 * palette/cycle/frame arguments; a missing BAM reads as None. */
-	GetSprite: (gs, source, palidx = -1, cycle = 0, frame = 0) => {
-		if (typeof source !== "string") return source ?? null;
-		if (palidx !== -1)
-			Log(LogLevel.MESSAGE, "GUIScript", "GetSprite: palette {} is a port no-op", palidx);
-		return gs.gameData?.getBAMSprite?.(source, cycle, frame, true) ?? null;
-	},
+	/** GetSprite (GUIScript.cpp:5650–5700) — see the exported helper. */
+	GetSprite: getSprite,
 	/** RestParty (GUIScript.cpp:10100–10180) — CanPartyRest first, with the generic
 	 * "you may not rest" StrRef when the check gives no reason (:10119–10127). */
 	RestParty: (gs, flags, dream, hp) => {

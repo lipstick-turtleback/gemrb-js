@@ -5457,3 +5457,54 @@ special-cases `Game` as `fn(guiScriptSvc())` and drops the arguments. That is fi
 `fn(guiScriptSvc(), ...args)`. Same round will need `GemRB.Roll` on the facade — `pst/Game.py`'s
 `CheckKarachUpgrade` rolls `Roll(1, 2, 0)` to pick `dak082`/`dak083`, and `guiScriptSvc` publishes no `roll`
 today even though `Interface.roll` exists and three other service objects already expose it.
+
+## 2026-12-07 · r2023 — PST's portrait pane, and the three bindings it proved were missing
+
+`GUIScripts/pst/PortraitWindow.py` (171 lines) is the third PST script. It is GUIWORLD:1 — the window the
+shared `PortraitWindow.py` also claims — but PST's pane is a different mechanism: six slots whose
+`portrait` var association (`SetVarAssoc` at `:18`, `Control.cpp:190–203`) makes `Button.Value` the party
+index, the Rest press, per-slot digit hotkeys (`chr(ord('0') + pcID)`), the two green/yellow inset borders,
+and one HP bar per slot.
+
+The bar is the interesting part and is now pinned from both sides. `UpdatePortraitButton` (:132–171) makes a
+`FILLBAR` picture whose clipping is the HP ratio and whose colour walks red→green
+(`r = int(255 * (1 - ratio))`, `g = int(255 * ratio)`), and per slot chooses between that clipped picture and
+the plain `"hp / max"` text through one bit of the `Health Bar Settings` dictionary variable — `OP_OR` with
+the bit set, `OP_NAND` with it clear, so the flag toggles one bit rather than replacing the word. A slot with
+no portrait hides its button, its animation and its bar outright (:135–140), and a bar with no maximum is
+empty (`ratio = 0.0`) while an over-full one clamps to 1.0.
+
+The animation is PST's own trick. There are two portraits per character — `PPPANN` (still) and `WMPANN`
+(animated) — so for the six "alive" cycles the still frame is set as a **one-sprite list animation** whose
+frame time is a random `500 + 500 * randint(0, 19)` ms, and its `OnAnimEnd` re-arms a second phase that rolls
+`randint(0, 29) == 0` (one in thirty) to swap in `cycle + 1`, the animated partner, before re-arming the whole
+update again. Cycles 6–9 (panic, petrified, helpless, dead) are single non-animated cycles that play once and
+drop the chain. The precedence is dead → helpless → petrified → panic → poisoned → hurt → alive, and the test
+cases the overlaps (dead wins over panic+poisoned) instead of only the disjoint states.
+
+**The port's own gaps, not the script's.** Three things had to be added to make a faithful port possible,
+recorded as FA-19 in `found-issues.md`:
+
+- `GemRB_Button_SetAnimation`'s **sprite-list** form (`GUIScript.cpp:3583–3650`, the list branch
+  `:3610–3619`) did not exist — `setAnimation` took a resref only. Upstream builds an `Animation` over the
+  sprites with `fps = frames.size() / (cycle / 1000.0)`, i.e. the second argument is a **duration in
+  milliseconds**, and masks `Animation::Flags::Unused` back out of the stored flags after using it as the
+  GAMEANIM selector. `pst/PortraitWindow.py:125` is the only caller in the whole script tree.
+- `GetSprite` (`:5650–5700`) and `GameControlLocateActor` (`:3211–3229`) existed only as inline arrows in the
+  `GemRB` binding table, so no GUIScript module could import them; they are now named exports with the table
+  delegating to them, which is the convention every other ported script already relies on.
+- the facade had no `roll`. `GemRB.Roll` (`Interface.cpp:2250–2265`) is the engine-owned RNG and three service
+  objects already publish it, but not `guiScriptSvc`. `PortraitWindow.py:118,124` roll twice per repaint.
+  `random.randint(a, b)` is inclusive of both ends, so the port calls `roll(1, n + 1, 0) - 1`; the port keeps
+  the engine RNG rather than Python's `random` so a headless run is reproducible.
+
+**An upstream overlap kept, not fixed.** `GetControl(6)` is the Rest button (`:41–43`) *and* pc 1's HP bar
+(`:61`, `5 + pcID`). Upstream sets Rest's `OnPress` first and the bar's second, so the bar's handler replaces
+Rest's: pressing control 6 in a real PST session flips `Health Bar Settings` bit 0 rather than resting. The
+tooltip stays Rest's. The port reproduces the overwrite — reordering it to "make Rest work" would be inventing
+behaviour, and the test pins the observed law (tooltip survives, press belongs to the bar, `closeTopWindow`
+never fires) so a later round cannot quietly "repair" it.
+
+Order from here is unchanged and now one step closer: `pst/GUIWORLD.py` (104 lines) → `pst/MessageWindow.py`
+(116 lines, which is what pulls this pane in through `SetupPortraitWindowControls`) → `pst/Game.py`, where the
+`runGUIScript` `Game` special case must start forwarding its arguments for `CheckKarachUpgrade`.

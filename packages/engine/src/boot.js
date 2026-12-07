@@ -479,6 +479,7 @@ import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as PartyReformGui from "./GUIScripts/PartyReform.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
 import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
+import * as PortraitWindowPstGui from "./GUIScripts/pst/PortraitWindow.js";
 import * as QuitGamePstGui from "./GUIScripts/pst/QuitGame.js";
 import * as QuitGameGui from "./GUIScripts/QuitGame.js";
 import * as StartGui from "./GUIScripts/Start.js";
@@ -709,6 +710,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// pst/Clock.py — PST's dial, not the shared CGEAR/CDIAL one: the WMTIME animation, an
 		// unpause-on-press, and the three CLOCK_* tokens of a 12-hour game day.
 		Clock: ClockPstGui,
+		// pst/PortraitWindow.py — GUIWORLD:1 with six `portrait`-bound slots, the FILLBAR HP bar
+		// (clipped picture or "hp / max" text, per slot's `Health Bar Settings` bit) and the
+		// two-portrait state animation. The shared PortraitWindow.py is the BG2/EE pane instead.
+		PortraitWindow: PortraitWindowPstGui,
 	}),
 });
 
@@ -5467,6 +5472,10 @@ export async function bootEngine({
 			// GemRB.GetPlayerStat (GUIScript.cpp:6118–6147) → GetCreatureStat (:201–221);
 			// the read half of the pair above, used by the console's `gps` (W10-GUISC-2).
 			getPlayerStat: (pc, stat, base = 0) => guiGetPlayerStat(pc, stat, base, hf),
+			// GemRB_Roll (GUIScript.cpp:4572–4585) — `core->Roll(dice, size, add)`, dice semantics
+			// (not uniform RAND). The PST scripts need it for their own randomness
+			// (`pst/PortraitWindow.py:118,124` roll 1d30 / 1d20 to pick a portrait frame).
+			roll: interfaceRoll,
 			// GemRB.GameGetFirstSelectedPC (:5603–5613) — the console/CC selectors.
 			gameGetFirstSelectedPC: () => game.getFirstSelectedPC?.(false) ?? null,
 			// Selection/portrait seams the shared window scripts call (W10-GUISC3-5):

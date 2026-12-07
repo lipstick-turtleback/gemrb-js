@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021) and `pst/Clock.py` (r2022), 2 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022) and `pst/PortraitWindow.py` (r2023), 3 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1644,9 +1644,14 @@ The order follows AGENTS.md "Default target and sequencing".
    IWD2's. `Clock` is the second: PST's dial is the WMTIME animation with an _unpause_ on press and
    three `CLOCK_*` tokens over a 12-hour game day (7200-second days, 300-second hours, 5-second
    minutes), not the shared file's CGEAR/CDIAL ring — same function names, different law, which is
-   exactly what the per-game overlay is for. Remaining: the other 19 files (`Game`, `Start`, `Maze`, `GUIINV`, `GUIREC`, `GUIMA`,
+   exactly what the per-game overlay is for. `PortraitWindow` is the third: GUIWORLD:1 with six
+   `portrait`-bound slots, a `FILLBAR` HP bar per slot that is either the clipped ratio picture or the
+   `"hp / max"` text (one `Health Bar Settings` bit), and the two-portrait state animation (still held a
+   random 500–10000 ms, then one time in thirty the animated partner). It cost three bindings the port had
+   not exported (`SetAnimation`'s sprite-list form, `GetSprite`, `GameControlLocateActor`) plus `roll` on the
+   facade — FA-19. Remaining: the other 18 files (`Game`, `Start`, `Maze`, `GUIINV`, `GUIREC`, `GUIMA`,
    `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`, `GUIOPT`, `GUIWORLD`, `GUIJRNL`, `MessageWindow`,
-   `PortraitWindow`, `FloatMenuWindow`, `Clock`, `LoadScreen`, `NewLife`, `Autodetect`).
+   `FloatMenuWindow`, `LoadScreen`, `NewLife`, `Autodetect`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 
