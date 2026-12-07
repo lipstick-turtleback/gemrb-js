@@ -569,6 +569,7 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 		CHUImporter,
 		getScriptingView,
 		selectionChanged,
+		setInventoryRefreshHandler,
 		SV_HEIGHT,
 		SV_WIDTH,
 		toggleInventoryWindow,
@@ -674,15 +675,17 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		vars: eng.dictionary,
 		getWindow: () => getScriptingView("WIN_INV", 0),
-		refresh: () => {
-			const win = getScriptingView("WIN_INV", 0);
-			if (win) updateInventoryWindow(win, svc);
-		},
 		inCombat: () => inCombat,
 		updatePortraitWindow: () => false,
 		closeContainerWindow: () => false,
 		playSound: () => false,
 	};
+	// The drop handlers' repaint is the module-level host seam (FA-46), the same one
+	// apps/game registers; the facade carries no `refresh` member any more.
+	setInventoryRefreshHandler(() => {
+		const win = getScriptingView("WIN_INV", 0);
+		if (win) updateInventoryWindow(win, svc);
+	});
 	eng.guiHooks.selectionChanged = () => selectionChanged(svc);
 
 	// Close any GUIINV alias left by earlier tests in this process (Window.cpp:38–39).

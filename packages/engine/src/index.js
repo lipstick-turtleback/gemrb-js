@@ -1294,7 +1294,11 @@ export {
 	OpenDialogButton,
 	OpenEndMessageWindow,
 } from "./GUIScripts/GUIWORLD.js";
-export { GUI_ENHANCEMENTS, onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+export {
+	GUI_ENHANCEMENTS,
+	onDropItemToPC,
+	setInventoryRefreshHandler,
+} from "./GUIScripts/InventoryCommon.js";
 export { RES } from "./GUIScripts/ieRestype.js";
 export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
 export { StartLoadScreen } from "./GUIScripts/LoadScreen.js";

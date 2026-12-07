@@ -25,7 +25,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2070 (4 slices landed)**                       | **52 names / 205 sites**   |
 | of the 52, names whose upstream counterpart _is_ on the facade | **12**                     |
 | of the 52, names with no upstream counterpart at all           | **50**                     |
-| **remaining at r2084 (16 slices landed)**                      | **35 names / 64 sites**    |
+| **remaining at r2085 (17 slices landed)**                      | **34 names / 57 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -99,6 +99,14 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
   (`InterfaceConfig.js`: `VERSION_GEMRB` + `GEMRB_VERSION`) and the eight sites read it — the
   deviation (`FA-45`) is recorded in decisions.md. Census **36 → 35 names / 72 → 64 sites**. Pin:
   `r2084-gemrb-version.test.js`.
+
+- **r2085 — `refresh` (7 sites): a host seam that leaked onto the facade.** Upstream's drop handlers
+  end in `return` (`InventoryCommon.py:45–62,64–78,161–171`); the HUD refreshes through `EF_*` flags
+  (`Interface::HandleEvents`, `Interface.cpp:716–805`) and the frame loop's `DrawWindows`. The interim
+  CHU layer has no frame, so it read `svc.refresh` — undefined on a real boot, hence a silent no-op.
+  It is a module-level `setInventoryRefreshHandler` now (the `setSelectionChangeHandler` shape), so
+  the name is gone from the scripts. Census **35 → 34 names / 64 → 57 sites**. Pin:
+  `r2085-inventory-refresh-handler.test.js`.
 
 ### Camel spellings that resolve (r2078)
 

@@ -2347,3 +2347,13 @@ next wave what to skip.
     canonical home, `InterfaceConfig.h:18–20`), published on the GUI facade — and the eight sites
     read it. Deviation recorded (`FA-45`, decisions.md): the label fills. Census **36 → 35 names /
     72 → 64 sites**. Pin: `r2084-gemrb-version.test.js`.
+32. **r2085 — the inventory repaint is a host seam, not a facade member.** The seven `svc.refresh`
+    calls in `InventoryCommon.js` had no upstream counterpart at all: `GemRB` owns no `Refresh`, and
+    the HUD refreshes through `EF_*` flags (`Interface::HandleEvents`, `Interface.cpp:716–805`) plus
+    `DrawWindows` each frame, so `InventoryCommon.py`'s drop handlers end in a bare `return`. The
+    interim CHU layer cannot see a frame, so the repaint became a module-level host seam —
+    `setInventoryRefreshHandler`, registered once by `apps/game` and by the GUIINV harness, the same
+    shape as `GUICommonWindows`' `setSelectionChangeHandler` — with a one-time warning when nobody
+    installed one. Census **35 → 34 names / 64 → 57 sites**; FA-46. Pin:
+    `r2085-inventory-refresh-handler.test.js` (REFRESH-1..4, incl. a throwing `refresh` getter that
+    proves the drop path never reads the old name).

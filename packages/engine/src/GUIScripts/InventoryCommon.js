@@ -239,6 +239,41 @@ function clearMsgSys() {
 	getScriptingView("MsgSys", 1)?.setText("");
 }
 
+/**
+ * The page-repaint hook the drop handlers call — a **port addition**, not upstream's. GemRB
+ * redraws its windows from `Interface::DrawWindows` every frame, while the host's interim CHU
+ * layer has to be told when a drop changed the page the item came from. It is a module-level
+ * host seam (the same shape as GUICommonWindows' `setSelectionChangeHandler`) so the engine
+ * scripts never read a facade member upstream does not have (`FA-46`, decisions.md r2085).
+ */
+let refreshHandler = null;
+let refreshMissLogged = false;
+
+/**
+ * Install the repaint the inventory handlers run after a drop. The host registers it once.
+ * @param {(() => void)|null} handler the page repaint, or null to clear it
+ */
+export function setInventoryRefreshHandler(handler) {
+	refreshHandler = handler ?? null;
+	refreshMissLogged = false;
+}
+
+/** Run the installed repaint; a host that installed none is named once (rule 12). */
+function refreshPage() {
+	if (refreshHandler) {
+		refreshHandler();
+		return;
+	}
+	if (!refreshMissLogged) {
+		refreshMissLogged = true;
+		Log(
+			LogLevel.WARNING,
+			"InventoryCommon",
+			"no inventory refresh handler installed; the page repaints on the next host frame",
+		);
+	}
+}
+
 /** InventoryClosed (InventoryCommon.py:32–43): never leave an item on the cursor. */
 export function inventoryClosed(svc, win = null) {
 	// InventoryCommon.py:32–43 — LeaveContainer() first (GemRB.LeaveContainer →
@@ -324,7 +359,7 @@ export function onDropItemToPC(svc, pc) {
 	}
 	clearMsgSys(); // :167
 	const result = dropDraggedItem(svc.gs, pc, -3); // :170 — inventory, not the equip slots
-	svc.refresh(); // port seam: repaint the page the item came from
+	refreshPage(); // port seam: repaint the page the item came from
 	return result;
 }
 
@@ -358,7 +393,7 @@ export function onDragItemGround(svc, btn) {
 	} else {
 		dropDraggedItem(svc.gs, pc, -2); // dropping on ground
 	}
-	svc.refresh?.();
+	refreshPage();
 }
 
 /** OnAutoEquip (InventoryCommon.py:64–78): a drop on the paperdoll equips anywhere it fits. */
@@ -368,7 +403,7 @@ export function onAutoEquip(svc) {
 	dropDraggedItem(svc.gs, svc.GameGetSelectedPCSingle(), -1);
 	// GAM_47 (failed equip) is a sound; sounds are a no-op seam for now
 	if (isDraggingItem(svc.gs)) Log(LogLevel.DEBUG, "GUIScript", "Auto-equip found no slot");
-	svc.refresh?.();
+	refreshPage();
 }
 
 /**
@@ -461,7 +496,7 @@ export function onDragItem(svc, btn) {
 					"GUIScript",
 					"OnDragItem: the cursor was consumed before the trailing drop (upstream raises here)",
 				);
-				svc.refresh?.();
+				refreshPage();
 				return;
 			}
 			const itemData = svc.gs.gameData.getItem(dragged.ItemResRef, true);
@@ -475,7 +510,7 @@ export function onDragItem(svc, btn) {
 			Log(LogLevel.MESSAGE, "GUIScript", "Slot {} takes no items", slot);
 		}
 	}
-	svc.refresh?.();
+	refreshPage();
 }
 
 /**
@@ -903,7 +938,7 @@ export function openItemInfoWindow(svc, button, ground) {
 	// roll feedback is on for the details window.
 	if (!ground && tryAutoIdentification(svc, pc, item, nativeSlot, entry, true, true)) {
 		identified = true;
-		svc.refresh();
+		refreshPage();
 	}
 	const strrefs = itemInfoStrRefs(svc, item); // :386–395
 	// InventoryCommon.py:457–469: read = copyable scroll, mage/bard only (IWD2: any
@@ -1293,7 +1328,7 @@ export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 		// (GUIScript.cpp:10914–10917). The dialog already holds the translated slot.
 		setupQuickItemSlot(svc.gs, pc, 0, slot, selected, 0);
 		window.close();
-		svc.refresh();
+		refreshPage();
 	}).makeDefault();
 	bindDialogButton(window, 10, svc.getString(13727), () => window.close()).makeEscape();
 	refresh();

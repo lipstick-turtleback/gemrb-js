@@ -63,6 +63,7 @@ import {
 	STRING_FLAGS,
 	StartLoadScreen,
 	selectionChanged,
+	setInventoryRefreshHandler,
 	TextContainer,
 	toggleInventoryWindow,
 	toggleJournalWindow,
@@ -460,6 +461,13 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	 * header): upstream the scripts call the C++ facade directly; the host injects
 	 * the same functions, and loadWindow goes through the CHUImporter above so a
 	 * script-opened window lands on THIS manager (WindowManager.cpp:87–100). */
+	// Port addition (FA-46): the interim CHU pages are told when a drop changed them. The engine
+	// scripts carry no `svc.refresh` facade member — upstream has none — so the repaint is a
+	// module-level host seam (the same shape as setSelectionChangeHandler).
+	setInventoryRefreshHandler(() => {
+		const win = getScriptingView("WIN_INV", 0);
+		if (win) updateInventoryWindow(win, windowServices);
+	});
 	const hostWindowServices = {
 		...createSaveWindowServices(eng, services.saves, services.saveOperation),
 		gamePreview: () => manager.getScreenshotPreview(eng.video),

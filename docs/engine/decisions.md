@@ -7722,3 +7722,34 @@ pre-shake neighbourhood and never `(-1,-1)`; `goal`, `currentVP` and `currentVP.
 copies, never the live objects; a pan the control cannot reach (the clamped limb) does not let
 `goal.Invalidate()` touch the camera; the shake point is not the live origin; and
 `SetMoveViewPort` centres on the _snapshot_ size.
+
+## 2026-12-07 — r2085: the inventory repaint is a host seam, not a facade member
+
+`FA-46`. Seven `svc.refresh` calls in `InventoryCommon.js` — after a drop to the ground, to a party
+member, to the paperdoll, into a bag, after an auto-identify and after the quick-item dialog — read a
+name no script owner defines, so on a real boot every one of them was `undefined`: the page kept
+showing the pile it had before the drop.
+
+Upstream has nothing to rename them to. `GemRB` owns no `Refresh`; the HUD is refreshed by
+`Interface::HandleEvents`' `EF_*` flags (`Interface.cpp:716–805` — `EF_PORTRAIT` runs
+`PortraitWindow.UpdatePortraitWindow`, `EF_ACTION` runs `ActionsWindow.UpdateActionsWindow`) and every
+window is redrawn from `Interface::DrawWindows` each frame, which is why `InventoryCommon.py`'s
+handlers simply `return` after `DropDraggedItem` (`:45–62`, `:64–78`, `:161–171`). The port's interim
+CHU/DOM layer has no frame to be redrawn on, so it does need telling.
+
+Decision: the telling is a **module-level host seam**, `setInventoryRefreshHandler(handler)` — the
+same shape as `GUICommonWindows`' `setSelectionChangeHandler`, which is the established pattern for
+"the engine did something the interim view must repaint". `apps/game` registers the WIN_INV repaint
+where it builds its services, and the GUIINV harness registers its own; the seven sites call a local
+`refreshPage()`. With nobody registered the call is a one-time warning (rule 12) and nothing else —
+never a silent no-op, never a crash.
+
+Rule 13's order is respected: the mechanism upstream has (event flags + per-frame drawing) stays the
+engine's; the seam exists only at the platform boundary the interim host genuinely cannot cross, and
+it lives outside the engine's facade namespace so no future script mistakes it for a binding.
+
+Pins: `r2085-inventory-refresh-handler.test.js` — REFRESH-1 (a drop onto a party member runs the
+installed repaint), REFRESH-2 (a non-party target returns before it, `:164–165`), REFRESH-3 (no
+handler is a logged no-op; re-installing re-arms it), REFRESH-4 (a throwing `refresh` getter proves
+the drop path never reads the old name). Suite 8057 passed / 0 failed / 211 skipped. Census
+35 → 34 names, 64 → 57 sites.
