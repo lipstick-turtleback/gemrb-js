@@ -1466,6 +1466,14 @@ The order follows AGENTS.md "Default target and sequencing".
    made here. **27 of 42 iwd2 scripts ported**; what remains is the inventory/spell/journal/world
    overlays and the small chargen pages (`Class`, `Gender`, `Race`, `SubRaces`, `Alignment`,
    `Appearance`, `Autodetect`, `ImportFile`, `CSound`, `GUILOAD`).
+   **r1997 took the first three of those pages** — `Gender` (GUICG1, two independent radio pairs bound to
+   one `Gender` dictionary value, Done gated on a pick, `IE_SEX` written on the way out), `Race` (GUICG2,
+   seven buttons filled from `RACETEXT` where the bound value is the `ID` column and not the row index,
+   and the subrace branch that closes the window and hands to `SubRaces`) and `Alignment` (GUICG3, nine
+   buttons whose live set is the class row of `ALIGNMNT`, `Alignment` bound 1-based and turned back into
+   the `IE_ALIGNMENT` value through `ALIGNS` column 3). **30 of 42 iwd2 scripts ported**; left are
+   `Class`, `SubRaces`, `Appearance`, `Autodetect`, `ImportFile`, `CSound`, `GUILOAD` plus the five big
+   overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`).
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

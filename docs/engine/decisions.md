@@ -4585,3 +4585,35 @@ Pinned by `r1996-iwd2-party-formation.test.js` (8): the empty and filled slot sh
 bindings, the Done gate, the exit confirmation's three buttons, both exit tails, `CharGen`, the timed
 equip plus the `PartyIdx` 1 contrast, and the review panes.
 
+
+## 2026-12-07 — the first three chargen pages, and the two table laws they pin
+
+`iwd2/Gender.py`, `iwd2/Race.py` and `iwd2/Alignment.py` (r1997) are the first three steps of IWD2's
+`CharOverview` chain — GUICG 1/2/3, each a page of radio buttons that writes one stat. They are small,
+but between them they carry the two table laws the rest of the chain will lean on:
+
+- **`RACETEXT.ID` is the value, not the row.** `Race.SetVarAssoc("BaseRace", Races.GetValue(RaceName,
+  "ID", GTV_INT))` (`:36`) binds the button to the *game's* race id, so the same press both writes the
+  dictionary and (through `GetRaceRowName`) resolves back to the row; binding the loop index instead
+  would look right on a table whose ids happen to start at 0 and break on every other one. The page also
+  reads `DESCSTR` off the resolved row (`:63`) — one lookup, two uses.
+- **`ALIGNMNT` is a class × alignment matrix.** `Alignment.OnLoad` disables all nine buttons and then
+  re-enables exactly those whose column (named by `ALIGNS` column 4) is non-zero for the row named by
+  `Classes.GetRowName(GetVar("Class") - 1)` (`:26–35`). Two things here are easy to get wrong: `Class`
+  is a **row index** at that point in the chain (hence the `- 1`), and the dictionary value is **1-based**
+  (`i + 1`), so `NextPress` subtracts one again before reading `ALIGNS` column 3 for the `IE_ALIGNMENT`
+  value (`:76–77`). The page therefore has an off-by-one on both sides, by design.
+- **Gender's two radio pairs share one variable.** GUICG:7/8 are the icon buttons and GUICG:2/3 the
+  labelled ones; upstream binds all four to `Gender` 1/2 and gives both pairs the *same* two press
+  handlers (`:32–53`), so clicking either half moves the other. Reproducing only one pair would still
+  look right in a screenshot — the law is the shared binding, and that is what the test asserts.
+
+One port-side convention worth naming: the pages draw already-resolved text, so `Race`'s `SetText` of a
+`NAME` cell becomes "resolve it if it is a number (a strref), otherwise use it as the label"
+(`Race.setCellText`). Upstream hands the cell to `SetText`, which takes a strref integer, and the engine
+resolves at draw time; the two agree on what is painted, which is the contract that matters.
+
+Pinned by `r1997-iwd2-chargen-pages.test.js` (11): both radio pairs and the shared `Gender` binding, the
+enable/Done gate, `IE_SEX`, both `Race` branches with `BaseRace`/`Race` and the `DESCSTR` lookup, the
+`ALIGNMNT` matrix read for a paladin against a fighter, the 1-based `Alignment` binding and its
+`IE_ALIGNMENT` round trip, and every back/next hand-off.

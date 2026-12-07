@@ -429,6 +429,7 @@ import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+import * as AlignmentIwd2Gui from "./GUIScripts/iwd2/Alignment.js";
 import * as CharGenIwd2Gui from "./GUIScripts/iwd2/CharGen.js";
 import * as CharGen2Iwd2Gui from "./GUIScripts/iwd2/CharGen2.js";
 import * as CharGen3Iwd2Gui from "./GUIScripts/iwd2/CharGen3.js";
@@ -441,11 +442,13 @@ import * as CharGen9Iwd2Gui from "./GUIScripts/iwd2/CharGen9.js";
 import * as CharOverviewIwd2Gui from "./GUIScripts/iwd2/CharOverview.js";
 import * as FeatsIwd2Gui from "./GUIScripts/iwd2/Feats.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
+import * as GenderIwd2Gui from "./GUIScripts/iwd2/Gender.js";
 import * as GUIRECIwd2Gui from "./GUIScripts/iwd2/GUIREC.js";
 import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
 import * as NameIwd2Gui from "./GUIScripts/iwd2/Name.js";
 import * as OptionsIwd2Gui from "./GUIScripts/iwd2/Options.js";
 import * as QuitGameIwd2Gui from "./GUIScripts/iwd2/QuitGame.js";
+import * as RaceIwd2Gui from "./GUIScripts/iwd2/Race.js";
 import * as SkillsIwd2Gui from "./GUIScripts/iwd2/Skills.js";
 import * as SongsIwd2Gui from "./GUIScripts/iwd2/Songs.js";
 import * as SPPartyIwd2Gui from "./GUIScripts/iwd2/SPParty.js";
@@ -597,6 +600,12 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/SPPartyFormation.py — where chargen ends: the six slots, the review sheet over
 		// the formation window, and EnterGame (equipping the new party first).
 		SPPartyFormation: SPPartyFormationIwd2Gui,
+		// The first three chargen pages of IWD2's chain (CharOverview.py:18–28 step order):
+		// gender (two radio pairs on one variable), race (RACETEXT rows and the subrace
+		// branch) and alignment (ALIGNMNT decides which buttons are live).
+		Gender: GenderIwd2Gui,
+		Race: RaceIwd2Gui,
+		Alignment: AlignmentIwd2Gui,
 		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 		// record sheet) rather than a window of its own.
