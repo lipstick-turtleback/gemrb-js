@@ -6135,3 +6135,53 @@ video page's help alias, Done/Cancel with PST's `Cancel` binding, modal and focu
 audio snapshot and Cancel/Done; `UpdateVolume`'s two groups; the gameplay page's live tooltip delay and mouse
 speed plus the PST page-button help; the feedback slider mapping; the autopause bits; the load/quit strrefs,
 Save's `GC` gate, `QuitAfterSave` and `Start`; the key map's cells and bindings; and the movie list.
+
+## 2026-12-07 — r2039: PST's record sheet, slice 1 (`pst/GUIREC`), and two seams it defined
+
+`GUIREC.py` is the largest remaining PST script (1300 lines), so it lands in two slices; slice 1 is
+`GUIREC.js:1–599` — the four window globals and the level-up module state (`:43–55`), `InitRecordsWindow`
+(`:59–108`) and `UpdateRecordsWindow` (`:116–243`) with its nine help hotspots, the handlers
+(`:249–364`), `GetCharacterHeader` (`:366–422`), PST's own `GetNextLevelExp` (`:425–435`) and
+`GetStatOverview` (`:438–598`). The module is **deliberately not registered** in the
+`GAME_SCRIPT_MODULES.pst` overlay yet: `OpenInformationWindow` and `OpenLevelUpWindow` are named rule-12
+refusals, so a records press still reaches r2037's logged refusal in `FloatMenuWindow` rather than opening a
+half-bound window. Slice 2 (the information/biography windows and the whole level-up chain, `:600–1300`)
+registers it and deletes both stubs plus that FloatMenu refusal.
+
+Four upstream laws the round pins rather than tidies:
+
+- **TNO's header is per class** (`:373–390`): the Nameless One reads the level/XP *pair of his current
+  class* (`LEVEL`/`XP`, `LEVEL2`/`XP_MAGE`, or `LEVEL3`/`XP_THIEF`) and has no second class; everyone else
+  is single-classed or a multiclass pair whose XP is **halved** (`:396`) and whose second row is
+  `Classes.GetRowName(3)` unless `HasMultiClassBits` says 3 — the "fighter/mage" id — in which case row 0.
+- **`GetNextLevelExp` is PST's own** (`:425–435`): below 20 it is `xplevel[Class, Level+1]`, at 20 and past
+  it extrapolates `LVL21PLS[Class].XPGAP · (level − 19)` on top of the level-20 cell. The shared
+  `LUCommon` helper stops at the last NextLevel column and answers 0, so this is not a duplicate but a
+  different law — it stays local to the file.
+- **The record rows are `GUIRECCommon.TypeSetStats` data, not layout**: `'s'` rows carry a *stat id* (the
+  formatter reads base and modified from the actor), `'d'` rows are already-resolved strings, and an
+  all-zero block emits the PST "none" strref 41275 rather than a blank.
+- **`18/xx`** is `%02d` of `STREXTRA % 100` (`:163–166`) and every label reddens when the modified stat
+  differs from the base, white otherwise (`:171–173`).
+
+Two port additions, both marked at the call site and recorded as **GR-1** in `found-issues.md`:
+
+1. The state row's `states.NAME_REF` is read with `GTV_REF` upstream (`:469`) and pushed into a `'d'` row,
+   so GemRB would print the bare strref digits; the port resolves it through `GetString` first.
+2. The faction/alignment help cells are likewise `GTV_REF`s that upstream concatenates into a `str + int`
+   (`:254`, `:267`) — a Python `TypeError`; `helpText` resolves them.
+
+Seams reused, not invented: `getValidSkill` (`GUIRECCommon.py:486–500`) needs `clskills` and the class/kit
+row, so `GetStatOverview` threads `tables.ClassSkills` into it; `TextArea.Append` is the port's
+`appendText`, and `.format(bon1, bon2)` is `pst/NewLife.js`'s `pyFormat` — the same `{}`/`{0}`/`{1}`
+semantics, reused instead of re-implemented.
+
+Pinned by `r2039-pst-guirec.test.js` (20): the init wiring and the nine hotspots; the `abcomm` refusal; the
+level-up gate; name and STATS portrait; AC/HP/HP-max with their strref tooltips; the six stats with
+`18/51`, red vs white; the race row's three arms plus the plain `SPECIES − 1`; sex/class; the alignment
+frame `(3·18//16 + 18%16) − 4 = 1` and its help; the faction frame and help; the overview ↔ hotspot
+switching; the strength row's formatted bonuses and the plain `-1` form; the other five hotspots' columns;
+TNO's header; a multiclass pair's halved XP and lowercased rows; `GetNextLevelExp` below and past 20; the
+overview's class block, AC/"p", resistance/"%", APR `1½`, THAC0 `'s'`, no backstab for a fighter and no
+free-slot row; TNO's free slots and the cleric's `4239` bonus row; the two rule-12 refusals; and the state
+getters/reset.

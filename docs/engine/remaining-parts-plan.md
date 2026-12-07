@@ -1741,7 +1741,24 @@ The order follows AGENTS.md "Default target and sequencing".
    `GUIOPTControls.js` gained the three helpers PST's pages need from upstream's file — `OptHelpText`
    (aliasing `OPTHELP` and keeping its strref as the control's value), `OptBuddyLabel` (PST paints the buddy
    with `GPERBU10` and sets its text) and `HasMouseOver`.
-   Remaining: the last file (`GUIREC`).
+   `GUIREC` is the twenty-first and the last PST script; it lands in two slices because it is 1300
+   lines under one name. **Slice 1 (r2039)** is the record sheet itself: the four window globals and the
+   level-up module state (`:43–55`), `InitRecordsWindow`/`UpdateRecordsWindow` (`:59–243`) with its
+   nine hotspots, the help handlers (`:249–364`), `GetCharacterHeader` (`:366–422`), PST’s own
+   `GetNextLevelExp` (`:425–435` — past level 20 it extrapolates `LVL21PLS.XPGAP`, where the shared
+   helper answers 0) and the 160-line `GetStatOverview` (`:438–598`). Four laws worth naming: TNO’s
+   header reads the level/XP pair of his _current_ class while everyone else halves a multiclassed XP,
+   the race row is `SPECIES - 1` with the two original-save repairs (Vhailor 50, Morte 44), the
+   alignment frame is `(3 * align // 16 + align % 16) - 4`, and `18/xx` prints `%02d` of a mod-100 extra
+   with a red label whenever the modified stat differs from the base. The overview block is
+   `GUIRECCommon`’s `TypeSetStats` with `recolor=True`, so its rows are a data description rather than
+   layout — including its two odd arms: a 's' row’s value is a _stat id_ (base vs modified
+   from the actor, not a number to print), and an all-zero block emits the PST “none” strref 41275.
+   **Slice 2 (next)** is `:600–1300`: the information/biography windows, and the whole level-up
+   chain (`AcceptLevelUp`, the specialisation-bonus walk, `OpenLevelUpWindow`, the TNO save/HP/thac0
+   helpers). Until it lands the module is deliberately **not** registered in the
+   `GAME_SCRIPT_MODULES.pst` overlay and both entry points are named rule-12 refusals, so a records
+   press still reaches `FloatMenuWindow`’s logged refusal instead of opening a half-bound window.
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 
