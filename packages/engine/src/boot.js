@@ -1047,6 +1047,7 @@ import {
 	getPlayerStat as guiGetPlayerStat,
 	getSystemVariable as guiGetSystemVariable,
 	prepareSpontaneousCast as guiPrepareSpontaneousCast,
+	restParty as guiRestParty,
 	runRestScripts as guiRunRestScripts,
 	setCreatureStat as guiSetCreatureStat,
 	spellCast as guiSpellCast,
@@ -6648,37 +6649,12 @@ export async function bootEngine({
 		gameType,
 	});
 
-	/** GemRB_RestParty (GUIScript.cpp:11597–11635): CanPartyRest decides, the
-	 * reason becomes ErrorMsg; a runnable rest uses only Area|NoRepeats and
-	 * returns whether presentation started a dream cutscene. */
+	/** GemRB_RestParty (GUIScript.cpp:11597–11635) lives in the GUIScript plugin
+	 * (one canonical home, rule 4): the boot facade only hands it its own facade
+	 * object, so this seam and the GUI scripts' \`svc.RestParty\` return the same
+	 * { Error, ErrorMsg(strRef), Cutscene } dict. */
 	function restPartyScript(flags, dream, hp) {
-		const err = {};
-		const cannotRest = !gameRef.game.canPartyRest(flags, err);
-		if (cannotRest) return { Error: true, ErrorMsg: restErrorRef(err.reason), Cutscene: false };
-		const remaining = flags & (RestChecks.Area | RestChecks.NoRepeats);
-		return { Error: false, ErrorMsg: -1, Cutscene: gameRef.game.restParty(remaining, dream, hp) };
-	}
-
-	/** GUIScript.cpp:11622–11627: an unresolved reason falls back to MayNotRest
-	 * (NO_REST on builds without the AREA_OVERRIDE feature; this port resolves
-	 * the strings.2da entry first). */
-	function restErrorRef(reason) {
-		if (typeof reason === "number" || typeof reason === "bigint") return Number(reason);
-		const idx = typeof reason === "string" ? HCStrings[reason] : undefined;
-		if (idx !== undefined && strRefs.loadedTable) {
-			const ref = strRefs.get(idx, null);
-			if (ref !== -1) return ref;
-		}
-		const fallback = strRefs.loadedTable ? strRefs.get(HCStrings.MayNotRest, null) : -1;
-		if (fallback === -1) {
-			logger.event(
-				LOG_LEVEL.WARNING,
-				"GUIScript",
-				{ reason },
-				"RestParty error has no resolveable strref (strings.2da unavailable)",
-			);
-		}
-		return fallback;
+		return guiRestParty(guiScript, flags, dream, hp);
 	}
 
 	/** Interface::HandleEvents (Interface.cpp:716–806) canonical in Interface.js.

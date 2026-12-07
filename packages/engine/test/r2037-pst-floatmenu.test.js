@@ -194,7 +194,7 @@ function makeSvc({
 		pause: [],
 		targetMode: [],
 		spellCast: [],
-		useItem: [],
+		UseItem: [],
 		equip: [],
 		select: [],
 		selectSingle: [],
@@ -222,8 +222,8 @@ function makeSvc({
 			svc.vars.set(name, value);
 		},
 		spellCast: (...args) => calls.spellCast.push(args),
-		useItem: (...args) => calls.useItem.push(args),
-		setEquippedQuickSlot: (...args) => calls.equip.push(args),
+		UseItem: (...args) => calls.UseItem.push(args),
+		SetEquippedQuickSlot: (...args) => calls.equip.push(args),
 		getItem: (ref) => gs.gameData.getItem(ref),
 		getSpell: (ref) => gs.gameData.getSpell(ref),
 		getSystemVariable: (index) => (touch && index === 4 ? 1 : 0),
@@ -492,7 +492,7 @@ test("UseSpell/UseItem/UseWeapon read the selected row the Python way (:57–71)
 	useWeapon(svc);
 	useSpell(svc);
 	const pc = svc.gameGetFirstSelectedPC();
-	assert.deepEqual(svc.calls.useItem.at(-1), [pc, 23, 0]);
+	assert.deepEqual(svc.calls.UseItem.at(-1), [pc, 23, 0]);
 	assert.deepEqual(svc.calls.equip.at(-1), [pc, 2]);
 	// the double shift is upstream's own (:325 then :60)
 	assert.deepEqual(svc.calls.spellCast.at(-1), [pc, 1 << getSpellType(), 2]);
@@ -504,17 +504,17 @@ test("closing the wheel unpauses, restores the handler and *uses* the selection 
 	openFloatMenuWindow(svc);
 	floatMenuSelectItems(svc);
 	selectItem(svc, { value: 1 });
-	const uses = svc.calls.useItem.length;
+	const uses = svc.calls.UseItem.length;
 	svc.window.close();
 	assert.deepEqual(svc.calls.pause.at(-1), [false, 0]);
-	assert.equal(svc.calls.useItem.length, uses + 1, "ITEMS mode uses on close (:104–105)");
+	assert.equal(svc.calls.UseItem.length, uses + 1, "ITEMS mode uses on close (:104–105)");
 
 	const svc2 = makeSvc();
 	reset(svc2);
 	openFloatMenuWindow(svc2);
-	const before = svc2.calls.useItem.length;
+	const before = svc2.calls.UseItem.length;
 	svc2.window.close();
-	assert.equal(svc2.calls.useItem.length, before, "nothing selected uses nothing");
+	assert.equal(svc2.calls.UseItem.length, before, "nothing selected uses nothing");
 });
 
 test("the pagers wrap for spells and stop for items (:513–535)", () => {

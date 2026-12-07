@@ -348,7 +348,7 @@ export function updateRecordsWindow(svc, window) {
 	// :211–224 — the alignment sprite: STALIGN's frame is (3*align/16 + align%16) - 4 and
 	// the help text is the ALIGNS row's DESC_REF.
 	const align = stat(pc, IE.IE_ALIGNMENT);
-	const alignSymbol = svc.loadSymbol?.("ALIGN") ?? null;
+	const alignSymbol = svc.LoadSymbol?.("ALIGN") ?? null;
 	const sym = alignSymbol?.getValue?.(align) ?? null;
 	const aligns = gsOf(svc)?.gameData?.loadTable?.("ALIGNS") ?? null;
 	alignmentHelp = aligns?.queryField?.(sym, "DESC_REF") ?? "";
@@ -1207,7 +1207,7 @@ export function getStatOverview(svc, pc) {
 	// :513–550 — proficiencies: THAC0 (a stat pair row), APR halves, skills.
 	stats.push(4220);
 	stats.push([4208, IE.IE_TOHIT, "s"]);
-	let apr = svc.getCombatDetails?.(pc, 0)?.APR ?? 2; // :518–522
+	let apr = svc.GetCombatDetails?.(pc, 0)?.APR ?? 2; // :518–522
 	apr = apr || 2;
 	// :524–527 — an odd APR prints a half, "½" is chr(189).
 	const aprText = apr & 1 ? `${Math.floor(apr / 2)}\u00bd` : String(Math.floor(apr / 2));

@@ -117,11 +117,11 @@ async function openClericBar() {
 			casts.push([t, s]);
 			return eng.spellCast(a, t, s);
 		},
-		useItem: (a, s, h, f) => eng.useItem(a, s, h, f),
+		UseItem: (a, s, h, f) => eng.useItem(a, s, h, f),
 		playSound: () => {},
 		// GemRB.PrepareSpontaneousCast (GUIScript.cpp:11148–11168) — the port answers the
 		// replacement's spellinfo index; capture the arguments the bar hands it.
-		prepareSpontaneousCast: (_pc, ref, type, level, replacement) => {
+		PrepareSpontaneousCast: (_pc, ref, type, level, replacement) => {
 			spontaneous.push({ ref, type, level, replacement });
 			return 0;
 		},
@@ -152,7 +152,7 @@ test("the shift-cast hands PrepareSpontaneousCast the book-type index, not the m
 		assert.equal(win.getControl(0), spellButton, "Bless (SPPR101) occupies the first slot");
 		spellButton.performAction(ControlAction.ShiftClick);
 
-		assert.equal(spontaneous.length, 1, "the arm reached svc.prepareSpontaneousCast");
+		assert.equal(spontaneous.length, 1, "the arm reached svc.PrepareSpontaneousCast");
 		const call = spontaneous[0];
 		assert.equal(call.ref.toUpperCase(), "SPPR101", "the memorized spell's resref");
 		// GUIScript.cpp:11161–11167 shifts the type itself, so an *index* must arrive.

@@ -186,7 +186,7 @@ export function initOptionButton(win, index, svc, hotKey = true) {
  * pre-rest scripts. Schedule normal rest only when no script handled it. */
 export function restPress(svc) {
 	svc.closeTopWindow?.(); // GUICommonWindows.CloseTopWindow
-	if (!svc.runRestScripts?.()) {
+	if (!svc.RunRestScripts?.()) {
 		// MenuWindow.py:311–313 SetTimedEvent(RealRestPress, 2).
 		svc.setTimedEvent?.(() => realRestPress(svc), 2);
 	}
@@ -197,7 +197,8 @@ export function restPress(svc) {
 export function realRestPress(svc) {
 	// BG2/EE: dream = 0 (area rest movies), hp check = 1.
 	const bg2 = svc.isBG2OrEE ?? true;
-	const info = svc.restParty?.({ checks: 15, dream: bg2 ? 0 : 2, hp: 1 });
+	// MenuWindow.py:319 — GemRB.RestParty(15, dream, 1), positional.
+	const info = svc.RestParty?.(15, bg2 ? 0 : 2, 1);
 	if (!info?.Error) return;
 	if (svc.isPST) {
 		// MenuWindow.py:321–329 — PST opens window 25 of the window pack with the error

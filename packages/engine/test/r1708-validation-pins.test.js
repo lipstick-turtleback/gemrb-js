@@ -434,7 +434,7 @@ test("r1708: PST RealRestPress opens rest-error window 25 with the message (Menu
 	const loads = [];
 	realRestPress({
 		isPST: true,
-		restParty: () => ({ Error: 1, ErrorMsg: "You cannot rest here." }),
+		RestParty: () => ({ Error: 1, ErrorMsg: "You cannot rest here." }),
 		getWindowPack: () => "GUIWIN",
 		loadWindow: (id, pack, pos) => (loads.push([id, pack, pos]), win),
 		getString: (ref) => (ref === 1403 ? "Done" : ""),

@@ -251,7 +251,7 @@ test("The item description window dispatches special uses in the upstream order 
 		getString: (ref) => `str${ref}`,
 		getSpell: () => ({ SpellLevel: 3 }),
 		refresh: () => {},
-		useItem: (_actor, slot) => {
+		UseItem: (_actor, slot) => {
 			press.use = slot;
 		},
 		playSound: (ref) => {
@@ -357,7 +357,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 		},
 		getString: (ref) => `str${ref}`,
 		refresh: () => {},
-		useItem: (_actor, slot) => {
+		UseItem: (_actor, slot) => {
 			press.use = slot;
 		},
 		executeStringForActor: (_actor, text) => {
@@ -452,6 +452,7 @@ test("The identify chain marks items identified through spell or scroll (Invento
 			findItem: (ref) => (ref === "sw01" ? 20 : -1),
 		},
 		spellbook: { haveSpell: (ref) => ref === "SPCL462" },
+		// actor method (Actor::UseItem), not the GUI facade binding
 		useItem: () => true,
 	};
 	const svc = {
@@ -475,7 +476,7 @@ test("The identify chain marks items identified through spell or scroll (Invento
 		loadWindow: makeWindow,
 		getString: (ref) => `str${ref}`,
 		refresh: () => {},
-		useItem: () => {},
+		UseItem: () => {},
 		playDefaultSound: (index) => {
 			press.default = index;
 		},
@@ -579,7 +580,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 		},
 		getString: (ref) => `str${ref}`,
 		refresh: () => {},
-		useItem: () => {},
+		UseItem: () => {},
 		gameType: "bg2", // GameCheck reads GemRB.GameType
 	};
 	function control() {

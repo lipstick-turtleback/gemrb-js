@@ -7184,3 +7184,49 @@ no-op for a wrong-law.
 Census 67 → **60 names / 217 sites** (10 mechanical, 50 helpers). Verified: `npm test` **7991 passed /
 0 failed / 211 skipped**; `npm run test:data` **8202 passed / 0 failed**; `npm run check` (970 mechanical
 ports, 0 unsupported markers), `npm run build:web`, `npm run port:report` (no report change).
+
+## r2070 — FA-23 slice 4: the GUI scripts get ONE facade, and `RestParty` speaks StrRefs
+
+Eight more `svc.*` call sites moved to the upstream spelling: `getCombatDetails` → `GetCombatDetails`,
+`getPlayerPortrait` → `GetPlayerPortrait`, `setEquippedQuickSlot` → `SetEquippedQuickSlot`, `useItem` →
+`UseItem`, `loadSymbol` → `LoadSymbol`, `prepareSpontaneousCast` → `PrepareSpontaneousCast`,
+`runRestScripts` → `RunRestScripts`, `restParty` → `RestParty`. `RestParty` is also called positionally
+now (`MenuWindow.py:319` `GemRB.RestParty(15, dream, 1)`) instead of with an options object the binding
+never parsed. Three of the eight are the *actor* trio: the port's GUI scripts hold Actor objects where
+upstream holds a global id, and `GetPlayerPortrait` now accepts both (the same duck-typed bridge
+`actorOf` makes at `GUIScript.js:2516`; `GUIScript.cpp:6029–6075` parses an int). Renaming an Actor's
+own method was the trap this slice hit: `Actor::UseItem` (`Actor.cpp:9819`) is a different API, and a
+blanket rename of a test fake's `pc.useItem` produced `actor.useItem is not a function` out of
+`hasSpecialItem` — only *facade* reads get renamed.
+
+**FA-25 (fixed here): the host had a second facade.** Running the HUD path after the rename showed the
+Rest button no longer running the party's pre-rest scripts. The cause was structural, not a typo:
+`apps/game` bound the ported GUI scripts to a hand-written camelCase bag, so *every* upstream-spelled
+read (`svc.RunRestScripts`, `svc.RestParty`, `svc.GetGameTime`, …) was `undefined` on the only path a
+player uses, while the r2066 census — which measures `eng.guiScriptSvc()` — stayed green. The
+module-facing bag is now `{ ...eng.guiScriptSvc(), ...hostSeams }`, so host and headless boot hand the
+scripts the same facade and the census keeps meaning something.
+
+The hooks bag stays host-only on purpose. The engine facade carries `playMovie` and `runGUIScript`,
+which route *back* into `guiHooks.windowServices`: spreading the facade into the hook made
+`playGameMovie` call itself through `windowServices.playMovie` until the stack overflowed (rule 21 —
+bounded by construction now: hooks = host seams only). That is a marked port addition, not an upstream
+shape: GemRB has one `GemRB` module and no second provider to get wrong.
+
+**FA-26 (fixed here): `RestParty.ErrorMsg` was a `strings.2da` row name, not a StrRef.** The port's
+`Game.canPartyRest` reports the row it refused on (`Game.js` — a documented deviation), and the binding
+returned it raw, so `MenuWindow.py:331` `DisplayString(info["ErrorMsg"], ColorRed)` and PST's error
+window (`:321–329`) resolved nothing: a refused rest drew no text. Upstream's `*err` is a StrRef
+(`DisplayMessage::GetStringReference(HCStrings::…)`, or `ieStrRef(fx->Parameter1)` at `Game.cpp:1758`).
+The row → StrRef step now lives in the binding (`plugins/GUIScript/GUIScript.js` `restParty`, with the
+generic MayNotRest fallback of `GUIScript.cpp:11611–11617` and a logged refusal when `strings.2da` is
+missing); boot's duplicate `restErrorRef` is deleted and `boot.js` delegates — one canonical home (rule 4).
+
+Pins: `r2070-svc-actor-bindings.test.js` (REST-1…5: row → StrRef, numeric passthrough, fallback,
+Area|NoRepeats masking, logged no-game refusal; PORTRAIT-1/2: Actor object and party id) and the
+shrunk census (`r2066-svc-names.test.js`, allowlist 60 → **52 names / 205 sites**, plus a
+`RENAMED` list so a drifted call site fails). `apps/game/hud-entergame.test.js` pins the host half: the
+dream script owns the rest again, and the refusal reaches the stock message pane.
+
+Census **60 → 52**; FA-23 is 18/70 names done. Verified: `npm test` **7998 passed / 0 failed /
+211 skipped**; `npm run check:fix && npm run check`; `npm run build:web`; `npm run port:report`.

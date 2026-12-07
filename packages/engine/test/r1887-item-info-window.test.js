@@ -194,7 +194,7 @@ function harness({
 			windows.push(win);
 			return win;
 		},
-		useItem: (...args) => calls.push(["useItem", ...args, win().closed]),
+		UseItem: (...args) => calls.push(["UseItem", ...args, win().closed]),
 	};
 	const win = () => windows[windows.length - 1];
 	// `dialogItemWindow` is module-internal; its effect is observed through the press
@@ -319,7 +319,7 @@ test("INV-13: PST's CONVERSABLE promotes the use-item arm for a non-potion, dial
 	conversation.win().getControl(9).action();
 	assert.deepEqual(
 		conversation.calls[0],
-		["useItem", conversation.pc, 1, 0, 5, false],
+		["UseItem", conversation.pc, 1, 0, 5, false],
 		"before the close",
 	);
 	assert.deepEqual(conversation.calls[1], ["close"]);
@@ -330,7 +330,7 @@ test("INV-18/INV-19: ConsumeItem passes header 0 and force 5, and ItemPress clos
 	h.win().getControl(9).action();
 	assert.deepEqual(
 		h.calls[0],
-		["useItem", h.pc, 1, 0, 5, false],
+		["UseItem", h.pc, 1, 0, 5, false],
 		"UseItem(pc, slot, 0, 5) runs while the window is still open",
 	);
 	assert.deepEqual(h.calls[1], ["close"], "ItemPress closes afterwards");

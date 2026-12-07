@@ -265,7 +265,7 @@ export function updateControlStatus() {
 		// :124–136 — the dialogue branch pins the speaker's portrait on the large window.
 		const pc = svc.gameGetFirstSelectedPC?.() ?? null;
 		const portrait = pc
-			? (svc.getPlayerPortrait?.(pc, 1)?.Sprite ??
+			? (svc.GetPlayerPortrait?.(pc, 1)?.Sprite ??
 				(svc.gs ? (getPlayerPortrait(svc.gs, pc, 1)?.Sprite ?? null) : null))
 			: null;
 		const button = largeMW.getControl(11);

@@ -453,7 +453,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	 * header): upstream the scripts call the C++ facade directly; the host injects
 	 * the same functions, and loadWindow goes through the CHUImporter above so a
 	 * script-opened window lands on THIS manager (WindowManager.cpp:87–100). */
-	const windowServices = {
+	const hostWindowServices = {
 		...createSaveWindowServices(eng, services.saves, services.saveOperation),
 		gamePreview: () => manager.getScreenshotPreview(eng.video),
 		returnToStart: services.onQuitGame,
@@ -632,10 +632,18 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GemRB.PlaySound (GUIScript.cpp:3738–3751) — defsound.2da index, GUI channel.
 		playDefaultSound: (index) => eng.scriptRuntime?.playDefaultSound?.(index) ?? false,
 	};
+	/** The bag the ported GUI scripts are bound with (see the note on
+	 * hostWindowServices): the host's seams over the engine facade, so a module
+	 * reads the same upstream-spelled `svc.X` here as on a headless boot (r2070). */
+	const windowServices = { ...eng.guiScriptSvc(), ...hostWindowServices };
 	// RunFunction (Interface.cpp:754) calls a GUIScript's functions with no
 	// arguments, so the host binds the facade once per HUD (r1053 bind site).
 	bindContainer(windowServices);
 	const hudServices = hud && {
+		// Same one-facade law as windowServices above: the pane modules this bag is
+		// bound into (MenuWindow, PortraitWindow, ActionsWindow) read the upstream
+		// GemRB spelling, so the engine facade must be under them (r2070).
+		...eng.guiScriptSvc(),
 		...hud,
 		// GameControlLocateActor (GameControl.cpp:1211–1220) → the host's locate seam.
 		// GameControl::SetLastActor (GameControl.cpp:2808–2826) takes the Actor;
@@ -722,8 +730,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		gameControlSetScreenFlags: (flag, mode) => eng.control.setScreenFlags(flag, mode),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		getSingleSelection,
-		setGamedaysAndHourToken: () => windowServices.setGamedaysAndHourToken(),
-		closeTopWindow: () => (hud.closeTop ? hud.closeTop() : closeTopWindow(windowServices)),
+		setGamedaysAndHourToken: () => hostWindowServices.setGamedaysAndHourToken(),
+		closeTopWindow: () => (hud.closeTop ? hud.closeTop() : closeTopWindow(hostWindowServices)),
 		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
 		setTimedEvent: (handler, count) => eng.game.setTimedEvent(handler, count),
 		gamePause,
@@ -734,6 +742,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		runRestScripts: () => eng.guiScript.runRestScripts(),
 		displayString: (ref, color) => eng.guiScript.displayString(ref, color),
 	};
+
 	// GUIScript ports keep the action wiring (MenuWindow.js/PortraitWindow.js);
 	// the portrait face itself is a Button picture, drawn by Button::DrawSelf.
 	const hudBinding = bindMenuWindow(menuWin, hudServices);
@@ -759,7 +768,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	eng.guiHooks.windowPack = () => chuName;
 	// Game::LoadMap runs LoadScreen through Interface::RunFunction (Game.cpp:869–872);
 	// give it the same LoadWindow facade the HUD scripts already use.
-	eng.guiHooks.windowServices = windowServices;
+	// The hooks stay the HOST's bag: the engine facade carries members (playMovie,
+	// runGUIScript) that route back into these very hooks, so handing the facade to
+	// the hook recursed (playGameMovie → windowServices.playMovie → playGameMovie).
+	eng.guiHooks.windowServices = hostWindowServices;
 	// Interface::RunFunction (the keymap/SetHotKey seam): ported GUIScripts run
 	// against hudServices; windows the host still mirrors go through its action
 	// dispatch (hud.invoke). Unmapped rows fall through and boot logs them.

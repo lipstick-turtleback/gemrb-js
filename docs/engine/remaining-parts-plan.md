@@ -2152,13 +2152,30 @@ next wave what to skip.
     the facade, so every old `svc.setMapnote?.()` / `svc.revealArea?.()` was the `?.`-no-op shape again;
     the journal trio was 1:1 because both sides call the same three helpers
     (`plugins/GUIScript/GUIScript.js:2064/2079/2106`). Pin: `r2069-svc-bindings.test.js` — facade
-    membership, the map bindings' *named* refusals on a menu boot (`SetMapnote: no map`,
+    membership, the map bindings' _named_ refusals on a menu boot (`SetMapnote: no map`,
     `RevealArea: no map`, rule 12), an empty journal reading 0, and both GUIOPT setters callable.
     **One name was deliberately left un-renamed: `createMovement`.** It has a facade-visible binding,
     but the host drives travel through its own `windowServices` bag, and pointing the module at
-    `svc.CreateMovement` made the *engine* binding run instead of the host seam — the GUIW10 travel
+    `svc.CreateMovement` made the _engine_ binding run instead of the host seam — the GUIW10 travel
     test lost its `prepareArea` request (`gui-guima.test.js:1383`). Which bag the GUI scripts receive
     is a host-seam design question, not a rename, so it keeps its allowlist row until that round.
     **The rule:** a census name is not automatically a facade read — 5 of the 60 remaining rows are
     local-bag contracts (`leaveStore` on the store bag, `refresh`/`portraitWin` on window bags), and a
     rename that ignores which object owns the name trades a no-op for a wrong-law.
+18. **r2070 — `FA-23` slice 4: one facade for the GUI scripts, and a rest refusal that finally spoke.**
+    Eight more names moved to the upstream spelling (12 sites): `GetCombatDetails`, `GetPlayerPortrait`,
+    `SetEquippedQuickSlot`, `UseItem`, `LoadSymbol`, `PrepareSpontaneousCast`, `RunRestScripts`,
+    `RestParty` (now positional, `MenuWindow.py:319`). The slice's real finding is **structural**:
+    `apps/game` bound the GUI scripts to a hand-written camelCase bag, so every upstream-spelled read
+    was `undefined` on the _player's_ path while the census stayed green — **FA-25**. The
+    module-facing bag is now `{ ...eng.guiScriptSvc(), ...hostSeams }`; the hooks bag stays host-only
+    (the facade's `playMovie`/`runGUIScript` route back into those hooks: `playGameMovie` → hook →
+    `playMovie` → … until the stack overflowed). Second finding — **FA-26**: `RestParty.ErrorMsg`
+    returned `Game.canPartyRest`'s `strings.2da` row name instead of a StrRef, so a refused rest drew no
+    text; the row → StrRef law moved out of boot into the binding (one canonical home, rule 4), with
+    `GUIScript.cpp:11611–11617`'s MayNotRest fallback logged. Pins: `r2070-svc-actor-bindings.test.js`
+    (REST-1…5, PORTRAIT-1/2) + the shrunk census allowlist (60 → 52 names / 205 sites) + the HUD test's
+    "matching script owns the rest" and "refusal reaches the stock message pane" assertions.
+    **Two names still wait, and both are the same design question** `createMovement` raised in r2069:
+    `createMovement` and `leaveStore` are read by the _host_ bag on purpose (`windowServices`), so they
+    get their own round on host-vs-engine seam ownership, not a rename.

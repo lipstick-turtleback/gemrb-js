@@ -23,7 +23,13 @@ import { getCombatDetailsReport } from "../../core/CombatDetails.js";
 import { ScriptableType, squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
-import { GAME_TOB, MAZE_ENTRY_COUNT, MAZE_ENTRY_SIZE, MAZE_MAX_DIM } from "../../core/Game.js";
+import {
+	GAME_TOB,
+	MAZE_ENTRY_COUNT,
+	MAZE_ENTRY_SIZE,
+	MAZE_MAX_DIM,
+	RestChecks,
+} from "../../core/Game.js";
 import { translateStat } from "../../core/GameData.js";
 import { createItemCore, diffCore } from "../../core/GameScript/GSUtils.js";
 import { Button, ButtonFlags, ButtonImage, ButtonState } from "../../core/GUI/Button.js";
@@ -1866,7 +1872,14 @@ export function controlSetColor(gs, control, color, colorType = COLOR_TYPE.NORMA
 /** GemRB.GetPlayerPortrait (GUIScript.cpp:6029–6069) — { Sprite, ResRef } for a
  * party slot, or null when the slot has no actor. `which` is SmallOrLarge. */
 export function getPlayerPortrait(gs, partyID, which = 0) {
-	const actor = gs.getGame()?.findPC(partyID) ?? null;
+	// GUIScript.cpp's GemRB_GetPlayerPortrait parses an int PartyID and calls
+	// game->FindPC(partyID). Port addition: a GUI script written against the port may hand the
+	// actor itself (the port's actor-object convention, the same bridge `actorOf` makes), so an
+	// Actor argument is used directly instead of being looked up as a slot.
+	const actor =
+		partyID && typeof partyID === "object" && typeof partyID.copyPortrait === "function"
+			? partyID
+			: (gs.getGame()?.findPC(partyID) ?? null);
 	if (!actor) return null;
 	return {
 		Sprite: actor.copyPortrait(which) ?? null,
@@ -2009,6 +2022,59 @@ export function setupQuickSpell(gs, actor, slot, which, type) {
 	actor.PCStats.QuickSpells[slot] = spelldata.spellName;
 	actor.PCStats.QuickSpellBookType[slot] = type;
 	return spelldata.Target;
+}
+
+/**
+ * RestParty (GUIScript.cpp:11597–11635): ask CanPartyRest, then rest with only
+ * Area|NoRepeats left in the flags (:11631). `ErrorMsg` is a **StrRef** — the
+ * rest-error windows and MenuWindow's DisplayString consume it directly.
+ *
+ * Deviation (port, documented here): `Game.canPartyRest` reports the
+ * `strings.2da` **row name** it refused on (plus a raw StrRef for the EE
+ * no-rest opcode, Game.cpp:1758), where upstream writes the StrRef straight
+ * through `*err`. This binding owns the row-name → StrRef step, so every caller
+ * — the GUI scripts, the boot facade's own `restParty` seam — gets upstream's
+ * value shape from one place (rule 4), and an unresolvable row falls back to the
+ * generic MayNotRest exactly like GUIScript.cpp:11611–11617.
+ */
+export function restParty(gs, flags, dream, hp) {
+	const game = gs.getGame?.() ?? gs.game;
+	if (!game?.canPartyRest) return scriptError("RestParty", "no game");
+	const error = {};
+	if (game.canPartyRest(flags, error)) {
+		const remaining = flags & (RestChecks.Area | RestChecks.NoRepeats);
+		return {
+			Error: false,
+			ErrorMsg: -1,
+			Cutscene: Boolean(game.restParty?.(remaining, dream, hp)),
+		};
+	}
+	return { Error: true, ErrorMsg: restErrorStrRef(gs, game, error.reason), Cutscene: false };
+}
+
+/** The row-name → StrRef half of the deviation above. A numeric reason is
+ * already a StrRef (`ieStrRef(fx->Parameter1)`, Game.cpp:1758). */
+function restErrorStrRef(gs, game, reason) {
+	if (typeof reason === "number" || typeof reason === "bigint") return Number(reason);
+	const displaymsg = game.services?.displaymsg ?? gs.displaymsg ?? null;
+	const row = typeof reason === "string" ? HCStrings[reason] : undefined;
+	const ref = row === undefined ? -1 : (displaymsg?.getStringReference?.(row) ?? -1);
+	if (ref !== -1) return ref;
+	Log(
+		LogLevel.WARNING,
+		"GUIScript",
+		"RestParty: rest refusal '{}' has no resolveable StrRef; using MayNotRest",
+		reason,
+	);
+	const fallback = displaymsg?.getStringReference?.(HCStrings.MayNotRest) ?? -1;
+	if (fallback === -1) {
+		Log(
+			LogLevel.ERROR,
+			"GUIScript",
+			"RestParty: strings.2da is unavailable; the refusal cannot be displayed",
+		);
+	}
+	return fallback;
 }
 
 /** Button_SetSpellIcon (GUIScript.cpp:6380–6425) — memorized or spellbook icon. */
@@ -4182,24 +4248,8 @@ export const PY_BINDINGS = Object.freeze({
 	},
 	/** GetSprite (GUIScript.cpp:5650–5700) — see the exported helper. */
 	GetSprite: getSprite,
-	/** RestParty (GUIScript.cpp:10100–10180) — CanPartyRest first, with the generic
-	 * "you may not rest" StrRef when the check gives no reason (:10119–10127). */
-	RestParty: (gs, flags, dream, hp) => {
-		const game = gs.game;
-		if (!game?.canPartyRest) return scriptError("RestParty", "no game");
-		const error = {};
-		const cannotRest = !game.canPartyRest(flags, error);
-		const dict = { Error: cannotRest };
-		if (cannotRest) {
-			dict.ErrorMsg = error.reason ?? ieStrRef.INVALID;
-			dict.Cutscene = false;
-		} else {
-			dict.ErrorMsg = -1;
-			dict.Cutscene = false;
-			game.restParty?.(flags, dream, hp);
-		}
-		return dict;
-	},
+	/** RestParty (GUIScript.cpp:11597–11635) — see the exported helper. */
+	RestParty: restParty,
 
 	/* ---- the load/save window's slot readers (GUIScript.cpp:2000–2400) ---- */
 	/** SaveGame_GetDate (GUIScript.cpp:2072–2082) — the real-world save date. */

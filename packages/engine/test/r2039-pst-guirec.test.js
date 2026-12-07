@@ -303,7 +303,7 @@ function makeSvc({ pc = makePc(), canLevelUp = false, tables = makeTables(), spe
 			svc.canLevelUpCalls.push(actor);
 			return { can: canLevelUp };
 		},
-		getCombatDetails: (actor, which) => {
+		GetCombatDetails: (actor, which) => {
 			svc.combatCalls.push([actor, which]);
 			return { APR: pc.apr ?? 3, ToHitStats: [] };
 		},
@@ -311,7 +311,7 @@ function makeSvc({ pc = makePc(), canLevelUp = false, tables = makeTables(), spe
 			svc.images.push(ref);
 			return { ref };
 		},
-		loadSymbol: (name) => (name === "ALIGN" ? { getValue: (align) => align - 14 } : null),
+		LoadSymbol: (name) => (name === "ALIGN" ? { getValue: (align) => align - 14 } : null),
 		getTokenDictionary: () => new Map(),
 	};
 	if (spells) pc.spellbook = spells;

@@ -967,7 +967,7 @@ export function openItemInfoWindow(svc, button, ground) {
 			window,
 			9,
 			svc.getString(strrefs[3]),
-			itemPress(window, () => svc.useItem(pc, nativeSlot, 0, 5)),
+			itemPress(window, () => svc.UseItem(pc, nativeSlot, 0, 5)),
 		);
 	} else if (read) {
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
@@ -1018,7 +1018,7 @@ export function openItemInfoWindow(svc, button, ground) {
 			window,
 			9,
 			svc.getString(4373),
-			itemPress(window, () => svc.useItem(pc, nativeSlot, 0, 5)),
+			itemPress(window, () => svc.UseItem(pc, nativeSlot, 0, 5)),
 		);
 	}
 	const headers = item.extHeaders.slice(0, 3);

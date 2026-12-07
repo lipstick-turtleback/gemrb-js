@@ -31,7 +31,6 @@ const UNBOUND = [
 	"refresh",
 	"actionsWin",
 	"playDefaultSound",
-	"useItem",
 	"canLevelUp",
 	"getBackgroundSprite",
 	"getBackpack",
@@ -62,20 +61,13 @@ const UNBOUND = [
 	"gamePath",
 	"gears",
 	"getActorById",
-	"getCombatDetails",
 	"getIniText",
-	"getPlayerPortrait",
 	"getRaceRowName",
 	"inCombat",
 	"leaveStore",
 	"loadReplacesSession",
-	"loadSymbol",
 	"onPaneChange",
-	"prepareSpontaneousCast",
 	"reopenInventory",
-	"restParty",
-	"runRestScripts",
-	"setEquippedQuickSlot",
 	"setGamedaysAndHourToken",
 	"Spellbook_GetKnownSpells",
 	"storeRef",
@@ -85,18 +77,18 @@ const UNBOUND = [
 	"updateJournalNote",
 ];
 
-/** The 10 unbound names whose upstream spelling IS on the facade: the fix is the rename. */
-const UPSTREAM_SPELLING = [
-	"useItem",
-	"createMovement",
-	"getCombatDetails",
-	"getPlayerPortrait",
-	"leaveStore",
-	"loadSymbol",
-	"prepareSpontaneousCast",
-	"restParty",
-	"runRestScripts",
-	"setEquippedQuickSlot",
+/** The 8 renames r2067–r2070 landed (FA-23 slices 1–4): the GUI scripts now call
+ * the upstream binding name, and the camelCase spelling is gone from src. If a
+ * call site drifts back, it reappears in UNBOUND above and this list fails. */
+const RENAMED = [
+	"UseItem",
+	"GetCombatDetails",
+	"GetPlayerPortrait",
+	"LoadSymbol",
+	"PrepareSpontaneousCast",
+	"RestParty",
+	"RunRestScripts",
+	"SetEquippedQuickSlot",
 ];
 
 test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, async () => {
@@ -134,12 +126,13 @@ test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, 
 	assert.ok(used.size > 200, `the scan found the GUI scripts' facade reads (${used.size})`);
 	const unbound = [...used].filter((name) => svc[name] === undefined).sort();
 	assert.deepEqual(unbound, [...UNBOUND].sort());
-	// The other 50 are Python module helpers the port flattened onto svc and never wrote; each needs
-	// its .py read (GUISTORE.py:990 `def GetPC()` is the largest). Until then this is the census.
-	assert.equal(unbound.length - UPSTREAM_SPELLING.length, 50);
+	// The remaining 52 are Python module helpers and host-bag contracts the port
+	// flattened onto svc and never wrote; each needs its .py read (GUISTORE.py:990
+	// `def GetPC()` is the largest). Until then this is the census.
+	assert.equal(unbound.length, 52);
 });
 
-test("the upstream spellings behind the mechanical renames stay bound", { skip }, async () => {
+test("the upstream spellings behind the r2067–r2070 renames stay bound", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
@@ -159,8 +152,6 @@ test("the upstream spellings behind the mechanical renames stay bound", { skip }
 		getMilliseconds: () => 0,
 	});
 	const svc = eng.guiScriptSvc();
-	const missing = UPSTREAM_SPELLING.filter(
-		(name) => typeof svc[name[0].toUpperCase() + name.slice(1)] !== "function",
-	);
+	const missing = RENAMED.filter((name) => typeof svc[name] !== "function");
 	assert.deepEqual(missing, []);
 });

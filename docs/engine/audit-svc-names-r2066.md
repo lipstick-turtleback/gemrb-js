@@ -22,6 +22,9 @@ So the public surface is the **upstream** name set; the camel names are internal
 | of the 60, names whose upstream counterpart _is_ on the facade | **20**                     |
 | of the 60, names with no upstream counterpart at all           | **50**                     |
 | sites by family                                                | bg2 188 · pst 18 · iwd2 11 |
+| **remaining at r2070 (4 slices landed)**                       | **52 names / 205 sites**   |
+| of the 52, names whose upstream counterpart _is_ on the facade | **12**                     |
+| of the 52, names with no upstream counterpart at all           | **50**                     |
 
 Both halves are real defects, but they are **not** what `FA-22` describes. `FA-22` claimed the `iwd2/` family's capitalised calls (`svc.GetVar`, `svc.GetString`, …) have no facade behind them; the facade carries the whole upstream name set, so those calls resolve (measured: `typeof svc.GetVar === "function"`, likewise `GetString`, `SetVar`, `LoadTable`, `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty`, `GetCombatDetails`). The one real capitalised gap is `Spellbook_GetKnownSpells` (`iwd2/CharOverview.js:245`), which has no upstream `METHOD` row at all (`GUIScript.cpp:12810–13136`) — a port-invented name.
 
@@ -34,6 +37,25 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ### Slices landed
 
+- **r2070 — the actor/global-id trio, five mechanical names, and the two-facade defect they exposed (8 names, 12 sites).**
+  `getCombatDetails`, `getPlayerPortrait`, `setEquippedQuickSlot`, `useItem`, `loadSymbol`,
+  `prepareSpontaneousCast`, `runRestScripts` and `restParty` moved to their upstream spellings; `RestParty`
+  is now called positionally (`MenuWindow.py:319`: `GemRB.RestParty(15, dream, 1)`) instead of with an
+  options object the binding never parsed. Three defects fell out of running the HUD path afterwards:
+  (a) **the host had a second facade.** `apps/game` bound the GUI scripts to a hand-written camelCase bag,
+  so every renamed call site became `undefined?.()` on the host path while the census (which reads
+  `eng.guiScriptSvc()`) stayed green — the same hiding mechanism FA-22 named, now between _two_ providers.
+  Fixed by building the module-facing bag as `{ ...eng.guiScriptSvc(), ...hostSeams }`; the hooks bag
+  (`guiHooks.windowServices`) stays host-only, because the engine facade carries `playMovie`/`runGUIScript`
+  which route back into those hooks (`playGameMovie` → hook → `playMovie` → …; rule 21).
+  (b) **`RestParty.ErrorMsg` was a row name, not a StrRef.** `Game.canPartyRest` reports the
+  `strings.2da` row it refused on (port deviation); the binding returned it raw, so MenuWindow's
+  `DisplayString(info["ErrorMsg"])` resolved nothing. The row → StrRef step now lives in the binding
+  (`plugins/GUIScript/GUIScript.js`, `restParty`), with the generic MayNotRest fallback of
+  `GUIScript.cpp:11611–11617`; boot's duplicate `restErrorRef` is deleted and boot delegates.
+  (c) `getPlayerPortrait` accepts the Actor object as well as a party id, mirroring the `actorOf` bridge
+  every other global-id binding uses (`GUIScript.cpp:6029–6075` takes an int).
+  Pin: `packages/engine/test/r2070-svc-actor-bindings.test.js` (REST-1…5, PORTRAIT-1/2). Census 60 → 52.
 - **r2069 — the journal trio, map notes and three direct bindings (7 names, 14 sites).** `getJournalSize`,
   `getJournalEntry`, `setJournalEntry`, `setMapnote`, `revealArea`, `setMouseScrollSpeed` and
   `updateTooltipDelay` moved to `GetJournalSize`, `GetJournalEntry`, `SetJournalEntry`, `SetMapnote`,
@@ -61,7 +83,7 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 - **r2067 — `getGameTime` (4 sites).** Renamed to the upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`) in `Clock.js` (both dial updates), `GUIJRNL.js` and `pst/Clock.js`; the six test fakes that supply it now author the upstream key too (they stand in for the facade, so they have to speak the facade's name). Deliberate side effect: the binding divides by `game.time.defaultTicksPerSec` with `??` where the port's camel seam used `|| 15` — upstream has no guard there, so the binding is the faithful one. Three fx-context fakes (`r1456`, `r1516`, `r1517`) keep the camel `getGameTime`: those are the **effect** seam, a different object from the GUI facade.
   The user-visible half: the camel `getGameTime` was never on the GUI facade at all (`svc.getGameTime === undefined`, now pinned by `r2067-svc-getgametime.test.js`), so every `svc.getGameTime?.() ?? 0` read silently produced **0** — the BG2 and PST dials' hour was stuck at 0 and the journal title's time was 0. This is what the `?.`-with-`?? fallback shape hides: a misspelled seam does not throw, it answers a plausible default.
 
-## The 60 names
+## The 60 names (the r2066 measurement; 52 remain at r2070)
 
 `class` column: `upstream name is X` = the counterpart exists on the facade, so the fix is to call it; `no upstream counterpart` = a Python helper the port never wrote (needs its `.py` read and a home in the module or the shared `*Common.js`).
 
@@ -130,6 +152,6 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ## Fix order
 
-1. **The 10 remaining mechanical spellings** first: rename each call site to the upstream name. They need no new behaviour, and each rename removes a guaranteed `TypeError`.
+1. **The 2 remaining mechanical spellings** first (`createMovement`, `leaveStore` — both blocked on which bag the GUI scripts receive, see r2069/r2070): rename each call site to the upstream name. They need no new behaviour, and each rename removes a guaranteed `TypeError`. The other 8 landed in r2067–r2070.
 2. **The 50 helpers**, highest site count first (`getPC` 40, `getFont` 34, then `optionsWin`, `portraitWin`, `actionsWin`, `refresh`, …), each with its Python source read: a module-local helper stays module-local; a helper several modules share belongs in the family's `*Common.js`, never on the facade (the facade is the upstream `GemRB` module, not a bag of script helpers).
 3. Re-run the census after each slice; the allowlist in `r2066-svc-names.test.js` only ever shrinks.

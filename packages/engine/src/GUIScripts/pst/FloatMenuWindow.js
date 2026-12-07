@@ -155,13 +155,13 @@ export function useSpell(svc) {
 /** UseItem (FloatMenuWindow.py:63–66) — use quick-item slot `21 + selected`. */
 export function useItem(svc) {
 	const pc = svc.gameGetFirstSelectedPC?.();
-	svc.useItem?.(pc, floatMenuSelected + 21, 0); // :65
+	svc.UseItem?.(pc, floatMenuSelected + 21, 0); // :65
 }
 
 /** UseWeapon (FloatMenuWindow.py:68–71) — equip quick-weapon slot `selected`. */
 export function useWeapon(svc) {
 	const pc = svc.gameGetFirstSelectedPC?.();
-	svc.setEquippedQuickSlot?.(pc, floatMenuSelected); // :70
+	svc.SetEquippedQuickSlot?.(pc, floatMenuSelected); // :70
 }
 
 /**

@@ -98,7 +98,7 @@ for (const [edition, install, env, packs] of [
 				casts.push([t, s]);
 				return eng.spellCast(a, t, s);
 			},
-			useItem: (a, s, h, f) => eng.useItem(a, s, h, f),
+			UseItem: (a, s, h, f) => eng.useItem(a, s, h, f),
 			openSpellbook: () => {},
 			openEquipment: () => {},
 			playSound: () => {},
@@ -315,7 +315,7 @@ for (const [edition, install, env, packs] of [
 			gc: eng.control,
 			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 			spellCast: (a, t, s) => eng.spellCast(a, t, s),
-			useItem: (a, s, h, f) => {
+			UseItem: (a, s, h, f) => {
 				uses.push([s, h, f]);
 				return eng.useItem(a, s, h, f);
 			},
@@ -469,7 +469,7 @@ for (const [edition, install, env, packs] of [
 			gc: eng.control,
 			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 			spellCast: (a, t, s) => eng.spellCast(a, t, s),
-			useItem: (a, s, h, f) => eng.useItem(a, s, h, f),
+			UseItem: (a, s, h, f) => eng.useItem(a, s, h, f),
 			openSpellbook: () => {},
 			openEquipment: () => {},
 			playSound: () => {},
@@ -581,7 +581,7 @@ for (const [edition, install, env, packs] of [
 			gc: eng.control,
 			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 			spellCast: (a, t, s) => eng.spellCast(a, t, s),
-			useItem: (a, s, h, f) => eng.useItem(a, s, h, f),
+			UseItem: (a, s, h, f) => eng.useItem(a, s, h, f),
 			openSpellbook: () => {},
 			openEquipment: () => {},
 			playSound: () => {},
@@ -696,7 +696,7 @@ for (const [edition, install, env, packs] of [
 			gc: eng.control,
 			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 			spellCast: (a, t, s) => eng.spellCast(a, t, s),
-			useItem: (a, s, h, f) => eng.useItem(a, s, h, f),
+			UseItem: (a, s, h, f) => eng.useItem(a, s, h, f),
 			openSpellbook: () => {},
 			openEquipment: () => {},
 			playSound: () => {},

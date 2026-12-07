@@ -246,7 +246,7 @@ export function bindActionsWindow(win, svc) {
 	};
 	const qitem = (action) => {
 		const pc = firstSelected();
-		if (pc) svc.useItem?.(pc, -2, action, -1);
+		if (pc) svc.UseItem?.(pc, -2, action, -1);
 		refresh();
 	};
 	const qweapon = (which) => {
@@ -1126,7 +1126,7 @@ export function bindActionsWindow(win, svc) {
 			// (GUIScript.cpp:11148–11172: `1 << type`); Python passed `Spell['BookType']`, which
 			// ActionsWindow.py:1670–1671 set from UnshiftBookType(Type). The row's `type` is
 			// already the mask for spellPressed, so hand this call the index (wave-14 S6-01).
-			const index = svc.prepareSpontaneousCast?.(
+			const index = svc.PrepareSpontaneousCast?.(
 				pc,
 				spell.resref,
 				spell.bookType,
@@ -1239,7 +1239,7 @@ export function bindActionsWindow(win, svc) {
 	 * its equipment index (UseItem slot -1). */
 	function equipmentPressed(pc, index) {
 		gc.setTargetMode(TargetMode.Cast);
-		svc.useItem?.(pc, -1, index, -1);
+		svc.UseItem?.(pc, -1, index, -1);
 		setActionLevel(UAW.STANDARD);
 		refresh();
 	}
