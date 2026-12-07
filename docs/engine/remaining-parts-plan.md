@@ -1458,7 +1458,14 @@ The order follows AGENTS.md "Default target and sequencing".
    (`Spellbook.py:522–523`), and `LUSpellSelection.OpenSpellsWindow` grew the IWD2 limb it had been
    deferring — `GUIREC:8` with thirty buttons, the record sheet's own control ids, the level-up class row
    as the `listspll` index, no `EnhanceGUI` furniture, and the book type on the learn call (two port bugs
-   found and fixed on the way: FA-10, FA-11). Next: `GUIREC`'s `DisplaySkills` and help windows.
+   found and fixed on the way: FA-10, FA-11).
+   **r1996 ported `iwd2/SPPartyFormation.py`** — where the chargen chain ends: the six slots of the party
+   about to be made (two controls per slot, both bound to `Slot`), the portrait-gated Done, the exit
+   confirmation (GUISP:7) and its two tails, the review sheet (GUISP:8) that reuses
+   `GUIREC.DisplayGeneral`/`DisplaySkills`, and the `EnterGame` tail that queues `EquipWeapon()` for a party
+   made here. **27 of 42 iwd2 scripts ported**; what remains is the inventory/spell/journal/world
+   overlays and the small chargen pages (`Class`, `Gender`, `Race`, `SubRaces`, `Alignment`,
+   `Appearance`, `Autodetect`, `ImportFile`, `CSound`, `GUILOAD`).
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

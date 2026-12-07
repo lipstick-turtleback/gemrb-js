@@ -450,6 +450,7 @@ import * as SkillsIwd2Gui from "./GUIScripts/iwd2/Skills.js";
 import * as SongsIwd2Gui from "./GUIScripts/iwd2/Songs.js";
 import * as SPPartyIwd2Gui from "./GUIScripts/iwd2/SPParty.js";
 import * as SPParty2Iwd2Gui from "./GUIScripts/iwd2/SPParty2.js";
+import * as SPPartyFormationIwd2Gui from "./GUIScripts/iwd2/SPPartyFormation.js";
 import * as SpellsIwd2Gui from "./GUIScripts/iwd2/Spells.js";
 import * as StartIwd2Gui from "./GUIScripts/iwd2/Start.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
@@ -593,6 +594,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		SPParty: SPPartyIwd2Gui,
 		// iwd2/SPParty2.py — the create-then-form second half of that select.
 		SPParty2: SPParty2Iwd2Gui,
+		// iwd2/SPPartyFormation.py — where chargen ends: the six slots, the review sheet over
+		// the formation window, and EnterGame (equipping the new party first).
+		SPPartyFormation: SPPartyFormationIwd2Gui,
 		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 		// record sheet) rather than a window of its own.

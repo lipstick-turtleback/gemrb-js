@@ -196,6 +196,13 @@ export function createButton(window, control, x, y, w, h, services = {}) {
 	return createSubview(window, control, ViewType.BUTTON, new Region(x, y, w, h), services);
 }
 
+/** GView.SetSize (GUIClasses.py:112–116) — resize the view, keep its position. */
+export function setSize(view, w, h) {
+	const f = view.frame;
+	view.setFrame(new Region(f.x, f.y, w, h));
+	return view;
+}
+
 /** GView.SetPos (GUIClasses.py:118–122) — move the view, keep its size. */
 export function setPos(view, x, y) {
 	const f = view.frame;

@@ -4558,3 +4558,30 @@ Pinned by `r1995-iwd2-picker.test.js` (6): the window and its ids, thirty button
 the class row indexing the walk, the shifted learn mask plus `FinishLevelUp`, IWD2's `CharGen7` on the
 empty path, and a wizard chargen that learns, memorises and continues.
 
+## 2026-12-07 — the party formation screen, and two port helpers it needed
+
+`iwd2/SPPartyFormation.py` (r1996) is where IWD2's chargen ends: `CharGen9` hands over to it, and it is
+the only place the six slots of a new party exist before `EnterGame`. Its laws are all UI wiring, plus two
+details the port had never needed:
+
+- **`SetFlags(IE_GUI_BUTTON_NORMAL, OP_SET)` is `setFlags(0, BitOp.SET)`.** `ButtonFlags` has no `NORMAL`
+  member because NORMAL is the empty flag set, and `OP_SET` is `BitOp.SET` (0) — not `BitOp.OR` (2). The
+  first draft of the port used `OR` and would have set "no flags" by OR-ing zeros, which happens to work
+  for this one call and silently breaks the moment the mask is non-zero, so the constant is spelled out.
+  Nothing else in the tree uses `NORMAL`, so nothing else had to change.
+- **`GView.SetSize` landed as a helper** (`GUIClasses.py:112–116` → `GUIClasses.setSize`). The formation
+  screen collapses its six authored labels with `Label.SetSize(0, 0)`, which is the `GetFrame`/`SetFrame`
+  pair upstream exposes to Python, not a control method the port had. It sits next to `setPos` — the same
+  helper, with the same shape.
+- **`Done` is gated on portraits, not on characters** (`:62–67`, portrait read `:39`): a slot counts only when
+  `GetPlayerPortrait` answers one, and `PartyIdx` 0 in `EnterGamePress` means "made here", so the equipping
+  waits one tick (`SetTimedEvent(EquipBestWeapon, 1)`) for the characters to exist. `EquipWeapon()` goes
+  through `ExecuteString` per member, which is upstream's script call, not a host convenience.
+- **The review sheet is the record sheet**, not a copy: `ReviewPress` opens GUISP:8 and calls
+  `GUIREC.DisplayGeneral` and `DisplaySkills` into its two panes. Reviewing and the record page therefore
+  cannot drift apart.
+
+Pinned by `r1996-iwd2-party-formation.test.js` (8): the empty and filled slot shapes with their `Slot`
+bindings, the Done gate, the exit confirmation's three buttons, both exit tails, `CharGen`, the timed
+equip plus the `PartyIdx` 1 contrast, and the review panes.
+
