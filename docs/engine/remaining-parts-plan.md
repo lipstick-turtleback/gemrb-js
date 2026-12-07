@@ -1491,7 +1491,11 @@ The order follows AGENTS.md "Default target and sequencing".
    disabled behind the GUICG:20 `.CHR` list, a selection creates the file into the chargen slot with
    `CreatePlayer(name, slot | 0x8000, 1)` and mirrors its portraits into the tokens, and only then does
    Done unlock (it flags `ImportedChar` and hands to `CharGen7`; Cancel returns to the `NextScript`
-   token). **34 of 42 iwd2 scripts ported**; left are `Autodetect`, `CSound`, `GUILOAD` plus the five
+   token). **34 of 42 iwd2 scripts ported**.
+   **r2002 added `CSound`** — the voice-set page: the `CHR_SOUNDS` listing is the list's content but
+   `CHARSND.2DA`'s **row order** is the preview order, the default entry is the gender's first set (0 or
+   21), selecting an entry _is_ Play (`SelectSound` calls `PlayPress`), and the preview cursor wraps at
+   the table's size. **35 of 42 iwd2 scripts ported**; left are `Autodetect`, `GUILOAD` plus the five
    big overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`). `Autodetect` is not a page
    but a boot mechanism (`AutodetectCommon.CheckFiles` over a directory listing + `AddGameTypeHint`), so
    it needs the filesystem seam before it can be ported honestly.

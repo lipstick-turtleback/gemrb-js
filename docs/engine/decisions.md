@@ -4743,3 +4743,32 @@ Pinned by `r2001-iwd2-import-file.test.js` (5): the two windows with the frame's
 Done shut, the selection's `0x8000` call with its three tokens and the portrait, Done's flag plus
 `CharGen7`, Cancel's return through the token, and the two refusals (missing frame, missing list) as
 named log lines.
+
+## 2026-12-07 — the voice-set page: two sources of order, and selecting is playing
+
+`iwd2/CSound.py` (GUICG19, r2002) is the only chargen page whose content is not a table: the list is the
+`CHR_SOUNDS` resource directory (`:41`), and the page never reads a table for it. What the table
+supplies is something else entirely — `CHARSND.2DA`'s **row order** is the order the previews speak
+(`:24–25`), so `VerbalConstants` is the row *names* in table order and `SoundIndex` walks them. Two
+sources of order for one list is exactly the kind of thing a port can flatten without noticing: the list
+order only decides what the player sees, the table order decides what is heard.
+
+Three more laws the round pinned:
+
+- **Selecting is playing.** `SelectSound` is `PlayPress` (`:70–72`), so a list click writes the voice set
+  with `SetPlayerSound(Slot, choice)` and speaks the next constant immediately. There is no separate
+  confirm step, and no separate "current selection" to keep.
+- **The default entry is gendered**: `Sound` = 0 for a female character and 21 for anyone else
+  (`:42–45`), set *before* `SetVarAssoc("Sound", 0)` binds the list — so the dictionary value and the
+  list's own association disagree on purpose for a male character, and the press handlers read the list.
+- **The cursor wraps at the table's size** (`:87–92`). That wrap is also the page's only loop bound: the
+  index is never more than the row count, which is what rule 21 asks for instead of an arbitrary cap.
+
+Roadmap note: `Autodetect` is the last non-overlay script and it is **not** a page — it is
+`AutodetectCommon.CheckFiles` over `os.listdir` of the game path plus `GemRB.AddGameTypeHint`, and the
+port has neither the directory-listing seam on the facade nor the hint global. That deserves its own
+round with the filesystem seam rather than a page-shaped shortcut.
+
+Pinned by `r2002-iwd2-csound.test.js` (6): the table-ordered constants with the female and male defaults,
+Play's `SetPlayerSound` plus the advancing constant, selecting doing the same, the wrapping cursor, both
+back/next tails, and the two refusals as named log lines.

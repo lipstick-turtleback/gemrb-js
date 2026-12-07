@@ -442,6 +442,7 @@ import * as CharGen8Iwd2Gui from "./GUIScripts/iwd2/CharGen8.js";
 import * as CharGen9Iwd2Gui from "./GUIScripts/iwd2/CharGen9.js";
 import * as CharOverviewIwd2Gui from "./GUIScripts/iwd2/CharOverview.js";
 import * as ClassIwd2Gui from "./GUIScripts/iwd2/Class.js";
+import * as CSoundIwd2Gui from "./GUIScripts/iwd2/CSound.js";
 import * as FeatsIwd2Gui from "./GUIScripts/iwd2/Feats.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as GenderIwd2Gui from "./GUIScripts/iwd2/Gender.js";
@@ -622,6 +623,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/ImportFile.py — the overview's Import button: a .CHR list that creates the
 		// picked character straight into the chargen slot.
 		ImportFile: ImportFileIwd2Gui,
+		// iwd2/CSound.py — the voice-set page: CHR_SOUNDS in the window, CHARSND order for
+		// the previews, and the gender's first set preselected.
+		CSound: CSoundIwd2Gui,
 		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 		// record sheet) rather than a window of its own.
