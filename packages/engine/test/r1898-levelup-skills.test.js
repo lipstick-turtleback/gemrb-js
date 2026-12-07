@@ -88,14 +88,21 @@ test("RedrawSkills unlocks Done only when all three budgets are spent (:306–31
 	}
 });
 
-test("RedrawSkills disables the HLA button while the count is zero (:298–303)", () => {
+test("RedrawSkills only ever DISABLES the HLA button (:302–307)", () => {
 	const w = fakeWindow([0, 126]);
 	redrawSkillsWindow(w, { hlaCount: 0 });
 	assert.equal(w.controls.get(126).state, ButtonState.DISABLED);
-	// Documented deviation: upstream only ever disables, so a cancelled HLA window left the
-	// button stuck; the port re-enables it when the budget comes back.
+
+	// No re-enable, on purpose: LevelUpHLAPress (:501–513) zeroes HLACount, calls this redraw
+	// and restores the count afterwards — the disable it produces is what retires the button
+	// (the HLA window has no cancel, and a second press would stack picks). r1915 removed a
+	// port-only re-enable that had undone exactly that.
 	redrawSkillsWindow(w, { hlaCount: 2 });
-	assert.equal(w.controls.get(126).state, ButtonState.UNPRESSED);
+	assert.equal(
+		w.controls.get(126).state,
+		ButtonState.DISABLED,
+		"a restored budget does not bring the button back",
+	);
 });
 
 test("RedrawSkills on a window without the HLA control still updates Done", () => {

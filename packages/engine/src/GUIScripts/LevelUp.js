@@ -157,12 +157,12 @@ export function redrawSkillsWindow(
 	window,
 	{ hlaCount = 0, profPointsLeft = 0, skillPointsLeft = 0 } = {},
 ) {
-	// Deviation, recorded (rule 13): upstream only ever DISABLES control 126
-	// (`if (IsBG2 or IsAnyEE) and HLACount == 0`), so closing the HLA window without picking
-	// leaves the button stuck disabled and the player cannot reopen it. The port re-enables it
-	// when the budget comes back, which is what the surrounding flow (LevelUpHLAPress restores
-	// the count before opening) implies.
-	window.getControl(126)?.setState(hlaCount > 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+	// :302–307 — the HLA button is only ever DISABLED here, never re-enabled. That asymmetry is
+	// upstream's and it is the law: `LevelUpHLAPress` (:501–513) zeroes `HLACount`, calls this
+	// redraw (which disables the button) and only then restores the count, so pressing HLA
+	// retires the button for the rest of the level-up — the HLA window has no cancel, and a
+	// second press would stack extra picks.
+	if (hlaCount === 0) window.getControl(126)?.setState(ButtonState.DISABLED);
 	const spent = profPointsLeft === 0 && skillPointsLeft === 0 && hlaCount === 0;
 	window.getControl(0)?.setState(spent ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 }

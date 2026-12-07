@@ -2674,3 +2674,40 @@ branches, `scroll` only for `IsBG2OrEE` (`:566–572`) — the same parameter th
 the proficiencies side.
 
 No divergence. Verified **963 → 965**.
+
+## 2026-12-07 — the HLA button is retired, not toggled (r1915)
+
+`RedrawSkills` (`LevelUp.py:302–307`) contains one of those asymmetries that looks like an
+oversight:
+
+```python
+if (GameCheck.IsBG2 () or GameCheck.IsAnyEE ()) and HLACount == 0:
+	HLAButton.SetState (IE_GUI_BUTTON_DISABLED)
+```
+
+Only a disable — no `else`. The port had "fixed" that with a three-state expression
+(`hlaCount > 0 ? ENABLED : DISABLED`) and a comment claiming a cancelled HLA window left the button
+stuck, so re-enabling was a kindness.
+
+The asymmetry is the mechanism. `LevelUpHLAPress` (`:501–513`) does exactly this, with a comment
+that says why:
+
+```python
+TmpCount = GemRB.GetVar ("HLACount") or 0
+GemRB.SetVar ("HLACount", 0)
+RedrawSkills ()            # ← the disable happens HERE
+GemRB.SetVar ("HLACount", TmpCount)
+LUHLASelection.OpenHLAWindow (pc, NumClasses, Classes, Level)
+```
+
+The count is zeroed _so that_ the redraw retires the button, then restored so the rest of the
+window still knows how many picks were pending. There is no cancel on the HLA window ("it's
+guaranteed to come back as 0"), so one press must mean one selection — with the port's re-enable a
+player could press HLA, pick, and press again for another pick. The finding is recorded in
+`found-issues.md` as a P1 and fixed by restoring the one-way disable.
+
+The pin inverted with the code: it used to assert `UNPRESSED` when the count came back; it now
+asserts the button stays `DISABLED`, with the press-handler sequence quoted in the comment so the
+next reader does not "repair" it again. The build-time `else` branch keeps its shape difference —
+upstream ORs the DISABLED flag, the port lets the `RedrawSkills ()` call at `:269` set the state —
+because for a button that can never be re-enabled the two are indistinguishable.

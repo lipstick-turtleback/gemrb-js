@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1915 (`RedrawSkills`'s HLA button — a port-only re-enable removed).** Upstream only ever
+   disables control 126 (`LevelUp.py:302–307`); `LevelUpHLAPress` zeroes the count so that redraw
+   retires the button for good. The port re-enabled it when the budget returned, which would allow
+   stacked HLA picks. Removed, re-pinned, deviation comment replaced by the law. Found-issues row
+   `fixed r1915`.
    **r1914 (the last two dual-class flow closures).** `dcProfsDonePressIn` and
    `openSkillsWindowIn` hoisted; pinned by `r1914-dualclass-skillswindow.test.js` (6 tests): the
    two-shape setup call, the zero-points close-and-return gate, Back 24/Done 25/text 22, the
