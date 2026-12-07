@@ -9,6 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1914 — the last two dual-class flow closures (verified clean, no rows)
+
+`DCProfsDonePress` (`DualClass.py:507–541`) and `OpenSkillsWindow` (`:556–596`) were the last
+closures over the module's `flow`; they are now `dcProfsDonePressIn` / `openSkillsWindowIn`, and
+the whole chain is reachable from tests. Pinned by `r1914-dualclass-skillswindow.test.js`
+(6 tests): the skill window's two-shape setup call (`classid` always, `scroll` only for BG2/EE,
+`:566–572`), the "nothing to assign ⇒ close and return before any wiring" gate (`:574–577`, which
+is what makes r1909's dictionary write load-bearing), Back 24 / Done 25 / text 22 / gray modal /
+one redraw, the redraw callback reading `SkillPointsLeft` rather than the selection object, and
+the profs Done's order — limb → open skills → main Done `ENABLED` → profs close **unassigned**
+(`:548`). The two cites also moved (`553–585` → `556–596`, `507–541` kept).
+**No divergence.** Verified 963 → 965.
+
 ## 2026-12-07 · r1913 — the record sheet was never refreshed after a class switch (**fixed r1913**)
 
 | Field         | Value                                                                                                                                                                                                                                                                                        |

@@ -2647,3 +2647,30 @@ closed the window, and the wrapper resets the flow only then; the pin asserts bo
 
 Verified **962 → 963**. Found-issues row: the record sheet was never refreshed after a class
 switch, `fixed r1913`.
+
+## 2026-12-07 — the dual-class chain is fully test-reachable (r1914)
+
+The last two closures, `DCProfsDonePress` (`DualClass.py:507–541`) and `OpenSkillsWindow`
+(`:556–596`), are now `dcProfsDonePressIn` / `openSkillsWindowIn`. Nothing in the chain reads
+module state any more: every handler takes the flow, and the window builds take their setup
+functions and effects as injectable deps. The dual class is the first GUI script where that is
+true end to end — entry window, class picker, proficiency window, skill window, every Back/Cancel/
+Done path and the final switch.
+
+Two laws are worth keeping in view. `OpenSkillsWindow` closes its own window and **returns** when
+the dictionary says there are no points to assign (`:574–577`) — before wiring a single control, so
+a class without skills never flashes a modal. That is the gate r1909's write made real: before the
+port published `SkillPointsLeft`, the check was against the selection object and the branch could
+not be reached the way upstream reaches it.
+
+And `DCProfsDonePress` closes the profs window **without assigning** — `ProfsSave` runs much later,
+inside `DCMainDonePress` (`:148`). The pin asserts the order explicitly (limb → open skills → main
+Done `ENABLED` → close), because moving `save` up into this handler would write the proficiency
+bits against a class the player can still back out of (`DCMainBackPress` reverts the step, not the
+actor).
+
+The skill window's setup call is also pinned as the two-shape call it is: `classid` in both
+branches, `scroll` only for `IsBG2OrEE` (`:566–572`) — the same parameter that r1908 restored on
+the proficiencies side.
+
+No divergence. Verified **963 → 965**.

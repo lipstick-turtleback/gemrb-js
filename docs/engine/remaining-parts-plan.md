@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1914 (the last two dual-class flow closures).** `dcProfsDonePressIn` and
+   `openSkillsWindowIn` hoisted; pinned by `r1914-dualclass-skillswindow.test.js` (6 tests): the
+   two-shape setup call, the zero-points close-and-return gate, Back 24/Done 25/text 22, the
+   dictionary-reading redraw callback, and the profs Done's order (limb → skills → main Done →
+   close unassigned). The dual-class chain now has no un-marked handler left. Verified 963 → 965.
    **r1913 (`DCMainDonePress`'s tail — the record refresh, fixed).** `:240`'s
    `GUIREC.UpdateActorDescription(GetView("WIN_TOP"))` was missing; the tail is now
    `dcMainDonePressIn(state, deps)` and pins the whole order (profs → skills → switch → priest

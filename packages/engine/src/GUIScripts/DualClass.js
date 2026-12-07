@@ -539,19 +539,34 @@ export function dualClassSpellPicks({
 	return picks;
 }
 
-/** DCProfsDonePress (DualClass.py:507–541): spells limb, skills window, Done on main. */
-function dcProfsDonePress() {
-	const { pc, svc } = flow;
-	const clskills = svc.gameData?.loadTable("clskills", true);
-	const picks = dualClassSpellPicks({ className: flow.className, clskills, pc, svc });
+/**
+ * DCProfsDonePress (DualClass.py:507–541) — confirm the proficiencies and move on: run the spell
+ * limb (`:511–534`), open the skill window (`:537`), enable the main Done now that both gates are
+ * behind the player (`:540`) and close the profs window *without assigning* — the picks are saved
+ * later by `DCMainDonePress` (`:548`'s "don't assign yet!" is the reason).
+ * — verified, unit-tested (r1914-dualclass-skillswindow.test.js).
+ */
+export function dcProfsDonePressIn(
+	state,
+	{ picks = dualClassSpellPicks, openSkills = openSkillsWindowIn } = {},
+) {
+	if (!state) return;
+	const { pc, svc } = state;
+	const clskills = svc?.gameData?.loadTable("clskills", true);
+	const result = picks({ className: state.className, clskills, pc, svc });
 	// The limb's only two writes; step 1 of the chain zeroed both (DualClass.py:57–58), so
 	// writing a 0 back is the same as not writing it.
-	flow.newMageSpells = picks.newMageSpells;
-	flow.newPriestMask = picks.newPriestMask;
-	openSkillsWindow();
-	flow.window?.getControl(2)?.setState(ButtonState.UNPRESSED);
-	flow.profsWindow?.close();
-	flow.profsWindow = null;
+	state.newMageSpells = result.newMageSpells;
+	state.newPriestMask = result.newPriestMask;
+	openSkills(state);
+	state.window?.getControl(2)?.setState(ButtonState.UNPRESSED);
+	state.profsWindow?.close();
+	state.profsWindow = null;
+}
+
+/** The flow wrapper for `dcProfsDonePressIn`. */
+function dcProfsDonePress() {
+	dcProfsDonePressIn(flow);
 }
 
 /**
@@ -573,42 +588,58 @@ function dcProfsCancelPress() {
 	dcProfsCancelPressIn(flow);
 }
 
-/** OpenSkillsWindow (DualClass.py:553–585): thief skills for the new class. */
-function openSkillsWindow() {
-	const window = flow.svc.loadWindow(7, "GUIREC");
+/**
+ * OpenSkillsWindow (DualClass.py:556–596) — the skill window (GUIREC 7).
+ *
+ * The setup call is the same two-shape call as the profs window: `classid` always, `scroll` only
+ * for BG2/EE (`:566–572`). Then the gate that matters: when the dictionary says there is nothing
+ * to assign the window is closed and the handler **returns** (`:574–577`) — no buttons wired, no
+ * modal, no redraw — which is why `LUSkillsSelection` publishing `SkillPointsLeft` is load-bearing
+ * (r1909). Otherwise Back 24 (15416/Escape), Done 25 (11973, `DISABLED`, Return), the authored
+ * hint text 22 (17248), the gray modal and one redraw.
+ * — verified, unit-tested (r1914-dualclass-skillswindow.test.js).
+ */
+export function openSkillsWindowIn(state, { setup = setupSkillsWindow } = {}) {
+	if (!state) return;
+	const window = state.svc?.loadWindow(7, "GUIREC");
 	if (!window) {
 		Log(LogLevel.WARNING, "DualClass", "OpenSkillsWindow: GUIREC window 7 is unavailable");
 		return;
 	}
-	flow.skillsWindow = window;
-	flow.skillsSel = setupSkillsWindow(
-		flow.pc,
+	state.skillsWindow = window;
+	state.skillsSel = setup(
+		state.pc,
 		LUSKILLS_TYPE_DUALCLASS,
 		window,
-		() => dcSkillsRedraw(),
+		() => dcSkillsRedrawWindow(window, state.svc?.getVar?.("SkillPointsLeft") ?? 0),
 		[0, 0, 0],
 		[1, 1, 1],
-		flow.svc,
-		{ classid: flow.newClassId, scroll: isBG2OrEE(flow.svc) },
+		state.svc,
+		{ classid: state.newClassId, scroll: isBG2OrEE(state.svc) },
 	);
-	if (!flow.svc?.getVar?.("SkillPointsLeft")) {
-		// Upstream closes the window when the dictionary says there is nothing to assign
-		// (:569–572), which is why the write in LUSkillsSelection matters.
+	if (!state.svc?.getVar?.("SkillPointsLeft")) {
+		// :574–577 — "just go back if we can't assign skills".
 		window.close();
-		flow.skillsWindow = null;
+		state.skillsWindow = null;
 		return;
 	}
-	window.getControl(24)?.setText(flow.svc.getString(15416));
-	window.getControl(24)?.setAction(ControlAction.Click, () => dcSkillsBackPress());
-	window.getControl(24)?.setHotKey(GEM_KEY.ESCAPE);
+	const back = window.getControl(24);
+	back?.setText(state.svc.getString(15416));
+	back?.setAction(ControlAction.Click, () => dcSkillsBackPress());
+	back?.setHotKey(GEM_KEY.ESCAPE);
 	const done = window.getControl(25);
-	done?.setText(flow.svc.getString(11973));
+	done?.setText(state.svc.getString(11973));
 	done?.setState(ButtonState.DISABLED);
 	done?.setAction(ControlAction.Click, () => dcSkillsDonePress());
 	done?.setHotKey(GEM_KEY.RETURN);
-	window.getControl(22)?.setText(flow.svc.getString(17248));
+	window.getControl(22)?.setText(state.svc.getString(17248));
 	window.displayModal(ModalShadow.Gray);
-	flow.skillsSel?.redraw?.();
+	state.skillsSel?.redraw?.();
+}
+
+/** The flow wrapper for `openSkillsWindowIn`. */
+function openSkillsWindow() {
+	openSkillsWindowIn(flow);
 }
 
 /**
