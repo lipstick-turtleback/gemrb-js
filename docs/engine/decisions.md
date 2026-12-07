@@ -7330,3 +7330,30 @@ invented name is gone from `GUIScripts/`.
 Census **50 → 49 names / 129 → 124 sites**; FA-23 is 21/70. Verified: `npm test` **8007 passed / 0 failed /
 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
 `npm run port:report`.
+
+## r2074 — FA-23 slice 8: `CanLevelUp`, one bool law in three invented shapes
+
+Upstream has no `GemRB.CanLevelUp`. The level-up check is the *script-layer* function
+`LUCommon.CanLevelUp(actor)` (`LUCommon.py:80–128`) and it returns a **bool** — demo pack off, then the
+class row, multiclass/dual-class placement, level-drain/hold, and the class XP table. Three GUI scripts
+read it: `GUIREC.py:108`, `PortraitWindow.py:338`, `pst/GUIREC.py:125–129`.
+
+The port read `svc.canLevelUp`, defined nowhere, and the three sites had already drifted into three
+different shapes: `Boolean(fn(pc))` in the portrait, a `capability()` probe in GUIREC that tolerates
+either a bool or `{can}`, and `fn(pc)?.can` in PST. On a real boot all three were `undefined`: the
+portrait's level-up icon never lit and the PST records page never enabled Level Up. That divergence is
+itself the tell — three shapes for one value means the law was never placed anywhere.
+
+Fixed by exposing `canLevelUp(actor) → bool` on the GUI-script facade over the already-ported
+`core/LevelUp.js` law (which carries the LUCommon arms plus the boot-injected GameCheck opts, r1648), and
+normalising the three call sites to that bool. It stays a **port addition** (like `getFont` in r2072)
+because upstream's function lives in a Python module the port flattened into its shared `*Common.js`
+layer; the doc block in `boot.js` says so and cites `LUCommon.py:80`.
+
+Pins: `r2074-svc-canlevelup.test.js` — LEVELUP-1 the facade answers a `boolean`, not an object;
+LEVELUP-2 the XP threshold decides (0 XP false, 10M XP true on a fighter); LEVELUP-3 a missing actor is
+`false`, never a throw. `r2039-pst-guirec.test.js`'s fake now returns the bool, matching upstream.
+
+Census **49 → 48 names / 124 → 121 sites**; FA-23 is 22/70. Verified: `npm test` **8011 passed / 0 failed /
+211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
+`npm run port:report`.

@@ -301,7 +301,7 @@ function makeSvc({ pc = makePc(), canLevelUp = false, tables = makeTables(), spe
 		gameGetSelectedPCSingle: () => pc,
 		canLevelUp: (actor) => {
 			svc.canLevelUpCalls.push(actor);
-			return { can: canLevelUp };
+			return canLevelUp; // LUCommon.CanLevelUp returns a bool (LUCommon.py:80)
 		},
 		GetCombatDetails: (actor, which) => {
 			svc.combatCalls.push([actor, which]);

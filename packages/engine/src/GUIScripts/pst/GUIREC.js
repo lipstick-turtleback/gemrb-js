@@ -265,7 +265,8 @@ export function updateRecordsWindow(svc, window) {
 
 	// :125–129 — Level Up is only live when LUCommon.CanLevelUp says so.
 	const levelUpButton = window.getControl(CID.LEVELUP_BUTTON);
-	levelUpButton?.setState(svc.canLevelUp?.(pc)?.can ? ButtonState.ENABLED : ButtonState.DISABLED);
+	// LUCommon.CanLevelUp(pc) is a bool (LUCommon.py:80).
+	levelUpButton?.setState(svc.canLevelUp?.(pc) ? ButtonState.ENABLED : ButtonState.DISABLED);
 
 	// :132–133 — the long name.
 	cellText(svc, window.getControl(CID.NAME), pc?.getLongName?.() ?? pc?.getName?.() ?? "");

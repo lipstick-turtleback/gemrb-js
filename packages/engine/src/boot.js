@@ -6309,6 +6309,15 @@ export async function bootEngine({
 			 * (Interface.cpp:1665–1672, over the fonts.2da map). Prefer
 			 * `svc.Control_SetFont(control, name)` when the script sets a control's font. */
 			getFont: (ref) => getFont(ref) ?? cache.peekBamFont?.(ref) ?? null,
+			/** **Port addition** — upstream's level-up check is the *script-layer* function
+			 * `LUCommon.CanLevelUp(actor)` (LUCommon.py:80–128), not a `GemRB` binding, so the
+			 * three GUI scripts that read it (`GUIREC.py:108`, `PortraitWindow.py:338`,
+			 * `pst/GUIREC.py`) went through three different invented shapes and got
+			 * `undefined`: the portrait's level-up icon never lit. The law itself is
+			 * `core/LevelUp.js` `canLevelUp` (the LUCommon port, including the demo/IWD2/PST
+			 * arms and the boot-injected GameCheck opts); this member is the bool wrapper
+			 * upstream returns. */
+			canLevelUp: (actor) => Boolean(actor && canLevelUp(actor, gameData, classTables).can),
 		};
 		// The Python module surface the C++ method table registers
 		// (GUIScript.cpp:12811–13136): every binding is reachable under its own name.

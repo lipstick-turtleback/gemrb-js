@@ -2223,3 +2223,13 @@ next wave what to skip.
     Check the binding's own argument parsing (`PyArg_ParseTuple`) before assuming a name maps to one arm.
     Pin: `r2073-svc-playsound.test.js` (int → `PlayDefaultSound(30, GUI)`, channel name resolution,
     ResRef → host seam, and a source scan for the dead name).
+22. **r2074 — `FA-23` slice 8: `canLevelUp`, one bool law in three invented shapes.** Upstream has no
+    `GemRB.CanLevelUp`: it is the script-layer `LUCommon.CanLevelUp(actor)` (`LUCommon.py:80–128`),
+    returning a **bool**, and three GUI scripts read it (`GUIREC.py:108`, `PortraitWindow.py:338`,
+    `pst/GUIREC.py:125–129`) — in the port as `Boolean(fn(pc))`, as a `capability()` probe tolerating
+    `{can}`, and as `fn(pc)?.can`. The name was `undefined`, so the portrait's level-up icon never lit
+    and PST's records page never enabled Level Up (FA-30). Fixed by exposing `canLevelUp(actor) → bool`
+    on the facade over the already-ported `core/LevelUp.js` (demo/IWD2/PST arms included) and
+    normalising the three sites. **The pattern to look for next:** when several call sites disagree
+    about a value's _shape_, the law is probably missing altogether — the divergence is the symptom.
+    Pin: `r2074-svc-canlevelup.test.js` (bool not object, XP threshold decides, missing actor is false).

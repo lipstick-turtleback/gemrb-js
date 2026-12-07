@@ -299,7 +299,8 @@ function portraitFlagText(pcID, svc, views) {
 	let flag = blank;
 	if (svc.getVar?.("DLG_SPEAKER") === pcID) flag = String.fromCharCode(154);
 	else if (svc.getVar?.("BARTER_PC") === pcID && !views.inventory) flag = String.fromCharCode(155);
-	const levelUp = svc.canLevelUp ? Boolean(svc.canLevelUp(svc.game?.findPC(pcID) ?? null)) : false;
+	// PortraitWindow.py:338 — LUCommon.CanLevelUp(pc) is a bool.
+	const levelUp = Boolean(svc.canLevelUp?.(svc.game?.findPC(pcID) ?? null));
 	if (levelUp)
 		return svc.isBG2OrEE ? flag + blank + String.fromCharCode(255) : String.fromCharCode(255);
 	return svc.isBG2OrEE ? flag + blank + blank : "";

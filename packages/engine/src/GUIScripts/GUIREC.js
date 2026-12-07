@@ -275,7 +275,8 @@ export function updateRecordsWindow(window, svc) {
 		window.getControl(id)?.setState(on ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 	enable(36, exportable(pc));
 	enable(0, capability(svc.canDualClass, pc));
-	enable(37, capability(svc.canLevelUp, pc));
+	// GUIREC.py:108 — LUCommon.CanLevelUp(pc) is a bool.
+	enable(37, svc.canLevelUp?.(pc) === true);
 
 	window.getControl(0x1000000e)?.setText(pc.getName());
 

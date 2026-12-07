@@ -37,6 +37,16 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ### Slices landed
 
+- **r2074 — `canLevelUp` (3 sites): one bool law, three invented shapes.** Upstream has no
+  `GemRB.CanLevelUp`; the check is the script-layer `LUCommon.CanLevelUp(actor)` (LUCommon.py:80–128)
+  and it returns a **bool**. Three GUI scripts read it (`GUIREC.py:108`, `PortraitWindow.py:338`,
+  `pst/GUIREC.py:125–129`) and the port had three different shapes for it: `svc.canLevelUp(pc)`,
+  `svc.canLevelUp(pc).can` and a `capability()` probe that tolerated both — while the name itself was
+  `undefined` on a real boot, so the portrait's level-up icon never lit. Fixed by exposing
+  `canLevelUp(actor) → bool` on the facade over the existing `core/LevelUp.js` law (the LUCommon port,
+  incl. the demo/IWD2/PST arms and the boot-injected GameCheck opts) and normalising the three call
+  sites. Pin: `r2074-svc-canlevelup.test.js` (a bool, not an object; the XP threshold decides; a missing
+  actor is `false`, never a throw). Census **49 → 48 names / 124 → 121 sites**.
 - **r2073 — `playDefaultSound` (5 sites): the arm of `PlaySound` the port never had.** `GemRB.PlaySound`
   is ONE binding with two arms (GUIScript.cpp:3715–3790): an **int** first argument is a defsound.2da row
   → `PlayDefaultSound(index, channel)` (:3746–3750, channel defaulting to GUI at :3743, a channel _name_
@@ -128,7 +138,7 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 - **r2067 — `getGameTime` (4 sites).** Renamed to the upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`) in `Clock.js` (both dial updates), `GUIJRNL.js` and `pst/Clock.js`; the six test fakes that supply it now author the upstream key too (they stand in for the facade, so they have to speak the facade's name). Deliberate side effect: the binding divides by `game.time.defaultTicksPerSec` with `??` where the port's camel seam used `|| 15` — upstream has no guard there, so the binding is the faithful one. Three fx-context fakes (`r1456`, `r1516`, `r1517`) keep the camel `getGameTime`: those are the **effect** seam, a different object from the GUI facade.
   The user-visible half: the camel `getGameTime` was never on the GUI facade at all (`svc.getGameTime === undefined`, now pinned by `r2067-svc-getgametime.test.js`), so every `svc.getGameTime?.() ?? 0` read silently produced **0** — the BG2 and PST dials' hour was stuck at 0 and the journal title's time was 0. This is what the `?.`-with-`?? fallback shape hides: a misspelled seam does not throw, it answers a plausible default.
 
-## The 60 names (the r2066 measurement; 49 remain at r2073)
+## The 60 names (the r2066 measurement; 48 remain at r2074)
 
 `class` column: `upstream name is X` = the counterpart exists on the facade, so the fix is to call it; `no upstream counterpart` = a Python helper the port never wrote (needs its `.py` read and a home in the module or the shared `*Common.js`).
 
