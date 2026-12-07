@@ -1197,6 +1197,11 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 files 13–14 (r1956–r1957):** `core/Spellbook.cpp` 92 → 99 (59 rows, 98.2 % of its ceiling) and
+`core/Projectile.cpp` 94 → 99 (71 rows, **99.2 %** of its ceiling, 11 missing points total — the closest
+to complete in the census). One flag each, both read and both benign (a lazy-generate + mask count; a
+documented `SetTarget` overload merge). 14/20 files re-baselined.
+
 **LB-1 file 12 (r1955):** `core/GameScript.cpp` 91 → 99. Its 18.2 % depth — the lowest in the census,
 and the row §4 singled out — is structural, not missing work: **14 of 36 rows are documented folds**
 carrying 43 % of the file's upstream LOC into `ScriptTables.js`/`GameScript.js`, and the missing depth

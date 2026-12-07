@@ -9,6 +9,28 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1956–r1957 — LB-1 files 13–14: `Spellbook.cpp` and `Projectile.cpp`, verified clean
+
+Two re-baselines with no defect between them, so they share one section. Both were audited in Phase 1
+(r1781 and r1778) and the census now finds a single flag in each; every flag was re-read this round.
+
+**`core/Spellbook.cpp` — 92 → 99.** 59 rows, 0 unresolved, 0 folded, depth 64.8 % of a 66.0 % ceiling =
+**98.2 % of reachable**. The one flag is `GetSpellInfoSize` (`:986–1003`): upstream's lazy
+`if (!i) GenerateSpellInfo()` then `if (!type)` size-or-mask is the port's `if (spellinfo.length === 0)`
+then `if (!type) return length`, with the same `1 << type & mask` count — branch counts are equal (3/3),
+the LOC ratio is only lower because the reverse `while (i--)` becomes a `for…of`. The audit's one real
+defect there (S-1, `RemoveSpell` sweeping memorization by the parsed id instead of the matched resref,
+and never clearing `spellinfo`) was fixed at r1781 with three pins.
+
+**`core/Projectile.cpp` — 94 → 99.** 71 rows, 0 unresolved, 0 folded, total missing depth **11 points**,
+depth 64.8 % of a 65.3 % ceiling = **99.2 % of reachable** — the closest to complete of any LB-1 file.
+Its one flag is the documented `SetTarget` overload merge (`:835–839`, the two-line free function the
+class method replaces). The two rows that carry any gap are faithful in a way worth naming:
+`UpdateChildren` (`:1443–1453`) is `children.filter(c => { c.update(); return c.isStillIntact(); })`,
+exactly upstream's update-then-erase loop — and it is a textbook MS-1 case, scoring 0 branches against
+upstream's 2; `GetEllipseOffset` (`:2171–2177`) keeps the integer arithmetic, `2 * trunc(sqrt(trunc(a*b/c)))`
+being C++'s int division plus the `static_cast<int>` of the sqrt.
+
 ## 2026-12-07 · r1955 — LB-1 file 12: `GameScript.cpp`, where 43 % of the file lives elsewhere
 
 `core/GameScript/GameScript.cpp` has the lowest depth in the whole census (18.2 %) and the plan's §4
