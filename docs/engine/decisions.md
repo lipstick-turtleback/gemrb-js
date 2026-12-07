@@ -5357,3 +5357,35 @@ isolation only and drops the aliases with it, since `View::AddAlias` is process-
 With this, **42 of 42 `GUIScripts/iwd2/*` files are ported and wired**. The other two IWD2 loose ends are not
 work: the `openItemInfoWindow` coverage read is closed with evidence (INV-14/INV-16/INV-17 already pin the
 three IWD2 branches, 13/13 green), and `CRE V2.2` needs one byte sample from a real IWD2:EE install.
+
+## r2020 — PST's engine tables are vendored, and the vendorer learned to skip directories
+
+Phase 8's first step needs no game data: GemRB ships `unhardcoded/pst` (305 entries, 1.4 MB) as the
+lowest-priority resource source every PST mount receives, exactly like the `bg2ee`/`bg2`/`iwd2`/`shared` sets
+vendored earlier. It is now `data/unhardcoded/pst.js` — **304 files, 527 KB of source** (164 `.pro`, 64
+`.2da`, 43 `.spl`, 19 `.vvc`, 4 `.ids`, 3 `.chu`, 2 `.bmp` and one each of `.bcs`/`.cre`/`.ini`/`.eff`/`.mos`)
+— and `UNHARDCODED_BY_TYPE` carries the `pst` key, so a pst mount gets it plus `shared`
+(`Interface.cpp:393–402`). Same licence reasoning as r1961: these are GemRB's own engine-distribution files,
+not extracted game bytes, and the sanction is the `unhardcoded/` exception in README "Upstream GemRB".
+
+The 305th entry is a `source/` **directory** (upstream's own `baldur.baf`), and the vendorer had always
+assumed a flat directory — every set vendored so far is flat. It now collects `Dirent`s, keeps only files and
+logs the skip, because a directory is not a resref `ResourceManager` can open (LB-3 in `found-issues.md`).
+Two things worth remembering for the next set: the generator's output is not Prettier-shaped, so a
+regeneration reformats the neighbouring `bg2.js`/`bg2ee.js`/`iwd2.js` wholesale until `biome check --write`
+runs over `src/data/unhardcoded/` — after which those three come back **byte-identical**, which is the
+neutrality check I used before staging anything; and `pst`'s set includes four game-resource-shaped entries
+(`baldur.bcs`, `dmhead.cre`, `wmmos2b.mos`, `MPALETTE.bmp`) that upstream ships inside `unhardcoded/`, so they
+are covered by the same sanction. If a PST boot ever shows they are the retail game's own bytes rather than
+GemRB's, they are a one-line allowlist away from being dropped.
+
+Deliberately **not** vendored: `override/pst`'s seven files. Four are plainly game resources (`ar1200.ini`, a
+map INI; `cannon.mve`, a movie; `spwi506.spl`, a spell; `wmmos1.mos`, art) and would break rule 2 outright;
+the other three (`efftext.2da`, `drmtxt2.2da`, `rndtreas.2da`) are engine tables that will be needed once
+the PST milestone starts, and they get their own allowlisted row then — the same shape as IWD2's
+`["iwd2", …, ["drmtxt2.2da", "efftext.2da", "skillrac.2da"]]` (r1961). Recording the split now keeps the
+"game bytes never enter git" line exactly where AGENTS.md puts it.
+
+What this does **not** do: no PST code reads these tables yet, and the milestone's own items (the GAM
+BESTIARY block behind `GetBeastsINI`, the `REVERSE_DOOR` baseline, the maze runtime, PSTOpcodes depth) are
+untouched. It is the mount, not the game.

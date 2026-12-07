@@ -1592,7 +1592,7 @@ The order follows AGENTS.md "Default target and sequencing".
    `GUISPL.py:241`'s `known_cnt - 8` wraps to `0xfffffffb` and keeps the scroll position instead of
    collapsing it to 0. **r2019 wired `MessageWindow`** — the last unwired IWD2 script. Its body
    (`OnLoad`'s three loads and every alias, the two-text-area swap, the inventory `MsgSys` overlay and
-   the portrait tail) had landed in r2007–r2008, but `iwd2/Game.js` imported the *shared* module and
+   the portrait tail) had landed in r2007–r2008, but `iwd2/Game.js` imported the _shared_ module and
    the registry left `GAME_SCRIPT_MODULES.iwd2.MessageWindow` unset, so an IWD2 boot asked for GUIW
    window 12 (bg2's host-mounted pane) and never built its own HUD. `iwd2/Game.py`'s
    `import MessageWindow` resolves inside the game's dir first (`GUIScript.cpp:13232–13245`), so
@@ -1610,7 +1610,15 @@ The order follows AGENTS.md "Default target and sequencing".
 
 ## 11. Phase 8 — PST:EE milestone (after IWD2:EE)
 
-1. Vendor `unhardcoded/pst` (305 files) and set its `UNHARDCODED_BY_TYPE` entry.
+1. **Vendored r2020.** `unhardcoded/pst` is now `data/unhardcoded/pst.js` (304 files, 527 KB of source:
+   164 `.pro`, 64 `.2da`, 43 `.spl`, 19 `.vvc`, 4 `.ids`, 3 `.chu`, 2 `.bmp` and one each of
+   `.bcs`/`.cre`/`.ini`/`.eff`/`.mos`) and `UNHARDCODED_BY_TYPE` carries the `pst` key, so a pst mount
+   receives it plus `shared` (Interface.cpp:393–402). The directory's 305th entry is a `source/`
+   subdirectory, not a resource — the vendorer now skips non-file entries and logs the skip (LB-3,
+   `found-issues.md`). Decision and provenance: `decisions.md` (r2020), which also records that
+   `override/pst`'s seven files were **not** vendored: four are game resources (`ar1200.ini`,
+   `cannon.mve`, `spwi506.spl`, `wmmos1.mos`) and the three engine tables (`efftext.2da`,
+   `drmtxt2.2da`, `rndtreas.2da`) need a rule-2 decision when the PST milestone starts.
 2. Read and write the GAM **BESTIARY** block: `BESTIARY_SIZE` 260 (`Game.h:35,236`) behind the
    `GetBeastsINI` gate (`GAMImporter.cpp:256–277, 1163–1186`). Native-save byte fidelity needs PST
    data, so ask the owner first.

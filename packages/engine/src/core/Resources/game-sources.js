@@ -29,6 +29,7 @@ import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_IWD2,
+	UNHARDCODED_PST,
 	UNHARDCODED_SHARED,
 } from "../../data/unhardcoded/index.js";
 import { keyMapKey } from "../../plugins/KEYImporter/KEYImporter.js";
@@ -195,6 +196,9 @@ const UNHARDCODED_BY_TYPE = Object.freeze({
 	// game type without an entry gets only the shared tables — which is why adding the
 	// key is the whole wiring step.
 	iwd2: UNHARDCODED_IWD2,
+	// Phase 8 item 1 (r2020): PST's own 304-file set. Same licence exception and the same
+	// wiring law — a game type without an entry gets only `unhardcoded/shared`.
+	pst: UNHARDCODED_PST,
 });
 
 /**

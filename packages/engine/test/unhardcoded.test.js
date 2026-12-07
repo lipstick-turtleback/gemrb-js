@@ -13,9 +13,40 @@ import { OVERRIDE_IWD2 } from "../src/data/override/index.js";
 import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_IWD2,
+	UNHARDCODED_PST,
 	UNHARDCODED_SHARED,
 } from "../src/data/unhardcoded/index.js";
 import { StaticDirectoryImporter } from "../src/plugins/DirectoryImporter/DirectoryImporter.js";
+
+test("Phase 8 item 1 (r2020): the PST set is vendored whole and mounts for pst only", () => {
+	// Upstream mounts `unhardcoded/<GameType>` then `unhardcoded/shared` (Interface.cpp:393–402).
+	// `unhardcoded/pst` holds 305 entries; one is the `source/` subdirectory (upstream's own
+	// baldur.baf script source), which is not a mountable resource — the generator skips it and
+	// logs the skip, so the vendored set is 304 files.
+	const pst = Object.keys(UNHARDCODED_PST);
+	assert.equal(pst.length, 304, "304 files; the source/ directory is not one");
+	assert.equal(UNHARDCODED_PST.source, undefined, "a directory entry is never a resource");
+	// The set is the PST tables, not a copy of another game's: 64 2DA, 164 .pro, 43 .spl, 19 .vvc
+	// and the handful of one-offs (3 .chu, 4 .ids, 2 .bmp, 1 each of .bcs/.cre/.ini/.eff/.mos).
+	const count = (ext) => pst.filter((name) => name.endsWith(`.${ext}`)).length;
+	assert.equal(count("pro"), 164);
+	assert.equal(count("2da"), 64);
+	assert.equal(count("spl"), 43);
+	assert.equal(count("vvc"), 19);
+	assert.equal(count("ids"), 4);
+	// A table PST's install lacks (its own `aligns.2da`, ASCII like every text entry).
+	assert.equal(typeof UNHARDCODED_PST["aligns.2da"], "string");
+	assert.match(UNHARDCODED_PST["aligns.2da"], /^2DA V1\.0/);
+	// The sets are separate bodies: PST's `aligns.2da` is not shared's, and the shared set still
+	// carries its own 110 files (the mount adds both, it never merges them).
+	assert.notEqual(UNHARDCODED_PST["aligns.2da"], UNHARDCODED_SHARED["aligns.2da"]);
+	assert.equal(Object.keys(UNHARDCODED_SHARED).length, 110);
+
+	// Mount wiring: `UNHARDCODED_BY_TYPE` in game-sources.js carries the key, so a pst config
+	// resolves to this set — and the BG2:EE set is untouched by it (rule 15).
+	assert.notEqual(UNHARDCODED_PST, UNHARDCODED_BG2EE);
+	assert.notEqual(UNHARDCODED_PST, UNHARDCODED_IWD2);
+});
 
 test("base64 round-trips binary data including padding", () => {
 	for (const len of [0, 1, 2, 3, 4, 5, 6, 17, 18, 19, 100]) {
