@@ -5389,3 +5389,40 @@ the PST milestone starts, and they get their own allowlisted row then — the sa
 What this does **not** do: no PST code reads these tables yet, and the milestone's own items (the GAM
 BESTIARY block behind `GetBeastsINI`, the `REVERSE_DOOR` baseline, the maze runtime, PSTOpcodes depth) are
 untouched. It is the mount, not the game.
+
+## r2021 — Phase 8 opens: PST's endgame, and a plan that was older than the code
+
+Before porting anything under Phase 8 I measured the three items the plan still listed as open, because the
+last few Planes of this file taught that a stale line costs a future round a re-audit. All three were already
+in the port and already pinned: the GAM **BESTIARY** block (`BESTIARY_SIZE` 260 at `Game.js:75`, the
+`GetBeastsINI` gate, the read at `GAMImporter.js:986–993` and the write with upstream's PST early return at
+`:1332–1339`, with `gam.test.js:341–367` pinning even upstream's four-byte-early read), the **PST maze** (the
+`Game.h:138–193` layouts, the 26-byte GAM records vs the 28-byte stride, and all five bindings, pinned by
+`r1518`/`r1720`) and the **`REVERSE_DOOR`/INI-spawn/`AUTOMAP_INI`** trio (`boot.js:4546`, `Map.js:2998`,
+`boot.js:1578`). Nothing was re-ported; the plan's items 2 and 3 now say *verified* with the cites, and
+`found-issues.md` carries the clean-area note so a later round skips them (rule 18).
+
+The work of the round is `GUIScripts/pst/QuitGame.js`, the first of PST's 21 GUI files. It is the clearest
+example yet of why the per-game tables exist: bg2's `QuitGame` quits and picks DemoEnd/Start by `QuitGame3`,
+iwd2's hands off to GUIWORLD's death window in twelve lines, and PST's *owns the whole chain* — the four movies
+(`["", "T1DEATH", "T1ABSORB", "FINALE", "CREDITS"]`) with `QuitGame1`/`QuitGame2` each played when the variable
+is **set** (so a set 0 plays the empty entry — `is not None`, not truthiness), then `QuitGame3` choosing between
+its own `DeathWindowEnd` (pause, window 25, the var itself as the reason strref in label 0x0fffffff, Done
+17237, `GAMEWIN` disabled) and the credits-and-quit tail. Two port-side additions, both rule 12: an
+out-of-range movie index is a named ERROR instead of upstream's IndexError, and each missing control on window
+25 logs instead of throwing.
+
+It also opens `GAME_SCRIPT_MODULES.pst` — the second per-game overlay, with `QuitGame` as its first entry — so
+PST scripts now resolve by GameType through the same `sys.path` law as IWD2's (GUIScript.cpp:13232–13245). The
+pin checks the overlay's resolution (pst → this module, iwd2 → its hand-off, bg2/bg2ee still shared, and a
+non-overridden name falling through to the generic table), the two `is not None` movie plays, the falsy
+`QuitGame3` tail, the death-window branch including Done's hotkey and press, and the out-of-range refusal.
+
+The remaining PST files, in the order the milestone will need them: `Game` (the boot entry), `Start` (PST's own
+main menu), `Maze` (the only game with the maze screen), then the record/inventory/book/map/journal/world
+overlays, and last the small ones (`Clock`, `FloatMenuWindow`, `NewLife`, `Autodetect`). `Maze.py` is the one to
+watch: it is the consumer that gives the five maze bindings their meaning, and its `GetMazeEntry` field use is
+where the port's in-memory valid/accessible ordering (file order, not the struct's declaration order) will
+finally be exercised — both orders are observationally identical today, because upstream's GAM reader and
+writer use the same order and `SetupMaze` writes both fields the same, but `Maze.py` is the file that will prove
+it or break it.

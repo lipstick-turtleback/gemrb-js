@@ -1619,14 +1619,31 @@ The order follows AGENTS.md "Default target and sequencing".
    `override/pst`'s seven files were **not** vendored: four are game resources (`ar1200.ini`,
    `cannon.mve`, `spwi506.spl`, `wmmos1.mos`) and the three engine tables (`efftext.2da`,
    `drmtxt2.2da`, `rndtreas.2da`) need a rule-2 decision when the PST milestone starts.
-2. Read and write the GAM **BESTIARY** block: `BESTIARY_SIZE` 260 (`Game.h:35,236`) behind the
-   `GetBeastsINI` gate (`GAMImporter.cpp:256–277, 1163–1186`). Native-save byte fidelity needs PST
-   data, so ask the owner first.
-3. Door baseline `REVERSE_DOOR` (`AREImporter.cpp:914`), the PST maze runtime (the
-   `Game.mazedata` consumers), INI spawns (`LoadIniSpawn`) and `AUTOMAP_INI`.
+2. **BESTIARY — verified r2021, no work left.** The block is in the port and pinned:
+   `BESTIARY_SIZE` 260 (`Game.js:75`, `Game.h:35,236`), the gate (`Interface.js` `getBeastsIni`,
+   Interface.h:465–468), the read (`GAMImporter.js:986–993`, GAMImporter.cpp:281–288) and the write
+   with the PST early-return shape (`GAMImporter.js:1332–1339`, PutFamiliars :1163–1186). `gam.test.js`
+   already pins the round trip and — importantly — the fact that upstream's own reader starts four
+   bytes early (`gam.test.js:341–367`), so a "fix" there would be a divergence. Only _native-save byte
+   fidelity against a real PST save_ still needs the install; the reader/writer law is settled.
+3. **All four present — verified r2021.** `REVERSE_DOOR` inverts the WED's `baseClosed`
+   (`AREImporter.cpp:911–915`) at `boot.js:4546`; the PST maze is the full stack — `Game.h:138–193`'s
+   layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:84–120`, 26-byte file records vs the
+   28-byte in-memory stride), the bindings (`GUIScript.js:3598–3712`: GetMazeEntry/GetMazeHeader/
+   SetMazeData/SetMazeEntry/SetupMaze) with `r1720`'s pin for the ME_* law and the wall mirroring,
+   and `r1518`'s for the GAM packing; INI spawns are `Map.js:2998` behind `GFFlags::SPAWN_INI`; and
+   `AUTOMAP_INI` is the header dword at `boot.js:1578` / `AreaView.js:99`. No gap found, so nothing
+   was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. Port `GUIScripts/pst/*`.
+5. **Ported: `pst/QuitGame.py` (r2021), 1 of 21.** PST's endgame is its own script, not the shared
+   one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
+   empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
+   label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
+   entry of a new `GAME_SCRIPT_MODULES.pst` overlay, so PST windows now resolve per GameType like
+   IWD2's. Remaining: the other 20 files (`Game`, `Start`, `Maze`, `GUIINV`, `GUIREC`, `GUIMA`,
+   `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`, `GUIOPT`, `GUIWORLD`, `GUIJRNL`, `MessageWindow`,
+   `PortraitWindow`, `FloatMenuWindow`, `Clock`, `LoadScreen`, `NewLife`, `Autodetect`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 

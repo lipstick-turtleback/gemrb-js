@@ -9,6 +9,30 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r2021 — Phase 8's BESTIARY and maze items were already done (`verified clean`)
+
+Before porting anything under Phase 8, the three items the plan still listed as open were measured against the
+oracle. All three are present and already pinned, so the round's finding is that the _plan_ was stale, not the
+code — recorded here so no later round re-audits them blind (rule 18).
+
+- **The GAM BESTIARY block.** `BESTIARY_SIZE` 260 (`Game.h:35,236`) lives at `Game.js:75`; the
+  `GetBeastsINI` gate is `Interface.js`'s `getBeastsIni` (Interface.h:465–468); the read is
+  `GAMImporter.js:986–993` (GAMImporter.cpp:281–288) and the write carries upstream's PST early return
+  (`GAMImporter.js:1332–1339`, PutFamiliars :1163–1186). `gam.test.js:341–367` pins the round trip _and_
+  upstream's own four-byte-early read, so the quirk cannot be "fixed" by a future round.
+- **The PST maze.** Layouts `Game.js:117–120` (Game.h:138–193), the GAM packer's 26-byte file records vs the
+  28-byte in-memory stride (`GAMImporter.js:84–120`, pinned by `r1518-gam-pst-maze.test.js`), and all five
+  bindings (`GUIScript.js:3598–3712`) with `r1720-python-bindings-gui.test.js`'s pin for the ME_* law, the
+  trap clearing at `-1` and the wall mirroring.
+- **`REVERSE_DOOR`, INI spawns, `AUTOMAP_INI`.** `boot.js:4546` inverts the WED's `baseClosed` under the
+  feature (AREImporter.cpp:911–915); `Map.js:2998` is `LoadIniSpawn` behind `GFFlags::SPAWN_INI`
+  (Map.cpp:2809–2817); `boot.js:1578`/`AreaView.js:99` read the `AUTOMAP_INI` header dword
+  (AREImporter.cpp:355–357).
+
+What this round _did_ port is the first PST GUI file (see the r2021 entry in `decisions.md`); the plan's
+Phase 8 items 2 and 3 are now marked verified with these cites, leaving only `CRE V2.2` and the PST
+milestone's remaining scripts.
+
 ## 2026-12-07 · r2020 — the table vendorer assumed every entry is a file (`fixed`)
 
 Vendoring PST's `unhardcoded/pst` set aborted on `EISDIR`: the directory holds a `source/` subdirectory

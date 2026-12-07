@@ -478,6 +478,7 @@ import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as PartyReformGui from "./GUIScripts/PartyReform.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
+import * as QuitGamePstGui from "./GUIScripts/pst/QuitGame.js";
 import * as QuitGameGui from "./GUIScripts/QuitGame.js";
 import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
@@ -698,6 +699,12 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// puts the game's own dir first on sys.path (GUIScript.cpp:13232–13245), and
 		// Interface.cpp:752's UpdateControlStatus call resolves through this table.
 		MessageWindow: MessageWindowIwd2Gui,
+	}),
+	// Phase 8 (r2021): PST's own scripts join the same overlay, one file at a time. Its QuitGame
+	// owns the whole endgame (four movies picked by QuitGame1/2, then the death window or the
+	// credits tail) — bg2's quits straight away and iwd2's hands off to GUIWORLD.
+	pst: Object.freeze({
+		QuitGame: QuitGamePstGui,
 	}),
 });
 
