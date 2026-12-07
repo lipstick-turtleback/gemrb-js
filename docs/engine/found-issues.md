@@ -4221,3 +4221,14 @@ against an older revision of the oracle). `port-depth --cite-outside` now report
 their row's span for `TextContainer.cpp`, down from 7. Two doc blocks legitimately cite two spans at
 once (`TextSpan`'s two ctors `:24–27`/`:29–32`, `DidFocus`/`DidUnFocus` `:816–826`) and are left as
 they are; the census pairs each with one overload, so its own mismatch report will keep listing them.
+
+## 2026-12-07 · r2045 — `TextArea.cpp`'s single flag read: the selection index is convention-free
+
+Verified clean, so no row: `TextArea::SpanSelector`'s option index. Upstream derives it by walking
+`subViews.rbegin()` in `OnMouseUp` (`:193–197`) **and** resolves it through the same reverse iterator
+in `TextAtIndex` (`:160–169`), so the two cancel — a click selects the span it landed on whichever
+way the array is ordered. The port indexes `spans` forward in all four places (`textAtIndex`,
+`makeSelection`, `onMouseUp`, `onKeyPress`), which is the same behaviour and one invariant fewer;
+`r2045-textarea-gui-rows.test.js` pins it, including the last-span case that a one-sided reversal
+would break. The census's SHALLOW flag on `OnMouseUp` is the compression, not a dropped branch.
+The 17 drifted cite ranges the read settled are the already-recorded GUI-5 class, not a new finding.

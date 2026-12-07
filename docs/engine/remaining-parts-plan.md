@@ -1174,8 +1174,20 @@ not host work.
    `RemoveContent`'s `378–382` are now `396–399` and `DrawContents`'s `702–729` is now `734–760`;
    `--cite-outside` for the file went 7 → **0**. One wrong doc claim fell out of it (**GUI-7**,
    `found-issues.md`): the `LayoutInFrameAtPoint` guard said "upstream asserts a font", which
-   upstream never does. Next: the other 17 seam files' flagged sets, largest first
-   (`TextArea` 17, `Control` 17, `ScrollView` 13, `EventMgr` 13, `Window` 12).
+   upstream never does.
+   **TextArea.cpp read r2045**: its single census flag (`SpanSelector::OnMouseUp`, `:187–202`,
+   SHALLOW) is a false alarm with a real edge — upstream derives the option index by walking
+   `subViews.rbegin()` (`:193–197`) while `TextAtIndex` walks the same reverse iterator
+   (`:160–169`), so the two cancel and a click still selects the span it landed on; the port indexes
+   `spans` forward everywhere, which is the same behaviour and a simpler invariant. Pinned by
+   `r2045-textarea-gui-rows.test.js` (13), including "the last span selects the last span" so a
+   later one-sided reversal cannot slip in. The file's 17 drifted cite ranges were re-derived from
+   the oracle the same way (`UpdateState` `539–570` → `541–570`, `AppendText` `446–515` → `446–510`,
+   `SetSelectOptions` `687–714` → `680–715`, …) plus two inline ones; `--cite-outside` keeps listing
+   five, all of them class-level doc blocks that legitimately cite a function outside the row the
+   census attributed them to (`102–115` = KeyEvent+OnKeyPress, `245–265` = DrawSelf+SetSpeakerPicture,
+   `:326` a line inside `UpdateScrollview`). Next: the other 16 seam files' flagged sets, largest
+   first (`Control` 17, `ScrollView` 13, `EventMgr` 13, `Window` 12).
 
 ---
 

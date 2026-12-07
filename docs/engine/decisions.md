@@ -6376,3 +6376,34 @@ relayout, the 1-arg overload always asks from the removed slot) and the foreign-
 path; `AppendText`'s empty-string no-op, alignment/colour inheritance and `TextLen` accumulation;
 `DrawContents`' caret gating (editable + focused + inside), the sprite's own `Frame.y`, the `printPos`
 advance and the logged missing-sprite refusal; and the two `SetMargin` overloads.
+
+## 2026-12-07 — r2045: `TextArea.cpp` read — the selection index, and 17 more drifted cites
+
+§8's per-file loop reached `core/GUI/TextArea.cpp` (48 rows, one flag).
+
+- **The flag is compression, not a gap.** `SpanSelector::OnMouseUp` (`:187–202`) walks
+  `subViews.rbegin()` to turn the clicked span into an option index; the port replaces the walk with
+  `spans.indexOf(span)`. Those agree *because* upstream resolves the same index through an equally
+  reversed `TextAtIndex` (`:160–169`): the two reversals cancel, so the observable law is "a press
+  selects the span under the pointer". The port keeps every index forward (the same law, one
+  invariant fewer) and the new pin includes the last-span case, which is exactly where a one-sided
+  "fix" toward upstream's iterator would start selecting the wrong option.
+- **Seventeen more drifted cites, same cause (GUI-5).** The port was written against an older
+  revision of the file, so doc blocks carried the spans of that revision: `SizeChanged` `78–95` →
+  `78–100`, `UpdateScrollview` `311–348` → `311–358`, `AppendText` `446–515` → `446–510`,
+  `UpdateState` `539–570` → `541–570`, `SetSelectOptions` `687–714` → `680–715`, `ClearText`
+  `729–750` → `729–751` and the rest of the set, plus the inline pair inside `SetSpeakerPicture`
+  (`253–257` → `254–258`) and `ClearSelectOptions` (`637–650` → `639–650`). Two cites deliberately
+  cover two upstream functions at once (`GetMargins / SetMargins` `267–277`,
+  `DidFocus / DidUnFocus` `582–587 + 589–594`) and now say so.
+- **What the checker will keep reporting, and why that is fine.** `--cite-outside` still lists five
+  hits, all class-level doc blocks the census attributes to a constructor row while they legitimately
+  cite a *different* function (`:102–115` KeyEvent+OnKeyPress, `:245–265` DrawSelf+SetSpeakerPicture,
+  `:326` the `DIALOGUE_SCROLLS` check inside `UpdateScrollview`). Those are the documented limit of
+  the instrument (r2044 recorded the same class for `TextSpan`'s ctors), not drift.
+
+Pinned by `r2045-textarea-gui-rows.test.js` (13): the option spans in option order and the numbered
+`"N. - "` prefix; press-to-select with the reported index and the last-span case; a press over no
+span keeping the selection; the digit keyboard law and its refusals; the recolour of old/new spans
+and the already-selected no-op; hover/leave restoring the plain *or* selected colour; `textAtIndex`'s
+bounds; the plain append; and a fresh `TextArea` having no options installed.
