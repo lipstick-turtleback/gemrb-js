@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1906 (`DCMainClassPress`/`DCClassBackPress`).** The class window's build is pinned
+   (`r1906-dualclass-classwindow.test.js`, 6 tests): the six `LOWER` labels with the injected
+   `CanDualInto` verdict per button, click→index, Done 11973/Return + Back 15416/Escape, text
+   area 10949, `DCClass` reset to -1 per open; Back closes and re-modals without resetting.
+   No divergence; verified 951 → 953.
    **r1905 (`DCClassSelect`/`DCClassDonePress`).** Both hoisted (`dcClassSelectIn`,
    `dcClassDonePressIn`) and pinned (`r1905-dualclass-class.test.js`, 6 tests): the select/toggle
    law incl. the untouched text area on toggle-off, and Done's store-and-advance. One documented

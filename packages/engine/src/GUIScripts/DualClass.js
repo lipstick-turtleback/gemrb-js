@@ -244,37 +244,60 @@ export function openDualClassWindow(pc, svc) {
 	return flow;
 }
 
-/** DCMainClassPress (DualClass.py:292–349): the six class buttons, gated per CanDualInto. */
-function dcMainClassPress() {
-	const { pc, svc } = flow;
-	const window = flow.svc.loadWindow(6, "GUIREC");
+/**
+ * DCMainClassPress (DualClass.py:292–349) — builds the class-selection window (GUIREC 6).
+ *
+ * Six buttons (controls 1–6), one per column of `dualclas`: each gets its class's `LOWER`
+ * string and is enabled **only** when `CanDualInto` says the actor may switch into it, which is
+ * the only place the six-way gate becomes visible to the player. Done (8) starts `DISABLED`
+ * with the default (Return) hotkey, Back (7) is enabled with Escape, the text area (9) starts on
+ * the authored hint string 10949, and `DCClass` resets to -1 so no stale pick survives a trip
+ * back to this window.
+ *
+ * Port seam: upstream stores the pick in the `DCClass` GUI variable (`SetVarAssoc`) and reads it
+ * back in `DCClassSelect`; the port binds each button's click to its index. The gate is injected
+ * so the six-way law is testable without a live actor.
+ * — verified, unit-tested (r1906-dualclass-classwindow.test.js).
+ */
+export function dcMainClassPressIn(
+	state,
+	{ canDual = (index) => canDualInto(index, state?.pc, state?.svc) } = {},
+) {
+	if (!state) return;
+	const window = state.svc?.loadWindow(6, "GUIREC");
 	if (!window) {
 		Log(LogLevel.WARNING, "DualClass", "DCMainClassPress: GUIREC window 6 is unavailable");
 		return;
 	}
-	flow.classWindow = window;
-	flow.classIndex = -1;
-	const classText = svc.gameData?.loadTable("clastext", true);
+	state.classWindow = window;
+	state.classIndex = -1;
+	const classText = state.svc?.gameData?.loadTable("clastext", true);
 	for (let i = 0; i < 6; i++) {
 		const ctrl = window.getControl(i + 1);
 		if (!ctrl) continue;
-		const ref = classText?.queryFieldSigned(flow.classes[i] ?? "", "LOWER") ?? 0;
-		ctrl.setText(svc.getString(ref));
-		ctrl.setAction(ControlAction.Click, () => dcClassSelect(i));
-		ctrl.setState(canDualInto(i, pc, svc) ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+		const ref = classText?.queryFieldSigned(state.classes?.[i] ?? "", "LOWER") ?? 0;
+		ctrl.setText(state.svc.getString(ref));
+		ctrl.setAction(ControlAction.Click, () => dcClassSelectIn(state, i));
+		// :317–321 — only a class CanDualInto approves gets an enabled button.
+		ctrl.setState(canDual(i) ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 	}
 	const done = window.getControl(8);
-	done?.setText(svc.getString(11973));
+	done?.setText(state.svc.getString(11973));
 	done?.setState(ButtonState.DISABLED);
-	done?.setAction(ControlAction.Click, () => dcClassDonePress());
+	done?.setAction(ControlAction.Click, () => dcClassDonePressIn(state));
 	done?.setHotKey(GEM_KEY.RETURN);
 	const back = window.getControl(7);
-	back?.setText(svc.getString(15416));
+	back?.setText(state.svc.getString(15416));
 	back?.setState(ButtonState.UNPRESSED);
-	back?.setAction(ControlAction.Click, () => dcClassBackPress());
+	back?.setAction(ControlAction.Click, () => dcClassBackPressIn(state));
 	back?.setHotKey(GEM_KEY.ESCAPE);
-	window.getControl(9)?.setText(svc.getString(10949));
+	window.getControl(9)?.setText(state.svc.getString(10949));
 	window.displayModal(ModalShadow.Gray);
+}
+
+/** The flow wrapper for `dcMainClassPressIn` — `DCMainClassPress()` over the live globals. */
+function dcMainClassPress() {
+	dcMainClassPressIn(flow);
 }
 
 /**
@@ -352,11 +375,21 @@ function dcClassDonePress() {
 	dcClassDonePressIn(flow);
 }
 
-/** DCClassBackPress (DualClass.py:439–444). */
+/**
+ * DCClassBackPress (DualClass.py:439–444) — close the class window, nothing else. The pick
+ * (`DCClass`) and the main step are left as they are; `DCMainClassPress` resets the pick the
+ * next time the window is opened.
+ * — verified, unit-tested (r1906-dualclass-classwindow.test.js).
+ */
+export function dcClassBackPressIn(state) {
+	state?.classWindow?.close();
+	if (state) state.classWindow = null;
+	state?.window?.displayModal(ModalShadow.Gray);
+}
+
+/** The flow wrapper for `dcClassBackPressIn` — `DCClassBackPress()` over the live globals. */
 function dcClassBackPress() {
-	flow.classWindow?.close();
-	flow.classWindow = null;
-	flow.window?.displayModal(ModalShadow.Gray);
+	dcClassBackPressIn(flow);
 }
 
 /** DCMainSkillsPress (DualClass.py:446–456) → DCOpenProfsWindow (:458–493). */

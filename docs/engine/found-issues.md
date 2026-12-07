@@ -9,6 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1906 — `DCMainClassPress`/`DCClassBackPress` (verified clean, no rows)
+
+The class window's build (`DualClass.py:292–349`) is where the six-way `CanDualInto` gate becomes
+visible: controls 1–6 get their class's `LOWER` string and are enabled only for an approved
+target, Done (8) starts off on 11973 with the Return default, Back (7) is on with 15416/Escape,
+the text area (9) carries 10949 and `DCClass` resets to -1 on every open. `DCClassBackPress`
+(`:439–444`) closes the window and hands the modal back, resetting nothing — the reset belongs to
+the next open. Both now hoisted (`dcMainClassPressIn`, `dcClassBackPressIn`) and pinned by
+`r1906-dualclass-classwindow.test.js` (6 tests: the gate asked for all six in order with a mixed
+verdict, click-to-index wiring, the Done/Back/text-area wiring, Back's close+modal-only, an
+unavailable window logged with the flow untouched, and missing-flow no-ops). **No divergence.**
+Verified 951 → 953.
+
 ## 2026-12-07 · r1905 — `DCClassSelect`/`DCClassDonePress` (one documented deviation)
 
 | Field         | Value                                                                                                                                                                                                                                                                                                                                               |

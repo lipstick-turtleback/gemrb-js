@@ -2418,3 +2418,28 @@ selected class puts the button back to `ENABLED`, disables Done, sets the index 
 deliberately leaves the text area alone (`:366–367`).
 
 Verified **949 → 951**.
+
+## 2026-12-07 — the six class buttons are the gate, and the pick lives in a closure (r1906)
+
+`DCMainClassPress` (`DualClass.py:292–349`) is the only place the `CanDualInto` verdict becomes
+visible to a player: controls 1–6 are built from the `dualclas` column order, each labelled with
+its class's `LOWER` string, and each enabled or disabled by that one call per index. The pin
+therefore asserts the _questions asked_ (`[0, 1, 2, 3, 4, 5]`, in order) and the mixed verdict
+per button, not merely "some buttons are off" — a build that forgot the gate would leave six
+enabled buttons and still pass a looser assertion.
+
+Two plumbing differences are recorded rather than ported literally. Upstream puts the pick in a
+GUI variable (`DCClassButton.SetVarAssoc ("DCClass", i)`) and `DCClassSelect` reads it back with
+`GemRB.GetVar`; the port binds each button's click to its index, so there is no script-variable
+round trip and no window-manager support needed for `SetVarAssoc`. And upstream's `DCMainClassPress`
+resets `DCClass = -1` _and_ writes the same value through `SetVar`; the port resets the index on
+the flow, which is the only reader. Both are shape, not law: clicking button _i_ selects class
+_i_, Done starts disabled until a pick exists, and reopening the window forgets the old pick.
+
+`DCClassBackPress` (`:439–444`) is deliberately the smallest handler in the chain — close the
+window, hand the modal back, change nothing else. That "nothing else" is the pin: the pick and
+the step survive Back, because only the next `DCMainClassPress` resets the pick and only
+`DCClassDonePress` advances the step. A refactor that tidies the two resets together would make
+Back silently discard a class the player had already chosen.
+
+No divergence. Verified **951 → 953**.
