@@ -7303,3 +7303,30 @@ become "a binding we forgot to port".
 Census **51 → 50 names / 163 → 129 sites**; FA-23 is 20/70. Verified: `npm test` **8004 passed / 0 failed /
 211 skipped**; `npm run test:data` **8212 passed / 0 failed**; `npm run check:fix && npm run check`;
 `npm run build:web`; `npm run port:report`.
+
+## r2073 — FA-23 slice 7: `PlaySound`'s int arm, and the name invented for it
+
+`GemRB.PlaySound` parses its arguments twice (`GUIScript.cpp:3746–3773`): an **int** first argument is a
+defsound.2da row and goes to `PlayDefaultSound(index, channel)` (`:3750`), with the channel defaulting to
+GUI (`:3743`) and a channel *name* resolved through `AudioSettings::GetChannelByName` (`:3747–3749`);
+anything else is a sound ResRef played with the ScreenAction preset.
+
+The port had only the ResRef arm under `playSound`, and the GUI scripts called the index arm on
+`svc.playDefaultSound` — an invented name, defined nowhere, at five sites. So the identify chime
+(`InventoryCommon.py:979,992`), the stolen/sold stings (`GUISTORE.py:1595,1132`) and the drunk slur
+(`:1929`) never played at all: a `?.()` on an undefined member is exactly the silent shape rule 12
+forbids, and no test could see it because every GUI-script fake authored the name the module read.
+
+Fixed by giving the facade the whole binding: an int goes to `playDefaultSoundIdx(index, channel)` with
+GUI as the default and name resolution when a string channel is passed; a ResRef still delegates to the
+host's audio seam (the browser has no SDL mixer, so that arm stays a platform seam, not engine code).
+The five call sites now say `svc.PlaySound(...)` — the upstream spelling.
+
+Pin: `r2073-svc-playsound.test.js` — SOUND-1 intercepts the installed `AudioPlayback` and asserts
+`PlaySound(30)` → `playDefaultSound(30, SFXChannel.GUI)`; SOUND-2 asserts a channel name resolves to a
+non-default channel; SOUND-3 asserts a ResRef reaches the host seam; SOUND-4 is a source scan proving the
+invented name is gone from `GUIScripts/`.
+
+Census **50 → 49 names / 129 → 124 sites**; FA-23 is 21/70. Verified: `npm test` **8007 passed / 0 failed /
+211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
+`npm run port:report`.

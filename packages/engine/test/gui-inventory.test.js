@@ -1540,7 +1540,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 			rumourRequests.push([percent, ref]);
 			return session.store.getDrink(1).DrinkName;
 		},
-		playDefaultSound: (sound) => sounds.push(sound),
+		PlaySound: (sound) => sounds.push(sound),
 	};
 
 	const bar = openStoreWindow(svc);

@@ -37,6 +37,18 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ### Slices landed
 
+- **r2073 — `playDefaultSound` (5 sites): the arm of `PlaySound` the port never had.** `GemRB.PlaySound`
+  is ONE binding with two arms (GUIScript.cpp:3715–3790): an **int** first argument is a defsound.2da row
+  → `PlayDefaultSound(index, channel)` (:3746–3750, channel defaulting to GUI at :3743, a channel _name_
+  resolved through `AudioSettings::GetChannelByName` at :3747–3749), anything else a sound ResRef through
+  the ScreenAction preset (:3754–3773). The port's `playSound` seam implemented only the ResRef arm and
+  grew an invented `svc.playDefaultSound` for the index one — read at five sites and defined nowhere, so
+  `GemRB.PlaySound(DEF_IDENTIFY)` (`InventoryCommon.py:979,992`), `DEF_STOLEN` (`GUISTORE.py:1595`),
+  `DEF_SOLD` (`:1132`) and `DEF_DRUNK` (`:1929`) were all silent. Fixed by giving the facade the whole
+  law (int → `playDefaultSoundIdx` with the GUI default; string → the host audio seam) and pointing the
+  five call sites at `svc.PlaySound`. Pin: `r2073-svc-playsound.test.js` — the int arm reaches
+  `PlayDefaultSound(30, SFXChannel.GUI)`, a channel _name_ resolves, the ResRef arm reaches the host
+  seam, and a source scan proves the invented name is gone. Census **50 → 49 names / 129 → 124 sites**.
 - **r2072 — `getFont` (34 sites): the resolver that did not exist, and a declared port addition.** Every
   label, icon and stat count in the port's container/store/spellbook windows is built with
   `createButtonLabel(button, id, font, text, flags)` (the port of `GUIClasses.py:352–355`,
@@ -116,7 +128,7 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 - **r2067 — `getGameTime` (4 sites).** Renamed to the upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`) in `Clock.js` (both dial updates), `GUIJRNL.js` and `pst/Clock.js`; the six test fakes that supply it now author the upstream key too (they stand in for the facade, so they have to speak the facade's name). Deliberate side effect: the binding divides by `game.time.defaultTicksPerSec` with `??` where the port's camel seam used `|| 15` — upstream has no guard there, so the binding is the faithful one. Three fx-context fakes (`r1456`, `r1516`, `r1517`) keep the camel `getGameTime`: those are the **effect** seam, a different object from the GUI facade.
   The user-visible half: the camel `getGameTime` was never on the GUI facade at all (`svc.getGameTime === undefined`, now pinned by `r2067-svc-getgametime.test.js`), so every `svc.getGameTime?.() ?? 0` read silently produced **0** — the BG2 and PST dials' hour was stuck at 0 and the journal title's time was 0. This is what the `?.`-with-`?? fallback shape hides: a misspelled seam does not throw, it answers a plausible default.
 
-## The 60 names (the r2066 measurement; 50 remain at r2072)
+## The 60 names (the r2066 measurement; 49 remain at r2073)
 
 `class` column: `upstream name is X` = the counterpart exists on the facade, so the fix is to call it; `no upstream counterpart` = a Python helper the port never wrote (needs its `.py` read and a home in the module or the shared `*Common.js`).
 

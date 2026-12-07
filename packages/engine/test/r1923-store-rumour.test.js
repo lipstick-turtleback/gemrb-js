@@ -142,7 +142,7 @@ function mkSvc({
 			rumours.push({ chance, table });
 			return rumour;
 		},
-		playDefaultSound: (ref) => sounds.push(ref),
+		PlaySound: (ref) => sounds.push(ref), // GemRB.PlaySound(DEF_DRUNK), GUISTORE.py:1929
 		loadWindow: () => null,
 	};
 	return { svc, store, pc, tokens, sounds, sprites, rumours, bases, vars };

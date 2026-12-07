@@ -477,7 +477,7 @@ test("The identify chain marks items identified through spell or scroll (Invento
 		getString: (ref) => `str${ref}`,
 		refresh: () => {},
 		UseItem: () => {},
-		playDefaultSound: (index) => {
+		PlaySound: (index) => {
 			press.default = index;
 		},
 		gameType: "bg2", // GameCheck reads GemRB.GameType

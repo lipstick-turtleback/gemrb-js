@@ -185,13 +185,13 @@ export function tryAutoIdentification(
 function identifyUseSpell(svc, pc, entry, nativeSlot) {
 	hasSpecialSpell(svc.gs, pc, SP_IDENTIFY, 1);
 	markAsIdentified(pc, nativeSlot, entry);
-	svc.playDefaultSound?.(DEF_IDENTIFY);
+	svc.PlaySound?.(DEF_IDENTIFY);
 	openItemInfoWindow(svc, { value: entry.Slot }, false);
 }
 
 function identifyUseScroll(svc, pc, entry, nativeSlot) {
 	if (hasSpecialItem(svc.gs, pc, 1, 1)) markAsIdentified(pc, nativeSlot, entry);
-	svc.playDefaultSound?.(DEF_IDENTIFY);
+	svc.PlaySound?.(DEF_IDENTIFY);
 	openItemInfoWindow(svc, { value: entry.Slot }, false);
 }
 

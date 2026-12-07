@@ -5996,9 +5996,26 @@ export async function bootEngine({
 					return -1;
 				}),
 			playMovie: playGameMovie,
-			// GUICG19.py:73, GUIScript.cpp:3738–3751 — the preview is speech on
-			// the character channel and replaces the previous preview.
-			playSound: guiHooks.windowServices?.playSound ?? guiScript.playSound,
+			/** GemRB.PlaySound (GUIScript.cpp:3715–3790) — both arms of the one
+			 * binding. An **int** first argument is a defsound.2da row:
+			 * `PlayDefaultSound(index, channel)` (:3746–3750), channel defaulting to
+			 * GUI (:3743) and a string naming a channel resolved through
+			 * `AudioSettings::GetChannelByName` (:3747–3749). Anything else is a
+			 * sound ResRef played through the ScreenAction preset (:3754–3773); the
+			 * host's audio seam serves that arm (the browser has no SDL mixer), so it
+			 * stays a delegation. The port used to expose only the ResRef arm under
+			 * this name and a separate invented `playDefaultSound`, which is why
+			 * `GemRB.PlaySound(DEF_IDENTIFY)` (InventoryCommon.py:979,992;
+			 * GUISTORE.py:1132,1595,1834) resolved to nothing (r2073). */
+			playSound: (ref, channel = null, x = 0, y = 0, flags = 0) => {
+				if (typeof ref === "number") {
+					const name = typeof channel === "string" ? channel : null;
+					return playDefaultSoundIdx(ref, name ? getChannelByName(name) : SFXChannel.GUI);
+				}
+				const seam = guiHooks.windowServices?.playSound ?? guiScript.playSound;
+				if (flags || x || y) return seam(ref, { pos: x || y ? { x, y } : null, channel });
+				return seam(ref, channel ?? undefined);
+			},
 			/** LoadScreen.StartLoadScreen — the module call GUILOAD.py:146 makes when a save is
 			 * entered from inside a running game (a GUIScript module call, not a GemRB
 			 * binding, so it goes through the same dispatch LoadMap's own

@@ -2212,3 +2212,14 @@ next wave what to skip.
     visible instead of pretending to be a binding. **The rule:** when the census shows a name with no
     upstream counterpart, the answer is either a _ported mechanism_ (the helper's real home) or a
     _declared deviation with a cite_ — never a quiet `?.()` no-op, which is what 34 `undefined` fonts were.
+21. **r2073 — `FA-23` slice 7: half of `PlaySound` was missing.** `GemRB.PlaySound` is one binding with
+    two arms (`GUIScript.cpp:3715–3790`): an int is a defsound.2da row → `PlayDefaultSound(index, channel)`
+    (`:3746–3750`, channel default GUI at `:3743`, name→channel via `GetChannelByName` at `:3747–3749`);
+    anything else is a ResRef through the ScreenAction preset (`:3754–3773`). The port implemented the
+    ResRef arm under `playSound` and invented `svc.playDefaultSound` for the index arm — read at five
+    sites, defined nowhere, so `DEF_IDENTIFY`/`DEF_STOLEN`/`DEF_SOLD`/`DEF_DRUNK` were silent (FA-29).
+    Fixed on the facade as the whole law, with the five sites on `svc.PlaySound`. The arm split is the
+    same failure shape as r2071's `getPC`: **one upstream binding, two port names, one of them imaginary.**
+    Check the binding's own argument parsing (`PyArg_ParseTuple`) before assuming a name maps to one arm.
+    Pin: `r2073-svc-playsound.test.js` (int → `PlayDefaultSound(30, GUI)`, channel name resolution,
+    ResRef → host seam, and a source scan for the dead name).

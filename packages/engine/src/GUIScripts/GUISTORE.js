@@ -350,7 +350,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 		}
 		// StealPressed (GUISTORE.py:1593–1596): a passed skill check plays DEF_STOLEN even
 		// when ChangeStoreItem then fails (no room); upstream shows no error window.
-		svc.playDefaultSound?.(DS.DS_STOLEN);
+		svc.PlaySound?.(DS.DS_STOLEN); // GUISTORE.py:1595 PlaySound(DEF_STOLEN)
 		if (!result.ok) {
 			Log(LogLevel.WARNING, "GUISTORE", "StealPressed: ChangeStoreItem failed ({})", result.reason);
 		}
@@ -650,7 +650,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					session.game.addGold(side ? subtotal(side, row) : -subtotal(side, row));
 				if (!result.ok) failure ??= result.reason;
 			}
-			if (side) svc.playDefaultSound?.(DS.DS_SOLD);
+			if (side) svc.PlaySound?.(DS.DS_SOLD); // GUISTORE.py:1132 PlaySound(DEF_SOLD)
 		} else if (side === 0) {
 			// ToBackpackPressed/BuyPressed fill from the bottom, since removals shift stock.
 			for (const { entry, index } of chosen.toReversed()) {
@@ -663,7 +663,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				chosen.map(({ index }) => index),
 			);
 			if (!result.ok) failure = result.reason;
-			else svc.playDefaultSound?.(DS.DS_SOLD); // GUISTORE.py:1132 PlaySound(DEF_SOLD)
+			else svc.PlaySound?.(DS.DS_SOLD); // GUISTORE.py:1132 PlaySound(DEF_SOLD)
 		}
 		selected[side].clear();
 		refresh();
@@ -1747,7 +1747,7 @@ export function bindStoreRumourWindow(win, footer, svc) {
 			textarea.appendText(getString(text));
 			textarea.appendText("\n\n");
 		}
-		svcInner.playDefaultSound?.(DS.DS_DRUNK); // GUISTORE.py:1929
+		svcInner.PlaySound?.(DS.DS_DRUNK); // GUISTORE.py:1929
 		update();
 	}
 
