@@ -2989,3 +2989,31 @@ position on **every** tick. The port reproduces that; `r1926-sdl-axis-motion.tes
 it explicitly, along with the `|v|^accel · sign · dt · speed` cursor law, the screen clamp
 and the four scroll-key press/release transitions (with the no-repeat rule while a stick is
 held). §9.1 is closed; §9.2's P3 queue is untouched.
+
+## 2026-12-07 — the plan's §8–§9 lists were stale; the ledger percentages are the next baseline (r1927)
+
+Phase 6 §9.2's remaining items turned out to be done as well: `Actor::CheckOnDeath` /
+`DestroySelf` (`Actor.cpp:5783–5920`) are ported (`Actor.js:5474`, `:6005`) and pinned by
+`r1553-actor-checkondeath.test.js`, `Map::UpdateScripts` (`Map.cpp:424–646`) is
+`Map.js:815` and drives `checkOnDeath` at `:918`, and the "VVC rotated/sequenced subset"
+has no upstream counterpart by that name — the VEF/VVC phase machine (`P_ONSET`/`P_HOLD`/
+`P_RELEASE`, `SetPhase` `ScriptedAnimation.cpp:314–326`, `UpdatePhase` `:435–516`) is
+ported in `ScriptedAnimation.js`. With §9.1 closed at r1926, **Phases 0–6 of the plan are
+now either done or verified**: what the plan still lists (§10 IWD2:EE, §11 PST:EE, §12 the
+optional classic packs) is forward milestones, not missing parts of the BG2:EE port.
+
+That makes the _ledger_ the place to look next, and it does not agree with itself. The
+method census (`scripts/port-methods.mjs`, run guarded this round) reports
+**1259/1259 upstream methods present, 0 missing across the 20 class-based partial files** —
+100 % on every one of them — while the hand `portPercent` recorded beside them runs 68–99 %.
+`core/Inventory.cpp` is the clearest case: its own notes record slot statics, the weight
+law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry,
+`CopyFrom`, the equip/weapon slice (verified r1588/r1589) and `TryEquipAll` (r1607) — every
+upstream function — against a recorded 68 %.
+
+The census proves _name presence_, not body fidelity, so the percentages are not simply
+wrong: they are stale assessments whose fix needs a per-file read of the notes and named
+tests. Recorded as **LB-1** rather than bumped wholesale in this round, because a percentage
+raised without that reading would be a status claim the round cannot support. The re-baseline
+is the next ledger unit of work; its evidence table is
+[`audit-ledger-baseline-2026-12-07.md`](audit-ledger-baseline-2026-12-07.md).

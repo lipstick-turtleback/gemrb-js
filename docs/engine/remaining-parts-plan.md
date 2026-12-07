@@ -1104,17 +1104,19 @@ Each capability still needs proxy code in `@grb/sdl`, a web adapter in
 `@grb/platform-web/sdl-*` and a headless test; a capability the host truly lacks fails as
 `SDL_Unsupported`, with a log line.
 
-### 9.2 Pending-queue P3 items (`port-manifest.json → pending`)
+### 9.2 Pending-queue P3 items (`port-manifest.json → pending`) — **verified r1927**
 
-| Item                                       | Plan                                                                                                                                                                                                              |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Area script pass dependencies              | Port actor state/death handling in the area pass (`Map.cpp:424–646`, `Actor.cpp:5788`). INI spawns (`LoadIniSpawn`) are PST/IWD-only (`Game.cpp:893–897`), so do them in §10/§11.                                 |
-| PathFinderScheduler worker-thread loop     | Port only if profiling shows a frame-time problem. If it does, use a Worker in `@grb/platform-*` behind the existing scheduler seam (`PathFinderScheduler.cpp`), and record it in `decisions.md`.                 |
-| VVC rotated/sequenced subset (P0 residual) | Port the remaining `ScriptedAnimation` rotated and sequenced draw branches. This combines with the §7.2 item 5 read.                                                                                              |
-| Remaining preservation parsers             | BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV. Port each when its first consumer needs it. Movies and sounds stay deferred under the boot plan. ACM renaming waits for the audio milestone (r1766 deviation). |
-| Re-pin e2e                                 | Only after Phases 1–5 exit. Re-pin `_archive_/e2e` against the `apps/game` ids (rule 6).                                                                                                                          |
+| Item                                       | Status / plan                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Area script pass dependencies              | **Verified r1927**: `Actor::CheckOnDeath`/`DestroySelf` (`Actor.cpp:5783–5920`) are ported (`Actor.js:5474`, `:6005`) and pinned by `r1553-actor-checkondeath.test.js`; `Map::UpdateScripts` (`Map.cpp:424–646`) is `Map.js:815` and drives `checkOnDeath` at `:918`. INI spawns stay PST/IWD-only (§10/§11). |
+| PathFinderScheduler worker-thread loop     | Port only if profiling shows a frame-time problem (unchanged). If it does, use a Worker in `@grb/platform-*` behind the existing scheduler seam and record it in `decisions.md`.                                                                                                                              |
+| VVC rotated/sequenced subset (P0 residual) | **Verified r1927**: no upstream construct carries that name. The VEF/VVC phase machine — `P_ONSET`/`P_HOLD`/`P_RELEASE`, `SetPhase` (`ScriptedAnimation.cpp:314–326`), `UpdatePhase` (`:435–516`) — is ported in `ScriptedAnimation.js:53,301,506`.                                                           |
+| Remaining preservation parsers             | Port each when its first consumer needs it (unchanged): BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV. Movies and sounds stay deferred under the boot plan; ACM renaming waits for the audio milestone.                                                                                                   |
 
----
+**Carried forward as LB-1** ([`found-issues.md`](found-issues.md)): the ledger's hand
+`portPercent` lags the evidence in its own notes — the method census is 1259/1259 present,
+0 missing, against 68–99 % hand values. The next ledger work is a per-file re-baseline from
+the notes + named tests ([`audit-ledger-baseline-2026-12-07.md`](audit-ledger-baseline-2026-12-07.md)).
 
 ## 10. Phase 7 — IWD2:EE milestone (starts after BG2:EE exits Phases 0–5)
 

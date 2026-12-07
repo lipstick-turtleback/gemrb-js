@@ -9,6 +9,23 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1927 — Phase 6 §9.2 verified; the ledger's hand percentages lag it (**LB-1 open**)
+
+Report: [`audit-ledger-baseline-2026-12-07.md`](audit-ledger-baseline-2026-12-07.md).
+
+| Id   | Severity | Port location              | Oracle / tool                                    | Finding                                                                                                                                                                                                                                                                                                                                                                                         | Status |
+| ---- | -------- | -------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| LB-1 | P2       | the ledger's `portPercent` | `scripts/port-methods.mjs`, `port-manifest.json` | The method census reports **1259/1259 methods present, 0 missing across 20 class-based partial files**, yet the hand percentages beside them run 68–99 %. `core/Inventory.cpp` is the clearest case: its own notes record every slice ported or verified through r1607, while the record still says 68 %. The fix is a per-file re-baseline from the notes + named tests, not a wholesale bump. | `open` |
+
+Verified clean in the same pass (§9.2 items 1 and 3): `Actor::CheckOnDeath` / `DestroySelf`
+(`Actor.cpp:5783–5920`) are ported (`Actor.js:5474`, `:6005`) and pinned by
+`r1553-actor-checkondeath.test.js`; `Map::UpdateScripts` (`Map.cpp:424–646`) is
+`Map.js:815` and drives `checkOnDeath` at `:918`. The "VVC rotated/sequenced subset" has no
+upstream counterpart by that name — the VEF/VVC phase machine (`P_ONSET`/`P_HOLD`/`P_RELEASE`,
+`SetPhase`, `UpdatePhase`) is ported in `ScriptedAnimation.js:53,301,506`.
+
+Verified stays **966** (no ledger status changed this round).
+
 ## 2026-12-07 · r1926 — Phase 6 §9.1's SDL driver surface (**SD-1 fixed**)
 
 Report: [`audit-sdl-driver-2026-12-07.md`](audit-sdl-driver-2026-12-07.md). Every name in
