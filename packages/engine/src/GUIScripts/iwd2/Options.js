@@ -85,7 +85,7 @@ export function onLoad(svc) {
 
 	// :26–27 — the version label in the page's own corner.
 	const versionLabel = optionsWindow.getControl(VERSION_LABEL);
-	versionLabel?.setText?.(svc.version ?? "");
+	versionLabel?.setText?.(svc.GEMRB_VERSION ?? ""); // GemRB.Version upstream (FA-44)
 
 	// :29–45 — five page buttons; the keyboard one is upstream's own TODO (:44–45).
 	const bind = (id, ref, action) => {

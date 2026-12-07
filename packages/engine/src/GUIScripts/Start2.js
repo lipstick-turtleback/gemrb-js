@@ -28,7 +28,7 @@ export function addVersionLabel(window, svc, y, width, x = 0) {
 		// (GUIScript.cpp:2008–2019); the port used to thunk `svc.getFont`, which no facade publishes,
 		// so every version label was created font-less and drew nothing.
 		"REALMS",
-		svc.version ?? "",
+		svc.GEMRB_VERSION ?? "", // GemRB.Version upstream (FA-44); the constant exists
 		IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,
 	);
 }

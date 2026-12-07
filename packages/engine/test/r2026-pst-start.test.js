@@ -92,7 +92,9 @@ function fakeFacade({ skipIntro = 0, version = "GemRB v0.9.4" } = {}) {
 			quit: () => calls.push(["quit"]),
 			loadGame: (save) => calls.push(["loadGame", save]),
 			setNextScript: (name) => calls.push(["setNextScript", name]),
-			version,
+			// Start.py:33 reads `GemRB.Version`, which the module does not define (FA-45); the port
+			// reads the constant `GUIScript.cpp:13204` publishes.
+			GEMRB_VERSION: version,
 		},
 	};
 }
@@ -160,7 +162,7 @@ test("the version label is the authored 640×30 frame on FONTDLG (Start.py:32–
 		{ x: 0, y: 415, w: 640, h: 30 },
 		"the authored frame (PST is the only pack with a fixed one)",
 	);
-	assert.equal(String(label.queryText()), "GemRB v0.9.4", "GemRB.Version");
+	assert.equal(String(label.queryText()), "GemRB v0.9.4", "GemRB.GEMRB_VERSION (FA-45)");
 	assert.equal(label.textColor.r, 255);
 	assert.equal(label.textColor.g, 255);
 	assert.equal(label.textColor.b, 255);
@@ -195,7 +197,7 @@ test("addVersionLabel passes the REALMS resref, not a facade thunk (Start2.js:19
 	const manager = fakeManager();
 	const window = new Window(new Region(0, 0, 640, 480), manager);
 	// the facade publishes no getFont at all, which is why the old thunk always yielded null
-	addVersionLabel(window, { version: "v" }, 0, 640);
+	addVersionLabel(window, { GEMRB_VERSION: "v" }, 0, 640);
 	const label = window.getControl(0x0fff0000);
 	assert.ok(label);
 	assert.equal(String(label.queryText()), "v");

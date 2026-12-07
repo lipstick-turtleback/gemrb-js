@@ -137,11 +137,11 @@ export function onLoad(svc) {
 			800,
 			30,
 			svc.getFont?.("REALMS2") ?? null,
-			svc.version ?? "",
+			svc.GEMRB_VERSION ?? "", // GemRB.Version upstream (FA-44)
 			IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,
 		);
 	}
-	versionLabel?.setText?.(svc.version ?? ""); // :56
+	versionLabel?.setText?.(svc.GEMRB_VERSION ?? ""); // :56 — GemRB.Version upstream (FA-44)
 
 	setStatus(protocolButton, ButtonState.ENABLED); // :57
 	setStatus(newGameButton, ButtonState.ENABLED);

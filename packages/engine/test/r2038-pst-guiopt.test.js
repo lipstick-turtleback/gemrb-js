@@ -231,7 +231,9 @@ function makeSvc({ views = {} } = {}) {
 			svc.windows[`${pack}:${id}`] = window;
 			return window;
 		},
-		version: "v1.1.0000",
+		// GUIOPT.py:75 reads GemRB.Version, which the module does not define (FA-45); the port
+		// reads the constant GUIScript.cpp:13204 publishes.
+		GEMRB_VERSION: "v1.1.0000",
 		options,
 	};
 	return svc;

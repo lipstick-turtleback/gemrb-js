@@ -10,9 +10,9 @@
 // so a second entry never replays them. Quit is a modal START window 3 with strrefs 20582/23787/23789.
 //
 // `GemRB.Version` (:33) is a dead attribute upstream — the module registers `GEMRB_VERSION`
-// (GUIScript.cpp:13204) and nothing else — so the label is left with the empty string the port's
-// `svc.version` yields, and the miss is logged (rule 12) rather than crashing the whole OnLoad the way
-// upstream's AttributeError does.
+// (GUIScript.cpp:13204) and nothing else — so upstream's AttributeError leaves the label empty and
+// aborts the rest of OnLoad. The port reads the constant that exists (FA-45, r2084): the label
+// fills, and the deviation is recorded in decisions.md.
 
 import { ControlAction } from "../../core/GUI/Control.js";
 import { IE_FONT_ALIGN_CENTER, IE_FONT_SINGLE_LINE } from "../../core/GUI/TextSystem/Font.js";
@@ -98,13 +98,10 @@ function openMainMenu(svc) {
 		"",
 		IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,
 	);
-	if (svc.version === undefined || svc.version === null) {
-		// Upstream reads `GemRB.Version`, an attribute the module never registers (only
-		// `GEMRB_VERSION`, GUIScript.cpp:13204), so upstream raises AttributeError here and the rest of
-		// OnLoad never runs. The port keeps going with the empty string and names the miss.
-		Log(LogLevel.DEBUG, "pst/Start", "OnLoad: no GemRB.Version binding; the label stays empty");
-	}
-	label.setText(String(svc.version ?? "")); // :33
+	// :33 — upstream reads `GemRB.Version`, an attribute the module never registers (only
+	// `GEMRB_VERSION`, GUIScript.cpp:13204), so upstream raises AttributeError here and the rest
+	// of OnLoad never runs. The port reads the constant that exists (FA-45).
+	label.setText(String(svc.GEMRB_VERSION ?? "")); // :33
 	label.setColors(new Color(255, 255, 255), label.bgColor); // :34 SetColor({r: 255, g: 255, b: 255})
 
 	window.focus?.(); // :36 StartWindow.Focus()

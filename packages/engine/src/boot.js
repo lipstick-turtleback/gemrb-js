@@ -258,7 +258,7 @@ import {
 	writeGame,
 	writeWorldMap,
 } from "./core/Interface.js";
-import { CoreSettings, GEMRB_STRING } from "./core/InterfaceConfig.js";
+import { CoreSettings, GEMRB_STRING, GEMRB_VERSION } from "./core/InterfaceConfig.js";
 import {
 	ASI,
 	CREItem,
@@ -6018,6 +6018,10 @@ export async function bootEngine({
 			 * skipped the recolour with no log; the interface's own rule is that an
 			 * out-of-range index falls back to palette 0, which `palettes16At` already does. */
 			getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
+			/** GemRB.GEMRB_VERSION (GUIScript.cpp:13204) — the module's version constant. The
+			 * scripts spell it `GemRB.Version`, which the module never defines (FA-45); the port
+			 * publishes the name that exists and the scripts read it. */
+			GEMRB_VERSION,
 			getScreenSize: () => guiHooks.windowManager?.screenSize() ?? { w: 640, h: 480 },
 			/** GemRB.GetGameString (GUIScript.cpp:275–297) — STR_LOADMOS/STR_AREANAME/
 			 * STR_TEXTSCREEN off the live Game (LoadScreen.py:53, GUIMACommon, TextScreen). */

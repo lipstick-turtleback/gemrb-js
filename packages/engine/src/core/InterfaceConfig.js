@@ -44,6 +44,23 @@ export class CoreInitializationException extends Error {
  * lets the host append its version. */
 export const GEMRB_STRING = "GemRB";
 
+/**
+ * VERSION_GEMRB (InterfaceConfig.h:18) — the stamp of the pinned upstream checkout the port
+ * mirrors (`_blobs_/gemrb-master`, the committed oracle backup). `GEMRB_STRING` is
+ * `"GemRB v" VERSION_GEMRB` upstream (:20); the port keeps the two apart because its own
+ * `GEMRB_STRING` is the bare name (see above) and only the version label needs the stamp.
+ */
+export const VERSION_GEMRB = "0.9.5-git";
+
+/**
+ * GEMRB_VERSION — the module constant `GemRB_v` publishes for the GUI scripts
+ * (GUIScript.cpp:13204 `PyModule_AddStringConstant(pGemRB, "GEMRB_VERSION", GEMRB_STRING)`).
+ * Note the upstream mismatch this round records (FA-45): every script that shows the engine
+ * version reads `GemRB.Version`, a name the module does not define, so upstream raises
+ * AttributeError and its version labels stay empty. The port reads this constant instead.
+ */
+export const GEMRB_VERSION = `GemRB v${VERSION_GEMRB}`;
+
 /** CoreSettings (InterfaceConfig.h:26–104). */
 export class CoreSettings {
 	constructor() {

@@ -2338,3 +2338,12 @@ next wave what to skip.
     sites**; FA-42/FA-43. Pin: `r2082-window-alias-globals.test.js` — WIN-1 (OPTWIN minimize drives
     the ACTWIN clock through the alias, then GS_PORTRAITPANE minimizes PORTWIN on init), WIN-2
     (ToggleMenuWindow), WIN-3 (OPTHELP registration + the buddy-label click writing through it).
+31. **r2084 — the version label, and the upstream name that does not exist.** `GemRB.Version` is
+    read by all eight scripts that show the engine version, but the module registers only
+    `GEMRB_VERSION` (`GUIScript.cpp:13204`, value `"GemRB v" VERSION_GEMRB` from
+    `InterfaceConfig.h:18–20`), so upstream raises `AttributeError` there and the labels stay empty
+    (on PST the rest of `OnLoad` never runs at all). The port's invented `svc.version` is replaced by
+    the constant that exists — `VERSION_GEMRB`/`GEMRB_VERSION` in `core/InterfaceConfig.js` (the
+    canonical home, `InterfaceConfig.h:18–20`), published on the GUI facade — and the eight sites
+    read it. Deviation recorded (`FA-45`, decisions.md): the label fills. Census **36 → 35 names /
+    72 → 64 sites**. Pin: `r2084-gemrb-version.test.js`.

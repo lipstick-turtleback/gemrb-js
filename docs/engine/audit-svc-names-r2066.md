@@ -25,7 +25,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2070 (4 slices landed)**                       | **52 names / 205 sites**   |
 | of the 52, names whose upstream counterpart _is_ on the facade | **12**                     |
 | of the 52, names with no upstream counterpart at all           | **50**                     |
-| **remaining at r2082 (15 slices landed)**                      | **36 names / 72 sites**    |
+| **remaining at r2084 (16 slices landed)**                      | **35 names / 64 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -90,6 +90,15 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
   `onPaneChange` is the host's repaint hook, now carried by the same bind argument as the panes
   instead of as a facade read. Census **42 → 36 names / 105 → 72 sites**. Pins:
   `r2082-window-alias-globals.test.js` (WIN-1..3).
+
+- **r2084 — `version` (8 sites): a name neither side defines.** `GemRB.Version` is read by every
+  script that shows the engine version (`bg2/Start.py:46,82,148`, `Start2.py:43`, `GUIOPT.py:75`,
+  `pst/Start.py:33`, `iwd2/Start.py:56`, `iwd2/Options.py:26`) but the module registers only
+  `GEMRB_VERSION` (`GUIScript.cpp:13204`, `InterfaceConfig.h:18–20`), so upstream's labels stay
+  empty on an `AttributeError`. The port publishes the constant that exists
+  (`InterfaceConfig.js`: `VERSION_GEMRB` + `GEMRB_VERSION`) and the eight sites read it — the
+  deviation (`FA-45`) is recorded in decisions.md. Census **36 → 35 names / 72 → 64 sites**. Pin:
+  `r2084-gemrb-version.test.js`.
 
 ### Camel spellings that resolve (r2078)
 

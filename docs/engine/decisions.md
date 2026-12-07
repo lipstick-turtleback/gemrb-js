@@ -7650,3 +7650,35 @@ Pins: `r2082-window-alias-globals.test.js` — WIN-1 (OPTWIN minimize → the AC
 alias, then `GS_PORTRAITPANE` minimizing PORTWIN on init), WIN-2 (`ToggleMenuWindow`), WIN-3
 (`optHelpText` registers OPTHELP, and the buddy label's click writes through it). Suite 8045
 passed / 0 failed / 211 skipped. Census 42 → 36 names, 105 → 72 sites.
+
+## 2026-12-07 — r2084: the version label, and the upstream name that does not exist
+
+`FA-45`. The tested surface is small and the finding is upstream's: `GemRB.Version` does not exist.
+
+The GUIScript module registers exactly one version constant, `GEMRB_VERSION`
+(`PyModule_AddStringConstant(pGemRB, "GEMRB_VERSION", GEMRB_STRING)`, `GUIScript.cpp:13204`), whose
+value is `"GemRB v" VERSION_GEMRB` (`InterfaceConfig.h:18–20`). Every script that shows the engine
+version reads `GemRB.Version` instead — `bg2/Start.py:46,82,148`, `Start2.py:43`, `StartOpt.py:26`,
+`GUIOPT.py:75`, `pst/Start.py:33`, `iwd2/Start.py:56`, `iwd2/Options.py:26` — so upstream raises
+`AttributeError` at that line: the labels stay at whatever the CHU authored, and on PST's `OnLoad`
+the rest of the function never runs. The port had invented a `svc.version` and filled the label with
+`""`, which is neither upstream's value nor its behaviour.
+
+Decision: publish the constant that exists. `core/InterfaceConfig.js` gains `VERSION_GEMRB`
+(`"0.9.5-git"` — the stamp of the pinned `_blobs_/gemrb-master`, the canonical home for
+`InterfaceConfig.h`) and `GEMRB_VERSION = "GemRB v" + VERSION_GEMRB`; the GUI facade carries
+`GEMRB_VERSION` as the module-level constant `GUIScript.cpp:13204` publishes, and the eight sites
+read it. `GEMRB_STRING` stays the bare name, because the port's window-title law compares against it
+(`Interface.cpp:1546–1553`) and only the version label wants the stamp.
+
+**Deviation, recorded here and in `found-issues.md` (`FA-45`):** upstream's label is empty because of
+the typo; the port's shows `GemRB v0.9.5-git`. That is the one place this sweep chooses the constant
+over the script's spelling, on the grounds that the constant is what upstream *publishes* for exactly
+this purpose (its doc name says `GEMRB_VERSION`, its callers all want the version) and that a dead
+label is a bug rather than a behaviour worth preserving. No other name in this family got such a
+licence: the rest were renamed to the binding they should have used.
+
+Pins: `r2084-gemrb-version.test.js` — VER-1 (the constant's value and the bare `GEMRB_STRING`),
+VER-2 (the booted facade publishes `GEMRB_VERSION` and no `version`), VER-3 (`addVersionLabel` writes
+it into the `0x0fff0000` label, and an empty facade leaves the label empty rather than writing
+"undefined"). Suite 8048 passed / 0 failed / 211 skipped. Census 36 → 35 names, 72 → 64 sites.

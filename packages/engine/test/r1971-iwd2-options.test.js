@@ -101,7 +101,7 @@ function spySvc({ page = optionsPage(), withAlias = true } = {}) {
 	const svc = {
 		calls,
 		startWin,
-		version: "test",
+		GEMRB_VERSION: "test", // Options.py:26 reads GemRB.Version (FA-45)
 		getString: (ref) => `str${ref}`,
 		loadWindow: (id, pack) => {
 			if (pack !== "GUIOPT") return null;

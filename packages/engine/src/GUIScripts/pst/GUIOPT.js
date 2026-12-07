@@ -127,7 +127,8 @@ export function initOptionsWindow(svc, window) {
 	configOptButton(window.getControl(9), 38156, () => openMoviesWindow(svc)); // :73 Movies
 
 	const version = window.getControl(0x10000007); // :76
-	if (version) version.setText(String(svc.version ?? ""));
+	if (version)
+		version.setText(String(svc.GEMRB_VERSION ?? "")); // GemRB.Version upstream (FA-44)
 	else Log(LogLevel.WARNING, "pst/GUIOPT", "InitOptionsWindow: no version label (0x10000007)");
 
 	// :80–81 — the GemRB options button is sized from the Audio button's frame.
