@@ -1366,8 +1366,11 @@ The order follows AGENTS.md "Default target and sequencing".
    `GUI_SCRIPT_GAME_DIR` + `GAME_SCRIPT_MODULES` + `resolveGuiScriptModule` in `boot.js`, with the
    engine's own dispatch (`runGUIScript`, the keymap probe, `guiScriptEngine.loadScript/runFunction`)
    passing the mount's `gameType`. `iwd2/QuitGame` is the first window on it (12 lines upstream: a
-   hand-off to the shared death window, where bg2's same-named script quits and picks DemoEnd/Start).
-   Next windows: pick by what the boot path touches first (Main/Game/Start), then chargen.
+   hand-off to the shared death window, where bg2's same-named script quits and picks DemoEnd/Start);
+   `iwd2/Game` is the second (r1966: protagonist mode 2 where bg2 passes 1, `SetSaveDir` before the
+   pane, `GameExpansion` straight to 3). `SetSaveDir` is shared code and landed with it
+   (`GUICommon.py:723–729`). **2 of 42 ported.** Next windows: pick by what the boot path touches
+   first (Main/Start/Menu), then chargen.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

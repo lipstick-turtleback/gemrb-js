@@ -10,7 +10,7 @@ import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isBG1, isBG2OrEE, isHOW, isIWD2, isPST } from "./GameCheck.js";
+import { isBG1, isBG2OrEE, isHOW, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { RES } from "./ieRestype.js";
 import { learnSpellCopies } from "./Spellbook.js";
 
@@ -24,6 +24,22 @@ function resolveTables(tables) {
 		Log(LogLevel.ERROR, "GUICommon", "CommonTables is not loaded");
 	}
 	return resolved ?? null;
+}
+
+/**
+ * SetSaveDir (GUICommon.py:723–729) — choose the `SaveDir` token the save/load windows and
+ * `SaveGame` use. Both IWD games always save to `mpsave` (they are multiplayer-first), BG1 does
+ * the same in its multiplayer play mode (`PlayMode == 1`), and every other game uses `save`.
+ * @param {object} svc the GUI-script facade (`GemRB` in the Python original)
+ */
+export function setSaveDir(svc) {
+	if (isIWD1(svc) || isIWD2(svc)) {
+		svc.setToken("SaveDir", "mpsave");
+	} else if (isBG1(svc) && svc.getVar("PlayMode") === 1) {
+		svc.setToken("SaveDir", "mpsave");
+	} else {
+		svc.setToken("SaveDir", "save");
+	}
 }
 
 /**

@@ -3704,3 +3704,26 @@ fall-through for a window a game does not override, and both `QuitGame` bodies.
 Rule 15 check: nothing game-specific entered shared code. The overlay is data keyed by `GameType`, the
 generic table stays the bg2 scripts the port was built against, and a game with no overlay behaves
 exactly as before.
+
+## 2026-12-07 — iwd2's Game window, and the shared SetSaveDir it needs (r1966)
+
+The second file on the per-game GUIScript seam is `iwd2/Game.py`, and it is the case the seam was
+built for: same filename as bg2's `Game.py`, three different laws. IWD2 asks for **protagonist mode 2**
+where bg2 asks for 1 (`Game.py:15`); it calls `GUICommon.SetSaveDir()` before loading the message pane
+(`:17`); and its `GameExpansion` upgrades saves **straight to 3** (`:22–25`) instead of walking BG2's
+ToB chain (4/5). The port's bg2 `enterGame` is gated on `isBG2OrEE`, so an IWD2 mount previously ran a
+no-op — correct before the port, wrong now, and no longer the case.
+
+`SetSaveDir` is not an IWD2 file: it lives in the **shared** `GUICommon.py:723–729` and is ported
+there, with its own law intact (both IWD games save to `mpsave`; BG1 only in multiplayer play mode;
+everything else `save`). Rule 15 check: the shared module gained the shared function, the game-specific
+lives in the overlay, and nothing dispatches on a game name inside shared code.
+
+**Deliberately not ported yet:** `iwd2/Game.py` also has no extra exports beyond these two, but the
+_unported_ `Main.py`/`Start2.py` are what call `Game.EnterGame`, so on a live IWD2 mount these functions
+are still unreachable — the seam is ready and the next windows (Main/Start/Menu) are what light it up.
+Recorded so a later round does not mistake "ported" for "reachable"; the pins exercise the functions
+directly and the resolution separately.
+
+**Ported count for item 5: 2 of 42.** Both files chosen because they are the ones the boot path
+touches first and because they need no new engine seams.

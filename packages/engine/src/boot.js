@@ -429,6 +429,7 @@ import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as QuitGameIwd2Gui from "./GUIScripts/iwd2/QuitGame.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
@@ -557,6 +558,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/QuitGame.py:10–12 is a pure hand-off to the shared death window, where bg2's
 		// QuitGame quits and then chooses DemoEnd/Start by the QuitGame3 var.
 		QuitGame: QuitGameIwd2Gui,
+		// iwd2/Game.py asks for protagonist mode 2 (bg2 asks for 1), sets the save-dir token
+		// before the message window, and upgrades saves straight to expansion 3.
+		Game: GameIwd2Gui,
 	}),
 });
 
