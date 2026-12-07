@@ -1401,9 +1401,10 @@ The order follows AGENTS.md "Default target and sequencing".
    between them** (`CharGen.py` … `CharGen8.py`), so the whole iwd2 chargen flow now exists end to end.
    **r1979 started `GUIREC`** (1495 lines, in slices): slice 1 is the window-free core — `Exportable`,
    `GetECL`, `GetNextLevelExp`, the `GetBonusSpells` matrix, `HasClassFeatures`, `GetFavoredClass`,
-   `DisplayFavouredEnemy`/`DisplaySavingThrows` and the `[p]` text builders. Next slices:
-   `InitRecordsWindow` + the general page, then weapons/skills/misc, the help window and the level-up
-   windows.
+   `DisplayFavouredEnemy`/`DisplaySavingThrows` and the `[p]` text builders; **slice 2** (r1980) is
+   `InitRecordsWindow` (the window's furniture, against the upstream-named `Control_*`/`View_*` bindings)
+   and `DisplayMisc`. Next: `UpdateRecordsWindow` + the general page, then weapons/skills, the help window
+   and the level-up windows.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

@@ -14,13 +14,16 @@
 // The text area is either passed in or the module's `RecordsTextArea`, exactly as upstream
 // falls back to its global.
 
+import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
+import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { IE } from "../../includes/ie_stats.js";
 import { GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
-import { getClassRowName, getRaceRowName } from "../GUICommon.js";
+import { getClassRowName, getRaceRowName, setCurrentDateTokens } from "../GUICommon.js";
 import { getActorClassTitle } from "../GUICommonWindows.js";
+import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "../GUIRECCommon.js";
 import { LEVELS } from "./IDLUCommon.js";
 
 // GUIREC.py:22–35 — the module globals.
@@ -295,4 +298,144 @@ export function getNextLevelExp(svc, level, adjustment, asString = 0) {
 	}
 	if (asString) return svc.GetString(24342); // :232–233 — "godhood"
 	return 0; // :234
+}
+
+/* ------------------------------------------------------- slice 2: the window */
+
+/**
+ * OpenHelpWindow (GUIREC.py:1050–1080) — the help pane is slice 3. Until then the button is
+ * wired to a named gap rather than left dead (rule 12).
+ */
+export function openHelpWindow(_svc) {
+	Log(LogLevel.WARNING, "iwd2/GUIREC", "OpenHelpWindow: the help pane is not ported yet");
+}
+
+/** OpenLevelUpWindow (GUIREC.py:1176–1243) — the level-up frame is slice 4. */
+export function openLevelUpWindow(_svc) {
+	Log(LogLevel.WARNING, "iwd2/GUIREC", "OpenLevelUpWindow: the level-up pane is not ported yet");
+}
+
+/** UpdateRecordsWindow (GUIREC.py:909–1038) — the page repaint; slice 3. */
+export function updateRecordsWindow(_svc, _window) {
+	Log(LogLevel.WARNING, "iwd2/GUIREC", "UpdateRecordsWindow: the record pages are not ported yet");
+}
+
+/**
+ * InitRecordsWindow (GUIREC.py:48–115) — the record window's fixed furniture: the portrait
+ * icon, the four side buttons (info, biography, export, customize), the four page radio
+ * buttons that write `SelectWindow`, and the level-up button. `SelectWindow` starts at 1, the
+ * general page.
+ */
+export function initRecordsWindow(svc, window) {
+	setRecordsWindow(window); // :52
+
+	// :54–57 — the portrait icon is a locked picture button, no image of its own
+	const portrait = window.getControl(2);
+	svc.Button_SetState?.(portrait, ButtonState.LOCKED);
+	svc.View_SetFlags?.(portrait, ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
+
+	// :59–61 — information (the help files)
+	const info = window.getControl(1);
+	svc.Control_SetText?.(info, 11946);
+	svc.Control_SetAction?.(info, () => openHelpWindow(svc));
+
+	// :63–65 — biography
+	const biography = window.getControl(59);
+	svc.Control_SetText?.(biography, 18003);
+	svc.Control_SetAction?.(biography, () => openBiographyWindow(selectedPC(svc), svc));
+
+	// :67–69 — export
+	const exportBtn = window.getControl(36);
+	svc.Control_SetText?.(exportBtn, 13956);
+	svc.Control_SetAction?.(exportBtn, () => openExportWindow(selectedPC(svc), svc));
+
+	// :71–73 — customize
+	const customize = window.getControl(50);
+	svc.Control_SetText?.(customize, 10645);
+	svc.Control_SetAction?.(customize, () => openCustomizeWindow(selectedPC(svc), svc));
+
+	// :75–100 — the four page buttons: radio buttons bound to `SelectWindow` 1–4
+	const pages = [
+		[60, 40316, 1], // general
+		[61, 40317, 2], // weapons and armour
+		[62, 40318, 3], // skills and feats
+		[63, 33500, 4], // miscellaneous
+	];
+	for (const [controlId, tooltip, value] of pages) {
+		const button = window.getControl(controlId);
+		svc.View_SetTooltip?.(button, tooltip);
+		svc.Control_SetVarAssoc?.(button, "SelectWindow", value);
+		svc.View_SetFlags?.(button, ButtonFlags.RADIOBUTTON, BitOp.OR);
+		svc.Control_SetAction?.(button, () => updateRecordsWindow(svc, window));
+	}
+
+	svc.SetVar("SelectWindow", 1); // :102
+
+	// :104–106 — level up
+	const levelUp = window.getControl(37);
+	svc.Control_SetText?.(levelUp, 7175);
+	svc.Control_SetAction?.(levelUp, () => openLevelUpWindow(svc));
+}
+
+/** The record window repaints for the single selected PC (GUIREC.py:911). */
+function selectedPC(svc) {
+	const pc = svc.GameGetSelectedPCSingle?.() ?? null;
+	if (!pc) Log(LogLevel.ERROR, "iwd2/GUIREC", "no single selected PC for the record window");
+	return pc;
+}
+
+/**
+ * DisplayMisc (GUIREC.py:861–907) — the miscellaneous page: the favourite spell and weapon,
+ * the most powerful vanquished, the time spent, and the party-share percentages of the kill
+ * totals. The page is pure text, so it is pinned without a window.
+ */
+export function displayMisc(svc, pc, area = recordsTextArea) {
+	// :863–867 — the party's kill totals, for the two percentage rows
+	let totalPartyExp = 0;
+	let totalCount = 0;
+	const partySize = svc.GetPartySize?.() ?? 0;
+	for (let i = 1; i <= partySize; i++) {
+		const other = svc.GetPCStats?.(i) ?? null;
+		if (!other) continue;
+		totalPartyExp += other.KillsTotalXP ?? 0;
+		totalCount += other.KillsTotalCount ?? 0;
+	}
+
+	const stat = svc.GetPCStats?.(pc) ?? null; // :869
+	if (!stat) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "DisplayMisc: no PCStats for the record");
+		return;
+	}
+
+	// :871–875 — favourites
+	area?.append?.(`[color=ffff00]${svc.GetString(40320)}[/color]\n`);
+	area?.append?.(delimitedStrRefs(svc, 11949, stat.FavouriteSpell, 0));
+	area?.append?.(delimitedStrRefs(svc, 11950, stat.FavouriteWeapon, 0));
+
+	// :877–880 — combat details
+	area?.append?.(`\n[color=ffff00]${svc.GetString(40322)}[/color]\n`);
+	area?.append?.(delimitedStrRefs(svc, 11947, stat.BestKilledName, 0));
+
+	// :882–883 — time spent: SetCurrentDateTokens fills the DURATION tokens and returns the text
+	const game = svc.game ?? null;
+	if (game) {
+		const time = svc.time ?? game.time ?? null;
+		const when =
+			time && typeof svc.getString === "function"
+				? setCurrentDateTokens(stat, game, time, (ref) => svc.getString(ref))
+				: "";
+		area?.append?.(delimitedText(svc, 11948, when, 0));
+	} else Log(LogLevel.ERROR, "iwd2/GUIREC", "DisplayMisc: no game for the time spent");
+
+	// :885–890 — the kill totals
+	area?.append?.(delimitedText(svc, 11953, stat.KillsTotalXP ?? 0, 0));
+	area?.append?.(delimitedText(svc, 11954, stat.KillsTotalCount ?? 0, 0));
+
+	// :892–897 — the party share of the xp total (`stat * 100 // TotalPartyExp`)
+	const xpShare = totalPartyExp ? Math.trunc(((stat.KillsTotalXP ?? 0) * 100) / totalPartyExp) : 0;
+	area?.append?.(delimitedText(svc, 11951, `${xpShare}%`, 0));
+
+	// :899–904 — and of the kill count
+	const killShare = totalCount ? Math.trunc(((stat.KillsTotalCount ?? 0) * 100) / totalCount) : 0;
+	area?.append?.(delimitedText(svc, 11952, `${killShare}%`, 0));
 }

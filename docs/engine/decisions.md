@@ -4026,3 +4026,25 @@ that needs it, since IWD2's `RaceData` **is** `racetext` (`CommonTables.py:50–
 the race text table, not in a separate `racedata.2da`.
 
 Pinned by `r1979-iwd2-guirec-core.test.js` (13). Next slice: `InitRecordsWindow` + the general page.
+
+## 2026-12-07 — the record window's furniture and the miscellaneous page (r1980, GUIREC slice 2)
+
+`InitRecordsWindow` plus `DisplayMisc`. The first is pure wiring — the locked portrait icon, information /
+biography / export / customize, the four page radio buttons and level up — and it is written against the
+**upstream-named** control bindings (`Control_SetText`, `Control_SetVarAssoc`, `Button_SetState`,
+`View_SetFlags`, `View_SetTooltip`), all of which already existed: a strref goes straight into
+`Control_SetText`, and `View_SetTooltip` keeps upstream's law that a number is a strref while a string is
+literal text. `SetVarAssoc` needed nothing new either — `Control::BindDictVariable` was ported with the
+control, so `SelectWindow` = 1–4 falls out of the engine, not out of the script.
+
+`DisplayMisc` is the page that reads `PCStats`: the favourites, the most powerful vanquished, the party
+share of the kill totals, and the "time spent" line, which goes through `setCurrentDateTokens` — the third
+caller of that helper, and the one that proved its `(stats, game, time, getString)` shape is right for the
+iwd2 side too (`svc.time ?? game.time`).
+
+The three parts that are still slices — `OpenHelpWindow`, `OpenLevelUpWindow` and `UpdateRecordsWindow` —
+are **named, logged gaps** so the buttons are wired and pressing one says which slice owns it (rule 12);
+the test asserts those exact lines.
+
+Pinned by `r1980-iwd2-guirec-window.test.js` (6). Next slice: `UpdateRecordsWindow` and the general page,
+which is where the labels, the portrait and the AC/HP rows come from.
