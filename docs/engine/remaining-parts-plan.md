@@ -1084,6 +1084,11 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **GUI UNCITED closed at r1942**: the last eight rows (`Button`, `Console`, `Progressbar`,
+   `ScrollBar`, `Slider`, `Font`) were six constructor cites, one drifted span and one real fix —
+   `Slider::OnMouseUp` repaints only when the knob leaves another state, where the port had
+   called the always-dirtying `onMouseCancel()` (GUI-13, pinned in `gui-controls.test.js`).
+   **GUI seam UNCITED: 128 → 0.**
    **Window.cpp read clean r1941**: 0 UNCITED, 2 documented SHALLOW; `PerformAction`/`SupportsAction`
    and `DispatchMouseUp` are registered folds (the first two had been mis-relocated onto
    `Control.js` by name), and `SetFocused` now cites both of its spans. GUI UNCITED 12 → 8.

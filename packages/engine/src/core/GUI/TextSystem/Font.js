@@ -287,6 +287,8 @@ export class Glyph {
  * global VideoDriver. `GetGlyph`'s fallback walk is bounded (Font.cpp:235–244 has no bound).
  */
 export class Font {
+	/** Font (Font.cpp:178–180) — the ctor only stores palette/line height/baseline and
+	 * the background flag; every atlas field starts empty. */
 	constructor(palette, lineheight, baseline, background = false) {
 		this.palette = palette;
 		this.background = background;

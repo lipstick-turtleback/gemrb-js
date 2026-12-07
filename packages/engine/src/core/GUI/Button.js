@@ -159,7 +159,7 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
-	/** SetAnchor (Button.cpp) — anchor point for ANCHOR buttons. */
+	/** SetAnchor (Button.cpp:680–683) — anchor point for ANCHOR buttons. */
 	setAnchor(x, y) {
 		this.anchor = { x, y };
 	}

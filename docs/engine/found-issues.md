@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1942 — the GUI UNCITED tail: six files, one real repaint bug in `Slider::OnMouseUp`
+
+Tenth per-file GUI read (plan §8 item 4), and the last UNCITED rows in the GUI set: eight rows
+across `Button.cpp`, `Console.cpp`, `Progressbar.cpp`, `ScrollBar.cpp`, `Slider.cpp` and
+`Font.cpp`. Six were constructors (the r1936 class-comment trap); one was a drifted span; one was
+real.
+
+| Id     | Severity | Port location             | Oracle                | Finding                                                                                                                                                                                                                                                                                                                                                                                                   | Status        |
+| ------ | -------- | ------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GUI-13 | P3       | `Slider.onMouseUp`        | `Slider.cpp:134–141`  | Upstream repaints **only when the knob leaves another state** (`if (State != IE_GUI_SLIDER_KNOB) MarkDirty();`) then assigns `State = KNOB`. The port forwarded to `onMouseCancel()` (a port addition), which marks dirty unconditionally — every stray mouse-up over a released slider queued a repaint that upstream never asks for. Now the conditional is explicit; pinned by `gui-controls.test.js`. | `fixed r1942` |
+| GUI-13 | P4       | `Console.historyBack` doc | `Console.cpp:107–114` | The doc cited `97–103`, which is `HistorySetPos`'s neighbourhood after the last upstream rewrite; the six constructor docs (`Progressbar.cpp:15–21`, `ScrollBar.cpp:12–16`, `Slider.cpp:11–19`, `Font.cpp:178–180`) and `Button::SetAnchor` (`:680–683`) / `ScrollBar::ScrollDown` (`:99–102`) were missing or underspecified and are now cited per body.                                                 | `fixed r1942` |
+
+With this the **GUI seam set has 0 UNCITED rows** (it was 128 when the per-file pass began at
+r1933). What remains in those files is the documented SHALLOW/OVERLOAD tail: inline forms, folded
+methods registered in `FOLDED`, and `switch`→`Map` shapes — each carrying its reason in the source.
+
+Verified-clean area (do not re-audit blindly): `core/GUI/{Button,Console,Progressbar,ScrollBar,
+Slider}.cpp` and `core/GUI/TextSystem/Font.cpp` — 0 UNCITED.
+
 ## 2026-12-07 · r1941 — `Window.cpp` read: two upstream methods fold into the responder-stack runner
 
 Ninth per-file GUI read (plan §8 item 4). Four UNCITED plus three SHALLOW; the read found no

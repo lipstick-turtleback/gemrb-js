@@ -245,3 +245,19 @@ test("Label reads LOWER_LABEL_TEXT from the live feature source, not only a pare
 	plain.setAlignment(IE_FONT_ALIGN_CENTER);
 	assert.equal(plain.text, "Hello THERE", "no feature source and no window → unchanged");
 });
+
+test("Slider::OnMouseUp repaints only when the knob changes state (Slider.cpp:134–141)", () => {
+	const slider = new Slider(new Region(0, 0, 60, 10), new Point(), 6, 8);
+	// A grabbed knob -> mouse-up releases it: that is a state change, so one repaint.
+	slider.setState(SliderImage.GrabbedKnob);
+	slider.dirty = false;
+	assert.equal(slider.onMouseUp(), true);
+	assert.equal(slider.state, SliderImage.Knob, "the state is the released knob");
+	assert.equal(slider.dirty, true, "leaving another state repaints");
+
+	// Already released (a second mouse-up with no drag): upstream's `if` is false,
+	// so nothing is marked — the earlier port marked dirty on every release.
+	slider.dirty = false;
+	assert.equal(slider.onMouseUp(), true);
+	assert.equal(slider.dirty, false, "no repaint when the state is already the knob");
+});

@@ -19,6 +19,8 @@ export const SliderImage = Object.freeze({ Knob: 0, GrabbedKnob: 1, Background: 
 
 /** Slider (Slider.cpp) — a Control with a numeric value range + knob. */
 export class Slider extends Control {
+	/** Slider (Slider.cpp:11–19) — knob position, signed step and step count; the
+	 * value range is (1, MaxValueRange) from SetValueRange(1) (:18). */
 	constructor(frame, knobPos = new Point(), knobStep = 0, knobStepsCount = 0) {
 		super(frame);
 		this.ControlType = ControlType.SLIDER;
@@ -126,8 +128,12 @@ export class Slider extends Control {
 		return true;
 	}
 
+	/** OnMouseUp (Slider.cpp:134–141) — repaint only when the knob changes state;
+	 * upstream's `if (State != IE_GUI_SLIDER_KNOB) MarkDirty();` then `State = …`.
+	 * This used to call onMouseCancel(), which marks dirty unconditionally. */
 	onMouseUp() {
-		this.onMouseCancel();
+		if (this.state !== SliderImage.Knob) this.markDirty();
+		this.setState(SliderImage.Knob);
 		return true;
 	}
 

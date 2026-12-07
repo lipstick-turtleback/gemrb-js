@@ -145,7 +145,7 @@ export class Console extends TextEdit {
 		}
 	}
 
-	/** HistoryBack (Console.cpp:97–103). */
+	/** HistoryBack (Console.cpp:107–114) — at the freshest slot wrap to 0, else step back. */
 	historyBack() {
 		if (this.HistPos === this.History.size()) this.historySetPos(0);
 		else this.historySetPos(this.HistPos + 1);

@@ -3376,3 +3376,28 @@ the explanation in the doc — an inline form and a `Map.set`-for-`find`+`erase`
 what SHALLOW is meant to surface, and both are faithful.
 
 `core/GUI/Window.cpp`: UNCITED 4 → 0, SHALLOW 3 → 2 (documented). GUI seam UNCITED 12 → 8.
+
+## 2026-12-07 — The GUI citation pass is closed: 128 → 0 UNCITED (r1942)
+
+The last eight UNCITED rows in `core/GUI/**` are gone, so every ported GUI body now cites the
+upstream lines it implements. Six of the eight were constructors — the r1936 trap once more: a
+class-level comment carrying the constructor span is attributed to the class declaration, not to the
+`constructor` body, so each ctor needs its own one-line cite. The other two were a drifted span
+(`Console::HistoryBack` cited `97–103`, upstream `107–114`) and one real defect.
+
+The defect is worth naming because it is the shape this sweep keeps finding: a port-side helper
+standing in for upstream's explicit condition. `Slider::OnMouseUp` repaints only when the state
+actually changes (`Slider.cpp:134–141`); the port called `onMouseCancel()`, a port addition that
+always marks dirty. Nothing looked wrong — a repaint is not a visible bug in a single frame — but it
+is upstream behavior that the port did not have, and it would have cost a repaint per stray
+mouse-up for every slider in the HUD. The conditional is now in the body, the doc says why, and
+`gui-controls.test.js` asserts both directions (repaint when leaving another state, no repaint when
+already released).
+
+What the set still carries, and why it is not a gap: SHALLOW rows are inline forms (`TrySetFocus`,
+`DispatchMouseUp`) or one-expression bodies (`ScrollBar::ScrollDown`), OVERLOAD rows are
+overload pairs collapsed into a default argument, and the folded methods are listed in
+`scripts/port-resolve.mjs` with the line their behavior lives on. `port-depth --check` validates
+every fold entry, so a stale one fails the gate rather than rotting.
+
+GUI seam UNCITED 128 → 0. Next in §8: the remaining SHALLOW/OVERLOAD tail and the `.h` half.

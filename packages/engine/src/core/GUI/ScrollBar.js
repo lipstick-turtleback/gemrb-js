@@ -32,6 +32,9 @@ export const SLIDER_HORIZONTAL = 0x1000;
 
 /** ScrollBar (ScrollBar.cpp) — vertical scroll control with an optional TextArea. */
 export class ScrollBar extends Control {
+	/** ScrollBar (ScrollBar.cpp:12–16) — the image set goes straight to Init
+	 * (ScrollBar.h:70–83); the copy ctor at :18–20 has no JS twin because a
+	 * scrollbar is never copied here. */
 	constructor(frame, frames = []) {
 		super(frame);
 		this.ControlType = ControlType.SCROLLBAR;
@@ -136,10 +139,12 @@ export class ScrollBar extends Control {
 		this.setValue(this.value + steps * this.stepIncrement);
 	}
 
+	/** ScrollUp (ScrollBar.cpp:94–97) — up is -1 step. */
 	scrollUp() {
 		this.scrollBySteps(-1);
 	}
 
+	/** ScrollDown (ScrollBar.cpp:99–102) — down is +1 step. */
 	scrollDown() {
 		this.scrollBySteps(1);
 	}
