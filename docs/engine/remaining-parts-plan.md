@@ -1342,9 +1342,14 @@ The order follows AGENTS.md "Default target and sequencing".
 
    Until 2b, the reader refuses `CRE V2.2` with a logged, named error rather than half-decoding it.
 
-3. **IWDOpcodes depth** (1,687 LOC left): the `OV_BOUNCE`/`OV_BOUNCE2` TODO arms
-   (`IWDOpcodes.js:1792–1793`), the modal feats, summons and the eye spells. Use the §5.1 method and
-   order by IWD2 `effects.ids` usage.
+3. **IWDOpcodes depth** (1,687 LOC left) — **coverage verified complete r1963b; depth only.**
+   Measured line-aware against `IWDOpcodes.cpp:307–322`: 113 registered = 113 active upstream rows (the
+   114th, `PreventAISlowDown`, is commented out upstream), no duplicates, and **all 370 names in IWD2's
+   `effects.ids` resolve** across the FX/IWD/PST tables the boot installs. `IWD-1` in
+   [`found-issues.md`](found-issues.md) records the wrong first measurement (a single-line regex) and how
+   it was disproven. Two notes: the `OV_BOUNCE`/`OV_BOUNCE2` "TODO arms" (`IWDOpcodes.js:1792–1793`) are
+   _upstream's own_ comments and already faithful, so they are not work; and ordering is by **body
+   depth** (the `port-depth` census), not by absent names.
 4. **3ED rules:** feats (`gs.feats`, landed r1766), the `CheckFeatCondition` callbacks, BAB
    (`SetLevelBAB`), skills, `Actor.cpp` IWD2 branches and `GetIWD2BoonBonus`.
 5. **GUIScripts:** port `GUIScripts/iwd2/*` window by window. Shared modules stay generic, and each

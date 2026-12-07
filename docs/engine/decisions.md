@@ -3644,3 +3644,30 @@ equivalent — only V1.0 is decoded — but the writer switches its whole layout
 V9.0 body that reached `importCreature` would previously have been written back as BG2 bytes. The helper
 throws a logged `UnsupportedFormatError` for any signature without a decoded layout, and
 `r1963-cre-version-signature.test.js` pins the mapping, the promotion and both refusals.
+
+## 2026-12-07 — IWD opcode coverage measured properly (and a rule-21 clamp on SummonCreature2) (r1963b)
+
+Item 3 of Phase 7 is "IWDOpcodes depth (1,687 LOC left)", and before reading bodies this round asked the
+cheaper question: is anything _missing_? The first answer was wrong and is recorded as such in
+[`found-issues.md`](found-issues.md) (`IWD-1`, **disproven**): a single-line regex over upstream's
+`effectnames[]` claimed four absent rows, but three of them are written across several lines in the port
+(`IWDMonsterSummoning`, `SummonShadowMonster`, `SummonCreature2` — the regex could not see them) and the
+fourth, `PreventAISlowDown`, is commented out upstream ("same as bg2").
+
+**The true state, measured line-aware:** the registry carries 113 descriptors, upstream's table has 113
+active rows (114 entries minus the commented one), the name sets are identical in both directions, there
+are no duplicates, and **all 370 names in IWD2's `effects.ids` resolve to a handler** across the three
+tables the boot installs (FX + IWD + PST, `boot.js:4651–4660`). So there is no coverage work left in item
+3 at all: what remains is **body depth**, which is what the 1,687 LOC figure describes. Two consequences
+for the next rounds: order them by the `port-depth` census (shallow-but-declared handlers), not by absent
+names; and note that the `OV_BOUNCE`/`OV_BOUNCE2` "TODO arms" the plan lists are _upstream's own_
+comments, already mirrored faithfully, so they are not work either.
+
+**What the round actually changed.** `fx_summon_creature2` reproduced upstream's
+`while (fx->Parameter1--)` verbatim, and upstream trusts the field: a corrupt `Parameter1` of four
+billion would spawn actors until the process died (rule 21). The port now clamps at
+`MAX_SUMMON_CREATURE2` (64), logs the clamp (rule 12), and still leaves 0xFFFFFFFF in the field
+afterwards — that leftover is what the `while (…)`'s terminating post-decrement produces, and the field
+is persisted with the effect. Two pins came with it: the registry's exact size plus a duplicate check
+(a duplicate is a dead row that `FindEffect` can never reach, and the round nearly introduced two), and
+the ids-coverage count (370 names, none orphaned) so a rename in any of the three plugins fails loudly.

@@ -1830,7 +1830,21 @@ function fx_summon_creature2(owner, target, fx, ctx) {
 	let eamod = EAM_DEFAULT;
 	if (fx.Parameter2 < 3) eamod = eamods[fx.Parameter2];
 	let pos = target.Pos;
-	while (fx.Parameter1--) {
+	// IWDOpcodes.cpp:1058 — `while (fx->Parameter1--)`: upstream trusts the field, and a corrupt
+	// value would spawn actors until the process dies. IWD2 data asks for one or two summons, so
+	// the port clamps (rule 21) and says so; the field still ends at 0xFFFFFFFF like upstream's
+	// terminating post-decrement, because it is persisted with the effect.
+	const asked = fx.Parameter1 >>> 0;
+	const count = Math.min(asked, MAX_SUMMON_CREATURE2);
+	if (asked > count)
+		log(
+			LogLevel.WARNING,
+			"IwdOpcodes",
+			"fx_summon_creature2: Parameter1 {} exceeds the {} summons one effect may make; clamped (rule 21)",
+			asked,
+			MAX_SUMMON_CREATURE2,
+		);
+	for (let n = 0; n < count; n++) {
 		if (fx.Parameter2 === 3) {
 			// summon at source
 			pos = owner.Pos;
@@ -1840,8 +1854,13 @@ function fx_summon_creature2(owner, target, fx, ctx) {
 		const newfx = ctx.createUnsummonEffect(fx);
 		ctx.summonCreature(fx.Resource, fx.Resource2, owner, target, pos, eamod, 0, newfx);
 	}
+	if (asked) fx.Parameter1 = 0xffffffff; // the final `while (fx->Parameter1--)` test
 	return FX_RESULT.NOT_APPLIED;
 }
+
+/** Rule-21 ceiling for `fx_summon_creature2`: enough for every authored IWD2 summon, far below a
+ * value that could exhaust memory if a corrupt Parameter1 reaches the handler. */
+const MAX_SUMMON_CREATURE2 = 64;
 
 /** fx_restoration (IWDOpcodes.cpp) — IWD2 Restoration: strip the diseased states and
  * detrimental ability-score modifiers. Reviewed against upstream r1455. */

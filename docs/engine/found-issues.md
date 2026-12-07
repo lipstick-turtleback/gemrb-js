@@ -9,6 +9,17 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1963 (b) — DISPROVEN: the IWD opcode table has no missing rows
+
+A one-line regex over upstream's `effectnames[]` (`IWDOpcodes.cpp:307–322`) reported four rows absent
+from the port's `buildIwdOpcodes` list — `IWDMonsterSummoning`, `SummonShadowMonster`,
+`SummonCreature2` and `PreventAISlowDown`. It looked like three ported-but-unregistered handlers (dead
+code) plus one gap. It was wrong, and the round says so instead of quietly dropping the claim.
+
+| Id    | Severity         | Port location                     | Oracle                   | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Status            |
+| ----- | ---------------- | --------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| IWD-1 | P4 (measurement) | `IWDOpcodes.js` `buildIwdOpcodes` | `IWDOpcodes.cpp:307–322` | **Disproven.** Three of the four "missing" rows were formatting artefacts: those `makeEffectDesc` calls are written across several lines, so the single-line regex could not see them — the registry already carried all three, with the same flag words. The fourth, `PreventAISlowDown`, is commented out upstream ("same as bg2"), so it is not a row at all. Re-measured with a line-aware parse and a duplicate count: **113 registered = 113 active upstream rows, no duplicates, and all 370 names in IWD2's `effects.ids` resolve**. The regression guard is now in the tests (`r1963-iwd-summon-opcodes.test.js`: no duplicate names, exact count, ids coverage), so the same mistake cannot recur silently. | `disproven r1963` |
+
 ## 2026-12-07 · r1963 — the V2.2 CRE tail: GemRB and NearInfinity disagree by two bytes
 
 Recorded while writing [`specs/cre-v22.md`](specs/cre-v22.md), before any V2.2 reader exists. It is a
