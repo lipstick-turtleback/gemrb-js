@@ -545,12 +545,23 @@ function dcProfsDonePress() {
 	flow.profsWindow = null;
 }
 
-/** DCProfsCancelPress (DualClass.py:543–551). */
+/**
+ * DCProfsCancelPress (DualClass.py:545–554) — plain cancel: close the profs window, hand the
+ * modal back to the main window, then one step back. Nothing is assigned (`:540` is the Done
+ * path's "don't assign yet!" remark), so there are no picks to nullify here.
+ * — verified, unit-tested (r1911-dualclass-subs.test.js).
+ */
+export function dcProfsCancelPressIn(state, { back = dcMainBackPressIn } = {}) {
+	if (!state) return;
+	state.profsWindow?.close();
+	state.profsWindow = null;
+	state.window?.displayModal(ModalShadow.Gray);
+	back(state);
+}
+
+/** The flow wrapper for `dcProfsCancelPressIn`. */
 function dcProfsCancelPress() {
-	flow.profsWindow?.close();
-	flow.profsWindow = null;
-	flow.window?.displayModal(ModalShadow.Gray);
-	dcMainBackPress();
+	dcProfsCancelPressIn(flow);
 }
 
 /** OpenSkillsWindow (DualClass.py:553–585): thief skills for the new class. */
@@ -609,19 +620,43 @@ function dcSkillsRedraw() {
 	dcSkillsRedrawWindow(flow.skillsWindow, flow.svc?.getVar?.("SkillPointsLeft") ?? 0);
 }
 
-/** DCSkillsBackPress (DualClass.py:598–605): nullify the picks, back a step. */
-function dcSkillsBackPress() {
-	flow.skillsWindow?.close();
-	flow.skillsWindow = null;
-	flow.window?.displayModal(ModalShadow.Gray);
-	flow.skillsSel?.nullify?.();
-	dcMainBackPress();
+/**
+ * DCSkillsBackPress (DualClass.py:610–618) — close the skills window, hand the modal back,
+ * throw the picks away (`SkillsNullify`, `:616`) and step back. The order is the law: nullify
+ * happens **before** the back press, so the step-3 branch's own `SkillsNullify` call is the
+ * second one and the picks are gone either way.
+ * — verified, unit-tested (r1911-dualclass-subs.test.js).
+ */
+export function dcSkillsBackPressIn(state, { back = dcMainBackPressIn } = {}) {
+	if (!state) return;
+	state.skillsWindow?.close();
+	state.skillsWindow = null;
+	state.window?.displayModal(ModalShadow.Gray);
+	state.skillsSel?.nullify?.();
+	back(state);
 }
 
-/** DCSkillsDonePress (DualClass.py:607–612). */
+/** The flow wrapper for `dcSkillsBackPressIn`. */
+function dcSkillsBackPress() {
+	dcSkillsBackPressIn(flow);
+}
+
+/**
+ * DCSkillsDonePress (DualClass.py:620–625) — the smallest handler in the chain: close the skills
+ * window and nothing else. No modal hand-back and no step change, because the main window was
+ * never un-modalled in the first place and `DCMainDonePress` (still on step 3) is what finishes
+ * the dual class.
+ * — verified, unit-tested (r1911-dualclass-subs.test.js).
+ */
+export function dcSkillsDonePressIn(state) {
+	if (!state) return;
+	state.skillsWindow?.close();
+	state.skillsWindow = null;
+}
+
+/** The flow wrapper for `dcSkillsDonePressIn`. */
 function dcSkillsDonePress() {
-	flow.skillsWindow?.close();
-	flow.skillsWindow = null;
+	dcSkillsDonePressIn(flow);
 }
 
 /**

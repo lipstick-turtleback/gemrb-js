@@ -2556,3 +2556,33 @@ pin proves both halves — the faithful walk (two backs, from 3 and from 2, then
 adversarial one (a stuck back stops at two attempts, closes anyway, and logs "did not advance").
 
 Verified **957 → 958**.
+
+## 2026-12-07 — the sub-window handlers are pinned on order and omission (r1911)
+
+Three handlers of the dual-class chain do almost nothing, which is exactly why they are easy to
+"tidy" into something wrong:
+
+```python
+def DCProfsCancelPress ():      # :545–554
+	DCProfsWindow.Close (); DCMainWindow.ShowModal (MODAL_SHADOW_GRAY); DCMainBackPress ()
+
+def DCSkillsBackPress ():       # :610–618
+	DCSkillsWindow.Close (); DCMainWindow.ShowModal (MODAL_SHADOW_GRAY)
+	LUSkillsSelection.SkillsNullify (); DCMainBackPress ()
+
+def DCSkillsDonePress ():       # :620–625
+	DCSkillsWindow.Close ()
+```
+
+The pin asserts the _sequence_, not just the effects: cancel must not nullify (nothing has been
+assigned at that step — `:540` is the Done path's "don't assign yet!" reminder), Back must nullify
+**before** the back press, and Done must touch nothing but its own window. A helper extracted to
+share the "close + re-modal" pair across all three would be the natural refactor and would
+silently give Done a modal hand-back the main window never expects — the pin's exact-sequence
+`deepEqual` is what stops that.
+
+The round also corrected the three drifted doc cites (they pointed two statements early for the
+first two handlers). `check-oracle-cites` only proves a cited file exists, so a range that is off
+by a few lines stays green; correcting them belongs with the verification that reads those lines.
+
+No divergence. Verified **958 → 961**.

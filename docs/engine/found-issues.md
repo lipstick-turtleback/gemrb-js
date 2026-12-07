@@ -9,6 +9,17 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1911 — the three small sub-window handlers (verified clean; cites corrected)
+
+`DCProfsCancelPress` (`DualClass.py:545–554`), `DCSkillsBackPress` (`:610–618`) and
+`DCSkillsDonePress` (`:620–625`) were faithful but unmarked, and their doc cites had drifted
+(543–551, 598–605, 607–612 — the first two pointed at the wrong statements). Both are fixed: the
+handlers are hoisted to `dcProfsCancelPressIn` / `dcSkillsBackPressIn` / `dcSkillsDonePressIn` and
+pinned by `r1911-dualclass-subs.test.js` (5 tests). The laws are **order** and **omission**:
+cancel closes → re-modals → steps back and nullifies nothing (nothing was assigned); Back closes →
+re-modals → `SkillsNullify` → steps back (`:616` before `:617`); Done closes and does literally
+nothing else — no modal hand-back, no step change. **No divergence.** Verified 958 → 961.
+
 ## 2026-12-07 · r1910 — `DCMainCancelPress`'s loop (verified clean; one rule-21 bound added)
 
 `DualClass.py:247–255` cancels by "simulating the back button until we get back to

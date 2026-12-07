@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1911 (the three small sub-window handlers).** `dcProfsCancelPressIn`, `dcSkillsBackPressIn`,
+   `dcSkillsDonePressIn` hoisted and pinned (`r1911-dualclass-subs.test.js`, 5 tests) — the laws are
+   call order and omission (cancel nullifies nothing; Done only closes). Their oracle cites were
+   drifted (543–551/598–605/607–612 → 545–554/610–618/620–625) and are corrected. Verified
+   958 → 961.
    **r1910 (`DCMainCancelPress`).** Hoisted to `dcMainCancelPressIn` and pinned
    (`r1910-dualclass-cancel.test.js`, 4 tests): the 3→2→1 walk with one back per step, the step-1
    immediate close, and the rule-21 case — an injected back that never advances stops after two
