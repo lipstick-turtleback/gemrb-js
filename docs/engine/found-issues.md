@@ -9,6 +9,33 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1958 — LB-1 files 15–18: four files whose flags were already closed
+
+A batch re-baseline: each of these four was audited in Phase 1, each now censuses **0 flags / 0
+unresolved**, and each carries one documented fold or none. Nothing to fix, so the round is the ledger
+catching up — with the numbers written down so the next reader does not need to re-measure.
+
+| File                             | Rows | Folded | Depth  | Ceiling | Reachable  | Was  |
+| -------------------------------- | ---- | ------ | ------ | ------- | ---------- | ---- |
+| `core/EffectQueue.cpp`           | 102  | 1      | 58.3 % | 60.4 %  | **96.6 %** | 95 % |
+| `core/Scriptable/Scriptable.cpp` | 65   | 0      | 61.6 % | 63.0 %  | **97.8 %** | 97 % |
+| `core/GUI/GameControl.cpp`       | 96   | 1      | 65.8 % | 66.5 %  | **98.9 %** | 98 % |
+| `core/Scriptable/Movable.cpp`    | 30   | 0      | 60.9 % | 62.5 %  | **97.5 %** | 95 % |
+
+The one thing this round _did_ change is `Movable`'s last flag, which was documentation: upstream has
+two `SetOrientation`s — `(value, slow)` (`Movable.cpp:95–105`) and the one-line geometry form
+`(from, to, slow)` that delegates through `GetOrient` (`:107–110`). The port cannot overload, so the
+geometry form carries its own name; both spans are now cited at both bodies, and the merge is stated
+where a reader meets it (the same treatment as `StatePolygon` and `GetWeaponSlot`).
+
+Worth recording from the audits rather than re-derived here: `EffectQueue` is at 96.6 % because only
+1522 of its 2521 lines are body LOC, and its remaining rows (`AddEffect`'s dispatch and the factored
+`applyAndKeep`, `Cleanup`, `CheckProbability`, the one-line ref wrappers) were each read branch by
+branch; `GameControl`'s seven flags were _documentation_ (four draw-path spans cited a different body,
+`HandleDoor` ran past its brace, three functions carried two `/** */` blocks) and its one real gap —
+`OnMouseOver`'s portrait-button pulse behind a host hook boot wired to `null` — became engine code at
+r1821; `Scriptable`'s audit found a missing TRIGGERS trace in `SetLastTrigger` (`:642–657`).
+
 ## 2026-12-07 · r1956–r1957 — LB-1 files 13–14: `Spellbook.cpp` and `Projectile.cpp`, verified clean
 
 Two re-baselines with no defect between them, so they share one section. Both were audited in Phase 1

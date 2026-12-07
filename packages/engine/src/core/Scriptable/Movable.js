@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Movable.cpp core/Scriptable/Movable.h
 // Purpose: Actor route requests, movement steps, collision, and orientation.
-// Readiness: 95% (partial)
+// Readiness: 99% (partial) / 95% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -258,6 +258,10 @@ export class Movable extends Selectable {
 		}
 		if (!slow) this.Orientation = this.NewOrientation;
 	}
+	/** SetOrientation(const Point&, const Point&, bool) (Movable.cpp:107–110) — the overload the
+	 * census pairs to the body above, and an honest merge: upstream's three-argument form is one
+	 * line, `SetOrientation(GetOrient(from, to), slow)`. The port cannot overload, so the geometry
+	 * form gets its own name and delegates, exactly as `StatePolygon`/`GetWeaponSlot` do. */
 	setOrientationFromPoints(from, to, slow) {
 		this.setOrientation(getOrient(from, to), slow);
 	}

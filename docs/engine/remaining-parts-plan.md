@@ -1197,6 +1197,13 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 files 15–18 (r1958):** a batch re-baseline of `core/EffectQueue.cpp` (95 → 99, 102 rows, 96.6 % of
+its ceiling), `core/Scriptable/Scriptable.cpp` (97 → 99, 65 rows, 97.8 %), `core/GUI/GameControl.cpp`
+(98 → 99, 96 rows, 98.9 %) and `core/Scriptable/Movable.cpp` (95 → 99, 30 rows, 97.5 %) — all four at
+**0 flags / 0 unresolved** after their Phase-1 audits. `Movable`'s last flag was documentation (the
+`SetOrientation` overload merge, now cited at both bodies). 18/20 files re-baselined; only `Actor.cpp`
+remains.
+
 **LB-1 files 13–14 (r1956–r1957):** `core/Spellbook.cpp` 92 → 99 (59 rows, 98.2 % of its ceiling) and
 `core/Projectile.cpp` 94 → 99 (71 rows, **99.2 %** of its ceiling, 11 missing points total — the closest
 to complete in the census). One flag each, both read and both benign (a lazy-generate + mask count; a
