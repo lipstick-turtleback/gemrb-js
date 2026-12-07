@@ -4227,3 +4227,39 @@ Pinned by `r1986-iwd2-levelup-frame.test.js` (9): the LevelDiff arithmetic (two 
 buttons and their radio flag, both order lock-outs, the description proxy and Cancel, the missing
 window/PC reports, `LUClassPress`'s label law, the double close, and the kit step's named gap. The r1980
 window test now asserts no record limb claims to be unported.
+
+## 2026-12-07 — the kit step (r1987, GUIREC slice 9)
+
+`HandleSpecFlagExclusion`, `OpenLUKitWindow`, `LUKitPress` and the head of `LUNextPress`
+(GUIREC.py:1266–1428) are window 6: the eleven class buttons' kit rows, the order-restriction law
+behind them, and the hand-off into the ability/enemy chain.
+
+Three readings that a straight transcription gets wrong:
+
+- **`FindValue` answers `None`, not row 0** (`GUIScript.cpp:675–692`). The Python tests
+  `if hasKits is None`, and the port's `findTableValue` answers `-1`, so the miss test is `hasKits < 0`.
+  A truthiness test would be a real bug here: row 0 _is_ the first kit of the first class, so
+  "no kits" and "kits start at the top of the table" must stay distinguishable.
+- **`0x8000` in `orderFavs` is a kit id, never a class index.** The map is consulted twice —
+  `orderFavs[k] == lucls` (a class id) and `orderFavs[k] == lukit` (a kit id) — so `0x8000` can only
+  ever match the second. Reading it as "any class is fine" (the comment's spirit) is wrong: a paladin
+  with the `0x8000` kit who picks a new class still gets `SPECF_PALADINOFF`, and only _picking_ kit
+  `0x8000` returns early. Pinned both ways.
+- **The "same class" probe indexes `Levels[lucls - 1]`** (`:1284`) — `lucls` is a class id and `Levels`
+  is the class-level stat list, so the probe reads the stat of the class _before_ the one being
+  levelled. It is upstream's own off-by-one, and it is what decides which of the two early exits
+  applies; the port keeps it and says so.
+
+Upstream `raise`s a `RuntimeError` on "picked a second kit of the same class" (`:1293–1294`). The port
+logs the line first (rule 12) and then throws the same message, so the failure cannot be silent in a
+harness that swallows exceptions.
+
+`LUNextPress` does its own work — close the frame, publish `LevelDiff`, OR a just-picked kit into
+`IE_KIT`, clear `LUKitJustSet`, re-run the order check, and compute `rankDiff = (levelSum+diff)//4 -
+levelSum//4` — and then names the gap for the window it would open (`Abilities` or `Enemy`, both later
+slices), so the chain never no-ops silently.
+
+Pinned by `r1987-iwd2-kit.test.js` (11): the no-levels early exit, both spec flags, both same-class
+early exits, the loud second-kit failure, the favourite-class paths (including the `0x8000` reading),
+the no-kits short circuit, the kit window's own-rows-only law, the kit press storing the value twice,
+and `LUNextPress`'s kit application with both rank-diff branches.

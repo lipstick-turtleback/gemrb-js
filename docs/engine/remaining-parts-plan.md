@@ -1421,8 +1421,12 @@ The order follows AGENTS.md "Default target and sequencing".
    `CloseLUWindow` and `OpenLevelUpWindow` (window 54: Next, the eleven class buttons with their
    `LOWER`-resolved titles and current levels, the monk/paladin order lock-outs, the class help
    text, Cancel) plus `LUClassPress`, with `LevelDiff` computed from the **fighter row** of
-   `xplevel.2da` exactly as upstream does (`:1182–1186`). Next: `OpenLUKitWindow` (the kit step) and
-   the proficiency page.
+   `xplevel.2da` exactly as upstream does (`:1182–1186`). **slice 9** (r1987) is the kit step —
+   `HandleSpecFlagExclusion` (the paladin/monk order favourites and the `SPECF_*OFF` flags),
+   `OpenLUKitWindow` + `LUKitPress` (window 6: the class's own kit rows, the rest locked) and the head
+   of `LUNextPress` (close, publish `LevelDiff`, apply a just-picked kit, the per-four-levels ability
+   point). Next: `FinishLevelUp` (`:1430–1491`) and the `Abilities`/`Enemy` windows that carry the rest
+   of the chain.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

@@ -25,6 +25,7 @@ import { Color } from "../../core/RGBAColor.js";
 import { IE } from "../../includes/ie_stats.js";
 import { EXTRASETTINGS, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
+import { deleteControl } from "../GUIClasses.js";
 import {
 	adjustWindowVisibility,
 	getAbilityBonus,
@@ -32,7 +33,7 @@ import {
 	getRaceRowName,
 	setCurrentDateTokens,
 } from "../GUICommon.js";
-import { getActorClassTitle, getActorRaceTitle } from "../GUICommonWindows.js";
+import { getActorClassTitle, getActorRaceTitle, getKitIndex } from "../GUICommonWindows.js";
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "../GUIRECCommon.js";
 import { getNextLevelFromExp } from "../LUCommon.js";
 import { LEVELS } from "./IDLUCommon.js";
@@ -492,8 +493,232 @@ export function refreshHelpWindow(svc) {
  * OpenLUKitWindow (GUIREC.py:1305+) — the kit/proficiency step the Next button opens. A later
  * slice; until it lands the button names the gap instead of doing nothing (rule 12).
  */
-export function openLUKitWindow(_svc) {
-	Log(LogLevel.WARNING, "iwd2/GUIREC", "OpenLUKitWindow: the kit step is not ported yet");
+export function openLUKitWindow(svc) {
+	const pc = svc.GameGetSelectedPCSingle?.() ?? null;
+	if (!pc) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenLUKitWindow: no selected PC for the kit step");
+		return;
+	}
+	const tables = getCommonTables();
+	const classes = tables?.Classes;
+	const classText = tables?.ClassText;
+	if (!classes || !classText) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenLUKitWindow: the class tables are missing");
+		return;
+	}
+
+	const luClass = svc.GetVar("LUClass"); // :1322 — an index, not an id
+	const luClassName = classes.getRowName(luClass); // :1323
+	const luClassId = tableGetValue(classText, luClassName, "CLASSID"); // :1324
+
+	// :1326–1327 — `FindValue` answers **None** when the class has no kit rows
+	// (GUIScript.cpp:675–692), so the sentinel is the miss, never row 0: classes.2da's first
+	// kit row would otherwise read as "no kits at all".
+	const hasKits = classes.findTableValue("CLASS", luClassId);
+	const kitIndex = getKitIndex(pc, luClass); // :1327
+	if (hasKits < 0 || kitIndex > 0) {
+		// :1328–1338 — no kit choice needed (or the actor already has one): go straight on
+		let kitId = 0;
+		if (hasKits >= 0) {
+			const kitName = classes.getRowName(kitIndex); // :1329
+			kitId = tableGetValue(classText, kitName, "CLASSID", GTV.INT); // :1330
+		}
+		handleSpecFlagExclusion(svc, pc, luClassId, kitId); // :1335
+		lunetPress(svc); // :1336
+		return;
+	}
+
+	// :1340–1347 — the kit window itself
+	luKitWindow = svc.LoadWindow?.(6, "GUIREC") ?? null;
+	const window = luKitWindow;
+	if (!window) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenLUKitWindow: window 6 of pack GUIREC is missing");
+		return;
+	}
+
+	// :1350–1351 — title
+	svc.Control_SetText?.(window.getControl(0x10000000), 9894);
+
+	// :1353–1358 — next
+	const next = window.getControl(0);
+	svc.Control_SetText?.(next, 36789);
+	svc.Control_SetAction?.(next, () => lunetPress(svc));
+	svc.Button_SetState?.(next, ButtonState.DISABLED);
+	next?.makeDefault?.();
+	// :1360 — 1 does not exist, 2-10 are the kit buttons, 11 the scrollbar, 12 back
+	deleteControl(window, 12, "iwd2/GUIREC");
+
+	// :1362–1366 — description
+	const textArea = window.getControl(13);
+	svc.Control_SetText?.(textArea, "");
+	window.setEventProxy?.(textArea);
+
+	// :1368–1369 — skip to the first kit of this class
+	const kitOffset = hasKits;
+
+	svc.SetVar("LUKit", null); // :1371
+	for (let i = 0; i < 9; i++) {
+		// :1372–1391
+		const button = window.getControl(i + 2);
+		const kitClassName = classes.getRowName(kitOffset + i); // :1375
+		const kitClass = tableGetValue(classes, kitClassName, "CLASS", GTV.INT); // :1376
+		if (kitClass !== luClassId) {
+			svc.Button_SetState?.(button, ButtonState.DISABLED); // :1378
+			continue;
+		}
+
+		// :1382–1384 — the kit's title, lowercased through clastext
+		const kitTitle = tableGetValue(classText, kitClassName, "LOWER", GTV.REF, (ref) =>
+			svc.GetString(ref),
+		);
+		svc.Control_SetText?.(button, kitTitle);
+		svc.Button_SetState?.(button, ButtonState.ENABLED);
+		svc.Control_SetVarAssoc?.(button, "LUKit", i); // :1387
+		svc.Control_SetAction?.(button, () => lukitPress(svc)); // :1388
+		svc.View_SetFlags?.(button, ButtonFlags.RADIOBUTTON, BitOp.OR); // :1389
+	}
+
+	svc.Window_ShowModal?.(window, MODAL_SHADOW_NONE); // :1391
+}
+
+/**
+ * LUKitPress (GUIREC.py:1393–1404) — a kit was picked: enable Next, show its description, and store
+ * the kit twice — `LUKit` as the kit's *class id*, and `LUKitJustSet` as the class it was picked
+ * for, so the final press does not have to redo the lookup.
+ */
+export function lukitPress(svc) {
+	const window = luKitWindow;
+	if (!window) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "LUKitPress: the kit window is gone");
+		return;
+	}
+	svc.Button_SetState?.(window.getControl(0), ButtonState.ENABLED); // :1395–1396
+
+	const textArea = window.getControl(13); // :1398–1399
+	const i = svc.GetVar("LUKit") || 0; // :1400
+	const luClass = svc.GetVar("LUClass") || 0; // :1401
+
+	const tables = getCommonTables();
+	const classes = tables?.Classes;
+	const classText = tables?.ClassText;
+	if (!classes || !classText) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "LUKitPress: the class tables are missing");
+		return;
+	}
+	const luClassName = classes.getRowName(luClass); // :1402
+	const luClassId = tableGetValue(classText, luClassName, "CLASSID"); // :1403
+	const kitOffset = classes.findTableValue("CLASS", luClassId); // :1404
+
+	const kitName = classes.getRowName(i + kitOffset); // :1405
+	const kitDesc = tableGetValue(classText, kitName, "DESCSTR", GTV.REF, (ref) =>
+		svc.GetString(ref),
+	); // :1406
+	svc.Control_SetText?.(textArea, kitDesc); // :1407
+
+	// :1409–1412 — `LUKit` becomes the kit value, so the last press needs no gymnastics
+	const kitId = tableGetValue(classText, kitName, "CLASSID", GTV.INT); // :1410
+	svc.SetVar("LUKit", kitId);
+	svc.SetVar("LUKitJustSet", luClassId);
+}
+
+/**
+ * HandleSpecFlagExclusion (GUIREC.py:1266–1315) — a paladin or monk that multiclasses away from its
+ * order loses further progression in it.
+ *
+ * `orderFavs` is the order each special kit may still take (`:1280–1281`), keyed by the kit's bit in
+ * `IE_KIT`; `0x8000` means "any class of that order". Two early exits: a same-class level-up
+ * (`lukit` matching the current kit) and a new class that is one of the current kits' favourites.
+ * Everything else falls through and sets `SPECF_MONKOFF` / `SPECF_PALADINOFF` on the actor.
+ */
+export function handleSpecFlagExclusion(svc, pc, lucls, lukit) {
+	const monkLevel = svc.getPlayerStat(pc, IE.IE_LEVELMONK); // :1267
+	const paladinLevel = svc.getPlayerStat(pc, IE.IE_LEVELPALADIN); // :1268
+	if (monkLevel === 0 && paladinLevel === 0 && lucls !== 6 && lucls !== 7) return; // :1269–1270
+
+	// :1272–1281 — paladins: ilmater, helm→fighter, mystra→wizard; monks: old→rogue,
+	// broken→ilmater, dark moon→sorcerer
+	const orderFavs = new Map([
+		[1, 0x8000],
+		[2, 5],
+		[4, 11],
+		[8, 9],
+		[0x10, 0x8000],
+		[0x20, 10],
+	]);
+	const kit = svc.getPlayerStat(pc, IE.IE_KIT, 1); // :1282 — the base kit, not the modified one
+
+	// :1284–1293 — the most common level-up path: the same class
+	if (svc.getPlayerStat(pc, LEVELS[lucls - 1]) > 0) {
+		if (lukit === 0) return; // :1285–1288 — kitless class, matching current one(s)
+		if ((lukit & kit) !== 0) return; // :1291–1292 — picked the current kit
+		// :1293–1294 — upstream raises here; a loud failure, kept (rule 12 logs it first)
+		Log(
+			LogLevel.ERROR,
+			"iwd2/GUIREC",
+			"HandleSpecFlagExclusion: picked second or non-existing kit ({}) of same class ({})!?",
+			lukit,
+			lucls,
+		);
+		throw new Error(`Picked second or non-existing kit (${lukit}) of same class (${lucls})!?`);
+	}
+
+	// :1295–1308 — a new class: the current kits decide whether it is allowed
+	const kitBits = [];
+	for (let x = 31; x >= 0; x--) {
+		const bit = ((kit >> x) & 1) << x;
+		if (bit > 0) kitBits.push(bit);
+	}
+	for (const k of kitBits) {
+		if (!orderFavs.has(k)) continue; // :1302–1303
+		const fav = orderFavs.get(k);
+		if (lukit === 0 && fav === lucls) return; // :1305–1307
+		if (lukit > 0 && fav === lukit) return; // :1308–1310
+	}
+
+	// :1312–1315 — only bad combinations remain: disable further level-ups in the base class
+	let specFlags = svc.getPlayerStat(pc, IE.IE_SPECFLAGS); // :1314
+	if (monkLevel) specFlags |= IE.SPECF_MONKOFF;
+	if (paladinLevel) specFlags |= IE.SPECF_PALADINOFF;
+	svc.SetPlayerStat(pc, IE.IE_SPECFLAGS, specFlags); // :1315
+}
+
+/**
+ * LUNextPress (GUIREC.py:1406–1428) — the kit step is done: close the frame, publish `LevelDiff`,
+ * apply a just-picked kit, and open the ability (or enemy) window, which carries the rest of the
+ * chain. Both of those windows belong to `iwd2/Abilities.py` / `iwd2/Enemy.py`, which are later
+ * slices; until they land the step names the gap after doing its own work (rule 12).
+ */
+export function lunetPress(svc) {
+	closeLevelUpWindow(); // :1407
+
+	// :1410 — the level difference and the class (already in LUClass) pass down the chain
+	svc.SetVar("LevelDiff", levelDiff);
+
+	const pc = svc.GameGetSelectedPCSingle?.() ?? null;
+	if (!pc) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "LUNextPress: no selected PC");
+		return;
+	}
+
+	// :1414–1422 — a kit was chosen on this visit: add it and re-check the order restrictions
+	if ((svc.GetVar("LUKitJustSet") || 0) !== 0) {
+		const oldKits = svc.getPlayerStat(pc, IE.IE_KIT, 1);
+		const kitId = svc.GetVar("LUKit");
+		svc.SetPlayerStat(pc, IE.IE_KIT, oldKits | kitId);
+		handleSpecFlagExclusion(svc, pc, svc.GetVar("LUKitJustSet"), kitId);
+		svc.SetVar("LUKitJustSet", 0);
+	}
+
+	// :1424–1428 — one ability point per four levels gained
+	const levelSum = svc.getPlayerStat(pc, IE.IE_CLASSLEVELSUM);
+	const rankDiff = Math.trunc((levelSum + levelDiff) / 4) - Math.trunc(levelSum / 4);
+	Log(
+		LogLevel.WARNING,
+		"iwd2/GUIREC",
+		"LUNextPress: the {} window is not ported yet (rankDiff {})",
+		rankDiff > 0 ? "Abilities" : "Enemy",
+		rankDiff,
+	);
 }
 
 /**

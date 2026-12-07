@@ -67,6 +67,7 @@ function table(columns, rowsByName) {
 			return value === undefined ? "" : String(value);
 		},
 		queryFieldSigned: (row, col) => Number(stub.queryField(row, col)) || 0,
+		queryFieldUnsigned: (row, col) => Number(stub.queryField(row, col)) >>> 0,
 		queryFieldAsStrRef: (row, col) => Number(stub.queryField(row, col)),
 		findTableValue: (col, value, start = 0) => {
 			for (let i = start; i < names.length; i++) {
@@ -170,7 +171,13 @@ function levelUpWindow() {
 
 const STR = { 36789: "Next", 13727: "Cancel", 17242: "Class help" };
 
-function fakeSvc({ stats = {}, specs = 0, window = levelUpWindow(), pc = { Tag: "PC" } } = {}) {
+function fakeSvc({
+	stats = {},
+	specs = 0,
+	window = levelUpWindow(),
+	// GetKitIndex (reached through the kit step) reads IE_KIT from the actor itself
+	pc = { Tag: "PC", getStat: () => 0 },
+} = {}) {
 	const vars = new Map();
 	const svc = {
 		pc,
@@ -353,13 +360,17 @@ test("GUIREC.py:1166–1174 — CloseLUWindow closes the kit window before the c
 	assert.equal(svc.window.closed, 1);
 });
 
-test("GUIREC.py:1305 — the kit step is still a named gap (rule 12)", () => {
+test("GUIREC.py:1195 — Next opens the kit step, which runs the chain (r1987)", () => {
 	installTables();
 	const svc = fakeSvc({ stats: leveledStats() });
 	openLevelUpWindow(svc);
+	// a class with no kit rows goes straight through to LUNextPress; the ability/enemy
+	// windows are the chain's next slices, so the step names that gap (rule 12)
+	svc.SetVar("LUClass", 4); // FIGHTER
 	const lines = captureLogs(() => svc.window.getControl(0).actions.get("press")());
 	assert.ok(
-		lines.some((l) => l.message.includes("OpenLUKitWindow: the kit step is not ported yet")),
+		lines.some((l) => l.message.includes("the Abilities window is not ported yet")),
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
+	assert.equal(svc.vars.get("LevelDiff"), 2, ":1410 the difference is published for the chain");
 });
