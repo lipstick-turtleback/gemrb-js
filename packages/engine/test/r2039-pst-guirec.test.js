@@ -779,6 +779,8 @@ test("the loaders hand the module state to the next slice and reset drops it", (
 		PrimNextLevXP: 0,
 		SecoNextLevXP: 0,
 	});
+	// r2042 grew the state with the accept half's fields (AcceptedLevelUp's module globals,
+	// pst/GUIREC.py:33–44): the pin lists the whole shape so a silent addition fails here first.
 	assert.deepEqual(getLevelUpState(), {
 		levelDiff: [],
 		level: [],
@@ -788,5 +790,17 @@ test("the loaders hand the module state to the next slice and reset drops it", (
 		levelUpWindow: null,
 		informationWindow: null,
 		biographyWindow: null,
+		savThrows: [0, 0, 0, 0, 0],
+		hpGained: 0,
+		conHPBon: 0,
+		thac0Updated: false,
+		thac0: 0,
+		weapProfType: -1,
+		currWeapProf: 0,
+		weapProfGained: 0,
+		numOfPrimLevUp: 0,
+		numOfSecoLevUp: 0,
+		skills: null,
+		spells: null,
 	});
 });

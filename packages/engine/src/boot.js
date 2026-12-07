@@ -6433,6 +6433,28 @@ export async function bootEngine({
 			);
 			refreshActorConfig();
 		},
+		/** GemRB.SetGlobal (GUIScript.cpp:4111–4147) — write a script variable in an explicit
+		 * scope: GLOBAL (and KAPUTZ/area names) need no sender, LOCALS/MYAREA resolve the
+		 * GameControl's last actor or the current area exactly like the binding, and a missing
+		 * runtime is a logged refusal (rule 12). */
+		setGlobal: (name, context, value) => {
+			const variables = script?.runtime?.variables ?? null;
+			if (!variables?.setVariable) {
+				Log(LogLevel.ERROR, "GUIScript", "SetGlobal: no script runtime for {}", name);
+				return null;
+			}
+			const ctx = String(context ?? "");
+			let sender = null;
+			if (ctx === "MYAREA" || ctx === "LOCALS") {
+				sender = coreGameControl?.getLastActor?.() ?? game?.getCurrentArea?.() ?? null;
+				if (!sender) {
+					Log(LogLevel.ERROR, "GUIScript", "SetGlobal: no sender for {} {}", ctx, name);
+					return null;
+				}
+			}
+			variables.setVariable(sender, String(name), Number(value) | 0, ctx);
+			return null;
+		},
 		/** GemRB.GetGameVar (GUIScript.cpp:4156–4192) — GLOBAL game variables. */
 		getGameVar: (name) => (gameRef.game?.getGlobal(String(name).toUpperCase(), 0) ?? 0) >>> 0,
 		// GemRB.GetGameTime (GUIScript.cpp:4775–4782) is SECONDS: GameTime divided by

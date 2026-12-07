@@ -31,6 +31,7 @@ import {
 	getClassRowName,
 	hasMultiClassBits,
 	isNamelessOne,
+	namelessOneClass,
 	setCurrentDateTokens,
 } from "../GUICommon.js";
 import {
@@ -40,8 +41,9 @@ import {
 	toggleWindow,
 } from "../GUICommonWindows.js";
 import { getAbilityBonuses, getBonusSpells, getValidSkill, typeSetStats } from "../GUIRECCommon.js";
+import { saveNewSpells } from "../LevelUp.js";
 import { openReformPartyWindow } from "../PartyReform.js";
-import { pyFormat } from "./NewLife.js";
+import { openLUStatsWindow, pyFormat } from "./NewLife.js";
 
 /** GUIREC.py:43–46 — the four window globals (only the first is set by this slice). */
 let recordsWindow = null;
@@ -119,6 +121,32 @@ const CID_INFO = Object.freeze({
 	LAST_WHITE: 0x10000012,
 });
 const CID_BIO = Object.freeze({ TEXT: 0, DONE: 2 });
+/** The level-up page's own state (GUIREC.py:891–897, :915–930). */
+let savThrows = [0, 0, 0, 0, 0];
+let hpGained = 0;
+let conHPBon = 0;
+let thac0Updated = false;
+let thac0 = 0;
+let weapProfType = -1;
+let currWeapProf = 0;
+let weapProfGained = 0;
+let numOfPrimLevUp = 0;
+let numOfSecoLevUp = 0;
+/** The skill-window handle and the new-spell state the accept press commits (:773–780). */
+let skills = null;
+let spells = null;
+/** The stat -> strref map BumpStat floats (GUIREC.py:823). */
+const SPECIALIST_MESSAGES = Object.freeze({
+	[IE.IE_STR]: 41274,
+	[IE.IE_CON]: 41273,
+	[IE.IE_DEX]: 41276,
+	[IE.IE_INT]: 39440,
+	[IE.IE_WIS]: 41271,
+	[IE.IE_LUCK]: 41272,
+	[IE.IE_LORE]: 39439,
+	[IE.IE_HITPOINTS]: 39438,
+});
+
 /** The level-up page's controls this slice touches (GUIREC.py:893, :1157). */
 const CID_LEVELUP = Object.freeze({ DONE: 0, TEXT: 3 });
 
@@ -1071,6 +1099,142 @@ export function redrawSkills(svc) {
 	done.setState(left === 0 ? ButtonState.ENABLED : ButtonState.DISABLED);
 }
 
+/**
+ * AcceptLevelUp (GUIREC.py:741–783) — the Done press: write the five saving throws, the HP the
+ * window rolled, the proficiency point (the chosen weapon for a companion, the "unused slots"
+ * dummy for TNO), the class level(s) — TNO's in the stat belonging to his *current* class — then
+ * commit the thief skills and the new spell slots, close the page and hand over to NewLife.
+ * @param {object} svc the GUI-script facade
+ */
+export function acceptLevelUp(svc) {
+	const pc = svc.gameGetSelectedPCSingle?.() ?? null; // :743
+	if (!pc) {
+		Log(LogLevel.ERROR, "pst/GUIREC", "AcceptLevelUp: no selected PC");
+		return;
+	}
+	const set = (statID, value) => svc.setPlayerStat?.(pc, statID, value);
+	const get = (statID, base = 0) => svc.getPlayerStat?.(pc, statID, base) ?? 0;
+
+	// :744–748 — the saving throws the window computed
+	set(IE.IE_SAVEVSDEATH, savThrows[0]);
+	set(IE.IE_SAVEVSWANDS, savThrows[1]);
+	set(IE.IE_SAVEVSPOLY, savThrows[2]);
+	set(IE.IE_SAVEVSBREATH, savThrows[3]);
+	set(IE.IE_SAVEVSSPELL, savThrows[4]);
+
+	// :749–752 — both HP pools grow by the roll (the base value, not the modified one)
+	set(IE.IE_MAXHITPOINTS, get(IE.IE_MAXHITPOINTS, 1) + hpGained);
+	set(IE.IE_HITPOINTS, get(IE.IE_HITPOINTS, 1) + hpGained);
+
+	// :754–761 — a companion's point goes into the chosen weapon, TNO's into the free slots
+	if (weapProfType !== -1)
+		set(IE.IE_PROFICIENCYBASTARDSWORD + weapProfType, currWeapProf + weapProfGained);
+	else set(IE.IE_FREESLOTS, get(IE.IE_FREESLOTS) + weapProfGained);
+
+	// :763–771 — TNO stores the level in the stat of the class he is currently in
+	const switcherClass = namelessOneClass(pc, svc?.gameType === "pst", getCommonTables());
+	if (switcherClass) {
+		const newLevel = avatarHeader.PrimLevel + numOfPrimLevUp;
+		set(LEVEL_STATS[switcherClass] ?? IE.IE_LEVEL, newLevel);
+	} else {
+		set(IE.IE_LEVEL, get(IE.IE_LEVEL) + numOfPrimLevUp);
+		if (avatarHeader.SecoLevel !== 0) set(IE.IE_LEVEL2, get(IE.IE_LEVEL2) + numOfSecoLevUp);
+	}
+
+	// :773 — the thief-skill picks the page was editing
+	if (skills) skills.save();
+	else Log(LogLevel.WARNING, "pst/GUIREC", "AcceptLevelUp: no skill window to save");
+
+	// :775–780 — upstream overrides LevelUp's module globals here; the port hands the same
+	// state straight to the spell saver.
+	if (spells) saveNewSpells(pc, spells, svc);
+	else Log(LogLevel.WARNING, "pst/GUIREC", "AcceptLevelUp: no new-spell state to save");
+
+	levelUpWindow?.close?.(); // :782
+	openLUStatsWindow(svc, true, newCharacteristicPts); // :783
+}
+
+/**
+ * HandleSpecializationBonuses (GUIREC.py:785–879) — TNO's class specialisations: the first one at
+ * level 7 (STR for a fighter, DEX for a thief, INT otherwise, recorded as GLOBAL "Specialist" 1–3),
+ * the upgrade at level 12 (4–6) or, when another class got there first, that class's first bonus
+ * with a 6 offset (7–9). `bumpStat` also queues the floating message the original got from its
+ * applied effect, and the returned text is what the window appends to its overview.
+ * @param {object} svc the GUI-script facade
+ * @param {object} pc the levelling PC
+ * @param {string} className the class being levelled
+ * @param {number} _oldLevel the level he was at (unused upstream too)
+ * @param {number} newLevel the level he reaches
+ * @returns {string} the feedback text
+ */
+export function handleSpecializationBonuses(svc, pc, className, _oldLevel, newLevel) {
+	const specialist = Number(svc.getGameVar?.("Specialist") ?? 0); // :810
+	if (specialist >= 4) return ""; // :811–813 — every upgrade is already spent
+
+	let feedback = "";
+	/**
+	 * BumpStat (:818–833) — raise the stat by `diff` on top of its base and mirror the original's
+	 * floating message; the ones the original forgot are in the map below.
+	 */
+	const bumpStat = (statID, diff) => {
+		const base = svc.getPlayerStat?.(pc, statID, 1) ?? 0;
+		svc.setPlayerStat?.(pc, statID, base + diff);
+		const ref = SPECIALIST_MESSAGES[statID];
+		if (ref === undefined) return;
+		// Upstream formats the *party id* into the action; a script opcode needs a global id.
+		const action = `FloatMessage(${pc.getGlobalID?.() ?? 0}, ${ref + 1000000})`;
+		svc.executeString?.(action, pc);
+		feedback += `${svc.getString(ref)} `;
+	};
+	/** GrantFirstBonus (:835–849) — the level-7 grant, `specBase` moves it into the 7–9 band. */
+	const grantFirstBonus = (specBase = 0) => {
+		let specVal;
+		if (className === "FIGHTER") {
+			bumpStat(IE.IE_STR, 1);
+			specVal = 1;
+		} else if (className === "THIEF") {
+			bumpStat(IE.IE_DEX, 1);
+			specVal = 2;
+		} else {
+			bumpStat(IE.IE_INT, 1);
+			specVal = 3;
+		}
+		svc.setGlobal?.("Specialist", "GLOBAL", specBase + specVal);
+	};
+
+	if (specialist === 0) {
+		if (newLevel < 7) return feedback; // :851–853
+		grantFirstBonus(); // :855–857
+		return feedback;
+	}
+
+	// :860–862 — from here the specialist is 1, 2 or 3, i.e. the level-7 grant is already spent
+	if (newLevel < 12) return feedback;
+
+	// :864–877 — the level-12 upgrade, or another class's first grant with the 6 offset
+	if (className === "FIGHTER") {
+		if (specialist === 1) {
+			bumpStat(IE.IE_STR, 1);
+			bumpStat(IE.IE_CON, 1);
+			bumpStat(IE.IE_MAXHITPOINTS, 3);
+			bumpStat(IE.IE_HITPOINTS, 3); // the original never drew this one
+			svc.setGlobal?.("Specialist", "GLOBAL", 4);
+		} else grantFirstBonus(6);
+	} else if (className === "THIEF") {
+		if (specialist === 2) {
+			bumpStat(IE.IE_DEX, 2);
+			bumpStat(IE.IE_LUCK, 1);
+			svc.setGlobal?.("Specialist", "GLOBAL", 5);
+		} else grantFirstBonus(6);
+	} else if (specialist === 3) {
+		bumpStat(IE.IE_INT, 2);
+		bumpStat(IE.IE_WIS, 1);
+		bumpStat(IE.IE_LORE, 5);
+		svc.setGlobal?.("Specialist", "GLOBAL", 6);
+	} else grantFirstBonus(6);
+	return feedback;
+}
+
 /** The module state, for the next slice and the tests (GUIREC.py:43–55, :111–114). */
 export function getRecordsWindow() {
 	return recordsWindow;
@@ -1102,6 +1266,18 @@ export function getLevelUpState() {
 		levelUpWindow,
 		informationWindow,
 		biographyWindow,
+		savThrows,
+		hpGained,
+		conHPBon,
+		thac0Updated,
+		thac0,
+		weapProfType,
+		currWeapProf,
+		weapProfGained,
+		numOfPrimLevUp,
+		numOfSecoLevUp,
+		skills,
+		spells,
 	};
 }
 export function setLevelUpState({
@@ -1110,12 +1286,36 @@ export function setLevelUpState({
 	classes: cls,
 	numClasses: num,
 	newCharacteristicPts: pts,
+	savThrows: saves,
+	hpGained: hp,
+	conHPBon: conBon,
+	thac0Updated: thac0Moved,
+	thac0: thac0Value,
+	weapProfType: profType,
+	currWeapProf: currProf,
+	weapProfGained: profGained,
+	numOfPrimLevUp: primUps,
+	numOfSecoLevUp: secoUps,
+	skills: skillWindow,
+	spells: spellState,
 } = {}) {
 	if (diff !== undefined) levelDiff = diff;
 	if (lvl !== undefined) level = lvl;
 	if (cls !== undefined) classes = cls;
 	if (num !== undefined) numClasses = num;
 	if (pts !== undefined) newCharacteristicPts = pts;
+	if (saves !== undefined) savThrows = saves;
+	if (hp !== undefined) hpGained = hp;
+	if (conBon !== undefined) conHPBon = conBon;
+	if (thac0Moved !== undefined) thac0Updated = thac0Moved;
+	if (thac0Value !== undefined) thac0 = thac0Value;
+	if (profType !== undefined) weapProfType = profType;
+	if (currProf !== undefined) currWeapProf = currProf;
+	if (profGained !== undefined) weapProfGained = profGained;
+	if (primUps !== undefined) numOfPrimLevUp = primUps;
+	if (secoUps !== undefined) numOfSecoLevUp = secoUps;
+	if (skillWindow !== undefined) skills = skillWindow;
+	if (spellState !== undefined) spells = spellState;
 }
 /** Drop every module global (a new game / a test fixture). */
 export function resetRecordsWindow() {
@@ -1138,6 +1338,18 @@ export function resetRecordsWindow() {
 	});
 	levelDiff = [];
 	level = [];
+	savThrows = [0, 0, 0, 0, 0];
+	hpGained = 0;
+	conHPBon = 0;
+	thac0Updated = false;
+	thac0 = 0;
+	weapProfType = -1;
+	currWeapProf = 0;
+	weapProfGained = 0;
+	numOfPrimLevUp = 0;
+	numOfSecoLevUp = 0;
+	skills = null;
+	spells = null;
 	classes = 0;
 	numClasses = 0;
 	newCharacteristicPts = 0;

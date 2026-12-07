@@ -6265,3 +6265,33 @@ skip; TNO's new-ground maths both ways; the HP roll, its level-20 clamp and the 
 columns and the paired halves; THAC0's clamp; `charprof`'s level-row/name-column shape; TNO's
 zero-points arm; the after-20 rate; and `RedrawSkills` with 0, a positive pool and an unset variable,
 plus each helper's logged refusal when its table is missing.
+
+## 2026-12-07 — r2042: PST's level-up accept and specialisations (GUIREC slice 3b, part 1)
+
+`AcceptLevelUp` (`GUIREC.py:741–783`) and `HandleSpecializationBonuses` (`:785–879`) are the half of the
+PST level-up chain that writes the actor; the window that calls them (`OpenLevelUpWindow`, `:890–1183`)
+is the next round. Both are ported as written upstream, with the module state the window will read.
+
+- **The class level goes where `LEVEL_STATS` says.** Upstream picks the stat with
+  `LEVEL_STATS[switcher_class]` and falls back to `IE_LEVEL` when the class has no row
+  (`:753–762`) — the switcher being the class the *chosen* proficiency belongs to, resolved through
+  `namelessOneClass` and the `clastext` row name. The port reproduces that two-step lookup instead of
+  guessing a stat from the class id, so a kit or a dual-class shape lands where GemRB lands.
+- **Both HP pools are written, and the repeat is flat.** `hp` and `hp2` take
+  `GetSingleClassHP(... )` — the same helper that already pays a flat 1 HP on a repeat level — so the
+  AC/HP in the record sheet and the level-up preview can never disagree.
+- **Specialisation is a matrix of strings, not of numbers.** `HandleSpecializationBonuses` looks the class
+  up in `GLOBAL("Specialist")` (1–9), bumps the matching stat or grants the class's first bonus, then
+  floats `FloatMessage(<globalID>, strref + 1000000)`. The port keeps the `+1000000` and the `GLOBAL`
+  read verbatim; the messages live in `SPECIALIST_MESSAGES` keyed by the stat they describe.
+- **`setGlobal` is a host facade, because upstream's `GLOBAL` is a script-runtime write.** GemRB reaches
+  it through `GameScript::SetVar`, which resolves the sender's `LOCALS`/`MYAREA` scope; the port's
+  scripts carry the same actor/area handles, so the binding delegates to
+  `script.runtime.variables.setVariable` with the scope the sender implies, and logs (rule 12) when the
+  runtime or the sender is absent instead of dropping the write silently.
+
+Pinned by `r2042-pst-guirec-accept.test.js` (14): the five save writes and the two HP pools; the
+proficiency pool against `FREESLOTS` and the overflow into the chosen weapon; the `LEVEL_STATS` and
+`IE_LEVEL` arms; `skills.save()` + `saveNewSpells` + the window close and the skill-window hand-off with
+its characteristic points; the `GLOBAL("Specialist")` 1–9 lookups and their float messages; and the
+logged refusals when the class table, the level row or the runtime is missing.

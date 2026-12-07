@@ -1774,10 +1774,18 @@ The order follows AGENTS.md "Default target and sequencing".
    “pool” — and an _unset_ `SkillPointsLeft` is `None`, which keeps it locked). `Level`/`LevelDiff`
    became arrays, as upstream's `LUCommon` answers a list per class. The round also recorded **GR-2**:
    `GainedWeapProfs` compares the _lowercased_ `PrimClass` with “FIGHTER”, so GemRB never grants TNO
-   proficiency points at all; mirrored on purpose and pinned. **Slice 3b (next)** is the window itself:
-   `AcceptLevelUp` (`:741–784`), `HandleSpecializationBonuses` (`:785–880`) and `OpenLevelUpWindow`
-   (`:890–1183`) with its `LUCommon`/`LevelUp`/`LUSkillsSelection` wiring; that round registers the
-   module in the `GAME_SCRIPT_MODULES.pst` overlay and deletes the Level Up refusal.
+   proficiency points at all; mirrored on purpose and pinned. **Slice 3b, part 1 (r2042)** is the accept
+   half: `AcceptLevelUp` (`:741–783`) — the five `GetNewTNOSaves` writes, both HP pools, the
+   chosen-weapon proficiency against `FREESLOTS`, the class level through `namelessOneClass` +
+   `LEVEL_STATS` (`IE_LEVEL` when the class has no row, else `IE_LEVEL2`…), `skills.save()`,
+   `saveNewSpells`, the window close and the hand-off to the skill window with the new
+   characteristic points — and `HandleSpecializationBonuses` (`:785–879`): the bumpStat/grantFirstBonus
+   pair, the `GLOBAL("Specialist")` 1–9 matrix and the `FloatMessage(<globalID>, ref + 1000000)`
+   messages through `executeString`. Both write through a new `setGlobal` host facade (the runtime's
+   `variables.setVariable` with the LOCALS/MYAREA sender the scripts carry). **Slice 3b, part 2 (next)**
+   is `OpenLevelUpWindow` (`:890–1183`) with its `LUCommon.GetNextLevels`/`GetLevelDiff`,
+   `LevelUp.getNewSpells` and `LUSkillsSelection.setupSkillsWindow` wiring; that round also registers
+   the module in the `GAME_SCRIPT_MODULES.pst` overlay and deletes the Level Up refusal.
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 
