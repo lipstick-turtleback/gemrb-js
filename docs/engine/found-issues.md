@@ -4245,3 +4245,26 @@ find-then-erase before `HotKeys[key] = std::move(cb)` is dead against a `std::ma
 GUI-5 class (`Close` `27–46` → `31–52`, `DidDraw` `191–213` → `181–210`, `DispatchEvent` `489–611` →
 `485–616`, …): the file's doc-block mismatch count is now 0, while `--cite-outside` keeps listing 16
 cites that are deliberate cross-references inside `DispatchEvent`'s and `onMouseLeave`'s blocks.
+
+## 2026-12-07 · r2047 — `IWDOpcodes`'s 63 uncited handlers: stale spans and one wrong factory cite (`fixed r2047`)
+
+The plan's §10 item 3 had depth (not coverage) left, so the round began with the census:
+`node scripts/port-depth.mjs plugins/IWDOpcodes/IWDOpcodes.cpp` → **113 rows, 50.8 %, bound=112/113,
+SHALLOW=1, UNCITED=63**. The 63 were not missing documentation — every handler had a doc comment — but
+**55 carried a stale `File.cpp:a–b` range** (the plan's GUI-5 drift class: written against an older oracle
+revision) and **8 carried none at all** (the eight IWD2 skill modifiers, which shared one factory). `fx_chill_touch` read `:480–487` where the function is `:485–492`;
+`fx_umberhulk_gaze` read `:907–950` where it is `:920–972`; `fx_zombielord_aura` read `:952–1000` where it
+is `:976–1030`.
+
+| Id    | Severity | Port location                                               | Oracle                                                          | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Status        |
+| ----- | -------- | ----------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| IWD-2 | P4       | `plugins/IWDOpcodes/IWDOpcodes.js` `skillHandler` (removed) | `IWDOpcodes.cpp:1943–2006` (eight `STAT_MOD` handlers)          | The eight IWD2 skill modifiers were one shared `skillHandler` factory whose comment cited `IWDOpcodes.cpp:1149–1247`; the real spans are `1943–1948`, `1953–1958`, `1961–1966`, `1969–1974`, `1977–1982`, `1985–1990`, `1993–1998`, `2001–2006` — the cite was wrong by ~800 lines and, being shared, could not be right for any of them. Replaced by the eight handlers written out 1:1 in upstream order, each with its own cite; behaviour is unchanged and `batch58-iwdopcodes.test.js` (whose title carried the same stale range) pins all eight `NewStat` calls.                                                                                    | `fixed r2047` |
+| IWD-3 | P4       | `plugins/IWDOpcodes/IWDOpcodes.js` (83 handler doc blocks)  | the per-function spans the census derives from `IWDOpcodes.cpp` | 83 handler doc comments cited a range that was not their function's true span; in 55 of them (exactly the UNCITED rows that were not the skill modifiers) the cited range did not even contain the body (GUI-5 drift). Re-derived from the census `name → span` map, not by hand: every doc cite replaced with the function's true span. `port-depth … --cite-outside` for the plugin is down to **2** cites, both deliberate: `fx_barbarian_rage`'s body cites `:2903` (`static const ResRef FatigueRef`, declared above the handler) and `fx_shroud_of_flame2`'s cites `:1463` (`resref_sof1`/`resref_sof2`, `:1460–1464`); both doc blocks now say so. | `fixed r2047` |
+
+Verified clean, so no row: the plugin's single SHALLOW flag, `ChillTouchPanic`
+(`IWDOpcodes.cpp:496–515`), is a compression, not a dropped branch — upstream's `if (fx->Parameter2)`
+/`else` becomes one `const state = fx.Parameter2 ? … : …`, its `TimingMode` and `HasFeature` arms are
+both present, and the JS body carries **more** branch points than upstream (4 vs 3). It trips the flag on
+the LOC ratio alone (5 vs 15 lines, because upstream spreads one statement per line), which is the
+instrument's documented bias, not a port gap. The census's `bound=112/113` is also expected: the 113th row
+is the `nullptr` terminator of the `EffectDesc` table (`IWDOpcodes.cpp` table row 280), not a handler.

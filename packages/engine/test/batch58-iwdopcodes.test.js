@@ -563,7 +563,7 @@ test("eye handlers set state + learn spell (IWDOpcodes.cpp:1249–1338)", () => 
 
 // ── stage 14: IWD2 skill modifiers ──────────────────────────────────────────
 
-test("IWD2 skill modifiers call NewStat (IWDOpcodes.cpp:1149–1247)", () => {
+test("IWD2 skill modifiers call NewStat (IWDOpcodes.cpp:1943–2006)", () => {
 	const calls = [];
 	const t = { newStat: (stat, mod, type) => calls.push([stat, mod, type]) };
 	const cases = [

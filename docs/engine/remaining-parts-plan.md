@@ -1383,6 +1383,16 @@ The order follows AGENTS.md "Default target and sequencing".
    it was disproven. Two notes: the `OV_BOUNCE`/`OV_BOUNCE2` "TODO arms" (`IWDOpcodes.js:1792–1793`) are
    _upstream's own_ comments and already faithful, so they are not work; and ordering is by **body
    depth** (the `port-depth` census), not by absent names.
+   **Cite debt settled (r2047):** the census read `SHALLOW=1 UNCITED=63`; all 63 were documentation, not
+   behaviour — 55 doc blocks carried a span from an older oracle revision and the 8 IWD2 skill modifiers
+   shared a `skillHandler` factory citing `:1149–1247` where the real handlers are `:1943–2006`. Spans were
+   re-derived from the census `name → span` map (83 rewrites, 15 new per-handler doc lines, the eight skill
+   handlers written out 1:1), so the plugin now reads `SHALLOW=1 UNCITED=0` with **two** honest
+   `--cite-outside` hits, both citing file-scope statics declared above their handler (`:2903` FATIGUE,
+   `:1460–1464` effsof resrefs). The one SHALLOW row (`ChillTouchPanic`, `:496–515`) is a compression that
+   carries more branch points than upstream (4 vs 3) and trips only the LOC ratio — a false flag, recorded
+   in [found-issues](found-issues.md) IWD-2/IWD-3. Nothing was left to port in this item: the remaining
+   `50.8 %` depth is the IWD2-specific bodies themselves reading shorter than C++, not missing branches.
 4. **3ED rules — DONE, measured r1965.** Every item of this list is already in the port:
    `gs.feats` (`GUIScript.js:3759` `CheckFeatCondition` plus the `Feats` callback binding in
    `boot.js:5784`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:727,738`), the IWD2 skill stats,

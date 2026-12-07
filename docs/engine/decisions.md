@@ -6442,3 +6442,42 @@ guards each leaving the seat untouched and calling nothing; the happy path's old
 `setFocused(null)`; the hotkey `' '` boundary both ways; a second registration replacing the first in
 one map slot; `dispatchKey` reaching the window hotkey first; and `unRegisterHotKeyCallback` removing
 only the callback that matches.
+
+## 2026-12-07 — `IWDOpcodes`: spans re-derived from the census, the skill factory written out (r2047)
+
+Plan §10 item 3 had no coverage left (r1963b settled that) and one measurable debt: the depth census read
+`SHALLOW=1 UNCITED=63` for the plugin. Reading those 63 rows showed they were all **documentation**, never
+behaviour, and the round settled them the same way r2044–r2046 settled `TextContainer`/`TextArea`/`Window`:
+the census already parses the oracle into `name → span`, so the doc spans were **re-derived from the map**
+rather than re-typed by hand (83 rewritten ranges, 15 new per-handler doc lines). The map is the authority
+here because it is a parse of the same `_blobs_` checkout the cites name; a hand edit is exactly how the
+drift got in (`fx_chill_touch` cited `:480–487`, really `:485–492`; `fx_umberhulk_gaze` `:907–950`, really
+`:920–972`).
+
+Three choices worth recording:
+
+- **The `skillHandler` factory is gone.** Eight IWD2 skill modifiers shared one factory whose comment cited
+  `IWDOpcodes.cpp:1149–1247`; upstream writes eight separate five-line `STAT_MOD` handlers at
+  `:1943–2006`, and the shared cite was wrong for all of them. Rule 11 (stay close to the sources) and the
+  census instrument agree here: a factory that hides eight opcode identities behind one comment is a
+  compression the depth tool is right to distrust. They are eight explicit functions in upstream order,
+  behaviour unchanged, all eight `NewStat` calls already pinned by `batch58-iwdopcodes.test.js` (whose own
+  title carried the same stale range and was corrected).
+- **Two `--cite-outside` hits were kept, not silenced.** `fx_barbarian_rage`'s body cites `:2903` for
+  `static const ResRef FatigueRef` and `fx_shroud_of_flame2`'s cites `:1463` for `resref_sof1`/`resref_sof2`
+  (`:1460–1464`) — both are file-scope statics declared *above* their handler, so the cite is correct and
+  outside the function span by construction. The doc blocks now say so. The instrument's report-only nature
+  is the point: an honest cross-reference is not drift, and rewriting it to point inside the body would make
+  the cite worse.
+- **The last SHALLOW flag stays as a recorded false flag, threshold untouched.** `ChillTouchPanic`
+  (`:496–515`) is a one-line-per-branch compression: `if (Parameter2) state = … else state = …` becomes one
+  ternary, and the `TimingMode`/`HasFeature` arms are both there — the JS body scores **more** branch points
+  than upstream (4 vs 3) and trips only the `LOC < 40 %` rule (5 vs 15 lines, because upstream spreads each
+  statement on its own line). Per plan §14 a flag is cleared by a read plus a pin, never by loosening the
+  ratio; the read is in [found-issues](found-issues.md) with the numbers, and r2045 already pinned this
+  opcode's two arms.
+
+Result: `node scripts/port-depth.mjs plugins/IWDOpcodes/IWDOpcodes.cpp` → `113 rows  bound=112/113
+SHALLOW=1 UNCITED=0` (the unbound row is the `EffectDesc` table's `nullptr` terminator, not a handler), and
+`--cite-outside` reports the two statics above. Verified with `batch58-iwdopcodes`, `r1456`, `r1514`
+(registry: every `fx_` handler is still registered) and `r1590` — 53 tests, all green.
