@@ -2066,3 +2066,32 @@ next wave what to skip.
     plus the real `bg2ee/gemrb.ini` values. (b) The verification baseline is ratcheted 965 → **969
     verified / 0 unsupported**, so `verify-status --strict` fails a lost pin instead of printing advice;
     that file may only rise unless a round lowers it deliberately with a reason in `decisions.md`.
+13. **r2065 — a symbol census is not a binding census.** r1336 pinned the _registry_ (every
+    upstream `GameScript.cpp` link name resolves to an engine link); nothing pinned what the
+    _shipped_ IDs actually bind to. The two answer different questions, because
+    `FindLink` (`GameScript.cpp:1285–1297`) matches when the **link** name starts with the
+    IDS symbol name up to its `(` — a registered link can still never bind a row whose symbol
+    is longer than it. On stock BG2:EE the whole action setup compiles down to **four**
+    diagnostics and nothing else: `37 followpath`, `override 93 leaveareaname`,
+    `override 399 applyspellpointres` (twice — the row lives in `Action.IDS` _and_ the
+    override table). All four are **upstream parity, not port gaps**: the oracle registers
+    `leavearea` (`GameScript.cpp:779`) but no `leaveareaname`, and no `followpath` or
+    `applyspellpointres` link exists at all, so upstream's own prefix compare fails and it
+    prints the same `Couldn't assign function to {}` (`:1443,1498,1550`). The round's
+    deliverable is `test/r2065-script-bindings-census.test.js`: a real-data boot that pins
+    (a) ratchet floors on the bound dispatch arrays (395 actions / 244 triggers, arrays
+    472/269 slots), (b) the exact four-row unbound allow-list with that reason on the row,
+    and (c) _zero_ collision / synonym / "too high" lines on stock data — the three silent
+    wrong-bind shapes (`:1402,1463,1518`, `:1441,1495,1547`, `:1395,1456,1511`).
+    The first cut of that test captured only `warning`/`error`, and the clause was therefore
+    vacuous for the synonym half (`CheckSynonym` logs at `message`) — and it hid the one live
+    deviation on the data: `Action.IDS` carries `RestParty()` _then_
+    `RestPartyEx(I:Gold*,I:HPBonus*,I:DisableMovie*)` at id 230, so the port's first-wins walk
+    hits the `restpartyex` branch and replaces the classic handler (`ScriptTables.js`), which is
+    the recorded GE-1 override — one `message` line, and `rt.actions[230]` really is the Ex
+    handler object. The test now keeps all three levels and pins both halves.
+    **The rule:** pin the law at the data it runs on, not only at the table it came from —
+    a registered handler that the game's own IDS can never reach is a dead port, and only a
+    boot over the real tables tells the two apart. And check the _capture level_ of a log-based
+    pin before trusting a zero count: an assertion that no `message`-level line appeared, over a
+    logger that never received `message`, passes for the wrong reason.

@@ -6966,3 +6966,74 @@ it on purpose with a reason here.
 
 Verified: `npm test` **7978 passed / 0 failed / 211 skipped**; `npm run test:data` **8189 passed / 0
 failed**; `npm run check` (with the new floor), `npm run build:web`, `npm run port:report`.
+
+## 2026-12-07 · r2065 — a symbol census is not a binding census
+
+r1336 pinned the *registry*: every link name in upstream `GameScript.cpp`'s trigger/action/object/IDS
+tables has an engine link behind it. That is a statement about our link arrays. It says nothing about
+whether the game's own `Action.IDS` can *reach* those links — and the two answers differ, by design:
+
+`FindLink` (`GameScript.cpp:1285–1297`) takes the IDS symbol name up to its `(`, then accepts the first
+link whose name matches for that many characters. So a row binds only to a link **at least as long** as
+its symbol. A registered link that is shorter than the shipped symbol is unreachable for that row, and
+upstream logs the row as unbound (`:1443,1498,1550 "Couldn't assign function to {}"`). The registry
+census cannot see this; only a boot over the real IDs can.
+
+Measured on stock BG2:EE: actions bind **395 of 472** dispatch slots, triggers **244 of 269**, and the
+entire setup emits exactly four diagnostics — `37 followpath`, `override 93 leaveareaname` and
+`override 399 applyspellpointres` twice (the row is in `Action.IDS` *and* the override table). All four
+are **parity, not gaps**: the oracle has no `followpath` or `applyspellpointres` link at all, and for
+`leaveareaname` it registers only the shorter `leavearea` (`GameScript.cpp:779`), so its own prefix
+compare fails and it prints the same warning. No collision (`:1402,1463,1518`), synonym
+(`:1441,1495,1547`) or out-of-range (`:1395,1456,1511`) line appears on stock data at all.
+
+`r2065-script-bindings-census.test.js` pins that read-out: the exact four-row unbound multiset, ratchet
+floors on both bound counts, and zero wrong-bind diagnostics — a collision would mean `actionAliases` lost
+an EE synonym, a synonym line that a row bound to the wrong id, "too high" that the opcode decode broke.
+Mutation-checked: a bogus expected row fails the multiset test and leaves the second green.
+
+The transferable rule: pin a law at the data it runs on, not only at the table it came from. A handler
+the game's own IDS can never reach is a dead port that every registry test passes.
+
+Verified: `npm test` **7980 passed / 0 failed / 211 skipped**; `npm run test:data` **8191 passed / 0
+failed**; `npm run check` (970 mechanical ports, 0 unsupported markers), `npm run build:web`,
+`npm run port:report` (no report change).
+
+## 2026-12-07 · r2065 — a symbol census is not a binding census
+
+r1336 pinned the *registry*: every link name in upstream `GameScript.cpp`'s trigger/action/object/IDS
+tables has an engine link behind it. That is a statement about our link arrays. It says nothing about
+whether the game's own `Action.IDS` can *reach* those links — and the two answers differ, by design:
+
+`FindLink` (`GameScript.cpp:1285–1297`) takes the IDS symbol name up to its `(`, then accepts the first
+link whose name matches for that many characters. So a row binds only to a link **at least as long** as
+its symbol. A registered link that is shorter than the shipped symbol is unreachable for that row, and
+upstream logs the row as unbound (`:1443,1498,1550 "Couldn't assign function to {}"`). The registry
+census cannot see this; only a boot over the real IDs can.
+
+Measured on stock BG2:EE: actions bind **395 of 472** dispatch slots, triggers **244 of 269**, and the
+entire setup emits exactly four diagnostics — `37 followpath`, `override 93 leaveareaname` and
+`override 399 applyspellpointres` twice (the row is in `Action.IDS` *and* the override table). All four
+are **parity, not gaps**: the oracle has no `followpath` or `applyspellpointres` link at all, and for
+`leaveareaname` it registers only the shorter `leavearea` (`GameScript.cpp:779`), so its own prefix
+compare fails and it prints the same warning. No collision (`:1402,1463,1518`), synonym
+(`:1441,1495,1547`) or out-of-range (`:1395,1456,1511`) line appears on stock data at all.
+
+The round also caught a defect in its own instrument, and that is the more useful half. The first cut of
+`r2065-script-bindings-census.test.js` captured only `warning`/`error` from the boot logger, so the test's
+`/is a synonym/` clause was checking a stream `CheckSynonym` never writes to — it logged `message`. It
+passed for the wrong reason, and it hid the one deviation the real data does exercise: EE's `Action.IDS`
+lists `RestParty()` *then* `RestPartyEx(I:Gold*,I:HPBonus*,I:DisableMovie*)` at id 230, so the port's
+first-wins walk reaches the `restpartyex` branch and replaces the classic handler
+(`ScriptTables.js` `supersedes`) — the recorded GE-1 override, live and correct. The test now keeps
+`message` too and pins both halves: exactly one supersede line, and `rt.actions[230]` **is** the
+`restpartyex` handler object (not merely a handler that logs the right thing).
+
+The transferable rules: pin a law at the data it runs on, not only at the table it came from (a handler
+the game's own IDS can never reach is a dead port that every registry test passes); and check the
+**capture level** of a log-based pin before trusting a zero count — an assertion that no `message`-level
+line appeared, over a logger that never received `message`, is green for the wrong reason.
+
+Verified: `npm test` **7981 passed / 0 failed / 211 skipped**; `npm run test:data` **8192 passed / 0
+failed**; `npm run check` (970 mechanical ports, 0 unsupported markers), `npm run build:web`,
+`npm run port:report` (no report change).
