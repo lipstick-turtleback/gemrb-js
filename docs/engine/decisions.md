@@ -6881,3 +6881,36 @@ remaining is behavioural depth inside registered handlers, which this round neit
 Verified: `npm test` **7971 passed / 0 failed / 211 skipped**; `npm run test:data` **8182 passed / 0
 failed**; `npm run check`, `npm run build:web`, `npm run port:report` (port-depth `--check`: 0 drifted,
 0 unresolved).
+
+## 2026-12-07 · r2062 — every seam an effect handler reads must exist: three did not
+
+r2060 closed a seam *shape* bug; the obvious next question was whether every seam the effect handlers
+read is supplied at all. It was not a rhetorical question. Parsing every `ctx.<name>` of
+`FXOpcodes/handlers.js`, `IWDOpcodes.js` and `PSTOpcodes.js` against what `boot.js` puts on the effect
+context turned up **three** dead laws, each hidden by the `ctx.x?.()` optional call (lessons-learned
+r1708, rule 12):
+
+- **`playMovie`** — `fx_play_movie` (opcode 0x98, `FXOpcodes.cpp:4983`) played nothing in any game. The
+  boot supplied `playMovie` to the GUIScript façade (`guiScriptSvc.playMovie`) and to `Game`
+  (`game.services.playMovie`) but never to `fxctx`, and `fxPlayMovie` is the only caller that needs it.
+- **`setMoveViewPort`** — PST's `MoveView` (`PSTOpcodes.cpp:1108–1116`) never scrolled the viewport: the
+  mover lived on the `GameControl` services (`timer.setMoveViewPort`), not on the effect context.
+- **`getStringBlock`** — the `IsVariable` branch of `fx_display_string` (`FXOpcodes.cpp:4525–4536`, the
+  "you hear a voice" path that `mrttaunt.src` uses) resolves the string's `Sound` ref and plays it. The
+  method existed on `displayStringSvc()`, which is passed to `displayStringCore`'s callers but never
+  spread onto `fxctx`, so the branch logged "no GetStringBlock service" and stayed silent.
+
+The fixes are three one-line suppliers on `fxctx` (`playMovie`, `setMoveViewPort`, `getStringBlock`
+through the TLK's `getStringBlock`), but the round's product is the **guard**:
+`test/r2062-fxctx-seams.test.js` parses every `ctx.<name>` read (comments stripped) against the union of
+what boot supplies — `fxctx.NAME =` assignments, the `const fxctx = {…}` literal, the `fxServices`
+literal and the copied-key list — plus each plugin builder's own default context, and fails naming the
+offending `file: ctx.name`. It was checked in both directions: removing `fxctx.playMovie` makes it fail.
+
+Lesson for the pre-flight list: an optional call (`ctx.x?.()`) is the port's way of tolerating a seam a
+*test* does not supply, and it is exactly what makes a *production* miss invisible. When a seam name is
+new, grep the whole boot for it — supplied to one consumer is not supplied to all of them.
+
+Verified: `npm test` **7974 passed / 0 failed / 211 skipped**; `npm run test:data` **8185 passed / 0
+failed**; `npm run check`, `npm run build:web`, `npm run port:report` (port-depth `--check`: 0 drifted,
+0 unresolved).

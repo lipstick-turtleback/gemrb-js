@@ -2033,3 +2033,15 @@ next wave what to skip.
    install's own `effects.ids` symbols. **The transferable rule:** a "registered/closed" claim in a
    pending note is only a claim until a test walks the _game's_ table — the registry and the install's
    IDS are two different files, and only the pair proves the effect can run.
+10. **r2062 — a seam supplied to one consumer is not supplied to all of them.** r2060 was a seam _shape_
+    bug; the systematic follow-up (parse every `ctx.<name>` the three opcode plugins read against what
+    boot puts on the effect context) found **three** seams nothing supplied: `playMovie`
+    (`FXOpcodes.cpp:4983`, opcode 0x98 dead in every game), `setMoveViewPort` (PST `MoveView`,
+    `PSTOpcodes.cpp:1108–1116`) and `getStringBlock` (`fx_display_string`'s IsVariable voice path,
+    `FXOpcodes.cpp:4525–4536`). Each was invisible because the handler reads it with `?.()` — the port's
+    way of tolerating a seam a _test_ does not supply, which is exactly what hides a _production_ miss.
+    `test/r2062-fxctx-seams.test.js` now holds the class: every `ctx.<name>` read must appear in boot's
+    supplies (`fxctx.NAME =`, the `fxctx`/`fxServices` literals, the copied-key list) or in the plugin
+    builder's own defaults, and the failure names the offending `file: ctx.name`. Verified in both
+    directions (removing a supplier makes it fail). **The rule:** when adding a seam, grep the whole boot
+    for the name; one consumer receiving it says nothing about the others.

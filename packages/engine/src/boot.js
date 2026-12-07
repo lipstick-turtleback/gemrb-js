@@ -5011,6 +5011,18 @@ export async function bootEngine({
 	// fx_stone_to_flesh's petrify check (:4346–4349). r1650 W10-OPC-11: the handler's
 	// `ctx.onEveryoneDead?.()` was never installed, so a wipe ran nothing.
 	fxctx.onEveryoneDead = () => runGUIScript("GUIWORLD", "DeathWindowPlot", false);
+	// fx_play_movie (FXOpcodes.cpp:4983) — upstream plays the effect's Resource through the
+	// Interface movie player. The seam was supplied to the GUIScript façade and to Game, never to
+	// the effect context, so opcode 0x98 did nothing at all (rule 12: named, not silent).
+	fxctx.playMovie = (ref, flags) => playGameMovie(ref, flags);
+	// PST's fx_move_view (PSTOpcodes) calls core's viewport mover; the GameControl services
+	// already had setMoveViewPort, the effect context did not.
+	fxctx.setMoveViewPort = (p, speed, center) => timer.setMoveViewPort(p, speed, center);
+	// fx_display_string's IsVariable branch (FXOpcodes.cpp:4532–4536) reads the string block's
+	// sound ref — `core->strings->GetStringBlock(str)` — and plays it; without this seam a
+	// variable "you hear a voice" effect logged and stayed silent (mrttaunt.src).
+	fxctx.getStringBlock = (strref) =>
+		tlkImporter?.getStringBlock(strref, STRING_FLAGS.RESOLVE_TAGS) ?? null;
 	registry.registerOpcodes(buildFxOpcodes(fxctx));
 	// GemRB runs EVERY effect plugin's initializer for every game: the descriptors
 	// land in the one sorted `effectnames` table and the names bind to opcode
