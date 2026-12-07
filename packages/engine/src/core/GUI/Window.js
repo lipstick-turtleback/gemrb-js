@@ -333,7 +333,10 @@ export class Window extends ScrollView {
 		return (this.flags & WindowFlags.AlphaChannel) === 0;
 	}
 
-	/** TrySetFocus / FocusedView (Window.cpp:293–314). */
+	/** SetFocused / TrySetFocus (Window.cpp:221–224, :293–314) — SetFocused is the
+	 * one-line forward to TrySetFocus; FocusedView is the getter below. The guard is
+	 * upstream's three exits: same target, the new one cannot lock, the old one
+	 * cannot unlock. */
 	setFocused(view) {
 		if (
 			this.focused === view ||
@@ -401,6 +404,13 @@ export class Window extends ScrollView {
 		return this.focused;
 	}
 
+	/** Window::SetAction (Window.cpp:341–344), with PerformAction (:346–354) and
+	 * SupportsAction (:356–359) folded in: the C++ API keys `eventHandlers` by the
+	 * packed ActionKey and runs the handler under a responder-stack entry
+	 * (`Responder::operator()`), which is what `setEventHandler` + `#runEventHandler`
+	 * do here. Upstream's argument order is (handler, key); this port keeps its own
+	 * (key, handler) for parity with Control.setAction. The script binding
+	 * (`GUIScript.js` Window_SetAction) calls this name. */
 	setEventHandler(action, handler) {
 		this.eventHandlers.set(action, handler);
 	}
@@ -479,7 +489,9 @@ export class Window extends ScrollView {
 		return false;
 	}
 
-	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (Window.cpp:629–654). */
+	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (Window.cpp:629–654). Upstream's
+	 * `find` + `erase` before the insert is what a Map.set already does; a key below
+	 * `' '` is refused (:631–633), which is the SHALLOW flag's whole story. */
 	registerHotKeyCallback(callback, key) {
 		if (key < 0x20) return false;
 		this.hotKeys.set(key, callback);

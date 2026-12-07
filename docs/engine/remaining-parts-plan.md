@@ -1084,6 +1084,9 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **Window.cpp read clean r1941**: 0 UNCITED, 2 documented SHALLOW; `PerformAction`/`SupportsAction`
+   and `DispatchMouseUp` are registered folds (the first two had been mis-relocated onto
+   `Control.js` by name), and `SetFocused` now cites both of its spans. GUI UNCITED 12 → 8.
    **GUIAnimation.cpp read clean r1940**: 0 flagged rows; fourteen drifted spans corrected, and the
    round's lesson is that a cite _wider_ than its body is invisible to every mechanical check — the
    census only asks whether a cite contains the span, never whether it is tight. GUI UNCITED

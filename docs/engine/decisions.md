@@ -3349,3 +3349,30 @@ version of this goes into `docs/engine/lessons-learned.md` at the next refresh (
 the "a class comment is not a cite" and "a dead doc block is still drift" entries from r1936/r1937.
 
 `core/GUI/GUIAnimation.cpp`: UNCITED 4 → 0 (fourteen spans corrected). GUI seam UNCITED 16 → 12.
+
+## 2026-12-07 — A same-named method in another file is not a resolution (r1941)
+
+The census relocated `Window::PerformAction` and `Window::SupportsAction` onto `Control.js`'s
+`performAction`/`supportsAction` — same names, different class, different key domain — and then
+flagged them UNCITED because Control's bodies cite `Control.cpp`. That is the same failure the
+`D-1` finding recorded for the two `LayoutForPointInRegion` bodies, and the cure is the same: say
+where the behavior actually lives. `Window::PerformAction` runs through
+`Window.#runEventHandler` (`Window.js:360–369`), and `Window::SupportsAction` is that method's
+`if (!handler) return;` guard, so both are now `FOLDED` entries with their line, and the rows are
+clean.
+
+The same reading settled the naming question the file had been carrying: the port does **not**
+duplicate upstream's `SetAction`/`PerformAction`/`SupportsAction` trio on `Window`. `Window` is a
+`View`, not a `Control`; giving it a `supportsAction` that answers for `WindowAction` keys would make
+`win.supportsAction(ControlAction.X)` mean something it never means upstream (the two enums are
+unrelated integers). One `setEventHandler` + one private runner is the whole mechanism, the script
+binding (`GUIScript.js` `Window_SetAction`) already calls it, and the doc comment now names the C++
+API it stands for, its `(handler, key)` → `(key, handler)` argument order, and the fold.
+
+`DispatchMouseUp` went into `FOLDED` for the mirror-image reason: it _is_ ported, inline in the
+`MouseUp` arm of `dispatchEvent` (`Window.js:707–753`), and a separate JS method would only split
+one law across two places. `TrySetFocus` and `RegisterHotKeyCallback` keep their SHALLOW flags with
+the explanation in the doc — an inline form and a `Map.set`-for-`find`+`erase`+insert are exactly
+what SHALLOW is meant to surface, and both are faithful.
+
+`core/GUI/Window.cpp`: UNCITED 4 → 0, SHALLOW 3 → 2 (documented). GUI seam UNCITED 12 → 8.

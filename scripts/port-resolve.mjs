@@ -128,6 +128,12 @@ export const FOLDED = {
 		"inline in Window.dispatchEvent's MouseMove arm — MouseLeave/MouseEnter around the move, the drag-radius and buttonState test, the drag-op start, hoverView last (Window.js:677–701; Window.cpp:361–386)",
 	"core/GUI/Window.cpp:DispatchMouseDown":
 		"inline in Window.dispatchEvent's MouseDown arm — Focus only for GEM_MB_ACTION outside IgnoreEvents, TrySetFocus, MouseDown, then trackingView/dragOrigin (Window.js:651–667; Window.cpp:388–401)",
+	"core/GUI/Window.cpp:DispatchMouseUp":
+		"inline in Window.dispatchEvent's MouseUp arm — accepted drop first, then the tracked view (identity or TracksMouseDown), else the target, then #endDrag + trackingView = NULL (Window.js:707–753; Window.cpp:403–419)",
+	"core/GUI/Window.cpp:PerformAction":
+		"eventHandlers lookup + call under a responder-stack entry — Window.#runEventHandler, reached from close/focusLost/focusGained (Window.js:359–369; Window.cpp:346–354)",
+	"core/GUI/Window.cpp:SupportsAction":
+		"the `if (!handler) return;` guard at the top of Window.#runEventHandler is Window::SupportsAction (Window.js:360–361; Window.cpp:356–359)",
 	"core/GUI/WindowManager.cpp:ScreenPosFromEvent":
 		"the controller-mask branch of nextEventWindows: controller events hit-test at mousePos(), everything else at event.pos (WindowManager.js:267–277; WindowManager.cpp:351–358)",
 	"core/GUI/View.cpp:DragOp":

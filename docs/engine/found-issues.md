@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1941 — `Window.cpp` read: two upstream methods fold into the responder-stack runner
+
+Ninth per-file GUI read (plan §8 item 4). Four UNCITED plus three SHALLOW; the read found no
+missing behavior, but it did find two upstream methods the port had never named.
+
+| Id     | Severity | Port location                     | Oracle               | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Status        |
+| ------ | -------- | --------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GUI-12 | P3       | `Window.js` (`setEventHandler`)   | `Window.cpp:341–359` | `Window::SetAction` / `PerformAction` / `SupportsAction` had no same-named JS body: the port keys `eventHandlers` itself and runs handlers through `#runEventHandler` (the responder-stack entry). `SetAction` now carries the full cite; `PerformAction`/`SupportsAction` are registered in the `FOLDED` table with the line where their behavior lives — without that, the census relocated them onto `Control.js`'s same-named methods and reported them UNCITED forever (the D-1 sibling-collision class). | `fixed r1941` |
+| GUI-12 | P4       | `Window.js` (`setFocused`)        | `Window.cpp:221–224` | `Window::SetFocused` is a one-line forward to `TrySetFocus`; the port collapses both into `setFocused`, which is why its doc only named `293–314`. Cite now names both spans.                                                                                                                                                                                                                                                                                                                                  | `fixed r1941` |
+| GUI-12 | P4       | `Window.js` (`dispatchEvent` arm) | `Window.cpp:403–419` | `DispatchMouseUp` is inline in the `MouseUp` arm (accepted drop first, then the tracked view, else the target, then `#endDrag` + `trackingView = null`), which reads as SHALLOW. Registered as a fold instead of being duplicated.                                                                                                                                                                                                                                                                             | `fixed r1941` |
+
+The two SHALLOW rows that remain are explained in the source and are not gaps: `TrySetFocus`
+(`:293–314`) is the inline form of the same law (three exits: same target, cannot lock, cannot
+unlock), and `RegisterHotKeyCallback` (`:629–644`) does `find`+`erase`+insert where a `Map.set`
+overwrites — the `key < ' '` refusal is ported, and that is the entire body.
+
+Verified-clean area (do not re-audit blindly): `core/GUI/Window.cpp` — 0 UNCITED, 2 documented
+SHALLOW.
+
 ## 2026-12-07 · r1940 — `GUIAnimation.cpp` read: faithful, and a cite that is too _wide_ hides its own drift
 
 Eighth per-file GUI read (plan §8 item 4). Ten rows; four UNCITED. All ten bodies are faithful, and
