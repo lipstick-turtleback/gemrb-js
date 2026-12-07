@@ -665,10 +665,36 @@ function dcMainBackPress() {
 	dcMainBackPressIn(flow);
 }
 
-/** DCMainCancelPress (DualClass.py:247–255): back to step 1, then close. */
+/**
+ * DCMainCancelPress (DualClass.py:247–255) — "simulate pressing the back button until we get
+ * back to DCMainStep = 1, to unset all things from the new class", then close the window.
+ *
+ * The loop is upstream's `while DCMainStep > 1: DCMainBackPress()`. Its progress argument is the
+ * step arithmetic itself: `DCMainStep` only ever holds 1–3 and every `DCMainBackPress` strictly
+ * lowers it, so at most two iterations can run. The port keeps that bound *explicitly* (rule 21)
+ * because `back` is injected here — a back that fails to advance the step would otherwise spin
+ * forever instead of raising the IndexError Python would — and it logs (rule 12) when the bound
+ * is what stopped it.
+ * — verified, unit-tested (r1910-dualclass-cancel.test.js).
+ */
+export function dcMainCancelPressIn(state, { back = dcMainBackPressIn } = {}) {
+	if (!state) return;
+	let remaining = 2; // steps 3 → 2 → 1; nothing below 1 is reachable
+	while (state.step > 1 && remaining-- > 0) back(state);
+	if (state.step > 1) {
+		Log(
+			LogLevel.WARNING,
+			"DualClass",
+			"DCMainCancelPress: the back step did not advance, closing anyway (step {})",
+			state.step,
+		);
+	}
+	state.window?.close();
+}
+
+/** The flow wrapper: `DCMainCancelPress()` over the live globals, then the module reset. */
 function dcMainCancelPress() {
-	while (flow.step > 1) dcMainBackPress();
-	flow.window?.close();
+	dcMainCancelPressIn(flow);
 	flow = null;
 }
 

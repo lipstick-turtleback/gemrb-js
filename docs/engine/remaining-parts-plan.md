@@ -825,6 +825,10 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1910 (`DCMainCancelPress`).** Hoisted to `dcMainCancelPressIn` and pinned
+   (`r1910-dualclass-cancel.test.js`, 4 tests): the 3→2→1 walk with one back per step, the step-1
+   immediate close, and the rule-21 case — an injected back that never advances stops after two
+   iterations and logs instead of spinning. Verified 957 → 958.
    **r1909 (`SkillPointsLeft` is published).** `setupSkillsWindow` now writes the dictionary
    copy at upstream's three sites (`:66`, `:296`, `:389`/`:409–411`); `GUICG6` reads it instead of
    its own three manual writes, and `DualClass`'s `:569` gate and `:604` redraw read it too. Pinned

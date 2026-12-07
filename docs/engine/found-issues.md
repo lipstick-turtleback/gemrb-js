@@ -9,6 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1910 — `DCMainCancelPress`'s loop (verified clean; one rule-21 bound added)
+
+`DualClass.py:247–255` cancels by "simulating the back button until we get back to
+`DCMainStep = 1`", then closing. The port's `while (flow.step > 1) dcMainBackPress()` had the same
+progress argument as upstream (the step only holds 1–3 and each back strictly lowers it) but no
+_explicit_ bound, and the round made `back` injectable — an injected back that fails to advance the
+step would have spun forever where Python would have raised. `dcMainCancelPressIn` therefore keeps
+the two-iteration bound (`3 → 2 → 1`) and logs (rule 12) when the bound is what stopped it. That is
+a JS-only guard on a path that cannot occur with the real `dcMainBackPressIn`; it changes no
+reachable behaviour. Pinned by `r1910-dualclass-cancel.test.js` (4 tests: 3→2→1 with two backs,
+step-1 immediate close, the stuck-back case stopping at two with the warning, missing flow).
+**No divergence.** Verified 957 → 958.
+
 ## 2026-12-07 · r1909 — `SkillPointsLeft` was never published (**fixed r1909**)
 
 | Field     | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |

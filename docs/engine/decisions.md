@@ -2530,3 +2530,29 @@ short-circuit disabled it. Since the module always writes 0 first, the only obse
 is the "nothing was ever set up" case, which upstream answers as enabled.
 
 Verified **956 → 957**. Found-issues row: `SkillPointsLeft` was never published, `fixed r1909`.
+
+## 2026-12-07 — the cancel loop gets an explicit bound because `back` is injectable (r1910)
+
+`DCMainCancelPress` (`DualClass.py:247–255`) is the one place in the dual-class chain that loops:
+
+```python
+while DCMainStep > 1:
+	DCMainBackPress ()
+```
+
+Its progress argument is the step arithmetic, not a counter: `DCMainStep` only ever holds 1, 2 or
+3, and `DCMainBackPress` strictly lowers it (`3 → 2`, `2 → 1`), so the loop runs at most twice.
+That is sound for Python, where a wrong `back` would raise rather than hang.
+
+The port made `back` injectable in this round, which removes that safety net: a test or a future
+refactor passing a back that does not advance the step would spin forever with no visible cause.
+Rule 21 asks for a provable progress argument, so the bound is now explicit — `remaining = 2`,
+the exact legal depth — and when it is the bound that stops the loop the port logs the stuck step
+(rule 12) instead of hanging or returning silently.
+
+This is a JS-only guard on an unreachable path: with the real `dcMainBackPressIn` the loop always
+terminates on its own after the same two iterations, so no player-visible behaviour changes. The
+pin proves both halves — the faithful walk (two backs, from 3 and from 2, then close) and the
+adversarial one (a stuck back stops at two attempts, closes anyway, and logs "did not advance").
+
+Verified **957 → 958**.
