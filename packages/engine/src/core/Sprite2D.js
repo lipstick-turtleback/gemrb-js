@@ -52,15 +52,22 @@ export class Sprite2D {
 		this.pitch = pitch; // Sprite2D.h:68
 	}
 
-	/** copy (Sprite2D.h:94) — value copy (Frame cloned, renderFlags carried). */
+	/** copy (Sprite2D.h:94) — value copy through the copy constructor
+	 * (Sprite2D.cpp:45–49): the Frame is cloned, the *format* is a copy of its own
+	 * (`PixelFormat::copy`), the pixel buffer is shared and the copy does not own it
+	 * (`freePixels = false`). The palette Holder stays shared, so `SetPalette` on the
+	 * copy (`Sprite2D.cpp:100–112`) assigns into the copy's format and leaves the
+	 * source untouched — sharing the format object instead leaked recolours into the
+	 * cached sprite. */
 	copy() {
 		const c = new Sprite2D(
 			new Region(this.Frame.x, this.Frame.y, this.Frame.w, this.Frame.h),
 			this.pixels,
-			this.format,
+			this.format?.copy?.() ?? this.format,
 			this.pitch,
 		);
 		c.renderFlags = this.renderFlags;
+		c.freePixels = false;
 		return c;
 	}
 

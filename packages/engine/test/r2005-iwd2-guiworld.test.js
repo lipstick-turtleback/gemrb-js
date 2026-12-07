@@ -186,7 +186,8 @@ function bindPane() {
 	bindMessageWindow(win, {
 		game,
 		pack: "GUIW",
-		getBackgroundSprite: () => ({ Frame: { w: 400, h: 160 } }),
+		getImage: () => ({ Frame: { w: 400, h: 160 } }),
+		getSprite: () => ({ w: 400, h: 160 }),
 		hasResource: () => true,
 	});
 	return { win, game };

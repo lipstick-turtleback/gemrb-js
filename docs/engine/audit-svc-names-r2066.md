@@ -25,7 +25,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2070 (4 slices landed)**                       | **52 names / 205 sites**   |
 | of the 52, names whose upstream counterpart _is_ on the facade | **12**                     |
 | of the 52, names with no upstream counterpart at all           | **50**                     |
-| **remaining at r2079 (12 slices landed)**                      | **43 names / 109 sites**   |
+| **remaining at r2081 (14 slices landed)**                      | **42 names / 105 sites**   |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -65,6 +65,19 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
   `GUIScript.cpp:8862–8872`), which the iwd2 weapon pane reads. Census unchanged **43 names / 109
   sites** — a _bound_ name with the wrong law is invisible to a name census, which is the limit
   `FA-22` already named. Pin: `r2080-svc-getslotitem.test.js`.
+
+- **r2081 — `getBackgroundSprite` (4 sites): the name that asked the wrong question.** `MWinBG`
+  (`MessageWindow.py:108,117–118`) asks the engine `HasResource(bg, RES_MOS)` and
+  `GetSprite(bg, -1, 0, 0, 1)["h"]`; the port read `svc.getBackgroundSprite(name)`, a name nothing
+  defines, so `setMWSize` threw a `TypeError` on a real boot and the pane never resized. The
+  `TextScreen` pair (`TextScreen.py:116,119`) is the picture half of the same law —
+  `SetBackground`/`SetPicture` resolve their argument through `SpriteFromPy`
+  (`GUIScript.cpp:2252–2263,3380–3395`) — and now uses the ported `spriteFromPy`/`viewSetBackground`.
+  Three more defects fell out of the binding chain (`FA-38`–`FA-41`): `GetSprite` itself knew only
+  BAMs and had no size argument, the facade had no camel `getSprite` seam for `PY_BINDINGS.GetSprite`
+  to resolve, no `getPalette16` seam for either gradient path, and `Sprite2D.copy` shared its
+  `PixelFormat` so a recoloured copy rewrote the cached sprite. Census **43 → 42 names / 109 → 105
+  sites**. Pin: `r2081-messagewindow-background.test.js`.
 
 ### Camel spellings that resolve (r2078)
 

@@ -1047,6 +1047,7 @@ import {
 	getGameString as guiGetGameString,
 	getPlayerStat as guiGetPlayerStat,
 	getSlotItem as guiGetSlotItem,
+	getSprite as guiGetSprite,
 	getSystemVariable as guiGetSystemVariable,
 	prepareSpontaneousCast as guiPrepareSpontaneousCast,
 	restParty as guiRestParty,
@@ -6002,6 +6003,21 @@ export async function bootEngine({
 			 * then the static image formats. Same order as this file's `mapImage`. */
 			getImage: (ref) =>
 				cache.peekMosSprite(ref) ?? cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
+			/** GemRB.GetSprite (GUIScript.cpp:3519–3563) — the binding the GUI scripts call
+			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
+			 * `installPythonBindings` resolves `PY_BINDINGS.GetSprite` through
+			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4619–4631): a `(gs, …)`
+			 * arrow would read the resref as the facade. Until r2081 no camel seam existed,
+			 * so every `GemRB.GetSprite` call fell into the "facade has no seam" log. */
+			getSprite(source, palidx = -1, cycle = 0, frame = 0, size = 0) {
+				return guiGetSprite(this, source, palidx, cycle, frame, size);
+			},
+			/** core->GetPalette16 (Interface.h:400) — the gradient table GetSprite's
+			 * `palidx >= 0` branch copies from (GUIScript.cpp:3559) and `setBAM`'s Forma
+			 * palette takes (:3555–3562). Without the seam both read `undefined` and
+			 * skipped the recolour with no log; the interface's own rule is that an
+			 * out-of-range index falls back to palette 0, which `palettes16At` already does. */
+			getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
 			getScreenSize: () => guiHooks.windowManager?.screenSize() ?? { w: 640, h: 480 },
 			/** GemRB.GetGameString (GUIScript.cpp:275–297) — STR_LOADMOS/STR_AREANAME/
 			 * STR_TEXTSCREEN off the live Game (LoadScreen.py:53, GUIMACommon, TextScreen). */

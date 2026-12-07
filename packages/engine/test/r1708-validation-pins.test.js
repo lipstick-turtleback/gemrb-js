@@ -226,7 +226,13 @@ test("row 11: a GUIW10 pane on the classic demo falls back to the GUIW08 backgro
 		pack: "GUIW10",
 		isBG2OrEE: true,
 		isAnyEE: false,
-		getBackgroundSprite: sprite,
+		getImage: sprite,
+		// MWinBG's height probe (MessageWindow.py:118) — the size flag answers {w,h}.
+		getSprite: (name, _palidx, _cycle, _frame, size) => {
+			const pic = sprite(name);
+			if (!size) return pic;
+			return pic ? { w: pic.Frame.w, h: pic.Frame.h } : { w: 0, h: 0 };
+		},
 		hasResource: (name) => demoMos.has(name.toUpperCase()),
 	});
 	const lines = captureLogs(() => binding.setMWSize(GS.MEDIUMDIALOG, 0));

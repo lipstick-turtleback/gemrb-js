@@ -111,11 +111,16 @@ async function bootDialogArenaEE(errors) {
 	const actions = manager.loadWindow(3, "GUIW10", WindowPosition.Bottom | WindowPosition.Hmid);
 	pane.setFrameOrigin(new Point(pane.frame.x, pane.frame.y - actions.frame.h));
 	pane.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+	// MWinBG's two engine calls come from the real facade (MessageWindow.py:108,118):
+	// HasResource(bg, RES_MOS) and GetSprite's size dictionary.
+	const facade = eng.guiScriptSvc();
 	const messageBinding = bindMessageWindow(pane, {
 		game: eng.game,
 		pack: "GUIW10",
 		isAnyEE: true,
-		getBackgroundSprite: eng.cache.peekMosSprite,
+		hasResource: facade.hasResource,
+		getImage: facade.getImage,
+		getSprite: (...args) => facade.getSprite(...args),
 		actionsWin: actions,
 	});
 	const pump = (ticks = 60) => {

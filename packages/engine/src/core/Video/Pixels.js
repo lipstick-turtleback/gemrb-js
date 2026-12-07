@@ -72,6 +72,31 @@ export class PixelFormat {
 		return f;
 	}
 
+	/**
+	 * The implicit copy constructor (Pixels.h:20–86) — every field by value, the
+	 * `Holder<Palette>` shared, exactly as C++ copies `PixelFormat` into `Sprite2D`'s
+	 * copy constructor (Sprite2D.cpp:45–49). `Sprite2D.copy()` needs it: sharing the
+	 * *format object* himself would make `SetPalette` on a copy rewrite the source
+	 * (Sprite2D.cpp:100–112 assigns into the copy's own format).
+	 */
+	copy() {
+		const f = new PixelFormat(this.Bpp, this.Rmask, this.Gmask, this.Bmask, this.Amask);
+		f.Rloss = this.Rloss;
+		f.Gloss = this.Gloss;
+		f.Bloss = this.Bloss;
+		f.Aloss = this.Aloss;
+		f.Rshift = this.Rshift;
+		f.Gshift = this.Gshift;
+		f.Bshift = this.Bshift;
+		f.Ashift = this.Ashift;
+		f.Depth = this.Depth;
+		f.ColorKey = this.ColorKey;
+		f.HasColorKey = this.HasColorKey;
+		f.RLE = this.RLE;
+		f.palette = this.palette; // a shared Holder<Palette>, not a copy
+		return f;
+	}
+
 	/** Byte layout for the JS decoders and an RGBA output buffer (video seam). */
 	static rgba32Bit(hasAlpha = true) {
 		const f = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, hasAlpha ? 0xff000000 : 0);

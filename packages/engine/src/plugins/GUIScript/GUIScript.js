@@ -1710,16 +1710,31 @@ export function gameControlLocateActor(gs, globalID = -1) {
 }
 
 /**
- * GemRB.GetSprite (GUIScript.cpp:5650–5700) — a BAM resref (or an already-made sprite) plus the
- * palette/cycle/frame arguments; a missing BAM reads as None. The palette index is a no-op here
- * (as upstream's own `palidx < 0` fast path); `pst/PortraitWindow.py:125` is the caller that
- * turns one sprite into a one-frame animation whose *duration* is the frame time.
+ * GemRB.GetSprite (GUIScript.cpp:3519–3563) — a resref (a BAM is tried first, then any
+ * ImageMgr: MOS/BMP/PNG) or an already-made sprite, plus the gradient/cycle/frame
+ * arguments. The fifth argument is upstream's `size` flag: it answers the picture's
+ * **dimensions** instead of the picture (`:3533–3541`), which is what
+ * `MessageWindow.py:118` reads as `["h"]` to size the message pane. Resolution order is
+ * upstream's exactly: the BAM factory (`:3526–3531`), then `SpriteFromPy` (`:3533`), and
+ * the size dictionary only on that second branch — a BAM that resolved ignores `size`.
+ * A missing resource answers None (`:3547–3549`); a gradient index >= 0 recolours palette
+ * entries 4..15 of a copy (`:3555–3562`, `applyGradient`).
  */
-export function getSprite(gs, source, palidx = -1, cycle = 0, frame = 0) {
-	if (typeof source !== "string") return source ?? null;
-	if (palidx !== -1)
-		Log(LogLevel.MESSAGE, "GUIScript", "GetSprite: palette {} is a port no-op", palidx);
-	return gs.gameData?.getBAMSprite?.(source, cycle, frame, true) ?? null;
+export function getSprite(gs, source, palidx = -1, cycle = 0, frame = 0, size = 0) {
+	let sprite = null;
+	if (typeof source === "string") {
+		// :3526–3531 — GetFactoryResourceAs<const AnimationFactory>(resref); a MOS ref is
+		// not a BAM, so the fallback below is what makes a background a picture.
+		sprite = gs.gameData?.getBAMSprite?.(source, cycle, frame, true) ?? null;
+	}
+	if (!sprite) {
+		const dims = { w: 0, h: 0 };
+		sprite = spriteFromPy(gs, source, dims); // :3533 SpriteFromPy
+		if (size) return { w: dims.w, h: dims.h }; // :3534–3541 — the size dict
+	}
+	if (!sprite) return null; // :3547–3549
+	if (palidx >= 0) sprite = applyGradient(gs, sprite, palidx) ?? null; // :3555–3562
+	return sprite;
 }
 
 /** GControl.SetBAM (GUIClasses.py:343–344) — SetPicture(GetSprite(...)). */
@@ -1727,17 +1742,8 @@ export function setBAM(gs, btn, resref, cycle, frame, pal = -1) {
 	if (!btn) return scriptError("SetBAM", "no button");
 	// Button::SetBAM (GUIClasses.py:343–344) — GetSprite(resref, pal, cycle, frame)
 	let sprite = gs.gameData.getAnySprite(resref, cycle, frame, true);
-	if (sprite && pal >= 0) {
-		// GetSprite (GUIScript.cpp:3555–3562): replace colors 4..15 with the palette
-		const copy = sprite.copy?.() ?? sprite;
-		const palette = copy.getPalette?.()?.copy?.();
-		const pal16 = gs.getPalette16?.(pal);
-		if (palette && pal16) {
-			palette.copyColors(4, pal16.slice(0, 12));
-			copy.setPalette(palette);
-			sprite = copy;
-		}
-	}
+	// GetSprite (GUIScript.cpp:3555–3562): replace colors 4..15 with the gradient palette
+	if (sprite && pal >= 0) sprite = applyGradient(gs, sprite, pal) ?? sprite;
 	btn.setPicture(sprite);
 	return btn;
 }
@@ -1796,11 +1802,17 @@ export function textAreaSetOptions(gs, ta, list) {
  * A missing resource yields null; every caller says so with a log line (rule 12), which
  * is what upstream's `RuntimeError("Failed to acquire the picture!")` amounts to for the
  * GUI scripts that ignore the exception.
+ *
+ * The optional `dims` object is upstream's `Size* size` out-parameter: `GetSize()` is only
+ * filled on the ImageMgr branch, so a sprite handed straight in leaves it untouched
+ * (`PythonConversions.cpp:97–105`) — `GemRB.GetSprite(sprite, …)` therefore answers a
+ * zero size dictionary, which is upstream's own behaviour.
  * @param {object} gs the GUI-script facade (its `getImage` is the ImageMgr lookup)
  * @param {*} value a resref string, a sprite, or null
+ * @param {{w?: number, h?: number}|null} [dims] out-parameter: the image's own size
  * @returns {object|null} the sprite, or null when a resref did not resolve
  */
-export function spriteFromPy(gs, value) {
+export function spriteFromPy(gs, value, dims = null) {
 	if (value == null) return null;
 	if (typeof value !== "string") return value;
 	const sprite = gs?.getImage?.(value) ?? gs?.getMosaic?.(value) ?? gs?.getPicture?.(value) ?? null;
@@ -1808,7 +1820,43 @@ export function spriteFromPy(gs, value) {
 		Log(LogLevel.ERROR, "GUIScript", "SpriteFromPy: no image resource '{}'", value);
 		return null;
 	}
+	if (dims && sprite.Frame) {
+		dims.w = sprite.Frame.w;
+		dims.h = sprite.Frame.h;
+	}
 	return sprite;
+}
+
+/**
+ * The gradient half of `GemRB.GetSprite` (GUIScript.cpp:3555–3562): the picture is copied
+ * and palette entries 4..15 are replaced with `core->GetPalette16(palidx)`'s first twelve
+ * colours (`Palette::CopyColors`). A picture without a palette aborts the call upstream —
+ * `ABORT_IF_NULL(pal)` (:3558) — so the answer here is null, logged (rule 12).
+ * @param {object} gs the GUI-script facade (`getPalette16` is core->GetPalette16)
+ * @param {object} sprite
+ * @param {number} palidx the gradient index
+ * @returns {object|null}
+ */
+function applyGradient(gs, sprite, palidx) {
+	const copy = sprite.copy?.() ?? null;
+	const palette = copy?.getPalette?.()?.copy?.() ?? null;
+	if (!palette) {
+		Log(
+			LogLevel.ERROR,
+			"GUIScript",
+			"GetSprite: gradient {} on a picture without a palette",
+			palidx,
+		);
+		return null; // ABORT_IF_NULL(pal)
+	}
+	const pal16 = gs?.getPalette16?.(palidx) ?? null;
+	if (!pal16) {
+		Log(LogLevel.ERROR, "GUIScript", "GetSprite: no gradient palette {}", palidx);
+		return null;
+	}
+	palette.copyColors(4, pal16.slice(0, 12));
+	copy.setPalette(palette);
+	return copy;
 }
 
 /** GemRB.View_SetBackground (GUIScript.cpp:2242–2266): None clears the background,

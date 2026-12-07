@@ -28,7 +28,6 @@ import {
 	Modal,
 	parseChu,
 	restPress,
-	SClassID,
 	SELECT_REPLACE,
 	TargetMode,
 	TextArea,
@@ -805,12 +804,16 @@ for (const [edition, install, env, packs] of [
 		const authoredWidth = msg.frame.w;
 		const contractX = msg.getControl(3).frame.x;
 		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND);
+		// MWinBG's two GemRB calls come from the real facade: HasResource(bg, RES_MOS)
+		// (MessageWindow.py:108) and GetSprite(bg, -1, 0, 0, 1) (":118) — the size flag is
+		// part of the binding, so a fake returning a sprite would report no height at all.
+		const facade = eng.guiScriptSvc();
 		const binding = bindMessageWindow(msg, {
 			game: eng.game,
 			pack,
-			getBackgroundSprite: eng.cache.peekMosSprite,
-			// MWinBG's HasResource(bg, RES_MOS) probe (MessageWindow.py:112).
-			hasResource: (name) => Boolean(eng.gameData?.exists?.(name, SClassID.IE_MOS_CLASS_ID, true)),
+			hasResource: facade.hasResource,
+			getImage: facade.getImage,
+			getSprite: (...args) => facade.getSprite(...args),
 			isAnyEE: edition === "EE",
 			optionsWin: options,
 			portraitWin: portraits,

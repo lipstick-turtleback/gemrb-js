@@ -2310,3 +2310,18 @@ next wave what to skip.
     Census **unchanged 43 names / 109 sites** — a _bound_ name carrying the wrong law is invisible to
     a name census, the limit `FA-22` named. Pin: `r2080-svc-getslotitem.test.js` (4 cases, real
     BG2:EE data, asserts row ≠ id).
+29. **r2081 — the message pane's background, and three seams that answered nothing.** `MWinBG`
+    reads two _bindings_ (`MessageWindow.py:108,117–118`): `HasResource(bg, RES_MOS)` and
+    `GetSprite(bg, -1, 0, 0, 1)["h"]`. The port read an invented `svc.getBackgroundSprite`, which no
+    facade defines — `setMWSize` threw a `TypeError` the moment the pane changed size. Following the
+    chain out of the scripts found four more defects in the same binding: `getSprite` knew only BAMs
+    (no `SpriteFromPy` fallback, no `size` argument, `palidx` a logged no-op — `GUIScript.cpp:3519–
+3563`), the facade had **no** camel `getSprite` seam for `PY_BINDINGS.GetSprite` to resolve (so
+    every `GemRB.GetSprite` call logged "no seam" and did nothing), no `getPalette16` seam for the
+    gradient table (`Interface.h:400`), and `Sprite2D.copy` shared its `PixelFormat` so a recoloured
+    copy rewrote the **cached** sprite in place (`Sprite2D.cpp:45–49,100–112`). TextScreen's two
+    picture sites are the same law's other half (`SetBackground`/`SetPicture` → `SpriteFromPy`,
+    `GUIScript.cpp:2252–2263,3380–3395`) and now use the ported `spriteFromPy`/`viewSetBackground`.
+    Census **43 → 42 names / 109 → 105 sites**; FA-37…FA-41. Pin:
+    `r2081-messagewindow-background.test.js` (6 cases on real BG2:EE data, incl. a source-palette
+    snapshot proving the copy did not recolour the cache).

@@ -16,6 +16,8 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point, Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
+import { spriteFromPy } from "../plugins/GUIScript/GUIScript.js";
+import { RES } from "./ieRestype.js";
 
 /** GS_* screen flags (GUIDefines.py:176–184) — bits of Game.ControlStatus. */
 export const GS = Object.freeze({
@@ -90,7 +92,21 @@ function mwBG(size, winSizes, svc) {
 	const pack = svc.pack ?? svc.getWindowPack?.() ?? "";
 	const name = mwBackgroundName(size, pack, svc.isAnyEE ?? false);
 	if (!name) return null;
-	const exists = svc.hasResource ? svc.hasResource(name) : Boolean(svc.getBackgroundSprite(name));
+	// MessageWindow.py:108 — GemRB.HasResource(bg, RES_MOS); the MOS type is the whole
+	// point: the name is a mosaic, and HasResource without it would accept a BAM of the
+	// same stem. A facade without the binding cannot answer, and `false` is upstream's
+	// answer for a missing resource (rule 12 logs the absence of the seam).
+	let exists;
+	if (svc.hasResource) exists = svc.hasResource(name, RES.RES_MOS);
+	else {
+		Log(
+			LogLevel.ERROR,
+			"GUI",
+			"MWinBG: the facade has no GemRB.HasResource; {} is unprovable",
+			name,
+		);
+		exists = false;
+	}
 	if (exists) mwTries = 0;
 	else {
 		mwTries += 1;
@@ -103,12 +119,16 @@ function mwBG(size, winSizes, svc) {
 		return mwBG(size, winSizes, { ...svc, pack: svc.isBG2OrEE === false ? "GUIW" : "GUIW08" });
 	}
 	if (winSizes[size] === 0) {
-		const sprite = svc.getBackgroundSprite(name);
-		if (!sprite) {
+		// MessageWindow.py:117–118 — WinSizes[size] = GemRB.GetSprite (bg, -1, 0, 0, 1)["h"].
+		// The size flag makes GetSprite answer the *image's* dimensions, not a picture;
+		// 0 is what a background that vanished between the two calls would report, and the
+		// pane then keeps its authored height instead of collapsing (rule 12 logs it).
+		const dims = svc.getSprite?.(name, -1, 0, 0, 1) ?? null;
+		if (!dims) {
 			Log(LogLevel.ERROR, "GUI", "MWinBG: {} was found but did not decode", name);
 			return null;
 		}
-		winSizes[size] = sprite.Frame.h;
+		winSizes[size] = dims.h ?? 0;
 	}
 	return name;
 }
@@ -146,12 +166,12 @@ export function onLoad(svc) {
 }
 
 /** Bind the message pane (MessageWindow.py:22–79,177–245).
- * svc: { game, pack, getBackgroundSprite, hasResource?, isAnyEE?, isBG2OrEE?,
+ * svc: { game, pack, getImage, getSprite?, hasResource?, isAnyEE?, isBG2OrEE?,
  *        optionsWin, portraitWin, actionsWin }.
  * hasResource is GemRB.HasResource(bg, RES_MOS) (ResourceManager::Exists);
  * isAnyEE/isBG2OrEE are GameCheck seam flags (MWinBG suffix/fallback). */
 export function bindMessageWindow(win, svc) {
-	const { game, getBackgroundSprite } = svc;
+	const { game } = svc;
 	// MessageWindow.py:28–29 — the pane's scripting aliases. Upstream's OnLoad runs
 	// once per process; the host may rebind a fresh pane into the same group+id
 	// (pack change), so every alias overwrites its slot (deviation, decisions.md).
@@ -205,7 +225,10 @@ export function bindMessageWindow(win, svc) {
 	function setMWSize(size, gsFlags) {
 		if (!(size in winSizes)) return;
 		const bg = mwBG(size, winSizes, svc); // MessageWindow.py:158,172
-		const sprite = bg ? getBackgroundSprite(bg) : null;
+		// MessageWindow.py:174 — SetBackground(MWinBG(size)) goes through
+		// GemRB_View_SetBackground's SpriteFromPy(pybg) (GUIScript.cpp:2257–2263), i.e. the
+		// ImageMgr lookup `getImage` stands for: a MOS name becomes its mosaic sprite.
+		const sprite = bg ? spriteFromPy(svc, bg) : null;
 		if (!sprite) {
 			Log(
 				LogLevel.WARNING,

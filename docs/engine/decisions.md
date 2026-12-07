@@ -7561,3 +7561,53 @@ Pins: `r2080-svc-getslotitem.test.js` — SLOTITEM-1 (row vs `translated=1` id a
 `row !== id` on real data), SLOTITEM-2 (wrong index space answers null), SLOTITEM-3 (dict keys incl.
 `LauncherSlot`, `Usages0 ≥ 1`), SLOTITEM-4 (global id resolves; emptied slot contrasts; `99999`
 logs and answers null).
+
+## 2026-12-07 — r2081: the message pane's background law, and what one dead binding hid
+
+`FA-37`…`FA-41`. The round started as a census name (`getBackgroundSprite`, 4 sites) and ended with
+five defects, because the name was the visible end of a chain: the GUI scripts called an invented
+seam, that seam had no upstream law, the binding it should have used had no camel counterpart, the
+gradient table behind one of its branches was missing, and the sprite copy it recoloured shared its
+format object with the cached sprite.
+
+1. **The law (`FA-37`).** `MWinBG` (`MessageWindow.py:85–122`) asks two *bindings*:
+   `GemRB.HasResource(bg, RES_MOS)` (`:108`) and `GemRB.GetSprite(bg, -1, 0, 0, 1)["h"]` (`:118`).
+   The port read `svc.getBackgroundSprite(name)`, a name no facade defines, so on a real boot
+   `setMWSize` threw a `TypeError` and the pane never resized; the `TextScreen` pair
+   (`TextScreen.py:116,119`) is the picture half of the same law — `SetBackground`/`SetPicture`
+   resolve their argument through `SpriteFromPy` (`GUIScript.cpp:2252–2263`, `:3380–3395`).
+   Both script modules now read the binding names, and the two picture paths go through the ported
+   `spriteFromPy`/`viewSetBackground`. This is the r2078 lesson again: the upstream spelling is the
+   contract, and the census only sees the names that have no seam at all.
+
+2. **`GetSprite` was half a port (`FA-38`).** Upstream (`GUIScript.cpp:3519–3563`) tries the BAM
+   factory, then `SpriteFromPy` — which is what makes a MOS background a picture at all — and its
+   fifth argument answers the *image's* dimensions instead of the picture (`:3533–3541`), the only
+   way `MessageWindow.py:118` can size the pane. Neither existed, and the `palidx >= 0` branch was a
+   logged no-op. `spriteFromPy` gained upstream's `Size*` out-parameter (only the ImageMgr branch
+   fills it, `PythonConversions.cpp:94–107`) and `getSprite` now reproduces the whole body, with
+   `applyGradient` shared with `setBAM`.
+
+3. **The binding had no seam (`FA-39`, `FA-40`).** `PY_BINDINGS.GetSprite: "getSprite"` resolves
+   through `callAlias`' `fn.apply(svc, args)`, and the facade never defined `getSprite`, so every
+   `GemRB.GetSprite` call from a script logged "the facade has no 'getSprite' seam; the call does
+   nothing" and returned undefined. The same shape on `getPalette16`: `setBAM`'s Forma palette and
+   the new gradient both read it, the facade did not define it (it lived on the fx bag), so both
+   skipped the recolour with no log. Both seams are now on the GUI-script facade, and — the trap
+   r2080 recorded — **as methods**, because `callAlias` applies the script's arguments onto the
+   facade.
+
+4. **`Sprite2D.copy` shared its format (`FA-41`).** Upstream's copy constructor takes `obj.format` by
+   value (`Sprite2D.cpp:45–49`), so a copy owns its own `PixelFormat` and `SetPalette` on it cannot
+   reach the source (`:100–112`). The port passed `this.format` by reference, so
+   `sprite.copy(); copy.setPalette(...)` — exactly the gradient pattern — rewrote the **cached**
+   sprite's palette in place and every later draw of that BAM used it. `PixelFormat.copy()` now
+   exists (every field by value, the palette Holder shared, as C++'s `Holder<Palette>` is) and
+   `Sprite2D.copy()` uses it, carrying upstream's `freePixels = false`.
+
+Pins: `r2081-messagewindow-background.test.js` — MWBG-1 (a MOS is a picture, and the size flag
+answers its height), MWBG-2 (`RES_MOS` vs `RES_BAM`), MWBG-3 (the `GetSprite` binding resolves),
+MWBG-4 (SetMWSize takes the pane height from the size dict at both expansions), MWBG-5 (entries
+4..15 of a copy take the gradient, and a snapshot proves the cached source kept its own), MWBG-6
+(`SetBackground(resref)` → `SpriteFromPy`, `None` clears). Suite 8042 passed / 0 failed / 211
+skipped. Census 43 → 42 names, 109 → 105 sites.
