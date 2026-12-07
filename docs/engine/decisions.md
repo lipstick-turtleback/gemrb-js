@@ -3929,3 +3929,24 @@ chargen path.
 
 **Ported count for item 5: 10 of 42** (the frame is not a window; the count covers the windows). Pinned
 by `r1975-iwd2-charoverview.test.js` (11).
+
+## 2026-12-07 — the save and resistance half of IWD2's level-up core (r1976)
+
+`CharGen9.NextPress` finalises a character and calls four things that were not ported yet:
+`IDLUCommon.Levels` (the eleven class-level stats, `:22–24`), `AddResistances` (`:26–38`,
+`clssrsmd`/`racersmd`), `GetRace` (`:41–46`) and `SetupSavingThrows` (`:48–93`). They land here so the
+window can follow, and they are the last of that file's chargen half — only `LearnAnySpells` (level-up
+only) remains.
+
+Two laws are worth stating because both are easy to "fix" into a bug. `AddResistances` adds a table
+row to the **base** stat (`GetPlayerStat(..., 1)`), so calling it twice adds twice — that is upstream's
+behaviour and the port keeps it. `SetupSavingThrows` writes the class table's _absolute_ values as a
+**difference against the previous row** (`:82–93`), precisely so permanent effects layered on the base
+save are not obliterated; the racial `SAVERACE` row is a straight write and only during chargen
+(`:56–63`). Both are pinned.
+
+`GetRace` packs a subrace into the race id with `Race << 16 | Subrace` (`:45`) — the same packing the
+race/racetext lookup then unpacks — and the pin covers that arithmetic rather than just the simple case.
+
+**Item 5 ordering:** `iwd2/CharGen9` is now the next unblocked window. Pinned by
+`r1976-idlu-saves-resists.test.js` (5).

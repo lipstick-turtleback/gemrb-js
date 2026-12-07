@@ -1394,7 +1394,9 @@ The order follows AGENTS.md "Default target and sequencing".
    button's handler lives in `CharGen9` and is a named gap until that window lands. What remains for
    item 5: **`iwd2/GUIREC.py`** (1495 lines — blocks `SPPartyFormation` and the record panes),
    `CharGen9`, the chargen step windows themselves (now unblocked), and the message/journal/inventory
-   overlays.
+   overlays. **r1976 closed the rest of IDLUCommon's chargen half** (`LEVELS`, `AddResistances`,
+   `GetRace`, `SetupSavingThrows`) — the four things `CharGen9.NextPress` calls — so that window is the
+   next unblocked one; only `LearnAnySpells` (level-up only) remains unported in that file.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

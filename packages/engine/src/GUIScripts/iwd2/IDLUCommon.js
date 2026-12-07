@@ -15,8 +15,9 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { IE_IWD2_SPELL_INNATE, LS_MEMO } from "../../core/Spellbook.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { IE } from "../../includes/ie_stats.js";
-import { actorOf } from "../../plugins/GUIScript/GUIScript.js";
-import { getAbilityBonus } from "../GUICommon.js";
+import { actorOf, GTV } from "../../plugins/GUIScript/GUIScript.js";
+import { getCommonTables } from "../CommonTables.js";
+import { getAbilityBonus, getClassRowName } from "../GUICommon.js";
 import { RES } from "../ieRestype.js";
 import { learnSpellCopies } from "../Spellbook.js";
 
@@ -198,4 +199,117 @@ export function featSpellCache() {
 /** Reset the module cache — a test seam, never called by engine code. */
 export function resetFeatSpellCache() {
 	featSPLs = null;
+}
+
+/** IDLUCommon.py:22–24 — the per-class level stats, "same order as in classes.2da". */
+export const LEVELS = Object.freeze([
+	IE.IE_LEVELBARBARIAN,
+	IE.IE_LEVELBARD,
+	IE.IE_LEVELCLERIC,
+	IE.IE_LEVELDRUID,
+	IE.IE_LEVEL,
+	IE.IE_LEVELMONK,
+	IE.IE_LEVELPALADIN,
+	IE.IE_LEVELRANGER,
+	IE.IE_LEVEL3,
+	IE.IE_LEVELSORCERER,
+	IE.IE_LEVEL2,
+]);
+
+/** IDLUCommon.py:29–32 — the resistance stat each dmginfo column names. */
+const RESIST_STATS = Object.freeze({
+	FIRE: IE.IE_RESISTFIRE,
+	COLD: IE.IE_RESISTCOLD,
+	ELEC: IE.IE_RESISTELECTRICITY,
+	ACID: IE.IE_RESISTACID,
+	SPELL: IE.IE_RESISTMAGIC,
+	MAGIC_FIRE: IE.IE_RESISTMAGICFIRE,
+	MAGIC_COLD: IE.IE_RESISTMAGICCOLD,
+	SLASHING: IE.IE_RESISTSLASHING,
+	BLUDGEONING: IE.IE_RESISTCRUSHING,
+	PIERCING: IE.IE_RESISTPIERCING,
+	MISSILE: IE.IE_RESISTMISSILE,
+});
+
+/**
+ * AddResistances (IDLUCommon.py:26–38) — add one `clssrsmd`/`racersmd` row's eleven
+ * resistances to the actor's *base* values (GetPlayerStat's second argument is 1, the
+ * unmodified stat), so calling it twice adds twice — as upstream.
+ */
+export function addResistances(svc, myChar, rowname, table) {
+	const resistances = svc.LoadTable?.(table);
+	if (!resistances) {
+		Log(LogLevel.ERROR, "iwd2/IDLUCommon", "AddResistances: table {} is missing", table);
+		return;
+	}
+	for (const [column, stat] of Object.entries(RESIST_STATS)) {
+		const base = svc.GetPlayerStat?.(myChar, stat, 1) ?? 0; // :35
+		const extra = resistances.queryField?.(rowname, column) ?? 0; // :36
+		svc.SetPlayerStat?.(myChar, stat, base + extra); // :37
+	}
+}
+
+/** GetRace (IDLUCommon.py:41–46) — the race row, with the subrace packed into the id. */
+export function getRace(svc, pc, tables) {
+	let race = svc.GetPlayerStat?.(pc, IE.IE_RACE) ?? 0;
+	const subrace = svc.GetPlayerStat?.(pc, IE.IE_SUBRACE) ?? 0;
+	if (subrace) race = ((race << 16) | subrace) >>> 0; // :45
+	const table = tables ?? svc.tables ?? null;
+	return table?.Races?.findValue?.("ID", race) ?? null;
+}
+
+/**
+ * SetupSavingThrows (IDLUCommon.py:48–93) — the save progression: during chargen the three
+ * racial bonuses from `SAVERACE` are written first, then the class table's absolute values
+ * are applied as a *difference* against the previous row, because permanent effects sit on
+ * top of the base save and must survive (`:89`).
+ * @param {object} svc the GUI-script facade
+ * @param {number} pc the actor
+ * @param {number} cls the 1-based class row (index into LEVELS)
+ * @param {boolean} chargen also apply the racial bonuses
+ */
+export function setupSavingThrows(svc, pc, cls, chargen = false) {
+	const tables = getCommonTables();
+	// :56–63 — racial bonuses, constant in IWD2 regardless of level
+	if (chargen) {
+		const raceSaveTable = svc.LoadTable?.("SAVERACE");
+		const raceName = tables?.Races?.getRowName?.(getRace(svc, pc, tables));
+		if (!raceSaveTable) {
+			Log(LogLevel.ERROR, "iwd2/IDLUCommon", "SetupSavingThrows: SAVERACE is missing");
+		} else {
+			const raceRow = raceSaveTable.getRowIndex?.(raceName);
+			for (let i = 0; i < 3; i++) {
+				const racialBonus = raceSaveTable.queryField?.(raceRow, i) ?? 0; // :62
+				svc.SetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, racialBonus); // :63
+			}
+		}
+	}
+
+	// :66–70 — the class's own level, adjusted only during a level-up
+	const levelDiff = svc.getVar?.("LevelDiff") || 0;
+	let level = (svc.GetPlayerStat?.(pc, LEVELS[cls - 1]) ?? 0) + levelDiff;
+	level -= 1; // "we'll use it as row index only"
+
+	// :71–76 — the class save table, named by the `SAVE` column
+	const tables2 = tables;
+	const rowName = getClassRowName?.(cls, "class", tables2) ?? "";
+	const saveName = tables2?.Classes?.queryField?.(rowName, "SAVE", GTV.STR) ?? "";
+	const classSaveTable = svc.LoadTable?.(saveName);
+	if (!classSaveTable) {
+		Log(LogLevel.ERROR, "iwd2/IDLUCommon", "SetupSavingThrows: save table {} is missing", saveName);
+		return;
+	}
+	if (level + 1 > classSaveTable.getRowCount()) {
+		// :74–76 — upstream prints and gives up
+		Log(LogLevel.WARNING, "iwd2/IDLUCommon", "SetupSavingThrows: too high level, ignoring");
+		return;
+	}
+
+	// :82–93 — the absolute value becomes a difference against the previous row
+	for (let i = 0; i < 3; i++) {
+		const base = svc.GetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, 1) ?? 0;
+		const oldClassBonus = classSaveTable.queryField?.(level - levelDiff - 1, i) ?? 0;
+		const classBonus = classSaveTable.queryField?.(level, i) ?? 0;
+		svc.SetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, base + classBonus - oldClassBonus);
+	}
 }
