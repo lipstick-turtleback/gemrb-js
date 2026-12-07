@@ -5503,6 +5503,12 @@ export async function bootEngine({
 			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:24)
 			getScrollbarTemplate: cache.peekScrollbarTemplate, // ScrollView.cpp:114–118
 			getMosaic: (name) => cache.peekMosSprite(name),
+			/** gamedata->GetResourceHolder<ImageMgr> (PythonConversions.cpp:94–107):
+			 * every ImageMgr plugin in the order the engine tries them — MOS first
+			 * (MOSImporter : ImageMgr, so `SetBackground("STARTOLD")` is a mosaic),
+			 * then the static image formats. Same order as this file's `mapImage`. */
+			getImage: (ref) =>
+				cache.peekMosSprite(ref) ?? cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
 			getScreenSize: () => guiHooks.windowManager?.screenSize() ?? { w: 640, h: 480 },
 			/** GemRB.GetGameString (GUIScript.cpp:275–297) — STR_LOADMOS/STR_AREANAME/
 			 * STR_TEXTSCREEN off the live Game (LoadScreen.py:53, GUIMACommon, TextScreen). */

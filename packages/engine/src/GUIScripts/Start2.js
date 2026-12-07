@@ -10,7 +10,7 @@ import { ModalShadow } from "../core/GUI/Window.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point } from "../core/Region.js";
-import { setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isBG2Demo, isBG2EE, isBGEE } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 
@@ -51,7 +51,9 @@ export function onLoad(svc) {
 	}
 	viewAddAlias(window, "START2", 0, true);
 	if (hasTOB(svc) && svc.getVar("oldgame") === 1 && !isBG2EE(svc)) {
-		window.setBackground(svc.getMosaic("STARTOLD"));
+		// Start2.py:14 — SetBackground("STARTOLD"), a MOS; the binding resolves it
+		// through SpriteFromPy (SFB-1, r1968).
+		viewSetBackground(window, "STARTOLD", svc.gs ?? svc);
 	}
 	const logo = window.getControl(7);
 	if (logo) {

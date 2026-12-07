@@ -39,11 +39,15 @@ import {
 } from "../src/plugins/GUIScript/GUIScript.js";
 
 const arm = "2DA V1.0\n0\n        A       B\nROW1    1       2\nROW2    3       4\n";
+// `getImage` is the SpriteFromPy ImageMgr seam (PythonConversions.cpp:94–107): a resref
+// argument resolves to the sprite this map answers with, exactly as a game resource does.
+const images = { fallback: { Frame: { x: 0, y: 0, w: 1, h: 1 }, ref: "fallback" } };
 const facade = (extra = {}) =>
 	installPythonBindings({
 		loadWindow() {},
 		getView() {},
 		gameControlGetTargetMode: () => 0,
+		getImage: (ref) => images[ref] ?? null,
 		...extra,
 	});
 
@@ -203,12 +207,13 @@ test("Button bindings forward with upstream's coercions", () => {
 		["setHotKey", 0, 0, false],
 		["setHotKey", "i".charCodeAt(0), 1, true],
 	]);
-	// SetPicture falls back to the default sprite, else clears and logs (:3371–3399)
+	// SetPicture falls back to the default sprite, else clears and logs (:3371–3399);
+	// both arguments go through SpriteFromPy, so a resref is resolved (SFB-1, r1968)
 	btn.calls.length = 0;
 	svc.Button_SetPicture(btn, null, "fallback");
 	svc.Button_SetPicture(btn, null, null);
 	assert.deepEqual(btn.calls, [
-		["setPicture", "fallback"],
+		["setPicture", images.fallback],
 		["setPicture", null],
 	]);
 });

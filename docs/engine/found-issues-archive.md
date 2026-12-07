@@ -1,5 +1,20 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-07 · r1968 — a resref handed to SetBackground/SetPicture was stored as the sprite
+
+`SpriteFromPy` (`PythonConversions.cpp:94–107`) takes a **string** as a resource reference and returns
+the `ImageMgr`'s sprite; a sprite object passes through unchanged. The port's `View_SetBackground`
+(`GUIScript.cpp:2242–2266`) and `Button_SetPicture` (`:3371–3399`) skipped the string branch and stored
+the value verbatim, so upstream's own call sites — `bg2/Start2.py:14`, `bg2/StartOpt.py:15`,
+`iwd2/Start.py:37`, `iwd2/MessageWindow.py:95`, plus ten `SetPicture("…")` sites — handed a string to
+`View.setBackground`/`Button.setPicture`. Nothing draws a string: the background silently stayed empty
+(rule 12) and the picture was never blitted. The port had papered over two of the sites by resolving the
+mosaic in the script (`svc.getMosaic("STARTOLD")`), which is a stand-in for the binding's own law.
+
+| Id    | Severity | Port location                                                                              | Oracle                                                               | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Status        |
+| ----- | -------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| SFB-1 | P2       | `GUIScript.js` `View_SetBackground`, `Button_SetPicture`; `Start2.js:54`, `StartOpt.js:31` | `PythonConversions.cpp:94–107`, `GUIScript.cpp:2242–2266, 3371–3399` | A string argument must be resolved through `gamedata->GetResourceHolder<ImageMgr>` — which covers **MOS** (`MOSImporter : ImageMgr`) as well as BMP/PNG — and a missing resource is an error, not a silent empty background. Fixed in this round: `spriteFromPy` in the binding, used by both call sites, with the facade's `getImage` seam (MOS then ImageMgr, the same order as the engine's `mapImage`); `Start2`/`StartOpt` now pass the resref as upstream does and the `getMosaic` stand-ins are gone. | `fixed r1968` |
+
 ## 2026-12-07 · r1918 → fixed r1924 — `PositionStoreWinRelativeTo`'s missing halves
 
 | Field         | Value                                                                                                                                                                                                                                                                                                                                                                |

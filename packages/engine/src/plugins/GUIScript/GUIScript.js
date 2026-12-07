@@ -1706,20 +1706,48 @@ export function textAreaSetOptions(gs, ta, list) {
 	return null;
 }
 
+/**
+ * SpriteFromPy (PythonConversions.cpp:94–107) — a **string** is a resource reference:
+ * `gamedata->GetResourceHolder<ImageMgr>` hands back the image's sprite (MOS included:
+ * `MOSImporter : ImageMgr`), while anything else is already a sprite and passes through.
+ * A missing resource yields null; every caller says so with a log line (rule 12), which
+ * is what upstream's `RuntimeError("Failed to acquire the picture!")` amounts to for the
+ * GUI scripts that ignore the exception.
+ * @param {object} gs the GUI-script facade (its `getImage` is the ImageMgr lookup)
+ * @param {*} value a resref string, a sprite, or null
+ * @returns {object|null} the sprite, or null when a resref did not resolve
+ */
+export function spriteFromPy(gs, value) {
+	if (value == null) return null;
+	if (typeof value !== "string") return value;
+	const sprite = gs?.getImage?.(value) ?? gs?.getMosaic?.(value) ?? gs?.getPicture?.(value) ?? null;
+	if (!sprite) {
+		Log(LogLevel.ERROR, "GUIScript", "SpriteFromPy: no image resource '{}'", value);
+		return null;
+	}
+	return sprite;
+}
+
 /** GemRB.View_SetBackground (GUIScript.cpp:2242–2266): None clears the background,
  * a colour dict (PyDict_Check, :2254) becomes `SetBackground(nullptr, &color)` — a flat
- * fill with no sprite — and anything else is the background sprite. A colour handed to
- * View::setBackground as the sprite would be blitted (its missing Frame threw while
+ * fill with no sprite — and anything else goes through SpriteFromPy (:2257–2263):
+ * a resref resolves to its ImageMgr sprite, a sprite is used as it is. A colour handed
+ * to View::setBackground as the sprite would be blitted (its missing Frame threw while
  * drawing GUIOPTExtra's full-screen window). A colour carries r/g/b and no Frame; a
  * Sprite2D always has a Frame. */
-export function viewSetBackground(view, background) {
+export function viewSetBackground(view, background, gs = null) {
 	if (background == null) {
 		view.setBackground(null); // :2252–2253
-	} else if (typeof background.r === "number" && !background.Frame) {
-		view.setBackground(null, background); // :2254–2256 ColorFromPy
-	} else {
-		view.setBackground(background); // :2257–2263
+		return;
 	}
+	if (typeof background !== "string" && typeof background.r === "number" && !background.Frame) {
+		view.setBackground(null, background); // :2254–2256 ColorFromPy
+		return;
+	}
+	const sprite = spriteFromPy(gs, background); // :2257–2263
+	if (sprite) view.setBackground(sprite);
+	// a string that did not resolve leaves the background as it was, with the
+	// SpriteFromPy log naming the resource (rule 12); upstream raised out of the call
 }
 
 /** GemRB.Control_SetVarAssoc (GUIScript.cpp:1854–1885) — bind a GUI dictionary
@@ -2641,11 +2669,13 @@ export const PY_BINDINGS = Object.freeze({
 		setAnimation(gs, btn, resref, cycle, flags, cols),
 	/** Button_SetPLT (GUIScript.cpp:3432–3499). */
 	Button_SetPLT: (gs, btn, ref, colors, type = 0) => setPlt(gs, btn, ref, colors, type),
-	/** Button_SetPicture (GUIScript.cpp:3371–3399): the first sprite, else the
-	 * default one, else a cleared picture plus the logged refusal. */
-	Button_SetPicture: (_gs, btn, picture, defaultPicture = null) => {
+	/** Button_SetPicture (GUIScript.cpp:3371–3399): both arguments go through
+	 * SpriteFromPy (:3385, :3389) — a resref is looked up, a sprite passes through —
+	 * then the first picture, else the default one, else a cleared picture plus the
+	 * logged refusal (:3391–3395). */
+	Button_SetPicture: (gs, btn, picture, defaultPicture = null) => {
 		if (!btn) return scriptError("Button_SetPicture", "no button");
-		const pic = picture ?? defaultPicture ?? null;
+		const pic = spriteFromPy(gs, picture) ?? spriteFromPy(gs, defaultPicture) ?? null;
 		if (!pic) Log(LogLevel.ERROR, "GUIScript", "Button_SetPicture: neither picture resource found");
 		btn.setPicture(pic);
 		return null;
@@ -2749,10 +2779,11 @@ export const PY_BINDINGS = Object.freeze({
 		return { x: frame.x, y: frame.y, w: frame.w, h: frame.h };
 	},
 	/** View_SetBackground (GUIScript.cpp:2242–2266) — None clears, a colour dict
-	 * paints a flat colour, anything else is a sprite. */
-	View_SetBackground: (_gs, view, background) => {
+	 * paints a flat colour, a resref resolves through SpriteFromPy, anything else is
+	 * already a sprite. */
+	View_SetBackground: (gs, view, background) => {
 		if (!view) return scriptError("View_SetBackground", "no view");
-		viewSetBackground(view, background);
+		viewSetBackground(view, background, gs);
 		return null;
 	},
 	/** View_SetEventProxy (GUIScript.cpp:2137–2152). */

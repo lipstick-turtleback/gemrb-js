@@ -3744,3 +3744,25 @@ there: no game-name branch enters shared code for this.
 
 **Ported count for item 5: 3 of 42.** Still no window reachable from a live IWD2 mount: the callers
 (`Start.py`, `Main.py`) remain the next block.
+
+## 2026-12-07 — SpriteFromPy's string branch, the law the bindings were missing (r1968)
+
+Every Python GUI argument that takes a picture went through `SpriteFromPy`
+(`PythonConversions.cpp:94–107`), which treats a **string** as a resource reference and returns the
+`ImageMgr`'s sprite. The port kept only the object half, so `SetBackground("STARTOLD")` and the ten
+`SetPicture("…")` call sites in the tree stored a string where a sprite belongs: nothing draws a
+string, so the background stayed empty and the picture never blitted — silently, which is the rule-12
+failure this round fixes (found-issues **SFB-1**). `bg2/Start2.py:14` and `bg2/StartOpt.py:15` had been
+papered over by resolving the MOS in the script (`svc.getMosaic("STARTOLD")`), a stand-in for the
+binding's own law; both now pass the resref and the stand-ins are gone.
+
+The lookup is the engine's own ImageMgr chain, not a new mechanism: `MOSImporter : ImageMgr`, so the
+facade's new `getImage` tries the MOS first and the static image formats after, the same order the
+engine already uses when an area's background is read (`mapImage`, boot). A resource that does not
+resolve is an ERROR naming the resref — upstream returned `RuntimeError("Failed to acquire the
+picture!")`, which its own scripts ignore, so a logged refusal is the faithful JS equivalent.
+
+`Button_SetPicture`'s default-picture fallback keeps its order (`:3385` first argument, `:3389` the
+default, then a cleared picture plus the refusal at `:3391–3395`) — the NOPORTSM law the portrait
+windows rely on. The old r1720 pin asserted the pre-fix behaviour (a raw string reaching `setPicture`),
+so it was corrected with the fix, not worked around. Pinned by `r1968-sprite-from-py.test.js` (6).

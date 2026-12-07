@@ -11,6 +11,7 @@
 import { ControlAction } from "../core/GUI/Control.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isAnyEE, isBG2, isBG2EE, isBGEE } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import { openAudioOptions, openGameplayOptions, openVideoOptions } from "./GUIOPT.js";
@@ -28,7 +29,9 @@ export function onLoad(svc) {
 		return null;
 	}
 	if (hasTOB(svc) && svc.getVar("oldgame") === 1)
-		optionsWindow.setBackground(svc.getMosaic?.("STARTOLD"));
+		// StartOpt.py:15 — the same night-time MOS background as Start2.py:14, resolved
+		// by the binding (SFB-1, r1968).
+		viewSetBackground(optionsWindow, "STARTOLD", svc.gs ?? svc);
 
 	// StartOpt.py:19–26 — the version label sits at the screen bottom on the EEs.
 	let y = 450;
