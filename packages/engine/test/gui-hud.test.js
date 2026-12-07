@@ -154,7 +154,7 @@ for (const [edition, install, env, packs] of [
 			getFont: eng.cache.peekBamFont,
 			getAnimation: eng.cache.peekBamFactory,
 			getHours: () => hours,
-			getGameTime: () => hours * 300,
+			GetGameTime: () => hours * 300,
 			isPaused: () => paused,
 			getView: (name) => (name === "OPTWIN" ? menu : name === "PORTWIN" ? portraits : null),
 			getPartySize: () => eng.game.getPartySize(false),

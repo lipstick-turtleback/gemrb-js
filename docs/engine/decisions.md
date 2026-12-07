@@ -7081,3 +7081,37 @@ bound. Mutation-checked: adding one `svc.zzzNowhere()` call to a GUI script fail
 Verified: `npm test` **7983 passed / 0 failed / 211 skipped**; `npm run test:data` **8194 passed / 0
 failed**; `npm run check` (970 mechanical ports, 0 unsupported markers), `npm run build:web`,
 `npm run port:report` (no report change).
+
+## 2026-12-07 · r2067 — `FA-23` slice 1: the clock read the wrong bag
+
+The r2066 census ranked `getGameTime` low (4 sites), but the count said nothing about the consequence:
+the camel `getGameTime` is **not on the GUI facade at all** — it belongs to the *effect* context the
+opcode plugins receive. So every `svc.getGameTime?.() ?? 0` in the GUI scripts answered **0**: the BG2
+and PST clock dials never left hour 0 (`Clock.py:30–52` paints `(hour+12)%24`), and the journal's editor
+title always printed `0 days, hour 0, year …`.
+
+The upstream name is `GetGameTime` (`GUIScript.cpp:4775–4782`, installed by `installPythonBindings`), and
+the four call sites (`Clock.js:65,83`, `GUIJRNL.js:351`, `pst/Clock.js:29`) now use it. Two details make
+this more than a rename:
+
+- **The binding and the camel seam are not the same code.** The seam divides by
+  `timeStruct.defaultTicksPerSec || 15`; the binding divides by `game.time?.defaultTicksPerSec ?? 15`.
+  Upstream has no zero guard, so the binding is the faithful one and the port's `|| 15` was its own
+  invention. Behaviour is identical on any real install (the INI always sets a non-zero value).
+- **The camel name is still live — on the other object.** Renaming the fakes in `r1456`, `r1516` and
+  `r1517` broke them, because those fakes stand in for the *effect* seam, not the facade. They keep
+  `getGameTime`; the GUI-script fakes (`r2022`, `r1655`, `r1702`, `gui-hud`, `gui-journal`) switched to
+  the upstream key, and `gui-hud`/`gui-journal` now assert the real hour/day instead of 0.
+
+`r2067-svc-getgametime.test.js` pins the law against a real boot: `svc.GetGameTime` is a function,
+equals `Math.trunc(game.gameTime / defaultTicksPerSec)`, follows the clock on a second read (live, not a
+snapshot), and `svc.getGameTime` is `undefined` — the two objects cannot re-merge silently.
+
+Census after the slice: **69 names / 250 sites** (was 70/254), 19 of them the mechanical renames and 50
+the unported Python helpers. The shrink-only allowlist in `r2066-svc-names.test.js` and the report
+[`audit-svc-names-r2066.md`](audit-svc-names-r2066.md) are updated together.
+
+Verified: `npm test` **7985 passed / 0 failed / 211 skipped**; `npm run test:data` **8196 passed / 0
+failed** (three runs; one earlier run reported a single failure while the fakes were mid-edit and did
+not reproduce); `npm run check` (970 mechanical ports, 0 unsupported markers), `npm run build:web`,
+`npm run port:report` (no report change).

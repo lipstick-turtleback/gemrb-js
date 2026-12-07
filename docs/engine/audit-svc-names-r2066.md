@@ -17,22 +17,27 @@ So the public surface is the **upstream** name set; the camel names are internal
 | metric                                                         | value                      |
 | -------------------------------------------------------------- | -------------------------- |
 | distinct `svc.*` names read by the GUI scripts                 | 258                        |
-| names absent from the facade                                   | **70**                     |
-| call sites behind those names                                  | **254**                    |
-| of the 70, names whose upstream counterpart _is_ on the facade | **20**                     |
-| of the 70, names with no upstream counterpart at all           | **50**                     |
-| sites by family                                                | bg2 210 · pst 29 · iwd2 15 |
+| names absent from the facade                                   | **69**                     |
+| call sites behind those names                                  | **250**                    |
+| of the 69, names whose upstream counterpart _is_ on the facade | **20**                     |
+| of the 69, names with no upstream counterpart at all           | **50**                     |
+| sites by family                                                | bg2 207 · pst 28 · iwd2 15 |
 
 Both halves are real defects, but they are **not** what `FA-22` describes. `FA-22` claimed the `iwd2/` family's capitalised calls (`svc.GetVar`, `svc.GetString`, …) have no facade behind them; the facade carries the whole upstream name set, so those calls resolve (measured: `typeof svc.GetVar === "function"`, likewise `GetString`, `SetVar`, `LoadTable`, `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty`, `GetCombatDetails`). The one real capitalised gap is `Spellbook_GetKnownSpells` (`iwd2/CharOverview.js:245`), which has no upstream `METHOD` row at all (`GUIScript.cpp:12810–13136`) — a port-invented name.
 
-The real family is the **other direction**: 70 camelCase names that a GUI script reads and the facade never defines. Two shapes:
+The real family is the **other direction**: 69 camelCase names that a GUI script reads and the facade never defines. Two shapes:
 
 1. **20 names that are simply the wrong spelling** — the upstream name exists, the script uses a camelCase form nobody defines. These are mechanical: call the upstream name. Examples: `setGlobal` → `SetGlobal`, `getGameVar` → `GetGameVar`, `useItem` → `UseItem`, `restParty` → `RestParty`, `loadSymbol` → `LoadSymbol`.
 2. **50 names with no upstream counterpart** — these are **Python module helpers the port flattened onto `svc` and never wrote**. Example: `getPC` (40 sites) is `def GetPC()` in `GUISTORE.py:990`, a module-local helper, not a `GemRB` binding; `getFont` (34 sites) is the same shape. Every one of these is a `TypeError` (or, where the value is passed rather than called, `undefined`) the moment its window path runs — e.g. `GUIINV.js:93` calls `svc.getPC()` inside a colour-picker click, and `Container.js:109` hands `svc.getFont` (undefined) to `setEncumbranceLabels`.
 
 Neither shape is caught by the unit suite because GUI-script tests build their own `svc` fake, and the fake authors the names the module reads — the exact hiding mechanism `FA-22` named, one layer over.
 
-## The 70 names
+### Slices landed
+
+- **r2067 — `getGameTime` (4 sites).** Renamed to the upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`) in `Clock.js` (both dial updates), `GUIJRNL.js` and `pst/Clock.js`; the six test fakes that supply it now author the upstream key too (they stand in for the facade, so they have to speak the facade's name). Deliberate side effect: the binding divides by `game.time.defaultTicksPerSec` with `??` where the port's camel seam used `|| 15` — upstream has no guard there, so the binding is the faithful one. Three fx-context fakes (`r1456`, `r1516`, `r1517`) keep the camel `getGameTime`: those are the **effect** seam, a different object from the GUI facade.
+  The user-visible half: the camel `getGameTime` was never on the GUI facade at all (`svc.getGameTime === undefined`, now pinned by `r2067-svc-getgametime.test.js`), so every `svc.getGameTime?.() ?? 0` read silently produced **0** — the BG2 and PST dials' hour was stuck at 0 and the journal title's time was 0. This is what the `?.`-with-`?? fallback shape hides: a misspelled seam does not throw, it answers a plausible default.
+
+## The 69 names
 
 `class` column: `upstream name is X` = the counterpart exists on the facade, so the fix is to call it; `no upstream counterpart` = a Python helper the port never wrote (needs its `.py` read and a home in the module or the shared `*Common.js`).
 
@@ -52,7 +57,6 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 | `canLevelUp`               | 4     | no upstream counterpart                   | bg2/GUIREC.js:273, bg2/PortraitWindow.js:256, bg2/PortraitWindow.js:256, …            |
 | `getBackgroundSprite`      | 4     | no upstream counterpart                   | bg2/MessageWindow.js:85, bg2/MessageWindow.js:98, bg2/TextScreen.js:221, …            |
 | `getBackpack`              | 4     | no upstream counterpart                   | bg2/GUISTORE.js:376, bg2/GUISTORE.js:550, bg2/GUISTORE.js:737, …                      |
-| `getGameTime`              | 4     | upstream name is `GetGameTime`            | bg2/Clock.js:63, bg2/Clock.js:80, bg2/GUIJRNL.js:341, …                               |
 | `getTokenDictionary`       | 4     | no upstream counterpart                   | bg2/GUIREC.js:410, bg2/GUIRECCommon.js:553, bg2/LUHLASelection.js:157, …              |
 | `helpControl`              | 4     | no upstream counterpart                   | bg2/GUIOPTControls.js:28, bg2/GUIOPTControls.js:120, bg2/GUIOPTControls.js:127, …     |
 | `openLoadWindow`           | 4     | no upstream counterpart                   | bg2/GUIOPT.js:89, bg2/GUIOPT.js:89, bg2/GUIWORLD.js:202, …                            |
@@ -111,6 +115,6 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ## Fix order
 
-1. **The 20 mechanical spellings** first: rename each call site to the upstream name. They need no new behaviour, and each rename removes a guaranteed `TypeError`.
+1. **The 19 remaining mechanical spellings** first: rename each call site to the upstream name. They need no new behaviour, and each rename removes a guaranteed `TypeError`.
 2. **The 50 helpers**, highest site count first (`getPC` 40, `getFont` 34, then `optionsWin`, `portraitWin`, `actionsWin`, `refresh`, …), each with its Python source read: a module-local helper stays module-local; a helper several modules share belongs in the family's `*Common.js`, never on the facade (the facade is the upstream `GemRB` module, not a bag of script helpers).
 3. Re-run the census after each slice; the allowlist in `r2066-svc-names.test.js` only ever shrinks.

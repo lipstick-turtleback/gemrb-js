@@ -6,7 +6,7 @@
 // on the window path that uses it, and the unit suite cannot see it because each GUI-script test
 // builds its own svc fake that authors the names the module reads (the FA-22 hiding mechanism).
 //
-// The census (docs/engine/audit-svc-names-r2066.md): 258 distinct names read, 70 unbound, 254 sites.
+// The census (docs/engine/audit-svc-names-r2066.md): 258 distinct names read, 69 unbound, 250 sites.
 // The allowlist below is that read-out and is shrink-only: a rename to the upstream name or a ported
 // helper removes entries, and a new unbound call fails this test.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -21,7 +21,7 @@ const GAME = decodeURIComponent(
 	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 );
 
-/** The measured unbound set (70 names) — shrink-only, see the audit report. */
+/** The measured unbound set (69 names) — shrink-only, see the audit report. */
 const UNBOUND = [
 	"getPC",
 	"getFont",
@@ -37,7 +37,6 @@ const UNBOUND = [
 	"canLevelUp",
 	"getBackgroundSprite",
 	"getBackpack",
-	"getGameTime",
 	"getTokenDictionary",
 	"helpControl",
 	"openLoadWindow",
@@ -95,12 +94,11 @@ const UNBOUND = [
 	"updateTooltipDelay",
 ];
 
-/** The 20 unbound names whose upstream spelling IS on the facade: the fix is the rename. */
+/** The 19 unbound names whose upstream spelling IS on the facade: the fix is the rename. */
 const UPSTREAM_SPELLING = [
 	"setGlobal",
 	"getGameVar",
 	"useItem",
-	"getGameTime",
 	"setMapnote",
 	"createMovement",
 	"getJournalEntry",

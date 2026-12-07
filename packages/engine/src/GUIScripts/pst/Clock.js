@@ -26,7 +26,7 @@ const GEM_PAUSE_ONCE = 2;
  * @param {object} svc the GUI-script facade
  */
 export function setPSTGamedaysAndHourToken(svc) {
-	const currentTime = Number(svc.getGameTime?.() ?? 0);
+	const currentTime = Number(svc.GetGameTime?.() ?? 0);
 	let hours = Math.trunc((currentTime % 7200) / 300); // :23
 	let ampm = "AM";
 	if (hours >= 12) {

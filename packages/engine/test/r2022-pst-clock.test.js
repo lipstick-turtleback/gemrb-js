@@ -54,7 +54,7 @@ function fakeSvc({ time = 0, top = null } = {}) {
 			calls,
 			tokens,
 			getView: (name, id = 0) => views.get(name) ?? null,
-			getGameTime: () => time,
+			GetGameTime: () => time,
 			setToken: (name, value) => tokens.set(name, value),
 			gamePause: (mode, flag) => calls.push(["gamePause", mode, flag]),
 			getString: (ref) => `str${ref}`,
@@ -146,7 +146,7 @@ test("r2022 a missing ACTWIN clock is a named refusal, not a TypeError (rule 12)
 	const svc = {
 		gs: { getString: (ref) => `str${ref}` },
 		getView: () => null,
-		getGameTime: () => 0,
+		GetGameTime: () => 0,
 		setToken: () => {},
 	};
 	assert.equal(Pst.updateClock(svc), null);

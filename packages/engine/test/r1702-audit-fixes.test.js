@@ -252,7 +252,7 @@ function ctxStub() {
 	return {
 		defaultTicksPerSec: () => 15,
 		hourSec: 300,
-		getGameTime: () => 0,
+		GetGameTime: () => 0,
 		getGame: () => ({ Ticks: 0, gameTime: 0 }),
 		createEffect: () => ({}),
 		createEffectCopy: () => ({}),

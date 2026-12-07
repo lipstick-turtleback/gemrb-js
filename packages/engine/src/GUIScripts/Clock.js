@@ -62,7 +62,7 @@ export function updateClock(svc) {
 	// Clock.py:48–51 — one CDIAL frame per game hour ("(Hours+12)%24" maps midnight
 	// to the top of the dial). SetGamedaysAndHourToken refreshes the tokenised
 	// tooltip, so the string is refetched afterwards.
-	const hours = Math.trunc(((svc.getGameTime?.() ?? 0) % 7200) / 300);
+	const hours = Math.trunc(((svc.GetGameTime?.() ?? 0) % 7200) / 300);
 	svc.setGamedaysAndHourToken?.();
 	setBAM(svc.gs, clock, "CDIAL", 0, Math.trunc((hours + 12) % 24));
 	setViewTooltip(svc.gs, clock, 16041);
@@ -80,7 +80,7 @@ export function makeDialRefresher(svc) {
 			? optionsClock
 			: svc.getView?.("ACTWIN")?.getControl?.(62);
 		if (!clock?.isVisible()) return false;
-		const hours = Math.trunc(((svc.getGameTime?.() ?? 0) % 7200) / 300);
+		const hours = Math.trunc(((svc.GetGameTime?.() ?? 0) % 7200) / 300);
 		if (clock === lastClock && hours === lastHour) return false;
 		lastHour = hours;
 		if (!updateClock(svc)) {

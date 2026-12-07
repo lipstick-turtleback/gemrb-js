@@ -348,7 +348,7 @@ export function addUserEntry(svc, entry = null) {
 
 	// title: the current date
 	const title = window.getControl(0x10000005);
-	if (title) title.setText(getGameTime(entry?.GameTime ?? svc.getGameTime?.() ?? 0, svc));
+	if (title) title.setText(getGameTime(entry?.GameTime ?? svc.GetGameTime?.() ?? 0, svc));
 	else Log(LogLevel.ERROR, "GUIJRNL", "AddUserEntry: editor title control missing");
 
 	const done = window.getControl(1);

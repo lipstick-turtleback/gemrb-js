@@ -2114,3 +2114,19 @@ next wave what to skip.
     only ever named in doc comments (`selectAll`, `readTextFile`, `openBag`, `cantUseSpellbook`).
     **The rule:** a "the fake supplies it, so the code runs" layer must be pinned against the _real_
     object, not the fake — and a text scan of code must strip comments before it counts.
+15. **r2067 — the first `FA-23` slice, and the clock that always read midnight.** The census's size-1
+    ratio hid a user-visible defect: `svc.getGameTime` was **not on the GUI facade at all** (the camel
+    name is the *effect* seam's, a different bag), so every `svc.getGameTime?.() ?? 0` read answered
+    **0** — the BG2 and PST dials' hour were stuck at 0 and the journal title always printed
+    `0 days, hour 0`. Four call sites (`Clock.js` ×2, `GUIJRNL.js`, `pst/Clock.js`) now call the
+    upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`), and the ten test fakes that stand in for
+    the facade author the same upstream key — which is what makes the fix visible in `gui-hud` and
+    `gui-journal` (their assertions changed from "hour 0" to the real hour/day). Two laws behind it:
+    the binding divides with `??` where the port's seam used `|| 15` (upstream has no guard, so the
+    binding is the faithful one), and the *effect* seam keeps `getGameTime`
+    (`r1456`/`r1516`/`r1517`) — renaming those three fakes broke them, which is how the two objects
+    were told apart. Pinned by `r2067-svc-getgametime.test.js` (live clock, live re-read,
+    `svc.getGameTime === undefined`). Census 70 → 69 names, 254 → 250 sites.
+    **The rule:** an "optional call with `?? default`" on a facade name is the quietest failure shape in
+    the port — a misspelling answers a plausible number instead of throwing, so a name census (not a
+    smoke test) is what finds it, and each fix must land the pin against the real facade.

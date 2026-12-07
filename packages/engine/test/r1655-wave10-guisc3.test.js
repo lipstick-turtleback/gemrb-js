@@ -55,7 +55,7 @@ test("GemRB.GetGameTime is seconds, and the clock dial reads it as such", async 
 		isIWD2: false,
 		isBG2OrEE: true,
 		gs: eng.guiScript,
-		getGameTime: () => eng.guiScript.getGameTime(),
+		GetGameTime: () => eng.guiScript.getGameTime(),
 		getView: (name) =>
 			name === "ACTWIN" ? { getControl: (id) => (id === 62 ? dial : null) } : null,
 		setGamedaysAndHourToken: () => setGamedaysAndHourToken(eng.game, (ref) => eng.getString(ref)),

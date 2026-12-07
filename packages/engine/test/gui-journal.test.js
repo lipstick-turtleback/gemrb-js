@@ -76,7 +76,7 @@ function makeSvc({ game, strings, font, loadWindow }) {
 			return strings.get(ref) ?? `(${ref})`;
 		},
 		getGameVar: (name) => game.getGlobal(String(name).toUpperCase(), 0),
-		getGameTime: () => game.gameTime,
+		GetGameTime: () => game.gameTime,
 		setToken: (name, value) => tokens.set(name, value),
 		getVar: (name) => dict.get(name) ?? null,
 		setVar: (name, value) => dict.set(name, value),
@@ -454,7 +454,7 @@ test("BG2:EE stock GUIJRNL opens from the authored menu button and restores the 
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),
 		getGameVar: (name) => eng.guiScript.getGameVar(name),
-		getGameTime: () => eng.game.gameTime,
+		GetGameTime: () => eng.game.gameTime,
 		getString: (ref) => eng.getString(ref),
 		getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
