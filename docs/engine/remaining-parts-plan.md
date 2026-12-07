@@ -1004,6 +1004,10 @@ then fix and pin with mutation-checked tests. Order by player impact:
    later user. Fixed with a `new Color(...)` copy; 5 tests. Verified **719 → 720**. Remaining in item 8:
    the `LevelUp`/`DualClass` laws, the `CREImporter` write path, the `Map.js` debug rasters.
 
+**Next unit (after LB-1 closed at r1959):** this section's three remaining slices — the
+`LevelUp`/`DualClass` laws, the `CREImporter` write path and the `Map.js` debug rasters — are the only
+Phase-4 work left, and Phases 1–3/5/6 are closed, so Phase 7 (§10) stays gated behind them.
+
 ### 7.3 Exit criteria
 
 The unsupported-marker count is 0, or every remaining marker is a recorded host-seam exception.
