@@ -245,12 +245,15 @@ Two order changes the measurement forced. Both are questions to settle by readin
 **Post-close census sweep (r2044–r2051).** Phase 1 is closed but the census keeps re-measuring, so the
 files it still flags were re-read in flag order: `TextContainer` (r2044), `TextArea` (r2045), `Window`
 (r2046), `IWDOpcodes` (r2047), `View` (r2048), `Interface` (r2049), `FXOpcodes` + `PSTOpcodes` (r2050), and
-`Game`/`Map`/`Actor`/`Inventory` (r2051). Those nine files are every file with three or more flags; between
-them they were 56 of the engine's 66 flags, and the only real gap the sweep found is `Interface`'s **IF-1**
-(open, blocked on display creation moving into the engine) — plus two instrument lies fixed on the way
-(**LB-4** forwarded-shim cites, **LB-5** opcode helper/factory-argument bodies) and one correction to a
-previous round's fold (**VIEW-1**). What remains is thirteen files with one or two flags each, the next
-census-sized round; the per-row read is in [`found-issues.md`](found-issues.md).
+`Game`/`Map`/`Actor`/`Inventory` (r2051) and the thirteen small files (r2052). **All 66 flags have now been
+read**: 60 are the port's structure or a recorded deviation, four are instrument artefacts (**D-1**,
+**LB-2**, **LB-4**, **LB-5**), one is the open `IF-1` (blocked on display creation moving into the engine),
+and one was a real doc defect — `TextArea`'s joint `DidFocus / DidUnFocus` block wrote its second range as a
+bare `+ 589–594`, which the cite parser does not read. The sweep also fixed two instrument lies on the way
+(**LB-4** forwarded-shim cites, **LB-5** opcode helper/factory-argument bodies) and corrected one previous
+round's fold (**VIEW-1**). The census is therefore **read out**: from here an item is real work only when a
+new file lands, a test fails or the ledger's `pending` queue names one. The per-row read is in
+[`found-issues.md`](found-issues.md).
 
 ---
 

@@ -6571,3 +6571,27 @@ The same pass swept `plugins/PSTOpcodes/PSTOpcodes.js`: its 19 handler doc spans
 oracle revision (`fx_prayer` `:573–600` → `:1073–1105`, …), which had put three faithful bodies in UNCITED.
 Re-derived from the census map, the plugin is now **clean** (0 flags, `--cite-outside` 0), so all three
 opcode plugins read clean except FXOpcodes' recorded artefacts.
+
+## 2026-12-07 — the census sweep closes: 66 flags, 66 verdicts (r2052)
+
+Nine rounds after it started (r2044–r2052), the flag-by-flag sweep of `port-depth`'s output is finished: all
+**66** engine-wide flags have been read, and not one of them was missing behaviour. The distribution is worth
+recording because it says what the instrument is *for*: 60 are the port's own structure — a law split into
+named functions, a limbed body extracted into `#`-private helpers, an overload pair, a one-line delegation to
+a canonical module — and four are the instrument's own blind spots, each now fixed where it could be fixed
+(**D-1** class-aware pairing, **LB-2** `static` formatters, **LB-4** forwarded-shim cites, **LB-5** opcode
+helper and factory-argument bodies). Two more are deviations that already had their records (`AC-1`'s
+`GameType` gate, `TTFFontManager`'s one-call face seam, `VFS`'s mmap surface). What the sweep actually found
+in code is one open item (`IF-1`, blocked on display creation moving into the engine) and one doc defect:
+`TextArea`'s joint `DidFocus / DidUnFocus` block wrote its second range as a bare `+ 589–594`, which the cite
+parser cannot read, so a faithful one-liner read as UNCITED. Both ranges now carry the file name.
+
+That is the intended way for the census to end: it is a **reading order**, not a task list (§14's first risk
+is a padded body passing the ratio; the reverse — a faithful body failing it — is why every flag needs a
+human read before it counts). With the list read out, later rounds take their work from somewhere with
+authority to name it: a failing pin, a `pending` ledger row, an oracle gap found while porting a new file, or
+one of the milestone items (IWD2/PST live checks, both short of real data).
+
+The sweep also leaves the instrument better than it found it: two false-positive families (shim cites,
+opcode helper text) and one false-negative family (factory arguments) are closed, each with a pin in
+`scripts/port-depth.test.js`, and `port-depth --check` still reports 0 drifted / 0 unresolved over the ledger.

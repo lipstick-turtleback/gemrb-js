@@ -812,8 +812,9 @@ export class TextArea extends Control {
 		this.scrollview.scrollTo(new Point(0, y), duration);
 	}
 
-	/** DidFocus / DidUnFocus (TextArea.cpp:582–587 + 589–594) — editable areas forward the
-	 * focus to their text container (caret blink). */
+	/** DidFocus (TextArea.cpp:582–587) / DidUnFocus (TextArea.cpp:589–594) — editable areas
+	 * forward the focus to their text container (caret blink). Both ranges are written with the
+	 * file name because the census's cite parser reads a bare `+ 589–594` as no cite at all. */
 	didFocus() {
 		if (this.isEditable()) this.textContainer?.didFocus();
 	}
