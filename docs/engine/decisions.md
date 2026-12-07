@@ -5211,3 +5211,44 @@ resref does not resolve (`Interface.cpp:3527` is silent upstream; rule 12 wants 
 `ItemPress` ordering test in `gui-item-description.test.js` moved off the deleted seam onto the real one
 (current store + `EF_OPENSTORE`), because a pin on a host hook dies with the hook — the reason to pin the
 engine call chain instead. FA-14 records the finding; INV-15 is its pin.
+
+## r2016 — the IWD2 inventory window, and the three laws it turned out to need
+
+`iwd2/GUIINV.py` was a slice-1 stub: the transposition table, the stance and the four-weapon change, with the
+window itself promised "in the next slices". This round is that promise — `InitInventoryWindow` (`:32–129`),
+`UpdateInventoryWindow` (`:139–167`), `RefreshInventoryWindow` (`:172–264`) and both loaders (`:169–170`), and
+the module is now registered in `GAME_SCRIPT_MODULES.iwd2` so `runGUIScript("GUIINV", …)` reaches it.
+
+Writing it from the oracle rather than from the bg2 module was the point. The IWD2 window is *not* bg2's with
+a flag: the six ground controls are authored transposed (68→68, 69→70, 70→72, 71→69, 72→71, 81→81) and the
+refresh undoes it through `min(5, mapped - 68)`; they get no `STONSLOT` sprites at all; there are four colour
+pickers (62/63 clothing, 82/83 hair/skin) instead of two; the portrait is its own control (84), not part of
+the paperdoll block; the pack's sliver of an info label (`0x1000003f`) is *removed* and the window shrunk by
+167 pixels so the baked-in background cannot show; every slot gets `SetFont("NUMFONT")`; the four
+quick-weapon radios (109–112) are IWD2's alone; and the ground scrollbar's clamp is a two-column law,
+`max(0, (Count - 6 + 1) // 2)`, where bg2's is a one-column `count - 4`. Two functions with the same names
+in two packs, six different laws. That is exactly why rule 15 keeps the packs apart.
+
+The dependency chain produced the round's findings, both of the same shape: a seam called by its *Python-side*
+name, made optional with `?.()`, silently answering zero on every real boot. `UpdateQuickSlots` read
+`pc.getEquippedQuickSlot()`, a method `Actor` never had (only `setEquippedQuickSlot`), so the `Equipped`
+variable was always 0 and the first radio always painted selected; behind it, the `GemRB.GetEquippedQuickSlot`
+binding had dropped upstream's `NoTrans` arm entirely — the quick-index map through `PCStats.QuickWeaponSlots`
+and the `core->FindSlot` tail (`GUIScript.cpp:11004–11028`). `IDLUCommon.GetRace` read `svc.GetPlayerStat`;
+the facade publishes `getPlayerStat`, so IWD2's race id was 0 for everyone — invisible until something consumed
+it, which this round's `GetActorPaperDollIWD2` does. Both are FA-15/FA-16 in the found-issues ledger, both fixed
+with the pinning test in the same commit. The lesson joins the lessons-learned family started by the
+loaded-seam work: a `?.()` on a facade name is a silent zero, and the only defence is a test that asserts the
+*value*, never the absence of a throw.
+
+`GetActorPaperDoll`'s IWD2 arm (`PaperDoll.py:85–115`) is ported in the same round because the refresh cannot
+paint a paperdoll without it: the derived animation id (0x6000 + `avprefr` RACE + `avprefc` PREFIX + `avprefg`
+row, with the packed-subrace `ID >> 16` re-base through `racetext`), the `avatars` `AT_1` lookup and the
+elven `CEMB1` fallback, which upstream *prints* and the port logs at ERROR (rule 12). The CommonTables guard
+is a stated port addition: upstream would raise `AttributeError` on the unloaded global, and a window opened
+before chargen's `Load()` should paint the fallback rather than throw out of a GUI script.
+
+Known follow-up, not a defect of this round: the interim host HUD still imports the bg2 module's
+`initInventoryWindow`/`updateInventoryWindow` directly (`apps/game/gui-window.js`), so its own inventory pane
+stays bg2-shaped even on IWD2 until the CHU window path replaces that mirror. The engine now has the right
+law; the host projection is the part that has not moved yet, and it is recorded here rather than papered over.

@@ -83,8 +83,13 @@ test("UpdateQuickSlots publishes, binds and paints exactly one radio (:150–162
 		window.addSubview(button);
 	}
 	const vars = new Map();
-	const svc = { setVar: (name, value) => vars.set(name, value) };
-	const pc = { getEquippedQuickSlot: () => 2 };
+	// GemRB.GetEquippedQuickSlot(pc, 1) — the *quick index* (GUIScript.cpp:11004–11028);
+	// the port used to read a method on the actor that does not exist, so this always 0.
+	const svc = {
+		setVar: (name, value) => vars.set(name, value),
+		getEquippedQuickSlot: (which, noTrans) => (noTrans === 1 ? 2 : 0),
+	};
+	const pc = {};
 
 	updateQuickSlots(window, svc, pc);
 	assert.equal(vars.get("Equipped"), 2, ':152 SetVar("Equipped", Equipped)');
@@ -106,7 +111,7 @@ test("UpdateQuickSlots publishes, binds and paints exactly one radio (:150–162
 test("UpdateQuickSlots names a missing radio and keeps going (rule 12)", () => {
 	const window = new Window(new Region(0, 0, 400, 300));
 	const svc = { setVar() {} };
-	const lines = captureLogs(() => updateQuickSlots(window, svc, { getEquippedQuickSlot: () => 0 }));
+	const lines = captureLogs(() => updateQuickSlots(window, svc, {}));
 	assert.equal(
 		lines.filter((line) => /control \d+ is missing/.test(line.message)).length,
 		4,

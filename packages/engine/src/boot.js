@@ -158,6 +158,7 @@ import {
 	checkItemType as interfaceCheckItemType,
 	closeCurrentContainer as interfaceCloseCurrentContainer,
 	closeCurrentStore as interfaceCloseCurrentStore,
+	findSlot as interfaceFindSlot,
 	getAnimationFPS as interfaceGetAnimationFPS,
 	getAudioDrv as interfaceGetAudioDrv,
 	getCurrentContainer as interfaceGetCurrentContainer,
@@ -450,6 +451,7 @@ import * as CSoundIwd2Gui from "./GUIScripts/iwd2/CSound.js";
 import * as FeatsIwd2Gui from "./GUIScripts/iwd2/Feats.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as GenderIwd2Gui from "./GUIScripts/iwd2/Gender.js";
+import * as GUIINVIwd2Gui from "./GUIScripts/iwd2/GUIINV.js";
 import * as GUIJRNLIwd2Gui from "./GUIScripts/iwd2/GUIJRNL.js";
 import * as GUILOADIwd2Gui from "./GUIScripts/iwd2/GUILOAD.js";
 import * as GUIRECIwd2Gui from "./GUIScripts/iwd2/GUIREC.js";
@@ -641,6 +643,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// control status, and the death reason travels in `QuitGame1` because IWD2 alone has
 		// a plot-critical death window (`Actor.cpp:5746–5749` asks for it by name).
 		GUIWORLD: GUIWORLDIwd2Gui,
+		// iwd2/GUIINV.py — IWD2's own inventory window: the transposed ground slots, four
+		// colour pickers, portrait 84, the removed info label and the four quick-weapon radios.
+		GUIINV: GUIINVIwd2Gui,
 		// iwd2/GUIJRNL.py — the chapter diary only: no section radios, no sort toggle and no
 		// note editor (bg2's copy has all three), and the date stamp publishes `GAMEDAY`
 		// where bg2's publishes `GAMEDAYS`.
@@ -5414,7 +5419,21 @@ export async function bootEngine({
 			// (GUICommonWindows.py:31–65; GUIScript.cpp GetEquippedQuickSlot
 			// :11004–1120, GetSlotItem, GetItem, LoadTable, SetPlayerStat).
 			gameGetSelectedPCSingle: () => game?.getSelectedPCSingle?.() ?? null,
-			getEquippedQuickSlot: (pc) => pc?.inventory?.getEquippedSlot?.() ?? 0,
+			/** GemRB.GetEquippedQuickSlot (GUIScript.cpp:11004–11028): the equipped inventory
+			 * slot by default, or — with `noTrans` — its quick-weapon index (0–3). Without
+			 * PCStats upstream answers `core->FindSlot(ret)`, and so does the port. */
+			getEquippedQuickSlot: (pc, noTrans = 0) => {
+				let ret = Number(pc?.inventory?.getEquippedSlot?.() ?? 0);
+				const quick = pc?.PCStats?.QuickWeaponSlots ?? null;
+				if (!quick) return interfaceFindSlot(ret);
+				for (let i = 0; i < 4; i++) {
+					if (ret !== quick[i]) continue;
+					if (noTrans) return i;
+					ret = i + Inventory.getWeaponSlot();
+					break;
+				}
+				return interfaceFindSlot(ret);
+			},
 			getSlotItem: (pc, slot) => pc?.inventory?.getSlotItem?.(slot) ?? null,
 			getItem: (ref) => gameData.getItem(String(ref).toUpperCase(), true),
 			gameData,

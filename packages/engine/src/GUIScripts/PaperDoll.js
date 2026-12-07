@@ -25,6 +25,7 @@ import {
 	setPlt,
 	tableGetValue,
 } from "../plugins/GUIScript/GUIScript.js";
+import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isIWD1 } from "./GameCheck.js";
 import { getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
 import { getEquippedQuickSlot } from "./InventoryCommon.js";
@@ -148,11 +149,61 @@ export function saveStats(stats, pc, hasFeature = null) {
  * IWD2 arms append `StanceAnim`; the BG2 path must not.
  * — verified, unit-tested (r1893-guiinv-refresh.test.js) for the demo and BG2 arms.
  */
-export function getActorPaperDoll(svc, pc) {
-	if (svc.isIWD2) {
-		Log(LogLevel.WARNING, "PaperDoll", "GetActorPaperDoll: the IWD2 branch (:85–115) is pending");
-		return "";
+/**
+ * GetActorPaperDollIWD2 (PaperDoll.py:85–115): IWD2 names the doll from a *derived*
+ * animation id — 0x6000 + the race prefix (`avprefr` RACE) + the class prefix (`avprefc`
+ * PREFIX) + the gender row (`avprefg`), optionally re-based through `racetext`'s ID when
+ * the race packs a subrace above 1000 — then looks it up in `avatars`' AT_1 column and
+ * appends `StanceAnim`. A missing row falls back to the elven "CEMB1" doll, which upstream
+ * prints rather than raises; the port logs it (rule 12).
+ * — ported (r2016), unit-tested (r2016-iwd2-guiinv-window.test.js).
+ */
+function getActorPaperDollIWD2(svc, pc) {
+	const avatarTable = svc.gs.gameData.loadTable("avatars", true);
+	const raceTable = svc.gs.gameData.loadTable("avprefr", true);
+	const tables = getCommonTables();
+	if (!tables?.Races) {
+		// Upstream would raise AttributeError on the None global; the port names it and
+		// keeps the elf fallback so a window that opens before chargen's Load still paints.
+		Log(LogLevel.ERROR, "PaperDoll", "GetActorPaperDollIWD2: CommonTables is not loaded");
+		return `CEMB1${stanceAnim}`;
 	}
+	let raceName = getRaceRowName(pc, -1, tables, true, svc); // :91, IWD2's subrace id
+	let raceId = Number(tableGetValue(tables?.Races ?? null, raceName, "ID", GTV.INT) ?? 0);
+	if (raceId > 1000) {
+		// :93–97 — a packed subrace: the base race id is the high half, and the *name*
+		// has to be re-read from it before the prefix lookup.
+		raceId >>= 16;
+		raceName = tables?.Races?.getRowName?.(tables.Races.findTableValue("ID", raceId)) ?? raceName;
+	}
+	let animId = 0x6000 + Number(tableGetValue(raceTable, raceName, "RACE", GTV.INT) ?? 0); // :98–99
+	// :101–104 — GetClassRowName(IE_CLASS - 1, "index") reads classes.2da *backwards* from
+	// the class id, which is what `"index"` means (GUICommon.py:313).
+	const className = getClassRowName(pc.getStat(IE.IE_CLASS) - 1, "index", tables);
+	animId += Number(
+		tableGetValue(svc.gs.gameData.loadTable("avprefc", true), className, "PREFIX", GTV.INT) ?? 0,
+	);
+	animId += Number(
+		tableGetValue(svc.gs.gameData.loadTable("avprefg", true), pc.getStat(IE.IE_SEX), 0, GTV.INT) ??
+			0,
+	);
+	let doll = tableGetValue(avatarTable, hexString(animId), "AT_1", GTV.STR); // :106
+	if (!doll || doll === "*") {
+		// :107–110 — upstream prints this and falls back to an elven doll.
+		Log(
+			LogLevel.ERROR,
+			"PaperDoll",
+			"GetActorPaperDollIWD2: no paperdoll for {} ({}), using CEMB1",
+			hexString(animId),
+			raceName,
+		);
+		doll = "CEMB1";
+	}
+	return `${doll}${stanceAnim}`; // :111
+}
+
+export function getActorPaperDoll(svc, pc) {
+	if (svc.isIWD2) return getActorPaperDollIWD2(svc, pc); // :80–81
 	if (svc.isGemRBDemo) {
 		// :80–83 — the demo has no pdolls table: the armour level alone names the doll.
 		const level = pc.getStat(IE.IE_ARMOR_TYPE) || 0;

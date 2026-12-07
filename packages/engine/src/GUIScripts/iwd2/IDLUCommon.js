@@ -270,8 +270,13 @@ export function addResistances(svc, myChar, rowname, table) {
 
 /** GetRace (IDLUCommon.py:41–46) — the race row, with the subrace packed into the id. */
 export function getRace(svc, pc, tables) {
-	let race = svc.GetPlayerStat?.(pc, IE.IE_RACE) ?? 0;
-	const subrace = svc.GetPlayerStat?.(pc, IE.IE_SUBRACE) ?? 0;
+	// GemRB.GetPlayerStat (GUIScript.cpp:6118–6147). The facade spells it camelCase, and
+	// only the Python-side binder ever saw the capitalised name, so read both (r2016 —
+	// without the fallback the IWD2 race lookup answered 0 for every character on a real
+	// boot, and the paperdoll fell back to the elven doll).
+	const getStat = svc.GetPlayerStat ?? svc.getPlayerStat;
+	let race = getStat?.(pc, IE.IE_RACE) ?? 0;
+	const subrace = getStat?.(pc, IE.IE_SUBRACE) ?? 0;
 	if (subrace) race = ((race << 16) | subrace) >>> 0; // :45
 	const table = tables ?? svc.tables ?? null;
 	// Table::FindValue (TableMgr.h) — the port's table is `findTableValue`, which answers the
