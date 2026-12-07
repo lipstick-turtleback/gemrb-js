@@ -9,6 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1917 — `ReactivateBaseClass`'s proficiency block (verified clean, no rows)
+
+`LevelUp.py:529–550` restores the stored proficiency ranks in six lines with three family
+branches: the `weapprof` offset is 8 on `IsBG2OrEE` and 0 otherwise (`:531–534`), BG1 shifts each
+stat id by `IE_PROFICIENCYBASTARDSWORD` (`:537–538`), and only `IsBG2OrEE` applies a
+`"Proficiency"` effect while everyone else writes the base stat (`:545–548`). The port's
+`core/LevelUp.js` had all three right, but r1895's harness used an **empty** `weapprof`, so none of
+them was exercised. Now pinned by `r1917-levelup-reactivate-profs.test.js` (4 tests): the two
+offsets over a ten-row table (2 rows vs 10, first id 108 vs 100), the BG1 shift on every visited
+row, the effect-vs-base-write split with the `(former << 3) | former` value, and the
+"rank already restored ⇒ nothing happens" guard. **No divergence.** Verified 966 (no new markers).
+
 ## 2026-12-07 · r1916 — `OpenLevelUpWindow`'s game-family branches (**fixed r1916**)
 
 | Field         | Value                                                                                                                                                                                                                                                                                                                                                                         |

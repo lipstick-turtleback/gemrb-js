@@ -825,6 +825,10 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1917 (`ReactivateBaseClass`'s proficiency restore).** The six-line block behind
+   `LevelUp.py:529–550` (BG2/EE offset 8 vs 0, the BG1 stat shift, effect vs base write) was
+   ported correctly but unpinned — r1895's harness had an empty `weapprof`. New pin,
+   `r1917-levelup-reactivate-profs.test.js` (4 tests). No divergence; verified 966.
    **r1916 (`OpenLevelUpWindow`'s game-family branches).** `levelUpChrome(svc)` now decides the
    info button, the title delete, the news area (110 vs **42**) and the BG1/IWD1 AC/HP labels in one
    place; the non-EE branch writes the stat overview and the three BG1/IWD1 labels are wired with

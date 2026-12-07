@@ -2736,3 +2736,25 @@ rather than an enum-shaped copy of it, so a future "simplification" to `gameType
 fails on the `bg2` case.
 
 Verified **965 → 966**. Found-issues row: `OpenLevelUpWindow`'s game-family branches, `fixed r1916`.
+
+## 2026-12-07 — the proficiency-restore block finally has a harness (r1917)
+
+`ReactivateBaseClass`'s proficiency restore (`LevelUp.py:529–550`) is six lines and three family
+branches: `ProfsTableOffset = 8` on `IsBG2OrEE` else 0; a BG1-only `+ IE_PROFICIENCYBASTARDSWORD`
+on the stat id; and an `ApplyEffect ("Proficiency", …)` on BG2/EE versus a plain `SetPlayerStat`
+elsewhere. The core port had all three, and none of them was reachable from a test: r1895's
+harness gave the actor an **empty** `weapprof`, so the loop never ran and the branches were
+verified by reading only.
+
+The new pin gives it a ten-row table and an actor carrying a former rank of 3 with a current rank
+of 0, which makes every visited row want restoring. The tests assert _which_ stat ids are visited
+(108/109 on BG2/EE versus 100..109 elsewhere, 197/198 with the BG1 shift), the exact restored value
+(`(former << 3) | former`), the effect-vs-base-write split, and that a row whose ranks already
+match does nothing.
+
+One harness trap worth recording: IE_CLASS is **232** and the five saves are 9–13, and the same
+actor object answers all of them — so the first draft's `stat >= 100` filter swept the class id
+into the proficiency list and failed a correct implementation. The pin now filters by the exact id
+set the fixture's `weapprof` can produce (both shifted and unshifted), not by a numeric threshold.
+
+No divergence. Verified **966**.
