@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r2063 — the debug-flag law read a seam nothing supplied (`fixed`)
+
+The same family as r2062, one bag further out: a **process static** was turned into a service seam, and
+no bag carried it.
+
+| Id    | Severity | Port location                                                                | Oracle                                                               | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Status        |
+| ----- | -------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| DBG-1 | P3       | `boot.js` mapServices; `core/Map.js:1488,1496`, `core/GUI/MapControl.js:192` | `Map.cpp:2711–2719` (`IsVisible`/`IsExplored`), `MapControl.cpp:151` | Upstream reads the process static `GameControl::DebugFlags` in three places. The port reads `this.services.getDebugFlags?.()` and **nothing supplied it** — not boot, not a host — so `DEBUG_SHOW_FOG_INVISIBLE`/`_UNEXPLORED` never short-circuited `IsVisible`/`IsExplored` and `MapControl::DrawSelf` always drew fog. The static itself is ported and seeded from the INI's `GCDebug` (`Interface.cpp:325`), so the seam was the only gap. Fixed r2063 (`getDebugFlags: () => GameControl.DebugFlags` on `mapServices`, read live, not snapshotted). Pinned on real demo data by `r2063-debug-flags.test.js` (both directions: without the supplier both tests fail). | `fixed r2063` |
+
 ## 2026-12-07 · r2062 — three effect seams nothing supplied (`fixed`)
 
 r2060 fixed one seam family (a flag with two shapes). This round asked the same question systematically:

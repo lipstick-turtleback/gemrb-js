@@ -2045,3 +2045,16 @@ next wave what to skip.
     builder's own defaults, and the failure names the offending `file: ctx.name`. Verified in both
     directions (removing a supplier makes it fail). **The rule:** when adding a seam, grep the whole boot
     for the name; one consumer receiving it says nothing about the others.
+11. **r2063 — a seam wrapping a process static must wrap the static itself.** The r2062 hunt moved out
+    one bag: every `.services.<name>` read in `packages/engine/src` was checked against what any bag or
+    `svc()` literal supplies. Most of the names with no supplier are legitimate (host seams such as
+    `savePath`/`movieBuffer`, `?? fallback` chains, the documented `honourCoverAnims` deviation), but one
+    was a dead law: `Map::IsVisible`/`IsExplored` (`Map.cpp:2711–2719`) and `MapControl::DrawSelf`
+    (`MapControl.cpp:151`) read the process static `GameControl::DebugFlags` through
+    `this.services.getDebugFlags?.()`, which nothing supplied — so the debug fog views
+    (`DEBUG_SHOW_FOG_INVISIBLE` 0x1000, `_UNEXPLORED` 0x0800) could never be turned on, even though the
+    static is ported and seeded from the INI's `GCDebug` (`Interface.cpp:325`). Fixed with a live
+    `getDebugFlags: () => GameControl.DebugFlags` on `mapServices` and a real-data pin
+    (`r2063-debug-flags.test.js`). **The rule:** when a ported law needs a global, supply the global
+    itself (live) rather than a captured copy behind an optional call — `x?.() ?? 0` on an option or a
+    debug static reads like tolerance and behaves like a law that is permanently off.

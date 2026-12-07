@@ -6914,3 +6914,30 @@ new, grep the whole boot for it — supplied to one consumer is not supplied to 
 Verified: `npm test` **7974 passed / 0 failed / 211 skipped**; `npm run test:data` **8185 passed / 0
 failed**; `npm run check`, `npm run build:web`, `npm run port:report` (port-depth `--check`: 0 drifted,
 0 unresolved).
+
+## 2026-12-07 · r2063 — a process static turned into a phantom seam: `GameControl::DebugFlags`
+
+The seam hunt from r2062 continued one bag further out: not a handler's `ctx.*` but the `services.*`
+the world reads. A scan of every `.services.<name>` read in `packages/engine/src` against what any bag
+or `svc()` literal supplies turned up a small set of names with no supplier anywhere; reading them
+separated the legitimate ones (host seams: `savePath`, `movieBuffer`; `?? fallback` threads:
+`stepTime`, `getGameData`, `createActor`; documented deviations: `honourCoverAnims`) from one that is a
+plain dead law.
+
+`GameControl::DebugFlags` is a **process static** upstream (`GameControl.cpp:80`), seeded from the INI's
+`GCDebug` by `Interface::SetupInputStatics` (`Interface.cpp:325`) and flipped by the cheat keys
+(`GameControl.cpp:1117–1130`). Three readers ask it: `Map::IsVisible`/`IsExplored`
+(`Map.cpp:2711–2719`) and `MapControl::DrawSelf` (`MapControl.cpp:151`). The port keeps the static
+(`GameControl.DebugFlags`, `Interface.js:874` seeds it) but its readers go through a service seam,
+`this.services.getDebugFlags?.()`, and nothing supplied it — not boot, not a host, not a test. So the
+debug fog views (`DEBUG_SHOW_FOG_INVISIBLE` 0x1000, `_UNEXPLORED` 0x0800) were inert: `IsVisible` always
+answered from the bitmap, `DrawSelf` always painted fog.
+
+The fix is one line on `mapServices`, read live rather than captured, because the cheat keys mutate the
+static at runtime: `getDebugFlags: () => GameControl.DebugFlags`. The pin is a real-data one
+(`r2063-debug-flags.test.js`): boot the demo, load AR0602, set/clear the static and watch
+`IsVisible`/`IsExplored` flip — checked in both directions (removing the supplier fails both tests).
+
+The general lesson has a second half now. r2062 said *a seam supplied to one consumer is not supplied to
+all of them*; r2063 adds *a seam wrapping a process static must wrap the static itself* — a `?? 0`
+fallback on a debug/option static is not tolerance, it is a law that cannot be turned on.

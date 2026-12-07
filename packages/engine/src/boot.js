@@ -4903,6 +4903,11 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					// Map::IsVisible/IsExplored (Map.cpp:2711–2719) and MapControl::DrawSelf
+					// (MapControl.cpp:151) read `GameControl::DebugFlags`, a static the INI's
+					// GCDebug seeds (Interface.cpp:325) and the cheat keys flip. Nothing supplied
+					// the seam, so every debug fog/wall view was inert (r2063).
+					getDebugFlags: () => GameControl.DebugFlags,
 					// Map::LoadIniSpawn → new IniSpawn(map, ref) (Map.cpp:2809–2817; IniSpawn.cpp)
 					// — the core->/gamedata-> reach of the PST/IWD spawn.ini law. r1708: this
 					// bundle did not exist, so SPAWN_INI areas never spawned anything.
