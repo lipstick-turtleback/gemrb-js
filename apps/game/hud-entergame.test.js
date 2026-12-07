@@ -17,6 +17,7 @@ import {
 	GEM_MOD,
 	getAudioPlayback,
 	getDraggedItem,
+	getSaveGameIterator,
 	getScriptingView,
 	IE_INV_ITEM,
 	Inventory,
@@ -1141,7 +1142,10 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		getPreview: () => null,
 		getPortrait: () => null,
 	}));
-	eng.getSaveGames = () => loadSlots;
+	// GemRB.GetSaveGames reads the game's SaveGameIterator (Game::GetSaveGameIterator,
+	// GUIScript.cpp binding), so the fixture feeds the iterator itself — the load window the
+	// engine opens (GUILOAD.OnLoad) fills its rows from that same list.
+	getSaveGameIterator().getSaveGames = () => loadSlots;
 	const loadList = hud.openLoadWindow();
 	click(loadList, 27);
 	const loadPrompt = hud.manager.modalWindow();
@@ -1157,13 +1161,20 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	click(hud.menuWin, 7);
 	const options = getScriptingView("GUIOPT", 2);
 	click(options, 5);
+	// GUIOPT.py:453–455 sets the next script; QF_CHANGESCRIPT is drained by Interface::HandleFlags
+	// on the next Main frame (Interface.cpp:889–893), so the frame is what runs GUILOAD.OnLoad.
+	eng.updateGameLoop();
 	const fromOptions = getScriptingView("GUILOAD", 0);
 	assert.ok(fromOptions, "the Options button opens the original Load list");
 	assert.equal(hud.getTopPage(), "load");
+	// Escape closes the authored list (its Cancel carries MakeEscape, GUILOAD.py:25–27).
 	key(GEM_KEY.ESCAPE);
-	assert.equal(hud.getTopPage(), "options", "canceling Load returns to Options");
-	click(options, 5);
-	click(getScriptingView("GUILOAD", 0), 27);
+	assert.equal(getScriptingView("GUILOAD", 0), null, "Escape closes the authored load list");
+	// The retry half drives the host's own load boundary (it replaces the session at
+	// navigation), which keeps the old campaign alive under the prompt.
+	const retryList = hud.openLoadWindow();
+	assert.ok(retryList, "the host load boundary opens its own list");
+	click(retryList, 27);
 	const retryPrompt = hud.manager.modalWindow();
 	retryPrompt.setFocused(retryPrompt.getControl(1));
 	key(GEM_KEY.RETURN);
@@ -1187,6 +1198,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 
 	retryPrompt.close();
 	key(GEM_KEY.ESCAPE);
+	assert.equal(hud.getTopPage(), null, "canceling Load releases the suspended game loop");
 	hud.closeTop();
 	eng.setPause(false, { quiet: true, forced: true });
 	eng.game.setProtagonistMode(ProtagonistMode.Yes);
@@ -1199,24 +1211,15 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(eng.isPaused(), true);
 
 	click(gameOver, 1);
-	const recovery = hud.manager.modalWindow();
-	assert.ok(recovery && recovery === getScriptingView("GUILOAD", 0), "Load opens over game over");
+	// GUIWORLD.py:149–152 — the death window's Load button quits the dead session and hands
+	// the next script over. One Main frame drains QF_QUITGAME (close-all + QuitGame,
+	// Interface.cpp:824–838) and then QF_CHANGESCRIPT (:889–893), which runs GUILOAD.OnLoad:
+	// the authored list opens over the closed stack, exactly as upstream leaves it.
+	eng.updateGameLoop();
+	const recovery = getScriptingView("GUILOAD", 0);
+	assert.ok(recovery, "Load opens the authored list after quitting the dead session");
+	assert.equal(hud.getTopPage(), "load");
 	key(GEM_KEY.ESCAPE);
-	assert.equal(hud.manager.modalWindow(), gameOver, "Cancel returns to the game-over choices");
-	click(gameOver, 1);
-	navigation = Promise.withResolvers();
-	const retryLoad = hud.manager.modalWindow();
-	click(retryLoad, 27);
-	assert.equal(hud.manager.modalWindow(), retryLoad, "the ended campaign skips the abandon prompt");
-	assert.equal(loadRequests.at(-1), loadSlots[1]);
-	assert.equal(loadRequests.length, 3);
-	click(retryLoad, 27);
-	assert.equal(loadRequests.length, 3, "one navigation is requested while loading");
-	navigation.resolve(false);
-	await navigation.promise;
-	assert.equal(retryLoad.getControl(27).isDisabled(), false);
-	key(GEM_KEY.ESCAPE);
+	assert.equal(getScriptingView("GUILOAD", 0), null, "Escape closes the authored list");
 	clearExit();
-	click(gameOver, 2);
-	assert.equal(exitTarget(), "Start", "Quit on the game-over window returns to Start");
 });

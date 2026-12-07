@@ -32,6 +32,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2089 (21 slices landed)**                      | **30 names / 48 sites**    |
 | **remaining at r2090 (22 slices landed)**                      | **29 names / 45 sites**    |
 | **remaining at r2091 (23 slices landed)**                      | **26 names / 39 sites**    |
+| **remaining at r2092 (24 slices landed)**                      | **25 names / 35 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -161,6 +162,18 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2092 — `openLoadWindow` (4 sites): a host dialog standing in for `SetNextScript`.** Both callers
+  are two-line upstream bodies that only hand the next script over: `GUIOPT.py:453–455`
+  (`LoadGamePress`) is `GemRB.SetNextScript("GUILOAD")` and `GUIWORLD.py:149–152` (`LoadPress`, the
+  death window's Load button) is `GemRB.QuitGame(); GemRB.SetNextScript("GUILOAD")`. The port read an
+  invented `svc.openLoadWindow` first and fell back to the script hand-off — so on the web host the
+  authored options page and the death window opened the host's own list _without_ raising
+  QF_CHANGESCRIPT, and the death window never quit the dead session at all (the GUIWORLD branch
+  `return`ed before `QuitGame`). Both bodies are upstream's again; the host's own HUD toolbar member
+  of the same name stays where it belongs (the host API, not a script seam). Census **26 → 25 names /
+  39 → 35 sites**. FA-57. Pins: `gui-deathwindow.test.js` (the pair in order, with a throwing getter
+  on `openLoadWindow`), `gui-options.test.js` (Load Game sets GUILOAD).
 
 - **r2091 — `closeTopWindow`, `getAnimationFactory`, `openInventoryWindow` (3 names, 5 sites): three
   upstream module functions the port had flattened onto the facade.** All three are Python

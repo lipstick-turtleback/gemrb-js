@@ -7984,3 +7984,31 @@ of that same order, and an argument-less call passes the facade, which is the bi
 relies on. The host member is deleted (rule 13).
 
 Census 29 → 26 names, 45 → 39 sites. FA-54, FA-55, FA-56.
+
+## 2026-12-07 · r2092 — the load list the host was opening for the engine
+
+`GUIOPT.py:453–455` (`LoadGamePress`) and `GUIWORLD.py:149–152` (`LoadPress`, the death window's Load
+button) are the shortest bodies in the GUI scripts: the first is `GemRB.SetNextScript ("GUILOAD")`, the
+second `GemRB.QuitGame (); GemRB.SetNextScript ("GUILOAD")`. The port read an invented
+`svc.openLoadWindow` first — a host member — and used the script hand-off only as the fallback. Two
+consequences, both user-visible on the web host: the authored buttons opened the host's list without
+raising QF_CHANGESCRIPT (so no GUILOAD script state existed), and the death window `return`ed before
+`QuitGame`, i.e. the dead session kept running underneath the load list.
+
+Both bodies are upstream's again; the host keeps its own HUD toolbar Load member, which is the host's
+API rather than a script seam. Restoring the pair exposed three host assumptions the seam had masked,
+and each was resolved toward the engine rather than around it:
+
+- **The list arrives a frame later.** QF_CHANGESCRIPT is drained by `Interface::HandleFlags`
+  (`Interface.cpp:889–893`), so `apps/game`'s HUD test pumps one Main frame instead of expecting a
+  synchronous hand-off. That is the upstream ordering, not a host quirk: `SetNextScript` only sets the
+  flag (`Interface.cpp:4238–4242`).
+- **The game-over Load really quits.** With `QuitGame` first, HandleFlags closes the window stack
+  (`:824`) and the list opens over it — the death window does not survive to return to. The test now
+  asserts that end state instead of a host-era "Cancel returns to the game-over choices".
+- **The page name is a projection.** `hud.getTopPage()` returned null for a page the engine opened
+  itself; it now derives the page from the scripting group the top window was registered under
+  (`RegisterScriptableWindow`, `GUIFactory.cpp:14–22`) and keeps the host's own tags only as a hint.
+  Same rule as elsewhere: the engine owns the window stack, the host names what it sees.
+
+Census 26 → 25 names, 39 → 35 sites. FA-57.

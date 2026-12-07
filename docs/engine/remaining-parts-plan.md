@@ -2461,3 +2461,15 @@ next wave what to skip.
     `r1876-portrait-branches.test.js` (GUIHITPT as cycle = band, and Rest closing an aliased `WIN_TOP`),
     `r1908-profs-offset.test.js` (one GUIPFC frame into all four button states),
     `gui-hud.test.js` (the right-click dispatches the module call on a real BG2:EE boot).
+39. **r2092 — `openLoadWindow`: a host dialog standing in for `SetNextScript`.**
+    `GUIOPT.py:453–455` (`LoadGamePress`) and `GUIWORLD.py:149–152` (`LoadPress`, the death window's
+    Load button) are two-line bodies that only hand the next GUI script over: the options page sets
+    `GUILOAD`, the death window quits the dead session _then_ sets it. The port read an invented
+    `svc.openLoadWindow` first and used the script hand-off only as a fallback, so on the web host both
+    buttons opened the host's list without raising QF_CHANGESCRIPT (`Interface::SetNextScript`,
+    `Interface.cpp:4238–4242`) — and the death window `return`ed before `QuitGame`, leaving the dead
+    session running under the load list. Both bodies now run upstream's pair, and the host's own HUD
+    toolbar member of the same name (its Load button) is untouched: it is a host API, not a script
+    seam. Census **26 → 25 names / 39 → 35 sites**; FA-57. Pins: `gui-deathwindow.test.js` (QuitGame
+    then GUILOAD, in order, with a throwing getter proving `openLoadWindow` is unread),
+    `gui-options.test.js` (the Load button sets the next script).

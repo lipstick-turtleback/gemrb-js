@@ -88,8 +88,16 @@ export function bindOptionsWindow(window, svc) {
 	// Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and the flag pump
 	// loads+runs it (Interface.cpp:889–893). W10-GUISB-4.
 	optButton(window, svc, 5, 13729, () => {
-		if (svc.openLoadWindow) svc.openLoadWindow();
-		else svc.setNextScript?.("GUILOAD");
+		// LoadGamePress (GUIOPT.py:453–455) is the bare hand-off — `GemRB.SetNextScript
+		// ("GUILOAD")`. Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and
+		// the flag pump loads+runs the script (Interface.cpp:889–893), so the engine's
+		// own GUILOAD window opens; an interim revision instead read an invented
+		// `svc.openLoadWindow` host member (r2092).
+		if (typeof svc.setNextScript !== "function") {
+			Log(LogLevel.ERROR, "GUIOPT", "LoadGamePress: GemRB.SetNextScript is not available");
+			return;
+		}
+		svc.setNextScript("GUILOAD");
 	});
 	// OpenSaveMsgWindow (GUIOPT.py:450–453) — a plain save: clear the quit-after arm,
 	// then open the ported GUISAVE window itself.

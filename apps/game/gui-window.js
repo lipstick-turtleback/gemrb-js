@@ -435,6 +435,19 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	const getSaveWindow = () => getScriptingView("GUISAVE", 0) ?? null;
 	const getLoadWindow = () => getScriptingView("GUILOAD", 0) ?? null;
 	// Which authored page currently holds WIN_TOP (the host's rail needs it for pick/give).
+	// The engine owns which window holds WIN_TOP, so the page name is a projection of the
+	// scripting group the window was aliased under; `topPage` only records the names the
+	// host's own actions used.
+	const pageByGroup = {
+		GUIINV: "inventory",
+		GUIREC: "records",
+		GUIMA: "map",
+		GUIMG: "wizard",
+		GUIPR: "priest",
+		GUIJRNL: "journal",
+		GUIOPT: "options",
+		GUISTORE: "store",
+	};
 	let topPage = null;
 	const trackTop = (page, result) => {
 		topPage = result ? page : null;
@@ -912,8 +925,14 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getTopPage() {
 			if (getSaveWindow()) return "save";
 			if (getLoadWindow()) return "load";
-			if (getTopWindow()) return topPage;
-			return null;
+			const top = getTopWindow();
+			if (!top) return null;
+			if (topPage) return topPage;
+			// A page the engine opened itself (e.g. GUILOAD.OnLoad reached through
+			// SetNextScript) was never tracked by a host action: project the scripting group
+			// the window was registered under (RegisterScriptableWindow, GUIFactory.cpp:14–22).
+			const group = top.firstScriptingRef?.()?.scriptingGroup?.();
+			return pageByGroup[group] ?? null;
 		},
 		closeTop() {
 			const saveWindow = getSaveWindow();
