@@ -1182,6 +1182,12 @@ class-based partial files, against hand values of 68–99 %. The census counts _
 proves nothing is absent — the hand percentages stay the fidelity assessment until each file
 is re-read against its notes.
 
+**LB-1 progress (r1944):** the first file is re-baselined — `core/Scriptable/Container.cpp`
+82 → 99 after all thirteen bodies were re-read against the oracle (two doc defects fixed
+on the way). 100 is unreachable while the record is `partial`: the schema forbids it and the
+method/verify censuses only select `partial` files, so the remaining work is **LB-4** (teach
+the censuses to keep finished files measured), then the other nineteen files.
+
 **Carried forward as LB-1** ([`found-issues.md`](found-issues.md)): the ledger's hand
 `portPercent` lags the evidence in its own notes — the method census is 1259/1259 present,
 0 missing, against 68–99 % hand values. The next ledger work is a per-file re-baseline from

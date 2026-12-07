@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **91.4%** (130,465 / 142,756 must-port LOC).
-- **Remaining structural work:** **12,291 LOC** across 48 partial files.
+- **Realistic structural coverage:** **91.4%** (130,495 / 142,756 must-port LOC).
+- **Remaining structural work:** **12,261 LOC** across 48 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
@@ -41,8 +41,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 130,465 | **91.4%**      |
-| Remaining (realistic)                                        | 12,291  | 8.6%           |
+| **Realistic done** (full files + assessed partial slices)    | 130,495 | **91.4%**      |
+| Remaining (realistic)                                        | 12,261  | 8.6%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -62,7 +62,7 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `core/PathFinder.cpp`                    | **46.7%**      | 85%              | 1,035  |
 | `plugins/SDLVideo/SDL20Video.cpp`        | **47.9%**      | 90%              | 1,122  |
 | `plugins/FXOpcodes/FXOpcodes.cpp`        | **48.3%**      | 56%              | 8,678  |
-| `core/Scriptable/Container.cpp`          | **48.6%**      | 82%              | 181    |
+| `core/Scriptable/Container.cpp`          | **48.6%**      | 99%              | 181    |
 | `core/Interface.cpp`                     | **49.4%**      | 99%              | 4,292  |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp`      | **50.8%**      | 50%              | 3,373  |
 | `core/Scriptable/InfoPoint.cpp`          | **51.2%**      | 90%              | 261    |
@@ -108,7 +108,7 @@ Every upstream method name of the class-based partial files, resolved against th
 | `core/Scriptable/Highlightable.cpp`      | 12/12 (100%)    | 87%              | 0       |
 | `core/Scriptable/InfoPoint.cpp`          | 12/12 (100%)    | 90%              | 0       |
 | `plugins/TTFImporter/TTFFont.cpp`        | 4/4 (100%)      | 75%              | 0       |
-| `core/Scriptable/Container.cpp`          | 13/13 (100%)    | 82%              | 0       |
+| `core/Scriptable/Container.cpp`          | 13/13 (100%)    | 99%              | 0       |
 | `plugins/TTFImporter/TTFFontManager.cpp` | 3/3 (100%)      | 75%              | 0       |
 
 **Total: 1259/1259 methods present, 0 missing across 20 files.** Where a hand percentage sits far below its presence row, the note trail in the ledger is the arbiter — see `LB-1` in [`found-issues.md`](found-issues.md).
@@ -131,17 +131,17 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | --- | --- | --- |
 | unchecked (transcribed, never checked) | 0 | 0.0% |
 | reviewed (code-review proven faithful) | 1 | 0.1% |
-| verified (named headless test exists) | 966 | 99.9% |
+| verified (named headless test exists) | 965 | 99.9% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
-| **total** | **967** | 100% |
+| **total** | **966** | 100% |
 
 **Realistic working parity — two separate gaps:**
 1. **Structural:** engine-wide faithful-port coverage is ~91.4% LOC; the "Remaining
    (realistic)" line above is the ~8.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 967 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **967 (100.0%) are proven** (1 code-review,
-   966 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 966 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **966 (100.0%) are proven** (1 code-review,
+   965 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -175,9 +175,9 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/PathFinder.js | 0 | 0 | 10 |
 | core/TileProps.js | 0 | 0 | 10 |
 | core/GameScript/ScriptLinks.js | 0 | 0 | 9 |
-| core/Scriptable/Container.js | 0 | 0 | 9 |
 | core/System/VFS.js | 0 | 0 | 9 |
 | core/FogRenderer.js | 0 | 0 | 8 |
+| core/Scriptable/Container.js | 0 | 0 | 8 |
 | core/Scriptable/Highlightable.js | 0 | 0 | 8 |
 | plugins/TLKImporter/TlkOverride.js | 0 | 0 | 7 |
 | GUIScripts/LevelUp.js | 0 | 0 | 6 |

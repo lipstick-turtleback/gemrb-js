@@ -3423,3 +3423,32 @@ Lesson for the sweep: when a returned value is used at one call site in a way th
 `axisPosFromValue` doc had even been written as "Y component of …", which made the flattening look
 intentional. And a numeric↔struct contract change is not risk-free: it can turn a test's arithmetic
 into `NaN`, and a `NaN` coordinate into a runaway loop (see GUI-14's second paragraph).
+
+## 2026-12-07 — Re-baselining a file ends at 99, because the schema says so (r1944)
+
+LB-1's fix is a per-file re-read: enumerate the file's upstream functions, read each ported body
+against the oracle, and raise the hand `portPercent` only on that evidence. `core/Scriptable/
+Container.cpp` is the first: thirteen bodies, all faithful, so 82 → 99.
+
+Why 99 and not 100: `scripts/port-files.mjs:96` **throws** on `portPercent: 100` with
+`status: partial`, and moving the record to `ported` removes it from both populations that measure
+the port — `port-methods.mjs` selects `partial` files only (the census would report 19 files /
+1246 methods instead of 20 / 1259) and `verify-status.mjs` loses the file's markers (967 → 965).
+A file that finishes therefore cannot be recorded as finished without shrinking the evidence that
+the rest of the report rests on. That is LB-4, and it is a tooling round of its own: the censuses
+need a "this census considers it done" criterion rather than a status filter, because naively
+widening the filter to `ported` drags in thirty records whose methods were never complete
+(161 missing names).
+
+Two smaller decisions from the same round:
+
+- **Merging a duplicated doc block costs a marker.** The r1821 class (two `/** */` blocks stacked
+  above one body) had two `verified, unit-tested` phrases on `RefreshGroundIcons`; putting one law
+  in one block leaves one marker, so `verification-baseline.json` was lowered 966 → 965 on purpose,
+  as `verify-status --strict`'s own message allows. The marker on `TryUnlock`, which the same edit
+  had dropped by accident, was restored — a marker removed by cleanup is fine, one removed by
+  sloppiness is not.
+- **`targetMode === 5` became `TargetMode.Pick`.** The port has the enum in
+  `GameControlDefs.js`; a magic number next to a comment naming it is a citation that cannot be
+  checked, and the map from `TargetMode` to cursor precedence is exactly what `GetCursor`
+  (`Container.cpp:64–81`) encodes.

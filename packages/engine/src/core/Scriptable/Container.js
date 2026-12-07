@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Container.cpp core/Scriptable/Container.h
 // Purpose: Container implementation for world entities and their state.
-// Readiness: 82% (partial) / 85% (partial)
+// Readiness: 99% (partial) / 85% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,6 +12,7 @@
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { FT } from "../DisplayMessage.js";
+import { TargetMode } from "../GUI/GameControlDefs.js";
 import { GFFlags } from "../globals.js";
 import { ASI, Inventory, ieInventoryType } from "../Inventory.js";
 import { ieStrRef } from "../ie_types.js";
@@ -86,8 +87,9 @@ export class Container extends Highlightable {
 		return ret;
 	}
 
-	/** RefreshGroundIcons (Container.cpp:115–131) — verified, unit-tested (r1610-container-groundicons.test.js). */
-	/** RefreshGroundIcons (Container.cpp:117–134) — verified, unit-tested (r1610-container-groundicons.test.js). */
+	/** RefreshGroundIcons (Container.cpp:115–131) — verified, unit-tested
+	 * (r1610-container-groundicons.test.js). Two docs used to sit here (a prepended
+	 * annotation, the r1821 lessons rule); the survivor carried a drifted span. */
 	refreshGroundIcons() {
 		const gd = this.services.gameData;
 		if (!gd) {
@@ -118,8 +120,7 @@ export class Container extends Highlightable {
 	/** GetCursor (Container.cpp:64–81) — verified, unit-tested (batch65-container.test.js). */
 	getCursor(targetMode, lastCursor) {
 		if (this.Flags & CONT_DISABLED) return lastCursor;
-		if (targetMode === 5) {
-			// TargetMode::Pick
+		if (targetMode === TargetMode.Pick) {
 			if (this.visibleTrap(false)) return IE_CURSOR.IE_CURSOR_TRAP;
 			if (this.Flags & CONT_LOCKED) return IE_CURSOR.IE_CURSOR_LOCK2;
 			return IE_CURSOR.IE_CURSOR_STEALTH | IE_CURSOR.IE_CURSOR_GRAY;
@@ -161,7 +162,9 @@ export class Container extends Highlightable {
 		this.setContainerLocked(false);
 	}
 
-	/** TryUnlock (Container.cpp:168) — verified, unit-tested (batch65-container.test.js). */
+	/** TryUnlock (Container.cpp:168–173) — an unlocked container is always usable;
+	 * otherwise the Highlightable check runs with `removeLock = false` — verified,
+	 * unit-tested (batch65-container.test.js). */
 	tryUnlock(actor) {
 		return !this.isLocked() || super.tryUnlock(actor, false);
 	}

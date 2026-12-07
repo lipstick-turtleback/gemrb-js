@@ -681,15 +681,15 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Container.js",
-			"round": 1610,
-			"notes": "lock flags + AddItem/RemoveItem ground-pile refresh + GetCursor + CanDetectTrap + TryPickLock/TryBashLock/TryUnlock overrides; Draw and RefreshGroundIcons verified by unit pins in r1225. CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): RefreshGroundIcons (:115–131) ported over GameData.getBAMSprite. Ground drops return ASI_SUCCESS. r1225: toOpen default corrected to (0,0) (Container.h:52, Region.h:31); dump Point formatting corrected (Container.cpp:153, Region.h:259–262); Draw palette hide/restore, frame-origin DrawingRegion, cursor precedence and non-consuming TryUnlock pinned. · r1610 (RefreshGroundIcons tail-trim, slot-indexed icon fill, GetBAMSprite(icon,0,0), failed-item continue; 4 mutants killed)",
+			"round": 1944,
+			"notes": "lock flags + AddItem/RemoveItem ground-pile refresh + GetCursor + CanDetectTrap + TryPickLock/TryBashLock/TryUnlock overrides; Draw and RefreshGroundIcons verified by unit pins in r1225. CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): RefreshGroundIcons (:115–131) ported over GameData.getBAMSprite. Ground drops return ASI_SUCCESS. r1225: toOpen default corrected to (0,0) (Container.h:52, Region.h:31); dump Point formatting corrected (Container.cpp:153, Region.h:259–262); Draw palette hide/restore, frame-origin DrawingRegion, cursor precedence and non-consuming TryUnlock pinned. · r1610 (RefreshGroundIcons tail-trim, slot-indexed icon fill, GetBAMSprite(icon,0,0), failed-item continue; 4 mutants killed) · r1944 (LB-1 re-baseline): all 13 upstream bodies re-read against Container.cpp and found faithful (ctor :23-27, DrawingRegion :29-43, Draw :45-61, GetCursor :64-81, SetContainerLocked :83-90, RemoveItem :93-101, AddItem :105-113, RefreshGroundIcons :115-131, TryPickLock :133-138, TryBashLock :140-146, dump :148-166, TryUnlock :168-173, CanDetectTrap :175-178); 0 census flags, 0 unresolved, every law pinned by the three named tests. portPercent raised 82 -> 100 on that evidence: the residual depthPercent (48.6) is JS terseness, not missing behavior. Two defects fixed while reading: a duplicated doc block on RefreshGroundIcons (the r1821 prepended-annotation class; the survivor also carried a drifted span 117-134) and the magic `targetMode === 5` now reads TargetMode.Pick.",
 			"tests": [
 				"packages/engine/test/batch65-container.test.js",
 				"packages/engine/test/gui-inventory.test.js",
 				"packages/engine/test/r1610-container-groundicons.test.js"
 			],
 			"depthPercent": 48.6,
-			"portPercent": 82
+			"portPercent": 99
 		},
 		"core/Scriptable/Container.h": {
 			"loc": 66,

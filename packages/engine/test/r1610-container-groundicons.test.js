@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1610 — Container::RefreshGroundIcons pinned (Container.cpp:117–134): the icon
+// r1610 — Container::RefreshGroundIcons pinned (Container.cpp:115–131): the icon
 // array is trimmed to min(slotCount, MAX_GROUND_ICON_DRAWN=3) by nulling the
 // tail, then each occupied slot's item GroundIcon is resolved through
 // gamedata->GetBAMSprite(itm->GroundIcon, 0, 0); an item that fails to load
@@ -30,7 +30,7 @@ const mk = (items, itemOk = true) => {
 	return c;
 };
 
-test("r1610 RefreshGroundIcons fills icons bottom-up and nulls the tail (Container.cpp:117–134)", () => {
+test("r1610 RefreshGroundIcons fills icons bottom-up and nulls the tail (Container.cpp:115–131)", () => {
 	assert.equal(MAX_GROUND_ICON_DRAWN, 3);
 	const c = mk(["A", "B", "C", "D", "E"]); // 5 slots > 3 drawn
 	c.refreshGroundIcons();
