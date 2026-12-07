@@ -1084,6 +1084,10 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **WindowManager.cpp read clean r1939**: 0 flagged rows; the stack direction (`windows[0]` is
+   the topmost, `MakeWindow` push_back's) and the four bookkeeping laws are pinned by
+   `r1939-windowmanager-core.test.js`, and `ModalWindow`'s empty-list guard is marked as a port
+   addition. GUI UNCITED 21 → 16.
    **TextArea.cpp read clean r1938**: 0 UNCITED; the option-index law (`TextArea.cpp:160–169`,
    `subViews` back-to-front because of `AddSubviewInFrontOfView`) is now asserted in
    `gui-spanselector.test.js`, and six drifted/grouped doc blocks were split per body. GUI

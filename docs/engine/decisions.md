@@ -3310,3 +3310,25 @@ two "group" doc comments only ever counted for the first body of their group, th
 another shape).
 
 `core/GUI/TextArea.cpp`: UNCITED 5 → 0 (one documented SHALLOW). GUI seam UNCITED 26 → 21.
+
+## 2026-12-07 — `windows[0]` is the topmost window, and the newest one is at the back (r1939)
+
+The window list reads backwards from the obvious reading, and the port's own comment ("the window
+stack (front = topmost)") does not say _which end_ is the front. Upstream settles it: `MakeWindow`
+does `windows.push_back(win)` (`WindowManager.cpp:249`), while `OrderFront` calls
+`OrderRelativeTo(win, windows.front(), true)` (`:187`), which inserts **before** the front
+(`:214`). So a freshly made window is at the back of the stack, and `windows.front()` — `windows[0]`
+here — is the topmost window. `ModalWindow` reads exactly that (`:132–136`) and is therefore right;
+my first draft of the test had the newest window as the front and failed. The direction is now
+stated in the test next to the assertion, because the next reader will make the same assumption.
+
+Two smaller notes from the same read:
+
+- `ModalWindow`'s `fwin &&` guard is a **port addition**, now marked as one in the source: upstream
+  dereferences `windows.front()` unconditionally, which is undefined for an empty list, and no
+  window can be modal then anyway.
+- `SetCursorFeedback` is `std::swap` (`:154–158`) — it returns the mode it displaced. The port's
+  version returns the previous value and keeps the new one, which is the same contract, and it is
+  what the tooltip/cursor gates (`:467`, `:496`) read back.
+
+`core/GUI/WindowManager.cpp`: UNCITED 5 → 0. GUI seam UNCITED 21 → 16.

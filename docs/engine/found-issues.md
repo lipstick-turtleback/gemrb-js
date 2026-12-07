@@ -9,6 +9,26 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1939 — `WindowManager.cpp` read: the stack bookkeeping is right, and the list points the other way
+
+Seventh per-file GUI read (plan §8 item 4). Five UNCITED rows, all faithful; the round pins the
+three that carry a rule and names the one port addition they contain.
+
+| Id     | Severity | Port location               | Oracle                         | Finding                                                                                                                                                                                                                                                                                         | Status        |
+| ------ | -------- | --------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GUI-10 | P4       | `WindowManager.js` (5 rows) | `WindowManager.cpp:70–75` etc. | No behavioral divergence: `MarkAllDirty`, `IsOpenWindow`, `ModalWindow`, `SetCursorFeedback` and `MakeWindow` match upstream. `ModalWindow` carries one **marked port addition** — upstream dereferences `windows.front()` unconditionally (undefined on an empty list), the port returns null. | `fixed r1939` |
+
+The direction fact this round had to settle: `MakeWindow` `push_back`s (`WindowManager.cpp:249`), so
+the newest window sits at the _end_ of the list, and `OrderFront` inserts before `windows.front()`
+(`:183–188`, `:214`) — which makes `windows[0]` the topmost window, not the newest. `ModalWindow`
+then correctly reads `windows.front()`, and my first test draft (which assumed the newest was front)
+failed against the port: the port was right. That direction is now written down in
+`r1939-windowmanager-core.test.js` next to the assertion it explains.
+
+Verified-clean area (do not re-audit blindly): `core/GUI/WindowManager.cpp` — 0 flagged rows.
+Pinned by `r1939-windowmanager-core.test.js` (5 tests: mark-all, open/closed identity + lazy queue,
+modal front rule + empty guard, the cursor-feedback swap, and the push_back order).
+
 ## 2026-12-07 · r1938 — `TextArea.cpp` read: the option index counts backwards, and does so here too
 
 Sixth per-file GUI read (plan §8 item 4). Five UNCITED rows and the `OnMouseUp` SHALLOW row were

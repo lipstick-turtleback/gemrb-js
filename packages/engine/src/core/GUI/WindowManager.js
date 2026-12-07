@@ -187,7 +187,8 @@ export class WindowManager {
 		WindowManager.ToolTipDelay = delay;
 	}
 
-	/** SetCursorFeedback (WindowManager.cpp) — returns the previous mode. */
+	/** SetCursorFeedback (WindowManager.cpp:154–158) — std::swap: returns the previous mode
+	 * and keeps the new one. */
 	setCursorFeedback(feedback) {
 		const old = this.cursorFeedback;
 		this.cursorFeedback = feedback;
@@ -206,7 +207,8 @@ export class WindowManager {
 		return { w: this.screen.w, h: this.screen.h };
 	}
 
-	/** MakeWindow (WindowManager.cpp) — new window at the back of the stack. */
+	/** MakeWindow (WindowManager.cpp:244–251) — flush the closed queue, then a new window
+	 * at the back of the stack (the queue flush is why closing is lazy there). */
 	makeWindow(rgn = new Region(), scrollbarTemplate = null) {
 		this.destroyClosedWindows();
 		const win = new Window(rgn, this, scrollbarTemplate);
@@ -228,12 +230,14 @@ export class WindowManager {
 		return this.gameWin ?? null;
 	}
 
-	/** IsOpenWindow (WindowManager.cpp). */
+	/** IsOpenWindow (WindowManager.cpp:126–130) — WIN_IT is a find over `windows`. */
 	isOpenWindow(win) {
 		return this.windows.includes(win);
 	}
 
-	/** ModalWindow (WindowManager.cpp) — front window if modal. */
+	/** ModalWindow (WindowManager.cpp:132–136) — front window if modal.
+	 * Port addition: `fwin &&` — upstream dereferences `windows.front()` unconditionally,
+	 * which is undefined on an empty list (no window is ever modal then). */
 	modalWindow() {
 		const fwin = this.windows[0];
 		return fwin && fwin.flags & WindowFlags.Modal ? fwin : null;
@@ -1065,7 +1069,7 @@ export class WindowManager {
 		}
 	}
 
-	/** MarkAllDirty (WindowManager.cpp). */
+	/** MarkAllDirty (WindowManager.cpp:70–75) — every open window repaints. */
 	markAllDirty() {
 		for (const w of this.windows) w.markDirty();
 	}
