@@ -741,17 +741,18 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
-			"notes": "trap state + IsOver/SetCursor/TriggerTrap/VisibleTrap/SetTrapDetected + DetectTrap/TryBashLock/TryPickLock/TryUnlock/TryDisarm; DrawOutline (rendering) host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r949: member defaults (Highlightable.h:28–40) incl. outlineColor ColorBlack; DrawOutline crashed on undefined color. · r1225: remaining 6 unchecked methods + DrawOutline verified; five symbolic feedback names corrected to numeric HCStrings; unsigned 3ED bash roll and branch-local 3ED disarm ROLL6 ordering fixed; party/bag key lookup pinned. · r1598 (verified, unit-tested r1598-highlightable-triggertrap.test.js, 5/5 mutants caught): TriggerTrap (Highlightable.cpp:53–79) audited 1:1 and pinned — Trapped/Script/EnterWav gates, TrapResets→reset trigger, the bg2 muck/RULES_3ED one-off hack, entered→traptriggered order; VisibleTrap (:248–252) pinned too.",
+			"notes": "trap state + IsOver/SetCursor/TriggerTrap/VisibleTrap/SetTrapDetected + DetectTrap/TryBashLock/TryPickLock/TryUnlock/TryDisarm; DrawOutline (rendering) host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r949: member defaults (Highlightable.h:28–40) incl. outlineColor ColorBlack; DrawOutline crashed on undefined color. · r1225: remaining 6 unchecked methods + DrawOutline verified; five symbolic feedback names corrected to numeric HCStrings; unsigned 3ED bash roll and branch-local 3ED disarm ROLL6 ordering fixed; party/bag key lookup pinned. · r1598 (verified, unit-tested r1598-highlightable-triggertrap.test.js, 5/5 mutants caught): TriggerTrap (Highlightable.cpp:53–79) audited 1:1 and pinned — Trapped/Script/EnterWav gates, TrapResets→reset trigger, the bg2 muck/RULES_3ED one-off hack, entered→traptriggered order; VisibleTrap (:248–252) pinned too. · r1946 (LB-1 re-baseline): all 12 upstream bodies re-read against Highlightable.cpp and faithful (IsOver :18-24, DrawOutline :26-45, SetCursor :47-50, TriggerTrap :53-79, TryUnlock :81-132, TryBashLock :134-169, TryPickLock :171-210, DetectTrap :215-238, PossibleToSeeTrap :240-243, VisibleTrap :248-256, SetTrapDetected :259-268, TryDisarm :270-317); 0 census flags. `core->Autopause(AUTOPAUSE::TRAP, this)` verified wired (boot.js autopauseTrap -> autopauseImpl). One rule-12 fix: a host without the autopauseTrap seam used to skip the pause silently; it now logs. SetTrapDetected/VisibleTrap pinned by r1946-highlightable-traps.test.js. portPercent 87 -> 99 (schema ceiling for partial, LB-4).",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/batch63-highlightable.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
-				"packages/engine/test/r1598-highlightable-triggertrap.test.js"
+				"packages/engine/test/r1598-highlightable-triggertrap.test.js",
+				"packages/engine/test/r1946-highlightable-traps.test.js"
 			],
-			"round": 1598,
-			"depthPercent": 61.3,
+			"round": 1946,
+			"depthPercent": 62.4,
 			"methodsCensus": true,
-			"portPercent": 87
+			"portPercent": 99
 		},
 		"core/Scriptable/Highlightable.h": {
 			"loc": 64,

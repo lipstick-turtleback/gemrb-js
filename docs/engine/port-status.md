@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **91.4%** (130,497 / 142,756 must-port LOC).
-- **Remaining structural work:** **12,259 LOC** across 47 partial files.
+- **Realistic structural coverage:** **91.4%** (130,536 / 142,756 must-port LOC).
+- **Remaining structural work:** **12,220 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
@@ -41,8 +41,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 130,497 | **91.4%**      |
-| Remaining (realistic)                                        | 12,259  | 8.6%           |
+| **Realistic done** (full files + assessed partial slices)    | 130,536 | **91.4%**      |
+| Remaining (realistic)                                        | 12,220  | 8.6%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -74,8 +74,8 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `core/Scriptable/Actor.cpp`              | **60.9%**      | 95%              | 11,905 |
 | `core/Scriptable/Movable.cpp`            | **60.9%**      | 95%              | 994    |
 | `core/GameData.cpp`                      | **61.3%**      | 70%              | 1,115  |
-| `core/Scriptable/Highlightable.cpp`      | **61.3%**      | 87%              | 320    |
 | `core/Scriptable/Scriptable.cpp`         | **61.6%**      | 97%              | 1,688  |
+| `core/Scriptable/Highlightable.cpp`      | **62.4%**      | 99%              | 320    |
 | `core/Projectile.cpp`                    | **64.8%**      | 94%              | 2,258  |
 | `core/Spellbook.cpp`                     | **64.8%**      | 92%              | 1,157  |
 | `core/Inventory.cpp`                     | **65.5%**      | 68%              | 2,237  |
@@ -104,7 +104,7 @@ Every upstream method name of the class-based partial files, resolved against th
 | `core/PathFinder.cpp`                    | 22/22 (100%)    | 85%              | 0       |
 | `core/Scriptable/Movable.cpp`            | 27/27 (100%)    | 95%              | 0       |
 | `core/Scriptable/Door.cpp`               | 23/23 (100%)    | 80%              | 0       |
-| `core/Scriptable/Highlightable.cpp`      | 12/12 (100%)    | 87%              | 0       |
+| `core/Scriptable/Highlightable.cpp`      | 12/12 (100%)    | 99%              | 0       |
 | `core/Scriptable/InfoPoint.cpp`          | 12/12 (100%)    | 90%              | 0       |
 | `plugins/TTFImporter/TTFFont.cpp`        | 4/4 (100%)      | 75%              | 0       |
 | `core/Scriptable/Container.cpp`          | 13/13 (100%)    | 100%             | 0       |

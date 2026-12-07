@@ -3476,3 +3476,25 @@ and `censusMethods()` filters on that flag alone. Two details were load-bearing:
 each flagged record is a `port` with a target, and the ported `Container.cpp` still measures
 13/13. That is the shape any future census should copy — the same lesson the `FOLDED` table taught
 in r1930: when a measurement's population matters, write the population down.
+
+## 2026-12-07 — A `?.` on an injected capability is a silent seek (r1946)
+
+`Highlightable::SetTrapDetected` ends with `core->Autopause(AUTOPAUSE::TRAP, this)`
+(`Highlightable.cpp:266–267`). The port expressed that as `this.services.autopauseTrap?.(this)` — and
+the seam is wired at boot, so the game pauses correctly. The defect is what happens on a host that
+does not wire it: nothing, silently. That is the rule-12 class this project keeps finding, and this
+time the fix is one `else` with a DEBUG line rather than a new seam.
+
+The pattern to apply when reading similar bodies: `?.` on an _engine_ service is fine only when the
+caller logs or has a documented reason to be quiet. Here the capability is player-visible (the game
+is supposed to pause), so silence hides a behavioural hole.
+
+The other half of this file's read was the trap pipeline, and it is worth recording what was
+_checked_ rather than changed: `TryUnlock`'s bag sweep keys off `RemoveItem`'s −1 result, which the
+port's `removeItemByRef` reproduces as `{slot: -1}`; `TriggerTrap` adds `entered` then
+`traptriggered` _last_ so `LastTrigger` is the triggerer (the iwd2 walkway case); `TryDisarm`'s
+`TrapRemovalDiff / 7 + 10` and `trapDC = 100` for an untrained 3e skill are both ported, and the
+integer divisions use `Math.trunc` where a negative stat is possible.
+
+`core/Scriptable/Highlightable.cpp`: 87 → 99, twelve spans enumerated, new pin file
+`r1946-highlightable-traps.test.js` (5 tests).

@@ -9,6 +9,29 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1946 — LB-1 file 2: `Highlightable.cpp` read, one silent seek
+
+Twelve upstream bodies read against the oracle; all twelve faithful, so the record's 87 % was the
+LB-1 lag again. One rule-12 defect fell out of the read.
+
+| Id     | Severity | Port location                   | Oracle                      | Finding                                                                                                                                                                                                                                                                                                                                                                                                                          | Status        |
+| ------ | -------- | ------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GUI-16 | P4       | `Highlightable.setTrapDetected` | `Highlightable.cpp:259–268` | Upstream always reaches `core->Autopause(AUTOPAUSE::TRAP, this)` when a trap becomes detected. The port called `this.services.autopauseTrap?.(this)` — and the seam _is_ wired (`boot.js` `autopauseTrap` → `autopauseImpl`), but a host without it skipped the pause **silently**, which is the rule-12 class (a `?.` hiding a missing capability). Now logs the skip; pinned by `r1946-highlightable-traps.test.js` (5 tests). | `fixed r1946` |
+
+Read clean, cited in place: `IsOver` (`:18–24`), `DrawOutline` (`:26–45`, both game-feature branches
+of the polygon flags), `SetCursor` (`:47–50`), `TriggerTrap` (`:53–79`, including the "muck"
+exception and the trigger order that makes `LastTrigger` the trap triggerer), `TryUnlock`
+(`:81–132`: party-wide key search, `HasItemCore`, and the bag sweep when `RemoveItem` returns −1 —
+`removeItemByRef` returns `{slot: -1}` for that case), `TryBashLock` (`:134–169`, the RULES_3ED
+`lockDifficulty / 6 + 9` DC and the `lockDifficulty == 100` refusal), `TryPickLock` (`:171–210`, the
+trained-skill zero and ×7 conversion), `DetectTrap` (`:215–238`, `skill >= 100 && skill != 256`
+clamp, the 2e roll), `PossibleToSeeTrap` (`:240–243`), `VisibleTrap` (`:248–256`), `SetTrapDetected`
+(`:259–268`), `TryDisarm` (`:270–317`, the `TrapRemovalDiff / 7 + 10` oddity and `trapDC = 100` for an
+untrained 3e skill).
+
+Re-baselined **87 → 99** (LB-4's schema ceiling) with all twelve spans enumerated in the ledger
+note; `port:report` now shows `Highlightable.cpp 12/12 (100%) | 99% | 0`.
+
 ## 2026-12-07 · r1945 — the census population is now explicit, not status-derived (LB-4 fixed)
 
 `port-methods.mjs` selected its twenty files by `status === "partial"`, so finishing a file removed

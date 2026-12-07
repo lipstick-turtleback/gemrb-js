@@ -1182,6 +1182,11 @@ class-based partial files, against hand values of 68–99 %. The census counts _
 proves nothing is absent — the hand percentages stay the fidelity assessment until each file
 is re-read against its notes.
 
+**LB-1 file 2 (r1946):** `core/Scriptable/Highlightable.cpp` 87 → 99 after all twelve bodies
+were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-16), with
+`r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
+re-baselined.
+
 **LB-4 fixed (r1945):** the method census's twenty files now opt in explicitly
 (`methodsCensus: true`, a durable ledger field), so `core/Scriptable/Container.cpp` could move
 to **`ported` / 100 %** without leaving the measured population — the report's method table

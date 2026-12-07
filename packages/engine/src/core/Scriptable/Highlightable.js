@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Highlightable.cpp core/Scriptable/Highlightable.h
 // Purpose: Highlightable implementation for world entities and their state.
-// Readiness: 87% (partial) / 90% (partial)
+// Readiness: 99% (partial) / 90% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -145,13 +145,22 @@ export class Highlightable extends Scriptable {
 		);
 	}
 
+	/** SetTrapDetected (Highlightable.cpp:259–268) — a change to 1 plays the found-secret
+	 * sound and asks for the TRAP autopause; 1 → 0 is silent. Upstream's
+	 * `core->Autopause(AUTOPAUSE::TRAP, this)` is the injected `autopauseTrap` seam
+	 * (boot wires it); a host without it gets a log instead of a silent no-pause (rule 12). */
 	setTrapDetected(detected) {
 		if (this.TrapDetected === detected) return;
 		this.TrapDetected = detected;
-		if (detected) {
-			playFoundSecret();
-			this.services.autopauseTrap?.(this);
-		}
+		if (!detected) return;
+		playFoundSecret();
+		if (this.services.autopauseTrap) this.services.autopauseTrap(this);
+		else
+			Log(
+				LogLevel.DEBUG,
+				"Highlightable",
+				"SetTrapDetected: no autopauseTrap seam; TRAP autopause skipped",
+			);
 	}
 
 	/** DetectTrap (Highlightable.cpp:215–238) — verified, unit-tested (batch63-highlightable.test.js). */
