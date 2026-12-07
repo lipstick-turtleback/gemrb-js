@@ -744,7 +744,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 		gamePause,
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
+		GetCombatDetails: (pc, hand) => eng.combatDetails(pc, hand),
 		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
 		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
 		updatePortraitWindow: () => false,

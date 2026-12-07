@@ -292,7 +292,7 @@ test("Record description renders the full localized combat and stat overview", (
 	updateActorDescription(win, actor, {
 		gameType: "bg2ee",
 		getString: (ref) => `(${ref})`,
-		combatDetails: () => ({ APR: 3, ToHitStats: { Base: 20, Total: 16 } }),
+		GetCombatDetails: () => ({ APR: 3, ToHitStats: { Base: 20, Total: 16 } }),
 		gameData: {
 			loadTable: (name) => ({ weapprof: profs, statdesc: stateDescriptions })[name] ?? null,
 		},

@@ -551,7 +551,8 @@ function getProficiencies(pc, cdet, svc) {
 		stats.push([61932, tohit.Base, "0"]); // base THAC0
 		if (pc.isDualWielding?.()) {
 			stats.push([56911, tohit.Total, "0"]); // main hand
-			const off = svc.combatDetails?.(pc, 1)?.ToHitStats ?? { Total: tohit.Total };
+			// GemRB.GetCombatDetails(pc, hand) (GUIScript.cpp:12089–12179).
+			const off = svc.GetCombatDetails?.(pc, 1)?.ToHitStats ?? { Total: tohit.Total };
 			stats.push([56910, off.Total, "0"]); // off-hand
 		} else {
 			stats.push([9457, tohit.Total, "0"]);
@@ -754,7 +755,7 @@ function getWeaponStyleBonuses(pc, cdet, svc) {
  * post-level-up preview (LevelUpInfoPress :449–451). */
 export function getStatOverview(pc, levelDiff = [0, 0, 0], svc) {
 	const tables = getCommonTables();
-	const cdet = svc.combatDetails?.(pc, 0) ?? null;
+	const cdet = svc.GetCombatDetails?.(pc, 0) ?? null; // GemRB.GetCombatDetails (GUIScript.cpp:12089)
 	let text = getClassTitles(pc, levelDiff, svc, tables);
 	text += getEffectIcons(pc, levelDiff, svc);
 	if (cdet && Object.keys(cdet).length) text += getProficiencies(pc, cdet, svc);

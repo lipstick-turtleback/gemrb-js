@@ -192,7 +192,7 @@ function windowHarness({
 		getString: (ref) => `<${ref}>`,
 		getFont: () => ({ name: "NUMBER" }),
 		gameData: { getMiscRule: () => 0 },
-		combatDetails: null,
+		GetCombatDetails: null,
 		gs: {
 			getVar: () => 0,
 			gameData: {

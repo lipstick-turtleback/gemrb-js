@@ -25,6 +25,14 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2070 (4 slices landed)**                       | **52 names / 205 sites**   |
 | of the 52, names whose upstream counterpart _is_ on the facade | **12**                     |
 | of the 52, names with no upstream counterpart at all           | **50**                     |
+| **remaining at r2075 (9 slices landed)**                       | **47 names / 120 sites**   |
+
+> **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
+> forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
+> sources (`grb-tmp/r2075-head-count.mjs`) and then against the working tree — reads **123** sites at
+> `HEAD` (48 names) against the **121** recorded at r2074, i.e. the site column was 2 low; the r2075
+> slice then removed the 3 remaining `combatDetails` sites, giving the measured **120**. Every later
+> row quotes a measured number, not a subtraction.
 
 Both halves are real defects, but they are **not** what `FA-22` describes. `FA-22` claimed the `iwd2/` family's capitalised calls (`svc.GetVar`, `svc.GetString`, …) have no facade behind them; the facade carries the whole upstream name set, so those calls resolve (measured: `typeof svc.GetVar === "function"`, likewise `GetString`, `SetVar`, `LoadTable`, `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty`, `GetCombatDetails`). The one real capitalised gap is `Spellbook_GetKnownSpells` (`iwd2/CharOverview.js:245`), which has no upstream `METHOD` row at all (`GUIScript.cpp:12810–13136`) — a port-invented name.
 
@@ -37,6 +45,22 @@ Neither shape is caught by the unit suite because GUI-script tests build their o
 
 ### Slices landed
 
+- **r2075 — `combatDetails` (3 sites): the third name for one binding.** `GemRB.GetCombatDetails`
+  (`GUIScript.cpp:12089–12179`) is installed on the facade, and the port called it three different
+  ways: `svc.GetCombatDetails` (the binding, correct), `svc.getCombatDetails` (removed at r2070) and
+  `svc.combatDetails` — a camelCase spelling that appears nowhere upstream. The three surviving sites
+  are upstream's three uses: the records sheet's proficiency/stat block (`GUIREC.py:257` →
+  `GUIREC.js:758`), the dual-wield offhand "to hit" row (`GUIREC.py:429` → `GUIREC.js:555`), and
+  `GetACStyleBonus` (`GUICommon.py:783` → `GUICommon.js:208`), which reads `cdet["Style"] % 1000` /
+  `// 1000` against `stylbonu.2da`. On a real boot those three read `undefined`, so the offhand line
+  fell back to the main-hand total (`?? { Total: tohit.Total }`) and the weapon-style AC bonus was
+  always `0` — the `if not cdet: return 0` arm upstream reserves for a dead actor. Fixed by calling
+  `svc.GetCombatDetails` at all three (the style-bonus helper now takes the lookup as its parameter,
+  so the port keeps `GUICommon.py`'s "hand the law in, not a back channel" shape). Pin:
+  `r2075-svc-getcombatdetails.test.js` — the report is an object with `ToHitStats`; an actor and a
+  global id answer the same report through GET_ACTOR_GLOBAL's `> 1000` rule (`GUIScript.cpp:123–130`);
+  the hand flag changes it; and a source scan proves the camel spelling is gone from all three script
+  families. Census **48 → 47 names / 123 → 120 sites**.
 - **r2074 — `canLevelUp` (3 sites): one bool law, three invented shapes.** Upstream has no
   `GemRB.CanLevelUp`; the check is the script-layer `LUCommon.CanLevelUp(actor)` (LUCommon.py:80–128)
   and it returns a **bool**. Three GUI scripts read it (`GUIREC.py:108`, `PortraitWindow.py:338`,

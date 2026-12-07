@@ -2233,3 +2233,17 @@ next wave what to skip.
     normalising the three sites. **The pattern to look for next:** when several call sites disagree
     about a value's _shape_, the law is probably missing altogether — the divergence is the symptom.
     Pin: `r2074-svc-canlevelup.test.js` (bool not object, XP threshold decides, missing actor is false).
+23. **r2075 — `FA-23` slice 9: `GetCombatDetails` under three names, and the two callers that read the
+    camel one.** The binding is installed (`GUIScript.cpp:12089–12179`) and the port spelled it
+    `svc.GetCombatDetails`, `svc.getCombatDetails` (removed r2070) and `svc.combatDetails`. The three
+    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:758`),
+    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:555`) and `GetACStyleBonus`
+    (`GUICommon.py:783` → `GUICommon.js:208`, `Style % 1000` / `// 1000` against `stylbonu.2da`). On a
+    real boot the offhand line silently fell back to the main-hand total and the weapon-style AC bonus
+    was always `0` — upstream's dead-actor arm (FA-31). Renaming exposed the census's own drift too: the
+    site totals had been carried forward as decrements, and a recount at `HEAD` read 123 where the
+    r2074 row said 121, so the report now quotes measured numbers only (`audit-svc-names-r2066.md`).
+    Pin: `r2075-svc-getcombatdetails.test.js`. **Pattern for the next slice:** a name that appears in
+    _both_ a capitalised and a camel spelling is not two names — check which one upstream installs
+    before writing anything new (`combatDetails`, `getFont`'s neighbours, and `getWindow` are the
+    remaining candidates of that shape).

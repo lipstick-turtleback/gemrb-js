@@ -7357,3 +7357,39 @@ LEVELUP-2 the XP threshold decides (0 XP false, 10M XP true on a fighter); LEVEL
 Census **49 → 48 names / 124 → 121 sites**; FA-23 is 22/70. Verified: `npm test` **8011 passed / 0 failed /
 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
 `npm run port:report`.
+
+## r2075 — FA-23 slice 9: `GetCombatDetails` had three names, and the camel one lost the report
+
+`GemRB.GetCombatDetails(globalID, leftOrRight)` is one binding (`GUIScript.cpp:12089–12179`): it masks
+the hand flag (`leftorright & 1`), picks `actor->weaponInfo[leftorright && actor->IsDualWielding()]`,
+and returns the AC / `ToHitStats` / `DamageStats` / `Style` dictionary. The port reached it under three
+spellings — `svc.GetCombatDetails` (the installed binding), `svc.getCombatDetails` (removed at r2070) and
+`svc.combatDetails`, which exists nowhere upstream.
+
+The three surviving sites are exactly upstream's three uses: the records sheet (`GUIREC.py:257` →
+`GUIREC.js:758`), the dual-wield offhand "to hit" row (`GUIREC.py:429` → `GUIREC.js:555`), and
+`GetACStyleBonus` (`GUICommon.py:783` → `GUICommon.js:208`), which decodes `cdet["Style"] % 1000` for
+the style row and `// 1000` for the specialisation stars before reading `stylbonu.2da`. On a real boot
+all three read `undefined`, so the offhand row silently repeated the main-hand total
+(`?? { Total: tohit.Total }`) and the weapon-style AC bonus was always `0` — which is upstream's
+`if not cdet: return 0` arm, the one reserved for a dead actor.
+
+Renamed to `svc.GetCombatDetails` at all three sites. `getACStyleBonus` keeps upstream's shape by
+taking the lookup as a parameter (`getACStyleBonus(actor, gameData, svc.GetCombatDetails)`) rather than
+reaching for the facade itself, so `GUICommon.py:778–791`'s "hand the law in" structure survives.
+
+The round also corrected the census's own arithmetic. The report's site totals had been carried forward
+as successive decrements; a full recount against `HEAD`'s sources read **123**, not the 121 the r2074
+row quoted, so `audit-svc-names-r2066.md` now marks the recalibration explicitly and every later row
+quotes a measured number.
+
+Pins: `r2075-svc-getcombatdetails.test.js` — COMBATDETAILS-1 the facade answers an object with
+`ToHitStats`; COMBATDETAILS-2 an actor and a global id answer the same report through
+`GET_ACTOR_GLOBAL`'s `> 1000` rule (`GUIScript.cpp:123–130`); COMBATDETAILS-3 the hand flag changes the
+report; COMBATDETAILS-4 a source scan proves no camel `combatDetails` survives in any of the three
+script families. The GUI-script test fakes were renamed with it (`gui-control-window`, `gui-inventory`,
+`gui-records`, `r1893-guiinv-refresh`).
+
+Census **48 → 47 names / 123 → 120 sites**; FA-23 is 23/70. Verified: `npm test` **8015 passed / 0 failed /
+211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
+`npm run port:report`.
