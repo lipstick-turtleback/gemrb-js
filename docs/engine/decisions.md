@@ -2711,3 +2711,28 @@ asserts the button stays `DISABLED`, with the press-handler sequence quoted in t
 next reader does not "repair" it again. The build-time `else` branch keeps its shape difference —
 upstream ORs the DISABLED flag, the port lets the `RedrawSkills ()` call at `:269` set the state —
 because for a button that can never be re-enabled the two are indistinguishable.
+
+## 2026-12-07 — one chrome selector for the level-up window (r1916)
+
+`OpenLevelUpWindow` (`LevelUp.py:52–277`) branches on the game family four separate times: the
+info button and the "Character Generation" delete at `:65–70`, the AC/HP labels at `:185–199`
+(BG1/IWD1), the HLA button at `:235–241`, and the news area at `:262–267` — where BG2/EE writes the
+level-up news into control 110 and everyone else writes the _stat overview_ into control 42.
+
+The port had drifted in all three of the wrong ways at once: the info button and the title delete
+were unconditional, the news always went to 110, and the BG1/IWD1 labels did not exist. None of
+them breaks BG2:EE, which is exactly why they survived — a control that is absent in the EE pack
+turns every one of those writes into a silent no-op.
+
+The fix is a single `levelUpChrome(svc)` returning `{ ee, info, hideCharGenTitle, textArea,
+statLabels }`, and `openLevelUpWindow` reads it instead of re-deriving the condition. That is not
+decoration: this sweep has now found three separate cases of a condition wrapping more or less than
+upstream's — r1912's Back button, r1915's HLA button, and these — so the family decision lives in
+one function with its own pin over seven game types.
+
+The `ee` flag is deliberately `IsBG2 () or IsAnyEE ()`, not `IsAnyEE`: classic BG2 takes the EE
+side here, the same name-trap r1908 recorded for `IsBG2OrEE`. The pin asserts the composition
+rather than an enum-shaped copy of it, so a future "simplification" to `gameType.endsWith("ee")`
+fails on the `bg2` case.
+
+Verified **965 → 966**. Found-issues row: `OpenLevelUpWindow`'s game-family branches, `fixed r1916`.

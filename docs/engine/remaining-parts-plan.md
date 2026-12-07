@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1916 (`OpenLevelUpWindow`'s game-family branches).** `levelUpChrome(svc)` now decides the
+   info button, the title delete, the news area (110 vs **42**) and the BG1/IWD1 AC/HP labels in one
+   place; the non-EE branch writes the stat overview and the three BG1/IWD1 labels are wired with
+   their tooltips. Pinned by `r1916-levelup-chrome.test.js` (4 tests over seven game types).
+   Found-issues row `fixed r1916`. Verified 965 → 966.
    **r1915 (`RedrawSkills`'s HLA button — a port-only re-enable removed).** Upstream only ever
    disables control 126 (`LevelUp.py:302–307`); `LevelUpHLAPress` zeroes the count so that redraw
    retires the button for good. The port re-enabled it when the budget returned, which would allow

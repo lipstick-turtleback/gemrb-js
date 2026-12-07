@@ -25,7 +25,7 @@ import { IE } from "../includes/ie_stats.js";
 import { applyNamedEffect } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG1, isBG2, isBG2OrEE } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBG2OrEE, isIWD1 } from "./GameCheck.js";
 import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
 import { getHLACount, openHLAWindow } from "./LUHLASelection.js";
@@ -167,6 +167,26 @@ export function redrawSkillsWindow(
 	window.getControl(0)?.setState(spent ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 }
 
+/**
+ * Which level-up controls this game family gets (LevelUp.py:65–70, 178–199, 262–267).
+ *
+ * Every branch in `OpenLevelUpWindow` keys off `IsBG2 () or IsAnyEE ()` — the same pair the profs
+ * and skills setups use — and the BG1/IWD1 stat labels are the only *third* family. Keeping the
+ * mapping in one function stops the next edit from wiring an EE-only control for every game, which
+ * is how the port had already drifted twice (r1912's Back button, r1915's HLA button).
+ * — verified, unit-tested (r1916-levelup-chrome.test.js).
+ */
+export function levelUpChrome(svc) {
+	const ee = isBG2(svc) || isAnyEE(svc);
+	return {
+		ee,
+		info: ee, // :65–70 — the 125 info button and its press
+		hideCharGenTitle: ee, // :70 — DeleteControl (0x1000007e)
+		textArea: ee ? 110 : 42, // :262–267 — news vs the stat overview
+		statLabels: isBG1(svc) || isIWD1(svc), // :185–199 — AC / HP / HP max
+	};
+}
+
 /** OpenLevelUpWindow (LevelUp.py:52–277) prepares the stat gains and picks.
  * The class levels are committed in LevelUpDonePress (:465–484). */
 export function openLevelUpWindow(pc, services) {
@@ -178,8 +198,9 @@ export function openLevelUpWindow(pc, services) {
 		Log(LogLevel.WARNING, "LevelUp", "GUIREC:3 is unavailable");
 		return;
 	}
-	// hide the "Character Generation" title (LevelUp.py:60–62, BG2/EE)
-	window.getControl(0x1000007e)?.removeFromSuperview();
+	const chrome = levelUpChrome(services);
+	// hide the "Character Generation" title (LevelUp.py:65–70, BG2/EE only)
+	if (chrome.hideCharGenTitle) window.getControl(0x1000007e)?.removeFromSuperview();
 	const old = {
 		hp: pc.getBase(IE.IE_MAXHITPOINTS),
 		thaco: pc.getBase(IE.IE_TOHIT),
@@ -201,6 +222,20 @@ export function openLevelUpWindow(pc, services) {
 	// (GUIScript.cpp:5452–5467).
 	window.getControl(0x10000000 + 90)?.setText(pc.getShortName());
 	window.getControl(0x10000000 + 106)?.setText(getActorClassTitle(pc, gameData, getString));
+
+	// :185–199 — BG1/IWD1 only: the AC / current-HP / max-HP labels with their tooltips. BG2/EE
+	// ships those numbers inside the stat overview, so the controls do not exist there.
+	if (chrome.statLabels) {
+		const ac = window.getControl(0x10000057);
+		ac?.setText(String(pc.getStat(IE.IE_ARMORCLASS)));
+		ac?.setTooltip?.(17183);
+		const hpNow = window.getControl(0x10000058);
+		hpNow?.setText(String(pc.getStat(IE.IE_HITPOINTS)));
+		hpNow?.setTooltip?.(17184);
+		const hpMax = window.getControl(0x10000059);
+		hpMax?.setText(String(pc.getStat(IE.IE_MAXHITPOINTS)));
+		hpMax?.setTooltip?.(17378);
+	}
 
 	// Level1 = Level - LevelDiff (LevelUp.py:244–246); the engine level-up result
 	// carries both per class.
@@ -252,12 +287,14 @@ export function openLevelUpWindow(pc, services) {
 	};
 	const profPoints = sel?.pointsLeft ?? 0; // LevelUp.py:247–264 reads the actual picker budget.
 	const getNews = () => getLevelUpNews(pc, old, getString, profPoints, spells, services, gains);
-	const area = window.getControl(110);
-	area?.setText(getNews());
+	// :262–267 — the news area is 110 on BG2/EE and 42 elsewhere, where the text is the stat
+	// overview instead of the level-up news.
+	const levelDiff = classes.map((entry) => entry.newLevel - entry.level);
+	const area = window.getControl(chrome.textArea);
+	area?.setText(chrome.ee ? getNews() : getStatOverview(pc, levelDiff, services));
 	// LevelUpInfoPress (:442–456) alternates the news and the post-level preview.
 	let infoCounter = 0;
-	const levelDiff = classes.map((entry) => entry.newLevel - entry.level);
-	const info = window.getControl(125);
+	const info = chrome.info ? window.getControl(125) : null;
 	info?.setText(getString(13707));
 	info?.setAction(ControlAction.Click, () => {
 		area?.setText(infoCounter % 2 ? getStatOverview(pc, levelDiff, services) : getNews());
