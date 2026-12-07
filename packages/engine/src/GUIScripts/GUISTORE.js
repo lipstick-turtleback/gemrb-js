@@ -39,7 +39,12 @@ import { addScrollbarProxy } from "./CommonWindow.js";
 import { isAnyEE, isBG1, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
-import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
+import {
+	createButtonLabel,
+	ITM_ACTIONS,
+	itemFunction,
+	setEncumbranceLabels,
+} from "./InventoryCommon.js";
 
 /** GUICommonWindows.getView (GUICommonWindows.js:63–65) — alias lookup first,
  * then the host svc seam. */
@@ -511,7 +516,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	// expression the close/leave paths read. `?? bag` made a container look like an open
 	// inventory window, which flipped the two sums, the price labels, SetupItems' quote and the
 	// two action captions all at once (ST-6/ST-8/ST-10, r1920).
-	const inventory = svc.inventoryMode ?? Boolean(view("WIN_INV", svc));
+	const inventory = Boolean(view("WIN_INV", svc));
 
 	function releaseRightStore() {
 		closeRighthandStore(svc); // GUIScript.cpp:6705–6710
@@ -546,12 +551,15 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	}
 
 	/**
-	 * ITM_F_CONTAINER (GUIDefines.py:377 = ITMActions::CAN_STUFF), as `GemRB.GetItem` builds
-	 * it: a SLOT_BAG item type whose `.sto` exists (GUIScript.cpp:9199–9204).
+	 * ITM_F_CONTAINER (GUIDefines.py:377 = ITMActions::CAN_STUFF) — `Item['Function'] &
+	 * ITM_F_CONTAINER` (:1148, :1694), where the word is what `GemRB.GetItem` computes: a
+	 * SLOT_BAG item type whose `.sto` exists (GUIScript.cpp:9199–9204). The port owns that
+	 * law once, as `itemFunction` (InventoryCommon.js); the old read was an invented
+	 * `svc.storeExists`, which no facade defines — so on a real boot no bag could ever open.
 	 */
 	function isContainer(item) {
-		if (!item || !svc.gs.itemTypes.checkItemType(item, SLOT.BAG)) return false;
-		return svc.storeExists ? Boolean(svc.storeExists(item.Name)) : false;
+		if (!item) return false;
+		return Boolean(itemFunction(svc.gs, item).function & ITM_ACTIONS.STUFF);
 	}
 
 	// GUISTORE.py binds the footer radio bar in OpenStoreWindow (:239–257), after
@@ -2042,7 +2050,7 @@ export function openStoreWindow(svc) {
 	resetStorePC();
 	// The first StoreButtons action is the store's own service (temple: cures).
 	storeTab = svc.tab ?? storeButtons(store)[0]?.tab ?? "buy";
-	const inventory = svc.inventoryMode ?? Boolean(view("WIN_INV", svc));
+	const inventory = Boolean(view("WIN_INV", svc));
 
 	// ChangeStoreView (GUISTORE.py:172–180): focus the top window, live portraits.
 	const changeView = (fn) => {
@@ -2119,7 +2127,7 @@ export function openStoreWindow(svc) {
 
 /** CloseStoreWindow (GUISTORE.py:112–137). */
 export function closeStoreWindow(svc, top = view("WIN_TOP", svc)) {
-	const inventory = svc.inventoryMode ?? Boolean(view("WIN_INV", svc));
+	const inventory = Boolean(view("WIN_INV", svc));
 	if (storeWindow) {
 		storeWindow.close();
 		storeWindow = null;

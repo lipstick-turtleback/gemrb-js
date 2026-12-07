@@ -8012,3 +8012,28 @@ and each was resolved toward the engine rather than around it:
   Same rule as elsewhere: the engine owns the window stack, the host names what it sees.
 
 Census 26 → 25 names, 39 → 35 sites. FA-57.
+
+## 2026-12-07 · r2093 — the bag that could never open, and the resref the Function word read
+
+`GUISTORE.isContainer` asked `svc.storeExists(item.Name)`. No facade defines that member, so on a real
+boot `canOpenBag` was always false and the shop pane could not open a bag — a container item simply sat
+there. Upstream's test is `Item['Function'] & ITM_F_CONTAINER` (`GUISTORE.py:1148`, `:1694`), and that
+word is not a store-window concern at all: `GemRB.GetItem` computes it (`GUIScript.cpp:9164–9206`), with
+CAN_DRINK/CAN_READ/CAN_SELECT/CAN_STUFF. The port already owns the computation once, as `itemFunction`
+in `InventoryCommon.js` (built for the item-description window), so `isContainer` now asks it.
+
+Wiring the canonical law exposed a second defect in it: the CAN_STUFF limb called `gamedata->Exists` with
+`item.ItemResRef`, but an engine `Item` carries its own resref as `Name` (`Item.js:195`; `ItemResRef` is
+the slot-side field, `CREItem`). So the STUFF bit had never been set for **any** real item — the
+existing pin in `gui-item-description.test.js` passed only because its fake authored `ItemResRef`, the
+same fixture-authors-the-name hazard as FA-22. `itemFunction` now takes upstream's resref explicitly
+(`(gs, item, resref = item.Name)`), matching `GemRB.GetItem`'s argument, and the fake carries `Name` as
+the engine does.
+
+Same round, same family: the invented `svc.inventoryMode` override is gone. Upstream is
+`Inventory = GemRB.GetView ("WIN_INV") is not None` (`:174`), which the port already had as the `??`
+fallback; the two fixtures that had been *authoring* the override (r1919, r1920) now answer the alias
+lookup instead — close enough to a boot that the real BG2:EE store test opens BAG06 through the same
+path.
+
+Census 25 → 23 names, 35 → 30 sites. FA-58.

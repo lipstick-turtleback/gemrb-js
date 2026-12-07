@@ -1131,7 +1131,7 @@ function cycleDisplayItem(svc, slot, direction) {
  * `gs.resolveEffect` mirrors EffectQueue::ResolveEffect(fx_learn_spell_ref)
  * (GUIScript.cpp:9181); an unresolved ref keeps opcode -1, so the scroll stays unread —
  * upstream's own behavior before the table binds. */
-export function itemFunction(gs, item) {
+export function itemFunction(gs, item, resref = item?.Name ?? "") {
 	let function_ = 0;
 	let spell = null;
 	if (gs.itemTypes.checkItemType(item, SLOT.SCROLL)) {
@@ -1151,7 +1151,11 @@ export function itemFunction(gs, item) {
 	if (gs.itemTypes.checkItemType(item, SLOT.POTION)) function_ |= ITM_ACTIONS.DRINK;
 	if (
 		gs.itemTypes.checkItemType(item, SLOT.BAG) &&
-		gs.gameData.exists(item.ItemResRef, SClassID.IE_STO_CLASS_ID, true)
+		// upstream asks for the resref the caller passed to GemRB.GetItem (`gamedata->Exists
+		// (resref, IE_STO_CLASS_ID)`, GUIScript.cpp:9199–9200); an engine Item carries it as
+		// `Name` (Item.js:195), while `ItemResRef` is the slot-side field — reading that one
+		// left CAN_STUFF off for every real item (FA-58).
+		gs.gameData.exists(resref, SClassID.IE_STO_CLASS_ID, true)
 	) {
 		function_ |= ITM_ACTIONS.STUFF;
 	}

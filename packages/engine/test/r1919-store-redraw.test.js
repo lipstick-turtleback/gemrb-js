@@ -90,6 +90,8 @@ const ITEM = {
 	Price: 10,
 	Flags: 0,
 	Icon: "ISW1H01",
+	// A real ITM always carries its extended headers; `itemFunction` reads them.
+	extHeaders: [],
 	getItemName: () => 100,
 	getItemDesc: () => 200,
 };
@@ -130,6 +132,9 @@ function mkSession(store) {
 	};
 }
 
+/** The open inventory window `GemRB.GetView ("WIN_INV")` answers (GUISTORE.py:174). */
+const winInv = () => new WindowManager().createWindow(-1, new Region(0, 0, 1, 1));
+
 const PC = {
 	inventory: { getSlotItem: () => null },
 	getName: () => "CHARNAME",
@@ -137,7 +142,7 @@ const PC = {
 	getMaxEncumbrance: () => 400,
 };
 
-function mkSvc(session, { gameType = "bg2ee", inventoryMode, winInv = null } = {}) {
+function mkSvc(session, { gameType = "bg2ee", winInv = null } = {}) {
 	const vars = new Map();
 	const tokens = new Map();
 	const svc = {
@@ -172,14 +177,13 @@ function mkSvc(session, { gameType = "bg2ee", inventoryMode, winInv = null } = {
 		},
 		loadWindow: () => null,
 	};
-	if (inventoryMode !== undefined) svc.inventoryMode = inventoryMode;
 	if (winInv) svc.getView = (name) => (name === "WIN_INV" ? winInv : null);
 	return svc;
 }
 
 test("r1919: SetupItems' label text is per family (GUISTORE.py:1711–1727)", () => {
 	// A normal shop row without an inventory window: the itemnamecost caption (10162).
-	let svc = mkSvc(mkSession(mkStore()), { inventoryMode: false });
+	let svc = mkSvc(mkSession(mkStore()), {});
 	let win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
 	// A store row also carries the stock suffix (Slot["Amount"] != -1), so the caption is
@@ -187,21 +191,21 @@ test("r1919: SetupItems' label text is per family (GUISTORE.py:1711–1727)", ()
 	assert.equal(win.getControl(0x10000012).text, "10162 (3)", "plain shop caption + stock");
 
 	// With an inventory window BG2/EE uses 28337…
-	svc = mkSvc(mkSession(mkStore({ bag: true })), { inventoryMode: true });
+	svc = mkSvc(mkSession(mkStore({ bag: true })), { winInv: winInv() });
 	win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
 	assert.equal(win.getControl(0x10000012).text, "28337 (3)");
 
 	// …while IWD1 and IWD2 use 24890 for the same slot.
 	for (const gameType of ["iwd", "iwd2"]) {
-		svc = mkSvc(mkSession(mkStore({ bag: true })), { gameType, inventoryMode: true });
+		svc = mkSvc(mkSession(mkStore({ bag: true })), { gameType, winInv: winInv() });
 		win = mkShoppingWindow(new WindowManager());
 		bindStoreShoppingWindow(win, null, svc);
 		assert.equal(win.getControl(0x10000012).text, "24890 (3)", `${gameType} uses 24890`);
 	}
 
 	// PST is excluded from the inventory/steal branch entirely.
-	svc = mkSvc(mkSession(mkStore({ bag: true })), { gameType: "pst", inventoryMode: true });
+	svc = mkSvc(mkSession(mkStore({ bag: true })), { gameType: "pst", winInv: winInv() });
 	win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
 	assert.equal(win.getControl(0x10000012).text, "10162 (3)", "PST keeps the plain caption");
@@ -209,19 +213,19 @@ test("r1919: SetupItems' label text is per family (GUISTORE.py:1711–1727)", ()
 
 test("r1919: a steal row's caption follows the same law; only the unclaimed games see the name", () => {
 	// BG2/EE steal rows carry 28337 (the steal arm sits *after* the BG2 branch).
-	let svc = mkSvc(mkSession(mkStore()), { inventoryMode: false });
+	let svc = mkSvc(mkSession(mkStore()), {});
 	let win = mkStealWindow(new WindowManager(), "bg2ee");
 	bindStoreStealWindow(win, null, svc);
 	assert.equal(win.getControl(0x1000000f).text, "28337");
 
 	// IWD1/IWD2 again 24890.
-	svc = mkSvc(mkSession(mkStore()), { gameType: "iwd", inventoryMode: false });
+	svc = mkSvc(mkSession(mkStore()), { gameType: "iwd" });
 	win = mkStealWindow(new WindowManager(), "iwd");
 	bindStoreStealWindow(win, null, svc);
 	assert.equal(win.getControl(0x1000000f).text, "24890");
 
 	// BG1 is claimed by no tier, so `elif steal: LabelText = Name` shows the item name.
-	svc = mkSvc(mkSession(mkStore()), { gameType: "bg1", inventoryMode: false });
+	svc = mkSvc(mkSession(mkStore()), { gameType: "bg1" });
 	win = mkStealWindow(new WindowManager(), "bg1");
 	bindStoreStealWindow(win, null, svc);
 	assert.equal(win.getControl(0x1000000f).text, "100", "the item-name strref, not a caption");
@@ -230,7 +234,7 @@ test("r1919: a steal row's caption follows the same law; only the unclaimed game
 
 test("r1919: the close-container button's redraw is BG2/EE-only (GUISTORE.py:1266–1276)", () => {
 	// The Init half is unconditional (24892 + DISABLED, :400–403)…
-	let svc = mkSvc(mkSession(mkStore()), { gameType: "bg1", inventoryMode: true });
+	let svc = mkSvc(mkSession(mkStore()), { gameType: "bg1", winInv: winInv() });
 	let win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
 	const closeBag = win.getControl(50);
@@ -238,7 +242,7 @@ test("r1919: the close-container button's redraw is BG2/EE-only (GUISTORE.py:126
 	assert.equal(closeBag.state, ButtonState.DISABLED, "…and stays disabled");
 
 	// …while the redraw only touches it on BG2/EE, where it flips to the live bag label.
-	svc = mkSvc(mkSession(mkStore()), { gameType: "bg2ee", inventoryMode: true });
+	svc = mkSvc(mkSession(mkStore()), { gameType: "bg2ee", winInv: winInv() });
 	win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
 	assert.equal(win.getControl(50).text, "", "BG2/EE clears the caption outside a bag");

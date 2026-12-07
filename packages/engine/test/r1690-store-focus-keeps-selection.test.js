@@ -97,10 +97,13 @@ function mkSession(store) {
 		sv: {
 			getItem: (ref) => ({
 				Name: ref,
+				ItemResRef: ref,
 				ItemType: 20,
 				MaxStackAmount: 1,
 				Price: 10,
 				Flags: 0,
+				// the Function word reads the extended headers (GUIScript.cpp:9164–9196)
+				extHeaders: [],
 				getItemName: () => 100,
 			}),
 		},

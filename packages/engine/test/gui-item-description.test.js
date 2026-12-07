@@ -53,6 +53,9 @@ function loadMageTables() {
 
 function fakeItem(resref, extHeaders, slots, extra = {}) {
 	return {
+		// A real engine Item carries its own resref as `Name` (Item.js:195); `ItemResRef` is
+		// the slot field (FA-58).
+		Name: resref,
 		ItemResRef: resref,
 		extHeaders,
 		ItemType: extra.ItemType ?? 0,

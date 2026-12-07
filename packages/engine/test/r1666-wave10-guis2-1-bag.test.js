@@ -71,10 +71,11 @@ function mkSession(store, { containerItem = null } = {}) {
 		store,
 		game: { partyGold: 100 },
 		sv: {
+			// Every real ITM carries its extended headers — the Function word reads them.
 			getItem: (ref) =>
 				ref === containerItem?.Name
 					? containerItem
-					: { Name: ref, ItemType: 20, MaxStackAmount: 1, Price: 10, Flags: 0 },
+					: { Name: ref, ItemType: 20, MaxStackAmount: 1, Price: 10, Flags: 0, extHeaders: [] },
 		},
 		purchasePrice: () => 10,
 		salePrice: () => 5,
@@ -134,6 +135,8 @@ function mkSvc(session, extra = {}) {
 					DescriptionIcon: ref,
 					MaxStackAmount: 1,
 					UsabilityBitmask: 0,
+					// the Function word reads the extended headers (GUIScript.cpp:9164–9196)
+					extHeaders: [],
 					getItemName: () => 100,
 				}),
 				getAnySprite: () => null,
@@ -228,12 +231,24 @@ test("r1666: a container item in the pack becomes the righthand store (GUISTORE.
 	const windows = new WindowManager();
 	const win = mkWindow(windows);
 	// the PC's backpack holds a bag item
-	const bagItem = { Name: "BAG03", ItemType: 30, MaxStackAmount: 1, Price: 0, IsBag: true };
+	const bagItem = {
+		Name: "BAG03",
+		ItemResRef: "BAG03", // a real ITM carries its resref; GetItem's CAN_STUFF asks for its .sto
+		ItemType: 30,
+		MaxStackAmount: 1,
+		Price: 0,
+		IsBag: true,
+		extHeaders: [],
+	};
 	const session = mkSession(mkStore(), { containerItem: bagItem });
 	session.sv.getItem = (ref) =>
-		ref === bagItem.Name ? bagItem : { Name: ref, ItemType: 20, MaxStackAmount: 1, Price: 10 };
+		ref === bagItem.Name
+			? bagItem
+			: { Name: ref, ItemType: 20, MaxStackAmount: 1, Price: 10, extHeaders: [] };
 	session.isValidStoreItem = () => 0xffff;
-	const svc = mkSvc(session, { storeExists: (ref) => ref === "BAG03" });
+	const svc = mkSvc(session);
+	// CAN_STUFF = SLOT_BAG *and* an existing .sto (GUIScript.cpp:9197–9206).
+	svc.gs.gameData.exists = (ref, type) => type === 0x3f6 && ref === "BAG03";
 	const bagPC = mkPc("BAG03");
 	// one stable Actor: the PC-change law compares identity (GUISTORE.py:995)
 	svc.GameGetSelectedPCSingle = () => bagPC;
@@ -261,7 +276,7 @@ test("r1666: a container item in the pack becomes the righthand store (GUISTORE.
 test("r1666: a non-container pack item opens nothing (GUISTORE.py:1148)", () => {
 	const windows = new WindowManager();
 	const win = mkWindow(windows);
-	const svc = mkSvc(mkSession(mkStore()), { storeExists: () => false });
+	const svc = mkSvc(mkSession(mkStore()));
 	let loaded = null;
 	svc.gameData = { getStore: (ref) => (loaded = ref) };
 	bindStoreShoppingWindow(win, null, svc);
@@ -273,9 +288,10 @@ test("r1666: a non-container pack item opens nothing (GUISTORE.py:1148)", () => 
 test("r1666: temples get no double-press bag opening (GUISTORE.py:360–363)", () => {
 	const windows = new WindowManager();
 	const win = mkWindow(windows);
-	const bagItem = { Name: "BAG03", ItemType: 30, IsBag: true };
+	const bagItem = { Name: "BAG03", ItemResRef: "BAG03", ItemType: 30, IsBag: true, extHeaders: [] };
 	const session = mkSession(mkStore({ type: StoreType.Temple }), { containerItem: bagItem });
-	const svc = mkSvc(session, { storeExists: () => true });
+	const svc = mkSvc(session);
+	svc.gs.gameData.exists = (_ref, type) => type === 0x3f6;
 	svc.GameGetSelectedPCSingle = () => mkPc("BAG03");
 	let loaded = null;
 	svc.gameData = { getStore: (ref) => (loaded = ref) };

@@ -4,6 +4,7 @@
 // different laws at once, and the port had each of them wrong in a different direction:
 //
 //   * `inventory` was `svc.inventoryMode ?? bag`, so a container store impersonated an open
+//     (the facade name is gone since r2093: the mode is the WIN_INV view)
 //     inventory window;
 //   * `SetupItems`' left-side price ignored `if not Inventory: Price = max(1, GetRealPrice
 //     (pc, "sell", …))` (:1669–1671), so the single visible column quoted the wrong side;
@@ -65,6 +66,9 @@ const ITEM = {
 	MaxStackAmount: 1,
 	Price: 10,
 	Flags: 0,
+	// A real ITM always carries its extended headers; `itemFunction` reads them (the
+	// Function word, GUIScript.cpp:9164–9196).
+	extHeaders: [],
 	getItemName: () => 100,
 	getItemDesc: () => 200,
 };
@@ -121,7 +125,7 @@ const POTION = { ItemResRef: "POTN08", Usages: [1], Flags: 0 };
 
 function mkSvc(
 	session,
-	{ gameType = "bg2ee", inventoryMode, winInv = null, slots = {}, backpack = [0, 1, 2, 3] } = {},
+	{ gameType = "bg2ee", winInv = null, slots = {}, backpack = [0, 1, 2, 3] } = {},
 ) {
 	const vars = new Map();
 	const tokens = new Map();
@@ -157,7 +161,8 @@ function mkSvc(
 		},
 		loadWindow: () => null,
 	};
-	if (inventoryMode !== undefined) svc.inventoryMode = inventoryMode;
+	// `Inventory = GemRB.GetView ("WIN_INV") is not None` (:174): the mode is the view, so the
+	// fixture answers the alias lookup rather than a facade name no boot defines (r2093).
 	if (winInv) svc.getView = (name) => (name === "WIN_INV" ? winInv : null);
 	return svc;
 }
@@ -182,7 +187,7 @@ test("r1920: the two action captions follow Inventory and the game family (:374�
 		["iwd2", "26287", "26288"],
 		["bg1", "", ""],
 	]) {
-		const svc = mkSvc(mkSession(mkStore()), { gameType, inventoryMode: true });
+		const svc = mkSvc(mkSession(mkStore()), { gameType, winInv: winInv() });
 		const win = mkShoppingWindow(new WindowManager());
 		bindStoreShoppingWindow(win, null, svc);
 		assert.equal(win.getControl(2).text, buy, `${gameType} buy caption`);
@@ -190,7 +195,7 @@ test("r1920: the two action captions follow Inventory and the game family (:374�
 	}
 	// Without the window the plain pair wins on every family, bag or not (:76–78).
 	for (const bag of [false, true]) {
-		const svc = mkSvc(mkSession(mkStore({ bag })), { inventoryMode: false });
+		const svc = mkSvc(mkSession(mkStore({ bag })), {});
 		const win = mkShoppingWindow(new WindowManager());
 		bindStoreShoppingWindow(win, null, svc);
 		assert.equal(win.getControl(2).text, "13703", `plain Buy (bag=${bag})`);
@@ -199,12 +204,12 @@ test("r1920: the two action captions follow Inventory and the game family (:374�
 
 test("r1920: without an inventory window the left column quotes the sell price (:1669–1671)", () => {
 	// An empty backpack: the right column draws no rows, so ITEMCOST is the left column's.
-	let svc = mkSvc(mkSession(mkStore()), { inventoryMode: false, backpack: [] });
+	let svc = mkSvc(mkSession(mkStore()), { backpack: [] });
 	let win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
 	assert.equal(svc.tokens.get("ITEMCOST"), 5, "the token follows the sell side");
 
-	svc = mkSvc(mkSession(mkStore()), { inventoryMode: true, backpack: [] });
+	svc = mkSvc(mkSession(mkStore()), { winInv: winInv(), backpack: [] });
 	win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
 	assert.equal(svc.tokens.get("ITEMCOST"), 10, "with the window the buy side is quoted");
@@ -213,7 +218,7 @@ test("r1920: without an inventory window the left column quotes the sell price (
 test("r1920: the sums count 1 per row with an inventory window (:1215–1228)", () => {
 	// Invariant: PRICEB blanks in inventory mode, so the sum is observed through the enable state
 	// and the free-slot gate instead.
-	const svc = mkSvc(mkSession(mkStore()), { inventoryMode: true });
+	const svc = mkSvc(mkSession(mkStore()), { winInv: winInv() });
 	const win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
 	win.getControl(5).performAction(ControlAction.Click);
@@ -241,4 +246,29 @@ test("r1920: a SHOP_ID row is worth exactly one gold in SellSum (:1232–1234)",
 	bindStoreShoppingWindow(win, null, svc);
 	win.getControl(13).performAction(ControlAction.Click);
 	assert.equal(win.getControl(0x1000002c).text, "1", "SHOP_ID overrides the price with 1");
+});
+
+test("r2093: a bag row is clickable only through CAN_STUFF (GUISTORE.py:1148,1694)", () => {
+	// `Item['Function'] & ITM_F_CONTAINER` is the only reason a refused row still enables
+	// (:1694–1696). The word comes from GemRB.GetItem (GUIScript.cpp:9197–9206): a SLOT_BAG
+	// itemtype *and* an existing .sto. The port read an invented `svc.storeExists`, so no
+	// bag was ever openable on a real boot.
+	const rowState = (stoExists) => {
+		const svc = mkSvc(mkSession(mkStore()), { slots: { 0: POTION }, backpack: [0] });
+		svc.session.isValidStoreItem = () => 0; // the store takes none of it
+		svc.gs.itemTypes = {
+			checkItemType: (_item, slot) => slot === SLOT.BAG,
+			canUseItemType: () => SLOT.ANY,
+		};
+		svc.gs.gameData.exists = (_ref, type) => stoExists && type === 0x3f6; // SClassID.IE_STO_CLASS_ID
+		const win = mkShoppingWindow(new WindowManager());
+		bindStoreShoppingWindow(win, null, svc);
+		return win.getControl(13).state;
+	};
+	assert.equal(rowState(false), ButtonState.DISABLED, "no .sto → no CAN_STUFF, row off");
+	assert.equal(
+		rowState(true),
+		ButtonState.UNPRESSED,
+		"the bag opens even though the shop refuses it",
+	);
 });

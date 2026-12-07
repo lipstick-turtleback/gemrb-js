@@ -33,6 +33,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2090 (22 slices landed)**                      | **29 names / 45 sites**    |
 | **remaining at r2091 (23 slices landed)**                      | **26 names / 39 sites**    |
 | **remaining at r2092 (24 slices landed)**                      | **25 names / 35 sites**    |
+| **remaining at r2093 (25 slices landed)**                      | **23 names / 30 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -162,6 +163,21 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2093 — `inventoryMode` (3 sites) and `storeExists` (2 sites): two store-mode questions with an
+  upstream answer already in the tree.** `inventoryMode` was a pure override: upstream is
+  `Inventory = GemRB.GetView ("WIN_INV") is not None` (`GUISTORE.py:174`), which the port already had
+  as the `??` fallback, so the name is deleted and the view is the mode — the two fixtures that had
+  been _authoring_ `svc.inventoryMode` (r1919, r1920) now answer the alias lookup instead, which is
+  what a boot does. `storeExists` is the more interesting one: upstream's container test is
+  `Item['Function'] & ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside**
+  `GemRB.GetItem` — a SLOT_BAG item type whose `.sto` exists (`GUIScript.cpp:9197–9206`). The port
+  already owns the law once as `itemFunction` (`InventoryCommon.js`, with the scroll/select/drink
+  bits); `isContainer` now asks it, so the bag's openability is the same computation every other
+  Function-bit consumer sees. Census **25 → 23 names / 35 → 30 sites**. FA-58. Pins:
+  `r1920-store-mode-flags.test.js` (a refused bag row is DISABLED without a `.sto` and UNPRESSED with
+  one — the `canOpenBag` limb of `:1694–1696`), `r1919-store-redraw.test.js` (the family captions
+  driven by a real `WIN_INV` view).
 
 - **r2092 — `openLoadWindow` (4 sites): a host dialog standing in for `SetNextScript`.** Both callers
   are two-line upstream bodies that only hand the next script over: `GUIOPT.py:453–455`

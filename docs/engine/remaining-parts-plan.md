@@ -2473,3 +2473,21 @@ next wave what to skip.
     seam. Census **26 → 25 names / 39 → 35 sites**; FA-57. Pins: `gui-deathwindow.test.js` (QuitGame
     then GUILOAD, in order, with a throwing getter proving `openLoadWindow` is unread),
     `gui-options.test.js` (the Load button sets the next script).
+40. **r2093 — `inventoryMode` and `storeExists`: the bag that could never open.**
+    Two store-mode questions, both with an upstream answer already in the tree. `inventoryMode` was a
+    pure override — upstream is `Inventory = GemRB.GetView ("WIN_INV") is not None`
+    (`GUISTORE.py:174`), which the port already had as the `??` fallback — so the name is deleted and
+    the view is the mode; the two fixtures that had been _authoring_ `svc.inventoryMode` now answer the
+    alias lookup, which is what a boot does.
+    `storeExists` is the interesting one: upstream's container test is `Item['Function'] &
+ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB.GetItem` — a
+    SLOT_BAG item type _and_ an existing `.sto` (`GUIScript.cpp:9197–9206`). No facade defines
+    `storeExists`, so `canOpenBag` was always false: no bag could be opened from the shop pane.
+    Wiring the port's canonical `itemFunction` (`InventoryCommon.js`) exposed a second defect — the law
+    asked `gamedata->Exists` with `item.ItemResRef`, but an engine Item carries its own resref as
+    `Name` (`Item.js:195`; `ItemResRef` is the slot field), so CAN_STUFF had never been set for a real
+    item and the old pin only passed because its fake authored `ItemResRef`. `itemFunction` now takes
+    upstream's resref (default: the Item's own `Name`).
+    Census **25 → 23 names / 35 → 30 sites**; FA-58. Pins: `r1920-store-mode-flags.test.js` (a refused
+    bag row is DISABLED without a `.sto` and UNPRESSED with one), `r1666-wave10-guis2-1-bag.test.js`,
+    `gui-item-description.test.js`, `gui-inventory.test.js` (real BG2:EE BAG06 opens from the shop).

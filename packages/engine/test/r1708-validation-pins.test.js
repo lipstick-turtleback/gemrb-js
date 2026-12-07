@@ -348,7 +348,7 @@ test("r1708: the right-hand store is GUIScript.cpp:100's one rhstore — GetPC a
 	assert.equal(getRighthandStore(), null);
 	// CloseStoreWindow (GUISTORE.py:117–121) closes an open bag with the store.
 	loadRighthandStore(svc, "BAG01");
-	closeStoreWindow({ ...svc, leaveStore() {}, gamePause() {}, inventoryMode: false }, null);
+	closeStoreWindow({ ...svc, leaveStore() {}, gamePause() {} }, null);
 	assert.equal(getRighthandStore(), null);
 	assert.deepEqual(saved, ["BAG01", "BAG02", "BAG01"]);
 });
