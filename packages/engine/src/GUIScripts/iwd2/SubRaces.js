@@ -20,6 +20,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { controlSetVarAssoc, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
+import { setCellText } from "../GUIClasses.js";
 import { getRaceRowName } from "../GUICommon.js";
 import { positionCharGenWin } from "./CharOverview.js";
 
@@ -43,12 +44,6 @@ const BACK_BUTTON = 8;
 const STR_BACK = 15416;
 const STR_DONE = 36789;
 
-/** A 2DA strref cell drawn straight away; upstream's `SetText` resolves it at draw time. */
-function putStrRef(svc, control, value) {
-	if (typeof value === "number") control?.setText?.(svc.GetString(value));
-	else control?.setText?.(String(value ?? ""));
-}
-
 /**
  * `Table::GetValue` answers 0 for a cell the table does not have; the 2DA default marker
  * (`*`) is that same "no value" case here, while any name ("WILD") means a real subrace.
@@ -69,7 +64,11 @@ export function subRacePress(svc) {
 		Log(LogLevel.WARNING, "SubRaces", "SubRacePress: no racetext row for race id {}", race);
 		return;
 	}
-	putStrRef(svc, textAreaControl, tableGetValue(getCommonTables()?.Races, raceName, "DESCSTR")); // :80
+	setCellText(
+		textAreaControl,
+		tableGetValue(getCommonTables()?.Races, raceName, "DESCSTR"),
+		svc.GetString,
+	); // :80
 }
 
 /**
@@ -135,7 +134,7 @@ export function onLoad(svc) {
 
 	// :32–38 — control 1 is the pure race the player came from.
 	const pureButton = window.getControl(PURE_BUTTON);
-	putStrRef(svc, pureButton, tableGetValue(tables.Races, pureRace, "UPPERCASE")); // :33–34
+	setCellText(pureButton, tableGetValue(tables.Races, pureRace, "UPPERCASE"), svc.GetString); // :33–34
 	pureButton?.setState?.(ButtonState.ENABLED); // :35
 	pureButton?.setAction?.(ControlAction.Click, () => subRacePress(svc)); // :36
 	controlSetVarAssoc(
@@ -162,7 +161,7 @@ export function onLoad(svc) {
 			continue;
 		}
 		const subRaceName = `${pureRace}_${hasSubRace}`; // :51
-		putStrRef(svc, button, tableGetValue(tables.Races, subRaceName, "UPPERCASE")); // :52–53
+		setCellText(button, tableGetValue(tables.Races, subRaceName, "UPPERCASE"), svc.GetString); // :52–53
 		button.setState?.(ButtonState.ENABLED); // :54
 		button.setAction?.(ControlAction.Click, () => subRacePress(svc)); // :55
 		controlSetVarAssoc(
@@ -183,7 +182,7 @@ export function onLoad(svc) {
 	doneButton?.makeDefault?.();
 
 	textAreaControl = window.getControl(TEXT_AREA); // :68–69
-	putStrRef(svc, textAreaControl, tableGetValue(tables.Races, raceName, "DESCSTR"));
+	setCellText(textAreaControl, tableGetValue(tables.Races, raceName, "DESCSTR"), svc.GetString);
 	window.setEventProxy?.(textAreaControl); // :70
 
 	doneButton?.setAction?.(ControlAction.Click, () => nextPress(svc)); // :72

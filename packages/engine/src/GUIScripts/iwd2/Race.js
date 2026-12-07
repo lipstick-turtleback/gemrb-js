@@ -15,6 +15,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { controlSetVarAssoc, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
+import { setCellText } from "../GUIClasses.js";
 import { getRaceRowName } from "../GUICommon.js";
 import { positionCharGenWin } from "./CharOverview.js";
 
@@ -40,16 +41,6 @@ const STR_DONE = 36789;
 const STR_DESCRIPTION = 17237;
 
 /**
- * Put a 2DA cell on a control. Upstream hands the cell to `SetText`, which takes a strref;
- * the port draws already-resolved text, so a numeric cell is looked up first and a textual
- * one (a `NAME` label) is used as it is — the same two shapes upstream's `GetValue` returns.
- */
-function setCellText(svc, control, value) {
-	if (typeof value === "number") control?.setText?.(svc.GetString(value));
-	else control?.setText?.(String(value ?? ""));
-}
-
-/**
  * RacePress (Race.py:56–69) — remember the race, then branch on the subrace table.
  * @param {object} svc the GUI-script facade
  */
@@ -68,7 +59,11 @@ export function racePress(svc) {
 	}
 	const hasSubRaces = tableGetValue(subRacesTable, raceId, "PURE_RACE"); // :61
 	if (hasSubRaces === 0) {
-		setCellText(svc, textAreaControl, tableGetValue(getCommonTables()?.Races, raceId, "DESCSTR")); // :63
+		setCellText(
+			textAreaControl,
+			tableGetValue(getCommonTables()?.Races, raceId, "DESCSTR"),
+			svc.GetString,
+		); // :63
 		doneButton?.setState?.(ButtonState.ENABLED); // :64
 		return;
 	}
@@ -125,7 +120,7 @@ export function onLoad(svc) {
 	for (let i = 0; i < RACE_COUNT; i++) {
 		const button = window.getControl(i + RACE_FIRST); // :31
 		const raceName = tables.Races.getRowName(i); // :32
-		setCellText(svc, button, tableGetValue(tables.Races, raceName, "NAME")); // :33
+		setCellText(button, tableGetValue(tables.Races, raceName, "NAME"), svc.GetString); // :33
 		button?.setState?.(ButtonState.ENABLED); // :34
 		button?.setAction?.(ControlAction.Click, () => racePress(svc)); // :35
 		controlSetVarAssoc(

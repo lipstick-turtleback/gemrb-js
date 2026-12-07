@@ -4647,3 +4647,39 @@ Three details of the page are worth keeping:
 Pinned by `r1998-iwd2-subraces.test.js` (5): the pure plus named-subrace fill with its `{PURE}_{SUBRACE}`
 rows and `Race` ids, the emptied-but-present absent subraces, the per-pick description, both back/next
 tails, and the two refusals (missing `subraces.2da`, unknown base race) as named log lines.
+
+## 2026-12-07 — the class page's two passes, and one helper for table cells
+
+`iwd2/Class.py` (GUICG2, r1999) is the page behind the "Class" step, and it is the first chargen page
+that is not a flat list: it makes **two passes over the same twelve buttons**. `SetupClassList`
+(`:60–111`) fills them with the base classes (`classes.2da` `CLASS` column 0) that `clsrcreq` allows for
+the race the player already picked, labels each from `ClassText.LOWER` and binds it to its **1-based row
+index** in `Class`. Picking a class that has kits rewrites those buttons with that class's kit rows
+(`CLASS` == the class's `CLASSID`, `:133–146`), which bind the same variable the same way — so `Class` is
+a row index in both passes and only `NextPress` (`:172–181`) decides what it meant: a kit's `CLASS` is
+already its base class' index, a base class pick is its own, and that value becomes `BaseClass` for
+`iwd2/CharGen4.py` to split into `IE_CLASS` + `IE_KIT`.
+
+Two laws of the page are easy to lose in a port that only looks right:
+
+- **Done means "no kit is owed" only in the first pass.** A class whose `CLASSID` some row names as its
+  `CLASS` has subclasses (`:28–36`), and Done stays disabled until a kit is picked (`:38–41`, `:120`);
+  a class without subclasses unlocks Done on the press (`:39`). The second pass' back button
+  (`BackPress2`) therefore has to rebuild the whole list, and it lands back in `AdjustTextArea` with the
+  kit still chosen — a kit's `CLASSID` names nothing, so Done comes back **enabled**. That looks like a
+  bug and is not: it is the same two lines running on a different value.
+- **`CLSREQ` is keyed by row names on both axes.** `clsrcreq` is indexed `[class name][race name]`, not
+  by ids, and it is read with `GTV_INT` (`:83`) because the cell is compared (`Allowed == 0`), never
+  displayed. The same is true of the `CLASS`/`CLASSID` pair: an int read, so the port asks for one
+  explicitly instead of letting a textual cell through as `"*"`.
+
+The duplication that three pages had grown (Race, SubRaces and now Class each resolved a 2DA cell into a
+control label) collapsed into one port-addition helper, `GUIClasses.setCellText` — a numeric cell is a
+strref and is looked up, a textual one (a `NAME`/`LOWER` label, or 2DA's `*`) is used as it is. Upstream
+hands the cell to `SetText` and resolves at draw time; the port draws resolved text, and this is the one
+place that decides which is which.
+
+Pinned by `r1999-iwd2-class.test.js` (8): the base-class pass with its `clsrcreq` gate (a paladin keeps
+its label and stays shut for an elf), the kit rewrite with its row-index bindings, the kit-less class
+unlocking Done, `ClassPress2`/`BackPress2`, `BaseClass` for a kit against a base class, the Back tail
+that zeroes `IE_CLASS`/`IE_KIT`, and the two refusals as named log lines.

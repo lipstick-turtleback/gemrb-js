@@ -203,6 +203,24 @@ export function setSize(view, w, h) {
 	return view;
 }
 
+/**
+ * Port addition — put a 2DA cell on a control. Upstream hands the cell straight to
+ * `SetText`, which takes a **strref** and resolves it while drawing; the port draws text
+ * that is already resolved, so a numeric cell is looked up in the TLK here and a textual
+ * one (a `LOWER`/`NAME` label, or the `*` default marker) is used as it is. Every chargen
+ * page that fills buttons from a table goes through this one helper.
+ *
+ * @param {object} view the control to label
+ * @param {string|number|null|undefined} value the table cell
+ * @param {(ref: number) => string} getString the facade's TLK lookup
+ * @returns {object|null} the view
+ */
+export function setCellText(view, value, getString) {
+	const text = typeof value === "number" ? (getString?.(value) ?? "") : String(value ?? "");
+	view?.setText?.(text);
+	return view;
+}
+
 /** GView.SetPos (GUIClasses.py:118–122) — move the view, keep its size. */
 export function setPos(view, x, y) {
 	const f = view.frame;

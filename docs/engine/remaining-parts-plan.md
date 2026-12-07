@@ -1475,9 +1475,14 @@ The order follows AGENTS.md "Default target and sequencing".
    **r1998 added `SubRaces`** — what `Race` hands over to: `PURE_RACE` is a row _name_, not a flag, and
    the three subrace buttons read racetext rows named `{PURE}_{SUBRACE<n>}`; an absent subrace keeps its
    button in place, emptied and disabled with `NO_IMAGE`, so the page draws the same layout for every
-   race. **31 of 42 iwd2 scripts ported**; left are `Class`, `Appearance`, `Autodetect`, `ImportFile`,
-   `CSound`, `GUILOAD` plus the five big overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`,
-   `GUIJRNL`).
+   race. **31 of 42 iwd2 scripts ported**.
+   **r1999 added `Class`** — the class/kit page the "Class" step opens: two passes over the same
+   GUICG:2 buttons, the first filling base classes from `clsrcreq` (labelled from `ClassText.LOWER`,
+   bound to their 1-based row index) and the second rewriting them with the picked class's kit rows
+   (`CLASS` == the class's `CLASSID`); Done stays shut while a kit is still owed, and `NextPress`
+   resolves a kit back to its base class index for `BaseClass`. **32 of 42 iwd2 scripts ported**; left
+   are `Appearance`, `Autodetect`, `ImportFile`, `CSound`, `GUILOAD` plus the five big overlays
+   (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`).
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

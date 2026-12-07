@@ -440,6 +440,7 @@ import * as CharGen7Iwd2Gui from "./GUIScripts/iwd2/CharGen7.js";
 import * as CharGen8Iwd2Gui from "./GUIScripts/iwd2/CharGen8.js";
 import * as CharGen9Iwd2Gui from "./GUIScripts/iwd2/CharGen9.js";
 import * as CharOverviewIwd2Gui from "./GUIScripts/iwd2/CharOverview.js";
+import * as ClassIwd2Gui from "./GUIScripts/iwd2/Class.js";
 import * as FeatsIwd2Gui from "./GUIScripts/iwd2/Feats.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as GenderIwd2Gui from "./GUIScripts/iwd2/Gender.js";
@@ -610,6 +611,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/SubRaces.py — what Race hands over to when SUBRACES.PURE_RACE is non-zero:
 		// four buttons (the pure race + three named subraces) that all bind `Race`.
 		SubRaces: SubRacesIwd2Gui,
+		// iwd2/Class.py — the class/kit page the "Class" step opens: two passes over the
+		// same buttons, the first from `clsrcreq` and the second from the picked class's kits.
+		Class: ClassIwd2Gui,
 		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 		// record sheet) rather than a window of its own.
