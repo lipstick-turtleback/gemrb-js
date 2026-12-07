@@ -9,6 +9,26 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1954 — LB-1 file 11: `Map.cpp`, a false FEATURE-DROP, and a dead gate
+
+`core/Map.cpp` (156 rows, 2188 body LOC) had five flags. Four are artifacts; the fifth was a bug in
+the instrument, and chasing the two other FEATURE-DROPs it left repo-wide turned up a true (if narrow)
+deviation in `Actor`.
+
+| Id   | Severity         | Port location              | Oracle              | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Status             |
+| ---- | ---------------- | -------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| FD-1 | P4 (measurement) | `scripts/port-depth.mjs`   | `Map.cpp:509`       | `Map::UpdateScripts` asks `core->HasFeature(GFFlags::RULES_3ED)` inline; the port asks `this.#isThirdEdition(game)`, whose body names the flag. The census scanned only the paired body, so a correctly ported feature branch read as `FEATURE-DROP` — and rule 15 makes that flag the one nobody may wave away. The scan now follows **one level** of called helpers (`helperBodiesFor`, bounded, no recursion) and `Map`'s row is clean. Two FEATURE-DROPs remain repo-wide and both are explained: `Interface`'s is the class-vs-constructor pairing (the flag is ported at `Interface.js:1279`), `Actor`'s is AC-1 below.                    | `fixed r1954`      |
+| AC-1 | P4               | `CFGCache.currentGameType` | `Actor.cpp:271–277` | Upstream's `Actor::Actor` calls `InitActorTables()` only when `CFGCache.currentGameType != core->config.GameType` — once per process per game type, with a static `maxProjectileCount` beside it. The port declares `currentGameType` and **never reads or writes it**: `initActorTables(gameData)` is a pure function the boot assembly calls per boot (`boot.js:3549`), so a second game type in one process re-derives the tables rather than reusing the first game's. That is the safer behaviour, but the field's comment claimed a gate that does not exist. Comment rewritten to state the deviation; the field stays for struct parity. | `documented r1954` |
+
+The four SHALLOW flags, each read against its span: `SelectObject` (`:86–142`) has **equal branch
+counts** (13/13) — C++ spreads the height extraction over if/else blocks, the port uses ternaries and
+one `Math.min` chain with the same comparison precedence; `GetColor` (`:159–174`) returns a module
+table verified colour by colour against `includes/RGBAColor.h:95–107`; `GetActorCount` (`:1987–1999`)
+and `GetScriptableByDialog` (`:2098–2126`) are scans whose **order** is preserved — actors, then the
+`INFOPOINT_DIALOGS` gate, then infopoints, then doors.
+
+Re-baselined **90 → 99**. Depth 59.2 % of a 62.2 % ceiling = 95.2 % of reachable.
+
 ## 2026-12-07 · r1953 — LB-1 file 10: `PathFinder.cpp`, the row the audit only named
 
 `core/PathFinder.cpp` was audited at r1782 (33 rows, 12 flags → 1) and its ledger said 85 %. The census

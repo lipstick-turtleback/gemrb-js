@@ -449,14 +449,54 @@ function normalizeFlagToken(text) {
 }
 
 /**
+ * Bodies of the helpers a JS body calls, one level deep (r1954).
+ *
+ * A feature branch is often moved into a named helper for readability —
+ * `Map::UpdateScripts` asks `core->HasFeature(GFFlags::RULES_3ED)` inline
+ * (`Map.cpp:509`), while the port asks `this.#isThirdEdition(game)`, whose body
+ * names the flag. Scanning only the caller reported the flag as dropped, which
+ * is a false positive about the port, not a finding.
+ *
+ * One level, at most `limit` distinct callees, no recursion: the set is finite
+ * and the walk terminates (rule 21). A same-named method in a sibling class of
+ * the same module can be picked up; that only ever *adds* text to a
+ * false-positive test, and the row still names every flag it could not find.
+ *
+ * @param {string} jsBody caller body text
+ * @param {{raw: string, definitions: Map<string, object>}} scan the module's scan
+ * @param {number} [limit]
+ * @returns {string} concatenated helper bodies, newline-joined
+ */
+export function helperBodiesFor(jsBody, scan, limit = 8) {
+	if (!jsBody || !scan?.definitions?.size) return "";
+	const out = [];
+	const seen = new Set();
+	const callRe = /\bthis\.#?([A-Za-z_$][\w$]*)\s*\(|\b(?!this\.)([A-Za-z_$][\w$]*)\s*\(/g;
+	for (const m of jsBody.matchAll(callRe)) {
+		const name = m[1] ?? m[2];
+		if (!name || seen.has(name)) continue;
+		const definition = scan.definitions.get(name);
+		if (!definition) continue;
+		seen.add(name);
+		out.push(scan.raw.slice(definition.bodyStart, definition.bodyEnd));
+		if (seen.size >= limit) break;
+	}
+	return out.join("\n");
+}
+
+/**
  * Does a JS body reproduce the given upstream flag names? The token is compared
  * exactly first, then modulo case and underscores — the port writes
  * `this.pst_flags` where upstream's local is `pstflags`, and `gameType` for
  * `GameType`; those are spellings, not dropped branches.
+ *
+ * `helperText` (optional) is the one-level helper bodies from
+ * {@link helperBodiesFor}, so a flag moved into a named helper is not a drop.
  */
-export function missingFeatureFlags(upstreamFeatures, jsBody) {
-	const normalized = normalizeFlagToken(jsBody);
-	const present = (flag) => jsBody.includes(flag) || normalized.includes(normalizeFlagToken(flag));
+export function missingFeatureFlags(upstreamFeatures, jsBody, helperText = "") {
+	const text = helperText ? `${jsBody}\n${helperText}` : jsBody;
+	const normalized = normalizeFlagToken(text);
+	const present = (flag) => text.includes(flag) || normalized.includes(normalizeFlagToken(flag));
 	const missing = [...upstreamFeatures.flags].filter((flag) => !present(flag));
 	if (upstreamFeatures.gameType > 0 && !present("GameType")) missing.push("GameType");
 	if (upstreamFeatures.isIWD2 > 0 && !present("IsIWD2")) missing.push("IsIWD2");
@@ -1093,7 +1133,7 @@ export function flagsFor(up, js, upRawBody = null) {
 			flags.push("SHALLOW");
 		}
 	}
-	const dropped = missingFeatureFlags(up.features, js.body);
+	const dropped = missingFeatureFlags(up.features, js.body, js.helperText ?? "");
 	if (dropped.length) flags.push("FEATURE-DROP");
 	if (js.citesInside === 0) flags.push("UNCITED");
 	if (looksStub(js.body, js, js.rawBody, up, upRawBody)) flags.push("STUB");
@@ -1415,7 +1455,12 @@ export function censusFile(rel, rec) {
 			resolved = null;
 			js = null;
 		}
-		if (js) js.byCite = resolved.byCite === true;
+		if (js) {
+			js.byCite = resolved.byCite === true;
+			// One level of called helpers, so a feature flag moved into a named
+			// helper is not reported as dropped (r1954, FOLDED-style false positive).
+			js.helperText = helperBodiesFor(js.body, resolved.scan);
+		}
 		if (byNameCount.get(up.name) > 1) up.overloaded = true;
 		const row = {
 			name: up.name,
@@ -1442,7 +1487,7 @@ export function censusFile(rel, rec) {
 		row.flags = flagsFor(up, js, source.slice(up.bodyStart, up.bodyEnd));
 		// name the dropped flags in the row, so a reader can check the claim
 		if (row.flags.includes("FEATURE-DROP") && js) {
-			row.dropped = missingFeatureFlags(up.features, js.body);
+			row.dropped = missingFeatureFlags(up.features, js.body, js.helperText ?? "");
 		}
 		rows.push(row);
 	}

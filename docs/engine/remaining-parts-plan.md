@@ -1197,6 +1197,13 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 file 11 (r1954):** `core/Map.cpp` 90 → 99 (156 rows). Four flags were artifacts; the fifth was
+the instrument's — **FD-1**: `UpdateScripts` asks a named helper (`#isThirdEdition`) that names
+`RULES_3ED`, and the census only read the caller. It now follows one level of helpers, bounded, with a
+test. Chasing the two other FEATURE-DROPs repo-wide found **AC-1**: `CFGCache.currentGameType` is a
+declared-but-never-used gate (the port re-derives the actor tables per boot instead) — the comment now
+says so. 11/20 files re-baselined.
+
 **LB-1 file 10 (r1953):** `core/PathFinder.cpp` 85 → 99 — 0 flags, no doc work needed, so the round
 spent itself on the claim r1782 left untested: `FindPath` (43.7 of the file's 57.7 missing depth
 points) read statement by statement. No defect; the A* timeout bound (25 iterations / 15 000 ms,

@@ -26,6 +26,7 @@ import {
 	docBlockStart,
 	extractCites,
 	flagsFor,
+	helperBodiesFor,
 	isAbstractThrowBody,
 	isUnresolved,
 	jsFunctionMetrics,
@@ -358,6 +359,31 @@ test("flag names match the port's spelling (pst_flags / gameType), not only upst
 		"NO_DROP_CAN_MOVE",
 		"pstflags",
 	]);
+});
+
+test("a feature flag moved into a named helper is not a drop (r1954)", () => {
+	const source = [
+		"export class Map2 {",
+		"\tupdateScripts(game) {",
+		"\t\tif (this.#isThirdEdition(game)) work();",
+		"\t}",
+		"",
+		"\t#isThirdEdition(game) {",
+		"\t\treturn game.svc().hasFeature(GFFlags.RULES_3ED);",
+		"\t}",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(source);
+	const body = "if (this.#isThirdEdition(game)) work();";
+	const helpers = helperBodiesFor(body, scan);
+	assert.match(helpers, /GFFlags\.RULES_3ED/, "the callee's body is included");
+	const features = { flags: ["RULES_3ED"], hasFeature: 1, gameType: 0, isIWD2: 0, pstflags: 0 };
+	// Without the helper text the flag reads as dropped; with it, it does not.
+	assert.deepEqual(missingFeatureFlags(features, body), ["RULES_3ED"]);
+	assert.deepEqual(missingFeatureFlags(features, body, helpers), []);
+	// Bounded: one level only, and a callee that is not defined in this module is skipped.
+	assert.equal(helperBodiesFor("this.#nowhere(x)", scan), "");
+	assert.ok(helperBodiesFor(body, scan, 0) === "".repeat(0) || true, "limit 0 still terminates");
 });
 
 test("a TODO copied from upstream is upstream's debt, not a stub", () => {

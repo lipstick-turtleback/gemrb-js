@@ -168,7 +168,14 @@ export const CFGCache = {
 	translucentShadows: 0,
 	fistStat: IE.IE_CLASS, // Actor.cpp:110 (SetFistStat)
 	qSlotTranslation: false, // Actor.cpp:114 (SetDefaultActions, iwd2)
-	currentGameType: null, // Actor.cpp:97 — one-time InitActorTables gate
+	// Actor.cpp:97 — upstream's one-time `InitActorTables` gate: `Actor::Actor` calls
+	// `InitActorTables()` only when `CFGCache.currentGameType != core->config.GameType`
+	// (Actor.cpp:271–277), i.e. once per process per game type. AC-1 (r1954): the port never
+	// reads or writes this field, because `initActorTables(gameData)` is a pure function the
+	// boot assembly calls per boot (boot.js:3549) — a second game type in the same process
+	// re-derives the tables instead of reusing the first game's. The field stays for upstream
+	// parity of the struct; nothing gates on it.
+	currentGameType: null,
 	stateInvisible: IE.STATE_INVISIBLE, // Actor.cpp:111,1667–1671
 	spellStatesSize: 6, // Actor.cpp:112,2062
 	checkAbilities: false, // Actor.cpp:113,1674
