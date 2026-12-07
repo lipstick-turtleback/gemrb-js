@@ -486,6 +486,7 @@ import * as GuiLoadPstGui from "./GUIScripts/pst/GUILOAD.js";
 import * as GuiMaPstGui from "./GUIScripts/pst/GUIMA.js";
 import * as GuiMgPstGui from "./GUIScripts/pst/GUIMG.js";
 import * as GuiPrPstGui from "./GUIScripts/pst/GUIPR.js";
+import * as GuiSavePstGui from "./GUIScripts/pst/GUISAVE.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
 import * as LoadScreenPstGui from "./GUIScripts/pst/LoadScreen.js";
 import * as MazePstGui from "./GUIScripts/pst/Maze.js";
@@ -768,6 +769,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// `Memorized` binding, re-installed each redraw), 20 known on 14–33 whose values the
 		// draw writes, levels 0–5, the visibility gate, info window GUIPR:4 and confirm GUIPR:6.
 		GUIPR: GuiPrPstGui,
+		// pst/GUISAVE.py — the load page's twin with one extra "new game" row: cancel 46, save
+		// 14–17 (`SaveIdx`), delete 18–21, previews 1–4, portraits 22+i*6+j, detail window 1,
+		// delete question on window 3 (the page is hidden, not shadowed), and both windows toggling.
+		GUISAVE: GuiSavePstGui,
 		// pst/LoadScreen.py — PST's load screen: no loadhint table at all, the game's own
 		// STR_LOADMOS mosaic or one of three random families by screen kind (GUILS/GUISG/
 		// GUIDS10), and the GSKULOFF→GSKULON skull on the bar's EndReached.
@@ -5905,6 +5910,12 @@ export async function bootEngine({
 			saveGame:
 				guiHooks.windowServices?.saveGame ??
 				((save, name, preview) => saveGames.createSaveGame(save, name, preview)),
+			/** GemRB.SaveGame's other prototype, `SaveGame(position[, version, preview])`
+			 * (GUIScript.cpp:4304, :4358–4365): `CreateSaveGame(slot,
+			 * MultipleQuickSaves, preview)` — the slot form pst/GUISAVE.py:286 uses for
+			 * its QuickSavePressed. */
+			saveGameSlot: (index, preview = null) =>
+				saveGames.createSaveGameAtIndex(index, preview, true, Boolean(config.MultipleQuickSaves)),
 			// GemRB.DeleteSaveGame (GUIScript.cpp:4389–4397 → SaveGameIterator.cpp:704)
 			// — GUILOAD.py:189.
 			deleteSaveGame:

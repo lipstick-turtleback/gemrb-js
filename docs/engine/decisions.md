@@ -5914,3 +5914,49 @@ for a monk; the memorized draw with the re-installed border, the spent/unspent p
 walk; the 0…5 clamp; the info window (window 4, `SPL` icon, event proxy, grey modal); the confirmation
 (window 6, default/escape, the removal reaching the book) and the direct unmemorize; both top-window
 loaders; and the two refusals.
+
+## 2026-12-07 — PST's save windows: two toggles, a hidden page and an extra row (r2034)
+
+`pst/GUISAVE.py` (296 lines) is the sixteenth PST script and `pst/GUILOAD.py`'s twin with one extra row: the
+list opens on `max(0, len(Games) - 4 + 1)` — "one more for the 'new game'" (`:79`) — and the row just past
+the last save is the "Empty" slot (strref 28647) that starts a save, savable but not deletable (`:101–106`).
+The frame is the load page's (cancel 46, save 14–17 with strref 28645, delete 18–21 with 28640, previews
+1–4, portraits `22+i*6+j`, scrollbar 13, labels `0x10000004+i`/`0x10000008+i`) with the row variable named
+`SaveIdx`; the previews and portraits are picture-only here — unlike the load page's LOCKED ones (`:66–73`
+vs `GUILOAD.py:44–55`).
+
+Four shapes this file owns and the shared `GUISAVE.py` does not, all pinned:
+
+- **Both windows are toggles.** `OpenSaveWindow` with a page up closes it and returns (`:33–41`), which is
+  exactly what `CancelPress` is (`:180–182`), and `OpenSaveDetailWindow` closes the dialog it finds
+  (`:187–192`) — the detail window's own Cancel button is bound to that call (`:211`).
+- **The delete question hides the page instead of shadowing it**: `SaveWindow.SetVisible(False)` then
+  `ConfirmWindow.Focus()`, with no `ShowModal` (`:158–178`), and the question is GUISAVE **3**. Upstream
+  never shows the page again; its Escape toggle closes it, so the flow is kept verbatim (this is a PST
+  quirk, recorded rather than repaired).
+- **The confirm/cancel asymmetry of `ConfirmWindow`**: `DeleteGameCancel` clears the global (`:154`),
+  `DeleteGameConfirm` deliberately does not (`:137–140`). The port keeps the one slot and the asymmetry.
+- **`CloseSaveWindow` re-enters the page to close it** (`:290`) and then either quits to `Start`
+  (`QuitAfterSave`, `:291–294`) or hands over to `GUIOPT.OpenOptionsWindow` (`:296`); the load-screen call
+  `ConfirmedSaveGame` would make is commented out upstream (`:278`) and stays out.
+
+One seal this round needed: PST's `QuickSavePressed` uses `GemRB.SaveGame`'s *slot* prototype
+(`SaveGame(1, -1, preview)`, `GUIScript.cpp:4304`, `:4358–4365`), while the facade only carried the
+`(save, name, preview)` form. The facade now also exposes `saveGameSlot(index, preview)` →
+`CreateSaveGameAtIndex(slot, MultipleQuickSaves, preview)`, so the second prototype is reachable —
+`pst/GUISAVE.py:286` is its first caller.
+
+Port additions (rule 12): every control the pack does not author is logged with its id under `pst/GUISAVE`;
+the empty-name return in `ConfirmedSaveGame` (`:272–273`) and both "window is gone" guards log, where
+upstream is silent.
+
+Pinned by `r2034-pst-guisave.test.js` (20): the registry against the shared binder; the preview taken
+between two GAMEWIN states; the frame wiring (`SaveIdx` bindings, picture-only previews and portraits, the
+event proxy); the `len - 4 + 1` seed with no scrollbar range; the page toggle; the three-way row draw
+(save / Empty / blank) with the file date in the list; the detail window (Overwrite vs Save, the game-date
+label, the name edit's ValueChange/Done, the captured preview, the portrait flags, the grey modal and the
+focus *after* it); its toggle; the empty-name Save button; `ConfirmedSaveGame` (save call, both toggles, and
+the logged empty name); the slot-form quick save; the delete question (hidden page, GUISAVE 3, default and
+escape, focus without a modal); the confirmed delete (removal, the dictionary write the load page does not
+do, the `len - 4 + 1` range, the redraw, the page left hidden); cancel vs confirm's global; both
+`CloseSaveWindow` paths; and the three refusals.
