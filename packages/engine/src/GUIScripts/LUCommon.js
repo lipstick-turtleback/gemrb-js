@@ -14,9 +14,11 @@ import {
 	getKitIndex,
 	getKitRowName,
 	getRaceRowName,
+	isDualClassed,
 	isDualClassedDetailed,
 	isDualSwap,
 	isMultiClassed,
+	isNamelessOne,
 } from "./GUICommon.js";
 
 /** GetNextLevelExp (LUCommon.py:15–25): the XP required to gain the next level.
@@ -61,6 +63,65 @@ function loadTable(svc, name, silent = false) {
 	const table = svc?.loadTable?.(name) ?? svc?.gameData?.loadTable?.(name, true) ?? null;
 	if (!table && !silent) Log(LogLevel.ERROR, "LUCommon", "table {} is missing", name);
 	return table;
+}
+
+/**
+ * GetNextLevels (LUCommon.py:27–59) — the level each class reaches at the actor's current XP.
+ * TNO is the only character with per-class XP pools (:33, :52–54); everyone else divides XP by
+ * the *number* of classes the same way upstream's integer division does. A dual-classed actor
+ * only advances its active class, and the inactive one's level is what keeps a reactivation
+ * possible (:36–42).
+ * @param {object} actor the levelling PC
+ * @param {number[]} classes the class ids, in level-stat order
+ * @param {object} [svc] the GUI-script facade (its `gameType` is the PST test)
+ * @returns {number[]} three levels, 0 where the class is absent
+ */
+export function getNextLevels(actor, classes, svc = null) {
+	const tables = getCommonTables();
+	const isPST = svc?.gameType === "pst";
+	const out = [0, 0, 0];
+	// "Used only for TNO, all other games divide XP/Number of classes" (:32–33)
+	const xpStats = [IE.IE_XP, IE.IE_XP_MAGE, IE.IE_XP_THIEF];
+	let numClasses;
+	if (isDualClassed(actor, tables)) {
+		numClasses = 1;
+		if (isDualSwap(actor, null, tables)) out[1] = actor.getStat(IE.IE_LEVEL);
+		else out[1] = actor.getStat(IE.IE_LEVEL2);
+	} else if (isNamelessOne(actor, isPST)) {
+		// no guaranteed class-getting order (:44–46)
+		numClasses = 3;
+	} else {
+		numClasses = classes.filter((c) => c > 0).length;
+	}
+	const tno = isNamelessOne(actor, isPST);
+	for (let i = 0; i < numClasses; i++) {
+		if (tno) {
+			// TNO is the only character in all games that tracks individual XP stats (:52–54)
+			out[i] = getNextLevelFromExp(actor.getStat(xpStats[i]), classes[i], tables);
+		} else {
+			// "In all other cases, XP cut exactly by number of classes" (:56–57)
+			const share = Math.floor(actor.getStat(IE.IE_XP) / numClasses);
+			out[i] = getNextLevelFromExp(share, classes[i], tables);
+		}
+	}
+	return out;
+}
+
+/**
+ * GetLevelDiff (LUCommon.py:61–78) — `max(0, Level[i] - current)` per class, with the level
+ * stats swapped for a dual swap (:67–73): the new class advances the stat the multiclass
+ * combination uses, not the one its own id would suggest.
+ * @param {object} actor the levelling PC
+ * @param {number[]} level the levels `getNextLevels` answered
+ * @param {object} [svc] the GUI-script facade
+ * @returns {number[]} the number of levels gained per class
+ */
+export function getLevelDiff(actor, level, svc = null) {
+	void svc; // the facade is part of the shared helper signature
+	const tables = getCommonTables();
+	let levelStat = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
+	if (isDualSwap(actor, null, tables)) levelStat = [IE.IE_LEVEL2, IE.IE_LEVEL, IE.IE_LEVEL3];
+	return level.map((l, i) => Math.max(0, l - actor.getStat(levelStat[i])));
 }
 
 /** GetAllClasses (LUCommon.py:146–152) — level stats are implicitly keyed by class id. */

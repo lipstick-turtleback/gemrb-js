@@ -6295,3 +6295,41 @@ proficiency pool against `FREESLOTS` and the overflow into the chosen weapon; th
 `IE_LEVEL` arms; `skills.save()` + `saveNewSpells` + the window close and the skill-window hand-off with
 its characteristic points; the `GLOBAL("Specialist")` 1–9 lookups and their float messages; and the
 logged refusals when the class table, the level row or the runtime is missing.
+
+## 2026-12-07 — r2043: PST's level-up page closes the chain (`pst/GUIREC` complete)
+
+`OpenLevelUpWindow` (`GUIREC.py:890–1183`) is the last piece of PST's record sheet: GUIREC:4 with
+Accept, the avatar/class/AC labels, the five saving throws, both HP pools and the overview text. With
+it the module is registered in the `GAME_SCRIPT_MODULES.pst` overlay and
+`pst/FloatMenuWindow.js`'s records press opens the page (its old named refusal is gone).
+
+- **Two `LUCommon` helpers were missing and are now ported.** `GetNextLevels` (`LUCommon.py:27–59`)
+  is the only place that knows TNO draws from three separate XP stats (`IE_XP`/`IE_XP_MAGE`/
+  `IE_XP_THIEF`) while every other character divides its XP by the class *count*; `GetLevelDiff`
+  (`:61–78`) applies `max(0, Level - current)` with the dual-swap's stat order. The PST page is their
+  first caller, but the law is generic — the helpers live in `GUIScripts/LUCommon.js`, not in the
+  game's file.
+- **Upstream's level-count loop needs a progress bound.** `while avatar_header['XP'] >=
+  GetNextLevelExp(NextLevel, Class)` (`:999–1001`, `:1049–1052`, `:1076–1079`) terminates only
+  because the PST `GetNextLevelExp` (`:425–436`) extrapolates past level 20 with `LVL21PLS`'s XPGAP.
+  A class row whose XPGAP is 0 makes the Python loop spin forever, so the port requires the threshold
+  to *rise* at every step and otherwise stops with a logged warning (rule 21). The bound is the
+  helper's own arithmetic, not an invented iteration cap.
+- **`LevelUp.getNewSpells` takes the port's `(old, new)` pair.** Upstream reads
+  `Level`/`LevelDiff` out of its module globals; the port's helper takes `{name, level, newLevel}`
+  objects, so the page builds them from `getNextLevels`/`getLevelDiff` at the call site — the same
+  arithmetic upstream performs on `Level1 = Level - LevelDiff` (`:988–990`).
+- **`LUSkillsSelection.setupSkillsWindow` keeps its port signature.** Upstream's last two arguments
+  are `classid, scroll`; the port injects `services` in that position (its `classid`/`scroll` live in
+  an options object), so the PST call passes `{classid: 0, scroll: false}` — the same `0, False`.
+- **GR-2 shows end-to-end here.** A TNO never gains proficiency points (`GainedWeapProfs` compares
+  the lowercased `PrimClass` with "FIGHTER"), so the overview's generic proficiency line never
+  appears for him; the page is pinned to that, not worked around.
+
+Pinned by `r2043-pst-guirec-levelupwindow.test.js` (11): `GetNextLevels`/`GetLevelDiff` for a single
+class, a multiclass pair and TNO's three pools; the avatar/class/AC labels and the Accept strref; the
+save labels (a save never gets worse), both HP pools and the class die that rolled them; the overview
+lines (HP, CON, THAC0 written on open, the specialist text, GR-2's missing proficiency line); the
+multiclass arm's halved HP and both save tables; the two logged refusals; the flat-XPGAP bound; the
+Accept wiring and Done gate; and the state the accept press reads. r2039's refusal pin became the
+"no GUIREC:4" refusal it now is, and r2037's records-press title follows the wiring.

@@ -489,6 +489,7 @@ import * as GuiMaPstGui from "./GUIScripts/pst/GUIMA.js";
 import * as GuiMgPstGui from "./GUIScripts/pst/GUIMG.js";
 import * as GuiOptPstGui from "./GUIScripts/pst/GUIOPT.js";
 import * as GuiPrPstGui from "./GUIScripts/pst/GUIPR.js";
+import * as GuiRecPstGui from "./GUIScripts/pst/GUIREC.js";
 import * as GuiSavePstGui from "./GUIScripts/pst/GUISAVE.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
 import * as LoadScreenPstGui from "./GUIScripts/pst/LoadScreen.js";
@@ -724,6 +725,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 	// credits tail) — bg2's quits straight away and iwd2's hands off to GUIWORLD.
 	pst: Object.freeze({
 		QuitGame: QuitGamePstGui,
+		// pst/GUIREC.py — the record sheet: the window (GUIREC 3), the information and
+		// biography pages (5, 12) and the level-up page (4) with the accept and the
+		// specialisations. `GetStatOverview`/`GetCharacterHeader` are the shared builders.
+		GUIREC: GuiRecPstGui,
 		// pst/GUIOPT.py — the options pages: the "peacock tail" main window (it pauses once and
 		// force-saves the config), the video/audio/gameplay/feedback/autopause modals, the
 		// load/quit questions (the Load Game label is whitespace-squished), the key map

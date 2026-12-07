@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/pst/GUIREC.py — PST's record sheet (GUIREC 3).
 //
-// Slices 1–3a of the file: the module state, the records window's init and update, the nine
-// help handlers and the two data builders (`GetCharacterHeader`, `GetStatOverview`) at
-// `GUIREC.py:43–599`, then the information page (`:600–707`), the biography (`:708–740`),
-// `RedrawSkills` (`:881–888`) and the six level-up helpers (`:1184–1297`: TNO's saves, the
-// new-level test, the HP roll, the CON bonus, THAC0 and the proficiency points). What is still
-// missing is the level-up window itself (`AcceptLevelUp`, `HandleSpecializationBonuses`,
-// `OpenLevelUpWindow`), so the module stays **unregistered** in the game-script overlay and a
-// Level Up press still reaches `pst/FloatMenuWindow.js`'s logged refusal rather than a
-// half-bound window.
+// The whole file is ported: the module state, the records window's init and update, the nine help
+// handlers and the two data builders (`GetCharacterHeader`, `GetStatOverview`) at
+// `GUIREC.py:43–599`, the information page (`:600–707`), the biography (`:708–740`), the level-up
+// accept and its specialisations (`:741–879`), `RedrawSkills` (`:881–888`), the level-up page
+// itself (`:890–1183`) and the six helpers (`:1184–1297`: TNO's saves, the new-level test, the HP
+// roll, the CON bonus, THAC0 and the proficiency points). The module is registered in the
+// game-script overlay (`GAME_SCRIPT_MODULES.pst`), and `pst/FloatMenuWindow.js`'s records press
+// opens it.
 //
 // `svc` seams: loadWindow, getView, getString, getOption, getVar, setVar, canLevelUp,
 // getCombatDetails, loadSymbol, getPCStats, getPartySize, gameGetSelectedPCSingle, getImage,
@@ -30,6 +29,7 @@ import {
 	getActorClassTitle,
 	getClassRowName,
 	hasMultiClassBits,
+	isMultiClassed,
 	isNamelessOne,
 	namelessOneClass,
 	setCurrentDateTokens,
@@ -41,8 +41,11 @@ import {
 	toggleWindow,
 } from "../GUICommonWindows.js";
 import { getAbilityBonuses, getBonusSpells, getValidSkill, typeSetStats } from "../GUIRECCommon.js";
-import { saveNewSpells } from "../LevelUp.js";
+import { getNewSpells, saveNewSpells } from "../LevelUp.js";
+import { getLevelDiff, getNextLevels } from "../LUCommon.js";
+import { LUSKILLS_TYPE_LEVELUP, setupSkillsWindow } from "../LUSkillsSelection.js";
 import { openReformPartyWindow } from "../PartyReform.js";
+import { checkKarachUpgrade } from "./Game.js";
 import { openLUStatsWindow, pyFormat } from "./NewLife.js";
 
 /** GUIREC.py:43–46 — the four window globals (only the first is set by this slice). */
@@ -148,7 +151,24 @@ const SPECIALIST_MESSAGES = Object.freeze({
 });
 
 /** The level-up page's controls this slice touches (GUIREC.py:893, :1157). */
-const CID_LEVELUP = Object.freeze({ DONE: 0, TEXT: 3 });
+/** GUIREC:4's controls (GUIREC.py:902–1180), by the ids the window script addresses. */
+const CID_LEVELUP = Object.freeze({
+	DONE: 0,
+	TEXT: 3,
+	NAME: 0x10000000,
+	CLASS: 0x10000001,
+	SAVE_DEATH: 0x10000019,
+	SAVE_WAND: 0x1000001b,
+	SAVE_POLY: 0x1000001d,
+	SAVE_BREATH: 0x1000001f,
+	SAVE_SPELL: 0x10000021,
+	AC: 0x10000023,
+	HP: 0x10000025,
+	HP_MAX: 0x10000027,
+});
+
+/** GUIREC.py:899 — the level-up page is window 4 of the GUIREC pack. */
+const WINDOW_LEVELUP = 4;
 
 const WINDOW_ID = 3;
 const WINDOW_INFO = 5; // GUIREC.py:613
@@ -560,12 +580,344 @@ export function openBiographyWindow(svc) {
 }
 
 /**
- * OpenLevelUpWindow (GUIREC.py:890–1183) — the level-up chain, still the next slice of this
- * port; the press is a named refusal until then (rule 12), never a silent no-op.
- * @param {object} _svc the GUI-script facade
+ * The levels an XP pool pays for: upstream's `while XP >= GetNextLevelExp(NextLevel, Class)`
+ * (:999–1001, :1049–1052, :1076–1079) against the PST module's own GetNextLevelExp (:425–436),
+ * which extrapolates past level 20 from `LVL21PLS`. That helper is what makes the Python loop
+ * terminate — a table with a flat XPGAP would spin forever — so the port requires the threshold
+ * to *rise* at every step and otherwise stops with a log (rule 21).
+ * @param {object} svc the GUI-script facade
+ * @param {number} xp the pool this class draws from
+ * @param {number} startLevel the level the class is at
+ * @param {string} className the class row name
+ * @returns {number} how many levels the XP pays for
  */
-export function openLevelUpWindow(_svc) {
-	Log(LogLevel.WARNING, "pst/GUIREC", "OpenLevelUpWindow: not ported yet (slice 3)");
+function levelsGained(svc, xp, startLevel, className) {
+	let next = startLevel;
+	for (;;) {
+		const threshold = getNextLevelExp(svc, next, className);
+		if (xp < threshold) break;
+		const after = getNextLevelExp(svc, next + 1, className);
+		if (after <= threshold) {
+			Log(
+				LogLevel.WARNING,
+				"pst/GUIREC",
+				"the XP threshold for {} does not rise past level {} ({} xp left over); stopping there",
+				className,
+				next,
+				xp,
+			);
+			break;
+		}
+		next += 1;
+	}
+	return next - startLevel;
+}
+
+/**
+ * OpenLevelUpWindow (GUIREC.py:890–1183) — GUIREC:4: the Accept button, the avatar's name, class
+ * and AC, the five saving throws, both HP pools and the overview text that lists what the level
+ * hands out. Everything the page *decides* (the race of the level count, the HP roll, the CON
+ * bonus, THAC0, the saves, the proficiency points) comes from the helpers above; this function
+ * only lays it out and keeps the state AcceptLevelUp reads.
+ * @param {object} svc the GUI-script facade
+ */
+export function openLevelUpWindow(svc) {
+	const tables = getCommonTables();
+	const window = svc.loadWindow?.(WINDOW_LEVELUP, WINDOW_PACK) ?? null; // :899
+	if (!window) {
+		Log(LogLevel.ERROR, "pst/GUIREC", "OpenLevelUpWindow: GUIREC:4 is unavailable");
+		return;
+	}
+	levelUpWindow = window;
+
+	// :901–905 — Accept (the page's zero control, "Done" in the later windows)
+	const accept = window.getControl(CID_LEVELUP.DONE);
+	accept?.setText(4192);
+	accept?.setAction(ControlAction.Click, () => acceptLevelUp(svc));
+	accept?.makeDefault?.();
+
+	const pc = svc.gameGetSelectedPCSingle?.() ?? null; // :907
+	if (!pc) {
+		Log(LogLevel.ERROR, "pst/GUIREC", "OpenLevelUpWindow: no selected PC");
+		return;
+	}
+
+	// :909–912 — the bios row name stands in for the avatar (the weapprof column is keyed by it)
+	const bios = gsOf(svc)?.gameData?.loadTable?.("bios", true) ?? null;
+	if (!bios) Log(LogLevel.WARNING, "pst/GUIREC", "OpenLevelUpWindow: bios.2da is missing");
+	const specific = pc.getStat?.(IE.IE_SPECIFIC) ?? 0;
+	const avatarName = bios?.getRowName?.(specific) ?? "";
+
+	// :914–921 — the five saving throws as they stand
+	savThrows = [
+		pc.getStat(IE.IE_SAVEVSDEATH),
+		pc.getStat(IE.IE_SAVEVSWANDS),
+		pc.getStat(IE.IE_SAVEVSPOLY),
+		pc.getStat(IE.IE_SAVEVSBREATH),
+		pc.getStat(IE.IE_SAVEVSSPELL),
+	];
+	hpGained = 0; // :923–930
+	conHPBon = 0;
+	thac0Updated = false;
+	thac0 = 0;
+	weapProfGained = 0;
+	weapProfType = -1;
+	currWeapProf = 0;
+
+	// :932–947 — TNO counts his unassigned slots, companions their favoured weapon
+	const tno = isNamelessOne(pc, svc?.gameType === "pst");
+	if (tno) {
+		currWeapProf = pc.getStat(IE.IE_FREESLOTS);
+	} else {
+		for (let i = 0; i < 6; i++) {
+			const name = tables?.WeapProfs?.getRowName?.(i) ?? "";
+			const value = tables?.WeapProfs?.queryField?.(name, avatarName) ?? null;
+			if (Number(value) === 1) {
+				weapProfType = i;
+				break;
+			}
+		}
+	}
+	for (let i = 0; i < 6; i++) currWeapProf += pc.getStat(IE.IE_PROFICIENCYBASTARDSWORD + i);
+
+	// :949–962 — name, class and AC
+	const classRow = getClassRowName(pc, -1, tables);
+	cellText(svc, window.getControl(CID_LEVELUP.NAME), pc.getLongName?.() ?? "");
+	cellText(
+		svc,
+		window.getControl(CID_LEVELUP.CLASS),
+		tables?.ClassText?.queryField?.(classRow, "LOWER") ?? "",
+	);
+	window.getControl(CID_LEVELUP.AC)?.setText(String(pc.getStat(IE.IE_ARMORCLASS)));
+
+	// :964–979 — the multiclass variables, overridden for TNO (fighter, mage, thief)
+	const multi = isMultiClassed(pc, 1, tables, svc?.gameType === "iwd2");
+	classes = [multi[1], multi[2], multi[3]];
+	numClasses = multi[0];
+	let isMulti = numClasses > 1;
+	if (!isMulti) {
+		numClasses = 1;
+		classes = [pc.getStat(IE.IE_CLASS)];
+	}
+	if (tno) {
+		isMulti = true;
+		numClasses = 3;
+		classes = [2, 1, 4];
+	}
+
+	// :981–982 — the levels the XP pays for and how many of them are new
+	level = getNextLevels(pc, classes, svc);
+	levelDiff = getLevelDiff(pc, level, svc);
+
+	// :984–985 — LevelUp.GetNewSpells answers in module globals upstream; the port's version
+	// takes the per-class (old, new) pair and answers the object acceptLevelUp saves.
+	spells = getNewSpells(
+		pc,
+		level.map((newLevel, i) => ({
+			name: getClassRowName(classes[i], "class", tables),
+			level: newLevel - levelDiff[i],
+			newLevel,
+		})),
+		svc,
+	);
+
+	// :987–992 — the thief-skill page, then the Done gate
+	const level1 = level.map((l, i) => l - levelDiff[i]);
+	skills = setupSkillsWindow(
+		pc,
+		LUSKILLS_TYPE_LEVELUP,
+		levelUpWindow,
+		() => redrawSkills(svc),
+		level1,
+		level,
+		svc,
+		{ classid: 0, scroll: false }, // :991 — upstream passes 0, False
+	);
+	redrawSkills(svc);
+
+	let savThrUpdated = false; // :915
+	if (avatarHeader.SecoLevel === 0) {
+		// :994–1036 — single classed (or TNO's first class): one level count
+		numOfPrimLevUp = levelsGained(svc, avatarHeader.XP, avatarHeader.PrimLevel, classRow);
+		numOfSecoLevUp = 0;
+		const nextLevel = avatarHeader.PrimLevel + numOfPrimLevUp;
+
+		// :1003–1005 — the proficiency points each new level hands out
+		for (let i = 0; i < numOfPrimLevUp; i++) {
+			weapProfGained += gainedWeapProfs(
+				svc,
+				pc,
+				currWeapProf + weapProfGained,
+				avatarHeader.PrimLevel + i,
+				avatarName,
+			);
+		}
+
+		// :1007–1013 — hit points and the CON bonus
+		hpGained += getSingleClassHP(svc, pc, classRow, avatarHeader.PrimLevel, numOfPrimLevUp);
+		const conType = classRow === "FIGHTER" ? 0 : 1;
+		conHPBon = getConHPBonus(svc, pc, numOfPrimLevUp, 0, conType);
+
+		// :1015–1019 — THAC0, and whether it improved
+		thac0 = getThac0(svc, classRow, nextLevel);
+		if (thac0 < pc.getStat(IE.IE_TOHIT, 1)) thac0Updated = true;
+
+		// :1021–1036 — saving throws
+		if (tno) {
+			savThrUpdated = getNewTNOSaves(svc, pc, classRow, savThrows, nextLevel);
+		} else {
+			const saveName = tables?.Classes?.queryField?.(classRow, "SAVE") ?? "";
+			const saveTable = saveName ? (svc.loadTable?.(saveName) ?? null) : null;
+			if (!saveTable) {
+				Log(
+					LogLevel.WARNING,
+					"pst/GUIREC",
+					"OpenLevelUpWindow: no saving-throw table for class {}",
+					classRow,
+				);
+			} else if (nextLevel < 22) {
+				for (let i = 0; i < 5; i++) {
+					const thr = saveTable.queryFieldSigned?.(i, nextLevel - 1) ?? 0;
+					if (thr < savThrows[i]) {
+						savThrows[i] = thr;
+						savThrUpdated = true;
+					}
+				}
+			}
+		}
+	} else {
+		// :1038–1097 — a fighter/X multiclass, "a bit hardcoded" upstream too
+		numOfPrimLevUp = levelsGained(svc, avatarHeader.XP, avatarHeader.PrimLevel, "FIGHTER");
+		const primNextLevel = avatarHeader.PrimLevel + numOfPrimLevUp;
+		for (let i = 0; i < numOfPrimLevUp; i++) {
+			weapProfGained += gainedWeapProfs(
+				svc,
+				pc,
+				currWeapProf + weapProfGained,
+				avatarHeader.PrimLevel + i,
+				avatarName,
+			);
+		}
+		// :1057–1064 — the primary class's saves
+		const figSaves = svc.loadTable?.("SAVEWAR") ?? null;
+		if (!figSaves) {
+			Log(LogLevel.WARNING, "pst/GUIREC", "OpenLevelUpWindow: SAVEWAR is missing");
+		} else if (primNextLevel < 22) {
+			for (let i = 0; i < 5; i++) {
+				const thr = figSaves.queryFieldSigned?.(i, primNextLevel - 1) ?? 0;
+				if (thr < savThrows[i]) {
+					savThrows[i] = thr;
+					savThrUpdated = true;
+				}
+			}
+		}
+		// :1065–1073 — which multiclass this is: Fighter/Mage (Dak'kon) or Fighter/Thief (Annah)
+		let secondClass;
+		let saveName;
+		if (pc.getStat(IE.IE_CLASS) === 7) {
+			secondClass = "MAGE";
+			saveName = "SAVEWIZ";
+		} else {
+			secondClass = "THIEF";
+			saveName = "SAVEROG";
+		}
+		const saveTable = svc.loadTable?.(saveName) ?? null;
+		if (!saveTable)
+			Log(LogLevel.WARNING, "pst/GUIREC", "OpenLevelUpWindow: {} is missing", saveName);
+		numOfSecoLevUp = levelsGained(svc, avatarHeader.XP, avatarHeader.SecoLevel, secondClass);
+		const secoNextLevel = avatarHeader.SecoLevel + numOfSecoLevUp;
+		if (saveTable && secoNextLevel < 22) {
+			for (let i = 0; i < 5; i++) {
+				const thr = saveTable.queryFieldSigned?.(i, secoNextLevel - 1) ?? 0;
+				if (thr < savThrows[i]) {
+					savThrows[i] = thr;
+					savThrUpdated = true;
+				}
+			}
+		}
+		// :1087–1090 — halved HP per class, the CON bonus across both
+		hpGained += Math.floor(
+			getSingleClassHP(svc, pc, "FIGHTER", avatarHeader.PrimLevel, numOfPrimLevUp) / 2,
+		);
+		hpGained += Math.floor(
+			getSingleClassHP(svc, pc, secondClass, avatarHeader.SecoLevel, numOfSecoLevUp) / 2,
+		);
+		conHPBon = getConHPBonus(svc, pc, numOfPrimLevUp, numOfSecoLevUp, 2);
+
+		// :1092–1097 — the multiclass THAC0 uses the primary class's level
+		thac0 = getThac0(svc, secondClass, primNextLevel);
+		if (thac0 < pc.getStat(IE.IE_TOHIT, 1)) thac0Updated = true;
+	}
+
+	// :1100–1115 — the five saving throws
+	window.getControl(CID_LEVELUP.SAVE_DEATH)?.setText(String(savThrows[0]));
+	window.getControl(CID_LEVELUP.SAVE_WAND)?.setText(String(savThrows[1]));
+	window.getControl(CID_LEVELUP.SAVE_POLY)?.setText(String(savThrows[2]));
+	window.getControl(CID_LEVELUP.SAVE_BREATH)?.setText(String(savThrows[3]));
+	window.getControl(CID_LEVELUP.SAVE_SPELL)?.setText(String(savThrows[4]));
+
+	// :1117–1126 — both HP pools as they will stand after the level
+	const finalCurHP = pc.getStat(IE.IE_HITPOINTS) + hpGained;
+	const finalMaxHP = pc.getStat(IE.IE_MAXHITPOINTS) + hpGained;
+	window.getControl(CID_LEVELUP.HP)?.setText(String(finalCurHP));
+	window.getControl(CID_LEVELUP.HP_MAX)?.setText(String(finalMaxHP));
+
+	// :1128–1177 — the overview text
+	let overview = "";
+	if (currWeapProf !== -1 && weapProfGained > 0) {
+		// :1130–1136 — TNO gets the generic line, everyone else their chosen weapon's name
+		let profRef = 38715;
+		if (weapProfType !== -1) {
+			const profName = tables?.WeapProfs?.getRowName?.(weapProfType) ?? "";
+			const ref = tables?.WeapProfs?.queryField?.(profName, "NAME_REF");
+			if (ref !== undefined && ref !== null) profRef = Number(ref);
+		}
+		overview += `+${weapProfGained} ${svc.getString(profRef)}\n`;
+	}
+
+	if (tno) {
+		// :1140–1147 — characteristic points only on genuinely new ground, then the specialist text
+		newCharacteristicPts = isNewMaxTNOLevel(numOfPrimLevUp); // :1141
+		if (newCharacteristicPts) overview += `${newCharacteristicPts} ${svc.getString(38714)}\n`;
+		const spec = handleSpecializationBonuses(
+			svc,
+			pc,
+			classRow,
+			avatarHeader.PrimLevel,
+			avatarHeader.PrimLevel + numOfPrimLevUp,
+		);
+		overview += spec === "" ? "" : `${spec}\n`;
+	} else {
+		newCharacteristicPts = 0;
+	}
+
+	if (savThrUpdated) overview += `${svc.getString(38719)}\n`; // :1149–1150
+	overview += `${hpGained} ${svc.getString(38713)}\n`; // :1152
+	if (conHPBon) overview += `${conHPBon} ${svc.getString(38727)}\n`; // :1153–1154
+	if (thac0Updated) {
+		// :1156–1158 — the new THAC0 is written here, on open, not on Accept
+		svc.setPlayerStat?.(pc, IE.IE_TOHIT, thac0);
+		overview += `${svc.getString(38718)}\n`;
+	}
+	// :1160–1164 — the priest / wizard books grew
+	if ((spells?.deltaD ?? 0) > 0) overview += `${svc.getString(38720)}\n`;
+	if ((spells?.deltaW ?? 0) > 0) overview += `${svc.getString(38717)}\n`;
+	// :1166–1168 — the thief-skill points still to spend
+	if (classRow === "THIEF")
+		overview += `${svc.getVar?.("SkillPointsLeft") ?? 0} ${svc.getString(38716)}\n`;
+	// :1170–1173 — Dak'kon's lore: the specialist bonus the effect feedback never showed
+	if (pc.getStat(IE.IE_SPECIFIC) === 6) {
+		overview += `+${5 * numOfPrimLevUp} ${svc.getString(39439)}\n`;
+		svc.setPlayerStat?.(pc, IE.IE_LORE, pc.getStat(IE.IE_LORE, 1) + 5 * numOfPrimLevUp);
+	}
+	// :1175–1177 — Dak'kon's blade changes at its thresholds
+	if (checkKarachUpgrade(svc, pc, 0, numOfPrimLevUp) === true) {
+		overview += `${svc.getString(39437)}\n`;
+	}
+
+	window.getControl(CID_LEVELUP.TEXT)?.setText(overview); // :1179–1180
+
+	window.displayModal(ModalShadow.Gray); // :1182
 }
 
 /** OnRecordsButtonLeave (GUIREC.py:249–251) — restore the overview text. */

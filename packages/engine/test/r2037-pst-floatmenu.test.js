@@ -356,7 +356,7 @@ test("the SINGLE wheel paints five page buttons with their strrefs (:273–293)"
 	}
 });
 
-test("DoSingleAction opens the wheel first and refuses the unported records page (:73–90)", () => {
+test("DoSingleAction opens the wheel first and the records press reaches GUIREC (:73–90)", () => {
 	const svc = makeSvc();
 	reset(svc);
 	assert.doesNotThrow(() => doSingleAction(svc, { value: 3, getValue: () => 3 }));

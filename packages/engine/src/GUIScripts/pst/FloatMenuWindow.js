@@ -81,6 +81,7 @@ import { openJournalWindow } from "./GUIJRNL.js";
 import { openMapWindow } from "./GUIMA.js";
 import { openSpellWindow } from "./GUIMG.js";
 import { openPriestWindow } from "./GUIPR.js";
+import { openRecordsWindow } from "./GUIREC.js";
 
 /** FloatMenuWindow.py:16–21 — the authored control ids and the slot band. */
 const CID = Object.freeze({

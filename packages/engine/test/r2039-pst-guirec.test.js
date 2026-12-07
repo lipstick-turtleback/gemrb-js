@@ -737,13 +737,14 @@ test("GetStatOverview adds the free-slot row for TNO and the bonus-spell block f
 	assert.ok(clericText.includes("STR:4239: +1"), clericText); // the bonus slot
 });
 
-test("the level-up entry point is still a named refusal (rule 12)", () => {
+test("the level-up press opens the page (GUIREC:4), and without its window it says so (rule 12)", () => {
 	const { svc, window } = setup();
+	// the harness has no GUIREC:4, so the press reaches the page and the page refuses by name
 	const lines = captureLogs(() => {
 		window.getControl(CID.LEVELUP).actions[ControlAction.Click]();
 	});
 	assert.ok(
-		lines.some((line) => line.includes("OpenLevelUpWindow: not ported yet (slice 3)")),
+		lines.some((line) => line.includes("GUIREC:4 is unavailable")),
 		lines.join("\n"),
 	);
 	const direct = captureLogs(() => openLevelUpWindow(svc));

@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033) and `pst/GUISAVE.py` (r2034) and `pst/GUIJRNL.py` (r2035) and `pst/NewLife.py` (r2036) and `pst/FloatMenuWindow.py` (r2037) and `pst/GUIOPT.py` (r2038), 20 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033) and `pst/GUISAVE.py` (r2034) and `pst/GUIJRNL.py` (r2035) and `pst/NewLife.py` (r2036) and `pst/FloatMenuWindow.py` (r2037), `pst/GUIOPT.py` (r2038) and `pst/GUIREC.py` (r2039–r2043), **21 of 21 — the PST GUI pack is complete.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1782,10 +1782,16 @@ The order follows AGENTS.md "Default target and sequencing".
    characteristic points — and `HandleSpecializationBonuses` (`:785–879`): the bumpStat/grantFirstBonus
    pair, the `GLOBAL("Specialist")` 1–9 matrix and the `FloatMessage(<globalID>, ref + 1000000)`
    messages through `executeString`. Both write through a new `setGlobal` host facade (the runtime's
-   `variables.setVariable` with the LOCALS/MYAREA sender the scripts carry). **Slice 3b, part 2 (next)**
-   is `OpenLevelUpWindow` (`:890–1183`) with its `LUCommon.GetNextLevels`/`GetLevelDiff`,
-   `LevelUp.getNewSpells` and `LUSkillsSelection.setupSkillsWindow` wiring; that round also registers
-   the module in the `GAME_SCRIPT_MODULES.pst` overlay and deletes the Level Up refusal.
+   `variables.setVariable` with the LOCALS/MYAREA sender the scripts carry). **Slice 3b, part 2 (r2043)**
+   is `OpenLevelUpWindow` (`:890–1183`): GUIREC:4 with Accept, the avatar/class/AC labels, the five
+   saves, both HP pools and the overview text (proficiency points, TNO's characteristic points and
+   specialist text, the save/HP/CON/THAC0 lines, the new-spell lines, the thief-skill budget,
+   Dak'kon's lore and blade). It needed the two `LUCommon` helpers the port had skipped —
+   `GetNextLevels` (`:27–59`, TNO's three XP pools vs everyone's XP/N) and `GetLevelDiff` (`:61–78`,
+   the dual-swap stat order) — both added to `GUIScripts/LUCommon.js`. Upstream's level-count loop
+   (`while XP >= GetNextLevelExp(...)`) gets a proven progress bound (the threshold must rise) since
+   a flat `LVL21PLS` XPGAP would spin forever. `pst/GUIREC` is registered in the
+   `GAME_SCRIPT_MODULES.pst` overlay and `pst/FloatMenuWindow.js`'s records press now opens it.
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 
