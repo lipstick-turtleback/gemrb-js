@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1912 — `DualClassWindow` skipped the Back button outside BG2 (**fixed r1912**)
+
+| Field         | Value                                                                                                                                                                                                                                                                                                      |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Severity      | P2 (non-BG2 games cannot leave the main window)                                                                                                                                                                                                                                                            |
+| Subsystem     | GUI scripts — dual class (`GUIScripts/DualClass.js`)                                                                                                                                                                                                                                                       |
+| Port location | `openDualClassWindow`, control 5                                                                                                                                                                                                                                                                           |
+| Oracle        | `DualClass.py:85–91` — `if GameCheck.IsBG2OrEE (): DCMainBackButton.SetText (15416)`; then `OnPress (DCMainBackPress)` and `SetState (IE_GUI_BUTTON_ENABLED)` **outside** the `if`                                                                                                                         |
+| Finding       | The port had `if (isBG2OrEE(svc)) button(5, 15416, …, true)`, i.e. the whole button — text, handler and state — was skipped for BG1/IWD/PST. Upstream only makes the _label_ conditional: the authored CHU label stays, but the button is enabled and wired in every game.                                 |
+| Fix           | `button(5, isBG2OrEE(svc) ? 15416 : null, () => dcMainBackPress(), true)` — `null` skips `SetText` and nothing else. Pinned by `r1912-dualclass-mainwindow.test.js` (5 tests), whose Back case loops `bg2ee`/`bg2` (label + enabled + wired) and then `bg1` (label untouched, still enabled, still wired). |
+| Status        | `fixed r1912`                                                                                                                                                                                                                                                                                              |
+
+The same round marked the rest of the entry window verified: Done 2/11973/disabled, Cancel
+1/13727/Escape, Class 3/11959/Return, Skills 4/17372/disabled, the portrait as `LOCKED` with
+`NO_IMAGE|PICTURE` and the `NOPORTMD` fallback, text 7/10811, labels `0x10000008`/`0x10000009`,
+the class list from `dualclas`'s column order, `DCMainStep = 1` and the gray modal. Verified
+961 → 962.
+
 ## 2026-12-07 · r1911 — the three small sub-window handlers (verified clean; cites corrected)
 
 `DCProfsCancelPress` (`DualClass.py:545–554`), `DCSkillsBackPress` (`:610–618`) and

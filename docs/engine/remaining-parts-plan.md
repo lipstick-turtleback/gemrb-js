@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1912 (`DualClassWindow` — the Back button, fixed).** Only `SetText` is BG2/EE-conditional
+   upstream (`:85–91`); the port had gated the whole button, leaving BG1/IWD/PST with no Back.
+   Fixed and pinned (`r1912-dualclass-mainwindow.test.js`, 5 tests) along with the rest of the
+   entry window (five buttons, portrait flags/fallback, labels, `dualclas` column order, gray
+   modal). Found-issues row `fixed r1912`. Verified 961 → 962.
    **r1911 (the three small sub-window handlers).** `dcProfsCancelPressIn`, `dcSkillsBackPressIn`,
    `dcSkillsDonePressIn` hoisted and pinned (`r1911-dualclass-subs.test.js`, 5 tests) — the laws are
    call order and omission (cancel nullifies nothing; Done only closes). Their oracle cites were

@@ -163,7 +163,12 @@ export function dumpUnusableItems(pc, svc) {
 	}
 }
 
-/** DualClassWindow (DualClass.py:40–125): main window, buttons, labels, portrait. */
+/**
+ * DualClassWindow (DualClass.py:46–125) — the chain's entry window: the five main buttons, the
+ * portrait, the warning text and the two labels, then the gray modal. `DCMainStep` starts at 1 and
+ * the three pick memories are zeroed (`:49–58`).
+ * — verified, unit-tested (r1912-dualclass-mainwindow.test.js).
+ */
 export function openDualClassWindow(pc, svc) {
 	const { loadWindow, getString, gameData } = svc;
 	const window = loadWindow(5, "GUIREC");
@@ -222,7 +227,9 @@ export function openDualClassWindow(pc, svc) {
 		(ctrl) => ctrl.setHotKey(GEM_KEY.RETURN),
 	);
 	button(4, 17372, () => dcMainSkillsPress(), false);
-	if (isBG2OrEE(svc)) button(5, 15416, () => dcMainBackPress(), true);
+	// :85–91 — only the **text** is BG2/EE-conditional; `OnPress` and `SetState (ENABLED)` sit
+	// outside the `if`, so every game gets a working Back button.
+	button(5, isBG2OrEE(svc) ? 15416 : null, () => dcMainBackPress(), true);
 
 	// DualClass.py:97–101, GUIScript.cpp:3385–3397 — portrait with NOPORTMD fallback.
 	const picture = window.getControl(6);

@@ -2586,3 +2586,35 @@ first two handlers). `check-oracle-cites` only proves a cited file exists, so a 
 by a few lines stays green; correcting them belongs with the verification that reads those lines.
 
 No divergence. Verified **958 → 961**.
+
+## 2026-12-07 — only the Back _label_ is BG2/EE-conditional (r1912)
+
+`DualClassWindow` (`DualClass.py:85–91`) reads like a conditional button setup, and that shape is
+what the port copied:
+
+```python
+DCMainBackButton = DCMainWindow.GetControl (5)
+if GameCheck.IsBG2OrEE ():
+	DCMainBackButton.SetText (15416)
+DCMainBackButton.OnPress (DCMainBackPress)
+DCMainBackButton.SetState (IE_GUI_BUTTON_ENABLED)
+```
+
+Only the text is conditional. The port's `if (isBG2OrEE(svc)) button(5, 15416, …, true)` moved the
+`OnPress` and `SetState` inside the guard too, so BG1/IWD/PST opened the dual-class window with a
+dead Back button: control 5 kept whatever the CHU authored and no handler at all. The fix is one
+expression — `button(5, isBG2OrEE(svc) ? 15416 : null, …)` — because the local `button()` helper
+already treats a falsy label as "don't call SetText".
+
+The pin covers all three families rather than just EE: `bg2ee` and `bg2` assert text, state and a
+bound click action; `bg1` asserts the text is untouched while state and action are still set. A
+future "simplification" that folds the three assignments back under one `if` now fails on the third
+case instead of shipping silently.
+
+The rest of the entry window was marked verified in the same round — the five buttons' texts and
+states, the portrait (`LOCKED`, `NO_IMAGE|PICTURE` via `OP_SET`, `NOPORTMD` fallback), text 7 and
+the two labels, the class list taken from `dualclas`'s column order, `DCMainStep = 1`, and the gray
+modal — with a fake window whose `displayModal` rejects any other shadow.
+
+Verified **961 → 962**. Found-issues row: `DualClassWindow` skipped the Back button outside BG2,
+`fixed r1912`.
