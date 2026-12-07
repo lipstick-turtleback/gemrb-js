@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030), 12 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031), 13 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1684,7 +1684,14 @@ The order follows AGENTS.md "Default target and sequencing".
    the authored note editor linked to the map and reparented under it, the Add-Note button switching the
    map to SET_NOTE, and the travel pane GUIWMAP:0 under `WIN_PSTWMAP` with one brown colour for all three
    entry states.
-   Remaining: the other 9 files (`GUIREC`, `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`,
+   `GUILOAD` is the thirteenth, the second frame that cannot reuse the shared file: PST's pack authors
+   cancel 46, load 14–17, delete 18–21, previews 1–4, portraits from 22 and scrollbar 13, and each row
+   button carries its row in the `LoadIdx` dictionary variable instead of its own value — which is why the
+   confirmation window carries nothing and the delete handler re-reads `TopIndex + LoadIdx` (`:130`). The
+   page opens on its last full page and binds the bar's maximum to _that_ index (`:61–66`) while the delete
+   path re-binds the real `max(0, len - 4)` (`:135`) — the asymmetry and the bind-without-write behaviour
+   of `SetVarAssoc` are both pinned rather than tidied up.
+   Remaining: the other 8 files (`GUIREC`, `GUIMG`, `GUIPR`, `GUISAVE`,
    `GUIOPT`, `GUIJRNL`, `FloatMenuWindow`, `NewLife`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs

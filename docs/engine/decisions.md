@@ -5808,3 +5808,39 @@ answers, and clearing it leaves none), and the note write plus its logged refusa
 (41 tests, bg2/IWD) stays green over the moved slot.
 
 Next: `GUIREC` (1300 lines), then `GUIMG`/`GUIPR`/`GUISAVE`/`GUILOAD`.
+
+## 2026-12-07 — PST's load window: a page the shared binder cannot draw (r2031)
+
+`pst/GUILOAD.py` (167 lines) is the thirteenth PST script and the second whose *frame* is entirely its own
+(`GUIINV`'s was its slot map). The shared binder keys off controls 34/25 and its five rows, whereas PST
+authors cancel 46, load 14–17, delete 18–21, the area previews 1–4, portraits from 22 (four rows of
+`min(6, MAX_PARTY_SIZE)`), scrollbar 13, and the label blocks at `0x10000004+i` (slot name) and
+`0x10000008+i` (file date). A second binder was the smaller deviation: the shared file's row handlers read
+the row off the button's own value, while PST's carry it in the GUI dictionary variable `LoadIdx`
+(`SetVarAssoc("LoadIdx", i)`, `:36`/`:42`) — which is also why the confirmation window carries nothing and
+simply re-reads `TopIndex + LoadIdx` (`:130`).
+
+Three upstream details are kept deliberately:
+
+- **The page opens on its last full page** (`TopIndex = len(Games) - 4`, `:61–64`) and binds the
+  scrollbar's maximum to *that* value (`:66`); the delete path re-binds it to `max(0, len - 4)` after
+  `del Games[Pos]` (`:135`). The asymmetry is upstream's, and both ends are pinned.
+- **`SetVarAssoc` binds a control, it does not write the dictionary.** After a delete the dictionary still
+  holds the old `TopIndex` until the bar is actually pressed, so the redraw that follows re-reads the same
+  index over the shortened list. Pinned as behaviour rather than "fixed" into a write.
+- **Only the slot name and the save file date are printed** (`:89`, `:96`): PST has no game-date label, and
+  `GUICommon.SetSaveDir()` (`:59`) is the whole token setup, so no BG1 chapter prefix can reach the label
+  even when a `CHAPTER0` token exists.
+
+Port additions (rule 12): every control the pack does not author is logged with its id under
+`pst/GUILOAD`, where upstream raises. `TextAreaControl` (`:16`) is initialised to 0 and never assigned
+upstream, so the port has no equivalent slot.
+
+Pinned by `r2031-pst-guiload.test.js` (13): the registry; the frame wiring (both `LoadIdx` bindings, the
+locked picture-only previews and portraits, the escape cancel, the scrollbar proxy, the last-page seed and
+focus); the short-list first page; the draw (enabled/disabled rows, name and file date, preview, portraits,
+`None` on an empty row); the date having no chapter prefix; LoadGamePress (close → StartLoadScreen →
+LoadGame → EnterGame, and its logged refusal); the delete question (flags, three controls,
+MakeDefault/MakeEscape, grey modal); the confirmed delete (save removal, `del Games[Pos]`, the stepped
+binding, the real page range, the redraw, close + focus); the emptying delete; cancel; and both
+missing-pack refusals.

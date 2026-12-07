@@ -482,6 +482,7 @@ import * as AutodetectPstGui from "./GUIScripts/pst/Autodetect.js";
 import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
 import * as GamePstGui from "./GUIScripts/pst/Game.js";
 import * as GuiInvPstGui from "./GUIScripts/pst/GUIINV.js";
+import * as GuiLoadPstGui from "./GUIScripts/pst/GUILOAD.js";
 import * as GuiMaPstGui from "./GUIScripts/pst/GUIMA.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
 import * as LoadScreenPstGui from "./GUIScripts/pst/LoadScreen.js";
@@ -753,6 +754,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// control 4, linked to a map control built around it and reparented under it, with
 		// the MAPNAME row as the name label; the travel pane is GUIWMAP:0 under WIN_PSTWMAP.
 		GUIMA: GuiMaPstGui,
+		// pst/GUILOAD.py — its own four-row page, not the shared binder: cancel 46, load 14–17,
+		// delete 18–21, previews 1–4, portraits from 22, scrollbar 13, labels 0x10000004/0x10000008,
+		// and every row button carrying its row in the `LoadIdx` dictionary variable.
+		GUILOAD: GuiLoadPstGui,
 		// pst/LoadScreen.py — PST's load screen: no loadhint table at all, the game's own
 		// STR_LOADMOS mosaic or one of three random families by screen kind (GUILS/GUISG/
 		// GUIDS10), and the GSKULOFF→GSKULON skull on the bar's EndReached.
