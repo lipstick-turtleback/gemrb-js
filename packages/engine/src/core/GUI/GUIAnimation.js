@@ -63,7 +63,7 @@ export class ColorCycle {
 		this.speed = speed ?? 0; // GUIAnimation.h:76
 	}
 
-	/** AdvanceTime (GUIAnimation.cpp:16–19). tick_t is `unsigned long`
+	/** AdvanceTime (GUIAnimation.cpp:13–16). tick_t is `unsigned long`
 	 * (globals.h:160) — 64-bit on LP64, NOT 32-bit, so this is an unsigned 64-bit
 	 * shift: `Math.floor(time / 2**speed)` keeps every millisecond the host clock
 	 * reports instead of truncating to 2^32. A negative operand (ColorAnimation

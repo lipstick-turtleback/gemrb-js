@@ -177,7 +177,7 @@ export class WindowManager {
 		return win;
 	}
 
-	/** CreateWindow (WindowManager.cpp:102–108) — create under the current pack. */
+	/** CreateWindow (WindowManager.cpp:103–109) — create under the current pack. */
 	createPackWindow(windowId, frame) {
 		return this.guifact?.createWindow(windowId, frame) ?? null;
 	}

@@ -316,7 +316,7 @@ export class View {
 		return this.onMouseUp?.(me.pos, me) ?? false;
 	}
 
-	/** OnTouchGesture (View.cpp:822–833) — one finger drags, two scroll. */
+	/** OnTouchGesture (View.cpp:824–835) — one finger drags, two scroll. */
 	onTouchGesture(gesture) {
 		if (gesture.numFingers === 1) {
 			return this.onMouseDrag(mouseEventFromTouch(gesture, true));
@@ -809,13 +809,13 @@ export class View {
 		return this.dirty || this.isAnimated();
 	}
 
-	/** DrawingFrame (View.cpp:190–193) — the frame in window/screen coordinates. */
+	/** DrawingFrame (View.cpp:194–197) — the frame in window/screen coordinates. */
 	drawingFrame() {
 		const p = this.convertPointToWindow(new Point());
 		return new Region(p.x, p.y, this.frame.w, this.frame.h);
 	}
 
-	/** HasBackground (View.cpp:198–201). */
+	/** HasBackground (View.cpp:199–202). */
 	hasBackground() {
 		return (this.backgroundColor?.a ?? 0) > 0 || Boolean(this.background);
 	}

@@ -340,7 +340,7 @@ export class Font {
 		this.Atlas[entry.pageIdx].mapSheetSegment(alias, entry.glyph.segment);
 	}
 
-	/** FindGlyph (Font.cpp:231–234). */
+	/** FindGlyph (Font.cpp:230–233). */
 	findGlyph(chr) {
 		return this.AtlasIndex[chr]?.glyph ?? null;
 	}

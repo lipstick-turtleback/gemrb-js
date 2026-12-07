@@ -151,12 +151,12 @@ export class Console extends TextEdit {
 		else this.historySetPos(this.HistPos + 1);
 	}
 
-	/** HistoryForward (Console.cpp:105–108) — 0 wraps to the fresh line. */
+	/** HistoryForward (Console.cpp:116–119) — 0 wraps to the fresh line. */
 	historyForward() {
 		this.historySetPos(this.HistPos - 1);
 	}
 
-	/** HistoryAdd (Console.cpp:120–128) — force appends an empty line (Loading).
+	/** HistoryAdd (Console.cpp:121–129) — force appends an empty line (Loading).
 	 * The entry is the edit field's text (QueryText), not the executed argument:
 	 * the ALT-recall path executes the span text but records what is typed. */
 	historyAdd(force = false) {
@@ -173,7 +173,7 @@ export class Console extends TextEdit {
 		return pathJoin(this.services.gamePath ?? ".", HISTORY_FILE);
 	}
 
-	/** LoadHistory (Console.cpp:139–152) — read the saved commands, oldest first.
+	/** LoadHistory (Console.cpp:150–163) — read the saved commands, oldest first.
 	 * ReadLine yields byte chars; StringFromUtf8 decodes them as upstream. */
 	loadHistory() {
 		const histFile = FileStream.openFile(this.historyPath());

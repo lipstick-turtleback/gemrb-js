@@ -3134,3 +3134,34 @@ documented clip deviation.
 Ledger untouched on purpose: `core/GUI/View.cpp` stays `partial` / `portPercent: null`, because
 clearing six flagged rows is not a whole-file §2.1 read. The six pins live in
 `packages/engine/test/r1931-view-gui-rows.test.js`.
+
+## 2026-12-07 — the GUI cites were written against an older upstream (r1932)
+
+r1930 found two GUI cites 20 lines off. Chasing them showed a class, not a slip: the GUI ports
+were written against an **older revision of their `.cpp`**, so a doc-block span drifts further
+the deeper into the file it points — `TextContainer.cpp` gained the `ContentContainer` block
+above the `TextContainer` half, and the port's cites there are +12 (container methods) to +52
+(cursor/edit family) while its first 200 lines still match. 182 cite/comment pairs disagree
+with the pinned oracle across the 18 GUI files that cite.
+
+Only the provable part was rewritten, by an explicit rule: a cite is drift when the named
+method has **exactly one** candidate body whose **length equals the cited length** and whose
+start is within 80 lines — that proves the same body with shifted line numbers. Anything else
+stays: a sub-line pointer (`View.cpp:626–627`, the `std::max` clamp) is correct as written, an
+overload pair confuses a name heuristic, and a length that no longer matches means the body
+itself changed, so the cite has to be re-read rather than re-pointed. 41 spans across 11 files
+met the bar (`TextContainer.js` 21, `TextArea.js` 5, `Console.js` 3, `View.js` 3, `Window.js` 2,
+`Control.js` 2, and one each in five more).
+
+The remainder (141) stays open as **GUI-5** and is settled per body during the §2.1 re-reads.
+Deliberately not mass-shifted: a mechanically re-pointed cite that nobody read is a new false
+record, and rule 1 asks the cite to name the upstream source, not merely to exist. The tracker
+is the project's own detector — `check-oracle-cites --strict-names` went 1018 → 994 "named
+cite(s) off their function"; it stays report-only because the population is noisy, but the
+number now moves when the finding does.
+
+Why the gate could not catch it: `check-oracle-cites` proves the file exists and
+`1 ≤ start ≤ end ≤ lines`, and a cite pointing at the neighbouring function passes both. That
+is the same lesson as r1929/r1930 one level up: an instrument checks what it was told to check.
+
+Report: [`audit-gui-cites-2026-12-07.md`](audit-gui-cites-2026-12-07.md).

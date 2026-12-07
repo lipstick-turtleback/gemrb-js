@@ -9,6 +9,22 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1932 — the GUI cites point at an older upstream (**GUI-5: 41 fixed, remainder open**)
+
+The two drifted cites found in r1930 were the visible edge of a class: the GUI ports were written
+against an older revision of their `.cpp`, so their doc-block spans drift further the deeper into
+the file they point (`TextContainer.cpp` gained the `ContentContainer` block, so its offset grows
++12 → +52). Report: [`audit-gui-cites-2026-12-07.md`](audit-gui-cites-2026-12-07.md).
+
+| Id    | Severity | Port location                                                          | Oracle / tool                                                 | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Status                                              |
+| ----- | -------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| GUI-5 | P3       | the 18 GUI port files with cites (`TextSystem/TextContainer.js` worst) | the census's C++ scanner; `check-oracle-cites --strict-names` | 182 cite/comment pairs disagree with the current oracle. **41 were provable** (the name has exactly one candidate whose body length equals the cited length, within 80 lines) and are rewritten: `TextContainer.js` 21, `TextArea.js` 5, `Console.js` 3, `View.js` 3, `Window.js` 2, `Control.js` 2, and one each in `EventMgr.js`, `GUIAnimation.js`, `GUIScriptInterface.js`, `Font.js`, `WindowManager.js`. `--strict-names` drops 1018 → 994. The other 141 are mostly _not_ drift (intentional sub-line pointers, overload pairs the probe mis-attributes, bodies that genuinely changed); they are settled per body during the §2.1 re-reads, never by mass-shifting a cite nobody read. | `open` — 41 fixed r1932; tracker = `--strict-names` |
+
+`check-oracle-cites` cannot see this class: it checks that the file exists and that `1 ≤ start ≤
+end ≤ lines`, so a cite pointing at the neighbouring function passes. `--strict-names` (which
+searches the slice for the method name) stays report-only because its population is large — it
+is now the number that tracks this finding down.
+
 ## 2026-12-07 · r1931 — first per-file GUI read: `View.cpp`'s flagged rows (**GUI-3, GUI-4 fixed**)
 
 Plan §8 item 4's per-file §2.1 reads begin at the census's top-ranked file. The six STUB/SHALLOW

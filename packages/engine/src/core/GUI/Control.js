@@ -341,7 +341,7 @@ export class Control extends View {
 		this.actionTimer = setTimer(handler, delay || Control.ActionRepeatDelay);
 	}
 
-	/** FlagsChanged (Control.cpp:98–103) — disabling a control drops its timer. */
+	/** FlagsChanged (Control.cpp:94–99) — disabling a control drops its timer. */
 	flagsChanged(_oldFlags) {
 		if (this.actionTimer && this.flags & ViewFlags.Disabled) this.clearActionTimer();
 	}
@@ -409,7 +409,7 @@ export class Control extends View {
 		return Boolean(this.actionTimer);
 	}
 
-	/** OnMouseUp (Control.cpp:270–284) — keyed (Click, mod, button, repeats); a
+	/** OnMouseUp (Control.cpp:271–285) — keyed (Click, mod, button, repeats); a
 	 * multiple-click without its own handler falls back to a single click. */
 	onMouseUp(_point, event) {
 		const key = controlActionKey(

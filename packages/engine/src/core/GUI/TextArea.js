@@ -213,7 +213,7 @@ export class SpanSelector extends ContentContainer {
 		return true;
 	}
 
-	/** TextAtPoint (TextArea.cpp:159–163) — the span under a selector-local point. */
+	/** TextAtPoint (TextArea.cpp:154–158) — the span under a selector-local point. */
 	textAtPoint(p) {
 		return this.subviewAt(p, true, false);
 	}
@@ -231,14 +231,14 @@ export class SpanSelector extends ContentContainer {
 		return true;
 	}
 
-	/** OnMouseUp (TextArea.cpp:180–195) — release over a span selects it. */
+	/** OnMouseUp (TextArea.cpp:187–202) — release over a span selects it. */
 	onMouseUp(point) {
 		const span = this.textAtPoint(point);
 		if (span) this.makeSelection(this.spans.indexOf(span));
 		return true;
 	}
 
-	/** OnMouseLeave (TextArea.cpp:197–201). */
+	/** OnMouseLeave (TextArea.cpp:204–208). */
 	onMouseLeave() {
 		this.clearHover();
 		return super.onMouseLeave?.() ?? false;
@@ -358,7 +358,7 @@ export class TextArea extends Control {
 		this.scrollview.scrollTo(new Point());
 	}
 
-	/** TextChanged (TextArea.cpp:722–725) — a text edit fires Action::Change. */
+	/** TextChanged (TextArea.cpp:724–727) — a text edit fires Action::Change. */
 	textChanged() {
 		this.performAction(ControlAction.ValueChange);
 	}
@@ -737,7 +737,7 @@ export class TextArea extends Control {
 		}
 	}
 
-	/** UpdateStateWithSelection (TextArea.cpp:573–581) — span index → value. */
+	/** UpdateStateWithSelection (TextArea.cpp:572–580) — span index → value. */
 	updateStateWithSelection(idx) {
 		if (!this.selectOptions) {
 			Log(

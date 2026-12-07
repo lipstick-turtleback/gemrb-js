@@ -156,7 +156,7 @@ function controllerBtnToMouseBtn(btn) {
 	}
 }
 
-/** MouseEventFromTouch (EventMgr.cpp:66–79). */
+/** MouseEventFromTouch (EventMgr.cpp:60–73). */
 export function mouseEventFromTouch(te, down) {
 	return {
 		pos: { x: te.pos.x, y: te.pos.y },

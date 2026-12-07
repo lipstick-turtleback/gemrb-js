@@ -170,7 +170,7 @@ export function getControlRef(id, win) {
 	return ScriptEngine.getScriptingRef(group, key, win?.firstScriptingRef()?.scope);
 }
 
-/** GetControl (GUIScriptInterface.cpp:38–42). */
+/** GetControl (GUIScriptInterface.cpp:33–37). */
 export function getControl(id, win) {
 	return scriptingRefCast(getControlRef(id, win));
 }

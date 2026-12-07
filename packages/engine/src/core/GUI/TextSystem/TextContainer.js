@@ -65,7 +65,7 @@ export class TextSpan extends Content {
 		this.alignment = IE_FONT_ALIGN_LEFT; // :80
 	}
 
-	/** SetColors (TextContainer.cpp:31–34). */
+	/** SetColors (TextContainer.cpp:34–37). */
 	setColors(fg, bg) {
 		this.colors = new PrintColors(fg, bg);
 	}
@@ -301,7 +301,7 @@ export class TextSpan extends Content {
 		return layoutRegions;
 	}
 
-	/** DrawContentsInRegions (TextContainer.cpp:214–247). */
+	/** DrawContentsInRegions (TextContainer.cpp:225–258). */
 	drawContentsInRegions(regions, offset, video) {
 		let charsPrinted = 0;
 		for (const lrgn of regions) {
@@ -402,7 +402,7 @@ export class ContentContainer extends View {
 		video.setScreenClip(sc); // :299
 	}
 
-	/** DidDraw (TextContainer.cpp:302–305). */
+	/** DidDraw (TextContainer.cpp:315–318). */
 	didDraw(video, _drawFrame, clip) {
 		video.setScreenClip(clip);
 	}
@@ -424,18 +424,18 @@ export class ContentContainer extends View {
 		for (const l of this.layout) this.drawContents(l, dp, video); // :323–327
 	}
 
-	/** DrawContents (TextContainer.cpp:330–333). */
+	/** DrawContents (TextContainer.cpp:347–350). */
 	drawContents(contentLayout, point, video) {
 		contentLayout.content.drawContentsInRegions(contentLayout.regions, point, video);
 	}
 
-	/** AppendContent (TextContainer.cpp:335–341). */
+	/** AppendContent (TextContainer.cpp:352–358). */
 	appendContent(content) {
 		if (!this.contents.length) this.insertContentAfter(content, null);
 		else this.insertContentAfter(content, this.contents[this.contents.length - 1]);
 	}
 
-	/** InsertContentAfter (TextContainer.cpp:343–354). */
+	/** InsertContentAfter (TextContainer.cpp:360–371). */
 	insertContentAfter(newContent, existing) {
 		newContent.parent = this;
 		if (!existing) {
@@ -456,7 +456,7 @@ export class ContentContainer extends View {
 		this.layoutContentsFrom(0);
 	}
 
-	/** SubviewAdded (TextContainer.cpp:366–376). */
+	/** SubviewAdded (TextContainer.cpp:384–394). */
 	subviewAdded(view, parent) {
 		if (parent === this) {
 			const f = view.frame;
@@ -535,7 +535,7 @@ export class ContentContainer extends View {
 		return null;
 	}
 
-	/** BoundingBoxForContent (TextContainer.cpp:469–472). */
+	/** BoundingBoxForContent (TextContainer.cpp:482–485). */
 	boundingBoxForContent(c) {
 		return this.boundingBoxForLayout(this.layoutForContent(c)?.regions ?? []);
 	}
@@ -564,7 +564,7 @@ export class ContentContainer extends View {
 		return null;
 	}
 
-	/** LayoutContentsFrom (TextContainer.cpp:507–510 + 512–586) — relayout from
+	/** LayoutContentsFrom (TextContainer.cpp:524–527 + 512–586) — relayout from
 	 * `index` onward, juggling layoutPoint around occupied regions and growing
 	 * the container when RESIZE_WIDTH/RESIZE_HEIGHT are set. */
 	layoutContentsFrom(index) {
@@ -738,7 +738,7 @@ export class TextContainer extends ContentContainer {
 		return this.colors;
 	}
 
-	/** SetColors (TextContainer.cpp:641–645). */
+	/** SetColors (TextContainer.cpp:676–680). */
 	setColors(fg, bg) {
 		this.colors = new PrintColors(fg, bg);
 		this.markDirty();
@@ -754,7 +754,7 @@ export class TextContainer extends ContentContainer {
 		this.alignment = align;
 	}
 
-	/** AppendText (TextContainer.cpp:622–625). */
+	/** AppendText (TextContainer.cpp:649–652). */
 	appendText(text) {
 		this.appendTextStyled(text, null, this.colors);
 	}
@@ -785,17 +785,17 @@ export class TextContainer extends ContentContainer {
 		this.appendTextStyled(text, font, color ? { fg: color, bg: background } : null, frame);
 	}
 
-	/** ContentRemoved (TextContainer.cpp:647–651). */
+	/** ContentRemoved (TextContainer.cpp:670–674). */
 	contentRemoved(content) {
 		if (content instanceof TextSpan) this.textLen -= content.text.length;
 	}
 
-	/** Text (TextContainer.cpp:653–656). */
+	/** Text (TextContainer.cpp:682–685). */
 	text() {
 		return this.textFromIndex(0);
 	}
 
-	/** TextFrom(const Content*) (TextContainer.cpp:658–661). */
+	/** TextFrom(const Content*) (TextContainer.cpp:687–690). */
 	textFrom(content) {
 		return this.textFromIndex(this.contents.indexOf(content));
 	}
@@ -812,7 +812,7 @@ export class TextContainer extends ContentContainer {
 		return out;
 	}
 
-	/** DrawSelf (TextContainer.cpp:677–687) — caret at the top-left of an
+	/** DrawSelf (TextContainer.cpp:708–718) — caret at the top-left of an
 	 * empty editable container. The caret is `core->GetCursorSprite()`
 	 * (TextCursorBam), never a control-supplied sprite. */
 	drawSelf(video, drawFrame, clip) {
@@ -833,7 +833,7 @@ export class TextContainer extends ContentContainer {
 		}
 	}
 
-	/** FindCursorRegion (TextContainer.cpp:689–700). */
+	/** FindCursorRegion (TextContainer.cpp:721–732). */
 	findCursorRegion(layout) {
 		for (const lr of layout.regions) {
 			if (lr.beginCharIdx <= this.cursorPos && lr.endCharIdx >= this.cursorPos) return lr;
@@ -945,7 +945,7 @@ export class TextContainer extends ContentContainer {
 		this.focused = false;
 	}
 
-	/** OnMouseDown (TextContainer.cpp:789–794). Upstream converts the SCREEN
+	/** OnMouseDown (TextContainer.cpp:828–833). Upstream converts the SCREEN
 	 * point inside the handler; the engine dispatch already hands handlers a
 	 * window-local point (Window.js #dispatchMouse → convertPointFromWindow,
 	 * matching View::ConvertPointFromScreen for a screen-positioned window), so
@@ -963,7 +963,7 @@ export class TextContainer extends ContentContainer {
 		return true;
 	}
 
-	/** OnMouseDrag (TextContainer.cpp:796–802). */
+	/** OnMouseDrag (TextContainer.cpp:835–841). */
 	onMouseDrag(point) {
 		this.moveCursorToPoint(point);
 		return true;
@@ -1040,19 +1040,19 @@ export class TextContainer extends ContentContainer {
 		this.window?.manager?.services?.startTextInput?.(); // :924
 	}
 
-	/** CursorHome (TextContainer.cpp:882–887) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */
+	/** CursorHome (TextContainer.cpp:928–933) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */
 	cursorHome() {
 		this.cursorPos = 0;
 		this.markDirty();
 	}
 
-	/** CursorEnd (TextContainer.cpp:890–895). */
+	/** CursorEnd (TextContainer.cpp:936–941). */
 	cursorEnd() {
 		this.cursorPos = this.textLen;
 		this.markDirty();
 	}
 
-	/** AdvanceCursor (TextContainer.cpp:897–907). */
+	/** AdvanceCursor (TextContainer.cpp:943–953). */
 	/** AdvanceCursor (TextContainer.cpp:897–906) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */
 	advanceCursor(delta) {
 		this.cursorPos += delta;

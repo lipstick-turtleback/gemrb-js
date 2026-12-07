@@ -1084,6 +1084,10 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **Cite drift swept r1932** ([report](audit-gui-cites-2026-12-07.md)): the GUI ports cite an
+   older upstream revision, so 41 doc-block spans were provably shifted and are fixed
+   (`TextContainer.js` 21 worst; `--strict-names` 1018 → 994); the rest are settled per body
+   while re-reading (finding GUI-5).
    **Per-file reads: started r1931.** `core/GUI/View.cpp`'s six flagged rows were read
    ([§7](audit-gui-seams-2026-12-07.md)): two real gaps fixed (`IsDisabledCursor`'s missing
    `DebugMode::VIEWS` arm, `RemoveSubview`'s `superView` guard), four artefacts pinned by

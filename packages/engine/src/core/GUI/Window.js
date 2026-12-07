@@ -182,7 +182,7 @@ export class Window extends ScrollView {
 		return new Region(0, 0, this.frame.w, this.frame.h);
 	}
 
-	/** SizeChanged (Window.cpp:114–117). */
+	/** SizeChanged (Window.cpp:121–124). */
 	setFrame(r) {
 		const oldW = this.frame.w;
 		const oldH = this.frame.h;
@@ -854,7 +854,7 @@ export class Window extends ScrollView {
 		}
 	}
 
-	/** Cursor (Window.cpp:231–242) — the drag operation's cursor wins, else the
+	/** Cursor (Window.cpp:234–245) — the drag operation's cursor wins, else the
 	 * window's own override (`View::cursor`, where Interface::DragItem installs the
 	 * dragged item, Interface.cpp:3155), else the hovered view's override. */
 	cursor() {
