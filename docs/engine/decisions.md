@@ -5844,3 +5844,38 @@ LoadGame → EnterGame, and its logged refusal); the delete question (flags, thr
 MakeDefault/MakeEscape, grey modal); the confirmed delete (save removal, `del Games[Pos]`, the stepped
 binding, the real page range, the redraw, close + focus); the emptying delete; cancel; and both
 missing-pack refusals.
+
+## 2026-12-07 — PST's mage book, and the shared spellbook page it is not (r2032)
+
+`pst/GUIMG.py` (199 lines) is the fourteenth PST script. The shared `GUIMG.py` is BG2's 837-line
+sorcerer/contingency book, so PST's file is not a variant of it but a different page: level arrows on
+controls 0/1 with the global left/right hotkeys, the twelve memorized slots on 2–13 (each with a filled
+`{0,0,0,160}` border and the `Memorized` dictionary binding), the twenty known-spell buttons on 14–33 (each
+carrying its book index in its own value), the long name in label `0x10000027` and the `LEVEL` caption in
+`0x10000026` (`:21–109`). The spell-info window is **GUIMG:4** — the shared file's is 3 — with its back
+button on 4, the icon on 1, the description on 2 and the book icon's BAM on 5 as `'SPL' +
+SpellbookIcon[2:]`; the unmemorize confirmation is **GUIMG:6** with the question on 2 (`:130–189`). There
+is no sorcerer book, no sequencer page and no erase button: a memorized slot either unmemorizes at once or,
+when it still carries `Flags` (a spent copy), asks through window 6 first.
+
+Two details worth naming:
+
+- **The known-spell walk starts at 0 when the book is empty** (`:103–104`: `i = -1` then
+  `range(i + 1, 20)`), so an empty page blanks every button rather than only some. Pinned, because the
+  natural JS rewrite (`for i in 0..known` then a trailing loop) would skip nothing and look identical.
+- **`UpdateMageWindow`'s window argument defaults to the module global** (`:45–47`) and the level arrows
+  call it with no argument at all; the port keeps `updateMageWindow(null, svc)` as the "use the module
+  window" call and logs when that window was never opened.
+
+Port additions (rule 12): every control the pack does not author is logged with its id under `pst/GUIMG`;
+`BindControlCallbackParams` (GUICommon.py's `lambda: callback(*args)`) becomes a plain closure, which is
+what the whole port does at every `OnRightPress` site.
+
+Pinned by `r2032-pst-guimg.test.js` (13): the registry against the shared module; `InitMageWindow` (both
+global hotkeys, twelve borders and `Memorized` bindings, the twenty button values); the long-name and
+`LEVEL` caption; the memorized draw (icon, `NO_IMAGE` NAND, the unspent vs spent press, the right press,
+the tooltip, the border, the empty `IVSLOT` frame, the blanked slot); the known draw and the empty-book
+walk; the 0…8 level clamp with the caption following; the info window (window 4, Done, UseColor label,
+icon, text area as event proxy, `SPL` icon BAM, grey modal); memorize (and its logged refusal); the
+unmemorize confirmation (window 6, three controls, default/escape, the redraw becoming an empty frame) and
+the direct unmemorize; both top-window loaders; and the missing-pack refusals.

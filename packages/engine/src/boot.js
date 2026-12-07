@@ -484,6 +484,7 @@ import * as GamePstGui from "./GUIScripts/pst/Game.js";
 import * as GuiInvPstGui from "./GUIScripts/pst/GUIINV.js";
 import * as GuiLoadPstGui from "./GUIScripts/pst/GUILOAD.js";
 import * as GuiMaPstGui from "./GUIScripts/pst/GUIMA.js";
+import * as GuiMgPstGui from "./GUIScripts/pst/GUIMG.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
 import * as LoadScreenPstGui from "./GUIScripts/pst/LoadScreen.js";
 import * as MazePstGui from "./GUIScripts/pst/Maze.js";
@@ -758,6 +759,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// delete 18–21, previews 1–4, portraits from 22, scrollbar 13, labels 0x10000004/0x10000008,
 		// and every row button carrying its row in the `LoadIdx` dictionary variable.
 		GUILOAD: GuiLoadPstGui,
+		// pst/GUIMG.py — not the shared 837-line sorcerer book: the plain 12-memorized / 20-known
+		// grid on controls 2–13 / 14–33, level arrows on 0/1, the info window GUIMG:4 and the
+		// unmemorize confirmation GUIMG:6.
+		GUIMG: GuiMgPstGui,
 		// pst/LoadScreen.py — PST's load screen: no loadhint table at all, the game's own
 		// STR_LOADMOS mosaic or one of three random families by screen kind (GUILS/GUISG/
 		// GUIDS10), and the GSKULOFF→GSKULON skull on the bar's EndReached.
