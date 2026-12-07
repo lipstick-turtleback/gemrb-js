@@ -5559,3 +5559,45 @@ fall-through law with a script PST really does not override (`Console`).
 Next: `pst/Game.py`, which is what calls all of this (`import MessageWindow`, then `MessageWindow.OnLoad`),
 and which needs the `runGUIScript` `Game` special case to start forwarding arguments for
 `CheckKarachUpgrade` (`Actions.cpp:3034–3081` passes three).
+
+## 2026-12-07 · r2025 — PST's `Game.py`: two functions, one dispatch bug
+
+`pst/Game.py` (66 lines) has only two entry points, and the smaller of them hid a live defect.
+
+**`EnterGame` (:12–16)** is three statements: `GameSetPartySize(MAX_PARTY_SIZE)`,
+`GameSetProtagonistMode(0)`, then `MessageWindow.OnLoad()`. `MAX_PARTY_SIZE` is not a constant — it is
+`GemRB.GetVar("MaxPartySize")` (`GameCheck.py:13`) — so the port reads the facade's `maxPartySize` and
+the test proves a configured 4 lands as 4, not as the default 6. The HUD hand-off is pinned through the
+side effect it has (window 0 is loaded) rather than by patching a module namespace, which ES modules do
+not allow.
+
+**`CheckKarachUpgrade` (:19–66)** is Dak'kon's blade upgrade and the interesting half. Three thresholds
+interact:
+
+- the fighter level picks the **suffix** — `""` at 4, `"2"` at 7, `"3"` at 10 — tested most severe
+  first so a jump of two levels lands on the higher one, and only when `oldLevel` is *below* the
+  threshold: 10 → 11 crosses nothing, so the function refuses. A `levelDiff` of 0 means "no old value"
+  and resets `oldLevel` to 0.
+- the morale picks the **prefix** — `"g"` crossing up through 15, `"n"` up through 6 and *down*
+  through 15, `"b"` down through 6, and `"b"` again as the fallback when nothing crossed.
+- `if not prefix and not suffix: return False` — and since the prefix else-chain always yields
+  something, that test is only reachable through the level-4 threshold's empty suffix.
+
+The blade is then `prefix + "karach" + suffix`, created in slot 10 (karach is his default weapon), and a
+`Roll(1, 2, 0)` chooses between `dak082` and `dak083`.
+
+**The defect (PC-1 in `found-issues.md`).** `boot.js`'s `runGUIScript` special-cased `Game` as
+`fn(guiScriptSvc())` — the facade and nothing more. `Actions.cpp:3034–3081` runs
+`RunFunction("Game", "CheckKarachUpgrade", …)` with **three** arguments (globalID, morale delta, level
+delta), so the port dropped all of them: `IE_SPECIFIC` never compared equal to 7 and the whole chain was
+unreachable in a live PST session. This was written down as a known-broken seam in r2022's entry and is
+fixed now, one round before it would have mattered.
+
+The fix is not a one-line `...args`: the rule is worth naming. There are three argument shapes in
+`RunFunction` — bound modules (`Container`, `MessageWindow`) bind their own services and take nothing;
+`Game` takes the facade **and** its arguments; everything else takes the facade alone (and takes no
+facade at all when the caller supplied arguments). That is now one exported
+`dispatchGuiScriptFunction(moduleName, fnName, gameType, svc, ...args)`, which `runGUIScript` delegates
+to and which the test drives directly — so the law is pinned without booting a game, from both sides:
+the three arguments reach `CheckKarachUpgrade` and produce `nkarach3`, and an unbound module with no
+arguments still receives the facade in its first parameter.

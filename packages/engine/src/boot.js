@@ -479,6 +479,7 @@ import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as PartyReformGui from "./GUIScripts/PartyReform.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
 import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
+import * as GamePstGui from "./GUIScripts/pst/Game.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
 import * as MessageWindowPstGui from "./GUIScripts/pst/MessageWindow.js";
 import * as PortraitWindowPstGui from "./GUIScripts/pst/PortraitWindow.js";
@@ -726,6 +727,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// the message text area's flag word, and paints the party's gold into label 0x10000003
 		// whenever a dialog flag is up.
 		MessageWindow: MessageWindowPstGui,
+		// pst/Game.py — EnterGame sets the party size and the protagonist mode, then hands to PST's
+		// own HUD; CheckKarachUpgrade is Dak'kon's blade upgrade, run by Actions.cpp with three
+		// arguments (which is what made the `Game` dispatch drop them a bug).
+		Game: GamePstGui,
 	}),
 });
 
@@ -832,6 +837,34 @@ function indexGUIScriptModule(mod) {
 	}
 	guiScriptNameIndex.set(mod, index);
 	return index;
+}
+
+/**
+ * RunFunction's dispatch rule (Interface.cpp:1959–1967): resolve the module by GameType, then decide
+ * what arguments the function receives. `Container`/`MessageWindow` bind their own services, so an
+ * argument-less call passes none; every other module gets the `GemRB` facade. `Game` is the exception
+ * that needs **both**: `EnterGame` takes none, but `Actions.cpp:3034–3081` runs
+ * `Game.CheckKarachUpgrade` with three (globalID, moraleDelta, levelDelta) — dropping them silently
+ * made every PST blade upgrade fail, which is why they are forwarded here.
+ *
+ * Exported so the law is testable without a live Boot.
+ */
+export function dispatchGuiScriptFunction(
+	moduleName,
+	fnName,
+	gameType = null,
+	svc = null,
+	...args
+) {
+	const fn = resolveGUIScriptFunction(moduleName, fnName, gameType);
+	if (!fn) {
+		// Engine-side refusal (rule 12): Log works headless, hosts project it.
+		Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
+		return null;
+	}
+	if (moduleName === "Game") return fn(svc, ...args);
+	const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
+	return fn(...(args.length || boundModule ? args : [svc]));
 }
 
 export function resolveGUIScriptFunction(moduleName, fnName, gameType = null) {
@@ -4092,9 +4125,7 @@ export async function bootEngine({
 		// other function gets the GemRB facade — guiScriptSvc() is the port's stand-in
 		// for the global `GemRB` module, a superset of dialogGuiSvc() (keymap rows and
 		// EF_* handlers call things like GameControlToggleAlwaysRun, r1632/w9-UI-2).
-		const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
-		if (moduleName === "Game") return fn(guiScriptSvc());
-		return fn(...(args.length || boundModule ? args : [guiScriptSvc()]));
+		return dispatchGuiScriptFunction(moduleName, fnName, gameType, guiScriptSvc(), ...args);
 	}
 	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
 	const guiHooks = {
