@@ -9,6 +9,30 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1935 — `View.cpp` read: one real repaint gap in `ResizeSubviews` (**GUI-6 fixed**)
+
+Third per-file GUI read, and the largest flagged set in the set (24 UNCITED + 3 SHALLOW + 1 STUB).
+Twenty-three rows were citation-only; one was a real missing call.
+
+| Id    | Severity | Port location         | Oracle         | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Status                                      |
+| ----- | -------- | --------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| GUI-6 | P3       | `View.resizeSubviews` | `View.cpp:601` | Upstream `ResizeSubviews` ends with `MarkDirty()`; the port's did not, relying on `setFrame`'s own mark. But `ContentContainer::SizeChanged` assigns the frame **directly** (it cannot call `SetFrame`, which would recurse through `SizeChanged`) and then calls `ResizeSubviews` (`TextContainer.cpp:580–585`) — on that path upstream's mark is the only repaint request, so a re-laid-out text container's option/span children could keep their old pixels until something else dirtied the view. Fixed; the law is now pinned by 8 tests. | `fixed r1935` (`r1935-view-resize.test.js`) |
+
+Read clean and cited in place (each row now names its own body): `ResizeSubviews` (`:567–602`),
+`SubviewAt` (`:517–532`), `ContainsView` (`:534–553`), `ConvertPointToSuper`/`FromSuper`
+(`:310–313`, `:315–318`), `ConvertPointToWindow`/`FromWindow` (`:320–327`, `:329–336`),
+`ConvertPointFromScreen` (`:348–356`), `ConvertRegion*` (`:358–392`), `RemoveFromSuperview`
+(`:458–465`), `SetFrame` (`:604–608`), `SetFrameOrigin` (`:610–619`), `SetAutoResizeFlags`
+(`:653–656`), the `Mouse*`/`Touch*`/`Controller*` forwarders (`:730–801`), `OnControllerButtonUp`
+(`:875–892`) and the constructor (`:31–33`).
+
+The autoresize law is worth naming because its flag names mislead: `if (ResizeRight) { if
+(ResizeLeft) w += d; else x += d; } else if (ResizeLeft) x += d;` (`View.cpp:575–583`) — a
+**single** side only moves the child, and only both sides stretch it. The r1935 test pins every
+combination, both directions, and the clamping, so a later "cleanup" cannot quietly re-anchor it.
+
+`core/GUI/View.cpp`: UNCITED 24 → 0. GUI seam set: 71 → 47.
+
 ## 2026-12-07 · r1934 — `EventMgr.cpp`'s eleven UNCITED bodies read clean
 
 Second per-file GUI read (plan §8 item 4). The eleven UNCITED factory/monitor rows were read

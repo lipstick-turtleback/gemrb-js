@@ -3210,3 +3210,26 @@ delta, `:437–444` → `:429–431` for the printable window) — the r1932 dri
 was re-read rather than shifted.
 
 No behavior changed. GUI seam UNCITED rows 82 → 71.
+
+## 2026-12-07 — ResizeSubviews owns its own repaint request (r1935)
+
+`View::ResizeSubviews` ends with `MarkDirty()` (`View.cpp:601`), and the port's did not — it leaned
+on `setFrame`'s mark further up the call stack. One caller takes the direct route on purpose:
+`ContentContainer::SizeChanged` assigns `frame.w/h` itself, because calling `SetFrame` would recurse
+straight back through `SizeChanged`, and then calls `ResizeSubviews` (`TextContainer.cpp:580–585`).
+On that path upstream's own mark is the only repaint request, so a re-laid-out text container's
+option/span children could keep stale pixels until an unrelated dirty. The call is now there, cited,
+and the whole autoresize law is pinned.
+
+Pinning it was worth doing for a second reason: the flag names mislead. Upstream's law is
+`if (ResizeRight) { if (ResizeLeft) w += delta; else x += delta; } else if (ResizeLeft) x += delta;`
+— a **single** side always _moves_ the child, and only the pair _stretches_ it. The same holds
+vertically. My first draft of the test asserted the intuitive-but-wrong "left alone anchors the
+left edge" and failed against the code; the code was right, so the test now states the quirk and the
+cite, which is exactly what `docs/engine/lessons-learned.md` asks for (a pin that encodes upstream,
+not intuition).
+
+Also while there: the joint doc comments in `View.js` abbreviated the second method of a pair
+("ConvertRegionToWindow / FromWindow"), which the r1933 joint-cite rule cannot credit — it matches
+the upstream name in the block text. Spelling both names out is what makes a pair citation count for
+both bodies, so that is now the convention in that file.

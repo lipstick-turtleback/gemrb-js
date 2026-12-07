@@ -1084,6 +1084,11 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **View.cpp read r1935**: 24 UNCITED → 0, and one real gap fixed — `ResizeSubviews` was missing
+   upstream's trailing `MarkDirty()` (`View.cpp:601`), which is the only repaint request on the
+   direct-frame path `ContentContainer::SizeChanged` takes. The autoresize flag law (a single side
+   only moves; both sides stretch) is pinned by `r1935-view-resize.test.js` (finding GUI-6). GUI
+   UNCITED 71 → 47.
    **EventMgr.cpp read clean r1934**: its eleven UNCITED factory/monitor rows are faithful (the
    read is in [`found-issues.md`](found-issues.md)), and the event-union convention is now
    documented in `EventMgr.js`; two drifted inline cites fixed. GUI UNCITED 82 → 71.

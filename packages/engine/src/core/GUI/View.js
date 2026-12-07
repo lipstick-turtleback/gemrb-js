@@ -81,6 +81,7 @@ export class DragOp {
 }
 
 export class View {
+	/** View (View.cpp:31–33) — a frame, no flags, no parent. */
 	constructor(frame = new Region()) {
 		this.frame = new Region(frame);
 		this.flags = 0;
@@ -147,6 +148,7 @@ export class View {
 		return this.flags !== old;
 	}
 
+	/** SetAutoResizeFlags (View.cpp:653–656). */
 	setAutoResizeFlags(argFlags, opcode) {
 		this.autoResizeFlags = setBits(this.autoResizeFlags, argFlags, opcode);
 	}
@@ -233,15 +235,19 @@ export class View {
 
 	/** Mouse entry points (View.cpp:729–747). Events arrive in window space;
 	 * handlers receive (view-local point, event) like the window dispatch path. */
+	/** MouseOver (View.cpp:730–732). */
 	mouseOver(me) {
 		this.#enter("MouseOver", this.#mouseArgs(me), () => this.superView?.mouseOver(me));
 	}
+	/** MouseDrag (View.cpp:734–737). */
 	mouseDrag(me) {
 		this.#enter("MouseDrag", this.#mouseArgs(me), () => this.superView?.mouseDrag(me));
 	}
+	/** MouseDown (View.cpp:739–742). */
 	mouseDown(me, mod = 0) {
 		this.#enter("MouseDown", this.#mouseArgs(me, mod), () => this.superView?.mouseDown(me, mod));
 	}
+	/** MouseUp (View.cpp:744–747). */
 	mouseUp(me, mod = 0) {
 		this.#enter("MouseUp", this.#mouseArgs(me, mod), () => this.superView?.mouseUp(me, mod));
 	}
@@ -260,11 +266,13 @@ export class View {
 			this.superView?.touchDown(te, mod),
 		);
 	}
+	/** TouchUp (View.cpp:778–781). */
 	touchUp(te, mod = 0) {
 		this.#enter("TouchUp", [this.#localEvent(te, te.pos), mod], () =>
 			this.superView?.touchUp(te, mod),
 		);
 	}
+	/** TouchGesture (View.cpp:783–786). */
 	touchGesture(gesture) {
 		this.#enter("TouchGesture", [this.#localEvent(gesture, gesture.pos)], () =>
 			this.superView?.touchGesture(gesture),
@@ -295,9 +303,11 @@ export class View {
 	controllerAxis(ce) {
 		this.#enter("ControllerAxis", [ce], () => this.superView?.controllerAxis(ce));
 	}
+	/** ControllerButtonDown (View.cpp:793–796). */
 	controllerButtonDown(ce) {
 		this.#enter("ControllerButtonDown", [ce], () => this.superView?.controllerButtonDown(ce));
 	}
+	/** ControllerButtonUp (View.cpp:798–801). */
 	controllerButtonUp(ce) {
 		this.#enter("ControllerButtonUp", [ce], () => this.superView?.controllerButtonUp(ce));
 	}
@@ -367,6 +377,7 @@ export class View {
 		const ke = this.#localKeyEvent(keyEventFromController(ce));
 		return this.onKeyPress?.(ke, 0) ?? false;
 	}
+	/** OnControllerButtonUp (View.cpp:875–892) — a pad button is a menu click. */
 	onControllerButtonUp(ce) {
 		const btn = ce.button;
 		if (
@@ -496,7 +507,7 @@ export class View {
 		return true;
 	}
 
-	/** SubviewAt (View.cpp) — topmost (reverse order) hit, optionally recursive. */
+	/** SubviewAt (View.cpp:517–532) — topmost (reverse order) hit, optionally recursive. */
 	subviewAt(p, ignoreTransparency = false, recursive = false) {
 		for (let i = this.subViews.length - 1; i >= 0; i--) {
 			let v = this.subViews[i];
@@ -578,11 +589,12 @@ export class View {
 		return v;
 	}
 
+	/** RemoveFromSuperview (View.cpp:458–465) — ask the parent to drop this view. */
 	removeFromSuperview() {
 		return this.superView ? this.superView.removeSubview(this) : null;
 	}
 
-	/** ContainsView (View.cpp) — recursive membership. */
+	/** ContainsView (View.cpp:534–553) — recursive membership, null refused. */
 	containsView(view) {
 		if (this === view) return true;
 		for (const s of this.subViews) {
@@ -615,18 +627,20 @@ export class View {
 		return this.superView?.getWindow?.() ?? null;
 	}
 
-	subviewAdded(_view, _parent) {}
-	subviewRemoved(_view, _parent) {}
+	subviewAdded(_view, _parent) {} // View.cpp:475–484 hook, base empty
+	subviewRemoved(_view, _parent) {} // View.cpp:486–494 hook, base empty
 
-	/** ConvertPointToSuper/FromSuper (View.cpp). */
+	/** ConvertPointToSuper (View.cpp:310–313) — a child point plus the frame origin. */
 	convertPointToSuper(p) {
 		return new Point(p.x + this.frame.x, p.y + this.frame.y);
 	}
+	/** ConvertPointFromSuper (View.cpp:315–318) — the inverse. */
 	convertPointFromSuper(p) {
 		return new Point(p.x - this.frame.x, p.y - this.frame.y);
 	}
 
-	/** ToWindow/FromWindow (View.cpp:310–338): the chain ends at the null
+	/** ConvertPointToWindow (View.cpp:320–327) / ConvertPointFromWindow (View.cpp:329–336):
+	 * the chain ends at the null
 	 * superView, so a Window root's coordinates stay window-local; upstream
 	 * applies the window position at composition through the window's back
 	 * buffer (Window::WillDraw → backBuffer->SetOrigin, Window.cpp:170–179). */
@@ -638,7 +652,7 @@ export class View {
 		if (this.superView) return this.convertPointFromSuper(this.superView.convertPointFromWindow(p));
 		return this.convertPointFromSuper(p); // NULL superView is the window/screen origin
 	}
-	/** ConvertRegionToWindow/FromWindow (View.cpp:379–390). */
+	/** ConvertRegionToWindow (View.cpp:370–374) / ConvertRegionFromWindow (View.cpp:376–380). */
 	convertRegionToWindow(r) {
 		const origin = this.convertPointToWindow(r.origin);
 		return new Region(origin.x, origin.y, r.w, r.h);
@@ -647,7 +661,7 @@ export class View {
 		const origin = this.convertPointFromWindow(r.origin);
 		return new Region(origin.x, origin.y, r.w, r.h);
 	}
-	/** ConvertRegionToScreen/FromScreen (View.cpp:382–390). */
+	/** ConvertRegionToScreen (View.cpp:382–386) / ConvertRegionFromScreen (View.cpp:388–392). */
 	convertRegionToScreen(r) {
 		const origin = this.convertPointToScreen(r.origin);
 		return new Region(origin.x, origin.y, r.w, r.h);
@@ -666,12 +680,15 @@ export class View {
 		const n = this.convertPointToSuper(p);
 		return this.superView ? this.superView.convertPointToScreen(n) : n;
 	}
+	/** ConvertPointFromScreen (View.cpp:348–356) — the inverse, root frame included. */
 	convertPointFromScreen(p) {
 		const n = this.convertPointFromSuper(p);
 		return this.superView ? this.superView.convertPointFromScreen(n) : n;
 	}
 
 	/** SetFrame (View.cpp) — resize subviews per autoresize flags. */
+	/** SetFrame (View.cpp:604–608) — move, clamp and resize; SetFrameSize is the
+	 * size-only form (`setFrameSize` delegates here). */
 	setFrame(r) {
 		const oldSize = new Size(this.frame.w, this.frame.h);
 		// View.cpp:626–627 — frame.w/h are clamped with std::max(0, …)
@@ -685,6 +702,7 @@ export class View {
 		}
 		this.markDirty();
 	}
+	/** SetFrameOrigin (View.cpp:610–619) — move, then OriginChanged. */
 	setFrameOrigin(p) {
 		this.setFrame(new Region(p.x, p.y, this.frame.w, this.frame.h));
 	}
@@ -719,6 +737,11 @@ export class View {
 			}
 			sub.setFrame(f);
 		}
+		// View.cpp:601 — ResizeSubviews marks the parent dirty itself, which is the
+		// only repaint request when a caller assigns the frame directly instead of
+		// going through SetFrame (ContentContainer::SizeChanged does exactly that,
+		// TextContainer.cpp:580–585).
+		this.markDirty();
 	}
 
 	markDirty(_rgn = null) {
@@ -735,7 +758,7 @@ export class View {
 		}
 	}
 
-	/** ConvertRegionToSuper/FromSuper (View.cpp:358–370). */
+	/** ConvertRegionToSuper (View.cpp:358–362) / ConvertRegionFromSuper (View.cpp:364–368). */
 	convertRegionToSuper(r) {
 		const origin = this.convertPointToSuper(r.origin);
 		return new Region(origin.x, origin.y, r.w, r.h);
