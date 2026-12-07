@@ -354,6 +354,9 @@ import {
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 import * as ActionsWindowGui from "./GUIScripts/ActionsWindow.js";
+import * as AutodetectBg2Gui from "./GUIScripts/Autodetect.js";
+import { isBg2Demo } from "./GUIScripts/Autodetect.js";
+import { loadFileDict } from "./GUIScripts/AutodetectCommon.js";
 import * as CharGenGui from "./GUIScripts/CharGen.js";
 import * as CharGen2Gui from "./GUIScripts/CharGen2.js";
 import * as CharGen3Gui from "./GUIScripts/CharGen3.js";
@@ -431,6 +434,7 @@ import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 import * as AlignmentIwd2Gui from "./GUIScripts/iwd2/Alignment.js";
 import * as AppearanceIwd2Gui from "./GUIScripts/iwd2/Appearance.js";
+import * as AutodetectIwd2Gui from "./GUIScripts/iwd2/Autodetect.js";
 import * as CharGenIwd2Gui from "./GUIScripts/iwd2/CharGen.js";
 import * as CharGen2Iwd2Gui from "./GUIScripts/iwd2/CharGen2.js";
 import * as CharGen3Iwd2Gui from "./GUIScripts/iwd2/CharGen3.js";
@@ -679,6 +683,32 @@ const GAME_SCRIPT_MODULES = Object.freeze({
  * @param {object} [overlay] per-game tables (tests inject their own)
  * @returns {object|undefined} the module namespace
  */
+/**
+ * The per-game `Autodetect` modules `GameType=auto` runs (GUIScript.cpp:13256–13283 walks
+ * the same set on disk). Each entry is the game's `Autodetect.py` body: it probes the file
+ * dictionary `AutodetectCommon` built from the game path and adds a weighted hint. The flat
+ * directory is BG2's, the way every other bg2 script in this port is flat.
+ */
+const AUTODETECT_MODULES = Object.freeze({
+	bg2: AutodetectBg2Gui,
+	iwd2: AutodetectIwd2Gui,
+});
+
+/**
+ * The runner boot injects into `createGameSources` for `GameType=auto`: list the game path
+ * once (`AutodetectCommon.py:12–19`), then run the hints. The facade carries only
+ * `AddGameTypeHint`, because no game data is mounted yet — which is exactly why upstream's
+ * `CheckFiles` reads the file listing first and only falls back to `HasResource`.
+ *
+ * @param {string} gamePath the mount root (`config.GamePath`)
+ * @returns {string} the detected type, or "" when nothing matched
+ */
+function runAutodetect(gamePath) {
+	loadFileDict(gamePath ?? "");
+	const hintFace = { AddGameTypeHint: (type, weight) => addGameTypeHint(type, weight) };
+	return autodetectGameType(hintFace, Object.values(AUTODETECT_MODULES));
+}
+
 export function resolveGuiScriptModule(gameType, moduleName, overlay = GAME_SCRIPT_MODULES) {
 	const dir = GUI_SCRIPT_GAME_DIR[gameType] ?? gameType;
 	return overlay[dir]?.[moduleName] ?? GUI_SCRIPT_MODULES[moduleName];
@@ -832,6 +862,8 @@ import {
 	resolveSavedGameArea,
 } from "./plugins/GAMImporter/GAMImporter.js";
 import {
+	addGameTypeHint,
+	autodetectGameType,
 	getJournalEntry,
 	getJournalSize,
 	getQuickWeapon,
@@ -2312,13 +2344,14 @@ export async function bootEngine({
 		compression,
 		logger,
 		userProfilePath,
+		autodetect: () => runAutodetect(config.GamePath ?? ""),
 	});
-	// bg2/Autodetect.py:18–29 checks these two loose fonts in the classic demo.
-	const bg2Demo =
-		gameType === "bg2" &&
-		["benevent.ttf", "feine22.ttf"].every(
-			(name) => filesystem.existsSync?.(name) || filesystem.existsSync?.(`data/${name}`),
-		);
+	// bg2/Autodetect.py:18–29 — the classic demo's two loose fonts. The probe lives in the
+	// ported module (GUIScripts/Autodetect.js) and `GameType=auto` already ran it; an
+	// explicit bg2 still has to, because the same module body is what sets `BG2Demo`
+	// (`:25–29`). Its hint is simply ignored here — the type was given, not detected.
+	if (gameType === "bg2" && config.gameType !== "auto") runAutodetect(config.GamePath ?? "");
+	const bg2Demo = gameType === "bg2" && isBg2Demo();
 	const gameEncoding = gameType === "bg2ee" ? "utf-8" : "windows-1252";
 	if (key) {
 		logger.message(

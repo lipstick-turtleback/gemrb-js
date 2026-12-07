@@ -148,8 +148,25 @@ export class ResourceBytes {
  * @param {{ gameType?: string }} [config]
  * @returns {string}
  */
-export function detectGameType(filesystem, config = {}) {
-	if (config.gameType) return config.gameType;
+export function detectGameType(filesystem, config = {}, autodetect = null) {
+	if (config.gameType && config.gameType !== "auto") return config.gameType;
+	// GemRB's own mechanism first: GUIScript::Autodetect runs every game's Autodetect
+	// module and the heaviest hint wins (GUIScript.cpp:13256–13283). `autodetect` is the
+	// injected runner (boot builds it from the ported modules), so core stays free of the
+	// GUIScripts layer.
+	if (config.gameType === "auto") {
+		const hint = autodetect?.() ?? "";
+		if (hint) return hint;
+		// Upstream leaves "auto" on the floor here and every later module lookup fails
+		// (GUIScript.cpp:13279 logs it); the port says so and keeps the old heuristic so a
+		// boot still starts. Recorded in decisions.md, r2004.
+		logTo(
+			mainLogger,
+			LOG_LEVEL.ERROR,
+			"Resources",
+			"GameType auto: no hint, falling back to engine.lua",
+		);
+	}
 	return filesystem?.existsSync?.("engine.lua") ? "bg2ee" : "bg2";
 }
 
@@ -209,7 +226,7 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	settings.GamePortraitsPath = config.GamePortraitsPath ?? settings.GamePortraitsPath;
 	settings.GameScriptsPath = config.GameScriptsPath ?? settings.GameScriptsPath;
 	settings.GameProfile = config.GameProfile ?? settings.GameProfile;
-	settings.GameType = detectGameType(filesystem, config);
+	settings.GameType = detectGameType(filesystem, config, services.autodetect);
 	settings.CD = [config.cdPaths ?? []];
 
 	// ResourceManager/KEYImporter pass GemRB's (LEVEL, owner, msg) — keep the level.

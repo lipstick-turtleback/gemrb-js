@@ -510,6 +510,28 @@ export function renameDirectory(from, to) {
 }
 
 /**
+ * Port addition (rule 14 seam) — `os.listdir`: the host listing of `path`, names only.
+ * `DirectoryIterator` cannot serve the mount root, because `DirExists("")` answers false
+ * before the host is asked (`:196–197` keeps that), and `AutodetectCommon` has to list the
+ * game path itself. Nothing else changes: the iterator still governs every path with a name.
+ *
+ * @param {string} path the directory as the host spells it
+ * @returns {string[]} the entry names, or [] when the host has no filesystem or fails
+ */
+export function listDirectory(path) {
+	if (typeof platformFilesystem?.listSync !== "function") {
+		Log(LogLevel.WARNING, "VFS", "ListDirectory has no host filesystem: {}", path);
+		return [];
+	}
+	try {
+		return platformFilesystem.listSync(path);
+	} catch (error) {
+		Log(LogLevel.WARNING, "VFS", "ListDirectory cannot read {}: {}", path, error.message);
+		return [];
+	}
+}
+
+/**
  * DirectoryIterator (VFS.h / VFS.cpp:655–774). opendir/readdir become one platform listSync;
  * the Files/Directories/Hidden skip flags and the filter predicate behave as upstream.
  */

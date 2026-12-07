@@ -2600,9 +2600,57 @@ function mazeView(gs) {
 let gameTypeHint = "";
 let gameTypeHintWeight = 0;
 
+/**
+ * AddGameTypeHint (GUIScript.cpp:344–357) — the highest weight wins and a tie keeps the
+ * first hint (a plain `>`, `:12686`). Exported so the autodetect runner can be given a
+ * facade that only carries this one binding.
+ * @param {string} type the game type, e.g. "bg2" | "iwd2"
+ * @param {number} weight the confidence; standard games stay at or below 100
+ */
+export function addGameTypeHint(type, weight) {
+	const w = Number(weight) | 0;
+	if (w > gameTypeHintWeight) {
+		gameTypeHintWeight = w;
+		gameTypeHint = String(type ?? "");
+	}
+}
+
 /** The winning game-type hint (GUIScript.cpp:344–357). */
 export function getGameTypeHint() {
 	return gameTypeHint;
+}
+
+/** Reset the hint globals — test isolation only (upstream keeps them forever). */
+export function resetGameTypeHint() {
+	gameTypeHint = "";
+	gameTypeHintWeight = 0;
+}
+
+/**
+ * GUIScript::Autodetect (GUIScript.cpp:13256–13283) — run every game's `Autodetect` module
+ * and answer the winning hint. Upstream walks the `GUIScripts/` directory and executes each
+ * `<game>/Autodetect.py` (`:13267`); the port has its modules in a registry passed in (there
+ * is no scripts tree on disk). That is the only deviation, and it cannot change the answer:
+ * the hint keeps the maximum weight, so walk order is irrelevant.
+ *
+ * @param {object} svc the facade the modules call (`AddGameTypeHint`)
+ * @param {Iterable<{detect: (svc: object) => void}>} [modules] the registry, in any order
+ * @returns {string} the detected game type, or "" when nothing hinted
+ */
+export function autodetectGameType(svc, modules) {
+	Log(LogLevel.MESSAGE, "GUIScript", "Detecting GameType."); // :13258
+	for (const mod of modules ?? []) {
+		if (typeof mod?.detect !== "function") {
+			Log(LogLevel.ERROR, "GUIScript", "Autodetect module without detect()");
+			continue;
+		}
+		mod.detect(svc);
+	}
+	const type = getGameTypeHint();
+	if (type)
+		Log(LogLevel.MESSAGE, "GUIScript", "Detected GameType: {}", type); // :13275
+	else Log(LogLevel.ERROR, "GUIScript", "Failed to detect game type."); // :13279
+	return type;
 }
 
 /** Window::ShowModal shadow enum (Window.h) — DisplayModal's argument. */
@@ -3227,10 +3275,7 @@ export const PY_BINDINGS = Object.freeze({
 	/** AddGameTypeHint (GUIScript.cpp:344–357) — the heaviest hint wins, so the
 	 * facade can report one game-type guess to the host. */
 	AddGameTypeHint: (_gs, type, weight, _flags = 0) => {
-		if (weight > gameTypeHintWeight) {
-			gameTypeHintWeight = weight;
-			gameTypeHint = String(type);
-		}
+		addGameTypeHint(type, weight);
 		return null;
 	},
 	/** SetGlobal (GUIScript.cpp:3800–3840) — MYAREA/LOCALS resolve against the last

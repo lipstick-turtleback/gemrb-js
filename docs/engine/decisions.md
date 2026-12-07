@@ -4806,3 +4806,59 @@ Pinned by `r2003-iwd2-guiload.test.js` (7): the five rows with their values and 
 redraw's filled and empty rows, Load's `TopIndex + value`, the delete flow through the confirmation with
 its stepped top index, the confirmation's own wiring and modal shadow, quick load's three cases, and the
 two out-of-range refusals as named log lines.
+
+## 2026-12-07 — `GameType=auto` runs the real autodetect, and the mount root gets its own listing
+
+Until now `detectGameType` (`core/Resources/game-sources.js`) guessed: `engine.lua` next to the data
+meant EE, everything else meant classic BG2. GemRB has a mechanism for exactly this moment, when the
+game type is not configured yet and no game data has been imported: `GUIScript::Autodetect`
+(`GUIScript.cpp:13256–13283`) walks every directory under `GUIScriptsPath/GUIScripts`, executes each
+one's `Autodetect.py` (`:13260–13268`), and then reads the weighted hint the modules left behind
+(`:13271–13279`). It is a *file-probing* mechanism, not a data one — which is why it can run before
+`GameData` exists. **r2004 ports it**: `GUIScripts/AutodetectCommon.js` (the dictionary and
+`CheckFiles`, `AutodetectCommon.py:9–34`), `GUIScripts/Autodetect.js` (BG2's five files → hint 90, plus
+the two demo TTFs that set `BG2Demo`, `bg2/Autodetect.py:9–29`), `GUIScripts/iwd2/Autodetect.js` (IWD2's
+eight files → hint 100, `iwd2/Autodetect.py:9–24`), and `autodetectGameType` in the GUIScript plugin
+(the walk, `:13256–13283`), with `AddGameTypeHint`/`getGameTypeHint` as the hint itself
+(`:12654–12655`, `:12679–12681`).
+
+Four decisions inside that, three of them the port's own:
+
+- **The mount root needs a listing the port did not have.** `AutodetectCommon.py:12–19` is
+  `os.listdir(GamePath)` plus, if a `DATA` entry is present, `os.listdir(GamePath/data)` — the whole
+  point being that these are *loose files that no importer has opened yet*. The VFS's
+  `DirectoryIterator` (`VFS.cpp:655–774`) cannot do it for the usual GamePath, which is the mount root:
+  `DirExists("")` answers false before the host is ever asked (`VFS.cpp:196–197` keeps that), so the
+  iterator is empty and every probe would fail at boot. Rather than weaken `DirExists` (which many
+  callers rely on) the port adds one seam, `listDirectory(path)` in `core/System/VFS.js`: the host's
+  `listSync` names, `[]` and a WARNING when there is no host filesystem or the listing throws, which
+  is `os.listdir`'s shape minus the exception. `DirectoryIterator` still governs every path that has a
+  name; nothing else routes through the seam.
+- **The dictionary is built by an explicit call, not at import.** Upstream reads
+  `GetSystemVariable(SV_GAMEPATH)` and fills `fdict` when the module is first imported, and the module
+  is imported once. The port imports every GUI module once at boot with no game path in hand, so
+  `loadFileDict(gamePath)` takes it and the detector calls it; `resetAutodetectCommon()` exists for
+  test isolation only. Same contents (`START.CHU` and `KITLIST.2DA` are one set, the `data` directory
+  itself never an entry), same answers.
+- **The walk is a registry, not a directory scan.** Upstream lists `GUIScripts/*/` on disk and executes
+  what it finds. The port has no script files to list — it has modules — so `boot.js` holds
+  `AUTODETECT_MODULES = { bg2, iwd2 }` and the runner walks that. This is safe *because of*
+  `AddGameTypeHint`'s rule (`:12679–12681`): only a strictly heavier weight replaces the hint, so the
+  result is the maximum over the modules that ran and cannot depend on their order. The honest gap is
+  the modules that do not exist yet: `bg1`, `iwd`, `how`, `pst` and `demo` have no ported
+  `Autodetect`, so their data would find no hint here — they are Phase 9 games (BG1 pack) and PST
+  (Phase 8), and each gets its registry entry with its module.
+- **`auto` with no hint falls back instead of failing.** Upstream's `Autodetect` returns false and
+  `GameType` stays unset, after which the first `GUIScripts/<game>/…` lookup fails and the boot with it
+  (`:13279` logs "Failed to detect game type."). The port logs the same ERROR, names the deviation, and
+  then still answers with the old `engine.lua` heuristic so a boot can proceed — a deliberate host-side
+  kindness, recorded here because it is a deviation from a mechanism, not a convenience in one. When
+  every targeted game has its module the fallback becomes unreachable and gets deleted.
+
+The demo flag follows the same shape: `GemRB.BG2Demo` (`bg2/Autodetect.py:20–29`) is `isBg2Demo()` here,
+and `boot.js` asks it instead of probing `benevent.ttf` inline for the chargen path — one mechanism, one
+place. Pinned by `r2004-gametype-autodetect.test.js` (7): the dictionary over a real tree (root, the
+`data` descent, upper-casing, `data` itself excluded), `CheckFiles`' listing-then-`HasResource` order
+with `Silent=True`, BG2's five files and the demo pair, IWD2's eight and `SUBRACES.2DA`, the
+heaviest-hint-wins and tie-keeps-first rule, the runner's two announcements and its failure line, and
+`detectGameType`'s three cases (explicit type untouched, hint wins, no-hint fallback named).

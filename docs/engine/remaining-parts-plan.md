@@ -1500,10 +1500,14 @@ The order follows AGENTS.md "Default target and sequencing".
    `GetSaveGames()` (screenshot, slot name, game date, save date, six 21×21 portraits), each row's index
    carried in its own button `value` rather than closed over, the delete confirmation in GUILOAD 1
    carrying only that offset, and `GetQuickLoadSlot`'s "id 1, or the second entry in the expansions".
-   **36 of 42 iwd2 scripts ported**; left are `Autodetect` plus the five big overlays (`GUISPL`,
-   `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`). `Autodetect` is not a page but a boot mechanism
-   (`AutodetectCommon.CheckFiles` over a directory listing + `AddGameTypeHint`), so it needs the
-   filesystem seam before it can be ported honestly.
+   **r2004 added `Autodetect` (both games)** — not a page but a boot mechanism: `AutodetectCommon`
+   builds the upper-cased file dictionary from `GamePath` + `GamePath/data`, `CheckFiles` asks that
+   dictionary first and falls back to `HasResource(name, type, Silent=True)`, each game's module adds
+   a weighted hint (`bg2` 5 files → 90, `iwd2` 8 files → 100), and `GUIScript::Autodetect` keeps the
+   heaviest. `GameType=auto` now runs it instead of guessing from `engine.lua`. The listing is the
+   `os.listdir` seam (`VFS.js` `listDirectory`), because `DirExists("")` is false and the game path is
+   usually the mount root. **37 of 42 iwd2 scripts ported**; left are the five big overlays (`GUISPL`,
+   `GUIINV`, `MessageWindow`, `GUIWORLD`, `GUIJRNL`).
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
