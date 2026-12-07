@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033) and `pst/GUISAVE.py` (r2034) and `pst/GUIJRNL.py` (r2035), 17 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033) and `pst/GUISAVE.py` (r2034) and `pst/GUIJRNL.py` (r2035) and `pst/NewLife.py` (r2036), 18 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1713,8 +1713,16 @@ The order follows AGENTS.md "Default target and sequencing".
    `completeChecks` is "completed" with description "0"). The bestiary's picture button is not authored at
    all (`CreateButton(8, 19, 19, 281, 441)`), and the log walks 250 indices regardless of the journal's
    length, relying on `GetJournalEntry` answering None.
-   Remaining: the other 4 files (`GUIREC`,
-   `GUIOPT`, `FloatMenuWindow`, `NewLife`).
+   `NewLife` is the eighteenth and is PST's whole character generation and level-up page, one script
+   behind GUICG 0: chargen seeds every stat to 9 with a 21-point pool; a level-up opens only for TNO
+   (`IE_SPECIFIC == 2`) and takes the level difference as the pool, with the 25 stat ceiling. The six
+   stats start at 9 (`StatLowerLimit`) and the STR row is the ladder — 18/xx walks (0, 30, 60, 90, 99, 100) on the same +/- presses and rolls 18/100 into 19, and the description formats `strmod` /
+   `strmodex` into the TLK row (the STR 16 case prints one number). AC and HP are previews computed by
+   the page itself (10 − (DEX − 14); 20 + (CON − 9)·2, plus (CON − 14) above 14), and Accept writes
+   `hpinit`'s HP (CON row) into MAXHITPOINTS and HITPOINTS + 100 before `FillPlayerInfo(1)` /
+   `EnterGame`. A spent pool asks first (GUICG 1), Cancel asks always and disables itself on the
+   level-up form.
+   Remaining: the other 3 files (`GUIREC`, `GUIOPT`, `FloatMenuWindow`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 

@@ -492,6 +492,7 @@ import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
 import * as LoadScreenPstGui from "./GUIScripts/pst/LoadScreen.js";
 import * as MazePstGui from "./GUIScripts/pst/Maze.js";
 import * as MessageWindowPstGui from "./GUIScripts/pst/MessageWindow.js";
+import * as NewLifePstGui from "./GUIScripts/pst/NewLife.js";
 import * as PortraitWindowPstGui from "./GUIScripts/pst/PortraitWindow.js";
 import * as QuitGamePstGui from "./GUIScripts/pst/QuitGame.js";
 import * as StartPstGui from "./GUIScripts/pst/Start.js";
@@ -778,6 +779,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// from quests.ini/beasts.ini on every open, and the log prints the last 250 chapter-0
 		// entries with a day counter from the YEARS table.
 		GUIJRNL: GuiJrnlPstGui,
+		// pst/NewLife.py — PST's chargen page as GUICG 0: 21 points over six stats clamped to
+		// 9…18 with the 18/xx STR ladder, and the same page reused for TNO's level-up (pool =
+		// the level difference, limits 25, Cancel disabled).
+		NewLife: NewLifePstGui,
 		// pst/LoadScreen.py — PST's load screen: no loadhint table at all, the game's own
 		// STR_LOADMOS mosaic or one of three random families by screen kind (GUILS/GUISG/
 		// GUIDS10), and the GSKULOFF→GSKULON skull on the bar's EndReached.

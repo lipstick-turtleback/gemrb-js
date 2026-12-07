@@ -6000,3 +6000,40 @@ ending, the assigned fallback and the both-blocks-fail case; the rebuild-not-app
 its cleared pane; the description select; the bestiary (known-only, class split, sort, the runtime
 `CreateButton` frame and flags, `default` → `imageKnown` pictures, the PC/NPC switch); the log (250-frame
 walk, the day header, the strref text, the focus) and its empty case; and the two top-window loaders.
+
+## r2036 — PST's character generation and level-up page (`GUIScripts/pst/NewLife.py` → `pst/NewLife.js`)
+
+PST's GUICG 0 is one script for two jobs, and the port keeps that shape: `openLUStatsWindow(svc, type,
+levelDiff)` (`NewLife.py:39–152`) builds the page for chargen (`type` 0) or for a level-up (`type` 1), and
+every press handler is a named export the CHU's `OnPress`/`OnMouseEnter` can reach, exactly like the Python
+module-level functions.
+
+- **The level-up form is TNO's alone** (`:46–51`): `LevelUp` is the `Type` argument, and the page returns
+  without loading a window unless `GetPlayerStat(pc, IE_SPECIFIC) == 2` and `LevelDiff != 0`. Chargen instead
+  calls `CreatePlayer("charbase", 1)` (`:53`).
+- **The pools are the page's own module state**, not the character's: `TotPoints = 21` for chargen after
+  seeding every stat to 9 (`:66–69`), `TotPoints = LevelDiff` with `StatLimit = [25]*6` for a level-up
+  (`:60–65`), and `StatLowerLimit` is captured from the actor's *base* stats on the level-up path (`:63`) but
+  stays `[9]*6` on chargen (`:28`). The port mirrors that with `getPlayerStat`/`setPlayerStat`'s base flag —
+  `base = 1` maps to `actor.getBase`, so a level-up's floor is the unmodified stat.
+- **The STR row is a ladder, not a number.** `strPress` walks `extras = (30, 60, 90, 99, 100)`: 18/0 → 18/30,
+  18/30 → 18/0, 18/100 → 19 and back, 19 → 18/100, anything else ±1 (`:251–280`); the description then reads
+  `strmod[s]` and adds `strmodex[strEx]` when `s == 18 and strEx` (`:282–290`), swaps to-hit and damage when
+  to-hit is 0 (the STR 16 row prints one number, `:284–287`), and prints the **19** row when `strEx > 60`
+  (`:292–293`) — a description-only substitution, the stat stays 18/xx.
+- **AC and HP are previews this page computes itself** (`:167–183`): level-up reads the actor's
+  `IE_ARMORCLASS`/`IE_HITPOINTS`; chargen starts at 10/20 and applies `−(DEX − 14)` above 14 and
+  `(CON − 9)·2` plus `(CON − 14)` above 14. Accept on chargen writes `hpinit[CON].HP` to `MAXHITPOINTS` and
+  `HITPOINTS = x + 100` (`:211–217`) before `FillPlayerInfo(1)`/`EnterGame` (`:219–221`).
+- **The 18/xx label and the ladder disagree on purpose**: the label prints `18/` + ("00" when `strEx == 100`)
+  (`:157–162`), which is why `18/100` renders as `18/00` while the description row is 19.
+
+Port additions (rule 12): a missing `abcomm`/`hpinit`/`strmod`/`strmodex` table, an unknown string ref and a
+non-numeric stat all log; `pyFormat` (`{}`/`{n}`/`{{`/`}}`) stands in for Python's `str.format` on the TLK
+description strings (`:294`, `:300`, `:322`) because the C++ engine hands the port a raw `GetString` result.
+
+Pinned by `r2036-pst-newlife.test.js` (14): the registry; chargen's charbase/21/9 frame; the level-up gate
+and its pool; the label formatter (18/45, 18/00, DEX/CON previews); Accept's spent-pool question, the
+level-up close, the hpinit tail and the `EnterGame` call; Cancel's question and its disabled state; the six
+description presses; the ladder in both directions; the strmod/strmodex formatting; and Increase/Decrease's
+pool, limit and floor.
