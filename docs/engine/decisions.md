@@ -4004,3 +4004,25 @@ code will work" only once the stats exist (`CharGen6.py:11`); an unset ability i
 Python's `SetPlayerStat(…, None)`.
 
 Pinned by `r1978-iwd2-chargen-steps.test.js` (7).
+
+## 2026-12-07 — the record sheet starts with its window-free core (r1979, GUIREC slice 1)
+
+`iwd2/GUIREC.py` is 1495 lines and gates `SPPartyFormation` and every record pane, so it lands in slices.
+Slice 1 is the part the painters are built on and the part that can be pinned without a window: `Exportable`,
+`GetECL`, `GetNextLevelExp`, `GetBonusSpells`, `HasClassFeatures`, `GetFavoredClass`,
+`DisplayFavouredEnemy`, `DisplaySavingThrows`, and the text builders (`DelimitedText`,
+`DelimitedStrRefs`, `PlusMinusStat`, `AddIndent`, `GNZS`, `ColorDiff`/`ColorDiff2`). The `[p]…[/p]` markup
+those build is the record's whole text area, so getting the helpers exact matters more than any pane.
+
+Two traps, both now in the code as comments. `GetBonusSpells` reads `clskills.2da`'s `CASTING` cell with
+**no type argument**: it holds a stat _id_ (`core/CharGen.js` reads the same cell with
+`queryFieldSigned`), not a stat name — reading it as `GTV.STR` yields a string that every stat read answers
+0 for, and the entire bonus-spell page silently empties. And `GetNextLevelExp`'s bound is
+`NextLevel.GetColumnCount(4)`, which is _row 4's_ width (`2DAImporter.cpp:93–98`), not the table's row
+count: `xplevel.2da` is classes × levels, with row 4 the one whose width equals the level count.
+
+`getRaceRowName` gained an `svc` parameter for its IWD2 branch (r1977) and `GetECL` is the first caller
+that needs it, since IWD2's `RaceData` **is** `racetext` (`CommonTables.py:50–51`) — the ECL column lives in
+the race text table, not in a separate `racedata.2da`.
+
+Pinned by `r1979-iwd2-guirec-core.test.js` (13). Next slice: `InitRecordsWindow` + the general page.

@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/iwd2/GUIREC.py — the record sheet (GUIREC winpack), slice 1.
+//
+// GUIREC is 1495 lines: one InitRecordsWindow, nine page painters, the help window, the
+// level-up windows and the combat-detail math. This file starts with the part every pane is
+// built on — the window-free helpers that decide *what* to show (exportable, effective
+// character level, next-level xp, the bonus-spell matrix, favoured class/enemy, the class
+// features that get their own block) plus the small text builders (`DelimitedText` and
+// friends) that produce the record's one big text-area string, `[p]` markup and all.
+//
+// Port shape: every helper takes the GemRB facade and the **actor**, because that is what the
+// painters hold; the Python's `pc` is a global id and `GemRB.GetPlayerStat` resolves it
+// (GUIScript.cpp:1180–1200), so `svc.getPlayerStat(actor, stat)` is the same read one hop on.
+// The text area is either passed in or the module's `RecordsTextArea`, exactly as upstream
+// falls back to its global.
+
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
+import { IE } from "../../includes/ie_stats.js";
+import { GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
+import { getCommonTables } from "../CommonTables.js";
+import { getClassRowName, getRaceRowName } from "../GUICommon.js";
+import { getActorClassTitle } from "../GUICommonWindows.js";
+import { LEVELS } from "./IDLUCommon.js";
+
+// GUIREC.py:22–35 — the module globals.
+let topic = null;
+let helpTable = null;
+let descTable = null;
+let recordsWindow = null;
+let recordsTextArea = null;
+let informationWindow = null;
+/** GUIREC.py:33–35 — `mxsplbon` / `haterace`, loaded once, lazily (the Python loads them at
+ * import time; a headless boot has no GameData yet, so the first user loads them). */
+let bonusSpellTable = null;
+let hateRaceTable = null;
+
+/** The loaded bonus-spell table (`mxsplbon`), for tests and teardown. */
+export function getBonusSpellTable() {
+	return bonusSpellTable;
+}
+/** The loaded favoured-enemy table (`haterace`). */
+export function getHateRaceTable() {
+	return hateRaceTable;
+}
+/** The record window (GUIREC.py:26) and its text area (:27). */
+export function getRecordsWindow() {
+	return recordsWindow;
+}
+export function getRecordsTextArea() {
+	return recordsTextArea;
+}
+/** GUIREC.py:28–31 — the info window and its tables. */
+export function setRecordsWindow(window) {
+	recordsWindow = window;
+}
+export function setRecordsTextArea(area) {
+	recordsTextArea = area;
+}
+export function getInformationWindow() {
+	return informationWindow;
+}
+export function setInformationWindow(window) {
+	informationWindow = window;
+}
+export function getHelpTable() {
+	return helpTable;
+}
+export function setHelpTable(table) {
+	helpTable = table;
+}
+export function getDescTable() {
+	return descTable;
+}
+export function setDescTable(table) {
+	descTable = table;
+}
+/** The help topic currently shown (GUIREC.py:22). */
+export function getTopic() {
+	return topic;
+}
+export function setTopic(value) {
+	topic = value;
+}
+
+/** GUIREC.py:33–38 — the two tables the record needs, loaded once. */
+function ensureTables(svc) {
+	if (!bonusSpellTable) bonusSpellTable = svc.LoadTable?.("mxsplbon") ?? null;
+	if (!bonusSpellTable) Log(LogLevel.ERROR, "iwd2/GUIREC", "mxsplbon is missing");
+	if (!hateRaceTable) hateRaceTable = svc.LoadTable?.("haterace") ?? null;
+	if (!hateRaceTable) Log(LogLevel.ERROR, "iwd2/GUIREC", "haterace is missing");
+}
+
+/** Reset the lazily loaded tables — a test seam, never called by engine code. */
+export function resetRecordTables() {
+	bonusSpellTable = null;
+	hateRaceTable = null;
+}
+
+/**
+ * Exportable (GUIREC.py:41–47) — polymorphed and dead characters cannot be exported, and the
+ * export bit has to be set.
+ */
+export function exportable(svc, pc) {
+	if (!(svc.getPlayerStat(pc, IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE)) return false; // :43
+	if (svc.getPlayerStat(pc, IE.IE_POLYMORPHED)) return false; // :44
+	if (svc.getPlayerStat(pc, IE.IE_STATE_ID) & IE.STATE_DEAD) return false; // :45
+	return true;
+}
+
+/** PlusMinusStat (GUIREC.py:485–488) — a signed number, `+` included. */
+export function plusMinusStat(value) {
+	return value >= 0 ? `+${value}` : String(value); // :487–488
+}
+
+/** DelimitedText (GUIREC.py:857–858) — `[p]<strref>: <text>[/p]` plus the newlines. */
+export function delimitedText(svc, strref, text, newlines = 1, delimiter = ": ") {
+	return `[p]${svc.GetString(strref)}${delimiter}${text}[/p]${"\n".repeat(Math.max(0, newlines))}`;
+}
+
+/** DelimitedStrRefs (GUIREC.py:853–855) — the same, with the value resolved from a strref. */
+export function delimitedStrRefs(svc, strref1, strref2, newlines = 1, delimiter = ": ") {
+	return delimitedText(svc, strref1, svc.GetString(strref2), newlines, delimiter); // :854–855
+}
+
+/** AddIndent (GUIREC.py:482–483) — "some of the displayed stats are manually indented". */
+export function addIndent(area = recordsTextArea) {
+	area?.append?.("   ");
+}
+
+/**
+ * GNZS (GUIREC.py:261–265) — append a delimited stat only when it is non-zero, unless the
+ * caller forces the row (the record prints zeros for a few stats on purpose).
+ */
+export function gnzs(svc, pc, strref, stat, force = false, area = recordsTextArea) {
+	const value = svc.getPlayerStat(pc, stat); // :263
+	if (value || force) area?.append?.(delimitedText(svc, strref, value, 0)); // :264
+}
+
+/** ColorDiff (GUIREC.py:116–126) — a value's sign as a colour: green up, red down, white 0. */
+export function colorDiff(label, diff) {
+	let color;
+	if (diff > 0)
+		color = { r: 0, g: 255, b: 0 }; // :119–120
+	else if (diff < 0)
+		color = { r: 255, g: 0, b: 0 }; // :121–122
+	else color = { r: 255, g: 255, b: 255 }; // :123–124
+	label?.setColor?.(color);
+}
+
+/** ColorDiff2 (GUIREC.py:128–133) — a binary difference: yellow when it differs, else white. */
+export function colorDiff2(label, diff) {
+	label?.setColor?.(diff ? { r: 255, g: 255, b: 0 } : { r: 255, g: 255, b: 255 });
+}
+
+/** DisplaySavingThrows (GUIREC.py:248–258) — the yellow heading plus the three throws. */
+export function displaySavingThrows(svc, pc, area = recordsTextArea) {
+	area?.append?.(`\n[color=ffff00]${svc.GetString(17379)}[/color]\n`); // :249
+	area?.append?.(
+		delimitedText(svc, 17380, plusMinusStat(svc.getPlayerStat(pc, IE.IE_SAVEFORTITUDE)), 0),
+	);
+	area?.append?.(
+		delimitedText(svc, 17381, plusMinusStat(svc.getPlayerStat(pc, IE.IE_SAVEREFLEX)), 0),
+	);
+	area?.append?.(
+		delimitedText(svc, 17382, plusMinusStat(svc.getPlayerStat(pc, IE.IE_SAVEWILL)), 0),
+	);
+}
+
+/**
+ * GetBonusSpells (GUIREC.py:135–173) — the bonus-spell matrix the spells page shows: for every
+ * class that has a casting stat high enough, how many extra spells each spell level grants. The
+ * maximum spell level comes from the class's own `mxspl*` table, and rows are looked up by name
+ * because "not all tables start at 1" (`:158`).
+ * @returns {{bonusSpells: Record<string, number[]>, classes: number[]}}
+ */
+export function getBonusSpells(svc, pc) {
+	ensureTables(svc);
+	const tables = getCommonTables();
+	const bonusSpells = {};
+	const classes = [];
+	const classSkills = tables?.ClassSkills;
+	if (!classSkills) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "GetBonusSpells: clskills is missing");
+		return { bonusSpells, classes };
+	}
+	for (let i = 0; i < LEVELS.length; i++) {
+		const level = svc.getPlayerStat(pc, LEVELS[i]); // :139
+		if (!level) continue;
+
+		const classTitle = getActorClassTitle(pc, i); // :143
+		const className = getClassRowName(i, "index", tables); // :145
+		// :146 — GetValue(ClassName, "CASTING") with no type: clskills holds the stat *id*
+		// (core/CharGen.js reads the same cell with queryFieldSigned), not a stat name
+		let stat = Number(tableGetValue(classSkills, className, "CASTING")) || 0;
+		if (stat === "*") continue; // :147–148
+		stat = svc.getPlayerStat(pc, stat); // :149
+		if (stat < 12) continue; // :150–151 — "boni start with positive modifiers"
+
+		// :155–161 — the class's own max-spell-level table; a cleric table wins over a mage one,
+		// and rows are read by name because not every table starts at row 1
+		let spellTableName = tableGetValue(classSkills, className, "CLERICSPELL", GTV.STR);
+		if (spellTableName === "*")
+			spellTableName = tableGetValue(classSkills, className, "MAGESPELL", GTV.STR);
+		const spellTable = svc.LoadTable?.(spellTableName) ?? null;
+		if (!spellTable) {
+			Log(LogLevel.ERROR, "iwd2/GUIREC", "GetBonusSpells: {} is missing", spellTableName);
+			continue;
+		}
+		let maxLevel = 0;
+		const columns = spellTable.getColumnCount(); // :157
+		for (let col = 0; col < columns; col++) {
+			const spells = tableGetValue(spellTable, String(level), String(col + 1), GTV.INT); // :158
+			if (!spells) break; // :159–160
+			maxLevel = col + 1;
+		}
+
+		classes.push(classTitle); // :162
+		const row = new Array(maxLevel).fill(0); // :164
+		for (let level2 = 1; level2 <= maxLevel; level2++) {
+			// :165–166 — the casting stat names the row, the spell level the column
+			row[level2 - 1] = tableGetValue(bonusSpellTable, String(stat), String(level2), GTV.INT) ?? 0;
+		}
+		bonusSpells[classTitle] = row;
+	}
+	return { bonusSpells, classes }; // :168
+}
+
+/**
+ * HasClassFeatures (GUIREC.py:175–189) — whether the record shows a "class features" block:
+ * turning, backstabbing, lay on hands and the monk's wisdom AC all qualify.
+ */
+export function hasClassFeatures(svc, pc) {
+	if (svc.getPlayerStat(pc, IE.IE_TURNUNDEADLEVEL)) return true; // :177
+	if (svc.getPlayerStat(pc, IE.IE_BACKSTABDAMAGEMULTIPLIER)) return true; // :179
+	if (svc.getPlayerStat(pc, IE.IE_LAYONHANDSAMOUNT)) return true; // :181
+	if (svc.getPlayerStat(pc, IE.IE_LEVELMONK)) return true; // :183
+	return false;
+}
+
+/**
+ * DisplayFavouredEnemy (GUIREC.py:190–204) — the ranger's hated race and its bonus. The second
+ * and later picks sit in consecutive stats (`IE_HATEDRACE2 + second`), and each later pick is
+ * one increment weaker.
+ */
+export function displayFavouredEnemy(svc, pc, rangerLevel, second, area = recordsTextArea) {
+	ensureTables(svc);
+	// :193–196
+	const raceID =
+		second === -1
+			? svc.getPlayerStat(pc, IE.IE_HATEDRACE)
+			: svc.getPlayerStat(pc, IE.IE_HATEDRACE2 + second);
+	if (!raceID) return;
+	const favouredIndex = hateRaceTable?.findTableValue?.(1, raceID) ?? -1; // :198
+	if (favouredIndex < 0) return; // :199–200
+	const favouredName = hateRaceTable?.queryField?.(favouredIndex, 0) ?? ""; // :201
+	// :202–204 — "(RangerLevel + 4) // 5", one less per later pick
+	const bonus = Math.trunc((rangerLevel + 4) / 5) - (second === -1 ? 0 : second + 1);
+	area?.append?.(delimitedText(svc, favouredName, plusMinusStat(bonus), 0));
+}
+
+/** GetFavoredClass (GUIREC.py:206–213) — the race's favoured class, as a class index. */
+export function getFavoredClass(svc, pc, code) {
+	// :208–211 — human males read the low nibble, everyone else the second byte
+	const nibble = svc.getPlayerStat(pc, IE.IE_SEX) === 1 ? code & 15 : (code >> 8) & 15;
+	return nibble - 1;
+}
+
+/** GetECL (GUIREC.py:215–221) — the race's effective-character-level modifier. */
+export function getECL(svc, pc) {
+	const raceRowName = getRaceRowName(pc, -1, getCommonTables(), true, svc); // :217
+	if (!raceRowName) return 0; // :218–219
+	return tableGetValue(getCommonTables()?.RaceData, raceRowName, "ECL", GTV.INT) ?? 0; // :221
+}
+
+/**
+ * GetNextLevelExp (GUIREC.py:222–234) — the xp needed for the next level, read from
+ * `xplevel.2da` column 4 at `Level + Adjustment`; adjustments are clamped to 5, and past the
+ * table's end the answer is 0 (or the "godhood" string when a string was asked for).
+ */
+export function getNextLevelExp(svc, level, adjustment, asString = 0) {
+	// :225–226 — the adjustment is clamped, not an error
+	const shift = adjustment > 5 ? 5 : adjustment;
+	const nextLevel = getCommonTables()?.NextLevel;
+	if (!nextLevel) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "GetNextLevelExp: xplevel is missing");
+		return asString ? svc.GetString(24342) : 0;
+	}
+	if (level < nextLevel.getColumnCount(4) - 5) {
+		// :227–231
+		// :228–229 — GetValue(4, Level + Adjustment): row 4 of xplevel, column `level + shift`
+		const exp = tableGetValue(nextLevel, 4, level + shift, GTV.INT);
+		if (asString) return String(exp ?? 0);
+		return exp ?? 0;
+	}
+	if (asString) return svc.GetString(24342); // :232–233 — "godhood"
+	return 0; // :234
+}

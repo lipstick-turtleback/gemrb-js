@@ -1399,7 +1399,11 @@ The order follows AGENTS.md "Default target and sequencing".
    page itself** (`iwd2/CharGen9.js`: the full finalisation sequence plus the GUICG 51 bio editor), so the
    chargen family now ends where upstream ends: `SPPartyFormation`. **r1978 added the eight step pages
    between them** (`CharGen.py` … `CharGen8.py`), so the whole iwd2 chargen flow now exists end to end.
-   `GUIREC` (1495 lines) is the next block — it gates `SPPartyFormation` and the record panes.
+   **r1979 started `GUIREC`** (1495 lines, in slices): slice 1 is the window-free core — `Exportable`,
+   `GetECL`, `GetNextLevelExp`, the `GetBonusSpells` matrix, `HasClassFeatures`, `GetFavoredClass`,
+   `DisplayFavouredEnemy`/`DisplaySavingThrows` and the `[p]` text builders. Next slices:
+   `InitRecordsWindow` + the general page, then weapons/skills/misc, the help window and the level-up
+   windows.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

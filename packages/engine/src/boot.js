@@ -440,6 +440,7 @@ import * as CharGen8Iwd2Gui from "./GUIScripts/iwd2/CharGen8.js";
 import * as CharGen9Iwd2Gui from "./GUIScripts/iwd2/CharGen9.js";
 import * as CharOverviewIwd2Gui from "./GUIScripts/iwd2/CharOverview.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
+import * as GUIRECIwd2Gui from "./GUIScripts/iwd2/GUIREC.js";
 import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
 import * as NameIwd2Gui from "./GUIScripts/iwd2/Name.js";
 import * as OptionsIwd2Gui from "./GUIScripts/iwd2/Options.js";
@@ -608,6 +609,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		CharGen6: CharGen6Iwd2Gui,
 		CharGen7: CharGen7Iwd2Gui,
 		CharGen8: CharGen8Iwd2Gui,
+		// iwd2/GUIREC.py — the record sheet. Slice 1 is the window-free core (exportable, ECL,
+		// next-level xp, the bonus-spell matrix, favoured class/enemy, the text builders); the
+		// panes, the help window and the level-up windows follow in later rounds.
+		GUIREC: GUIRECIwd2Gui,
 		// iwd2/CharGen9.py — the last chargen page: it finalises the character (resistances,
 		// saves, hp, gold, level, biography) and hands over to SPPartyFormation, and owns
 		// the GUICG 51 bio editor. bg2's CharGen9 only shows the overview.
