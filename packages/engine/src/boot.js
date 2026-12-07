@@ -485,6 +485,7 @@ import * as GuiInvPstGui from "./GUIScripts/pst/GUIINV.js";
 import * as GuiLoadPstGui from "./GUIScripts/pst/GUILOAD.js";
 import * as GuiMaPstGui from "./GUIScripts/pst/GUIMA.js";
 import * as GuiMgPstGui from "./GUIScripts/pst/GUIMG.js";
+import * as GuiPrPstGui from "./GUIScripts/pst/GUIPR.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
 import * as LoadScreenPstGui from "./GUIScripts/pst/LoadScreen.js";
 import * as MazePstGui from "./GUIScripts/pst/Maze.js";
@@ -763,6 +764,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// grid on controls 2–13 / 14–33, level arrows on 0/1, the info window GUIMG:4 and the
 		// unmemorize confirmation GUIMG:6.
 		GUIMG: GuiMgPstGui,
+		// pst/GUIPR.py — the priest twin of pst/GUIMG: 12 memorized on 2–13 (border +
+		// `Memorized` binding, re-installed each redraw), 20 known on 14–33 whose values the
+		// draw writes, levels 0–5, the visibility gate, info window GUIPR:4 and confirm GUIPR:6.
+		GUIPR: GuiPrPstGui,
 		// pst/LoadScreen.py — PST's load screen: no loadhint table at all, the game's own
 		// STR_LOADMOS mosaic or one of three random families by screen kind (GUILS/GUISG/
 		// GUIDS10), and the GSKULOFF→GSKULON skull on the bar's EndReached.

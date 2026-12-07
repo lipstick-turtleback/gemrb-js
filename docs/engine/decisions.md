@@ -5879,3 +5879,38 @@ walk; the 0…8 level clamp with the caption following; the info window (window 
 icon, text area as event proxy, `SPL` icon BAM, grey modal); memorize (and its logged refusal); the
 unmemorize confirmation (window 6, three controls, default/escape, the redraw becoming an empty frame) and
 the direct unmemorize; both top-window loaders; and the missing-pack refusals.
+
+## 2026-12-07 — PST's priest book: the draw owns the button values (r2033)
+
+`pst/GUIPR.py` (206 lines) is the fifteenth PST script and the priest twin of r2032's mage page, but it is
+not a copy with two strings swapped. The shared `GUIPR.py` binds the twelve slots through
+`SetVarAssoc("Memorized", i)` and carries a remove window; PST's page is the plain 12-memorized / 20-known
+grid with the arrows on 0/1 (global left/right), the name in `0x10000027`, the `LEVEL` caption in
+`0x10000026`, the info window GUIPR:4 and the unmemorize confirmation GUIPR:6 (`:20–201`).
+
+What is genuinely different from PST's own mage page, and therefore worth pinning:
+
+- **The page stops at level 5, not 8** (`:126`), and each arrow redraws the *module* window
+  (`UpdatePriestWindow(PriestSpellWindow)`, `:122`/`:130`) rather than passing nothing.
+- **The known buttons get their `SetValue(i)` in the draw** (`:106`), not in the init: a button that falls
+  out of the known list therefore keeps its previous value, and a button that comes back in gets the fresh
+  index. The mage page initialises all twenty up front. Both shapes are upstream; the pin keeps them apart.
+- **Every memorized slot re-installs its `{0,0,0,160}` border on each redraw** (`:64–66`), on top of the
+  same call in the init (`:31–35`). Harmless upstream, but it means a redraw resets a border that a
+  `EnableBorder` left off.
+- **The page carries `AdjustWindowVisibility(Window, pc, CantUseSpellbookWindow(pc, True))`** (`:49`) — the
+  priest flag reads `DRUIDSPELL` *and* `CLERICSPELL`, and a class that cannot cast either disables the whole
+  window. PST's mage page has that call commented out upstream.
+- **The used module global is `PriestSpellWindow`**, while `PriestWindow = None` is declared at `:17` and
+  never touched. The port keeps one `priestSpellWindow` slot and says so, instead of "fixing" the name.
+
+Port additions (rule 12): every control the pack does not author is logged with its id under `pst/GUIPR`,
+and both window refusals name the window id.
+
+Pinned by `r2033-pst-guipr.test.js` (12): the registry against the shared file; the init (arrows, twelve
+borders and `Memorized` bindings, the known buttons left untouched); the visibility gate for a cleric and
+for a monk; the memorized draw with the re-installed border, the spent/unspent press split, the empty
+`IVSLOT` frame and the right press; the known draw with the values written by the draw and the empty-book
+walk; the 0…5 clamp; the info window (window 4, `SPL` icon, event proxy, grey modal); the confirmation
+(window 6, default/escape, the removal reaching the book) and the direct unmemorize; both top-window
+loaders; and the two refusals.

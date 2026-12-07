@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032), 14 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033), 15 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1696,7 +1696,11 @@ The order follows AGENTS.md "Default target and sequencing".
    (arrows 0/1, memorized 2–13 with the `Memorized` binding and a filled border, known 14–33 carrying their
    book index as the button value) whose info window is GUIMG:4 and whose unmemorize confirmation is
    GUIMG:6. Its empty-book walk restarts at 0 (`:103–104`), so an empty page blanks every button.
-   Remaining: the other 7 files (`GUIREC`, `GUIPR`, `GUISAVE`,
+   `GUIPR` is the fifteenth and the priest twin of `GUIMG`, but not a copy: its level ceiling is 5, its
+   known buttons take their `SetValue` in the *draw* rather than the init, every memorized slot re-installs
+   its border on each redraw, and the page carries the `AdjustWindowVisibility` /
+   `CantUseSpellbookWindow(pc, True)` gate the mage page has commented out upstream.
+   Remaining: the other 6 files (`GUIREC`, `GUISAVE`,
    `GUIOPT`, `GUIJRNL`, `FloatMenuWindow`, `NewLife`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
