@@ -431,6 +431,7 @@ import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as QuitGameIwd2Gui from "./GUIScripts/iwd2/QuitGame.js";
+import * as SongsIwd2Gui from "./GUIScripts/iwd2/Songs.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
 import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
@@ -561,6 +562,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/Game.py asks for protagonist mode 2 (bg2 asks for 1), sets the save-dir token
 		// before the message window, and upgrades saves straight to expansion 3.
 		Game: GameIwd2Gui,
+		// iwd2/Songs.py is IWD2-only: it lists the MUSIC table (songs instead of credits) on the
+		// GUIMOVIE window. Nothing else in the tree loads MUSIC.
+		Songs: SongsIwd2Gui,
 	}),
 });
 

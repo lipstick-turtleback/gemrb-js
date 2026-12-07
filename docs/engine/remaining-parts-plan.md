@@ -1369,8 +1369,10 @@ The order follows AGENTS.md "Default target and sequencing".
    hand-off to the shared death window, where bg2's same-named script quits and picks DemoEnd/Start);
    `iwd2/Game` is the second (r1966: protagonist mode 2 where bg2 passes 1, `SetSaveDir` before the
    pane, `GameExpansion` straight to 3). `SetSaveDir` is shared code and landed with it
-   (`GUICommon.py:723–729`). **2 of 42 ported.** Next windows: pick by what the boot path touches
-   first (Main/Start/Menu), then chargen.
+   (`GUICommon.py:723–729`). `iwd2/Songs` is the third (r1967: the MUSIC song-list window — a
+   `GUIMOVIE` text area fed straight from the table, `Play` → `LoadMusicPL` of the row's column 0,
+   `Credits` → `PlayMovie("CREDITS")`). **3 of 42 ported.** Next windows: pick by what the boot path
+   touches first (Main/Start/Menu), then chargen.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

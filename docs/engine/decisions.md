@@ -3727,3 +3727,20 @@ directly and the resolution separately.
 
 **Ported count for item 5: 2 of 42.** Both files chosen because they are the ones the boot path
 touches first and because they need no new engine seams.
+
+## 2026-12-07 — iwd2's Songs window, the one script that loads the MUSIC table (r1967)
+
+`iwd2/Songs.py` (40 lines) fills a `GUIMOVIE` text area with the **MUSIC** table's row names and wires
+three buttons: `Play` reads the row under `MovieIndex` and calls `LoadMusicPL(cell(0))` (`:32–36`),
+`Credits` plays the `CREDITS` movie (`:38–39`), `Done` is `MakeEscape`. Two details are law here:
+the table is read **once per OnLoad** into a module variable that later `PlayPress` calls reuse
+(`:9, 12, :19–20`), and an empty cell in the chosen row's column 0 is a **warning and no play**, not a
+silent no-op (`:33–35`) — pinned per rule 12.
+
+It is the only script in the whole GUIScript tree that calls `LoadTable("MUSIC")` (bg2 gets its themes
+through `GUIMOVIE`'s own filtered option list instead), so there is no shared counterpart to extend and
+the file belongs in the per-game overlay — the same seam decision as r1965/r1966, and rule 15 keeps it
+there: no game-name branch enters shared code for this.
+
+**Ported count for item 5: 3 of 42.** Still no window reachable from a live IWD2 mount: the callers
+(`Start.py`, `Main.py`) remain the next block.
