@@ -234,7 +234,7 @@ export class TileMap {
 	cleanupContainer(container) {
 		if (container.containerType !== IE_CONTAINER_PILE) return 0;
 		if (container.inventory.getSlotCount()) return 0;
-		if (this.services.useAsLibrary ?? this.services.config?.UseAsLibrary) return 0;
+		if (this.services.useAsLibrary) return 0;
 		const i = this.containers.indexOf(container);
 		if (i >= 0) {
 			this.containers.splice(i, 1);

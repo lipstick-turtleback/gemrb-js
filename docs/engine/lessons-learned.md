@@ -875,6 +875,32 @@ separator. Two rules follow: put `— verified, unit-tested (<file>).` on one li
 above it), and when a batch re-point reports fewer markers than expected, check that the edit did not
 wrap the suite onto a new comment line before assuming the law is unpinned.
 
+## Round refresh (r2059–r2060): the seam-shape family — one flag, two shapes, every bag
+
+r2059 was a gate lesson, r2060 a seam lesson. Both are worth a pre-flight check.
+
+**1. A seam key with two shapes is worse than a missing key.** `core->config.UseAsLibrary` is a `bool`
+member upstream, tested as a value at a dozen sites. The port delivered it as a **function** on
+`fxServices` (`() => Boolean(config.UseAsLibrary)`), as **nothing** on `actorServices`, `mapServices` and
+the game-data bag, and as a `false` default in each consumer's own `svc()`. A function object is truthy,
+so the two `FXOpcodes` handlers that _test_ the key always took the library-mode arm (a same-resref
+`Protection:Spell2` could never `FX_ABORT`) while the sites that needed library mode _on_ always saw
+`false` (a resave rewrote charge counters). Both directions were silent.
+
+- **Prevention.** Before trusting a boolean seam, grep every read of it and check the **shape** at each
+  end: `rg 'useAsLibrary' -n` must show only value reads, and every bag a reader can see must carry the
+  key from one boot expression. A call form (`ctx.flag()`) next to value reads (`ctx.flag`) is the
+  smell; a `?? services.config?.…` fallback inside a consumer is the drift already happening. Pin it
+  with a scan test (no call form under `packages/engine/src`) plus a boot-level shape assertion on each
+  bag, not only a unit test of the law with a hand-passed value.
+
+**2. The classic gate is part of a text/string round, not just a final-commit chore.** r2055's encoding
+law was green on the EE-default suite and wrong on classic data (`ISO-8859-1` writer vs `windows-1252`
+reader): `œ` came back as `S` and `—` as `\x14`. `npm run test:data` caught it only because it was run
+at all. **Prevention:** a round that touches an encoding, a string table, a font or a text path runs
+`npm run test:data` in that round; a load-sensitive fixture (a guard pin that reports `143` instead of
+`137`) is a fixture bug — make the breach immediate instead of moving the bound.
+
 ## Round refresh (r2053–r2058): a law with two homes, and the joint doc block
 
 Two families surfaced across six rounds, both worth a pre-flight check.

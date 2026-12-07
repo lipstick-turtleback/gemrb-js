@@ -6809,3 +6809,46 @@ instead of 30 s. That is a pin made honest, not a ceiling moved: rule 22's 4 GB 
 Verified: `npm test` 7962 passed / 211 skipped, `npm run test:data` **8173 passed / 0 failed**, `npm run
 check`, `npm run build:web`, `npm run port:report`. The classic gate stays green from here on; it is the
 only suite that exercises the demo's latin-1 text end to end.
+
+## 2026-12-07 · r2060 — `UseAsLibrary` is a `bool`: one shape for a flag with five homes
+
+The census had four `FEATURE-DROP` rows left, and the first (`Interface::SanitizeItem`) turned out to
+be an **instrument artefact**: the law is fully ported in `core/Inventory.js:143–187`, but
+`core/Interface.js:2762` holds a bare-call wrapper and `port-depth`'s `followForwarder` only follows a
+`return name(...)` body, so the census measured the wrapper (`loc: 1`) and read every feature branch as
+missing. Recorded as **UAL-1** (`open`) — fixing it means resolving an import alias across scanned files,
+which moves the census baseline, so it gets its own round.
+
+Following the row's seam instead found a real defect of the family this streak keeps meeting: **one flag,
+two shapes, five homes**. `core->config.UseAsLibrary` is a `bool` member upstream (`Interface.cpp:404,
+456, 547, 561, 634, 1532, 3118, 3246, 3262, 3409`; `IWDOpcodes.cpp:1074`; `FXOpcodes.cpp:5319–5341,
+5901–5911`). The port shipped it as:
+
+- a **function** on `fxServices` (`() => Boolean(config.UseAsLibrary)`), which `FXOpcodes/handlers.js`
+  then tested as a value — a function object is truthy, so `Protection:Spell2` could never `FX_ABORT`
+  a same-resref re-apply (`FXOpcodes.cpp:5901–5911`) and `State:HoldNoIcon` returned `FX_APPLIED` for a
+  non-matching IDS without holding (`:5319–5341`). Both are live BG2:EE behaviour, not tool-mode-only;
+- **nothing** on `actorServices`, `mapServices` and the game-data services, so `SanitizeCharges`'
+  library-mode early return (`Interface.cpp:3262`), `readItem`'s IWD gold roll (`:3246`),
+  `GameData::ResolveRandomItem` (`:3409`), `Map`'s animation-sort and `initActors` skips
+  (`Map.cpp:1718–1728`) and AREImporter's library branches were all dead — the injected `false` default
+  won everywhere;
+- a `bool` `false` default in each consumer's own `svc()` literal, plus one **fallback second home** at
+  `TileMap.js:237` (`?? services.config?.UseAsLibrary`) that hid the drift.
+
+The fix is the shape that matches upstream: the seam carries the `bool`, boot computes
+`Boolean(config.UseAsLibrary)` once per bag (`fxServices`, `actorServices`, `mapServices`,
+`createGameDataServices`), `IWDOpcodes.js:567` reads it instead of calling it, the `TileMap` fallback is
+deleted, and a scan pin refuses a `useAsLibrary(` call form anywhere under `packages/engine/src` — the
+same guard idea the r2056/r2057 family got. Pins in `r2060-use-as-library.test.js`: both handlers in
+both modes, the boot bags (tiny boot for `fxServices` + game data; a real demo boot for the actor bag,
+`Inventory.svc()` and `map.services`), and `AvatarRemoval` (`IWDOpcodes.cpp:1074`).
+
+Lesson for the pre-flight list (added to `lessons-learned.md`): a flag that a dozen call sites test as a
+value must reach them **as that value from one place**. A seam key that is a function on one bag and
+absent on three is worse than a missing key, because the truthy object makes some readers think the
+feature is always on while the rest think it is always off.
+
+Verified: `npm test` 7968 passed / 0 failed / 211 skipped; `npm run test:data` **8179 passed / 0 failed**;
+`npm run check`, `npm run build:web`, `npm run port:report`; `port-depth --all --seams` unchanged
+(62 flags, UNCITED 0, UAL-1 the only known artefact).

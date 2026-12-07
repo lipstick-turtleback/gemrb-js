@@ -564,7 +564,7 @@ function fx_zombielord_aura(owner, target, fx, ctx) {
 /** fx_avatar_removal (IWDOpcodes.cpp:1071–1076). */
 function fx_avatar_removal(_owner, target, _fx, ctx) {
 	BASE_SET(target, IE.IE_AVATARREMOVAL, 1);
-	if (ctx.useAsLibrary()) return FX_RESULT.APPLIED; // avoid expiry in resave tests
+	if (ctx.useAsLibrary) return FX_RESULT.APPLIED; // IWDOpcodes.cpp:1074 — a bool, not a call
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -2579,7 +2579,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		applyEffect: () => {},
 		checkIWDTargeting: () => false,
 		createEffectCopy: () => ({}),
-		useAsLibrary: () => false,
+		useAsLibrary: false, // core->config.UseAsLibrary is a bool (IWDOpcodes.cpp:1074)
 		displayConstantStringNameString: () => {},
 		displayConstantStringName: () => {},
 		getListFrom2DA: () => [],

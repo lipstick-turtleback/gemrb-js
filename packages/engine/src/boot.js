@@ -3186,7 +3186,10 @@ export async function bootEngine({
 			interfaceGetResRefFrom2DA(ref, { loadTable: (name) => gameData.loadTable(name) }),
 		loadTable: (name) => gameData.loadTable(name, true),
 		turnSec: () => timeStruct.turn_sec,
-		useAsLibrary: () => Boolean(config.UseAsLibrary),
+		// core->config.UseAsLibrary is a bool member (InterfaceConfig.js:172 reads it from
+		// the INI); one shape for every reader — handlers and Importers test the value,
+		// IWDOpcodes.cpp:1074 included (r2060, one-law sweep).
+		useAsLibrary: Boolean(config.UseAsLibrary),
 		gameData: null, // filled below
 	};
 
@@ -3432,6 +3435,11 @@ export async function bootEngine({
 		log: (level, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "Actor", message),
 		hasFeature: hf,
+		// core->config.UseAsLibrary (InterfaceConfig.js:172) is a bool every reader tests
+		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3262),
+		// readItem's IWD gold roll (:3246), Actor's party regrouping (:11309 of the port),
+		// Scriptable's "None" script slot (r2060, one-law sweep).
+		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
 		projectileServer,
 		// CharAnimations services: GetAnimation loads parts through the BAM factory
@@ -3647,6 +3655,8 @@ export async function bootEngine({
 			logger,
 			getMilliseconds,
 			config,
+			// GameData::ResolveRandomItem's early `return true` (Interface.cpp:3409).
+			useAsLibrary: Boolean(config.UseAsLibrary),
 		}),
 	);
 	// The opcode registry already exists (built above, before Game), so the lazy Item
@@ -4959,6 +4969,9 @@ export async function bootEngine({
 					inCutSceneMode: () => gameControl.inCutSceneMode(),
 					getCutsceneRunner: () => gameControl.getCutSceneRunner(),
 					onDebugEvent: emitDebugEvent,
+					// Map/TileMap/AREImporter library-mode branches (Map.cpp:1718–1728,
+					// AREImporter's FORCE_AREA_SCRIPT fallback) test this as a value.
+					useAsLibrary: Boolean(config.UseAsLibrary),
 					scriptRuntime: script?.runtime ?? null,
 					// Map.cpp:424–646 UpdateScripts calls UpdateActorState per actor —
 					// this is where the attack projectile launches at swing frame 8.

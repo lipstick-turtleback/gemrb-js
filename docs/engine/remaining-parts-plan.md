@@ -2004,3 +2004,22 @@ next wave what to skip.
    shows up under classic data (an encoding, a demo-only resource, a latin-1 string) is invisible to
    `npm test`, so the classic gate belongs in the round that changes a string/text path, not only
    before a final commit.
+8. **r2060 — the census row was a tool artefact, the seam under it was a real bug.** The last four
+   `FEATURE-DROP` rows all point at `Interface.cpp`, and the first (`SanitizeItem`) is an instrument
+   artefact: the law is fully ported in `core/Inventory.js:143–187`, but `core/Interface.js:2762` is a
+   bare-call wrapper (`inventorySanitizeItem(item, svc);`) and `port-depth`'s `followForwarder` only
+   follows a `return name(...)` body, so the census measured the wrapper and read every feature branch
+   as missing (**UAL-1**, `open`; fixing it means resolving an import alias across scanned files and
+   moving the census baseline). Following the seam instead found the round's real defect — and it is
+   the same family as item 6/7, one level down: **`core->config.UseAsLibrary` is a `bool` upstream, and
+   the port delivered it as a function on `fxServices`, as nothing on three other bags, and as a
+   `false` default inside each consumer.** A function object is truthy, so `FXOpcodes`' two value
+   readers (`Protection:Spell2`, `State:HoldNoIcon`) always took the library-mode arm — a same-resref
+   protection could never `FX_ABORT` — while every library-mode skip (`SanitizeCharges`,
+   `readItem`'s IWD gold roll, `ResolveRandomItem`, `Map::InitActors`) was dead. The fix is one shape
+   from one place (`Boolean(config.UseAsLibrary)` on each bag), a scan pin that no `useAsLibrary(`
+   call form survives under `packages/engine/src`, and handler pins in both modes.
+   **The transferable rule:** when a `FEATURE-DROP` row says a flag is missing, first check the
+   **shape** of the flag on the bags the reader can see — a truthy function where a `bool` belongs
+   reads as "feature always on" to some consumers and "always off" to the rest, and neither shows up
+   in a single-bag unit test.

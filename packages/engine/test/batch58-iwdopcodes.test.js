@@ -519,7 +519,8 @@ test("fx_avatar_removal sets the base stat (IWDOpcodes.cpp:1071–1076)", () => 
 	const t = mkTarget();
 	assert.equal(getDesc("AvatarRemoval").fn(null, t, {}), FX_RESULT.NOT_APPLIED);
 	assert.equal(t.getBase(IE.IE_AVATARREMOVAL), 1);
-	const descs = buildIwdOpcodes({ useAsLibrary: () => true });
+	// core->config.UseAsLibrary is a bool every reader tests as a value (r2060).
+	const descs = buildIwdOpcodes({ useAsLibrary: true });
 	assert.equal(
 		descs.find((d) => d.name === "AvatarRemoval").fn(null, mkTarget(), {}),
 		FX_RESULT.APPLIED,
