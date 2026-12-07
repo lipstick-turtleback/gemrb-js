@@ -11,7 +11,7 @@ import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { SLOT } from "../src/core/Inventory.js";
 import { Region } from "../src/core/Region.js";
-import { updateSlot } from "../src/GUIScripts/InventoryCommon.js";
+import { setSlotMap, updateSlot } from "../src/GUIScripts/InventoryCommon.js";
 
 const sprite = (ref, which = 0) => ({ ref, which, Frame: { x: 0, y: 0, w: 40, h: 40 } });
 
@@ -151,6 +151,9 @@ test("UpdateSlot: the equipped quick slot is FAKEDISABLED (:862–865)", () => {
 });
 
 test("UpdateSlot: PST paints IVSLOT behind an occupied item (:821–823)", () => {
+	// PST resolves the display slot through its SlotMap (r2028, :772–773), so the page must
+	// have installed an avslots row before UpdateSlot can reach the item branch.
+	setSlotMap([0, 1, 2, 3, 4]);
 	const pst = harness({ gameType: "pst", item: ITEM });
 	updateSlot(pst.svc, pst.pc, 4);
 	assert.deepEqual(pst.spriteSheets, ["IVSLOT"]);
@@ -165,6 +168,7 @@ test("UpdateSlot: PST paints IVSLOT behind an occupied item (:821–823)", () =>
 		':822 — SetSprites ("IVSLOT", 0, 0, 0, 0, 0)',
 	);
 
+	setSlotMap(null);
 	// BG2 never asks for it, occupied or not.
 	const bg2 = harness({ gameType: "bg2ee", item: ITEM });
 	updateSlot(bg2.svc, bg2.pc, 4);

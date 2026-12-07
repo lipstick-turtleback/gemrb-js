@@ -480,6 +480,7 @@ import * as PartyReformGui from "./GUIScripts/PartyReform.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
 import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
 import * as GamePstGui from "./GUIScripts/pst/Game.js";
+import * as GuiInvPstGui from "./GUIScripts/pst/GUIINV.js";
 import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
 import * as MazePstGui from "./GUIScripts/pst/Maze.js";
 import * as MessageWindowPstGui from "./GUIScripts/pst/MessageWindow.js";
@@ -741,6 +742,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// table (4/6/8 per difficulty, 5/12/20 traps), then per-area exit rewiring the first time a
 		// room is entered.
 		Maze: MazePstGui,
+		// pst/GUIINV.py — the avslots-driven sheet: 46 remapped slots (SlotMap from the
+		// character's SPECIFIC row), the 0-based ItemButton var, the blue/red stack border
+		// pair, the ten ground buttons and PST's own OnAutoEquip dustman-robe hack.
+		GUIINV: GuiInvPstGui,
 	}),
 });
 

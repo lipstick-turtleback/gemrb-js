@@ -695,7 +695,7 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (`:821–826` — PST's `IVSLOT`, IWD2's quiver `STONSLOT` cycle `3 + (id - 15)` for control ids 15/16/17) and
    **INV-4** the empty slot's `OnDoublePress(OpenItemAmountWindow)` (`:849–851`). Both ported;
    `r1883-inventory-slots.test.js` (9 tests) pins them plus the four states. The PST-only `SlotMap` remap
-   (`:760–791`) is recorded in the doc block as the one unported arm.
+   (`:760–791`) was recorded in the doc block as the one unported arm and landed in r2028 (PST's page).
    **r1884 (inventory, third slice — `onDragItem`):** read against `InventoryCommon.py:80–159`.
    **INV-7**: the armour-in-combat refusal is per family (`:91–104` — 62024 BG2/EE, 24169 BGEE, 68554 PSTEE,
    and no refusal at all for a family without a ref); the port blocked every game with the BG2 string.
@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027), 8 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028), 9 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1663,7 +1663,15 @@ The order follows AGENTS.md "Default target and sequencing".
    version label had been created font-less. `Maze` is the eighth (with `maze_defs.py`): the 4/6/8 ×
    5/12/20 modron generator over the engine's 64-entry maze block, the `easymaze` 2da path, and the
    per-area exit rewiring — its three unbounded upstream loops are the round's one port addition (MB-1).
-   Remaining: the other 13 files (`GUIINV`, `GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`,
+   `GUIINV` is the ninth, and the first PST pane whose law reaches outside its own file: the sheet is built
+   from `avslots.2da`, so `UpdateInventoryWindow` installs the character's row as `InventoryCommon.SlotMap`
+   (`:147–148`) and the `SlotMap` arm of `UpdateSlot` had to land with it (`InventoryCommon.py:760–791`,
+   `:816–818`, `:841–845`) — a mapped display slot, an inaccessible `-1` row that shows nothing at all, and
+   the default weapon displayed (and not draggable) in the first quick-weapon button. Its two wire-level
+   quirks are preserved deliberately: the 0-based `ItemButton` var (the shared hover handlers subtract one,
+   `InventoryCommon.py:219`) and the single mutated border-colour dict. Three upstream raises became logged
+   refusals (PST-1), and the ground pile reuses the shared `bindItemSlotActions`.
+   Remaining: the other 12 files (`GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`,
    `GUIOPT`, `GUIJRNL`, `FloatMenuWindow`, `LoadScreen`, `NewLife`, `Autodetect`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs

@@ -5681,3 +5681,56 @@ and the `ME_VISITED` one-shot guard are all pinned by `r2027-pst-maze.test.js` (
 
 Next: the inventory/record panes (`GUIINV`, `GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`), then the save/load pair
 and the options/journal panes.
+
+## 2026-12-07 · r2028 — PST's inventory page, and the `SlotMap` remap it needed in `UpdateSlot`
+
+`pst/GUIINV.py` (263 lines) is the first PST pane whose law reaches **out** of its own file: PST does not
+draw its sheet from the authored CHU layout at all. `InitInventoryWindow` walks `GetSlotType(-1)["Count"]`
+and wires whatever control each `slottypes`-style row names, then `UpdateInventoryWindow` installs the
+character's own `avslots.2da` row as `InventoryCommon.SlotMap` (`:147–148`) and calls
+`InventoryCommon.UpdateSlot` for the 46 visible slots (`:150–152`). The remap therefore lives in
+`InventoryCommon.updateSlot` (`:760–791`), where the doc block had recorded it as the one unported arm
+since r1883 — that note is now gone, the arm is ported, and the non-PST path is byte-for-byte what r1883
+pinned.
+
+Three display laws come with it: a display slot may show **another real slot's** item
+(`GetSlotType(SlotMap[slot]+1)`), an inaccessible `-1` row shows **nothing at all** — not even its own
+background, because PST keeps invisible items such as `MORTEP` in those slots (`:764–771`, `:841–845`) —
+and when nothing is equipped the first quick-weapon button displays the *default weapon* (fists), which
+must not be draggable (`using_fists`, `:774–778`, `:816–818`). The dropped item still goes to the
+quick-weapon slot, which is why only `OnPress` is cleared.
+
+Two wire-level details are preserved rather than tidied:
+
+- **the `ItemButton` var is 0-based here** (`SetVarAssoc("ItemButton", slot)`, `:69`) while every other pack
+  binds `slot + 1` and the shared `MouseEnterSlot`/`MouseLeaveSlot` subtract one unconditionally
+  (`InventoryCommon.py:219`, `:232`). A PST hover therefore re-runs `UpdateSlot` for `slot - 1`. That is
+  upstream's own off-by-one; "fixing" it here would make the port disagree with the game, so it is cited
+  and pinned instead (`r2028-pst-guiinv.test.js`).
+- **the border colour pair is one mutated dict** upstream (`:74–77`: set border 0, swap `r`/`b`, set
+  border 1). C++ `SetBorder` copies the colour per call, so border 0 is blue and border 1 red; the port
+  builds two `Color`s because its `setBorder` stores the reference. Same pixels, different mechanism, and
+  the test asserts both colours.
+
+Port additions (rule 12 only, no behaviour change): an uninstalled `SlotMap` would raise `TypeError` on
+`len(None)` upstream — the port logs and answers `GetSlotType(slot+1)`, the same shape as the
+out-of-range arm; a missing or non-numeric `avslots` cell raises upstream (`list(map(int, …))`) — the port
+logs the row and installs an empty map, so the page is empty rather than half-drawn; and an empty
+`GetActorPortrait` answer clears the portrait after naming the miss, exactly the way `SetPicture("")` does.
+
+The ground pile reuses the shared `bindItemSlotActions` (`InventoryCommon.py:804–813`, `:849–851`) instead
+of re-typing the handler set, the same call BG2's page makes — with the difference the port already chose
+for BG2: an empty ground button also drops its stale `DRAG_DROP_CRT` handler.
+
+`r2028-pst-guiinv.test.js` (14 tests) pins the registry, the five `UpdateSlot` laws from both sides
+(mapped item, out-of-range, `-1` blanking, fists shown, fists not draggable, no map installed), the init
+wiring (0-based var, border pair, alignment, NUMBER font, ground styling, scrollbar, portrait drop target,
+encumbrance button, the three tooltips, the white info label, TopIndex reset), the update wiring
+(`SlotMap` installation from the `SPECIFIC` row, the scrollbar `TopIndex` clamp, the close hook, 46 slots
+visited, a malformed cell), the refresh laws (name/short and long, AC, hp pair, gold, class strref,
+single-button encumbrance, the ground pile's four states, stack text, unidentified border, the "nothing
+here" 4273 tooltip, cleared presses) and PST's own `OnAutoEquip` DUSTROBE hack. `r1883-inventory-slots`
+now installs a `SlotMap` for its PST `IVSLOT` case, since that path only exists once a page has been
+there.
+
+Next: `GUIREC`, then `GUIMA`/`GUIMG`/`GUIPR`, the save/load pair and the options/journal panes.

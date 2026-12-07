@@ -1455,16 +1455,75 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 	}
 }
 
-/** UpdateSlot (InventoryCommon.py:753–865), non-PST. `slot` is 0-based.
- * Not ported (PST only, out of the current target): the `SlotMap` remap with its
- * `using_fists` default-weapon display (:760–791); everything else — the sprite
- * backgrounds at :821–826, the empty-slot double press at :849–851 and the four
- * states at :853–865 — is here.
- * — verified, unit-tested (r1883-inventory-slots.test.js). */
+/** `InventoryCommon.py:745` `SlotMap` — PST's per-character remap of the 46 visible
+ * inventory slots, installed by `pst/GUIINV.py:148` (`InventoryCommon.SlotMap = SlotMap`)
+ * from the `avslots` row named by the character's SPECIFIC stat. Null everywhere else,
+ * which is what makes the non-PST arm of UpdateSlot the plain 1-based one. */
+let slotMap = null;
+
+/** The installed SlotMap — the module global upstream reads at :762/:768/:841. */
+export function getSlotMap() {
+	return slotMap;
+}
+
+/** Install (or clear) the SlotMap (`pst/GUIINV.py:148`). */
+export function setSlotMap(map) {
+	slotMap = map ? [...map] : null;
+}
+
+/** UpdateSlot (InventoryCommon.py:753–865). `slot` is 0-based.
+ *
+ * Two entry laws: every game but PST looks the slot up 1-based; PST first maps the
+ * display slot through `SlotMap` (:760–791), so the button can show an item from a
+ * different real slot, an inaccessible slot can stay visually empty while an invisible
+ * item (MORTEP) sits in it, and the "default weapon" (fists) can be shown in the first
+ * quick-weapon button when nothing is equipped. The rest — the sprite backgrounds at
+ * :821–826, the empty-slot double press at :849–851 and the four states at :853–865 — is
+ * shared.
+ * — verified, unit-tested (r1883-inventory-slots.test.js for the non-PST arm,
+ * r2028-pst-guiinv.test.js for the PST remap). */
 export function updateSlot(svc, pc, slot) {
 	const window = svc.getWindow();
-	const slotType = getSlotType(svc.gs, slot + 1, pc);
-	const slotItem = getSlotItem(svc.gs, pc, slot + 1);
+	let usingFists = false;
+	let slotType;
+	let slotItem;
+	if (isPST(svc)) {
+		if (!slotMap) {
+			// :762 — upstream would raise TypeError on `len(None)`; the port names the
+			// missing install instead and answers the same shape the out-of-range arm does.
+			Log(
+				LogLevel.WARNING,
+				"GUIScript",
+				"UpdateSlot: PST SlotMap is not installed yet (slot {})",
+				slot,
+			);
+			return getSlotType(svc.gs, slot + 1);
+		}
+		if (slot >= slotMap.length) {
+			// :761–763 — this prevents accidental out of range errors from the avslots list
+			return getSlotType(svc.gs, slot + 1);
+		}
+		if (slotMap[slot] === -1) {
+			// :764–771 — an inaccessible slot: it still shows its *own* background (the
+			// avslots row supplies the icon) but never an item. There are invisible items
+			// (e.g. MORTEP) in these slots, used to assign powers and protections.
+			slotType = getSlotType(svc.gs, slot + 1, pc);
+			slotItem = null;
+		} else {
+			// :772–773 — the display slot stands for real slot `SlotMap[slot]`.
+			slotType = getSlotType(svc.gs, slotMap[slot] + 1);
+			slotItem = getSlotItem(svc.gs, pc, slotMap[slot] + 1);
+			// :774–778 — PST displays the default weapon in the first slot if nothing
+			// else was equipped (GetEquippedQuickSlot == 10 is the fists' own row).
+			if (!slotItem && slotType.ID === 10 && getEquippedQuickSlot(svc, pc) === 10) {
+				slotItem = getSlotItem(svc.gs, pc, 0);
+				usingFists = true;
+			}
+		}
+	} else {
+		slotType = getSlotType(svc.gs, slot + 1, pc);
+		slotItem = getSlotItem(svc.gs, pc, slot + 1);
+	}
 	const controlId = slotType.ID;
 	if (controlId === -1) return null;
 	const itemname = isDraggingItem(svc.gs) ? getSlotItem(svc.gs, null, 0).ItemResRef : "";
@@ -1483,6 +1542,12 @@ export function updateSlot(svc, pc, slot) {
 		pc,
 		(slotType.Type & SLOT.INVENTORY) === 0,
 	);
+	// :816–818 — "If the slot is being used to display the 'default' weapon, disable
+	// dragging." Dropping stays enabled: it lands in the quick-weapon slot the display
+	// stands for, never in the fists' own pseudo-slot.
+	if (slotItem && slotType.ID === 10 && usingFists) {
+		button.setAction(ControlAction.Click, null);
+	}
 	if (!slotItem) {
 		if (slotType.ResRef === "*") {
 			button.setPicture(null);
@@ -1495,6 +1560,14 @@ export function updateSlot(svc, pc, slot) {
 			// SetPicture (Flags & 2) and SetBAM both resolve through GetSprite/GetAnySprite
 			button.setPicture(svc.gs.gameData.getAnySprite(slotType.ResRef, 0, 0, true));
 			setViewTooltip(svc.gs, button, slotType.Tip);
+		}
+		// :841–845 — an inaccessible slot (avslots row -1) shows nothing at all: not even
+		// its own background, and its tooltip goes blank. `itemname` is cleared upstream
+		// too, but a LOCKED slot never consults it here.
+		if (isPST(svc) && (slotMap?.[slot] ?? 0) < 0) {
+			button.setPicture(null);
+			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+			button.setTooltip("");
 		}
 		// :849–851 — an empty slot's double press still opens the amount window.
 		button.setAction(ControlAction.DoubleClick, () => openItemAmountWindow(svc, button, false));

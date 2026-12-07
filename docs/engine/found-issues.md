@@ -9,6 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r2028 — PST's `SlotMap` page: three upstream raises became logged refusals (`port addition`)
+
+`pst/GUIINV.py` dereferences three things without a guard — the module-level `SlotMap` (`:762`, `len(None)`),
+the `avslots` cell (`:147`, `list(map(int, …))`) and `GetActorPortrait`'s answer (`:168`). Each one is a
+`TypeError`/`ValueError`/cleared control upstream; the port names the miss and keeps the page consistent.
+Everything else in the file is a literal port, including the 0-based `ItemButton` var that the shared hover
+handlers then read one lower (see `decisions.md`).
+
+| Id    | Severity | Port location                                                                                                    | Oracle                                                | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Status                                |
+| ----- | -------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| PST-1 | P3       | `GUIScripts/InventoryCommon.js` `updateSlot`; `GUIScripts/pst/GUIINV.js` `parseSlotMap`/`refreshInventoryWindow` | `InventoryCommon.py:762`, `pst/GUIINV.py:147`, `:168` | (a) `slot >= len(SlotMap)` on an uninstalled map raises; the port logs `UpdateSlot: PST SlotMap is not installed yet (slot N)` and answers `GetSlotType(slot+1)` — the same shape as the out-of-range arm, so a page drawn before its first update stays empty instead of throwing. (b) A blank/`*`/non-numeric cell raises inside `list(map(int, …))`; the port logs the row and installs an empty map. (c) An empty portrait resref clears the control the way `SetPicture("")` does, after a named log. | `port addition, pinned r2028` (r2028) |
+
 ## 2026-12-07 · r2027 — the maze generator's three unbounded loops are now bounded (`port addition`)
 
 `pst/Maze.py` has three `while` loops with no termination argument of their own, so porting it as-is would
