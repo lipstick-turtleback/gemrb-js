@@ -187,9 +187,11 @@ export class View {
 	}
 
 	/** IsDisabledCursor (View.cpp:145–151) — only the debug VIEWS mode reports the
-	 * disabled state; the port has no DebugMode switch (host debug flags live in
-	 * the host), so the base view never does. */
+	 * disabled state to the cursor; every other build answers false. The mode lives
+	 * in Debug.js as the DebugModes word the port does have (r1931: the earlier note
+	 * that "the port has no DebugMode switch" was stale — that was the missing arm). */
 	isDisabledCursor() {
+		if (inDebugMode(DebugMode.VIEWS)) return this.isDisabled();
 		return false;
 	}
 
@@ -542,10 +544,29 @@ export class View {
 		this.addSubviewInFrontOfView(v, null);
 	}
 
-	/** RemoveSubview (View.cpp). */
+	/** RemoveSubview (View.cpp:431–456). Upstream refuses a view that is not this
+	 * view's child (`view->superView != this`) *before* touching the list, so a
+	 * stale superView pointer cannot silently unlink a sibling; the refusal is
+	 * logged (rule 12 — upstream returns NULL silently). */
 	removeSubview(v) {
+		if (!v || v.superView !== this) {
+			if (v) {
+				Log(
+					LogLevel.WARNING,
+					"View",
+					"removeSubview: view's superView is not this view (sup {})",
+					v.superView ? (v.superView.constructor?.name ?? "view") : "null",
+				);
+			}
+			return null;
+		}
 		const i = this.subViews.indexOf(v);
-		if (i < 0) return null;
+		if (i < 0) {
+			// superView points here but the list does not hold it — upstream only
+			// asserts (View.cpp:443), which a release build turns into UB.
+			Log(LogLevel.ERROR, "View", "removeSubview: child list does not hold the view");
+			return null;
+		}
 		this.subViews.splice(i, 1);
 		v.superView = null;
 		v.removedFromView(this);

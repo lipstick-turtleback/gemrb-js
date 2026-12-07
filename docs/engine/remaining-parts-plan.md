@@ -1084,6 +1084,11 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **Per-file reads: started r1931.** `core/GUI/View.cpp`'s six flagged rows were read
+   ([§7](audit-gui-seams-2026-12-07.md)): two real gaps fixed (`IsDisabledCursor`'s missing
+   `DebugMode::VIEWS` arm, `RemoveSubview`'s `superView` guard), four artefacts pinned by
+   `r1931-view-gui-rows.test.js`. Next: the other 18 seam files' flagged sets, largest first
+   (`TextContainer` 37, `TextArea` 17, `Control` 17, `ScrollView` 13, `EventMgr` 13, `Window` 12).
 
 ---
 

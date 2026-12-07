@@ -104,3 +104,29 @@ That closes §8 item 1's residual column: the low seam percentages are resolutio
 so: `port-depth --check` measures seam records too and fails on an unresolved row there
 (their depth stays informational — a thin seam body may be a delegation, but a _missing_
 one is a missing port, and rules 13/14 call windowing/layout/font/cursor code engine work).
+
+## 7. First per-file read (r1931) — `core/GUI/View.cpp`
+
+§8 item 4 asks for the per-file §2.1 reads. They start where the census ranks highest:
+`View.cpp` (79 functions, 35 flagged, the base class every control inherits). This round read
+the six rows the census flags as STUB or SHALLOW — the ones that could be a thin body rather
+than a resolution artefact — against the oracle:
+
+| row                                     | verdict                                                                                                                                                                                                                                                                                      |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IsDisabledCursor` (`View.cpp:145–151`) | **gap, fixed.** The port returned `false` unconditionally with a note saying the port "has no DebugMode switch" — stale: `Debug.js` carries the `DebugModes` word and `inDebugMode`. Under `DebugMode::VIEWS` upstream answers `IsDisabled()`, and `WindowManager.js:516` consumes the hint. |
+| `RemoveSubview` (`View.cpp:431–456`)    | **gap, fixed.** Upstream refuses a view whose `superView` is not this view _before_ scanning the list; the port went straight to `indexOf`, so a stale pointer could unlink a child. The refusal and the (upstream-assert-only) list mismatch are now logged (rule 12).                      |
+| `SetFrameSize` (`View.cpp:621–632`)     | artefact — a delegation to `setFrame`, which does the whole law: `max(0, …)` clamp, `oldSize == s` early return, `ResizeSubviews(oldSize)` then `SizeChanged(oldSize)`. Pinned rather than changed.                                                                                          |
+| `Draw` (`View.cpp:237–308`)             | artefact — the port's `draw` carries the same steps **and** the `DebugMode::VIEWS` overlay (`#drawViewDebugOverlay`, added r1680 after it was found missing). The lower LOC is the C++ overlay's `fmt::format`/font plumbing.                                                                |
+| `DrawBackground` (`View.cpp:204–235`)   | documented deviation — the port always clips with the drawing frame; upstream has an `rgn` overload for partial repaints. The `BlitFlags::NONE` choice is commented at the blit.                                                                                                             |
+| `ContainsView` (`View.cpp:534–553`)     | artefact — recursive both ways, `null` refused. Pinned.                                                                                                                                                                                                                                      |
+
+Pinned by `packages/engine/test/r1931-view-gui-rows.test.js` (6 tests): the VIEWS arm and its
+restore, the window-forwarded hint, the cross-parent and stale-pointer refusals, the unlink +
+`RemovedFromView` + ancestor `SubviewRemoved` walk, the `SetFrameSize` clamp/order, and
+`ContainsView`.
+
+Honest scope: this read cleared the six flagged rows. The other 73 rows of `View.cpp` are
+unflagged by both measures but **not** branch-level read, so the ledger record
+(`partial` / `portPercent: null`) stays as it is — the census flags rank reading, they never
+close a file (§2.1).

@@ -9,6 +9,23 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1931 — first per-file GUI read: `View.cpp`'s flagged rows (**GUI-3, GUI-4 fixed**)
+
+Plan §8 item 4's per-file §2.1 reads begin at the census's top-ranked file. The six STUB/SHALLOW
+rows of `core/GUI/View.cpp` were read against the oracle ([audit §7](audit-gui-seams-2026-12-07.md)):
+four are artefacts or a documented deviation, two are real gaps.
+
+| Id    | Severity | Port location           | Oracle             | Finding                                                                                                                                                                                                                                                                                                                                                                        | Status                                        |
+| ----- | -------- | ----------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| GUI-3 | P3       | `View.isDisabledCursor` | `View.cpp:145–151` | Returned `false` unconditionally, with a comment claiming "the port has no DebugMode switch" — stale: `Debug.js` has the `DebugModes` word and `inDebugMode`. Under `DebugMode::VIEWS` upstream answers `IsDisabled()`, and the cursor lookup (`WindowManager.js:516` via `Window.cpp:495–497`) consumes exactly that. Fixed: the VIEWS arm, the window-forwarded hint pinned. | `fixed r1931` (`r1931-view-gui-rows.test.js`) |
+| GUI-4 | P3       | `View.removeSubview`    | `View.cpp:431–456` | Upstream refuses a view whose `superView` is not this view _before_ scanning `subViews`; the port scanned `indexOf` first, so an inconsistent `superView` could unlink a child of another parent. Fixed: the guard, plus rule-12 logs for the refusal and for the upstream-`assert`-only list mismatch.                                                                        | `fixed r1931` (same file)                     |
+
+Read clean in the same pass (artefacts, pinned so no later round re-digs them): `SetFrameSize`
+delegates to `setFrame`, which carries the whole law (`max(0, …)`, the `oldSize == s` early
+return, `ResizeSubviews` then `SizeChanged`); `Draw` carries the steps plus the VIEWS overlay;
+`ContainsView` is recursive both ways. `DrawBackground`'s missing `rgn` overload is the port's
+documented clip deviation.
+
 ## 2026-12-07 · r1930 — the GUI seam set's seven "unresolved" rows were all folds (**GUI-2 fixed**)
 
 The `--seams` census (19 GUI `.cpp` records, plan §8 item 1) reported 1–2 unresolved upstream

@@ -3102,3 +3102,35 @@ Consequence for the gate, and the reason this is a decision rather than a fix: `
 body may be a delegation, and seam depth is never written to the ledger), but an
 _unresolved_ row in windowing/layout/font/cursor code is a missing port, which rules 13/14
 call engine work — so it fails the check. Drift and "unmeasured" remain must-port-only.
+
+## 2026-12-07 — the per-file GUI reads begin, and the census's flags pay off (r1931)
+
+§8 item 4's per-file §2.1 reads start at the file the census ranks highest: `core/GUI/View.cpp`
+(79 functions, 35 flagged). The honest unit is the flagged set first — the rows that could be a
+thin body — then the unflagged remainder later, because a flag ranks reading and never closes a
+file.
+
+Two of the six flagged rows were real, and neither would have surfaced from a line count:
+
+- **`IsDisabledCursor`** answered `false` unconditionally. Its comment said "the port has no
+  DebugMode switch (host debug flags live in the host)" — which was true when it was written and
+  stopped being true when `core/Debug.js` landed the `DebugModes` word. Upstream
+  (`View.cpp:145–151`) answers `IsDisabled()` under `DebugMode::VIEWS` and `false` otherwise, and
+  the cursor lookup consumes it (`WindowManager.js:516`). The stale comment had made a missing
+  arm look like a platform decision, which is exactly the failure mode rule 13 warns about: a
+  host-shaped assumption standing in for an engine mechanism.
+- **`RemoveSubview`** scanned `subViews` before checking `superView`. Upstream refuses a view
+  whose `superView` is not the caller _first_ (`View.cpp:437–439`), so a stale pointer cannot
+  unlink another parent's child; the port now refuses and logs (rule 12 — upstream returns NULL
+  silently), and logs at ERROR the upstream-`assert`-only case where `superView` points here but
+  the list does not hold the view.
+
+The other four are artefacts and are now pinned rather than changed: `SetFrameSize` is a
+delegation to `setFrame`, which carries the whole law (clamp, the `oldSize == s` early return,
+`ResizeSubviews` then `SizeChanged`); `Draw` carries the steps plus the r1680 VIEWS overlay;
+`ContainsView` is recursive both ways; `DrawBackground`'s missing `rgn` overload is the port's
+documented clip deviation.
+
+Ledger untouched on purpose: `core/GUI/View.cpp` stays `partial` / `portPercent: null`, because
+clearing six flagged rows is not a whole-file §2.1 read. The six pins live in
+`packages/engine/test/r1931-view-gui-rows.test.js`.
