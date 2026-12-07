@@ -199,7 +199,7 @@ function makeSvc({ gameType = "bg2", pc = null, strings = {} } = {}) {
 		pc,
 		getVar: (name) => vars.get(name) ?? null,
 		setVar: (name, value) => vars.set(name, value),
-		setToken: (name, value) => tokens.set(name, value),
+		SetToken: (name, value) => tokens.set(name, value),
 		getString,
 		playSound: (resref) => sounds.push(resref),
 		loadWindow: (id, pack) => {
@@ -889,7 +889,7 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			isEE: true,
 			getVar: (name) => eng.guiScript.getVar(name),
 			setVar: (name, value) => eng.guiScript.setVar(name, value),
-			setToken: (name, value) => eng.guiScript.setToken(name, value),
+			SetToken: (name, value) => eng.guiScript.setToken(name, value),
 			getString: (ref) => eng.getString(ref),
 			getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
 			getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),

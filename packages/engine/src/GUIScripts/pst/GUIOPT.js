@@ -560,8 +560,8 @@ export function openKeyboardMappingsWindow(svc) {
  */
 export function keysSetupPage(svc, window, pageno) {
 	const page = window.getControl(0x10000001); // :387
-	svc.setToken?.("PAGE", String(pageno + 1)); // :388
-	svc.setToken?.("NUMPAGES", String(KEYS_PAGE_COUNT)); // :389
+	svc.SetToken?.("PAGE", String(pageno + 1)); // :388
+	svc.SetToken?.("NUMPAGES", String(KEYS_PAGE_COUNT)); // :389
 	page?.setText(svc.getString(49053)); // :390
 
 	for (let i = 0; i < KEYS_PAGE_SIZE; i++) {

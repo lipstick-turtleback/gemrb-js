@@ -37,11 +37,11 @@ function resolveTables(tables) {
  */
 export function setSaveDir(svc) {
 	if (isIWD1(svc) || isIWD2(svc)) {
-		svc.setToken("SaveDir", "mpsave");
+		svc.SetToken("SaveDir", "mpsave");
 	} else if (isBG1(svc) && svc.getVar("PlayMode") === 1) {
-		svc.setToken("SaveDir", "mpsave");
+		svc.SetToken("SaveDir", "mpsave");
 	} else {
-		svc.setToken("SaveDir", "save");
+		svc.SetToken("SaveDir", "save");
 	}
 }
 
@@ -611,7 +611,7 @@ export function isWarrior(actor, svc, tables = null) {
 /** Gain (GUICommon.py:132–134) — announce a new special ability. ColorWhite is
  * upstream's own FIXME colour. */
 export function gain(infostr, ability, svc) {
-	svc.setToken?.("SPECIALABILITYNAME", svc.getString(Number.parseInt(ability, 10) >>> 0));
+	svc.SetToken?.("SPECIALABILITYNAME", svc.getString(Number.parseInt(ability, 10) >>> 0));
 	if (!svc.displayString) {
 		Log(LogLevel.ERROR, "GUICommon", "Gain: no DisplayString service for {}", infostr);
 		return;

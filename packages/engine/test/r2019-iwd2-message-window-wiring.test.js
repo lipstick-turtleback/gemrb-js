@@ -33,7 +33,7 @@ function fakeSvc({ pack = "GUIW" } = {}) {
 			setProtagonistMode: (m) => calls.push(["setProtagonistMode", m]),
 		},
 		getVar: (name) => (name === "MaxPartySize" ? 5 : null),
-		setToken: (name, value) => calls.push(["setToken", name, value]),
+		SetToken: (name, value) => calls.push(["SetToken", name, value]),
 		windowPack: () => pack,
 		getWindowPack: () => pack,
 		getView: () => null,
@@ -70,7 +70,7 @@ test("r2019 EnterGame runs IWD2's OnLoad — windows 0, 1 and 7, never GUIW 12",
 	// Game.py:14–18 — party size, protagonist mode 2, the mpsave token, then the HUD.
 	assert.deepEqual(svc.calls[0], ["setPartySize", 5], 'GetVar("MaxPartySize")');
 	assert.deepEqual(svc.calls[1], ["setProtagonistMode", 2], "iwd2/Game.py:16 asks for mode 2");
-	assert.deepEqual(svc.calls[2], ["setToken", "SaveDir", "mpsave"], "GUICommon.py:723–729");
+	assert.deepEqual(svc.calls[2], ["SetToken", "SaveDir", "mpsave"], "GUICommon.py:723–729");
 	assert.equal(svc.loaded[0][0], 0, "iwd2/MessageWindow.py:19 loads window 0 first");
 	assert.notEqual(svc.loaded[0][0], 12, "the shared binder would ask for bg2's window 12");
 });

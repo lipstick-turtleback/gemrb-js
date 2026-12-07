@@ -88,10 +88,10 @@ export function getGameTime(time, svc) {
 	const days = Math.trunc(hours / 24);
 	const year = String(startYear + Math.trunc(days / 365));
 	const dayandmonth = Math.trunc(startTime + (days % 365));
-	svc.setToken?.("GAMEDAYS", String(days)); // Other IE games use "GAMEDAY"
-	svc.setToken?.("HOUR", String(hours % 24));
+	svc.SetToken?.("GAMEDAYS", String(days)); // Other IE games use "GAMEDAY"
+	svc.SetToken?.("HOUR", String(hours % 24));
 	svc.setVar?.("DAYANDMONTH", dayandmonth);
-	svc.setToken?.("YEAR", year);
+	svc.SetToken?.("YEAR", year);
 	return svc.getString(15980);
 }
 
@@ -190,7 +190,7 @@ export function updateLogWindow(journalWindow, svc) {
 	}
 
 	section = svc.getVar?.("Section") ?? 0;
-	svc.setToken?.("CurrentChapter", String(chapter));
+	svc.SetToken?.("CurrentChapter", String(chapter));
 
 	const chapterLabel = win.getControl(5);
 	setTextRef(chapterLabel, 15873, svc);

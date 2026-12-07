@@ -35,9 +35,9 @@ export function setPSTGamedaysAndHourToken(svc) {
 		hours -= 12;
 	}
 	const minutes = Math.trunc((currentTime % 300) / 5); // :28
-	svc.setToken?.("CLOCK_HOUR", String(hours)); // :30
-	svc.setToken?.("CLOCK_MINUTE", String(minutes).padStart(2, "0")); // :31 `'%02d'`
-	svc.setToken?.("CLOCK_AMPM", ampm); // :32
+	svc.SetToken?.("CLOCK_HOUR", String(hours)); // :30
+	svc.SetToken?.("CLOCK_MINUTE", String(minutes).padStart(2, "0")); // :31 `'%02d'`
+	svc.SetToken?.("CLOCK_AMPM", ampm); // :32
 	return { hours, minutes, ampm };
 }
 

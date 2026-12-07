@@ -168,7 +168,7 @@ function mkSvc({
 		session: { store },
 		game,
 		getString: (ref) => (ref === 0xffffffff || ref === -1 || ref == null ? "" : `str${ref}`),
-		setToken: (name, value) => tokens.set(name, value),
+		SetToken: (name, value) => tokens.set(name, value),
 		getVar: (name) => vars.get(name) ?? 0,
 		setVar: (name, value) => vars.set(name, value),
 		GameGetSelectedPCSingle: () => pc,

@@ -146,6 +146,7 @@ function mkSvc(session, extra = {}) {
 		getBackpack: () => [0, 1, 2, 3, 4, 5, 6, 7],
 		getFont: () => null,
 		playDefaultSound: () => {},
+		SetToken: () => {},
 		gs: {
 			gameData: {
 				getItem: (ref) => ({
@@ -162,7 +163,6 @@ function mkSvc(session, extra = {}) {
 			},
 			setVar: (name, value) => vars.set(name, value),
 			getVar: (name) => vars.get(name) ?? 0,
-			setToken: () => {},
 			itemTypes: {
 				checkItemType: () => false,
 				canUseItemType: () => SLOT.ANY,

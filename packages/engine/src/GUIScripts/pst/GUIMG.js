@@ -155,7 +155,7 @@ export function updateMageWindow(window, svc) {
 	// :61–63 — the level caption is a token substitution, one-based.
 	const caption = win.getControl(0x10000026);
 	if (caption) {
-		svc.setToken?.("LEVEL", String(level + 1));
+		svc.SetToken?.("LEVEL", String(level + 1));
 		setTextRef(caption, STR_LEVEL_CAPTION, svc);
 	} else {
 		missingControl(0x10000026, "UpdateMageWindow");

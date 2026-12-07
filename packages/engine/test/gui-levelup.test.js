@@ -295,7 +295,7 @@ test("Level Up news reports the prepared ability gains and actual pick budgets i
 	const old = { hp: 10, thaco: 20, lore: 1, saves: [11, 10, 10, 10, 10] };
 	const spells = { deltaD: 1, newD: [1], oldD: [0] };
 	const tokens = new Map();
-	const svc = { gameData: { loadTable }, setToken: (key, value) => tokens.set(key, value) };
+	const svc = { gameData: { loadTable }, SetToken: (key, value) => tokens.set(key, value) };
 	const gains = {
 		classes: [
 			{ name: "THIEF", level: 2, newLevel: 3 },
@@ -665,7 +665,7 @@ for (const [edition, install, env] of [
 			gameType: eng.gameType,
 			prepareLevelUp: (a) => eng.prepareLevelUp(a),
 			getSpell: (ref) => eng.gameData?.getSpell?.(ref, true) ?? null,
-			setToken: (name, value) => eng.getTokenDictionary?.().set(name, value),
+			SetToken: (name, value) => eng.getTokenDictionary?.().set(name, value),
 		});
 		const lu = manager.modalWindow();
 		const news = lu.getControl(110).queryText();

@@ -192,8 +192,8 @@ function scene({
 		log,
 		getVar: (name) => vars.get(name) ?? null,
 		setVar: (name, value) => vars.set(name, value),
-		setToken: (name, value) => log.tokens.push([name, value]),
-		getToken: () => "7", // a CHAPTER0 token must not reach PST's date label
+		SetToken: (name, value) => log.tokens.push([name, value]),
+		GetToken: () => "7", // a CHAPTER0 token must not reach PST's date label
 		getString: (ref) => STR[ref] ?? `str${ref}`,
 		getSaveGames: () => games,
 		loadGame: (game) => log.loaded.push(game),

@@ -328,8 +328,8 @@ function saveCustomPortrait() {
 		);
 		return undefined;
 	}
-	services.setToken?.("LargePortrait", portraitLarge);
-	services.setToken?.("SmallPortrait", portraitSmall);
+	services.SetToken?.("LargePortrait", portraitLarge);
+	services.SetToken?.("SmallPortrait", portraitSmall);
 	if (isIWD2(services) || usesBG2GUI(services)) services.setNextScript("CharGen2");
 	return portraitLarge;
 }
@@ -349,8 +349,8 @@ function portraitApplySelection() {
 	AppearanceWindow?.close();
 	const portraitName = PortraitsTable.getRowName(LastPortrait);
 	const suffix = portraitSuffix(services);
-	services.setToken?.("SmallPortrait", portraitName + suffix.small);
-	services.setToken?.("LargePortrait", portraitName + suffix.large);
+	services.SetToken?.("SmallPortrait", portraitName + suffix.small);
+	services.SetToken?.("LargePortrait", portraitName + suffix.large);
 	if (!InGUIRECMode && (isIWD2(services) || usesBG2GUI(services))) {
 		services.setNextScript("CharGen2"); // Before race
 	}

@@ -19,7 +19,7 @@ function saveDirSpy(gameType, playMode = 0) {
 	return {
 		tokens,
 		gameType,
-		setToken: (name, value) => tokens.push([name, value]),
+		SetToken: (name, value) => tokens.push([name, value]),
 		getVar: (name) => (name === "PlayMode" ? playMode : 0),
 	};
 }
@@ -34,7 +34,7 @@ function enterSpy() {
 			setPartySize: (n) => calls.push(["setPartySize", n]),
 			setProtagonistMode: (m) => calls.push(["setProtagonistMode", m]),
 		},
-		setToken: (name, value) => calls.push(["setToken", name, value]),
+		SetToken: (name, value) => calls.push(["SetToken", name, value]),
 		getVar: (name) => (name === "MaxPartySize" ? 6 : 0),
 		getWindowPack: () => "GUIW",
 		// The IWD2 HUD reads `windowPack` (boot's facade publishes both spellings).
@@ -74,7 +74,7 @@ test("r1966 iwd2's EnterGame asks for protagonist mode 2 (Game.py:13–20)", () 
 	assert.deepEqual(svc.calls[1], ["setProtagonistMode", 2], "iwd2, where bg2 passes 1");
 	assert.deepEqual(
 		svc.calls[2],
-		["setToken", "SaveDir", "mpsave"],
+		["SetToken", "SaveDir", "mpsave"],
 		"SetSaveDir runs before the pane",
 	);
 	// iwd2/MessageWindow.OnLoad loads the *options pane* first (MessageWindow.py:19), not bg2's

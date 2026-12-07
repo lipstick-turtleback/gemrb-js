@@ -93,7 +93,7 @@ function appendOverviewDetails(svc, currentStep) {
 		portraitButton?.setPicture?.(null); // :135
 	}
 	if (currentStep > 1) {
-		const name = svc.getToken?.("CHARNAME"); // :138
+		const name = svc.GetToken?.("CHARNAME"); // :138
 		if (name) {
 			textAreaControl?.setText?.(1047); // :140
 			addText(`: ${name}`, 1); // :141
@@ -271,7 +271,7 @@ export function updateOverview(svc, currentStep) {
 	portraitButton?.setFlags?.(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
 
 	// :56–60 — the token carries the large portrait chosen earlier
-	const portraitName = svc.getToken?.("LargePortrait");
+	const portraitName = svc.GetToken?.("LargePortrait");
 	if (currentStep > 1 && portraitButton) {
 		portraitButton.setPicture?.(portraitName, "NOPORTLG");
 		portraitButton.setState?.(ButtonState.DISABLED);
@@ -360,7 +360,7 @@ export function cancelPress(svc) {
 
 /** CharOverview.py:292–295 — start over goes through the import file picker. */
 export function importPress(svc) {
-	svc.setToken?.("NextScript", "CharGen");
+	svc.SetToken?.("NextScript", "CharGen");
 	svc.setNextScript?.("ImportFile");
 }
 
@@ -403,7 +403,7 @@ export function backPress(svc) {
 	else if (globalStep === 5) svc.setVar?.("Alignment", 0);
 	else if (globalStep === 6) {
 		for (let i = 0; i < 7; i++) svc.setVar?.(`Ability ${i}`, 0); // :307–308
-	} else if (globalStep === 9) svc.setToken?.("CHARNAME", "");
+	} else if (globalStep === 9) svc.SetToken?.("CHARNAME", "");
 
 	let scriptName = `CharGen${globalStep - 1}`;
 	if (globalStep === 2) scriptName = "CharGen"; // :312

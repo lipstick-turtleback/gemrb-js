@@ -201,7 +201,7 @@ export function enterGamePress(svc) {
 	if (call(svc, "getVar", "PartyIdx") === 0) {
 		call(svc, "setTimedEvent", () => equipBestWeapon(svc), 1);
 	}
-	call(svc, "setToken", "SaveDir", SAVE_DIR); // :125
+	call(svc, "SetToken", "SaveDir", SAVE_DIR); // :125
 	call(svc, "enterGame"); // :126
 }
 

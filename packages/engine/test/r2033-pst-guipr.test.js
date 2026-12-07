@@ -175,7 +175,7 @@ function makeSvc({ pc = null, strings = {} } = {}) {
 		tokens,
 		loaded,
 		getString,
-		setToken: (name, value) => tokens.set(name, value),
+		SetToken: (name, value) => tokens.set(name, value),
 		loadWindow: (id, pack) => {
 			const win = makeWindow(`${pack}:${id}`);
 			loaded.push(win);

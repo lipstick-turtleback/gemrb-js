@@ -127,7 +127,7 @@ function spySvc({ vars = {}, pc = null } = {}) {
 		setVar: (name, v) => varMap.set(name, v),
 		getString: (ref) => `str${ref}`,
 		GetString: (ref) => `str${ref}`,
-		getToken: () => null,
+		GetToken: () => null,
 		loadTable: () => null,
 		LoadTable: () => null,
 		loadWindow: (id, pack) => {

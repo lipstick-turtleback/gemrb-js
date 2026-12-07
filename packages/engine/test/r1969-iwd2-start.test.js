@@ -136,7 +136,7 @@ function spySvc({ hour = 12, saves = [], windows = {} } = {}) {
 		getSaveGames: () => saves,
 		playMovie: (ref, flag) => calls.push(["playMovie", ref, flag]),
 		loadMusicPL: (ref, flag) => calls.push(["loadMusicPL", ref, flag]),
-		setToken: (name, v) => calls.push(["setToken", name, v]),
+		SetToken: (name, v) => calls.push(["SetToken", name, v]),
 		setNextScript: (name) => calls.push(["setNextScript", name]),
 		startLoadScreen: () => calls.push(["startLoadScreen"]),
 		loadGame: (save) => calls.push(["loadGame", save]),
@@ -168,8 +168,8 @@ test("r1969 OnLoad plays the four logos once, sets the IWD2 default bar and mpsa
 	]);
 	assert.equal(svc.getVar("SkipIntroVideos"), 1, "the intro flag is set (:24)");
 	assert.deepEqual(
-		svc.calls.find((c) => c[0] === "setToken"),
-		["setToken", "SaveDir", "mpsave"],
+		svc.calls.find((c) => c[0] === "SetToken"),
+		["SetToken", "SaveDir", "mpsave"],
 	);
 	assert.equal(
 		svc.calls.some((c) => c[0] === "loadMusicPL" && c[1] === "Theme.mus"),

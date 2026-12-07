@@ -83,7 +83,7 @@ export function getLevelUpNews(
 		news += `${getString(5373)}\n`;
 		for (let i = 0; i < spells.newD.length; i++) {
 			if (spells.newD[i] - spells.oldD[i] === 0) continue;
-			services?.setToken?.("LEVEL", String(i + 1));
+			services?.SetToken?.("LEVEL", String(i + 1));
 			news += `${getString(61269)}: ${spells.newD[i] - spells.oldD[i]}\n`;
 		}
 		news += "\n";
@@ -92,7 +92,7 @@ export function getLevelUpNews(
 		news += `${getString(5374)}\n`;
 		for (let i = 0; i < spells.newW.length; i++) {
 			if (spells.newW[i] - spells.oldW[i] === 0) continue;
-			services?.setToken?.("LEVEL", String(i + 1));
+			services?.SetToken?.("LEVEL", String(i + 1));
 			news += `${getString(61269)}: ${spells.newW[i] - spells.oldW[i]}\n`;
 		}
 		news += "\n";

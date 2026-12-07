@@ -149,10 +149,10 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 	// the page caption (:86–93)
 	const caption = win?.getControl(0x10000032);
 	if (isBG2OrEE(svc)) {
-		svc.setToken?.("SPELLLEVEL", String(level + 1));
+		svc.SetToken?.("SPELLLEVEL", String(level + 1));
 		setTextRef(caption, 10345, svc);
 	} else {
-		svc.setToken?.("LEVEL", String(level + 1));
+		svc.SetToken?.("LEVEL", String(level + 1));
 		setTextRef(caption, 12137, svc);
 	}
 

@@ -98,7 +98,7 @@ function makeSvc(overrides = {}) {
 		gameData: { loadTable: (ref) => (ref === "YEARS" ? yearsTable : null) },
 		getString: (ref) => `strref:${ref}`,
 		GetGameVar: (name) => (name === "chapter" ? 3 : 0),
-		setToken: (name, value) => tokens.push([name, value]),
+		SetToken: (name, value) => tokens.push([name, value]),
 		setVar: (name, value) => vars.set(name, value),
 		GetJournalSize: () => entries.length,
 		GetJournalEntry: (chapter, index) => entries[index] ?? null,

@@ -80,7 +80,7 @@ function openCampaignChooser(svc) {
 		const theme = svc.loadTable("songlist")?.queryField("33", "RESOURCE");
 		if (theme && theme !== "*") svc.loadMusicPL(theme, 1);
 		else Log(LogLevel.ERROR, "Start", "songlist has no campaign menu theme");
-		svc.setToken("SaveDir", "save");
+		svc.SetToken("SaveDir", "save");
 		for (const button of [bind(1, soa), bind(2, tob), bind(3, null)]) {
 			button?.setAction(ControlAction.HoverBegin, () => button.setState(ButtonState.FAKEPRESSED));
 			button?.setAction(ControlAction.HoverEnd, () => button.setState(ButtonState.UNPRESSED));

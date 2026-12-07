@@ -80,7 +80,7 @@ export function onLoad(svc) {
 	const back = hasTOB(svc);
 	button(window, svc, 5, back ? 15416 : 0, () => window.close())?.setDisabled(!back);
 	window.focus();
-	svc.setToken("SaveDir", "save");
+	svc.SetToken("SaveDir", "save");
 	return window;
 }
 

@@ -43,6 +43,31 @@ The real family is the **other direction**: 60 camelCase names that a GUI script
 
 Neither shape is caught by the unit suite because GUI-script tests build their own `svc` fake, and the fake authors the names the module reads — the exact hiding mechanism `FA-22` named, one layer over.
 
+### Camel spellings that resolve (r2078)
+
+The census's "unbound" metric cannot see a name the facade _does_ define, which is why the token
+pair hid in plain sight: `setToken`/`getToken` are the port's own camelCase seams, so
+`svc.setToken(...)` never counted as a defect even though upstream scripts only ever call
+`GemRB.SetToken`/`GemRB.GetToken`.
+
+r2078 swept all **79 token readings** in the GUI scripts onto the binding:
+
+| receiver                        | sites before | sites after |
+| ------------------------------- | ------------ | ----------- |
+| `svc.setToken`                  | 48           | 0           |
+| `services.setToken`             | 11           | 0           |
+| `svc.gs.setToken`               | 3            | 0           |
+| `svcInner.setToken`             | 1            | 0           |
+| `svc.getToken`                  | 16           | 0           |
+| `svc.SetToken` / `svc.GetToken` | 0            | 79          |
+
+Plus one string-keyed dispatch (`call(svc, "setToken", …)` in `iwd2/SPPartyFormation.js:204`). The
+unbound census is unchanged by it (**44 names / 113 sites**) and there was **no behavioural bug**:
+the probe run in the same round proved the three `svc.gs.setToken` sites wrote the same
+`Interface` dictionary (`gs.setToken` shares `core->GetTokenDictionary`), so the store rows' ITEMNAME
+/ITEMCOST substitute either way. The round is a rule-11 consistency sweep, not an FA-23 fix — but it
+removes the trap that let FA-32 hide (a writer that _looked_ camel-local was actually shared).
+
 ### Slices landed
 
 - **r2077 — `setGamedaysAndHourToken` + `time` (2 names, 3 sites): the clock's law lived in the host.**

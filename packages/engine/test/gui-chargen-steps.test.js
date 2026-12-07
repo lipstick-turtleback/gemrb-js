@@ -73,8 +73,8 @@ for (const [edition, install, env] of [
 			getString: eng.getString,
 			getVar: (name) => vars.get(name),
 			setVar: (name, value) => vars.set(name, value),
-			getToken: (name) => tokens.get(name) ?? null,
-			setToken: (name, value) => tokens.set(name, value),
+			GetToken: (name) => tokens.get(name) ?? null,
+			SetToken: (name, value) => tokens.set(name, value),
 			setNextScript: (name) => scripts.push(name),
 			getPlayer: (slot) => eng.game.findPC(slot),
 			createPlayer: (ref, slot, imp, version) =>

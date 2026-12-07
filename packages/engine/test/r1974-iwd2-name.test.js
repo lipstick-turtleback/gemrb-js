@@ -86,10 +86,10 @@ function spySvc({ token = "", win = nameWindow() } = {}) {
 		calls,
 		win,
 		getString: (ref) => `str${ref}`,
-		getToken: (name) => tokens.get(name) ?? null,
-		setToken: (name, value) => {
+		GetToken: (name) => tokens.get(name) ?? null,
+		SetToken: (name, value) => {
 			tokens.set(name, value);
-			calls.push(["setToken", name, value]);
+			calls.push(["SetToken", name, value]);
 		},
 		setNextScript: (name) => calls.push(["setNextScript", name]),
 		loadWindow: (id, pack) => {
@@ -144,7 +144,7 @@ test("r1974 Next stores the typed name in CHARNAME and goes to CharGen9 (Name.py
 	const win = onLoad(svc);
 	win.getControl(2).value = "Mordakai";
 	win.getControl(0).actions.get(ControlAction.Click)();
-	assert.deepEqual(svc.calls.at(-2), ["setToken", "CHARNAME", "Mordakai"]);
+	assert.deepEqual(svc.calls.at(-2), ["SetToken", "CHARNAME", "Mordakai"]);
 	assert.deepEqual(svc.calls.at(-1), ["setNextScript", "CharGen9"]);
 	assert.equal(win.closed, true, "the window closes (:50)");
 });

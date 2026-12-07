@@ -21,7 +21,7 @@ import { colorStatsFromPortrait, openPaperDollWindow, saveStats } from "./PaperD
 export function onLoad(svc) {
 	const pc = slotActor(svc, "GUICG13");
 	if (!pc) return null;
-	let portraitName = svc.getToken?.("LargePortrait") ?? "";
+	let portraitName = svc.GetToken?.("LargePortrait") ?? "";
 	portraitName = portraitName.slice(0, portraitName.length - 1);
 	const stats = colorStatsFromPortrait(svc, pc, portraitName);
 	if (!stats) return null;

@@ -254,8 +254,8 @@ export function onLoad(svc) {
 /** The shared head of Minus/Just/PlusPress (GUICG4.py:239–244,256–260,264–269). */
 function showLimits(abidx) {
 	calcLimits(abidx);
-	services.setToken?.("MINIMUM", String(Minimum));
-	services.setToken?.("MAXIMUM", String(Maximum));
+	services.SetToken?.("MINIMUM", String(Minimum));
+	services.SetToken?.("MAXIMUM", String(Maximum));
 	TextAreaControl.setText(
 		services.getString(getCommonTables().Ability.queryFieldAsStrRef(abidx, 1)),
 	);

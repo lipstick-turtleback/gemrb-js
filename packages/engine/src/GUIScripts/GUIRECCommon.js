@@ -357,7 +357,7 @@ export function openScriptWindow(svc) {
 		const key = script.toLowerCase();
 		if (options.has(key)) continue;
 		const row = scriptsTable?.getRowIndex(script) ?? -1;
-		svc.setToken?.("script", row >= 0 ? scriptsTable.getRowName(row) : script);
+		svc.SetToken?.("script", row >= 0 ? scriptsTable.getRowName(row) : script);
 		if (row < 0) {
 			options.set(key, { filename: script, text: `${svc.getString(17167)}\n` });
 			continue;

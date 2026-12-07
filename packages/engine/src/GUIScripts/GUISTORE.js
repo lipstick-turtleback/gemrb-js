@@ -394,7 +394,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 				button.setText(item?.MaxStackAmount > 1 ? String(entry.Usages[0]) : "");
 				button.setTooltip(name);
 				label.setVisible(Boolean(item));
-				if (item) svc.gs.setToken("ITEMNAME", name);
+				if (item) svc.SetToken("ITEMNAME", name);
 				label.setText(
 					item ? setupItemsLabel(svc, getString, { inventory: false, steal: true, name }) : "",
 				);
@@ -738,8 +738,8 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					continue;
 				}
 				const name = getString(item.getItemName(Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED)));
-				svc.gs.setToken("ITEMNAME", name);
-				svc.gs.setToken("ITEMCOST", row.price);
+				svc.SetToken("ITEMNAME", name);
+				svc.SetToken("ITEMCOST", row.price);
 				const count =
 					(!side || rhstore) && entry.InfiniteSupply !== -1 ? ` (${entry.AmountInStock})` : "";
 				label.setText(setupItemsLabel(svc, getString, { inventory, steal: false, name }) + count);
@@ -1084,13 +1084,13 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 				const flags = eligible(pc, slot, session);
 				if (flags & F.ID) {
 					row.button.setState(flags & F.Select ? ButtonState.SELECTED : ButtonState.UNPRESSED);
-					svc.setToken?.("ITEMNAME", getString(item?.ItemName ?? -1));
-					svc.setToken?.("ITEMCOST", String(idPrice));
+					svc.SetToken?.("ITEMNAME", getString(item?.ItemName ?? -1));
+					svc.SetToken?.("ITEMCOST", String(idPrice));
 					row.button.enableBorder(0, true);
 				} else {
 					row.button.setState(ButtonState.DISABLED);
-					svc.setToken?.("ITEMNAME", getString(item?.ItemNameIdentified ?? -1));
-					svc.setToken?.("ITEMCOST", "0");
+					svc.SetToken?.("ITEMNAME", getString(item?.ItemNameIdentified ?? -1));
+					svc.SetToken?.("ITEMCOST", "0");
 					row.button.enableBorder(0, false);
 				}
 				row.label.setText(getString(10162));
@@ -1329,8 +1329,8 @@ export function bindStoreHealWindow(win, footer, svc) {
 					row.button.setBorder(0, null, false, false);
 				}
 				const curePrice = String(realCurePrice(cure, pc, svc));
-				svc.setToken?.("ITEMNAME", getString(spell?.SpellName ?? -1));
-				svc.setToken?.("ITEMCOST", curePrice);
+				svc.SetToken?.("ITEMNAME", getString(spell?.SpellName ?? -1));
+				svc.SetToken?.("ITEMCOST", curePrice);
 				row.label.setText(getString(10162));
 				if (top + i === index) {
 					// GUISTORE.py:783–785 — `TextArea.SetText (Cure['Description'])`, i.e.
@@ -1684,8 +1684,8 @@ export function bindStoreRumourWindow(win, footer, svc) {
 					button.setText(getString(drink.DrinkName));
 					costLabel?.setText(String(drink.Price));
 				} else {
-					svc.setToken?.("ITEMNAME", getString(drink.DrinkName));
-					svc.setToken?.("ITEMCOST", String(drink.Price));
+					svc.SetToken?.("ITEMNAME", getString(drink.DrinkName));
+					svc.SetToken?.("ITEMCOST", String(drink.Price));
 					button.setText(getString(10162));
 					if (bg1) {
 						// :871–874 — BG1 overwrites the caption with the drink's own name
@@ -1960,7 +1960,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 			return;
 		}
 		// restedfor (GUISTORE.py:1956–1962): HP token, index cleared, room enabled.
-		svcInner.setToken?.("HP", String(healFor));
+		svcInner.SetToken?.("HP", String(healFor));
 		rentTA?.setText(getString(16476));
 		svcInner.setVar?.("RentIndex", null);
 		win.getControl((index ?? 0) + 4)?.setState(ButtonState.ENABLED);

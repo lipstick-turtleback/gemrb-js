@@ -101,7 +101,7 @@ function mkSvc({ gold = 1000, repMods = { 4: 1, 8: 100 }, rumour = 42, factor = 
 		playDefaultSound: () => {},
 		gs: {
 			gameData: { getItem: () => null, getAnySprite: () => null, getFactoryResource: () => null },
-			setToken: () => {},
+			SetToken: () => {},
 			itemTypes: { checkItemType: () => false, canUseItemType: () => 0 },
 		},
 		loadWindow: () => null,

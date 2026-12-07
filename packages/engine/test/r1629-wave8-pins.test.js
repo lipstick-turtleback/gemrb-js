@@ -115,7 +115,7 @@ test("r1629 w8-V4: updateMageWindow never annotates the shared cached Spell and 
 		gs,
 		game: gs.getGame(),
 		getString: (r) => `#${r}`,
-		setToken() {},
+		SetToken() {},
 		getVar: () => 0,
 		hasFeature: () => true,
 		isBG2OrEE: true,

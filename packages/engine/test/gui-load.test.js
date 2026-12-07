@@ -524,7 +524,7 @@ test("BG2:EE stock GUILOAD opens on the HUD with the slot-row law", {
 		isEE: true,
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
-		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		SetToken: (name, value) => eng.guiScript.setToken(name, value),
 		getString: (ref) => eng.getString(ref),
 		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),

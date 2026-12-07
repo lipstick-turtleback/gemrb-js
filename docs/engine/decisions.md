@@ -7459,3 +7459,34 @@ seam; CLOCKTOKENS-5 no GUI script reads `svc.time`.
 Census **46 → 44 names / 113 sites** (116 → 113); FA-23 is 26/70. Verified: `npm test` **8024 passed /
 0 failed / 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
 `npm run port:report`.
+
+## r2078 — the 79 camel token readings move onto the binding
+
+Upstream has exactly two token bindings: `GemRB.SetToken(name, value)` (`GUIScript.cpp:3909–3922`,
+`Py_None` erases, everything else stringified) and `GemRB.GetToken(name)` (`:4023–4034`, None when
+missing). The port's scripts spelled the pair five ways on five receivers: `svc.setToken` (48 sites),
+`services.setToken` (11), `svc.gs.setToken` (3), `svcInner.setToken` (1) and `svc.getToken` (16), plus
+one string-keyed dispatch (`call(svc, "setToken", …)` in `iwd2/SPPartyFormation.js:204`).
+
+All 79 now name the binding. The census could not see this family — `setToken`/`getToken` are the
+port's own camel seams and therefore *resolve*, so they never entered the unbound count (44 names /
+113 sites, unchanged). That is precisely how FA-32 hid last round: a writer that looked camel-local.
+
+There was no behavioural defect to fix. A live probe (`gs.setToken("ITEMNAME", …)` →
+`eng.getTokenDictionary().get("ITEMNAME")`) proved the three `svc.gs.*` sites wrote the same
+`Interface` dictionary the facade writes, so the store rows' ITEMNAME/ITEMCOST substitute either way.
+The round is rule-11 consistency and is recorded as verified-clean in `found-issues.md`, so nobody
+re-audits it as a suspected store bug.
+
+The sweep surfaced two test shapes that matter for future renames: fakes that run
+`installPythonBindings` (`r1977`) must keep the **camel** seam, because `PY_BINDINGS` aliases the
+binding onto it (`SetToken: "setToken"`); and the port's own helper bags (`saveTime`'s
+`{ getString, getGameVar, getToken }`) are not facades at all — their camel keys are correct.
+
+Pin: `r2078-svc-token-spellings.test.js` — no camel token read in any script family; the live facade
+round-trips both bindings through one dictionary (`null` when missing); the store rows write through
+the facade and never through the engine-side `guiScript`; the string-keyed dispatch names the binding.
+
+Census unchanged at **44 names / 113 sites**; FA-23 stays 26/70. Verified: `npm test` **8028 passed /
+0 failed / 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check`; `npm run build:web`;
+`npm run port:report`.

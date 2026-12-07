@@ -120,6 +120,7 @@ function mkSvc(session, extra = {}) {
 		getBackpack: () => [0, 1, 2, 3],
 		getFont: () => null,
 		playDefaultSound: () => {},
+		SetToken: () => {},
 		gs: {
 			// SetItemIcon (GUIScript.cpp:8247–8290) reads the item + its icon through gs.gameData
 			gameData: {
@@ -137,7 +138,6 @@ function mkSvc(session, extra = {}) {
 			},
 			setVar: (name, value) => vars.set(name, value),
 			getVar: (name) => vars.get(name) ?? 0,
-			setToken: () => {},
 			itemTypes: {
 				// ITM_F_CONTAINER = SLOT_BAG membership (GUIScript.cpp:9199–9204)
 				checkItemType: (item, slot) => Boolean(item.IsBag && slot === SLOT.BAG),

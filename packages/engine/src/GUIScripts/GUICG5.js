@@ -41,14 +41,14 @@ export function onLoad(svc) {
 
 	// EditChange (GUICG5.py:47–53).
 	const editChange = () => doneButton.setDisabled(nameField.queryText().length === 0);
-	nameField.setText(svc.getToken?.("CHARNAME") ?? "");
+	nameField.setText(svc.GetToken?.("CHARNAME") ?? "");
 	editChange();
 
 	// NextPress (GUICG5.py:37–45).
 	doneButton.setAction(ControlAction.Click, () => {
 		const name = nameField.queryText();
 		// check length? seems like a good idea to store it here for the time being
-		svc.setToken?.("CHARNAME", name);
+		svc.SetToken?.("CHARNAME", name);
 		nameWindow.close();
 		svc.setNextScript("CharGen9");
 	});

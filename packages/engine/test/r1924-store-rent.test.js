@@ -120,7 +120,7 @@ function mkSvc({ gameType = "bg2ee", gold = 100, prices = [5, 0, 20, 0], rest = 
 					return { getFrame: () => null };
 				},
 			},
-			setToken: (name, value) => tokens.push([name, value]),
+			SetToken: (name, value) => tokens.push([name, value]),
 		},
 		getString: (ref) => `s${ref}`,
 		// GemRB.GetVar answers None for a missing/None entry (GUIScript.cpp:4054–4068), and
@@ -135,7 +135,7 @@ function mkSvc({ gameType = "bg2ee", gold = 100, prices = [5, 0, 20, 0], rest = 
 			else getGuiDictionary().set(name, value);
 		},
 		storeRef: "INN01",
-		setToken: (name, value) => tokens.push([name, value]),
+		SetToken: (name, value) => tokens.push([name, value]),
 		getView: (name) => views.get(name) ?? null,
 		loadWindow: (id) => {
 			if (id !== 11) return null;

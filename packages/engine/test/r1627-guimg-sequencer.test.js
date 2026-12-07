@@ -189,7 +189,7 @@ function scene({ target = 0, count = 2, memorized = ["spwi101", "spwi102"] } = {
 		gameData: gs.gameData,
 		getVar: (n) => vars.get(n) ?? null,
 		setVar: (n, v) => vars.set(n, v),
-		setToken: (n, v) => tokens.set(n, v),
+		SetToken: (n, v) => tokens.set(n, v),
 		getString: (r) => `#${r}`,
 		loadWindow: (id) => (id === 6 || id === 7 ? win : null),
 	};

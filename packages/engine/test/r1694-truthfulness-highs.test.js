@@ -282,6 +282,7 @@ function mkSvc(vars = new Map()) {
 		playDefaultSound: () => {},
 		getVar: (name) => vars.get(name) ?? 0,
 		setVar: (name, value) => vars.set(name, value),
+		SetToken: () => {},
 		gs: {
 			gameData: {
 				getItem: (ref) => ({
@@ -298,7 +299,6 @@ function mkSvc(vars = new Map()) {
 			},
 			setVar: (name, value) => vars.set(name, value),
 			getVar: (name) => vars.get(name) ?? 0,
-			setToken: () => {},
 			itemTypes: { checkItemType: () => false, canUseItemType: () => SLOT.ANY },
 		},
 		loadWindow: () => null,

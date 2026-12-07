@@ -101,7 +101,7 @@ test("V12-5: BG1 load slots prefix the chapter title (GUILOAD.py:75–78); BG2 k
 	const strings = { 16204: "Chapter 2" };
 	const svc = (gameType) => ({
 		gameType,
-		getToken: (name) => (name === "CHAPTER0" ? "2" : null),
+		GetToken: (name) => (name === "CHAPTER0" ? "2" : null),
 		getString: (ref) => strings[ref] ?? `#${ref}`,
 	});
 	assert.equal(loadSlotDate(svc("bg1"), "Day 3, 10 hours"), "Chapter 2. Day 3, 10 hours");

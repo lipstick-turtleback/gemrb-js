@@ -121,7 +121,7 @@ export function displayOverview(step, svc) {
 	const portraitButton = control(12);
 	if (portraitButton) {
 		portraitButton.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
-		PortraitName = svc.getToken?.("LargePortrait") ?? null;
+		PortraitName = svc.GetToken?.("LargePortrait") ?? null;
 		if (
 			!isNone(PortraitName) &&
 			(svc.hasResource?.(PortraitName, RES.RES_BMP, true) ||
@@ -229,7 +229,7 @@ function writeOverview(step, pc, svc) {
 			else if (step === 9) ta.setText("");
 		} else if (part === 2) {
 			if (step === 9) {
-				append(`${svc.getString(1047)}: ${svc.getToken?.("CHARNAME") ?? ""}\n`);
+				append(`${svc.getString(1047)}: ${svc.GetToken?.("CHARNAME") ?? ""}\n`);
 			}
 			const gender = svc.getString(pc.getStat(IE.IE_SEX) === 1 ? 1050 : 1051);
 			append(`${svc.getString(12135)}: ${gender}\n`);
@@ -373,8 +373,8 @@ export function cancelPress() {
 		services.createPlayer("", myChar | 0x8000);
 	} else {
 		services.setNextScript("CharGen");
-		services.setToken?.("LargePortrait", "");
-		services.setToken?.("SmallPortrait", "");
+		services.SetToken?.("LargePortrait", "");
+		services.SetToken?.("SmallPortrait", "");
 	}
 }
 
@@ -385,7 +385,7 @@ export function importPress() {
 	if (step === 1) {
 		services.setNextScript("GUICG24");
 	} else {
-		services.setToken?.("NextScript", "CharGen9");
+		services.SetToken?.("NextScript", "CharGen9");
 		services.setNextScript("ImportFile"); // import
 	}
 }

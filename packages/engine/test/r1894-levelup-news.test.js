@@ -96,7 +96,7 @@ function harness({ stat = {}, spellbook = null } = {}) {
 				return null;
 			},
 		},
-		setToken: (name, value) => tokens.push([name, value]),
+		SetToken: (name, value) => tokens.push([name, value]),
 	};
 	const old = { hp: 40, thaco: 10, lore: 10, saves: [10, 10, 10, 10, 10] };
 	return { pc, services, tokens, loadCalls, old };

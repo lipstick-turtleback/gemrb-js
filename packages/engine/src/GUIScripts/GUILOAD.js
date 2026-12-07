@@ -268,7 +268,7 @@ function openLoadMsgWindow(window, save, getString, loadSlot) {
  * (string 16202 + CHAPTER0 token) and ". "; every other game shows the plain date. */
 export function loadSlotDate(svc, date) {
 	if (!isBG1(svc)) return date;
-	const chapter = Math.trunc(Number(svc.getToken?.("CHAPTER0") ?? 0)) || 0;
+	const chapter = Math.trunc(Number(svc.GetToken?.("CHAPTER0") ?? 0)) || 0;
 	return `${svc.getString(16202 + chapter)}. ${date}`;
 }
 
@@ -276,7 +276,7 @@ export function loadSlotDate(svc, date) {
  * upstream loads the pack window directly (LoadWindow = GemRB.LoadWindow(0,
  * "GUILOAD")), like GUISAVE.py. */
 export function openLoadWindow(svc, { afterGameOver = false } = {}) {
-	svc.setToken?.("SaveDir", "save"); // GUICommon.py:723–729
+	svc.SetToken?.("SaveDir", "save"); // GUICommon.py:723–729
 	const window = svc.loadWindow(0, "GUILOAD");
 	if (!window) {
 		Log(LogLevel.ERROR, "GUIScript", "OpenLoadWindow: the GUILOAD pack is unavailable");

@@ -64,11 +64,11 @@ export function onLoad(svc) {
 			);
 			return;
 		}
-		svc.setToken("CHARNAME", actor.getShortName());
+		svc.SetToken("CHARNAME", actor.getShortName());
 		window.close();
 		const small = getPlayerPortrait(svc.gs, slot, 1).ResRef;
-		svc.setToken("SmallPortrait", small);
-		svc.setToken("LargePortrait", `${small.slice(0, -1)}M`);
+		svc.SetToken("SmallPortrait", small);
+		svc.SetToken("LargePortrait", `${small.slice(0, -1)}M`);
 		svc.setNextScript("CharGen7");
 		svc.setVar("ImportedChar", 1);
 	});

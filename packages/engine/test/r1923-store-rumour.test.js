@@ -132,7 +132,7 @@ function mkSvc({
 					return { getFrame: () => null };
 				},
 			},
-			setToken: (name, value) => tokens.push([name, value]),
+			SetToken: (name, value) => tokens.push([name, value]),
 		},
 		getString: (ref) => `s${ref}`,
 		getVar: (name) => getGuiDictionary().get(name) ?? vars.get(name) ?? 0,

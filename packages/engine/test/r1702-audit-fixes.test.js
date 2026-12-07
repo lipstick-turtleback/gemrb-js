@@ -413,7 +413,7 @@ test("r1702 H2: the journal's section restore is documented, not silently claime
 		getString: () => "",
 		GetJournalSize: () => 0,
 		GetGameVar: () => 0,
-		setToken: () => {},
+		SetToken: () => {},
 		gameData: { loadTable: () => null },
 	};
 	initJournalWindow(window, svc);

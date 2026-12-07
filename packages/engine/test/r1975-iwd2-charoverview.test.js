@@ -134,11 +134,6 @@ function spySvc({ win = frameWindow(), vars = {} } = {}) {
 			varMap.set(name, v);
 			calls.push(["setVar", name, v]);
 		},
-		getToken: (name) => tokens.get(name) ?? null,
-		setToken: (name, v) => {
-			tokens.set(name, v);
-			calls.push(["setToken", name, v]);
-		},
 		// the upstream-named spellings CharGen9's nextPress uses (the real facade installs
 		// them through PY_BINDINGS); this stub only needs the pass-through
 		GetVar: (name) => varMap.get(name) ?? null,
@@ -149,7 +144,7 @@ function spySvc({ win = frameWindow(), vars = {} } = {}) {
 		GetToken: (name) => tokens.get(name) ?? null,
 		SetToken: (name, v) => {
 			tokens.set(name, v);
-			calls.push(["setToken", name, v]);
+			calls.push(["SetToken", name, v]);
 		},
 		GetString: (ref) => `str${ref}`,
 		GetPlayerStat: () => 0,
@@ -331,7 +326,7 @@ test("r1975 BackPress clears the variable of the step being left (CharOverview.p
 test("r1975 ImportPress stores the return script in a token (CharOverview.py:292–295)", () => {
 	const svc = spySvc();
 	importPress(svc);
-	assert.deepEqual(svc.calls.at(-2), ["setToken", "NextScript", "CharGen"]);
+	assert.deepEqual(svc.calls.at(-2), ["SetToken", "NextScript", "CharGen"]);
 	assert.deepEqual(svc.calls.at(-1), ["setNextScript", "ImportFile"]);
 });
 

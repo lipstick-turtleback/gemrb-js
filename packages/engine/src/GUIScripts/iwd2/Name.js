@@ -40,7 +40,7 @@ export function backPress(svc) {
  */
 export function nextPress(svc) {
 	const name = nameField?.queryText?.() ?? "";
-	svc.setToken?.("CHARNAME", name); // :49 — "seems like a good idea to store it here"
+	svc.SetToken?.("CHARNAME", name); // :49 — "seems like a good idea to store it here"
 	nameWindow?.close?.();
 	svc.setNextScript?.("CharGen9");
 }
@@ -77,7 +77,7 @@ export function onLoad(svc) {
 	doneButton?.setState?.(ButtonState.DISABLED); // :24
 
 	nameField = nameWindow.getControl(NAME_FIELD); // :26–28
-	nameField?.setText?.(svc.getToken?.("CHARNAME") ?? "");
+	nameField?.setText?.(svc.GetToken?.("CHARNAME") ?? "");
 	editChange(); // :28 — the seeded name decides whether Done starts enabled
 
 	doneButton?.setAction?.(ControlAction.Click, () => nextPress(svc)); // :30

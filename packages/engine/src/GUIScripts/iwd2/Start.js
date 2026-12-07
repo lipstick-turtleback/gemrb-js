@@ -148,7 +148,7 @@ export function onLoad(svc) {
 	setStatus(loadGameButton, ButtonState.ENABLED);
 
 	// :61–62 — IWD2 saves into mpsave, and the quicksave is the row whose SaveID is 1.
-	svc.setToken("SaveDir", "mpsave");
+	svc.SetToken("SaveDir", "mpsave");
 	const games = svc.getSaveGames?.() ?? [];
 	let enableQuickLoad = ButtonState.DISABLED;
 	quickLoadSlot = null;

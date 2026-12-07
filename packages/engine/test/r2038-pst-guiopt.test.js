@@ -207,7 +207,7 @@ function makeSvc({ views = {} } = {}) {
 		setOption: (variable, value) => options.set(variable, value),
 		getVar: (variable) => options.get(variable) ?? 0,
 		setVar: (variable, value) => options.set(variable, value),
-		setToken: (name, value) => calls.tokens.set(name, value),
+		SetToken: (name, value) => calls.tokens.set(name, value),
 		gamePause: (state, which) => calls.pause.push([state, which]),
 		saveConfig: () => {
 			calls.saveConfig += 1;

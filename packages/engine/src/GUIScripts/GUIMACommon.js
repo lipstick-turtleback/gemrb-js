@@ -97,9 +97,9 @@ function describeJourney(moved, hours, svc) {
 		);
 	} else {
 		let time = "";
-		svc.setToken?.("HOUR", String(hours));
+		svc.SetToken?.("HOUR", String(hours));
 		time = svc.getString(hours > 1 ? 10700 : 10701);
-		svc.setToken?.("DURATION", time);
+		svc.SetToken?.("DURATION", time);
 		svc.displayString?.(10689, ColorWhite);
 	}
 }

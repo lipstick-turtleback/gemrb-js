@@ -2272,3 +2272,16 @@ next wave what to skip.
     sites**; FA-23 is 26/70. **Next:** the 48 `svc.setToken` + 16 `svc.getToken` camel reads are the
     same FA-23 shape-1 sweep and are purely mechanical — one round can move all 64 to the binding
     spellings, which also lets `GUICommon.setSaveDir`/`setToken` callers stop mixing the two.
+26. **r2078 — the 79 camel token readings move onto the binding.** The GUI scripts spelled the token
+    pair five ways on five receivers (`svc.setToken` 48, `services.setToken` 11, `svc.gs.setToken` 3,
+    `svcInner.setToken` 1, `svc.getToken` 16) while upstream only has
+    `GemRB.SetToken`/`GemRB.GetToken` (`GUIScript.cpp:3909–3922,4023–4034`), plus one string-keyed
+    dispatch (`call(svc, "setToken", …)`, `iwd2/SPPartyFormation.js:204`). A live probe proved
+    `gs.setToken` writes the same `Interface` dictionary, so this round is rule-11 consistency, **not**
+    a behaviour fix — recorded as verified-clean in `found-issues.md`. The lesson for the census: an
+    "unbound name" metric cannot see a camel seam that resolves, which is exactly how FA-32 hid.
+    Pin: `r2078-svc-token-spellings.test.js`. Census unchanged at **44 names / 113 sites**.
+    **Next:** shape-1 leftovers that _are_ still on the census — `getBackpack` (4 sites, the store's
+    slot list), `getBackgroundSprite` (4, `TextScreen`/`MessageWindow`), then the `MessageWindow`
+    window-global family (`optionsWin`/`portraitWin`/`actionsWin`/`helpControl`/`pack`/`onPaneChange`
+    = 32 sites), which needs `GUIScripts/CommonWindow.py`'s module globals ported as one shared home.

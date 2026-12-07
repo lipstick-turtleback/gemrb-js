@@ -147,7 +147,7 @@ export function updatePriestWindow(window, svc) {
 
 	const caption = window.getControl(0x10000026); // :55–57
 	if (caption) {
-		svc.setToken?.("LEVEL", String(level + 1));
+		svc.SetToken?.("LEVEL", String(level + 1));
 		setTextRef(caption, STR_LEVEL_CAPTION, svc);
 	} else {
 		missingControl(0x10000026, "UpdatePriestWindow");

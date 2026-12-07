@@ -270,7 +270,7 @@ export function openSaveWindow(svc) {
 		layout,
 		gameType: svc.gameType,
 		getGameVar: (name) => svc.GetGameVar?.(name) ?? 0,
-		getToken: (name) => svc.getToken?.(name) ?? null,
+		getToken: (name) => svc.GetToken?.(name) ?? null,
 		async onSave(slot, name, screenshot) {
 			// ConfirmedSaveGame (GUISAVE.py:187–197): close the Options top window
 			// before saving. TopWindowClosed then restores pause and gameplay input.

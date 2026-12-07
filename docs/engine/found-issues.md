@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r2078 — verified clean: the 79 camel token readings
+
+**No finding.** The GUI scripts' token reads were spelled five ways on five receivers (`svc.setToken`
+48, `services.setToken` 11, `svc.gs.setToken` 3, `svcInner.setToken` 1, `svc.getToken` 16) while
+upstream only has `GemRB.SetToken`/`GemRB.GetToken`. A live probe (`gs.setToken` → the same
+`Interface` dictionary) shows the three `svc.gs.*` sites were _not_ writing somewhere else, so the
+sweep is rule-11 consistency, not a behaviour fix. Recorded here so the area is not re-audited as a
+suspected defect. Pin: `r2078-svc-token-spellings.test.js`.
+
 ## 2026-12-07 · r2077 — the clock's date law lived in the host (`fixed`)
 
 FA-23 slice 11. `Clock.py` imports `GUICommon`; the port asked the host instead, so a headless boot

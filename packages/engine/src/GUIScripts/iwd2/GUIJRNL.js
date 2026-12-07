@@ -100,10 +100,10 @@ export function updateJournalWindow(window, svc) {
 		const days = Math.trunc(hours / 24);
 		const year = String(startYear + Math.trunc(days / 365));
 		const dayandmonth = Math.trunc(startTime + (days % 365));
-		svc.setToken?.("GAMEDAY", String(days)); // :70 — IWD2's spelling; bg2 uses GAMEDAYS
-		svc.setToken?.("HOUR", String(hours % 24));
+		svc.SetToken?.("GAMEDAY", String(days)); // :70 — IWD2's spelling; bg2 uses GAMEDAYS
+		svc.SetToken?.("HOUR", String(hours % 24));
 		svc.setVar?.("DAYANDMONTH", dayandmonth);
-		svc.setToken?.("YEAR", year);
+		svc.SetToken?.("YEAR", year);
 
 		// :74–75 — the date line (15980 with the tokens above), then the entry text.
 		journalText += `[color=FFFF00]${svc.getString(15980)}[/color]\n`;

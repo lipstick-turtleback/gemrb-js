@@ -129,7 +129,7 @@ function mkSvc(session, { gameType = "bg2ee", flags = 0 } = {}) {
 		isIWD2: gameType === "iwd2",
 		// Upper case comes from the port, so the fixture must not pre-upper-case.
 		getString: (ref) => (ref === 0xffffffff ? "" : `name${ref}`),
-		setToken: (name, value) => tokens.set(name, value),
+		SetToken: (name, value) => tokens.set(name, value),
 		GameGetSelectedPCSingle: () => pc,
 		getBackpack: () => [0],
 		getFont: () => null,
@@ -145,7 +145,7 @@ function mkSvc(session, { gameType = "bg2ee", flags = 0 } = {}) {
 			},
 			setVar: (name, value) => vars.set(name, value),
 			getVar: (name) => vars.get(name) ?? 0,
-			setToken: (name, value) => tokens.set(name, value),
+			SetToken: (name, value) => tokens.set(name, value),
 			itemTypes: { checkItemType: () => false, canUseItemType: () => SLOT.ANY },
 		},
 		loadWindow: () => null,
