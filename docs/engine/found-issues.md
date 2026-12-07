@@ -9,6 +9,21 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1930 — the GUI seam set's seven "unresolved" rows were all folds (**GUI-2 fixed**)
+
+The `--seams` census (19 GUI `.cpp` records, plan §8 item 1) reported 1–2 unresolved upstream
+functions on five files. A fresh run named them; every one is a body the port keeps inside
+another function, and all are now registered in `scripts/port-resolve.mjs` `FOLDED` — see
+[`audit-gui-seams-2026-12-07.md`](audit-gui-seams-2026-12-07.md) §6 for the row-by-row table:
+
+| Id    | Severity | Port location                                                                                     | Oracle                                                                                                                           | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Status                                   |
+| ----- | -------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| GUI-2 | P3       | `core/GUI/Window.js`, `WindowManager.js`, `View.js`, `TextArea.js`, `TextSystem/TextContainer.js` | `WindowManager.cpp:351–358`, `Window.cpp:361–386,388–401`, `View.cpp:20–28`, `TextArea.cpp:102–105`, `TextContainer.cpp:421–441` | Seven upstream functions looked absent: `ScreenPosFromEvent`, `DispatchMouseMotion`, `DispatchMouseDown`, `View::DragOp::DragOp`, `SpanSelector::KeyEvent` and the two `EraseContent` overloads. All seven are the port's inline single-pass dispatch / class constructor / erase helpers, each with the upstream span cited at the JS site. Also fixed: `TextContainer.js:490,501` cited `:401–412`/`:414–421`, which is `RemoveContent`'s span — 20 lines off the `EraseContent` bodies. | `fixed r1930` (7 folds; cites corrected) |
+
+Because the seam set is now clean, `port-depth --check` also measures seam records and fails
+on an unresolved row there (drift and "unmeasured" stay limited to the must-port records, since
+seam depth is deliberately informational). Verified stays **966** (no ledger status changed).
+
 ## 2026-12-07 · r1929 — the depth census stops calling documented answers "unresolved" (**LB-2 fixed**)
 
 The Phase 0 instrument (`scripts/port-depth.mjs`) was re-run before trusting its

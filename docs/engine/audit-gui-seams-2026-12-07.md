@@ -78,3 +78,29 @@ it gains a control) and the per-file §2.1 checks that the rest of the port runs
 Nothing in the engine: the round is a verification pass, and its product is the corrected
 plan + a `verified-clean` record so no later round re-ports a method that does not exist,
 and so no round chases a census row that a line count refutes.
+
+## 6. Addendum (r1930) — the seven "unresolved" rows were documented folds
+
+The §8 table above carried an `unresolved` column with 1–2 rows on five GUI files. A fresh
+`npm run port:depth -- --all --seams` (output `grb-tmp/port-depth-1930/`) names them, and
+each one is a body the port keeps **inside** another function, not a missing port:
+
+| upstream                                              | where the port keeps it                                                                                                                                                                                           | verdict |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `WindowManager.cpp:351–358` `ScreenPosFromEvent`      | the controller-mask branch of `nextEventWindows` — controller events hit-test at `mousePos()`, others at `event.pos` (`WindowManager.js:267–277`)                                                                 | fold    |
+| `Window.cpp:361–386` `DispatchMouseMotion`            | inline in `Window.dispatchEvent`'s MouseMove arm: leave/enter, drag radius + buttonState, drag-op start, `hoverView` last (`Window.js:677–701`)                                                                   | fold    |
+| `Window.cpp:388–401` `DispatchMouseDown`              | inline in the MouseDown arm: Focus (GEM_MB_ACTION outside `IgnoreEvents`), TrySetFocus, MouseDown, `trackingView`/`dragOrigin` (`Window.js:651–667`)                                                              | fold    |
+| `View.cpp:20–28` `View::DragOp::DragOp`               | the `DragOp` class — constructor fields plus the `~DragOp` law in `dispose()` (`View.js:70–81`)                                                                                                                   | fold    |
+| `TextArea.cpp:102–105` `SpanSelector::KeyEvent`       | the event monitor `SpanSelector.setup` registers — reads `event.character`, then `onKeyPress` (`TextArea.js:126–137`)                                                                                             | fold    |
+| `TextContainer.cpp:421–432,434–441` `EraseContent` ×2 | `eraseContentAt` / `eraseContentRange` — parent cleared, layout row dropped, layoutPoint reset, `ContentRemoved`, then the splice; the range form walks with the shrinking end index (`TextContainer.js:491–508`) | fold    |
+
+All seven are registered in `scripts/port-resolve.mjs` `FOLDED`, so the seam set is now
+**0 unresolved across all 45 measured files**. Two cite fixes came out of the same pass:
+`TextContainer.js:490,501` cited `:401–412`/`:414–421`, which is `RemoveContent`'s span — the
+`EraseContent` bodies are at `:421–432`/`:434–441`.
+
+That closes §8 item 1's residual column: the low seam percentages are resolution artefacts
+(§4) or delegation, and no seam file hides an upstream function any more. The gate now says
+so: `port-depth --check` measures seam records too and fails on an unresolved row there
+(their depth stays informational — a thin seam body may be a delegation, but a _missing_
+one is a missing port, and rules 13/14 call windowing/layout/font/cursor code engine work).

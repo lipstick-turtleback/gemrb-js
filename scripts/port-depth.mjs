@@ -1904,13 +1904,20 @@ export function collectLedgerGaps(manifest, censusOf) {
 	const missing = [];
 	const stale = [];
 	const gaps = [];
-	for (const [rel, rec] of selectTargets(manifest)) {
+	// The seam records are measured too: their *depth* is informational (a thin
+	// body may be a delegation, plan §8), but an unresolved row is a missing port
+	// in windowing/layout/font/cursor code that rules 13/14 call engine work. So a
+	// seam gap counts; a seam with no stored `depthPercent` is not "unmeasured",
+	// because seam depth is deliberately kept out of the ledger.
+	for (const [rel, rec] of selectTargets(manifest, { seams: true })) {
 		const census = censusOf(rel, rec);
 		const measured = census.depthPercent;
-		if (rec.depthPercent == null) missing.push({ rel, measured });
-		else if (Math.abs(rec.depthPercent - measured) >= 0.05)
-			drift.push({ rel, stored: rec.depthPercent, measured });
-		if (measured == null) stale.push(rel);
+		if (rec.kind !== "seam") {
+			if (rec.depthPercent == null) missing.push({ rel, measured });
+			else if (Math.abs(rec.depthPercent - measured) >= 0.05)
+				drift.push({ rel, stored: rec.depthPercent, measured });
+			if (measured == null) stale.push(rel);
+		}
 		for (const row of census.rows.filter(isUnresolved)) {
 			gaps.push({ rel, name: row.qualified ?? row.name, span: row.span });
 		}

@@ -119,6 +119,23 @@ export const FOLDED = {
 		"no process-global table exists: initializeIEScript returns them and GC owns them (GameScript.cpp:1314–1321,1738)",
 	"core/GameScript/GameScript.cpp:PrintAction":
 		"no buffer to append to: the trace passes PrintAction's own format string to logData, `Action: {} {}\\nSender: {}` — GameScript.js:605–614 (calls at GameScript.cpp:2278,2287) — and the unknown-action path renders the same text inline, GameScript.js:637",
+	// The GUI dispatch/motion helpers are folded into the Window/WindowManager
+	// event pass rather than kept as separate functions: the port's dispatch is one
+	// method that does the same steps in upstream's order, so a JS twin per C++
+	// helper would only split an already-read law (audit-gui-seams-2026-12-07.md,
+	// r1930 seam census).
+	"core/GUI/Window.cpp:DispatchMouseMotion":
+		"inline in Window.dispatchEvent's MouseMove arm — MouseLeave/MouseEnter around the move, the drag-radius and buttonState test, the drag-op start, hoverView last (Window.js:677–701; Window.cpp:361–386)",
+	"core/GUI/Window.cpp:DispatchMouseDown":
+		"inline in Window.dispatchEvent's MouseDown arm — Focus only for GEM_MB_ACTION outside IgnoreEvents, TrySetFocus, MouseDown, then trackingView/dragOrigin (Window.js:651–667; Window.cpp:388–401)",
+	"core/GUI/WindowManager.cpp:ScreenPosFromEvent":
+		"the controller-mask branch of nextEventWindows: controller events hit-test at mousePos(), everything else at event.pos (WindowManager.js:267–277; WindowManager.cpp:351–358)",
+	"core/GUI/View.cpp:DragOp":
+		"the DragOp class itself — constructor fields plus the ~DragOp law in dispose(), which every drag clear calls (View.js:70–81; View.cpp:20–28)",
+	"core/GUI/TextArea.cpp:KeyEvent":
+		"the event monitor SpanSelector.setup registers — reads event.character, not the physical key, then OnKeyPress (TextArea.js:126–137; TextArea.cpp:102–105)",
+	"core/GUI/TextSystem/TextContainer.cpp:EraseContent":
+		"eraseContentAt / eraseContentRange — parent cleared, layout row dropped, layoutPoint reset, ContentRemoved, then the contents splice; the range form walks with the shrinking end index (TextContainer.js:491–508; TextContainer.cpp:421–441)",
 	"core/Map.cpp:Spawns":
 		"readSpawnGroups, core/Spawn.js:31 — the spawngrp 2DA reader (Map.cpp:59–83)",
 	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:243 (Map.cpp:144–157)",

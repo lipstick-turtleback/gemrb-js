@@ -3073,3 +3073,32 @@ trustworthy. Three `core/Inventory.cpp` SHALLOW rows were read while checking th
 instrument — `hasItemInSlot`, `getEquipExclusion`, `Init` — and are LOC-formatting
 artifacts (branches match; `Init` is the module-level slot statics; the missing `FreeItem`
 is RCCache bookkeeping the port documents at `Inventory.js:1179`).
+
+## 2026-12-07 — the GUI seam set joins the gate (r1930)
+
+Plan §8 item 1 left an `unresolved` column in its seam table: 1–2 rows on `Window`,
+`WindowManager`, `View`, `TextArea` and `TextContainer`. Those are the only rows in the GUI
+set that could be a _missing_ upstream function rather than a thin body, so they were the
+one thing worth chasing before §8's residual work is "per-file §2.1 reads".
+
+All seven are folds, each already carrying its upstream span at the JS site:
+`ScreenPosFromEvent` is the controller-mask branch of `nextEventWindows`
+(`WindowManager.js:267–277`); `DispatchMouseMotion`/`DispatchMouseDown` are the MouseMove and
+MouseDown arms of `Window.dispatchEvent` (`Window.js:677–701`, `:651–667`);
+`View::DragOp::DragOp` is the `DragOp` class with the `~DragOp` law moved to `dispose()`
+(`View.js:70–81`); `SpanSelector::KeyEvent` is the monitor `setup` registers
+(`TextArea.js:126–137`); the two `EraseContent` overloads are `eraseContentAt` /
+`eraseContentRange` (`TextContainer.js:491–508`). They are registered in `FOLDED`, so the
+seam set is **0 unresolved across all 45 measured files**.
+
+One real defect surfaced: `TextContainer.js:490,501` cited `TextContainer.cpp:401–412` and
+`:414–421` for the erase pair, but those lines are `RemoveContent`; `EraseContent` is at
+`:421–432` and `:434–441`. Corrected (found-issues **GUI-2**). A cite that lands on the
+neighbouring function is the kind of drift that makes a depth table lie, so it is worth the
+two lines.
+
+Consequence for the gate, and the reason this is a decision rather than a fix: `port-depth
+--check` now measures seam records too. Depth for seams stays informational (`§8`: a thin
+body may be a delegation, and seam depth is never written to the ledger), but an
+_unresolved_ row in windowing/layout/font/cursor code is a missing port, which rules 13/14
+call engine work — so it fails the check. Drift and "unmeasured" remain must-port-only.

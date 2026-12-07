@@ -848,17 +848,31 @@ test("the ledger check fails only on rows with no body and no documented reason"
 					{ name: "Placeholder", js: null, folded: null, placeholder: true },
 				],
 			};
+		// The seam record: a missing port in engine-owned GUI code counts as a gap
+		// even though seam depth is informational (plan §8) and never stored.
+		if (rel === "core/S.cpp")
+			return { depthPercent: 41.7, rows: [{ name: "SeamGap", span: "S.cpp:5–9" }] };
 		return { depthPercent: 33.3, rows: [{ name: "Missing", span: "B.cpp:10–20" }] };
 	};
 	const { drift, missing, stale, gaps } = collectLedgerGaps(manifest, censusOf);
-	assert.deepEqual(censused, ["core/A.cpp", "core/B.cpp"], "only must-port .cpp records");
+	assert.deepEqual(
+		censused,
+		["core/A.cpp", "core/B.cpp", "core/S.cpp"],
+		"must-port and seam .cpp records, never a header",
+	);
 	assert.deepEqual(drift, []);
 	assert.equal(missing.length, 1, "an unmeasured file is reported");
 	assert.equal(missing[0].rel, "core/B.cpp");
 	assert.equal(missing[0].measured, 33.3);
 	assert.deepEqual(stale, []);
-	assert.equal(gaps.length, 1, "the documented rows are not gaps");
-	assert.deepEqual(gaps[0], { rel: "core/B.cpp", name: "Missing", span: "B.cpp:10–20" });
+	assert.deepEqual(
+		gaps,
+		[
+			{ rel: "core/B.cpp", name: "Missing", span: "B.cpp:10–20" },
+			{ rel: "core/S.cpp", name: "SeamGap", span: "S.cpp:5–9" },
+		],
+		"the documented rows are not gaps, and a seam gap is",
+	);
 
 	// Drift is reported, not fatal (refresh via `npm run port:ledger`).
 	const drifted = collectLedgerGaps(manifest, (rel) =>
@@ -866,6 +880,11 @@ test("the ledger check fails only on rows with no body and no documented reason"
 	);
 	assert.deepEqual(drifted.drift, [{ rel: "core/A.cpp", stored: 50, measured: 61.4 }]);
 	assert.deepEqual(drifted.gaps, []);
+	assert.deepEqual(
+		drifted.missing.map((m) => m.rel),
+		["core/B.cpp"],
+		"a seam without a stored depth is not unmeasured",
+	);
 });
 
 test("port opcode rows read the name and the handler expression", () => {

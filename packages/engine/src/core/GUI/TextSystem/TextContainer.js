@@ -487,7 +487,7 @@ export class ContentContainer extends View {
 		return null;
 	}
 
-	/** EraseContent (TextContainer.cpp:401–412) — removes and destroys. */
+	/** EraseContent (TextContainer.cpp:421–432) — removes and destroys. */
 	eraseContentAt(i) {
 		const content = this.contents[i];
 		content.parent = null;
@@ -498,7 +498,7 @@ export class ContentContainer extends View {
 		this.contents.splice(i, 1);
 	}
 
-	/** EraseContent(beg, end) (TextContainer.cpp:414–421). */
+	/** EraseContent(beg, end) (TextContainer.cpp:434–441). */
 	eraseContentRange(beg, end) {
 		let stop = end;
 		while (beg < stop) {

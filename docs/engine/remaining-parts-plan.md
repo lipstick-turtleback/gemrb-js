@@ -1036,7 +1036,12 @@ not host work.
    | `core/GUI/GUIAnimation.js`             | 12.9 % | 10  | 6       | 1          |
 
    Seam depth stays **informational** (not written to the ledger): these records pin behaviour at
-   the host boundary, so a thin body may be a delegation. Two reading rules from the audit:
+   the host boundary, so a thin body may be a delegation. The `unresolved` column is now **0 on
+   every row** (r1930): all seven rows were folds — `ScreenPosFromEvent`, the Window dispatch pair,
+   `View::DragOp::DragOp`, `SpanSelector::KeyEvent` and the two `EraseContent` overloads — registered
+   in `FOLDED` and listed in [`audit-gui-seams-2026-12-07.md`](audit-gui-seams-2026-12-07.md) §6.
+   `port-depth --check` therefore measures seam records too and fails on a seam gap, while seam depth
+   itself stays report-only. Two reading rules from the audit:
    - **Delegation rows are false SHALLOW.** `TextContainer.appendText` (1 line) forwards to
      `appendTextStyled` (the real 20-line body); the census pairs it against `AppendText` at
      `TextContainer.cpp:654` and flags it.
