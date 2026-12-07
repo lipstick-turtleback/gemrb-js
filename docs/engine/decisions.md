@@ -4193,3 +4193,37 @@ Pinned by `r1985-iwd2-help.test.js` (9): the modal open and the topic states, bo
 the clamp, the no-description-table report, the yellow/white recolour and the selection reset, the
 visible slice with its `*` cells, and the description area. The r1980 window test now asserts the help
 button reaches the real pane. Remaining GUIREC limbs: the level-up windows.
+
+## 2026-12-07 — the level-up frame (r1986, GUIREC slice 8)
+
+`CloseLUWindow` and `OpenLevelUpWindow` with `LUClassPress` (GUIREC.py:1166–1264) are window 54 of the
+GUIREC pack: Next, the eleven class buttons with their current levels, the class help text and Cancel.
+The kit step behind Next is still a named gap (r1987).
+
+The one law worth spelling out is the **level difference** (`:1181–1190`):
+
+```text
+LevelDiff = GetNextLevelFromExp(xp, 5) - GetPlayerStat(pc, IE_CLASSLEVELSUM) - GetECL(pc)
+```
+
+The `5` is not the actor's class — it is the **fighter row** of `xplevel.2da`, and upstream says why
+(`:1182–1186`): the original game ignored every other row, and `IE_CLASS` is not a bitfield (iwd2 never
+updates it for multiclass actors), so the class id cannot drive the lookup. It reaches the table as
+`CLASSID 5` → row name via `clastext`, which on IWD2 _is_ `classes.2da` (`CommonTables.py:50–51`), and
+then `GetNextLevelFromExp` walks the row's thresholds. Reading the actor's own class here would give a
+multiclass character a different diff than the game ever showed.
+
+Two smaller ones:
+
+- **The class titles are `LOWER` cell strrefs**, resolved through `GTV_REF` (`:1209–1211`) — the same
+  cell the chargen class list uses, so the level-up frame and chargen cannot drift apart.
+- **The order restrictions disable, they do not hide** (`:1216–1221`): `SPECF_MONKOFF` on button 7 and
+  `SPECF_PALADINOFF` on button 8, the authored radio column staying in place. `LUClassPress` then
+  writes only the chosen class's label (`oldLevel + LevelDiff`) and leaves the others at their current
+  level, blanking the classes the actor has no levels in — `SetText(None)` clears upstream, so the port
+  passes `null` through the same binding.
+
+Pinned by `r1986-iwd2-levelup-frame.test.js` (9): the LevelDiff arithmetic (two xp positions), the class
+buttons and their radio flag, both order lock-outs, the description proxy and Cancel, the missing
+window/PC reports, `LUClassPress`'s label law, the double close, and the kit step's named gap. The r1980
+window test now asserts no record limb claims to be unported.

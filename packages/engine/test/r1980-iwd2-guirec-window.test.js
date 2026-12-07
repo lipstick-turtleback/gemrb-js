@@ -220,15 +220,20 @@ test("r1980 the page buttons repaint through UpdateRecordsWindow (GUIREC.py:79â€
 		win.getControl(60).actions.get("click")();
 		win.getControl(37).actions.get("click")();
 	});
+	// every limb of the record is ported now: the two buttons run the real panes (r1985/r1986),
+	// and a stub without LoadWindow reports the missing window instead of claiming a gap
+	// (rule 12)
 	assert.deepEqual(
 		lines.filter((l) => l.message.includes("not ported yet")).map((l) => l.message),
-		["OpenLevelUpWindow: the level-up pane is not ported yet"],
-		"the help pane is ported (r1985); only the level-up windows remain",
+		[],
+		"the help pane and the level-up frame are both ported",
 	);
-	// the help button now runs the real pane, and a stub without LoadWindow reports the
-	// missing window instead of claiming the pane is unported (rule 12)
 	assert.ok(
 		lines.some((l) => l.message.includes("OpenHelpWindow: window 57 of pack GUIREC is missing")),
+		`got ${JSON.stringify(lines.map((l) => l.message))}`,
+	);
+	assert.ok(
+		lines.some((l) => l.message.includes("OpenLevelUpWindow: window 54 of pack GUIREC is missing")),
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
 	assert.ok(

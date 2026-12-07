@@ -34,6 +34,7 @@ import {
 } from "../GUICommon.js";
 import { getActorClassTitle, getActorRaceTitle } from "../GUICommonWindows.js";
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "../GUIRECCommon.js";
+import { getNextLevelFromExp } from "../LUCommon.js";
 import { LEVELS } from "./IDLUCommon.js";
 
 // GUIREC.py:22–35 — the module globals.
@@ -43,6 +44,10 @@ let descTable = null;
 let recordsWindow = null;
 let recordsTextArea = null;
 let informationWindow = null;
+/** GUIREC.py:1162–1164 — the level-up windows and the level difference they were opened with. */
+let luWindow = null;
+let luKitWindow = null;
+let levelDiff = 1;
 /** GUIREC.py:33–35 — `mxsplbon` / `haterace`, loaded once, lazily (the Python loads them at
  * import time; a headless boot has no GameData yet, so the first user loads them). */
 let bonusSpellTable = null;
@@ -483,9 +488,151 @@ export function refreshHelpWindow(svc) {
 	svc.Control_SetText?.(textArea, desc); // :1163
 }
 
-/** OpenLevelUpWindow (GUIREC.py:1176–1243) — the level-up frame is slice 4. */
-export function openLevelUpWindow(_svc) {
-	Log(LogLevel.WARNING, "iwd2/GUIREC", "OpenLevelUpWindow: the level-up pane is not ported yet");
+/**
+ * OpenLUKitWindow (GUIREC.py:1305+) — the kit/proficiency step the Next button opens. A later
+ * slice; until it lands the button names the gap instead of doing nothing (rule 12).
+ */
+export function openLUKitWindow(_svc) {
+	Log(LogLevel.WARNING, "iwd2/GUIREC", "OpenLUKitWindow: the kit step is not ported yet");
+}
+
+/**
+ * CloseLUWindow (GUIREC.py:1166–1174) — both level-up windows go away together: the kit/profs
+ * window is a child of the class frame, so it closes first.
+ */
+export function closeLevelUpWindow() {
+	if (luKitWindow) {
+		luKitWindow.close?.(); // :1169–1171
+		luKitWindow = null;
+	}
+	if (luWindow) {
+		luWindow.close?.(); // :1172–1174
+		luWindow = null;
+	}
+}
+
+/**
+ * OpenLevelUpWindow (GUIREC.py:1176–1240) — the level-up frame: the Next button, the eleven class
+ * buttons with their current levels, the description area, and Cancel.
+ *
+ * The level difference is computed the way the original game did, which upstream copies on purpose
+ * (`:1182–1186`): only the **fighter row** of `xplevel.2da` is consulted, because `IE_CLASS` is not
+ * a bitfield and iwd2 never updates it, so it cannot be used for a multiclass actor. `LevelDiff` is
+ * `nextLevel - levelSum - ECL`.
+ */
+export function openLevelUpWindow(svc) {
+	luWindow = svc.LoadWindow?.(54, "GUIREC") ?? null; // :1179
+	const window = luWindow;
+	if (!window) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenLevelUpWindow: window 54 of pack GUIREC is missing");
+		return;
+	}
+
+	// :1181–1190 — the level difference
+	const pc = svc.GameGetSelectedPCSingle?.() ?? null;
+	if (!pc) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenLevelUpWindow: no selected PC for the level-up window");
+		window.close?.();
+		luWindow = null;
+		return;
+	}
+	const xp = svc.getPlayerStat(pc, IE.IE_XP); // :1187
+	const nextLevel = getNextLevelFromExp(xp, 5); // :1188 — the fighter row, see above
+	const levelSum = svc.getPlayerStat(pc, IE.IE_CLASSLEVELSUM); // :1189
+	levelDiff = nextLevel - levelSum - getECL(svc, pc); // :1190
+
+	// :1192–1197 — next
+	const next = window.getControl(0);
+	svc.Control_SetText?.(next, 36789);
+	svc.Control_SetAction?.(next, () => openLUKitWindow(svc));
+	svc.Button_SetState?.(next, ButtonState.DISABLED);
+	next?.makeDefault?.();
+
+	// :1203–1222 — the eleven class buttons and their level labels
+	svc.SetVar("LUClass", null); // :1203
+	const tables = getCommonTables();
+	const classes = tables?.Classes;
+	const classText = tables?.ClassText;
+	if (!classes || !classText) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenLevelUpWindow: the class tables are missing");
+		return;
+	}
+	const specflag = svc.getPlayerStat(pc, IE.IE_SPECFLAGS); // :1216
+	for (let i = 2; i <= 12; i++) {
+		const button = window.getControl(i); // :1205
+		const label = window.getControl(0x10000000 + i + 13); // :1206
+
+		// :1208–1210 — the class title comes from classes.2da's row name, lowercased via
+		// clastext (which IS classes.2da on iwd2, CommonTables.py:50–51)
+		const classTitle = classes.getRowName(i - 2);
+		const lower = tableGetValue(classText, classTitle, "LOWER", GTV.REF, (ref) =>
+			svc.GetString(ref),
+		);
+		svc.Control_SetText?.(button, lower); // :1211
+
+		const level = svc.getPlayerStat(pc, LEVELS[i - 2]); // :1212
+		if (level > 0) svc.Control_SetText?.(label, String(level)); // :1213–1214
+
+		// :1216–1221 — monks and paladins can be locked out by the order restrictions
+		if (specflag & IE.SPECF_MONKOFF && i === 7) {
+			svc.Button_SetState?.(button, ButtonState.DISABLED);
+		} else if (specflag & IE.SPECF_PALADINOFF && i === 8) {
+			svc.Button_SetState?.(button, ButtonState.DISABLED);
+		} else {
+			svc.Button_SetState?.(button, ButtonState.ENABLED);
+		}
+		svc.Control_SetVarAssoc?.(button, "LUClass", i - 2); // :1222
+		svc.Control_SetAction?.(button, () => luClassPress(svc)); // :1223
+		svc.View_SetFlags?.(button, ButtonFlags.RADIOBUTTON, BitOp.OR); // :1224
+	}
+
+	// :1226–1229 — description (the class help text), and the text area is the event proxy
+	const textArea = window.getControl(13);
+	svc.Control_SetText?.(textArea, 17242);
+	window.setEventProxy?.(textArea);
+
+	// :1235–1237 — cancel
+	const cancel = window.getControl(27);
+	svc.Control_SetText?.(cancel, 13727);
+	svc.Control_SetAction?.(cancel, () => closeLevelUpWindow());
+
+	svc.Window_ShowModal?.(window, MODAL_SHADOW_NONE); // :1239
+}
+
+/**
+ * LUClassPress (GUIREC.py:1242–1264) — a class was picked: enable Next, show that class's
+ * description, and move the level labels by `LevelDiff` for the chosen row (the others keep their
+ * current level, and a class the actor has no levels in shows nothing).
+ */
+export function luClassPress(svc) {
+	const window = luWindow;
+	if (!window) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "LUClassPress: the level-up window is gone");
+		return;
+	}
+	svc.Button_SetState?.(window.getControl(0), ButtonState.ENABLED); // :1244–1245
+
+	// :1247–1252 — the chosen class's description
+	const textArea = window.getControl(13);
+	const i = svc.GetVar("LUClass") || 0; // :1249
+	const classDesc = getCommonTables()?.Classes?.getRowName(i); // :1250
+	const desc = tableGetValue(getCommonTables()?.ClassText, classDesc, "DESCSTR", GTV.REF, (ref) =>
+		svc.GetString(ref),
+	);
+	svc.Control_SetText?.(textArea, desc); // :1252
+	window.setEventProxy?.(textArea);
+
+	// :1254–1264 — the new levels
+	const pc = svc.GameGetSelectedPCSingle?.() ?? null;
+	for (let cb = 0; cb < 11; cb++) {
+		const label = window.getControl(0x10000000 + cb + 15);
+		const oldLevel = pc ? svc.getPlayerStat(pc, LEVELS[cb]) : 0;
+		if (i === cb)
+			svc.Control_SetText?.(label, String(oldLevel + levelDiff)); // :1260
+		else if (oldLevel)
+			svc.Control_SetText?.(label, String(oldLevel)); // :1262
+		else svc.Control_SetText?.(label, null); // :1264
+	}
 }
 
 /** GUIDefines.py:71 `ColorWhitish` — the record text area's normal text colour. */
@@ -493,8 +640,9 @@ const COLOR_WHITISH = new Color(215, 215, 215, 255);
 /** GUIREC.py:1096–1098 — the help pane's two label colours. */
 const COLOR_YELLOW = new Color(255, 255, 0, 255);
 const COLOR_WHITE = new Color(255, 255, 255, 255);
-/** MODAL_SHADOW_GRAY (GUIDefines.py) — OpenHelpWindow's shadow (:1076). */
+/** MODAL_SHADOW_GRAY / _NONE (GUIDefines.py) — the help pane's and the level-up frame's shadows. */
 const MODAL_SHADOW_GRAY = 1;
+const MODAL_SHADOW_NONE = 0;
 
 /** The six ability rows: stat, score control, bonus control (GUIREC.py:947–1016, 950–1016). */
 const ABILITY_ROWS = Object.freeze([

@@ -1417,8 +1417,12 @@ The order follows AGENTS.md "Default target and sequencing".
    (r1985) is the help pane — `CloseHelpWindow`, `OpenHelpWindow` (window 57, the eleven `topics`
    rows), `UpdateHelpWindow` (the topic's description table and the scrollbar's `START_ROW`, negative
    meaning "count from the end") and `RefreshHelpWindow` (the visible slice, `*` cells locked out,
-   the description from the topic's `DESC_COL`). Next: the level-up windows
-   (`OpenLevelUpWindow`, `OpenLUKitWindow`, `OpenLUProfsWindow`).
+   the description from the topic's `DESC_COL`). **slice 8** (r1986) is the level-up frame —
+   `CloseLUWindow` and `OpenLevelUpWindow` (window 54: Next, the eleven class buttons with their
+   `LOWER`-resolved titles and current levels, the monk/paladin order lock-outs, the class help
+   text, Cancel) plus `LUClassPress`, with `LevelDiff` computed from the **fighter row** of
+   `xplevel.2da` exactly as upstream does (`:1182–1186`). Next: `OpenLUKitWindow` (the kit step) and
+   the proficiency page.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
