@@ -4529,3 +4529,32 @@ decision entry above keeps the old text rather than being rewritten (this log is
 Pinned by `gui-spellbook.test.js` (a wizard and a cleric walk through `getMageSpells` on IWD2, and the
 returned record still carries the whole spell).
 
+## 2026-12-07 — the IWD2 picker is the same function with different numbers
+
+`LUSpellSelection.py` never had a second picker: `OpenSpellsWindow` branches per game family, and r1995
+removed the port's logged gap so it does the same. The IWD2 limb is four differences, and each one is
+upstream's own line:
+
+- **`ButtonCount = 30`** on a level-up (`:77–80`), a six-wide grid, and `RowIndex` steps six per page
+  (`:665–681`). `EnhanceGUI` stays 0 on IWD2 (`:63–65`), so no scrollbar is created and no 25th button is
+  added — the port's classic limb did both unconditionally until now.
+- **The record sheet's ids**: done 33, description 30, points-left `0x10000022` (`:131–134`), against the
+  classic 28/26/`0x10000018` and BG2:EE's 42/41.
+- **`Class` is the level-up's own row** (`:158–165`): `LUClass` indexes `classes.2da` and its `CLASSID` is
+  what `GetIWD2Spells` turns into a `listspll` column. The learn walk and the memorisation walk must use
+  the same value — the second one did not (FA-11).
+- **The book type is named on the learn call** (`:264`): `GemRB.LearnSpell` takes a *type* and the binding
+  shifts it into the actor's *mask*, so the port has to shift too (FA-10). It previously passed the type
+  straight through, landing every IWD2 pick in book 0.
+
+`CloseAndContinue` (`:307–325`) also differs: BG1 closes the picker and calls its own
+`CharGenCommon.next()`, which the port has not ported, so that limb now logs the gap instead of pretending
+`GUICG6` is the next page (the old stand-in was pinned by r1670 and its assertion was corrected). The
+`UpdateScrollBar` arithmetic (`:225–244`) was re-derived from upstream's `ButtonCount`, not from the drawn
+buttons: the EE/GUI 25th slot is not part of the count, which is why the level-up limb divides
+`extra - 1` by five.
+
+Pinned by `r1995-iwd2-picker.test.js` (6): the window and its ids, thirty buttons with no added furniture,
+the class row indexing the walk, the shifted learn mask plus `FinishLevelUp`, IWD2's `CharGen7` on the
+empty path, and a wizard chargen that learns, memorises and continues.
+

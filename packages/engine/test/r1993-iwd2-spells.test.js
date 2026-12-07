@@ -579,14 +579,14 @@ test("Spells.py:68–72 — a sorcerer book opens the picker with the book type 
 		base: { [LEVELS[3]]: 2 },
 	});
 	const lines = captureLogs(() => setupSpellsWindow(svc, 0));
-	// :72 — the IWD2 layout (`GUIREC:60`, thirty buttons) is the next slice: the picker reports
-	// the gap instead of drawing the classic window over an IWD2 book, and passes the book type
-	// that `CommonTables.ClassSkills.BOOKTYPE` names for the sorcerer.
-	const gap = lines.find((l) => l.message.includes("IWD2 picker is not ported yet"));
-	assert.ok(gap, `got ${JSON.stringify(lines.map((l) => l.message))}`);
-	assert.ok(gap.message.includes("book type"), gap.message);
+	// :72 — the hand-off reaches `LUSpellSelection.OpenSpellsWindow`, which resolves the learning
+	// table of the book it was handed (`GetSpellLearningTable` maps it before loading).
 	assert.ok(
-		lines.every((l) => !l.message.includes("Missing slot table")),
-		"the picker stopped early",
+		lines.some((l) => l.message.includes("memorization table mxplsor")),
+		`got ${JSON.stringify(lines.map((l) => l.message))}`,
+	);
+	assert.ok(
+		lines.every((l) => !l.message.includes("not ported yet")),
+		"the picker itself is ported now",
 	);
 });

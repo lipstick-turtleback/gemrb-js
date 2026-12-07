@@ -1454,9 +1454,11 @@ The order follows AGENTS.md "Default target and sequencing".
    `FinishLevelUp`, or `LUSpellSelection.OpenSpellsWindow` with the class' spellbook. That walk exposed
    the overloaded third argument of `LearnPriestSpells` and the three `LearnPriestSpell` forms (FA-9,
    fixed), plus `GetIWD2Spells`, `GetLearnableDomainSpells` and `UnsetupSpellLevels` in `Spellbook.js`.
-   The IWD2 _picker layout_ (`GUIREC:60`, thirty buttons) is the next slice; until it lands the picker
-   logs the gap instead of drawing the classic window. Next: that layout, then `GUIREC`'s
-   `DisplaySkills`/help windows.
+   **r1994–r1995 finished the chain's last mile**: `GetMageSpells` hands IWD2 to `GetIWD2Spells` outright
+   (`Spellbook.py:522–523`), and `LUSpellSelection.OpenSpellsWindow` grew the IWD2 limb it had been
+   deferring — `GUIREC:8` with thirty buttons, the record sheet's own control ids, the level-up class row
+   as the `listspll` index, no `EnhanceGUI` furniture, and the book type on the learn call (two port bugs
+   found and fixed on the way: FA-10, FA-11). Next: `GUIREC`'s `DisplaySkills` and help windows.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
