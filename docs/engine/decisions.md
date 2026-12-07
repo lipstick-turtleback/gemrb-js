@@ -2821,3 +2821,41 @@ One harness consequence worth recording: `r1666-wave10-guis2-1-bag.test.js` carr
 without a `gameType`, so the faithful BG2/EE gate stopped touching control 50 there. The harness now
 names `gameType: "bg2ee"` — a `svc` that only carries the frozen flags is not enough for a law that
 reads a GameCheck function.
+
+## 2026-12-07 — the store's mode flags, and one exploit left unported (r1920)
+
+r1919 had to leave three rows open because they share one flag. This round closed them together,
+and the flag turned out to be the key to a fourth law nobody had noticed.
+
+`Inventory` is `GemRB.GetView ("WIN_INV") is not None` (`GUISTORE.py:174`) — a _window existence_
+test, not a mode switch. The port read `svc.inventoryMode ?? bag`, so a container store
+impersonated an open inventory window. With the view form, the four dependent laws now follow
+upstream: `SetupItems` re-quotes the left column to the **sell** price when the window is absent
+(`:1669–1671`); the two action captions are 51882/51883 on BG2/EE, 26287/26288 on IWD1/IWD2 and
+empty elsewhere when the window exists, and always the plain Buy/Sell pair when it does not
+(`:374–405`); and the two sums count **one per selected row** in inventory mode while otherwise
+using `GetRealPrice("sell") * Purchased` (floored to `Purchased`) on the left and
+`GetRealPrice("buy")` — `× Purchased` only in bag mode, SHOP_ID worth exactly 1 — on the right
+(`:1215–1234`). The right-hand numbers matter even though the label blanks in inventory mode: they
+decide when BUY/SELL enable and what `BuyPressed`'s gold gate compares against. Fixing the sums also
+exposed that the plain sell path never carried `needsIdentification`, so a SHOP_ID row only floored
+to 1 when a righthand store was open.
+
+The fourth law was `StoreSession.purchasePrice`/`salePrice` returning **0 for a container store**.
+No `GetRealPrice` has a bag arm (`:1747–1801`), and the zero was what had made the container flows
+work: every container row priced 1 and the deposit button could never enable, so the r1919 pins had
+been written around it. Dropping both arms gives the pane upstream's prices and the deposit button
+its enable state — `gui-inventory.test.js:527` passes again for the right reason.
+
+What is **not** ported is the payout. Upstream's `SellPressed` credits `SellSum` for every store,
+containers included (`:1130–1133`), so with the prices above, filling a bag would mint each item's
+buy price in gold — and taking it back out charges `Purchased` (1 gp) off the same zero-markup floor.
+The rows price and label exactly like upstream; the money stays 0 in both directions (`saleQuote`
+keeps its `isBag() ? 0` arm with the reason in the code). This is deviation ST-14, recorded in
+[`audit-store-mode-flags-2026-12-07.md`](audit-store-mode-flags-2026-12-07.md): it stops a
+free-gold loop, which is the one class of upstream behaviour this project will not reproduce.
+
+Two harness lessons from the pins: give each backpack slot its **own item object** (four slots
+sharing one object made a single click select four rows, quadrupling SellSum), and note that an
+empty `getBackpack()` means **zero free slots** — `GetSlots(pc, SLOT_INVENTORY)` yields no indices,
+so the free-slot gate reads 0 and BUY stays disabled.

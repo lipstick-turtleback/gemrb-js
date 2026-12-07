@@ -479,7 +479,11 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	// GUISTORE.py:1136–1183 — the shop owns the second store while its bag is open; it
 	// is the module's rhstore (GUIScript.cpp:100), read live so GetPC and CloseStoreWindow
 	// can close it.
-	const inventory = svc.inventoryMode ?? bag;
+	// OpenStoreWindow (:174) — `Inventory = GemRB.GetView ("WIN_INV") is not None`, the same
+	// expression the close/leave paths read. `?? bag` made a container look like an open
+	// inventory window, which flipped the two sums, the price labels, SetupItems' quote and the
+	// two action captions all at once (ST-6/ST-8/ST-10, r1920).
+	const inventory = svc.inventoryMode ?? Boolean(view("WIN_INV", svc));
 
 	function releaseRightStore() {
 		closeRighthandStore(svc); // GUIScript.cpp:6705–6710
@@ -549,14 +553,38 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		win.getControl(0x1000002f).setText("");
 		win.getControl(0x10000030).setText("");
 	}
-	actions[0].setText(getString(bag ? 51882 : 13703));
-	actions[1].setText(getString(bag ? 51883 : 13704));
+	// GUISTORE.py:374–405 — with an inventory window the buttons become "put in the
+	// backpack"/"put in the bag": 26287/26288 on IWD1/IWD2, 51882/51883 on BG2/EE, an empty
+	// caption for every other family. Without one they are always plain Buy/Sell (:76–78),
+	// bag or not.
+	const captionOf = (side) => {
+		if (!inventory) return side ? 13704 : 13703;
+		if (isIWD1(svc) || isIWD2(svc)) return side ? 26288 : 26287;
+		if (isBG2OrEE(svc)) return side ? 51883 : 51882;
+		return 0; // nothing to say
+	};
+	actions[0].setText(captionOf(0) === 0 ? "" : getString(captionOf(0)));
+	actions[1].setText(captionOf(1) === 0 ? "" : getString(captionOf(1)));
 
 	const getSelection = (side) => lists[side].filter(({ entry }) => selected[side].has(entry));
-	// GUISTORE.py:1215–1228 applies the one-gold unidentified quote after the bag quantity.
+	/**
+	 * BuySum / SellSum (GUISTORE.py:1215–1228), row by row. With an inventory window both
+	 * sums count **1 per selected row** — they are row counters, not money; without one the
+	 * left side is `GetRealPrice("sell") * Purchased` (floored to `Purchased`) and the right
+	 * side `GetRealPrice("buy")`, times `Purchased` only in bag mode, with a SHOP_ID row
+	 * worth exactly 1. Getting this wrong is invisible on the label (it blanks in inventory
+	 * mode) but decides when BUY/SELL enable and what `BuyPressed`'s gold gate compares to.
+	 */
 	const subtotal = (side, row) => {
-		if (side && row.needsIdentification) return 1;
-		return (side ? row.quote : row.price) * selected[side].get(row.entry);
+		const qty = selected[side].get(row.entry);
+		if (inventory) return 1; // :1216–1219, :1223–1226
+		if (!side) {
+			const price = session.purchasePrice(row.entry) * qty;
+			return price <= 0 ? qty : price; // :1220–1222
+		}
+		let price = session.salePrice(row.entry); // :1227–1231
+		if (bag) price *= qty;
+		return row.needsIdentification ? 1 : price; // :1232–1234
 	};
 	const total = (side) => getSelection(side).reduce((sum, row) => sum + subtotal(side, row), 0);
 	// len(GemRB.GetSlots(pc, SLOT_INVENTORY, -1)) — empty backpack slots (:1238)
@@ -754,9 +782,10 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			allowed: rhstore
 				? Boolean(session.isValidStoreItem(pc, entry, ITEM_STORE, rhstore) & F.Buy)
 				: stockAvailable(entry),
-			// GUISTORE.py:1664 — `Price = max(1, GetRealPrice(pc, "buy", …))`: a stock
-			// row never shows or totals 0 gold.
-			price: Math.max(1, session.purchasePrice(entry)),
+			// GUISTORE.py:1664–1671 — `Price = max(1, GetRealPrice(pc, "buy", …))`, then
+			// `if not Inventory: Price = max(1, GetRealPrice(pc, "sell", …))`: with no
+			// inventory window the single left column quotes the party's sell side.
+			price: Math.max(1, inventory ? session.purchasePrice(entry) : session.salePrice(entry)),
 		}));
 		lists[1] = rhstore
 			? rhstore.items.map((entry, index) => {
@@ -773,19 +802,25 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				})
 			: slots
 					.filter(([, entry]) => entry)
-					.map(([index, entry]) => ({
-						entry,
-						index,
-						allowed:
-							session.store.Type !== StoreType.Temple &&
-							Boolean(session.isValidStoreItem(pc, entry, ITEM_PC) & F.Sell) &&
-							// GUISTORE.py:1691–1693 — Price = 1 in bag/inventory mode, else the
-							// real price; the row is enabled only when `Price > 0`
-							(session.store.isBag() ? 1 : session.salePrice(entry)) > 0,
-						// GUISTORE.py:1676 — the sell column floors the real price at 1 as well.
-						price: Math.max(1, session.salePrice(entry)),
-						quote: session.saleQuote(pc, entry),
-					}));
+					.map(([index, entry]) => {
+						const flags = session.isValidStoreItem(pc, entry, ITEM_PC);
+						return {
+							entry,
+							index,
+							allowed:
+								session.store.Type !== StoreType.Temple &&
+								Boolean(flags & F.Sell) &&
+								// GUISTORE.py:1691–1693 — Price = 1 in bag/inventory mode, else the
+								// real price; the row is enabled only when `Price > 0`
+								(session.store.isBag() ? 1 : session.salePrice(entry)) > 0,
+							// GUISTORE.py:1676 — the sell column floors the real price at 1 as well.
+							price: Math.max(1, session.salePrice(entry)),
+							quote: session.saleQuote(pc, entry),
+							// GUISTORE.py:1232–1234 — a SHOP_ID row is worth exactly 1 in SellSum,
+							// on the plain inventory path too (the rhstore path already had it).
+							needsIdentification: Boolean(flags & F.ID),
+						};
+					});
 		for (const side of [0, 1]) {
 			for (const entry of selected[side].keys()) {
 				if (!lists[side].some((row) => row.allowed && row.entry === entry))

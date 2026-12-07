@@ -261,11 +261,11 @@ export class StoreSession {
 		return ret;
 	}
 
-	/** SelectBuy (GUISTORE.py:1033–1039) prices an entire stock entry's charge/stack count. */
+	/** SelectBuy (GUISTORE.py:1033–1039) prices an entire stock entry's charge/stack count.
+	 * GetRealPrice itself has no bag arm (GUISTORE.py:1747–1801): a container store prices its
+	 * rows like any other, which is what lets the pane quote and enable them. */
 	purchasePrice(entry, pc = null) {
-		return this.store.isBag()
-			? 0
-			: this.price("sell", entry.ItemResRef, entry.Usages[0], entry.Flags, pc);
+		return this.price("sell", entry.ItemResRef, entry.Usages[0], entry.Flags, pc);
 	}
 
 	/** Party buys `qty` of store entry `index`. */
@@ -546,9 +546,7 @@ export class StoreSession {
 	}
 
 	salePrice(item, pc = null) {
-		return this.store.isBag()
-			? 0
-			: this.price("buy", item.ItemResRef, item.Usages[0], item.Flags, pc);
+		return this.price("buy", item.ItemResRef, item.Usages[0], item.Flags, pc);
 	}
 
 	/** One item's share of SellSum (RedrawStoreShoppingWindow, GUISTORE.py:1215–1228): the
@@ -556,6 +554,10 @@ export class StoreSession {
 	 * SellPressed credits SellSum (:1131), so that is the payout; the row label still shows
 	 * the full price (SetupItems :1688). */
 	saleQuote(pc, item) {
+		// DEVIATION (recorded r1920): upstream's SellSum pays `GetRealPrice("buy")` even for a
+		// container store (`GUISTORE.py:1227–1231,1131`), i.e. stuffing an item into a bag mints
+		// its price in gold. The row's price/label still follow that law (salePrice, no bag arm),
+		// but the payout stays 0 here — the exploit is not worth the parity.
 		if (this.store.isBag()) return 0;
 		if (this.isValidStoreItem(pc, item, ITEM_PC) & StoreActionFlags.ID) return 1;
 		return this.salePrice(item, pc);

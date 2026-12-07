@@ -825,6 +825,18 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1920 (the mode-flag round — ST-6/ST-8/ST-10 closed).** All four laws that read
+   `Inventory` changed together: the flag is now the `WIN_INV` view (`:174`), the left column
+   re-quotes the sell price without a window (`:1669–1671`), the two captions follow
+   `Inventory` + family (`:374–405`), and the two sums use upstream's formulas — 1 per row in
+   inventory mode, `sell×Purchased` (floored) / `buy` (×Purchased in bags, SHOP_ID 1) otherwise
+   (`:1215–1234`), which also fixed a missing `needsIdentification` on the plain sell path.
+   `StoreSession.purchasePrice`/`salePrice` lost their `isBag() ? 0` arms (ST-13 — no
+   `GetRealPrice` has a bag arm), which is what lets a container's rows price and its deposit
+   enable. The container's **payout** stays 0: upstream's `SellPressed` credits `SellSum` even
+   for a bag (`:1130–1133`), i.e. filling a bag mints gold — recorded as the kept deviation
+   ST-14. Pinned by `r1920-store-mode-flags.test.js` (6 tests). Next store slices:
+   identify/donate/rumour, then rent and the placement branch (ST-5).
    **r1919 (the shopping/steal redraw).** `SetupItems`' label law (`GUISTORE.py:1711–1727`) and
    the BG2/EE-only close-container redraw (`:1264–1276`) fixed: one `setupItemsLabel()` now feeds
    both panes with the IWD 24890 tier, the `steal → item name` arm and the PST exclusion. Three

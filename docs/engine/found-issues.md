@@ -9,6 +9,23 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1920 — GUISTORE's mode flags (**ST-6, ST-8, ST-10–ST-13 fixed**, ST-14 recorded)
+
+The round r1919 deferred: the four laws that read `Inventory`, plus the container pricing they need.
+Slice report: [`audit-store-mode-flags-2026-12-07.md`](audit-store-mode-flags-2026-12-07.md).
+
+| Id    | Severity | Port location                            | Oracle                              | Finding                                                                                                                                                                                | Status                                           |
+| ----- | -------- | ---------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| ST-6  | P2       | `bindStoreShoppingWindow`'s `Inventory`  | `GUISTORE.py:174`                   | `?? bag` let a container impersonate an open inventory window; now the `WIN_INV` view, like the file's other two sites.                                                                | `fixed r1920` (`r1920-store-mode-flags.test.js`) |
+| ST-8  | P2       | `lists[0].price`                         | `GUISTORE.py:1664–1671`             | The left column now re-quotes the **sell** price when there is no inventory window.                                                                                                    | `fixed r1920`                                    |
+| ST-10 | P2       | the two action captions                  | `GUISTORE.py:374–405`, `:76–78`     | Captions keyed off `bag`; now `Inventory` + family (51882/51883, 26287/26288, empty) and the plain pair otherwise.                                                                     | `fixed r1920`                                    |
+| ST-11 | P2       | `subtotal` (BuySum/SellSum)              | `GUISTORE.py:1215–1234`             | The sums were `price × qty`; upstream counts 1 per row in inventory mode, and otherwise sell×Purchased (floored) left / buy (×Purchased in bags, SHOP_ID 1) right.                     | `fixed r1920`                                    |
+| ST-12 | P2       | the plain sell rows' flags               | `GUISTORE.py:1232–1234`             | `needsIdentification` was only set on the righthand-store path, so SHOP_ID never floored a plain row's SellSum to 1.                                                                   | `fixed r1920`                                    |
+| ST-13 | P1       | `StoreSession.purchasePrice`/`salePrice` | `GUISTORE.py:1747–1801`             | Both returned 0 for a container store — no `GetRealPrice` does. Every container row priced 1 and the deposit button could never enable.                                                | `fixed r1920`                                    |
+| ST-14 | P1       | `StoreSession.saleQuote`                 | `GUISTORE.py:1130–1133`, `:189–196` | **Kept deviation**: upstream's `SellSum` pays `GetRealPrice("buy")` even for a container, i.e. filling a bag mints gold. Rows price like upstream; the deposit/withdrawal pay nothing. | `recorded r1920`                                 |
+
+Verified stays **966** (GUISTORE.js still carries no marker).
+
 ## 2026-12-07 · r1919 — GUISTORE's shopping/steal redraw (**ST-7, ST-9 fixed**; ST-6, ST-8, ST-10 open)
 
 Second store slice: `SetupItems`' label and price laws, the two action captions, and the pane's
