@@ -6695,3 +6695,34 @@ over the same text in windows-1252, and a `korean` boot decoding EUCKR bytes (wh
 would have caught the RangeError). The test helper `buildTlk` gained an `encode` hook so a fixture
 can carry any charset. Recorded as **GFF-2**; plan §15 item 6 now lists the read-out era's three
 "law with two homes" rounds.
+
+## 2026-12-07 · r2056 — `GameCheck` is the one home for the game-family questions
+
+`GUIScripts/GameCheck.js` ports every function of `GameCheck.py` with its citation, and boot was
+answering six of the same questions itself: `isAnyEE: gameType === "bg2ee"` in the `finishChargen`
+options, in `prepareLevelUp`, in `levelUp` and in the GUIScripts façade's `isEE`; `isBG1:
+gameType === "bg1"` beside three of them; the chargen BIO strref behind `bg2 || bg2ee`; and one
+`gameType === "iwd2"` special case.
+
+The module's answer is not the shortcut's: `IsAnyEE()` is
+`IsBG2EE() or IsBGEE() or IsPSTEE()` (`GameCheck.py:51–52`) — bgee and pstee included, IWD:EE
+deliberately not. So the four `isAnyEE` sites read `false` for every EE install that is not
+BG2:EE, and the same held for `IsBG2OrEE` (:39–40) and `IsIWD2` (:27–28).
+
+Every site now reads `guiGameFamilyFlags()`, the object boot already built from the ported module
+over one bounded resource probe — so there is one evaluation, one probe cache and one law. The
+explicit-bg2 autodetect gate (`bg2/Autodetect.py:18–29`) asks `isBG2({ gameType })` directly
+because it runs before GameData exists and needs nothing but the type. The name collision between
+the ported `bg2/Autodetect.js` probe (`isBg2Demo()`, the `BG2Demo` flag) and `GameCheck.IsBG2Demo`
+(the `GemRB.BG2Demo` attribute) is upstream's and is now commented at the call site.
+
+Deliberately **not** changed: `auxOptions.combined`, still `gameType === "bg2ee"`
+(`boot.js:5409`). Upstream's `CTlkOverride` has no `combined` flag — it is a port-only option on
+`TlkOverride` — so the faithful condition needs a real read of `TlkOverride.cpp`'s
+`LocateString`/`GetAuxTlk` path; a feature test (`ALL_STRINGS_TAGGED`) would also switch IWD2,
+which is a behaviour change that must not ride in on a dispatch cleanup. Recorded in
+`found-issues.md` (GFF-3) as the next instance of the same family.
+
+Pin: `packages/engine/test/r2056-gamecheck-single-home.test.js` — `IsAnyEE`/`IsBG2OrEE`/`IsBG1OrEE`/
+`IsIWD2` over all eleven game types (including the IWD:EE quirk), the façade's `isEE` per booted
+type, and the family object the façade carries.

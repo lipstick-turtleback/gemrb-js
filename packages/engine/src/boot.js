@@ -2568,8 +2568,13 @@ export async function bootEngine({
 	// ported module (GUIScripts/Autodetect.js) and `GameType=auto` already ran it; an
 	// explicit bg2 still has to, because the same module body is what sets `BG2Demo`
 	// (`:25–29`). Its hint is simply ignored here — the type was given, not detected.
-	if (gameType === "bg2" && config.gameType !== "auto") runAutodetect(config.GamePath ?? "");
-	const bg2Demo = gameType === "bg2" && isBg2Demo();
+	// GameCheck.IsBG2 (GameCheck.py:36–37) — the family test has one home; only gameType is
+	// needed here, before GameData exists.
+	const isBg2Game = isBG2({ gameType });
+	if (isBg2Game && config.gameType !== "auto") runAutodetect(config.GamePath ?? "");
+	// `isBg2Demo()` is the ported bg2/Autodetect.py probe (BG2Demo flag), not GameCheck's
+	// IsBG2Demo attribute read — the name collision is upstream's.
+	const bg2Demo = isBg2Game && isBg2Demo();
 	// Interface::TLKEncoding (Interface.cpp:1606–1629) — one law for every text read (r2055).
 	const textEncodingLabel = () => textEncodingLabelFor(gameType, config.Encoding);
 	if (key) {
@@ -6826,7 +6831,8 @@ export async function bootEngine({
 		actor.setDialog("PLAYER1");
 		// CustomizeChar (bg2/CharGenEnd.py:103–110): use the standard biography
 		// for a newly created character without a custom BIO token.
-		if (gameType === "bg2" || gameType === "bg2ee") actor.StrRefs[Verbal.Bio] = 33347;
+		// GameCheck.IsBG2OrEE (GameCheck.py:39–40) — the one home for the family test.
+		if (guiGameFamilyFlags().isBG2OrEE) actor.StrRefs[Verbal.Bio] = 33347;
 		// the spellbook comes from the Actor ctor (Actor.h:479 by-value member);
 		// chargen sets the caster slots below.
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)
@@ -6834,8 +6840,10 @@ export async function bootEngine({
 		finishChargen(actor, gameData, classTables, {
 			...campaign,
 			deriveLevels: false,
-			isAnyEE: gameType === "bg2ee", // GameCheck.IsAnyEE for SetupHP's kit hpclass row
-			isBG1: gameType === "bg1", // GameCheck.IsBG1 for SetupHP's chargen roll gate
+			// GameCheck.IsAnyEE for SetupHP's kit hpclass row, GameCheck.IsBG1 for its
+			// chargen roll gate — asked of the ported module, not re-derived here.
+			isAnyEE: guiGameFamilyFlags().isAnyEE,
+			isBG1: guiGameFamilyFlags().isBG1,
 		});
 		// starting spells — demo-verified resrefs (the CLAB GA_ cells / priest
 		// auto-learn list are the upstream source; documented deviation, like sim)
@@ -7726,7 +7734,8 @@ export async function bootEngine({
 						},
 						repMod: () => {
 							// RepModTable is loaded only when not IWD2 (GUISTORE.py:206–208)
-							if (gameType === "iwd2") return null;
+							// GameCheck.IsIWD2 (GameCheck.py:27–28)
+							if (guiGameFamilyFlags().isIWD2) return null;
 							const rep = gameData.loadTable("repmodst", true);
 							if (!rep) return null;
 							// raw column `reputation // 10 - 1` (GUISTORE.py:1795–1796); an
@@ -7853,16 +7862,17 @@ export async function bootEngine({
 		prepareLevelUp: (pc) =>
 			prepareLevelUpActor(pc, gameData, classTables, {
 				getVar: (name) => dictionary.get(name) ?? 0,
-				// GameCheck.IsAnyEE (LUCommon.py:390–403 gate) — core/ LevelUp cannot
-				// import GUIScripts/GameCheck, so the game type is injected here.
-				isAnyEE: gameType === "bg2ee",
-				isBG1: gameType === "bg1", // GameCheck.IsBG1 (LUCommon.py:435–436)
+				// GameCheck.IsAnyEE (LUCommon.py:390–403 gate) and GameCheck.IsBG1
+				// (LUCommon.py:435–436) — core/ LevelUp cannot import GUIScripts/GameCheck,
+				// so the module's answers are injected here.
+				isAnyEE: guiGameFamilyFlags().isAnyEE,
+				isBG1: guiGameFamilyFlags().isBG1,
 			}),
 		levelUp: async (pc) => {
 			const result = levelUpActor(pc, gameData, classTables, {
 				getVar: (name) => dictionary.get(name) ?? 0,
-				isAnyEE: gameType === "bg2ee", // see prepareLevelUp above
-				isBG1: gameType === "bg1",
+				isAnyEE: guiGameFamilyFlags().isAnyEE, // see prepareLevelUp above
+				isBG1: guiGameFamilyFlags().isBG1,
 			});
 			if (result.ok) pc.refreshEffects?.();
 			return result;
@@ -7938,8 +7948,9 @@ export async function bootEngine({
 		guiHooks,
 		/** The GemRB.* module services the ported GUIScripts (GUIINV, InventoryCommon) call. */
 		guiScript,
-		/** GameCheck.IsAnyEE (GameCheck.py) for the GUIScripts' EE branches. */
-		isEE: gameType === "bg2ee",
+		/** GameCheck.IsAnyEE (GameCheck.py:51–52) for the GUIScripts' EE branches — bg2ee,
+		 * bgee and pstee, which is the module's answer rather than this file's guess. */
+		isEE: guiGameFamilyFlags().isEE,
 		/** GemRB.GameType (GameCheck.IsGemRBDemo etc.); "bg2"/"bg2ee" here — the
 		 * GUIScripts/demo pack's "demo" type is GemRB's own demo game, not BG2-demo data. */
 		gameType,

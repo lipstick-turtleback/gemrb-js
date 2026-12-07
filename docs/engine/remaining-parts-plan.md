@@ -1976,6 +1976,10 @@ next wave what to skip.
      `gameEncoding` string and the TLK cache guessed the charset from the file path; bgee/iwdee/
      pstee text decoded as windows-1252, and `EUCKR` (GemRB's Korean table) had no decoder label,
      so it threw.
-     The pattern is the one to keep hunting: **a law with two homes**. `port-depth`'s FEATURE-DROP
-     flag is where it shows up, and a `grep` for a literal `GameType`/`gameType` comparison against
-     `IsAnyEE`/`GetFeature`/the game's own table is how to find the next one.
+     - **r2056 — GFF-3.** Same family, third home: boot answered six `GameCheck.py` questions
+       inline (`isAnyEE: gameType === "bg2ee"` at three sites and in the GUIScripts façade,
+       `isBG1`, the BIO strref's `IsBG2OrEE`, one `IsIWD2`). `IsAnyEE` is bg2ee **or bgee or
+       pstee**, so bgee/pstee read `false` everywhere; every site now asks the ported module.
+       The pattern is the one to keep hunting: **a law with two homes**. `port-depth`'s FEATURE-DROP
+       flag is where it shows up, and a `grep` for a literal `GameType`/`gameType` comparison against
+       `IsAnyEE`/`GetFeature`/the game's own table is how to find the next one.

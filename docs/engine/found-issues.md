@@ -4519,3 +4519,28 @@ Pinned by `r2055-text-encoding-law.test.js`: the label per game type and per `En
 EUCKR/GBK/SJIS decodes, a BG2:EE boot over a UTF-8 `dialog.tlk`, a classic boot over the same text in
 windows-1252, and a `korean` boot decoding EUCKR bytes. `buildTlk` (test helper) gained an `encode`
 hook so a fixture can carry any charset.
+
+## 2026-12-07 · r2056 — the game-family flags were re-derived inline, and one of them was not `IsAnyEE`
+
+`GUIScripts/GameCheck.js` is the port of `GameCheck.py` — the whole of GemRB's game-type
+dispatch, every function cited. Boot nevertheless answered six family questions itself, with
+`gameType === "bg2ee"` / `=== "bg1"` / `=== "iwd2"` / `=== "bg2" || === "bg2ee"` comparisons:
+the `isAnyEE`/`isBG1` pair injected into `finishChargen` (SetupHP's kit hpclass row and chargen
+roll gate), the same pair injected into `prepareLevelUp` and `levelUp` (LUCommon's gates), the
+`isEE` the GUIScripts' façade carries, the chargen BIO strref gate and one IWD2 special case.
+
+`IsAnyEE()` is `IsBG2EE() or IsBGEE() or IsPSTEE()` (`GameCheck.py:51–52`) — **not** "bg2ee" —
+so every one of those sites answered `false` for bgee and pstee, and (the upstream quirk worth
+keeping) `true` for neither IWD:EE, which `IsAnyEE` deliberately excludes. `IsBG2OrEE` (`:39–40`)
+and `IsIWD2` (`:27–28`) had the same treatment.
+
+| Id    | Severity | Port location                      | Oracle                                                                             | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Status        |
+| ----- | -------- | ---------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GFF-3 | P3       | `boot.js` (six family comparisons) | `GameCheck.py:15–34,36–52`; consumers `CharGenEnd.py`/`LUCommon.py`/`GUICommon.py` | Boot re-derived `GameCheck`'s answers inline instead of asking the ported module: `isAnyEE: gameType === "bg2ee"` (three sites plus the GUIScripts `isEE`), `isBG1: gameType === "bg1"` (three), the BIO strref gate `bg2/bg2ee` and `gameType === "iwd2"`. Fixed r2056: every site reads `guiGameFamilyFlags()`, which is `GameCheck.isAnyEE/isBG1/isBG2OrEE/isIWD2` evaluated over one resource probe; the explicit-bg2 autodetect gate reads `isBG2({ gameType })` (it runs before GameData exists). Pinned by `r2056-gamecheck-single-home.test.js` (module law per game type, the façade's `isEE`, and the `bgee`/`iwdee` membership quirks). | `fixed r2056` |
+
+**Still unverified, recorded for the next round:** `auxOptions.combined` is
+`gameType === "bg2ee"` (`boot.js:5409`). Upstream's `CTlkOverride` has no such flag — the
+"combined" aux-table behaviour is a port-only option on `TlkOverride` — so the faithful condition
+is probably `HasFeature(GFFlags.ALL_STRINGS_TAGGED)` or an EE test. It needs an oracle read of
+`TlkOverride.cpp`'s `LocateString`/`GetAuxTlk` path (not a grep) before it changes, because a
+feature test would also switch IWD2.
