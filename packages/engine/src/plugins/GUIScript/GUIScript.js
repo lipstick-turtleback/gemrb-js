@@ -1655,6 +1655,26 @@ export function setAnimation(gs, btn, resref, cycle = 0, flags = 0, cols = null)
 }
 
 /**
+ * GemRB.GameGetFormation (GUIScript.cpp:4931–4953) — with no index it answers the selected
+ * formation index (`WhichFormation`), with one it answers `Game::Formations[which]`; only five
+ * slots exist, so anything past four reads as None (`pst/GUIWORLD.py:89` asks for index 0).
+ */
+export function gameGetFormation(gs, which = -1) {
+	if (!gs.game) return scriptError("GameGetFormation", "no game", String(which));
+	if (which < 0) return gs.game.whichFormation ?? 0;
+	if (which > 4) return null;
+	return gs.game.formations?.[which] ?? 0;
+}
+
+/**
+ * GemRB.GameGetPartyGold (GUIScript.cpp:4877–4887) — `Game::GetPartyGold`, which equally reads as
+ * 0 before a game exists (`pst/MessageWindow.py:109` prints it into the dialog pane).
+ */
+export function gameGetPartyGold(gs) {
+	return gs.game?.partyGold ?? 0;
+}
+
+/**
  * GemRB.GameControlLocateActor (GUIScript.cpp:3211–3229) — `-1` clears the last actor, anything
  * else makes that party slot the sender for the next SetGlobal. The portrait pane's hover actions
  * are the negative form (`pst/PortraitWindow.py:55`).
@@ -3166,8 +3186,8 @@ export const PY_BINDINGS = Object.freeze({
 	GetSelectedActors: (gs) => (gs.game?.selected ?? []).map((actor) => actor.getGlobalID()),
 	/** GetSelectedSize (GUIScript.cpp:12292–12300). */
 	GetSelectedSize: (gs) => gs.game?.selected?.length ?? 0,
-	/** GameGetPartyGold (GUIScript.cpp:4877–4887). */
-	GameGetPartyGold: (gs) => gs.game?.partyGold ?? 0,
+	/** GameGetPartyGold (GUIScript.cpp:4877–4887) — see the exported helper. */
+	GameGetPartyGold: gameGetPartyGold,
 	/** GameSetPartyGold (GUIScript.cpp:4900–4915) — flag adds instead of assigning. */
 	GameSetPartyGold: (gs, gold, flag = 0) => {
 		if (!gs.game) return scriptError("GameSetPartyGold", "no game");
@@ -3175,14 +3195,8 @@ export const PY_BINDINGS = Object.freeze({
 		else gs.game.partyGold = gold | 0;
 		return null;
 	},
-	/** GameGetFormation (GUIScript.cpp:4931–4953) — no index reads the selected
-	 * formation index, an index reads Formations[Which]. */
-	GameGetFormation: (gs, which = -1) => {
-		if (!gs.game) return scriptError("GameGetFormation", "no game");
-		if (which < 0) return gs.game.whichFormation ?? 0;
-		if (which > 4) return null;
-		return gs.game.formations?.[which] ?? 0;
-	},
+	/** GameGetFormation (GUIScript.cpp:4931–4953) — see the exported helper. */
+	GameGetFormation: gameGetFormation,
 	/** GameSetFormation (GUIScript.cpp:4966–4990). */
 	GameSetFormation: (gs, formation, which = -1) => {
 		if (!gs.game) return scriptError("GameSetFormation", "no game");

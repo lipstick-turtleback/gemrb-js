@@ -479,6 +479,8 @@ import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as PartyReformGui from "./GUIScripts/PartyReform.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
 import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
+import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
+import * as MessageWindowPstGui from "./GUIScripts/pst/MessageWindow.js";
 import * as PortraitWindowPstGui from "./GUIScripts/pst/PortraitWindow.js";
 import * as QuitGamePstGui from "./GUIScripts/pst/QuitGame.js";
 import * as QuitGameGui from "./GUIScripts/QuitGame.js";
@@ -714,6 +716,16 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// (clipped picture or "hp / max" text, per slot's `Health Bar Settings` bit) and the
 		// two-portrait state animation. The shared PortraitWindow.py is the BG2/EE pane instead.
 		PortraitWindow: PortraitWindowPstGui,
+		// pst/GUIWORLD.py — the dialog Continue/End button lives on MSGWIN control 0 (strrefs
+		// 34602/34603, press copying DialogOption into DialogChoose) and pack window 27 is the
+		// thirteen-button formation picker. Both files import each other upstream; the port keeps
+		// that cycle.
+		GUIWORLD: GuiWorldPstGui,
+		// pst/MessageWindow.py — PST's own bottom HUD: it loads windows 0, 2 and 7 itself rather
+		// than taking the host's pane, shifts the portrait window 16 px left, replaces (not ORs)
+		// the message text area's flag word, and paints the party's gold into label 0x10000003
+		// whenever a dialog flag is up.
+		MessageWindow: MessageWindowPstGui,
 	}),
 });
 
@@ -908,6 +920,8 @@ import {
 import {
 	addGameTypeHint,
 	autodetectGameType,
+	gameGetFormation,
+	gameGetPartyGold,
 	getJournalEntry,
 	getJournalSize,
 	getQuickWeapon,
@@ -5447,6 +5461,11 @@ export async function bootEngine({
 			// (GUICommonWindows.py:31–65; GUIScript.cpp GetEquippedQuickSlot
 			// :11004–1120, GetSlotItem, GetItem, LoadTable, SetPlayerStat).
 			gameGetSelectedPCSingle: () => game?.getSelectedPCSingle?.() ?? null,
+			// GameGetPartyGold / GameGetFormation (GUIScript.cpp:4877–4887, :4931–4953) — the PST
+			// bottom HUD prints the gold (pst/MessageWindow.py:109) and seeds the formation picker
+			// (pst/GUIWORLD.py:89).
+			gameGetPartyGold: () => gameGetPartyGold({ game }),
+			gameGetFormation: (which = -1) => gameGetFormation({ game }, which),
 			/** GemRB.GetEquippedQuickSlot (GUIScript.cpp:11004–11028): the equipped inventory
 			 * slot by default, or — with `noTrans` — its quick-weapon index (0–3). Without
 			 * PCStats upstream answers `core->FindSlot(ret)`, and so does the port. */

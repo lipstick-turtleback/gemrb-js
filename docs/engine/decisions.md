@@ -5508,3 +5508,54 @@ never fires) so a later round cannot quietly "repair" it.
 Order from here is unchanged and now one step closer: `pst/GUIWORLD.py` (104 lines) → `pst/MessageWindow.py`
 (116 lines, which is what pulls this pane in through `SetupPortraitWindowControls`) → `pst/Game.py`, where the
 `runGUIScript` `Game` special case must start forwarding its arguments for `CheckKarachUpgrade`.
+
+## 2026-12-07 · r2024 — PST's own bottom HUD, and the module cycle it makes with the overlay
+
+`pst/MessageWindow.py` (116 lines) and `pst/GUIWORLD.py` (104 lines) mush together into this round
+because upstream makes them a **module cycle**: the HUD does `import GUIWORLD` to wire the formation
+button, and the overlay does `import MessageWindow` to reach `MWindow`'s Continue button. Python
+resolves that because both only touch the other module's attributes at call time. The port keeps the
+cycle rather than inventing a one-way seam — ES module live bindings behave the same way — and
+publishes `getMessageWindow()` so the overlay reads the module global through a named import instead
+of indexing a namespace object (which the lint rules forbid).
+
+**PST builds its whole bottom HUD itself.** Unlike the shared bg2 binder, which takes the pane the host
+already mounted, `onLoad` loads three windows: 0 (`ACTWIN`, bottom-left), 2 (`OPTWIN`, bottom-right) and
+7 (`MSGWIN`, bottom-centre, with `WF_DESTROY_ON_CLOSE` *cleared* so closing it hides rather than
+destroys), then calls our `pst/PortraitWindow.OpenPortraitWindow` and shifts that window 16 px left.
+Three PST-only laws are pinned rather than assumed:
+
+- **The message text area's flag word is replaced, not OR-ed.** `MessageTA.SetFlags(AUTOSCROLL|HISTORY)`
+  passes no opcode, and `SetFlags` defaults to `OP_SET` — so every bit the CHU author put there is gone.
+  The port calls `setFlags(..., BitOp.SET)` on purpose; the test asserts an authored bit
+  (`SCROLLBARS`) is cleared, which is what makes the assertion worth having.
+- **`UpdateControlStatus` resizes nothing.** While `GetGUIFlags() & (GS_DIALOGMASK|GS_DIALOG)` it writes
+  `GameGetPartyGold()` into label `0x10000003` and focuses the pane; otherwise it closes the pane. A
+  consequence worth writing down: `GS_SMALLDIALOG` is **0** (`GUIDefines.py:177`), so "small dialog"
+  can never be observed through that mask — upstream's own blind spot, and the test says so instead of
+  looping over a case that cannot exist.
+- **The dialog button lives on `MSGWIN` control 0.** `DialogStarted` blanks the text, disables it and
+  ORs `IE_GUI_BUTTON_NO_IMAGE`; `DialogEnded` restores strref 28082 and clears the image flag;
+  `OpenEndMessageWindow`/`OpenContinueMessageWindow` set 34602/34603 and point the press at
+  `CloseContinueWindow`, which copies `DialogOption` into `DialogChoose` and **deliberately leaves the
+  window open** (upstream's comment: closing it would flicker).
+
+**`GUIWORLD.py` is the formation picker.** Pack window 27 at the bottom centre: Done at control 13
+(strref 1403) closes it, and the thirteen buttons 0–12 carry the `SelectedFormation` association with
+tooltip `44957 + i` — except button 6, which is 48152. `OpenFormationWindow` seeds the variable from
+`GameGetFormation(0)` and paints it; `SelectFormation` is a two-state paint driven by the module global
+`last_formation`, which starts `null` so the first call paints only one button, and whose `!=` guard is
+what keeps a re-selected formation from flickering back to un-pressed.
+
+Two more table-only bindings fell out (FA-20): `GameGetFormation` and `GameGetPartyGold` were inline
+arrows in the `GemRB` table, so no GUIScript could import them. Both are named exports now and the
+facade publishes them, because `UpdateControlStatus` takes no arguments and can only reach the engine
+through a binding the HUD installed in `onLoad` — the same shape the shared module's binder uses.
+
+One earlier pin had to move: `r2021`'s "PST has no MessageWindow, so it falls through to bg2's" was
+true only while the module was missing. It now asserts the opposite for `MessageWindow` and keeps the
+fall-through law with a script PST really does not override (`Console`).
+
+Next: `pst/Game.py`, which is what calls all of this (`import MessageWindow`, then `MessageWindow.OnLoad`),
+and which needs the `runGUIScript` `Game` special case to start forwarding arguments for
+`CheckKarachUpgrade` (`Actions.cpp:3034–3081` passes three).

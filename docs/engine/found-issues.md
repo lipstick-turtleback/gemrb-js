@@ -9,6 +9,16 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r2024 — PST's bottom HUD found two more table-only bindings (`fixed`)
+
+`pst/MessageWindow.py` and `pst/GUIWORLD.py` are a genuine module cycle upstream (each imports the
+other), so they landed together. Between them they read two more `GemRB.*` values that existed only as
+inline arrows in the `GemRB` table — the same FA-19 shape, one round later.
+
+| Id    | Severity | Port location                                                                                    | Oracle                                                                            | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Status                |
+| ----- | -------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| FA-20 | P3       | `plugins/GUIScript/GUIScript.js` `GameGetFormation`/`GameGetPartyGold`; `boot.js` `guiScriptSvc` | `GUIScript.cpp:4931–4953` (`GameGetFormation`), `:4877–4887` (`GameGetPartyGold`) | `pst/GUIWORLD.py:89` seeds the formation picker with `GameGetFormation(0)` and `pst/MessageWindow.py:109` prints `GameGetPartyGold()` into the dialog pane's label 0x10000003, but neither binding was importable, so no GUIScript module could reach them and the facade published neither. Both are named exports now, the `GemRB` table delegates to them, and `guiScriptSvc` carries `gameGetFormation`/`gameGetPartyGold` for the facade path the HUD's no-argument `UpdateControlStatus` needs. `r2024-pst-guiworld-messagewindow.test.js` pins the gold under every observable dialog flag and the formation seed/index law. | `fixed r2024` (r2024) |
+
 ## 2026-12-07 · r2023 — PST's portrait pane needed three bindings the port never exported (`fixed`)
 
 Porting `pst/PortraitWindow.py` found binding gaps rather than logic errors: three `GemRB.*` functions

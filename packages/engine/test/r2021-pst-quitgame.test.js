@@ -81,11 +81,13 @@ test("r2021 the pst overlay resolves PST's QuitGame, and no other game's", () =>
 	assert.equal(typeof Pst.onLoad, "function");
 	assert.equal(typeof Pst.donePress, "function");
 	assert.equal(typeof Pst.deathWindowEnd, "function");
-	// A shared script the PST dir does not override still falls through to the generic table.
-	assert.equal(
+	// PST owns MessageWindow too (r2024 — `pst/MessageWindow.py` loads the whole bottom HUD), so the
+	// fall-through example is a shared script the PST dir really does not override.
+	assert.notEqual(
 		resolveGuiScriptModule("pst", "MessageWindow"),
 		resolveGuiScriptModule("bg2", "MessageWindow"),
 	);
+	assert.equal(resolveGuiScriptModule("pst", "Console"), resolveGuiScriptModule("bg2", "Console"));
 });
 
 test("r2021 OnLoad plays the two set movies, then the credits tail (:11–30)", () => {

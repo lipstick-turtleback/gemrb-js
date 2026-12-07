@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022) and `pst/PortraitWindow.py` (r2023), 3 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024), 5 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1649,8 +1649,13 @@ The order follows AGENTS.md "Default target and sequencing".
    `"hp / max"` text (one `Health Bar Settings` bit), and the two-portrait state animation (still held a
    random 500–10000 ms, then one time in thirty the animated partner). It cost three bindings the port had
    not exported (`SetAnimation`'s sprite-list form, `GetSprite`, `GameControlLocateActor`) plus `roll` on the
-   facade — FA-19. Remaining: the other 18 files (`Game`, `Start`, `Maze`, `GUIINV`, `GUIREC`, `GUIMA`,
-   `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`, `GUIOPT`, `GUIWORLD`, `GUIJRNL`, `MessageWindow`,
+   facade — FA-19. `GUIWORLD` and `MessageWindow` are the fourth and fifth and land together because
+   upstream makes them a module cycle: PST's HUD loads windows 0/2/7 itself (replacing, not OR-ing, the
+   message area's flag word; painting the party's gold into label 0x10000003 under a dialog flag) and the
+   overlay owns the MSGWIN Continue/End button (strrefs 28082/34602/34603, `DialogOption` → `DialogChoose`)
+   plus the thirteen-button formation picker in pack window 27. They needed `GameGetFormation` and
+   `GameGetPartyGold` as real exports — FA-20. Remaining: the other 16 files (`Game`, `Start`, `Maze`,
+   `GUIINV`, `GUIREC`, `GUIMA`, `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`, `GUIOPT`, `GUIJRNL`,
    `FloatMenuWindow`, `LoadScreen`, `NewLife`, `Autodetect`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
