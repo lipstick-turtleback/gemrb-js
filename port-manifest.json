@@ -706,8 +706,8 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Door.js",
-			"round": 1227,
-			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach + SetNewOverlay; wall-polygon impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662). SetNewOverlay (Door.cpp:304, r665). r852 restores the classic Detected event carrying the discoverer (Door.cpp:283–295). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): UpdateDoor sets the Highlightable outline (:68). · r924 (draw-move milestone 4): ToggleTiles (:103–124) ported (overlay tile slots + sound + open flag). r1211: BlockedOpen converts imported SearchmapPoint cells to world rectangles and flags eligible actors for JumpActors (Door.cpp:201–229, Map.cpp:2194–2208). GPL demo pin in are-write.test.js. r1226: DoorTrigger::SetState verified against Door.cpp:27–40; both wall groups, isOpen, state polygon selection and forced stencil reset are unit-pinned. r1227: dump Position corrected to the upstream (x, y) Point format (Door.cpp:368, Region.h:259–262); trapped difficulty also pinned.",
+			"round": 1951,
+			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach + SetNewOverlay; wall-polygon impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662). SetNewOverlay (Door.cpp:304, r665). r852 restores the classic Detected event carrying the discoverer (Door.cpp:283–295). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): UpdateDoor sets the Highlightable outline (:68). · r924 (draw-move milestone 4): ToggleTiles (:103–124) ported (overlay tile slots + sound + open flag). r1211: BlockedOpen converts imported SearchmapPoint cells to world rectangles and flags eligible actors for JumpActors (Door.cpp:201–229, Map.cpp:2194–2208). GPL demo pin in are-write.test.js. r1226: DoorTrigger::SetState verified against Door.cpp:27–40; both wall groups, isOpen, state polygon selection and forced stencil reset are unit-pinned. r1227: dump Position corrected to the upstream (x, y) Point format (Door.cpp:368, Region.h:259–262); trapped difficulty also pinned. r1951 (LB-1 re-baseline): 27 rows, 0 unresolved, 0 folded, depth 54.2 % = 100.0 % of the file's own 54.2 % body-LOC ceiling (211 of 389) — every upstream body is branch-complete. Two census flags were documentation: DoorTrigger's ctor gained its Door.cpp:22-25 cite (the member-init list becomes field assignment; the four parameters keep upstream's order, which differs from the field declaration order), and StatePolygon's OVERLOAD is the honest merge of :42-45 and :47-50 via a default parameter, now stated at the body. One real defect, DR-1: BlockedOpen asked for area.getActorsInRect?.(...) ?? [] and a host area without it silently found nobody to flag for a jump — the actors standing in a closing door would be crushed with no trace. Now logged once per area (the missingStencilReset WeakSet pattern beside it) and pinned by r1951-door-blocked-open.test.js. Also replaced the literal 4 with DNJ.JUMP (Actor.h:77) — the third magic-number fix of this sweep (IP-1, then this). portPercent 80 -> 99 (schema ceiling for partial, LB-4).",
 			"tests": [
 				"packages/engine/test/event-triggers.test.js",
 				"packages/engine/test/batch67-door.test.js",
@@ -715,11 +715,12 @@
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/batch272-rest-doors-map.test.js",
 				"packages/engine/test/batch285-door-accessors.test.js",
-				"packages/engine/test/batch288-tilemap-finish.test.js"
+				"packages/engine/test/batch288-tilemap-finish.test.js",
+				"packages/engine/test/r1951-door-blocked-open.test.js"
 			],
 			"depthPercent": 54.2,
 			"methodsCensus": true,
-			"portPercent": 80
+			"portPercent": 99
 		},
 		"core/Scriptable/Door.h": {
 			"loc": 121,

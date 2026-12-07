@@ -9,6 +9,31 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1951 — LB-1 file 8: `Door.cpp`, crushed actors with no trace
+
+`core/Scriptable/Door.cpp` is the first LB-1 file to reach **0 flags, 0 unresolved and 100.0 % of its
+own ceiling** (depth 54.2 % of 54.2 %, 211 body LOC of 389) — every upstream body is branch-complete.
+Teaching the census that a resolved overload is not a defect took two doc fixes; the read also found
+one real defect.
+
+| Id   | Severity | Port location      | Oracle             | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Status        |
+| ---- | -------- | ------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| DR-1 | P4       | `Door.blockedOpen` | `Door.cpp:201–229` | Upstream calls `area->GetActorsInRect(rgn, GA_NO_DEAD \| GA_NO_UNSCHEDULED)` unconditionally (`:215`) and flags each found actor `DNJ_JUMP` so the pathfinder jumps them out of the closing door. The port asked for it as `area.getActorsInRect?.(…) ?? []`, so an area without the method found **nobody** — the actors in the door are crushed, silently. That is the GUI-16/GD-1 class a third time. Now the skip logs once per area (the `missingStencilReset` WeakSet beside it), and `r1951-door-blocked-open.test.js` pins both the log and the still-works path. | `fixed r1951` |
+
+Two census flags were documentation, not defects: `DoorTrigger`'s constructor gained its
+`Door.cpp:22–25` cite (upstream's member-init list becomes field assignment; the four parameters keep
+upstream's order, which is _not_ the field-declaration order — worth stating because it looks like a
+mistake), and `StatePolygon`'s OVERLOAD is an honest merge: upstream has `StatePolygon()` =
+`StatePolygon(isOpen)` (`:42–45`) and `StatePolygon(bool)` (`:47–50`), which the default parameter
+reproduces.
+
+Third magic-number fix of the sweep: `setBase(IE_DONOTJUMP, 4 /* DNJ_JUMP */)` is now `DNJ.JUMP`
+(`Actor.h:77`), after `TargetMode.Pick` (IP-1) and the `MaxOperatingDistance` re-verification (r1947).
+
+Re-baselined **80 → 99** (LB-4's schema ceiling) with the new pin added to the record's test list;
+`port:report` shows `Door.cpp 23/23 (100%) | 99% | 0` in the method census (27 rows in the depth
+census), with `54.2%` in the measured-depth table.
+
 ## 2026-12-07 · r1950 — LB-1 files 6–7: the TTF pair, where a low depth is a seam
 
 `plugins/TTFImporter/TTFFont.cpp` and `TTFFontManager.cpp` were the two lowest depths left in the

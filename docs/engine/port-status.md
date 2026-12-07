@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **92.2%** (131,663 / 142,756 must-port LOC).
-- **Remaining structural work:** **11,093 LOC** across 47 partial files.
+- **Realistic structural coverage:** **92.3%** (131,737 / 142,756 must-port LOC).
+- **Remaining structural work:** **11,019 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
@@ -41,8 +41,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 131,663 | **92.2%**      |
-| Remaining (realistic)                                        | 11,093  | 7.8%           |
+| **Realistic done** (full files + assessed partial slices)    | 131,737 | **92.3%**      |
+| Remaining (realistic)                                        | 11,019  | 7.7%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -66,7 +66,7 @@ How much of each upstream function body's _shape_ the port carries: branch point
 | `plugins/IWDOpcodes/IWDOpcodes.cpp`      | **50.8%**      | 50%              | 3,373  |
 | `core/Game.cpp`                          | **52.4%**      | 81%              | 2,622  |
 | `core/Scriptable/InfoPoint.cpp`          | **52.9%**      | 99%              | 261    |
-| `core/Scriptable/Door.cpp`               | **54.2%**      | 80%              | 389    |
+| `core/Scriptable/Door.cpp`               | **54.2%**      | 99%              | 389    |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp`      | **54.3%**      | 57%              | 1,257  |
 | `core/EffectQueue.cpp`                   | **58.3%**      | 95%              | 2,521  |
 | `core/Map.cpp`                           | **59.2%**      | 90%              | 3,518  |
@@ -103,7 +103,7 @@ Every upstream method name of the class-based partial files, resolved against th
 | `core/GameData.cpp`                      | 49/49 (100%)    | 99%              | 0       |
 | `core/PathFinder.cpp`                    | 22/22 (100%)    | 85%              | 0       |
 | `core/Scriptable/Movable.cpp`            | 27/27 (100%)    | 95%              | 0       |
-| `core/Scriptable/Door.cpp`               | 23/23 (100%)    | 80%              | 0       |
+| `core/Scriptable/Door.cpp`               | 23/23 (100%)    | 99%              | 0       |
 | `core/Scriptable/Highlightable.cpp`      | 12/12 (100%)    | 99%              | 0       |
 | `core/Scriptable/InfoPoint.cpp`          | 12/12 (100%)    | 99%              | 0       |
 | `plugins/TTFImporter/TTFFont.cpp`        | 4/4 (100%)      | 99%              | 0       |
@@ -135,8 +135,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | **total** | **966** | 100% |
 
 **Realistic working parity — two separate gaps:**
-1. **Structural:** engine-wide faithful-port coverage is ~92.2% LOC; the "Remaining
-   (realistic)" line above is the ~7.8% LOC still un-transcribed (unported slices of the
+1. **Structural:** engine-wide faithful-port coverage is ~92.3% LOC; the "Remaining
+   (realistic)" line above is the ~7.7% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 966 bulk-translated methods all have bodies, but "has a body" ≠
    "works". Only **966 (100.0%) are proven** (1 code-review,

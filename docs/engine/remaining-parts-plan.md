@@ -1187,6 +1187,12 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 file 8 (r1951):** `core/Scriptable/Door.cpp` 80 → 99 and the first file at **0 flags / 100.0 %
+of its ceiling** (54.2 % of 54.2 %). Two flags were documentation (a missing ctor cite; an honest
+`StatePolygon` overload merge), one was **DR-1** — `BlockedOpen`'s `?.` on `getActorsInRect` silently
+found no actors to flag for a jump, so a closing door would crush them with no trace. 8/20 files
+re-baselined.
+
 **LB-1 files 6–7 (r1950):** the TTFImporter pair (`TTFFont.cpp`, `TTFFontManager.cpp`) 75 → 99. No
 new finding; the round settled what the two lowest depths in the census actually measure — the
 FreeType boundary, not missing behaviour — and that is now written into both ledger notes. 7/20 files
