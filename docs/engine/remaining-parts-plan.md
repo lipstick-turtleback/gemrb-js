@@ -2095,3 +2095,22 @@ next wave what to skip.
     boot over the real tables tells the two apart. And check the _capture level_ of a log-based
     pin before trusting a zero count: an assertion that no `message`-level line appeared, over a
     logger that never received `message`, passes for the wrong reason.
+14. **r2066 — the GUI-script facade was measured in the wrong direction.** `FA-22` (r2040) claimed the
+    `iwd2/` GUI scripts call capitalised Python names (`svc.GetVar`, `svc.GetString`, …) that no facade
+    defines. The census disproves it: `guiScriptSvc()` (`boot.js:5908`) is followed by
+    `installPythonBindings(svc)` (`GUIScript.js:4529`), which installs **every** `GemRBMethods[]` row
+    (`GUIScript.cpp:12810–13136`), and a live boot answers `GetVar`, `GetString`, `SetVar`, `LoadTable`,
+    `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty` and
+    `GetCombatDetails` as functions. The failure is the opposite direction, and 3× larger: **70 names
+    (254 code sites) are read off the facade and are `undefined` on it.** 20 are misspellings of an
+    installed upstream binding (`setGlobal`/`SetGlobal`, `getGameVar`/`GetGameVar`, `useItem`/`UseItem`,
+    `restParty`/`RestParty`, `loadSymbol`/`LoadSymbol`, …); the other 50 are Python _module helpers_ the
+    port flattened onto `svc` and never wrote — `getPC` (40 sites; `def GetPC()` is `GUISTORE.py:990`, a
+    module function, not a binding), `getFont` (34), `optionsWin`, `portraitWin`, `actionsWin`,
+    `refresh`, … Report: [`audit-svc-names-r2066.md`](audit-svc-names-r2066.md) (r20); pin:
+    `r2066-svc-names.test.js`, a shrink-only allowlist over a live boot's facade. Both hiding mechanisms
+    are the same one: a script test's `svc` fake authors exactly the names the module reads.
+    The round also caught its own instrument: the first scan read raw text and counted 74, four of them
+    only ever named in doc comments (`selectAll`, `readTextFile`, `openBag`, `cantUseSpellbook`).
+    **The rule:** a "the fake supplies it, so the code runs" layer must be pinned against the _real_
+    object, not the fake — and a text scan of code must strip comments before it counts.

@@ -7037,3 +7037,47 @@ line appeared, over a logger that never received `message`, is green for the wro
 Verified: `npm test` **7981 passed / 0 failed / 211 skipped**; `npm run test:data` **8192 passed / 0
 failed**; `npm run check` (970 mechanical ports, 0 unsupported markers), `npm run build:web`,
 `npm run port:report` (no report change).
+
+## 2026-12-07 · r2066 — the GUI scripts read 70 facade names that do not exist
+
+`FA-22` (r2040) recorded that the `iwd2/` GUI-script family calls the facade with Python's capitalised
+names (`svc.GetVar`, `svc.GetString`, `SetVar`, `GetCombatDetails`, …) while "no facade object defines a
+capitalised key". Checking it was one measurement: `guiScriptSvc()` (`boot.js:5908`) ends with
+`return installPythonBindings(svc)` (`GUIScript.js:4529`), which installs every row of upstream's
+`GemRBMethods[]` table (`GUIScript.cpp:12810–13136`) — either as a wrapper or as an alias of a camel
+seam (`PY_BINDINGS`). A live boot answers all of those names as functions, so the `iwd2/` calls resolve.
+`FA-22` is **disproven**.
+
+The same measurement, run in the other direction, found the real defect — 3× larger. Comparing every
+`svc.<name>` the ported GUI scripts read against the live facade: **70 names, 254 code sites, are
+`undefined` on it** (258 distinct names read in all). Two shapes:
+
+- **20 names are the wrong spelling.** The upstream binding is installed and the script uses a
+  camelCase form nobody defines — `setGlobal`/`SetGlobal`, `getGameVar`/`GetGameVar`,
+  `useItem`/`UseItem`, `restParty`/`RestParty`, `getJournalEntry`/`GetJournalEntry`,
+  `loadSymbol`/`LoadSymbol`. The fix needs no new behaviour: call the upstream name.
+- **50 names are Python module helpers the port flattened onto `svc` and never wrote.** `getPC` (40
+  sites) is `def GetPC()` at `GUISTORE.py:990` — a module-local helper, not a `GemRB` binding; the
+  port's `GUIINV.js:93` calls it inside a colour-picker click, and `Container.js:109` passes
+  `svc.getFont` (also undefined) to `setEncumbranceLabels` as a callback. Same for `optionsWin`,
+  `portraitWin`, `actionsWin`, `refresh`, `canLevelUp`, …. One capitalised name,
+  `Spellbook_GetKnownSpells` (`iwd2/CharOverview.js:245`), has no upstream `METHOD` row at all.
+  These are a `TypeError` — or an `undefined` handed to a function — the instant the window path runs.
+
+Why the suite never noticed: every GUI-script test builds its own `svc` fake, and the fake authors
+exactly the names the module reads. That is `FA-22`'s hiding mechanism, one layer over, and it is the
+reason the census has to run against the *real* facade a boot returns, not a fake.
+
+The round also caught its own instrument. The first scan matched raw file text and reported 74 names;
+four of them — `selectAll`, `readTextFile`, `openBag`, `cantUseSpellbook` — appear only in doc comments
+quoting the Python source. Stripping comments first gives 70. A pin built on the raw-text number would
+break the day a comment was reworded.
+
+Deliverables: [`audit-svc-names-r2066.md`](audit-svc-names-r2066.md) (report first, rule 20, with the
+per-name table and the fix order) and `r2066-svc-names.test.js` — a shrink-only allowlist of the 70
+names over a live boot's facade, plus a check that the 20 upstream spellings behind the renames stay
+bound. Mutation-checked: adding one `svc.zzzNowhere()` call to a GUI script fails the census.
+
+Verified: `npm test` **7983 passed / 0 failed / 211 skipped**; `npm run test:data` **8194 passed / 0
+failed**; `npm run check` (970 mechanical ports, 0 unsupported markers), `npm run build:web`,
+`npm run port:report` (no report change).

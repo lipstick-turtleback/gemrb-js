@@ -1,0 +1,116 @@
+# `svc.*` census — GUI scripts call names the facade does not define (r2066)
+
+**Status:** report only; fixes are follow-up rounds (rule 20 — the report lands before the fix).
+**Scope:** every `svc.<name>` read in `packages/engine/src/GUIScripts/**/*.js` (the BG2:EE family and the `iwd2/` + `pst/` families), checked against the live facade a boot hands to a GUI script (`eng.guiScriptSvc()` after `installPythonBindings`, `plugins/GUIScript/GUIScript.js:4529`).
+**Measurement:** boot BG2:EE, take the facade object, scan the sources for `svc\.[A-Za-z_]\w*` with comments stripped first, and look each name up on the facade (`svc[name] === undefined` ⇒ unbound). Script under `grb-tmp/r2066-report2.mjs`; the durable pin is `packages/engine/test/r2066-svc-names.test.js`.
+
+> **Measurement note (the round's own first defect).** The first pass scanned raw text and reported 74 names; four of them (`selectAll`, `readTextFile`, `openBag`, `cantUseSpellbook`) occur only in _doc comments_ quoting the Python source, never in code. Stripping comments gives the census below (70). A text scan that does not strip comments over-counts, and a pin built on it fails the day a comment is reworded.
+
+## The two layers of the facade
+
+`guiScriptSvc()` (`boot.js:5908`) builds the camelCase seams (`getVar`, `setVar`, `loadWindow`, …) and then `installPythonBindings(svc)` (`GUIScript.js:4529`) adds **the upstream Python binding names** from `GemRBMethods[]` (`GUIScript.cpp:12810–13136`) — `GetVar`, `SetVar`, `GetString`, `LoadTable`, `Control_SetText`, `GameGetSelectedPCSingle`, … Each upstream name is either a wrapper or an alias of a camel seam (`PY_BINDINGS`; an unresolved alias logs `"{}: the facade has no '{}' seam; the call does nothing"`, `GUIScript.js` `callAlias`).
+
+So the public surface is the **upstream** name set; the camel names are internal seams. A GUI script therefore calls the capitalised upstream name — the upstream `.py` sources do exactly that.
+
+## What the census found
+
+| metric                                                         | value                      |
+| -------------------------------------------------------------- | -------------------------- |
+| distinct `svc.*` names read by the GUI scripts                 | 258                        |
+| names absent from the facade                                   | **70**                     |
+| call sites behind those names                                  | **254**                    |
+| of the 70, names whose upstream counterpart _is_ on the facade | **20**                     |
+| of the 70, names with no upstream counterpart at all           | **50**                     |
+| sites by family                                                | bg2 210 · pst 29 · iwd2 15 |
+
+Both halves are real defects, but they are **not** what `FA-22` describes. `FA-22` claimed the `iwd2/` family's capitalised calls (`svc.GetVar`, `svc.GetString`, …) have no facade behind them; the facade carries the whole upstream name set, so those calls resolve (measured: `typeof svc.GetVar === "function"`, likewise `GetString`, `SetVar`, `LoadTable`, `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty`, `GetCombatDetails`). The one real capitalised gap is `Spellbook_GetKnownSpells` (`iwd2/CharOverview.js:245`), which has no upstream `METHOD` row at all (`GUIScript.cpp:12810–13136`) — a port-invented name.
+
+The real family is the **other direction**: 70 camelCase names that a GUI script reads and the facade never defines. Two shapes:
+
+1. **20 names that are simply the wrong spelling** — the upstream name exists, the script uses a camelCase form nobody defines. These are mechanical: call the upstream name. Examples: `setGlobal` → `SetGlobal`, `getGameVar` → `GetGameVar`, `useItem` → `UseItem`, `restParty` → `RestParty`, `loadSymbol` → `LoadSymbol`.
+2. **50 names with no upstream counterpart** — these are **Python module helpers the port flattened onto `svc` and never wrote**. Example: `getPC` (40 sites) is `def GetPC()` in `GUISTORE.py:990`, a module-local helper, not a `GemRB` binding; `getFont` (34 sites) is the same shape. Every one of these is a `TypeError` (or, where the value is passed rather than called, `undefined`) the moment its window path runs — e.g. `GUIINV.js:93` calls `svc.getPC()` inside a colour-picker click, and `Container.js:109` hands `svc.getFont` (undefined) to `setEncumbranceLabels`.
+
+Neither shape is caught by the unit suite because GUI-script tests build their own `svc` fake, and the fake authors the names the module reads — the exact hiding mechanism `FA-22` named, one layer over.
+
+## The 70 names
+
+`class` column: `upstream name is X` = the counterpart exists on the facade, so the fix is to call it; `no upstream counterpart` = a Python helper the port never wrote (needs its `.py` read and a home in the module or the shared `*Common.js`).
+
+| name                       | sites | class                                     | first sites                                                                           |
+| -------------------------- | ----- | ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| `getPC`                    | 40    | no upstream counterpart                   | bg2/GUIINV.js:87, bg2/GUIINV.js:142, bg2/GUIINV.js:194, …                             |
+| `getFont`                  | 33    | no upstream counterpart                   | bg2/Container.js:107, bg2/Container.js:108, bg2/Container.js:258, …                   |
+| `optionsWin`               | 11    | no upstream counterpart                   | bg2/MessageWindow.js:174, bg2/MessageWindow.js:231, bg2/MessageWindow.js:266, …       |
+| `setGlobal`                | 10    | upstream name is `SetGlobal`              | bg2/InventoryCommon.js:342, bg2/InventoryCommon.js:347, bg2/InventoryCommon.js:381, … |
+| `getGameVar`               | 9     | upstream name is `GetGameVar`             | bg2/GUICommonWindows.js:135, bg2/GUIJRNL.js:149, bg2/GUIJRNL.js:388, …                |
+| `portraitWin`              | 8     | no upstream counterpart                   | bg2/MessageWindow.js:233, bg2/MessageWindow.js:271, bg2/MessageWindow.js:272, …       |
+| `version`                  | 8     | no upstream counterpart                   | bg2/Start2.js:31, iwd2/Options.js:76, iwd2/Start.js:127, …                            |
+| `refresh`                  | 7     | no upstream counterpart                   | bg2/InventoryCommon.js:295, bg2/InventoryCommon.js:326, bg2/InventoryCommon.js:336, … |
+| `actionsWin`               | 6     | no upstream counterpart                   | bg2/MessageWindow.js:180, bg2/MessageWindow.js:262, bg2/MessageWindow.js:263, …       |
+| `playDefaultSound`         | 5     | no upstream counterpart                   | bg2/GUISTORE.js:312, bg2/GUISTORE.js:597, bg2/GUISTORE.js:610, …                      |
+| `useItem`                  | 5     | upstream name is `UseItem`                | bg2/ActionsWindow.js:227, bg2/ActionsWindow.js:1191, bg2/InventoryCommon.js:861, …    |
+| `canLevelUp`               | 4     | no upstream counterpart                   | bg2/GUIREC.js:273, bg2/PortraitWindow.js:256, bg2/PortraitWindow.js:256, …            |
+| `getBackgroundSprite`      | 4     | no upstream counterpart                   | bg2/MessageWindow.js:85, bg2/MessageWindow.js:98, bg2/TextScreen.js:221, …            |
+| `getBackpack`              | 4     | no upstream counterpart                   | bg2/GUISTORE.js:376, bg2/GUISTORE.js:550, bg2/GUISTORE.js:737, …                      |
+| `getGameTime`              | 4     | upstream name is `GetGameTime`            | bg2/Clock.js:63, bg2/Clock.js:80, bg2/GUIJRNL.js:341, …                               |
+| `getTokenDictionary`       | 4     | no upstream counterpart                   | bg2/GUIREC.js:410, bg2/GUIRECCommon.js:553, bg2/LUHLASelection.js:157, …              |
+| `helpControl`              | 4     | no upstream counterpart                   | bg2/GUIOPTControls.js:28, bg2/GUIOPTControls.js:120, bg2/GUIOPTControls.js:127, …     |
+| `openLoadWindow`           | 4     | no upstream counterpart                   | bg2/GUIOPT.js:89, bg2/GUIOPT.js:89, bg2/GUIWORLD.js:202, …                            |
+| `session`                  | 4     | no upstream counterpart                   | bg2/GUISTORE.js:218, bg2/GUISTORE.js:933, bg2/GUISTORE.js:997, …                      |
+| `setMapnote`               | 4     | upstream name is `SetMapnote`             | bg2/GUIMA.js:324, bg2/GUIMA.js:324, pst/GUIMA.js:203, …                               |
+| `classTables`              | 3     | no upstream counterpart                   | bg2/DualClass.js:163, bg2/DualClass.js:220, bg2/LUProfsSelection.js:194               |
+| `combatDetails`            | 3     | no upstream counterpart                   | bg2/GUICommon.js:171, bg2/GUIREC.js:543, bg2/GUIREC.js:741                            |
+| `getWindow`                | 3     | no upstream counterpart                   | bg2/InventoryCommon.js:1304, pst/GUIINV.js:349, pst/GUIMA.js:221                      |
+| `inventoryMode`            | 3     | no upstream counterpart                   | bg2/GUISTORE.js:453, bg2/GUISTORE.js:1925, bg2/GUISTORE.js:2002                       |
+| `pack`                     | 3     | no upstream counterpart                   | bg2/MessageWindow.js:82, bg2/MessageWindow.js:91, bg2/MessageWindow.js:194            |
+| `vars`                     | 3     | no upstream counterpart                   | bg2/GUIINV.js:133, bg2/GUIINV.js:154, bg2/GUIINV.js:222                               |
+| `closeTopWindow`           | 2     | no upstream counterpart                   | bg2/MenuWindow.js:180, bg2/MenuWindow.js:294                                          |
+| `createMovement`           | 2     | upstream name is `CreateMovement`         | bg2/GUIMACommon.js:63, bg2/GUIMACommon.js:72                                          |
+| `gameControl`              | 2     | no upstream counterpart                   | bg2/Container.js:231, bg2/GUICommonWindows.js:456                                     |
+| `getAnimationFactory`      | 2     | no upstream counterpart                   | bg2/LUProfsSelection.js:254, bg2/PortraitWindow.js:303                                |
+| `getJournalEntry`          | 2     | upstream name is `GetJournalEntry`        | bg2/GUIJRNL.js:206, iwd2/GUIJRNL.js:81                                                |
+| `getJournalSize`           | 2     | upstream name is `GetJournalSize`         | bg2/GUIJRNL.js:204, iwd2/GUIJRNL.js:79                                                |
+| `openInventoryWindow`      | 2     | no upstream counterpart                   | bg2/GUICommonWindows.js:430, bg2/GUICommonWindows.js:430                              |
+| `openService`              | 2     | no upstream counterpart                   | bg2/GUISTORE.js:256, bg2/GUISTORE.js:1976                                             |
+| `pressQuickWeapon`         | 2     | no upstream counterpart                   | bg2/ActionsWindow.js:232, bg2/ActionsWindow.js:597                                    |
+| `returnToStart`            | 2     | no upstream counterpart                   | bg2/GUICommonWindows.js:253, bg2/GUICommonWindows.js:254                              |
+| `revealArea`               | 2     | upstream name is `RevealArea`             | bg2/GUIMA.js:58, bg2/GUIMA.js:58                                                      |
+| `setJournalEntry`          | 2     | upstream name is `SetJournalEntry`        | bg2/GUIJRNL.js:275, bg2/GUIJRNL.js:292                                                |
+| `storeExists`              | 2     | no upstream counterpart                   | bg2/GUISTORE.js:490, bg2/GUISTORE.js:490                                              |
+| `time`                     | 2     | no upstream counterpart                   | iwd2/GUIREC.js:1732, pst/GUIREC.js:467                                                |
+| `canDualClass`             | 1     | no upstream counterpart                   | bg2/GUIREC.js:272                                                                     |
+| `displayOverview`          | 1     | no upstream counterpart                   | bg2/CharGen6.js:78                                                                    |
+| `evalConsoleCommand`       | 1     | no upstream counterpart                   | bg2/Console.js:207                                                                    |
+| `executeStringForActor`    | 1     | no upstream counterpart                   | bg2/InventoryCommon.js:1089                                                           |
+| `gamePath`                 | 1     | no upstream counterpart                   | bg2/Console.js:193                                                                    |
+| `gears`                    | 1     | no upstream counterpart                   | bg2/MenuWindow.js:290                                                                 |
+| `getActorById`             | 1     | no upstream counterpart                   | bg2/GUISTORE.js:1297                                                                  |
+| `getCombatDetails`         | 1     | upstream name is `GetCombatDetails`       | pst/GUIREC.js:1133                                                                    |
+| `getIniText`               | 1     | no upstream counterpart                   | bg2/GUIOPTExtra.js:386                                                                |
+| `getPlayerPortrait`        | 1     | upstream name is `GetPlayerPortrait`      | iwd2/MessageWindow.js:246                                                             |
+| `getRaceRowName`           | 1     | no upstream counterpart                   | bg2/GUICommonWindows.js:185                                                           |
+| `inCombat`                 | 1     | no upstream counterpart                   | bg2/InventoryCommon.js:366                                                            |
+| `leaveStore`               | 1     | upstream name is `LeaveStore`             | bg2/GUISTORE.js:2009                                                                  |
+| `loadReplacesSession`      | 1     | no upstream counterpart                   | bg2/GUILOAD.js:266                                                                    |
+| `loadSymbol`               | 1     | upstream name is `LoadSymbol`             | pst/GUIREC.js:340                                                                     |
+| `onPaneChange`             | 1     | no upstream counterpart                   | bg2/MessageWindow.js:175                                                              |
+| `prepareSpontaneousCast`   | 1     | upstream name is `PrepareSpontaneousCast` | bg2/ActionsWindow.js:1080                                                             |
+| `reopenInventory`          | 1     | no upstream counterpart                   | bg2/GUISTORE.js:2012                                                                  |
+| `restParty`                | 1     | upstream name is `RestParty`              | bg2/MenuWindow.js:191                                                                 |
+| `runRestScripts`           | 1     | upstream name is `RunRestScripts`         | bg2/MenuWindow.js:181                                                                 |
+| `setEquippedQuickSlot`     | 1     | upstream name is `SetEquippedQuickSlot`   | pst/FloatMenuWindow.js:157                                                            |
+| `setGamedaysAndHourToken`  | 1     | no upstream counterpart                   | bg2/Clock.js:64                                                                       |
+| `setMouseScrollSpeed`      | 1     | upstream name is `SetMouseScrollSpeed`    | pst/GUIOPT.js:381                                                                     |
+| `Spellbook_GetKnownSpells` | 1     | no upstream counterpart                   | iwd2/CharOverview.js:235                                                              |
+| `storeRef`                 | 1     | no upstream counterpart                   | bg2/GUISTORE.js:2009                                                                  |
+| `tab`                      | 1     | no upstream counterpart                   | bg2/GUISTORE.js:1924                                                                  |
+| `tables`                   | 1     | no upstream counterpart                   | iwd2/IDLUCommon.js:253                                                                |
+| `toggleRevealDetails`      | 1     | no upstream counterpart                   | bg2/PortraitWindow.js:398                                                             |
+| `updateJournalNote`        | 1     | no upstream counterpart                   | bg2/GUIJRNL.js:352                                                                    |
+| `updateTooltipDelay`       | 1     | upstream name is `UpdateTooltipDelay`     | pst/GUIOPT.js:375                                                                     |
+
+## Fix order
+
+1. **The 20 mechanical spellings** first: rename each call site to the upstream name. They need no new behaviour, and each rename removes a guaranteed `TypeError`.
+2. **The 50 helpers**, highest site count first (`getPC` 40, `getFont` 34, then `optionsWin`, `portraitWin`, `actionsWin`, `refresh`, …), each with its Python source read: a module-local helper stays module-local; a helper several modules share belongs in the family's `*Common.js`, never on the facade (the facade is the upstream `GemRB` module, not a bag of script helpers).
+3. Re-run the census after each slice; the allowlist in `r2066-svc-names.test.js` only ever shrinks.
