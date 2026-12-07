@@ -2795,3 +2795,29 @@ needs a raise-dead row must make the PC dead (`IE_STATE_ID & STATE_DEAD`); and t
 
 Open: `ST-5` — the IWD2 `WF_ALPHA_CHANNEL` half of `PositionStoreWinRelativeTo` (`:152`) is still
 missing; it needs the module-level `storeWindow`, so it waits for the placement round.
+
+## 2026-12-07 — the store's label tiers, and why the mode flags wait (r1919)
+
+The second store slice fixed two things and deliberately left three. Fixed: `SetupItems`' label
+text, which upstream builds in three tiers — `(Inventory or steal) and not IsPST` → IWD1/IWD2 24890
+→ BG2/EE 28337 → the item name for a steal row → empty; a plain shop row falls through to
+`itemnamecost`, 10162 (`GUISTORE.py:1711–1727`). The port had 28337 and 10162 only, so IWD never
+saw its caption and a BG1/IWD steal row never saw the name. And the close-container button's redraw,
+which upstream wraps in `GameCheck.IsBG2OrEE ()` (`:1264–1276`) while its Init half (`:400–403`) is
+unconditional — the port did both unconditionally.
+
+Left open, and the reason is a measurement rather than caution: the pane's `Inventory` flag
+(`:174`) drives four laws at once — the two sums (`:1215–1228`), the price labels (`:1231–1257`),
+`SetupItems`' own price (`:1669–1671`) and the action captions (`:374–405`). The port reads
+`svc.inventoryMode ?? bag`, so bag mode impersonates an open inventory window; that single line
+flipped produces the correct `WIN_INV` semantics but also flips the sums to upstream's flat "1 per
+selected row", which disabled bag deposits (`gui-inventory.test.js:527`, `3 !== 0`). The
+`not Inventory` sell re-quote, applied alone, moved a real label from 10500 to 150 (`:983`). Both
+are real BG2:EE flows, so the four laws must change in one round — including the question of
+whether a container deposit should pay the party, which upstream's `SellPressed` does (`:1130–1133`
+credits `SellSum`, and `SellSum` in a bag is `GetRealPrice ("buy") * Purchased`, not zero).
+
+One harness consequence worth recording: `r1666-wave10-guis2-1-bag.test.js` carried `isEE: true`
+without a `gameType`, so the faithful BG2/EE gate stopped touching control 50 there. The harness now
+names `gameType: "bg2ee"` — a `svc` that only carries the frozen flags is not enough for a law that
+reads a GameCheck function.

@@ -105,6 +105,10 @@ function mkSvc(session, extra = {}) {
 		session,
 		calls,
 		vars,
+		// The whole pin is the BG2/EE CHU pack's: control 50's redraw sits inside
+		// `GameCheck.IsBG2OrEE ()` (GUISTORE.py:1266), so the harness has to say which
+		// family it is instead of relying on `isEE` alone (r1919).
+		gameType: "bg2ee",
 		isEE: true,
 		getString: String,
 		setVar: (name, value) => vars.set(name, value),

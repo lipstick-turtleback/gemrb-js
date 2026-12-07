@@ -122,6 +122,24 @@ function setupScrollBar(bar, count, varName = "TopIndex", svc = null) {
 	return bar;
 }
 
+/**
+ * SetupItems' label text (GUISTORE.py:1711–1727). Three tiers, and the order matters:
+ * the inventory/steal pair first (PST excluded), then IWD1/IWD2's shared 24890, then
+ * BG2/EE's 28337, and only for the games no tier claims the steal arm shows the item
+ * name and everything else an empty label; a normal shop row falls through to the
+ * `itemnamecost` caption (10162). The port hardcoded 28337/10162, which put the BG2
+ * caption in front of a steal row on BG2/EE and the wrong caption on IWD entirely.
+ */
+function setupItemsLabel(svc, getString, { inventory, steal, name }) {
+	if ((inventory || steal) && !isPST(svc)) {
+		if (isIWD1(svc) || isIWD2(svc)) return getString(24890);
+		if (isBG2OrEE(svc)) return getString(28337);
+		if (steal) return name;
+		return "";
+	}
+	return getString(10162); // strrefs["itemnamecost"] (:76)
+}
+
 function press(win, id, text, action) {
 	const button = win.getControl(id);
 	button.setText(text);
@@ -364,7 +382,9 @@ export function bindStoreStealWindow(win, footer, svc) {
 				button.setTooltip(name);
 				label.setVisible(Boolean(item));
 				if (item) svc.gs.setToken("ITEMNAME", name);
-				label.setText(item ? getString(28337) : "");
+				label.setText(
+					item ? setupItemsLabel(svc, getString, { inventory: false, steal: true, name }) : "",
+				);
 				button.setAction(ControlAction.RightClick, item && (() => infoWindow(svc, entry, item)));
 				button.setAction(
 					ControlAction.Click,
@@ -679,7 +699,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				svc.gs.setToken("ITEMCOST", row.price);
 				const count =
 					(!side || rhstore) && entry.InfiniteSupply !== -1 ? ` (${entry.AmountInStock})` : "";
-				label.setText(getString(inventory ? 28337 : 10162) + count);
+				label.setText(setupItemsLabel(svc, getString, { inventory, steal: false, name }) + count);
 				button.setTooltip(name);
 				button.setAction(ControlAction.Click, () => {
 					if (row.allowed) {
@@ -703,9 +723,10 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				}
 			}
 		}
-		// GUISTORE.py:1264–1272 — the close-container button is live and labelled exactly
-		// while a container is open (NO_IMAGE is *cleared*), and dead otherwise.
-		if (closeBagButton) {
+		// GUISTORE.py:1264–1276 — the close-container button is live and labelled exactly
+		// while a container is open (NO_IMAGE is *cleared*), and dead otherwise — inside
+		// `GameCheck.IsBG2OrEE ()`, so no other CHU pack's control 50 is touched here.
+		if (closeBagButton && isBG2OrEE(svc)) {
 			if (bag || rhstore) {
 				closeBagButton.setText(getString(BAG_CLOSE));
 				closeBagButton.setState(ButtonState.UNPRESSED); // IE_GUI_BUTTON_ENABLED

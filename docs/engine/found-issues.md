@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1919 — GUISTORE's shopping/steal redraw (**ST-7, ST-9 fixed**; ST-6, ST-8, ST-10 open)
+
+Second store slice: `SetupItems`' label and price laws, the two action captions, and the pane's
+`Inventory` flag. Slice report: [`audit-store-redraw-2026-12-07.md`](audit-store-redraw-2026-12-07.md).
+
+| Id    | Severity | Port location                              | Oracle                              | Finding                                                                                                                                                                                                     | Status                                       |
+| ----- | -------- | ------------------------------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| ST-7  | P2       | `setupItemsLabel` (was inline 28337/10162) | `GUISTORE.py:1711–1727`, `:76`      | No family dispatch: IWD1/IWD2 never got 24890, the `steal → item name` arm never ran, PST was not excluded. Now one helper feeds both the shopping and the steal redraw.                                    | `fixed r1919` (`r1919-store-redraw.test.js`) |
+| ST-9  | P2       | `redraw`'s close-container block           | `GUISTORE.py:1264–1276`, `:400–403` | The redraw ran on every game; upstream keeps it inside `GameCheck.IsBG2OrEE ()` (the Init half is unconditional, so only the redraw moves).                                                                 | `fixed r1919`                                |
+| ST-6  | P2       | `bindStoreShoppingWindow`'s `Inventory`    | `GUISTORE.py:174`                   | `svc.inventoryMode ?? bag` should be `?? Boolean(view("WIN_INV", svc))` (the form the file's other two sites use): bag mode impersonates an open inventory window. Flipping it alone disables bag deposits. | `open`                                       |
+| ST-8  | P2       | `lists[0].price`                           | `GUISTORE.py:1664–1671`             | The left column never re-quotes the sell price when there is no inventory window; the label/token then disagree with the oracle (the charge is computed separately by `BuyPressed`).                        | `open`                                       |
+| ST-10 | P2       | the two action captions                    | `GUISTORE.py:374–405`, `:76–78`     | Captions key off `bag` instead of `Inventory`, and the non-inventory arm is always the plain pair; BG2/EE should show 51882/51883 with a window, IWD1/IWD2 26287/26288, others nothing.                     | `open`                                       |
+
+The three open rows are one job, measured: turning ST-6 on alone broke `gui-inventory.test.js:527`
+(bag deposit went disabled — the port's `saleQuote` is 0 for containers) and ST-8 alone broke
+`:983` (`'150' !== '10500'`), because `Inventory` drives the two sums, the price labels, the quote
+and the captions together. Verified stays **966**.
+
 ## 2026-12-07 · r1918 — GUISTORE's heal pane (**ST-1..ST-4 fixed r1918**, ST-5 open)
 
 First read of the temple cure pane plus the shared `ItemButtonCount` law; the slice report is

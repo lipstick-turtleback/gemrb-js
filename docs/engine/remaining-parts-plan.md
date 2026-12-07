@@ -825,6 +825,15 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1919 (the shopping/steal redraw).** `SetupItems`' label law (`GUISTORE.py:1711–1727`) and
+   the BG2/EE-only close-container redraw (`:1264–1276`) fixed: one `setupItemsLabel()` now feeds
+   both panes with the IWD 24890 tier, the `steal → item name` arm and the PST exclusion. Three
+   more divergences were found and are **open** because they are one job: the pane's `Inventory`
+   flag (`:174`), the left column's no-window sell quote (`:1669–1671`) and the two action captions
+   (`:374–405`) all read that flag, and flipping it alone broke two pinned BG2:EE flows
+   (`gui-inventory.test.js:527`, `:983`). Pinned by `r1919-store-redraw.test.js` (3 tests).
+   Next store slice: that mode-flag round (sums + labels + quote + captions together, with the
+   container payout decision), then identify/donate/rumour/rent.
    **r1918 (GUISTORE's heal pane — the store family opens).** `GUISTORE.js` (1,860 lines) had
    **no marker at all**; the temple cure pane was read first: `InitStoreHealWindow`/
    `UpdateStoreHealWindow`/`GetRealCurePrice`/`BuyHeal`/`InfoHealWindow`
