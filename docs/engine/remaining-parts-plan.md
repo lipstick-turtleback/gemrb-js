@@ -1570,8 +1570,13 @@ The order follows AGENTS.md "Default target and sequencing".
    (`:963`), `dialogItemWindow` (`:1222`), `openAbilitiesWindow` (`:1232`, upstream
    `AbilitiesItemWindow`) and `openErrorWindow` (`:1211`) are all present, and `OpenItemWindow` needs
    no wrapper — `PY_BINDINGS.EnterStore` is called where upstream calls `GemRB.EnterStore` (`:498`).
-   So slice (3) is **one step after all**: `DisplayItem` (`InventoryCommon.py:369–381`) plus
-   `UpdateItemDisplay` (`:383–520`), whose buttons all have their targets already. The rule the
+   So slice (3) is **one step after all** — and r2014 found that step is already taken: the whole
+   window exists once, as `openItemInfoWindow(svc, button, ground)` (`InventoryCommon.js:891`, header
+   citing `InventoryCommon.py:376–553, 571–603`), which folds upstream's `DisplayItem` +
+   `UpdateItemDisplay` pair into one function named after the other entry point (FA-13). What is left
+   for IWD2 is a **coverage read, not a port**: the description icon must be skipped on IWD1/IWD2
+   (`:439–446`), the container button says 24891 there and 44002 on BG2/EE (`:512–517`), and spell
+   learning is gated by `IE_LEVELMAGE` rather than by class name (`:502–508`). The rule the
    round leaves behind, for every later dependency census: search for the _behaviour_ (the call, the
    comment, the binding), not for the export keyword.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new

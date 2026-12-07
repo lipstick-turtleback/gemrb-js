@@ -5161,3 +5161,24 @@ body, whose buttons now all have their targets. The rule for every later census:
 *behaviour* — the call site, the comment, the binding — never for the export keyword. Two of this
 session's rounds were spent on the wrong side of that mistake, which is why it is a ledger row and not
 just a plan edit.
+
+## 2026-12-07 — the description window was never missing, only renamed
+
+Chasing the `IE_INV_ITEM.IDENTIFIED` constant instead of the function name found
+`openItemInfoWindow(svc, button, ground)` (`InventoryCommon.js:891`) — the item-description window,
+already ported, with a header that cites `InventoryCommon.py:376–553, 571–603` and says "BG2". Upstream
+splits that window in two: `DisplayItem` (`:369–381`) computes the itemtype from the identified flag
+and the ground flag, and `UpdateItemDisplay` (`:383–520`) paints it. The port folded both into one
+exported function named after the *other* entry point (`OpenItemInfoWindow`, `:571`). So three rounds
+of "missing" reports were chasing naming, not absence — FA-13 `disproven`.
+
+What that changes is the next action, not its size: IWD2's right-press info window is *assumed*
+correct until the three game branches upstream's body carries are read against the port's single body —
+the description icon is skipped for IWD1/IWD2 (`:439–446`), the container button is 24891 on IWD2/HOW
+but 44002 on BG2/EE (`:512–517`), and spell learning is gated by `IE_LEVELMAGE` on IWD2 instead of by
+`"MAGE"`/`"BARD"` in the class name (`:502–508`). Those three are the whole remaining work for slice
+(3); if the port's body has them, the slice closes with a pin and no code, and if it lacks them the fix
+is three small branches inside one function.
+
+The census rule from FA-12 earned its keep immediately: the behaviour was found by grepping the
+*constant* the function uses, which is what "search the behaviour" means in practice.

@@ -9,6 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r2014 — `DisplayItem`/`UpdateItemDisplay` are inlined, not missing (`disproven`)
+
+r2013 closed by saying `DisplayItem` (`InventoryCommon.py:369–381`) and `UpdateItemDisplay`
+(`:383–520`) were "genuinely absent". Looking for the flag constant instead found the behaviour: the
+port implements that whole window as **`openItemInfoWindow(svc, button, ground)`**
+(`InventoryCommon.js:891`), whose header says so in the port's own words — "OpenItemInfoWindow /
+UpdateItemDisplay (InventoryCommon.py:376–553, 571–603), BG2". Upstream splits the window into a
+caller (`DisplayItem` computes the itemtype) and a body; the port folded both into one exported
+function and named it after the _other_ upstream entry point. Nothing is missing; the naming is.
+
+| Id    | Severity | Port location                                        | Oracle                       | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Status      |
+| ----- | -------- | ---------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| FA-13 | P2       | `GUIScripts/InventoryCommon.js` `openItemInfoWindow` | `InventoryCommon.py:369–553` | The window exists once, as `openItemInfoWindow` (`:891`), and it is the BG2 shape: it reads the slot itself (`readSlot`), resolves the item, and paints name/icon/description/Identify/Abilities/Use/Talk in one body. What must be checked against the oracle is not existence but **coverage**, because upstream's body has three game branches the port's single body may not have carried: the description icon is skipped for IWD1/IWD2 (`:439–446`), the container button text is 24891 on IWD2/HOW and 44002 on BG2/EE (`:512–517`), and spell learning is gated by `IE_LEVELMAGE` on IWD2 instead of by class name (`:502–508`). Until that read is done, IWD2's right-press info window is _assumed_ correct, not proven. Census rule (FA-12) held: the call site found the behaviour; the export-name search had hidden it behind a different name. | `disproven` |
+
 ## 2026-12-07 · r2013 — the "five missing item helpers" were a grep artefact (`disproven`)
 
 r2012 measured the item-description window's dependencies by searching `packages/engine/src` for
