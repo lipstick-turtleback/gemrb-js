@@ -534,7 +534,14 @@ export function buttonDragDestHandler(btn, svc) {
  * — verified, unit-tested (gui-common-windows.test.js). */
 export function portraitButtonOnPress(btn, svc) {
 	const pcID = controlValue(btn);
-	if ((svc.gameControl?.getTargetMode?.() ?? TARGET_MODE_NONE) !== TARGET_MODE_NONE) {
+	// GemRB.GameControlGetTargetMode () (GUICommonWindows.py:319, GUIScript.cpp:3231–3241).
+	// The old read was `svc.gameControl.getTargetMode()` — no facade defines `gameControl`,
+	// so the armed-target test was always false and a targeting press selected instead of
+	// acting (r2094).
+	if (typeof svc.gameControlGetTargetMode !== "function")
+		Log(LogLevel.ERROR, "GUICommonWindows", "PortraitButtonOnPress: no GameControlGetTargetMode");
+	const targetMode = svc.gameControlGetTargetMode?.() ?? TARGET_MODE_NONE;
+	if (targetMode !== TARGET_MODE_NONE) {
 		svc.actOnPC?.(pcID);
 		return;
 	}

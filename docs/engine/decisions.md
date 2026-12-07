@@ -8037,3 +8037,30 @@ lookup instead — close enough to a boot that the real BG2:EE store test opens 
 path.
 
 Census 25 → 23 names, 35 → 30 sites. FA-58.
+
+## 2026-12-07 · r2094 — the game control is a view, not a facade bag
+
+Two `svc.gameControl` reads, both invented. Upstream's game control is not a `GemRB.*` binding at all:
+`Interface::StartGameControl` aliases the control view into the scripting group `"GC"`
+(`Interface.cpp:701–710`, `viewAddAlias(target, "GC", 0)`), and `GUICommon.py:770` pins it once as a
+module global — `GameControl = GUIClasses.GView(ID=0, SCRIPT_GROUP="GC")`. The port had flattened that
+global into a facade bag nobody defines, so each read fell through to its `??` fallback and both
+fallbacks were the wrong law.
+
+`Container.py:128` is `ContainerWindow.SetEventProxy (GUICommon.GameControl)`. A proxied view is how
+GemRB forwards a window's keys and clicks to the control (`View.cpp:673–684`); with `null` the loot
+window kept every event to itself, so the party could not be walked or acted with while looting.
+`GUICommon.js` now exports `gameControlView()` = `getScriptingView("GC", 0)` — the module global,
+resolved per call exactly as Python resolves the attribute — and the container assigns that.
+
+`GUICommonWindows.py:319` is `GameControl.GetTargetMode()`, the binding at `GUIScript.cpp:3231–3241`.
+The old read made an armed-target press on a portrait *select* that PC instead of casting/using on
+them, because `TARGET_MODE_NONE` was the only answer it could ever get. The press now asks the bound
+`gameControlGetTargetMode`, logging an ERROR and falling back to `TARGET_MODE_NONE` when a host omits
+it (rule 12) rather than inventing a second source.
+
+The pin earned a strengthening pass: the container fixture aliases a real `View` through
+`viewAddAlias(view, "GC", 0)` before opening, so `window.eventProxy === getScriptingView("GC", 0)`
+no longer passes on two nulls.
+
+Census 23 → 22 names, 30 → 28 sites. FA-59.

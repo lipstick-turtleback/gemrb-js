@@ -458,7 +458,6 @@ function makeSession({ gameType = "bg2", pileRefs = [], packed = {} } = {}) {
 		getFont: () => font,
 		getString: (ref) => `str:${ref}`,
 		playSound: (sound) => world.sounds.push(sound),
-		gameControl: { name: "event proxy" },
 	};
 	// Interface.cpp:1957–1971 (boot.js:2922–2934): the GUI-behaviour loop runs
 	// OpenContainerWindow on the tick DF_IN_CONTAINER is raised, and

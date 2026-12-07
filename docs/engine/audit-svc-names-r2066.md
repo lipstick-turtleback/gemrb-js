@@ -34,6 +34,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2091 (23 slices landed)**                      | **26 names / 39 sites**    |
 | **remaining at r2092 (24 slices landed)**                      | **25 names / 35 sites**    |
 | **remaining at r2093 (25 slices landed)**                      | **23 names / 30 sites**    |
+| **remaining at r2094 (26 slices landed)**                      | **22 names / 28 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -163,6 +164,27 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2094 — `gameControl` (2 sites): the container's event proxy and the portrait's target-mode read,
+  both written as a facade bag that no facade ever carried.** Upstream's game control is not a
+  `GemRB.*` binding at all — it is a _view_ the interface aliases as `"GC"`
+  (`Interface::StartGameControl`, `Interface.cpp:701–710`, `viewAddAlias(target, "GC", 0)`), and
+  `GUICommon.py:770` pins it once as `GameControl = GUIClasses.GView(ID=0, SCRIPT_GROUP="GC")`.
+  `Container.py:128` then does `ContainerWindow.SetEventProxy (GUICommon.GameControl)`, and
+  `GUICommonWindows.py:319` asks `GameControl.GetTargetMode()`. The port had invented
+  `svc.gameControl.getTargetMode()` and `svc.gameControl` as an event-proxy object, so both reads
+  fell through to their `??` fallbacks: the loot window's proxy stayed `null` (`View.cpp:673–684`
+  then keeps every key/click inside the window instead of forwarding it to the game control, so the
+  party could not be walked or acted with while looting), and the portrait press read
+  `TARGET_MODE_NONE` unconditionally — with a spell or item armed, pressing a portrait _selected_
+  that PC instead of casting/using on them.
+  `GUICommon.js` now exports `gameControlView()` = `getScriptingView("GC", 0)` — the port's stand-in
+  for the module global, resolved at call time like Python resolves the module attribute — and each
+  upstream site asks one facade method that exists: `gameControlGetTargetMode` (`GUIScript.cpp:3231–3241`)
+  with a logged ERROR and `TARGET_MODE_NONE` when a host omits it (rule 12). Census **23 → 22 names /
+  30 → 28 sites**. FA-59. Pins: `gui-common-windows.test.js` (each portrait button under each target
+  mode), `gui-container.test.js` (the loot window's proxy _is_ the aliased `"GC"` view — a real `View`
+  aliased through `viewAddAlias`, so the assertion cannot pass on two nulls).
 
 - **r2093 — `inventoryMode` (3 sites) and `storeExists` (2 sites): two store-mode questions with an
   upstream answer already in the tree.** `inventoryMode` was a pure override: upstream is

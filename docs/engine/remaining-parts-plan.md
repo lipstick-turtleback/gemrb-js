@@ -2473,7 +2473,25 @@ next wave what to skip.
     seam. Census **26 → 25 names / 39 → 35 sites**; FA-57. Pins: `gui-deathwindow.test.js` (QuitGame
     then GUILOAD, in order, with a throwing getter proving `openLoadWindow` is unread),
     `gui-options.test.js` (the Load button sets the next script).
-40. **r2093 — `inventoryMode` and `storeExists`: the bag that could never open.**
+40. **r2094 — `gameControl`: the control is a view, not a facade bag.**
+    Upstream's game control is aliased into the scripting group `"GC"`
+    (`Interface::StartGameControl`, `Interface.cpp:701–710`) and pinned once as a module global —
+    `GameControl = GUIClasses.GView(ID=0, SCRIPT_GROUP="GC")` (`GUICommon.py:770`). Two sites read it:
+    `Container.py:128` (`ContainerWindow.SetEventProxy (GUICommon.GameControl)`) and
+    `GUICommonWindows.py:319` (`GameControl.GetTargetMode()`). The port had invented `svc.gameControl`
+    as a facade bag, so both fell through to `??` fallbacks: the loot window had **no** event proxy
+    (a proxied view is what forwards keys/clicks to the control — `View.cpp:673–684` — so the party
+    could not be walked or acted with while looting), and an armed spell/item press on a portrait
+    selected that PC instead of casting on them. `GUICommon.js` now exports `gameControlView()` =
+    `getScriptingView("GC", 0)` — the module global, resolved per call the way Python resolves the
+    attribute — the container assigns it, and the portrait press asks the bound
+    `gameControlGetTargetMode` (`GUIScript.cpp:3231–3241`), logging an ERROR and defaulting to
+    `TARGET_MODE_NONE` when a host omits it (rule 12).
+    Census **23 → 22 names / 30 → 28 sites**; FA-59. Pins: `gui-container.test.js` (the proxy is a real
+    `View` aliased through `viewAddAlias`, so the assertion cannot pass on two nulls),
+    `gui-common-windows.test.js` (each portrait button under each target mode).
+
+41. **r2093 — `inventoryMode` and `storeExists`: the bag that could never open.**
     Two store-mode questions, both with an upstream answer already in the tree. `inventoryMode` was a
     pure override — upstream is `Inventory = GemRB.GetView ("WIN_INV") is not None`
     (`GUISTORE.py:174`), which the port already had as the `??` fallback — so the name is deleted and

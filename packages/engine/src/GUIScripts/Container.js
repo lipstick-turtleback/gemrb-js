@@ -48,6 +48,7 @@ import { createClockButton } from "./Clock.js";
 import { isGameGUIHidden, setGameGUIHidden } from "./CommonWindow.js";
 import { isBG2, isBG2OrEE, isGemRBDemo, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
+import { gameControlView } from "./GUICommon.js";
 import { createButtonLabel, setEncumbranceLabels, updateInventorySlot } from "./InventoryCommon.js";
 
 /** WINDOW_BOTTOM | WINDOW_HCENTER (GUIDefines.py) — the loot window's anchor. */
@@ -230,7 +231,7 @@ export function openContainerWindow(svc = boundSvc) {
 		getView(svc, "MSGWIN")?.setVisible(false);
 		getView(svc, "ACTWIN")?.setVisible(false);
 	}
-	window.setEventProxy?.(svc.gameControl ?? null);
+	window.setEventProxy?.(gameControlView() ?? null); // Container.py:128 GUICommon.GameControl
 
 	// fix wrong height in the guiw10.chu and reposition (Container.py:130–136)
 	if (isBG2(svc) && (svc.getSystemVariable?.(SV_HEIGHT) ?? 0) >= 768) {

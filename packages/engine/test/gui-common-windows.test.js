@@ -322,7 +322,8 @@ test("selection handler, portrait press/drag and SelectionChanged laws", () => {
 		gameIsPCSelected: (pc) => pc === "selected",
 		gameSwapPCs: (...args) => calls.push(["swap", ...args]),
 		gameControlSetScreenFlags: (...args) => calls.push(["flags", ...args]),
-		gameControl: { getTargetMode: () => 0 },
+		// GemRB.GameControlGetTargetMode (GUICommonWindows.py:319); no facade defines `gameControl`.
+		gameControlGetTargetMode: () => 0,
 		actOnPC: (pc) => calls.push(["act", pc]),
 		onDropItemToPC: (pc) => calls.push(["drop", pc]),
 		updatePortraitWindow: () => calls.push(["portraits"]),
@@ -351,10 +352,10 @@ test("selection handler, portrait press/drag and SelectionChanged laws", () => {
 	portraitButtonOnShiftPress({ getValue: () => "selected" }, svc);
 	assert.deepEqual(calls.shift(), ["selectPC", "selected", false]);
 
-	svc.gameControl.getTargetMode = () => 7;
+	svc.gameControlGetTargetMode = () => 7;
 	portraitButtonOnPress({ getValue: () => "pc4" }, svc);
 	assert.deepEqual(calls.shift(), ["act", "pc4"]);
-	svc.gameControl.getTargetMode = () => 0;
+	svc.gameControlGetTargetMode = () => 0;
 
 	// ButtonDragSource/Dest (GUICommonWindows.py:312–329).
 	buttonDragSourceHandler({ varName: "portrait", getValue: () => 1 });

@@ -4,6 +4,7 @@
 
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
+import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -727,4 +728,14 @@ export function usingTouchInput(svc) {
 export function setButtonAnchor(svc, button, x = 4, y = 4) {
 	button.setFlags(ButtonFlags.ANCHOR, BitOp.OR);
 	button.setAnchor(x, isPST(svc) ? 1 : y);
+}
+
+/**
+ * GUICommon.py:770 — `GameControl = GUIClasses.GView (ID=0, SCRIPT_GROUP="GC")`. The Python
+ * module builds that wrapper once at import; the port resolves the same view through the
+ * scripting registry, where `Interface::StartGameControl` aliases the control as "GC"
+ * (Interface.cpp:707). Container.py:128 hands it to the window as the event proxy.
+ */
+export function gameControlView() {
+	return getScriptingView("GC", 0);
 }
