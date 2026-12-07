@@ -1084,6 +1084,11 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **TextContainer.cpp read clean r1936**: its fifteen UNCITED bodies were read against the oracle
+   and every one is faithful (the read is in [`found-issues.md`](found-issues.md)); the citations were
+   the defect — seven pointed at the pre-r1932 revision and four lived only in a class comment, which
+   the census cannot credit to a body. Each body now carries its own full `TextContainer.cpp:NNNN`
+   cite. GUI UNCITED 47 → 32.
    **View.cpp read r1935**: 24 UNCITED → 0, and one real gap fixed — `ResizeSubviews` was missing
    upstream's trailing `MarkDirty()` (`View.cpp:601`), which is the only repaint request on the
    direct-frame path `ContentContainer::SizeChanged` takes. The autoresize flag law (a single side

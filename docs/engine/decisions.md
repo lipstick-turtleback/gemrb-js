@@ -3233,3 +3233,29 @@ Also while there: the joint doc comments in `View.js` abbreviated the second met
 ("ConvertRegionToWindow / FromWindow"), which the r1933 joint-cite rule cannot credit — it matches
 the upstream name in the block text. Spelling both names out is what makes a pair citation count for
 both bodies, so that is now the convention in that file.
+
+## 2026-12-07 — A class comment is not a cite: per-body citations in TextContainer.js (r1936)
+
+The census attributes a doc block to the definition it directly precedes, so a class-level comment
+carrying a constructor span never reaches the constructor body — and four bodies in
+`TextContainer.js` therefore read UNCITED for a whole round while their class comment named the
+right lines. The fix is the r1933 joint-doc rule applied at the smallest unit: every body gets the
+cite that names _it_, one line above it, spelling `TextContainer.cpp:NNNN–NNNN` in full.
+
+Two shape traps, both from the same instrument:
+
+- A **relative** second cite in a joint block (`… :19–22`) does not count. `extractCites` needs the
+  file name on every span, so `(TextContainer.h:45, cpp:19–22)` scored zero for the base-class body
+  even though a human reads it as a citation. The convention is now the full `File.cpp:` form on
+  each span.
+- A doc block must name the **upstream name** to be credited to a later body (`jsFunctionMetrics`
+  matches `upstream.name` in the shared text), so "ctors at …" alone cannot serve a `TextSpan` row;
+  the method name has to appear.
+
+Fifteen bodies were re-read while doing this and all fifteen are faithful — the edit model
+(`InsertText`/`FindContentForChar`/`DeleteText` and the two `SizeChanged` overrides that keep an
+editable field on one line) matches upstream line for line, and `DeleteContentsInRect` (`:618–641`,
+already read at r1932) explains why `ContentContainer::SizeChanged` is safe on the direct-frame path
+that needed r1935's `MarkDirty`. No behavior changed; the round is citations plus this record.
+
+`core/GUI/TextSystem/TextContainer.cpp`: UNCITED 15 → 0. GUI seam UNCITED 47 → 32.

@@ -9,6 +9,35 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1936 — `TextContainer.cpp` read: fifteen bodies clean, no behavior change
+
+Fourth per-file GUI read (plan §8 item 4). The file's 15 UNCITED rows and its `DeleteContentsInRect`
+SHALLOW row were read against the oracle. **No divergence**: every body matches upstream, so the
+round is citations only — and the citations were wrong in a way worth recording, because three of
+them pointed at the wrong revision of upstream entirely.
+
+| Id    | Severity | Port location                          | Oracle                       | Finding                                                                                                                                                                                                                                                                                                                                        | Status        |
+| ----- | -------- | -------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GUI-7 | P4       | `TextContainer.js` doc blocks (7 rows) | `TextContainer.cpp:971–990`  | Seven doc blocks cited the pre-r1932 revision's line numbers (e.g. `InsertText` said `926–946` while upstream's is `971–990`); each was re-read against the oracle and rewritten to the body's own span. Bookkeeping only — no ported line moved.                                                                                              | `fixed r1936` |
+| GUI-7 | P4       | `TextContainer.js` class comments (4)  | `TextContainer.cpp:269` etc. | The class-level comments carried the ctor span but the census attaches a doc block only to the definition it directly precedes, so `ContentContainer`, `TextContainer`, `TextSpan` and `Content::LayoutForPointInRegion` read UNCITED. Each body now has its own one-line cite (r1933 joint-doc rule, applied per body rather than per class). | `fixed r1936` |
+
+Read clean and cited in place: `InsertText` (`TextContainer.cpp:971–990`), `FindContentForChar`
+(`:955–969`), `DeleteText` (`:992–1008`), `BoundingBoxForLayout` (`:487–499`),
+`ContentRegionForRect` (`:511–522`), `LayoutForContent` (`:501–509`), `ContentAtPoint`
+(`:443–452`), `ContentContainer::SizeChanged` (`:373–382`), `TextContainer::SizeChanged`
+(`:762–769`), `TextFrom` (`:692–706`), `SetMargin` (`:282–286`), the numeric `SetMargin`
+(`:288–291`), `DeleteContentsInRect` (`:618–641`, read r1932), and the three ctors
+(`:24–27`/`:29–32`, `:269–273`, `:644–647`).
+
+The edit model is the part that earned the read: `SetCursor` clamps to `[0, textLen]`,
+`InsertText` re-`SetCursor`s after the insert exactly as upstream, and `DeleteText` deletes the
+_selection_ before the character behind the cursor — the two-argument forms in the port match
+their upstream overloads one for one, including the `textLen` bookkeeping.
+
+Verified-clean area (do not re-audit blindly): `core/GUI/TextSystem/TextContainer.cpp` — 58 rows,
+0 UNCITED, 0 real SHALLOW (the remaining five flags are OVERLOAD pairing artefacts plus the
+delegation row above).
+
 ## 2026-12-07 · r1935 — `View.cpp` read: one real repaint gap in `ResizeSubviews` (**GUI-6 fixed**)
 
 Third per-file GUI read, and the largest flagged set in the set (24 UNCITED + 3 SHALLOW + 1 STUB).

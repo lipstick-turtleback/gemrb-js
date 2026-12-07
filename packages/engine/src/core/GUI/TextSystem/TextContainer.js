@@ -32,8 +32,8 @@ class LayoutRegion {
 	}
 }
 
-/** LayoutForPointInRegion (TextContainer.cpp:19–22) — the default content is
- * one region anchored at the point. */
+/** Content (TextContainer.cpp:14–17) and its LayoutForPointInRegion (TextContainer.cpp:19–22) — the
+ * default content is one region anchored at the point. */
 export class Content {
 	constructor(size) {
 		// frame origin unused upstream (:37 TODO); 0x0 size means unlimited (:36)
@@ -49,14 +49,15 @@ export class Content {
 	/** DrawContentsInRegions (TextContainer.h:44) — base draws nothing. */
 	drawContentsInRegions(_regions, _offset, _video) {}
 
-	/** LayoutForPointInRegion (TextContainer.h:45, cpp:19–22). */
+	/** LayoutForPointInRegion (TextContainer.h:45 and TextContainer.cpp:19–22). */
 	layoutForPointInRegion(p, rgn) {
 		return [new LayoutRegion(new Region(rgn.x + p.x, rgn.y + p.y, this.frame.w, this.frame.h))];
 	}
 }
 
-/** TextSpan (TextContainer.h:57–87). */
+/** TextSpan (TextContainer.h:57–87) — ctors at cpp:24–27 and :29–32. */
 export class TextSpan extends Content {
+	/** Text-span ctors (TextContainer.cpp:24–27 and TextContainer.cpp:29–32). */
 	constructor(text, font, colors = null, frame = null) {
 		super(frame ? new Size(frame.w, frame.h) : null);
 		this.text = text;
@@ -357,8 +358,9 @@ export class ImageSpan extends Content {
 	}
 }
 
-/** ContentContainer (TextContainer.h:102–194). */
+/** ContentContainer (TextContainer.h:102–194, ctor at cpp:269–273). */
 export class ContentContainer extends View {
+	/** ContentContainer ctor (TextContainer.cpp:269–273). */
 	constructor(frame) {
 		super(frame);
 		this.contents = []; // ContentList (std::list) (:116)
@@ -368,9 +370,10 @@ export class ContentContainer extends View {
 		this.sizeChanged(new Size()); // cpp:262–265
 	}
 
-	/** SetMargin (TextContainer.cpp:273–281). Both overloads: a Margin-shaped
+	/** SetMargin (TextContainer.cpp:282–286 / :288–291). Both overloads: a Margin-shaped
 	 * object, or the numeric Margin ctors (:112–114): 1 arg = all `top`, 2 args
 	 * bottom=top/left=right, 3 args left=right. */
+	/** SetMargin's numeric form (TextContainer.cpp:288–291) alongside the Margin one. */
 	setMargin(top, right = null, bottom = null, left = null) {
 		if (top && typeof top === "object") {
 			this.margin = { top: top.top, right: top.right, bottom: top.bottom, left: top.left };
@@ -448,7 +451,7 @@ export class ContentContainer extends View {
 		}
 	}
 
-	/** SizeChanged (TextContainer.cpp:356–364) — a zero dimension means the
+	/** SizeChanged (TextContainer.cpp:373–382) — a zero dimension means the
 	 * container grows with its content. */
 	sizeChanged(_oldSize) {
 		if (this.frame.w <= 0) this.autoResizeFlags |= AutoresizeFlags.RESIZE_WIDTH;
@@ -507,7 +510,7 @@ export class ContentContainer extends View {
 		}
 	}
 
-	/** ContentAtPoint (TextContainer.cpp:423–431). */
+	/** ContentAtPoint (TextContainer.cpp:443–452). */
 	contentAtPoint(p) {
 		const l = this.layoutAtPoint(p);
 		return l ? l.content : null;
@@ -540,7 +543,7 @@ export class ContentContainer extends View {
 		return this.boundingBoxForLayout(this.layoutForContent(c)?.regions ?? []);
 	}
 
-	/** BoundingBoxForLayout (TextContainer.cpp:474–485). */
+	/** BoundingBoxForLayout (TextContainer.cpp:487–499). */
 	boundingBoxForLayout(regions) {
 		if (!regions.length) return new Region();
 		const r = new Region(regions[0].region);
@@ -548,12 +551,12 @@ export class ContentContainer extends View {
 		return r;
 	}
 
-	/** LayoutForContent (TextContainer.cpp:487–494) — null layout when absent. */
+	/** LayoutForContent (TextContainer.cpp:501–509) — null layout when absent. */
 	layoutForContent(c) {
 		return this.layout.find((l) => l.content === c) ?? null;
 	}
 
-	/** ContentRegionForRect (TextContainer.cpp:496–505) — first intersecting
+	/** ContentRegionForRect (TextContainer.cpp:511–522) — first intersecting
 	 * layout region, or null. */
 	contentRegionForRect(rect) {
 		for (const l of this.layout) {
@@ -700,9 +703,10 @@ export class ContentContainer extends View {
 	contentRemoved(_content) {}
 }
 
-/** TextContainer (TextContainer.h:197–287, cpp:612–1008). Plain text is a
+/** TextContainer (TextContainer.h:197–287, ctor at cpp:644–647). Plain text is a
  * TextSpan chain; the cursor laws mirror the upstream edit model. */
 export class TextContainer extends ContentContainer {
+	/** TextContainer ctor (TextContainer.cpp:644–647). */
 	constructor(frame, font) {
 		super(frame);
 		this.font = font; // default font/palette (:202–203)
@@ -800,7 +804,7 @@ export class TextContainer extends ContentContainer {
 		return this.textFromIndex(this.contents.indexOf(content));
 	}
 
-	/** TextFrom(iterator) (TextContainer.cpp:663–675) — concatenate TextSpans
+	/** TextFrom(iterator) (TextContainer.cpp:692–706) — concatenate TextSpans
 	 * from `index`; nothing from the end. */
 	textFromIndex(index) {
 		if (index >= this.contents.length) return ""; // :664–667 must bail
@@ -880,6 +884,7 @@ export class TextContainer extends ContentContainer {
 
 	/** SizeChanged (TextContainer.cpp:731–737) — an editable zero-height
 	 * container needs one line to draw the cursor. */
+	/** SizeChanged (TextContainer.cpp:762–769) — an editable field keeps one line. */
 	sizeChanged(oldSize) {
 		super.sizeChanged(oldSize);
 		if (this.editable() && this.frame.h === 0 && this.font) {
@@ -1064,6 +1069,7 @@ export class TextContainer extends ContentContainer {
 	/** FindContentForChar (TextContainer.cpp:909–924) — the span holding char
 	 * idx plus the char count at its start. */
 	/** FindContentForChar (TextContainer.cpp:909–924) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */
+	/** FindContentForChar (TextContainer.cpp:955–969) — span index + chars before it. */
 	findContentForChar(idx) {
 		let charCount = 0;
 		let i = 0;
@@ -1077,7 +1083,7 @@ export class TextContainer extends ContentContainer {
 		return { charCount, index: i };
 	}
 
-	/** InsertText (TextContainer.cpp:926–946). */
+	/** InsertText (TextContainer.cpp:971–990) — splice at the cursor, rewrite the tail. */
 	insertText(text) {
 		const idx = this.findContentForChar(this.cursorPos);
 		let newtext = this.textFromIndex(idx.index);
@@ -1087,13 +1093,13 @@ export class TextContainer extends ContentContainer {
 		} else {
 			newtext += text;
 		}
-		this.eraseContentRange(idx.index, this.contents.length); // :938
+		this.eraseContentRange(idx.index, this.contents.length); // :983
 		this.appendTextStyled(newtext);
-		this.advanceCursor(text.length); // :940
-		if (this.callback) this.callback(this); // :942–944
+		this.advanceCursor(text.length); // :985
+		if (this.callback) this.callback(this); // :987–989
 	}
 
-	/** DeleteText (TextContainer.cpp:948–967). */
+	/** DeleteText (TextContainer.cpp:992–1008) — erase `len` before the cursor. */
 	deleteText(len) {
 		const idx = this.findContentForChar(this.cursorPos);
 		let newtext = this.textFromIndex(idx.index);
@@ -1101,9 +1107,9 @@ export class TextContainer extends ContentContainer {
 			const pos = this.cursorPos - idx.charCount - 1;
 			newtext = newtext.slice(0, pos) + newtext.slice(pos + len);
 		}
-		this.eraseContentRange(idx.index, this.contents.length); // :959
+		this.eraseContentRange(idx.index, this.contents.length); // :1001
 		this.appendTextStyled(newtext);
-		this.advanceCursor(-len); // :961
-		if (this.callback) this.callback(this); // :963–965
+		this.advanceCursor(-len); // :1003
+		if (this.callback) this.callback(this); // :1005–1007
 	}
 }
