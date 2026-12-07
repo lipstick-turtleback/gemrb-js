@@ -1636,12 +1636,15 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), 1 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021) and `pst/Clock.py` (r2022), 2 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
    entry of a new `GAME_SCRIPT_MODULES.pst` overlay, so PST windows now resolve per GameType like
-   IWD2's. Remaining: the other 20 files (`Game`, `Start`, `Maze`, `GUIINV`, `GUIREC`, `GUIMA`,
+   IWD2's. `Clock` is the second: PST's dial is the WMTIME animation with an _unpause_ on press and
+   three `CLOCK_*` tokens over a 12-hour game day (7200-second days, 300-second hours, 5-second
+   minutes), not the shared file's CGEAR/CDIAL ring — same function names, different law, which is
+   exactly what the per-game overlay is for. Remaining: the other 19 files (`Game`, `Start`, `Maze`, `GUIINV`, `GUIREC`, `GUIMA`,
    `GUIMG`, `GUIPR`, `GUISAVE`, `GUILOAD`, `GUIOPT`, `GUIWORLD`, `GUIJRNL`, `MessageWindow`,
    `PortraitWindow`, `FloatMenuWindow`, `Clock`, `LoadScreen`, `NewLife`, `Autodetect`).
 

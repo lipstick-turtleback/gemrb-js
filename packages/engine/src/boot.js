@@ -478,6 +478,7 @@ import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as PartyReformGui from "./GUIScripts/PartyReform.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
+import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
 import * as QuitGamePstGui from "./GUIScripts/pst/QuitGame.js";
 import * as QuitGameGui from "./GUIScripts/QuitGame.js";
 import * as StartGui from "./GUIScripts/Start.js";
@@ -705,6 +706,9 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 	// credits tail) — bg2's quits straight away and iwd2's hands off to GUIWORLD.
 	pst: Object.freeze({
 		QuitGame: QuitGamePstGui,
+		// pst/Clock.py — PST's dial, not the shared CGEAR/CDIAL one: the WMTIME animation, an
+		// unpause-on-press, and the three CLOCK_* tokens of a 12-hour game day.
+		Clock: ClockPstGui,
 	}),
 });
 

@@ -5426,3 +5426,34 @@ where the port's in-memory valid/accessible ordering (file order, not the struct
 finally be exercised — both orders are observationally identical today, because upstream's GAM reader and
 writer use the same order and `SetupMaze` writes both fields the same, but `Maze.py` is the file that will prove
 it or break it.
+
+## r2022 — PST's clock dial: same names as the shared one, none of the law
+
+`pst/Clock.py` and the shared `GUIScripts/Clock.py` both export `CreateClockButton`/`UpdateClock` and share
+almost nothing else, which makes the pair a good test of the per-game overlay: bg2/iwd2's dial animates `CGEAR`,
+drops a `CDIAL` hand to `(Hours+12)%24` and pauses on press; PST's animates `WMTIME` on the actions pane,
+**unpauses** on press (`GamePause(2, 0)`), and publishes the time as three tokens instead of drawing it —
+`CLOCK_HOUR`, `CLOCK_MINUTE` (`'%02d'`) and `CLOCK_AMPM`, derived from game seconds as
+`(t % 7200) // 300` hours and `(t % 300) // 5` minutes, so a game day is twelve displayed hours of five
+displayed minutes each. Noon and midnight both fold to `0` because that is what upstream's arithmetic does
+(`if hours >= 12: ampm = "PM"; hours -= 12`), and the port keeps it rather than "fixing" the reading.
+
+Two details are pinned because they are the kind a translation flips. `SetFlags(IE_GUI_BUTTON_PICTURE, OP_SET)`
+**replaces** the flag word (so the button's constructor `SOUND` bit is gone, and the dial relies on the
+Picture branch alone), not ORs into it. And `UpdateClock`'s `WIN_TOP` test is what makes the return-to-game
+button live: it is `ENABLED` only while a top window is up, `DISABLED` otherwise — the port's test asserts both
+sides rather than only the interesting one.
+
+The module is a leaf, which is why it came before the HUD that uses it. `pst/MessageWindow.py` (116 lines) is
+next: it loads the three bottom windows itself, needs this dial for `SetupClockWindowControls`, and pulls in
+`ActionsWindow`/`MenuWindow`/`PortraitWindow` (shared, already ported) plus `pst/GUIWORLD.py` — so the order
+from here is `MessageWindow` only after `GUIWORLD`, and `Game` after both (`pst/Game.py` does
+`import MessageWindow`, which resolves inside PST's own dir: the r2019 lesson).
+
+One more thing found and *not* yet fixed, because it belongs with `pst/Game.py`: `runGUIScript` in `boot.js`
+special-cases `Game` as `fn(guiScriptSvc())` and drops the arguments. That is fine for `EnterGame`, but
+`Actions.cpp:3034–3081`'s `RunFunction("Game", "CheckKarachUpgrade", params)` passes three parameters
+(`globalID`, `moraleDelta`, `0`), so when PST's `Game.js` lands the special case must become
+`fn(guiScriptSvc(), ...args)`. Same round will need `GemRB.Roll` on the facade — `pst/Game.py`'s
+`CheckKarachUpgrade` rolls `Roll(1, 2, 0)` to pick `dak082`/`dak083`, and `guiScriptSvc` publishes no `roll`
+today even though `Interface.roll` exists and three other service objects already expose it.
