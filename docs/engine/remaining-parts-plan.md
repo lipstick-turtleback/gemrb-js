@@ -1084,6 +1084,11 @@ not host work.
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
    control the engine draws** (the r1925 formulation — the earlier literal `grep -r
 "title=" apps/game` could never pass, because the host titles its own chrome).
+   **GUI flag tail read r1943** ([report](audit-gui-shallow-2026-12-07.md)): all 19 remaining
+   SHALLOW/OVERLOAD/STUB rows have a verdict; one real defect — `ScrollBar::AxisPosFromValue`
+   returned a number instead of a Point and `ScrollDelta` read Control `flags` where upstream
+   reads `State` (GUI-14, fixed and pinned, including a horizontal-bar axis test). §8 item 4's
+   per-file pass is therefore **complete**: 0 UNCITED, every flag read.
    **GUI UNCITED closed at r1942**: the last eight rows (`Button`, `Console`, `Progressbar`,
    `ScrollBar`, `Slider`, `Font`) were six constructor cites, one drifted span and one real fix —
    `Slider::OnMouseUp` repaints only when the knob leaves another state, where the port had

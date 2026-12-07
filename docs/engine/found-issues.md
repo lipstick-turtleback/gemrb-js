@@ -9,6 +9,30 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1943 — the SHALLOW tail read: `ScrollBar::AxisPosFromValue` returned a number, not an axis
+
+Read of all 19 remaining SHALLOW/OVERLOAD/STUB rows in the GUI seam set, report first
+([`audit-gui-shallow-2026-12-07.md`](audit-gui-shallow-2026-12-07.md)). Eighteen are delegations,
+overload pairs or documented deviations; one is a real defect.
+
+| Id     | Severity | Port location                | Oracle                | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Status         |
+| ------ | -------- | ---------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| GUI-14 | P3       | `ScrollBar.axisPosFromValue` | `ScrollBar.cpp:71–84` | Upstream returns a **Point** with the selected axis set (`State & SLIDER_HORIZONTAL ? p.x : p.y`); the port returned a bare number and every caller applied it to `.y`. Worse, `scrollDelta`'s early-out read the Control **flags** (`this.flags & SLIDER_HORIZONTAL`) rather than `State`, so a bar whose flags happened to carry `0x1000` took the x branch, found x == 0 and returned — a horizontal bar could never scroll at all, and a vertical one could be silently pinned. Now the Point contract is back, the axis test reads `state`, and the two `.y` readers (`:144`, `:162`) keep upstream's own FIXME shape. Pinned by `gui-controls.test.js` (selected-axis test) and `gui-control-window.test.js` (thumb coordinate). | `fixed r1943`  |
+| GUI-15 | P4       | `View.containsView`          | `View.cpp:534–553`    | Upstream returns `false` immediately for a null view; the port has no null branch and reaches the same answer through the identity test plus the leaf loop. Equivalent, not fixed — recorded so a later reader does not "fix" it into a behavior change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `open (noted)` |
+
+The fix cost one extra full-suite cycle: the `axisPosFromValue` change made a test compute
+`10 + 4 + Point(...) + 2` — a string, hence NaN — which sent a synthetic wheel event into
+nonsense coordinates and blew the stack inside the scrollbar/value-change loop. The loop itself
+(`ScrollView.scrollTo` → `updateScrollbars` → `ValueChange` → `scrollbarValueChange`) is bounded by
+`Control::SetValue`'s change test and is upstream's own shape; the NaN came from the test, which now
+reads `.y`. Worth remembering as a rule-21 case: a numeric/Point contract change can turn a test's
+arithmetic into NaN and a NaN into an unbounded loop.
+
+Verified-clean or explained: `Button::IsAnimated`/`SetPicture`, `Console` ctor, `EventMgr`'s
+controller map, `Slider::DrawSelf`, `TextArea::OnMouseUp`, `TextContainer::DeleteContentsInRect`, the
+four TextContainer OVERLOAD pairs, `View`'s `MarkDirty`/`DrawBackground`/`Draw`/`SetFrameSize`, and
+`Window`'s `TrySetFocus`/`RegisterHotKeyCallback`.
+
 ## 2026-12-07 · r1942 — the GUI UNCITED tail: six files, one real repaint bug in `Slider::OnMouseUp`
 
 Tenth per-file GUI read (plan §8 item 4), and the last UNCITED rows in the GUI set: eight rows

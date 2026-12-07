@@ -204,7 +204,9 @@ test("Window sends wheel, tracked thumb drag and outside release to nested scrol
 	assert.equal(bar.value, 20);
 	// Window.cpp:541–545 — outside-frame screen events are ABSORBED (return true)
 	assert.equal(wheel(110, 25), true);
-	const thumbCenter = 10 + 4 + bar.axisPosFromValue() + 2;
+	// AxisPosFromValue is a Point (ScrollBar.cpp:71–84); the thumb draw/click paths
+	// read .y unconditionally — upstream's own FIXME at :162.
+	const thumbCenter = 10 + 4 + bar.axisPosFromValue().y + 2;
 	assert.equal(mouse(EventType.MouseDown, 67, thumbCenter), true);
 	assert.equal(win.focusedView(), bar);
 	mouse(EventType.MouseMove, 68, thumbCenter + 10);

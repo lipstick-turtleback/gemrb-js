@@ -3401,3 +3401,25 @@ overload pairs collapsed into a default argument, and the folded methods are lis
 every fold entry, so a stale one fails the gate rather than rotting.
 
 GUI seam UNCITED 128 → 0. Next in §8: the remaining SHALLOW/OVERLOAD tail and the `.h` half.
+
+## 2026-12-07 — An axis is a Point, and `State` is not `flags` (r1943)
+
+`ScrollBar::AxisPosFromValue` (`ScrollBar.cpp:71–84`) returns a `Point`, not an offset: it writes
+`xy` into `p.x` when `State & SLIDER_HORIZONTAL` and into `p.y` otherwise. The port had flattened it
+to a number and applied it to `.y` at every call site, which is invisible for vertical bars — the
+only kind BG2's CHU data creates — and wrong for horizontal ones.
+
+The second half was worse than the first: `ScrollDelta`'s early-out (`if (xy == 0) return;`) read
+`this.flags & SLIDER_HORIZONTAL` where upstream reads `State & SLIDER_HORIZONTAL`. `flags` is the
+_Control_ flag word, a different namespace with a different meaning; nothing ever sets `State`'s
+horizontal bit in the CHU importer, so upstream's branch is effectively dead, while a scrollbar whose
+flags happened to have `0x1000` set would take the x branch, see a zero x delta and return early
+without scrolling. The port now reads `state` like upstream and keeps the Point contract, with the
+two `.y`-only readers (`:144`, `:162`) explicitly marked as upstream's FIXME rather than "fixed" into
+something upstream does not do.
+
+Lesson for the sweep: when a returned value is used at one call site in a way that hides its shape
+(`.y` of a Point, `[0]` of a pair), check the oracle's return type, not the call site — the port's
+`axisPosFromValue` doc had even been written as "Y component of …", which made the flattening look
+intentional. And a numeric↔struct contract change is not risk-free: it can turn a test's arithmetic
+into `NaN`, and a `NaN` coordinate into a runaway loop (see GUI-14's second paragraph).

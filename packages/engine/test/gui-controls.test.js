@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
-import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
+import { ScrollBar, SLIDER_HORIZONTAL } from "../src/core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
@@ -181,7 +181,23 @@ test("ScrollBar draws both arrows and clips its tiled trough between them", () =
 	// pxRange itself, so percent = 1 and SetValue(round(-pxRange)) is clamped by
 	// Control::SetValue (Control.cpp:119–124, Clamp(val, 0, pxRange) → lo = 0).
 	assert.equal(short.value, 0);
-	assert.equal(short.axisPosFromValue(), 0); // range.second <= range.first → Point()
+	assert.deepEqual(short.axisPosFromValue(), new Point()); // range.second <= range.first → Point()
+});
+
+test("ScrollBar::AxisPosFromValue sets the selected axis from State (ScrollBar.cpp:71–84)", () => {
+	const bar = new ScrollBar(new Region(0, 0, 7, 40), scrollBarFrames());
+	bar.setValueRange(0, 10);
+	bar.setValue(5);
+	// A vertical bar: the offset lives in y, and the x stays zero.
+	assert.deepEqual(bar.axisPosFromValue(), new Point(0, Math.round(bar.sliderPxRange() / 2)));
+	// The horizontal bit is what upstream reads (State), so the same value lands in x.
+	bar.state |= SLIDER_HORIZONTAL;
+	assert.deepEqual(bar.axisPosFromValue(), new Point(Math.round(bar.sliderPxRange() / 2), 0));
+	// A delta whose *selected* axis is zero returns early; the other axis is ignored.
+	bar.setValue(5);
+	const before = bar.value;
+	bar.scrollDelta({ x: 7, y: 0 }); // horizontal bar: -x = -7 is the selected axis
+	assert.notEqual(bar.value, before, "the selected axis moves the value");
 });
 
 test("ScrollBar steps, jumps and drags with independent state for shared sprites", () => {
