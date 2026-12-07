@@ -5286,3 +5286,40 @@ The module is deliberately **not** registered in `GAME_SCRIPT_MODULES.iwd2` yet:
 until the window slice lands. That is the next round: `InitSpellBookWindow` (`:21–65`),
 `NewSpellBookWindow` (`:67–71`), `UpdateSpellBookWindow` (`:128–242`), `SelectedNewPlayer` (`:84–96`),
 `SpellBookCycle` (`:102–109`) and the two loaders (`:99–100`).
+
+## r2018 — IWD2's spellbook window, and the unsigned range that was collapsing it
+
+The window half of `iwd2/GUISPL.py` now exists in `GUIScripts/iwd2/GUISPL.js`: `InitSpellBookWindow`
+(`:21–65`), `NewSpellBookWindow` (`:67–71`), `SpellBookCycle` (`:102–109`), `SelectedNewPlayer` (`:84–96`),
+`UpdateSpellBookWindow` (`:128–242`), the three sub-windows (`:261–297` info, `:325–348` the remove page) and
+the memorisation transactions (`:298–324` memorise, `:350–361` remove, `:362–381` unmemo). With that the
+module answers `OnLoad`, `ToggleSpellBookWindow`, `OpenSpellBookWindow` and the rest, so it is registered in
+`GAME_SCRIPT_MODULES.iwd2` and the `Spellbook GUISPL ToggleSpellBookWindow` row of
+`unhardcoded/shared.js:754` finally resolves — before this round the keymap entry pointed at a module that did
+not exist.
+
+**One real bug fell out of pinning it.** `Control_SetVarAssoc` takes its range as two *unsigned* ints
+(`GUIScript.cpp:1858–1861`, `PARSE_ARGS(… "OOO|II" …)`), and `UpdateSpellBookWindow`'s last statement is
+`ScrollBar.SetVarAssoc("SpellTopIndex", SpellTopIndex, 0, known_cnt - 8)` (`GUISPL.py:241`). On a book with
+three known spells that is `max = -5`, which upstream wraps to `0xfffffffb` before `Control::SetValueRange`
+→ `Control::SetValue` → `Clamp(value, 0, 0xfffffffb)` leaves the scroll position alone. The port passed the
+signed `-5` straight into `bindDictVariable`, so `Clamp(1, 0, -5)` collapsed the scrollbar to 0 — on every
+book page shorter than eight spells the known-spell column silently jumped back to the top, and the
+`SpellTopIndex` binding then mirrored that 0 into the dictionary. `controlSetVarAssoc` now wraps both bounds
+with `>>> 0` exactly as the C binding does, and the test pins `[0, 0xfffffffb]` for the three-spell page.
+
+The same `BindDictVariable` tail (`Control.cpp:190–192`: `GetDictOp() == BitOp::SET` ⇒ `UpdateDictValue()`)
+explains a behaviour that looks like a port bug and is not: `InitSpellBookWindow` binds the book radios and
+the level radios with `SetVarAssoc(…, i)` for `i` from high to low, so each bind mirrors *its* value into the
+dictionary and both `SelectedBook` and `SpellBookSpellLevel` end at 0 after `Init`. That is why upstream
+re-sets the level explicitly in `NewSpellBookWindow` (`:70`) and why `UpdateSpellBooksRow` has to *re-read*
+`SelectedBook` instead of remembering it — the window always opens on the first book and the first level.
+The tests do what the player does: set the variable after the window exists.
+
+Two smaller facts pinned so they do not get "fixed" later. The memorised page never writes a value onto its
+slots (upstream sets icon, tooltip, both press handlers and the counter label only), so `UnmemoSpell`'s
+`Complete` callback reads the animation control's *unset* value and `GemRB.UnmemorizeSpell` refuses with
+`Spell not found!` (`GUIScript.cpp:8749–8752`) — the port keeps that refusal and the test asserts the
+GUIScript-owned message rather than inventing an index. And `GemRB.MemorizeSpell`'s `enabled` defaults to 0
+(`GUIScript.cpp:8700`), which the screen passes through untouched; `spellbook.memorizeSpell(ks, 0)` is the
+faithful call, not `false`.

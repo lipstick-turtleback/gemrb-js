@@ -1767,7 +1767,12 @@ export function controlSetVarAssoc(
 	const name = String(varName ?? "");
 	const dict = getGuiDictionary();
 	const realVal = dict.get(name) ?? 0;
-	control.bindDictVariable(name, val, min !== INVALID_VALUE ? [min, max] : null);
+	// The binding takes unsigned ints for the range (GUIScript.cpp:1858–1861 `PARSE_ARGS(… "OOO|II" …)`),
+	// so a negative range end wraps — GUISPL's `SetVarAssoc("SpellTopIndex", v, 0, known - 8)` on a
+	// three-spell page passes max = 0xfffffffb, and Control::SetValue's Clamp then leaves the scroll
+	// position alone instead of collapsing it to the min. Keep the wrap: it is upstream's behaviour.
+	const clamp = (v) => (typeof v === "number" ? v >>> 0 : v);
+	control.bindDictVariable(name, val, min !== INVALID_VALUE ? [clamp(min), clamp(max)] : null);
 	// restore variable for sliders, since it is only a multiplier for them
 	if (control.ControlType === ControlType.SLIDER) {
 		control.updateState(realVal);

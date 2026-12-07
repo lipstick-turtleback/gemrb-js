@@ -455,6 +455,7 @@ import * as GUIINVIwd2Gui from "./GUIScripts/iwd2/GUIINV.js";
 import * as GUIJRNLIwd2Gui from "./GUIScripts/iwd2/GUIJRNL.js";
 import * as GUILOADIwd2Gui from "./GUIScripts/iwd2/GUILOAD.js";
 import * as GUIRECIwd2Gui from "./GUIScripts/iwd2/GUIREC.js";
+import * as GUISPLIwd2Gui from "./GUIScripts/iwd2/GUISPL.js";
 import * as GUIWORLDIwd2Gui from "./GUIScripts/iwd2/GUIWORLD.js";
 import * as ImportFileIwd2Gui from "./GUIScripts/iwd2/ImportFile.js";
 import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
@@ -646,6 +647,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// iwd2/GUIINV.py — IWD2's own inventory window: the transposed ground slots, four
 		// colour pickers, portrait 84, the removed info label and the four quick-weapon radios.
 		GUIINV: GUIINVIwd2Gui,
+		// iwd2/GUISPL.py — the spellbook: the book radios, the memorised page, the book-spell page,
+		// the three sub-windows and the memorise/unmemorise transactions. Keymap row
+		// `Spellbook GUISPL ToggleSpellBookWindow` (unhardcoded/shared.js:754) now resolves.
+		GUISPL: GUISPLIwd2Gui,
 		// iwd2/GUIJRNL.py — the chapter diary only: no section radios, no sort toggle and no
 		// note editor (bg2's copy has all three), and the date stamp publishes `GAMEDAY`
 		// where bg2's publishes `GAMEDAYS`.
