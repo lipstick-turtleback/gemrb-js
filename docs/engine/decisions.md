@@ -5119,3 +5119,28 @@ either calling a function that does not exist or writing a throwaway description
 `DisplayItem` would then replace, which is exactly the "port a stand-in, then delete it" churn rule 13
 tells us to avoid. Slice 1's `horizontalSlot` lookup and `applyInventoryStance` are the pieces the
 init slice will consume.
+
+## 2026-12-07 — the description window is six helpers, and five of them are missing
+
+r2011 said the item-description window was the next slice. Reading its body before writing it (`r2012`)
+says it is a cluster. The text half is already done — `getItemDescription` and its three IWD2 usability
+helpers were ported with the shared file (`InventoryCommon.js:744,768,809,855`) — so the remaining code
+is `DisplayItem` (`InventoryCommon.py:369–381`) plus `UpdateItemDisplay` (`:383–520`). The second one
+installs six actions on its buttons, and the port has exactly one of them:
+
+| action | upstream | port |
+| --- | --- | --- |
+| `ReadItemWindow` | `:897` | present |
+| `ConsumeItem` | `:872` | **missing** |
+| `OpenItemWindow` | `:953` | **missing** |
+| `DialogItemWindow` | `:960` | **missing** |
+| `IdentifyItemWindow` | `:996` | **missing** |
+| `AbilitiesItemWindow` | `:1036` | **missing** |
+| `ItemPress` (the closure factory all six go through) | `:363` | **missing** |
+
+Writing `UpdateItemDisplay` now would mean shipping it with five dead buttons and a stand-in `ItemPress`,
+i.e. exactly the port-then-delete churn rule 13 forbids; disabling them instead would ship a window that
+looks finished and silently does nothing, which rule 12 forbids. So the slice splits: **3a** the four
+simple tails (`ItemPress`, `ConsumeItem`, `OpenItemWindow`, `DialogItemWindow`), **3b** the two real
+windows (`IdentifyItemWindow`, `AbilitiesItemWindow`), **3c** `DisplayItem`/`UpdateItemDisplay` on top.
+The plan carries the table and the order; this note is the reason the order exists.

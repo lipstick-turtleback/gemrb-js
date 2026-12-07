@@ -1564,6 +1564,19 @@ The order follows AGENTS.md "Default target and sequencing".
    (`:32–130`: ground handlers, the four colour pickers, the paperdoll/portrait buttons, the slot loop
    and the four radio sprites), **(5) `RefreshInventoryWindow`** over (3) and (4). Slice 1's helpers are
    already in place for (4) — `horizontalSlot` and `applyInventoryStance` were ported with it.
+   **r2012 measured slice (3) and it is a cluster, not a slice.** The description _text_ is already
+   ported — `getItemDescription` (`InventoryCommon.js:855`) with its three IWD2 usability helpers
+   (`:744`, `:768`, `:809`) — so what remains is `DisplayItem` (`:369–381`) plus
+   `UpdateItemDisplay` (`:383–520`). That body wires six item actions, and only one of them exists in
+   the port: `ReadItemWindow` (`InventoryCommon.js`, upstream `:897`). Missing, with the cites the
+   next rounds need: **`ConsumeItem`** (`:872`), **`OpenItemWindow`** (`:953`), **`DialogItemWindow`**
+   (`:960`), **`IdentifyItemWindow`** (`:996`), **`AbilitiesItemWindow`** (`:1036`), and with them
+   `ItemPress` (`:363`) — the closure factory every one of those buttons is installed through. So slice
+   (3) splits: **(3a)** `ItemPress` + `ConsumeItem` + `OpenItemWindow` + `DialogItemWindow` (the four
+   simple tails: consume a charge, open a container, talk to an item), **(3b)** `IdentifyItemWindow`
+   - `AbilitiesItemWindow` (the two real windows), **(3c)** `DisplayItem` + `UpdateItemDisplay` on top,
+     whose buttons then have somewhere to point. Until (3a)/(3b) land, the description window would have
+     to install disabled buttons — a stand-in, so it waits.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
