@@ -49,6 +49,8 @@ export function openProfsWindow(pc, services) {
 		[0, 0, 0],
 		levels,
 		0,
+		true, // bg2/GUICG9.py:27–28 passes the defaults: scrollbar on, weapprof from row 8
+		8,
 		services,
 	);
 	if (!selection) {

@@ -825,6 +825,12 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1908 (`SetupProfsWindow`'s two parameters — the r1907 finding, fixed).** `scroll` and
+   `profTableOffset` now exist after `classid` and are honoured (`:73`, `:86–160`); the three
+   callers branch as upstream (`DualClass.py:462–471` `IsBG2OrEE`, `LevelUp.py:247–250`
+   `IsBG2() or IsAnyEE()`, bg2/GUICG9 defaults). `r1908-profs-offset.test.js` (4 tests) pins the
+   offset math over real `Table` fixtures, the scrollbar gate, and the caller branches — including
+   that `IsBG2OrEE` is `["bg2","bg2ee"]`, not "any EE". Verified 955 → 956.
    **r1907 (`DCOpenProfsWindow`).** The merged skills-press/open-profs handler is split back
    into upstream's two functions (`dcMainSkillsPressIn`, `dcOpenProfsWindowIn`) and pinned
    (`r1907-dualclass-profswindow.test.js`, 6 tests): button off + step 3 before the load, the

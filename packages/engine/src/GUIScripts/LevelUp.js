@@ -25,7 +25,7 @@ import { IE } from "../includes/ie_stats.js";
 import { applyNamedEffect } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isBG1, isBG2OrEE } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBG2OrEE } from "./GameCheck.js";
 import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
 import { getHLACount, openHLAWindow } from "./LUHLASelection.js";
@@ -223,6 +223,9 @@ export function openLevelUpWindow(pc, services) {
 	// Proficiency allocation (LUProfsSelection.SetupProfsWindow BG2/EE levelup
 	// branch :92–107: sum 36, buttons 1, stars 48, labels 24, press 112, 7 rows,
 	// text area 110, scrollbar 108).
+	// LevelUp.py:247–250 — `IsBG2() or IsAnyEE()` gets the defaults; anything else passes
+	// `0, False, 0` (no scrollbar, weapprof from row 0).
+	const bg2OrEE = isBG2(services) || isAnyEE(services);
 	const sel = setupProfsWindow(
 		pc,
 		LUPROFS_TYPE_LEVELUP,
@@ -231,6 +234,8 @@ export function openLevelUpWindow(pc, services) {
 		level1,
 		level2,
 		0,
+		bg2OrEE,
+		bg2OrEE ? 8 : 0,
 		services,
 	);
 

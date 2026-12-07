@@ -87,10 +87,16 @@ const OFFSETS = {
  * stars" law (:251–261): level-up reads the actor, chargen and dual-class start
  * at zero (a ranger always gets 2 points in two-weapon style), and sorcerer
  * borrows the mage column (:236–238). */
-function buildRows(pc, gameData, className, proftype, tables = null) {
+function buildRows(
+	pc,
+	gameData,
+	className,
+	proftype,
+	tables = null,
+	offset = BG2_PROFS_TABLE_OFFSET,
+) {
 	const table = gameData.loadTable("weapprof");
 	if (!table) return null;
-	const offset = BG2_PROFS_TABLE_OFFSET;
 	const column = profsColumnOf(pc, gameData, className, proftype, tables, table);
 	const twoWeaponIndex = table.getRowIndex("2WEAPON");
 	const rows = [];
@@ -171,7 +177,10 @@ function profsColumnOf(pc, gameData, className, proftype, tables, weapprof) {
  * caller redraws and saves through ProfsSave (:429–451).
  * @param {number[]} level1 current levels, @param {number[]} level2 target levels
  * @param {number} classid dual-class target class id (0 = the actor's own class)
+ * @param {boolean} scroll wire the scrollbar (:86,109,122,137,149,160); non-EE callers pass false
+ * @param {number} profTableOffset first weapprof row (:73); 8 for BG2/EE, 0 for the rest
  * @returns selection state or null (logged refusal, rule 12)
+ * — the `scroll`/`profTableOffset` parameters verified, unit-tested (r1908-profs-offset.test.js)
  */
 export function setupProfsWindow(
 	pc,
@@ -181,6 +190,8 @@ export function setupProfsWindow(
 	level1 = [0, 0, 0],
 	level2 = [1, 1, 1],
 	classid = 0,
+	scroll = true,
+	profTableOffset = BG2_PROFS_TABLE_OFFSET,
 	svc = {},
 ) {
 	const { gameData, getString } = svc;
@@ -195,7 +206,8 @@ export function setupProfsWindow(
 		);
 		return null;
 	}
-	profsTableOffset = BG2_PROFS_TABLE_OFFSET;
+	// :73 — every row lookup below (and ProfsNullify) starts at this offset.
+	profsTableOffset = profTableOffset;
 	if (proftype === LUPROFS_TYPE_CHARGEN) {
 		const charGenWindow = getWindow(0, "GUICG");
 		if (charGenWindow) positionCharGenWin(window, charGenWindow);
@@ -212,7 +224,7 @@ export function setupProfsWindow(
 		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: no class row for the actor");
 		return null;
 	}
-	const rows = buildRows(pc, gameData, className, proftype, classTables);
+	const rows = buildRows(pc, gameData, className, proftype, classTables, profTableOffset);
 	if (!rows) {
 		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: weapprof.2da is missing");
 		return null;
@@ -346,7 +358,9 @@ export function setupProfsWindow(
 
 	// Scrollbar (:306–312): OnChange → ProfsRedraw, the proxy over the press
 	// column, then the top-index range.
-	const sb = window.getControl(offsets.scrollbar);
+	// :86–160 — the `if (scroll)` guards only decide whether ProfsScrollBar exists; without it
+	// the press column still works and only the bar is skipped.
+	const sb = scroll ? window.getControl(offsets.scrollbar) : null;
 	if (sb?.bindDictVariable) {
 		sb.setAction(ControlAction.ValueChange, () => {
 			topIndex = Math.max(0, Math.min(profCount, sb.value));

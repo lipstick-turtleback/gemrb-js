@@ -70,6 +70,7 @@ function stateFor({ profsWindow = fakeWindow(15), classId = 22 } = {}) {
 		profsWindow: null,
 		profsSel: null,
 		svc: {
+			gameType: "bg2ee", // r1908: the DualClass caller branches on IsBG2OrEE
 			getString: (ref) => `str:${ref}`,
 			loadWindow: (id, resref) => {
 				assert.deepEqual([id, resref], [15, "GUIREC"], "the profs window is GUIREC 15");
@@ -114,7 +115,7 @@ test("skills press disables the button, moves to step 3, then builds the window 
 	assert.equal(state.step, 3);
 	assert.equal(state.profsWindow, window);
 	assert.equal(window.modal(), 1, "the window is shown");
-	const [pc, type, win, cb, level1, level2, classid, svc] = setup.calls[0];
+	const [pc, type, win, cb, level1, level2, classid, scroll, offset, svc] = setup.calls[0];
 	assert.equal(pc, state.pc);
 	assert.equal(type, LUPROFS_TYPE_DUALCLASS, "the dual-class type, not level-up");
 	assert.equal(win, window);
@@ -122,6 +123,8 @@ test("skills press disables the button, moves to step 3, then builds the window 
 	assert.deepEqual(level1, [0, 0, 0]);
 	assert.deepEqual(level2, [1, 1, 1]);
 	assert.equal(classid, 22, "NewClassId re-read from clastext (:461), not the stale 99");
+	assert.equal(scroll, true, "EE: scrollbar on (r1908)");
+	assert.equal(offset, 8, "EE: weapprof from row 8 (r1908)");
 	assert.equal(svc, state.svc);
 	assert.equal(state.newClassId, 22, "the flow's copy is refreshed too");
 });

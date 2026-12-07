@@ -2471,3 +2471,31 @@ threading two parameters through the shared function and branching three callers
 its own.
 
 Verified **953 → 955**.
+
+## 2026-12-07 — `SetupProfsWindow` gets its two parameters back (r1908)
+
+r1907 recorded the gap; this round closes it. `setupProfsWindow` now takes `scroll` and
+`profTableOffset` immediately after `classid` — upstream's order — stores the offset once
+(`LUProfsSelection.py:73`), threads it into the row builder, and looks the scrollbar up only when
+`scroll` is true. Nothing else in the function changed: the same offset feeds `nullifyProfs`'s
+row range, so a non-EE game now zeroes the same rows it displays.
+
+The parameters exist for one reason: the callers disagree. `DualClass.py:462–471` and
+`LevelUp.py:247–250` each have an `if GameCheck...` pair and the else branch passes
+`classid, False, 0`; bg2's `GUICG9.py:27–28` keeps the defaults. Porting only the BG2/EE call —
+which is what the tree had — silently made the other games read the wrong weapprof rows and get a
+scrollbar they never had.
+
+A trap found while pinning it: `IsBG2OrEE` is **not** "BG2 or any EE". `GameCheck.py:39–40` reads
+`GemRB.GameType in ["bg2", "bg2ee"]`, so classic BG2 takes the _default_ branch; the `False, 0`
+branch belongs to BG1/IWD/PST. My first draft of the pin asserted the opposite and failed —
+which is exactly why the pin now covers three families (`bg2ee`, `bg2`, `bg1`) instead of two, so
+the misleading name cannot drift the branch later.
+
+The unit fixture builds real `Table` objects over synthetic 2DA (weapprof with 12 rows where row
+11 is `2WEAPON`, plus profs/Classes/ClassText/KitList) rather than method stubs: the earlier stub
+attempt kept failing on table APIs one at a time (`queryDefault`, `findTableValue`, …), and a
+stub that answers the wrong question is worse than no test. With real tables the row math is the
+engine's own: offset 8 yields 4 rows starting at profID 38, offset 0 yields all 12 from 30.
+
+Verified **955 → 956**. Found-issues row moved to the archive as `fixed r1908`.

@@ -417,6 +417,9 @@ export function dcOpenProfsWindowIn(state, { setup = setupProfsWindow } = {}) {
 	const classId = classText?.queryFieldSigned(state.className, "CLASSID");
 	if (classId !== undefined) state.newClassId = classId;
 	const redraw = () => dcProfsRedrawWindow(window, state.profsSel?.pointsLeft ?? -1);
+	// :462–471 — the EE call passes only `classid`, i.e. the defaults (scroll on, offset 8);
+	// every other game passes the level vectors explicitly and then `False, 0`.
+	const bg2OrEE = isBG2OrEE(state.svc);
 	state.profsSel = setup(
 		state.pc,
 		LUPROFS_TYPE_DUALCLASS,
@@ -425,6 +428,8 @@ export function dcOpenProfsWindowIn(state, { setup = setupProfsWindow } = {}) {
 		[0, 0, 0],
 		[1, 1, 1],
 		state.newClassId,
+		bg2OrEE,
+		bg2OrEE ? 8 : 0,
 		state.svc,
 	);
 	const done = window.getControl(76);
