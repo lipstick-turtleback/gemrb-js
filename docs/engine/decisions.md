@@ -2618,3 +2618,32 @@ modal — with a fake window whose `displayModal` rejects any other shadow.
 
 Verified **961 → 962**. Found-issues row: `DualClassWindow` skipped the Back button outside BG2,
 `fixed r1912`.
+
+## 2026-12-07 — the done tail ends with the record sheet, and only success resets the flow (r1913)
+
+`DCMainDonePress` is mostly delegation now: the numeric switch (MC flags, combo row, dual levels,
+XP, THAC0, saves, class abilities via `applyKit`, the old casting strip) lives in
+`core/DualClass.js::dualClass`, and the window tail keeps upstream's order around it —
+`ProfsSave` (`:148`), `SkillsSave` (`:184–185`), the switch, the priest grant (`:179–182`), the
+item dump (`:238`) and then, at `:240`:
+
+```python
+GUIREC.UpdateActorDescription (GemRB.GetView ("WIN_TOP"))
+```
+
+That last line was missing. Nothing failed loudly: the dual class itself worked, the window
+closed, and only the character sheet was wrong — still describing the old class until some other
+screen happened to redraw it. It is exactly the kind of omission a "the core owns the switch"
+comment invites, so the round's fix adds the call and the pin asserts the whole sequence, with
+`updateActorDescription` injected: profs save → skills save → switch → priest grant → dump →
+refresh → close.
+
+The refusal path needed its own decision. The old wrapper reset the module flow in a `finally`,
+which was harmless when the tail could not fail early — but a refused switch (no combo row, bad
+choice) returns while the window is still open, and clearing `flow` would have left a live window
+with no state behind it: no retry, no cancel. `dcMainDonePressIn` now returns `true` only after it
+closed the window, and the wrapper resets the flow only then; the pin asserts both the success
+(`true`) and the refusal (`false`, window untouched).
+
+Verified **962 → 963**. Found-issues row: the record sheet was never refreshed after a class
+switch, `fixed r1913`.

@@ -9,6 +9,23 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1913 — the record sheet was never refreshed after a class switch (**fixed r1913**)
+
+| Field         | Value                                                                                                                                                                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Severity      | P2 (stale character sheet after every dual class)                                                                                                                                                                                                                                            |
+| Subsystem     | GUI scripts — dual class (`GUIScripts/DualClass.js`)                                                                                                                                                                                                                                         |
+| Port location | `dcMainDonePress`, the window tail                                                                                                                                                                                                                                                           |
+| Oracle        | `DualClass.py:240` — `GUIREC.UpdateActorDescription (GemRB.GetView ("WIN_TOP"))`, immediately before the window closes                                                                                                                                                                       |
+| Finding       | The tail jumped from `DumpUnusableItems` (`:238`) straight to `Close ()`, so the record sheet kept showing the old class description, THAC0 and saves until something else happened to redraw it.                                                                                            |
+| Fix           | `dcMainDonePressIn` calls `updateActorDescription(topWindow(), pc, svc)` after the dump, resolving `WIN_TOP` through the scripting views (`svc.getView` fallback) and logging when the view is unavailable instead of skipping silently. Pinned by `r1913-dualclass-done.test.js` (6 tests). |
+| Status        | `fixed r1913`                                                                                                                                                                                                                                                                                |
+
+The round also hoisted the tail to `dcMainDonePressIn(state, deps)` with every effect injected, so
+the **order** is pinned: profs save → skills save → switch → priest grant → dump → record refresh →
+close, and a refused switch stops before all of the later steps and reports `false` so the flow is
+not reset (the window stays open for another pick). Verified 962 → 963.
+
 ## 2026-12-07 · r1912 — `DualClassWindow` skipped the Back button outside BG2 (**fixed r1912**)
 
 | Field         | Value                                                                                                                                                                                                                                                                                                      |

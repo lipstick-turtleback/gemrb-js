@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1913 (`DCMainDonePress`'s tail — the record refresh, fixed).** `:240`'s
+   `GUIREC.UpdateActorDescription(GetView("WIN_TOP"))` was missing; the tail is now
+   `dcMainDonePressIn(state, deps)` and pins the whole order (profs → skills → switch → priest
+   grant → dump → refresh → close) plus the refusal path, which reports `false` so the flow stays
+   alive. Found-issues row `fixed r1913`. Verified 962 → 963.
    **r1912 (`DualClassWindow` — the Back button, fixed).** Only `SetText` is BG2/EE-conditional
    upstream (`:85–91`); the port had gated the whole button, leaving BG1/IWD/PST with no Back.
    Fixed and pinned (`r1912-dualclass-mainwindow.test.js`, 5 tests) along with the rest of the

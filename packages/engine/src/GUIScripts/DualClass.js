@@ -11,6 +11,7 @@
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
+import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { SLOT } from "../core/Inventory.js";
@@ -29,6 +30,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { isBG2OrEE } from "./GameCheck.js";
 import { getActorClassTitle, getKitRowName } from "./GUICommon.js";
+import { updateActorDescription } from "./GUIREC.js";
 import { LUPROFS_TYPE_DUALCLASS, setupProfsWindow } from "./LUProfsSelection.js";
 import { LUSKILLS_TYPE_DUALCLASS, setupSkillsWindow } from "./LUSkillsSelection.js";
 import { openSpellsWindow } from "./LUSpellSelection.js";
@@ -740,23 +742,43 @@ function dcMainCancelPress() {
 	flow = null;
 }
 
-/** DCMainDonePress (DualClass.py:135–245): save picks, switch class, close.
- * The numeric class switch runs through the engine core (core/DualClass.js
- * dualClass — MC flags, combo row, dual level layout, XP, THAC0/saves, item
- * usability); the kit-ability CLAB swap is covered there by ApplyKit. */
-async function dcMainDonePress() {
-	const { pc, svc } = flow;
-	if (!flow.className) {
+/**
+ * DCMainDonePress (DualClass.py:144–245) — finish the dual class.
+ *
+ * The numeric class switch runs through the engine core (`core/DualClass.js::dualClass`): MC
+ * flags, combo row, dual level layout, XP, THAC0/saves and the old/new class abilities and
+ * casting are its laws, and the GUI reports the `NewMageSpells` pick through the seam so the
+ * core can honour it. What stays here is the window flow, in upstream's order: save the
+ * proficiencies (`:148`), save the thief skills (`:184–185`), switch, learn the new priest
+ * spells when a divine table was picked (`:179–182`), dump the now-unusable equipment
+ * (`:238`), refresh the record sheet (`:240`) and close.
+ *
+ * r1913: the record refresh was missing entirely, so a dual-classed character kept its old
+ * class description on the sheet until something else happened to redraw it.
+ * — verified, unit-tested (r1913-dualclass-done.test.js).
+ */
+export async function dcMainDonePressIn(
+	state,
+	{
+		dualClass = (pc, name, opts) => state?.svc?.dualClass?.(pc, name, opts),
+		learnPriest = learnPriestSpells,
+		dumpItems = dumpUnusableItems,
+		updateRecord = updateActorDescription,
+		topWindow = () => getScriptingView("WIN_TOP", 0) ?? state?.svc?.getView?.("WIN_TOP", 0) ?? null,
+	} = {},
+) {
+	if (!state) return false;
+	const { pc, svc } = state;
+	if (!state.className) {
 		Log(LogLevel.WARNING, "DualClass", "DCMainDonePress: no class was selected");
-		return;
+		return false;
 	}
-	flow.profsSel?.save(pc); // LUProfsSelection.ProfsSave (dualclass back-bits law :438–444)
-	// DualClass.py:167–172 — the old class's casting is stripped by the engine core's
-	// dualClass (r1689 W10-ITEM-7), which now owns that law; the GUI only reports the
-	// NewMageSpells pick through the seam so the core can honour it.
-	flow.skillsSel?.save?.(pc); // DualClass.py:184–185
-	const result = await svc.dualClass?.(pc, flow.className, {
-		newMageSpells: Boolean(flow.newMageSpells),
+	state.profsSel?.save(pc); // LUProfsSelection.ProfsSave (dualclass back-bits law :438–444)
+	// DualClass.py:167–172 — the old class's casting is stripped by the core seam, which now
+	// owns that law (r1689 W10-ITEM-7).
+	state.skillsSel?.save?.(pc); // DualClass.py:184–185
+	const result = await dualClass(pc, state.className, {
+		newMageSpells: Boolean(state.newMageSpells),
 	});
 	if (!result?.ok) {
 		Log(
@@ -765,19 +787,36 @@ async function dcMainDonePress() {
 			"DCMainDonePress: the class switch refused ({})",
 			result?.reason ?? "no dualClass seam",
 		);
-		return;
+		return false;
 	}
 	// DualClass.py:178–182 learns the new priest spells AFTER the old class's casting was
-	// stripped (:171) but BEFORE the class write (:214) — in this port the strip lives
-	// inside the core seam (core/DualClass.js), so the grant must follow a successful
-	// switch or the spells it just learned are wiped and the PC ends up with none.
-	if (flow.newPriestMask) {
-		learnPriestSpells(pc, 1, flow.newPriestMask, svc); // DualClass.py:525–528
+	// stripped (:171) but BEFORE the class write (:214) — in this port the strip lives inside
+	// the core seam, so the grant must follow a successful switch or the spells it just learned
+	// are wiped and the PC ends up with none.
+	if (state.newPriestMask) {
+		learnPriest(pc, 1, state.newPriestMask, svc);
 		pc.spellbook?.setMemorizableSpellsCount(1, IE_SPELL_TYPE_PRIEST, 0);
 	}
-	// DualClass.py:238 — after the new THAC0/saves are in place, every equipped item the new
+	// DualClass.py:236–238 — after the new THAC0/saves are in place, every equipped item the new
 	// class cannot use is dumped before the window closes.
-	dumpUnusableItems(pc, svc);
-	flow.window?.close();
-	flow = null;
+	dumpItems(pc, svc);
+	// DualClass.py:240 — `GUIREC.UpdateActorDescription (GemRB.GetView ("WIN_TOP"))`; the
+	// record sheet has to show the new class before the window goes away.
+	const records = topWindow();
+	if (records) updateRecord(records, pc, svc);
+	else
+		Log(
+			LogLevel.WARNING,
+			"DualClass",
+			"DCMainDonePress: WIN_TOP is unavailable; the record sheet is stale",
+		);
+	state.window?.close();
+	return true;
+}
+
+/** The flow wrapper: `DCMainDonePress()` over the live globals, then the module reset — but
+ * only on success: a refused switch leaves the window open and the flow alive so the player can
+ * change the pick or cancel. */
+async function dcMainDonePress() {
+	if (await dcMainDonePressIn(flow)) flow = null;
 }
