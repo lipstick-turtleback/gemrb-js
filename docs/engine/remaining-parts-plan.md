@@ -1413,8 +1413,12 @@ The order follows AGENTS.md "Default target and sequencing".
    and the page itself: the AC components, the four AC modifiers, arcane spell failure and the saving
    throws. **slice 6** (r1984) is `DisplaySkills` (809–852) — the shared `PrintStatTable` over
    `skillsta`/`featreq` and `skills`/`feats`: the three skill-row shapes (trained `value (base)`,
-   untrained-and-unspent bare `value`, zero hidden) and the feat rows, sorted by name. Next: the help
-   window (`OpenHelpWindow`) and the level-up windows.
+   untrained-and-unspent bare `value`, zero hidden) and the feat rows, sorted by name. **slice 7**
+   (r1985) is the help pane — `CloseHelpWindow`, `OpenHelpWindow` (window 57, the eleven `topics`
+   rows), `UpdateHelpWindow` (the topic's description table and the scrollbar's `START_ROW`, negative
+   meaning "count from the end") and `RefreshHelpWindow` (the visible slice, `*` cells locked out,
+   the description from the topic's `DESC_COL`). Next: the level-up windows
+   (`OpenLevelUpWindow`, `OpenLUKitWindow`, `OpenLUProfsWindow`).
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 

@@ -15,6 +15,7 @@
 // falls back to its global.
 
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
+import { ControlAction } from "../../core/GUI/Control.js";
 import { COLOR_TYPE } from "../../core/GUI/TextArea.js";
 import { BitOp } from "../../core/globals.js";
 import { IE_INV_ITEM } from "../../core/Inventory.js";
@@ -312,11 +313,174 @@ export function getNextLevelExp(svc, level, adjustment, asString = 0) {
 /* ------------------------------------------------------- slice 2: the window */
 
 /**
- * OpenHelpWindow (GUIREC.py:1050–1080) — the help pane is slice 3. Until then the button is
- * wired to a named gap rather than left dead (rule 12).
+ * CloseHelpWindow (GUIREC.py:1035–1047) — the information window and its description table are
+ * dropped; both are module globals upstream, so this is the whole teardown.
  */
-export function openHelpWindow(_svc) {
-	Log(LogLevel.WARNING, "iwd2/GUIREC", "OpenHelpWindow: the help pane is not ported yet");
+export function closeHelpWindow() {
+	if (informationWindow) {
+		informationWindow.close?.(); // :1040–1042
+		informationWindow = null;
+	}
+	if (descTable) descTable = null; // :1043–1045
+}
+
+/**
+ * OpenHelpWindow (GUIREC.py:1050–1080) — the in-game help pane: window 57 of the GUIREC pack,
+ * the eleven topic buttons down its left side (`topics.2da` row i names topic i), and the Done
+ * button. A topic without a title stays in the window but is locked out, which is how upstream
+ * hides the rows the current game has no help for.
+ */
+export function openHelpWindow(svc) {
+	informationWindow = svc.LoadWindow?.(57, "GUIREC") ?? null; // :1052
+	const window = informationWindow;
+	if (!window) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenHelpWindow: window 57 of pack GUIREC is missing");
+		return;
+	}
+
+	helpTable = svc.LoadTable("topics"); // :1054
+	if (!helpTable) {
+		// rule 12: upstream would raise on the first GetValue of a missing table
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenHelpWindow: topics is missing");
+		window.close?.();
+		informationWindow = null;
+		return;
+	}
+	svc.SetVar("Topic", 0); // :1055
+	svc.SetVar("TopIndex", 0); // :1056
+
+	for (let i = 0; i < 11; i++) {
+		// :1058–1071
+		const title = tableGetValue(helpTable, i, 0); // :1059 — a strref, or 0
+		const button = window.getControl(i + 27); // :1060
+		const label = window.getControl(i + 0x10000004); // :1061
+
+		svc.Control_SetVarAssoc?.(button, "Topic", i); // :1063
+		if (title) {
+			svc.Control_SetText?.(label, title); // :1065 (a number is a strref)
+			svc.Button_SetState?.(button, ButtonState.LOCKED); // :1066
+			svc.Control_SetAction?.(button, () => updateHelpWindow(svc)); // :1067
+		} else {
+			svc.Control_SetText?.(label, ""); // :1069
+			svc.Button_SetState?.(button, ButtonState.DISABLED); // :1070
+		}
+	}
+
+	// :1073–1076 — done
+	const done = window.getControl(1);
+	svc.Control_SetText?.(done, 11973);
+	svc.Control_SetAction?.(done, () => closeHelpWindow());
+	svc.Window_ShowModal?.(window, MODAL_SHADOW_GRAY); // :1076
+
+	updateHelpWindow(svc); // :1077
+}
+
+/**
+ * UpdateHelpWindow (GUIREC.py:1082–1112) — a topic was chosen: recolour the topic list, load that
+ * topic's description table, point the scrollbar at it and repaint.
+ *
+ * The scrollbar's starting row is the topic's `START_ROW`: a negative value means "count from the
+ * end" (`-startrow - 10`), otherwise the table is shown from its last ten rows backwards. Upstream
+ * leaves `i` unbound when a topic has no description table and a non-negative start row, which
+ * would raise; the port logs that case and starts at the top (rule 12).
+ */
+export function updateHelpWindow(svc) {
+	const window = informationWindow;
+	if (!window) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "UpdateHelpWindow: the help window is gone");
+		return;
+	}
+
+	if (topic !== svc.GetVar("Topic")) {
+		// :1087–1091 — a new topic resets the scroll position and the selection
+		topic = svc.GetVar("Topic");
+		svc.SetVar("TopIndex", 0);
+		svc.SetVar("Selected", 0);
+	}
+
+	for (let i = 0; i < 11; i++) {
+		// :1093–1099 — the chosen topic is yellow, the others white
+		const label = window.getControl(i + 0x10000004);
+		const color = topic === i ? COLOR_YELLOW : COLOR_WHITE;
+		svc.Control_SetColor?.(label, color);
+	}
+
+	const resource = tableGetValue(helpTable, topic, 1); // :1101
+	if (descTable) descTable = null; // :1102–1103
+	if (resource) descTable = svc.LoadTable(resource); // :1105–1106
+
+	const startrow = tableGetValue(helpTable, topic, 4); // :1108
+	let i = 0;
+	if (startrow < 0) {
+		i = -startrow - 10; // :1110 — count from the end
+	} else {
+		if (descTable)
+			i = descTable.getRowCount() - 10 - startrow; // :1113
+		else
+			Log(
+				LogLevel.ERROR,
+				"iwd2/GUIREC",
+				"UpdateHelpWindow: topic {} has no description table",
+				topic,
+			);
+		if (i < 0) i = 0; // :1114
+	}
+
+	// :1116–1119 — the scrollbar publishes TopIndex, its OnChange redraws, and it is the proxy
+	const scrollBar = window.getControl(4);
+	scrollBar?.bindDictVariable?.("TopIndex", i);
+	scrollBar?.setAction?.(ControlAction.ValueChange, () => refreshHelpWindow(svc));
+	window.setEventProxy?.(scrollBar);
+
+	refreshHelpWindow(svc); // :1121
+}
+
+/**
+ * RefreshHelpWindow (GUIREC.py:1123–1151) — the visible ten-row slice of the topic's description
+ * table: each row's title in the column the topic names (`titlecol`), a `*` cell meaning "no row"
+ * and locking the button out, the selected row yellow, and the description at the bottom.
+ */
+export function refreshHelpWindow(svc) {
+	const window = informationWindow;
+	if (!window) {
+		Log(LogLevel.ERROR, "iwd2/GUIREC", "RefreshHelpWindow: the help window is gone");
+		return;
+	}
+	const selectedTopic = svc.GetVar("Topic"); // :1125
+	const topIndex = svc.GetVar("TopIndex"); // :1126
+	const selected = svc.GetVar("Selected"); // :1127
+
+	const titlecol = tableGetValue(helpTable, selectedTopic, 2); // :1129
+	const desccol = tableGetValue(helpTable, selectedTopic, 3); // :1130
+	let startrow = tableGetValue(helpTable, selectedTopic, 4); // :1131
+	if (startrow < 0) startrow = 0; // :1132
+
+	for (let i = 0; i < 11; i++) {
+		// :1134–1147
+		const button = window.getControl(i + 71);
+		const label = window.getControl(i + 0x10000030);
+
+		const color = i + topIndex === selected ? COLOR_YELLOW : COLOR_WHITE;
+		svc.Control_SetColor?.(label, color); // :1139–1143
+
+		let title = "";
+		if (descTable) title = tableGetValue(descTable, i + startrow + topIndex, titlecol); // :1146
+		if (title !== "*") {
+			svc.Control_SetText?.(label, title); // :1148
+			svc.Button_SetState?.(button, ButtonState.LOCKED); // :1149
+			svc.Control_SetVarAssoc?.(button, "Selected", i + topIndex); // :1150
+			svc.Control_SetAction?.(button, () => refreshHelpWindow(svc)); // :1151
+		} else {
+			svc.Control_SetText?.(label, ""); // :1153
+			svc.Button_SetState?.(button, ButtonState.DISABLED); // :1154
+		}
+	}
+
+	let desc = "";
+	if (!(selected < 0 || !descTable)) desc = tableGetValue(descTable, selected + startrow, desccol); // :1157–1160
+
+	const textArea = window.getControl(2); // :1162
+	svc.Control_SetText?.(textArea, desc); // :1163
 }
 
 /** OpenLevelUpWindow (GUIREC.py:1176–1243) — the level-up frame is slice 4. */
@@ -326,6 +490,11 @@ export function openLevelUpWindow(_svc) {
 
 /** GUIDefines.py:71 `ColorWhitish` — the record text area's normal text colour. */
 const COLOR_WHITISH = new Color(215, 215, 215, 255);
+/** GUIREC.py:1096–1098 — the help pane's two label colours. */
+const COLOR_YELLOW = new Color(255, 255, 0, 255);
+const COLOR_WHITE = new Color(255, 255, 255, 255);
+/** MODAL_SHADOW_GRAY (GUIDefines.py) — OpenHelpWindow's shadow (:1076). */
+const MODAL_SHADOW_GRAY = 1;
 
 /** The six ability rows: stat, score control, bonus control (GUIREC.py:947–1016, 950–1016). */
 const ABILITY_ROWS = Object.freeze([

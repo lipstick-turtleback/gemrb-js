@@ -4162,3 +4162,34 @@ A missing table is reported by name and the half is skipped (rule 12); upstream 
 Pinned by `r1984-iwd2-skills.test.js` (5): the three skill shapes, the hidden zero rows, the feat
 stat/level and bare-name forms, the name sort, and the missing-table report. This completes the four
 record pages; the remaining GUIREC limbs are the help window and the level-up windows.
+
+## 2026-12-07 — the in-game help pane (r1985, GUIREC slice 7)
+
+`CloseHelpWindow`/`OpenHelpWindow`/`UpdateHelpWindow`/`RefreshHelpWindow` (GUIREC.py:1035–1151) are the
+record's Information button: window 57 of the GUIREC pack, eleven topic buttons whose titles come from
+`topics.2da`, a scrollbar over the chosen topic's description table, and a text area for the description.
+
+Four things the Python does that a transcription would get wrong:
+
+- **The topic list hides by locking, not by hiding.** An empty `TITLE` cell keeps the control in the
+  window but sets `IE_GUI_BUTTON_DISABLED` and clears its label (`:1069–1070`) — the pane's geometry is
+  authored, so the rows cannot simply be skipped.
+- **`START_ROW` is a signed hint, not an index.** A negative value is a count from the end
+  (`-startrow - 10`, `:1110`); a non-negative one positions the scrollbar that many rows from the
+  table's bottom (`rows - 10 - startrow`, `:1113`), clamped at zero. Reading it as a plain first-row
+  index lands the pane in the wrong place for every topic but the first.
+- **Upstream can leave `i` unbound** when a topic has no description table _and_ a non-negative
+  `START_ROW`: the Python's `i` is only assigned inside `if DescTable`, and the following
+  `if i < 0` then raises `NameError`. The port logs the topic and starts at the top (rule 12) — the one
+  deliberate difference in the pane, and it is a path upstream crashes on.
+- **The scrollbar is the window's event proxy** (`Window.SetEventProxy(ScrollBar)`, `:1119`), not a
+  press column, so the port binds `TopIndex` with `bindDictVariable` and hangs the redraw on
+  `ControlAction.ValueChange` — the same idiom `LUSkillsSelection` uses for its authored scrollbar.
+
+A missing window or `topics` table is reported by name and the half-built window is closed again
+(rule 12); upstream would raise out of `LoadWindow`'s `None` at the first `GetControl`.
+
+Pinned by `r1985-iwd2-help.test.js` (9): the modal open and the topic states, both `START_ROW` laws and
+the clamp, the no-description-table report, the yellow/white recolour and the selection reset, the
+visible slice with its `*` cells, and the description area. The r1980 window test now asserts the help
+button reaches the real pane. Remaining GUIREC limbs: the level-up windows.
