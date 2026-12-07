@@ -3984,3 +3984,23 @@ sides only touch the binding inside a function body.
 **Item 5 ordering:** `iwd2/GUIREC` (1495 lines, blocks `SPPartyFormation` and the record panes) is the
 next block; `CharOverview`'s PCStats pane and the remaining overlays follow. Pinned by
 `r1977-iwd2-chargen9.test.js` (11).
+
+## 2026-12-07 — IWD2's eight chargen step pages (r1978)
+
+With `CharOverview` (r1975) and `CharGen9` (r1977) in place, the pages between them are thin, so they
+land as one round: `CharGen.py` … `CharGen8.py`, 10–38 lines each, each its own file because each is its
+own GemRB module. Walking them in `STEPS` order is now a complete flow — gender, race, class/kit,
+alignment, the rolled abilities, the hated race, appearance, name, then the finalisation.
+
+Three details worth keeping: `CharGen.py` builds `charbase` with `slot | 0x8000` (CreatePlayer's
+used-by-chargen bit, the same one CancelPress uses to delete a slot); `CharGen3.py` keeps the base race in
+`IE_RACE` and only the _low byte_ of the subrace in `IE_SUBRACE`, which is exactly the half `GetRace`
+packs back (`IDLUCommon.py:41–46`); and `CharGen4.py` writes the kit's `CLASSID` (not the row number),
+then zeroes every class level and sets this class's to 1 — upstream's comment says that only works for a
+first-level character, and the port keeps the restriction instead of inventing a general path.
+
+The `Ability <i>` variables are written onto the actor here rather than at roll time because "the feat
+code will work" only once the stats exist (`CharGen6.py:11`); an unset ability is take as 0, matching
+Python's `SetPlayerStat(…, None)`.
+
+Pinned by `r1978-iwd2-chargen-steps.test.js` (7).

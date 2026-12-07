@@ -429,6 +429,14 @@ import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+import * as CharGenIwd2Gui from "./GUIScripts/iwd2/CharGen.js";
+import * as CharGen2Iwd2Gui from "./GUIScripts/iwd2/CharGen2.js";
+import * as CharGen3Iwd2Gui from "./GUIScripts/iwd2/CharGen3.js";
+import * as CharGen4Iwd2Gui from "./GUIScripts/iwd2/CharGen4.js";
+import * as CharGen5Iwd2Gui from "./GUIScripts/iwd2/CharGen5.js";
+import * as CharGen6Iwd2Gui from "./GUIScripts/iwd2/CharGen6.js";
+import * as CharGen7Iwd2Gui from "./GUIScripts/iwd2/CharGen7.js";
+import * as CharGen8Iwd2Gui from "./GUIScripts/iwd2/CharGen8.js";
 import * as CharGen9Iwd2Gui from "./GUIScripts/iwd2/CharGen9.js";
 import * as CharOverviewIwd2Gui from "./GUIScripts/iwd2/CharOverview.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
@@ -588,6 +596,18 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		Name: NameIwd2Gui,
 		// iwd2/CharOverview.py — the shared chargen frame every chargen window builds on.
 		CharOverview: CharOverviewIwd2Gui,
+		// iwd2/CharGen.py … CharGen8.py — the eight chargen step pages, in walking order:
+		// the base creature, then gender, race, class/kit, alignment, the rolled abilities,
+		// the hated race and the appearance. Each one is a couple of stat writes plus
+		// CharOverview.UpdateOverview(n); bg2's same-named pages are a different flow.
+		CharGen: CharGenIwd2Gui,
+		CharGen2: CharGen2Iwd2Gui,
+		CharGen3: CharGen3Iwd2Gui,
+		CharGen4: CharGen4Iwd2Gui,
+		CharGen5: CharGen5Iwd2Gui,
+		CharGen6: CharGen6Iwd2Gui,
+		CharGen7: CharGen7Iwd2Gui,
+		CharGen8: CharGen8Iwd2Gui,
 		// iwd2/CharGen9.py — the last chargen page: it finalises the character (resistances,
 		// saves, hp, gold, level, biography) and hands over to SPPartyFormation, and owns
 		// the GUICG 51 bio editor. bg2's CharGen9 only shows the overview.

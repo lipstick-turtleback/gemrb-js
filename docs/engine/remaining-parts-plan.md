@@ -1397,8 +1397,9 @@ The order follows AGENTS.md "Default target and sequencing".
    overlays. **r1976 closed the rest of IDLUCommon's chargen half** (`LEVELS`, `AddResistances`,
    `GetRace`, `SetupSavingThrows`) — the four things `CharGen9.NextPress` calls — and **r1977 ported that
    page itself** (`iwd2/CharGen9.js`: the full finalisation sequence plus the GUICG 51 bio editor), so the
-   chargen family now ends where upstream ends: `SPPartyFormation`. `GUIREC` (1495 lines) is the next
-   block — it gates `SPPartyFormation` and the record panes.
+   chargen family now ends where upstream ends: `SPPartyFormation`. **r1978 added the eight step pages
+   between them** (`CharGen.py` … `CharGen8.py`), so the whole iwd2 chargen flow now exists end to end.
+   `GUIREC` (1495 lines) is the next block — it gates `SPPartyFormation` and the record panes.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
