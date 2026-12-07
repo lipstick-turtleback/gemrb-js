@@ -4346,3 +4346,54 @@ spans were stale** (`fx_prayer` cited `:573–600` where the function is `:1073�
 UNCITED while their bodies were faithful. All 19 were re-derived from the census `name → span` map, so the
 plugin now reads **`clean`** — 0 flags over 23 rows — with `--cite-outside` at 0 as well. `IWDOpcodes` was
 already clean from r2047 and is unchanged by LB-5 (its one SHALLOW row is the recorded compression).
+
+## 2026-12-07 · r2051 (read only) — `core/Game.cpp`'s five SHALLOW rows are compressions, and one near-miss
+
+`core/Game.cpp` (108 rows, 52.4 % depth) carried five SHALLOW rows and all five are faithful one-liners in
+JS against a spelled-out loop upstream: `GetGlobalActorByGlobalID` (`:207–220`) is two `.find`s,
+`GetPartySize` (`:510–523`) is `.filter(isAlive).length`, and `DelPC`/`DelNPC` (`:259–290`) are the splice
+plus the same `-1` guards. No row here is work.
+
+**The near-miss is worth recording.** `GetPC(slot, onlyAlive)` (`:222–237`) looks like "the slot-th alive
+PC" — `for (pc : PCs) { if (IsAlive(pc) && !slot) return pc; --slot; }` — and that reading would have made
+the port's `getPC(slot, true) = pcs[slot] if alive` wrong for every party with a dead member. It is not:
+`slot` is `size_t`, so the `--slot` on a dead member **wraps to SIZE_MAX** and the `!slot` test can never
+pass again — the dead member consumes the slot and the call answers null, which is exactly what the port
+does. r1694 had already pinned this ("DISPROVEN: getPC(onlyAlive) indexes the array, the dead consume a
+slot", `r1694-truthfulness-highs.test.js:114–129`), and the re-read agrees with it; the trap is that a
+C++ unsigned decrement carries a law that the JavaScript spelling cannot show, so the pin stays as the
+guard against a later "fix" that reads the loop without the type.
+
+## 2026-12-07 · r2051 — the party/actor/map corpus's 19 remaining core flags: all factoring
+
+Continuing the census order after `Interface.cpp` (r2049) and the opcode plugins (r2050), the next three
+core files carried 14 flags between them — `core/Map.cpp` (5), `core/Scriptable/Actor.cpp` (5, one of them
+the constructor's FEATURE-DROP) and `core/Inventory.cpp` (4). Every one is the port's **factoring**, and the
+read is recorded so the next census pass can skip them:
+
+| Row (span)                                     | Flag         | Where the law actually lives                                                                                                                                                                                                                                    |
+| ---------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Map::SelectObject` (`:86–142`)                | SHALLOW      | same branch count as upstream (13); the JS is one statement per branch instead of upstream's block-per-case.                                                                                                                                                    |
+| `Map::GetColor` (`:159–174`)                   | SHALLOW      | a getter over `this.Background` — one line, the same law.                                                                                                                                                                                                       |
+| `Map::UpdateScripts` (`:424–646`)              | SHALLOW      | the body is complete but its two long limbs are extracted: `#updateMovement` (the `DoStep`/speed/dialogue walk) and `#updateInfoPoints` (`Map.cpp:610–646`), both cited at the call.                                                                            |
+| `Map::GetActorCount` (`:1987–1999`)            | SHALLOW      | `actors.filter(...).length`.                                                                                                                                                                                                                                    |
+| `Map::GetScriptableByDialog` (`:2098–2126`)    | SHALLOW      | JS has **more** branches (10 vs 4) because the port spells out the dialog-resref/`IsPartyMember` guards.                                                                                                                                                        |
+| `Actor::Actor` (`:261–290`)                    | FEATURE-DROP | the one "dropped" token is `GameType`, i.e. `CFGCache.currentGameType != core->config.GameType` — the documented **AC-1** deviation (r1954): the tables are re-derived per boot instead of gated, and the field is kept for struct parity (`Actor.js:172–178`). |
+| `Actor::OverrideVVC` (`:1289–1322`)            | SHALLOW      | JS has more branches (11 vs 6): the py-generated `ov_*` table is replaced by the `OV` map plus explicit arms.                                                                                                                                                   |
+| `Actor::UpdateDrawingState` (`:8568–8604`)     | SHALLOW      | the vfx loop is `updateVvcCells` (the full body: disable-overlay skip, `SequenceFlags`/`STATIC` reposition, end-reached dict erase, `P_RELEASE`), and this method is upstream's three-step order around it.                                                     |
+| `Actor::GetSoundFolder` (`:9217–9239`)         | SHALLOW      | JS has more branches (12 vs 3) for the same `soundfolders.2da` walk.                                                                                                                                                                                            |
+| `Actor::GetArmorSkillPenalty` (`:11380–11427`) | SHALLOW      | one-line delegation to `getArmorSkillPenaltyParts`, which carries the whole out-param body (third-edition gate, proficiency zeroing, magical `-1` clamp, shield proficiency); pinned by `batch62-actor.test.js:294–313`.                                        |
+| `Inventory::Init` (`:74–87`)                   | SHALLOW      | field initialisation, one statement per member.                                                                                                                                                                                                                 |
+| `Inventory::HasItemInSlot` (`:233–246`)        | SHALLOW      | same four branches, `?.` spelling.                                                                                                                                                                                                                              |
+| `Inventory::GetWeaponSlot` (`:1257–1261`)      | OVERLOAD     | the overload pair; the port keeps `getWeaponSlot()` and the renamed `getWeaponSlotFromQuick` the census already lists as the sibling row.                                                                                                                       |
+| `Inventory::GetEquipExclusion` (`:1896–1909`)  | SHALLOW      | same two branches.                                                                                                                                                                                                                                              |
+
+No row here is work, so the round's only change is this record (plus the `Game.cpp` near-miss above).
+
+**Where the census stands after r2044–r2051** (`port-depth --all --seams`, 23 files, **66 flags**): every
+file with three or more flags has now been read — `core/Interface.cpp` 10, `FXOpcodes` 7, `Game` 5, `Map` 5,
+`Actor` 5, `View` 4, `Window` 4, `Inventory` 4, `TextContainer` 3 — and none of those reads found a real gap
+except `Interface`'s **IF-1** (open, blocked on display creation moving into the engine). What is left is
+nine files with one or two flags each: `GameData` (2), `GameScript` (2), `Button` (2), `TextArea` (2),
+`VFS` (2, read at r1822), `Console` (1), `EventMgr` (1, read r1934), `ScrollBar` (1), `Slider` (1),
+`Projectile` (1), `Spellbook` (1), `TTFFont` (1), `TTFFontManager` (1) — the next census-sized round.

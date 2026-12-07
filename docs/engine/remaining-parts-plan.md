@@ -242,6 +242,18 @@ Two order changes the measurement forced. Both are questions to settle by readin
 | 1.13 | Small Scriptable family | 51+8 · 50+10 · 78+30 · 42+6 · 33+10 · 26+5 | **Done r1783** ([audit](audit-scriptable-family-2026-12-06.md)): six files, 159 rows, 0 unresolved, flags 35 → 5 artifacts, 45 cite lines fixed. Two real debug gaps: `MoveTag` + its scheduler traces (helper + 2 ported, **MV-1 open**: 17 sites listed) and `SetLastTrigger`'s TRIGGERS line + id guard (**S-2 fixed**, `ScriptDebugLog` moved to a leaf module to break an import cycle). Depths: Movable 60.8→60.9, Scriptable 61.1→61.6. | existing per-class tests |
 | 1.14 | `core/TileMap.cpp` + `.h`, `core/Video/Video.cpp` + `.h` | 29+29 · 14+32 | **Done r1784** ([audit](audit-tilemap-video-2026-12-06.md)): the predicted outcome — every row scores full branch credit (TileMap 26/26, Video 27/27), the residual 53.7 % / 44.5 % is comments, declarations and driver-owned forwarding. Both ledger records flipped `partial` → `ported` with the reason recorded; the depth set drops 28 → 26 partial `.cpp`. Fourteen flags read, all artifacts (overload spans; a release-only `assert`; two empty GREY/SEPIA stubs). | existing |
 
+**Post-close census sweep (r2044–r2051).** Phase 1 is closed but the census keeps re-measuring, so the
+files it still flags were re-read in flag order: `TextContainer` (r2044), `TextArea` (r2045), `Window`
+(r2046), `IWDOpcodes` (r2047), `View` (r2048), `Interface` (r2049), `FXOpcodes` + `PSTOpcodes` (r2050), and
+`Game`/`Map`/`Actor`/`Inventory` (r2051). Those nine files are every file with three or more flags; between
+them they were 56 of the engine's 66 flags, and the only real gap the sweep found is `Interface`'s **IF-1**
+(open, blocked on display creation moving into the engine) — plus two instrument lies fixed on the way
+(**LB-4** forwarded-shim cites, **LB-5** opcode helper/factory-argument bodies) and one correction to a
+previous round's fold (**VIEW-1**). What remains is thirteen files with one or two flags each, the next
+census-sized round; the per-row read is in [`found-issues.md`](found-issues.md).
+
+---
+
 ## 5. Phase 2 — FXOpcodes depth (largest single block; ~20–30 rounds) — **CLOSED r1810**
 
 `:plugins/FXOpcodes/FXOpcodes.cpp` has 8,678 LOC and **334** `EffectDesc` rows, **333 of them bound**
