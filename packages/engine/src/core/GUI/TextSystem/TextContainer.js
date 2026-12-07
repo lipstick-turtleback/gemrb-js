@@ -372,7 +372,7 @@ export class ContentContainer extends View {
 		this.sizeChanged(new Size()); // cpp:262–265
 	}
 
-	/** SetMargin (TextContainer.cpp:282–286 / :288–291). Both overloads: a Margin-shaped
+	/** SetMargin (TextContainer.cpp:282–286 + TextContainer.cpp:288–291). Both overloads: a Margin-shaped
 	 * object, or the numeric Margin ctors (:112–114): 1 arg = all `top`, 2 args
 	 * bottom=top/left=right, 3 args left=right. */
 	setMargin(top, right = null, bottom = null, left = null) {

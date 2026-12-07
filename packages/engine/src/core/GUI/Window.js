@@ -371,10 +371,11 @@ export class Window extends ScrollView {
 		}
 	}
 
-	/** FocusLost / FocusGained (Window.cpp:54–59 + 61–66) — the window-level handlers. */
+	/** FocusLost (Window.cpp:54–59) — run the window-level LostFocus handler. */
 	focusLost() {
 		this.#runEventHandler(WindowAction.LostFocus);
 	}
+	/** FocusGained (Window.cpp:61–66) — the GainedFocus twin. */
 	focusGained() {
 		this.#runEventHandler(WindowAction.GainedFocus);
 	}
@@ -489,14 +490,16 @@ export class Window extends ScrollView {
 		return false;
 	}
 
-	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (Window.cpp:629–644 + 646–654). Upstream's
-	 * `find` + `erase` before the insert is what a Map.set already does; a key below
-	 * `' '` is refused (:631–633), which is the SHALLOW flag's whole story. */
+	/** RegisterHotKeyCallback (Window.cpp:629–644). Upstream's `find` + `erase` before the
+	 * insert is what a Map.set already does; a key below `' '` is refused (:631–633), which is
+	 * the SHALLOW flag's whole story. */
 	registerHotKeyCallback(callback, key) {
 		if (key < 0x20) return false;
 		this.hotKeys.set(key, callback);
 		return true;
 	}
+	/** UnRegisterHotKeyCallback (Window.cpp:646–654) — erase only when the stored callback is
+	 * the same target (FunctionTargetsEqual), else answer false. */
 	unRegisterHotKeyCallback(callback, key) {
 		if (this.hotKeys.get(key) !== callback) return false;
 		return this.hotKeys.delete(key);

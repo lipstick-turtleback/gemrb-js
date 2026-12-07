@@ -4572,3 +4572,21 @@ Pinned by `r2057-boot-no-literal-gametype.test.js` (a `gameType === "…"` scan 
 nothing, `HAS_EE_EFFECTS` is evaluated once, and the aux `combined` reads that value); the two
 mechanisms themselves stay pinned by `tlk-override.test.js` (combined and TOH/TOT formats) and
 `gam-write.test.js` (`hasEEEffects`).
+
+## 2026-12-07 · r2058 — three surviving UNCITED rows: joint doc blocks and an unreadable range
+
+The read-out said the GUI census was at 0 UNCITED. Re-measuring the whole engine
+(`port-depth --all --seams --json`: 44 files, 65 flags) found **three** UNCITED rows left, all of the
+same shape — a faithful body whose documentation does not name its span:
+
+| Id    | Severity | Port location                                      | Oracle                                  | Finding                                                                                                                                                          | Status        |
+| ----- | -------- | -------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| DOC-1 | P4       | `core/GUI/Window.js` `focusLost`/`focusGained`     | `Window.cpp:54–59`, `:61–66`            | One joint block (`FocusLost / FocusGained (…54–59 + 61–66)`) sat above the first body, so `focusGained` had no doc of its own. Split into one block per body.    | `fixed r2058` |
+| DOC-2 | P4       | `core/GUI/Window.js` hotkey register/unregister    | `Window.cpp:629–644`, `:646–654`        | Same joint-block shape: `unRegisterHotKeyCallback` was documented only by the pair's block. Split; its `FunctionTargetsEqual` refusal now carries its own cite.  | `fixed r2058` |
+| DOC-3 | P4       | `core/GUI/TextSystem/TextContainer.js` `setMargin` | `TextContainer.cpp:282–286`, `:288–291` | The second range was written `/ :288–291` after a file cite — the same unreadable-continuation defect r2052 fixed in `TextArea`. The file name is written again. | `fixed r2058` |
+
+All three bodies were already faithful and already pinned (`gui-control-window.test.js:128,358–366`,
+`gui-console-window.test.js:129`, `gui-controls.test.js:138`, `gui-draw.test.js:275`), so this round
+changed documentation only. After it the census reads **62 flags, UNCITED 0**, and
+`port-depth --check` stays at 0 drifted / 0 unresolved. The generic prevention rule is in
+[`lessons-learned.md`](lessons-learned.md) ("a law with two homes, and the joint doc block").

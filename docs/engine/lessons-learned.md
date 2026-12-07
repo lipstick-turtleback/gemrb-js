@@ -875,6 +875,38 @@ separator. Two rules follow: put `— verified, unit-tested (<file>).` on one li
 above it), and when a batch re-point reports fewer markers than expected, check that the edit did not
 wrap the suite onto a new comment line before assuming the law is unpinned.
 
+## Round refresh (r2053–r2058): a law with two homes, and the joint doc block
+
+Two families surfaced across six rounds, both worth a pre-flight check.
+
+**1. A law with two homes.** The ported mechanism exists, is cited and is pinned — and a second,
+convenient copy answers the same question somewhere else, usually shaped around BG2:EE because that
+is the target in front of us. r2053: `Video.createDisplay` had no production caller (the host built
+its own canvas), so `LoadGemRBINI`'s `WindowTitle` was inert. r2054: the vendored
+`unhardcoded/<GameType>/gemrb.ini` was selected by a `bg2ee ? … : bg2` ternary, so IWD2/PST booted on
+BG2's `[resources]`. r2055: `LoadEncoding` was ported, but boot froze a `bg2ee`-only encoding string
+and the TLK cache guessed from the file path. r2056: boot answered six `GameCheck.py` questions
+inline (`isAnyEE: gameType === "bg2ee"`), and `IsAnyEE` is bg2ee **or bgee or pstee**. r2057: the aux
+talk table's `combined` format was keyed off the type name while the identical EE question two lines
+below read `GFFlags.HAS_EE_EFFECTS`.
+
+- **Prevention.** When a flag or a census note says FEATURE-DROP, ask "is this a _missing_ law or a
+  _duplicated_ one?" — then `rg 'gameType\s*===\s*"|GameType\s*===\s*"'` and any literal family
+  test is a suspect. The ported home is the answer: `GUIScripts/GameCheck.js` for families,
+  `Interface::TLKEncoding` for text, each game's own `gemrb.ini` for setup, the engine's display seam
+  for windows. A deviation that a platform boundary does not force (rule 11) is a second home too —
+  state it at the seam or delete it.
+
+**2. The joint doc block credits only the first body.** One `/** A / B (File.cpp:54–59 + 61–66) */`
+above `a()` leaves `b()` with no doc of its own, and a range written as `/ :288–291` (or `+ 589–594`)
+after a file cite is unreadable to the cite parser. The census then reports UNCITED on a faithful
+body, which reads like a missing port and is not one. r2058 found the three that survived the earlier
+sweeps (`Window.focusGained`, `Window.unRegisterHotKeyCallback`, `ContentContainer.setMargin`).
+
+- **Prevention.** One doc block per body, with the full `File.cpp:NNNN` written again for the second
+  span; after any annotation pass, re-run `port-depth --all --seams --json` and require
+  `UNCITED: 0` (the instrument credits a block only when it names this body's span).
+
 ## Round refresh (r1879–r1880): the store behind an accessor, and the view hierarchy a window hides
 
 Two verification rounds produced one wrong-law class and one fixture class worth a generic rule each.

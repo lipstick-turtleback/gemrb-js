@@ -6751,3 +6751,27 @@ regardless of its type name (which is what bgee/pstee will need).
 the family cannot grow a third home again (recorded as **GFF-4**). The mechanism pins stay where
 they were: `tlk-override.test.js` (combined and TOH/TOT formats) and `gam-write.test.js`
 (`hasEEEffects`).
+
+## 2026-12-07 · r2058 — the census re-measure, and the three citations it still called missing
+
+Six rounds of parity work (r2053–r2057) all touched code the census watches, so this round started by
+re-measuring the whole engine instead of trusting the last statement: `port-depth --all --seams`
+reported **44 files / 65 flags / 3 UNCITED**. The three UNCITED rows were all documentation, and all
+of one shape — a faithful body whose doc block does not name its span:
+
+- `Window.focusGained` and `Window.unRegisterHotKeyCallback` were documented only by a *joint* block
+  sitting above the first body of their pair (`FocusLost / FocusGained (…54–59 + 61–66)`,
+  `RegisterHotKeyCallback / UnRegisterHotKeyCallback (…629–644 + 646–654)`);
+- `ContentContainer.setMargin`'s second overload range was written `/ :288–291` after the file cite,
+  which the cite parser cannot read — the same defect r2052 fixed in `TextArea`.
+
+Each is now a doc block of its own with the full `File.cpp:NNNN`. No body changed: the three laws were
+already faithful and already pinned (`gui-control-window.test.js:128,358–366`,
+`gui-console-window.test.js:129`, `gui-controls.test.js:138`, `gui-draw.test.js:275`), which is why the
+rows were documentation and not missing ports. The census now reads **62 flags, UNCITED 0**.
+
+The round's real product is the generalization: [`lessons-learned.md`](lessons-learned.md) gains a
+refresh entry after the six-round streak, with the two families worth a pre-flight check — **a law
+with two homes** (the r2053–r2057 class, with the `rg 'gameType\s*==='` recipe and the ported-module
+answer) and **the joint doc block** (one block per body, full file name per span, re-measure UNCITED
+after any annotation pass).
