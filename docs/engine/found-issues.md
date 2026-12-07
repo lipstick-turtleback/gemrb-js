@@ -9,6 +9,30 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1948 — LB-1 file 4: `Inventory.cpp`, the lag LB-1 was named for
+
+No new findings: this is LB-1's own case, closed from an existing audit rather than a new read.
+[`audit-inventory-2026-12-06.md`](audit-inventory-2026-12-06.md) had already taken `core/Inventory.cpp`
+through all 91 then-current rows against the oracle — 0 unresolved, 16 flags resolved to 4 recorded
+artifacts, twelve cite rows fixed, and census defect **D-5** (a template expression masked as literal
+text) fixed in the instrument. The four flags the census reports today are exactly those four, and the
+two cheap ones were re-read in this round rather than assumed:
+
+- `Init` (`Inventory.cpp:74–87`) — SHALLOW by LOC only. Ten statics reset to −1 plus `IWD2 = …`; the
+  port keeps the same ten variables as module constants and resets them with chained assignments, so
+  the set is identical and the LOC ratio is a spelling difference.
+- `HasItemInSlot` (`:233–246`) — SHALLOW by LOC only, with an _equal_ four-way branch count (bounds,
+  null slot, empty resref, equal resref); the C++ spells the last step `if (…) return false`.
+- `GetEquipExclusion` (`:1896–1909`) — the r1769 deviation, stated at the body: there is no `FreeItem`
+  because the port's `#getItemPointer` reads the slot's struct and caches nothing.
+- `GetWeaponSlot` (`:1257–1261`) — the documented overload merge; the one-argument law is
+  `getWeaponSlotFromQuick`.
+
+Census: 92 rows, 0 unresolved, depth **65.5 %** of the file's **66.1 %** body-LOC ceiling (1478 body
+LOC of 2237), i.e. **99.1 % of reachable**. Re-baselined **68 → 99** (LB-4's schema ceiling).
+`port:report` now shows `Inventory.cpp 87/87 (100%) | 99% | 0` (method census) with `65.5%` in the
+measured-depth table.
+
 ## 2026-12-07 · r1947 — LB-1 file 3: `InfoPoint.cpp` read, one magic target mode
 
 Twelve upstream bodies read against the oracle; all twelve faithful in behaviour. Two shape defects

@@ -1187,6 +1187,11 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 file 4 (r1948):** `core/Inventory.cpp` 68 → 99. This is the file LB-1 named as its clearest
+case, and it needed no new read: `audit-inventory-2026-12-06.md` had already covered all rows
+(0 unresolved, 4 artifacts), and today's four census flags are those same four. 4/20 files
+re-baselined.
+
 **LB-1 file 3 (r1947):** `core/Scriptable/InfoPoint.cpp` 90 → 99 after all twelve bodies were
 re-read (two shape fixes: the magic `targetMode === 5` is now `TargetMode.Pick`, and
 `TriggerTrap` follows upstream's literal `if/else if/return false` tail — IP-1/IP-2), plus a
