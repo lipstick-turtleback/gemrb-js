@@ -7918,3 +7918,34 @@ upstream argument shapes have not been compared — that comparison is the next 
 Pins: `r2089-applyspell-binding.test.js` (APPLY-1..5, including the whole caster chain and both logged
 refusals), `r1918-store-heal.test.js` re-pinned on `casterID`, and `gui-inventory.test.js`'s four store
 fakes moved to the binding's shape. Census 31 → 30 names, 49 → 48 sites.
+
+## 2026-12-07 · r2090 — an argument the seam dropped, and a bag that was pure noise
+
+Two smaller findings closed together because they are the same shape: an argument upstream passes that
+the port's seam did not carry.
+
+**`svc.classTables` (3 sites).** `DualClass.js` and `LUProfsSelection.js` handed a
+`{Classes, ClassText, KitList, …}` bag to `GUICommon`'s `getClassRowName`/`getKitRowName`/
+`getActorClassTitle`. Upstream keeps those tables in `CommonTables`' module globals
+(`CommonTables.py:41–54`, loaded once by `CommonTables.Load()`), and the port mirrors that exactly
+(`CommonTables.js` state + `getCommonTables()`), with `resolveTables(tables)` falling back to the
+globals whenever no bag is passed. None of the three bags was ever supplied by a host, so the helper's
+fallback limb was doing the work; had anyone filled one, it would have silently *overridden* the
+canonical cache with a second copy — the "two homes for one law" shape this sweep keeps meeting. The
+arguments are deleted.
+
+**`GemRB.GetString`'s flag word.** The binding is `PARSE_ARGS(args, "O|i")` with `flags = 0`, then
+`core->GetString(strref, STRING_FLAGS(flags))`; `Interface::GetString` uses that word twice — `NONE`
+lets it apply the dictionary's "Strref On", `STRREFOFF` suppresses it, and the ALL_STRINGS_TAGGED
+feature or's in `RESOLVE_TAGS` (Interface.cpp:1353–1372). The facade's seam was
+`getString: (ref) => getString(ref)`, which forwarded `undefined` as `options`: on any game without
+ALL_STRINGS_TAGGED (classic BG2, IWD, PST) `flags | undefined` is NaN and "Strref On" is lost, and a
+script that passed flags had them dropped on the floor. It is now
+`getString: (ref, flags = STRING_FLAGS.NONE) => getString(ref, flags)` — the default belongs on the
+seam, because the binding's own default is Python's `0`.
+
+Both are pinned by `r2090-gui-seam-args.test.js`, including a source guard on the facade shape: the
+regression is invisible to behaviour tests (a NaN flag word simply resolves fewer tags), so the guard
+is what keeps it fixed.
+
+Census 30 → 29 names, 48 → 45 sites. FA-52, FA-53.

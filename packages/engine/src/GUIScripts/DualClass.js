@@ -190,7 +190,9 @@ export function openDualClassWindow(pc, svc) {
 		window,
 		step: 1,
 		classes: Array.from({ length: dual.getColumnCount() }, (_, c) => dual.getColumnName(c)),
-		kitName: getKitRowName(pc, true, -1, svc.classTables),
+		// CommonTables.py:41–54 — the tables are the module's own globals, loaded once by
+		// CommonTables.Load(); GUICommon's helpers fall back to them when given no bag (r2090).
+		kitName: getKitRowName(pc, true, -1),
 		className: "",
 		classIndex: -1,
 		newClassId: 0,
@@ -245,9 +247,7 @@ export function openDualClassWindow(pc, svc) {
 
 	window.getControl(7)?.setText(getString(10811));
 	window.getControl(0x10000008)?.setText(pc.getShortName()); // DualClass.py:107–109
-	window
-		.getControl(0x10000009)
-		?.setText(getActorClassTitle(pc, gameData, getString, svc.classTables));
+	window.getControl(0x10000009)?.setText(getActorClassTitle(pc, gameData, getString));
 
 	window.displayModal(ModalShadow.Gray);
 	return flow;

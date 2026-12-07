@@ -30,6 +30,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2087 (19 slices landed)**                      | **32 names / 52 sites**    |
 | **remaining at r2088 (20 slices landed)**                      | **31 names / 49 sites**    |
 | **remaining at r2089 (21 slices landed)**                      | **30 names / 48 sites**    |
+| **remaining at r2090 (22 slices landed)**                      | **29 names / 45 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -159,6 +160,19 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2090 — `classTables` (3 sites), and a flag word the `GetString` seam dropped.** The three sites
+  handed a `{Classes, ClassText, KitList, …}` bag to `GUICommon`'s lookup helpers; upstream keeps those
+  tables in `CommonTables`' module globals (`CommonTables.py:41–54`, loaded once by
+  `CommonTables.Load()`), and the port's `resolveTables` already falls back to them when the bag is
+  omitted — so the fix is deleting the arguments, and the helpers are the law. Same round, same shape:
+  `GemRB.GetString (Strref[, Flags])` parses `"O|i"` with `flags = 0` and calls
+  `core->GetString(strref, STRING_FLAGS(flags))`, where the flag word is what lets `Interface::GetString`
+  apply the dictionary's "Strref On" and the ALL_STRINGS_TAGGED feature (Interface.cpp:1353–1372). The
+  facade's seam took only the strref and passed `undefined` on, so on a game without
+  ALL_STRINGS_TAGGED the core computed `flags | undefined` — a NaN flag word that lost "Strref On".
+  It now takes upstream's optional flags with `NONE` as the default. Census **30 → 29 names /
+  48 → 45 sites**. FA-52/FA-53. Pin: `r2090-gui-seam-args.test.js` (GETSTRING-1..2, CLASSTABLES-1..2).
 
 ### Camel spellings that resolve (r2078)
 

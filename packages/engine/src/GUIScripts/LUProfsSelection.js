@@ -214,7 +214,9 @@ export function setupProfsWindow(
 		else Log(LogLevel.WARNING, "LUProfsSelection", "chargen main GUICG window 0 is unavailable");
 		window.getControl(offsets.textarea)?.setText(getString(9588));
 	}
-	const classTables = svc.classTables ?? null;
+	// CommonTables.py:41–54 — the shared 2DA cache is the module's own globals; the helpers
+	// resolve it themselves when the bag is omitted (r2090).
+	const classTables = null;
 	// Class name (:176–184): a dual-class window cannot read the class being
 	// switched to, so the caller passes classid.
 	const className = classid

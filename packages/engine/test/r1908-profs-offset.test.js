@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Table } from "../src/core/Table.js";
+import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { dcOpenProfsWindowIn } from "../src/GUIScripts/DualClass.js";
 import { LUPROFS_TYPE_LEVELUP, setupProfsWindow } from "../src/GUIScripts/LUProfsSelection.js";
 
@@ -76,12 +77,20 @@ function fixture() {
 		getString: (ref) => `s:${ref}`,
 		setVar() {},
 		getAnimationFactory: () => null,
-		classTables: {
-			Classes: new Table("2DA V1.0\n0\nMULTI\nFIGHTER *"),
-			ClassText: new Table("2DA V1.0\n0\nCLASSID\nFIGHTER 2"),
-			KitList: new Table("2DA V1.0\n0\nPROFICIENCY UNUSABLE\n* 0"),
-		},
 	};
+	// CommonTables.py:41–54 — the class tables are the module's own globals, not a bag on the
+	// facade; the harness loads them the way CommonTables.Load() does at boot (r2090/FA-52).
+	resetCommonTables();
+	loadCommonTables({
+		gameType: "bg2ee",
+		hasResource: () => true,
+		loadTable: (name) =>
+			name === "classes"
+				? new Table("2DA V1.0\n0\nMULTI\nFIGHTER *")
+				: name === "clastext"
+					? new Table("2DA V1.0\n0\nCLASSID\nFIGHTER 2")
+					: new Table("2DA V1.0\n0\nPROFICIENCY UNUSABLE\n* 0"),
+	});
 	const pc = { getStat: (stat) => (stat === 232 ? 2 : stat === 34 ? 1 : 0) }; // IE_CLASS, IE_LEVEL
 	return { touched, gameData, svc, pc };
 }

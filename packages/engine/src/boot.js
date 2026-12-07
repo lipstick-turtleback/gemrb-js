@@ -6618,7 +6618,14 @@ export async function bootEngine({
 		getGame: () => gameRef.game,
 		// Interface::GetString seam — GUIScript resolves tooltip StrRefs through it
 		// (GUIScript.cpp:1399–1405 SetViewTooltipFromRef).
-		getString: (ref) => getString(ref),
+		/** GemRB.GetString (GUIScript.cpp:4053 area) — `PARSE_ARGS(args, "O|i")` with
+		 * `flags = 0`, then `core->GetString(strref, STRING_FLAGS(flags))`
+		 * (Interface.cpp:1353–1372). The flag word is *not* optional upstream: NONE is what
+		 * lets the core apply the dictionary's "Strref On" and the ALL_STRINGS_TAGGED
+		 * feature (Interface.cpp:1358–1366). The seam used to drop the argument entirely, so
+		 * the core received `undefined` and, on a game without ALL_STRINGS_TAGGED, computed
+		 * `flags | undefined` — a NaN flag word that silently lost "Strref On". */
+		getString: (ref, flags = STRING_FLAGS.NONE) => getString(ref, flags),
 		setCurrentContainer,
 		/** Interface::GetCurrentContainer/CloseCurrentContainer (Interface.cpp:3477–3492)
 		 * for the ported Container.py bindings (PartyID 0 = the current container). */

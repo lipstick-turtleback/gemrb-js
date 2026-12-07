@@ -2418,3 +2418,20 @@ next wave what to skip.
     `r2089-applyspell-binding.test.js` (APPLY-1 the order and caster default, APPLY-2 `FindPC`,
     APPLY-3 the area→game→target chain, APPLY-4 the two logged refusals, APPLY-5 that the
     engine-face order is gone), `r1918-store-heal.test.js` re-pinned on `casterID`.
+37. **r2090 — `classTables` and the `GetString` flag word: two arguments the seams were losing.**
+    The three `svc.classTables` sites handed a `{Classes, ClassText, KitList, …}` bag to `GUICommon`'s
+    lookup helpers. Upstream keeps those tables in `CommonTables`' module globals
+    (`CommonTables.py:41–54`), loaded once by `CommonTables.Load()` (the port's boot calls it,
+    `boot.js:6751`), and `resolveTables` already falls back to them — so the faithful fix is deleting
+    the arguments. No host supplied the bag, which is why the sites never failed: the helpers'
+    `?? getCommonTables()` limb was doing the work and the read was pure noise.
+    The second finding is the same shape in the binding table: `GemRB.GetString (Strref[, Flags])`
+    parses `"O|i"` with `flags = 0` and calls `core->GetString(strref, STRING_FLAGS(flags))`; that flag
+    word is what lets `Interface::GetString` apply the dictionary's "Strref On" and the
+    ALL_STRINGS_TAGGED feature, and `STRREFOFF` is what suppresses the first (Interface.cpp:1353–1372).
+    The facade's seam took only the strref, so `options` arrived `undefined` and a game without
+    ALL_STRINGS_TAGGED computed `flags | undefined` — NaN, i.e. "Strref On" silently lost. It now
+    takes upstream's optional flags with `STRING_FLAGS.NONE` as the default.
+    Census **30 → 29 names / 48 → 45 sites**; FA-52, FA-53. Pin: `r2090-gui-seam-args.test.js`
+    (GETSTRING-1 the binding forwards the flag word, GETSTRING-2 a source guard that the facade never
+    passes `undefined` again, CLASSTABLES-1/2 the helpers resolving CommonTables' own globals).
