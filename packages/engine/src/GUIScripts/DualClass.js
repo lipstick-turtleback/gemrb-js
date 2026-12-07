@@ -277,39 +277,79 @@ function dcMainClassPress() {
 	window.displayModal(ModalShadow.Gray);
 }
 
-/** DCClassSelect (DualClass.py:351–383): toggle selection, description in the text area. */
-function dcClassSelect(index) {
-	const window = flow.classWindow;
+/**
+ * DCClassSelect (DualClass.py:351–383) — one click on a class button.
+ *
+ * Two branches: a *new* class un-selects the old button (`ENABLED`), selects the clicked one
+ * (`SELECTED`), enables Done and writes that class's `DESCSTR` into the text area; clicking the
+ * class that is already selected toggles it off — the button goes back to `ENABLED`, Done goes
+ * back to `DISABLED`, `DCClass` becomes -1, and the text area is deliberately left alone
+ * (`:366–367`: "don't need to worry about setting a new text area, as it would be the same").
+ *
+ * Port seam: upstream stores the pick in the `DCClass` *GUI variable* through `SetVarAssoc`;
+ * the port binds the button's click to its index instead, which is the same law without a
+ * script-variable round trip. — verified, unit-tested (r1905-dualclass-class.test.js).
+ */
+export function dcClassSelectIn(state, index) {
+	const window = state?.classWindow;
 	if (!window) return;
-	if (flow.classIndex >= 0) window.getControl(flow.classIndex + 1)?.setState(ButtonState.UNPRESSED);
-	if (flow.classIndex === index) {
+	if (state.classIndex >= 0)
+		window.getControl(state.classIndex + 1)?.setState(ButtonState.UNPRESSED);
+	if (state.classIndex === index) {
 		window.getControl(8)?.setState(ButtonState.DISABLED);
-		flow.classIndex = -1;
+		state.classIndex = -1;
 		return;
 	}
-	flow.classIndex = index;
+	state.classIndex = index;
 	window.getControl(index + 1)?.setState(ButtonState.SELECTED);
 	window.getControl(8)?.setState(ButtonState.UNPRESSED);
-	const classText = flow.svc.gameData?.loadTable("clastext", true);
-	const ref = classText?.queryFieldSigned(flow.classes[index] ?? "", "DESCSTR") ?? 0;
-	window.getControl(9)?.setText(flow.svc.getString(ref));
+	const classText = state.svc?.gameData?.loadTable("clastext", true);
+	const ref = classText?.queryFieldSigned(state.classes?.[index] ?? "", "DESCSTR") ?? 0;
+	window.getControl(9)?.setText(state.svc?.getString(ref));
 }
 
-/** DCClassDonePress (DualClass.py:385–399): store the class, return to main. */
-function dcClassDonePress() {
-	flow.classWindow?.close();
-	flow.classWindow = null;
-	flow.window?.displayModal(ModalShadow.Gray);
-	flow.window?.getControl(3)?.setState(ButtonState.DISABLED);
-	flow.window?.getControl(4)?.setState(ButtonState.UNPRESSED);
-	flow.className = flow.classes[flow.classIndex];
-	if (!flow.className) {
-		Log(LogLevel.WARNING, "DualClass", "DCClassDonePress: no class selected");
+/** The flow wrapper for `dcClassSelectIn` — `DCClassSelect()` over the live globals. */
+function dcClassSelect(index) {
+	dcClassSelectIn(flow, index);
+}
+
+/**
+ * DCClassDonePress (DualClass.py:385–399) — store the pick, go back to the main window.
+ *
+ * Upstream's order is close → main modal → class button off → skills button on → save
+ * `ClassName`/`NewClassId` → `DCMainStep = 2`. The port keeps that order and adds one
+ * **documented deviation** up front: it refuses (and logs, rule 12) when no class is selected.
+ * Upstream has no such guard, but its `DCClasses[DCClass]` with `DCClass == -1` indexes the
+ * *last* class — a Python negative-index accident that the UI cannot reach, because Done is
+ * disabled until a pick exists. Half-applying the window changes before discovering that would
+ * leave the main window with class off and skills on but the step still 1, so the guard runs
+ * first. — verified, unit-tested (r1905-dualclass-class.test.js).
+ */
+export function dcClassDonePressIn(state) {
+	if (!state) return;
+	const className = state.classes?.[state.classIndex];
+	if (!className) {
+		Log(
+			LogLevel.WARNING,
+			"DualClass",
+			"DCClassDonePress: no class is selected, ignoring the press",
+		);
 		return;
 	}
-	const classText = flow.svc.gameData?.loadTable("clastext", true);
-	flow.newClassId = classText?.queryFieldSigned(flow.className, "CLASSID") ?? 0;
-	flow.step = 2;
+	state.classWindow?.close();
+	state.classWindow = null;
+	state.window?.displayModal(ModalShadow.Gray);
+	state.window?.getControl(3)?.setState(ButtonState.DISABLED);
+	state.window?.getControl(4)?.setState(ButtonState.UNPRESSED);
+	state.className = className;
+	const classText = state.svc?.gameData?.loadTable("clastext", true);
+	state.newClassId = classText?.queryFieldSigned(className, "CLASSID") ?? 0;
+	state.step = 2;
+}
+
+/** The flow wrapper for `dcClassDonePressIn` — `DCClassDonePress()` over the live globals. */
+function dcClassDonePress() {
+	dcClassDonePressIn(flow);
 }
 
 /** DCClassBackPress (DualClass.py:439–444). */

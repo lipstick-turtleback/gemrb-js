@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1905 (`DCClassSelect`/`DCClassDonePress`).** Both hoisted (`dcClassSelectIn`,
+   `dcClassDonePressIn`) and pinned (`r1905-dualclass-class.test.js`, 6 tests): the select/toggle
+   law incl. the untouched text area on toggle-off, and Done's store-and-advance. One documented
+   deviation (a logged refusal when no class is picked) moved ahead of the window mutations;
+   found-issues row `documented deviation r1905`. Verified 949 → 951.
    **r1904 (`DCMainBackPress` — a port-only guard removed).** The step-3→2 branch used to
    disable the main Done button; upstream (`DualClass.py:261–287`) never does, so the line was a
    port-only guard (archive row 78 had it as a "fix"). Removed, hoisted to

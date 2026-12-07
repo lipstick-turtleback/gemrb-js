@@ -9,6 +9,24 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1905 — `DCClassSelect`/`DCClassDonePress` (one documented deviation)
+
+| Field         | Value                                                                                                                                                                                                                                                                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Severity      | P3 (unreachable through the UI)                                                                                                                                                                                                                                                                                                                     |
+| Subsystem     | GUI scripts — dual class (`GUIScripts/DualClass.js`)                                                                                                                                                                                                                                                                                                |
+| Port location | `dcClassDonePressIn`                                                                                                                                                                                                                                                                                                                                |
+| Oracle        | `DualClass.py:385–399` — no selection guard; `DCClasses[DCClass]` with `DCClass == -1` is a Python negative index (the _last_ class)                                                                                                                                                                                                                |
+| Finding       | The port refuses a Done press with no pick. That is a divergence, but it is deliberate: upstream's only behaviour on that path is the Python negative-index accident, and the UI cannot reach it (Done starts `DISABLED` and `DCClassSelect`'s toggle branch turns it off again). Kept as a logged deviation (rule 12) instead of emulating `[-1]`. |
+| Fix           | None needed; the guard was **moved ahead of** the window changes so a refusal cannot leave the main window with class off, skills on and `DCMainStep` still 1. Pinned by `r1905-dualclass-class.test.js` (6 tests).                                                                                                                                 |
+| Status        | `documented deviation r1905` (recorded in `decisions.md` the same session)                                                                                                                                                                                                                                                                          |
+
+The two reachable laws — select/toggle and Done's store-and-advance — were verified line by
+line and are pinned: `:369–383` (new pick selects, Done on, DESCSTR written), `:354–357`
+(previous button back on), `:359–367` (same pick toggles off, text area untouched),
+`:387–399` (close, modal back, class off/skills on, `ClassName`/`NewClassId`, step 2).
+Verified 949 → 951.
+
 ## 2026-12-07 · r1904 — `DCMainBackPress` disabled the main Done button (**fixed r1904**)
 
 | Field         | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |

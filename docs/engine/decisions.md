@@ -2393,3 +2393,28 @@ oracle cite.
 
 Verified **948 → 949**. Found-issues row: `DCMainBackPress` disabled the main Done button,
 `fixed r1904`.
+
+## 2026-12-07 — Done is refused before the window is touched (r1905)
+
+`DCClassDonePress` (`DualClass.py:385–399`) has no "is a class selected?" guard: it closes the
+class window, hands the modal back, turns the class button off and the skills button on, then
+reads `DCClasses[DCClass]`. With the impossible `DCClass == -1` that is Python's negative
+index — the _last_ class — so upstream's only answer to the empty pick is an accident of the
+language, not a rule anyone can cite. The UI cannot reach it either: Done starts `DISABLED`
+(`:425`) and the toggle branch of `DCClassSelect` (`:359–365`) turns it off again.
+
+The port therefore keeps a guard, and the round's real work was its **position**. It used to
+run _after_ the close/modal/button writes, so the refusal path left the main window with the
+class button off, the skills button on and `DCMainStep` still 1 — a state no button sequence
+recovers from cleanly, and one that only exists because we guard at all. It now runs first:
+nothing is mutated, and the press is logged (rule 12) naming the reason. That is a documented
+deviation, recorded as such in `found-issues.md`, and the pin asserts it precisely: the main
+window records every `setState` it receives, and the refusal case asserts the record is empty,
+plus the class window unclosed, the class name unset and the step unmoved.
+
+Everything else in the pair is upstream's, pinned branch by branch: a new pick un-selects the
+previous button, selects the clicked one, enables Done and writes its `DESCSTR`; re-clicking the
+selected class puts the button back to `ENABLED`, disables Done, sets the index to -1 and
+deliberately leaves the text area alone (`:366–367`).
+
+Verified **949 → 951**.
