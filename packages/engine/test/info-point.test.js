@@ -452,3 +452,41 @@ test("mounts the original BG2 demo ARE regions as direct engine scriptables", {
 	for (const info of tiles.getInfoPoints())
 		assert.equal(map.getInfoPointByGlobalID(info.getGlobalID()), info);
 });
+
+test("TriggerTrap only asks proximity regions, then the trap latch and Highlightable's disarm chain", () => {
+	// InfoPoint.cpp:130–149: non-proximity is always "triggered"; a deactivated region never is.
+	const map = area({ triggerSaved: () => true });
+	const tiles = map.getTileMap();
+	const actor = addActor(map, 110, 110, 1);
+	const region = tiles.addInfoPoint(raw({ type: ScriptableType.ST_TRIGGER }), map);
+	assert.equal(region.triggerTrap(0, actor.getGlobalID()), true);
+
+	const trap = tiles.addInfoPoint(raw({ trapped: 1 }), map);
+	assert.equal(trap.Type, ScriptableType.ST_PROXIMITY);
+	trap.clearTriggers();
+	trap.Flags = TRAP.DEACTIVATED;
+	assert.equal(trap.triggerTrap(0, actor.getGlobalID()), false);
+	assert.deepEqual(trap.triggers, []);
+
+	// Untrapped: harmlessentered, never entered — sending trigger_entered breaks other games.
+	trap.Flags = 0;
+	trap.Trapped = 0;
+	assert.equal(trap.triggerTrap(0, actor.getGlobalID()), true);
+	assert.deepEqual(
+		trap.triggers.map(({ triggerID }) => triggerID),
+		[TRIGGER.harmlessentered],
+	);
+
+	// Trapped with nothing to fire: Highlightable::TriggerTrap (Highlightable.cpp:53–79) refuses.
+	trap.clearTriggers();
+	trap.Trapped = 1;
+	assert.equal(trap.triggerTrap(0, actor.getGlobalID()), false);
+	assert.deepEqual(trap.triggers, []);
+
+	trap.Scripts[0] = {};
+	assert.equal(trap.triggerTrap(0, actor.getGlobalID()), true);
+	assert.deepEqual(
+		trap.triggers.map(({ triggerID }) => triggerID),
+		[TRIGGER.entered, TRIGGER.traptriggered],
+	);
+});

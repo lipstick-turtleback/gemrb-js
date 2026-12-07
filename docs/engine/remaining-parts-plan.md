@@ -1187,6 +1187,13 @@ were re-read (one rule-12 fix: the autopause seam's absence is logged now, GUI-1
 `r1946-highlightable-traps.test.js` pinning `SetTrapDetected` and `VisibleTrap`. 2/20 files
 re-baselined.
 
+**LB-1 file 3 (r1947):** `core/Scriptable/InfoPoint.cpp` 90 → 99 after all twelve bodies were
+re-read (two shape fixes: the magic `targetMode === 5` is now `TargetMode.Pick`, and
+`TriggerTrap` follows upstream's literal `if/else if/return false` tail — IP-1/IP-2), plus a
+direct `triggerTrap` pin in `info-point.test.js`. The depth census for the file is now
+**0 flagged** (was 1 SHALLOW), depth 51.2 → 52.9 % (98 % of the file's 54.0 % ceiling). 3/20
+files re-baselined.
+
 **LB-4 fixed (r1945):** the method census's twenty files now opt in explicitly
 (`methodsCensus: true`, a durable ledger field), so `core/Scriptable/Container.cpp` could move
 to **`ported` / 100 %** without leaving the measured population — the report's method table

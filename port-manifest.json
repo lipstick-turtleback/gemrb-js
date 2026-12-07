@@ -777,15 +777,15 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
-			"notes": "fromARE mount + SetEnter/GetUsePoint/CheckTravel/Entered/GetCursor/IsPortal/TriggerTrap/CanDetectTrap/PossibleToSeeTrap/Reset + use-point feature choice; dump (debug) host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r1226: dump verified and Point output corrected to (x, y) (InfoPoint.cpp:231–234, Region.h:259–262); all type branches, script/key/dialog and flags pinned in info-point.test.js.",
+			"notes": "fromARE mount + SetEnter/GetUsePoint/CheckTravel/Entered/GetCursor/IsPortal/TriggerTrap/CanDetectTrap/PossibleToSeeTrap/Reset + use-point feature choice; dump (debug) host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r1226: dump verified and Point output corrected to (x, y) (InfoPoint.cpp:231–234, Region.h:259–262); all type branches, script/key/dialog and flags pinned in info-point.test.js. r1947 (LB-1 re-baseline): all 12 bodies read against the oracle — ctor InfoPoint.cpp:24–40 (per-instance usePointFlag where upstream latches a static `inited`), Reset :42–45, SetEnter :47–52, GetUsePoint :54–57, CheckTravel :62–87 (TEAM_MOVEMENT/ENP gates), PossibleToSeeTrap :90–94, CanDetectTrap :96–101, IsPortal :105–110, GetCursor :113–127, TriggerTrap :130–149, Entered :151–211 (goto-`check` reproduced as one predicate chain; MAX_OPERATING_DISTANCE 40, x3 = 120 under AREA_OVERRIDE, verified at GameScript.cpp:53,1744), dump :213–256. Two fixes: GetCursor compared a magic `targetMode === 5` where upstream means TargetMode::Pick (GameControlDefs.h:58) — now the named constant; TriggerTrap was rewritten to upstream's literal if/else-if/return-false shape; possibleToSeeTrap gained its own InfoPoint.cpp:90-94 cite (it was covered only by a wider comment on another function) and now calls canDetectTrap() first, as upstream does. Depth census core/Scriptable/InfoPoint.cpp: 0 flags, depth 52.9 % (98 % of the file's 54.0 % ceiling: 141 body LOC of 261) (was 1 SHALLOW, 51.2 %); TriggerTrap's four branches are pinned by the new info-point.test.js case. portPercent 90 -> 99 (schema ceiling for partial, LB-4).",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/batch63-highlightable.test.js"
 			],
-			"round": 1226,
-			"depthPercent": 51.2,
+			"round": 1947,
+			"depthPercent": 52.9,
 			"methodsCensus": true,
-			"portPercent": 90
+			"portPercent": 99
 		},
 		"core/Scriptable/InfoPoint.h": {
 			"loc": 50,

@@ -3498,3 +3498,41 @@ integer divisions use `Math.trunc` where a negative stat is possible.
 
 `core/Scriptable/Highlightable.cpp`: 87 → 99, twelve spans enumerated, new pin file
 `r1946-highlightable-traps.test.js` (5 tests).
+
+## 2026-12-07 — A per-instance use-point latch, and why the port keeps upstream's `goto` shape (r1947)
+
+`core/Scriptable/InfoPoint.cpp` was the third LB-1 file. Twelve bodies, all behaviourally faithful,
+so nothing player-visible changed; the round produced two shape corrections and one deviation worth
+writing down.
+
+**The deviation that stays.** Upstream's constructor guards its use-point feature probe behind a
+`static bool inited` latch (`InfoPoint.cpp:24–40`), because `HasFeature(GFFlags::USEPOINT_400)`
+cannot change at runtime and the probe is not free. The port keeps the flag **per instance**
+(`this.usePointFlag`). That is deliberate and it is not an improvement: a module-level latch in JS
+would survive between tests and between two `Game` instances in one process (the boot harness and the
+suite both build more than one), so the cached value would leak across games. The cost is one
+`hasFeature` call per region; the benefit is that a region's cursor can never be resolved from another
+game's feature table. Recorded here because a later reader will see the missing `static` and be
+tempted to "restore" it.
+
+**`MAX_OPERATING_DISTANCE` is double-checked, not remembered.** `Entered` uses it twice (`:174–183`
+for travel regions, `:189` for use-point regions). The port had `40` and `120` as literals with a
+comment; the round re-read the definition site to keep the cites honest — `GameScript.cpp:53` is
+`#define MAX_OPERATING_DISTANCE 40`, and `:1744` multiplies it by 3 when the game sets
+`AREA_OVERRIDE`. Both numbers now cite both lines, so neither reads as an invented magic value.
+
+**What a `goto` is for.** `Entered` jumps to `check` from two early exits to reach the common
+"passed the geometry gate" tail. The port expresses the same thing as one predicate chain — the two
+jumps only ever mean "skip the geometry gate", which an `||` of the three distance tests states
+directly. This is the port's standing rule for control flow: keep the _ordering and the conditions_
+1:1, collapse only the syntax that has no behavioural meaning in JS (a label, a jump). The census
+counts branches, not labels, so the depth figure for the file is unaffected by that choice.
+
+**Census result, and how to read a depth percentage.** `core/Scriptable/InfoPoint.cpp`: 0 flagged,
+depth 52.9 % (51.2 % before). That number is _not_ "half the file is missing": `depthPercent` weights
+each function by `min(1, JS branches / upstream branches) × upstream body LOC` and divides by the
+file's raw LOC, which includes comments and blank lines. This file has 141 body LOC in 261 lines, so
+a perfect 1:1 port would read 54.0 %, and the port is at **98 % of that ceiling**. The residual is the
+constructor's 2-of-3 branch ratio (the port collapses three `HasFeature` probes into a ternary chain).
+Always report a depth next to its ceiling — a bare percentage invites someone to "fix" it by padding
+branches, which is the one thing the census must never incentive.

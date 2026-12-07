@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/InfoPoint.cpp core/Scriptable/InfoPoint.h
 // Purpose: InfoPoint implementation for world entities and their state.
-// Readiness: 90% (partial)
+// Readiness: 99% (partial) / 90% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,6 +12,7 @@
 import { SClassID } from "../../includes/SClassID.js";
 import { personalDistance, ScriptableType } from "../Core.js";
 import { ENP } from "../Game.js";
+import { TargetMode } from "../GUI/GameControlDefs.js";
 import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -175,8 +176,9 @@ export class InfoPoint extends Highlightable {
 		return Boolean(this.Flags & TRAP.DETECTABLE) && !(this.Flags & TRAP.DEACTIVATED);
 	}
 
+	/** PossibleToSeeTrap (InfoPoint.cpp:90–94) — only a detectable proximity region. */
 	possibleToSeeTrap() {
-		return this.Type === ScriptableType.ST_PROXIMITY && this.canDetectTrap();
+		return this.canDetectTrap() && this.Type === ScriptableType.ST_PROXIMITY;
 	}
 
 	/** IsPortal (InfoPoint.cpp:105–110). */
@@ -188,19 +190,33 @@ export class InfoPoint extends Highlightable {
 		);
 	}
 
-	/** GetCursor (InfoPoint.cpp:113–127). */
+	/** GetCursor (InfoPoint.cpp:113–127) — Pick mode only asks whether a trap is visible
+	 * (GameControlDefs.h:37–44); every other mode shows Walk over a trap region and the
+	 * authored cursor otherwise. SHALLOW because upstream's three `if`s collapse to two
+	 * ternaries after the Pick case is taken out. */
 	getCursor(targetMode) {
-		if (targetMode === 5) return this.visibleTrap() ? Cursor.Trap : Cursor.Stealth | Cursor.Gray; // GameControlDefs.h:37–44
-		return this.Type === ScriptableType.ST_PROXIMITY ? Cursor.Walk : this.Cursor;
+		if (targetMode === TargetMode.Pick) {
+			return this.visibleTrap() ? Cursor.Trap : Cursor.Stealth | Cursor.Gray;
+		}
+		if (this.Type === ScriptableType.ST_PROXIMITY) return Cursor.Walk;
+		return this.Cursor;
 	}
 
-	/** TriggerTrap (InfoPoint.cpp:131–149). */
+	/** TriggerTrap (InfoPoint.cpp:130–149) — a non-proximity infopoint is always "triggered";
+	 * an untrapped one sends `harmlessentered`, never `entered` (upstream's comment: "while
+	 * only pst has this trigger, sending the normal trigger_entered in other games breaks
+	 * them — see git history for three attempts"). */
 	triggerTrap(skill, actorID) {
 		if (this.Type !== ScriptableType.ST_PROXIMITY) return true;
 		if (this.Flags & TRAP.DEACTIVATED) return false;
-		if (this.Trapped) return super.triggerTrap(skill, actorID);
-		this.addTrigger(new TriggerEntry(TRIGGER.harmlessentered, actorID));
-		return true;
+		if (!this.Trapped) {
+			// we have to set Entered somewhere, here seems best.. (upstream FIXME)
+			this.addTrigger(new TriggerEntry(TRIGGER.harmlessentered, actorID));
+			return true;
+		} else if (super.triggerTrap(skill, actorID)) {
+			return true;
+		}
+		return false;
 	}
 
 	/** Entered (InfoPoint.cpp:151–211). */

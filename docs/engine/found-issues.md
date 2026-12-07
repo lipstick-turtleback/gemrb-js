@@ -9,6 +9,42 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1947 — LB-1 file 3: `InfoPoint.cpp` read, one magic target mode
+
+Twelve upstream bodies read against the oracle; all twelve faithful in behaviour. Two shape defects
+fell out of the read, neither changing what the engine does.
+
+| Id   | Severity | Port location           | Oracle                  | Finding                                                                                                                                                                                                                                                                                                                                                                                                         | Status        |
+| ---- | -------- | ----------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| IP-1 | P4       | `InfoPoint.getCursor`   | `InfoPoint.cpp:113–127` | The port tested `targetMode === 5` where upstream branches on `TargetMode::Pick` (`GameControlDefs.h:58`). The value is right and both spellings agree today, but a bare `5` silently breaks if the enum ever moves and hides which of upstream's three `TargetMode` branches is being ported. Now `TargetMode.Pick`, with the non-Pick branch kept as upstream's `ST_PROXIMITY → Walk`.                        | `fixed r1947` |
+| IP-2 | P4       | `InfoPoint.triggerTrap` | `InfoPoint.cpp:130–149` | The port inverted upstream's `if (!Trapped) {…} else if (Highlightable::TriggerTrap(…))` tail into an early `if (this.Trapped) return super.triggerTrap(…)`. Same result, but the early return hides that the untrapped branch is upstream's _fall-through default_, and it read as SHALLOW in the depth census (5 JS LOC / 3 branches vs 13 / 4). Rewritten to upstream's literal shape; census now 0 flagged. | `fixed r1947` |
+
+| IP-3 | P4 | `InfoPoint.possibleToSeeTrap` | `InfoPoint.cpp:90–94` | The body carried no cite of its own — it was covered only by a module-level `:90–127` comment above a _different_ function, which is exactly the "a cite wider than its body hides drift" class from r1940. It also tested the type before the call, while upstream calls `CanDetectTrap()` first. Both corrected; the body now owns a `:90–94` cite and censuses 1/1 branches. | `fixed r1947` |
+
+Read clean, cited in place: the ctor (`:24–40`, incl. the `USEPOINT_400`/`USEPOINT_800` feature
+choice), `Reset` (`:42–45`), `SetEnter` (`:47–52`, the `IE_WAV_CLASS_ID` existence gate that decides
+whether the enter sound is emitted at all), `GetUsePoint` (`:54–57`), `CheckTravel` (`:62–87`, the
+`TEAM_MOVEMENT` and `ENP` gates and the `HasFeature` cursor rewrite), `PossibleToSeeTrap`
+(`:90–94`), `CanDetectTrap` (`:96–101`), `IsPortal` (`:105–110`), `GetCursor` (`:113–127`),
+`TriggerTrap` (`:130–149`), `Entered` (`:151–211`) and `dump` (`:213–256`).
+
+`Entered` is the load-bearing one: upstream's two `goto check` jumps are reproduced as a single
+predicate chain (bbox/outline containment, `TrapLaunch`/`TalkPos` within `MAX_OPERATING_DISTANCE`
+for travel regions, `UsePoint` within it for use-point regions), the `INTRAP` latch and the
+`actor.getDisarmingTrap() === getGlobalID()` bail-out are in upstream order, and the trap gate uses
+the bitwise `(Flags & TRAP_NPC) ^ isInExtendedParty()` where a logical XOR would allow one extra
+allegiance. `MAX_OPERATING_DISTANCE` was re-verified in the oracle: `GameScript.cpp:53` defines 40
+and `:1744` multiplies by 3 under `AREA_OVERRIDE`, so 40 / 120 are both cited, not invented.
+
+Re-baselined **90 → 99** (LB-4's schema ceiling) with all twelve spans enumerated in the ledger note;
+`port:report` now shows `InfoPoint.cpp 12/12 (100%) | 99% | 0`. `TriggerTrap`'s four branches gained
+a pinning case in `info-point.test.js` (the file had no direct `triggerTrap` coverage before).
+
+Depth after the three fixes: **52.9 %** with **0 flagged** rows (was 51.2 % / 1 SHALLOW), i.e. 98 %
+of the 54.0 % ceiling that a fully-carried file can reach — the denominator is the whole 261-line
+file while the numerator weighs function bodies (141 body LOC). The one remaining gap is the
+constructor's 2-of-3 branches, where the port collapses upstream's three `HasFeature` probes.
+
 ## 2026-12-07 · r1946 — LB-1 file 2: `Highlightable.cpp` read, one silent seek
 
 Twelve upstream bodies read against the oracle; all twelve faithful, so the record's 87 % was the
