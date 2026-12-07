@@ -48,6 +48,7 @@ import { DragOp, ViewFlags } from "./GUI/View.js";
 import { WindowFlags } from "./GUI/Window.js";
 import { CursorFeedback, WindowManager } from "./GUI/WindowManager.js";
 import { BitOp, GFFlags, strtounsigned } from "./globals.js";
+import { GEMRB_STRING } from "./InterfaceConfig.js";
 import {
 	IE_INV_ITEM,
 	Inventory,
@@ -2665,14 +2666,16 @@ let textCursorResRef = "";
 /**
  * The GFFlags half of LoadGemRBINI (Interface.cpp:1584–1591): every flag is set or cleared from
  * its `[resources]` key, defaulting to off. Also retains the scalar MaximumAbility, INIConfig and
- * TextCursorBAM values consumed by Interface's accessors. Returns the enabled GFFlags values.
+ * TextCursorBAM values consumed by Interface's accessors, and fills `config.GameName` from
+ * `[resources] WindowTitle` when it is still the default (Interface.cpp:1545–1553). Returns the
+ * enabled GFFlags values.
  * The remaining scalar keys are applied by loadGemRBINIScalars below.
  * @param {{ getKeyAsBool(tag: string, key: string, def: boolean): boolean,
  *   getKeyAsInt?: (tag: string, key: string, def: number) => number,
  *   getKeyAsString?: (tag: string, key: string, def?: string) => string }} ini
  * @returns {Set<number>}
  */
-export function loadGemRBFeatures(ini) {
+export function loadGemRBFeatures(ini, config = null) {
 	const features = new Set();
 	for (let flag = 0; flag < game_flags.length; flag++) {
 		if (ini.getKeyAsBool("resources", game_flags[flag], false)) features.add(flag);
@@ -2681,6 +2684,17 @@ export function loadGemRBFeatures(ini) {
 	const configuredIni = ini.getKeyAsString?.("resources", "INIConfig");
 	if (configuredIni) iniConfig = String(configuredIni);
 	textCursorResRef = String(ini.getKeyAsString?.("resources", "TextCursorBAM", "") ?? "");
+	// if unset, manually populate GameName (window title) (Interface.cpp:1545–1553). Upstream
+	// compares against GEMRB_STRING, then appends either the ini's `WindowTitle` or the
+	// "unknown game" suffix; the default of the read is GEMRB_STRING too, so a game whose
+	// gemrb.ini has no WindowTitle gets "GemRB running GemRB" — kept, because it is upstream's
+	// own default and the vendored ini files all carry the key.
+	if (config && (config.GameName === undefined || config.GameName === GEMRB_STRING)) {
+		const sv = ini.getKeyAsString?.("resources", "WindowTitle", GEMRB_STRING);
+		config.GameName = sv
+			? `${GEMRB_STRING} running ${String(sv)}`
+			: `${GEMRB_STRING} running unknown game`;
+	}
 	return features;
 }
 

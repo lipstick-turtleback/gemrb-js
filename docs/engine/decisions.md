@@ -6595,3 +6595,47 @@ one of the milestone items (IWD2/PST live checks, both short of real data).
 The sweep also leaves the instrument better than it found it: two false-positive families (shim cites,
 opcode helper text) and one false-negative family (factory arguments) are closed, each with a pin in
 `scripts/port-depth.test.js`, and `port-depth --check` still reports 0 drifted / 0 unresolved over the ledger.
+
+## 2026-12-07 · r2053 — display creation moves into the engine (IF-1: `WindowTitle` becomes the window title)
+
+The census sweep's last open row was not a missing read but a missing **caller**. Upstream
+never leaves the window title to the host: `LoadGemRBINI` fills `config.GameName` from
+`[resources] WindowTitle` while the default still stands (`Interface.cpp:1545–1553`, the read
+defaulting to `GEMRB_STRING`), and the constructor hands that string to
+`VideoDriver->CreateDisplay(Size(config.Width, config.Height), config.Bpp,
+vars.Get("Full Screen", 0), config.GameName.c_str(), config.CapFPS == 0)` (`:451`, `:457–465`),
+whose failure is `ThrowException("Cannot initialize shaders.")` (`:465–467`). The SDL driver
+makes the argument the window title (`SDL20Video.cpp:140`). The port had the whole ported
+mechanism — `Video.createDisplay` (`core/Video/Video.js:248–262` ← `Video.cpp:39–52`),
+unit-tested — and no production caller: each host built its own canvas at construction with
+`""`. So the read was inert and the row stayed open.
+
+Rule 13's order (port the mechanism → make it the visible path → delete the stand-in) applied:
+
+- `InterfaceConfig.js` gains `GEMRB_STRING` (`InterfaceConfig.h:20`; the port keeps the bare
+  name and lets a host append its own version, where upstream's define bakes in the version);
+  `CoreSettings.GameName` uses it.
+- `loadGemRBFeatures(ini, config)` fills `config.GameName` (`Interface.cpp:1545–1553`),
+  keeping upstream's missing-key (`"GemRB running GemRB"`) and empty-value
+  (`"GemRB running unknown game"`) branches, and never overwriting a name the host set.
+- `boot.js` calls the display seam right after `initVideo` (`Interface.cpp:457–465`) with all
+  five upstream arguments and throws on `GEM_ERROR`.
+- The adapters apply the title: `createDriverDisplay(title)` in `platform-web`'s canvas and
+  pixi drivers routes it through `SetWindowTitle` (`Video.h:121`, i.e. `SDL_SetWindowTitle` /
+  `Emscripten_SetWindowTitle`). An empty title — the surface a host builds at construction,
+  before boot knows the game — leaves the page title alone.
+
+**Deviation, recorded at the call site:** the display size is the driver's own `screenSize`,
+not `Size(config.Width, config.Height)`. This host's canvas *is* the window, and boot receives
+a partial config from `apps/game` (the same reason `engineScreenSize` exists, r1699); a driver
+that is told a size its surface does not have would clip against the wrong rectangle. Every
+other argument — bpp, the "Full Screen" var, `CapFPS == 0` → vsync — is upstream's.
+
+`loadGemRBINI`'s two-way bg2ee/bg2 table selection is untouched: IWD2's and PST's own
+`WindowTitle` values arrive with those games' rounds.
+
+Pin: `packages/engine/test/r2053-interface-display-title.test.js` — the four `GameName`
+branches, the boot-level call (`"GemRB running Baldur's Gate 2"` on the keyless bg2 harness,
+`"GemRB running Baldur's Gate 2 EE"` under `gameType: "bg2ee"`, so the title follows the
+game's own table per rule 15), and the `Cannot initialize shaders.` refusal. **IF-1 closed**;
+the row is archived.

@@ -58,6 +58,7 @@ import { DialogHandler } from "./core/DialogHandler.js";
 import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
+import { GEM_ERROR } from "./core/errors.js";
 import { EF_SELECTION, Game, JP_INITPOS, RestChecks } from "./core/Game.js";
 import { GameData, translateStat } from "./core/GameData.js";
 import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
@@ -133,6 +134,7 @@ import {
 	getTextFont,
 	getTLKEncoding,
 	getTokenDictionary,
+	getVideoDriver,
 	getWindowManager,
 	getWorldMap,
 	getWorldMapForArea,
@@ -247,6 +249,7 @@ import {
 	startGameControl,
 	summonCreature,
 	swapoutArea,
+	throwException,
 	timerCount,
 	toggleViewsEnabled,
 	updateMasterScript,
@@ -255,7 +258,7 @@ import {
 	writeGame,
 	writeWorldMap,
 } from "./core/Interface.js";
-import { CoreSettings } from "./core/InterfaceConfig.js";
+import { CoreSettings, GEMRB_STRING } from "./core/InterfaceConfig.js";
 import {
 	ASI,
 	CREItem,
@@ -2562,7 +2565,8 @@ export async function bootEngine({
 	// every game (game-sources.js), which would hand the classic demo EE's HasEEEffects=1.
 	// A host may still inject `hasFeature` (tests).
 	const gameIni = loadGemRBINI(gameType, logger);
-	const features = loadGemRBFeatures(gameIni);
+	// config fills config.GameName from [resources] WindowTitle (Interface.cpp:1545–1553)
+	const features = loadGemRBFeatures(gameIni, config);
 	// Interface::GameFeatures canonical store (Interface.h:698)
 	setGameFeatures(features);
 	// LoadGame arms Interface::DeathVarFormat (:584–586) — IWD2's "_DEAD{}" when the
@@ -2642,6 +2646,28 @@ export async function bootEngine({
 		// Interface::InitVideo (:1083–1092) is the live law: the driver is picked through
 		// the seam and Init() must succeed (upstream throws, and so do we).
 		initVideo({ config, getDriver: () => video });
+		// Interface::CreateDisplay (Interface.cpp:457–465) — the engine asks the driver for
+		// the display, with the title LoadGemRBINI built above. Upstream passes
+		// `Size(config.Width, config.Height)`, `config.Bpp`, the "Full Screen" var,
+		// `config.GameName` and `config.CapFPS == 0`; this host's canvas *is* the window, so
+		// the pixel size is the driver's own `screenSize` (the documented partial-config rule
+		// above) while every other argument is upstream's. The call is optional-chained
+		// because the headless harness injects a video proxy without a display seam.
+		// vars.Get("Full Screen", 0) (Interface.cpp:451, with the default applied by Get)
+		const fullScreen = Number(getDictionary()?.get?.("Full Screen", 0) ?? 0);
+		const displaySize = getVideoDriver()?.screenSize ?? engineScreenSize();
+		const displayResult = getVideoDriver()?.createDisplay?.(
+			{ w: displaySize.w, h: displaySize.h },
+			config.Bpp ?? 32,
+			fullScreen,
+			config.GameName ?? GEMRB_STRING,
+			(config.CapFPS ?? 0) === 0,
+		);
+		// if (createDisplayResult == GEM_ERROR) ThrowException("Cannot initialize shaders.")
+		// (:465–467) — a driver that cannot build its display cannot draw, so upstream
+		// refuses to continue. Reached only when the seam answered (a headless proxy
+		// without one answers undefined and skips the check).
+		if (displayResult === GEM_ERROR) throwException("Cannot initialize shaders.");
 	} else {
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Video Driver Available (headless harness).");
 	}

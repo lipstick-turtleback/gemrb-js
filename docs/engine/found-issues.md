@@ -4313,10 +4313,9 @@ named functions that each carry their own cites, and the census pairs a row with
 | `ReadItem` (`:3221–3227`)           | OVERLOAD              | the port resolves the _fill_ overload (the 4-line allocator/free wrapper is the fold), `Interface.js:3311–3325`, with the expiry, gold-charge roll and resolve/sanitize order.                                                                                             |
 | `SanitizeItem` (`:3298–3354`)       | SHALLOW, FEATURE-DROP | delegation: the law holder is `Inventory.sanitizeItem` (`Inventory.js:143–187`), which carries all three features and the `SanitizeCharges` tail (`:3260–3292`).                                                                                                           |
 
-| Id   | Severity | Port location                                 | Oracle                                    | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Status        |
-| ---- | -------- | --------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| IF-1 | P3       | `boot.js` / `core/Interface.js` (no consumer) | `Interface.cpp:1545–1555` with `:457–465` | `LoadGemRBINI` fills `config.GameName` from `[resources] WindowTitle` (or appends "running unknown game") and the constructor hands it to `VideoDriver->CreateDisplay(...)`. The port reads every other gemrb.ini key but not this one, because **nothing calls `video.createDisplay` in production**: the host creates its own canvas, so the engine's display-creation seam is test-only today. Porting the title alone would be inert, and rule 13's order is mechanism → visible → delete the stand-in, so the row stays open until display creation moves into the engine (plan §8/§9 item). The `WindowTitle` read is the last missing key of `LoadGemRBINI`. | `open`        |
-| LB-4 | P4       | `scripts/port-depth.mjs` `followForwarder`    | the census instrument                     | When a row's JS is a one-line shim (`function roll(d, s, a) { return rollRNG(d, s, a); }`), `followForwarder` measures the **callee** — correct for depth — but the cite check then searched only the callee's body, while the cite that names the upstream function sits in the shim's own doc block. Every faithful delegation therefore read as UNCITED (`GetMessageLabel`/`GetMessageTextArea` here; `Roll` survived only because the callee's body carries its own cite). The shim's doc block now counts when it names this row's span, and the hop count stays bounded by `FORWARD_LIMIT`. Pinned in `scripts/port-depth.test.js`.                           | `fixed r2049` |
+| Id   | Severity | Port location                              | Oracle                | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Status        |
+| ---- | -------- | ------------------------------------------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| LB-4 | P4       | `scripts/port-depth.mjs` `followForwarder` | the census instrument | When a row's JS is a one-line shim (`function roll(d, s, a) { return rollRNG(d, s, a); }`), `followForwarder` measures the **callee** — correct for depth — but the cite check then searched only the callee's body, while the cite that names the upstream function sits in the shim's own doc block. Every faithful delegation therefore read as UNCITED (`GetMessageLabel`/`GetMessageTextArea` here; `Roll` survived only because the callee's body carries its own cite). The shim's doc block now counts when it names this row's span, and the hop count stays bounded by `FORWARD_LIMIT`. Pinned in `scripts/port-depth.test.js`. | `fixed r2049` |
 
 ## 2026-12-07 · r2050 — `FXOpcodes`'s eight census flags: all instrument, and the opcode path's missing helper text
 
@@ -4393,7 +4392,7 @@ No row here is work, so the round's only change is this record (plus the `Game.c
 **Where the census stands after r2044–r2051** (`port-depth --all --seams`, 23 files, **66 flags**): every
 file with three or more flags has now been read — `core/Interface.cpp` 10, `FXOpcodes` 7, `Game` 5, `Map` 5,
 `Actor` 5, `View` 4, `Window` 4, `Inventory` 4, `TextContainer` 3 — and none of those reads found a real gap
-except `Interface`'s **IF-1** (open, blocked on display creation moving into the engine). What is left is
+except `Interface`'s **IF-1** (then open, blocked on display creation moving into the engine — closed in r2053, below). What is left is
 nine files with one or two flags each: `GameData` (2), `GameScript` (2), `Button` (2), `TextArea` (2),
 `VFS` (2, read at r1822), `Console` (1), `EventMgr` (1, read r1934), `ScrollBar` (1), `Slider` (1),
 `Projectile` (1), `Spellbook` (1), `TTFFont` (1), `TTFFontManager` (1) — the next census-sized round.
@@ -4428,5 +4427,48 @@ real doc defect, and one is a census parsing limit worth writing down.
 
 With this read, **every one of the census's 66 engine-wide flags has been read** and has a verdict: 60 are
 the port's structure or a recorded deviation, four are instrument artefacts (**D-1**, **LB-2**, **LB-4**,
-**LB-5**), one is the open `IF-1`, and one was a genuine doc defect (the `DidUnFocus` cite above, fixed).
+**LB-5**), one was then the open `IF-1` (closed in r2053, below), and one was a genuine doc defect (the `DidUnFocus` cite above, fixed).
 `PSTOpcodes` is flag-free; `TextArea` is down to its one read compression.
+
+## 2026-12-07 · r2053 — IF-1 closed: the engine owns display creation, so `WindowTitle` is the window title
+
+The sweep's last open census row had a path after all. Upstream builds the title inside
+`LoadGemRBINI` — while `config.GameName` is still `GEMRB_STRING`, `[resources] WindowTitle`
+decides it (`Interface.cpp:1545–1553`; the read's own default is `GEMRB_STRING`, and an empty
+answer appends "unknown game"). The constructor then hands the result to
+`VideoDriver->CreateDisplay(Size(config.Width, config.Height), config.Bpp,
+vars.Get("Full Screen", 0), config.GameName.c_str(), config.CapFPS == 0)`
+(`Interface.cpp:451`, `:457–465`), whose `GEM_ERROR` is `ThrowException("Cannot initialize
+shaders.")` (`:465–467`). The SDL driver turns the argument into the OS window title
+(`SDL20Video.cpp:140` `SDL_CreateWindow(title, …)`).
+
+What the port lacked was not the read but the **caller**: the engine's own
+`Video.createDisplay` (`core/Video/Video.js:248–262`, `Video.cpp:39–52`) existed and was
+unit-tested, but no production path called it — every host built its own canvas at
+construction, with `""` as the title. r2053 makes `boot.js` the caller, in upstream's place
+and order:
+
+- `loadGemRBFeatures(ini, config)` fills `config.GameName` (`GEMRB_STRING` = `"GemRB"`,
+  `InterfaceConfig.h:20`; the port keeps the bare name and lets a host append its version),
+  with the missing-key and empty-value branches kept as upstream wrote them;
+- boot calls `getVideoDriver().createDisplay(...)` right after `initVideo`
+  (`Interface.cpp:457–465`) with the "Full Screen" var, `config.GameName`, `config.Bpp` and
+  `config.CapFPS == 0`, and throws `Cannot initialize shaders.` on `GEM_ERROR`;
+- deviation, the size: this host's canvas _is_ the window, so the pixel size is the driver's
+  own `screenSize`, not `config.Width/Height` (a partial host config leaves those at 0 — the
+  same rule `engineScreenSize` already documents);
+- the title reaches the browser window: `createDriverDisplay(title)` in
+  `platform-web/src/canvas-video.js` and `pixi-video.js` applies it through `SetWindowTitle`
+  (`Video.h:121`), the adapter side of `SDL_SetWindowTitle`; an empty title — the host's
+  construction-time surface, created before boot knows the name — leaves the stage alone.
+
+`loadGemRBINI` still picks its vendored table with the two-way bg2ee/bg2 ternary, so IWD2's
+and PST's own `WindowTitle` values wait for those games' rounds (both are data-blocked
+milestones).
+
+Pinned by `packages/engine/test/r2053-interface-display-title.test.js` (six tests): the four
+`GameName` branches, a boot whose driver receives `"GemRB running Baldur's Gate 2"` (the
+keyless harness detects bg2) and `"GemRB running Baldur's Gate 2 EE"` under
+`gameType: "bg2ee"` — the title follows the game type's own table, rule 15 — plus the
+`Cannot initialize shaders.` refusal. The verbatim row moved to
+[`found-issues-archive.md`](found-issues-archive.md).

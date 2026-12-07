@@ -1,5 +1,17 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-07 · r2053 — IF-1: `LoadGemRBINI`'s `WindowTitle` had no consumer
+
+The `WindowTitle` read is the last key of `LoadGemRBINI`. It was inert because nothing called
+the engine's display-creation seam in production, so r2053 moved display creation into the
+engine (boot calls `VideoDriver->CreateDisplay` with `config.GameName`) and the title reaches
+the browser window through the adapter's `SetWindowTitle`. Details and the pinning test:
+[`found-issues.md`](found-issues.md), entry r2053.
+
+| Id   | Severity | Port location                                 | Oracle                                    | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Status        |
+| ---- | -------- | --------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| IF-1 | P3       | `boot.js` / `core/Interface.js` (no consumer) | `Interface.cpp:1545–1555` with `:457–465` | `LoadGemRBINI` fills `config.GameName` from `[resources] WindowTitle` (or appends "running unknown game") and the constructor hands it to `VideoDriver->CreateDisplay(...)`. The port reads every other gemrb.ini key but not this one, because **nothing calls `video.createDisplay` in production**: the host creates its own canvas, so the engine's display-creation seam is test-only today. Porting the title alone would be inert, and rule 13's order is mechanism → visible → delete the stand-in, so the row stays open until display creation moves into the engine (plan §8/§9 item). The `WindowTitle` read is the last missing key of `LoadGemRBINI`. | `open`        |
+
 ## 2026-12-07 · r1968 — a resref handed to SetBackground/SetPicture was stored as the sprite
 
 `SpriteFromPy` (`PythonConversions.cpp:94–107`) takes a **string** as a resource reference and returns

@@ -38,6 +38,12 @@ export class CoreInitializationException extends Error {
 	}
 }
 
+/** GEMRB_STRING (InterfaceConfig.h:20) — the window-title prefix `LoadGemRBINI` compares
+ * against and appends " running <WindowTitle>" to (Interface.cpp:1546–1553). GemRB's own
+ * define carries the version (`"GemRB v" VERSION_GEMRB`); the port keeps the bare name and
+ * lets the host append its version. */
+export const GEMRB_STRING = "GemRB";
+
 /** CoreSettings (InterfaceConfig.h:26–104). */
 export class CoreSettings {
 	constructor() {
@@ -64,7 +70,7 @@ export class CoreSettings {
 		this.GUIScriptsPath = "";
 		this.CaseSensitive = true; // non-WIN32 default
 
-		this.GameName = "GemRB"; // GEMRB_STRING (version appended by host)
+		this.GameName = GEMRB_STRING; // InterfaceConfig.h:20,65 (version appended by the host)
 		this.GameProfile = "gemrb";
 		this.GameType = "auto";
 		this.Encoding = "default";

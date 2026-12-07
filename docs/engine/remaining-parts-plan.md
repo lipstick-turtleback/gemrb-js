@@ -242,17 +242,20 @@ Two order changes the measurement forced. Both are questions to settle by readin
 | 1.13 | Small Scriptable family | 51+8 · 50+10 · 78+30 · 42+6 · 33+10 · 26+5 | **Done r1783** ([audit](audit-scriptable-family-2026-12-06.md)): six files, 159 rows, 0 unresolved, flags 35 → 5 artifacts, 45 cite lines fixed. Two real debug gaps: `MoveTag` + its scheduler traces (helper + 2 ported, **MV-1 open**: 17 sites listed) and `SetLastTrigger`'s TRIGGERS line + id guard (**S-2 fixed**, `ScriptDebugLog` moved to a leaf module to break an import cycle). Depths: Movable 60.8→60.9, Scriptable 61.1→61.6. | existing per-class tests |
 | 1.14 | `core/TileMap.cpp` + `.h`, `core/Video/Video.cpp` + `.h` | 29+29 · 14+32 | **Done r1784** ([audit](audit-tilemap-video-2026-12-06.md)): the predicted outcome — every row scores full branch credit (TileMap 26/26, Video 27/27), the residual 53.7 % / 44.5 % is comments, declarations and driver-owned forwarding. Both ledger records flipped `partial` → `ported` with the reason recorded; the depth set drops 28 → 26 partial `.cpp`. Fourteen flags read, all artifacts (overload spans; a release-only `assert`; two empty GREY/SEPIA stubs). | existing |
 
-**Post-close census sweep (r2044–r2051).** Phase 1 is closed but the census keeps re-measuring, so the
-files it still flags were re-read in flag order: `TextContainer` (r2044), `TextArea` (r2045), `Window`
-(r2046), `IWDOpcodes` (r2047), `View` (r2048), `Interface` (r2049), `FXOpcodes` + `PSTOpcodes` (r2050), and
-`Game`/`Map`/`Actor`/`Inventory` (r2051) and the thirteen small files (r2052). **All 66 flags have now been
-read**: 60 are the port's structure or a recorded deviation, four are instrument artefacts (**D-1**,
-**LB-2**, **LB-4**, **LB-5**), one is the open `IF-1` (blocked on display creation moving into the engine),
-and one was a real doc defect — `TextArea`'s joint `DidFocus / DidUnFocus` block wrote its second range as a
-bare `+ 589–594`, which the cite parser does not read. The sweep also fixed two instrument lies on the way
-(**LB-4** forwarded-shim cites, **LB-5** opcode helper/factory-argument bodies) and corrected one previous
-round's fold (**VIEW-1**). The census is therefore **read out**: from here an item is real work only when a
-new file lands, a test fails or the ledger's `pending` queue names one. The per-row read is in
+**Post-close census sweep (r2044–r2051).** Phase 1 is closed but the census keeps re-measuring, so
+the files it still flags were re-read in flag order: `TextContainer` (r2044), `TextArea` (r2045),
+`Window` (r2046), `IWDOpcodes` (r2047), `View` (r2048), `Interface` (r2049), `FXOpcodes` +
+`PSTOpcodes` (r2050), and `Game`/`Map`/`Actor`/`Inventory` (r2051) and the thirteen small files
+(r2052). **All 66 flags have now been read**: 60 are the port's structure or a recorded deviation,
+four are instrument artefacts (**D-1**, **LB-2**, **LB-4**, **LB-5**), one was the open `IF-1` —
+**closed in r2053**, when display creation moved into the engine and `WindowTitle` became the window
+title — and one was a real doc defect — `TextArea`'s joint `DidFocus / DidUnFocus` block wrote its
+second range as a bare `+ 589–594`, which the cite parser does not read. The sweep also fixed two
+instrument lies on the way (**LB-4** forwarded-shim cites, **LB-5** opcode helper/factory-argument
+bodies) and corrected one previous round's fold (**VIEW-1**). The sweep's one real gap (**IF-1**)
+closed in r2053: boot now calls the driver's display seam, so `LoadGemRBINI`'s `WindowTitle` reaches
+the window. The census is therefore **read out**: from here an item is real work only when a new
+file lands, a test fails or the ledger's `pending` queue names one. The per-row read is in
 [`found-issues.md`](found-issues.md).
 
 ---
@@ -1050,21 +1053,21 @@ Each module in §7.2 has a slice report and its rows are closed.
 
 **Closed r1960.** `verify-status`: 966 mechanical ports — **unchecked 0**, reviewed 1, verified 965,
 unsupported markers 0. Every §7.2 module either has its slice report or is explicitly dispositioned
-above. Phases 0–6 are therefore complete for BG2:EE, and Phase 7 (§10) is unblocked.
-**Post-close read, r2049 (`core/Interface.cpp`).** The census still carried 12 flags over 10 of the file's
-166 rows, so the file was read even though its phases are closed. Nine rows are the port's **structure**
+above. Phases 0–6 are therefore complete for BG2:EE, and Phase 7 (§10) is unblocked. **Post-close
+read, r2049 (`core/Interface.cpp`).** The census still carried 12 flags over 10 of the file's 166
+rows, so the file was read even though its phases are closed. Nine rows are the port's **structure**
 (law split into named, cited functions: `TimeStruct.readGameTimeTable`, the six `initAudio*` steps,
-`RNG.roll`, `Inventory.sanitizeItem`, `loadGemRBFeatures`/`loadGemRBINIScalars`, and the `ReadItem` fill
-overload); the always-present overload and forwarder rows are the documented instrument artefacts. One real
-gap: **IF-1** in [`found-issues.md`](found-issues.md) — gemrb.ini's `[resources] WindowTitle` (the last
-unread key of `LoadGemRBINI`, `Interface.cpp:1545–1555`) fills `config.GameName`, which only
-`VideoDriver->CreateDisplay` consumes, and the port never calls its own display seam in production because
-the host still creates the canvas. It stays open until display creation moves into the engine (rule 13's
-order), and it is the row to close if that item is picked up. The read also found the census's forwarding
-blind spot (**LB-4**, fixed this round): a one-line shim's body was followed to the callee — right for
-depth — but the cite naming the upstream function lives on the shim, so every faithful delegation read as
-UNCITED; the shim's doc block now counts when it covers the row's span, and the engine-wide UNCITED count
-went 9 → 7 with the 49 SHALLOW rows unchanged.
+`RNG.roll`, `Inventory.sanitizeItem`, `loadGemRBFeatures`/`loadGemRBINIScalars`, and the `ReadItem`
+fill overload); the always-present overload and forwarder rows are the documented instrument
+artefacts. One real gap, **IF-1** in [`found-issues.md`](found-issues.md) — gemrb.ini's `[resources] WindowTitle` (the last unread key of `LoadGemRBINI`, `Interface.cpp:1545–1555`) fills
+`config.GameName`, which only `VideoDriver->CreateDisplay` consumes, and the port never called its
+own display seam in production because the host created the canvas. **Closed in r2053** in rule 13's
+order: boot calls the display seam with `config.GameName`, the adapters route the title to
+`SetWindowTitle`, and the read is live. The read also found the census's forwarding blind spot
+(**LB-4**, fixed this round): a one-line shim's body was followed to the callee — right for depth —
+but the cite naming the upstream function lives on the shim, so every faithful delegation read as
+UNCITED; the shim's doc block now counts when it covers the row's span, and the engine-wide UNCITED
+count went 9 → 7 with the 49 SHALLOW rows unchanged.
 
 ---
 

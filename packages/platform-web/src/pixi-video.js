@@ -744,12 +744,17 @@ export async function createPixiVideo(canvas, opts = {}) {
 		captureMouse: canvasMouseCapture(canvas), // Video.h:135 → pointer capture
 		init: () => 0,
 		newVideoBuffer: (r, fmt) => new PixiVideoBuffer(r, fmt),
-		createDriverDisplay: () => {
+		/** CreateDriverDisplay (SDLVideo.cpp:33–39; SDL20Video.cpp:140 `SDL_CreateWindow`):
+		 * the window title is the document title here (SetWindowTitle, Video.h:121). An
+		 * empty title is the construction-time surface, before Interface::CreateDisplay
+		 * passes LoadGemRBINI's `WindowTitle` — it leaves the stage title alone. */
+		createDriverDisplay: (title) => {
 			video.display = new PixiVideoBuffer(
 				new Region(0, 0, video.screenSize.w, video.screenSize.h),
 				BufferFormat.DISPLAY,
 				true,
 			);
+			if (title) video.setWindowTitle(String(title));
 			return 0;
 		},
 		// CreateSprite (SDLVideo.cpp:340–366): the surface pitch follows the format's
