@@ -26,6 +26,7 @@ import {
 	docBlockStart,
 	extractCites,
 	flagsFor,
+	forwardedShimCiteCount,
 	helperBodiesFor,
 	isAbstractThrowBody,
 	isUnresolved,
@@ -437,6 +438,39 @@ test("a thin body that matches a thin upstream body is not a stub", () => {
 	const jsRaw = "\tif (inDebugMode(DebugMode.PATHFINDER)) log(LogLevel.DEBUG, owner, message);";
 	const js = { branches: 1, loc: 1 };
 	assert.ok(!looksStub(jsRaw, js, jsRaw, upFunction({ loc: 5, branches: 1 }), upRaw));
+});
+
+test("a forwarded shim's own doc cite counts (LB-4)", () => {
+	// `getMessageLabel` is a one-line shim: followForwarder measures getScriptingControl,
+	// so the cite naming Interface.cpp:3024–3027 lives on the shim's doc block.
+	const source = [
+		"/** GetMessageLabel (Interface.cpp:3024–3027) — a Logged miss. */",
+		"export function getMessageLabel() {",
+		'\treturn getScriptingControl("MsgSys", 1, ControlType.LABEL);',
+		"}",
+		"",
+		"function getScriptingControl(group, id, type = null) {",
+		"\tconst view = getScriptingView(group, id);",
+		"\tif (!view) return null;",
+		"\tif (type !== null && view.ControlType !== type) return null;",
+		"\treturn view;",
+		"}",
+	].join("\n");
+	const scan = scanJsFunctions(source);
+	const up = upFunction({
+		name: "GetMessageLabel",
+		file: "Interface.cpp",
+		startLine: 3024,
+		endLine: 3027,
+	});
+	const shimLine = scan.all.get("getMessageLabel")[0].startLine;
+	assert.equal(forwardedShimCiteCount(scan, shimLine, up), 1);
+	// the guard: a cite that names a different span cannot credit this row
+	const other = { ...up, startLine: 9999, endLine: 10002 };
+	assert.equal(forwardedShimCiteCount(scan, shimLine, other), 0);
+	// no doc block at all → nothing to credit
+	const bare = scanJsFunctions("function shim() {\n\treturn helper();\n}\n");
+	assert.equal(forwardedShimCiteCount(bare, bare.all.get("shim")[0].startLine, up), 0);
 });
 
 test("UNCITED fires when no cite falls inside the upstream span", () => {

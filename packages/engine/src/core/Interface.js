@@ -4170,15 +4170,16 @@ function getScriptingControl(group, id, controlType = null) {
 	return view;
 }
 
-/** GetMessageLabel (Interface.cpp:3024–3027) — verified, unit-tested (interface-small-laws.test.js). */
-/** GetMessageLabel (Interface.cpp:3024–3027). */
+/** GetMessageLabel (Interface.cpp:3024–3027) — `GetControl<Label>("MsgSys", 1)`, the
+ * MsgSys label the message window paints into. A non-Label alias is a miss (logged).
+ * — verified, unit-tested (interface-small-laws.test.js). */
 export function getMessageLabel() {
 	return getScriptingControl("MsgSys", 1, ControlType.LABEL);
 }
 
 /** GetMessageTextArea (Interface.cpp:3029–3032, default `which = 0`, Interface.h:426) —
- * verified, unit-tested (interface-small-laws.test.js). */
-/** GetMessageTextArea (Interface.cpp:3029–3032). */
+ * `GetControl<TextArea>("MsgSys", which)`; a non-TextArea alias is a miss (logged).
+ * — verified, unit-tested (interface-small-laws.test.js). */
 export function getMessageTextArea(which = 0) {
 	return getScriptingControl("MsgSys", which, ControlType.TEXTAREA);
 }

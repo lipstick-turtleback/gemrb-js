@@ -6510,3 +6510,35 @@ to add. `setFrameSize` is a real body again (the census's STUB flag on it is gon
 test file, `r2048-view-setframe.test.js` (9), pins the two-step order, both early returns, the raw-vs-clamped
 comparison, both `ResizeSubviews` arms (a single side moves, both sides stretch), both `MarkDirty`
 overloads, the redundancy of `ContainsView`'s direct-child test, and that `setFrameSize` alone resizes.
+
+## 2026-12-07 — `Interface.cpp` read to the last key, and the census learns about shims (r2049)
+
+`core/Interface.cpp` was the largest flagged file left in the engine (12 flags, 10 of 166 rows). The read
+found nine of the ten are the port's structure, not gaps, which is worth writing down because the same three
+shapes will keep appearing in later censuses:
+
+- **A law split into named functions.** `InitAudio` (six `initAudio*` steps plus the tail), `LoadGemRBINI`
+  (`loadGemRBFeatures` + `loadGemRBINIScalars` + boot's resref/tooltip/palette consumers), `ReadGameTimeTable`
+  (`TimeStruct.readGameTimeTable`), `SanitizeItem` (`Inventory.sanitizeItem`) and `Roll` (`RNG.roll`) all
+  score SHALLOW or FEATURE-DROP on the row the census pairs with the thin entry point, while the bodies that
+  carry the branches and the feature checks sit one call away, with their own cites. Before treating such a
+  row as a gap, grep for the callee.
+- **An overload pair.** `GetString` (`:1376–1379` is the `HCStrings` form) and `ReadItem` (`:3221–3227` is
+  the allocating wrapper) are both one-line compositions upstream; the port keeps the real overload and
+  composes the other at its call sites. Nothing is missing.
+- **A delegation wrapper.** `Roll`, `SanitizeItem` and the two `GetMessage*` getters forward; the interface
+  exports keep upstream's names (rule 2's faithful-mirror goal) while the law lives in its canonical module.
+
+The one thing that was missing: **IF-1**. gemrb.ini's `[resources] WindowTitle` (`:1545–1555`) is the only
+key of `LoadGemRBINI` the port never reads, because its consumer is `config.GameName` → `CreateDisplay`
+(`:457–465`) and the port's display-creation seam is test-only today (the host builds its own canvas).
+Reading the key without a consumer would be inert, and porting the title before the mechanism that shows it
+is exactly the ordering rule 13 forbids, so the row is recorded as `open` with the condition that closes it.
+
+The round also fixed the instrument, because the read exposed a lie in it (**LB-4**): `followForwarder`
+measures a one-line shim's *callee* (right — the shim is not the body), but the cite that names the upstream
+function lives in the shim's doc block, so every faithful delegation scored UNCITED. The row builder now
+credits the shim's doc block when it covers the row's span (the same `citeCoversSpan` test the rest of the
+census uses), bounded by the existing `FORWARD_LIMIT`. Engine-wide UNCITED went 9 → 7 with no other flag
+moving, and `scripts/port-depth.test.js` pins both directions — a covering cite counts, a cite naming a
+different span does not.

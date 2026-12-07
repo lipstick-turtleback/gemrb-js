@@ -1059,6 +1059,39 @@ export function sharedDocsFor(scan) {
 	return out;
 }
 
+/**
+ * How many `File.cpp:` cites in the doc block above `shimLine` cover `upstream`'s span
+ * (LB-4). Exported so the forwarding rule is pinnable without the oracle checkout.
+ *
+ * @param {{all: Map<string, object[]>, raw: string, lines: number[]}} scan a `scanJsFunctions` result
+ * @param {number} shimLine the forwarded row's original definition start line
+ * @param {{name: string, file?: string, signatureLine?: number, startLine: number, endLine: number}} upstream
+ * @returns {number}
+ */
+export function forwardedShimCiteCount(scan, shimLine, upstream) {
+	const doc = docAboveLine(scan, shimLine);
+	if (!doc) return 0;
+	return extractCites(doc).filter((cite) =>
+		citeCoversSpan(cite, upstream.file, upSpanStart(upstream), upstream.endLine),
+	).length;
+}
+
+/**
+ * The doc block above a definition, found by its start line (LB-4). A forwarded row
+ * measures the callee, but the cite naming the upstream function sits on the one-line
+ * shim, so that block has to be readable after the forwarder hop.
+ */
+function docAboveLine(scan, line) {
+	for (const list of scan.all.values()) {
+		for (const def of list) {
+			if (def.startLine !== line) continue;
+			if (def.docStart == null) return "";
+			return scan.raw.slice(def.docStart, scan.lines[line - 1]);
+		}
+	}
+	return "";
+}
+
 export function jsFunctionMetrics(jsScan, definition, upstream, sharedDoc = "") {
 	const metrics = bodyMetrics(jsScan.masked, definition.bodyStart, definition.bodyEnd);
 	// Cites live in comments, which masking blanks — read them from the raw
@@ -1445,6 +1478,18 @@ export function censusFile(rel, rec) {
 			if (!resolved.scan.sharedDocs) resolved.scan.sharedDocs = sharedDocsFor(resolved.scan);
 			const sharedDoc = resolved.scan.sharedDocs.get(resolved.definition.startLine) ?? "";
 			js = jsFunctionMetrics(resolved.scan, resolved.definition, up, sharedDoc);
+			// LB-4: a one-line shim's body was followed to the callee (followForwarder),
+			// so the cite that names this row's upstream function lives on the shim, not
+			// on the measured body. Credit it — but only when it covers this row's span,
+			// the same test jsFunctionMetrics applies to its own cites.
+			const shimLine = forwarded?.[0]?.line;
+			if (js && js.cites === 0 && shimLine != null) {
+				const shimCites = forwardedShimCiteCount(resolved.scan, shimLine, up);
+				if (shimCites) {
+					js.cites += shimCites;
+					js.citesInside += shimCites;
+				}
+			}
 		}
 		// An abstract base (`SaveGameMgr.loadGame` throws "a concrete importer must
 		// override it") is an interface declaration, not this body's port, so it

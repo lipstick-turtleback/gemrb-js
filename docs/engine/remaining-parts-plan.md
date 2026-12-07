@@ -1025,6 +1025,20 @@ Each module in §7.2 has a slice report and its rows are closed.
 **Closed r1960.** `verify-status`: 966 mechanical ports — **unchecked 0**, reviewed 1, verified 965,
 unsupported markers 0. Every §7.2 module either has its slice report or is explicitly dispositioned
 above. Phases 0–6 are therefore complete for BG2:EE, and Phase 7 (§10) is unblocked.
+**Post-close read, r2049 (`core/Interface.cpp`).** The census still carried 12 flags over 10 of the file's
+166 rows, so the file was read even though its phases are closed. Nine rows are the port's **structure**
+(law split into named, cited functions: `TimeStruct.readGameTimeTable`, the six `initAudio*` steps,
+`RNG.roll`, `Inventory.sanitizeItem`, `loadGemRBFeatures`/`loadGemRBINIScalars`, and the `ReadItem` fill
+overload); the always-present overload and forwarder rows are the documented instrument artefacts. One real
+gap: **IF-1** in [`found-issues.md`](found-issues.md) — gemrb.ini's `[resources] WindowTitle` (the last
+unread key of `LoadGemRBINI`, `Interface.cpp:1545–1555`) fills `config.GameName`, which only
+`VideoDriver->CreateDisplay` consumes, and the port never calls its own display seam in production because
+the host still creates the canvas. It stays open until display creation moves into the engine (rule 13's
+order), and it is the row to close if that item is picked up. The read also found the census's forwarding
+blind spot (**LB-4**, fixed this round): a one-line shim's body was followed to the callee — right for
+depth — but the cite naming the upstream function lives on the shim, so every faithful delegation read as
+UNCITED; the shim's doc block now counts when it covers the row's span, and the engine-wide UNCITED count
+went 9 → 7 with the 49 SHALLOW rows unchanged.
 
 ---
 
