@@ -4227,7 +4227,9 @@ export const PY_BINDINGS = Object.freeze({
 	 * the kill counters, the favourite spell/weapon names, and the quick-slot
 	 * tables (the C++ spells a few keys "QuickSpellsBookType" — kept verbatim). */
 	GetPCStats: (gs, partyID) => {
-		const actor = gs.game?.findPC?.(partyID);
+		// Port convention (r2040): a GUI script may hand over the actor it already holds;
+		// upstream's Python carries the party slot, which still resolves through FindPC.
+		const actor = partyID?.PCStats ? partyID : gs.game?.findPC?.(partyID);
 		if (!actor?.PCStats) return null;
 		const ps = actor.PCStats;
 		const data = gs.gameData;

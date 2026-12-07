@@ -5673,6 +5673,10 @@ export async function bootEngine({
 			},
 			/** GemRB.GetPartySize (GUIScript.cpp:4837–4848) — `game->GetPartySize()`. */
 			getPartySize: () => game?.getPartySize?.(false) ?? 0,
+			/** GemRB.GetPCStats (GUIScript.cpp:5721–5772) — the performance dict the
+			 * record/information pages read (kills, favourites, quiet slots). The
+			 * scripting side holds actor handles, so the slot form is accepted too. */
+			getPCStats: (which) => guiScript.GetPCStats?.(guiScript, which) ?? null,
 			maxPartySize: dictionary.get("MaxPartySize") ?? 6, // GameCheck.py:13
 			/** GUICommon.GetWindowPack (GUICommon.py:21–71), resolved once at HUD boot by
 			 * the host that owns the CHU pack (apps/game publishes it through

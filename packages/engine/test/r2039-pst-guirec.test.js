@@ -737,25 +737,17 @@ test("GetStatOverview adds the free-slot row for TNO and the bonus-spell block f
 	assert.ok(clericText.includes("STR:4239: +1"), clericText); // the bonus slot
 });
 
-test("the level-up and information entry points still refuse loudly (rule 12)", () => {
+test("the level-up entry point is still a named refusal (rule 12)", () => {
 	const { svc, window } = setup();
 	const lines = captureLogs(() => {
 		window.getControl(CID.LEVELUP).actions[ControlAction.Click]();
-		window.getControl(CID.INFO).actions[ControlAction.Click]();
 	});
 	assert.ok(
-		lines.some((line) => line.includes("OpenLevelUpWindow: not ported yet (slice 2)")),
+		lines.some((line) => line.includes("OpenLevelUpWindow: not ported yet (slice 3)")),
 		lines.join("\n"),
 	);
-	assert.ok(
-		lines.some((line) => line.includes("OpenInformationWindow: not ported yet (slice 2)")),
-		lines.join("\n"),
-	);
-	const direct = captureLogs(() => {
-		openLevelUpWindow(svc);
-		openInformationWindow(svc);
-	});
-	assert.equal(direct.length, 2);
+	const direct = captureLogs(() => openLevelUpWindow(svc));
+	assert.equal(direct.length, 1);
 });
 
 test("the loaders hand the module state to the next slice and reset drops it", () => {

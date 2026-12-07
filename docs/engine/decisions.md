@@ -6185,3 +6185,45 @@ TNO's header; a multiclass pair's halved XP and lowercased rows; `GetNextLevelEx
 overview's class block, AC/"p", resistance/"%", APR `1½`, THAC0 `'s'`, no backstab for a fighter and no
 free-slot row; TNO's free slots and the cleric's `4239` bonus row; the two rule-12 refusals; and the state
 getters/reset.
+
+## 2026-12-07 — r2040: PST's information and biography pages, and the facade's missing `GetPCStats`
+
+`pst/GUIREC.js` slice 2 ports `GUIREC.py:600–740`, the two pages the record sheet's buttons open:
+
+- **`OpenInformationWindow`** (`:600–707`) — GUIREC:5. Its four distinct laws: the two party shares are
+  Python's floor division of the PC's kill totals over the party's (`:661`, `:667`), so 300 of 1000 XP is
+  `30%` and a party with no kills answers `0%` rather than dividing; the strongest-kill row answers the
+  PST "none" strref **41275** only for the sentinel `BestKilledName == -1` (`:644–646`); the time row is
+  the pair `SetCurrentDateTokens(stat, True)` (tokens only) + strref **41277** (`:648–650`), which is why
+  the label must be resolved *through* `GetString` for `<GAMEDAYS>`/`<HOUR>` to appear; and the eight
+  value labels are repainted white on every open (`:677–700`) — upstream sets them unconditionally, so a
+  label the pack did not author is a logged refusal here instead of a silent skip.
+- **`OpenBiographyWindow`** (`:708–740`) — GUIREC:12, the `bios.2da` `BIO` cell of the PC's `SPECIFIC`
+  row cast through `int()`. Missing table, missing row and missing window are three separately named
+  logs (upstream raises on the first two).
+- **The toggle pair** (`:604–611`, `:712–718`): a second press on either page closes it, but the
+  information page closes a biography *on top of it* first, and closing the biography re-shows the
+  information page's grey modal shadow. Both are pinned as state transitions, not just as text.
+
+**FA-21 (fixed here).** The facade had no `GetPCStats`: `GUIScript.cpp:5721–5772` is ported in
+`GUIScript.js`, but no facade object exposed it, so a GUI script written against the facade could not
+read the performance dict at all (PST's page would have been a silent no-op, and IWD2's would have kept
+its "no PCStats" refusal). The facade now carries `getPCStats`, and the binding accepts **either** a
+party slot (what upstream's Python holds) **or** the actor handle the port's scripts carry — the same
+actor/integer convention the rest of the port uses. Pinned by `r1720-python-bindings-gui.test.js`.
+
+**FA-22 (recorded, not fixed).** While checking whether IWD2 already used that dict I found the whole
+`iwd2/` GUI-script family calling a facade shape that does not exist anywhere in the engine: 67 sites in
+`iwd2/GUIREC.js` alone use `svc.GetVar`/`svc.GetString`/`svc.GetPCStats`, i.e. Python's capitalised
+binding names, while every facade in `boot.js` is lowercase camel and defines no capitalised key. Those
+pages therefore throw under a live IWD2 boot and only pass because each unit test's fake `svc` authors
+the capitalised names. Fixing it is the IWD2 milestone's own round (plan §10): it needs a per-call-site
+audit plus a live-boot pin, not a blind rename inside a PST round.
+
+Pinned by `r2040-pst-guirec-info.test.js` (11): the GUIREC:5 load and its two buttons; the name, class,
+kill, time (with the real `GAMEDAYS`/`HOUR` tokens from a 3-day 2-hour clock) and favourites; the
+`-1`/`41275` sentinel row; the two party shares and the zero-total case; the eight white labels; the
+Done toggle; the biography's `bios.2da` row, its Done toggle and its modal; and the six logged refusals
+(no stats, no GUIREC:5, no GUIREC:12, no `bios` table, no `bios` row, closing a biography with no
+information page under it). `r2039-pst-guirec.test.js` keeps 19 (its combined refusal test became the
+Level-Up-only one) and `r1720` gains the actor-handle assertion.

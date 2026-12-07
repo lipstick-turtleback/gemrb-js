@@ -1754,11 +1754,19 @@ The order follows AGENTS.md "Default target and sequencing".
    `GUIRECCommon`’s `TypeSetStats` with `recolor=True`, so its rows are a data description rather than
    layout — including its two odd arms: a 's' row’s value is a _stat id_ (base vs modified
    from the actor, not a number to print), and an all-zero block emits the PST “none” strref 41275.
-   **Slice 2 (next)** is `:600–1300`: the information/biography windows, and the whole level-up
-   chain (`AcceptLevelUp`, the specialisation-bonus walk, `OpenLevelUpWindow`, the TNO save/HP/thac0
-   helpers). Until it lands the module is deliberately **not** registered in the
-   `GAME_SCRIPT_MODULES.pst` overlay and both entry points are named rule-12 refusals, so a records
-   press still reaches `FloatMenuWindow`’s logged refusal instead of opening a half-bound window.
+   **Slice 2 (r2040)** is the two top windows: the information page (`:600–707`) with its party-share
+   percentages (truncated like Python's `//`), the strongest-kill row that answers the PST “none” strref
+   41275 when nothing was killed, the `SetCurrentDateTokens(stat, True)` + strref-41277 pair, the
+   favourites (a `-1` cell is an empty label, not “STR:-1”), and the eight labels it repaints white on
+   every open; plus the biography (`:708–740`), whose text is the `bios.2da` `BIO` cell of the PC’s
+   `SPECIFIC` row. Both are toggles with a biography-on-top rule: closing the information page first
+   closes the biography, and closing the biography re-shows the information page’s grey shadow. It also
+   flushed **FA-21**: the facade had no `GetPCStats` at all, so the page’s performance dict was
+   unreachable (the binding now also accepts the actor handle the port’s scripts carry instead of
+   upstream’s party slot). **Slice 3 (next)** is `:741–1300`: `AcceptLevelUp` and its six helpers
+   (`:1184–1300`), `HandleSpecializationBonuses`, `RedrawSkills` and `OpenLevelUpWindow` itself. Until
+   it lands the module is still **not** registered in the `GAME_SCRIPT_MODULES.pst` overlay and the
+   Level Up press is a named rule-12 refusal, so it never opens a half-bound window.
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 

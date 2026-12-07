@@ -1152,6 +1152,9 @@ test("SaveGame_* readers and GetPCStats expose the slot and PCStats data", () =>
 	assert.equal(stats.QuickSpellsBookType[0], 1, "the C++ key is QuickSpellsBookType");
 	assert.deepEqual(stats.QuickWeaponSlots, [4, 0xffff]);
 	assert.equal(installed.GetPCStats(9), null, "a missing PC reads as None");
+	// r2040: the scripting side carries actor handles where upstream's Python carries the
+	// party slot, so the binding accepts either.
+	assert.equal(installed.GetPCStats(pc).KillsTotalCount, 9, "an actor handle resolves too");
 	assert.equal(installed.GetMultiClassPenalty(1), 0, "a single-class actor has no xp penalty");
 });
 

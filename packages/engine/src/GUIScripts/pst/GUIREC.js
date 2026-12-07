@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/pst/GUIREC.py — PST's record sheet (GUIREC 3).
 //
-// Slice 1 of the file (GUIREC.py:43–599): the module state, the records window's init and
-// update, the nine help handlers and the two data builders (`GetCharacterHeader` and the
-// long `GetStatOverview` text). The information/biography windows (:600–740) and the whole
-// level-up chain (:741–1300) are the next slice; until they land the module is deliberately
-// **not** registered in the game-script overlay, so a press still reaches the logged
-// refusal in `pst/FloatMenuWindow.js` rather than a half-bound window.
+// Slices 1–2 of the file: the module state, the records window's init and update, the nine
+// help handlers and the two data builders (`GetCharacterHeader`, `GetStatOverview`) at
+// `GUIREC.py:43–599`, then the information page (`:600–707`) and the biography
+// (`:708–740`). The level-up chain (`:741–1300`) is the last slice; until it lands the
+// module is deliberately **not** registered in the game-script overlay, so a Level Up press
+// still reaches `pst/FloatMenuWindow.js`'s logged refusal rather than a half-bound window.
 //
 // `svc` seams: loadWindow, getView, getString, getOption, getVar, setVar, canLevelUp,
-// getCombatDetails, loadSymbol, gameGetSelectedPCSingle, getImage, gs.
+// getCombatDetails, loadSymbol, getPCStats, getPartySize, gameGetSelectedPCSingle, getImage,
+// game, time, gs.
 
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
+import { ModalShadow } from "../../core/GUI/Window.js";
 import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
@@ -21,7 +23,13 @@ import { IE } from "../../includes/ie_stats.js";
 import { controlSetColor } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { setCellText } from "../GUIClasses.js";
-import { getClassRowName, hasMultiClassBits, isNamelessOne } from "../GUICommon.js";
+import {
+	getActorClassTitle,
+	getClassRowName,
+	hasMultiClassBits,
+	isNamelessOne,
+	setCurrentDateTokens,
+} from "../GUICommon.js";
 import {
 	createTopWinLoader,
 	getActorPortrait,
@@ -89,7 +97,28 @@ const CID = Object.freeze({
 	HP_BUTTON: 38,
 });
 
+/** The information page's controls (GUIREC.py:616–700) and the biography's (:729–736). */
+const CID_INFO = Object.freeze({
+	DONE: 0,
+	BIOGRAPHY: 1,
+	NAME: 0x10000001,
+	KILL: 0x10000002,
+	TIME: 0x10000003,
+	SPELL: 0x10000004,
+	WEAPON: 0x10000005,
+	EXP_SHARE: 0x10000006,
+	KILL_SHARE: 0x10000007,
+	EXP: 0x10000008,
+	KILLS: 0x10000009,
+	CLASS: 0x1000000a,
+	FIRST_WHITE: 0x1000000b,
+	LAST_WHITE: 0x10000012,
+});
+const CID_BIO = Object.freeze({ TEXT: 0, DONE: 2 });
+
 const WINDOW_ID = 3;
+const WINDOW_INFO = 5; // GUIREC.py:613
+const WINDOW_BIOGRAPHY = 12; // :720
 const WINDOW_PACK = "GUIREC";
 
 /** The Python body reaches the `GemRB` global; the ports pass the facade it became. */
@@ -340,21 +369,169 @@ function helpText(svc, ref) {
 }
 
 /**
- * OpenInformationWindow (GUIREC.py:600–707) — the kills/weapons page, slice 2 of this port.
- * Until it lands the press is a named refusal (rule 12), never a silent no-op.
- * @param {object} _svc the GUI-script facade
+ * OpenInformationWindow (GUIREC.py:600–650) — the kills page: the party shares, the
+ * vanquished, the time spent and the favourites, plus its Biography button.
+ * @param {object} svc the GUI-script facade
  */
-export function openInformationWindow(_svc) {
-	Log(LogLevel.WARNING, "pst/GUIREC", "OpenInformationWindow: not ported yet (slice 2)");
+export function openInformationWindow(svc) {
+	if (informationWindow) {
+		// :604–611 — the second press closes; a biography on top closes first
+		if (biographyWindow) openBiographyWindow(svc);
+		informationWindow.close?.();
+		informationWindow = null;
+		return;
+	}
+
+	const window = svc.loadWindow?.(WINDOW_INFO, WINDOW_PACK) ?? null; // :613
+	if (!window) {
+		Log(LogLevel.ERROR, "pst/GUIREC", "OpenInformationWindow: GUIREC:5 is unavailable");
+		return;
+	}
+	informationWindow = window;
+
+	const biography = window.getControl(CID_INFO.BIOGRAPHY); // :616–618
+	biography?.setText(svc.getString(4247));
+	biography?.setAction(ControlAction.Click, () => openBiographyWindow(svc));
+
+	const done = window.getControl(CID_INFO.DONE); // :621–624
+	done?.setText(svc.getString(1403));
+	done?.setAction(ControlAction.Click, () => openInformationWindow(svc));
+	done?.makeEscape?.();
+
+	// :626–631 — the party's kill totals, the denominator of the two share rows
+	let totalPartyExp = 0;
+	let totalPartyKills = 0;
+	const partySize = svc.getPartySize?.() ?? 0;
+	for (let i = 1; i <= partySize; i++) {
+		const other = svc.getPCStats?.(i) ?? null;
+		if (!other) {
+			Log(LogLevel.WARNING, "pst/GUIREC", "OpenInformationWindow: no PCStats for party slot {}", i);
+			continue;
+		}
+		totalPartyExp += other.KillsTotalXP ?? 0;
+		totalPartyKills += other.KillsTotalCount ?? 0;
+	}
+
+	const pc = svc.gameGetSelectedPCSingle?.() ?? null; // :633–634
+	const stats = pc ? (svc.getPCStats?.(pc) ?? null) : null;
+	if (!stats) {
+		Log(LogLevel.ERROR, "pst/GUIREC", "OpenInformationWindow: no PCStats for the record");
+		return;
+	}
+	/** A strref cell; a negative one is "nothing recorded" (GetString would print -1). */
+	const text = (ref) => (typeof ref === "number" && ref >= 0 ? svc.getString(ref) : "");
+	const set = (id, value) => window.getControl(id)?.setText(value);
+
+	set(CID_INFO.NAME, pc.getLongName?.() ?? pc.getName?.() ?? ""); // :636–637
+	set(
+		CID_INFO.CLASS,
+		getActorClassTitle(pc, gsOf(svc)?.gameData, (r) => svc.getString(r)),
+	); // :639–641
+
+	// :643–646 — the strongest kill, 41275 ("none") when the PC never killed anything
+	set(
+		CID_INFO.KILL,
+		stats.BestKilledName === -1 ? svc.getString(41275) : text(stats.BestKilledName),
+	);
+
+	// :648–650 — SetCurrentDateTokens(stat, True) only fills GAMEDAYS/HOUR; the label
+	// then shows strref 41277 with those tokens substituted.
+	const game = svc.game ?? gsOf(svc)?.game ?? null;
+	const time = svc.time ?? game?.time ?? null;
+	if (game && time) setCurrentDateTokens(stats, game, time, (r) => svc.getString(r), true);
+	else Log(LogLevel.WARNING, "pst/GUIREC", "OpenInformationWindow: no clock for the time spent");
+	set(CID_INFO.TIME, svc.getString(41277));
+
+	set(CID_INFO.SPELL, text(stats.FavouriteSpell)); // :652–653
+	set(CID_INFO.WEAPON, text(stats.FavouriteWeapon)); // :655–656
+
+	// :658–669 — the two party shares, truncated like Python's `//`
+	const expShare = totalPartyExp
+		? Math.trunc(((stats.KillsTotalXP ?? 0) * 100) / totalPartyExp)
+		: 0;
+	set(CID_INFO.EXP_SHARE, `${expShare}%`);
+	const killShare = totalPartyKills
+		? Math.trunc(((stats.KillsTotalCount ?? 0) * 100) / totalPartyKills)
+		: 0;
+	set(CID_INFO.KILL_SHARE, `${killShare}%`);
+	set(CID_INFO.EXP, String(stats.KillsTotalXP ?? 0)); // :671–672
+	set(CID_INFO.KILLS, String(stats.KillsTotalCount ?? 0)); // :674–675
+
+	// :677–700 — the eight value labels are repainted white every open
+	const white = new Color(255, 255, 255);
+	for (let id = CID_INFO.FIRST_WHITE; id <= CID_INFO.LAST_WHITE; id++) {
+		const label = window.getControl(id);
+		if (!label) {
+			Log(LogLevel.WARNING, "pst/GUIREC", "OpenInformationWindow: no label {}", id);
+			continue;
+		}
+		controlSetColor(gsOf(svc), label, white);
+	}
+
+	window.displayModal(ModalShadow.Gray); // :702
 }
 
 /**
- * OpenLevelUpWindow (GUIREC.py:890–1183) — the level-up chain, slice 2 of this port; the
- * press is a named refusal until then (rule 12).
+ * OpenBiographyWindow (GUIREC.py:708–740) — the BIO cell of `bios.2da` for the PC's
+ * SPECIFIC row. A second press closes it and puts the information page back on top.
+ * @param {object} svc the GUI-script facade
+ */
+export function openBiographyWindow(svc) {
+	if (biographyWindow) {
+		// :712–718 — close, then re-show the information page's modal shadow
+		biographyWindow.close?.();
+		biographyWindow = null;
+		if (informationWindow) informationWindow.displayModal(ModalShadow.Gray);
+		else
+			Log(
+				LogLevel.WARNING,
+				"pst/GUIREC",
+				"OpenBiographyWindow: closing without an information window to restore",
+			);
+		return;
+	}
+
+	const window = svc.loadWindow?.(WINDOW_BIOGRAPHY, WINDOW_PACK) ?? null; // :720
+	if (!window) {
+		Log(LogLevel.ERROR, "pst/GUIREC", "OpenBiographyWindow: GUIREC:12 is unavailable");
+		return;
+	}
+	biographyWindow = window;
+
+	const pc = svc.gameGetSelectedPCSingle?.() ?? null; // :722–723
+	const bios = gsOf(svc)?.gameData?.loadTable?.("bios") ?? null; // :725
+	if (!bios) Log(LogLevel.ERROR, "pst/GUIREC", "OpenBiographyWindow: bios.2da is missing");
+	const specific = stat(pc, IE.IE_SPECIFIC); // :726
+	const row = bios?.getRowName?.(specific) ?? "";
+	const cell = bios?.queryField?.(row, "BIO") ?? null;
+	// `int(BioTable.GetValue(...))` upstream; a missing row is a logged refusal here.
+	if (cell == null) {
+		Log(
+			LogLevel.WARNING,
+			"pst/GUIREC",
+			"OpenBiographyWindow: no bios row for SPECIFIC {}",
+			specific,
+		);
+	} else {
+		const bioText = Math.trunc(Number(cell)) || 0; // :727
+		window.getControl(CID_BIO.TEXT)?.setText(svc.getString(bioText)); // :729–730
+	}
+
+	const done = window.getControl(CID_BIO.DONE); // :733–736
+	done?.setText(svc.getString(1403));
+	done?.setAction(ControlAction.Click, () => openBiographyWindow(svc));
+	done?.makeEscape?.();
+
+	window.displayModal(ModalShadow.Gray); // :738
+}
+
+/**
+ * OpenLevelUpWindow (GUIREC.py:890–1183) — the level-up chain, still the next slice of this
+ * port; the press is a named refusal until then (rule 12), never a silent no-op.
  * @param {object} _svc the GUI-script facade
  */
 export function openLevelUpWindow(_svc) {
-	Log(LogLevel.WARNING, "pst/GUIREC", "OpenLevelUpWindow: not ported yet (slice 2)");
+	Log(LogLevel.WARNING, "pst/GUIREC", "OpenLevelUpWindow: not ported yet (slice 3)");
 }
 
 /** OnRecordsButtonLeave (GUIREC.py:249–251) — restore the overview text. */
