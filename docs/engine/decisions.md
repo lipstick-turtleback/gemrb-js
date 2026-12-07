@@ -5144,3 +5144,20 @@ looks finished and silently does nothing, which rule 12 forbids. So the slice sp
 simple tails (`ItemPress`, `ConsumeItem`, `OpenItemWindow`, `DialogItemWindow`), **3b** the two real
 windows (`IdentifyItemWindow`, `AbilitiesItemWindow`), **3c** `DisplayItem`/`UpdateItemDisplay` on top.
 The plan carries the table and the order; this note is the reason the order exists.
+
+## 2026-12-07 — a dependency census must search behaviour, not `export function`
+
+r2012 concluded that five item helpers were missing, from a search for `export function <Name>`. r2013,
+about to port them, found every one: `ItemPress` (`InventoryCommon.js:882`), the `ConsumeItem` body
+(`:963`), `dialogItemWindow` (`:1222`), `openAbilitiesWindow` (`:1232`) and `openErrorWindow` (`:1211`).
+The port keeps such helpers **private behind its exported windows** — the shared file exports the
+windows a GUI script loads, not the pieces they call — so an export-keyword probe systematically
+over-reports what is missing. `OpenItemWindow` is the extreme case: there is nothing to port, because
+the port calls `PY_BINDINGS.EnterStore` where upstream calls `GemRB.EnterStore` (`:498`).
+
+Recorded as `disproven` row FA-12 in [`found-issues.md`](found-issues.md), with the corrected picture:
+the only genuinely absent pair is `DisplayItem` + `UpdateItemDisplay`, the description window's own
+body, whose buttons now all have their targets. The rule for every later census: look for the
+*behaviour* — the call site, the comment, the binding — never for the export keyword. Two of this
+session's rounds were spent on the wrong side of that mistake, which is why it is a ledger row and not
+just a plan edit.
