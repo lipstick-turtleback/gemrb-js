@@ -9,6 +9,23 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r1960 — Phase 4 closes: the CRE write path, closed by counting
+
+The last open slice of Phase 4's item 8 was "the `CREImporter` write path for each version". Rather
+than port versions speculatively, the round measured which versions BG2:EE actually ships: a probe over
+the real `data/Creature.bif` (local-only, `grb-tmp/`) found **3205 CRE entries, 3205 with the `CRE V1.0`
+signature**. So the writer's V1.0/V1.1 support _is_ the BG2:EE write path, and `ee-real-data.test.js`
+already re-checks it byte-for-byte against that corpus.
+
+V1.2 (PST) and V2.2 (IWD2) stay unported — and they fail loudly rather than silently:
+`exportCreature` throws `UnsupportedFormatError(`Cannot write CRE version ${version}`)`
+(`CREImporter.js:483–484`), which is the rule-12 shape a later phase wants when it reaches those games.
+
+With that, §7.2 item 8's three slices are all dispositioned (the other two: `LevelUp`/`DualClass` read
+and pinned across r1894–r1917; the `Map.js` debug rasters confirmed present at r1894), and **Phase 4
+closes**. `verify-status` reports 966 ports, **0 unchecked**, 0 unsupported markers — the exit
+criterion §7.3 asked for.
+
 ## 2026-12-07 · r1959 — LB-1 file 19, the last one: `Actor.cpp` and the pairing bias
 
 `core/Scriptable/Actor.cpp` is the largest file in the port (376 census rows, 15 documented folds).

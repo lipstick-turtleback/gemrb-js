@@ -1004,14 +1004,27 @@ then fix and pin with mutation-checked tests. Order by player impact:
    later user. Fixed with a `new Color(...)` copy; 5 tests. Verified **719 → 720**. Remaining in item 8:
    the `LevelUp`/`DualClass` laws, the `CREImporter` write path, the `Map.js` debug rasters.
 
-**Next unit (after LB-1 closed at r1959):** this section's three remaining slices — the
-`LevelUp`/`DualClass` laws, the `CREImporter` write path and the `Map.js` debug rasters — are the only
-Phase-4 work left, and Phases 1–3/5/6 are closed, so Phase 7 (§10) stays gated behind them.
+**§7.2 item 8 is CLOSED (r1960).** Its last line listed three slices; all three are now dispositioned:
 
-### 7.3 Exit criteria
+1. **`LevelUp`/`DualClass` laws** — read and pinned across r1894–r1917 (`gui-levelup.test.js`,
+   `gui-dualclass.test.js` and nineteen `r189x`/`r19xx` pin files, plus `r1641-levelup-hp`), with
+   `levelUpChrome(svc)` (GUIScripts/LevelUp.js:179) carrying the game-family branches.
+2. **`CREImporter` write path** — closed **by measurement** this round: BG2:EE's `Creature.bif` holds
+   **3205 CRE entries and all 3205 are `CRE V1.0`** (probe under `grb-tmp/`), which is exactly what
+   `putActor`/`serializeCre` writes and what `ee-real-data.test.js` re-checks byte-for-byte. Versions
+   V1.2 (PST) and V2.2 (IWD2) are _not_ needed for the BG2:EE target; the writer refuses them with a
+   logged `UnsupportedFormatError` naming the version it cannot write (rule 12), so they fail loudly
+   when Phase 8/§10 reaches those games.
+3. **`Map.js` debug rasters** — already confirmed present, not missing (r1894).
+
+### 7.3 Exit criteria — **CLOSED r1960**
 
 The unsupported-marker count is 0, or every remaining marker is a recorded host-seam exception.
 Each module in §7.2 has a slice report and its rows are closed.
+
+**Closed r1960.** `verify-status`: 966 mechanical ports — **unchecked 0**, reviewed 1, verified 965,
+unsupported markers 0. Every §7.2 module either has its slice report or is explicitly dispositioned
+above. Phases 0–6 are therefore complete for BG2:EE, and Phase 7 (§10) is unblocked.
 
 ---
 
