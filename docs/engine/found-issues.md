@@ -9,6 +9,26 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-07 · r2015 — the container button called a host hook upstream does not have (`fixed`)
+
+Finishing FA-13's coverage read (the three IWD2 branches) found all three present — and one branch that
+was not faithful: the container arm's press went through **`svc.openBag(resref, pc)`**, a hook that only
+`apps/game` supplied (`gui-window.js`), while upstream's `OpenItemWindow` (`InventoryCommon.py:953–958`)
+is exactly `GemRB.EnterStore(ResRef)`. A host hook for a mechanism the engine already owns is the rule-13
+stand-in shape, and outside the browser host (a headless boot, another host, a future native surface) the
+press was a `TypeError` with nothing logged. Nothing about the visible caption or the `ItemPress` order
+was wrong; the _seam_ was. It is gone: both sites call a ported `openItemWindow(svc, entry)` that runs
+`PY_BINDINGS.EnterStore` → `Interface::SetCurrentStore` + `EF_OPENSTORE` (`GUIScript.cpp:7047–7060`), the
+flag `Interface::HandleEvents` turns into GUISTORE's `OpenStoreWindow` (`Interface.cpp:773–776`), and the
+host's `openBag`/`onOpenBag` pair is deleted. `GUISTORE.py` reads "was this opened from the inventory"
+off the `WIN_INV` view itself (`GUISTORE.js:498`, `:2030`, `:2107`: `svc.inventoryMode ?? Boolean(view("WIN_INV", svc))`),
+so the host flag the seam carried was redundant and no behaviour depended on it. `Interface::SetCurrentStore`
+also gained the rule-12 log upstream is missing (`Interface.cpp:3527` is silent when the store is absent).
+
+| Id    | Severity | Port location                                                            | Oracle                                                           | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Status                 |
+| ----- | -------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| FA-14 | P2       | `GUIScripts/InventoryCommon.js` container arm; `apps/game/gui-window.js` | `InventoryCommon.py:504–514, 953–958`; `GUIScript.cpp:7047–7060` | The container branch's two call sites (`:505` GE_ALWAYS_OPEN_CONTAINER_ITEMS, `:1001` the caption's press) called `svc.openBag(entry.ItemResRef, pc)`. `openBag` exists nowhere in the engine: it was a host-only hook (`apps/game/gui-window.js` → `services.onOpenBag` → a direct store-pane open), and its `win().closed` ordering hid that the engine's own chain never ran. Upstream has no hook — `OpenItemWindow` is `GemRB.EnterStore(ResRef)`, which is `SetCurrentStore` + `EF_OPENSTORE` and lets `HandleEvents` call GUISTORE. Fixed by the ported `openItemWindow` helper (both sites), the deletion of the host stand-in pair, and INV-15 (`r1887-item-info-window.test.js`) pinning current-store + `EF_OPENSTORE` + the `ItemPress` close, with `gui-item-description.test.js` moved onto the same law. | `fixed r2015` (INV-15) |
+
 ## 2026-12-07 · r2014 — `DisplayItem`/`UpdateItemDisplay` are inlined, not missing (`disproven`)
 
 r2013 closed by saying `DisplayItem` (`InventoryCommon.py:369–381`) and `UpdateItemDisplay`

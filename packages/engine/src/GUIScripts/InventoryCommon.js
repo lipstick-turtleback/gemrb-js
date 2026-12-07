@@ -981,7 +981,7 @@ export function openItemInfoWindow(svc, button, ground) {
 	} else if (container) {
 		// GE_ALWAYS_OPEN_CONTAINER_ITEMS (:504–507): skip the page, open the store.
 		if ((gs.getVar?.("GUIEnhancements") ?? 0) & GUI_ENHANCEMENTS.ALWAYS_OPEN_CONTAINER_ITEMS) {
-			svc.openBag(entry.ItemResRef, pc);
+			openItemWindow(svc, entry); // :505 OpenItemWindow(slot_item)
 			window.close();
 			return;
 		}
@@ -998,7 +998,7 @@ export function openItemInfoWindow(svc, button, ground) {
 			window,
 			9,
 			containerText,
-			itemPress(window, () => svc.openBag(entry.ItemResRef, pc)),
+			itemPress(window, () => openItemWindow(svc, entry)),
 		);
 	} else if (dialog) {
 		// :516–523 — 'use item' when drinkable, else 'talk to item'.
@@ -1215,6 +1215,18 @@ function openErrorWindow(svc, strref) {
 	bindDialogButton(window, 0, svc.getString(11973), () => window.close()).makeDefault();
 	window.getControl(3).setText(svc.getString(strref));
 	window.displayModal(ModalShadow.Gray);
+}
+
+/**
+ * OpenItemWindow (InventoryCommon.py:953–958): a container opens as the current store.
+ * Upstream is exactly `GemRB.EnterStore(ResRef)` — no host hook, no window of its own —
+ * so the port calls the ported binding (GUIScript.cpp:7047–7060: SetCurrentStore +
+ * EF_OPENSTORE, whose flag the Interface's HandleEvents turns into GUISTORE's
+ * OpenStoreWindow, Interface.cpp:773–776). An `svc.openBag` hook would be a host copy of
+ * that chain (rule 13).
+ */
+function openItemWindow(svc, entry) {
+	PY_BINDINGS.EnterStore(svc.gs, entry.ItemResRef);
 }
 
 /** DialogItemWindow (InventoryCommon.py:960–968): converse with an item through its

@@ -1438,17 +1438,18 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	/** GUISTORE.py:166–260 on the HUD canvas: the engine store pane is the only
 	 * store path (rule 13 — the DOM barter stand-in is deleted with r1079). */
-	const openEngineStore = (ref, actor = null, fromInventory = false) => {
+	const openEngineStore = (ref, actor = null) => {
 		if (!hudCanvas) {
 			mainLogger.warning(
 				"GUI",
 				"OpenStoreWindow: the HUD canvas is not mounted for store '{}'",
 				ref,
 			);
-			if (fromInventory) menuActions.inventory?.();
 			return;
 		}
-		void hudCanvas.openStore(ref, actor, fromInventory);
+		// GUISTORE.py reads the inventory state off the WIN_INV view itself, so the
+		// projection passes the store and the actor — nothing more (no host flag).
+		void hudCanvas.openStore(ref, actor);
 	};
 	eng.onStoreOpen = (ref) => openEngineStore(ref); // StartStore / EF_OPENSTORE
 	eng.onStoreClose = () => {
@@ -1641,8 +1642,6 @@ async function boot(gameFilesystem, label, source = {}) {
 				// GUIREC.py:46: the level-up refresh; the .chr export now runs through
 				// Interface::WriteCharacter (boot writeCharacterFile seam).
 				onLevelUp: (pc) => void eng.levelUp(pc).then(() => hudCanvas?.refresh()),
-				// InventoryCommon.openBag — a container opens the authored store pane.
-				onOpenBag: (ref, actor) => void openEngineStore(ref, actor, true),
 			},
 			preparedHud,
 		);

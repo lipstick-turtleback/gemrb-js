@@ -556,17 +556,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		inCombat: () => eng.evaluateString?.("ActuallyInCombat()") ?? false,
 		useItem: (pc, slot) => eng.useItem(pc, slot, 0, 5),
 		setGlobal: (name, _area, value) => eng.game.locals.set(name, value),
-		openBag: (ref, pc) => {
-			if (!services.onOpenBag) {
-				mainLogger.warning(
-					"GUI",
-					"InventoryCommon.openBag: host store seam is unavailable for {}",
-					ref,
-				);
-				return false;
-			}
-			return services.onOpenBag(ref, pc);
-		},
 		// GUISAVE.py seams: the save slot list; writes/deletes use the transactional services above.
 		getSaveGames: () => eng.getSaveGames(),
 		openLoadWindow: openLoadList,

@@ -5182,3 +5182,32 @@ is three small branches inside one function.
 
 The census rule from FA-12 earned its keep immediately: the behaviour was found by grepping the
 *constant* the function uses, which is what "search the behaviour" means in practice.
+
+## r2015 — the coverage read closed slice (3), and the container arm's host hook went with it
+
+The r2014 hand-off named the next action: read the port's single `openItemInfoWindow` body against the
+three game branches upstream's `UpdateItemDisplay` carries. Done, and the answer is "all three present":
+the description icon is gated `!isIWD1 && !isIWD2` (`InventoryCommon.js`, `InventoryCommon.py:439–446`),
+the container caption is 24891 on IWD2/HOW, 44002 on BG2/EE and the literal fallback otherwise
+(`:508–514`), and spell learning is `pc.getStat(IE_LEVELMAGE) !== 0` on IWD2 versus the class-name test
+elsewhere (`:457–469`). Two of the three had no pin, so slice (3) closes on two new ones — INV-16 (the
+icon gate) and INV-17 (the IWD2 stat gate, contrasted with a BG2 PC whose `IE_LEVELMAGE` is 0 and whose
+class table says `MAGE`) — rather than on another read.
+
+Reading the container arm for that pin is what surfaced the round's real finding. The press was
+`svc.openBag(entry.ItemResRef, pc)`, and `openBag` exists nowhere in `packages/engine`: it was a hook
+`apps/game` supplied. Upstream has no such hook — `OpenItemWindow` (`InventoryCommon.py:953–958`) is
+`GemRB.EnterStore(ResRef)`, i.e. `Interface::SetCurrentStore` plus `EF_OPENSTORE` (`GUIScript.cpp:7047–7060`),
+and `HandleEvents` is what turns that flag into GUISTORE's `OpenStoreWindow` (`Interface.cpp:773–776`).
+A host hook standing in for that chain is precisely the rule-13 shape the project forbids: it worked in
+the browser and threw a `TypeError` everywhere else, and it quietly skipped the event-flag law. Both call
+sites now go through a ported `openItemWindow(svc, entry)`; the host's `openBag`/`onOpenBag` pair is deleted.
+The host flag it carried (`inventoryMode`) was redundant by upstream's own measure: `GUISTORE.py` asks the
+`WIN_INV` view whether the store was opened from the inventory, which the port already does at
+`GUISTORE.js:498,2030,2107` (`svc.inventoryMode ?? Boolean(view("WIN_INV", svc))`).
+
+Two smaller consequences, both rule-driven. `Interface::SetCurrentStore` gained a WARNING when the store
+resref does not resolve (`Interface.cpp:3527` is silent upstream; rule 12 wants the resref named), and the
+`ItemPress` ordering test in `gui-item-description.test.js` moved off the deleted seam onto the real one
+(current store + `EF_OPENSTORE`), because a pin on a host hook dies with the hook — the reason to pin the
+engine call chain instead. FA-14 records the finding; INV-15 is its pin.

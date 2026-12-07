@@ -1334,6 +1334,15 @@ export function setCurrentStore(resName, owner = 0, { gamedata = null, game = nu
 	}
 	currentStore = gamedata?.getStore?.(resName) ?? null; // Interface.cpp:3527
 	if (!currentStore) {
+		// Port addition (rule 12): upstream is silent here, and a caller that then
+		// expects a barter window just sees nothing; name the resref and the reason.
+		Log(
+			LogLevel.WARNING,
+			"Interface",
+			"SetCurrentStore: store '{}' is unavailable{}",
+			resName,
+			gamedata?.getStore ? "" : " (no game data store loader)",
+		);
 		varsStore.set("BARTER_PC", 0); // Interface.cpp:3529–3532
 		return null;
 	}

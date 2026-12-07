@@ -2,6 +2,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BitOp } from "../src/core/globals.js";
+import {
+	closeCurrentStore,
+	EventFlags,
+	getCurrentStore,
+	getEventFlag,
+	resetEventFlag,
+} from "../src/core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
 import {
 	LSR_FULL,
@@ -246,9 +253,6 @@ test("The item description window dispatches special uses in the upstream order 
 		refresh: () => {},
 		useItem: (_actor, slot) => {
 			press.use = slot;
-		},
-		openBag: (ref) => {
-			press.bag = ref;
 		},
 		playSound: (ref) => {
 			press.sound = ref;
@@ -541,7 +545,6 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 	const bagEntry = makeSlotEntry("bag01", IE_INV_ITEM.IDENTIFIED);
 	const bagItem = fakeItem("bag01", [{ features: [] }], [SLOT.BAG]);
 	const closed = [];
-	const opened = [];
 	const svc2 = {
 		gs: {
 			itemTypes: { checkItemType: (it, slot) => it._slots.includes(slot), canUseItemType: () => 1 },
@@ -549,6 +552,8 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 				getItem: () => bagItem,
 				exists: () => true,
 				getAnySprite: () => null,
+				// OpenItemWindow is GemRB.EnterStore(ResRef) (:953–958) → SetCurrentStore.
+				getStore: (ref) => ({ Name: ref }),
 			},
 			resolveEffect: () => -1,
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
@@ -574,7 +579,6 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 		},
 		getString: (ref) => `str${ref}`,
 		refresh: () => {},
-		openBag: (ref) => opened.push(ref),
 		useItem: () => {},
 		gameType: "bg2", // GameCheck reads GemRB.GameType
 	};
@@ -593,6 +597,9 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 		};
 	}
 	openItemInfoWindow(svc2, { value: 4 }, false);
-	assert.deepEqual(opened, ["bag01"]);
+	assert.equal(getCurrentStore()?.Name, "bag01", "the bag became the current store");
+	assert.ok(getEventFlag() & EventFlags.OPENSTORE, "EF_OPENSTORE armed");
 	assert.deepEqual(closed, [true]);
+	resetEventFlag(EventFlags.OPENSTORE);
+	closeCurrentStore();
 });

@@ -7,6 +7,11 @@
 //   INV-13: `drink` is promoted by PST's CONVERSABLE bit *before* the branch chain
 //           (:487–490) and the consumable arm is `drink and not dialog`;
 //   INV-14: the container caption covers IWD2 *and* HoW (:508–514);
+//   INV-15: a container press is `OpenItemWindow` = EnterStore → EF_OPENSTORE (:953–958),
+//           an engine chain, not a host `openBag` hook;
+//   INV-16: the description icon (control 7) is skipped on IWD1/IWD2 (:439–446);
+//   INV-17: IWD2 gates spell learning on IE_LEVELMAGE, other families on class names
+//           (:457–469);
 //   INV-18: ConsumeItem passes header 0 and `force = 5` (:872–878);
 //   INV-19: ItemPress closes the window *after* the action (:363–368).
 
@@ -15,6 +20,13 @@ import test from "node:test";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { COLOR_TYPE } from "../src/core/GUI/TextArea.js";
+import {
+	closeCurrentStore,
+	EventFlags,
+	getCurrentStore,
+	getEventFlag,
+	resetEventFlag,
+} from "../src/core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
@@ -23,7 +35,9 @@ import {
 	setMainLogLevel,
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
+import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { openItemInfoWindow } from "../src/GUIScripts/InventoryCommon.js";
+import { IE } from "../src/includes/ie_stats.js";
 
 const SWORD = "SW1H01";
 
@@ -104,6 +118,7 @@ function harness({
 	enhancements = 0,
 	slot = 1,
 	ground = false,
+	stats = {},
 } = {}) {
 	const controls = new Map();
 	const calls = [];
@@ -111,7 +126,7 @@ function harness({
 	const pc = {
 		inventory: { getSlotItem: (row) => items[row] ?? null },
 		PCStats: { getHeaderForSlot: () => 0 },
-		getStat: () => 1,
+		getStat: (stat) => stats[stat] ?? 1,
 	};
 	const game = {
 		slotTable: {
@@ -141,6 +156,8 @@ function harness({
 			getAnySprite: (ref) => (ref ? { ref, Frame: { x: 0, y: 0, w: 8, h: 8 } } : null),
 			// itemFunction's CAN_STUFF arm asks for the bag's store file (:9200).
 			exists: () => true,
+			// Interface::SetCurrentStore's lookup (Interface.cpp:3527).
+			getStore: (ref) => ({ Name: ref }),
 		},
 		itemTypes: {
 			checkItemType: (it, type) => Boolean(types[type]),
@@ -178,7 +195,6 @@ function harness({
 			return win;
 		},
 		useItem: (...args) => calls.push(["useItem", ...args, win().closed]),
-		openBag: (...args) => calls.push(["openBag", ...args, win().closed]),
 	};
 	const win = () => windows[windows.length - 1];
 	// `dialogItemWindow` is module-internal; its effect is observed through the press
@@ -374,4 +390,73 @@ test("The ground path shows only display controls (no identify, no use)", () => 
 	assert.equal(win.getControl(9).state, ButtonState.LOCKED, "nothing to use on the ground");
 	assert.equal(win.getControl(8).state, ButtonState.LOCKED, "nothing to identify on the ground");
 	assert.equal(win.getControl(4).text, "@11973", "the done button still closes it");
+});
+
+test("INV-15: a container press is EnterStore → EF_OPENSTORE, not a host hook", () => {
+	const h = open({ types: { [SLOT.BAG]: true } });
+	const button = h.win().getControl(9);
+	assert.equal(button.text, "@44002", "BG2/EE's container caption");
+	assert.equal(typeof button.action, "function", "the press is bound");
+	closeCurrentStore();
+	button.action();
+	try {
+		assert.equal(
+			getCurrentStore()?.Name,
+			SWORD,
+			"OpenItemWindow (:953–958) made the bag the current store",
+		);
+		assert.ok(
+			getEventFlag() & EventFlags.OPENSTORE,
+			"EnterStore armed EF_OPENSTORE for GUISTORE's OpenStoreWindow (Interface.cpp:773–776)",
+		);
+		assert.deepEqual(h.calls.at(-1), ["close"], "ItemPress closes the page afterwards");
+	} finally {
+		resetEventFlag(EventFlags.OPENSTORE);
+		closeCurrentStore();
+	}
+});
+
+test("INV-16: the description icon is skipped on IWD1/IWD2 (:439–446)", () => {
+	const bg2 = open({ gameType: "bg2ee" }).win().getControl(7);
+	assert.notEqual(bg2.flags, 0, "BG2 paints the larger description art");
+	assert.equal(typeof bg2.picture, "object", "from the item's DescriptionIcon");
+	for (const family of ["iwd", "iwd2"]) {
+		const control = open({ gameType: family }).win().getControl(7);
+		assert.equal(control.flags, 0, `${family} leaves control 7 untouched`);
+		assert.equal(control.picture, undefined, `${family} sets no icon`);
+		assert.equal(control.state, null, `${family} leaves it unlocked`);
+	}
+});
+
+/** A copyable scroll: ext header 1 carries the Spell:Learn feature (:457–469). */
+const SCROLL = {
+	extHeaders: [{}, { features: [{ Opcode: 146, Resource: "SPWI101" }] }],
+};
+
+test("INV-17: IWD2 gates the read arm on IE_LEVELMAGE, not the class name", () => {
+	const scroll = { types: { [SLOT.SCROLL]: true }, item: SCROLL };
+	const mage = open({ gameType: "iwd2", ...scroll, stats: { [IE.IE_LEVELMAGE]: 2 } });
+	assert.equal(mage.win().getControl(9).text, "@17104", "a mage can copy it");
+	assert.equal(typeof mage.win().getControl(9).action, "function");
+	const fighter = open({ gameType: "iwd2", ...scroll, stats: { [IE.IE_LEVELMAGE]: 0 } });
+	assert.equal(fighter.win().getControl(9).text, "", "no level → no read arm");
+	assert.equal(fighter.win().getControl(9).action, null);
+	assert.equal(fighter.win().getControl(9).state, ButtonState.LOCKED);
+
+	// The other families never read LEVELMAGE: the same zero-level PC still reads when
+	// the class table says MAGE (`if GameCheck.IsIWD2(): … else:` at :458–469).
+	const bg2 = harness({ gameType: "bg2ee", ...scroll, stats: { [IE.IE_LEVELMAGE]: 0 } });
+	bg2.svc.loadTable = () => ({ findTableValue: () => 0, getRowName: () => "MAGE" });
+	bg2.svc.hasResource = (name) => name === "clastext";
+	loadCommonTables(bg2.svc);
+	try {
+		withDebug(() => openItemInfoWindow(bg2.svc, { value: 1 }, false));
+	} finally {
+		resetCommonTables();
+	}
+	assert.equal(
+		bg2.win().getControl(9).text,
+		"@17104",
+		"BG2's class-name branch, not the IWD2 stat",
+	);
 });
