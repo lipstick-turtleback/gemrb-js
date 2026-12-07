@@ -450,6 +450,7 @@ import * as CSoundIwd2Gui from "./GUIScripts/iwd2/CSound.js";
 import * as FeatsIwd2Gui from "./GUIScripts/iwd2/Feats.js";
 import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
 import * as GenderIwd2Gui from "./GUIScripts/iwd2/Gender.js";
+import * as GUIJRNLIwd2Gui from "./GUIScripts/iwd2/GUIJRNL.js";
 import * as GUILOADIwd2Gui from "./GUIScripts/iwd2/GUILOAD.js";
 import * as GUIRECIwd2Gui from "./GUIScripts/iwd2/GUIREC.js";
 import * as GUIWORLDIwd2Gui from "./GUIScripts/iwd2/GUIWORLD.js";
@@ -640,6 +641,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// control status, and the death reason travels in `QuitGame1` because IWD2 alone has
 		// a plot-critical death window (`Actor.cpp:5746–5749` asks for it by name).
 		GUIWORLD: GUIWORLDIwd2Gui,
+		// iwd2/GUIJRNL.py — the chapter diary only: no section radios, no sort toggle and no
+		// note editor (bg2's copy has all three), and the date stamp publishes `GAMEDAY`
+		// where bg2's publishes `GAMEDAYS`.
+		GUIJRNL: GUIJRNLIwd2Gui,
 		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 		// record sheet) rather than a window of its own.

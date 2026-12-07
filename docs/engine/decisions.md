@@ -4914,3 +4914,48 @@ shared one for `bg2`/`how`, the position flags and the untouched frame against t
 against the shared demo pair, `DialogChoose` from `DialogOption` with the window left open, both death
 entries' `QuitGame1` values, the modal death window with its Load/Quit pair and the three shared
 functions, and `DialogEnded`'s named refusal.
+
+## 2026-12-07 — IWD2's journal is the chapter diary, and its day is spelled differently
+
+bg2's journal (`GUIScripts/bg2/GUIJRNL.py`, 279 lines) has four section radios, a date/name sort
+toggle and a user-note editor with a delete confirmation. **IWD2's has none of that** — 102 lines that
+paint one chapter at a time — and where the two files do the same thing they disagree on a token name.
+**r2006 ports IWD2's copy** as `GUIScripts/iwd2/GUIJRNL.js` under `GAME_SCRIPT_MODULES.iwd2.GUIJRNL`,
+so the journal the player opens in an IWD2 game is IWD2's script, not bg2's.
+
+What the port had to keep straight:
+
+- **`GAMEDAY`, not `GAMEDAYS`.** Both files stamp the date from `YEARS` (`STARTTIME // 4500`,
+  `STARTYEAR`) and publish `HOUR`, `YEAR` and the `DAYANDMONTH` variable identically, but IWD2 writes
+  the day count into `GAMEDAY` (`iwd2/GUIJRNL.py:70`) while bg2 writes `GAMEDAYS`
+  (`GUIJRNL.py:112` — the shared port's `getGameTime` says so in a comment). The 15980 format string is
+  a game-data string, so the token name is the whole contract; a cross-wired name prints an empty date
+  with no error anywhere. The pin asserts `GAMEDAY` is written and `GAMEDAYS` is not.
+- **The title is composed, not a strref.** `Window.GetControl(5).SetText("[color=FFFF00]" +
+  GetString(16202+Chapter) + "[/color]")` (`:52`) — bg2's uses `SetText(15873)` and lets the chapter
+  number come from the `CurrentChapter` token inside that string. Both are ported as written; neither
+  is generalised into the other.
+- **One repaint per entry.** `Text.SetText(JournalText)` sits *inside* the accumulate loop (`:76`), so
+  a five-entry chapter repaints five times with a growing string. It is redundant work, and it is what
+  upstream does; the port keeps the call where upstream indents it and the pin counts the repaints
+  (two entries → two `setText` calls, the first carrying only the first entry).
+- **No alias, no state that the file does not have.** The module global is `JournalWindow` (kept, for
+  the two arrows), and there is no `AddAlias("WIN_JRNL")`, because nothing in IWD2's file reads the
+  journal by name — only bg2's `ToggleOrderWindow` does. `Chapter` is clamped by
+  `GetGameVar("chapter")` on the way forward (`:94–95`) and by zero on the way back (`:84–85`); the
+  commented-out `GetJournalSize(Chapter+1)` test above the forward check is dead upstream and stays dead.
+- **The top-window pair is the shared one.** `ToggleJournalWindow` / `OpenJournalWindow` are
+  `CreateTopWinLoader(2, "GUIJRNL", ToggleWindow|OpenWindowOnce, InitJournalWindow, None, True)`
+  (`:78–79`) — identical arguments to bg2's, with IWD2's initer. The port wires it through the same
+  `createTopWinLoader` helper, so the pause bookkeeping and the `WIN_TOP` focus gate are shared code
+  (already pinned by `r1879-topwindow-lifecycle.test.js`), not a second implementation.
+
+Two refusals were added where upstream would raise or silently do nothing: a missing `YEARS` table is
+an ERROR line before the seed maths (the maths then reads 0), and a press with no window logs
+"no journal window" instead of throwing on `JournalWindow.GetControl` (rule 12). A missing table for a
+non-BG2 game is a real risk here, because `YEARS` ships per game.
+
+Pinned by `r2006-iwd2-guijrnl.test.js` (6): the resolver for `iwd2`/`bg2`/`bg2ee`, `InitJournalWindow`'s
+seed + event proxy + two global hotkeys + first paint from the game's chapter, the `GAMEDAY`/`HOUR`/
+`YEAR`/`DAYANDMONTH` stamps with the year roll at day 366, the in-loop repaint counts, the null-entry
+skip, both arrows' clamps, and the two named refusals.

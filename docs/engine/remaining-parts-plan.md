@@ -1514,8 +1514,13 @@ The order follows AGENTS.md "Default target and sequencing".
    pane's control status after setting `GS_DIALOG`, no death movie plays, and the death reason travels
    in `QuitGame1` because IWD2 alone defines `DeathWindowPlot` (strref 32848) — the name `Actor.cpp:5746–5749`
    and `FXOpcodes.cpp:1507–1509, 4346–4349` call on every game. `CloseContinueWindow`/`QuitPress`/`LoadPress`
-   are imported from the shared module (identical bodies). **38 of 42 iwd2 scripts ported**; left are the
-   four big overlays (`GUISPL`, `GUIINV`, `MessageWindow`, `GUIJRNL`).
+   are imported from the shared module (identical bodies).
+   **r2006 added IWD2's `GUIJRNL`** — the chapter diary, 102 lines against bg2's 279: no section
+   radios, no sort toggle, no user-note editor and no `WIN_JRNL` alias, and its date stamp publishes
+   `GAMEDAY` where bg2's publishes `GAMEDAYS`. The title is the composed `[color=FFFF00]` + strref
+   16202+chapter, the pane is cleared and repainted once per entry (upstream calls `SetText` _inside_
+   the loop), and the two arrows clamp at 0 and at `GetGameVar("chapter")`. **39 of 42 iwd2 scripts
+   ported**; left are `GUISPL`, `GUIINV` and `MessageWindow`.
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
 
