@@ -2499,3 +2499,34 @@ stub that answers the wrong question is worse than no test. With real tables the
 engine's own: offset 8 yields 4 rows starting at profID 38, offset 0 yields all 12 from 30.
 
 Verified **955 → 956**. Found-issues row moved to the archive as `fixed r1908`.
+
+## 2026-12-07 — the skills budget lives in the dictionary, and callers stopped guessing (r1909)
+
+`LUSkillsSelection.py:48` says it outright: the setup call does not show a window, and "to see the
+return, call `GemRB.GetVar ("SkillPointsLeft")`". Upstream honours that everywhere — the module
+writes the var at the reset (`:66`), after capping the budget (`:296`) and on both press handlers
+(`:389`, `:409–411`), and all three readers (`DualClass.py:569`, `:604`, `bg2/GUICG6.py:19`) read
+it back.
+
+The port had inverted the contract: `setupSkillsWindow` returned `pointsLeft` on the handle and
+never wrote the var. `GUICG6` worked around it with three manual `setVar` calls of its own (before
+setup, inside `RedrawSkills`, after setup), and `DualClass` read the handle at both sites. That is
+the classic stand-in shape rule 13 asks us to delete: the caller compensating for a mechanism the
+engine module should own.
+
+Both halves had to move in one round. Switching `DualClass`'s `:569` gate to
+`!svc.getVar("SkillPointsLeft")` _without_ publishing would close the skill window on every dual
+class, because `undefined` is falsy — and `:604` would unlock Done with `0 <= 0`. So the round adds
+the three writes first and swaps the readers in the same commit.
+
+The pin is written to fail if the writer disappears again: it calls `setupSkillsWindow` with a
+callback that writes nothing and asserts the recorded `setVar` sequence is exactly
+`[["SkillPointsLeft", 0], ["SkillPointsLeft", 2]]`, then presses + and − and asserts the var
+follows (1, then 2). A caller-side compensation cannot satisfy that, because the callback is inert.
+
+One behaviour does change on purpose: `DCSkillsRedraw` (`:604`) now treats a _missing_ var as 0 and
+therefore unlocks Done, exactly as `GemRB.GetVar` does — the old port-side `flow.skillsSel && …`
+short-circuit disabled it. Since the module always writes 0 first, the only observable difference
+is the "nothing was ever set up" case, which upstream answers as enabled.
+
+Verified **956 → 957**. Found-issues row: `SkillPointsLeft` was never published, `fixed r1909`.

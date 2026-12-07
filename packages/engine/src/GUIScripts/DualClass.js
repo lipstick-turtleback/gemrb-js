@@ -571,8 +571,9 @@ function openSkillsWindow() {
 		flow.svc,
 		{ classid: flow.newClassId, scroll: isBG2OrEE(flow.svc) },
 	);
-	if (!flow.skillsSel?.pointsLeft) {
-		// Upstream closes the window when there is nothing to assign (:569–572).
+	if (!flow.svc?.getVar?.("SkillPointsLeft")) {
+		// Upstream closes the window when the dictionary says there is nothing to assign
+		// (:569–572), which is why the write in LUSkillsSelection matters.
 		window.close();
 		flow.skillsWindow = null;
 		return;
@@ -603,9 +604,9 @@ export function dcSkillsRedrawWindow(window, pointsLeft) {
 
 /** The flow wrapper: `DCSkillsRedraw()` over the live skill window. */
 function dcSkillsRedraw() {
-	// NaN keeps an absent selection's `<= 0` false, i.e. Done disabled — as the Python's
-	// `flow.skillsSel and ...` short-circuit did.
-	dcSkillsRedrawWindow(flow.skillsWindow, flow.skillsSel?.pointsLeft ?? Number.NaN);
+	// :604 — `DCSkillsLeft = GemRB.GetVar ("SkillPointsLeft")`, i.e. the dictionary, and a
+	// missing var reads as 0 (GemRB's GetVar default), which unlocks Done.
+	dcSkillsRedrawWindow(flow.skillsWindow, flow.svc?.getVar?.("SkillPointsLeft") ?? 0);
 }
 
 /** DCSkillsBackPress (DualClass.py:598–605): nullify the picks, back a step. */

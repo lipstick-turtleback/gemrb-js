@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1909 (`SkillPointsLeft` is published).** `setupSkillsWindow` now writes the dictionary
+   copy at upstream's three sites (`:66`, `:296`, `:389`/`:409–411`); `GUICG6` reads it instead of
+   its own three manual writes, and `DualClass`'s `:569` gate and `:604` redraw read it too. Pinned
+   in `gui-chargen-skills.test.js` with a callback that writes nothing. Found-issues row
+   `fixed r1909`. Verified 956 → 957.
    **r1908 (`SetupProfsWindow`'s two parameters — the r1907 finding, fixed).** `scroll` and
    `profTableOffset` now exist after `classid` and are honoured (`:73`, `:86–160`); the three
    callers branch as upstream (`DualClass.py:462–471` `IsBG2OrEE`, `LevelUp.py:247–250`
