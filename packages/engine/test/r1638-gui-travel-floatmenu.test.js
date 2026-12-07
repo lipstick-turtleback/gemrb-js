@@ -1,7 +1,8 @@
 // r1638 pins (report: docs/engine/audit-wave9-report.md):
 //  - w9-UI-6: GUICommon.OpenFloatMenuWindow (GUICommon.py:85–89) was missing, so
 //    GameControl's right-click RunFunction (GameControl.cpp:2176) fell into the
-//    dispatcher's "not available" log and never cleared the target mode;
+//    dispatcher's "not available" log and never cleared the target mode (r2037 ported
+//    the PST module, so the PST arm now calls the facade's hook);
 //  - w9-UI-5: boot's NIDSpecial2 travel hook handed GUIMA the DIALOG facade, which
 //    has no loadWindow, so GUIMAP's map window could never open (Actions.cpp:2305);
 //  - w9-UI-10 re-pin: WindowManager exposes dispose() for the ~WindowManager teardown.
@@ -72,12 +73,22 @@ test("r1638 w9-UI-6: the non-PST arm only clears the target mode (GUICommon.py:8
 	assert.doesNotThrow(() => openFloatMenuWindow({ x: 0, y: 0 }, { gameType: "bg2" }));
 });
 
-test("r1638 w9-UI-6: the PST arm names the unported FloatMenuWindow (GUICommon.py:86–88)", () => {
+test("r1638 w9-UI-6 (r2037): the PST arm hands the click to the FloatMenuWindow hook (GUICommon.py:86–88)", () => {
 	const modes = [];
-	const svc = { gameType: "pst", gameControlSetTargetMode: (mode) => modes.push(mode) };
+	const points = [];
+	const svc = {
+		gameType: "pst",
+		gameControlSetTargetMode: (mode) => modes.push(mode),
+		openFloatMenuWindow: (x, y) => points.push([x, y]),
+	};
 	const lines = captureLogs(() => openFloatMenuWindow({ x: 1, y: 2 }, svc));
+	assert.deepEqual(points, [[1, 2]], "the ported pst module gets the click point");
 	assert.deepEqual(modes, [], "PST opens the float menu instead of clearing the mode");
-	assert.match(lines.join("\n"), /FloatMenuWindow \(PST\) is not ported yet/);
+	assert.deepEqual(lines, [], "a ported module is not a refusal");
+
+	// no hook: a named refusal, never a TypeError (rule 12)
+	const bare = captureLogs(() => openFloatMenuWindow({ x: 0, y: 0 }, { gameType: "pst" }));
+	assert.match(bare.join("\n"), /no FloatMenuWindow hook on the facade/);
 });
 
 function makeControl(services = {}) {

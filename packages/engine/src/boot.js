@@ -480,6 +480,7 @@ import * as PartyReformGui from "./GUIScripts/PartyReform.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
 import * as AutodetectPstGui from "./GUIScripts/pst/Autodetect.js";
 import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
+import * as FloatMenuWindowPstGui from "./GUIScripts/pst/FloatMenuWindow.js";
 import * as GamePstGui from "./GUIScripts/pst/Game.js";
 import * as GuiInvPstGui from "./GUIScripts/pst/GUIINV.js";
 import * as GuiJrnlPstGui from "./GUIScripts/pst/GUIJRNL.js";
@@ -733,6 +734,10 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 		// 34602/34603, press copying DialogOption into DialogChoose) and pack window 27 is the
 		// thirteen-button formation picker. Both files import each other upstream; the port keeps
 		// that cycle.
+		// pst/FloatMenuWindow.py — the right-click wheel (GUIWORLD 3) for PST's HAS_FLOAT_MENU:
+		// seven modes over five slot buttons, a pause + selection-handler hijack, and OnClose
+		// *using* whatever slot was selected (item, weapon or spell).
+		FloatMenuWindow: FloatMenuWindowPstGui,
 		GUIWORLD: GuiWorldPstGui,
 		// pst/MessageWindow.py — PST's own bottom HUD: it loads windows 0, 2 and 7 itself rather
 		// than taking the host's pane, shifts the portrait window 16 px left, replaces (not ORs)
@@ -5805,6 +5810,10 @@ export async function bootEngine({
 			setNextScript: (name) => interfaceSetNextScript(name),
 			loadTable: (name) => gameData.loadTable(name, true),
 			getSpell: (ref) => gameData.getSpell(ref, true),
+			/** GUICommon.py:85–89 — the PST arm of OpenFloatMenuWindow calls the module; the
+			 * facade is the `GemRB` global it reaches, so the hook hands it back in. */
+			openFloatMenuWindow: (x, y) =>
+				FloatMenuWindowPstGui.openFloatMenuWindow(guiScriptSvc(), x, y),
 			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:24)
 			getScrollbarTemplate: cache.peekScrollbarTemplate, // ScrollView.cpp:114–118
 			getMosaic: (name) => cache.peekMosSprite(name),

@@ -1636,7 +1636,7 @@ The order follows AGENTS.md "Default target and sequencing".
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
-5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033) and `pst/GUISAVE.py` (r2034) and `pst/GUIJRNL.py` (r2035) and `pst/NewLife.py` (r2036), 18 of 21.** PST's endgame is its own script, not the shared
+5. **Ported: `pst/QuitGame.py` (r2021), `pst/Clock.py` (r2022), `pst/PortraitWindow.py` (r2023), `pst/GUIWORLD.py` + `pst/MessageWindow.py` (r2024) and `pst/Game.py` (r2025) and `pst/Start.py` (r2026) and `pst/Maze.py` + `maze_defs.py` (r2027) and `pst/GUIINV.py` (r2028) and `pst/LoadScreen.py` + `pst/Autodetect.py` (r2029) and `pst/GUIMA.py` (r2030) and `pst/GUILOAD.py` (r2031) and `pst/GUIMG.py` (r2032) and `pst/GUIPR.py` (r2033) and `pst/GUISAVE.py` (r2034) and `pst/GUIJRNL.py` (r2035) and `pst/NewLife.py` (r2036) and `pst/FloatMenuWindow.py` (r2037), 19 of 21.** PST's endgame is its own script, not the shared
    one and not bg2's: `QuitGame1`/`QuitGame2` each play their movie when _set_ (a set 0 plays the
    empty entry), `QuitGame3` picks between the local `DeathWindowEnd` (window 25, the reason strref in
    label 0x0fffffff, Done 17237, GAMEWIN disabled) and the credits-and-quit tail. It is also the first
@@ -1722,7 +1722,16 @@ The order follows AGENTS.md "Default target and sequencing".
    `hpinit`'s HP (CON row) into MAXHITPOINTS and HITPOINTS + 100 before `FillPlayerInfo(1)` /
    `EnterGame`. A spent pool asks first (GUICG 1), Cancel asks always and disables itself on the
    level-up form.
-   Remaining: the other 3 files (`GUIREC`, `GUIOPT`, `FloatMenuWindow`).
+   `FloatMenuWindow` is the nineteenth and is PST's right-click wheel (GUIWORLD 3): one module with
+   seven modes over five slot buttons — SINGLE (map/journal/inventory/records/spell book), GROUP
+   (defend/talk/attack/stop/search, Guard repainting slot 0 in weapons mode), WEAPONS (quick slots 10+i),
+   ITEMS (21+i), SPELLS and ABILITIES (the memorized list paged by ⬅/➡ with the ⬅/➡ hotkeys global) and
+   DIALOG (an empty wheel). Opening pauses the game and installs a selection handler; **closing is the
+   action** — OnClose restores the handler, unpauses, and uses the selected item, equips the weapon or
+   casts the spell. It reads `Spellbook.GetUsableMemorizedSpells` (now canonical in `Spellbook.js`) and
+   `GUICommon.SetButtonAnchor`/`UsingTouchInput` (also new); the records press is a logged refusal until
+   GUIREC lands.
+   Remaining: the other 2 files (`GUIREC`, `GUIOPT`).
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 

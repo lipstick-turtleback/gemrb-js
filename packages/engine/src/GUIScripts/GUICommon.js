@@ -2,7 +2,9 @@
 // GemRB port: GUIScripts/GUICommon.py — the shared window-pack picker, the
 // class/kit/race row helpers over CommonTables and the date tokens.
 
+import { ButtonFlags } from "../core/GUI/Button.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
+import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
@@ -128,13 +130,20 @@ export function locationPressed(svc) {
  */
 export function openFloatMenuWindow(_point, svc) {
 	if (isPST(svc)) {
-		// FloatMenuWindow.py is PST-only and not ported (the BG2:EE target has no
-		// HAS_FLOAT_MENU); name the refusal instead of "not available" from the dispatcher.
-		Log(
-			LogLevel.WARNING,
-			"GUICommon",
-			"OpenFloatMenuWindow: FloatMenuWindow (PST) is not ported yet",
-		);
+		// GUICommon.py:87 — `FloatMenuWindow.OpenFloatMenuWindow(**point)`. The module is
+		// PST-only (HAS_FLOAT_MENU), so the facade carries the hook the pst module registers
+		// itself on; a facade without it names the refusal (rule 12) instead of silently
+		// doing nothing.
+		const open = svc.openFloatMenuWindow;
+		if (typeof open !== "function") {
+			Log(
+				LogLevel.WARNING,
+				"GUICommon",
+				"OpenFloatMenuWindow: no FloatMenuWindow hook on the facade",
+			);
+			return;
+		}
+		open(_point?.x ?? 0, _point?.y ?? 0);
 		return;
 	}
 	// GemRB.GameControlSetTargetMode (TARGET_MODE_NONE) — clears the armed mode with the
@@ -665,4 +674,25 @@ export function overrideDefaultVoiceSet(svc, gender, charSound) {
 		else if (isBG2OrEE(svc)) sound = ["", "male005", "female4"][gender] ?? "";
 	}
 	return sound;
+}
+
+/** GUISystemVariable (GUIScript.cpp:9647) — SV_TOUCH: is the host in touch-input mode? */
+const SV_TOUCH = 4;
+
+/** UsingTouchInput (GUICommon.py:741–742) — `GetSystemVariable(SV_TOUCH) != 0`. */
+export function usingTouchInput(svc) {
+	return (svc?.getSystemVariable?.(SV_TOUCH) ?? 0) !== 0;
+}
+
+/**
+ * SetButtonAnchor (GUICommon.py:813–817) — mark a button ANCHOR and give it the
+ * bottom-right inset; PST pulls the inventory inset to y=1 (`:816`).
+ * @param {object} svc the GUI-script facade (the game check needs it)
+ * @param {object} button the control
+ * @param {number} [x] the horizontal inset
+ * @param {number} [y] the vertical inset
+ */
+export function setButtonAnchor(svc, button, x = 4, y = 4) {
+	button.setFlags(ButtonFlags.ANCHOR, BitOp.OR);
+	button.setAnchor(x, isPST(svc) ? 1 : y);
 }

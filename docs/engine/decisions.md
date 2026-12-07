@@ -6037,3 +6037,54 @@ and its pool; the label formatter (18/45, 18/00, DEX/CON previews); Accept's spe
 level-up close, the hpinit tail and the `EnterGame` call; Cancel's question and its disabled state; the six
 description presses; the ladder in both directions; the strmod/strmodex formatting; and Increase/Decrease's
 pool, limit and floor.
+
+## r2037 — PST's right-click wheel (`GUIScripts/pst/FloatMenuWindow.py` → `pst/FloatMenuWindow.js`)
+
+PST is the only Infinity Engine game with `HAS_FLOAT_MENU`, and its wheel is a module of seven modes
+driving five slot buttons (`FloatMenuWindow.py:26–55`). The port keeps one exported function per Python
+`def` (the GUI script dispatcher names them) plus the module state getters the tests read.
+
+- **Opening pauses the game and hijacks the selection handler** (`:96–115`, `:207–213`): `OnClose`
+  restores whatever `SelectionChangeHandler` was installed before, unpauses, and then *uses* the row that
+  was selected — quick item (`:104–105`), quick weapon (`:106–107`) or spell (`:108–111`). There is no
+  Confirm press: closing the wheel is the action. The port reads the previous handler from
+  `GUICommonWindows.getSelectionChangeHandler` instead of the Python closure capture, which is the same
+  slot upstream.
+- **The wheel is rebuilt, not reused**: `OpenFloatMenuWindow` calls `LoadWindow(3, "GUIWORLD")` every time
+  (`:123`), deletes the redundant 6–10 band (`:179–182`) and re-binds the five slots' `ItemButton` var, font
+  and anchor (`:184–191`) before painting. `PST` then pulls `SetButtonAnchor`'s inset to y=1 through
+  `GUICommon.py:816`.
+- **Weapons mode always ends with Guard in slot 0**: `UpdateFloatMenuItem` paints `10+i`, but `i == 4` calls
+  `UpdateFloatMenuGroupAction(0)` (`:352–355`), which repaints *slot 0* with `ACT_DEFEND`. So a quick-weapon
+  wheel shows the four slots plus Guard and the identified item at index 0 is overwritten — upstream
+  behaviour, pinned by the test rather than "fixed".
+- **The two icon painters reset each other**: items use `SetSprites('AMGENS'|'AMHILITE', 0, 0, 1, 0, 0)`
+  plus `SetItemIcon(..., 6)` (`:346–361`), spells clear `NO_IMAGE` and OR in `PICTURE` (`:396–402`).
+  Both are ported literally.
+- **Spells are paged through the encoded index**: `Spellbook.GetUsableMemorizedSpells` stores
+  `SpellIndex + 1000 * (1 << BookType)` (`Spellbook.py:57`), `SetVarAssoc("Spell", …)` publishes it
+  (`:417`) and `SpellPressed` decodes `Type = Spell // 1000`, `Spell % 1000`
+  (`ActionsWindow.py:1142–1144`). The port's `decodeSpellIndex` is that decode, and `ActionsWindow.js`
+  gained `pressSpell(pc, type, index)` because its SpellPressed replacement is a closure over the bound bar.
+- **`UseSpell` double-shifts the book mask** (`:60` after `:325`): `spelltype` already holds `1 << book`,
+  and `SpellCast(pc, 1 << spelltype, slot)` shifts again. Kept and cited (rule 1) — it is what the C++
+  binding would receive too.
+- **The spell-book gates read the class row, not the actor**: `CLERICSPELL == "*"` picks the mage book
+  (`:317–321`, `:87–90`) and a missing `BOOKTYPE` makes the spell press a no-op (`:500–502`).
+
+New canonical helpers this round (rule 4 — one home each): `Spellbook.getUsableMemorizedSpells`
+(`Spellbook.py:32–73`), `GUICommon.usingTouchInput` (`:741–742`) and `GUICommon.setButtonAnchor`
+(`:813–817`, now also used by `InventoryCommon.js`). `GUICommon.openFloatMenuWindow`'s PST arm calls the
+facade's `openFloatMenuWindow` hook, which boot binds to the module — the previous "not ported yet"
+refusal is gone (the r1638 pin was re-pinned to the hook).
+
+Deviations (rule 12): the records press logs a refusal because PST's `GUIREC` is not ported yet; every
+unauthored GUIWORLD control is logged instead of raising; `GUICommon.SetButtonAnchor`'s PST branch is
+selected from the facade's `gameType`, the same check `GameCheck.IsPST` makes.
+
+Pinned by `r2037-pst-floatmenu.test.js` (18): the constants; the no-PC refusal; the pause/target-mode/load
+frame, tooltips, hotkeys and ignored handles; the deleted 6–10 band; the anchored NUMBER slots; SINGLE vs
+GROUP mode selection; the five page buttons; the records refusal; the group actions (including close-then-act);
+the weapons painter with Guard; `SelectItem`'s toggle and touch close; `refreshSpellList`'s book choice; the
+spell row (icon, memo text, encoded `Spell` var, decode); the three `Use*` helpers; the OnClose use; the
+pager wrap; the portrait pagers; and the mode switches with the touch dialog close.

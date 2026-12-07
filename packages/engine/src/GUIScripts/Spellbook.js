@@ -13,6 +13,7 @@
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { SPL_FLAGS } from "../core/Spell.js";
 import {
 	IE_IWD2_SPELL_DOMAIN,
 	IE_IWD2_SPELL_WIZARD,
@@ -660,4 +661,95 @@ export function getMemorizedSpells(pc, bookType, level, svc) {
 		memoSpells.push(spell);
 	}
 	return memoSpells;
+}
+
+/**
+ * GetUsableMemorizedSpells (Spellbook.py:32–73) — every *non-depleted* memorized spell of
+ * one book, deduplicated by lowercased resref and annotated the way the Python dict is:
+ * `BookType`, the lowercased `SpellResRef`, `SpellIndex` (`GetSpelldataIndex` +
+ * `1000 * (1 << BookType)`, :53–57) and `MemoCount` (how many copies were memorized,
+ * :68). The action bar and PST's float menu both read this one list; it is the port's
+ * single implementation (`ActionsWindow.js` still carries a private copy — found-issues
+ * row `r2037-FM-1`).
+ *
+ * Two port additions (rule 12): an unresolvable spell resource and a memorized spell the
+ * book has no spellinfo row for are both logged (upstream's `GetSpell` answers None and
+ * `GetSpelldataIndex` logs the second case itself).
+ *
+ * @param {object} gs the game-script facade (`gameData` reaches the SPL cache)
+ * @param {object} actor the caster
+ * @param {number} bookType 0 mage, 1 priest, 2 innate, 3 song (`1 << bookType` is the mask)
+ * @returns {object[]} the Python-shaped spell dicts, in memorization order
+ */
+export function getUsableMemorizedSpells(gs, actor, bookType) {
+	const book = actor?.spellbook;
+	if (!book) return [];
+	const spellResRefs = []; // :34 — a multiset: duplicates are appended, not skipped
+	const memorizedSpells = [];
+	// :35 — "Saradas NPC teaches you a level 14 special", so the walk is not 9 levels
+	for (let level = 0; level < 20; level++) {
+		for (const ms of book.spells?.[bookType]?.[level]?.memorizedSpells ?? []) {
+			if (!ms.Flags) continue; // :39–41 — depleted
+			const resref = String(ms.SpellResRef ?? "").toLowerCase();
+			spellResRefs.push(resref);
+			// :43–46 — a second copy only bumps the count; the first one already made the entry
+			let seen = 0;
+			for (const r of spellResRefs) if (r === resref) seen++;
+			if (seen > 1) continue;
+			const spell = gs?.gameData?.getSpell?.(resref, true);
+			if (!spell) {
+				Log(LogLevel.WARNING, "Spellbook", "GetUsableMemorizedSpells: {} unavailable", resref);
+				continue; // :49–50
+			}
+			// :53 — GemRB.GetSpelldataIndex (GUIScript.cpp:8446–8460) = FindSpellInfo - 1
+			const index = book.findSpellInfoByName(resref, 1 << bookType).index - 1;
+			if (index === -1) {
+				Log(
+					LogLevel.ERROR,
+					"Spellbook",
+					"GetUsableMemorizedSpells: {} memorized but has no spellinfo row for type {}",
+					resref,
+					1 << bookType,
+				);
+				continue; // :54–56
+			}
+			memorizedSpells.push({
+				...spell,
+				SpellType: spell.SpellType,
+				SpellName: spell.SpellName,
+				SpellDesc: spell.SpellDesc,
+				SpellbookIcon: spell.SpellbookIcon,
+				SpellExclusion: spell.ExclusionSchool ?? spell.SpellExclusion ?? 0,
+				SpellDivine: spell.PriestType ?? 0,
+				SpellSchool: spell.PrimaryType,
+				SpellSecondary: spell.SecondaryType ?? 0,
+				SpellLevel: spell.SpellLevel,
+				Completion: spell.CompletionSound ?? "",
+				SpellTargetType: spell.ext_headers?.[0]?.Target ?? 0,
+				SpellLocation: spell.ext_headers?.[0]?.Location ?? 0,
+				HeaderFlags: spell.Flags,
+				// :8379 — !(Flags & SF_HOSTILE) && !ContainsDamageOpcode()
+				NonHostile: !(spell.Flags & SPL_FLAGS.HOSTILE) && !spell.containsDamageOpcode?.({}) ? 1 : 0,
+				BookType: bookType, // :51 — just another sorting key
+				SpellResRef: resref, // :52 — unify to the lowercased key
+				SpellIndex: index + 1000 * (1 << bookType), // :57
+			});
+		}
+	}
+	if (!memorizedSpells.length) return []; // :60–61
+
+	// :63–71 — count the copies, then drop every trace of the resref before moving on
+	const usable = [];
+	for (const spell of memorizedSpells) {
+		const resref = spell.SpellResRef.toLowerCase();
+		let count = 0;
+		for (const r of spellResRefs) if (r === resref) count++;
+		if (!count) continue;
+		spell.MemoCount = count;
+		for (let i = spellResRefs.length - 1; i >= 0; i--) {
+			if (spellResRefs[i] === resref) spellResRefs.splice(i, 1);
+		}
+		usable.push(spell);
+	}
+	return usable;
 }

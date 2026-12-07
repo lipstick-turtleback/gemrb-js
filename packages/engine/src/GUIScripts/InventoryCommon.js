@@ -62,7 +62,7 @@ import {
 	isPST,
 	isPSTEE,
 } from "./GameCheck.js";
-import { getClassRowName } from "./GUICommon.js";
+import { getClassRowName, setButtonAnchor } from "./GUICommon.js";
 import { getSelectionChangeHandler, topWindowClosed } from "./GUICommonWindows.js";
 import { cannotLearnSlotSpell, hasSorcererBook, learnFromScroll } from "./Spellbook.js";
 
@@ -1351,12 +1351,6 @@ export function setEncumbranceLabels(window, controlId, control2Id, pc, getFont,
 
 // GUIDefines.py:329 — GemRB GUI enhancement: mark scrolls the PC can still learn.
 const GE_MARK_SCROLLS = 16;
-
-/** SetButtonAnchor (GUICommon.py:813–817): bottom-right anchored text, PST inventory y=1. */
-function setButtonAnchor(svc, button, x = 4, y = 4) {
-	button.setFlags(ButtonFlags.ANCHOR, BitOp.OR);
-	button.setAnchor(x, isPST(svc) ? 1 : y);
-}
 
 /**
  * UpdateInventorySlot (InventoryCommon.py:1074–1152): icon, stack count, tooltip and the

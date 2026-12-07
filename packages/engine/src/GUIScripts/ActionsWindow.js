@@ -1473,7 +1473,30 @@ export function bindActionsWindow(win, svc) {
 	boundActionsWindow = api;
 	boundVars = vars;
 	boundBar = { handlers, pressButton: api.pressButton };
+	// SpellPressed is a module-level def upstream (ActionsWindow.py:1129), reached through
+	// the `Spell`/`Type` script vars. Callers that own their buttons and decode the encoded
+	// index themselves (PST's FloatMenuWindow, :398–406) get the same closure this way.
+	boundSpellPress = spellPressed;
 	return api;
+}
+
+/** The bound action bar's SpellPressed closure (see `pressSpell`). */
+let boundSpellPress = null;
+
+/**
+ * SpellPressed (ActionsWindow.py:1129–1163) for a caller that already decoded the pair:
+ * `type` is the book mask (`Spell // 1000` upstream) and `index` the spellinfo row
+ * (`Spell % 1000`).
+ * @param {object} pc the caster
+ * @param {number} type the book-type mask
+ * @param {number} index the spellinfo index inside that book
+ */
+export function pressSpell(pc, type, index) {
+	if (!boundSpellPress) {
+		Log(LogLevel.WARNING, "ActionsWindow", "SpellPressed with no bound action bar");
+		return false;
+	}
+	return boundSpellPress(pc, type, index);
 }
 
 /** The keymap rows that target this module (unhardcoded/shared/keymap.2da:16–54). */
