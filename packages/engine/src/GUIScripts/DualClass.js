@@ -512,24 +512,45 @@ function dcSkillsDonePress() {
 	flow.skillsWindow = null;
 }
 
-/** DCMainBackPress (DualClass.py:261–287): revert to the previous step. */
-function dcMainBackPress() {
-	if (flow.step === 2) {
-		flow.window?.getControl(4)?.setState(ButtonState.DISABLED);
-		flow.window?.getControl(3)?.setState(ButtonState.UNPRESSED);
-		flow.step = 1;
-	} else if (flow.step === 3) {
-		// DualClass.py:274–287 rolls back the picks. Also clear Done, which
-		// DCProfsDonePress (:537–538) enabled for the discarded picks.
-		flow.window?.getControl(2)?.setState(ButtonState.DISABLED);
-		flow.window?.getControl(4)?.setState(ButtonState.UNPRESSED);
-		// DualClass.py:278–284 removes only the first wizard page on Back.
-		if (flow.newMageSpells) removeKnownSpells(flow.pc, IE_SPELL_TYPE_WIZARD, 1, 1, true);
-		flow.skillsSel?.nullify?.();
-		flow.newPriestMask = 0;
-		flow.newMageSpells = 0;
-		flow.step = 2;
+/**
+ * DCMainBackPress (DualClass.py:261–287) — one step back down the chain.
+ *
+ * Step 2 → 1 only flips the two step buttons (skills off, class on); the class itself is
+ * reset later, when the class button is pressed again (`:271–273`). Step 3 → 2 re-enables the
+ * skills button, un-learns the wizard picks **only** when the picker ran (`if NewMageSpells`),
+ * nullifies the thief picks and zeroes both memories.
+ *
+ * Done (control 2) is *not* touched at either step: upstream enables it when the proficiency
+ * window confirms (`DCProfsDonePress`, `:537–538`) and never disables it again, so a player who
+ * backs out of the skill window can still finish. r1904 verified this against the oracle and
+ * removed a port-only `SetState (DISABLED)` that had stood in for upstream's behaviour — see
+ * `docs/engine/found-issues.md` (row 78 in the archive was the wrong law).
+ *
+ * Port seam: upstream reads the `DCMainStep`/`DCMainWindow` globals; the port takes the live
+ * flow, so every step boundary is reachable from a test.
+ * — verified, unit-tested (r1904-dualclass-back.test.js).
+ */
+export function dcMainBackPressIn(state, { removeSpells = removeKnownSpells } = {}) {
+	if (!state) return;
+	if (state.step === 2) {
+		// :263–270 — skills off, class on; the class reset waits for the class button.
+		state.window?.getControl(4)?.setState(ButtonState.DISABLED);
+		state.window?.getControl(3)?.setState(ButtonState.UNPRESSED);
+		state.step = 1;
+	} else if (state.step === 3) {
+		// :274–287 — skills back on, then the picks are un-learned and both memories cleared.
+		state.window?.getControl(4)?.setState(ButtonState.UNPRESSED);
+		if (state.newMageSpells) removeSpells(state.pc, IE_SPELL_TYPE_WIZARD, 1, 1, true);
+		state.skillsSel?.nullify?.();
+		state.newPriestMask = 0;
+		state.newMageSpells = 0;
+		state.step = 2;
 	}
+}
+
+/** The flow wrapper for `dcMainBackPressIn` — `DCMainBackPress()` over the live globals. */
+function dcMainBackPress() {
+	dcMainBackPressIn(flow);
 }
 
 /** DCMainCancelPress (DualClass.py:247–255): back to step 1, then close. */

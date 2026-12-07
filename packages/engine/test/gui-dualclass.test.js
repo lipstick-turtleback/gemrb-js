@@ -272,8 +272,8 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 	);
 	assert.equal(
 		pending.getControl(2).isDisabled(),
-		true,
-		"Back clears Done with the discarded picks",
+		false,
+		"Back leaves Done alone — upstream enables it in DCProfsDonePress and never disables it again (r1904)",
 	);
 	key(pending, GEM_KEY.ESCAPE);
 	assert.equal(manager.modalWindow(), null);

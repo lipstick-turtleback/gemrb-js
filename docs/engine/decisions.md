@@ -2361,3 +2361,35 @@ applies — the same seam shape as r1902 — while the flow keeps `OpenSkillsWin
 → profs close in upstream's order.
 
 No divergence. Verified **947 → 948**.
+
+## 2026-12-07 — Back from the skill window leaves Done enabled (r1904, reversing an old guard)
+
+The port carried one line upstream does not have: in `DCMainBackPress`'s step-3 branch,
+
+```js
+flow.window?.getControl(2)?.setState(ButtonState.DISABLED); // "also clear Done"
+```
+
+with a comment explaining that the discarded picks had been enabled by `DCProfsDonePress`.
+`DualClass.py:274–287` does no such thing. Its step-3 branch re-enables the **skills** button,
+un-learns the wizard pages, nullifies the thief picks, zeroes both memories and drops the step
+to 2; Done is only ever touched at `:537–538` (`DCMainDoneButton.SetState (ENABLED)`), when the
+proficiency window confirms. So after Back the player may still press Done and finish with the
+skills unspent.
+
+The guard had been logged in the found-issues archive (row 78) as the _fix_ to a P2, which made
+it look authoritative; grading it against the oracle shows it was a home-grown protection, i.e.
+exactly the class of deviation rules 11 and 13 forbid. The player-facing consequence of removing
+it is deliberate and upstream's: `DCMainDonePress` (:144–245) has **no** `DCMainStep` guard, so
+finishing from step 2 skips skill allocation, and a dual-classed mage who backs out loses the
+`NewMageSpells` pick (`:284`) — the memorisable wizard slots are then zeroed by `:169–171`. That
+is what GemRB does; a wrapper that "protects" the player here forks the law the engine owns.
+
+The pin is written to catch a re-introduction: every case seeds Done `ENABLED` and asserts it is
+untouched by both transitions, and a `getControl` that throws on an unexpected id proves the
+step-3 branch touches only control 4. The EE-path chain test (`gui-dualclass.test.js`) had the
+old line pinned as `"Back clears Done with the discarded picks"`; it now reads `false` with the
+oracle cite.
+
+Verified **948 → 949**. Found-issues row: `DCMainBackPress` disabled the main Done button,
+`fixed r1904`.

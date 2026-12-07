@@ -825,6 +825,11 @@ then fix and pin with mutation-checked tests. Order by player impact:
    (8 tests): the dualclas matrix first, the alignmnt matrix through the aligns conversion
    (`"-1"` ⇒ refuse), the six `abdcdsrq` minimums with `<` (not `≤`), `MIN_WIS` ⇒ `IE_WIS`, and a
    missing abdcdsrq row skipping the minimums. No divergence; verified 944 → 945.
+   **r1904 (`DCMainBackPress` — a port-only guard removed).** The step-3→2 branch used to
+   disable the main Done button; upstream (`DualClass.py:261–287`) never does, so the line was a
+   port-only guard (archive row 78 had it as a "fix"). Removed, hoisted to
+   `dcMainBackPressIn(state, { removeSpells })` and pinned by `r1904-dualclass-back.test.js`
+   (5 tests). Found-issues row `fixed r1904`. Verified 948 → 949.
    **r1903 (`DCProfsDonePress`'s spell limb).** `DualClass.py:511–534` hoisted to
    `dualClassSpellPicks` and pinned (`r1903-dualclass-spells.test.js`, 6 tests): the mage
    picker at level 1/diff 1/kit 0 plus the row-0 wizard count, and the priest limb's `break`
