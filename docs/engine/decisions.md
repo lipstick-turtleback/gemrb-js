@@ -10000,3 +10000,32 @@ Two follow-throughs so the next migration is mechanical rather than brave: the g
 with the file (200/90 → 145/270, with the migration recorded in the comment that holds them), and its
 test now reads the floors **from the guard** instead of hard-coding 200/90 — the previous test would
 have passed a ledger that had lost a third of its rows.
+
+## 2026-12-08 — the parked subsystem gets its law written down (r2161)
+
+Spec coverage, measured: of the oracle's 60 largest must-port `.cpp` files, seven are cited by no
+spec. Six are the movie codecs and the legacy SDL1 driver; the seventh is `InterfaceConfig.cpp`. The
+movie block is the one that matters, because it is **fully ported** — `MousePlayer`'s seam,
+`MVEPlayer` and its three decoders, `BIKPlayer` and its seven helpers, 3 000+ lines — and AGENTS.md
+parks it ("Skipped for now: movies, sounds"). Parked is exactly how a subsystem becomes ported,
+pinned and undocumented at once.
+
+Reading it against the oracle found no divergence, which is worth recording as a result: the member
+law (`MoviePlayer`'s protected buffer contract and public API), the blocking `Play` loop (video buffer
+centred over the window, the 50-row `DISPLAY_ALPHA` subtitle buffer, `DecodeFrame` → `Stop()`, the
+`SwapBuffers` gate, the controls subview added and removed), `Interface::PlayMovie` (the `mvesnd.2da`
+override, the music/ambient/speech shutdown *before* the picture, all **three** subtitle variable
+spellings, the `IESubtitles` palette row, `sound_override`, the cutscene flag restored only when it
+was not already set, the borderless modal window, `vars.Set` + `SaveConfig`) and both codec families.
+
+Two rules for the spec itself. It **does not restate the codec bitstreams**: those files carry their
+own line-level oracle headers and their laws are pinned case by case, so a decoder change reads the
+decoder — the spec says so in its scope note, which keeps it from becoming a second, drifting home
+(rule 5 of the porting conventions: one canonical home). And it **keeps the inherited hazard
+visible**: upstream's `timer_wait` spins forever when `frameWait` is 0; the port refuses it and logs
+once (a marked rule-21 addition), and the spec says a later change must keep that refusal rather than
+"restore fidelity".
+
+The spec went through r2159's cite guard, which caught two off-by-one spans before they landed — the
+sound-override block starts at 2208, not 2207, and the header cite started a line late. That is the
+guard doing the job it was built for, one round later.
