@@ -174,7 +174,17 @@ export function setupLevels(pc, level, svc, offset = 0, noclass = 0) {
 export function setupSavingThrows(pc, svc, level = null) {
 	const tables = getCommonTables();
 	const [levels, numClasses, classes] = setupLevels(pc, level, svc, -1);
-	if (numClasses > levels.length) return;
+	if (numClasses > levels.length) {
+		// upstream returns silently; rule 12 names what is missing (port addition)
+		Log(
+			LogLevel.WARNING,
+			"LUCommon",
+			"SetupSavingThrows: {} class level(s) for {} classes — nothing written",
+			levels.length,
+			numClasses,
+		);
+		return;
+	}
 
 	// see if we can add racial bonuses to saves
 	const raceName = getRaceRowName(pc, -1, tables);
@@ -200,7 +210,16 @@ export function setupSavingThrows(pc, svc, level = null) {
 		classBonus += tableGetValue(tables.ClassSkills, rowName, "SAVEBONUS", GTV.INT);
 	}
 	i = numClasses - 1; // the leaked loop variable
-	if (!saveTables.length || saveTables.some((t) => !t)) return;
+	if (!saveTables.length || saveTables.some((t) => !t)) {
+		// a class's save table is missing: upstream skips silently, rule 12 reports it
+		Log(
+			LogLevel.ERROR,
+			"LUCommon",
+			"SetupSavingThrows: a class save table is unavailable ({} loaded) — nothing written",
+			saveTables.filter(Boolean).length,
+		);
+		return;
+	}
 
 	// make sure to limit the levels to the table allowable
 	const maxLevel = saveTables[0].getColumnCount() - 1;
@@ -227,9 +246,21 @@ export function setupSavingThrows(pc, svc, level = null) {
 export function setupThaco(pc, svc, level = null) {
 	const tables = getCommonTables();
 	const [levels, numClasses, classes] = setupLevels(pc, level, svc, -1);
-	if (numClasses > levels.length) return;
+	if (numClasses > levels.length) {
+		Log(
+			LogLevel.WARNING,
+			"LUCommon",
+			"SetupThaco: {} class level(s) for {} classes — nothing written",
+			levels.length,
+			numClasses,
+		);
+		return;
+	}
 	const thacoTable = loadTable(svc, "THAC0");
-	if (!thacoTable) return;
+	if (!thacoTable) {
+		Log(LogLevel.ERROR, "LUCommon", "SetupThaco: the THAC0 table is unavailable");
+		return;
+	}
 	// make sure to limit the levels to the table allowable
 	const maxLevel = thacoTable.getColumnCount() - 1;
 	for (let i = 0; i < levels.length; i++) if (levels[i] > maxLevel) levels[i] = maxLevel;
@@ -251,9 +282,21 @@ export function setupThaco(pc, svc, level = null) {
 export function setupLore(pc, svc, levelDiff = null) {
 	const tables = getCommonTables();
 	const [levelDiffs, numClasses, classes] = setupLevels(pc, levelDiff, svc);
-	if (numClasses > levelDiffs.length) return;
+	if (numClasses > levelDiffs.length) {
+		Log(
+			LogLevel.WARNING,
+			"LUCommon",
+			"SetupLore: {} level diff(s) for {} classes — nothing written",
+			levelDiffs.length,
+			numClasses,
+		);
+		return;
+	}
 	const loreTable = loadTable(svc, "lore");
-	if (!loreTable) return;
+	if (!loreTable) {
+		Log(LogLevel.ERROR, "LUCommon", "SetupLore: the lore table is unavailable");
+		return;
+	}
 	let currentLore = pc.getBase(IE.IE_LORE);
 	for (let i = 0; i < numClasses; i++) {
 		// correct unlisted progressions
@@ -274,7 +317,16 @@ export function setupHP(pc, svc, level = null, levelDiff = null) {
 	const getVar = (name) => svc?.getVar?.(name) ?? 0;
 	const [levels] = setupLevels(pc, level, svc, 0, 1);
 	let [levelDiffs] = setupLevels(pc, levelDiff, svc, 0, 1);
-	if (levels.length !== levelDiffs.length) return;
+	if (levels.length !== levelDiffs.length) {
+		Log(
+			LogLevel.WARNING,
+			"LUCommon",
+			"SetupHP: {} level(s) and {} diff(s) disagree — nothing written",
+			levels.length,
+			levelDiffs.length,
+		);
+		return;
+	}
 
 	// adjust the class for multi/dual chars
 	let classes = [pc.getStat(IE.IE_CLASS)];
@@ -286,7 +338,16 @@ export function setupHP(pc, svc, level = null, levelDiff = null) {
 		classes = [multi[1], multi[2], multi[3]];
 	} else if (dual[0]) {
 		// only worry about the newer class; we only get the hp bonus if the old class is reactivated
-		if (levels[0] <= levels[1]) return;
+		if (levels[0] <= levels[1]) {
+			Log(
+				LogLevel.INFO,
+				"LUCommon",
+				"SetupHP: dual class not past its old level ({} <= {}) — no HP",
+				levels[0],
+				levels[1],
+			);
+			return;
+		}
 		classes =
 			dual[0] === 3
 				? [tableGetValue(tables.KitList, dual[5], "CLASS", GTV.INT)]
@@ -297,7 +358,16 @@ export function setupHP(pc, svc, level = null, levelDiff = null) {
 	} else if (isIWD2(svc)) {
 		classes = getAllClasses(levels);
 	}
-	if (numClasses > levels.length) return;
+	if (numClasses > levels.length) {
+		Log(
+			LogLevel.WARNING,
+			"LUCommon",
+			"SetupHP: {} class level(s) for {} classes — nothing written",
+			levels.length,
+			numClasses,
+		);
+		return;
+	}
 
 	// get the correct hp for barbarians
 	const kit = getKitIndex(pc, tables);

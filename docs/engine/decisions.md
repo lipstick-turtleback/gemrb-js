@@ -11539,3 +11539,19 @@ Two probe lessons, both about reading the API rather than the law:
   total that advances one class is the more interesting fixture and the one the pin keeps.
 
 Nothing to fix this round; the ledger gets a verified-clean section instead of a row.
+
+## 2026-12-09 — r2218: the Setup* refusals get a voice
+
+The four `Setup*` laws were read branch by branch to pin the level-up parity (r2217), and every early
+return in them was a bare `return;`. Upstream is silent; the port kept the silence, which is the exact
+failure rule 12 forbids — "level-up did nothing" with nothing in the console.
+
+Ten branches now log (WARNING for the shape mismatches and the dual hold, ERROR for a missing table),
+each naming the numbers it decided on, marked a port addition. The returns stay in the same order and
+the same conditions, so behaviour is bit-identical; `r2218-setup-refusals-logged.test.js` asserts both
+halves on fakes: the line exists, and no stat was written.
+
+Worth a general note for the family: a silent refusal is invisible to every gate we have, because
+`check-refusal-logs` only sees `return GEM_ERROR` and `check-catch-logs` only sees `catch` bodies. A
+bare `return;` in a `Setup*`-style law is a third shape, and reading the function is still the only
+way to find it.

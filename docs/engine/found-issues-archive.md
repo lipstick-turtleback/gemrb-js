@@ -6,6 +6,28 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-09 · r2218 — the Setup* family's ten silent refusals now say why (R21-LOG-01)
+
+While pinning the level-up agreement, every branch of `GUIScripts/LUCommon.js`'s `Setup*` family was
+read: ten early returns, all of them bare `return;`. Upstream takes those silently and so did the port,
+which is precisely the failure rule 12 names — a player whose level-up "did nothing" got an empty dev
+console. Each now logs the reason and the numbers it decided on, marked as a port addition:
+
+| Function            | Refusal                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `SetupSavingThrows` | class levels shorter than the class count; a class save table missing                 |
+| `SetupThaco`        | class levels shorter than the class count; the THAC0 table missing                    |
+| `SetupLore`         | level diffs shorter than the class count; the lore table missing                      |
+| `SetupHP`           | levels/diffs length mismatch; class levels short; a dual class not past its old level |
+
+Behaviour is unchanged — the same returns in the same order — and the pin proves both halves: the log
+line exists, and nothing was written to the actor (`r2218-setup-refusals-logged.test.js`, 4 tests, fakes
+only so it runs in the default suite).
+
+| Id         | Severity | Port location                              | Oracle                | Finding                                                                                                                                                                                                                                                                               | Status                                                                                |
+| ---------- | -------- | ------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| R21-LOG-01 | P3       | `GUIScripts/LUCommon.js` (`Setup*` family) | `LUCommon.py:192–457` | Ten early returns in the four `Setup*` laws were bare `return;` — a missing save/THAC0/lore table, a level array shorter than the class count, a levels/diffs mismatch and the dual-class HP hold all failed silently, so a level-up that did nothing left no console line (rule 12). | fixed r2218 — every branch logs its reason; pin `r2218-setup-refusals-logged.test.js` |
+
 ## 2026-12-08 · r2216 — a "level 5" multiclass member was 5/1, and the other three Setup* laws agree
 
 `R20-TEST-04`'s remaining half is saves/THAC0/lore existing twice. Probing them on retail BG2:EE in

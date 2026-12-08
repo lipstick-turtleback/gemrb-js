@@ -9,6 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T01:05Z · r2218 — the Setup* family's ten silent refusals now say why (R21-LOG-01, fixed)
+
+Reading every branch of the four `Setup*` laws to pin them turned up ten bare `return;` refusals: a
+missing save/THAC0/lore table, a class-level array shorter than the class count, levels and level diffs
+that disagree, and the dual-class HP hold. Upstream is silent there by design; the port copied the
+silence, so a level-up that did nothing left no line in the dev console (rule 12). Each now logs the
+reason and the numbers, marked as a port addition, with behaviour unchanged.
+
+Pin: `r2218-setup-refusals-logged.test.js` — 4 tests on fakes (so the default suite runs it): the log
+line exists **and** the actor was not written.
+
+Row moved to [the archive](found-issues-archive.md#2026-12-09--r2218--the-setup-familys-ten-silent-refusals-now-say-why-r21-log-01).
+
 ## 2026-12-09T00:10Z · r2217 — verified clean: the level-up facade writes what the page functions write
 
 `R20-TEST-04` also asks for coverage of the level-up chain. Its numeric half is now pinned end to end
