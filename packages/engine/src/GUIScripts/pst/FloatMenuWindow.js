@@ -167,10 +167,8 @@ export function useWeapon(svc) {
 /**
  * DoSingleAction (FloatMenuWindow.py:73–90) — the SINGLE wheel: map, journal, inventory,
  * records and the class's spell book (wizard book for a CLERICSPELL="*" class row, the
- * priest scroll otherwise, :85–90).
- *
- * The records page is PST's own `GUIREC` module, which is not ported yet; that press is
- * refused with a log line (rule 12) instead of silently doing nothing.
+ * priest scroll otherwise, :85–90). The records press is PST's own `GUIREC`
+ * (`:83`), the module this file already imports for the wheel's own redraw.
  */
 export function doSingleAction(svc, btn) {
 	const i = controlValue(btn); // :74
@@ -178,15 +176,7 @@ export function doSingleAction(svc, btn) {
 	if (i === 0) return openMapWindow(svc);
 	if (i === 1) return openJournalWindow(null, svc);
 	if (i === 2) return openInventoryWindow(svc, null);
-	if (i === 3) {
-		// :83 — GUIREC.OpenRecordsWindow()
-		Log(
-			LogLevel.WARNING,
-			"pst/FloatMenuWindow",
-			"DoSingleAction: PST's GUIREC is not ported yet (records press refused)",
-		);
-		return undefined;
-	}
+	if (i === 3) return openRecordsWindow(svc); // :83 — GUIREC.OpenRecordsWindow()
 	if (i === 4) {
 		const pc = svc.gameGetFirstSelectedPC?.(); // :85
 		const className = getClassRowName(pc, -1, null); // :86

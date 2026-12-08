@@ -1615,20 +1615,6 @@
 			"source": "docs/engine/audit-parity-wave17-2026-12-08/05-gui-render-animation.md"
 		},
 		{
-			"id": "wave17-guiscript-stale-refusals",
-			"priority": "P2",
-			"title": "Five 'not ported yet' refusals of functions that are ported",
-			"detail": "iwd2/GUIREC.js:799 refuses the Enemy window although iwd2/Enemy.js is ported and wired from Abilities.js:20,375 (GUIREC.py:1424–1429) — three of every four IWD2 level-ups dead-end; pst/FloatMenuWindow.js:84 imports openRecordsWindow from pst/GUIREC.js and never calls it (:181–188), leaving 1 708 lines unreachable (FloatMenuWindow.py:83); LUCommon.js:136–139 refuses IDLUCommon.Levels although iwd2/IDLUCommon.js:219–231 has it (LUCommon.py:155–162); GUIPortraitCommon.js:141–143 refuses CharOverview.positionCharGenWin although iwd2/CharOverview.js:73 has it; ActionsWindow.js:1092–1100 refuses iwd2/GUISPL.openSpellBookSpellInfoWindow although iwd2/GUISPL.js:466 is a line-for-line port. The same sweep also found LUProfsSelection.js:138–151 gating upstream's IWD1/BG1-only clasweap arm on the table's existence, which loses the kit proficiency column on BG2/EE (W17-S6-13). Sweep every 'not ported' string in GUIScripts/** against the module tables in boot.js when these land.",
-			"cites": [
-				"GUIREC.py:1424–1429",
-				"FloatMenuWindow.py:83",
-				"LUCommon.py:155–162",
-				"LUProfsSelection.py:168–173",
-				"found-issues.md W17-S6-02…-13"
-			],
-			"source": "docs/engine/audit-parity-wave17-2026-12-08/06-script-layer-guiscripts.md §7"
-		},
-		{
 			"id": "wave17-spell-focus-duration",
 			"priority": "P2",
 			"title": "spellfocus / spldurat / pstflags have no supplier",

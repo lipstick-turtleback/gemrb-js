@@ -37,6 +37,7 @@ import { getActorClassTitle, getActorRaceTitle, getKitIndex } from "../GUICommon
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "../GUIRECCommon.js";
 import { getNextLevelFromExp, setupHP } from "../LUCommon.js";
 import { openAbilitiesWindow } from "./Abilities.js";
+import { openEnemyWindow } from "./Enemy.js";
 import { addResistances, LEVELS, setupSavingThrows } from "./IDLUCommon.js";
 
 // GUIREC.py:22–35 — the module globals.
@@ -627,8 +628,8 @@ export function lukitPress(svc) {
  * spell resistance that grows per level, a new class's own resistances, base attack, and the class
  * level itself, then the record repaints.
  *
- * The chain reaches here from the ability/enemy windows (`iwd2/Abilities.py`, `iwd2/Enemy.py`, later
- * slices), so this is the port's entry point for them; nothing calls it internally.
+ * The chain reaches here from the ability/enemy windows (`iwd2/Abilities.py`, `iwd2/Enemy.py` — both
+ * end in `FinishLevelUp ()`), and `LUNextPress` is the port's entry point into them.
  */
 export function finishLevelUp(svc) {
 	const pc = svc.GameGetSelectedPCSingle?.() ?? null; // :1432
@@ -765,8 +766,10 @@ export function handleSpecFlagExclusion(svc, pc, lucls, lukit) {
 
 /**
  * LUNextPress (GUIREC.py:1406–1428) — the kit step is done: close the frame, publish `LevelDiff`,
- * apply a just-picked kit, and open the ability window when a point is due (`iwd2/Abilities.py`,
- * ported r1989) or name the enemy window's gap when none is (`iwd2/Enemy.py`, still a later slice).
+ * apply a just-picked kit, and open the next page: the ability window when a point is due
+ * (`:1427`, `iwd2/Abilities.py`), the racial-enemy picker otherwise (`:1429`,
+ * `iwd2/Enemy.py` — both are Python `import`s in the else-branch, ported as static imports).
+ * Either page fires up the rest of the chain (`FinishLevelUp`).
  */
 export function lunetPress(svc) {
 	closeLevelUpWindow(); // :1407
@@ -795,8 +798,7 @@ export function lunetPress(svc) {
 	if (rankDiff > 0) {
 		openAbilitiesWindow(svc, 0, rankDiff); // :1427 — iwd2/Abilities.py
 	} else {
-		// :1429 — iwd2/Enemy.py, a later slice; the step names the gap (rule 12)
-		Log(LogLevel.WARNING, "iwd2/GUIREC", "LUNextPress: the Enemy window is not ported yet");
+		openEnemyWindow(svc, 0); // :1429 — iwd2/Enemy.py (skips itself when no rank is due)
 	}
 }
 

@@ -210,6 +210,7 @@ function fakeSvc({ stats = {}, kit = 0, windows = {}, vars = {}, pc = null } = {
 			stats[stat] = value;
 		},
 		GameGetSelectedPCSingle: () => actor,
+		LoadTable: () => null, // the chain's later steps ask for their own tables (iwd2/Skills.py)
 		LoadWindow: (id, pack) => {
 			const w = windows[`${pack}:${id}`];
 			return w ?? null;
@@ -448,8 +449,17 @@ test("GUIREC.py:1424–1428 — without an ability point the chain continues in 
 	openLevelUpWindow(svc);
 	svc.SetVar("LUClass", classRow("FIGHTER"));
 	const lines = captureLogs(() => lunetPress(svc));
+	// :1429 `import Enemy; Enemy.OpenEnemyWindow ()` — the ported picker runs and, at fighter level
+	// 0, takes its own "every 5th level" skip into iwd2/Skills (wave-17 S6-02: this used to be a
+	// "not ported yet" log with the chain dropping there).
 	assert.ok(
-		lines.some((l) => l.message.includes("the Enemy window is not ported yet")),
+		lines.some((l) =>
+			l.message.includes("Skipping Racial enemies: iwd2 gives them every 5th level!"),
+		),
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
+	);
+	assert.ok(
+		!lines.some((l) => l.message.includes("not ported")),
+		"no refusal is left on this path",
 	);
 });

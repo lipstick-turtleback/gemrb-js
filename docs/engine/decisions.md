@@ -10443,3 +10443,51 @@ Pins: `wave17-efftext-wiring.test.js` (6 cases — the row scan, the `#12` comme
 `wave17-effectrefs.test.js` (the sweep, the four corrected spellings, and the shield arm's copied
 names). The six rows move to `found-issues-archive.md` and the three `wave17-*` contracts are
 retired — the queue is 16 items, the ledger 53 open rows.
+
+## 2026-12-08 — wave 17, second fix round: five refusals of ported code, and the four pages that could not open
+
+The wave-17 script-layer auditor's sharpest finding was not a missing port. Five functions logged
+"not ported yet" and returned while the module they named sat in the same directory, ported: the
+IWD2 racial-enemy picker (`iwd2/Enemy.py`, 289 lines), PST's record sheet (`pst/GUIREC.py`, 1 708
+lines — its `openRecordsWindow` was even _imported_ by the refusing file and never called),
+`IDLUCommon.Levels`, `CharOverview.PositionCharGenWin` and `GUISPL.OpenSpellBookSpellInfoWindow`.
+A refusal is worse than a missing branch: "not ported yet" reads as a deliberate gap, so nothing
+downstream treats the step as broken and no generated percentage notices. Every one is now wired,
+and their old pins — which asserted the refusal — are re-pinned to assert the target
+(`r1987-iwd2-kit.test.js`, `r2037-pst-floatmenu.test.js`).
+
+`LUNextPress` (`iwd2/GUIREC.js`) and `DoSingleAction` (`pst/FloatMenuWindow.js`) call the ported
+functions; `_SetupLevels` reads `IDLUCommon.LEVELS`, the eleven per-class level stats in classes.2da
+order, instead of the BG2 triple (`LUCommon.py:160–162`); the IWD2 appearance arm calls the IWD2
+frame positioner (`GUIPortraitCommon.py:80–82`); the IWD2 spell right-click builds upstream's faked
+`ActionBar` button and opens `GUISPL:3` (`ActionsWindow.py:1192–1199`). One thing the auditor listed
+turned out **not** to be needed: nothing dispatches `Enemy` through
+`core->GetGUIScriptEngine()->RunFunction` — upstream reaches it with a Python `import` at
+`GUIREC.py:1429`, which is a static import here — so the module table is not where this belonged.
+
+Fixing the records press exposed the round's real bug, and the reason two "ported" PST pages were
+unreachable in the first place. `GUICommonWindows.CreateTopWinLoader` returns a _closure_
+(`GUICommonWindows.py:176–229`): every `Open*Window = CreateTopWinLoader(...)` binding upstream
+creates **is** that closure, so calling `OpenRecordsWindow()` builds and shows the page. Forty-two of
+the port's forty-five call sites end in `)(button)`; PST's four did not, so `OpenRecordsWindow()` and
+`OpenOptionsWindow()` answered a function object, the caller discarded it, and the record sheet and
+options page could never open — silently, because nothing threw. All four now invoke the loader with
+upstream's optional button, and the census that reads the tree with a paren matcher is the guard
+(`census: every CreateTopWinLoader call site invokes the closure it is handed`, mutation-checked by
+reverting one `)(btn)`).
+
+`profsColumnOf` (`LUProfsSelection.js`) had the same "right answer, wrong gate" shape: upstream loads
+`clasweap.2da` for IWD1/BG1 only and then uses the class's **row ordinal** as the weapprof column
+(`LUProfsSelection.py:167–173,231–232`). The port gated on the table _existing in the game data_, so
+a BG2:EE install carrying one took the pre-IWD2 branch and a kitted PC lost its kit proficiency
+column. The gate is now the game check, the column is the row, and `profsColumnOf` is exported so the
+five-case pin can name both games and the no-table fallback.
+
+Two censuses ride along in `wave17-stale-refusals.test.js`: the loader-invocation shape, and a
+shrink-only allowlist of the eight `not ported` strings left in `GUIScripts/**` — every one names a
+target that genuinely has no port (BG1/IWD1's chargen heritage and one service seam). A new refusal
+fails the test; so does deleting one of the eight without removing its allowlist row.
+
+Rows moved to `found-issues-archive.md`: S6-02, S6-11, S6-12, S6-13, S6-14, S6-15 and the new
+S6-20 (the PST loaders). The `wave17-guiscript-stale-refusals` contract is retired — the queue is 15
+items (1 P0 · 3 P1 · 6 P2 · 5 P3), the ledger 47 open rows.

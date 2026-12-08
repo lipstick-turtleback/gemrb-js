@@ -12,8 +12,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **93.7%** (133,737 / 142,756 must-port LOC).
 - **Remaining structural work:** **9,019 LOC** across 47 partial files.
-- **Pending work queue:** 16 items (1 P0 · 3 P1 · 7 P2 · 5 P3).
-- **Open verification findings:** **53 rows** (0 P0 · 0 P1 · 9 P2 · 40 P3) across 48 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Pending work queue:** 15 items (1 P0 · 3 P1 · 6 P2 · 5 P3).
+- **Open verification findings:** **47 rows** (0 P0 · 0 P1 · 5 P2 · 38 P3) across 43 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -144,8 +144,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 53 open row(s) in [`found-issues.md`](found-issues.md)
-   (9 of them P2) are proven differences against the oracle in code this table counts as
+   **Third gap — known divergences:** 47 open row(s) in [`found-issues.md`](found-issues.md)
+   (5 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
 
@@ -239,7 +239,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-16 current work contracts (1 P0 · 3 P1 · 7 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+15 current work contracts (1 P0 · 3 P1 · 6 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -305,20 +305,6 @@ GFFlags sweep (r1521): flag-level matrix across the tree shows 91 upstream flags
 
 **Source:** [gameplay-gap-review.md P2](./archive/gameplay-gap-review.md)
 
-
-### P2 · Five 'not ported yet' refusals of functions that are ported
-
-**Focus:** iwd2/GUIREC.js:799 refuses the Enemy window although iwd2/Enemy.js is ported and wired from Abilities.js:20,375 (GUIREC.py:1424–1429) — three of every four IWD2 level-ups dead-end; pst/FloatMenuWindow.js:84 imports openRecordsWindow from…
-
-**Source:** [docs/engine/audit-parity-wave17-2026-12-08/06-script-layer-guiscripts.md §7](./audit-parity-wave17-2026-12-08/06-script-layer-guiscripts.md)
-
-<details><summary>Full detail and 5 oracle cites</summary>
-
-iwd2/GUIREC.js:799 refuses the Enemy window although iwd2/Enemy.js is ported and wired from Abilities.js:20,375 (GUIREC.py:1424–1429) — three of every four IWD2 level-ups dead-end; pst/FloatMenuWindow.js:84 imports openRecordsWindow from pst/GUIREC.js and never calls it (:181–188), leaving 1 708 lines unreachable (FloatMenuWindow.py:83); LUCommon.js:136–139 refuses IDLUCommon.Levels although iwd2/IDLUCommon.js:219–231 has it (LUCommon.py:155–162); GUIPortraitCommon.js:141–143 refuses CharOverview.positionCharGenWin although iwd2/CharOverview.js:73 has it; ActionsWindow.js:1092–1100 refuses iwd2/GUISPL.openSpellBookSpellInfoWindow although iwd2/GUISPL.js:466 is a line-for-line port. The same sweep also found LUProfsSelection.js:138–151 gating upstream's IWD1/BG1-only clasweap arm on the table's existence, which loses the kit proficiency column on BG2/EE (W17-S6-13). Sweep every 'not ported' string in GUIScripts/** against the module tables in boot.js when these land.
-
-**Oracle cites:** `GUIREC.py:1424–1429`, `FloatMenuWindow.py:83`, `LUCommon.py:155–162`, `LUProfsSelection.py:168–173`, `found-issues.md W17-S6-02…-13`
-
-</details>
 
 ### P2 · IWD2 info-point AlternatePoint is read but never written
 
@@ -472,7 +458,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ### Open verification findings
 
-**53 open rows** (0 P0 · 0 P1 · 9 P2 · 40 P3) across 48 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**47 open rows** (0 P0 · 0 P1 · 5 P2 · 38 P3) across 43 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 

@@ -537,7 +537,8 @@ export function backPress(svc) {
  * Chargen goes on to the spells page. A level-up first pays out Toughness (feat 69, three hit points
  * per extra level — hardcoded upstream because hit points are tricky, `:401–406`), then hands the feat
  * spells to `IDLUCommon.LearnFeatInnates` with `setup = 2` so that function leaves the area-entry half
- * to the game, then opens the spells window, which is not ported yet (`:413`).
+ * to the game, then opens the spells step (`:412–413`, `iwd2/Spells.py` — a dispatcher that goes
+ * straight on to the record sheet when there is nothing to pick).
  */
 export function nextPress(svc, save = 1) {
 	if (featWindow) featWindow.close?.(); // :384–385

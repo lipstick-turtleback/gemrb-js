@@ -142,24 +142,24 @@ export function initOptionsWindow(svc, window) {
  * rebuilt per call because the Python module-level values are closures over `GemRB`.
  * @param {object} svc the GUI-script facade
  */
-export function toggleOptionsWindow(svc) {
+export function toggleOptionsWindow(svc, button = null) {
 	return createTopWinLoader(
 		svc,
 		0,
 		"GUIOPT",
 		(id, pack, pos) => toggleWindow(id, pack, pos, svc),
 		(window) => initOptionsWindow(svc, window),
-	);
+	)(button);
 }
 
-export function openOptionsWindow(svc) {
+export function openOptionsWindow(svc, button = null) {
 	return createTopWinLoader(
 		svc,
 		0,
 		"GUIOPT",
 		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
 		(window) => initOptionsWindow(svc, window),
-	);
+	)(button);
 }
 
 /**

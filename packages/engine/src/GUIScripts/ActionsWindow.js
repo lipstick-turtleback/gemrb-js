@@ -51,6 +51,7 @@ import { isIWD2 } from "./GameCheck.js";
 import { getClassRowName } from "./GUICommon.js";
 import { openMageSpellInfoWindow } from "./GUIMG.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
+import { openSpellBookSpellInfoWindow } from "./iwd2/GUISPL.js";
 import { getKnownSpells, getUsableMemorizedSpells } from "./Spellbook.js";
 
 // ie_stats.py:375–386 — class-level indices for GetPlayerLevel.
@@ -1087,16 +1088,16 @@ export function bindActionsWindow(win, svc) {
 	/** SpellRightPressed (ActionsWindow.py:1177–1203) — the spell row's right-click
 	 * opens the memorized spell's description. Upstream walks GetUsableMemorizedSpells
 	 * for the pressed entry; the port's row is already built from exactly that list,
-	 * so the closure carries the spell. The IWD2 arm (GUISPL's book info window) is
-	 * outside the BG2:EE target and logs its refusal (rule 12). */
+	 * so the closure carries the spell. IWD2 shows the book's own info page (:1193–1199)
+	 * with a faked `ActionBar` button carrying the resref. */
 	function spellRightPressed(spell) {
 		if (isIWD2(svc)) {
-			Log(
-				LogLevel.WARNING,
-				"GUI",
-				"Action bar: IWD2 spell info window (GUISPL.OpenSpellBookSpellInfoWindow) is not ported",
-			);
-			return false;
+			// :1192–1196 — `btn = lambda: None; btn.VarName = "ActionBar"; btn.SpellRef = spellRef`
+			openSpellBookSpellInfoWindow(svc, {
+				varName: "ActionBar",
+				spellRef: spell?.resref ?? null,
+			});
+			return true;
 		}
 		const spellData = gs.gameData.getSpell(spell.resref, true) ?? null;
 		if (!spellData) {

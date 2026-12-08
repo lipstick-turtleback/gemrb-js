@@ -190,6 +190,7 @@ function makeSvc({
 	selected = [1],
 	gs = makeGs(),
 	touch = false,
+	nullWindows = [],
 } = {}) {
 	const calls = {
 		pause: [],
@@ -211,6 +212,7 @@ function makeSvc({
 		gameControlSetTargetMode: (mode) => calls.targetMode.push(mode),
 		loadWindow: (id, pack) => {
 			svc.loadedWindow = [id, pack];
+			if (nullWindows.includes(`${pack}:${id}`)) return null; // the page's own "missing" arm
 			svc.window = makeWindow();
 			return svc.window;
 		},
@@ -358,10 +360,14 @@ test("the SINGLE wheel paints five page buttons with their strrefs (:273–293)"
 });
 
 test("DoSingleAction opens the wheel first and the records press reaches GUIREC (:73–90)", () => {
-	const svc = makeSvc();
+	// wave-17 S6-11: the records press used to log "PST's GUIREC is not ported yet" and drop the
+	// press although `openRecordsWindow` was imported in this very file. It now loads GUIREC:3; the
+	// stub answers no window for it so the page's own initer stays out of the way.
+	const svc = makeSvc({ nullWindows: ["GUIREC:3"] });
 	reset(svc);
 	assert.doesNotThrow(() => doSingleAction(svc, { value: 3, getValue: () => 3 }));
 	assert.deepEqual(svc.calls.pause, [[true, 0]], "the press re-opened the wheel");
+	assert.deepEqual(svc.loadedWindow, [3, "GUIREC"], ":83 GUIREC.OpenRecordsWindow()");
 	assert.equal(svc.window.closed, false);
 	// an index past the table is a no-op after the reopen
 	assert.doesNotThrow(() => doSingleAction(svc, { value: 9, getValue: () => 9 }));

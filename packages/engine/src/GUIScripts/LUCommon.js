@@ -20,6 +20,7 @@ import {
 	isMultiClassed,
 	isNamelessOne,
 } from "./GUICommon.js";
+import { LEVELS as IWD2_LEVELS } from "./iwd2/IDLUCommon.js";
 
 /** GetNextLevelExp (LUCommon.py:15–25): the XP required to gain the next level.
  * `NextLevel.GetValue(Row, Level)` — column `Level` holds the threshold that
@@ -129,15 +130,16 @@ export function getAllClasses(levels) {
 	return levels.map((level, c) => (level > 0 ? c + 1 : 0));
 }
 
-/** _SetupLevels (LUCommon.py:155–190) — levels (+offset), class count and class ids.
- * IWD2 reads IDLUCommon.Levels, which is not ported: logged, BG level stats used. */
+/** _SetupLevels (LUCommon.py:155–190) — levels (+offset), class count and class ids. IWD2 reads
+ * `IDLUCommon.Levels`, its eleven per-class level stats in classes.2da order (:160–162 — upstream
+ * imports the module lazily inside the branch; a static import is the same binding, read only
+ * here). The BG2 triple is the base case for every other game. */
 export function setupLevels(pc, level, svc, offset = 0, noclass = 0) {
 	const tables = getCommonTables();
 	let levels;
 	if (!level) {
-		if (isIWD2(svc))
-			Log(LogLevel.ERROR, "LUCommon", "_SetupLevels: IDLUCommon.Levels is not ported");
-		levels = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((l) => pc.getStat(l) + offset);
+		const levelStats = isIWD2(svc) ? IWD2_LEVELS : [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
+		levels = levelStats.map((l) => pc.getStat(l) + offset);
 	} else {
 		levels = level.map((l) => l + offset);
 	}

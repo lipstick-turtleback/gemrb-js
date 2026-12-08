@@ -17,7 +17,7 @@ import { IE } from "../includes/ie_stats.js";
 import { applyNamedEffect, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isIWD1 } from "./GameCheck.js";
 import {
 	getClassRowName,
 	getKitIndex,
@@ -94,10 +94,11 @@ function buildRows(
 	proftype,
 	tables = null,
 	offset = BG2_PROFS_TABLE_OFFSET,
+	svc = null,
 ) {
 	const table = gameData.loadTable("weapprof");
 	if (!table) return null;
-	const column = profsColumnOf(pc, gameData, className, proftype, tables, table);
+	const column = profsColumnOf(pc, gameData, className, proftype, tables, table, svc);
 	const twoWeaponIndex = table.getRowIndex("2WEAPON");
 	const rows = [];
 	for (let i = offset; i < table.getRowCount(); i++) {
@@ -128,26 +129,24 @@ function buildRows(
 
 /**
  * ProfsColumn (LUProfsSelection.py:228–241): which weapprof column caps this PC's
- * proficiencies. On BG2/EE `ClassWeaponsTable` is always None (:169–173 loads
- * clasweap only for IWD1/BG1), so the kit branch is the live one: a kitted,
- * single-classed, non-dual-class PC is capped by the kit's own column —
- * kitlist.2da `PROFICIENCY` (column 5 in the C++ reader's numbering), a column
- * *index* into weapprof — instead of its base class's. Kitted PCs used to get the
- * base class's per-weapon ceiling and assignable budget.
+ * proficiencies.
+ *
+ * `ClassWeaponsTable` is set by `SetupProfsWindow` itself, and only for IWD1/BG1
+ * (`:167–173`). The port used to gate this branch on the *game data* carrying a `clasweap.2da`
+ * instead, so a BG2/EE install that ships or mods one took the pre-IWD2 path and a kitted PC got
+ * its base class's per-weapon ceiling and assignable budget instead of the kit's (wave-17 S6-13).
+ * With the table, upstream's column is clasweap's **row ordinal** for the class — the two tables
+ * are class-ordered, and the ordinal indexes weapprof (`:231–232`). Without it, a kitted,
+ * single-classed, non-dual-class PC is capped by the kit's own column — kitlist.2da `PROFICIENCY`
+ * (column 5 in the C++ reader's numbering), a column *index* into weapprof.
  */
-function profsColumnOf(pc, gameData, className, proftype, tables, weapprof) {
+export function profsColumnOf(pc, gameData, className, proftype, tables, weapprof, svc = null) {
 	const classColumn = weapprof.getColumnIndex(className === "SORCERER" ? "MAGE" : className);
-	if (gameData.loadTable("clasweap")) {
-		// IWD1/BG1 only (:171): clasweap.2da is row-per-class and column-per-proficiency.
-		const row = gameData.loadTable("clasweap").getRowIndex(className);
-		if (row >= 0) {
-			Log(
-				LogLevel.WARNING,
-				"LUProfsSelection",
-				"ProfsColumn: the clasweap.2da branch (IWD1/BG1) is not ported yet",
-			);
-		}
-		return classColumn;
+	// :167–173, then :231–232 — the branch exists only on the two pre-IWD2 games, and its column
+	// is the class's clasweap row.
+	if (isIWD1(svc) || isBG1(svc)) {
+		const classWeapons = gameData.loadTable("clasweap");
+		if (classWeapons) return classWeapons.getRowIndex(className);
 	}
 	const kit = getKitIndex(pc, tables);
 	if (!kit) return classColumn;
@@ -226,7 +225,7 @@ export function setupProfsWindow(
 		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: no class row for the actor");
 		return null;
 	}
-	const rows = buildRows(pc, gameData, className, proftype, classTables, profTableOffset);
+	const rows = buildRows(pc, gameData, className, proftype, classTables, profTableOffset, svc);
 	if (!rows) {
 		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: weapprof.2da is missing");
 		return null;
@@ -408,9 +407,18 @@ export function setupProfsWindow(
 }
 
 /** Allocation state for a caller that wires its own controls (kept for the
- * LevelUp window until it moves onto setupProfsWindow). */
-export function setupProfsSelection(pc, gameData, className, profPoints) {
-	const rows = buildRows(pc, gameData, className, LUPROFS_TYPE_LEVELUP);
+ * LevelUp window until it moves onto setupProfsWindow). `svc` is optional and only names the game
+ * (the clasweap branch is IWD1/BG1-only). */
+export function setupProfsSelection(pc, gameData, className, profPoints, svc = null) {
+	const rows = buildRows(
+		pc,
+		gameData,
+		className,
+		LUPROFS_TYPE_LEVELUP,
+		null,
+		BG2_PROFS_TABLE_OFFSET,
+		svc,
+	);
 	if (!rows) return null;
 	let pointsLeft = profPoints;
 	return {

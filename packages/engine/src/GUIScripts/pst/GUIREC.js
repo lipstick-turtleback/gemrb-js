@@ -387,7 +387,7 @@ export function updateRecordsWindow(svc, window) {
  * argument; `pause=True` is the seventh.
  * @param {object} svc the GUI-script facade
  */
-export function toggleRecordsWindow(svc) {
+export function toggleRecordsWindow(svc, btn = null) {
 	return createTopWinLoader(
 		svc,
 		WINDOW_ID,
@@ -396,10 +396,10 @@ export function toggleRecordsWindow(svc) {
 		(window) => initRecordsWindow(svc, window),
 		(window) => updateRecordsWindow(svc, window),
 		true,
-	);
+	)(btn);
 }
 
-export function openRecordsWindow(svc) {
+export function openRecordsWindow(svc, btn = null) {
 	return createTopWinLoader(
 		svc,
 		WINDOW_ID,
@@ -408,7 +408,7 @@ export function openRecordsWindow(svc) {
 		(window) => initRecordsWindow(svc, window),
 		(window) => updateRecordsWindow(svc, window),
 		true,
-	);
+	)(btn);
 }
 
 /**

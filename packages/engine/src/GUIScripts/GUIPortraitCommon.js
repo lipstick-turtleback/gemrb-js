@@ -32,6 +32,8 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { isAnyEE, isBG1, isBG1OrEE, isBG2OrEE, isIWD1, isIWD2, usesBG2GUI } from "./GameCheck.js";
+// :80–82 — the IWD2 arm positions the page from the IWD2 chargen frame, not the shared one.
+import { positionCharGenWin as positionCharGenWinIwd2 } from "./iwd2/CharOverview.js";
 
 // GUIPortraitCommon.py:13–19 — the module globals.
 let CustomWindow = null;
@@ -139,7 +141,8 @@ function load(svc, portraitModification) {
 			positionCharGenWin(AppearanceWindow, undefined, -6);
 			AppearanceWindow.getControl(7)?.setText("");
 		} else if (isIWD2(svc)) {
-			Log(LogLevel.ERROR, "GUIPortraitCommon", "OnLoad: IWD2 CharOverview is not ported");
+			// :80–82 — IWD2's appearance page is positioned by the IWD2 chargen frame (CharOverview)
+			positionCharGenWinIwd2(AppearanceWindow);
 		}
 	}
 
