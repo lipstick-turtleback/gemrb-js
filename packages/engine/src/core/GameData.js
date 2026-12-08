@@ -436,7 +436,7 @@ export class GameData {
 		return actor;
 	}
 
-	/** Spawns::Get (Map.cpp:49–84), cached per game data instance. */
+	/** Spawns::Get (Map.cpp:52–87), cached per game data instance. */
 	getSpawnGroup(ref) {
 		this.spawnGroups ??= readSpawnGroups(this.loadTable("spawngrp", true));
 		return this.spawnGroups.get(ref.toLowerCase());
@@ -544,7 +544,7 @@ export class GameData {
 	}
 
 	/**
-	 * ReadRandomItems (Interface.cpp:3185–3219) — load randitem.2da (rt norm / rt
+	 * ReadRandomItems (Interface.cpp:3186–3220) — load randitem.2da (rt norm / rt
 	 * fury column selected by the Nightmare Mode dictionary value), set the gold
 	 * resref, then load the referenced treasure table(s). verified, unit-tested (gamedata-cores.test.js).
 	 */
@@ -1079,7 +1079,7 @@ export class GameData {
 	}
 
 	/**
-	 * The SPLImporter Initializer (SPLImporter.cpp:16–40): cgtable.2da's casting glow, sound
+	 * The SPLImporter Initializer (SPLImporter.cpp:17–41): cgtable.2da's casting glow, sound
 	 * and hit columns, read once on first use; `*` marks an empty resource.
 	 */
 	initCastingGraphics() {
@@ -1437,12 +1437,12 @@ export class GameData {
 		}
 	}
 
-	/** GetFactoryResourceAs (GameData.h:168–173) — verified, unit-tested (gamedata.test.js). */
+	/** GetFactoryResourceAs (GameData.h:169–174) — verified, unit-tested (gamedata.test.js). */
 	getFactoryResourceAs(resName, type, silent = false) {
 		return this.getFactoryResource(resName, type, silent);
 	}
 
-	/** AddFactoryResource (GameData.h:175–182) — verified, unit-tested (gamedata.test.js). */
+	/** AddFactoryResource (GameData.h:176–183) — verified, unit-tested (gamedata.test.js). */
 	addFactoryResource(FactoryClass, ...args) {
 		const object = new FactoryClass(...args);
 		this.factory.addFactoryObject(object);
@@ -1699,7 +1699,7 @@ export class GameData {
 		return ret;
 	}
 
-	/** Exists (ResourceManager.cpp:120–163) — GameData is a ResourceManager upstream. */
+	/** Exists (ResourceManager.cpp:128–171) — GameData is a ResourceManager upstream. */
 	exists(resRef, type, silent = false) {
 		return this.services.exists?.(resRef, type, silent) ?? false;
 	}

@@ -395,7 +395,7 @@ test("the live GameControl runs the ported ctrl-key law, gated by config.CheatFl
 		eng.game.joinParty(pc);
 		area.addActor(pc, true);
 	}
-	// ReversePCs (Game.cpp:1626–1632) renumbers InParty: pc.InParty = size - InParty + 1
+	// ReversePCs (Game.cpp:153–159) renumbers InParty: pc.InParty = size - InParty + 1
 	const slots = () => eng.game.pcs.map((pc) => `${pc.getShortName()}:${pc.InParty}`);
 	const order = slots();
 	assert.equal(order.length, 2);

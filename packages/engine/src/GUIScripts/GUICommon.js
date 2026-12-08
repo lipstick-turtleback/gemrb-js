@@ -126,7 +126,7 @@ export function locationPressed(svc) {
 }
 
 /**
- * OpenFloatMenuWindow (GUICommon.py:85–89) — PST's radial float menu; every other game
+ * OpenFloatMenuWindow (GUICommon.py:88–92) — PST's radial float menu; every other game
  * only clears the target mode. GameControl.cpp:2176 calls it on a right click when
  * `HAS_FLOAT_MENU` is set (a PST feature), so BG2/IWD2 reach the else branch.
  * @param {{x: number, y: number}} _point the click point (PST's `**point` keywords)
@@ -310,7 +310,7 @@ export function getKitRowName(pc, extraCheck = true, idx = -1, tables = null) {
 	return getClassRowName(pc, -1, t);
 }
 
-/** UpdateMageSchool (GUICommon.py:673–680) — select the TLK MAGESCHOOL row. */
+/** UpdateMageSchool (GUICommon.py:674–681) — select the TLK MAGESCHOOL row. */
 export function updateMageSchool(pc, svc) {
 	svc.setVar?.("MAGESCHOOL", 0);
 	if (!pc) return;
@@ -408,7 +408,7 @@ export function isDualSwap(actor, override = null, tables = null) {
 }
 
 /**
- * IsMultiClassed (GUICommon.py:469–522) — [numClasses, id1, id2, id3];
+ * IsMultiClassed (GUICommon.py:471–524) — [numClasses, id1, id2, id3];
  * verbose 0 leaves only [0]. IWD2 has its own class model, so nothing here.
  */
 export function isMultiClassed(actor, verbose = 1, tables = null, isIWD2Game = false) {
@@ -451,13 +451,13 @@ export function isMultiClassed(actor, verbose = 1, tables = null, isIWD2Game = f
 	return [numClasses, classes[0], classes[1], classes[2]];
 }
 
-/** IsNamelessOne (GUICommon.py:524–533) — PST TNO detection. */
+/** IsNamelessOne (GUICommon.py:526–535) — PST TNO detection. */
 export function isNamelessOne(actor, isPST = false) {
 	if (!isPST) return false;
 	return actor.getStat(IE.IE_SPECIFIC) === 2;
 }
 
-/** NamelessOneClass (GUICommon.py:535–541) — TNO's class row, else null. */
+/** NamelessOneClass (GUICommon.py:537–543) — TNO's class row, else null. */
 export function namelessOneClass(actor, isPST = false, tables = null) {
 	if (!isNamelessOne(actor, isPST)) return null;
 	return getClassRowName(actor, -1, tables);
@@ -552,7 +552,7 @@ function fullDateTokens(svc, days, hours, anded) {
 }
 
 /**
- * SetGamedaysAndHourToken (GUICommon.py:117–131) — all seven date tokens from
+ * SetGamedaysAndHourToken (GUICommon.py:118–132) — all seven date tokens from
  * `GemRB.GetGameTime()`: GAMEDAY, GAMEDAYS, HOUR, and the three EE extras (DAY, MINUTE,
  * DURATION, DURATIONNOAND). The clock dial refreshes it before refetching its tooltip,
  * because the tokens live inside the TLK string (`Clock.py:48–51`).

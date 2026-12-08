@@ -77,7 +77,7 @@ export class WindowManager {
 		this.closedWindows = [];
 		// hoverWin (WindowManager.h:82) — the window under the pointer; owns the tooltip.
 		this.hoverWin = null;
-		// ToolTipData (WindowManager.h:27–36): the tooltip instance, its deadline,
+		// ToolTipData (WindowManager.h:32–41): the tooltip instance, its deadline,
 		// sound handle and reset flag. The tooltip itself comes from the DI seam
 		// that stands in for core->CreateTooltip() (WindowManager.cpp:37).
 		this.tooltip = {
@@ -235,7 +235,7 @@ export class WindowManager {
 		return this.windows.includes(win);
 	}
 
-	/** ModalWindow (WindowManager.cpp:132–136) — front window if modal.
+	/** ModalWindow (WindowManager.cpp:139–143) — front window if modal.
 	 * Port addition: `fwin &&` — upstream dereferences `windows.front()` unconditionally,
 	 * which is undefined on an empty list (no window is ever modal then). */
 	modalWindow() {
@@ -254,7 +254,7 @@ export class WindowManager {
 		return this.gameWin;
 	}
 
-	/** NextEventWindow (WindowManager.cpp:362–397). Mouse points are screen-relative at this layer. */
+	/** NextEventWindow (WindowManager.cpp:363–398). Mouse points are screen-relative at this layer. */
 	*nextEventWindows(event) {
 		const modal = this.modalWindow();
 		if (modal) {
@@ -289,7 +289,7 @@ export class WindowManager {
 	}
 
 	/**
-	 * DrawHUD (WindowManager.cpp:619–621) + HUDLock (WindowManager.h:50–63): push
+	 * DrawHUD (WindowManager.cpp:619–621) + HUDLock (WindowManager.h:59–72): push
 	 * HUDBuf as the drawing target for the scoped HUD draw and pop it on dispose.
 	 * Deviation: C++ RAII becomes a JS disposable (`using`); the video driver is
 	 * passed per call (this engine injects video instead of holding a member).
@@ -811,7 +811,7 @@ export class WindowManager {
 		tracking?.cancelPointerTracking();
 	}
 
-	/** CloseWindow (WindowManager.cpp:252–310) — drop from stack, clear modal,
+	/** CloseWindow (WindowManager.cpp:260–318) — drop from stack, clear modal,
 	 * hover and tracking; the window beneath the closed front window is redrawn
 	 * and focused (the manual FocusGained is upstream's, because Focus() would
 	 * think the closed window is still in front). Borderless modal closes play
@@ -863,7 +863,7 @@ export class WindowManager {
 		destroyViewTree(win);
 	}
 
-	/** OrderRelativeTo (WindowManager.cpp:194–244) — move win next to win2;
+	/** OrderRelativeTo (WindowManager.cpp:196–246) — move win next to win2;
 	 * when the front window changes the tracking window drops (when it was the
 	 * moved window in that direction), hoverWin is recomputed at the current
 	 * pointer position, and the old/new front windows see FocusLost/FocusGained. */
@@ -915,7 +915,7 @@ export class WindowManager {
 		return true;
 	}
 
-	/** OrderFront / OrderBack (WindowManager.cpp:183–194).
+	/** OrderFront / OrderBack (WindowManager.cpp:190–201).
 	 * Both start with `assert(!windows.empty()); // win should be contained in windows`. An
 	 * empty list means the caller passed a window that was never opened, which a JS build
 	 * cannot abort on: it is reported and refused (rule 12, r1705) instead of being handed to
@@ -967,7 +967,7 @@ export class WindowManager {
 		return false;
 	}
 
-	/** PresentModalWindow (WindowManager.cpp:132–148). */
+	/** PresentModalWindow (WindowManager.cpp:139–155). */
 	presentModalWindow(win) {
 		if (!this.isOpenWindow(win)) {
 			// Port addition (rule 12): upstream returns false silently

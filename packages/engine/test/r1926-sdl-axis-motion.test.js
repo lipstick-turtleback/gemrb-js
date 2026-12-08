@@ -1,4 +1,4 @@
-// r1926 — ProcessAxisMotion (SDLVideo.cpp:273–341), the axis half of the SDL driver that
+// r1926 — ProcessAxisMotion (SDLVideo.cpp:274–342), the axis half of the SDL driver that
 // had no pin: `ProcessControllerEvent` (r1337) and `GetTouchFingers` (r1338) were covered,
 // but the held-stick law — left stick moves the cursor with `|v|^accel · sign · dt · speed`
 // clamped to the screen, right stick becomes the four scroll keys on value transitions —

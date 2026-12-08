@@ -385,7 +385,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** EveryoneStopped / EveryoneNearPoint (Game.cpp:1273–1327). */
+	/** EveryoneStopped / EveryoneNearPoint (Game.cpp:1282–1336). */
 	everyoneStopped() {
 		return this.pcs.every((actor) => !actor.inMove());
 	}
@@ -730,7 +730,7 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** RemainingTimestop / IsTimestopActive (Game.cpp:2431–2440). */
+	/** RemainingTimestop / IsTimestopActive (Game.cpp:2437–2446). */
 	remainingTimestop() {
 		return Math.max(0, (this.timestopEnd - this.gameTime) | 0);
 	}
@@ -755,7 +755,7 @@ export class Game extends Scriptable {
 		return daynight >= 6 && daynight <= 20;
 	}
 
-	/** CanPartyRest (Game.cpp:1743–1846) — verified, unit-tested (r1594-game-rest-cluster.test.js). The optional error records the string key or strref. */
+	/** CanPartyRest (Game.cpp:1744–1847) — verified, unit-tested (r1594-game-rest-cluster.test.js). The optional error records the string key or strref. */
 	canPartyRest(checks, error = {}) {
 		if (!checks) return true;
 		const deny = (reason) => {
@@ -1024,7 +1024,7 @@ export class Game extends Scriptable {
 		return this.getLocal(key, fallback);
 	}
 
-	/** GetSelectedPCSingle (Game.cpp:547–561) — the selected actor. Upstream has two overloads:
+	/** GetSelectedPCSingle (Game.cpp:552–566) — the selected actor. Upstream has two overloads:
 	 * `int GetSelectedPCSingle()` returning `SelectedSingle` (:547–550) and the Actor* one taking
 	 * `onlyAlive` (:552–561). The census sees the OVERLOAD merge and it is one: the index form is
 	 * the `selectedSingle` field itself, so the port keeps only the lookup. */

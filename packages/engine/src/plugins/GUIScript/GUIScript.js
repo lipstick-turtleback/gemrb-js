@@ -260,7 +260,7 @@ export function getCreatureStat(actor, statID, mod, hasFeature = null) {
 }
 
 /**
- * GemRB.GetPlayerStat (GUIScript.cpp:6118–6147) — GetCreatureStat plus the two
+ * GemRB.GetPlayerStat (GUIScript.cpp:6122–6151) — GetCreatureStat plus the two
  * conversions the binding performs: a value above INT32_MAX is reported as its
  * signed form (wild mages' stats), and a hidden HP total reads "?".
  */
@@ -881,7 +881,7 @@ function tryToUnequip(gs, actor, slot, count) {
 	return actor.inventory.removeItem(slot, count);
 }
 
-/** The file-static DragItem (GUIScript.cpp:9206–9218). */
+/** The file-static DragItem (GUIScript.cpp:9207–9219). */
 function dragCREItem(gs, si) {
 	if (!si) return;
 	coreDragItem(si, gs.gameData);
@@ -1890,7 +1890,7 @@ export function controlSetVarAssoc(
 	return null;
 }
 
-/** GemRB.Control_SetColor (GUIScript.cpp:1224–1249) — per-type text color law:
+/** GemRB.Control_SetColor (GUIScript.cpp:1227–1252) — per-type text color law:
  * a button's text (or background on COLOR_BACKGROUND), a label's text plus the
  * UseColor flag, a text area's per-index palette slot. */
 export function controlSetColor(gs, control, color, colorType = COLOR_TYPE.NORMAL) {
@@ -2177,7 +2177,7 @@ export function getJournalSize(game, chapter, section = -1) {
 	return count;
 }
 
-/** GemRB.GetJournalEntry (GUIScript.cpp:5041–5068) — the chapter/section-local
+/** GemRB.GetJournalEntry (GUIScript.cpp:5043–5070) — the chapter/section-local
  * entry index as the Python dict {Text, GameTime, Section, Chapter}, or null. */
 export function getJournalEntry(game, chapter, index, section = -1) {
 	if (!game?.journal) {
@@ -2439,7 +2439,7 @@ function extractPaths(strings, dirIt, type, dirs) {
 	} while (dirIt.next().valid());
 }
 
-/** TextArea::ListResources (GUIScript.cpp:4619–4694) — list the resources of a type
+/** TextArea::ListResources (GUIScript.cpp:4626–4701) — list the resources of a type
  * as selectable options in the TextArea, from the game dir and the (empty on this
  * host) profile dir, sorted. Returns the option strings. `gs.getResourceDirectory`
  * is the Interface::GetResourceDirectory seam. */
@@ -3251,7 +3251,7 @@ export const PY_BINDINGS = Object.freeze({
 		return removeSpell(gs, actor, ...rest);
 	},
 	RunRestScripts: runRestScripts,
-	// SetEquippedQuickSlot (GUIScript.cpp:10930–11000) — takes the actor's global id.
+	// SetEquippedQuickSlot (GUIScript.cpp:10939–11009) — takes the actor's global id.
 	SetEquippedQuickSlot: (gs, globalID, slot, ability = -1) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetEquippedQuickSlot", "actor not found", String(globalID));
@@ -4656,7 +4656,7 @@ export const PY_BINDINGS = Object.freeze({
 	GetGameString: "getGameString",
 	GetItem: "getItem",
 	GetPartySize: "getPartySize",
-	// GetPlayerStat (GUIScript.cpp:6118–6147) — upstream takes a *global id*, so this
+	// GetPlayerStat (GUIScript.cpp:6122–6151) — upstream takes a *global id*, so this
 	// resolves the id to its actor first. The camelCase seam takes an actor, which is what
 	// the port's own module code holds (`CharGenCommon.setPlayerStat`); aliasing it raw sent
 	// every `GemRB.GetPlayerStat(slot, …)` in the iwd2 chargen windows a slot number where an
@@ -4690,7 +4690,7 @@ export const PY_BINDINGS = Object.freeze({
 	SetFullScreen: "setFullScreen",
 	SetMasterScript: "setMasterScript",
 	SetNextScript: "setNextScript",
-	// SetPlayerStat (GUIScript.cpp:6170–6185) — same global-id contract as the read above.
+	// SetPlayerStat (GUIScript.cpp:6171–6186) — same global-id contract as the read above.
 	SetPlayerStat: (gs, globalID, statID, value, pcf = 1) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetPlayerStat", "actor not found", String(globalID));

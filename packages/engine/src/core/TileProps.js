@@ -66,7 +66,7 @@ export function* circleSpans(point, radius) {
 }
 
 export class TileProps {
-	/** TileProps (TileProps.cpp:20–35) — verified, unit-tested (batch64-tileprops.test.js). */
+	/** TileProps (TileProps.cpp:27–42) — verified, unit-tested (batch64-tileprops.test.js). */
 	constructor(props) {
 		this.propPtr = null; // TileProps.h:48
 		this.size = new Size(); // TileProps.h:49

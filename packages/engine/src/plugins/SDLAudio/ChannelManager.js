@@ -52,7 +52,7 @@ export class ChannelManager {
 		return nextChannel;
 	}
 
-	/** IsMyChannel (ChannelManager.cpp:53–58). */
+	/** IsMyChannel (ChannelManager.cpp:54–59). */
 	static isMyChannel(source, channel) {
 		return channelMap.has(channel) && channelMap.get(channel) === source.getID();
 	}

@@ -36,7 +36,7 @@ function playMovieAt(svc, which, source) {
 }
 
 /**
- * OnLoad (pst/QuitGame.py:11–30) — display the endgame sequence. The three vars are read in order:
+ * OnLoad (pst/QuitGame.py:14–33) — display the endgame sequence. The three vars are read in order:
  * the first two only *play* their movie when they are set (a set 0 is the empty entry, not "unset"),
  * and the third picks between the death window and the credits tail.
  * @param {object} svc the GUI-script facade (`GemRB` in the Python original)

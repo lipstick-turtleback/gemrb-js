@@ -53,7 +53,7 @@ const COLOR_KEY = {
  * option spans (dialog replies / listbox rows). Each option is a TextContainer;
  * hover and selection recolor the span, and selecting reports the option's value
  * back to the TextArea (UpdateStateWithSelection → the bound dictionary variable). */
-/** OptSpan (TextArea.h:58–71) — an option's TextContainer: preset colors, never
+/** OptSpan (TextArea.h:59–72) — an option's TextContainer: preset colors, never
  * editable, and a mouse-leave forwards to the selector as MouseOver. */
 class OptSpan extends TextContainer {
 	constructor(frame, font, fg, bg) {
@@ -166,7 +166,7 @@ export class SpanSelector extends ContentContainer {
 		return this.size;
 	}
 
-	/** OptionContext (TextArea.h:37–55) — selector identity + selected index. */
+	/** OptionContext (TextArea.h:43–61) — selector identity + selected index. */
 	context() {
 		return { id: this.id, selected: this.selected };
 	}
@@ -369,7 +369,7 @@ export class TextArea extends Control {
 		this.performAction(ControlAction.ValueChange);
 	}
 
-	/** GetMargins / SetMargins (TextArea.cpp:267–277). */
+	/** GetMargins / SetMargins (TextArea.cpp:272–282). */
 	getMargins() {
 		return { ...this.margins };
 	}
@@ -614,7 +614,7 @@ export class TextArea extends Control {
 		super.setFrame(frame);
 	}
 
-	/** SetColor (TextArea.cpp:391–397) — recolor one palette slot, then refresh
+	/** SetColor (TextArea.cpp:399–405) — recolor one palette slot, then refresh
 	 * the markup parser's base attributes and the text container's colors.
 	 * `attr` is a COLOR_TYPE index (the GUIScript's TA_COLOR_* value). The C++
 	 * asserts the index; the port logs and refuses instead (rule 12). */
@@ -831,7 +831,7 @@ export class TextArea extends Control {
 	}
 
 	flagsChanged(oldFlags) {
-		// TextArea::FlagsChanged (TextArea.cpp:354–379) — propagate IgnoreEvents
+		// TextArea::FlagsChanged (TextArea.cpp:360–385) — propagate IgnoreEvents
 		// and switch the event proxy with the Editable flag.
 		this.scrollview.setFlags(
 			ViewFlags.IgnoreEvents,

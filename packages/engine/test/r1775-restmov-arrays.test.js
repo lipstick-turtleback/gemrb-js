@@ -68,7 +68,7 @@ test("GetDream still prefers the area's own Dream block over restmovies", () => 
 		area: { dream1: "nightare", dream2: "dayare", areaType: AREA_TYPE.FOREST },
 	});
 	game.gameTime = 0;
-	assert.equal(game.getDream(camp), "nightare", "night half of area->Dream (Game.cpp:1699)");
+	assert.equal(game.getDream(camp), "nightare", "night half of area->Dream (Game.cpp:1706)");
 	game.gameTime = game.time.hour_size * 12;
 	assert.equal(game.getDream(camp), "dayare", "day half");
 	const forest = new AreaMap("forest", null, { AreaType: AREA_TYPE.FOREST });

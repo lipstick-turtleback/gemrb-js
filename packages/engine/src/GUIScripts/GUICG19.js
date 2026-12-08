@@ -24,7 +24,7 @@ import { addDefaultVoiceSet, overrideDefaultVoiceSet } from "./GUICommon.js";
 const SoundSequence = [..."abcdefghijklm", ..."stuv", "_", ..."xyz", ..."0123456789"];
 let SoundIndex = 0;
 
-/** OnLoad (GUICG19.py:23–56). */
+/** OnLoad (GUICG19.py:25–58). */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "GUICG19");
 	if (!pc) return null;
@@ -43,7 +43,7 @@ export function onLoad(svc) {
 	const voices =
 		textAreaListResources(svc.gs ?? svc, voiceList, RESOURCE_DIRECTORY.CHR_SOUNDS) ?? [];
 	addDefaultVoiceSet(voiceList, voices, svc);
-	// ChangeVoice (GUICG19.py:79–83): play from the start of the sequence again.
+	// ChangeVoice (GUICG19.py:85–89): play from the start of the sequence again.
 	voiceList.setAction(ControlAction.CustomAction, () => {
 		SoundIndex = 0;
 	});
@@ -78,13 +78,13 @@ export function onLoad(svc) {
 	doneButton?.setText(svc.getString(11973));
 	doneButton?.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
 
-	// NextPress (GUICG19.py:93–105) — GemRB.SetPlayerSound → Actor::SetSoundFolder.
+	// NextPress (GUICG19.py:98–110) — GemRB.SetPlayerSound → Actor::SetSoundFolder.
 	doneButton?.setAction(ControlAction.Click, () => {
 		pc.setSoundFolder(charSound());
 		charSoundWindow.close();
 		svc.setNextScript("CharGen8"); // name
 	});
-	// BackPress (GUICG19.py:85–91)
+	// BackPress (GUICG19.py:90–96)
 	backButton?.setAction(ControlAction.Click, () => {
 		charSoundWindow.close();
 		svc.setNextScript("GUICG13");
@@ -93,7 +93,7 @@ export function onLoad(svc) {
 	return charSoundWindow;
 }
 
-/** NextSound (GUICG19.py:74–77). */
+/** NextSound (GUICG19.py:77–80). */
 function nextSound() {
 	SoundIndex += 1;
 	if (SoundIndex >= SoundSequence.length) SoundIndex = 0;

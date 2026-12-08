@@ -36,7 +36,7 @@ export class Selectable extends Scriptable {
 		this.BBox = newBBox;
 	}
 
-	/** CircleSize2Radius (Selectable.cpp:18–25) — ×4/×3 pixel radii note. */
+	/** CircleSize2Radius (Selectable.cpp:27–34) — ×4/×3 pixel radii note. */
 	static circleSize2Radius(circleSize) {
 		let adjustedSize = (circleSize - 1) * 4;
 		if (adjustedSize < 4) adjustedSize = 3;
@@ -46,7 +46,7 @@ export class Selectable extends Scriptable {
 		return Selectable.circleSize2Radius(this.circleSize);
 	}
 
-	/** IsOver (Selectable.cpp:64–72) — from the searchmap footprint center. */
+	/** IsOver (Selectable.cpp:69–77) — from the searchmap footprint center. */
 	isOver(P, centerPos) {
 		const center = centerPos ?? this.SMPos.toNavmapCenter();
 		return Selectable.isOverCircle(P, center, this.circleSize);

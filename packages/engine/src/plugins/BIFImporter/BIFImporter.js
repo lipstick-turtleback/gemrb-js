@@ -368,7 +368,7 @@ export class BIFImporter {
 		this.stream = null;
 	}
 
-	/** DecompressBIFC (BIFImporter.cpp:23–61). */
+	/** DecompressBIFC (BIFImporter.cpp:26–64). */
 	static decompressBIFC(compressed, path) {
 		const comp = new ZLibManager();
 		const unCompBifSize = compressed.readDword();

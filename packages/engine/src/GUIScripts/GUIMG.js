@@ -394,7 +394,7 @@ export function openSorcererWindow(btn, svc) {
 	)(btn);
 }
 
-/** MagePrevLevelPress / MageNextLevelPress (GUIMG.py:255–271). */
+/** MagePrevLevelPress / MageNextLevelPress (GUIMG.py:264–280). */
 export function magePrevLevelPress(svc) {
 	if (mageSpellLevel > 0) {
 		mageSpellLevel -= 1;
@@ -468,7 +468,7 @@ export function onMageMemorizeSpell(btn, svc) {
 	const gs = svc.gs;
 	const pc = svc.game?.getSelectedPCSingle?.();
 	const level = mageSpellLevel;
-	const win = btn.getWindow(); // btn.Window (GUIMG.py:318)
+	const win = btn.getWindow(); // btn.Window (GUIMG.py:325)
 
 	const complete = () => {
 		const memCnt = getMemorizedSpellsCount(gs, pc, SPELL_TYPE, level, false);
@@ -928,7 +928,7 @@ function deleteSpell3(svc) {
 	updateSpellList(svc);
 }
 
-/** ContingencyHelpCondition / ContingencyHelpTarget (GUIMG.py:725–733). */
+/** ContingencyHelpCondition / ContingencyHelpTarget (GUIMG.py:730–738). */
 function contingencyHelpCondition(svc) {
 	const i = Number(svc.getVar?.("ContCond") ?? 0);
 	setTextRef(contingencyTextArea, contCond?.[i]?.[1] ?? 0, svc);
@@ -938,7 +938,7 @@ function contingencyHelpTarget(svc) {
 	setTextRef(contingencyTextArea, contTarg?.[i]?.[1] ?? 0, svc);
 }
 
-/** LevelIncrease / LevelDecrease (GUIMG.py:752–766) — clamp to [1, MaxLevel]. */
+/** LevelIncrease / LevelDecrease (GUIMG.py:760–774) — clamp to [1, MaxLevel]. */
 function levelIncrease(svc) {
 	if (seqLevel < seqMaxLevel) seqLevel++;
 	updateSpellList(svc);

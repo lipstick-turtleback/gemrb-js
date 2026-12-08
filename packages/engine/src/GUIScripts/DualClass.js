@@ -774,7 +774,7 @@ function dcMainCancelPress() {
 }
 
 /**
- * DCMainDonePress (DualClass.py:144–245) — finish the dual class.
+ * DCMainDonePress (DualClass.py:148–249) — finish the dual class.
  *
  * The numeric class switch runs through the engine core (`core/DualClass.js::dualClass`): MC
  * flags, combo row, dual level layout, XP, THAC0/saves and the old/new class abilities and

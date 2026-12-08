@@ -188,7 +188,7 @@ test("ColorAnimation: default = ended no-op; param ctor alpha/timeOffset/reverse
 	assert.equal(rep.hasEnded(), false);
 });
 
-test("SpriteAnimation: wraps a BAM Animation (GUIAnimation.cpp:61–82)", () => {
+test("SpriteAnimation: wraps a BAM Animation (GUIAnimation.cpp:62–83)", () => {
 	assert.throws(() => new SpriteAnimation(null), /null animation/);
 	const anim = new SpriteAnimation({
 		flags: AnimationFlags.Active | AnimationFlags.BlendBlack,

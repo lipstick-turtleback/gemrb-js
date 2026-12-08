@@ -218,7 +218,7 @@ const AUTOPAUSE_SPELLCAST = 9; // Interface.h:180
 const IE_ANI_CONJURE = 3; // Movable.h — IE_ANI_CONJURE (local: Movable import cycle)
 const IE_ANI_READY = 7; // Movable.h — IE_ANI_READY
 
-/** TriggerEntry (Scriptable.h:194–204). */
+/** TriggerEntry (Scriptable.h:200–210). */
 export class TriggerEntry {
 	constructor(triggerID, param1 = 0, param2 = 0) {
 		this.triggerID = triggerID;
@@ -666,7 +666,7 @@ export class Scriptable {
 	unhide() {
 		this.InternalFlags |= IF.VISIBLE;
 	}
-	/** Interrupt (Scriptable.cpp:592–595). */
+	/** Interrupt (Scriptable.cpp:597–600). */
 	interrupt() {
 		this.InternalFlags &= ~IF.NOINT;
 	}
@@ -1945,7 +1945,7 @@ export class Scriptable {
 		this.SpellHeader = tmpHeader;
 	}
 
-	/** SetPos (Scriptable.h:330–334). */
+	/** SetPos (Scriptable.h:398–402). */
 	setPos(pos) {
 		this.Pos = new Point(pos.x, pos.y);
 		// SearchmapPoint(const Point&) needs a real Point — a plain {x,y} record

@@ -159,7 +159,7 @@ function mkSvc(session, { gameType = "bg2ee", flags = 0 } = {}) {
 	return svc;
 }
 
-test("r1921: the store title is upper-cased everywhere but IWD2 (GUISTORE.py:969–988)", () => {
+test("r1921: the store title is upper-cased everywhere but IWD2 (GUISTORE.py:972–991)", () => {
 	for (const [gameType, expected] of [
 		["bg2ee", "NAME100"],
 		["bg2", "NAME100"],

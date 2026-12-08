@@ -1,4 +1,4 @@
-// r1777 — Formations (GameControl.cpp:43–77) is engine law and now lives with the
+// r1777 — Formations (GameControl.cpp:47–81) is engine law and now lives with the
 // module that owns it (`GameControl.js`), not in boot.js. Upstream builds a
 // process-global singleton from formatio.2da; the port takes the loaded table and
 // caches per table identity, so two games (or a test) never share rows.

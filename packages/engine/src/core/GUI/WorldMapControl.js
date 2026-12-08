@@ -131,7 +131,7 @@ export class WorldMapControl extends Control {
 		return this.services.getWorldMap?.(this.currentArea) ?? this.services.worldMap ?? null;
 	}
 
-	/** displaymsg->GetColor (DisplayMessage.cpp:248–251), via the injected DisplayMessage. */
+	/** displaymsg->GetColor (DisplayMessage.cpp:257–260), via the injected DisplayMessage. */
 	displayColor(index, fallback) {
 		return this.services.displaymsg?.getColor?.(index) ?? fallback;
 	}
@@ -383,7 +383,7 @@ export class WorldMapControl extends Control {
 		this.markDirty();
 	}
 
-	/** OnMouseOver (WorldMapControl.cpp:192–259) — the walkable-entry hit test
+	/** OnMouseOver (WorldMapControl.cpp:193–260) — the walkable-entry hit test
 	 * (icon frame widened by the caption band), the travel-time tooltip, cursors. */
 	onMouseOver(point, _event) {
 		if (this.getValue() === INVALID_VALUE) {
@@ -466,13 +466,13 @@ export class WorldMapControl extends Control {
 		return true;
 	}
 
-	/** OnMouseLeave (WorldMapControl.cpp:269–274). */
+	/** OnMouseLeave (WorldMapControl.cpp:270–275). */
 	onMouseLeave(_event) {
 		this.Area = null;
 		Control.prototype.onMouseLeave.call(this);
 	}
 
-	/** OnMouseDown (WorldMapControl.cpp:276–283) — the pressed grab cursor. */
+	/** OnMouseDown (WorldMapControl.cpp:277–284) — the pressed grab cursor. */
 	onMouseDown(point, event) {
 		if (event?.button === GEM_MB.ACTION) {
 			this.setCursor(this.services.cursorAt?.(IE_CURSOR.IE_CURSOR_GRAB + 1) ?? null);
@@ -480,7 +480,7 @@ export class WorldMapControl extends Control {
 		return true;
 	}
 
-	/** OnMouseUp (WorldMapControl.cpp:285–293). */
+	/** OnMouseUp (WorldMapControl.cpp:286–294). */
 	onMouseUp(point, event) {
 		if (event?.button === GEM_MB.ACTION) {
 			this.setCursor(this.services.cursorAt?.(IE_CURSOR.IE_CURSOR_GRAB) ?? null);
@@ -489,7 +489,7 @@ export class WorldMapControl extends Control {
 		return true;
 	}
 
-	/** OnMouseWheelScroll (WorldMapControl.cpp:295–304) — game y grows downward,
+	/** OnMouseWheelScroll (WorldMapControl.cpp:296–305) — game y grows downward,
 	 * so the wheel's y is inverted. */
 	onMouseWheelScroll(delta) {
 		this.scrollDelta(new Point(delta.x, -delta.y));

@@ -498,7 +498,7 @@ export class EffectQueue {
 		return this.hasOpcodeWithParam(opcode, param2);
 	}
 
-	/** HasOpcodeWithParamPair (EffectQueue.cpp:1795–1809) — param1 0 wildcard. */
+	/** HasOpcodeWithParamPair (EffectQueue.cpp:1796–1810) — param1 0 wildcard. */
 	hasOpcodeWithParamPair(opcode, param1, param2) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -703,7 +703,7 @@ export class EffectQueue {
 		return found;
 	}
 
-	/** DecreaseParam3OfEffect (EffectQueue.cpp:1850–1883) — damage left after absorption. */
+	/** DecreaseParam3OfEffect (EffectQueue.cpp:1852–1885) — damage left after absorption. */
 	decreaseParam3OfEffect(effectReference, amount, param2) {
 		const opcode =
 			typeof effectReference === "number"
@@ -1292,7 +1292,7 @@ export class EffectQueue {
 
 	// --- resistance pipeline (EffectQueue.cpp:736–1115) ---
 
-	/** CheckProbability (EffectQueue.cpp:736–744) — d100 in [Min, Max]. */
+	/** CheckProbability (EffectQueue.cpp:737–745) — d100 in [Min, Max]. */
 	checkProbability(fx) {
 		return !(fx.RandomValue < fx.ProbabilityRangeMin || fx.RandomValue > fx.ProbabilityRangeMax);
 	}
@@ -1896,7 +1896,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * GetNextEffect (EffectQueue.cpp:2199–2208) — the upstream iterator accessor
+	 * GetNextEffect (EffectQueue.cpp:2205–2214) — the upstream iterator accessor
 	 * (`return &(*f++)`) becomes an index-based step, matching getNextSavedEffect:
 	 * returns `{ effect, next }` or null at the end. JS `for…of` covers most
 	 * upstream call sites; this keeps the stepped-scan contract available.

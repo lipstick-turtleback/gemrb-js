@@ -6,7 +6,7 @@
 import { IE } from "../../includes/ie_stats.js";
 import { updateOverview } from "./CharOverview.js";
 
-/** OnLoad (CharGen2.py:9–13). */
+/** OnLoad (CharGen2.py:10–14). */
 export function onLoad(svc) {
 	const myChar = svc.GetVar("Slot"); // :10
 	svc.SetPlayerStat(myChar, IE.IE_SEX, svc.GetVar("Gender")); // :11

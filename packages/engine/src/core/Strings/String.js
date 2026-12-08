@@ -38,7 +38,7 @@ export function findFirstNotOf(s, chars, pos = 0) {
 	return NPOS;
 }
 
-/** FindLastNotOf (String.h:64–79). */
+/** FindLastNotOf (String.h:73–88). */
 export function findLastNotOf(s, chars, pos = NPOS, reverse = false) {
 	if (s.length === 0) return NPOS;
 	let p = pos < 0 || pos >= s.length ? s.length - 1 : pos;
@@ -52,7 +52,7 @@ export function findLastNotOf(s, chars, pos = NPOS, reverse = false) {
 	return NPOS;
 }
 
-/** RTrim (String.h:81–91) — returns the trimmed string. */
+/** RTrim (String.h:89–99) — returns the trimmed string. */
 export function rtrim(s, chars = WHITESPACE) {
 	const pos = findLastNotOf(s, chars);
 	return pos === NPOS ? "" : s.slice(0, pos + 1);
@@ -74,7 +74,7 @@ export function trimString(s, chars = WHITESPACE) {
 	return rtrim(ltrim(s, chars), chars);
 }
 
-/** Explode (String.h:113–156) — split on delim, trimming whitespace around
+/** Explode (String.h:121–164) — split on delim, trimming whitespace around
  * each element; lim caps the number of splits (0 = unlimited). */
 export function explode(str, delim = ",", lim = 0) {
 	const elements = [];
@@ -105,18 +105,18 @@ export function explode(str, delim = ",", lim = 0) {
 	return elements;
 }
 
-/** SubStr (String.h:158–164). */
+/** SubStr (String.h:160–166). */
 export function substr(str, pos, len = NPOS) {
 	const n = len === NPOS ? str.length - pos : len;
 	return str.slice(pos, pos + n);
 }
 
-/** StringToLower (String.h:166–180) — ASCII fold. */
+/** StringToLower (String.h:177–191) — ASCII fold. */
 export function stringToLower(s) {
 	return s.replace(/[A-Z]/g, (c) => c.toLowerCase());
 }
 
-/** StringToUpper (String.h:182–196) — ASCII fold. */
+/** StringToUpper (String.h:192–206) — ASCII fold. */
 export function stringToUpper(s) {
 	return s.replace(/[a-z]/g, (c) => c.toUpperCase());
 }
@@ -130,7 +130,7 @@ export function count(str, delim = ",") {
 	return n;
 }
 
-/** AsRanges (String.h:209–236) — format a sorted list as consecutive ranges. */
+/** AsRanges (String.h:211–238) — format a sorted list as consecutive ranges. */
 export function asRanges(sorted, separator = ", ") {
 	let out = "";
 	let i = 0;

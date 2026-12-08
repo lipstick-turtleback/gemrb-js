@@ -35,12 +35,12 @@ function bit(n) {
 	return 1n << BigInt(n);
 }
 
-/** MaskFrom (OccupancyBitmap.h:120–124) — bits at or above p (64-bit). */
+/** MaskFrom (OccupancyBitmap.h:124–128) — bits at or above p (64-bit). */
 function maskFrom(p) {
 	return p >= WORD_BITS ? 0n : (MASK64 << BigInt(p)) & MASK64;
 }
 
-/** CountTrailingZeros (OccupancyBitmap.h:140–176) — de Bruijn fallback. */
+/** CountTrailingZeros (OccupancyBitmap.h:141–177) — de Bruijn fallback. */
 function countTrailingZeros(v) {
 	const isolated = v & -v; // lowest set bit
 	const key = Number(((isolated * deBruijn) & MASK64) >> BigInt(WORD_BITS - WORD_SHIFT));

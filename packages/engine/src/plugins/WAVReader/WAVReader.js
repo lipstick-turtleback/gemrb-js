@@ -91,7 +91,7 @@ export const CHANNEL_SPLIT_BUFFER_SIZE = 4096;
 export const channelSplitFrames = (is16bit) => CHANNEL_SPLIT_BUFFER_SIZE / (2 * (is16bit ? 2 : 1));
 
 /**
- * RawPCMReader (WAVReader.h:20–34) — a headerless PCM stream. `Import` sizes the stream
+ * RawPCMReader (WAVReader.h:25–39) — a headerless PCM stream. `Import` sizes the stream
  * (WAVReader.cpp:44–55) and `read_samples` hands out bounded chunks, converting 8-bit
  * unsigned bytes to signed 16-bit samples in place (:57–76).
  */
@@ -213,7 +213,7 @@ export class RawPcmReader {
 }
 
 /**
- * WavPCMReader (WAVReader.h:36–43) — RawPCMReader over a RIFF/WAVE container: the header
+ * WavPCMReader (WAVReader.h:38–45) — RawPCMReader over a RIFF/WAVE container: the header
  * (`:113–176`) then RawPCMReader's own Import over the data chunk (`:44–55`).
  */
 export class WavPcmReader extends RawPcmReader {

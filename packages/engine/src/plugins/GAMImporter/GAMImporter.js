@@ -1041,7 +1041,7 @@ export function parseGam(
 }
 
 /**
- * PutMaze (GAMImporter.cpp:1146–1161) — the packed GAM maze: 64 `maze_entry` records of 26 bytes
+ * PutMaze (GAMImporter.cpp:1147–1162) — the packed GAM maze: 64 `maze_entry` records of 26 bytes
  * then the 56-byte `maze_header`, which is MAZE_DATA_SIZE_HARDCODED (1720) rather than the 28-byte
  * in-memory stride's MAZE_DATA_SIZE. An absent maze is 1720 zero bytes.
  */

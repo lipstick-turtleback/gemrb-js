@@ -119,7 +119,7 @@ export function resetRecordTables() {
 }
 
 /**
- * Exportable (GUIREC.py:41–47) — polymorphed and dead characters cannot be exported, and the
+ * Exportable (GUIREC.py:42–48) — polymorphed and dead characters cannot be exported, and the
  * export bit has to be set.
  */
 export function exportable(svc, pc) {
@@ -325,7 +325,7 @@ export function getNextLevelExp(svc, level, adjustment, asString = 0) {
 /* ------------------------------------------------------- slice 2: the window */
 
 /**
- * CloseHelpWindow (GUIREC.py:1035–1047) — the information window and its description table are
+ * CloseHelpWindow (GUIREC.py:1039–1051) — the information window and its description table are
  * dropped; both are module globals upstream, so this is the whole teardown.
  */
 export function closeHelpWindow() {
@@ -628,7 +628,7 @@ export function lukitPress(svc) {
 }
 
 /**
- * FinishLevelUp (GUIREC.py:1430–1491) — the end of the level-up chain: saves, hit points, the racial
+ * FinishLevelUp (GUIREC.py:1436–825) — the end of the level-up chain: saves, hit points, the racial
  * spell resistance that grows per level, a new class's own resistances, base attack, and the class
  * level itself, then the record repaints.
  *
@@ -708,7 +708,7 @@ export function finishLevelUp(svc) {
 }
 
 /**
- * HandleSpecFlagExclusion (GUIREC.py:1266–1315) — a paladin or monk that multiclasses away from its
+ * HandleSpecFlagExclusion (GUIREC.py:1272–1321) — a paladin or monk that multiclasses away from its
  * order loses further progression in it.
  *
  * `orderFavs` is the order each special kit may still take (`:1280–1281`), keyed by the kit's bit in
@@ -769,7 +769,7 @@ export function handleSpecFlagExclusion(svc, pc, lucls, lukit) {
 }
 
 /**
- * LUNextPress (GUIREC.py:1406–1428) — the kit step is done: close the frame, publish `LevelDiff`,
+ * LUNextPress (GUIREC.py:1409–1431) — the kit step is done: close the frame, publish `LevelDiff`,
  * apply a just-picked kit, and open the next page: the ability window when a point is due
  * (`:1427`, `iwd2/Abilities.py`), the racial-enemy picker otherwise (`:1429`,
  * `iwd2/Enemy.py` — both are Python `import`s in the else-branch, ported as static imports).
@@ -910,7 +910,7 @@ export function openLevelUpWindow(svc) {
 }
 
 /**
- * LUClassPress (GUIREC.py:1242–1264) — a class was picked: enable Next, show that class's
+ * LUClassPress (GUIREC.py:1244–1266) — a class was picked: enable Next, show that class's
  * description, and move the level labels by `LevelDiff` for the chosen row (the others keep their
  * current level, and a class the actor has no levels in shows nothing).
  */

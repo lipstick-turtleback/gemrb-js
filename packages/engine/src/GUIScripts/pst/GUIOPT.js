@@ -93,7 +93,7 @@ export function trySavingConfiguration(svc) {
 }
 
 /**
- * InitOptionsWindow (GUIOPT.py:31–83) — the "peacock tail" main page.
+ * InitOptionsWindow (GUIOPT.py:32–84) — the "peacock tail" main page.
  * @param {object} svc the GUI-script facade
  * @param {object} window GUIOPT 0
  */

@@ -407,7 +407,7 @@ test("SpawnCreature visible-point gate (IniSpawn.cpp:646–648)", () => {
 	assert.equal(added.length, 0, "visible point blocks spawn");
 });
 
-test("SetNamelessDeath / SetNamelessDeathParty (IniSpawn.cpp:557–568)", () => {
+test("SetNamelessDeath / SetNamelessDeathParty (IniSpawn.cpp:565–576)", () => {
 	const ini = new IniSpawn();
 	ini.setNamelessDeath("AR0100", { x: 10, y: 20 }, 36);
 	assert.equal(ini.NamelessSpawnArea, "AR0100");

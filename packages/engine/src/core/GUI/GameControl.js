@@ -363,13 +363,13 @@ export class GameControl extends View {
 		return source;
 	}
 
-	/** GetTargetMode (GameControl.h:158). */
+	/** GetTargetMode (GameControl.h:164). */
 	getTargetMode() {
 		return this.targetMode;
 	}
 
 	/**
-	 * SetTargetMode (GameControl.cpp:2650–2658). The mode also installs the action
+	 * SetTargetMode (GameControl.cpp:2652–2660). The mode also installs the action
 	 * cursor on the portrait window (`GetWindow(0, "PORTWIN")` → `Window::SetCursor`),
 	 * which WindowManager::DrawCursor then reads through its normal priority chain
 	 * (WindowManager.cpp:509–517): upstream has no separate cursor channel. The window
@@ -382,7 +382,7 @@ export class GameControl extends View {
 		getWindow(0, "PORTWIN")?.setCursor(this.getTargetActionCursor(mode));
 	}
 
-	/** GetScreenFlags (GameControl.h:161). */
+	/** SetScreenFlags (GameControl.h:165). */
 	getScreenFlags() {
 		return this.screenFlags;
 	}
@@ -397,7 +397,7 @@ export class GameControl extends View {
 		return true;
 	}
 
-	/** GetDialogueFlags (GameControl.h:162). */
+	/** GetDialogueFlags (GameControl.h:168). */
 	getDialogueFlags() {
 		return this.DialogueFlags;
 	}
@@ -411,12 +411,12 @@ export class GameControl extends View {
 		this.setFlags(ViewFlags.IgnoreEvents, ignore ? BitOp.OR : BitOp.NAND);
 	}
 
-	/** InDialog (GameControl.h:163). */
+	/** InDialog (GameControl.h:169). */
 	inDialog() {
 		return !!(this.DialogueFlags & DF.IN_DIALOG);
 	}
 
-	/** SetDisplayText (GameControl.cpp:2876–2880,2882–2885) — the second span is the
+	/** SetDisplayText (GameControl.cpp:2882–2886,2882–2885) — the second span is the
 	 * HCStrings overload, which delegates. */
 	setDisplayText(text, time) {
 		this.DisplayTextTime = time;
@@ -501,7 +501,7 @@ export class GameControl extends View {
 		return super.isDisabled() || (this.services.isDisabled?.() ?? false);
 	}
 
-	/** IsAnimated (GameControl.h:150) — always redraw unless disabled. */
+	/** IsAnimated (GameControl.h:152) — always redraw unless disabled. */
 	isAnimated() {
 		return !this.isDisabled();
 	}
@@ -536,7 +536,7 @@ export class GameControl extends View {
 		return lastActor !== null ? lastActor : this.overMe;
 	}
 
-	/** GetScalePercent (GameControl.cpp:2910–2913). */
+	/** GetScalePercent (GameControl.cpp:2911–2914). */
 	getScalePercent() {
 		return 20 + this.zoomLevel * 5;
 	}
@@ -559,7 +559,7 @@ export class GameControl extends View {
 		else if (this.scrollKeysActive & SK.DOWN) this.vpVector.y = keyScrollSpd;
 	}
 
-	/** CanRun (GameControl.cpp:287–293) — verified (2026-11-20 sweep). */
+	/** CanRun (GameControl.cpp:288–294) — verified (2026-11-20 sweep). */
 	canRun(actor) {
 		if (!actor) return false;
 		// `static bool hasRun` upstream (GameControl.cpp:291) is probed once. Port addition:
@@ -673,7 +673,7 @@ export class GameControl extends View {
 		return this.services.game?.getCurrentArea?.() ?? null;
 	}
 
-	/** DisplayHeadHPNames (GameControl.cpp:651–683). */
+	/** DisplayHeadHPNames (GameControl.cpp:653–685). */
 	displayHeadHPNames(show, viewport = this.viewport) {
 		const game = this.services.game;
 		const area = this.currentArea();
@@ -755,7 +755,7 @@ export class GameControl extends View {
 		target.overHead.display?.(true, 0);
 	}
 
-	/** DrawArrowMarker (GameControl.cpp:301–315): HUD-scoped edge arrow — outside
+	/** DrawArrowMarker (GameControl.cpp:302–316): HUD-scoped edge arrow — outside
 	 * the viewport only, direction from the viewport center, blitted color-modulated
 	 * at the viewport-edge intercept minus the origin. */
 	drawArrowMarker(p, color) {
@@ -2217,12 +2217,12 @@ export class GameControl extends View {
 		return this.services.getCurrentArea?.()?.tileMap ?? null;
 	}
 
-	/** displaymsg->GetColor (DisplayMessage.cpp:248–251), via the injected DisplayMessage. */
+	/** displaymsg->GetColor (DisplayMessage.cpp:257–260), via the injected DisplayMessage. */
 	#guiColor(c, fallback) {
 		return this.services.displaymsg?.getColor?.(c) ?? fallback;
 	}
 
-	/** OutlineInfoPoints (GameControl.cpp:465–483): visible traps are outlined, in the
+	/** OutlineInfoPoints (GameControl.cpp:466–484): visible traps are outlined, in the
 	 * targetable colour when hovered in a target mode. */
 	outlineInfoPoints() {
 		for (const ip of this.#tileMap()?.getInfoPoints?.() ?? []) {
@@ -2246,7 +2246,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** OutlineDoors (GameControl.cpp:486–527): found secret doors, visible traps (they take
+	/** OutlineDoors (GameControl.cpp:487–528): found secret doors, visible traps (they take
 	 * precedence), and the hovered door. */
 	outlineDoors() {
 		for (const door of this.#tileMap()?.getDoors?.() ?? []) {

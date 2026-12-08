@@ -320,7 +320,7 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 }
 
 /**
- * ReactivateBaseClass (LevelUp.py:506–601) — once the new class overtakes the old one, the
+ * ReactivateBaseClass (LevelUp.py:515–610) — once the new class overtakes the old one, the
  * base class's abilities come back: the profs stored in the hi-bits of each proficiency stat,
  * the better THAC0 and saves, and the old class's spell slots (plus its re-learnable priest
  * spells).

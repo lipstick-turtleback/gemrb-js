@@ -288,7 +288,7 @@ export class Matching {
 		return targets;
 	}
 
-	/** GetAllObjects (Matching.cpp:217–259). */
+	/** GetAllObjects (Matching.cpp:227–269). */
 	getAllObjects(map, sender, operand, flags = 0, anyone = false) {
 		const [object, matchAnyone] = objectOperand(operand, anyone);
 		if (matchAnyone || !object) {
@@ -330,7 +330,7 @@ export class Matching {
 		return targets;
 	}
 
-	/** GetStoredActorFromObject (Matching.cpp:305–331). */
+	/** GetStoredActorFromObject (Matching.cpp:310–336). */
 	getStoredActorFromObject(sender, operand, flags = 0, anyone = false) {
 		if (sender.CurrentActionTarget) {
 			const target = this.game.getActorByGlobalID(sender.CurrentActionTarget);
@@ -344,7 +344,7 @@ export class Matching {
 		return target;
 	}
 
-	/** GetScriptableFromObject (Matching.cpp:333–341,348–391). */
+	/** GetScriptableFromObject (Matching.cpp:338–346,348–391). */
 	getScriptableFromObject(sender, operand, flags = 0, anyone = false) {
 		const [object, matchAnyone] = objectOperand(operand, anyone);
 		const map = sender.getCurrentArea();
@@ -409,7 +409,7 @@ export class Matching {
 		return false;
 	}
 
-	/** GetObjectCount (Matching.cpp:464–485). */
+	/** GetObjectCount (Matching.cpp:470–491). */
 	getObjectCount(sender, operand, anyone = false) {
 		const [object, matchAnyone] = objectOperand(operand, anyone);
 		if (!object && !matchAnyone) return 0;

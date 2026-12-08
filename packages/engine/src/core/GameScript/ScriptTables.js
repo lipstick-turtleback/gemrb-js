@@ -42,7 +42,7 @@ import { statTriggerLinks } from "./StatTriggerLinks.js";
 import { travelActionLinks } from "./TravelLinks.js";
 import { variableActionLinks, variableTriggerLinks } from "./VariableLinks.js";
 
-/** FindLink (GameScript.cpp:1284–1298) compares a prefix up to the opening paren.
+/** FindLink (GameScript.cpp:1285–1299) compares a prefix up to the opening paren.
  * The upstream table lists shorter/exact names before longer ones (e.g. setname before
  * setnamelessclass, floatmessage before floatmessagefixed), so an exact match is preferred
  * first to reproduce that ordering regardless of link-array registration order. */

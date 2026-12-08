@@ -104,7 +104,7 @@ function usableMemoCount(pc, bookType, resRef) {
 	return count;
 }
 
-/** UnshiftBookType (ActionsWindow.py:1669–1670) — lowest set bit position. */
+/** UnshiftBookType (ActionsWindow.py:1670–1671) — lowest set bit position. */
 function unshiftBookType(value) {
 	let v = value;
 	let i = 0;
@@ -115,7 +115,7 @@ function unshiftBookType(value) {
 	return i;
 }
 
-/** SetItemText (ActionsWindow.py:1568–1578). oneIsNone === -1 always shows the count. */
+/** SetItemText (ActionsWindow.py:1569–1579). oneIsNone === -1 always shows the count. */
 function setItemText(btn, charges, oneIsNone) {
 	if (oneIsNone === -1) btn.setText(String(charges));
 	else if (charges && (charges > 1 || !oneIsNone)) btn.setText(String(charges));
@@ -389,7 +389,7 @@ export function bindActionsWindow(win, svc) {
 		},
 	};
 
-	/** SaveActionButton (ActionsWindow.py:373–379) — configure-bar mode: assign the
+	/** SaveActionButton (ActionsWindow.py:376–382) — configure-bar mode: assign the
 	 * pressed action to the quick-slot button being set up, then leave the row. */
 	function saveActionButton(actionIdx) {
 		const pc = firstSelected();
@@ -451,7 +451,7 @@ export function bindActionsWindow(win, svc) {
 		return ButtonState.UNPRESSED;
 	}
 
-	/** SetWeaponButton (ActionsWindow.py:1580–1637). fistDrawn is per-refresh. */
+	/** SetWeaponButton (ActionsWindow.py:1581–1638). fistDrawn is per-refresh. */
 	function setWeaponButton(btn, action, pc, invInfo, fistDrawnIn) {
 		let fistDrawn = fistDrawnIn;
 		const {
@@ -786,7 +786,7 @@ export function bindActionsWindow(win, svc) {
 		}
 	}
 
-	/** EmptyControls (ActionsWindow.py:28–41). */
+	/** EmptyControls (ActionsWindow.py:29–42). */
 	function emptyControls() {
 		for (const btn of buttons) btn.setVisible(false);
 	}
@@ -1261,7 +1261,7 @@ export function bindActionsWindow(win, svc) {
 		refresh();
 	}
 
-	/** Window_SetupEquipmentIcons (GUIScript.cpp:10625–10710): equipped items with
+	/** Window_SetupEquipmentIcons (GUIScript.cpp:10633–10718): equipped items with
 	 * usable ability headers, as item icons with charge counts. */
 	function setupEquipmentIcons(pc, start) {
 		const items = [];

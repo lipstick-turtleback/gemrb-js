@@ -18,7 +18,7 @@
 // GetDictionary, IsFreezed, IsConsoleWindowOpen, GetMouseScrollSpeed) are Interface.js.
 //
 // GamepadControl (SDLVideo.h:73) is ported and driven by ProcessControllerEvent
-// (SDL20Video.cpp:777–860) plus ProcessAxisMotion (SDLVideo.cpp:273–341), called
+// (SDL20Video.cpp:777–860) plus ProcessAxisMotion (SDLVideo.cpp:274–342), called
 // from pollEvents when SDL_NumJoysticks() > 0 (:45–47).
 
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
@@ -242,7 +242,7 @@ export class SDLVideoDriver extends Video {
 		return ret;
 	}
 
-	/** ProcessAxisMotion (SDLVideo.cpp:273–341) — held stick axes become cursor
+	/** ProcessAxisMotion (SDLVideo.cpp:274–342) — held stick axes become cursor
 	 * motion (left stick) and scroll key press/release transitions (right stick). */
 	processAxisMotion() {
 		const gp = this.gamepadControl;

@@ -1809,7 +1809,7 @@ test("PersonalSpaceDistance (Triggers.cpp:1522) / AtLocation (Triggers.cpp:1619)
 	);
 });
 
-test("Trigger (Triggers.cpp:1694) / CreatureHidden (Triggers.cpp:1848) / BecameVisible (Triggers.cpp:1868)", () => {
+test("Trigger (Triggers.cpp:1699) / CreatureHidden (Triggers.cpp:1848) / BecameVisible (Triggers.cpp:1868)", () => {
 	const sender = mkSender();
 	// Trigger: matchTrigger(trigger, int0)
 	sender.addTrigger({ triggerID: TRIGGER.trigger, param1: 7, param2: 0, flags: 0 });

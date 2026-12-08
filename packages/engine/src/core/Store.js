@@ -81,7 +81,7 @@ export class STOItem {
 		if (creItem) this.copyCREItem(creItem);
 	}
 
-	/** CopyCREItem (Store.cpp:24–33). */
+	/** CopyCREItem (Store.cpp:25–34). */
 	copyCREItem(item) {
 		this.ItemResRef = item.ItemResRef;
 		this.PurchasedAmount = 0; // Expired in STOItem

@@ -65,7 +65,7 @@ const LABEL_SAVE_DATE = 0x1000000f;
 const PORTRAITS_PER_ROW = Math.min(6, MAX_PARTY_SIZE);
 
 /**
- * ScrollBarPress (GUILOAD.py:68–107) — redraw the five rows from the current top index.
+ * ScrollBarPress (GUILOAD.py:73–112) — redraw the five rows from the current top index.
  * @param {object} svc the GUI-script facade
  */
 export function scrollBarPress(svc) {
@@ -100,7 +100,7 @@ export function scrollBarPress(svc) {
 }
 
 /**
- * LoadGamePress (GUILOAD.py:109–116) — load the clicked row and enter the game.
+ * LoadGamePress (GUILOAD.py:117–124) — load the clicked row and enter the game.
  * @param {object} svc the GUI-script facade
  * @param {object} btn the row's Load button (its `value` is the offset within the page)
  */
@@ -221,7 +221,7 @@ export function deleteGamePress(svc, btn) {
 }
 
 /**
- * OnLoad (GUILOAD.py:20–66) — build GUILOAD 0 over the `mpsave` directory.
+ * OnLoad (GUILOAD.py:22–68) — build GUILOAD 0 over the `mpsave` directory.
  * @param {object} svc the GUI-script facade
  * @returns {object|null} the window, or null when it could not be built
  */

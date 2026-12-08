@@ -76,7 +76,7 @@ export class DoorTrigger {
 		}
 	}
 
-	/** StatePolygon (Door.cpp:42–50) — open trigger polygon when open, else the closed one. The
+	/** StatePolygon (Door.cpp:47–55) — open trigger polygon when open, else the closed one. The
 	 * census sees an OVERLOAD merge here and it is one: upstream has `StatePolygon()` =>
 	 * `StatePolygon(isOpen)` (:42–45) and `StatePolygon(bool)` (:47–50); the default parameter is
 	 * the first, so a call with no argument still reads `isOpen`. — verified, unit-tested

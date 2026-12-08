@@ -149,7 +149,7 @@ function idclass(actor, parameter, iwd2) {
 	return value > 0;
 }
 
-/** ID_Class (Objects.cpp:1312–1319). */
+/** ID_Class (Objects.cpp:1315–1322). */
 export function idClass(actor, parameter) {
 	return idclass(actor, parameter, actor.third);
 }
@@ -731,7 +731,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InParty / InPartyAllowDead (Triggers.cpp:326–333)
+	// InParty / InPartyAllowDead (Triggers.cpp:331–338)
 	["inparty", inParty(false), 0],
 	["inpartyallowdead", inParty(true), 0],
 	// Exists (Triggers.cpp:343–351)
@@ -779,7 +779,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ExtendedStateCheck (Triggers.cpp:2580–2594) is registered further below —
+	// ExtendedStateCheck (Triggers.cpp:2581–2595) is registered further below —
 	// unlike StateCheck it must NOT SetLastTrigger; the duplicate entry that did
 	// was removed (it shadowed the correct one via findLink's first match).
 	// Race / Gender (Triggers.cpp:1898–1927), General / Specifics (Triggers.cpp:471–505)
@@ -1743,7 +1743,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ExtendedStateCheck (Triggers.cpp:2580–2594) — IE_EXTSTATE_ID, no mark.
+	// ExtendedStateCheck (Triggers.cpp:2581–2595) — IE_EXTSTATE_ID, no mark.
 	[
 		"extendedstatecheck",
 		(sender, trigger, runtime) => {
@@ -1947,7 +1947,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// PartyGold EQ/LT/GT (Triggers.cpp:3042–3055).
+	// PartyGold EQ/LT/GT (Triggers.cpp:3047–3060).
 	[
 		"partygold",
 		(s, t, r) => ((r.matching.game?.partyGold ?? 0) === t.int0Parameter >>> 0 ? 1 : 0),
@@ -2710,7 +2710,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NightmareModeOn (Triggers.cpp:3544–3561); also registered as
+	// NightmareModeOn (Triggers.cpp:3545–3562); also registered as
 	// isheartoffurymodeon (GameScript.cpp:252). IWD reads the engine dictionary,
 	// IWD2 the party HOFMode; a host without game.version keeps diff 0, matching
 	// upstream on non-IWD games. — verified, unit-tested (stat-trigger-links-verify.test.js).

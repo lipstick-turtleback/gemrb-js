@@ -120,7 +120,7 @@ export const MOUSE_DRAG_RADIUS = 10;
 // explicitly (View.cpp:866,885). Console/GameControl read it via modState.
 let modKeys = 0;
 
-/** EventMgr::ModState (EventMgr.cpp:141–144). */
+/** EventMgr::ModState (EventMgr.cpp:146–149). */
 export const modState = (mod) => (modKeys & mod) !== 0;
 
 /** EventMgr::SetModState (EventMgr.cpp:146–153). */
@@ -355,7 +355,7 @@ export class EventMgr {
 			isScreen: true,
 		};
 	}
-	/** CreateTextEvent (EventMgr.cpp:484–496) — the `const char*` overload only
+	/** CreateTextEvent (EventMgr.cpp:489–501) — the `const char*` overload only
 	 * converts to String, so both forms land one text payload. */
 	static createTextEvent(text) {
 		return { type: EventType.TextInput, text, isScreen: false };
@@ -405,7 +405,7 @@ export class EventMgr {
 			);
 	}
 
-	/** RegisterEventMonitor / UnRegisterEventMonitor (EventMgr.cpp:356–367) — the
+	/** RegisterEventMonitor / UnRegisterEventMonitor (EventMgr.cpp:364–375) — the
 	 * upstream `static size_t id` is this instance's counter. */
 	registerEventMonitor(cb, mask = -1) {
 		const id = this.nextMonitorId++;

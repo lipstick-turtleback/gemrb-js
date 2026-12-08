@@ -1,6 +1,6 @@
 // Law pins for the Font text-draw layer (r1016): GlyphAtlasPage::Draw color blits
 // (Font.cpp:124–167), RenderLine (Font.cpp:402–489), RenderText (Font.cpp:246–400)
-// and Print (Font.cpp:491–537). Synthetic glyphs + a recording Video fake; no real
+// and Print (Font.cpp:501–547). Synthetic glyphs + a recording Video fake; no real
 // game data needed.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

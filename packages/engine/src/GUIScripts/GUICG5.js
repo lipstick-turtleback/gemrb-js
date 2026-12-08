@@ -13,7 +13,7 @@ import { ModalShadow } from "../core/GUI/Window.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 
-/** OnLoad (GUICG5.py:12–35) — a modal name field that stores the CHARNAME token. */
+/** OnLoad (GUICG5.py:17–40) — a modal name field that stores the CHARNAME token. */
 export function onLoad(svc) {
 	if (typeof svc?.loadWindow !== "function" || typeof svc.setNextScript !== "function") {
 		Log(LogLevel.ERROR, "GUICG5", "OnLoad: window or script service is missing");
@@ -39,12 +39,12 @@ export function onLoad(svc) {
 	doneButton.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
 	doneButton.setDisabled(true);
 
-	// EditChange (GUICG5.py:47–53).
+	// EditChange (GUICG5.py:52–58).
 	const editChange = () => doneButton.setDisabled(nameField.queryText().length === 0);
 	nameField.setText(svc.GetToken?.("CHARNAME") ?? "");
 	editChange();
 
-	// NextPress (GUICG5.py:37–45).
+	// NextPress (GUICG5.py:41–49).
 	doneButton.setAction(ControlAction.Click, () => {
 		const name = nameField.queryText();
 		// check length? seems like a good idea to store it here for the time being

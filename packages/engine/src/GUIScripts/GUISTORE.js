@@ -291,7 +291,7 @@ function openItemAmountWindow(svc, entry, amount, select) {
 /** OpenStoreWindow (GUISTORE.py:215–264) and GetStore (GUIScript.cpp:7044–7055,7144–7163).
  * The host hands the existing services to its interim panel until their CHU scripts are ported.
  */
-/** ChangeStoreView (GUISTORE.py:172–180): focus the top window, live portraits. */
+/** ChangeStoreView (GUISTORE.py:176–184): focus the top window, live portraits. */
 function changeStoreView(svc, fn) {
 	const top = view("WIN_TOP", svc);
 	top?.focus?.();

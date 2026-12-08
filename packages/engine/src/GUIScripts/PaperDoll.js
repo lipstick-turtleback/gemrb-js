@@ -137,7 +137,7 @@ export function colorStatsFromPortrait(svc, pc, portraitName) {
 
 /** SaveStats (:219–221) / ResetStats (:223–229). */
 export function saveStats(stats, pc, hasFeature = null) {
-	// GemRB.SetPlayerStat (GUIScript.cpp:6170–6185): base stat with PCFs.
+	// GemRB.SetPlayerStat (GUIScript.cpp:6171–6186): base stat with PCFs.
 	for (const [stat, color] of Object.entries(stats))
 		setCreatureStat(pc, Number(stat), color, true, hasFeature);
 }

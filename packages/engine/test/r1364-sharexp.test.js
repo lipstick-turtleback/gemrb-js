@@ -88,7 +88,7 @@ test("r1364 ShareXP zero share shows no feedback (Game.cpp:1247)", () => {
 	assert.deepEqual(messages, []);
 });
 
-test("r1364 ShareXP ONSCREEN_TEXT variant routes to GameControl::SetDisplayText (GameControl.cpp:2876)", () => {
+test("r1364 ShareXP ONSCREEN_TEXT variant routes to GameControl::SetDisplayText (GameControl.cpp:2882)", () => {
 	const { g, messages, displayTexts } = mkGame(true, true);
 	g.pcs = [mkPC()];
 	g.shareXP(500, 0);

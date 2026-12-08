@@ -13,7 +13,7 @@ import { IE } from "../includes/ie_stats.js";
 import { displayOverview, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 
-/** OnLoad (CharGen5.py:10–25). */
+/** OnLoad (CharGen5.py:11–26). */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "CharGen5");
 	if (!pc) return null;

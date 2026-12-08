@@ -284,7 +284,7 @@ export class MVEPlayer extends MoviePlayer {
 		return true;
 	}
 
-	/** Wait (MVEPlayer.cpp:90–110) — `sleep_for` is the host time seam here. */
+	/** Wait (MVEPlayer.cpp:92–112) — `sleep_for` is the host time seam here. */
 	wait(us) {
 		if (!(us > 0)) return; // sleep_for with a non-positive duration returns at once
 		const sleep = this.services?.sleep;
@@ -303,7 +303,7 @@ export class MVEPlayer extends MoviePlayer {
 		sleep(us);
 	}
 
-	/** InitializeAudio (MVEPlayer.cpp:112–141) — the audio-buffer segment. */
+	/** InitializeAudio (MVEPlayer.cpp:114–143) — the audio-buffer segment. */
 	initializeAudio(version) {
 		if (this.#skip(2) !== 0) return FrameResult.ERROR; // :114–116
 
@@ -340,7 +340,7 @@ export class MVEPlayer extends MoviePlayer {
 		return FrameResult.OK;
 	}
 
-	/** InitializeVideo (MVEPlayer.cpp:143–197) — the video-buffer segment. */
+	/** InitializeVideo (MVEPlayer.cpp:147–201) — the video-buffer segment. */
 	initializeVideo(version) {
 		const buffer = this.#readExact(8); // :145–148
 		if (!buffer) return FrameResult.ERROR;

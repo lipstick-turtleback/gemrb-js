@@ -36,7 +36,7 @@ import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { circleSpans, MAX_CIRCLESIZE } from "./TileProps.js";
 
 /**
- * LogDebugPathfinder (PathFinder.h:31–38) — a DEBUG line gated on the PATHFINDER
+ * LogDebugPathfinder (PathFinder.h:33–40) — a DEBUG line gated on the PATHFINDER
  * debug bit, shared by the pathfinder and its scheduler so neither spams a plain
  * debug build with per-request output. `owner` names the caller ("Actor::NewPath",
  * "FindPath"), `message` is the format string, and the remaining arguments are the
@@ -475,7 +475,7 @@ export function findPath(
 	if (!state.open) state.open = new BucketPriorityQueue();
 	const open = state.open;
 	open.clear(); // PathFinder.cpp:370–376
-	open.reserve(cells); // BucketPriorityQueue.h:46–77 — no-op when unchanged
+	open.reserve(cells); // BucketPriorityQueue.h:48–79 — no-op when unchanged
 	let searchGen = (state.searchGen + 1) >>> 0;
 	if (searchGen === 0) {
 		// The wrap: stale stamps could otherwise masquerade as current (:370–376).
@@ -602,7 +602,7 @@ const fixup = Uint8Array.from({ length: 256 }, (_, raw) => {
 	return flags & DOOR_OPAQUE ? SIDEWALL : flags;
 });
 
-/** RadiusFixupEntry (PathFinder.h:194–218) — composed onto SearchMapFixupEntry. */
+/** RadiusFixupEntry (PathFinder.h:200–224) — composed onto SearchMapFixupEntry. */
 const radiusFixup = Uint8Array.from({ length: 256 }, (_, raw) => {
 	let flags = fixup[raw];
 	if (flags & (DOOR_IMPASSABLE | ACTOR | SIDEWALL)) flags &= ~PASSABLE;
@@ -662,7 +662,7 @@ function postProcessRadiusFlags(result) {
 }
 
 /**
- * GridRayCast (PathFinder.h:370–437, PathFinder.cpp:774–795): skip the source tile and take
+ * GridRayCast (PathFinder.h:377–444, PathFinder.cpp:774–795): skip the source tile and take
  * both axes at exact corners. — the tile sequence from `from` to `to`.
  *
  * Upstream's `GridRayCast::Current()` hands out `const SearchmapPoint&` to ONE `current`

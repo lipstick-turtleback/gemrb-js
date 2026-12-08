@@ -627,7 +627,7 @@ let itemAmountWindow = null;
 let usedSlot = null;
 let stackAmount = 0;
 
-/** ItemAmountWindowClosed (InventoryCommon.py:664–670) — the window is gone, forget it. */
+/** ItemAmountWindowClosed (InventoryCommon.py:665–671) — the window is gone, forget it. */
 function itemAmountWindowClosed() {
 	itemAmountWindow = null;
 	usedSlot = null;
@@ -804,7 +804,7 @@ function getIWD2RestrictedAlignmentsAndStances(svc, mask) {
 }
 
 /**
- * GetIWD2RestrictedRaces (InventoryCommon.py:286–308) — racetext's NAME (already expanded
+ * GetIWD2RestrictedRaces (InventoryCommon.py:294–316) — racetext's NAME (already expanded
  * by GTV_REF) for every racedata USABILITY bit the item sets. Upstream's
  * `0x7FFFFFFF → 0x80000000` fixup covers the signed read of the top bit.
  */
@@ -882,7 +882,7 @@ function getIWD2RestrictedClassesAndKits(svc, classesMask, kitsMask) {
 }
 
 /**
- * GetItemDescription (InventoryCommon.py:243–274) — the item's description strref, plus
+ * GetItemDescription (InventoryCommon.py:244–275) — the item's description strref, plus
  * the two game-specific decorations: IWD2 lists the usability restrictions the item
  * carries (the 31530 header over the alignment/stance, race and class/kit tables), and
  * PST highlights its `NOTE:`-style leading paragraphs in white.
@@ -926,7 +926,7 @@ function itemPress(window, action) {
 	};
 }
 
-/** OpenItemInfoWindow / UpdateItemDisplay (InventoryCommon.py:376–553,571–603), BG2. */
+/** OpenItemInfoWindow / UpdateItemDisplay (InventoryCommon.py:383–560,571–603), BG2. */
 export function openItemInfoWindow(svc, button, ground) {
 	const { gs } = svc;
 	if (isDraggingItem(gs)) return;
@@ -1285,7 +1285,7 @@ function dialogItemWindow(svc, pc, dialogRef) {
 }
 
 /**
- * AbilitiesItemWindow (InventoryCommon.py:1032–1071), SetupQuickItemSlot
+ * AbilitiesItemWindow (InventoryCommon.py:1036–1075), SetupQuickItemSlot
  * (GUIScript.cpp:10899–10919).
  * — verified, unit-tested (r1890-inventory-tail.test.js).
  */

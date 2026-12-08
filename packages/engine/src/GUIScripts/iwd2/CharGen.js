@@ -10,7 +10,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { updateOverview } from "./CharOverview.js";
 
-/** OnLoad (CharGen.py:8–16). */
+/** OnLoad (CharGen.py:10–18). */
 export function onLoad(svc) {
 	const myChar = svc.GetVar("Slot"); // :10
 	svc.CreatePlayer("charbase", myChar | 0x8000); // :11 — the slot is under construction

@@ -5304,7 +5304,7 @@ function fxRemoveInventoryItem(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// CopyPolymorphStats (FXOpcodes.cpp:4381–4398): the polystat stats of the new creature
+// CopyPolymorphStats (FXOpcodes.cpp:4382–4399): the polystat stats of the new creature
 // into the target's polymorph cache; the stance resets (some forms lack conjure anims).
 function copyPolymorphStats(source, target, polystats) {
 	for (let i = 0; i < polystats.length; i++) {

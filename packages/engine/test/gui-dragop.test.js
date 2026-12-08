@@ -1,6 +1,6 @@
 // Pin the control drag-and-drop slice: View::DragOp (View.h:205–235, View.cpp:20–28),
 // Control::DragOperation/AcceptsDragOperation/DragCursor (Control.cpp:232–268),
-// Control::ControlDragOp (Control.h:82–115), Button::CompleteDragOperation/DragCursor
+// Control::ControlDragOp (Control.h:83–116), Button::CompleteDragOperation/DragCursor
 // (Button.cpp:440–456) and the window half of the protocol
 // (Window::DispatchMouseMotion/Up/TouchUp/SubviewRemoved/Cursor, Window.cpp:93–112,
 // 231–242, 350–451).

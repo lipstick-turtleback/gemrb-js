@@ -91,7 +91,7 @@ export class SaveGame {
 		return im?.getSprite2D?.() ?? null;
 	}
 
-	/** GetPreview (SaveGameIterator.cpp:143–150). */
+	/** GetPreview (SaveGameIterator.cpp:144–151). */
 	getPreview() {
 		const im = this.manager?.getResourceHolder?.(this.Prefix, true);
 		return im?.getSprite2D?.() ?? null;

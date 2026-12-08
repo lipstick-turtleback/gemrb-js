@@ -32,7 +32,7 @@ export const IE_FONT_ALIGN_MIDDLE = 0x20;
 export const IE_FONT_SINGLE_LINE = 0x40;
 export const IE_FONT_NO_CALC = 0x80;
 
-/** PrintColors (Font.h:82–88) — fg + bg colors for colored glyph draws. */
+/** PrintColors (Font.h:86–92) — fg + bg colors for colored glyph draws. */
 export class PrintColors {
 	constructor(fg, bg = null) {
 		this.fg = fg;
@@ -656,7 +656,7 @@ export class Font {
 	}
 
 	/**
-	 * Print (Font.cpp:491–537) — handle MIDDLE/BOTTOM vertical alignment, then
+	 * Print (Font.cpp:501–547) — handle MIDDLE/BOTTOM vertical alignment, then
 	 * RenderText. The C++ Point/PrintColors overloads collapse into optional
 	 * arguments. The negative-p.y adjustment for MIDDLE/BOTTOM must happen even
 	 * when it goes off-screen: some labels depend on it (BG2 GUIINV, Font.cpp:524).

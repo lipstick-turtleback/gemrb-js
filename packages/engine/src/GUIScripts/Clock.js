@@ -45,7 +45,7 @@ export function createClockButton(button, svc) {
 	return button;
 }
 
-/** UpdateClock (Clock.py:30–52) — the hour face on the options or actions pane.
+/** UpdateClock (Clock.py:33–52) — the hour face on the options or actions pane.
  * Returns true when a dial was found and refreshed. */
 export function updateClock(svc) {
 	const optionsWin = svc.getView?.("OPTWIN");

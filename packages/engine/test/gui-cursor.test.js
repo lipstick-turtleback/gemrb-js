@@ -247,7 +247,7 @@ test("DrawCursor: without any cursor art it refuses and logs, and never blits (W
 	}
 });
 
-// ─── Interface::LoadSprites (Interface.cpp:1192–1224) ─────────────────────────
+// ─── Interface::LoadSprites (Interface.cpp:1193–1225) ─────────────────────────
 
 test("LoadSprites: a BAM cursor pack gives one sprite per cycle and sets the standard pair (Interface.cpp:1196–1204, 1222–1223)", () => {
 	const frames = [];

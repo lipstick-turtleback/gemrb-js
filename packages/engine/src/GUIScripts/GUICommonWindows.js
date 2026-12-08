@@ -91,7 +91,7 @@ function tableIntSigned(table, row, col) {
 	return c < 0 ? 0 : (table.queryFieldSigned(row, c) ?? 0);
 }
 
-/** GetActorPortrait (GUICommonWindows.py:21–29) — PST only: the Pdolls column
+/** GetActorPortrait (GUICommonWindows.py:23–31) — PST only: the Pdolls column
  * (CommonTables.Pdolls, keyed by the "0x%02X" one-byte animation id).
  * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function getActorPortrait(actor, which, svc) {
@@ -121,7 +121,7 @@ export function getActorPortrait(actor, which, svc) {
 	return pdolls.queryField(index, c) ?? "";
 }
 
-/** UpdateAnimation (GUICommonWindows.py:31–65) — the EF_UPDATEANIM callback (PST):
+/** UpdateAnimation (GUICommonWindows.py:32–66) — the EF_UPDATEANIM callback (PST):
  * recompute the actor's ANIMATION_ID from its quick-slot weapon and Specific.
  * — verified, unit-tested (r1880-updateanim.test.js). */
 export function updateAnimation(svc) {
@@ -628,7 +628,7 @@ export function toggleAlwaysRun(svc) {
 	svc.gameControlToggleAlwaysRun?.();
 }
 
-/** OpenPSTDeathWindow (GUICommonWindows.py:391–407) — PST's finale death screen
+/** OpenPSTDeathWindow (GUICommonWindows.py:392–408) — PST's finale death screen
  * reuses the main error window; the confirm button runs EndCredits().
  * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function openPSTDeathWindow(svc) {

@@ -50,7 +50,7 @@ export function onLoad(svc) {
 		return null;
 	}
 
-	// AlignmentPress (GUICG3.py:58–63) — the dictionary index becomes the IDS value.
+	// AlignmentPress (GUICG3.py:62–67) — the dictionary index becomes the IDS value.
 	const alignmentPress = () => {
 		const alignment = vars.get("Alignment");
 		textAreaControl.setText(svc.getString(aligns.queryFieldAsStrRef(alignment, 1)));

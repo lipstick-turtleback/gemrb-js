@@ -193,7 +193,7 @@ test("UpdateReachableAreas via worlde.2da globals (WorldMap.cpp:520–541)", () 
 	assert.ok(wm.area_entries[2].AreaStatus & WMP_ENTRY.ADJACENT);
 });
 
-test("InsertAreaLink (WorldMap.cpp:114) shifts indices; WorldMapArray (WorldMap.cpp:542–557)", () => {
+test("InsertAreaLink (WorldMap.cpp:114) shifts indices; WorldMapArray (WorldMap.cpp:543–558)", () => {
 	const wm = buildMap();
 	const newLink = Object.assign(new WMPAreaLink(), { AreaIndex: 2, DistanceScale: 1 });
 	wm.insertAreaLink(0, WMPDirection.EAST, newLink);

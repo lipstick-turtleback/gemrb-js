@@ -236,7 +236,7 @@ export class Spell {
 		return copy;
 	}
 
-	/** GetExtHeader (Spell.h:127–137) — simplified duration always header 0. */
+	/** GetExtHeader (Spell.h:136–146) — simplified duration always header 0. */
 	getExtHeader(which) {
 		let idx = which;
 		if (this.Flags & SPL_FLAGS.SIMPLIFIED_DURATION) idx = 0;

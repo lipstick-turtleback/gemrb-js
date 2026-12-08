@@ -172,7 +172,7 @@ function makeProperties(preset, disabled) {
 	return { reverbData, reverbDisabled: disabled };
 }
 
-/** Map::MapReverb (MapReverb.cpp:9–99). */
+/** Map::MapReverb (MapReverb.cpp:12–101). */
 export class MapReverb {
 	constructor(env, reverbID, options = {}) {
 		this.loadTable = options.loadTable ?? (() => null);

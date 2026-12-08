@@ -1,5 +1,5 @@
 // Pins for the bottom HUD window law: GUICommon.GetWindowPack (GUICommon.py:21–71)
-// and TextArea::SetColor (TextArea.cpp:391–397), the two MessageWindow.py OnLoad
+// and TextArea::SetColor (TextArea.cpp:399–405), the two MessageWindow.py OnLoad
 // color calls (MessageWindow.py:34–35, ColorRed/ColorWhite GUIDefines.py:70,72).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

@@ -32,7 +32,7 @@ export const SLIDER_HORIZONTAL = 0x1000;
 
 /** ScrollBar (ScrollBar.cpp) — vertical scroll control with an optional TextArea. */
 export class ScrollBar extends Control {
-	/** ScrollBar (ScrollBar.cpp:12–16) — the image set goes straight to Init
+	/** ScrollBar (ScrollBar.cpp:18–22) — the image set goes straight to Init
 	 * (ScrollBar.h:70–83); the copy ctor at :18–20 has no JS twin because a
 	 * scrollbar is never copied here. */
 	constructor(frame, frames = []) {

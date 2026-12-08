@@ -181,7 +181,7 @@ export const BitOp = Object.freeze({
 });
 
 /**
- * SetBits (globals.h:227–249) — returns the updated flag value, or null for
+ * SetBits (globals.h:228–250) — returns the updated flag value, or null for
  * an unknown op (upstream: return false, flag unchanged).
  */
 export function setBits(flag, value, mode) {

@@ -18,9 +18,9 @@ Six independent auditors re-verified the whole engine against the oracle at `44c
 29 P3** — `PARITY` 9 · `STALE` 9 · `DEAD` 7 · `DEVIATION-UNDOCUMENTED` 4 · `GAP` 2 · `SILENT-FAILURE` 2
 · `BUG` 2 · `HOST-LEAK` 1 · `LOOP-OOM` 1. Verification only: no engine or test source changed.
 
-| Id        | Sev | Port location                                                                                 | Finding                                                                                                                                                                                                                                                                                              | Status |
-| --------- | --- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| W17-S1-04 | P3  | 83 named cites in 26 files (`core/Interface.js` 19, `FileStream.js` 8, `MUSImporter.js` 6, …) | named cites are displaced **1–9 lines early** onto the comment/blank line above the definition (`FileStream.cpp:37,44,50`; `Logger.cpp:46,71`; `Interface.cpp:1287` vs cited `2310`) — `check-oracle-cites` resolves to _any_ line and reports "no stale cites", so GUI-5's "8 left" is wrong by 10× | open   |
+**Closed: all 52 wave-17 rows.** Every row was re-verified against the oracle and either fixed
+(a pinned test per fix) or disproven with the reason; the dispositions, newest first, are in
+[`found-issues-archive.md`](found-issues-archive.md). Nothing from this wave is still open.
 
 ## 2026-12-08T15:40Z · r2163 — a bare `:NNNN` cite is half a citation, and one family was off by up to fourteen lines (DOC-9, DOC-10)
 

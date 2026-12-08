@@ -7,7 +7,7 @@
 //     restricts to the hitting weapon's resref, Parameter3 to its item type,
 //     IsVariable 1/2/3 require melee / bow-or-projectile / magic attack type.
 //   - UpdatePosCounter (Actor.cpp:11844): increments/resets lastPosTicks.
-//   - GetArmorCode (Actor.cpp:11745–11762): mage-animation XOR robes → '1',
+//   - GetArmorCode (Actor.cpp:11751–11768): mage-animation XOR robes → '1',
 //     else the item's AnimationType[0]; no armor item → '1'.
 //   - WasClass (Actor.cpp:11640–11652): levelslotsbg[class] → mcwasflags vs
 //     MC_WAS_ANY; out-of-range class or no dual → false.

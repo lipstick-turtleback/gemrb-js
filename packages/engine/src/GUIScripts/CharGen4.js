@@ -10,7 +10,7 @@
 import { IE } from "../includes/ie_stats.js";
 import { displayOverview, setPlayerStat, slotActor } from "./CharGenCommon.js";
 
-/** OnLoad (CharGen4.py:9–17). */
+/** OnLoad (CharGen4.py:16–24). */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "CharGen4");
 	if (!pc) return null;

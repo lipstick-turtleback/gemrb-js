@@ -146,7 +146,7 @@ function extractPalette(data, offset) {
 	return { color1, color2, colors };
 }
 
-/** GetBlockPixelMask (PVRZImporter.cpp:141–205) — 4x4 bitmap of in-region pixels. */
+/** GetBlockPixelMask (PVRZImporter.cpp:143–207) — 4x4 bitmap of in-region pixels. */
 export function getBlockPixelMask(region, grid, x, y) {
 	let pixelMask = 0xffff;
 	if (y === grid.y) {

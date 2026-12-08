@@ -204,7 +204,7 @@ export class ScriptedAnimation {
 		return anim;
 	}
 
-	/** LoadAnimationFactory (ScriptedAnimation.cpp:80–180) — BAM expansion. — verified, unit-tested (r1869-scriptedanimation-factory.test.js). */
+	/** LoadAnimationFactory (ScriptedAnimation.cpp:83–183) — BAM expansion. — verified, unit-tested (r1869-scriptedanimation-factory.test.js). */
 	loadAnimationFactory(af, gettwin = 0) {
 		let twinMode = gettwin; // local copy; upstream mutates the parameter
 		this.ResName = af.resRef;

@@ -292,7 +292,7 @@ export class Effect {
 	}
 
 	/**
-	 * PrepareDuration (Effect.cpp:180–184) — "we add +1 so we can handle
+	 * PrepareDuration (Effect.cpp:181–185) — "we add +1 so we can handle
 	 * effects with 0 duration (apply once only)". Seconds → ticks via
 	 * defaultTicksPerSec (15), then absolute against gameTime.
 	 */

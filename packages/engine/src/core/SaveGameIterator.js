@@ -117,7 +117,7 @@ const CAN_SAVE_REASONS = Object.freeze({
 	10: "active area-of-effect projectile",
 });
 
-/** CanSave (SaveGameIterator.cpp:451–545), with feedback in the original check order. */
+/** CanSave (SaveGameIterator.cpp:453–547), with feedback in the original check order. */
 export function canSave({ gameControl, game, currentStore, displayMessage, actionFlags }) {
 	const reject = (result, ref = HCStrings.CantSave) => {
 		// Port addition (debugging aid): GemRB only shows the centered string.
@@ -448,7 +448,7 @@ export class SaveGameIterator {
 		return GEM_ERROR;
 	}
 
-	/** CreateSavePath (SaveGameIterator.cpp:547–566) — a fresh, empty slot folder. */
+	/** CreateSavePath (SaveGameIterator.cpp:551–570) — a fresh, empty slot folder. */
 	createSavePath(index, slotname) {
 		let path = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
 		if (!makeDirectory(path)) {
@@ -604,7 +604,7 @@ function numberedSlot(saves, index) {
 	return saves.find((save) => save.getSaveID() === index) ?? null;
 }
 
-/** GetHole (SaveGameIterator.cpp:181–193) returns the first zero bit. */
+/** GetHole (SaveGameIterator.cpp:183–195) returns the first zero bit. */
 function getHole(age) {
 	let mask = 1;
 	let hole = 0;
@@ -631,7 +631,7 @@ function slotDirName(index, slotname) {
 }
 
 /**
- * DoSaveGame (SaveGameIterator.cpp:385–446). The live-state writers are services:
+ * DoSaveGame (SaveGameIterator.cpp:387–448). The live-state writers are services:
  * swapoutArea (Interface::SwapoutArea), saveAllStores, writeWorldMap, compressSave,
  * writeGame — each returns true on failure, like the C++ int results.
  * @param {{ game: object, hasEEEffects?: boolean, cachePath?: string, gameNameResRef: string,

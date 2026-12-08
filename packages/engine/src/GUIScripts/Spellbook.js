@@ -159,7 +159,7 @@ export function hasSpell(pc, spellType, level, ref) {
 	return -1;
 }
 
-/** LearnSpell (Spellbook.py:858–878): learn once, then memorize extra copies. */
+/** LearnSpell (Spellbook.py:860–880): learn once, then memorize extra copies. */
 export function learnSpellCopies(pc, ref, type, level, count, flags = 0) {
 	let index = hasSpell(pc, type, level, ref);
 	let copies = count;

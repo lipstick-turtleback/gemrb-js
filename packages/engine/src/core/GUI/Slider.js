@@ -47,7 +47,7 @@ export class Slider extends Control {
 		this.state = state & 0xff; // Slider.h:52 casts to an unsigned byte.
 	}
 
-	/** GetPosition / SetPosition (Slider.cpp:38–54). The position is a step index;
+	/** GetPosition / SetPosition (Slider.cpp:45–61). The position is a step index;
 	 * a bound slider mirrors `pos * GetValue()` into its variable. */
 	getPosition() {
 		return this.position;

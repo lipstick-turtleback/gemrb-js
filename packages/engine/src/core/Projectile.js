@@ -537,29 +537,29 @@ export class Projectile {
 		return this.type;
 	}
 
-	/** GetEffects (Projectile.h:323–331). */
+	/** GetEffects (Projectile.h:329–337). */
 	getEffects() {
 		return this.effects;
 	}
 
-	/** SetEffects (Projectile.h:356–359). */
+	/** SetEffects (Projectile.h:360–363). */
 	setEffects(fx) {
 		this.effects = fx;
 	}
 
-	/** GetOrientation (Projectile.h:333–336). */
+	/** GetOrientation (Projectile.h:334–337). */
 	getOrientation() {
 		return this.Orientation;
 	}
 
-	/** GetHeight (Projectile.h:338–349). */
+	/** GetHeight (Projectile.h:339–350). */
 	getHeight() {
 		if (this.SFlags & PSF.BACKGROUND) return 0;
 		if (this.ExtFlags & PEF.BACKGROUND) return this.Pos.y - ProHeights.Background;
 		return this.Pos.y + this.ZPos;
 	}
 
-	/** SetOrientation (Projectile.h:361–368). */
+	/** SetOrientation (Projectile.h:365–372). */
 	setOrientation(value, slow) {
 		this.NewOrientation = value;
 		if (!slow) this.Orientation = this.NewOrientation;
@@ -712,7 +712,7 @@ export class Projectile {
 		return threshold > time;
 	}
 
-	/** LineTarget (Projectile.cpp:1034–1102) — orient-grouped line sweep; hits actors
+	/** LineTarget (Projectile.cpp:1039–1107) — orient-grouped line sweep; hits actors
 	 * within 1px of the segment, once per group run; never hits the caster twice.
 	 * — verified, unit-tested (projectile-verify.test.js). */
 	lineTarget(beg = null, end = null) {

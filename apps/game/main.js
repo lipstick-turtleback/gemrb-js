@@ -1469,7 +1469,7 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	// r1019: OptionsWin + PortraitWin are engine-drawn on the game canvas
 	// through one WindowManager + EventMgr (openHudCanvas); the bottom panel
-	// (12 + modal 3, MessageWindow.py:22–47) stays the DOM mirror until its round.
+	// (12 + modal 3, MessageWindow.py:25–47) stays the DOM mirror until its round.
 	const menuActions = {
 		game() {
 			hudCanvas?.closeTop();
@@ -1629,14 +1629,14 @@ async function boot(gameFilesystem, label, source = {}) {
 				hud,
 				saves,
 				saveOperation,
-				// GameControl (GameControl.cpp:116–118) registers its MouseMove/KeyDown
+				// GameControl (GameControl.cpp:121–123) registers its MouseMove/KeyDown
 				// event taps on the HUD's EventMgr; the host feeds the rest of its
 				// handlers only when the window manager reports an event unconsumed.
 				gameControl: gc,
 				// WindowManager::ScreenSize() (WindowManager.h:141) anchors
 				// Window::SetPosition (Window.cpp:262–280).
 				getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
-				// MessageWindow.py:22–47 — the authored bottom pane (12) and action bar
+				// MessageWindow.py:25–47 — the authored bottom pane (12) and action bar
 				// (3) are part of the same window stack; NOT_DLG gates the bar.
 				bottom: {
 					canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
@@ -1660,7 +1660,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		stage.classList.add("has-chu-hud");
-		// Video::SetEventMgr (Video.cpp:165–170, Interface.cpp:1086–1092): the driver's
+		// Video::SetEventMgr (Video.cpp:166–171, Interface.cpp:1086–1092): the driver's
 		// ProcessEvent dispatches to the HUD's EventMgr from now on.
 		if (sdlInput) gameVideo.setEventMgr(hudCanvas.events);
 		window.__grbHud = hudCanvas; // debug handle

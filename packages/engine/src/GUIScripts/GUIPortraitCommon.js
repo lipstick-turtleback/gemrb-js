@@ -240,7 +240,7 @@ export function findPortraitRow(table, portraitName, svc) {
 }
 
 /**
- * FindPortraitTableRowName (GUIPortraitCommon.py:155–160) — the row *name* of the portrait
+ * FindPortraitTableRowName (GUIPortraitCommon.py:156–161) — the row *name* of the portrait
  * the file name lands on, and when that row is the wrong gender, the first row of the
  * wanted one (`FindValue("GENDER", gender)`). The IWD2 chargen colour page seeds the
  * paperdoll from this name, so it needs the name and not the index `FindPortraitRow`

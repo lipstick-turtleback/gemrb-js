@@ -561,7 +561,7 @@ export function chaPress(svc) {
 	textArea?.appendText?.(`\n\n${pyFormat(svc.getString?.(ref) ?? "", 0, 0)}`);
 }
 
-/** PointPress / AcPress / HpPress (NewLife.py:333–343) — descriptions only. */
+/** PointPress / AcPress / HpPress (NewLife.py:341–351) — descriptions only. */
 export function pointPress(svc) {
 	setTextRef(textArea, STR_POINTS_DESC, svc);
 }

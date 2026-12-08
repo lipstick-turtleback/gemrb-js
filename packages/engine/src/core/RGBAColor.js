@@ -21,7 +21,7 @@
 
 const u8 = (v) => v & 0xff;
 
-/** Color (RGBAColor.h:14–90) — packed RGBA byte order. */
+/** Color (RGBAColor.h:22–98) — packed RGBA byte order. */
 export class Color {
 	constructor(...args) {
 		if (args.length === 1) {

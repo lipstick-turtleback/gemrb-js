@@ -2,7 +2,7 @@
 //
 // Upstream builds the title in LoadGemRBINI: when config.GameName is still GEMRB_STRING,
 // `[resources] WindowTitle` decides it (Interface.cpp:1545–1553). Interface::Setup then
-// hands GameName to VideoDriver->CreateDisplay (Interface.cpp:457–465), where the SDL
+// hands GameName to VideoDriver->CreateDisplay (Interface.cpp:458–466), where the SDL
 // driver passes it to SDL_CreateWindow (SDL20Video.cpp:140) — the OS window title.
 //
 // The port had no caller of the display seam in production (hosts created their own

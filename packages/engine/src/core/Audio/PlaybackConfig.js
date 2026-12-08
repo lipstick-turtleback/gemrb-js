@@ -9,12 +9,12 @@
 
 // Faithful port of core/Audio/PlaybackConfig.h (round 1185).
 //
-// AudioPoint (PlaybackConfig.h:16–28) is a Point + z (channel height); the JS
+// AudioPoint (PlaybackConfig.h:20–32) is a Point + z (channel height); the JS
 // port mirrors it with plain numbers so the spatial monitor seam can read it
 // without a Point instance. AudioPlaybackConfig (:29–47) carries the preset
 // volumes and spatial parameters the audio plugin consumes.
 
-/** AudioPoint (PlaybackConfig.h:16–28). */
+/** AudioPoint (PlaybackConfig.h:20–32). */
 export class AudioPoint {
 	constructor(x = 0, y = 0, z = 0) {
 		this.x = x;

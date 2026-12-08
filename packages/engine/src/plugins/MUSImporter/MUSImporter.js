@@ -216,7 +216,7 @@ export class MUSImporter extends MusicMgr {
 		this.playing = true; // :158
 	}
 
-	/** End (MUSImporter.cpp:159–172). */
+	/** End (MUSImporter.cpp:161–174). */
 	end() {
 		if (!this.playing) return; // :161
 		if (this.playlist.length === 0) return; // :162
@@ -230,7 +230,7 @@ export class MUSImporter extends MusicMgr {
 		this.plNext = -1; // :169
 	}
 
-	/** HardEnd (MUSImporter.cpp:174–180). */
+	/** HardEnd (MUSImporter.cpp:175–181). */
 	hardEnd() {
 		this.#musicLoop()?.stop?.(); // :175
 		this.playing = false; // :176
@@ -238,7 +238,7 @@ export class MUSImporter extends MusicMgr {
 		this.plPos = 0; // :178
 	}
 
-	/** SwitchPlayList (MUSImporter.cpp:182–201) — nonzero on error. */
+	/** SwitchPlayList (MUSImporter.cpp:184–203) — nonzero on error. */
 	switchPlayList(name, hard) {
 		if (this.playing) {
 			// "don't do anything if the requested song is already playing" (:184–187)
@@ -259,7 +259,7 @@ export class MUSImporter extends MusicMgr {
 		return -1; // :202
 	}
 
-	/** PlayNext (MUSImporter.cpp:204–235). */
+	/** PlayNext (MUSImporter.cpp:212–243). */
 	playNext() {
 		if (!this.playing) return; // :206–208
 		if (this.plNext !== -1) {

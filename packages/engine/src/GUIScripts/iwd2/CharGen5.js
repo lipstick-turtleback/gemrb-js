@@ -6,7 +6,7 @@
 
 import { updateOverview } from "./CharOverview.js";
 
-/** OnLoad (CharGen5.py:8–10). */
+/** OnLoad (CharGen5.py:11–13). */
 export function onLoad(svc) {
 	updateOverview(svc, 5);
 }

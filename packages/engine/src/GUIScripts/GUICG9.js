@@ -16,13 +16,13 @@ import { IE } from "../includes/ie_stats.js";
 import { slotActor } from "./CharGenCommon.js";
 import { LUPROFS_TYPE_CHARGEN, setupProfsWindow } from "./LUProfsSelection.js";
 
-/** RedrawSkills (GUICG9.py:15–18) — Done unlocks only when no points remain. */
+/** RedrawSkills (GUICG9.py:17–20) — Done unlocks only when no points remain. */
 function redrawSkills(done, getVar, selection) {
 	const pointsLeft = getVar("ProfsPointsLeft") ?? selection?.pointsLeft ?? 0;
 	done?.setState(pointsLeft > 0 ? ButtonState.DISABLED : ButtonState.UNPRESSED);
 }
 
-/** OnLoad (GUICG9.py:20–42) — open the authored proficiency window and wire navigation. */
+/** OnLoad (GUICG9.py:25–47) — open the authored proficiency window and wire navigation. */
 export function openProfsWindow(pc, services) {
 	const { loadWindow, getString, getVar, setVar, setNextScript } = services ?? {};
 	if (!pc || !loadWindow || !getString || !getVar || !setVar || !setNextScript) {

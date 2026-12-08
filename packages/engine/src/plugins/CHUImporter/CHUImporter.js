@@ -143,7 +143,7 @@ function readControlBody(s, type) {
 				anchorY2: s.readByte(), // 0x1f
 			};
 		case CHU_CONTROL.PROGRESSBAR:
-			// GetProgressbar (CHUImporter.cpp:118–166) sequential reads.
+			// GetProgressbar (CHUImporter.cpp:119–167) sequential reads.
 			return {
 				mosFile: readResRef(s), // 0x0e
 				mosFile2: readResRef(s), // 0x16
@@ -422,7 +422,7 @@ function getButton(c, frame, noImage, services, location) {
 	return button;
 }
 
-/** GetProgressbar (CHUImporter.cpp:118–166) — a GemRB-specific CHU control. */
+/** GetProgressbar (CHUImporter.cpp:119–167) — a GemRB-specific CHU control. */
 function getProgressbar(c, frame, services) {
 	const pbar = new Progressbar(frame, c.knobStepsCount ?? 0);
 	pbar.setSliderPos(new Point(c.knobX ?? 0, c.knobY ?? 0), new Point(c.capX ?? 0, c.capY ?? 0));

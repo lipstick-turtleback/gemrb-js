@@ -187,7 +187,7 @@ function mkControl() {
 		setAction(type, fn) {
 			this.actions.set(type, fn);
 		},
-		// GButton.MakeDefault/MakeEscape (GUIClasses.py:346–350) are the REAL
+		// GButton.MakeDefault/MakeEscape (GUIClasses.py:349–353) are the REAL
 		// Button methods: the mock only records SetHotKey. A mock that defined
 		// makeEscape/makeDefault itself could not fail if Button lost them
 		// (W10-GUISB-2/-3, r1656).

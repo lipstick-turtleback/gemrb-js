@@ -15,7 +15,7 @@ import { getClassRowName } from "./GUICommon.js";
 
 const LIST_SIZE = 11; // GUICG15.py:19
 
-/** OnLoad (GUICG15.py:39–84), with the Slot actor supplied by the caller. */
+/** OnLoad (GUICG15.py:40–85), with the Slot actor supplied by the caller. */
 export function openRacialEnemyWindow(pc, svc) {
 	const tables = getCommonTables();
 	if (
@@ -100,7 +100,7 @@ export function openRacialEnemyWindow(pc, svc) {
 	displayRaces();
 	return window;
 
-	// DisplayRaces (GUICG15.py:21–37).
+	// DisplayRaces (GUICG15.py:23–39).
 	function displayRaces() {
 		const topIndex = vars.get("TopIndex");
 		for (const [i, button] of buttons.entries()) {
@@ -114,7 +114,7 @@ export function openRacialEnemyWindow(pc, svc) {
 		}
 	}
 
-	// RacePress (GUICG15.py:86–92).
+	// RacePress (GUICG15.py:87–93).
 	function racePress() {
 		const race = vars.get("HatedRace") || 0;
 		const row = races.findTableValue(1, race);
@@ -127,7 +127,7 @@ export function openRacialEnemyWindow(pc, svc) {
 	}
 }
 
-/** OnLoad (GUICG15.py:39) by script name: the Slot actor from the shared services. */
+/** OnLoad (GUICG15.py:40) by script name: the Slot actor from the shared services. */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "GUICG15");
 	return pc ? openRacialEnemyWindow(pc, svc) : null;

@@ -46,7 +46,7 @@ function playMovies(svc, refs) {
 }
 
 /**
- * OnLoad (Start.py:13–39) — the intro chain unless `SkipIntroVideos` is set, then the START menu:
+ * OnLoad (Start.py:18–44) — the intro chain unless `SkipIntroVideos` is set, then the START menu:
  * three buttons, the version label and the title music.
  * @param {object} svc the GUI-script facade
  * @returns {object|null|Promise} the START window (or the intro chain's promise)

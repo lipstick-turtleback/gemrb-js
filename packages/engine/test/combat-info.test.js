@@ -28,7 +28,7 @@ import {
 } from "../src/index.js";
 
 // ---------------------------------------------------------------------------
-// SetBonusInternal (CombatInfo.cpp:20–61)
+// SetBonusInternal (CombatInfo.cpp:21–62)
 // ---------------------------------------------------------------------------
 
 test("setBonusInternal mod 0 — cumulative on 2ed", () => {

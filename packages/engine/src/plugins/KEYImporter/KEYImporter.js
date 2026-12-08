@@ -248,7 +248,7 @@ export async function parseChitinKey(file) {
 
 // --- KEYImporter (KEYImporter.cpp/.h) — the synchronous ResourceSource plugin -----------------
 
-/** AddCBF (KEYImporter.cpp:13–25) — replaces whatever follows the LAST dot
+/** AddCBF (KEYImporter.cpp:16–28) — replaces whatever follows the LAST dot
  * with "cbf" (any extension, not just .bif: foo.txt → foo.cbf); no dot →
  * append. */
 function addCBF(file) {
@@ -264,7 +264,7 @@ function pathExistsIn(entry, path) {
 	return fileExists(entry.path);
 }
 
-/** FindBIF (KEYImporter.cpp:50–75). */
+/** FindBIF (KEYImporter.cpp:52–77). */
 function findBIF(entry, config, log) {
 	entry.cd = 0;
 	entry.found = pathExistsIn(entry, config.GamePath);
@@ -380,7 +380,7 @@ export class KEYImporter extends ResourceSource {
 		return true;
 	}
 
-	/** MergeBifsFromPath (KEYImporter.cpp:167–190) — language-aware BIF overrides. */
+	/** MergeBifsFromPath (KEYImporter.cpp:170–193) — language-aware BIF overrides. */
 	mergeBifsFromPath(path) {
 		const dirIt = new DirectoryIterator(path);
 		dirIt.setFilterPredicate(new ExtFilter("bif"));
@@ -402,13 +402,13 @@ export class KEYImporter extends ResourceSource {
 		}
 	}
 
-	/** HasResource (KEYImporter.cpp:192–200) — type is SClass_ID or ResourceDesc. */
+	/** HasResource (KEYImporter.cpp:202–210) — type is SClass_ID or ResourceDesc. */
 	hasResource(resname, type) {
 		const t = typeof type === "number" ? type : type.getKeyType();
 		return this.resources.has(keyMapKey(resname, t));
 	}
 
-	/** GetStream (KEYImporter.cpp:202–240). */
+	/** GetStream (KEYImporter.cpp:207–245). */
 	getStream(resname, type) {
 		if (type === 0) return null;
 		const resLocator = this.resources.get(keyMapKey(resname, type));
@@ -434,7 +434,7 @@ export class KEYImporter extends ResourceSource {
 		return null;
 	}
 
-	/** GetResource (KEYImporter.cpp:242–252) — word masking is the bcs==bs synonym hack. */
+	/** GetResource (KEYImporter.cpp:252–262) — word masking is the bcs==bs synonym hack. */
 	getResource(resname, type) {
 		const t = typeof type === "number" ? type & 0xffff : type.getKeyType();
 		return this.getStream(resname, t);

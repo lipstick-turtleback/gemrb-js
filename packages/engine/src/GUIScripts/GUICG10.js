@@ -22,7 +22,7 @@ import { setClass } from "./GUICG2.js";
 import { createButton, createScrollBar } from "./GUIClasses.js";
 import { getClassRowName, getRaceRowName } from "./GUICommon.js";
 
-/** OnLoad (GUICG10.py:20–71) — the race's multiclass rows, scrolled past eleven. */
+/** OnLoad (GUICG10.py:21–72) — the race's multiclass rows, scrolled past eleven. */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "GUICG10");
 	const tables = getCommonTables();
@@ -113,7 +113,7 @@ export function onLoad(svc) {
 	classWindow.focus();
 	return classWindow;
 
-	// ClassPress (GUICG10.py:73–79).
+	// ClassPress (GUICG10.py:74–80).
 	function classPress() {
 		setClass(pc, svc);
 		const className = getClassRowName((vars.get("Class") ?? 0) - 1, "index", tables);

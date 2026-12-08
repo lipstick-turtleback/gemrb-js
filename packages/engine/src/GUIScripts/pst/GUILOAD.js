@@ -207,7 +207,7 @@ export function deleteGamePress(svc) {
 }
 
 /**
- * OnLoad (GUILOAD.py:20–71) — build GUILOAD window 0: the Escape cancel, the four
+ * OnLoad (GUILOAD.py:22–73) — build GUILOAD window 0: the Escape cancel, the four
  * load/delete rows with their previews and portraits, the scrollbar bound to `TopIndex`,
  * and the first draw.
  * @param {object} svc the GUI-script facade

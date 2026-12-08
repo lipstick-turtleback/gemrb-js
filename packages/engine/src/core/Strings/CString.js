@@ -140,7 +140,7 @@ export class FixedSizeString {
 		return this.cStr();
 	}
 
-	/** clear / Reset (CString.h:221–229). */
+	/** clear / Reset (CString.h:226–234). */
 	clear() {
 		this.buf = "\0".repeat(this.size);
 	}
@@ -198,7 +198,7 @@ export class FixedSizeString {
 		return this.cmp(this.buf, s, max) < 0;
 	}
 
-	/** BeginsWith (CString.h:198–204). */
+	/** BeginsWith (CString.h:203–209). */
 	beginsWith(sv) {
 		const s = sv instanceof FixedSizeString ? sv.cStr() : String(sv);
 		if (s.length > this.size) return false;
@@ -243,7 +243,7 @@ export class FixedSizeString {
 		for (let i = 0; i < this.length; i++) yield this.buf[i];
 	}
 
-	/** IsASCII (CString.h:300–303) — no high-bit (signed char < 0) bytes. */
+	/** IsASCII (CString.h:301–304) — no high-bit (signed char < 0) bytes. */
 	isASCII() {
 		for (let i = 0; i < this.length; i++) {
 			if (this.buf.charCodeAt(i) > 127) return false;

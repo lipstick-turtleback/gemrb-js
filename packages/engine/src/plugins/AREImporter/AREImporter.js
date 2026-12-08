@@ -954,7 +954,7 @@ export function exportArea(map, services = {}) {
 				: new Uint8Array(),
 			doors: doorRecords,
 			animations,
-			// PutTiles (AREImporter.cpp:2492–2506) — every tiled object of the area's
+			// PutTiles (AREImporter.cpp:2493–2507) — every tiled object of the area's
 			// TileMap, in registry order. The two tile-index dwords are written as 0
 			// (:2498,2501 "can't write tiles"), so only the counts travel.
 			tiles: Array.from({ length: tileMap?.getTileCount?.() ?? 0 }, (_, i) => tileMap.getTile(i))

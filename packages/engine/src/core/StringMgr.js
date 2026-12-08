@@ -15,7 +15,7 @@
 
 import { Plugin } from "./Plugin.js";
 
-/** StringBlock (StringMgr.h:27–37) — a string plus its optional sound. */
+/** StringBlock (StringMgr.h:33–43) — a string plus its optional sound. */
 export class StringBlock {
 	constructor(text = "", soundRef = "") {
 		this.text = text; // StringMgr.h:28

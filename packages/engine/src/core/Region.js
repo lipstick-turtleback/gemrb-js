@@ -77,7 +77,7 @@ export class BasePoint {
 		this.y = 0;
 	}
 
-	/** Invalidate (Region.h:49–52) */
+	/** Invalidate (Region.h:51–54) */
 	invalidate() {
 		this.x = -1;
 		this.y = -1;
@@ -413,7 +413,7 @@ export class Region {
 	}
 
 	/**
-	 * RegionEnclosingRegions (Region.h:184–211) — both overloads: two regions,
+	 * RegionEnclosingRegions (Region.h:187–214) — both overloads: two regions,
 	 * or an iterable of regions (empty → default Region).
 	 */
 	static regionEnclosingRegions(r1, r2) {
@@ -431,7 +431,7 @@ export class Region {
 		return Region.regionFromPoints(new Point(minX, minY), new Point(maxX, maxY));
 	}
 
-	/** RegionFromPoints (Region.h:213–225) — order-independent corners. */
+	/** RegionFromPoints (Region.h:215–227) — order-independent corners. */
 	static regionFromPoints(p1, p2) {
 		const dx = p2.x - p1.x;
 		const dy = p2.y - p1.y;

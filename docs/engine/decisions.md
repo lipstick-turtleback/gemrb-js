@@ -10998,3 +10998,29 @@ throws instead of hiding. The `guiscript-spellcast` fixture gained a `log: () =>
 reason.
 
 Ledger 8 open rows (1 of them wave-17 — the 83-cite record sweep), all P3.
+
+## 2026-12-08 — wave 17, last fix round: the named-cite gate can finally see 1–9 lines
+
+`W17-S1-04` was not a cite bug but an **instrument** bug: `check-oracle-cites` accepted a named cite
+whenever any line of its range mentioned the name, so a cite displaced 1–9 lines early — the range
+still covering the right function or its doc comment — passed, and the gate printed "no stale cites"
+over 21 337 cites while 83 named ones were approximate.
+
+The gate now resolves a named cite's **start** against the definition line, with two corrections the
+sweep itself proved necessary: a comment that names a function (`// Must precede
+Map::UpdateScripts() below`) is not its definition, and a name may legitimately have several
+definitions (`#if defined(__arm__)` branches in `BIKPlayer.h`, overloads), so a cite that starts on
+any of them is correct. It fails by default (the `--strict-names` spelling is gone), and `--root`
+now resolves `<root>/_blobs_/gemrb-master/gemrb` instead of the caller's, so the gate can be pinned
+against a throwaway oracle (`scripts/check-oracle-cites.test.js`, three arms).
+
+Then the record: 637 cite lines in 253 files moved onto their definitions. Two traps worth keeping:
+a naive `Name(` matcher treats a _prose_ mention in the oracle's own comment as a definition (13
+shifts had to be reverted by diffing against `HEAD` and testing the new start line for a comment
+marker), and extending a span by the same delta can run past EOF (17 ranges were clamped). The 14
+pre-existing name drifts `--strict-names` used to report were re-derived by hand: the GameControl
+header getters (152/164/165/168/169), `Interface::AskAndExit` (1988–2007), `RestUntilHealed`
+(5566–5570), `Scriptable::SetPos` (398–402), `Game::ReversePCs` (153–159), and `Interface.h:358`,
+which is the `moviePlayer` member, not a `GetMoviePlayer` function.
+
+Ledger 0 open rows; wave 17 is closed.

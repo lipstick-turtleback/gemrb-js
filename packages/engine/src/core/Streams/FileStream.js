@@ -32,12 +32,12 @@ export class FileStream extends DataStream {
 		this.created = false;
 	}
 
-	/** Clone (FileStream.cpp:29–32). */
+	/** Clone (FileStream.cpp:32–35). */
 	clone() {
 		return FileStream.openFile(this.originalfile);
 	}
 
-	/** Close (FileStream.cpp:34–39). */
+	/** Close (FileStream.cpp:37–42). */
 	close() {
 		this.str.close();
 		this.str = new PosixFile();
@@ -45,13 +45,13 @@ export class FileStream extends DataStream {
 		this.created = false;
 	}
 
-	/** FindLength (FileStream.cpp:41–45). */
+	/** FindLength (FileStream.cpp:44–48). */
 	findLength() {
 		this.size = this.str.length();
 		this.Pos = 0;
 	}
 
-	/** Open (FileStream.cpp:47–63). */
+	/** Open (FileStream.cpp:50–66). */
 	open(fname) {
 		this.close();
 		if (!fileExists(fname)) return false;
@@ -64,7 +64,7 @@ export class FileStream extends DataStream {
 		return true;
 	}
 
-	/** Modify (FileStream.cpp:65–78). */
+	/** Modify (FileStream.cpp:69–82). */
 	modify(fname) {
 		this.close();
 		if (!this.str.openRW(fname)) return false;
@@ -77,7 +77,7 @@ export class FileStream extends DataStream {
 		return true;
 	}
 
-	/** Create (FileStream.cpp:91–105) — the outside-the-cache overload. */
+	/** Create (FileStream.cpp:98–112) — the outside-the-cache overload. */
 	create(path) {
 		this.close();
 		this.originalfile = path;
@@ -90,7 +90,7 @@ export class FileStream extends DataStream {
 		return true;
 	}
 
-	/** Read (FileStream.cpp:107–128) — no partial reads; returns the bytes or StreamError. */
+	/** Read (FileStream.cpp:115–136) — no partial reads; returns the bytes or StreamError. */
 	read(length) {
 		if (!this.opened) return StreamError;
 		if (this.Pos + length > this.size) return StreamError;
@@ -101,7 +101,7 @@ export class FileStream extends DataStream {
 		return dest;
 	}
 
-	/** Write (FileStream.cpp:130–146). */
+	/** Write (FileStream.cpp:136–152). */
 	write(bytes) {
 		if (!this.created) return StreamError;
 		const c = this.str.write(bytes);
@@ -111,7 +111,7 @@ export class FileStream extends DataStream {
 		return c;
 	}
 
-	/** Seek (FileStream.cpp:148–176). */
+	/** Seek (FileStream.cpp:154–182). */
 	seek(newpos, type) {
 		if (!this.opened && !this.created) return StreamError;
 		switch (type) {
@@ -146,7 +146,7 @@ export class FileStream extends DataStream {
 		return 0;
 	}
 
-	/** OpenFile (FileStream.cpp:178–186). */
+	/** OpenFile (FileStream.cpp:184–192). */
 	static openFile(filename) {
 		const fs = new FileStream();
 		return fs.open(filename) ? fs : null;

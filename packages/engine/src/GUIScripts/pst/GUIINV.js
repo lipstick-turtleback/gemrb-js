@@ -199,7 +199,7 @@ export function initInventoryWindow(window, svc) {
 }
 
 /**
- * UpdateInventoryWindow (GUIINV.py:127–154): register InventoryClosed, refresh the
+ * UpdateInventoryWindow (GUIINV.py:139–166): register InventoryClosed, refresh the
  * animation, clamp the ground scrollbar to the pile, refresh the page, install the
  * character's `avslots` row as `SlotMap` and repopulate all 46 visible slots.
  * — verified, unit-tested (r2028-pst-guiinv.test.js).
@@ -268,7 +268,7 @@ function parseSlotMap(cell, row) {
 }
 
 /**
- * RefreshInventoryWindow (GUIINV.py:157–244): the partial redraw that keeps TopIndex —
+ * RefreshInventoryWindow (GUIINV.py:158–245): the partial redraw that keeps TopIndex —
  * name, portrait, encumbrance, AC, hp pair, gold, class, the dead/unselectable shading
  * and then the ten ground slots' states, icons, stack counts, tooltips and handlers.
  * — verified, unit-tested (r2028-pst-guiinv.test.js).

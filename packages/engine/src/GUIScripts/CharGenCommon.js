@@ -80,7 +80,7 @@ export function slotActor(svc, owner) {
 	return pc ?? null;
 }
 
-/** GemRB.SetPlayerStat (GUIScript.cpp:6170–6185) with its default pcf = 1. */
+/** GemRB.SetPlayerStat (GUIScript.cpp:6171–6186) with its default pcf = 1. */
 export function setPlayerStat(svc, pc, statID, value, pcf = true) {
 	return setCreatureStat(pc, statID, value, pcf, svc?.hasFeature ?? null);
 }
@@ -335,7 +335,7 @@ function writeSkillsPart(pc, svc, tables, append) {
 	}
 }
 
-/** SetButtonStateFromStep (CharGenCommon.py:233–271) — enable only this step's button. */
+/** SetButtonStateFromStep (CharGenCommon.py:236–274) — enable only this step's button. */
 export function setButtonStateFromStep(buttonName, button, step) {
 	const stepOf = {
 		GenderButton: 1,
@@ -359,7 +359,7 @@ export function setButtonStateFromStep(buttonName, button, step) {
 	}
 }
 
-/** CancelPress (CharGenCommon.py:273–289) — revert to step 1; at step 1, free the actor. */
+/** CancelPress (CharGenCommon.py:278–294) — revert to step 1; at step 1, free the actor. */
 export function cancelPress() {
 	const step = services.getVar("Step");
 	if (step === 1) {
@@ -378,7 +378,7 @@ export function cancelPress() {
 	}
 }
 
-/** ImportPress (CharGenCommon.py:291–301) — open the character import window. */
+/** ImportPress (CharGenCommon.py:295–305) — open the character import window. */
 export function importPress() {
 	const step = services.getVar("Step");
 	// TODO: check why this is handled differently (upstream comment)
@@ -390,7 +390,7 @@ export function importPress() {
 	}
 }
 
-/** BackPress (CharGenCommon.py:303–315) — move to the previous step. */
+/** BackPress (CharGenCommon.py:307–319) — move to the previous step. */
 export function backPress() {
 	CharGenWindow?.close();
 	const step = services.getVar("Step");
@@ -398,7 +398,7 @@ export function backPress() {
 	else if (step !== 1) services.setNextScript(`CharGen${step - 1}`);
 }
 
-/** NextPress (CharGenCommon.py:317–339) — open the current step's selection window. */
+/** NextPress (CharGenCommon.py:321–343) — open the current step's selection window. */
 export function nextPress() {
 	const step = services.getVar("Step");
 	if (step === 1) {
@@ -420,7 +420,7 @@ export function nextPress() {
 	}
 }
 
-/** BiographyPress (CharGenCommon.py:341–344) — open the biography window. */
+/** BiographyPress (CharGenCommon.py:342–345) — open the biography window. */
 export function biographyPress() {
 	services.setNextScript("GUICG23"); // biography
 }

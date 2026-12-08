@@ -334,7 +334,7 @@ test("FailedIDS: without PEF_BOTH the second table is a fallback only on failure
 
 // ── the small state accessors ──────────────────────────────────────────────
 
-test("IsWaitingForTrigger / Cleanup (Projectile.cpp:2085–2096)", () => {
+test("IsWaitingForTrigger / Cleanup (Projectile.cpp:2090–2101)", () => {
 	const p = new Projectile();
 	p.setState(ProjectileState.AWAITING_TRIGGER);
 	assert.equal(p.isWaitingForTrigger(), true);

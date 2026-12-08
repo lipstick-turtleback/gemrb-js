@@ -183,7 +183,7 @@ test("r1980 the four page buttons are radio buttons bound to SelectWindow (GUIRE
 	assert.equal(svc.varMap.get("SelectWindow"), 1, ":102 the general page is the default");
 });
 
-test("r1980 the page buttons repaint through UpdateRecordsWindow (GUIREC.py:79–100)", () => {
+test("r1980 the page buttons repaint through UpdateRecordsWindow (GUIREC.py:88–109)", () => {
 	const svc = spySvc();
 	const win = recordWindow();
 	initRecordsWindow(svc, win);

@@ -55,7 +55,7 @@ export function onLoad(svc) {
 	maleButton.bindDictVariable("Gender", 1);
 	femaleButton.bindDictVariable("Gender", 2);
 
-	// ClickedMale / ClickedFemale (GUICG1.py:49–57).
+	// ClickedMale / ClickedFemale (GUICG1.py:54–62).
 	maleButton.setAction(ControlAction.Click, () => {
 		textAreaControl.setText(svc.getString(13083));
 		doneButton.setDisabled(false);

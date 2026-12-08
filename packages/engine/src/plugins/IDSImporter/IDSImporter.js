@@ -53,7 +53,7 @@ export class IdsTable {
 	 * @returns {number|undefined}
 	 */
 	valueOf(symbol) {
-		// IDSImporter::GetValue (IDSImporter.cpp:36–43): a plain case-insensitive
+		// IDSImporter::GetValue (IDSImporter.cpp:39–46): a plain case-insensitive
 		// forward scan over the stored symbols, first match wins, -1 on miss.
 		// No bare-name or trailing-'*' wildcard fallbacks exist upstream.
 		return this.symbolToValue.get(symbol.toUpperCase());

@@ -44,7 +44,7 @@ function pad2(n) {
 export function SetLoadScreen() {}
 
 /**
- * EndLoadScreen (LoadScreen.py:35–42) — the closure upstream defines inside
+ * EndLoadScreen (LoadScreen.py:40–47) — the closure upstream defines inside
  * StartLoadScreen, hoisted so the law can be pinned: light the skull, re-read the window
  * through its alias, pause the game as the window closes, and close it 500 ms later.
  * @param {object} svc the GUI-script facade
@@ -61,7 +61,7 @@ export function EndLoadScreen(svc) {
 }
 
 /**
- * StartLoadScreen (LoadScreen.py:19–51) — `guils` window 0, its background mosaic, the
+ * StartLoadScreen (LoadScreen.py:24–56) — `guils` window 0, its background mosaic, the
  * progress bar on `LOAD_PROG`/`Progress` and the skull that lights up at 100 %.
  * @param {object} svc the GUI-script facade
  * @param {number} [screenType] `LS_TYPE_*` (:19 default LS_TYPE_LOADING)

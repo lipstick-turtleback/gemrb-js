@@ -29,12 +29,12 @@ import {
 
 const extOf = (type) => (typeof type === "number" ? typeExt(type) : type.getExt());
 
-/** FindIn (DirectoryImporter.cpp:26–29). */
+/** FindIn (DirectoryImporter.cpp:27–30). */
 function findIn(path, resRef, type) {
 	return fileExists(pathJoinExt(path, resRef, type));
 }
 
-/** SearchIn (DirectoryImporter.cpp:31–34). */
+/** SearchIn (DirectoryImporter.cpp:32–35). */
 function searchIn(path, resRef, type) {
 	return FileStream.openFile(pathJoinExt(path, resRef, type));
 }
@@ -53,18 +53,18 @@ export class DirectoryImporter extends ResourceSource {
 		return true;
 	}
 
-	/** HasResource (DirectoryImporter.cpp:36–44) — SClass_ID or ResourceDesc. */
+	/** HasResource (DirectoryImporter.cpp:42–50) — SClass_ID or ResourceDesc. */
 	hasResource(resname, type) {
 		return findIn(this.path, resname, extOf(type));
 	}
 
-	/** GetResource (DirectoryImporter.cpp:46–54). */
+	/** GetResource (DirectoryImporter.cpp:52–60). */
 	getResource(resname, type) {
 		return searchIn(this.path, resname, extOf(type));
 	}
 }
 
-/** ConstructFilename (DirectoryImporter.cpp:82–88). */
+/** ConstructFilename (DirectoryImporter.cpp:85–91). */
 function constructFilename(resname, ext) {
 	return `${resname}.${ext}`;
 }
@@ -76,14 +76,14 @@ export class CachedDirectoryImporter extends DirectoryImporter {
 		this.cache = new Map();
 	}
 
-	/** Open (DirectoryImporter.cpp:56–63). */
+	/** Open (DirectoryImporter.cpp:57–64). */
 	open(dir, desc = "") {
 		if (!super.open(dir, desc)) return false;
 		this.refresh();
 		return true;
 	}
 
-	/** Refresh (DirectoryImporter.cpp:65–80). */
+	/** Refresh (DirectoryImporter.cpp:67–82). */
 	refresh() {
 		this.cache.clear();
 		const it = new DirectoryIterator(this.path);
@@ -105,12 +105,12 @@ export class CachedDirectoryImporter extends DirectoryImporter {
 		}
 	}
 
-	/** HasResource (DirectoryImporter.cpp:90–100). */
+	/** HasResource (DirectoryImporter.cpp:99–109). */
 	hasResource(resname, type) {
 		return this.cache.has(constructFilename(resname, extOf(type)).toLowerCase());
 	}
 
-	/** GetResource (DirectoryImporter.cpp:102–122). */
+	/** GetResource (DirectoryImporter.cpp:105–125). */
 	getResource(resname, type) {
 		const lookup = this.cache.get(constructFilename(resname, extOf(type)).toLowerCase());
 		if (lookup === undefined) return null;

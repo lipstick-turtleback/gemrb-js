@@ -92,7 +92,7 @@ export function makeObject() {
 	return object;
 }
 
-/** Trigger (GameScript.h:141–168) — verified, unit-tested (game-script.test.js). */
+/** Trigger (GameScript.h:143–170) — verified, unit-tested (game-script.test.js). */
 export function makeTrigger() {
 	return defineStringUnion({
 		triggerID: 0,
@@ -669,7 +669,7 @@ export class ScriptRuntime {
 }
 
 export class GameScript {
-	/** GameScript (GameScript.cpp:1804–1809) — verified, unit-tested (game-script.test.js). */
+	/** GameScript (GameScript.cpp:1811–1816) — verified, unit-tested (game-script.test.js). */
 	constructor(name, owner, script, runtime, scriptLevel = 0) {
 		this.name = name;
 		this.owner = owner;

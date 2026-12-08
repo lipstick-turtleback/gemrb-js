@@ -19,7 +19,7 @@
 import { LogLevel } from "./Logging/Logger.js";
 import { log } from "./Logging/Logging.js";
 
-/** ScriptingRefBase (ScriptEngine.h:25–38). */
+/** ScriptingRefBase (ScriptEngine.h:29–42). */
 export class ScriptingRefBase {
 	constructor(id = 0) {
 		this.Id = id;
@@ -203,7 +203,7 @@ export class Parameter {
 		return this._null ? "void" : typeof this._value;
 	}
 
-	/** Swap (ScriptEngine.h:153–157). */
+	/** Swap (ScriptEngine.h:157–161). */
 	swap(rhs) {
 		const v = this._value;
 		const n = this._null;

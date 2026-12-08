@@ -56,7 +56,7 @@ test("SetDialogueFlags (GameControl.cpp:2783–2787) / InDialog (GameControl.h:1
 	assert.equal(gc.inDialog(), false);
 });
 
-test("SetDisplayText (GameControl.cpp:2876–2880)", () => {
+test("SetDisplayText (GameControl.cpp:2882–2886)", () => {
 	const gc = new GameControl();
 	gc.setDisplayText("Hello", 120);
 	assert.equal(gc.DisplayText, "Hello");

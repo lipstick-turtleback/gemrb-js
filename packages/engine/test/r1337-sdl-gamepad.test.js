@@ -93,7 +93,7 @@ test("DPadSoftKeyboard d-pad cycle: add/next/previous/upper/remove (DPadSoftKeyb
 	assert.equal(kb.isInputActive(), false);
 });
 
-// --- ProcessControllerEvent (SDL20Video.cpp:777–860) -----------------------------------
+// --- ProcessControllerEvent (SDL20Video.cpp:780–863) -----------------------------------
 
 function gamepadDriver() {
 	const SDL = createSDL({ now: () => 0, log: () => {} });

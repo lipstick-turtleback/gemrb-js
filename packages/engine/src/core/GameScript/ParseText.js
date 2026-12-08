@@ -30,7 +30,7 @@ import {
 
 const intKeys = ["int0Parameter", "int1Parameter", "int2Parameter"];
 
-/** IsParamDelimiter (ParseText.cpp:148–156). A # within a name is ordinary text. */
+/** IsParamDelimiter (ParseText.cpp:150–158). A # within a name is ordinary text. */
 function isParamDelimiter(text, pos) {
 	return (
 		text[pos] === '"' ||
@@ -80,7 +80,7 @@ export class ParseText {
 		this.log = log;
 	}
 
-	/** GetIdsValue (ParseText.cpp:28–53). The numeric parse has precedence. */
+	/** GetIdsValue (ParseText.cpp:30–55). The numeric parse has precedence. */
 	#idsValue(cursor, tableName) {
 		const start = cursor.pos;
 		const numeric = cursor.int();

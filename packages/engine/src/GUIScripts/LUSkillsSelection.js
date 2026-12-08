@@ -58,7 +58,7 @@ function skillRule(table, row, column) {
 }
 
 /**
- * SetupSkillsWindow (LUSkillsSelection.py:48–198). Mirrors the offset branches;
+ * SetupSkillsWindow (LUSkillsSelection.py:50–200). Mirrors the offset branches;
  * the window is NOT shown here. The dictionary copy of the budget is the module's public
  * output — upstream writes `GemRB.SetVar("SkillPointsLeft", …)` at the reset (`:66`), after the
  * cap (`:296`) and on both press handlers (`:389`, `:409–411`), and every caller reads it back

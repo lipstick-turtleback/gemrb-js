@@ -209,7 +209,7 @@ export class WorldMap {
 		return this.area_links[index];
 	}
 
-	/** AddAreaEntry / AddAreaLink (WorldMap.cpp:89–97). */
+	/** AddAreaEntry / AddAreaLink (WorldMap.cpp:94–102). */
 	addAreaEntry(ae) {
 		this.area_entries.push(ae);
 	}
@@ -262,7 +262,7 @@ export class WorldMap {
 		else this.area_links.push(arealink);
 	}
 
-	/** GetArea (WorldMap.cpp:159–203) — AreaName, AreaResRef, FLEXIBLE_WMAP rounded. */
+	/** GetArea (WorldMap.cpp:171–215) — AreaName, AreaResRef, FLEXIBLE_WMAP rounded. */
 	getArea(areaName) {
 		const { hasFeature } = this.svc();
 		const key = areaName.toLowerCase();

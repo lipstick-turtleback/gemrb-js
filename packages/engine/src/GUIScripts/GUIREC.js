@@ -378,7 +378,7 @@ export function updateRecordsWindow(window, svc) {
 	}
 }
 
-/** ToggleRecordsWindow (GUIREC.py:218) — top window 2, pausing; the pressed
+/** ToggleRecordsWindow (GUIREC.py:223) — top window 2, pausing; the pressed
  * menu button arrives through the keymap seam (GUIScript.cpp passes it). */
 export function toggleRecordsWindow(svc, button = null) {
 	return createTopWinLoader(

@@ -293,7 +293,7 @@ function setSpawnPoint(sender, action, enabled, trigger = false) {
 	if (trigger) area.triggerSpawn(spawn);
 }
 
-/** RestParty, RestPartyEx and RestUntilHealed (Actions.cpp:5520–5527, 5529–5537, 5566–5571). */
+/** RestParty (Actions.cpp:5520–5527), RestPartyEx (Actions.cpp:5529–5537), RestUntilHealed (Actions.cpp:5566–5570). */
 function restParty(sender, runtime, dream, hp, fee = 0) {
 	const game = runtime.matching.game;
 	if (game) {
@@ -640,7 +640,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DisplayStringNoNameHead (Actions.cpp:1639–1648)
+	// DisplayStringNoNameHead (Actions.cpp:1640–1649)
 	[
 		"displaystringnonamehead",
 		(sender, action, runtime) => {
@@ -826,7 +826,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetSavedLocation (Actions.cpp:981–998) — iwd2 (zero point) vs pst.
+	// SetSavedLocation (Actions.cpp:988–1005) — iwd2 (zero point) vs pst.
 	[
 		"setsavedlocation",
 		(sender, action) => {
@@ -868,7 +868,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:840–848).
+	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:845–853).
 	["startcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(true), 0],
 	["endcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(false), 0],
 	// GivePartyGold (Actions.cpp:2884–2898) — sender contributes up to its own gold.
@@ -936,7 +936,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// SetTokenObject (Actions.cpp:3292–3302) — the target's short name into a token.
+	// SetTokenObject (Actions.cpp:3293–3303) — the target's short name into a token.
 	[
 		"settokenobject",
 		(sender, action, runtime) => {
@@ -2212,7 +2212,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureCopyPoint (Actions.cpp:806–809) — verified (2026-11-20 sweep, flags checked against upstream):
+	// CreateCreatureCopyPoint (Actions.cpp:807–810) — verified (2026-11-20 sweep, flags checked against upstream):
 	[
 		"createcreaturecopypoint",
 		(sender, action, runtime) =>
@@ -2620,7 +2620,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// BitGlobal (Actions.cpp:3765–3770) — HandleBitMod/SetBits on int0 with the
+	// BitGlobal (Actions.cpp:3772–3777) — HandleBitMod/SetBits on int0 with the
 	// int1 BitOp; unknown op leaves the value unchanged (SetVariable still
 	// writes it). — verified, unit-tested (action-links-bit-verify.test.js).
 	[
@@ -4612,7 +4612,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaObjectNoSee (Actions.cpp:6331–6356) — verified (2026-11-20 sweep):
+	// EscapeAreaObjectNoSee (Actions.cpp:6332–6357) — verified (2026-11-20 sweep):
 	[
 		"escapeareaobjectnosee",
 		(sender, action, runtime) => {

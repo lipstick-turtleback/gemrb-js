@@ -1,5 +1,5 @@
 // GemRB inventory slot statics (Inventory.cpp:27–37) persist for the whole
-// process and are only reset by Inventory::Init (Inventory.cpp:70–79), which
+// process and are only reset by Inventory::Init (Inventory.cpp:74–83), which
 // deliberately does NOT clear SLOT_HEAD/SLOT_INV. The layout assertions need a
 // fresh process, so they live in their own test file.
 // SPDX-License-Identifier: GPL-2.0-or-later

@@ -280,7 +280,7 @@ export function parseDlg({ name = "<memory>", bytes } = {}) {
 			firstTransition: dv.getUint32(off + 4, true),
 			transitionsCount: dv.getUint32(off + 8, true),
 			triggerIndex,
-			// GetStateTrigger (DLGImporter.cpp:145–169): (signed)-1 → slot 0,
+			// GetStateTrigger (DLGImporter.cpp:147–171): (signed)-1 → slot 0,
 			// out-of-range or zero length → no condition at all.
 			triggerText: readTriggerText(stateTriggers, triggerIndex === INVALID ? 0 : triggerIndex),
 		};

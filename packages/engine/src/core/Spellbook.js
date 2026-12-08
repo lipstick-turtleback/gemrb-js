@@ -505,7 +505,7 @@ export class Spellbook {
 	// --- charging / sorcerer memory (round 656, Batch 279) ---
 
 	/**
-	 * ChargeSpell (Spellbook.cpp:931–936, Spellbook.cpp:938–948) — both overloads merged by first-arg
+	 * ChargeSpell (Spellbook.cpp:938–943, Spellbook.cpp:938–948) — both overloads merged by first-arg
 	 * type. A CREMemorizedSpell is marked usable (Flags=1) and the spellinfo
 	 * cache cleared; a resref+type charges the first matching memorized spell
 	 * on each page of that type (the inner break leaves other pages scanned).

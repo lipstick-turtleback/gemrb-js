@@ -152,7 +152,7 @@ export function customizeChar(myChar, svc) {
 		bioStrRef = 62016;
 		call(svc, "createString", bioStrRef, bio);
 	}
-	// GemRB.SetPlayerString (GUIScript.cpp:5548–5568): StrRefs[74]
+	// GemRB.SetPlayerString (GUIScript.cpp:5552–5572): StrRefs[74]
 	myChar.StrRefs[Verbal.Bio] = bioStrRef;
 }
 

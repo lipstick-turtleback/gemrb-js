@@ -48,7 +48,7 @@ test("FindRLEPos skips a colorKey run (RLE.h:43–45)", () => {
 	assert.equal(findRLEPos(data, 4, { x: 3, y: 0 }, 0), 2);
 });
 
-// ── RLEIterator (RLE.h:52–135) ──────────────────────────────────────────────
+// ── RLEIterator (RLE.h:60–136) ──────────────────────────────────────────────
 
 const mkIter = (xdir = Direction.Forward, ydir = Direction.Forward) =>
 	new RLEIterator(Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]), xdir, ydir, { w: 4, h: 2 }, 0);

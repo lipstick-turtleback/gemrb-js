@@ -404,7 +404,7 @@ test("Expiry replaces a breakable item and clears a temporary magic-slot item", 
 
 // ── equip-state queries + thieving/critical helpers (round 540) ─────────────
 
-test("FistsEquipped / MagicSlotEquipped (Inventory.cpp:1546–1557)", () => {
+test("FistsEquipped / MagicSlotEquipped (Inventory.cpp:1551–1562)", () => {
 	const i = inv(10);
 	assert.equal(i.fistsEquipped(), true, "IW_NO_EQUIPPED initially");
 	i.setEquipped(0, 0);

@@ -73,7 +73,7 @@ export class Tlk {
 		this.count = header.count;
 		this.stringsOffset = header.stringsOffset;
 		this.language = header.language;
-		// GemRB LoadEncoding (Interface.cpp:1606–1612): EEs ship UTF-8 TLKs; the
+		// GemRB LoadEncoding (Interface.cpp:1607–1613): EEs ship UTF-8 TLKs; the
 		// classic games use the windows-1252 codepage. The caller selects it.
 		this.encoding = header.encoding ?? "windows-1252";
 	}
@@ -105,7 +105,7 @@ export class Tlk {
 		const entry = this.getEntrySync(strref);
 		if (!entry || entry.length === 0 || !(entry.flags & TLK_FLAG_PRESENT)) return "";
 		const text = this.file.readSync(this.stringsOffset + entry.offset, entry.length);
-		// StringFromEncodedData (StringConversion.cpp:11–47) — the one decoder home: it maps
+		// StringFromEncodedData (StringConversion.cpp:14–50) — the one decoder home: it maps
 		// GemRB's table names onto decoder labels and logs a charset it cannot read (r2055).
 		// Building a TextDecoder here crashed on korean.ini's "EUCKR".
 		return stringFromEncodedData(text, this.encoding);
@@ -213,7 +213,7 @@ export class TLKImporter {
 		this.tokenTable = undefined; // ExternalToken's function-static AutoTable
 	}
 
-	/** OpenAux (TLKImporter.cpp:57–69) after the save archive entries are available in memory. */
+	/** OpenAux (TLKImporter.cpp:62–74) after the save archive entries are available in memory. */
 	openAux(toh, tot, options = this.services.auxOptions) {
 		if (!toh) {
 			// upstream's owner casing is "TlkImporter" here (TLKImporter.cpp:68)

@@ -881,7 +881,7 @@ export const Modal = Object.freeze({
 	ShamanDance: 5,
 });
 
-/** ChunkActor (Actor.cpp:4240–4280) — only the visual part of chunking: the actor
+/** ChunkActor (Actor.cpp:4241–4281) — only the visual part of chunking: the actor
  * becomes a body part and seven script-less, self-removing copies fly apart. */
 export function chunkActor(actor) {
 	// non-const: ClearSearchMapFor mutates the searchmap now
@@ -1536,7 +1536,7 @@ export class Actor extends Movable {
 		return nameless ? rate : rate * game.time.defaultTicksPerSec;
 	}
 
-	/** Heal (Actor.cpp:8161–8170). Nonpositive amounts restore full health. */
+	/** Heal (Actor.cpp:8162–8171). Nonpositive amounts restore full health. */
 	heal(hp) {
 		const max = this.getStat(IE.IE_MAXHITPOINTS);
 		this.setBase(IE.IE_HITPOINTS, hp > 0 ? Math.min(max, this.getBase(IE.IE_HITPOINTS) + hp) : max);
@@ -1631,7 +1631,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10453–10465) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
+	/** ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10461–10473) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	immuneToProjectile(projectile) {
 		return this.projectileImmunity[projectile] === true;
 	}
@@ -1650,7 +1650,7 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** SetPosition (Actor.cpp:5139–5156) and MoveTo (Movable.cpp:931–941). */
+	/** SetPosition (Actor.cpp:5139–5156) and MoveTo (Movable.cpp:932–942). */
 	setPosition(position, jump, radius = new Size(), size = -1) {
 		this.resetPathTries();
 		this.clearPath(true);
@@ -1765,7 +1765,7 @@ export class Actor extends Movable {
 		this.walkTo(savedDest, this.InternalFlags, this.pathfindingDistance, true);
 	}
 
-	/** DoStep (Actor.cpp:6680–6687). */
+	/** DoStep (Actor.cpp:6681–6688). */
 	doStep(speed, time, game) {
 		if (!this.svc().immobile(this, game)) super.doStep(speed, time, game);
 	}
@@ -2593,7 +2593,8 @@ export class Actor extends Movable {
 		return raceID2Name[this.BaseStats[IE.IE_RACE]] ?? "";
 	}
 
-	/** GetVerbalConstant (Actor.cpp:3553–3560) — single or random-range pick. */
+	/** GetVerbalConstant (Actor.cpp:3553–3560) — the single pick; the random-range overload
+	 * (Actor.cpp:3562–3575) is folded into the same method. */
 	getVerbalConstant(index, count = -1) {
 		if (count < 0) {
 			if (index >= Verbal.count) return -1; // ieStrRef.INVALID
@@ -2748,7 +2749,7 @@ export class Actor extends Movable {
 		return (this.spellStates[pos] & bit) !== 0;
 	}
 
-	/** AddPortraitIcon (Actor.cpp:2604–2613) — `PCStats->EnableState(UnderType(icon))`.
+	/** AddPortraitIcon (Actor.cpp:2607–2616) — `PCStats->EnableState(UnderType(icon))`.
 	 * Only actors with a PCStatsStruct (PCs, party members, controlled creatures) carry
 	 * portrait icons; a creature without one has nothing to show them on. */
 	addPortraitIcon(icon) {
@@ -2765,7 +2766,7 @@ export class Actor extends Movable {
 		return Math.trunc(value / 2) - 5;
 	}
 
-	/** NewStat (Actor.cpp:3403–3456) — modify Modified by type; returns the change. */
+	/** NewStat (Actor.cpp:3404–3457) — modify Modified by type; returns the change. */
 	newStat(StatIndex, ModifierValue, ModifierType) {
 		const oldmod = this.Modified[StatIndex];
 		const base = this.BaseStats[StatIndex];
@@ -2839,7 +2840,7 @@ export class Actor extends Movable {
 		return this.Modified[StatIndex] - oldmod;
 	}
 
-	/** NewBase (Actor.cpp:3458–3511) — modify BaseStats by type; returns the change. */
+	/** NewBase (Actor.cpp:3459–3512) — modify BaseStats by type; returns the change. */
 	newBase(StatIndex, ModifierValue, ModifierType) {
 		const oldmod = this.BaseStats[StatIndex];
 		const base = this.BaseStats[StatIndex];
@@ -3676,7 +3677,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CheckConfusionOverride (Actor.cpp:3968–3994) — random confused action each round. */
+	/** CheckConfusionOverride (Actor.cpp:3969–3995) — random confused action each round. */
 	checkConfusionOverride(runtime = this.services.scriptRuntime) {
 		if (!(this.getStat(IE.IE_STATE_ID) & IE.STATE_CONFUSED)) return false;
 		let actionString;
@@ -3946,7 +3947,7 @@ export class Actor extends Movable {
 	}
 
 	/**
-	 * HandleDamageTypeMods (Actor.cpp:7815–7875) — the damage-resistance law:
+	 * HandleDamageTypeMods (Actor.cpp:7816–7876) — the damage-resistance law:
 	 * look up the dmginfo row for the type, apply its resist_stat percentage,
 	 * and flag full immunity. Returns the resisted amount (or DR_IMMUNE).
 	 *
@@ -6314,7 +6315,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** DropItem (Actor.cpp:5937–5948) — verified, unit-tested (r1863-actor-tail.test.js). */
+	/** DropItem (Actor.cpp:5944–5955) — verified, unit-tested (r1863-actor-tail.test.js). */
 	dropItem(resrefOrSlot, flags) {
 		if (this.inventory.dropItemAtLocation(resrefOrSlot, flags, this.area, this.Pos)) {
 			this.reinitQuickSlots();
@@ -7607,7 +7608,7 @@ export class Actor extends Movable {
 		return text.slice(0, 32);
 	}
 
-	/** UpdateOrCreateVariable / IncrementOrCreateVariable (Actor.cpp:5563–5571): the game's
+	/** UpdateOrCreateVariable / IncrementOrCreateVariable (Actor.cpp:5568–5576): the game's
 	 * variable map, honouring NO_NEW_VARIABLES. These were unset services until 2026-11-20,
 	 * so no death variable (SPRITE_IS_DEAD…, KillVar, IncKillVar, …_KILL_CNT) was ever set. */
 	updateOrCreateVariable(vars, key, value) {
@@ -7747,7 +7748,7 @@ export class Actor extends Movable {
 		this.verbalConstant(start, choices, queue ? DSF.QUEUE : 0);
 	}
 
-	/** InvalidSpellTarget (Actor.cpp:11256–11278) — both overloads merged: no spell → dead or sanctuary; with a spell → already affected, uncastable, or out of range. — verified, unit-tested (invalid-spell-target.test.js). */
+	/** InvalidSpellTarget (Actor.cpp:11263–11285) — both overloads merged: no spell → dead or sanctuary; with a spell → already affected, uncastable, or out of range. — verified, unit-tested (invalid-spell-target.test.js). */
 	invalidSpellTarget(spellnum, caster, range) {
 		// no-arg overload: dead/sanctuary
 		if (spellnum === undefined) {

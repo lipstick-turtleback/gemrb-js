@@ -231,7 +231,7 @@ export function openMapWindow(svc, button = null) {
 	)(button);
 }
 
-/** OpenTravelMapWindow (GUIMA.py:173–174) — GUIWMAP:0 (GUIWMAP:2 on IWD2). */
+/** OpenTravelMapWindow (GUIMA.py:177–178) — GUIWMAP:0 (GUIWMAP:2 on IWD2). */
 export function openTravelMapWindow(svc) {
 	const wid = isFlag(svc, "isIWD2") ? 2 : 0;
 	return createTopWinLoader(

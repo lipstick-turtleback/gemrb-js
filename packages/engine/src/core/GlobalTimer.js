@@ -133,7 +133,7 @@ export class GlobalTimer {
 		}
 	}
 
-	/** DoStep (GlobalTimer.cpp:62–104) — pan + shake interpolation. */
+	/** DoStep (GlobalTimer.cpp:63–105) — pan + shake interpolation. */
 	doStep(count) {
 		if (!this.viewportIsMoving()) {
 			this.goal.invalidate();
@@ -189,7 +189,7 @@ export class GlobalTimer {
 		this.currentVP = this.snapshotViewport(gameControl);
 	}
 
-	/** UpdateViewport (GlobalTimer.cpp:106–117). */
+	/** UpdateViewport (GlobalTimer.cpp:108–119). */
 	updateViewport(thisTime) {
 		const { time } = this.svc();
 		const advance = thisTime - this.startTime;
@@ -201,7 +201,7 @@ export class GlobalTimer {
 		return true;
 	}
 
-	/** Update (GlobalTimer.cpp:119–184) — the real-time game tick. */
+	/** Update (GlobalTimer.cpp:122–187) — the real-time game tick. */
 	update() {
 		const { getMilliseconds, gameControl, game, time } = this.svc();
 		const thisTime = getMilliseconds();
@@ -253,7 +253,7 @@ export class GlobalTimer {
 		return true;
 	}
 
-	/** DoFadeStep (GlobalTimer.cpp:186–227). */
+	/** DoFadeStep (GlobalTimer.cpp:193–234). */
 	doFadeStep(count) {
 		const { windowManager } = this.svc();
 		if (this.fadeOutFallback > 0) {
@@ -294,7 +294,7 @@ export class GlobalTimer {
 		}
 	}
 
-	/** SetFadeToColor (GlobalTimer.cpp:229–243) — 0 reuses last duration. */
+	/** SetFadeToColor (GlobalTimer.cpp:236–250) — 0 reuses last duration. */
 	setFadeToColor(count, factor = 1) {
 		const { time } = this.svc();
 		let c = count;
@@ -308,7 +308,7 @@ export class GlobalTimer {
 		this.fadeToFactor = factor;
 	}
 
-	/** SetFadeFromColor (GlobalTimer.cpp:245–256). */
+	/** SetFadeFromColor (GlobalTimer.cpp:253–264). */
 	setFadeFromColor(count, factor = 1) {
 		let c = count;
 		if (c) this.lastFadeDuration = c;
@@ -319,7 +319,7 @@ export class GlobalTimer {
 		this.fadeFromFactor = factor;
 	}
 
-	/** SetScreenShake (GlobalTimer.cpp:258–270). */
+	/** SetScreenShake (GlobalTimer.cpp:266–278). */
 	setScreenShake(shake, count) {
 		this.shakeVec.x = Math.abs(shake.x);
 		this.shakeVec.y = Math.abs(shake.y);

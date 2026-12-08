@@ -20,7 +20,7 @@ export function formatAs(e) {
 	return e;
 }
 
-/** EnumIndex (EnumIndex.h:19–27) — clamp to [0, count]. */
+/** EnumIndex (EnumIndex.h:27–35) — clamp to [0, count]. */
 export function enumIndex(val, count) {
 	return Math.min(Math.max(val, 0), count);
 }

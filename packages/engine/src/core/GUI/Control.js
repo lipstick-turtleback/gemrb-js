@@ -63,7 +63,7 @@ export const ControlAction = Object.freeze({
 /** Control::INVALID_VALUE (Control.h:118) — unsigned value_t(-1). */
 export const INVALID_VALUE = 0xffffffff;
 
-/** ControlActionKey::BuildKeyValue (Control.h:170–182) — type, mod, button and
+/** ControlActionKey::BuildKeyValue (Control.h:176–188) — type, mod, button and
  * count packed 8 bits each into the 32-bit ActionKey ("more than enough"). */
 export function controlActionKey(type, mod = 0, button = 0, count = 0) {
 	return (
@@ -110,7 +110,7 @@ function toActionKey(key) {
 }
 
 /**
- * Control::ControlDragOp (Control.h:82–115) — a drag that started on a Control.
+ * Control::ControlDragOp (Control.h:83–116) — a drag that started on a Control.
  * The cursor sprite comes from the source control (Control::DragCursor), and the
  * destructor is the drop protocol: `srckey = Action::DragDropSource`,
  * `dstkey = Action::DragDropDest`, and **only when a destination accepted the
@@ -126,7 +126,7 @@ export class ControlDragOp extends DragOp {
 		super(control, control.dragCursor());
 	}
 
-	/** Source / Destination (Control.h:86–92) — the typed accessors. */
+	/** Source / Destination (Control.h:91–97) — the typed accessors. */
 	source() {
 		return this.dragView;
 	}
@@ -134,7 +134,7 @@ export class ControlDragOp extends DragOp {
 		return this.dropView;
 	}
 
-	/** ~ControlDragOp (Control.h:94–115). */
+	/** ~ControlDragOp (Control.h:96–117). */
 	dispose() {
 		const src = this.source();
 		const dst = this.destination();
@@ -203,7 +203,7 @@ export class Control extends View {
 		return this.value;
 	}
 
-	/** SetValueRange (Control.cpp:134–146) — clamp the current value to the new bounds;
+	/** SetValueRange (Control.cpp:143–155) — clamp the current value to the new bounds;
 	 * an unset (INVALID_VALUE) control stays unset (":140 if (Value != INVALID_VALUE)"). */
 	setValueRange(min, max = INVALID_VALUE) {
 		this.min = min;
@@ -304,7 +304,7 @@ export class Control extends View {
 	supportsAction(key) {
 		return this.actions.has(toActionKey(key));
 	}
-	/** PerformAction (Control.cpp:70–92) — the no-arg overload is the default key. */
+	/** PerformAction (Control.cpp:75–97) — the no-arg overload is the default key. */
 	performAction(key = ACTION_DEFAULT_KEY) {
 		if (this.isDisabled()) return false;
 		const h = this.actions.get(toActionKey(key));
@@ -432,7 +432,7 @@ export class Control extends View {
 		return true; // always handled
 	}
 
-	/** OnMouseDown (Control.cpp:286–294) — a held key starts the repeat timer. */
+	/** OnMouseDown (Control.cpp:287–295) — a held key starts the repeat timer. */
 	onMouseDown(_point, event) {
 		const key = controlActionKey(
 			ControlAction.Click,
@@ -471,7 +471,7 @@ export class Control extends View {
 		this.performAction(key);
 	}
 
-	/** SetFocus / IsFocused (Control.cpp:108–115). */
+	/** SetFocus / IsFocused (Control.cpp:114–121). */
 	setFocus() {
 		this.window?.setFocused(this);
 		this.markDirty();
@@ -480,7 +480,7 @@ export class Control extends View {
 		return this.window?.focusedView() === this;
 	}
 
-	/** OnMouseEnter / OnMouseLeave (Control.cpp:296–304) fire the screen-event actions. */
+	/** OnMouseEnter / OnMouseLeave (Control.cpp:301–309) fire the screen-event actions. */
 	onMouseEnter() {
 		this.performAction(ControlAction.HoverBegin);
 	}

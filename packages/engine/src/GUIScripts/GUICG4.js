@@ -73,7 +73,7 @@ export function calcLimits(abidx) {
 	return { minimum: Minimum, maximum: Maximum, add: Add };
 }
 
-/** UpdatePointsLabel (GUICG4.py:71–78) — add a counter to the title label. */
+/** UpdatePointsLabel (GUICG4.py:72–79) — add a counter to the title label. */
 function updatePointsLabel(points) {
 	const text = String(points);
 	AbilityWindow.getControl(0x10000000)?.setText(`${services.getString(11976)}: ${text}`);
@@ -132,13 +132,13 @@ function rollPress() {
 	AllPoints18 = 0;
 }
 
-/** GiveAll18 (GUICG4.py:146–150) — the hidden Ctrl+8 cheat. */
+/** GiveAll18 (GUICG4.py:149–153) — the hidden Ctrl+8 cheat. */
 function giveAll18() {
 	AllPoints18 = 1;
 	rollPress();
 }
 
-/** OnLoad (GUICG4.py:152–235). */
+/** OnLoad (GUICG4.py:155–238). */
 export function onLoad(svc) {
 	MyChar = slotActor(svc, "GUICG4");
 	const tables = getCommonTables();
@@ -262,7 +262,7 @@ function showLimits(abidx) {
 	);
 }
 
-/** MinusPress (GUICG4.py:237–254). */
+/** MinusPress (GUICG4.py:239–256). */
 function minusPress(button) {
 	const abidx = button.getValue();
 	const ability = getVar(`Ability ${abidx}`);

@@ -186,7 +186,7 @@ export function withinRange(actor, dest, dist) {
 	return distance(dest, actor) <= feet2Pixels(dist, angle);
 }
 
-/** WithinPersonalRange (Core.cpp:207–217) — point and scriptable overloads. */
+/** WithinPersonalRange (Core.cpp:213–223) — point and scriptable overloads. */
 export function withinPersonalRange(a, b, dist) {
 	if (isScriptable(b)) {
 		const angle = angleFromPoints(a.Pos, b.Pos);
@@ -254,7 +254,7 @@ export class TimeStruct {
 	}
 
 	/**
-	 * ReadGameTimeTable (Interface.cpp:895–914) — verified, unit-tested (r1615-timestruct-schedule.test.js).
+	 * ReadGameTimeTable (Interface.cpp:896–915) — verified, unit-tested (r1615-timestruct-schedule.test.js).
 	 * `query(row, col)` reads the gametime.2da DURATION column; hour/day are hardcoded 300s/24h upstream.
 	 */
 	readGameTimeTable(query) {
@@ -317,10 +317,10 @@ export function bg2TimeStruct() {
 }
 
 /**
- * Schedule (Core.cpp:257–260) + SCHEDULE_MASK (globals.h:158) — hours are
+ * Schedule (Core.cpp:259–262) + SCHEDULE_MASK (globals.h:158) — hours are
  * offset by half an hour: bit 0 covers 00:30–01:29, bit 1 01:30–02:29, etc.
  */
-/** Schedule (Core.cpp:257–260) — verified, unit-tested (r1615-timestruct-schedule.test.js). */
+/** Schedule (Core.cpp:259–262) — verified, unit-tested (r1615-timestruct-schedule.test.js). */
 export function schedule(scheduleBits, time, timeStruct) {
 	// GetHour takes unsigned int (Interface.h:115), including at game start.
 	const hour = timeStruct.getHour((time - Math.trunc(timeStruct.hour_size / 2)) >>> 0);

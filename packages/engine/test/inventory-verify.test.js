@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins for the Inventory batch verified r1220: SanitizeCharges
 // (Interface.cpp:3260–3292), SanitizeItem (Interface.cpp:3298–3356),
-// InvalidSlot (Inventory.cpp:45–49), KillSlot (Inventory.cpp:329–474 —
+// InvalidSlot (Inventory.cpp:46–50), KillSlot (Inventory.cpp:329–474 —
 // FreeItem calls added at :455/:473, hard GetItem(true) at :393/:439).
 
 import assert from "node:assert/strict";

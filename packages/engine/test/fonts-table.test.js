@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins for the fonts.2da layer: Interface::LoadFonts (Interface.cpp:1245–1285),
+// Pins for the fonts.2da layer: Interface::LoadFonts (Interface.cpp:1246–1286),
 // Interface::GetFont (Interface.cpp:1665–1672) and the TextFont/ButtonFont ini
 // defaults (Interface.cpp:1518, :1522 → GetTextFont/GetButtonFont :1674–1682).
 

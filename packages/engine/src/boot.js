@@ -2223,7 +2223,7 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 		);
 		return anims; // no row: ResRefBase stays "" and SetAnimationID bails (GemRB parity)
 	};
-	// CharAnimations::GetAvatarsCount / GetAvatarStruct (CharAnimations.cpp:219–227) are
+	// CharAnimations::GetAvatarsCount / GetAvatarStruct (CharAnimations.cpp:224–232) are
 	// static over the one AvatarTableLoader table: the same rows every CharAnimations shares
 	factory.getAvatarsCount = () => table.length;
 	factory.getAvatarStruct = (rowNum) => table[rowNum] ?? null;
@@ -2753,7 +2753,7 @@ export async function bootEngine({
 		// Interface::InitVideo (:1083–1092) is the live law: the driver is picked through
 		// the seam and Init() must succeed (upstream throws, and so do we).
 		initVideo({ config, getDriver: () => video });
-		// Interface::CreateDisplay (Interface.cpp:457–465) — the engine asks the driver for
+		// Interface::CreateDisplay (Interface.cpp:458–466) — the engine asks the driver for
 		// the display, with the title LoadGemRBINI built above. Upstream passes
 		// `Size(config.Width, config.Height)`, `config.Bpp`, the "Full Screen" var,
 		// `config.GameName` and `config.CapFPS == 0`; this host's canvas *is* the window, so
@@ -2823,7 +2823,7 @@ export async function bootEngine({
 	// the same text, so the seam is null in that case (the cache already logged the
 	// two ERRORs). With one, every ALTREF strref (strref & 0x0100000) resolves here.
 	const altStringSeams = hasAltTlk() ? { getString: (ref) => rawString2(ref) } : null;
-	// Interface::GetString (Interface.cpp:1353–1372) — canonical law: "Strref On"
+	// Interface::GetString (Interface.cpp:1354–1373) — canonical law: "Strref On"
 	// from the dictionary, ALL_STRINGS_TAGGED forcing RESOLVE_TAGS, ALTREF routing
 	// to the alternate TLK (Interface.cpp:518–538, `strings2` — W10-SVC-2).
 	const getString = (strref, flags = 0) =>
@@ -2964,7 +2964,7 @@ export async function bootEngine({
 	// each handler closure, so ctx.game must already be the live Game.
 	const registry = new OpcodeRegistry();
 	const gameRef = { game: null }; // filled below; service closures read it lazily
-	/** Interface::GetWorldMap (Interface.cpp:1292–1306) — canonical Interface.js
+	/** Interface::GetWorldMap (Interface.cpp:1298–1312) — canonical Interface.js
 	 * store: FindAndSetCurrentMap (mutates!) then GetWorldMap(index). */
 	function worldMapFor(area) {
 		return getWorldMapForArea(area ?? game.currentArea);
@@ -3052,7 +3052,7 @@ export async function bootEngine({
 			displaymsg.displayConstantStringNameString(ref, color, ref2, target),
 		// DisplayStringCoreVC(target, vc, DS_HEAD) (GSUtils.cpp:434–466)
 		displayStringCoreVC: (target, vc) => displayStringCoreVC(target, vc, DSF.HEAD),
-		// GameScript::EvaluateString (GameScript.cpp:2004–2018)
+		// GameScript::EvaluateString (GameScript.cpp:2007–2021)
 		evaluateString: (sender, text) => script?.runtime.evaluateString(sender, text) ?? 0,
 		// GameScript::TimeOfDay's band law over core->Time.GetHour(core->GetGame()->GameTime)
 		// (Triggers.cpp:3965–3981) — the COND_TIMEOFDAY conditional passes
@@ -3821,7 +3821,7 @@ export async function bootEngine({
 	// Interface.cpp:1110–1119 — "Loading music list...": songlist.2da col 1 for
 	// HAS_SONGLIST games, else the override music table col 0. It is pure table data
 	// (Interface::ReadMusicTable), so it is read even when no audio driver exists —
-	// getMusicPlaylist/DisableMusicPlaylist (Interface.cpp:981–992) and therefore
+	// getMusicPlaylist/DisableMusicPlaylist (Interface.cpp:987–998) and therefore
 	// StartSong and Map::PlayAreaSong read it. Inside `if (audioBackend)` the list
 	// stayed empty in a headless boot and every song index resolved to "*" (IsStar).
 	// Interface::InitAudio's music-list step (:1114–1122) — the same law, same table.
@@ -3945,7 +3945,7 @@ export async function bootEngine({
 	// RtRows stayed empty and ResolveRandomItem passed every placeholder through unresolved
 	if (!gameData.readRandomItems())
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to initialize random treasure.");
-	// Interface::LoadFonts (Interface.cpp:1245–1285), called from MainInit at :549 —
+	// Interface::LoadFonts (Interface.cpp:1246–1286), called from MainInit at :549 —
 	// after palettes and the defsound table, before PreloadColors (:551). fonts.2da
 	// maps CHU font ResRefs (RESREF) to FontManager resources (FONT_NAME).
 	await loadGameFonts({
@@ -4329,7 +4329,7 @@ export async function bootEngine({
 	// is owned by the ported GameControl; this host object adds the viewport, dialog
 	// and ChangeMap seams around it and delegates the rest (so script actions that
 	// call runtime.gameControl.* — LockScroll, Formation, ZoomLock… — are live).
-	// Formations (GameControl.cpp:43–77) is engine law and lives in GameControl.js; boot
+	// Formations (GameControl.cpp:47–81) is engine law and lives in GameControl.js; boot
 	// injects only the loaded table. A missing formatio.2da still yields the all-zero
 	// fallback row, exactly as the engine reader does.
 	const getFormation = (formation) =>
@@ -4418,7 +4418,7 @@ export async function bootEngine({
 		buttonFont: gameIni.getKeyAsString("resources", "ButtonFont"),
 		textFont: gameIni.getKeyAsString("resources", "TextFont"),
 	});
-	// Interface::LoadSprites (Interface.cpp:1192–1224) fills the engine's cursor table
+	// Interface::LoadSprites (Interface.cpp:1193–1225) fills the engine's cursor table
 	// and hands WindowManager the standard up/down pair (:1222–1223). Upstream treats a
 	// short table as fatal (:1219–1222); this host logs it and boots without cursor art,
 	// where DrawCursor reports the missing sprite (rule 12).
@@ -4454,7 +4454,7 @@ export async function bootEngine({
 				// and returns; the port's facade replaces the `GemRB` global the body
 				// reaches (GUICommon.py:85–89), so the control gets it as a seam.
 				guiScriptFacade: () => guiScriptSvc(),
-				// DrawArrowMarker (GameControl.cpp:301–315): the video driver, the WindowManager
+				// DrawArrowMarker (GameControl.cpp:302–316): the video driver, the WindowManager
 				// (core->GetWindowManager) and gamedata for GetScrollCursorSprite (Interface.cpp:3616).
 				get video() {
 					return video;
@@ -4938,7 +4938,7 @@ export async function bootEngine({
 		// the traveling party member; ChangeMap consumes it (GameControl.cpp:2758).
 		centerOnActor: () => gameControl.requestCenterOnActor(),
 		getFirstSelectedPC: (forced) => game.getFirstSelectedPC(forced),
-		// Interface::GetWorldMap (Interface.cpp:1292–1302) — FindAndSetCurrentMap then
+		// Interface::GetWorldMap (Interface.cpp:1298–1308) — FindAndSetCurrentMap then
 		// GetWorldMap(index); the WMP array is loaded with the campaign (LoadGame).
 		getWorldMap: worldMapFor,
 		createMovement,
@@ -4966,7 +4966,7 @@ export async function bootEngine({
 				tileMap: new TileMap({ services: { useAsLibrary: Boolean(config.UseAsLibrary) } }),
 				mapServices: {
 					gameControl,
-					// Map::IsVisible/IsExplored (Map.cpp:2711–2719) and MapControl::DrawSelf
+					// Map::IsVisible/IsExplored (Map.cpp:2716–2724) and MapControl::DrawSelf
 					// (MapControl.cpp:151) read `GameControl::DebugFlags`, a static the INI's
 					// GCDebug seeds (Interface.cpp:325) and the cheat keys flip. Nothing supplied
 					// the seam, so every debug fog/wall view was inert (r2063).
@@ -5254,7 +5254,7 @@ export async function bootEngine({
 				getCutSceneRunner: () => interfaceGetCutSceneRunner(),
 				displayString: displayScriptString,
 				// StartSong (Actions.cpp:1861–1878): core->GetMusicPlaylist / the manager's
-				// SwitchPlayList / core->DisableMusicPlaylist (Interface.cpp:981–992, 1109).
+				// SwitchPlayList / core->DisableMusicPlaylist (Interface.cpp:987–998, 1109).
 				getMusicPlaylist: (idx) => getMusicPlaylist(idx),
 				disableMusicPlaylist: (idx) => disableMusicPlaylist(idx),
 				switchPlayList: (name, hard) => getMusicMgr()?.switchPlayList?.(name, hard) ?? -1,
@@ -5812,9 +5812,9 @@ export async function bootEngine({
 			gameData,
 			getVar: (name) => Number(dictionary.get(name) ?? 0),
 			hasResource: (ref, type, silent) => guiHasResource(gameData, ref, type, silent),
-			// GemRB.SetPlayerStat (GUIScript.cpp:6170–6185) → SetCreatureStat (:223–256).
+			// GemRB.SetPlayerStat (GUIScript.cpp:6171–6186) → SetCreatureStat (:223–256).
 			setPlayerStat: (pc, stat, value, pcf = true) => guiSetCreatureStat(pc, stat, value, pcf, hf),
-			// GemRB.GetPlayerStat (GUIScript.cpp:6118–6147) → GetCreatureStat (:201–221);
+			// GemRB.GetPlayerStat (GUIScript.cpp:6122–6151) → GetCreatureStat (:201–221);
 			// the read half of the pair above, used by the console's `gps` (W10-GUISC-2).
 			getPlayerStat: (pc, stat, base = 0) => guiGetPlayerStat(pc, stat, base, hf),
 			// GemRB_Roll (GUIScript.cpp:4572–4585) — `core->Roll(dice, size, add)`, dice semantics
@@ -6433,7 +6433,7 @@ export async function bootEngine({
 			},
 			// GemRB.EnterGame (GUIScript.cpp:355–359): HandleFlags enters the game.
 			enterGame: () => setQuitFlag(getQuitFlag() | QuitFlags.ENTERGAME),
-			// GemRB.ExecuteString (GUIScript.cpp:7878–7899) → GameScript::ExecuteString.
+			// GemRB.ExecuteString (GUIScript.cpp:7880–7901) → GameScript::ExecuteString.
 			// The sender law: a numeric Slot != 0 resolves via FindPC (or
 			// GetActorByGlobalID above 1000) with an "Actor not found!" error when
 			// missing; Slot 0 (the scripts' common case) uses the GameControl's
@@ -6464,7 +6464,7 @@ export async function bootEngine({
 			chargeSpells: (pc) => pc.spellbook.chargeAllSpells(),
 			// GemRB.SetTimedEvent (GUIScript.cpp:1569–1585) → Game::SetTimedEvent.
 			setTimedEvent: (fn, rounds) => game.setTimedEvent(fn, rounds),
-			// GemRB.EndCutSceneMode (GUIScript.cpp:494–498) → core->SetCutSceneMode(false).
+			// GemRB.EndCutSceneMode (GUIScript.cpp:495–499) → core->SetCutSceneMode(false).
 			endCutSceneMode: () =>
 				interfaceSetCutSceneMode(false, {
 					gameControl: coreGameControl,
@@ -6804,7 +6804,7 @@ export async function bootEngine({
 		 * `flags | undefined` — a NaN flag word that silently lost "Strref On". */
 		getString: (ref, flags = STRING_FLAGS.NONE) => getString(ref, flags),
 		setCurrentContainer,
-		/** Interface::GetCurrentContainer/CloseCurrentContainer (Interface.cpp:3477–3492)
+		/** Interface::GetCurrentContainer/CloseCurrentContainer (Interface.cpp:3482–3497)
 		 * for the ported Container.py bindings (PartyID 0 = the current container). */
 		getCurrentContainer: () => interfaceGetCurrentContainer(),
 		closeCurrentContainer,
@@ -7075,7 +7075,7 @@ export async function bootEngine({
 		// AmbientMgr::Play (:159–169) runs as a thread upstream; JS hosts tick it
 		// from the frame loop instead (deviation r1188 — same Tick law).
 		getAmbientManager()?.tick(getMilliseconds());
-		// MusicLoop::Loop (MusicLoop.cpp:83–111) — threaded upstream; same
+		// MusicLoop::Loop (MusicLoop.cpp:85–113) — threaded upstream; same
 		// frame-driven deviation (r1190), pacing kept inside tick().
 		getMusicLoop()?.tick(getMilliseconds());
 		// Port addition (specs/logging.md): the per-tick trace for the loop category.
@@ -7862,7 +7862,7 @@ export async function bootEngine({
 		isPlayingMovie: () => isPlayingMovie(),
 		newSingle,
 		updatePregameLoop,
-		/** Interface::AskAndExit (Interface.cpp:1090–1104): first press pauses + opens the quit
+		/** Interface::AskAndExit (Interface.cpp:1988–2007): first press pauses + opens the quit
 		 * message, second press exits (movies are skipped, so no movie-stop seam). */
 		askAndExit: () =>
 			askAndExit({
@@ -7898,7 +7898,7 @@ export async function bootEngine({
 		/** GemRB.RestParty (GUIScript.cpp:11597–11635) in the sync binding shape
 		 * the inn RentConfirm path consumes ({Error, ErrorMsg, Cutscene}). */
 		syncRestParty: (flags, dream, hp) => restPartyScript(flags, dream, hp),
-		/** CreateSaveGame (SaveGameIterator.cpp:627–698): a new or replaced named slot. */
+		/** CreateSaveGame (SaveGameIterator.cpp:633–704): a new or replaced named slot. */
 		saveGame: (slotname, save = null, preview = null, { displaySuccess = true } = {}) =>
 			saveGames.createSaveGame(save, slotname, preview, false, displaySuccess),
 		saveGameSlot,
@@ -8031,7 +8031,7 @@ export async function bootEngine({
 							return (p?.getFeat?.(Feat.MercantileBackground) ?? 0) > 0;
 						},
 						repMod: () => {
-							// RepModTable is loaded only when not IWD2 (GUISTORE.py:206–208)
+							// RepModTable is loaded only when not IWD2 (GUISTORE.py:207–209)
 							// GameCheck.IsIWD2 (GameCheck.py:27–28)
 							if (guiGameFamilyFlags().isIWD2) return null;
 							const rep = gameData.loadTable("repmodst", true);

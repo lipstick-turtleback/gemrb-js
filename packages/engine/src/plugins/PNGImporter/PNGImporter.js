@@ -540,7 +540,7 @@ export function decodePng(resource, opts = {}) {
 }
 
 /**
- * PNGImporter (PNGImporter.cpp:31–202) — the ImageMgr the PluginMgr hands out for
+ * PNGImporter (PNGImporter.cpp:38–203) — the ImageMgr the PluginMgr hands out for
  * `IE_PNG_CLASS_ID`. `import` mirrors the bool-returning Import, the getters mirror
  * GetSprite2D/GetPalette.
  */

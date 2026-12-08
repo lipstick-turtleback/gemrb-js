@@ -87,7 +87,7 @@ function setTextRef(control, ref, svc) {
 }
 
 /**
- * InitPriestWindow (GUIPR.py:20–40) — the level arrows and the twelve memorized slots.
+ * InitPriestWindow (GUIPR.py:26–46) — the level arrows and the twelve memorized slots.
  * Unlike `pst/GUIMG.py` the known buttons are not initialised here: their values are
  * written by the draw (:106).
  * @param {object} window the GUIPR:3 page
@@ -125,7 +125,7 @@ export function initPriestWindow(window, svc) {
 }
 
 /**
- * UpdatePriestWindow (GUIPR.py:42–112) — the visibility gate, the name and caption, the
+ * UpdatePriestWindow (GUIPR.py:43–113) — the visibility gate, the name and caption, the
  * twelve memorized slots and the known buttons for the selected PC and level.
  * @param {object} window the page (the arrows pass the module global)
  * @param {object} svc the GUI-script facade
@@ -366,7 +366,7 @@ export function openPriestSpellUnmemorizeWindow(btn, svc) {
 }
 
 /**
- * OnPriestUnmemorizeSpell (GUIPR.py:195–201) — unmemorize the slot the pressed button names.
+ * OnPriestUnmemorizeSpell (GUIPR.py:196–202) — unmemorize the slot the pressed button names.
  * @param {object} btn the memorized slot (or the confirmation's Remove button)
  * @param {object} svc the GUI-script facade
  */

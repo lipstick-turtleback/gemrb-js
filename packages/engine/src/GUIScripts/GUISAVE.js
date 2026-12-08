@@ -69,7 +69,7 @@ export function saveLayout(svc) {
 	return LAYOUT_BG2;
 }
 
-/** GetSaveTime (GUISAVE.py:88–98) — BG2/EE prefix the chapter name, BG1 the chapter
+/** GetSaveTime (GUISAVE.py:95–105) — BG2/EE prefix the chapter name, BG1 the chapter
  * title from the CHAPTER0 token, everyone else shows the plain game date. */
 export function saveTime(svc, save, { getString, getGameVar, getToken }) {
 	const date = save.getGameDate();

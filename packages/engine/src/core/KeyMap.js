@@ -60,7 +60,7 @@ export class KeyMap {
 		this.keymap = new StringMap(); // KeyMap.h:32
 	}
 
-	/** InitializeKeyMap (KeyMap.cpp:11–92). */
+	/** InitializeKeyMap (KeyMap.cpp:19–100). */
 	initializeKeyMap(inifile, keyfile) {
 		const kmtable = this.services.loadTable?.(keyfile);
 		if (!kmtable) return false; // KeyMap.cpp:14–16
@@ -124,14 +124,14 @@ export class KeyMap {
 		return true;
 	}
 
-	/** ResolveKey (KeyMap.cpp:94–106) — the low byte of the key code. */
+	/** ResolveKey (KeyMap.cpp:100–112) — the low byte of the key code. */
 	resolveKey(key, group) {
 		// FIXME kept: key is 2 bytes but only the low byte is used (KeyMap.cpp:96).
 		const keystr = String.fromCharCode(key & 0xff);
 		return this.resolveName(keystr, group);
 	}
 
-	/** ResolveName (KeyMap.cpp:108–120). */
+	/** ResolveName (KeyMap.cpp:114–126). */
 	resolveName(name, group) {
 		const lookup = this.keymap.get(name);
 		if (lookup === null) return false;

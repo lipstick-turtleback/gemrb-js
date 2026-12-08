@@ -76,7 +76,7 @@ export class SpawnEntry {
 	}
 }
 
-/** VariableSpec (IniSpawn.h:104–111). */
+/** VariableSpec (IniSpawn.h:108–115). */
 export class VariableSpec {
 	constructor(name = "", value = 0) {
 		this.Name = name;
@@ -567,7 +567,7 @@ export class IniSpawn {
 		return critter;
 	}
 
-	/** ReadSpawnEntry (IniSpawn.cpp:526–545) — interval + critter list. */
+	/** ReadSpawnEntry (IniSpawn.cpp:534–553) — interval + critter list. */
 	readSpawnEntry(inifile, entryname, entry) {
 		entry.name = entryname;
 		entry.interval = inifile.getKeyAsInt(entryname, "interval", 0);

@@ -46,7 +46,7 @@ export class SpriteSheet {
 		return this.RegionMap.get(key);
 	}
 
-	/** MapSheetSegment (SpriteSheet.h:39–51) — clip to the sheet, cache once. */
+	/** MapSheetSegment (SpriteSheet.h:43–55) — clip to the sheet, cache once. */
 	mapSheetSegment(key, rgn) {
 		const intersection = rgn.intersect(this.SheetRegion);
 		if (!intersection.size.isInvalid()) {
@@ -59,7 +59,7 @@ export class SpriteSheet {
 		return NULL_REGION;
 	}
 
-	/** Draw (SpriteSheet.h:53–60) — the Region,Region BlitSprite overload. */
+	/** Draw (SpriteSheet.h:57–64) — the Region,Region BlitSprite overload. */
 	draw(key, dest, flags, tint) {
 		const i = this.RegionMap.get(key);
 		if (i !== undefined) {

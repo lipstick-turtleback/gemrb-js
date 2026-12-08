@@ -74,14 +74,14 @@ export class DragOp {
 		this.cursor = cursor; // View.h:223 — Holder<Sprite2D> cursor
 	}
 
-	/** ~DragOp (View.cpp:25–28) — the source is always notified that the drag ended. */
+	/** ~DragOp (View.cpp:26–29) — the source is always notified that the drag ended. */
 	dispose() {
 		this.dragView?.completeDragOperation?.(this);
 	}
 }
 
 export class View {
-	/** View (View.cpp:31–33) — a frame, no flags, no parent. */
+	/** View (View.cpp:35–37) — a frame, no flags, no parent. */
 	constructor(frame = new Region()) {
 		this.frame = new Region(frame);
 		this.flags = 0;
@@ -210,7 +210,7 @@ export class View {
 		this.eventProxy = target;
 	}
 
-	/** KeyPress and KeyRelease (View.cpp:686–699) dispatch straight to the proxy or view. */
+	/** KeyPress and KeyRelease (View.cpp:694–707) dispatch straight to the proxy or view. */
 	keyPress(key, mod) {
 		return (this.eventProxy ?? this).onKeyPress?.(key, mod) ?? false;
 	}
@@ -218,7 +218,7 @@ export class View {
 		return (this.eventProxy ?? this).onKeyRelease?.(key, mod) ?? false;
 	}
 
-	/** HandleEvent (View.cpp:667–684): a proxy consumes the event; otherwise the
+	/** HandleEvent (View.cpp:668–685): a proxy consumes the event; otherwise the
 	 * On<Event> hook runs when the view takes events, and an unhandled event
 	 * bubbles into the superview's entry point with the same (window-space)
 	 * event — each view converts the position for its own handlers. */
@@ -339,7 +339,7 @@ export class View {
 		return false;
 	}
 
-	/** OnControllerAxis (View.cpp:835–844) — a held mapped button drags, else hovers. */
+	/** OnControllerAxis (View.cpp:837–846) — a held mapped button drags, else hovers. */
 	onControllerAxis(ce) {
 		const me = mouseEventFromController(ce, true);
 		me.pos = this.convertPointFromWindow(me.pos);
@@ -405,7 +405,7 @@ export class View {
 		(this.eventProxy ?? this).onTextInput?.(te);
 	}
 
-	/** DidFocus / DidUnFocus (View.h:220–221) — focus-change hooks. */
+	/** DidFocus / DidUnFocus (View.h:221–222) — focus-change hooks. */
 	didFocus() {}
 	didUnFocus() {}
 	/** View::OnMouseDrag (View.h:141) — the default drag handler keeps the
@@ -450,7 +450,7 @@ export class View {
 	}
 	completeDragOperation(_dop) {}
 
-	/** MouseEnter / MouseLeave (View.cpp:710–727) fire the OnMouse* hooks; the live
+	/** MouseEnter / MouseLeave (View.cpp:719–736) fire the OnMouse* hooks; the live
 	 * drag operation (null outside a drag) rides along so a hover can see what is
 	 * being dragged over it. The debug VIEWS overlay marks the hovered view. */
 	mouseEnter(event, drag = null) {
@@ -1052,7 +1052,7 @@ export class View {
 		return this.scriptingRefs[0] ?? null;
 	}
 
-	/** GetScriptingRef (View.cpp:948–960) — find our alias by id + group. */
+	/** GetScriptingRef (View.cpp:958–967) — find our alias by id + group. */
 	getScriptingRef(id, group) {
 		return this.scriptingRefs.find((r) => r.Id === id && r.scriptingGroup() === group) ?? null;
 	}

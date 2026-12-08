@@ -157,7 +157,7 @@ export function onLoad(svc) {
 		classWindow.close();
 		svc.setNextScript("CharGen4"); // alignment
 	});
-	// BackPress (GUICG2.py:114–119).
+	// BackPress (GUICG2.py:116–121).
 	backButton.setAction(ControlAction.Click, () => {
 		classWindow.close();
 		svc.setNextScript("CharGen3");
@@ -174,7 +174,7 @@ export function onLoad(svc) {
 	}
 }
 
-/** SetClass (GUICG2.py:121–172) — class id, gnome mage school, starting XP and levels. */
+/** SetClass (GUICG2.py:123–174) — class id, gnome mage school, starting XP and levels. */
 export function setClass(pc, svc) {
 	const tables = getCommonTables();
 	const vars = getGuiDictionary();

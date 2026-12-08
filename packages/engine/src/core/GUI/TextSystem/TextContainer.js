@@ -25,7 +25,7 @@ import { IE_FONT_ALIGN_LEFT, PrintColors } from "./Font.js";
 
 const SHRT_MAX = 32767; // LayoutContentsFrom layoutFrame clamp (:533–541)
 
-/** LayoutRegion (TextContainer.h:23–28). */
+/** LayoutRegion (TextContainer.h:26–31). */
 class LayoutRegion {
 	constructor(region) {
 		this.region = region;
@@ -337,7 +337,7 @@ export class TextSpan extends Content {
 	}
 }
 
-/** TextSpan::TextLayoutRegion (TextContainer.h:63–69). */
+/** TextSpan::TextLayoutRegion (TextContainer.h:70–76). */
 class TextLayoutRegion extends LayoutRegion {
 	constructor(region, beginCharIdx, endCharIdx) {
 		super(region);
@@ -470,7 +470,7 @@ export class ContentContainer extends View {
 		}
 	}
 
-	/** RemoveContent (TextContainer.cpp:396–399). */
+	/** RemoveContent (TextContainer.cpp:401–404). */
 	removeContent(span) {
 		return this.removeContentInternal(span, true);
 	}
@@ -492,7 +492,7 @@ export class ContentContainer extends View {
 		return null;
 	}
 
-	/** EraseContent (TextContainer.cpp:421–432) — removes and destroys. */
+	/** EraseContent (TextContainer.cpp:422–433) — removes and destroys. */
 	eraseContentAt(i) {
 		const content = this.contents[i];
 		content.parent = null;
@@ -761,7 +761,7 @@ export class TextContainer extends ContentContainer {
 		this.alignment = align;
 	}
 
-	/** AppendText (TextContainer.cpp:649–652). */
+	/** AppendText (TextContainer.cpp:654–657). */
 	appendText(text) {
 		this.appendTextStyled(text, null, this.colors);
 	}
@@ -939,7 +939,7 @@ export class TextContainer extends ContentContainer {
 		}
 	}
 
-	/** DidFocus / DidUnFocus (TextContainer.cpp:816–826) — focus starts/stops the
+	/** DidFocus / DidUnFocus (TextContainer.cpp:822–832) — focus starts/stops the
 	 * host's native text input (VideoDriver->StartTextInput/StopTextInput) via the
 	 * manager service seam (same one View.js:340 uses). */
 	didFocus() {

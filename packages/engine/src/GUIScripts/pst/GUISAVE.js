@@ -96,7 +96,7 @@ function setTextRef(control, ref, svc) {
 }
 
 /**
- * OpenSaveWindow (GUISAVE.py:24–83) — capture the (untinted) preview, then either close the
+ * OpenSaveWindow (GUISAVE.py:31–90) — capture the (untinted) preview, then either close the
  * page that is up or build GUISAVE 0 over the save list.
  * @param {object} svc the GUI-script facade
  * @returns {object|null} the page, or null when it was closed / cannot be loaded
@@ -458,7 +458,7 @@ export function quickSavePressed(svc) {
 }
 
 /**
- * CloseSaveWindow (GUISAVE.py:288–296) — close the page through its own toggle, then quit to
+ * CloseSaveWindow (GUISAVE.py:289–297) — close the page through its own toggle, then quit to
  * the start screen (Save and Quit) or hand over to the options window.
  * @param {object} svc the GUI-script facade
  */

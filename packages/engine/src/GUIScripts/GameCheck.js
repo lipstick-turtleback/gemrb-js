@@ -207,7 +207,7 @@ export function hasMod(svc, modName) {
 	return false;
 }
 
-/** HasWideScreenMod (GameCheck.py:111–113). */
+/** HasWideScreenMod (GameCheck.py:112–114). */
 export function hasWideScreenMod(svc) {
 	return hasMod(svc, "~WIDESCREEN/");
 }

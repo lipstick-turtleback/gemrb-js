@@ -12,7 +12,7 @@
 import { DeathWindowEnd } from "../GUIWORLD.js";
 
 /**
- * OnLoad (iwd2/QuitGame.py:10–12) — display the endgame sequence.
+ * OnLoad (iwd2/QuitGame.py:11–13) — display the endgame sequence.
  * @param {object} svc the GUI-script facade (`GemRB` in the Python original)
  */
 export function onLoad(svc) {

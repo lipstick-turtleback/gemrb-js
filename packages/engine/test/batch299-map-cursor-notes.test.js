@@ -1,5 +1,5 @@
 // Round 676 (Batch 299): Map cursor + map notes.
-// Faithful pins for GetCursor (Map.cpp:3277–3290), AddMapNote (Map.cpp:2770–2773)
+// Faithful pins for GetCursor (Map.cpp:3277–3290), AddMapNote (Map.cpp:2780–2783)
 // and RemoveMapNote (Map.cpp:2787–2795).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

@@ -1399,7 +1399,7 @@ export function serializeAre(input) {
 	}
 	at("tiles", off.tiles);
 	for (const t of e.tiles ?? []) {
-		// PutTiles (AREImporter.cpp:2492–2506) — 0x6c/108-byte tile object (upstream's
+		// PutTiles (AREImporter.cpp:2493–2507) — 0x6c/108-byte tile object (upstream's
 		// all-dword writer layout; the disc/reader stride is 0x68, see the reader above).
 		fixed(w, t.name ?? "", 32); // WriteVariable: 32-byte name
 		w.resRef(t.tileset ?? "");

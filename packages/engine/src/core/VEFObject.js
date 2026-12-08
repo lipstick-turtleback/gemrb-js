@@ -207,7 +207,7 @@ export class VEFObject {
 		}
 	}
 
-	/** Load2DA (VEFObject.cpp:169–199). */
+	/** Load2DA (VEFObject.cpp:178–208). */
 	load2DA(resource) {
 		this.init();
 		const tab = this.gamedata?.loadTable?.(resource);
@@ -225,7 +225,7 @@ export class VEFObject {
 		}
 	}
 
-	/** ReadEntry (VEFObject.cpp:201–224). */
+	/** ReadEntry (VEFObject.cpp:204–227). */
 	readEntry(stream) {
 		const start = stream.readDword();
 		stream.readDword(); // unknown field
@@ -238,7 +238,7 @@ export class VEFObject {
 		this.addEntry(resource, start, length, new Point(0, 0), type, this.game.gameTime);
 	}
 
-	/** LoadVEF (VEFObject.cpp:226–256). */
+	/** LoadVEF (VEFObject.cpp:229–259). */
 	loadVEF(stream) {
 		this.init();
 		if (!stream) return;
@@ -258,7 +258,7 @@ export class VEFObject {
 		for (let i = 0; i < count2; i++) this.readEntry(stream);
 	}
 
-	/** GetSingleObjectUptr (VEFObject.cpp:258–270) — moves the sptr out. */
+	/** GetSingleObjectUptr (VEFObject.cpp:263–275) — moves the sptr out. */
 	getSingleObjectUptr() {
 		if (this.SingleObject && this.entries.length > 0) {
 			const entry = this.entries[0];
@@ -271,7 +271,7 @@ export class VEFObject {
 		return null;
 	}
 
-	/** GetSingleObject (VEFObject.cpp:272–282). */
+	/** GetSingleObject (VEFObject.cpp:277–287). */
 	getSingleObject() {
 		if (!this.SingleObject || this.entries.length === 0) return null;
 		const entry = this.entries[0];

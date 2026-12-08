@@ -62,7 +62,7 @@ export function applyFlagsForColor(inCol, flags) {
 }
 
 /**
- * VideoBuffer (Video.h:27–47) — a drawing target with its own origin. Drivers subclass
+ * VideoBuffer (Video.h:32–52) — a drawing target with its own origin. Drivers subclass
  * it and implement clear(rgn), copyPixels and renderOnDisplay.
  */
 export class VideoBuffer {
@@ -139,7 +139,7 @@ export const BufferFormat = Object.freeze({
 export class Video extends Plugin {
 	static ID = new TypeID("Video");
 
-	/** Video (Video.cpp:17–24) — verified, unit-tested (batch52-video.test.js). */
+	/** Video (Video.cpp:26–33) — verified, unit-tested (batch52-video.test.js). */
 	constructor(services = {}) {
 		super();
 		this.services = services;
@@ -608,7 +608,7 @@ export class Video extends Plugin {
 	}
 
 	/** GetVirtualRefreshCap (Video.h:138) — verified, unit-tested (batch52-video.test.js). */
-	/** GetMilliseconds (globals.h:160–165) — truncates the host clock to integer ms. */
+	/** GetMilliseconds (globals.h:161–166) — truncates the host clock to integer ms. */
 	getMilliseconds() {
 		return Math.trunc(this.#host("getMilliseconds") ?? 0);
 	}

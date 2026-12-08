@@ -47,7 +47,7 @@ export function markupToPlainText(text) {
 	return out;
 }
 
-/** GemMarkupParser (GemMarkup.cpp:88–249). The container receives
+/** GemMarkupParser (GemMarkup.cpp:93–252). The container receives
  * appendSpan(text, color, cap) for marked runs and appendText(text) for plain
  * ones. `cap` swaps the font and colors together (GemMarkup.h:65–69). */
 export class GemMarkupParser {
@@ -82,7 +82,7 @@ export class GemMarkupParser {
 		while (this.context.length > 1) this.context.pop();
 	}
 
-	/** ParseMarkupStringIntoContainer (GemMarkup.cpp:115–249). */
+	/** ParseMarkupStringIntoContainer (GemMarkup.cpp:116–250). */
 	parseMarkupStringIntoContainer(text, container) {
 		const tagPos = text.indexOf("[");
 		if (tagPos !== 0) {

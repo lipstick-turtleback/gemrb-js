@@ -46,7 +46,7 @@ test("parses 0x-prefixed hex ids from GemRB-style tables", () => {
 });
 
 test("valueOf is an exact case-insensitive scan — no wildcard or bare-name fallbacks", () => {
-	// IDSImporter::GetValue (IDSImporter.cpp:36–43): plain stricmp forward scan,
+	// IDSImporter::GetValue (IDSImporter.cpp:39–46): plain stricmp forward scan,
 	// first match wins, -1 on miss. Stored keys carry their prototype suffix,
 	// so a bare name misses (the text compiler resolves via symbolToValue
 	// directly), and trailing-'*' symbols are literal, not prefix wildcards.

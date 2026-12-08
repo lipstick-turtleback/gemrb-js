@@ -285,7 +285,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		this.customFullscreenSize = new Size();
 	}
 
-	/** ~SDL20VideoDriver (SDL20Video.cpp:68–84). */
+	/** ~SDL20VideoDriver (SDL20Video.cpp:69–85). */
 	dispose() {
 		// we must release all buffers before SDL_DestroyRenderer
 		this.scratchBuffer = null;
@@ -326,7 +326,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		SDL.SDL_SetWindowTitle(this.window, title);
 	}
 
-	/** CreateSDLDisplay (SDL20Video.cpp:108–255), OPENGL_BACKEND=None. */
+	/** CreateSDLDisplay (SDL20Video.cpp:114–261), OPENGL_BACKEND=None. */
 	createSDLDisplay(title, vsync) {
 		Log(LogLevel.MESSAGE, "SDL 2 Driver", "Creating display");
 		SDL.SDL_SetHint(SDL.SDL_HINT_RENDER_SCALE_QUALITY, this.coreConfig().ScaleQuality);
@@ -789,7 +789,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return screenshot;
 	}
 
-	/** ProcessControllerEvent (SDL20Video.cpp:777–860) — ported r1337. Handles the
+	/** ProcessControllerEvent (SDL20Video.cpp:780–863) — ported r1337. Handles the
 	 * controller device add/remove, axis motion through gamepadControl, and the
 	 * d-pad soft keyboard while text input is active; other buttons dispatch a
 	 * ControllerButton event. Returns whether the event was consumed. */

@@ -40,7 +40,7 @@ export class Label extends Control {
 		this.setText(text);
 	}
 
-	/** Label::SetText (Label.cpp:35–42). SetColors (Label.cpp:44–48) — UseColor is
+	/** Label::SetText (Label.cpp:36–43). SetColors (Label.cpp:45–49) — UseColor is
 	 * an authored (CHU) flag, not set here. */
 	setText(t) {
 		this.text = t;
@@ -55,7 +55,7 @@ export class Label extends Control {
 	}
 
 	/**
-	 * SetAlignment (Label.cpp:50–63): a label no taller than one font line is
+	 * SetAlignment (Label.cpp:52–65): a label no taller than one font line is
 	 * auto-flagged single-line; between one and two lines it skips the metric
 	 * calc (its frame is the authored one). Center alignment then applies the
 	 * LOWER_LABEL_TEXT game feature (BG2 sets it to 0, so the pass is inert there).
@@ -77,7 +77,7 @@ export class Label extends Control {
 		this.font = newFont;
 	}
 
-	/** QueryText (Label.cpp:65–68). */
+	/** QueryText (Label.cpp:67–70). */
 	queryText() {
 		return this.text;
 	}

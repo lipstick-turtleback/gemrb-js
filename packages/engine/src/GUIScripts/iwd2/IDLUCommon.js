@@ -270,7 +270,7 @@ export function addResistances(svc, myChar, rowname, table) {
 
 /** GetRace (IDLUCommon.py:41–46) — the race row, with the subrace packed into the id. */
 export function getRace(svc, pc, tables) {
-	// GemRB.GetPlayerStat (GUIScript.cpp:6118–6147). The facade spells it camelCase, and
+	// GemRB.GetPlayerStat (GUIScript.cpp:6122–6151). The facade spells it camelCase, and
 	// only the Python-side binder ever saw the capitalised name, so read both (r2016 —
 	// without the fallback the IWD2 race lookup answered 0 for every character on a real
 	// boot, and the paperdoll fell back to the elven doll).

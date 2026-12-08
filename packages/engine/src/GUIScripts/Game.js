@@ -53,7 +53,7 @@ export function enterGame(svc) {
 	onLoadMessageWindow(svc);
 }
 
-/** FixInnates (Game.py:104–125). */
+/** FixInnates (Game.py:107–128). */
 function fixInnates(pc, svc, tables) {
 	const type = IE_SPELL_TYPE_INNATE;
 	if (hasSpell(pc, type, 1, "SPIN822") === -1) pc.learnSpell("SPIN822", LS_MEMO);
@@ -64,7 +64,7 @@ function fixInnates(pc, svc, tables) {
 	}
 }
 
-/** FixProtagonist (Game.py:49–102). Familiar upgrades occur through the effect. */
+/** FixProtagonist (Game.py:50–103). Familiar upgrades occur through the effect. */
 function fixProtagonist(pc, svc, tables) {
 	const imported = svc.getVar("ImportedChar");
 	if (!(svc.getVar("oldgame") || imported)) {
@@ -109,7 +109,7 @@ function fixProtagonist(pc, svc, tables) {
 	fixInnates(pc, svc, tables);
 }
 
-/** GameExpansion (Game.py:127–183), dispatched by Interface's EF_EXPANSION. */
+/** GameExpansion (Game.py:128–184), dispatched by Interface's EF_EXPANSION. */
 export function gameExpansion(svc) {
 	if (!isBG2OrEE(svc)) return;
 	const { game, gameData } = svc;

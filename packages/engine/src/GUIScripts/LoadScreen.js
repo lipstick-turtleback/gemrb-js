@@ -23,10 +23,10 @@ import { hasTOB, isBG2Demo, isBG2EE, isBGEE } from "./GameCheck.js";
 
 const STR_LOADMOS = 0; // GUIDefines.py:310
 
-/** SetLoadScreen (LoadScreen.py:13–14). */
+/** SetLoadScreen (LoadScreen.py:16–17). */
 export function SetLoadScreen() {}
 
-/** StartLoadScreen (LoadScreen.py:16–59). */
+/** StartLoadScreen (LoadScreen.py:24–67). */
 export function StartLoadScreen(svc) {
 	if (typeof svc?.loadWindow !== "function") {
 		Log(LogLevel.ERROR, "LoadScreen", "StartLoadScreen: GemRB.LoadWindow is not available");

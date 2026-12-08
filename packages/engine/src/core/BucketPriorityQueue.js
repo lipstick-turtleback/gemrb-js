@@ -52,7 +52,7 @@ export class BucketPriorityQueue {
 		this.count = 0;
 	}
 
-	/** Reserve (BucketPriorityQueue.h:46–77) — size the pool for `cellCount`
+	/** Reserve (BucketPriorityQueue.h:48–79) — size the pool for `cellCount`
 	 * searchmap tiles; a no-op when unchanged. */
 	reserve(cellCount) {
 		if (cellCount === this.cells) return; // :50
@@ -74,7 +74,7 @@ export class BucketPriorityQueue {
 		this.clear();
 	}
 
-	/** Push (BucketPriorityQueue.h:83–106) — enqueue `point` at `cost`; an
+	/** Push (BucketPriorityQueue.h:90–113) — enqueue `point` at `cost`; an
 	 * already queued cell MOVES (its cost may only fall, invariant 2). */
 	push(point, cell, cost) {
 		if (cell >= this.cells) {
@@ -102,7 +102,7 @@ export class BucketPriorityQueue {
 		if (bucketIdx < this.minBucket) this.minBucket = bucketIdx; // :105
 	}
 
-	/** Pop (BucketPriorityQueue.h:110–139) — the cheapest queued point, exactly. */
+	/** Pop (BucketPriorityQueue.h:117–146) — the cheapest queued point, exactly. */
 	pop() {
 		this.count--;
 		this.minBucket = this.occupancy.nextSetFrom(this.minBucket);
@@ -147,7 +147,7 @@ export class BucketPriorityQueue {
 		return this.count <= 0;
 	}
 
-	/** Clear (BucketPriorityQueue.h:148–177). */
+	/** Clear (BucketPriorityQueue.h:155–184). */
 	clear() {
 		this.count = 0;
 		this.minBucket = BUCKETS_COUNT;
@@ -218,7 +218,7 @@ export class BucketPriorityQueue {
 		return slot;
 	}
 
-	/** Detach (BucketPriorityQueue.h:258–277) — remove `slot` by moving the
+	/** Detach (BucketPriorityQueue.h:264–283) — remove `slot` by moving the
 	 * bucket's last entry (always in the head chunk, the only partial one)
 	 * into the hole; a emptied head chunk returns to the pool. */
 	detach(slot, bucketIdx) {

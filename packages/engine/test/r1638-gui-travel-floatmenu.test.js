@@ -1,5 +1,5 @@
 // r1638 pins (report: docs/engine/audit-wave9-report.md):
-//  - w9-UI-6: GUICommon.OpenFloatMenuWindow (GUICommon.py:85–89) was missing, so
+//  - w9-UI-6: GUICommon.OpenFloatMenuWindow (GUICommon.py:88–92) was missing, so
 //    GameControl's right-click RunFunction (GameControl.cpp:2176) fell into the
 //    dispatcher's "not available" log and never cleared the target mode (r2037 ported
 //    the PST module, so the PST arm now calls the facade's hook);

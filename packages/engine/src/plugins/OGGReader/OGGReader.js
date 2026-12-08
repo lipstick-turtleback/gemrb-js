@@ -130,7 +130,7 @@ export function oggSoundInfo({ name = "OGG", bytes }) {
 export const CHANNEL_SPLIT_BUFFER_SIZE = 4096;
 
 /**
- * OGGReader (OGGReader.h:19–42) — the SoundMgr reader over libvorbisfile (the
+ * OGGReader (OGGReader.h:31–47) — the SoundMgr reader over libvorbisfile (the
  * `vorbisfile.js` shim). Import throws BinaryFormatError where upstream returns false,
  * like the port's AcmReader/WavPcmReader.
  */

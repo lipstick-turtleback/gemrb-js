@@ -73,7 +73,7 @@ export class Table {
 		return this.t.columnIndex(colname);
 	}
 
-	/** GetRowIndex (2DAImporter.cpp:120–129) — npos when absent. */
+	/** GetRowIndex (2DAImporter.cpp:121–130) — npos when absent. */
 	getRowIndex(rowname) {
 		return this.t.rowIndex(rowname);
 	}

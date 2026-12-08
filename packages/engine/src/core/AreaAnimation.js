@@ -113,7 +113,7 @@ export class AreaAnimation {
 		return this;
 	}
 
-	/** InitAnimation (AreaAnimation.cpp:43–95). */
+	/** InitAnimation (AreaAnimation.cpp:51–103). */
 	initAnimation() {
 		const af = this.getFactoryResource(this.BAM);
 		if (!af) {
@@ -212,7 +212,7 @@ export class AreaAnimation {
 		}
 	}
 
-	/** Update (AreaAnimation.cpp:158–184). */
+	/** Update (AreaAnimation.cpp:164–186). */
 	update(master) {
 		if (this.animation.length === 0) return;
 		const firstAnim = this.animation[0];

@@ -241,7 +241,7 @@ export class ScrollView extends View {
 		}
 	}
 
-	/** WillDraw/DidDraw (ScrollView.cpp:219–233) — temporarily draw the content
+	/** WillDraw/DidDraw (ScrollView.cpp:227–241) — temporarily draw the content
 	 * at the animated origin, then restore the true ScrollTo location. */
 	willDraw(video, drawFrame, clip) {
 		if (this.isAnimated()) {

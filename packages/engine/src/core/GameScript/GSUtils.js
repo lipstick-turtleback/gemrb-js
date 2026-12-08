@@ -74,7 +74,7 @@ export function setMarkedSpell(sender, spellID) {
 	actor.objects.LastMarkedSpell = spellID;
 }
 
-/** CreateMovementEffect (GSUtils.cpp:1363–1379, Interface.cpp:3679–3721). */
+/** CreateMovementEffect (GSUtils.cpp:1365–1381, Interface.cpp:3679–3721). */
 export function createMovementEffect(game, actor, area, position, face) {
 	const apply = prepareMovementEffect(game, actor, area, face);
 	if (!apply) return false;
@@ -261,7 +261,7 @@ export function removeStoreItem(storeName, itemName, gameData, count = 0, log = 
 	return true;
 }
 
-/** IsInObjectRect (GSUtils.cpp:1684–1708). */
+/** IsInObjectRect (GSUtils.cpp:1690–1714). */
 export function isInObjectRect(pos, rect, hasAdditionalRect, third) {
 	if (!hasAdditionalRect || !rect || rect.x < 0 || rect.y < 0 || rect.w <= 0) return true;
 	if (third && !rect.origin.isZero()) return false;
@@ -378,7 +378,7 @@ export const ENEMY_SEES_ORIGIN = 1;
 export const ORIGIN_SEES_ENEMY = 2;
 
 /**
- * GetNearestEnemyOf (GSUtils.cpp:1930–1974) — nearest actor of the opposing
+ * GetNearestEnemyOf (GSUtils.cpp:1931–1975) — nearest actor of the opposing
  * allegiance group; neutral origins have no enemies. Quirk kept: BOTH
  * whoseeswho arms call CanSee in the same direction (candidate sees origin) —
  * upstream never swaps sender/target for ORIGIN_SEES_ENEMY.
@@ -2230,7 +2230,7 @@ export class ScriptVariables {
 		return value === null ? new Point(0, 0) : new Point(value & 0xffff, value >>> 16);
 	}
 
-	/** VariableExists (GSUtils.cpp:1862–1888). Uses the literal name in every scope. */
+	/** VariableExists (GSUtils.cpp:1863–1889). Uses the literal name in every scope. */
 	variableExists(sender, name, context = "") {
 		const key = name.slice(0, IE_VARIABLE_SIZE);
 		return Boolean(

@@ -22,7 +22,7 @@ import {
 } from "../src/index.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
-// A stub area must point to itself like GemRB's real Map (Map.cpp:197);
+// A stub area must point to itself like GemRB's real Map (Map.cpp:201);
 // SetMap guards on GetCurrentArea (Scriptable.cpp:110).
 const stubMap = (o = {}) => {
 	o.getCurrentArea = () => o;

@@ -1,4 +1,4 @@
-// ScriptedAnimation::LoadAnimationFactory (ScriptedAnimation.cpp:80–180) — the BAM cycle-type
+// ScriptedAnimation::LoadAnimationFactory (ScriptedAnimation.cpp:83–183) — the BAM cycle-type
 // switch, third slice of §7.2 item 5 (r1869). This is the method that decides which BAM cycle lands in
 // which (phase, orientation) slot, so a wrong index here shows up as a VEF playing the wrong frames or
 // missing an orientation entirely.

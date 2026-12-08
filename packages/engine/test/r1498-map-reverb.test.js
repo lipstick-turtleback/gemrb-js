@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Map::MapReverb (MapReverb.cpp:9–99) — the area EFX profile law. The port had
+// Map::MapReverb (MapReverb.cpp:12–101) — the area EFX profile law. The port had
 // the whole parser but no `createMapReverb` seam, so Map.reverb stayed null and
 // every area reported the GENERIC default; r1498 wires the seam in boot and this
 // file pins the law plus the wiring on real demo data.

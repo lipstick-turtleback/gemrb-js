@@ -794,7 +794,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetLinePath / GetLineEnd (Map.cpp:2701–2709). */
+	/** GetLinePath / GetLineEnd (Map.cpp:2706–2714). */
 	getLinePath(start, dest, speed, orientation, flags) {
 		return this.tileProps
 			? calculateLinePath(this.tileProps, start, dest, speed, orientation, flags)
@@ -1214,7 +1214,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** ClearTrap (Map.cpp:3386–3397). A bbox-only region clears on the next actor-state pass. */
+	/** ClearTrap (Map.cpp:3387–3398). A bbox-only region clears on the next actor-state pass. */
 	clearTrap(actor, index) {
 		const trap = this.tileMap?.getInfoPoints()[index];
 		if (!trap?.outline?.pointIn(actor.Pos)) actor.setInTrap(0);
@@ -1510,7 +1510,7 @@ export class AreaMap extends Scriptable {
 		);
 	}
 
-	/** FillExplored and ExploreTile (Map.cpp:3012–3030). */
+	/** FillExplored and ExploreTile (Map.cpp:3017–3035). */
 	fillExplored(explored) {
 		this.exploredBitmap?.fill(explored ? 0xff : 0);
 	}
@@ -1816,14 +1816,14 @@ export class AreaMap extends Scriptable {
 		return this.spawns.find((spawn) => distance(pos, spawn.pos) < radius) ?? null;
 	}
 
-	/** IsVisibleLOS (Map.cpp:2314–2322) — both the Point and the SearchmapPoint overload. */
+	/** IsVisibleLOS (Map.cpp:2319–2327) — both the Point and the SearchmapPoint overload. */
 	isVisibleLOS(from, to) {
 		return this.tileProps
 			? isVisibleLOS(this.tileProps, from, to)
 			: (this.services.isVisibleLOS?.(from, to) ?? false);
 	}
 
-	/** IsWalkableTo (Map.cpp:2324–2335). */
+	/** IsWalkableTo (Map.cpp:2330–2341). */
 	isWalkableTo(from, to, actorsAreBlocking, caller) {
 		return Boolean(
 			this.tileProps &&
@@ -1989,7 +1989,7 @@ export class AreaMap extends Scriptable {
 		return sp;
 	}
 
-	/** AddVVCell (Map.cpp:2525–2536) — verified (insert in height order). */
+	/** AddVVCell (Map.cpp:2530–2541) — verified (insert in height order). */
 	addVVCell(vvc) {
 		this.vvcCells ??= [];
 		let i = 0;

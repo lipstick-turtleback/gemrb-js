@@ -88,7 +88,7 @@ export function bindOptionsWindow(window, svc) {
 	// Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and the flag pump
 	// loads+runs it (Interface.cpp:889–893). W10-GUISB-4.
 	optButton(window, svc, 5, 13729, () => {
-		// LoadGamePress (GUIOPT.py:453–455) is the bare hand-off — `GemRB.SetNextScript
+		// LoadGamePress (GUIOPT.py:454–456) is the bare hand-off — `GemRB.SetNextScript
 		// ("GUILOAD")`. Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and
 		// the flag pump loads+runs the script (Interface.cpp:889–893), so the engine's
 		// own GUILOAD window opens; an interim revision instead read an invented
@@ -226,7 +226,7 @@ function openHotkeyOptions() {
 	Log(LogLevel.WARNING, "GUIOPT", "OpenHotkeyOptionsWindow is not implemented (GUIOPT.py:528–531)");
 }
 
-/** OpenGameplayOptionsWindow (GUIOPT.py:286–338). Changes take effect as controls move. */
+/** OpenGameplayOptionsWindow (GUIOPT.py:292–344). Changes take effect as controls move. */
 export function openGameplayOptions(svc) {
 	const window = svc.loadWindow(8, "GUIOPT"); // GUIOPT.py:296
 	// GUIOPT.py:300 — OptHelpText(40, 18042) registers the OPTHELP alias and seeds the text;

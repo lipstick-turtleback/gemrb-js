@@ -7,7 +7,10 @@
 // 16), so the mechanical part is checked here:
 //
 //   1. the cited ORACLE FILE exists (`core/**`, `plugins/**`, `GUIScripts/**` of the checkout);
-//   2. the cited LINE RANGE fits inside that file (a range past EOF is always drift).
+//   2. the cited LINE RANGE fits inside that file (a range past EOF is always drift);
+//   3. a NAMED cite (`GetEffectOrder (EffectQueue.cpp:2229–2241)`) lands on its definition — and
+//      its START is that definition line, not 1–9 lines above it (wave-17 W17-S1-04: 83 such
+//      early cites were invisible here while the gate still printed "no stale cites").
 //
 // It deliberately does NOT claim the cited lines say what the comment says — that needs a
 // reader. It cannot run without the local oracle checkout (`_blobs_/gemrb-master`, never
@@ -22,7 +25,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-const ORACLE = resolve("_blobs_/gemrb-master/gemrb");
 // `docs/` is deliberately out of scope: it records history (audit reports and dated
 // decision entries quote the ranges as they stood), and rewriting the past is worse than
 // a stale quote in a log. Source and tests must be current.
@@ -53,7 +55,8 @@ if (rootArg >= 0) {
 	process.chdir(resolve(value));
 }
 
-const oracleRoot = ORACLE;
+// Resolved AFTER `--root`: the flag names a checkout root, so its oracle is the one under it.
+const oracleRoot = resolve("_blobs_/gemrb-master/gemrb");
 try {
 	if (!statSync(oracleRoot).isDirectory()) throw new Error("not a directory");
 } catch (error) {
@@ -188,6 +191,11 @@ function definitionSpans(ident, candidates) {
 		}
 		for (let i = 0; i < candidate.text.length; i++) {
 			const line = candidate.text[i];
+			// A COMMENT that names the function is not its definition — the W17-S1-04 sweep's
+			// worst trap was `// Must precede Map::UpdateScripts() below`, which reads like a
+			// signature to any matcher that only looks for `Name(`.
+			const trimmed = line.trimStart();
+			if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) continue;
 			if (!line.includes(ident) || line.includes(";") || line.includes("**")) continue;
 			const head = line.slice(0, line.indexOf(`${ident}(`));
 			if (line.indexOf(`${ident}(`) < 0) continue;
@@ -211,6 +219,7 @@ function definitionSpans(ident, candidates) {
 
 const problems = [];
 const nameDrift = [];
+const earlyDrift = [];
 let citeCount = 0;
 let namedCount = 0;
 let subLineCount = 0;
@@ -223,7 +232,6 @@ let subLineCount = 0;
 //    above it (a signature split over lines, a doc comment's own line).
 const NAMED =
 	/\b([A-Z][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)?) \(([A-Za-z0-9_./-]+\.(?:cpp|h|py)):(\d+)(?:[–-](\d+))?[),;]/g;
-const STRICT_NAMES = process.argv.includes("--strict-names");
 
 for (const scan of SCAN) {
 	let files;
@@ -245,6 +253,27 @@ for (const scan of SCAN) {
 				const ident = fullName.split("::").pop();
 				const start = Number(startText);
 				const end = Number(endText);
+				const spans = definitionSpans(ident, known);
+				// A capitalized word that is not defined in the oracle file (`SAV`, `INVALID`,
+				// `GetWait` in Actions.cpp — a prose mention of another class's member) cannot be
+				// judged against a definition: skip it instead of calling it drift.
+				if (!spans.length) continue;
+				// W17-S1-04: a cite displaced 1-9 lines EARLY still lands inside the right function
+				// (or on the comment above it), so `mentions` accepts it — the family wave 16 left
+				// invisible while `check-oracle-cites` reported "no stale cites". The start must BE
+				// the definition line, not merely within nine lines of it.
+				// A name may legitimately have several definitions (`#if defined(__arm__)` branches
+				// in a header, overloads): a cite that starts on ANY of them is not early.
+				const onDefinition = spans.some((s) => s.start === start);
+				const early = onDefinition
+					? undefined
+					: spans.find((s) => start < s.start && s.start - start <= 9);
+				if (early) {
+					earlyDrift.push(
+						`${file}:${i + 1} — ${fullName} (${name}:${start}) starts ${early.start - start} line(s) before its definition at ${early.start}`,
+					);
+					continue;
+				}
 				const mentions = known.some((c) =>
 					c.text.slice(Math.max(0, start - 3), end).some((l) => l.includes(ident)),
 				);
@@ -301,12 +330,19 @@ console.log(
 );
 console.log(
 	`check-oracle-cites: ${namedCount} named cite(s), ${nameDrift.length} off their definition` +
-		` (${subLineCount} more point at a branch inside it — accepted)` +
-		(STRICT_NAMES ? "" : " (report only; --strict-names fails on them)"),
+		` (${subLineCount} more point at a branch inside it — accepted)`,
 );
-if (nameDrift.length && (STRICT_NAMES || process.argv.includes("--list-names")))
-	for (const drift of nameDrift) console.error(`  ${drift}`);
-if (STRICT_NAMES && nameDrift.length) {
+if (nameDrift.length) for (const drift of nameDrift) console.error(`  ${drift}`);
+if (earlyDrift.length) {
+	for (const drift of earlyDrift) console.error(`  ${drift}`);
+	console.error(
+		`check-oracle-cites: ${earlyDrift.length} named cite(s) displaced 1-9 lines early (W17-S1-04)`,
+	);
+	process.exit(1);
+}
+// Strict by default since r2199: the tree is at 0, so any new drift is a regression, not a
+// backlog (`--list-names` still just lists; `--strict-names` is kept as the old spelling).
+if (nameDrift.length) {
 	console.error(`check-oracle-cites: ${nameDrift.length} named cite(s) off their function`);
 	process.exit(1);
 }

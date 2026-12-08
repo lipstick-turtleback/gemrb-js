@@ -63,7 +63,7 @@ function decoderFor(encoding) {
 	}
 }
 
-/** StringFromEncodedData (StringConversion.cpp:11–47) — bytes → string. */
+/** StringFromEncodedData (StringConversion.cpp:14–50) — bytes → string. */
 export function stringFromEncodedData(bytes, encoding) {
 	if (!bytes || bytes.length === 0) return "";
 	try {
@@ -79,22 +79,22 @@ export function stringFromEncodedData(bytes, encoding) {
 	}
 }
 
-/** StringFromEncodedView (StringConversion.cpp:49–58). */
+/** StringFromEncodedView (StringConversion.cpp:59–68). */
 export function stringFromEncodedView(bytes, encoding) {
 	return stringFromEncodedData(bytes, encoding.encoding ?? encoding);
 }
 
-/** StringFromASCII (StringConversion.cpp:60–64). */
+/** StringFromASCII (StringConversion.cpp:64–68). */
 export function stringFromASCII(bytes) {
 	return stringFromEncodedData(bytes, "ASCII");
 }
 
-/** StringFromUtf8 (StringConversion.cpp:83–91). */
+/** StringFromUtf8 (StringConversion.cpp:89–97). */
 export function stringFromUtf8(bytes) {
 	return stringFromEncodedData(bytes, "UTF-8");
 }
 
-/** StringFromTLK (StringConversion.cpp:66–81) — TLK encoding injected. */
+/** StringFromTLK (StringConversion.cpp:70–85) — TLK encoding injected. */
 export function stringFromTLK(bytes, tlkEncoding) {
 	if (tlkEncoding.widechar) {
 		// wchar_t bytes → UTF-16 (platform LE).

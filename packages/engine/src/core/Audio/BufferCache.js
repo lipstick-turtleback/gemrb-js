@@ -17,7 +17,7 @@
 
 import { LRUCache } from "../LRUCache.js";
 
-/** BufferCacheEntry (BufferCache.h:14–21). */
+/** BufferCacheEntry (BufferCache.h:18–25). */
 export class BufferCacheEntry {
 	constructor(handle, length) {
 		this.handle = handle; // :15

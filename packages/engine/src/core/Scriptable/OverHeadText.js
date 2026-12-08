@@ -106,7 +106,7 @@ export class OverHeadMsg {
 	}
 }
 
-/** OverHeadText (OverHeadText.h:28–46). */
+/** OverHeadText (OverHeadText.h:35–50). */
 export class OverHeadText {
 	constructor(owner, services = {}) {
 		this.owner = owner;

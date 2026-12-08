@@ -174,7 +174,7 @@ function subWindow(svc) {
 }
 
 /**
- * AddGemRBOptionsButton (GUIOPTExtra.py:45–67) — the extras entry the main
+ * AddGemRBOptionsButton (GUIOPTExtra.py:53–75) — the extras entry the main
  * options window gains. The BG2:EE case reparents the new button into the
  * window's control 12 (GUIOSTCL's own placement, "can't do this in the caller")
  * and carries the wider "GemRB   options" caption.
@@ -264,7 +264,7 @@ export function closeConfigWindow(svc = {}) {
 }
 
 /**
- * PrepareBlankWindow (GUIOPTExtra.py:74–103) — reuse the autopause window as a
+ * PrepareBlankWindow (GUIOPTExtra.py:78–107) — reuse the autopause window as a
  * full-screen host: black 180-alpha background, borderless, aliased as
  * SUB_WIN:1, title label across the top, help/done/cancel wired, then every
  * unused control (1..39, both the plain and the 0x10000000-prefixed id) deleted.
@@ -398,7 +398,7 @@ const INI_DESCS = Object.freeze({
 });
 
 /**
- * PrepareINIKeyList (GUIOPTExtra.py:105–146): the inimeta.2da rows first, in
+ * PrepareINIKeyList (GUIOPTExtra.py:107–148): the inimeta.2da rows first, in
  * table order, then every other key the ini carries (section order), skipping the
  * ignored sections. Each row is `[cleanKey, controlType, value, desc]`.
  * @returns {Array<[string, string, string, string]>}

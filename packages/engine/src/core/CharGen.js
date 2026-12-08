@@ -411,7 +411,7 @@ export function buildClass2Kits(gameData) {
 	return class2kits;
 }
 
-/** GetIWD2KitIndex (Actor.cpp:623–652) — kit usability bits → kitlist row. */
+/** GetIWD2KitIndex (Actor.cpp:625–654) — kit usability bits → kitlist row. */
 export function getIWD2KitIndex(
 	class2kits,
 	kit,
@@ -445,7 +445,7 @@ export function getIWD2KitIndex(
 	return -1;
 }
 
-/** GetClab (Actor.cpp:714–731) — the kitlist row's clab and its owning class key. */
+/** GetClab (Actor.cpp:716–733) — the kitlist row's clab and its owning class key. */
 export function getClabForKitRow(class2kits, row) {
 	for (const [key, e] of Object.entries(class2kits)) {
 		const kidx = e.indices.indexOf(row);

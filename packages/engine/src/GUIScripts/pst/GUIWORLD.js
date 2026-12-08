@@ -48,7 +48,7 @@ export function resetPstGuiWorld() {
 }
 
 /**
- * DialogStarted (GUIWORLD.py:21–35) — close the top and container windows, reveal the GUI, flag
+ * DialogStarted (GUIWORLD.py:28–42) — close the top and container windows, reveal the GUI, flag
  * the screen as a dialogue, then blank and disable the message window's Continue button so the
  * player cannot skip the spoken line.
  * @param {object} svc the GUI-script facade
@@ -72,7 +72,7 @@ export function dialogStarted(svc) {
 }
 
 /**
- * DialogEnded (GUIWORLD.py:37–42) — hand the button back: the default press, enabled, strref
+ * DialogEnded (GUIWORLD.py:41–46) — hand the button back: the default press, enabled, strref
  * 28082 ("Continue"), and the image restored.
  * @param {object} svc the GUI-script facade
  */
@@ -89,7 +89,7 @@ export function dialogEnded(_svc) {
 }
 
 /**
- * CloseContinueWindow (GUIWORLD.py:44–46) — the continue/end press: copy `DialogOption` into
+ * CloseContinueWindow (GUIWORLD.py:49–51) — the continue/end press: copy `DialogOption` into
  * `DialogChoose`. The window is deliberately *not* closed here (upstream's comment: that would
  * flicker, the handler may still want it up).
  * @param {object} svc the GUI-script facade
@@ -100,7 +100,7 @@ export function closeContinueWindow(svc) {
 }
 
 /**
- * NextDialogState (GUIWORLD.py:48–53) — drop the button's press while the player's options are
+ * NextDialogState (GUIWORLD.py:53–58) — drop the button's press while the player's options are
  * up. A missing message window is upstream's plain `return` (`:49–50`), not a failure.
  */
 export function nextDialogState() {
@@ -110,7 +110,7 @@ export function nextDialogState() {
 }
 
 /**
- * OpenEndMessageWindow (GUIWORLD.py:55–60) — strref 34602 ("End"), press closes the dialogue.
+ * OpenEndMessageWindow (GUIWORLD.py:60–65) — strref 34602 ("End"), press closes the dialogue.
  */
 export function openEndMessageWindow() {
 	const button = getMessageWindow()?.getControl?.(0) ?? null; // :56
@@ -125,7 +125,7 @@ export function openEndMessageWindow() {
 }
 
 /**
- * OpenContinueMessageWindow (GUIWORLD.py:62–68) — strref 34603 ("Continue"), same press. The
+ * OpenContinueMessageWindow (GUIWORLD.py:69–75) — strref 34603 ("Continue"), same press. The
  * two differ only in the label, which is why they are kept separate as upstream does.
  */
 export function openContinueMessageWindow() {

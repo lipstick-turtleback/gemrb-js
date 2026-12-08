@@ -265,7 +265,7 @@ export function openPriestWindow(btn, svc) {
 	)(btn);
 }
 
-/** PriestPrevLevelPress / PriestNextLevelPress (GUIPR.py:171–187). */
+/** PriestPrevLevelPress / PriestNextLevelPress (GUIPR.py:180–196). */
 export function priestPrevLevelPress(svc) {
 	if (priestSpellLevel > 0) {
 		priestSpellLevel -= 1;
@@ -324,7 +324,7 @@ export function onPriestMemorizeSpell(btn, svc) {
 	const gs = svc.gs;
 	const pc = svc.game?.getSelectedPCSingle?.();
 	const level = priestSpellLevel;
-	const win = btn.getWindow(); // btn.Window (GUIPR.py:227)
+	const win = btn.getWindow(); // btn.Window (GUIPR.py:234)
 
 	const complete = () => {
 		const memCnt = getMemorizedSpellsCount(gs, pc, SPELL_TYPE, level, false);

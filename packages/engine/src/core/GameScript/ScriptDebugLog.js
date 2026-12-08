@@ -6,7 +6,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// ScriptDebugLog (GameScript.h:342–348) — the DEBUG channel a DebugMode bit gates.
+// ScriptDebugLog (GameScript.h:343–349) — the DEBUG channel a DebugMode bit gates.
 //
 // Lives in its own leaf module rather than in `GameScript.js`: `Scriptable` needs
 // it (`Scriptable::SetLastTrigger`'s TRIGGERS line, Scriptable.cpp:654), and
@@ -20,7 +20,7 @@ import { inDebugMode } from "../Debug.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 
-/** ScriptDebugLog (GameScript.h:342–348) — a DEBUG "GameScript" line gated by a DebugMode bit. */
+/** ScriptDebugLog (GameScript.h:343–349) — a DEBUG "GameScript" line gated by a DebugMode bit. */
 export function scriptDebugLog(bit, message, ...args) {
 	if (!inDebugMode(bit)) return;
 	Log(LogLevel.DEBUG, "GameScript", message, ...args);

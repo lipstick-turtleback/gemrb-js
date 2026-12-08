@@ -10,7 +10,7 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { getCommonTables } from "../CommonTables.js";
 import { updateOverview } from "./CharOverview.js";
 
-/** OnLoad (CharGen6.py:10–20). */
+/** OnLoad (CharGen6.py:16–26). */
 export function onLoad(svc) {
 	const myChar = svc.GetVar("Slot"); // :13
 	const table = getCommonTables()?.Ability; // :14

@@ -212,12 +212,12 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
-	/** GetDictOp (Button.cpp:560–571) — a checkbox XORs its bit, everything else SETs. */
+	/** GetDictOp (Button.cpp:564–575) — a checkbox XORs its bit, everything else SETs. */
 	getDictOp() {
 		return this.flags & ButtonFlags.CHECKBOX ? BitOp.XOR : BitOp.SET;
 	}
 
-	/** UpdateState (Button.cpp:573–590) — radio: exact value match; checkbox: bit test. */
+	/** UpdateState (Button.cpp:574–591) — radio: exact value match; checkbox: bit test. */
 	updateState(sum) {
 		if (this.isDisabled()) return; // upstream FIXME kept: disabled wins over state
 		if (this.flags & ButtonFlags.RADIOBUTTON) {

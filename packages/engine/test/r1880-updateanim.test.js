@@ -1,4 +1,4 @@
-// r1880 — GUICommonWindows.UpdateAnimation (GUICommonWindows.py:31–65), the PST
+// r1880 — GUICommonWindows.UpdateAnimation (GUICommonWindows.py:32–66), the PST
 // EF_UPDATEANIM callback. It had no pin at all, and its disguise read was aimed at
 // the wrong dictionary: `GemRB.GetGameVar ("APPEARANCE")` (`:40`) is the GAME GLOBAL
 // store (`GemRB_GetGameVar` → `game->GetGlobal`, GUIScript.cpp:4175–4182), while

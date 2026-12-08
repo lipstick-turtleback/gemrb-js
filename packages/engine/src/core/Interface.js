@@ -233,22 +233,22 @@ export class ItemTypeTable {
 		}
 	}
 
-	/** GetArmorFailure (Interface.cpp:2869–2876) — verified, unit-tested (interface-itemtype.test.js). */
+	/** GetArmorFailure (Interface.cpp:2870–2877) — verified, unit-tested (interface-itemtype.test.js). */
 	getArmorFailure(itemtype) {
 		return this.#typeData(itemtype, SLOT.ARMOUR, IDT_FAILURE, 0);
 	}
 
-	/** GetShieldFailure (Interface.cpp:2878–2885) — verified, unit-tested (interface-itemtype.test.js). */
+	/** GetShieldFailure (Interface.cpp:2879–2886) — verified, unit-tested (interface-itemtype.test.js). */
 	getShieldFailure(itemtype) {
 		return this.#typeData(itemtype, SLOT.SHIELD, IDT_FAILURE, 0);
 	}
 
-	/** GetArmorPenalty (Interface.cpp:2887–2894) — verified, unit-tested (interface-itemtype.test.js). */
+	/** GetArmorPenalty (Interface.cpp:2888–2895) — verified, unit-tested (interface-itemtype.test.js). */
 	getArmorPenalty(itemtype) {
 		return this.#typeData(itemtype, SLOT.ARMOUR, IDT_SKILLPENALTY, 0);
 	}
 
-	/** GetShieldPenalty (Interface.cpp:2896–2903) — verified, unit-tested (interface-itemtype.test.js). */
+	/** GetShieldPenalty (Interface.cpp:2897–2904) — verified, unit-tested (interface-itemtype.test.js). */
 	getShieldPenalty(itemtype) {
 		return this.#typeData(itemtype, SLOT.SHIELD, IDT_SKILLPENALTY, 0);
 	}
@@ -671,7 +671,7 @@ export function setAudioDriver(driver) {
 	audioDriver = driver ?? null;
 }
 
-/** Interface::GetAudioDrv (Interface.cpp:1316–1319). */
+/** Interface::GetAudioDrv (Interface.cpp:1319–1322). */
 export function getAudioDrv() {
 	return audioDriver;
 }
@@ -689,7 +689,7 @@ export function setAmbientManager(manager) {
 	ambientManager = manager ?? null;
 }
 
-/** Interface::GetAmbientManager (Interface.cpp:1312–1315). */
+/** Interface::GetAmbientManager (Interface.cpp:1314–1317). */
 export function getAmbientManager() {
 	return ambientManager;
 }
@@ -698,7 +698,7 @@ export function setAudioPlayback(playback) {
 	audioPlayback = playback ?? null;
 }
 
-/** Interface::GetAudioPlayback (Interface.cpp:1328–1331). */
+/** Interface::GetAudioPlayback (Interface.cpp:1329–1332). */
 export function getAudioPlayback() {
 	return audioPlayback;
 }
@@ -983,22 +983,22 @@ function itemTypeQuery(itemtype, method, fallback) {
 	return itemTypeTableStore[method]?.(itemtype) ?? fallback;
 }
 
-/** GetArmorFailure (Interface.cpp:2869–2876). */
+/** GetArmorFailure (Interface.cpp:2870–2877). */
 export function getArmorFailure(itemtype) {
 	return itemTypeQuery(itemtype, "getArmorFailure", 0);
 }
 
-/** GetShieldFailure (Interface.cpp:2878–2885). */
+/** GetShieldFailure (Interface.cpp:2879–2886). */
 export function getShieldFailure(itemtype) {
 	return itemTypeQuery(itemtype, "getShieldFailure", 0);
 }
 
-/** GetArmorPenalty (Interface.cpp:2887–2894). */
+/** GetArmorPenalty (Interface.cpp:2888–2895). */
 export function getArmorPenalty(itemtype) {
 	return itemTypeQuery(itemtype, "getArmorPenalty", 0);
 }
 
-/** GetShieldPenalty (Interface.cpp:2896–2903). */
+/** GetShieldPenalty (Interface.cpp:2897–2904). */
 export function getShieldPenalty(itemtype) {
 	return itemTypeQuery(itemtype, "getShieldPenalty", 0);
 }
@@ -1309,7 +1309,7 @@ export function closeCurrentContainer({ cleanupContainer = null } = {}) {
 // Interface::CurrentStore (Interface.h) — the barter store scripts open.
 let currentStore = null;
 
-/** Interface::GetCurrentStore (Interface.cpp:3504–3507). */
+/** Interface::GetCurrentStore (Interface.cpp:3505–3508). */
 export function getCurrentStore() {
 	return currentStore;
 }
@@ -1770,7 +1770,7 @@ export function setGetStringSeams(seams) {
 }
 
 /**
- * GetString (Interface.cpp:1353–1372) — canonical string-resolution law: the
+ * GetString (Interface.cpp:1354–1373) — canonical string-resolution law: the
  * dictionary's "Strref On" flag unless the caller opted out (STRREFOFF),
  * ALL_STRINGS_TAGGED forcing RESOLVE_TAGS, and the ALTREF bit routing to the
  * alternate TLK (`strings2`, dialogf.tlk). The alternate table exists whenever the
@@ -2041,7 +2041,7 @@ export function resetEventFlag(flag) {
 	eventFlagValue &= ~flag;
 }
 
-/** ResetActionBar (Interface.h:721–726) — ActionLevel back to 0, EF_ACTION set. */
+/** ResetActionBar (Interface.h:723–728) — ActionLevel back to 0, EF_ACTION set. */
 export function resetActionBar(dictionary) {
 	dictionary.set("ActionLevel", 0);
 	setEventFlag(EventFlags.ACTION);
@@ -2786,7 +2786,7 @@ export function applySpell(spellRef, actor, caster, level) {
 	return spellCoreStore.applySpell?.(spellRef, actor, caster, level) ?? false;
 }
 
-/** Interface::ApplySpellPoint (Interface.cpp:3661–3674). */
+/** Interface::ApplySpellPoint (Interface.cpp:3662–3675). */
 export function applySpellPoint(spellRef, map, pos, caster, level) {
 	if (!spellCoreStore) {
 		Log(LogLevel.ERROR, "Core", `ApplySpellPoint ${spellRef}: no spell core installed`); // rule 12
@@ -2811,7 +2811,7 @@ export function applyEffect(effect, actor, caster, svc = {}) {
 	return applyEffectQueue(queue, actor, caster, svc);
 }
 
-/** Interface::ApplyEffectQueue (Interface.cpp:3690–3694): the Point(-1,-1) overload. */
+/** Interface::ApplyEffectQueue (Interface.cpp:3691–3695): the Point(-1,-1) overload. */
 export function applyEffectQueue(queue, actor, caster, svc = {}) {
 	return applyEffectQueueAt(queue, actor, caster, new Point(-1, -1), svc);
 }
@@ -3049,7 +3049,7 @@ export function getGroundCircle(size, index) {
 }
 
 /**
- * Interface::LoadSprites (Interface.cpp:1192–1244), called from MainInit (:548) right
+ * Interface::LoadSprites (Interface.cpp:1193–1245), called from MainInit (:548) right
  * after the resources are up, before the GUI is built. It reads the cursor table from
  * the `MainCursorsImage` ResRef (:1515, assigned from the game ini) through upstream's
  * two paths (Interface.cpp:1196–1217): a BAM factory gives one sprite per cycle at frame 0, and a
@@ -3135,7 +3135,7 @@ export function getCursorSprite() {
 }
 
 /**
- * Interface::LoadFonts (Interface.cpp:1245–1285), called from MainInit at
+ * Interface::LoadFonts (Interface.cpp:1246–1286), called from MainInit at
  * Interface.cpp:549 (after palettes + defsound, before PreloadColors at :551). Reads
  * fonts.2da and for each row loads the FONT_NAME resource through a FontManager plugin
  * (BAM → BAMFontManager, TTF → TTFImporter), keying the resulting Font under the row's
@@ -3498,7 +3498,7 @@ export class ItemDragOp extends DragOp {
 		dummy.bindDictVariable("itembutton", INVALID_VALUE);
 	}
 
-	/** Source / Destination (Control.h:84–92). */
+	/** Source / Destination (Control.h:91–99). */
 	source() {
 		return this.dragView;
 	}
@@ -3892,7 +3892,7 @@ export function applyTooltipDelay(hasFeatureFn = hasFeature, dictionary = getGui
  * under a running movie (wave-17 S1-01). */
 let currentMoviePlayer = null;
 
-/** Interface::GetMoviePlayer (Interface.h:358) — the player the current movie runs on, or null. */
+/** the running movie’s player (Interface.h:358 — the `moviePlayer` member) — the player the current movie runs on, or null. */
 export function getMoviePlayer() {
 	return currentMoviePlayer;
 }
@@ -4055,7 +4055,7 @@ export function playMovie(movieRef, seams = {}) {
 	}
 }
 
-/** Interface::IESubtitles (Interface.cpp:2151–2192): the movie's `.mov`-table
+/** Interface::IESubtitles (Interface.cpp:2159–2200): the movie's `.mov`-table
  * subtitle frames, keyed by frame number; the palette rows (non-digit names) are
  * skipped (:2164). Forward-only — upstream's FIXME (:2179). */
 class IESubtitles extends SubtitleSet {

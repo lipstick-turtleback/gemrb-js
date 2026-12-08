@@ -74,7 +74,7 @@ export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) 
 		}
 		const it = new STOItem();
 		if (itemServices) {
-			// STOImporter::GetItem (STOImporter.cpp:152–170): core->ReadItem into a temporary
+			// STOImporter::GetItem (STOImporter.cpp:153–171): core->ReadItem into a temporary
 			// CREItem (random treasure, SanitizeItem), fix it up, then CopyCREItem
 			const tmp = new CREItem();
 			tmp.ItemResRef = si.resref;
@@ -261,7 +261,7 @@ export class StoreSession {
 		return ret;
 	}
 
-	/** SelectBuy (GUISTORE.py:1033–1039) prices an entire stock entry's charge/stack count.
+	/** SelectBuy (GUISTORE.py:1034–1040) prices an entire stock entry's charge/stack count.
 	 * GetRealPrice itself has no bag arm (GUISTORE.py:1747–1801): a container store prices its
 	 * rows like any other, which is what lets the pane quote and enable them. */
 	purchasePrice(entry, pc = null) {

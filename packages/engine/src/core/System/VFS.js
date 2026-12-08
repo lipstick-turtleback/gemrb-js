@@ -542,7 +542,7 @@ export class DirectoryIterator {
 	static Hidden = 4;
 	static All = -1;
 
-	/** DirectoryIterator::DirectoryIterator (VFS.cpp:657–662) — the move-construction and
+	/** DirectoryIterator::DirectoryIterator (VFS.cpp:664–669) — the move-construction and
 	 * move-assignment overloads have no JS counterpart (no move semantics, folded in
 	 * port-resolve.mjs); Path is FixPath'ed exactly as upstream. */
 	constructor(path) {
@@ -608,7 +608,7 @@ export class DirectoryIterator {
 		}
 	}
 
-	/** Rewind (VFS.cpp:762–774) — opendir + first readdir. */
+	/** Rewind (VFS.cpp:764–776) — opendir + first readdir. */
 	rewind() {
 		this.entries = [];
 		this.index = 0;

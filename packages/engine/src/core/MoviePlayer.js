@@ -36,7 +36,7 @@ import { BufferFormat } from "./Video/Video.js";
 export const IE_FONT_ALIGN_CENTER = 0x01;
 export const IE_FONT_ALIGN_MIDDLE = 0x20;
 
-/** SubtitleSet (MoviePlayer.h:40–65) — subtitle frames rendered over the movie.
+/** SubtitleSet (MoviePlayer.h:45–70) — subtitle frames rendered over the movie.
  * The font/buffer are the host raster seam; subclasses provide the frames. */
 export class SubtitleSet {
 	constructor(font, col = new Color(255, 255, 255, 255)) {

@@ -130,7 +130,7 @@ export class DataStream {
 		);
 	}
 
-	/** WriteString (DataStream.h:150–154) — the string bytes, no terminator
+	/** WriteString (DataStream.h:157–161) — the string bytes, no terminator
 	 * (the upstream writes end-begin; a ResRef's end is its strlen). */
 	writeString(str) {
 		const bytes = new Uint8Array(str.length);
@@ -206,7 +206,7 @@ export class DataStream {
 		return new Size(w, h);
 	}
 
-	/** ReadRegion (DataStream.cpp:96–105) — asPoints: size is the max coord. */
+	/** ReadRegion (DataStream.cpp:99–108) — asPoints: size is the max coord. */
 	readRegion(asPoints = false) {
 		const origin = this.readPoint();
 		const size = this.readSize();

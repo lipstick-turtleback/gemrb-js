@@ -31,7 +31,7 @@ import { PixelFormatForSurface } from "./SDLPixelIterator.js";
 const versionOf = (pal) => pal?.getVersion?.()?.value ?? 0;
 const packed = (c) => c.packed();
 
-/** SDLVideoDriver::SetSurfacePalette (SDLVideo.cpp:486–498), SDL 2 branch. */
+/** SDLVideoDriver::SetSurfacePalette (SDLVideo.cpp:487–499), SDL 2 branch. */
 export function SetSurfacePalette(surf, pal, numcolors = 256) {
 	if (pal) {
 		return SDL.SDL_SetPaletteColors(surf.format.palette, pal, 0, numcolors) === 0;

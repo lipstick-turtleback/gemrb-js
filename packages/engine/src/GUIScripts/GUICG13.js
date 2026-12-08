@@ -17,7 +17,7 @@ import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { isAnyEE, isBG1, isBG2, isIWD1, isIWD2 } from "./GameCheck.js";
 import { colorStatsFromPortrait, openPaperDollWindow, saveStats } from "./PaperDoll.js";
 
-/** OnLoad (GUICG13.py:11–48). */
+/** OnLoad (GUICG13.py:13–49). */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "GUICG13");
 	if (!pc) return null;
@@ -31,7 +31,7 @@ export function onLoad(svc) {
 	if (!colorWindow) return null;
 	if (isBG2(svc)) positionCharGenWin(colorWindow, undefined, -6);
 
-	// BackPress (GUICG13.py:20–26)
+	// BackPress (GUICG13.py:22–28)
 	const backButton = colorWindow.getControl(13);
 	backButton?.setText(svc.getString(15416));
 	backButton?.setAction(ControlAction.Click, () => {
@@ -44,7 +44,7 @@ export function onLoad(svc) {
 	});
 	backButton?.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape
 
-	// NextPress (GUICG13.py:33–43)
+	// NextPress (GUICG13.py:35–45)
 	const doneButton = colorWindow.getControl(0);
 	doneButton?.setText(svc.getString(11973));
 	doneButton?.setAction(ControlAction.Click, () => {

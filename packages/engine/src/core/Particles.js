@@ -59,7 +59,7 @@ const sparkcolors = Array.from({ length: MAX_SPARK_COLOR }, () =>
 );
 let inited = false;
 
-/** TranslateColor (Particles.cpp:16–25) — "RGB(r,g,b)" or a packed dword. */
+/** TranslateColor (Particles.cpp:21–30) — "RGB(r,g,b)" or a packed dword. */
 function translateColor(value, color) {
 	if (value.slice(0, 4).toUpperCase() !== "RGB(") {
 		const c = strtounsigned(value, 32).val;
@@ -76,7 +76,7 @@ function translateColor(value, color) {
 	}
 }
 
-/** InitSparks (Particles.cpp:27–49) — load sprklclr.2da. */
+/** InitSparks (Particles.cpp:32–54) — load sprklclr.2da. */
 function initSparks(loadTable) {
 	const tab = loadTable?.("sprklclr");
 	if (!tab) return;
@@ -185,7 +185,7 @@ export class Particles {
 		this.timetolive = ttl;
 	}
 
-	/** SetColorIndex (Particles.cpp:69–73). */
+	/** SetColorIndex (Particles.cpp:71–75). */
 	setColorIndex(c) {
 		this.colorIdx = c;
 		this.color = new Color();
@@ -203,7 +203,7 @@ export class Particles {
 		return this.pos.y + this.pos.h;
 	}
 
-	/** AddNew (Particles.cpp:79–121) — true when no free slot remains. */
+	/** AddNew (Particles.cpp:82–124) — true when no free slot remains. */
 	addNew(point) {
 		let st;
 		switch (this.path) {

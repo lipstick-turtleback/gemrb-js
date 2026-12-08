@@ -57,7 +57,7 @@ test("r1648 W10-PLG-2: the '@' alias copies the tag STRING into PLLoop (MUSImpor
 	assert.equal(entry.PLEnd, "end");
 });
 
-// ---------- W10-GUISB-1: MakeDefault/MakeEscape (GUIClasses.py:346–350) ----------
+// ---------- W10-GUISB-1: MakeDefault/MakeEscape (GUIClasses.py:349–353) ----------
 
 test("r1648 W10-GUISB-1: Button.makeEscape/makeDefault bind GEM_ESCAPE/GEM_RETURN as SetHotKey does", () => {
 	const button = new Button(new Region(0, 0, 32, 32));

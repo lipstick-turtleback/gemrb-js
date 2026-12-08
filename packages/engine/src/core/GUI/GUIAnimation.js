@@ -53,7 +53,7 @@ export class GUIAnimation {
 	}
 }
 
-/** ColorCycle (GUIAnimation.h:74–86, GUIAnimation.cpp:10–27) — the 8-step "selected" shimmer. */
+/** ColorCycle (GUIAnimation.h:80–92, GUIAnimation.cpp:10–27) — the 8-step "selected" shimmer. */
 export class ColorCycle {
 	/** ColorCycleSteps (GUIAnimation.cpp:10): "so far everything we need uses this cycle". */
 	static steps = [6, 4, 2, 0, 2, 4, 6, 8];
@@ -101,7 +101,7 @@ export class ColorCycle {
  */
 export const globalColorCycle = new ColorCycle(7);
 
-/** PointAnimation (GUIAnimation.h:55–72, GUIAnimation.cpp:29–53) — linear lerp of a Point. */
+/** PointAnimation (GUIAnimation.h:64–81, GUIAnimation.cpp:29–53) — linear lerp of a Point. */
 export class PointAnimation extends GUIAnimation {
 	constructor(begin, end, duration, now = 0) {
 		super(now); // GUIAnimation() default: begintime = GetMilliseconds() — injected

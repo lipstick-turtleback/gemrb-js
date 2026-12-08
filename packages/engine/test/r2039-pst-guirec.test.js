@@ -147,7 +147,7 @@ function makeTables({ fighterMulti = "*" } = {}) {
 	races[59] = ["GHOST", { NAME: 3059 }];
 	const aligns = Array.from({ length: 9 }, (_, i) => [`ALIGN${i}`, { DESC_REF: 7000 + i }]);
 	return {
-		// CommonTables.Load (CommonTables.py:16–56)
+		// CommonTables.Load (CommonTables.py:17–57)
 		classes: makeTable(
 			["ID", "MULTI"],
 			CLASS_ROWS.map(([name, id]) => [

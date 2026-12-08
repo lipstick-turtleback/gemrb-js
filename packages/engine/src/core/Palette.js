@@ -37,7 +37,7 @@ RGBModifier.BRIGHTEN = 3;
 
 export const PALETTE_SIZE = 256;
 
-/** Palette (Palette.h:33–82). */
+/** Palette (Palette.h:41–83). */
 export class Palette {
 	constructor(colorOrNamed = false, back = null) {
 		this.colors = Array.from({ length: PALETTE_SIZE }, () => new Color());

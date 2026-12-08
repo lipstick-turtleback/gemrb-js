@@ -400,7 +400,7 @@ export function closeContainerWindow(svc = boundSvc) {
 	return null;
 }
 
-/** LeaveContainer (Container.py:244–247) — informs the core, which closes the
+/** LeaveContainer (Container.py:247–250) — informs the core, which closes the
  * window through the HandleGUIBehaviour container block. */
 export function leaveContainerAction(svc = boundSvc) {
 	if (!svc) return unbound("LeaveContainer");
@@ -437,7 +437,7 @@ export function takeItemContainer(svc = boundSvc) {
 	return null;
 }
 
-/** SetItemButton (Container.py:274–300) — the PST container slot override. */
+/** SetItemButton (Container.py:275–301) — the PST container slot override. */
 export function setItemButton(svc, button, slot, pressHandler, rightPressHandler) {
 	if (!button) return;
 	if (slot) {
