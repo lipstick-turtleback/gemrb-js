@@ -853,7 +853,8 @@ test("script PlaySound reaches the audio seam; a missing sound warns like Resour
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("EFF_M20")'), eng.scriptRuntime);
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("NOSUCHSD")'), eng.scriptRuntime);
 	for (let i = 0; i < 5; i++) eng.game.updateScripts();
-	// AudioPlayback::Play → SDLAudioBackend::LoadSound → Mix_PlayChannel (SDLAudio.cpp:99–123)
+	// AudioPlayback::Play → SDLAudioBackend::LoadSound (SDLAudio.cpp:99–123) → Mix_PlayChannel
+	// (ChannelManager.cpp:44)
 	assert.equal(played.length, 1, "the existing sound reaches a mixer channel");
 	assert.ok(played[0].bytes > 1000, "with its decoded PCM");
 	const miss = warnings.filter(([mod]) => mod === "ResourceManager");

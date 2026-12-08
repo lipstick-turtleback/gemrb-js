@@ -75,7 +75,7 @@ test("GetSpellMemorization creates missing page (Spellbook.cpp:689–712)", () =
 	assert.equal(sb.getSpellMemorization(99, 0), null, "bad type");
 });
 
-test("MemorizeSpell + HaveSpell + CountSpells (Spellbook.cpp:746–763, 281–301)", () => {
+test("MemorizeSpell (Spellbook.cpp:746–763) / HaveSpell (Spellbook.cpp:281–301) / CountSpells (Spellbook.cpp:187)", () => {
 	const sb = mkBook();
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);

@@ -9627,3 +9627,33 @@ an "InfoPoint NAME" over `AREImporter.cpp:874–877`. It is a **door** field —
 `GetDoor` (`:874–884`) as a 24-byte NUL-padded string under `AUTOMAP_INI`, written by
 `PutDoors` (`:1962–1967`). The pin's payload was right; its comment named the wrong record
 type, which is exactly the kind of thing the round-tripped fixture would hide.
+
+## 2026-12-07 · r2149 — GUI-5: eighteen test files (16 rows); the lessons list takes the sweep's families
+
+185 → 169. Two shapes recurred, both already recorded in the new Lesson 49 rather than
+re-learned here.
+
+**A header inline inside a .cpp title.** `GetTargetMode (GameControl.cpp:2652–2659)` and
+`InDialog (GameControl.cpp:2783–2787)` put two *header* inlines into the .cpp span of their
+setter siblings — `GetTargetMode` is `GameControl.h:164`, `InDialog` is
+`GameControl.h:169`. The title now splits them by file, which is the same rule as r2144's
+`ClearDialogStart` and r2145's `BundleDirectory`, arriving from the test side.
+
+**A wrong file, again two rows.** `FT_TOHIT` is `Interface.h:244` — `GUIOPT.py:360` is the
+checkbox that *sets* the flag, and the title had fused the two into one cite. And
+`Mix_PlayChannel` is SDL_mixer called from `plugins/SDLAudio/ChannelManager.cpp:44`; the
+port's own body is `SDLAudio.cpp:99–123`, which is `LoadSound`, so the chain now reads
+`LoadSound (SDLAudio.cpp:99–123) → Mix_PlayChannel (ChannelManager.cpp:44)`.
+
+**Neighbouring-function spans.** `ShareXP` was cited at 1573–1605 (it is **1228–1271**; 1573
+is `RestParty`'s body), the journal trio at 1783–1864 (they are 1009–1130 — the cited range
+is `RestParty`'s rest checks), `Map::HasActor` at 250–323 (it is **2578**),
+`Map::GetActorCount`/`GetActorByGlobalID`/`GetActorByScriptName` at 488–522 (they are 1987 /
+1859 / 2184), `CountSpells` at 281–301 (it is **187**; 281 is `HaveSpell`'s ResRef overload),
+`TileOverlay`'s tint branch at 27–31 (it is 31–34), `SpriteSheet::operator[]` at 33–36 (it is
+37–40), `GetExtHeader` at 218–223 (it is **171**). Each was read end-to-end before writing.
+
+The lesson refresh (rule 17) is in this commit: **Lesson 49** folds the five families the
+sweep has produced since r2143 — prose in the name slot, an identifier in another file, an
+identifier nowhere upstream, a grouped name/range pair that checks only its neighbour, and a
+span that starts above the symbol or ends in the next function.

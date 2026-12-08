@@ -71,7 +71,7 @@ test("GetXPFromCR moncrate lookup (Game.cpp:1553–1571)", () => {
 	assert.equal(g.getXPFromCR(0), 50, "cr clamped to 1");
 });
 
-test("ShareXP divide among alive PCs (Game.cpp:1573–1605)", () => {
+test("ShareXP (Game.cpp:1228–1271) divide among alive PCs", () => {
 	const g = new Game();
 	const a = mkPC();
 	const b = mkPC();
@@ -226,7 +226,7 @@ test("GetDream area dream + area-type fallback (Game.cpp:1772–1781)", () => {
 
 // ── journal delegation (round 515) ──────────────────────────────────────────
 
-test("Game journal methods delegate to Journal (Game.cpp:1783–1864)", () => {
+test("Game::GetJournalEntry / AddJournalEntry / DeleteJournalEntry (Game.cpp:1009–1130)", () => {
 	const g = new Game();
 	assert.equal(g.getJournalCount(), 0);
 	assert.equal(g.addJournalEntry(100, JournalSection.Unsolved, 0), true);

@@ -52,7 +52,7 @@ test("GetScriptingRef / GetScriptingGroup case-insensitive (ScriptEngine.h:77–
 	assert.equal(ScriptEngine.getScriptingGroup("BUTTONS").size, 1);
 });
 
-test("UnregisterScriptingRef (ScriptEngine.cpp:29–37)", () => {
+test("UnregisterScriptingRef (ScriptEngine.cpp:26–34)", () => {
 	ScriptEngine.GUIDict.clear();
 	const ref = new TestRef(3, "Labels");
 	ScriptEngine.registerScriptingRef(ref);

@@ -41,7 +41,7 @@ const mkFormat = (opts = {}) => ({
 	}),
 });
 
-test("HasTransparency (Sprite2D.cpp:73–76)", () => {
+test("HasTransparency (Sprite2D.cpp:77–80)", () => {
 	assert.equal(
 		new Sprite2D(new Region(0, 0, 2, 2), null, mkFormat({ colorKey: true })).hasTransparency(),
 		true,

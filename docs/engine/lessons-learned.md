@@ -1160,3 +1160,50 @@ was read as three lines — signature, closing brace, blank line after — becau
 strings and preprocessor blocks can end early (r2133's `SpawnChildren` enclosure, where a sub-line pointer had to
 be reworded rather than renumbered). A span whose end nobody looked at is the same class of error as a number
 nobody checked.
+
+## Lesson 49 — a cite's name slot is an identifier, and the identifier may live in another file (r2143–r2148)
+
+The cite sweep that took the tracker from 1 017 to 185 rows produced five recurring shapes,
+all of them cheap to prevent and all of them invisible to a range-only reading.
+
+**1. Prose in the name slot.** `Identifier (File:range)` is checked by the identifier, so
+whatever word sits before the parenthesis _is_ the citation's subject. Comments and test
+titles naturally put prose there — "extra slot IDs" → `IDs`, upstream's own "global phase"
+→ `Phase`, "30 FPS" → `FPS`, "switches to NONE" → `NONE`, "vs stat DC" → `DC`, "at/above
+SLOTS" → `SLOTS`, "does not create CHAPTER" → `CHAPTER`, "InfoPoint NAME" → `NAME`. The
+span can be perfectly right and the citation still wrong: it names something the file does
+not define. **Prevention:** a name slot holds only an identifier the cited file actually
+contains — put the prose before it (`IsTargeted (Game.cpp:2606–2619): PCs + controllable
+NPCs`) or name the real constant (`EFX_PROFILE_REVERB_INVALID`).
+
+**2. The identifier may not be in the cited file at all.** `ClearDialogStart` has no
+`TextArea.cpp` body (header inline, `TextArea.h:167`); `BundleDirectory` is an enum in
+`System/VFS.h`, while `VFS.cpp:139–151` is the `switch` that uses it; `RUN_BLOCK` is
+`BIKPlayer.h:88` though the table it reads is `binkdata.h:108`; `ResolveCase` is
+`System/VFS.cpp:349` and never appears in `FileCache.cpp`; `GetLighting` is `Map.cpp`,
+not `AREImporter.cpp`. **Prevention:** before writing a cite, grep the _identifier_ in the
+oracle tree — `File.cpp` may only be where the symbol is used.
+
+**3. The identifier may not exist upstream at all.** `SyncVersion`, `PutInfoPoint`,
+`SetVarAssoc`, `Interface::OpenStore`, `View_SetText`, `SetupSpellSlots`,
+`UpdateQuickSlots`, `MoveBetweenAreasEffect`: each was a port-local or remembered name that
+no oracle file defines, and each produced a cite that could never resolve. **Prevention:**
+if the grep in (2) finds nothing, the name is wrong — find the law (the enclosing function,
+the dispatch table, the renamed method) before writing a number.
+
+**4. A grouped name/range pair checks only the neighbour.** `A / B (File:1–2)` checks `B` at
+1–2; `A + B (File:1–2,3–4)` checks `B` at 1–2; `BumpAway + FindBumpSpot + IsOutOfTheWayOf
+(Movable.cpp:246–268)` was exactly `BumpAway`'s body with two other names riding along, and
+`GetActor and GetPCStats (GAMImporter.cpp:352–356,423–452,509–532)` had two ranges inside
+`GetActor` and one in `GetPCStats`. A test title is worse because it maps names onto numbers
+_positionally_: `SetTeamBit/ChangeStat/ChangeStatGlobal (Actions.cpp:517,371,394)` pairs the
+checked name with the first number, which belongs to a different function. **Prevention:**
+one name, one file, one range — in comments and in test titles alike.
+
+**5. A span that starts on the line above, or ends in the next function.** The most common
+drift in the whole sweep: the cite points at the comment line above the symbol
+(`DC_START_BITS` 1009 → 1010, `CHARGE_COUNTERS` 134 → 135), at the declaration above the
+body (`GetPitch` 103 → 99), or at a range whose tail runs into the following function
+(`MBStringFromString` 138–148 stops inside `TLKStringFromString`). **Prevention:** write a
+span the way it will be read — signature line, closing brace, blank line after — and say in
+the round that the three lines were looked at.

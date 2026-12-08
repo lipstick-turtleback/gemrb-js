@@ -27,7 +27,7 @@ test("GameControl defaults (GameControl.h:44–100)", () => {
 	assert.equal(gc.screenFlags, 1 << ScreenFlags.CenterOnActor);
 });
 
-test("SetTargetMode / GetTargetMode (GameControl.cpp:2652–2659)", () => {
+test("SetTargetMode (GameControl.cpp:2652–2659) / GetTargetMode (GameControl.h:164)", () => {
 	const gc = new GameControl();
 	gc.setTargetMode(TargetMode.Attack);
 	assert.equal(gc.getTargetMode(), TargetMode.Attack);
@@ -47,7 +47,7 @@ test("SetScreenFlags bit ops (GameControl.cpp:2775–2781)", () => {
 	assert.equal(gc.getScreenFlags() & (1 << ScreenFlags.Cutscene), 0);
 });
 
-test("SetDialogueFlags / InDialog (GameControl.cpp:2783–2787)", () => {
+test("SetDialogueFlags (GameControl.cpp:2783–2787) / InDialog (GameControl.h:169)", () => {
 	const gc = new GameControl();
 	assert.equal(gc.inDialog(), false);
 	gc.setDialogueFlags(DF.IN_DIALOG, BitOp.OR);

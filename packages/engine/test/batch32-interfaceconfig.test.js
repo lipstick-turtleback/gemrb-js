@@ -65,7 +65,7 @@ test("CoreSettings fields are mutable", () => {
 	assert.equal(c.vars.get("Foo"), 1);
 });
 
-test("CoreInitializationException is an Error (InterfaceConfig.h:13–16)", () => {
+test("CoreInitializationException is an Error (InterfaceConfig.h:28–31)", () => {
 	const e = new CoreInitializationException("bad config");
 	assert.ok(e instanceof Error);
 	assert.equal(e.name, "CoreInitializationException");
