@@ -93,7 +93,6 @@ for (const [edition, install, env, packs] of [
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,
 			vars: eng.dictionary,
-			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 			spellCast: (a, t, s) => {
 				casts.push([t, s]);
 				return eng.spellCast(a, t, s);
@@ -313,7 +312,6 @@ for (const [edition, install, env, packs] of [
 			isEE: eng.isEE,
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,
-			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 			spellCast: (a, t, s) => eng.spellCast(a, t, s),
 			UseItem: (a, s, h, f) => {
 				uses.push([s, h, f]);
@@ -467,7 +465,6 @@ for (const [edition, install, env, packs] of [
 			isEE: eng.isEE,
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,
-			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 			spellCast: (a, t, s) => eng.spellCast(a, t, s),
 			UseItem: (a, s, h, f) => eng.useItem(a, s, h, f),
 			openSpellbook: () => {},
@@ -579,7 +576,6 @@ for (const [edition, install, env, packs] of [
 			getFont: eng.cache.peekBamFont,
 			getString: eng.getString,
 			gc: eng.control,
-			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 			spellCast: (a, t, s) => eng.spellCast(a, t, s),
 			UseItem: (a, s, h, f) => eng.useItem(a, s, h, f),
 			openSpellbook: () => {},
@@ -694,7 +690,6 @@ for (const [edition, install, env, packs] of [
 			getFont: eng.cache.peekBamFont,
 			getString: eng.getString,
 			gc: eng.control,
-			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 			spellCast: (a, t, s) => eng.spellCast(a, t, s),
 			UseItem: (a, s, h, f) => eng.useItem(a, s, h, f),
 			openSpellbook: () => {},

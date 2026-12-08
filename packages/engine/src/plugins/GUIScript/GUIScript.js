@@ -520,28 +520,6 @@ export function setEquippedQuickSlot(gs, actor, slot, ability = -1) {
 	return true;
 }
 
-/** ActionQWeaponPressed (ActionsWindow.py:549–567), for the interim action bar.
- * Use engine slot IDs in place of the Python GUI's FindSlot translation
- * (GUIScript.cpp:11004–11027).
- */
-export function pressQuickWeapon(gs, actor, slot) {
-	const gc = gs.gameControl;
-	const equipped = actor.inventory.getEquippedSlot();
-	const current = actor.PCStats
-		? actor.PCStats.QuickWeaponSlots.slice(0, 4).indexOf(equipped)
-		: Inventory.getWeaponQuickSlot(equipped);
-	const magic = equipped === Inventory.getMagicSlot();
-	if ((slot === current || magic) && gc.getTargetMode() !== TargetMode.Attack) {
-		gc.setTargetMode(TargetMode.Attack);
-		gc.targetTypes = TargetMode.Attack | GA.NO_DEAD | GA.NO_SELF | GA.NO_HIDDEN;
-		return true;
-	}
-	// GemRB.GameControlSetTargetMode (GUIScript.cpp:3205–3221) uses the default filter.
-	gc.setTargetMode(TargetMode.None);
-	gc.targetTypes = GA.SELECT | GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
-	return setEquippedQuickSlot(gs, actor, slot);
-}
-
 /**
  * GemRB.SpellCast (GUIScript.cpp:11194–11279): positive types filter the
  * spellbook by bitmask. -1 reinitialises the spell list, -2 looks up a

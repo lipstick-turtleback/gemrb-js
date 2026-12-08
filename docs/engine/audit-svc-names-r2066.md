@@ -42,6 +42,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2099 (31 slices landed)**                      | **16 names / 22 sites**    |
 | **remaining at r2100 (32 slices landed)**                      | **15 names / 21 sites**    |
 | **remaining at r2101 (33 slices landed)**                      | **10 names / 13 sites**    |
+| **remaining at r2102 (34 slices landed)**                      | **9 names / 11 sites**     |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -171,6 +172,30 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2102 — `pressQuickWeapon` (2 sites): a Python module function ported into the plugin layer.**
+  Upstream `ActionQWeaponPressed (which, reset = True)` is module level in `ActionsWindow.py:549–567`;
+  the quick-weapon button calls it with the default (`:232`) and `SelectWeaponSet` passes `False`
+  (`:299–302`). The port had the law in `plugins/GUIScript/GUIScript.js` as `pressQuickWeapon(gs, actor,
+slot)`, reached through a boot host service plus the host's own member — and the copy had drifted three
+  ways: it recomputed the current set from `inventory.getEquippedSlot()` + `QuickWeaponSlots.indexOf`
+  instead of `GemRB.GetEquippedQuickSlot (pc, 1)` (`:552`), it dropped the IWD2 `reset` clamp
+  (`:554–556`, "on the main action bar we always present the same slot"), and its magic-slot test was an
+  inventory-slot comparison rather than upstream's `qs == 38` slot-table row (`:558–559`). The law is back
+  in `ActionsWindow.js` as `actionQWeaponPressed(svc, pc, which, reset = true)` — module level with the
+  binding surface passed in, the same shape as `quickSpellButton`, so it pins without a CHU window
+  (rule 8) — and the plugin function, the boot service and the host member are gone (rule 13). The magic
+  slot's row comes from the game's own slot table instead of the literal 38, so IWD2/PST compare their own
+  number (rule 15; identical on BG2). Two supporting parity fixes rode along: boot's
+  `GameControlSetTargetMode` now implements `GUIScript.cpp:3205–3221` exactly (`mode & GA_ACTION` in both
+  the target mode and `targetTypes`, plus the optional filter argument — the old copy dropped the mode
+  bits), and the facade carries `displaymsg` (`core->GetDisplayMessage()`), without which a bag-bound
+  `svc.SetEquippedQuickSlot (pc, …)` threw on `gs.displaymsg` before it could print the curse refusal
+  (`GUIScript.cpp:10952–10984`). Census **10 → 9 names / 13 → 11 sites**. FA-67. Pins:
+  `quickslot.test.js` (real BG2 demo data: the cursed set is refused and prints the HC string, the switch
+  equips, a second press arms attack with the exact filter word, the next clears it) and
+  `r1652-wave10-guisc.test.js` (the keymap's `ActionQWeapon2Pressed` still equips set 2, now through the
+  real binding).
 
 - **r2101 — the store family (`session` 4 sites, `tab`, `storeRef`, `leaveStore`, `reopenInventory`):
   the host's transaction bag replaced GUISTORE's module globals.** Upstream's store module keeps `Store`,

@@ -10,7 +10,7 @@ import { TargetMode } from "../core/GUI/GameControl.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../core/globals.js";
 import { getDraggedItem } from "../core/Interface.js";
-import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
+import { IE_INV_ITEM, Inventory, SLOT } from "../core/Inventory.js";
 import { CHG, ITEM_LOC } from "../core/Item.js";
 import { resRefEquals } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -156,7 +156,8 @@ let boundVars = null;
 let boundBar = null;
 
 /** Bind the GUIW action bar (OpenActionsWindowControls, ActionsWindow.py:127–131).
- * svc: { gs, game, isEE, getFont, gc, pressQuickWeapon, spellCast, useItem,
+ * svc: { gs, game, isEE, getFont, gc, GetEquippedQuickSlot, GameControlGetTargetMode,
+ *        GameControlSetTargetMode, SetEquippedQuickSlot, spellCast, useItem,
  *        vars, playSound(ref) }. */
 /**
  * SetQSpellBtn (ActionsWindow.py:1336–1380) — the quick-spell slot's state, border and
@@ -191,6 +192,38 @@ export function quickSpellButton(gs, btn, pc, tmp, i) {
 	const memorizedCount = usableMemoCount(pc, bookType, poi);
 	setItemText(btn, memorizedCount, -1); // always display memo count like the EEs
 	return memorizedCount ? ButtonState.UNPRESSED : ButtonState.LOCKED;
+}
+
+/**
+ * ActionQWeaponPressed (ActionsWindow.py:549–567) — pressing a quick-weapon slot:
+ * the already-equipped set (or the magic slot) arms attack targeting, any other set
+ * equips. `reset` clamps the request to the equipped set on IWD2, whose main action
+ * bar always presents the same slot (:554–556). `SelectWeaponSet` (:299–302) passes
+ * `False` so a set button always equips.
+ *
+ * Upstream compares the magic slot against the hard-coded BG2 slot-table row 38
+ * (:559, "38 is the magic slot"); the port asks the game's own slot table for that
+ * row so IWD2/PST compare their own number (rule 15) — the only deviation, and
+ * behaviourally identical on BG2.
+ *
+ * Module level with the binding surface passed in, like quickSpellButton above, so
+ * the law is pinned without a CHU window (rule 8).
+ * @param {object} svc the GemRB binding surface the bar is bound with
+ * @param {object} pc the first selected actor (GemRB.GameGetFirstSelectedActor)
+ * @param {number} which the requested quick-weapon slot (0–3)
+ * @param {boolean} [reset] the IWD2 clamp (upstream's default `True`)
+ */
+export function actionQWeaponPressed(svc, pc, which, reset = true) {
+	const qs = svc.GetEquippedQuickSlot(pc, 1);
+	let slot = which;
+	if (isIWD2(svc) && reset) slot = qs;
+	const magicSlot = svc.getGame?.()?.slotTable?.querySlot?.(Inventory.getMagicSlot()) ?? -1;
+	if ((qs === slot || qs === magicSlot) && svc.GameControlGetTargetMode() !== TargetMode.Attack) {
+		svc.GameControlSetTargetMode(TargetMode.Attack, GA.NO_DEAD | GA.NO_SELF | GA.NO_HIDDEN);
+	} else {
+		svc.GameControlSetTargetMode(TargetMode.None);
+		svc.SetEquippedQuickSlot(pc, slot, -1);
+	}
 }
 
 export function bindActionsWindow(win, svc) {
@@ -251,7 +284,11 @@ export function bindActionsWindow(win, svc) {
 	};
 	const qweapon = (which) => {
 		const pc = firstSelected();
-		if (pc) svc.pressQuickWeapon?.(pc, which);
+		if (!pc) {
+			Log(LogLevel.WARNING, "GUI", "ActionQWeaponPressed: no selected actor for set {}", which);
+			return;
+		}
+		actionQWeaponPressed(svc, pc, which);
 		refresh();
 	};
 	const stop = () => {
@@ -621,7 +658,7 @@ export function bindActionsWindow(win, svc) {
 	function selectWeaponSet(setIdx) {
 		setActionLevel(UAW.STANDARD);
 		const pc = firstSelected();
-		if (pc) svc.pressQuickWeapon?.(pc, setIdx); // ActionQWeaponPressed(setIdx, False)
+		if (pc) actionQWeaponPressed(svc, pc, setIdx, false); // :302 (reset = False)
 		refresh();
 	}
 

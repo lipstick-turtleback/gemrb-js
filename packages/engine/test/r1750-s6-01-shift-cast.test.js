@@ -112,7 +112,6 @@ async function openClericBar() {
 		getFont: eng.cache.peekBamFont,
 		gc: eng.control,
 		vars: eng.dictionary,
-		pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 		spellCast: (a, t, s) => {
 			casts.push([t, s]);
 			return eng.spellCast(a, t, s);

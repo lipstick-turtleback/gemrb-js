@@ -8199,3 +8199,45 @@ The fixture side had to move too: 8 test helpers used to put a `session` on thei
 and `r1666`'s CloseBag pins count `svc.LeaveStore` (the binding) instead of the invented member.
 
 Census 15 → 10 names, 21 → 13 sites. FA-66.
+
+## 2026-12-08 · r2102 — the quick-weapon law goes back into ActionsWindow
+
+`ActionQWeaponPressed (which, reset = True)` (`ActionsWindow.py:549–567`) is a **module function** in the
+GUI script, called by the quick-weapon button (`:232`) and by `SelectWeaponSet (setIdx)` with `reset =
+False` (`:299–302`). The port had the law one layer down, in `plugins/GUIScript/GUIScript.js`
+(`pressQuickWeapon(gs, actor, slot)`), reached from the bar through a boot host service and from the host
+through its own member — the shape rule 13 warns about, and the copy had drifted from upstream in three
+places while it sat there:
+
+- the current set was recomputed as `inventory.getEquippedSlot()` + `QuickWeaponSlots.indexOf(...)`
+  instead of `GemRB.GetEquippedQuickSlot (pc, 1)` (`:552`) — the binding's own translation law, including
+  what it answers when the equipped slot is not one of the four quick-weapon slots;
+- the IWD2 `reset` clamp was missing (`:554–556`, "on the main action bar we always present the same
+  slot"), so an IWD2 bar press could ask for a set other than the one it draws;
+- the magic slot was tested by comparing inventory slots, where upstream tests the slot-table row
+  (`qs == 38`, `:558–559`).
+
+The law is now `actionQWeaponPressed(svc, pc, which, reset = true)` in `ActionsWindow.js`, module level with
+the binding surface passed in — the same shape as `quickSpellButton` in the same file, so the rule pins
+without a CHU window (rule 8). The plugin function, the boot service member and the host member are
+deleted. Upstream's literal 38 is the BG2 slot-table row for the magic slot; the port asks the game's own
+slot table for that row so IWD2 and PST compare their own number (rule 15 — identical on BG2, where the
+row is 38).
+
+Two supporting divergences surfaced while wiring it and are fixed in the same round:
+
+- `GameControlSetTargetMode` in the facade set `targetTypes` to the default filter only. Upstream
+  (`GUIScript.cpp:3205–3221`) does `gc->SetTargetMode(TargetMode(Mode & GA_ACTION))` and
+  `gc->targetTypes = (Mode & GA_ACTION) | Types`, with `Types` an optional second argument. The attack arm
+  of the quick-weapon law passes `GA_NO_DEAD | GA_NO_SELF | GA_NO_HIDDEN` and relies on the mode bits being
+  OR'd in, which is exactly what the old copy dropped.
+- The facade carried no `displaymsg`. Every GUIScript.cpp entry point can print through
+  `core->GetDisplayMessage()`, and `GemRB_SetEquippedQuickSlot` does — the curse refusal and the set
+  feedback (`GUIScript.cpp:10939–10984`). A bag-bound `svc.SetEquippedQuickSlot (pc, …)` therefore threw on
+  `gs.displaymsg.displayConstantString` before it could say anything; the facade carries it now, which also
+  un-breaks the IWD2 chargen and PST float-menu callers of the same binding.
+
+Census 10 → 9 names, 13 → 11 sites. FA-67. Pins: `quickslot.test.js` on real BG2 demo data (cursed set
+refused with the HC string, the switch equips, the next press arms attack with the exact filter word, the
+one after clears it) and `r1652-wave10-guisc.test.js` (the keymap's `ActionQWeapon2Pressed` still equips
+set 2, now through the real binding rather than a recorded host member).

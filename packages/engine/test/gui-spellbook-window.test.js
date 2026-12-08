@@ -868,7 +868,6 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			getString: (ref) => eng.getString(ref),
 			gc: eng.control,
 			vars: eng.dictionary,
-			pressQuickWeapon: () => false,
 			spellCast: () => false,
 			useItem: () => false,
 			playSound: () => false,

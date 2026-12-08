@@ -1035,6 +1035,7 @@ export {
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 export {
+	actionQWeaponPressed,
 	bindActionsWindow,
 	setActionLevel,
 	updateActionsWindow,

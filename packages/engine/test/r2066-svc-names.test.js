@@ -21,11 +21,10 @@ const GAME = decodeURIComponent(
 	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 );
 
-/** The measured unbound set (10 names) — shrink-only, see the audit report. */
+/** The measured unbound set (9 names) — shrink-only, see the audit report. */
 const UNBOUND = [
 	"createMovement",
 	"openService",
-	"pressQuickWeapon",
 	"displayOverview",
 	"evalConsoleCommand",
 	"gamePath",
@@ -87,7 +86,7 @@ test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, 
 	// The remaining 10 are Python module helpers and host-bag contracts the port
 	// flattened onto svc and never wrote; each needs its .py read (GUISTORE.py:990
 	// `def GetPC()` is the largest). Until then this is the census.
-	assert.equal(unbound.length, 10);
+	assert.equal(unbound.length, 9);
 });
 
 test("the upstream spellings behind the r2067–r2070 renames stay bound", { skip }, async () => {

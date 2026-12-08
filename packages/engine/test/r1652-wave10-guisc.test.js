@@ -114,16 +114,20 @@ test("the action hotkeys press the bound bar (BG2:EE GUIW)", async () => {
 	const casts = [];
 	const weapons = [];
 	bindActionsWindow(win, {
+		// The host bag spreads the engine facade (apps/game's hudServices law); the
+		// ActionQWeapon law reads GetEquippedQuickSlot / SetEquippedQuickSlot /
+		// GameControl*TargetMode off it, so record the equip it performs.
+		...eng.guiScriptSvc(),
+		SetEquippedQuickSlot: (actor, slot, ability) => {
+			weapons.push(slot);
+			return eng.guiScriptSvc().SetEquippedQuickSlot(actor, slot, ability);
+		},
 		gs: eng.guiScript,
 		game: eng.game,
 		isEE: eng.isEE,
 		getFont: eng.cache.peekBamFont,
 		gc: eng.control,
 		vars: eng.dictionary,
-		pressQuickWeapon: (actor, slot) => {
-			weapons.push(slot);
-			return eng.pressQuickWeapon(actor, slot);
-		},
 		spellCast: (actor, type, spell) => {
 			casts.push([type, spell]);
 			return eng.spellCast(actor, type, spell);

@@ -2572,3 +2572,21 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     the _previous_ store current for the next visit.
     Census **15 → 10 names / 21 → 13 sites**; FA-66. Pins: the store suites (see the audit report) and
     `gui-inventory.test.js`'s real BG2:EE merchant/bag flows.
+
+49. **r2102 — `pressQuickWeapon`: an ActionsWindow module function that lived in the plugin layer.**
+    `ActionQWeaponPressed (which, reset = True)` is module level in `ActionsWindow.py:549–567`; the port
+    kept the law in `plugins/GUIScript/GUIScript.js` and reached it through a boot host service plus a
+    host member, and the copy had drifted: it recomputed the current set from
+    `inventory.getEquippedSlot()` + `QuickWeaponSlots.indexOf` instead of `GemRB.GetEquippedQuickSlot
+(pc, 1)` (`:552`), it ignored the IWD2 `reset` clamp (`:554–556`), and its magic-slot test compared
+    inventory slots instead of upstream's `qs == 38` slot-table row (`:558–559`). `ActionsWindow.js` owns
+    `actionQWeaponPressed(svc, pc, which, reset = true)` again (module level, binding surface passed in —
+    pins without a CHU window), the magic row comes from the game's slot table (rule 15; identical on
+    BG2), and the plugin function plus both host seams are deleted (rule 13). Two supporting parity
+    fixes: boot's `GameControlSetTargetMode` now implements `GUIScript.cpp:3205–3221` exactly (mode bits
+    into `targetTypes`, optional filter argument) and the facade carries `displaymsg`
+    (`core->GetDisplayMessage()`), without which a bag-bound `svc.SetEquippedQuickSlot (pc, …)` threw on
+    the curse-refusal print. Census **10 → 9 names / 13 → 11 sites**; FA-67. Pins: `quickslot.test.js`
+    (real BG2 demo data: refusal + HC string, equip, attack arm with the exact filter word, next press
+    clears) and `r1652-wave10-guisc.test.js` (the keymap's `ActionQWeapon2Pressed` still equips set 2,
+    now through the real binding).

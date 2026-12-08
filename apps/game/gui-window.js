@@ -762,7 +762,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			...hudServices,
 			getString: (ref) => eng.getString(ref),
 			gc: eng.control ?? services.gameControl,
-			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
 			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
 			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
 			// GemRB.PlaySound(ref) (GUIScript.cpp:3758–3775): ScreenAction preset, GUI channel

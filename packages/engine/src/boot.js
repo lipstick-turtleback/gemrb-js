@@ -1056,7 +1056,6 @@ import {
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
 	installPythonBindings,
-	pressQuickWeapon,
 	setJournalEntry,
 	updateJournalNote,
 } from "./plugins/GUIScript/GUIScript.js";
@@ -6130,16 +6129,23 @@ export async function bootEngine({
 				}
 				coreGameControl.toggleAlwaysRun();
 			},
-			/** GemRB.GameControlSetTargetMode (GUIScript.cpp:3205–3221) — set the mode and
-			 * the binding's default object filter; GUICommon.OpenFloatMenuWindow's
-			 * non-PST arm clears the armed mode with it (GUICommon.py:88). */
-			gameControlSetTargetMode: (mode) => {
+			/** GemRB.GameControlSetTargetMode (GUIScript.cpp:3205–3221) — `mode` is only
+			 * the GA_ACTION bits, and `targetTypes` is those bits OR'd with the caller's
+			 * filter (default GA_SELECT | GA_NO_DEAD | GA_NO_HIDDEN | GA_NO_UNSCHEDULED).
+			 * ActionsWindow.ActionQWeaponPressed passes the attack filter explicitly
+			 * (ActionsWindow.py:560), GUICommon.OpenFloatMenuWindow's non-PST arm clears
+			 * the armed mode with the default (GUICommon.py:88). */
+			gameControlSetTargetMode: (
+				mode,
+				types = GA.SELECT | GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED,
+			) => {
 				if (!coreGameControl) {
 					Log(LogLevel.ERROR, "GUIScript", "GameControlSetTargetMode: no game control");
 					return;
 				}
-				coreGameControl.setTargetMode(mode);
-				coreGameControl.targetTypes = GA.SELECT | GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
+				const action = mode & GA.ACTION;
+				coreGameControl.setTargetMode(action);
+				coreGameControl.targetTypes = action | types;
 			},
 			/** GemRB.GameControlGetTargetMode (GUIScript.cpp:3231–3241). */
 			gameControlGetTargetMode: () => coreGameControl.getTargetMode(),
@@ -6355,6 +6361,11 @@ export async function bootEngine({
 			// GetSlots, LeaveParty, UseItem, SetGlobal … threw a TypeError under their upstream
 			// names (wave-16 W16-S5-04).
 			getGame: () => gameRef.game,
+			// core->GetDisplayMessage(): every GUIScript.cpp entry point may print through
+			// it — SetEquippedQuickSlot's curse refusal and set feedback do (`GemRB.
+			// SetEquippedQuickSlot` -> GUIScript.cpp:10939–10984). `guiScript` carried it,
+			// the facade did not, so a bag-bound `svc.SetEquippedQuickSlot(pc, …)` threw.
+			displaymsg,
 			// CheckFeatCondition's callback (GUIScript.cpp:10216–10224): RunPyFunction("Feats",
 			// "Check_<cb>", …). The port's modules stand in for Python's; an absent Feats module
 			// (BG2 ships none) resolves to undefined and the binding reports "Callback failed",
@@ -8086,9 +8097,6 @@ export async function bootEngine({
 			return { sprite, hidden: false, grey: world && coreGameControl.isDisabledCursor() };
 		},
 		getQuickWeapon,
-		/** ActionsWindow.py:549–567 selects a quick weapon or arms an attack. */
-		pressQuickWeapon: (actor, slot) =>
-			canIssuePlayerCommand() && pressQuickWeapon(guiScript, actor, slot),
 		/** GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11194–11427) for the host action bar. */
 		spellCast: (actor, type, spell, resRef) =>
 			canIssuePlayerCommand() && guiSpellCast(guiScript, actor, type, spell, resRef),
