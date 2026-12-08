@@ -206,3 +206,43 @@ test("SetPos + vocabularies (Scriptable.h)", () => {
 	const so = new StoredObjects();
 	assert.equal(so.LastSpellOnMe, 0xffffffff);
 });
+
+// Regression pin (2026-12-07, reported crash): Scriptable.h:356–357 declares AddAction twice — AddAction(std::string)
+// (Scriptable.cpp:371–375) compiles the text, AddAction(Holder<Action>) (:377–411) queues the
+// record. JS has one name, so a text argument used to land in the queue verbatim and the next
+// ProcessActions threw on `action.objects[0]` (GameScript.js:551) — the travel-region click
+// crash (GameControl.cpp:2450), which repeated every tick once the bad entry was popped.
+test("AddAction(string) resolves the text overload (Scriptable.cpp:371–375)", () => {
+	const compiled = [];
+	const s = new Scriptable(ScriptableType.ST_GLOBAL, {
+		generateAction: (text) => {
+			compiled.push(text);
+			return { actionID: 1, objects: [null, null, null], flags: 0 };
+		},
+	});
+	s.addAction("NIDSpecial2()");
+	assert.deepEqual(compiled, ["NIDSpecial2()"], "the command string is compiled, not queued");
+	const queued = s.getNextAction();
+	assert.equal(typeof queued, "object", "the queue never holds the raw command string");
+	assert.ok(Array.isArray(queued.objects), "ExecuteAction reads action.objects[0]");
+});
+
+test("a string action does not poison the queue: processActions survives it", () => {
+	const seen = [];
+	const runtime = {
+		actionFlags: [],
+		log: () => {},
+		inDialog: () => false,
+		isFading: () => false,
+		isSavedTrigger: () => false, // the constructor's oncreation trigger
+		// the exact read GameScript.cpp:2234 makes before dispatch (GameScript.js:551)
+		executeAction: (_sender, action) => seen.push(action.objects[0]),
+	};
+	const s = new Scriptable(ScriptableType.ST_GLOBAL, {
+		scriptRuntime: runtime,
+		generateAction: () => ({ actionID: 1, objects: [null, null, null], flags: 0 }),
+	});
+	s.addAction("LeaveParty()"); // GameControl.cpp:990's limb
+	assert.doesNotThrow(() => s.processActions(runtime));
+	assert.deepEqual(seen, [null], "the compiled record reached ExecuteAction");
+});

@@ -4137,6 +4137,37 @@ The decisions worth recording:
 Pinned by `r1983-iwd2-weapons.test.js` (20). Remaining GUIREC slices: `DisplaySkills`, the help window
 and the level-up windows.
 
+## 2026-12-07 — `AddAction` is an overload set, and JS has one name (the travel-click crash)
+
+A reported in-browser crash — `TypeError: Cannot read properties of undefined (reading '0')` at
+`GameScript.js:551`, repeating every tick — came from the action queue holding **a command string** instead of
+an action record. `GameScript.js:551` reads `action.objects[0]`, and a string has no `objects`.
+
+The cause is a lost C++ overload. `Scriptable.h:356–357` declares `AddAction(std::string)` and
+`AddAction(Holder<Action>)`; the string limb (`Scriptable.cpp:371–375`) is `GenerateAction(actStr)` followed by
+the record limb. The port modelled only the record limb, and four GUI call sites keep upstream's literal text
+(`GameControl.cpp:990` `LeaveParty()`, `:1033` `JoinParty()`, `:2093` `Dialogue([PC])`, `:2450` `NIDSpecial2()`),
+so `party[0].addAction?.("NIDSpecial2()")` — the travel-region / world-map-edge click — pushed the string. The
+next `ProcessActions` popped it, `ExecuteAction` threw, and because the entry had already been consumed the loop
+kept running with the same poison, i.e. a crash per tick.
+
+Two changes, both at the seam upstream resolves statically:
+
+- **`Scriptable.addAction` resolves the overload**: a string argument routes to `addActionString`
+  (`Scriptable.cpp:371–375` — `GenerateAction`, then the record limb; a missing `GenerateAction` seam logs per
+  rule 12 instead of throwing). This is the one place a JS single-name method must stand in for two C++
+  signatures, and it reproduces upstream's dispatch rather than inventing behaviour (rules 1, 13).
+- **The four GUI limbs call `addActionString` explicitly**, which is how upstream's overload reads at the call
+  site; the duck-typed `?.` guards stay, so a non-actor target still degrades to a no-op as before.
+
+Not changed: `addActionInFront` keeps the record limb only — upstream declares no string overload for it.
+
+Pinned by two tests in `scriptable.test.js` (the string is compiled, and a queued string no longer reaches
+`ExecuteAction` as a record) and one in `gamecontrol-movement.test.js` (a travel-region click takes the string
+limb). Verified on the BG2:EE disc: `addAction("NIDSpecial2()")` on a booted AR0601 party member queues action 71
+with three objects and `processActions` runs clean. Row AAS-1 in
+[`found-issues-archive.md`](found-issues-archive.md).
+
 ## 2026-12-07 — the skills and feats page (r1984, GUIREC slice 6)
 
 `DisplaySkills` (GUIREC.py:809–852) closes the record: one printer runs twice, over `skillsta`/`skills`
@@ -4543,8 +4574,8 @@ upstream's own line:
 - **`Class` is the level-up's own row** (`:158–165`): `LUClass` indexes `classes.2da` and its `CLASSID` is
   what `GetIWD2Spells` turns into a `listspll` column. The learn walk and the memorisation walk must use
   the same value — the second one did not (FA-11).
-- **The book type is named on the learn call** (`:264`): `GemRB.LearnSpell` takes a *type* and the binding
-  shifts it into the actor's *mask*, so the port has to shift too (FA-10). It previously passed the type
+- **The book type is named on the learn call** (`:264`): `GemRB.LearnSpell` takes a _type_ and the binding
+  shifts it into the actor's _mask_, so the port has to shift too (FA-10). It previously passed the type
   straight through, landing every IWD2 pick in book 0.
 
 `CloseAndContinue` (`:307–325`) also differs: BG1 closes the picker and calls its own
@@ -4585,7 +4616,6 @@ Pinned by `r1996-iwd2-party-formation.test.js` (8): the empty and filled slot sh
 bindings, the Done gate, the exit confirmation's three buttons, both exit tails, `CharGen`, the timed
 equip plus the `PartyIdx` 1 contrast, and the review panes.
 
-
 ## 2026-12-07 — the first three chargen pages, and the two table laws they pin
 
 `iwd2/Gender.py`, `iwd2/Race.py` and `iwd2/Alignment.py` (r1997) are the first three steps of IWD2's
@@ -4593,7 +4623,7 @@ equip plus the `PartyIdx` 1 contrast, and the review panes.
 but between them they carry the two table laws the rest of the chain will lean on:
 
 - **`RACETEXT.ID` is the value, not the row.** `Race.SetVarAssoc("BaseRace", Races.GetValue(RaceName,
-  "ID", GTV_INT))` (`:36`) binds the button to the *game's* race id, so the same press both writes the
+"ID", GTV_INT))` (`:36`) binds the button to the _game's_ race id, so the same press both writes the
   dictionary and (through `GetRaceRowName`) resolves back to the row; binding the loop index instead
   would look right on a table whose ids happen to start at 0 and break on every other one. The page also
   reads `DESCSTR` off the resolved row (`:63`) — one lookup, two uses.
@@ -4604,7 +4634,7 @@ but between them they carry the two table laws the rest of the chain will lean o
   (`i + 1`), so `NextPress` subtracts one again before reading `ALIGNS` column 3 for the `IE_ALIGNMENT`
   value (`:76–77`). The page therefore has an off-by-one on both sides, by design.
 - **Gender's two radio pairs share one variable.** GUICG:7/8 are the icon buttons and GUICG:2/3 the
-  labelled ones; upstream binds all four to `Gender` 1/2 and gives both pairs the *same* two press
+  labelled ones; upstream binds all four to `Gender` 1/2 and gives both pairs the _same_ two press
   handlers (`:32–53`), so clicking either half moves the other. Reproducing only one pair would still
   look right in a screenshot — the law is the shared binding, and that is what the test asserts.
 
@@ -4695,13 +4725,13 @@ three placement problems that would have turned into divergent copies:
   `colorStatsFromPortrait`, and its tests stayed green (they never named the function directly — which is
   exactly why the wrong home survived this long).
 - **`FindPortraitTableRowName` was not ported at all** (`GUIPortraitCommon.py:155–160`). The page needs
-  the row *name*, not the index `FindPortraitRow` answers, plus the gender fallback: if the row the
+  the row _name_, not the index `FindPortraitRow` answers, plus the gender fallback: if the row the
   portrait file lands on is the wrong gender, the first row of the wanted one is used. It now sits next
   to `FindPortraitRow` in `GUIPortraitCommon.js`, and a test pins the fallback (a male portrait name with
   a female character reads the female row's colours).
 - **`PaperDoll.StanceAnim = "G11"` is an import-time assignment upstream** (`Appearance.py:16`) because
   GemRB loads a GUI script when it runs it. The port imports every GUI module once at boot, so the same
-  line at module scope would change the paperdoll of *every* game — BG2's included. It is therefore set
+  line at module scope would change the paperdoll of _every_ game — BG2's included. It is therefore set
   at `OnLoad` (the moment this page appears) with the reason in the file header and in the test
   (`getStanceAnim()` is `"G11"` after the page loads). This is a load-order deviation forced by the
   port's eager imports, not a change of behaviour.
@@ -4749,7 +4779,7 @@ named log lines.
 `iwd2/CSound.py` (GUICG19, r2002) is the only chargen page whose content is not a table: the list is the
 `CHR_SOUNDS` resource directory (`:41`), and the page never reads a table for it. What the table
 supplies is something else entirely — `CHARSND.2DA`'s **row order** is the order the previews speak
-(`:24–25`), so `VerbalConstants` is the row *names* in table order and `SoundIndex` walks them. Two
+(`:24–25`), so `VerbalConstants` is the row _names_ in table order and `SoundIndex` walks them. Two
 sources of order for one list is exactly the kind of thing a port can flatten without noticing: the list
 order only decides what the player sees, the table order decides what is heard.
 
@@ -4759,7 +4789,7 @@ Three more laws the round pinned:
   with `SetPlayerSound(Slot, choice)` and speaks the next constant immediately. There is no separate
   confirm step, and no separate "current selection" to keep.
 - **The default entry is gendered**: `Sound` = 0 for a female character and 21 for anyone else
-  (`:42–45`), set *before* `SetVarAssoc("Sound", 0)` binds the list — so the dictionary value and the
+  (`:42–45`), set _before_ `SetVarAssoc("Sound", 0)` binds the list — so the dictionary value and the
   list's own association disagree on purpose for a male character, and the press handlers read the list.
 - **The cursor wraps at the table's size** (`:87–92`). That wrap is also the page's only loop bound: the
   index is never more than the row count, which is what rule 21 asks for instead of an arbitrary cap.
@@ -4780,7 +4810,7 @@ rather than a 2DA, and its shape is decided by two upstream choices:
 
 - **The row index travels in the button.** Each of the five rows gets `SetValue(i)` on its Load and its
   Delete button (`:36`, `:42`) and the handler reads `btn.Value` (`:112`, `:145`) instead of closing over
-  the loop variable. That is also why the delete confirmation copies the *sender's* value onto its own
+  the loop variable. That is also why the delete confirmation copies the _sender's_ value onto its own
   Delete button (`:174`): the confirmation knows nothing but the offset, and it must survive the page
   being redrawn underneath it. The port keeps the argument-passing shape (`loadGamePress(svc, btn)`),
   which is what `Control::PerformAction` gives every handler anyway (`h(this)`,
@@ -4814,7 +4844,7 @@ meant EE, everything else meant classic BG2. GemRB has a mechanism for exactly t
 game type is not configured yet and no game data has been imported: `GUIScript::Autodetect`
 (`GUIScript.cpp:13256–13283`) walks every directory under `GUIScriptsPath/GUIScripts`, executes each
 one's `Autodetect.py` (`:13260–13268`), and then reads the weighted hint the modules left behind
-(`:13271–13279`). It is a *file-probing* mechanism, not a data one — which is why it can run before
+(`:13271–13279`). It is a _file-probing_ mechanism, not a data one — which is why it can run before
 `GameData` exists. **r2004 ports it**: `GUIScripts/AutodetectCommon.js` (the dictionary and
 `CheckFiles`, `AutodetectCommon.py:9–34`), `GUIScripts/Autodetect.js` (BG2's five files → hint 90, plus
 the two demo TTFs that set `BG2Demo`, `bg2/Autodetect.py:9–29`), `GUIScripts/iwd2/Autodetect.js` (IWD2's
@@ -4826,7 +4856,7 @@ Four decisions inside that, three of them the port's own:
 
 - **The mount root needs a listing the port did not have.** `AutodetectCommon.py:12–19` is
   `os.listdir(GamePath)` plus, if a `DATA` entry is present, `os.listdir(GamePath/data)` — the whole
-  point being that these are *loose files that no importer has opened yet*. The VFS's
+  point being that these are _loose files that no importer has opened yet_. The VFS's
   `DirectoryIterator` (`VFS.cpp:655–774`) cannot do it for the usual GamePath, which is the mount root:
   `DirExists("")` answers false before the host is ever asked (`VFS.cpp:196–197` keeps that), so the
   iterator is empty and every probe would fail at boot. Rather than weaken `DirExists` (which many
@@ -4842,7 +4872,7 @@ Four decisions inside that, three of them the port's own:
   itself never an entry), same answers.
 - **The walk is a registry, not a directory scan.** Upstream lists `GUIScripts/*/` on disk and executes
   what it finds. The port has no script files to list — it has modules — so `boot.js` holds
-  `AUTODETECT_MODULES = { bg2, iwd2 }` and the runner walks that. This is safe *because of*
+  `AUTODETECT_MODULES = { bg2, iwd2 }` and the runner walks that. This is safe _because of_
   `AddGameTypeHint`'s rule (`:12679–12681`): only a strictly heavier weight replaces the hint, so the
   result is the maximum over the modules that ran and cannot depend on their order. The honest gap is
   the modules that do not exist yet: `bg1`, `iwd`, `how`, `pst` and `demo` have no ported
@@ -4865,7 +4895,7 @@ heaviest-hint-wins and tie-keeps-first rule, the runner's two announcements and 
 
 ## 2026-12-07 — IWD2 keeps its own world overlay, and its plot death is a strref away
 
-Upstream ships `GUIScripts/GUIWORLD.py` for BG2/PST and a *separate* `GUIScripts/iwd2/GUIWORLD.py`;
+Upstream ships `GUIScripts/GUIWORLD.py` for BG2/PST and a _separate_ `GUIScripts/iwd2/GUIWORLD.py`;
 they share function names and little else. **r2005 ports IWD2's copy** as
 `GUIScripts/iwd2/GUIWORLD.js` and registers it under `GAME_SCRIPT_MODULES.iwd2.GUIWORLD`, so every
 `RunFunction("GUIWORLD", …)` the core makes (`Interface.cpp:1934–1954`, `DialogHandler.cpp:167`,
@@ -4890,7 +4920,7 @@ The differences are all structural, which is why a branch in the shared file wou
   unconditionally (the shared file swaps in 67/66 for the GemRB demo and sets
   `IE_GUI_BUTTON_NO_TOOLTIP`), and `NextDialogState` does not push focus to `MSGWIN`. Ported as
   written, with the demo case pinned as a contrast against the shared module.
-- **Two death entries, one window.** IWD2 has `DeathWindow` (reason 16498) *and* `DeathWindowPlot`
+- **Two death entries, one window.** IWD2 has `DeathWindow` (reason 16498) _and_ `DeathWindowPlot`
   (reason 32848, a plot-critical creature died). Both change the music instead of playing the death
   movie, hide the GUI, store the reason in `QuitGame1`, and schedule `DeathWindowEnd` ten ticks out;
   `DeathWindowEnd` reads the variable back (`:103`) instead of hardcoding 16498 as the shared file does.
@@ -4932,10 +4962,10 @@ What the port had to keep straight:
   a game-data string, so the token name is the whole contract; a cross-wired name prints an empty date
   with no error anywhere. The pin asserts `GAMEDAY` is written and `GAMEDAYS` is not.
 - **The title is composed, not a strref.** `Window.GetControl(5).SetText("[color=FFFF00]" +
-  GetString(16202+Chapter) + "[/color]")` (`:52`) — bg2's uses `SetText(15873)` and lets the chapter
+GetString(16202+Chapter) + "[/color]")` (`:52`) — bg2's uses `SetText(15873)` and lets the chapter
   number come from the `CurrentChapter` token inside that string. Both are ported as written; neither
   is generalised into the other.
-- **One repaint per entry.** `Text.SetText(JournalText)` sits *inside* the accumulate loop (`:76`), so
+- **One repaint per entry.** `Text.SetText(JournalText)` sits _inside_ the accumulate loop (`:76`), so
   a five-entry chapter repaints five times with a growing string. It is redundant work, and it is what
   upstream does; the port keeps the call where upstream indents it and the pin counts the repaints
   (two entries → two `setText` calls, the first carrying only the first entry).
@@ -4963,7 +4993,7 @@ skip, both arrows' clamps, and the two named refusals.
 ## 2026-12-07 — IWD2 builds its own HUD; the pane swap waits for the scripting-id half of AddSubview
 
 Every other GUI file this port has taken from `GUIScripts/iwd2/` differs from its bg2 twin in
-details. `iwd2/MessageWindow.py` differs in *architecture*: it takes no window from the host, it
+details. `iwd2/MessageWindow.py` differs in _architecture_: it takes no window from the host, it
 loads the entire bottom HUD — the options pane (which carries the small message area), the portrait
 pane stacked above it, and a separate hidden window carrying the large message area
 (`iwd2/MessageWindow.py:17–65`) — and its `UpdateControlStatus` (`:67–140`) never resizes a pane. It
@@ -4974,7 +5004,7 @@ portrait into the large window while it is up.
 `updateControlStatus` — and stops, on purpose, before the swap:
 
 - The three loads, the seven aliases and the cheat-field removal are ported as written, including
-  `OptionsWindow.AddAlias("MSGWIN")` (`:27`), which is the whole trick: the options pane *is* the
+  `OptionsWindow.AddAlias("MSGWIN")` (`:27`), which is the whole trick: the options pane _is_ the
   small message window, so `GetView("MSGWIN")` in `updateControlStatus` returns it.
 - The portrait pane is `PortraitWindow.OpenPortraitWindow(0, WINDOW_BOTTOM|WINDOW_HCENTER)` (`:43`),
   whose `needcontrols = 0` selects **window 1** of the pack (`PortraitWindow.py:255–260`; window 26
@@ -4986,7 +5016,7 @@ portrait into the large window while it is up.
 - **The swap is parked, and says so.** `:104–139` does
   `smallMW.RemoveSubview(smallMTA)`, `largeMW.AddSubview(smallMTA, None, largeID)` and
   `AddAlias(..., True)` in both directions. The port has every primitive, but upstream's `AddSubview`
-  *replaces* the view's scripting ref with the new id, while `registerScriptableControl` adds a second
+  _replaces_ the view's scripting ref with the new id, while `registerScriptableControl` adds a second
   ref — the engine then refuses it (`Alias Control 1 refused: id already taken in that group`) and the
   alias keeps pointing at the old window. A standalone probe of the four-step swap
   (`grb-tmp/r2007-swap-probe.mjs`) reproduces exactly that, so the slice ends with a named ERROR line
@@ -5012,7 +5042,7 @@ named swap gap, the unbound refusal, and the "not registered yet" switch.
 
 ## 2026-12-07 — `View_AddSubview` takes the id, so a control can change windows
 
-IWD2's HUD moves a control from one window to another and passes the *new* scripting id with it:
+IWD2's HUD moves a control from one window to another and passes the _new_ scripting id with it:
 `largeMW.AddSubview(smallMTA, None, largeID)` (`iwd2/MessageWindow.py:116`, mirrored at `:120`). That
 id is upstream's optional third argument to `View_AddSubview` (`GUIScript.cpp:1009–1085`), and the
 port ignored it — the binding took `(superView, subView, sibling)` only. **r2008 adds it.**
@@ -5036,7 +5066,7 @@ C++ side already has for the `__DEL__` branch of the same binding.
 With that, IWD2's HUD body is finished and pinned: the pane swap in both directions, the inventory
 `MsgSys` overlay (`createTextArea(0x0fff0000, x+3, y+3, w, h, "NORMAL")`, its whitish colour, the
 `msgta` background and the main area hidden behind it), and the dialogue portrait tail (locked button,
-`NO_IMAGE` when nobody is talking, else the speaker's sprite). Two things are deliberately *not* done:
+`NO_IMAGE` when nobody is talking, else the speaker's sprite). Two things are deliberately _not_ done:
 the module is still not in `GAME_SCRIPT_MODULES.iwd2` — the host builds the bottom HUD through the
 shared binder, and wiring is a host change, not a port one — and the pin asserts that switch, so
 flipping it is a deliberate act next round rather than a silent one.
@@ -5086,7 +5116,7 @@ Two decisions inside the small slice:
   for its stance.
 - **The quick-slot state is painted twice, on purpose.** `UpdateInventoryWindow` writes
   `SetVar("Equipped", Equipped)` and calls `SetVarAssoc("Equipped", i)` on the four radios
-  (`:150–156`), and *then* loops again to `SetState` exactly one of them (`:157–161`) — upstream's own
+  (`:150–156`), and _then_ loops again to `SetState` exactly one of them (`:157–161`) — upstream's own
   comment calls the radios "eeh, radio buttons" because the association alone does not settle their
   visual state after the variable is rewritten. The port keeps both loops and pins both: the variable
   write, each binding's `varName`/`value`, and the single `SELECTED` on row `Equipped` with the other
@@ -5128,15 +5158,15 @@ helpers were ported with the shared file (`InventoryCommon.js:744,768,809,855`) 
 is `DisplayItem` (`InventoryCommon.py:369–381`) plus `UpdateItemDisplay` (`:383–520`). The second one
 installs six actions on its buttons, and the port has exactly one of them:
 
-| action | upstream | port |
-| --- | --- | --- |
-| `ReadItemWindow` | `:897` | present |
-| `ConsumeItem` | `:872` | **missing** |
-| `OpenItemWindow` | `:953` | **missing** |
-| `DialogItemWindow` | `:960` | **missing** |
-| `IdentifyItemWindow` | `:996` | **missing** |
-| `AbilitiesItemWindow` | `:1036` | **missing** |
-| `ItemPress` (the closure factory all six go through) | `:363` | **missing** |
+| action                                               | upstream | port        |
+| ---------------------------------------------------- | -------- | ----------- |
+| `ReadItemWindow`                                     | `:897`   | present     |
+| `ConsumeItem`                                        | `:872`   | **missing** |
+| `OpenItemWindow`                                     | `:953`   | **missing** |
+| `DialogItemWindow`                                   | `:960`   | **missing** |
+| `IdentifyItemWindow`                                 | `:996`   | **missing** |
+| `AbilitiesItemWindow`                                | `:1036`  | **missing** |
+| `ItemPress` (the closure factory all six go through) | `:363`   | **missing** |
 
 Writing `UpdateItemDisplay` now would mean shipping it with five dead buttons and a stand-in `ItemPress`,
 i.e. exactly the port-then-delete churn rule 13 forbids; disabling them instead would ship a window that
@@ -5158,7 +5188,7 @@ the port calls `PY_BINDINGS.EnterStore` where upstream calls `GemRB.EnterStore` 
 Recorded as `disproven` row FA-12 in [`found-issues.md`](found-issues.md), with the corrected picture:
 the only genuinely absent pair is `DisplayItem` + `UpdateItemDisplay`, the description window's own
 body, whose buttons now all have their targets. The rule for every later census: look for the
-*behaviour* — the call site, the comment, the binding — never for the export keyword. Two of this
+_behaviour_ — the call site, the comment, the binding — never for the export keyword. Two of this
 session's rounds were spent on the wrong side of that mistake, which is why it is a ledger row and not
 just a plan edit.
 
@@ -5169,10 +5199,10 @@ Chasing the `IE_INV_ITEM.IDENTIFIED` constant instead of the function name found
 already ported, with a header that cites `InventoryCommon.py:376–553, 571–603` and says "BG2". Upstream
 splits that window in two: `DisplayItem` (`:369–381`) computes the itemtype from the identified flag
 and the ground flag, and `UpdateItemDisplay` (`:383–520`) paints it. The port folded both into one
-exported function named after the *other* entry point (`OpenItemInfoWindow`, `:571`). So three rounds
+exported function named after the _other_ entry point (`OpenItemInfoWindow`, `:571`). So three rounds
 of "missing" reports were chasing naming, not absence — FA-13 `disproven`.
 
-What that changes is the next action, not its size: IWD2's right-press info window is *assumed*
+What that changes is the next action, not its size: IWD2's right-press info window is _assumed_
 correct until the three game branches upstream's body carries are read against the port's single body —
 the description icon is skipped for IWD1/IWD2 (`:439–446`), the container button is 24891 on IWD2/HOW
 but 44002 on BG2/EE (`:512–517`), and spell learning is gated by `IE_LEVELMAGE` on IWD2 instead of by
@@ -5181,7 +5211,7 @@ but 44002 on BG2/EE (`:512–517`), and spell learning is gated by `IE_LEVELMAGE
 is three small branches inside one function.
 
 The census rule from FA-12 earned its keep immediately: the behaviour was found by grepping the
-*constant* the function uses, which is what "search the behaviour" means in practice.
+_constant_ the function uses, which is what "search the behaviour" means in practice.
 
 ## r2015 — the coverage read closed slice (3), and the container arm's host hook went with it
 
@@ -5219,17 +5249,17 @@ window itself promised "in the next slices". This round is that promise — `Ini
 `UpdateInventoryWindow` (`:139–167`), `RefreshInventoryWindow` (`:172–264`) and both loaders (`:169–170`), and
 the module is now registered in `GAME_SCRIPT_MODULES.iwd2` so `runGUIScript("GUIINV", …)` reaches it.
 
-Writing it from the oracle rather than from the bg2 module was the point. The IWD2 window is *not* bg2's with
+Writing it from the oracle rather than from the bg2 module was the point. The IWD2 window is _not_ bg2's with
 a flag: the six ground controls are authored transposed (68→68, 69→70, 70→72, 71→69, 72→71, 81→81) and the
 refresh undoes it through `min(5, mapped - 68)`; they get no `STONSLOT` sprites at all; there are four colour
 pickers (62/63 clothing, 82/83 hair/skin) instead of two; the portrait is its own control (84), not part of
-the paperdoll block; the pack's sliver of an info label (`0x1000003f`) is *removed* and the window shrunk by
+the paperdoll block; the pack's sliver of an info label (`0x1000003f`) is _removed_ and the window shrunk by
 167 pixels so the baked-in background cannot show; every slot gets `SetFont("NUMFONT")`; the four
 quick-weapon radios (109–112) are IWD2's alone; and the ground scrollbar's clamp is a two-column law,
 `max(0, (Count - 6 + 1) // 2)`, where bg2's is a one-column `count - 4`. Two functions with the same names
 in two packs, six different laws. That is exactly why rule 15 keeps the packs apart.
 
-The dependency chain produced the round's findings, both of the same shape: a seam called by its *Python-side*
+The dependency chain produced the round's findings, both of the same shape: a seam called by its _Python-side_
 name, made optional with `?.()`, silently answering zero on every real boot. `UpdateQuickSlots` read
 `pc.getEquippedQuickSlot()`, a method `Actor` never had (only `setEquippedQuickSlot`), so the `Equipped`
 variable was always 0 and the first radio always painted selected; behind it, the `GemRB.GetEquippedQuickSlot`
@@ -5239,12 +5269,12 @@ the facade publishes `getPlayerStat`, so IWD2's race id was 0 for everyone — i
 it, which this round's `GetActorPaperDollIWD2` does. Both are FA-15/FA-16 in the found-issues ledger, both fixed
 with the pinning test in the same commit. The lesson joins the lessons-learned family started by the
 loaded-seam work: a `?.()` on a facade name is a silent zero, and the only defence is a test that asserts the
-*value*, never the absence of a throw.
+_value_, never the absence of a throw.
 
 `GetActorPaperDoll`'s IWD2 arm (`PaperDoll.py:85–115`) is ported in the same round because the refresh cannot
 paint a paperdoll without it: the derived animation id (0x6000 + `avprefr` RACE + `avprefc` PREFIX + `avprefg`
 row, with the packed-subrace `ID >> 16` re-base through `racetext`), the `avatars` `AT_1` lookup and the
-elven `CEMB1` fallback, which upstream *prints* and the port logs at ERROR (rule 12). The CommonTables guard
+elven `CEMB1` fallback, which upstream _prints_ and the port logs at ERROR (rule 12). The CommonTables guard
 is a stated port addition: upstream would raise `AttributeError` on the unloaded global, and a window opened
 before chargen's `Load()` should paint the fallback rather than throw out of a GUI script.
 
@@ -5260,7 +5290,7 @@ across the shared `GUIScripts/GUISPL.py` and `iwd2/GUISPL.py`, with no `GUISPL.j
 `Spellbook GUISPL ToggleSpellBookWindow` keymap row in `unhardcoded/shared.js` resolved to nothing. Landing
 it in one round would have meant porting six windows and their memorisation transactions at once, which is
 how a parity round turns into an untestable blob. So the split follows the module's own seam: this round is
-the *model* the window paints from, and the next ones are the window, then the memorise/remove/info windows.
+the _model_ the window paints from, and the next ones are the window, then the memorise/remove/info windows.
 
 What landed: `BookNames` (`:18`), `GetActiveSpellBooks` (`:73–74`), `GetBookType` (`:79–82`),
 `GetMemorizedSpellsCount` (`:243–253`), the two list wrappers (`:255–259`) and `UpdateSpellBooksRow`
@@ -5271,7 +5301,7 @@ reads; that is a missing sibling, not a second implementation of the same thing.
 
 Two details are worth stating because they are exactly the kind a mechanical translation gets wrong.
 `GetActiveSpellBooks` probes `GetMemorizableSpellsCount(pc, type, 0)` — the arguments are (PartyID,
-SpellType, **Level**), so this asks for *level 0* of each of the eight book types with `Bonus` left at its
+SpellType, **Level**), so this asks for _level 0_ of each of the eight book types with `Bonus` left at its
 default, not "any level" and not "type 0". The test pins the full argument triple for all eight types, so a
 future refactor cannot quietly turn it into a level-1 scan. And `GetMemorizedSpellsCount` floors each stack
 at one: a fully depleted spell still occupies a page (`max(MemoCount, 1)`), which is why neither `len()` nor
@@ -5298,7 +5328,7 @@ module answers `OnLoad`, `ToggleSpellBookWindow`, `OpenSpellBookWindow` and the 
 `unhardcoded/shared.js:754` finally resolves — before this round the keymap entry pointed at a module that did
 not exist.
 
-**One real bug fell out of pinning it.** `Control_SetVarAssoc` takes its range as two *unsigned* ints
+**One real bug fell out of pinning it.** `Control_SetVarAssoc` takes its range as two _unsigned_ ints
 (`GUIScript.cpp:1858–1861`, `PARSE_ARGS(… "OOO|II" …)`), and `UpdateSpellBookWindow`'s last statement is
 `ScrollBar.SetVarAssoc("SpellTopIndex", SpellTopIndex, 0, known_cnt - 8)` (`GUISPL.py:241`). On a book with
 three known spells that is `max = -5`, which upstream wraps to `0xfffffffb` before `Control::SetValueRange`
@@ -5310,15 +5340,15 @@ with `>>> 0` exactly as the C binding does, and the test pins `[0, 0xfffffffb]` 
 
 The same `BindDictVariable` tail (`Control.cpp:190–192`: `GetDictOp() == BitOp::SET` ⇒ `UpdateDictValue()`)
 explains a behaviour that looks like a port bug and is not: `InitSpellBookWindow` binds the book radios and
-the level radios with `SetVarAssoc(…, i)` for `i` from high to low, so each bind mirrors *its* value into the
+the level radios with `SetVarAssoc(…, i)` for `i` from high to low, so each bind mirrors _its_ value into the
 dictionary and both `SelectedBook` and `SpellBookSpellLevel` end at 0 after `Init`. That is why upstream
-re-sets the level explicitly in `NewSpellBookWindow` (`:70`) and why `UpdateSpellBooksRow` has to *re-read*
+re-sets the level explicitly in `NewSpellBookWindow` (`:70`) and why `UpdateSpellBooksRow` has to _re-read_
 `SelectedBook` instead of remembering it — the window always opens on the first book and the first level.
 The tests do what the player does: set the variable after the window exists.
 
 Two smaller facts pinned so they do not get "fixed" later. The memorised page never writes a value onto its
 slots (upstream sets icon, tooltip, both press handlers and the counter label only), so `UnmemoSpell`'s
-`Complete` callback reads the animation control's *unset* value and `GemRB.UnmemorizeSpell` refuses with
+`Complete` callback reads the animation control's _unset_ value and `GemRB.UnmemorizeSpell` refuses with
 `Spell not found!` (`GUIScript.cpp:8749–8752`) — the port keeps that refusal and the test asserts the
 GUIScript-owned message rather than inventing an index. And `GemRB.MemorizeSpell`'s `enabled` defaults to 0
 (`GUIScript.cpp:8700`), which the screen passes through untouched; `spellbook.memorizeSpell(ks, 0)` is the
@@ -5328,7 +5358,7 @@ faithful call, not `false`.
 
 The last unwired IWD2 script was `MessageWindow`, and it was unwired in a way that reads as correct until you
 follow the import: `iwd2/Game.py` does `import MessageWindow` and then `MessageWindow.OnLoad()`, and GemRB
-puts the game's own `GUIScripts` dir *before* the generic one on `sys.path` (`GUIScript.cpp:13232–13245`), so
+puts the game's own `GUIScripts` dir _before_ the generic one on `sys.path` (`GUIScript.cpp:13232–13245`), so
 inside that file the name is **`iwd2/MessageWindow.py`** — the module that loads the whole bottom HUD itself
 (windows 0, 1 and 7, and the two text areas it swaps on a dialogue) instead of binding bg2's already-mounted
 pane. The port's `iwd2/Game.js` imported `../MessageWindow.js` explicitly, and `GAME_SCRIPT_MODULES.iwd2` had
@@ -5339,7 +5369,7 @@ have run the shared body for the same reason. FA-18 in `found-issues.md` records
 The fix is the seam's own law applied to JS imports: `iwd2/Game.js` now imports the sibling
 `./MessageWindow.js`, and the registry names that module under `iwd2`, so both the `import` and the
 `RunFunction` resolve the way upstream's `sys.path` does. The pin
-(`r2019-iwd2-message-window-wiring.test.js`) asserts the resolution for iwd2 *and* for bg2/bg2ee/bgee (which
+(`r2019-iwd2-message-window-wiring.test.js`) asserts the resolution for iwd2 _and_ for bg2/bg2ee/bgee (which
 must keep the shared binder), the `EnterGame` call order, and the contrast that matters — the shared module
 asks for window 12, the IWD2 one for window 0 — so the two paths can never quietly converge again. `r1966`'s
 assertion had pinned the shared window, which was the bug written down as a law; it now pins IWD2's options
@@ -5399,12 +5429,12 @@ in the port and already pinned: the GAM **BESTIARY** block (`BESTIARY_SIZE` 260 
 `:1332–1339`, with `gam.test.js:341–367` pinning even upstream's four-byte-early read), the **PST maze** (the
 `Game.h:138–193` layouts, the 26-byte GAM records vs the 28-byte stride, and all five bindings, pinned by
 `r1518`/`r1720`) and the **`REVERSE_DOOR`/INI-spawn/`AUTOMAP_INI`** trio (`boot.js:4546`, `Map.js:2998`,
-`boot.js:1578`). Nothing was re-ported; the plan's items 2 and 3 now say *verified* with the cites, and
+`boot.js:1578`). Nothing was re-ported; the plan's items 2 and 3 now say _verified_ with the cites, and
 `found-issues.md` carries the clean-area note so a later round skips them (rule 18).
 
 The work of the round is `GUIScripts/pst/QuitGame.js`, the first of PST's 21 GUI files. It is the clearest
 example yet of why the per-game tables exist: bg2's `QuitGame` quits and picks DemoEnd/Start by `QuitGame3`,
-iwd2's hands off to GUIWORLD's death window in twelve lines, and PST's *owns the whole chain* — the four movies
+iwd2's hands off to GUIWORLD's death window in twelve lines, and PST's _owns the whole chain_ — the four movies
 (`["", "T1DEATH", "T1ABSORB", "FINALE", "CREDITS"]`) with `QuitGame1`/`QuitGame2` each played when the variable
 is **set** (so a set 0 plays the empty entry — `is not None`, not truthiness), then `QuitGame3` choosing between
 its own `DeathWindowEnd` (pause, window 25, the var itself as the reason strref in label 0x0fffffff, Done
@@ -5450,7 +5480,7 @@ next: it loads the three bottom windows itself, needs this dial for `SetupClockW
 from here is `MessageWindow` only after `GUIWORLD`, and `Game` after both (`pst/Game.py` does
 `import MessageWindow`, which resolves inside PST's own dir: the r2019 lesson).
 
-One more thing found and *not* yet fixed, because it belongs with `pst/Game.py`: `runGUIScript` in `boot.js`
+One more thing found and _not_ yet fixed, because it belongs with `pst/Game.py`: `runGUIScript` in `boot.js`
 special-cases `Game` as `fn(guiScriptSvc())` and drops the arguments. That is fine for `EnterGame`, but
 `Actions.cpp:3034–3081`'s `RunFunction("Game", "CheckKarachUpgrade", params)` passes three parameters
 (`globalID`, `moraleDelta`, `0`), so when PST's `Game.js` lands the special case must become
@@ -5498,7 +5528,7 @@ recorded as FA-19 in `found-issues.md`:
   `random.randint(a, b)` is inclusive of both ends, so the port calls `roll(1, n + 1, 0) - 1`; the port keeps
   the engine RNG rather than Python's `random` so a headless run is reproducible.
 
-**An upstream overlap kept, not fixed.** `GetControl(6)` is the Rest button (`:41–43`) *and* pc 1's HP bar
+**An upstream overlap kept, not fixed.** `GetControl(6)` is the Rest button (`:41–43`) _and_ pc 1's HP bar
 (`:61`, `5 + pcID`). Upstream sets Rest's `OnPress` first and the bar's second, so the bar's handler replaces
 Rest's: pressing control 6 in a real PST session flips `Health Bar Settings` bit 0 rather than resting. The
 tooltip stays Rest's. The port reproduces the overwrite — reordering it to "make Rest work" would be inventing
@@ -5521,7 +5551,7 @@ of indexing a namespace object (which the lint rules forbid).
 
 **PST builds its whole bottom HUD itself.** Unlike the shared bg2 binder, which takes the pane the host
 already mounted, `onLoad` loads three windows: 0 (`ACTWIN`, bottom-left), 2 (`OPTWIN`, bottom-right) and
-7 (`MSGWIN`, bottom-centre, with `WF_DESTROY_ON_CLOSE` *cleared* so closing it hides rather than
+7 (`MSGWIN`, bottom-centre, with `WF_DESTROY_ON_CLOSE` _cleared_ so closing it hides rather than
 destroys), then calls our `pst/PortraitWindow.OpenPortraitWindow` and shifts that window 16 px left.
 Three PST-only laws are pinned rather than assumed:
 
@@ -5575,10 +5605,10 @@ not allow.
 interact:
 
 - the fighter level picks the **suffix** — `""` at 4, `"2"` at 7, `"3"` at 10 — tested most severe
-  first so a jump of two levels lands on the higher one, and only when `oldLevel` is *below* the
+  first so a jump of two levels lands on the higher one, and only when `oldLevel` is _below_ the
   threshold: 10 → 11 crosses nothing, so the function refuses. A `levelDiff` of 0 means "no old value"
   and resets `oldLevel` to 0.
-- the morale picks the **prefix** — `"g"` crossing up through 15, `"n"` up through 6 and *down*
+- the morale picks the **prefix** — `"g"` crossing up through 15, `"n"` up through 6 and _down_
   through 15, `"b"` down through 6, and `"b"` again as the fallback when nothing crossed.
 - `if not prefix and not suffix: return False` — and since the prefix else-chain always yields
   something, that test is only reachable through the level-4 threshold's empty suffix.
@@ -5605,7 +5635,7 @@ arguments still receives the facade in its first parameter.
 ## 2026-12-07 · r2026 — PST's intro and menu, and the label bug it flushed out of every pack
 
 `pst/Start.py` (71 lines) is the smallest Start in the tree — one START window with three buttons — and
-it still found a defect that had been sitting in *three* other scripts.
+it still found a defect that had been sitting in _three_ other scripts.
 
 **The script.** `OnLoad` plays `BISLOGO`, `TSRLOGO`, `OPENING` unless `SkipIntroVideos` is set, and the
 same call sets it, so a second entry never replays them; the three are chained (`playMovie` returns a
@@ -5633,7 +5663,7 @@ Font; `addVersionLabel` now passes `"REALMS"` exactly as upstream does. Pinned b
 **Recorded, not "fixed": `GemRB.Version` is a dead attribute.** `pst/Start.py:33` — and `bg2/Start.py:46,
 :82, :148`, `GUIOPT.py:75`, `iwd2/Start.py:56`, `iwd2/Options.py:27`, `demo/Start.py:32` — read
 `GemRB.Version`, while the module registers only `GEMRB_VERSION` (`GUIScript.cpp:13204`). Upstream therefore
-raises `AttributeError` on that line, which aborts `OnLoad` *before* `Focus()` and `LoadMusicPL`: no title
+raises `AttributeError` on that line, which aborts `OnLoad` _before_ `Focus()` and `LoadMusicPL`: no title
 music, no focused menu, in every game. The port keeps going with the empty string and logs the miss at
 DEBUG. Matching upstream's exception here would mean aborting a GUI script on a typo, which is not a
 behaviour worth reproducing; the deviation is one line and cited.
@@ -5656,8 +5686,8 @@ Three laws are worth writing down because a translation gets them wrong quietly:
   `ConvertPos(pos) = ((pos & 7) << 3) | (pos >> 3)`. That function is an involution, which is why the same
   call converts area names in both directions; the test asserts the involution for all 64 cells rather
   than a few sample points.
-- **`ME_WALLS` records the wall on the room's own side**, so growing into `pos + 1` sets *south* and into
-  `pos - 1` sets *north*. The generator's `WALLBITS` table is indexed in the axis order
+- **`ME_WALLS` records the wall on the room's own side**, so growing into `pos + 1` sets _south_ and into
+  `pos - 1` sets _north_. The generator's `WALLBITS` table is indexed in the axis order
   (north/east/south/west) while `WALL_SOUTH` is 1 and `WALL_NORTH` is 2 — two different orderings in the
   same file, and both are preserved.
 - **`GetPossible` prepends** (`possible[:0] = [newpos]`), so the candidate list comes out in the reverse of
@@ -5666,7 +5696,7 @@ Three laws are worth writing down because a translation gets them wrong quietly:
 
 **MB-1, the round's one deviation.** Upstream has three `while` loops with no termination argument:
 
-- the trap probe walks forward from a random cell and *wraps to 0* at the end of the table — if every cell
+- the trap probe walks forward from a random cell and _wraps to 0_ at the end of the table — if every cell
   were taken it would never exit. Bounded at one full sweep (64 probes) with a named log.
 - `while not MainRoomFits(...)` re-rolls a random 2×1 slot until one lands; on a crowded grid that is
   unbounded. Bounded at `dims²` rolls, falling back to the last slot with a log.
@@ -5696,7 +5726,7 @@ pinned.
 Three display laws come with it: a display slot may show **another real slot's** item
 (`GetSlotType(SlotMap[slot]+1)`), an inaccessible `-1` row shows **nothing at all** — not even its own
 background, because PST keeps invisible items such as `MORTEP` in those slots (`:764–771`, `:841–845`) —
-and when nothing is equipped the first quick-weapon button displays the *default weapon* (fists), which
+and when nothing is equipped the first quick-weapon button displays the _default weapon_ (fists), which
 must not be draggable (`using_fists`, `:774–778`, `:816–818`). The dropped item still goes to the
 quick-weapon slot, which is why only `OnPress` is cleared.
 
@@ -5741,7 +5771,7 @@ Next: `GUIREC`, then `GUIMA`/`GUIMG`/`GUIPR`, the save/load pair and the options
 overlay: **PST has no `loadhint` table at all**. The shared bg2 file and `iwd2/LoadScreen.py` both roll a
 hint row and print it into `MsgSys`; PST rolls nothing, prints nothing and jumps straight from the game's
 own `STR_LOADMOS` mosaic to the skull animation. Its picture law is the other difference: when the game
-string is empty the picture comes from *what is happening* — twenty `GUILS%02d` for `LS_TYPE_LOADING`, ten
+string is empty the picture comes from _what is happening_ — twenty `GUILS%02d` for `LS_TYPE_LOADING`, ten
 `GUISG%02d` for `LS_TYPE_SAVING`, the single `GUIDS10` for `LS_TYPE_UNLOADING` (`:25–31`) — with the `%02d`
 applied to `Roll(1, 20, 0)`/`Roll(1, 10, 0)`, so the ranges are 1..20 and 1..10 and the last frames are
 `GUILS20`/`GUISG10`. `SetLoadScreen` is empty here (`:16–17`): unlike IWD2 there is no per-area `areaload`
@@ -5759,7 +5789,7 @@ hint. `AUTODETECT_MODULES` now carries `pst`, and it is exported so the registry
 (the previous registry test could only reach the runner's behaviour, not the table).
 
 **LS-1, found in the sibling file.** IWD2's load screen called `loadScreen.setBackground(loadPic)` with the
-*resref string*, where upstream's `SetBackground` is the C binding (`GUIScript.cpp:2242–2266`) that resolves
+_resref string_, where upstream's `SetBackground` is the C binding (`GUIScript.cpp:2242–2266`) that resolves
 the resref through `SpriteFromPy` first. `View.setBackground` stores whatever it is given, so IWD2's load
 screen handed a string to the video driver's sprite blit. The port now goes through `viewSetBackground` —
 the same seam GUIOPTExtra already used, for exactly this reason (a colour dict vs a sprite) — and
@@ -5803,7 +5833,7 @@ when a destination was given (:82–83).
 
 `r2030-pst-guima.test.js` (8 tests) pins the registry, the map built around the editor with both
 reparented children and the `MAPNAME` label, the SET_NOTE handshake from both sides, the travel pane's
-alias/colours/`Travel` binding/click action, the MA-1 handshake (PST's control *is* the one GUIMACommon
+alias/colours/`Travel` binding/click action, the MA-1 handshake (PST's control _is_ the one GUIMACommon
 answers, and clearing it leaves none), and the note write plus its logged refusal. `gui-guima.test.js`
 (41 tests, bg2/IWD) stays green over the moved slot.
 
@@ -5811,7 +5841,7 @@ Next: `GUIREC` (1300 lines), then `GUIMG`/`GUIPR`/`GUISAVE`/`GUILOAD`.
 
 ## 2026-12-07 — PST's load window: a page the shared binder cannot draw (r2031)
 
-`pst/GUILOAD.py` (167 lines) is the thirteenth PST script and the second whose *frame* is entirely its own
+`pst/GUILOAD.py` (167 lines) is the thirteenth PST script and the second whose _frame_ is entirely its own
 (`GUIINV`'s was its slot map). The shared binder keys off controls 34/25 and its five rows, whereas PST
 authors cancel 46, load 14–17, delete 18–21, the area previews 1–4, portraits from 22 (four rows of
 `min(6, MAX_PARTY_SIZE)`), scrollbar 13, and the label blocks at `0x10000004+i` (slot name) and
@@ -5823,7 +5853,7 @@ simply re-reads `TopIndex + LoadIdx` (`:130`).
 Three upstream details are kept deliberately:
 
 - **The page opens on its last full page** (`TopIndex = len(Games) - 4`, `:61–64`) and binds the
-  scrollbar's maximum to *that* value (`:66`); the delete path re-binds it to `max(0, len - 4)` after
+  scrollbar's maximum to _that_ value (`:66`); the delete path re-binds it to `max(0, len - 4)` after
   `del Games[Pos]` (`:135`). The asymmetry is upstream's, and both ends are pinned.
 - **`SetVarAssoc` binds a control, it does not write the dictionary.** After a delete the dictionary still
   holds the old `TopIndex` until the bar is actually pressed, so the redraw that follows re-reads the same
@@ -5890,7 +5920,7 @@ grid with the arrows on 0/1 (global left/right), the name in `0x10000027`, the `
 
 What is genuinely different from PST's own mage page, and therefore worth pinning:
 
-- **The page stops at level 5, not 8** (`:126`), and each arrow redraws the *module* window
+- **The page stops at level 5, not 8** (`:126`), and each arrow redraws the _module_ window
   (`UpdatePriestWindow(PriestSpellWindow)`, `:122`/`:130`) rather than passing nothing.
 - **The known buttons get their `SetValue(i)` in the draw** (`:106`), not in the init: a button that falls
   out of the known list therefore keeps its previous value, and a button that comes back in gets the fresh
@@ -5899,7 +5929,7 @@ What is genuinely different from PST's own mage page, and therefore worth pinnin
   same call in the init (`:31–35`). Harmless upstream, but it means a redraw resets a border that a
   `EnableBorder` left off.
 - **The page carries `AdjustWindowVisibility(Window, pc, CantUseSpellbookWindow(pc, True))`** (`:49`) — the
-  priest flag reads `DRUIDSPELL` *and* `CLERICSPELL`, and a class that cannot cast either disables the whole
+  priest flag reads `DRUIDSPELL` _and_ `CLERICSPELL`, and a class that cannot cast either disables the whole
   window. PST's mage page has that call commented out upstream.
 - **The used module global is `PriestSpellWindow`**, while `PriestWindow = None` is declared at `:17` and
   never touched. The port keeps one `priestSpellWindow` slot and says so, instead of "fixing" the name.
@@ -5940,7 +5970,7 @@ Four shapes this file owns and the shared `GUISAVE.py` does not, all pinned:
   (`QuitAfterSave`, `:291–294`) or hands over to `GUIOPT.OpenOptionsWindow` (`:296`); the load-screen call
   `ConfirmedSaveGame` would make is commented out upstream (`:278`) and stays out.
 
-One seal this round needed: PST's `QuickSavePressed` uses `GemRB.SaveGame`'s *slot* prototype
+One seal this round needed: PST's `QuickSavePressed` uses `GemRB.SaveGame`'s _slot_ prototype
 (`SaveGame(1, -1, preview)`, `GUIScript.cpp:4304`, `:4358–4365`), while the facade only carried the
 `(save, name, preview)` form. The facade now also exposes `saveGameSlot(index, preview)` →
 `CreateSaveGameAtIndex(slot, MultipleQuickSaves, preview)`, so the second prototype is reachable —
@@ -5955,7 +5985,7 @@ between two GAMEWIN states; the frame wiring (`SaveIdx` bindings, picture-only p
 event proxy); the `len - 4 + 1` seed with no scrollbar range; the page toggle; the three-way row draw
 (save / Empty / blank) with the file date in the list; the detail window (Overwrite vs Save, the game-date
 label, the name edit's ValueChange/Done, the captured preview, the portrait flags, the grey modal and the
-focus *after* it); its toggle; the empty-name Save button; `ConfirmedSaveGame` (save call, both toggles, and
+focus _after_ it); its toggle; the empty-name Save button; `ConfirmedSaveGame` (save call, both toggles, and
 the logged empty name); the slot-form quick save; the delete question (hidden page, GUISAVE 3, default and
 escape, focus without a modal); the confirmed delete (removal, the dictionary write the load page does not
 do, the `len - 4 + 1` range, the redraw, the page left hidden); cancel vs confirm's global; both
@@ -5970,11 +6000,11 @@ read-only dump of the last entries.
 
 The quest law (`:156–234`) has two traps that a "tidy" implementation would lose, both pinned:
 
-- **The ending suffix is `chr(ord('A') + e)` for the loop index `e`** (`:185–188`), so the first *suffixed*
+- **The ending suffix is `chr(ord('A') + e)` for the loop index `e`** (`:185–188`), so the first _suffixed_
   ending is `B`, not `A`: `possibleEndings = 2` reads `completeChecks` (plain) and `completeChecksB`.
 - **A block with zero checks counts as satisfied.** `completed`/`assigned` start at 1 and the loop may not
-  run, so a quest whose `completeChecks` is absent is *completed* with the default description "0"
-  (`:189–199`), and one that has completion checks but no `assignedChecks` is *assigned* (`:207–218`). A
+  run, so a quest whose `completeChecks` is absent is _completed_ with the default description "0"
+  (`:189–199`), and one that has completion checks but no `assignedChecks` is _assigned_ (`:207–218`). A
   quest is only invisible when a real check fails in both blocks — which is why the two lists are rebuilt,
   never patched.
 
@@ -6013,7 +6043,7 @@ module-level functions.
   calls `CreatePlayer("charbase", 1)` (`:53`).
 - **The pools are the page's own module state**, not the character's: `TotPoints = 21` for chargen after
   seeding every stat to 9 (`:66–69`), `TotPoints = LevelDiff` with `StatLimit = [25]*6` for a level-up
-  (`:60–65`), and `StatLowerLimit` is captured from the actor's *base* stats on the level-up path (`:63`) but
+  (`:60–65`), and `StatLowerLimit` is captured from the actor's _base_ stats on the level-up path (`:63`) but
   stays `[9]*6` on chargen (`:28`). The port mirrors that with `getPlayerStat`/`setPlayerStat`'s base flag —
   `base = 1` maps to `actor.getBase`, so a level-up's floor is the unmodified stat.
 - **The STR row is a ladder, not a number.** `strPress` walks `extras = (30, 60, 90, 99, 100)`: 18/0 → 18/30,
@@ -6045,7 +6075,7 @@ driving five slot buttons (`FloatMenuWindow.py:26–55`). The port keeps one exp
 `def` (the GUI script dispatcher names them) plus the module state getters the tests read.
 
 - **Opening pauses the game and hijacks the selection handler** (`:96–115`, `:207–213`): `OnClose`
-  restores whatever `SelectionChangeHandler` was installed before, unpauses, and then *uses* the row that
+  restores whatever `SelectionChangeHandler` was installed before, unpauses, and then _uses_ the row that
   was selected — quick item (`:104–105`), quick weapon (`:106–107`) or spell (`:108–111`). There is no
   Confirm press: closing the wheel is the action. The port reads the previous handler from
   `GUICommonWindows.getSelectionChangeHandler` instead of the Python closure capture, which is the same
@@ -6055,7 +6085,7 @@ driving five slot buttons (`FloatMenuWindow.py:26–55`). The port keeps one exp
   and anchor (`:184–191`) before painting. `PST` then pulls `SetButtonAnchor`'s inset to y=1 through
   `GUICommon.py:816`.
 - **Weapons mode always ends with Guard in slot 0**: `UpdateFloatMenuItem` paints `10+i`, but `i == 4` calls
-  `UpdateFloatMenuGroupAction(0)` (`:352–355`), which repaints *slot 0* with `ACT_DEFEND`. So a quick-weapon
+  `UpdateFloatMenuGroupAction(0)` (`:352–355`), which repaints _slot 0_ with `ACT_DEFEND`. So a quick-weapon
   wheel shows the four slots plus Guard and the identified item at index 0 is overwritten — upstream
   behaviour, pinned by the test rather than "fixed".
 - **The two icon painters reset each other**: items use `SetSprites('AMGENS'|'AMHILITE', 0, 0, 1, 0, 0)`
@@ -6118,7 +6148,7 @@ the facade replaces.
   cell blank, actions binding both cells to `KeyAction` (`:399–416`). `OnActionLabelPress` (`:420–436`) is
   ported but deliberately unbound — upstream's two `OnPress` lines are comments (`:410`, `:415`).
 - **The movie list is the `MOVIDESC` table**: options are column 0 of every row (`:464`), `SelectedMovie`
-  starts at 0, and Play resolves the row *name* (`:473`) — the movie resref — before `PlayMovie(key, 1)`.
+  starts at 0, and Play resolves the row _name_ (`:473`) — the movie resref — before `PlayMovie(key, 1)`.
 
 New helpers in the shared `GUIOPTControls.js` (rule 4 — the canonical home upstream is
 `GUIOPTControls.py`): `optHelpText` (`:133–141`, aliases `OPTHELP` and keeps the strref as the control's
@@ -6150,15 +6180,15 @@ registers it and deletes both stubs plus that FloatMenu refusal.
 
 Four upstream laws the round pins rather than tidies:
 
-- **TNO's header is per class** (`:373–390`): the Nameless One reads the level/XP *pair of his current
-  class* (`LEVEL`/`XP`, `LEVEL2`/`XP_MAGE`, or `LEVEL3`/`XP_THIEF`) and has no second class; everyone else
+- **TNO's header is per class** (`:373–390`): the Nameless One reads the level/XP _pair of his current
+  class_ (`LEVEL`/`XP`, `LEVEL2`/`XP_MAGE`, or `LEVEL3`/`XP_THIEF`) and has no second class; everyone else
   is single-classed or a multiclass pair whose XP is **halved** (`:396`) and whose second row is
   `Classes.GetRowName(3)` unless `HasMultiClassBits` says 3 — the "fighter/mage" id — in which case row 0.
 - **`GetNextLevelExp` is PST's own** (`:425–435`): below 20 it is `xplevel[Class, Level+1]`, at 20 and past
   it extrapolates `LVL21PLS[Class].XPGAP · (level − 19)` on top of the level-20 cell. The shared
   `LUCommon` helper stops at the last NextLevel column and answers 0, so this is not a duplicate but a
   different law — it stays local to the file.
-- **The record rows are `GUIRECCommon.TypeSetStats` data, not layout**: `'s'` rows carry a *stat id* (the
+- **The record rows are `GUIRECCommon.TypeSetStats` data, not layout**: `'s'` rows carry a _stat id_ (the
   formatter reads base and modified from the actor), `'d'` rows are already-resolved strings, and an
   all-zero block emits the PST "none" strref 41275 rather than a blank.
 - **`18/xx`** is `%02d` of `STREXTRA % 100` (`:163–166`) and every label reddens when the modified stat
@@ -6195,14 +6225,14 @@ getters/reset.
   `30%` and a party with no kills answers `0%` rather than dividing; the strongest-kill row answers the
   PST "none" strref **41275** only for the sentinel `BestKilledName == -1` (`:644–646`); the time row is
   the pair `SetCurrentDateTokens(stat, True)` (tokens only) + strref **41277** (`:648–650`), which is why
-  the label must be resolved *through* `GetString` for `<GAMEDAYS>`/`<HOUR>` to appear; and the eight
+  the label must be resolved _through_ `GetString` for `<GAMEDAYS>`/`<HOUR>` to appear; and the eight
   value labels are repainted white on every open (`:677–700`) — upstream sets them unconditionally, so a
   label the pack did not author is a logged refusal here instead of a silent skip.
 - **`OpenBiographyWindow`** (`:708–740`) — GUIREC:12, the `bios.2da` `BIO` cell of the PC's `SPECIFIC`
   row cast through `int()`. Missing table, missing row and missing window are three separately named
   logs (upstream raises on the first two).
 - **The toggle pair** (`:604–611`, `:712–718`): a second press on either page closes it, but the
-  information page closes a biography *on top of it* first, and closing the biography re-shows the
+  information page closes a biography _on top of it_ first, and closing the biography re-shows the
   information page's grey modal shadow. Both are pinned as state transitions, not just as text.
 
 **FA-21 (fixed here).** The facade had no `GetPCStats`: `GUIScript.cpp:5721–5772` is ported in
@@ -6237,15 +6267,15 @@ round can stay about wiring: `GetNewTNOSaves` (`GUIREC.py:1184–1217`), `IsNewM
 
 Four laws worth naming, each pinned rather than tidied:
 
-- **TNO's saves are a best-of-three.** `GetNewTNOSaves` reads `SAVEWAR`, `SAVEWIZ` *and* `SAVEROG` at each
+- **TNO's saves are a best-of-three.** `GetNewTNOSaves` reads `SAVEWAR`, `SAVEWIZ` _and_ `SAVEROG` at each
   class's own level (the levelling class at the level being reached) and keeps the lowest value per row;
   a class at level 21 or past it is skipped because the tables end there. So the answer is the
   per-row minimum across all three, not the levelling class's table.
 - **New ground, not raw levels.** `IsNewMaxTNOLevel` compares the level being reached with
-  `max(Level - LevelDiff)` — TNO's previous best in *any* class — and `GetSingleClassHP`/
+  `max(Level - LevelDiff)` — TNO's previous best in _any_ class — and `GetSingleClassHP`/
   `GetConHPBonus` use it twice: repeats pay a flat 1 HP and no CON bonus, and only the genuinely new
   levels roll `hpclass` → the per-class table (`SIDES`/`ROLLS`/`MODIFIER` through `core->Roll`, with the
-  *row* clamped at 20 while the level keeps climbing).
+  _row_ clamped at 20 while the level keeps climbing).
 - **`Level`/`LevelDiff` are arrays.** Upstream's `LUCommon.GetNextLevels` answers one entry per class and
   the helpers index them positionally, so the module state (and `getLevelUpState`) now carries arrays;
   r2039's pin was re-pinned to that shape.
@@ -6274,7 +6304,7 @@ is the next round. Both are ported as written upstream, with the module state th
 
 - **The class level goes where `LEVEL_STATS` says.** Upstream picks the stat with
   `LEVEL_STATS[switcher_class]` and falls back to `IE_LEVEL` when the class has no row
-  (`:753–762`) — the switcher being the class the *chosen* proficiency belongs to, resolved through
+  (`:753–762`) — the switcher being the class the _chosen_ proficiency belongs to, resolved through
   `namelessOneClass` and the `clastext` row name. The port reproduces that two-step lookup instead of
   guessing a stat from the class id, so a kit or a dual-class shape lands where GemRB lands.
 - **Both HP pools are written, and the repeat is flat.** `hp` and `hp2` take
@@ -6305,15 +6335,15 @@ it the module is registered in the `GAME_SCRIPT_MODULES.pst` overlay and
 
 - **Two `LUCommon` helpers were missing and are now ported.** `GetNextLevels` (`LUCommon.py:27–59`)
   is the only place that knows TNO draws from three separate XP stats (`IE_XP`/`IE_XP_MAGE`/
-  `IE_XP_THIEF`) while every other character divides its XP by the class *count*; `GetLevelDiff`
+  `IE_XP_THIEF`) while every other character divides its XP by the class _count_; `GetLevelDiff`
   (`:61–78`) applies `max(0, Level - current)` with the dual-swap's stat order. The PST page is their
   first caller, but the law is generic — the helpers live in `GUIScripts/LUCommon.js`, not in the
   game's file.
 - **Upstream's level-count loop needs a progress bound.** `while avatar_header['XP'] >=
-  GetNextLevelExp(NextLevel, Class)` (`:999–1001`, `:1049–1052`, `:1076–1079`) terminates only
+GetNextLevelExp(NextLevel, Class)` (`:999–1001`, `:1049–1052`, `:1076–1079`) terminates only
   because the PST `GetNextLevelExp` (`:425–436`) extrapolates past level 20 with `LVL21PLS`'s XPGAP.
   A class row whose XPGAP is 0 makes the Python loop spin forever, so the port requires the threshold
-  to *rise* at every step and otherwise stops with a logged warning (rule 21). The bound is the
+  to _rise_ at every step and otherwise stops with a logged warning (rule 21). The bound is the
   helper's own arithmetic, not an invented iteration cap.
 - **`LevelUp.getNewSpells` takes the port's `(old, new)` pair.** Upstream reads
   `Level`/`LevelDiff` out of its module globals; the port's helper takes `{name, level, newLevel}`
@@ -6343,11 +6373,11 @@ all five are faithful, and the read's real product was the cite sweep around the
   scores OVERLOAD because the port's one body serves both upstream overloads; `RemoveContent`'s two
   rows are the 1-arg/2-arg pair the port spells `removeContent`/`removeContentInternal`;
   `DeleteContentsInRect` scores SHALLOW because the port carries a logged no-layout guard upstream
-  asserts against (`:618`), which *adds* branches while removing none; `AppendText` is the same
-  overload-pair story and `TextContainer::DrawContents` scores *above* upstream for the same reason.
+  asserts against (`:618`), which _adds_ branches while removing none; `AppendText` is the same
+  overload-pair story and `TextContainer::DrawContents` scores _above_ upstream for the same reason.
 - **The port's GUI cites had drifted because it was written against an older oracle.** The GUI files
   were ported before the `_blobs_/gemrb-master` checkout reached its current revision, so a doc block
-  naming a function carried the span that function had *then*. `TextContainer.cpp` gained lines
+  naming a function carried the span that function had _then_. `TextContainer.cpp` gained lines
   steadily (its `RemoveContent` was `378–382`, it is `396–399` now; `DrawContents` was `702–729`, it
   is `734–760`), so a single offset cannot repair them — each range has to be re-derived from the
   function the doc block names. This round did that for the 26 mismatches the census's span pairing
@@ -6361,13 +6391,13 @@ all five are faithful, and the read's real product was the cite sweep around the
   listing them. That is the documented limit of the instrument, not a defect to paper over.
 - **A wrong claim, not a wrong cite (GUI-7).** The `LayoutInFrameAtPoint` guard was commented
   "upstream asserts a font (TextContainer.cpp:46)". Upstream asserts no font at all — it takes the
-  holder `LayoutFont()` answers and asserts the *sizes* it computes (`:60, :64, :71, :75`); line 46 is
+  holder `LayoutFont()` answers and asserts the _sizes_ it computes (`:60, :64, :71, :75`); line 46 is
   inside `LayoutFont`. The guard itself is a legitimate rule-12 seam addition (missing metrics must
   be reported, not dereferenced), so only the comment changed.
 
-One side effect worth stating: the doubled doc blocks were also *double-counted* by
-  `verify-status` as mechanical ports, so its population moves 971 → 970 with this round. That is a
-  corrected double-count, not lost coverage — the single surviving marker still names the same pin.
+One side effect worth stating: the doubled doc blocks were also _double-counted_ by
+`verify-status` as mechanical ports, so its population moves 971 → 970 with this round. That is a
+corrected double-count, not lost coverage — the single surviving marker still names the same pin.
 
 Pinned by `r2044-textcontainer-gui-rows.test.js` (12): the first-region-only image blit with the draw
 offset; `RemoveContent`'s removal/parent-clear/layout-drop, its `doLayout` switch (false skips the
@@ -6383,7 +6413,7 @@ advance and the logged missing-sprite refusal; and the two `SetMargin` overloads
 
 - **The flag is compression, not a gap.** `SpanSelector::OnMouseUp` (`:187–202`) walks
   `subViews.rbegin()` to turn the clicked span into an option index; the port replaces the walk with
-  `spans.indexOf(span)`. Those agree *because* upstream resolves the same index through an equally
+  `spans.indexOf(span)`. Those agree _because_ upstream resolves the same index through an equally
   reversed `TextAtIndex` (`:160–169`): the two reversals cancel, so the observable law is "a press
   selects the span under the pointer". The port keeps every index forward (the same law, one
   invariant fewer) and the new pin includes the last-span case, which is exactly where a one-sided
@@ -6398,14 +6428,14 @@ advance and the logged missing-sprite refusal; and the two `SetMargin` overloads
   `DidFocus / DidUnFocus` `582–587 + 589–594`) and now say so.
 - **What the checker will keep reporting, and why that is fine.** `--cite-outside` still lists five
   hits, all class-level doc blocks the census attributes to a constructor row while they legitimately
-  cite a *different* function (`:102–115` KeyEvent+OnKeyPress, `:245–265` DrawSelf+SetSpeakerPicture,
+  cite a _different_ function (`:102–115` KeyEvent+OnKeyPress, `:245–265` DrawSelf+SetSpeakerPicture,
   `:326` the `DIALOGUE_SCROLLS` check inside `UpdateScrollview`). Those are the documented limit of
   the instrument (r2044 recorded the same class for `TextSpan`'s ctors), not drift.
 
 Pinned by `r2045-textarea-gui-rows.test.js` (13): the option spans in option order and the numbered
 `"N. - "` prefix; press-to-select with the reported index and the last-span case; a press over no
 span keeping the selection; the digit keyboard law and its refusals; the recolour of old/new spans
-and the already-selected no-op; hover/leave restoring the plain *or* selected colour; `textAtIndex`'s
+and the already-selected no-op; hover/leave restoring the plain _or_ selected colour; `textAtIndex`'s
 bounds; the plain append; and a fresh `TextArea` having no options installed.
 
 ## 2026-12-07 — r2046: `Window.cpp` read — two folds confirmed, 15 cites re-derived
@@ -6416,7 +6446,7 @@ compressions the port documents rather than gaps:
 - **`TrySetFocus` (`:293–314`) is `setFocused` + `#changeFocus`.** Upstream's three exits are the port's
   three guards in the same order (same target; the target `CanLockFocus()` false; the current focus
   `CanUnlockFocus()` false), and the happy path calls the old view's `DidUnFocus` before the new one's
-  `DidFocus`. The one shape difference is that upstream assigns `focusView = newFocus` on *every* path
+  `DidFocus`. The one shape difference is that upstream assigns `focusView = newFocus` on _every_ path
   — with `newFocus` still the old focus when a guard trips, so it is a no-op there; the port returns
   early instead, which is the same state.
 - **`RegisterHotKeyCallback` (`:629–644`) scores SHALLOW on a dead branch.** Upstream looks the key up
@@ -6427,7 +6457,7 @@ compressions the port documents rather than gaps:
   doc blocks named spans that have since moved (`Close` `27–46` → `31–52`, `DidDraw` `191–213` →
   `181–210`, `DispatchEvent` `489–611` → `485–616`, `SetPosition` `262–280` → `262–282`,
   `UseScaleBuffer` `718–736` → `718–735`, `OnMouseDrag` `658–669` → `656–666`, …). The two blocks
-  that cite a *pair* of upstream functions now say both spans
+  that cite a _pair_ of upstream functions now say both spans
   (`FocusLost / FocusGained` `54–59 + 61–66`, `SubviewAdded / SubviewRemoved` `80–91 + 93–119`,
   `RegisterHotKeyCallback / UnRegisterHotKeyCallback` `629–644 + 646–654`). Doc-block mismatches for
   the file: 15 → 0.
@@ -6465,7 +6495,7 @@ Three choices worth recording:
   title carried the same stale range and was corrected).
 - **Two `--cite-outside` hits were kept, not silenced.** `fx_barbarian_rage`'s body cites `:2903` for
   `static const ResRef FatigueRef` and `fx_shroud_of_flame2`'s cites `:1463` for `resref_sof1`/`resref_sof2`
-  (`:1460–1464`) — both are file-scope statics declared *above* their handler, so the cite is correct and
+  (`:1460–1464`) — both are file-scope statics declared _above_ their handler, so the cite is correct and
   outside the function span by construction. The doc blocks now say so. The instrument's report-only nature
   is the point: an honest cross-reference is not drift, and rewriting it to point inside the body would make
   the cite worse.
@@ -6536,7 +6566,7 @@ Reading the key without a consumer would be inert, and porting the title before 
 is exactly the ordering rule 13 forbids, so the row is recorded as `open` with the condition that closes it.
 
 The round also fixed the instrument, because the read exposed a lie in it (**LB-4**): `followForwarder`
-measures a one-line shim's *callee* (right — the shim is not the body), but the cite that names the upstream
+measures a one-line shim's _callee_ (right — the shim is not the body), but the cite that names the upstream
 function lives in the shim's doc block, so every faithful delegation scored UNCITED. The row builder now
 credits the shim's doc block when it covers the row's span (the same `citeCoversSpan` test the rest of the
 census uses), bounded by the existing `FORWARD_LIMIT`. Engine-wide UNCITED went 9 → 7 with no other flag
@@ -6546,7 +6576,7 @@ different span does not.
 ## 2026-12-07 — the opcode census asks the helpers, and PST's spans are re-derived (r2050)
 
 `plugins/FXOpcodes/FXOpcodes.cpp` was the next-largest flagged file (8 flags over 334 rows, 48.3 % depth) and
-every flag turned out to be about *where* the census looks, not about missing opcode behaviour: two factory
+every flag turned out to be about _where_ the census looks, not about missing opcode behaviour: two factory
 rows whose law lives in the `pre` function they are handed (`chrPre`/`strPre`), one handler whose
 `RULES_3ED` arm is a named helper (`diseaseSlowArm`), one whose `IWD_MAP_DIMENSIONS` choice is a boot seam
 (`panicFlee`), and four compressions that are faithful bodies (one statement per upstream line, or a shared
@@ -6576,7 +6606,7 @@ opcode plugins read clean except FXOpcodes' recorded artefacts.
 
 Nine rounds after it started (r2044–r2052), the flag-by-flag sweep of `port-depth`'s output is finished: all
 **66** engine-wide flags have been read, and not one of them was missing behaviour. The distribution is worth
-recording because it says what the instrument is *for*: 60 are the port's own structure — a law split into
+recording because it says what the instrument is _for_: 60 are the port's own structure — a law split into
 named functions, a limbed body extracted into `#`-private helpers, an overload pair, a one-line delegation to
 a canonical module — and four are the instrument's own blind spots, each now fixed where it could be fixed
 (**D-1** class-aware pairing, **LB-2** `static` formatters, **LB-4** forwarded-shim cites, **LB-5** opcode
@@ -6626,7 +6656,7 @@ Rule 13's order (port the mechanism → make it the visible path → delete the 
   before boot knows the game — leaves the page title alone.
 
 **Deviation, recorded at the call site:** the display size is the driver's own `screenSize`,
-not `Size(config.Width, config.Height)`. This host's canvas *is* the window, and boot receives
+not `Size(config.Width, config.Height)`. This host's canvas _is_ the window, and boot receives
 a partial config from `apps/game` (the same reason `engineScreenSize` exists, r1699); a driver
 that is told a size its surface does not have would clip against the wrong rectangle. Every
 other argument — bpp, the "Full Screen" var, `CapFPS == 0` → vsync — is upstream's.
@@ -6658,7 +6688,7 @@ its table was already the one read, and the pin keeps a bg2ee case beside the tw
 
 Pin: `packages/engine/test/r2054-gemrb-ini-per-gametype.test.js` — the titles
 ("GemRB running Icewind Dale 2" / "… Planescape: Torment" / "… Baldur's Gate 2" / "… Baldur's
-Gate 2 EE", which proves *which* ini answered), `RULES_3ED` on iwd2 only, `PST_STATE_FLAGS` on
+Gate 2 EE", which proves _which_ ini answered), `RULES_3ED` on iwd2 only, `PST_STATE_FLAGS` on
 pst only, `HAS_EE_EFFECTS` on bg2ee only, and the fallback warning. Recorded as **GFF-1**.
 
 ## 2026-12-07 · r2055 — text decoding: one law (`Interface::TLKEncoding`) instead of two guesses
@@ -6668,7 +6698,7 @@ pst only, `HAS_EE_EFFECTS` on bg2ee only, and the fallback warning. Recorded as 
 
 - boot froze `const gameEncoding = gameType === "bg2ee" ? "utf-8" : "windows-1252"` and handed that
   string to the CRE/GAM/TLK seams, so **bgee/iwdee/pstee** text decoded as windows-1252;
-- the TLK cache chose the charset by the *path* it found `dialog.tlk` at (root → windows-1252,
+- the TLK cache chose the charset by the _path_ it found `dialog.tlk` at (root → windows-1252,
   `lang/xx_YY/` → UTF-8), which matches BG2:EE by accident and nothing else.
 
 Both now ask one exported function, `textEncodingLabelFor(gameType, config.Encoding)`, which is
@@ -6759,7 +6789,7 @@ re-measuring the whole engine instead of trusting the last statement: `port-dept
 reported **44 files / 65 flags / 3 UNCITED**. The three UNCITED rows were all documentation, and all
 of one shape — a faithful body whose doc block does not name its span:
 
-- `Window.focusGained` and `Window.unRegisterHotKeyCallback` were documented only by a *joint* block
+- `Window.focusGained` and `Window.unRegisterHotKeyCallback` were documented only by a _joint_ block
   sitting above the first body of their pair (`FocusLost / FocusGained (…54–59 + 61–66)`,
   `RegisterHotKeyCallback / UnRegisterHotKeyCallback (…629–644 + 646–654)`);
 - `ContentContainer.setMargin`'s second overload range was written `/ :288–291` after the file cite,
@@ -6786,7 +6816,7 @@ none of those failures visible in the EE-default suite.
 **One was a real regression from r2055.** `Interface::TLKEncoding` now gives a classic install
 `ISO-8859-1` (`StringConversion.h:13–18`), but `recodedStringFromString` special-cased only the literal
 label `"windows-1252"`, so `TlkOverride`'s writer took the mod-256 latin-1 projection while the reader
-decoded through `TextDecoder` — whose canonical name for `ISO-8859-1`/`latin1` *is* `windows-1252`. A
+decoded through `TextDecoder` — whose canonical name for `ISO-8859-1`/`latin1` _is_ `windows-1252`. A
 biography's `œ` came back as `S` and its `—` as `\x14`. The fix is not a second table but a single law:
 `canonicalDecoderLabel(label)` wraps `new TextDecoder(label).encoding`, and the cp1252 branch asks it. An
 unknown label keeps its spelling and falls through to the existing logged projection — one refusal line
@@ -6884,7 +6914,7 @@ failed**; `npm run check`, `npm run build:web`, `npm run port:report` (port-dept
 
 ## 2026-12-07 · r2062 — every seam an effect handler reads must exist: three did not
 
-r2060 closed a seam *shape* bug; the obvious next question was whether every seam the effect handlers
+r2060 closed a seam _shape_ bug; the obvious next question was whether every seam the effect handlers
 read is supplied at all. It was not a rhetorical question. Parsing every `ctx.<name>` of
 `FXOpcodes/handlers.js`, `IWDOpcodes.js` and `PSTOpcodes.js` against what `boot.js` puts on the effect
 context turned up **three** dead laws, each hidden by the `ctx.x?.()` optional call (lessons-learned
@@ -6908,7 +6938,7 @@ literal and the copied-key list — plus each plugin builder's own default conte
 offending `file: ctx.name`. It was checked in both directions: removing `fxctx.playMovie` makes it fail.
 
 Lesson for the pre-flight list: an optional call (`ctx.x?.()`) is the port's way of tolerating a seam a
-*test* does not supply, and it is exactly what makes a *production* miss invisible. When a seam name is
+_test_ does not supply, and it is exactly what makes a _production_ miss invisible. When a seam name is
 new, grep the whole boot for it — supplied to one consumer is not supplied to all of them.
 
 Verified: `npm test` **7974 passed / 0 failed / 211 skipped**; `npm run test:data` **8185 passed / 0
@@ -6938,8 +6968,8 @@ static at runtime: `getDebugFlags: () => GameControl.DebugFlags`. The pin is a r
 (`r2063-debug-flags.test.js`): boot the demo, load AR0602, set/clear the static and watch
 `IsVisible`/`IsExplored` flip — checked in both directions (removing the supplier fails both tests).
 
-The general lesson has a second half now. r2062 said *a seam supplied to one consumer is not supplied to
-all of them*; r2063 adds *a seam wrapping a process static must wrap the static itself* — a `?? 0`
+The general lesson has a second half now. r2062 said _a seam supplied to one consumer is not supplied to
+all of them_; r2063 adds _a seam wrapping a process static must wrap the static itself_ — a `?? 0`
 fallback on a debug/option static is not tolerance, it is a law that cannot be turned on.
 
 ## 2026-12-07 · r2064 — the flag-name bridge gets a pin, and the ratchet is turned
@@ -6948,11 +6978,11 @@ Two small pieces of housekeeping that make the gate honest, both found by readin
 failing test.
 
 **1. The GFFlag loader's case bridge.** `Interface::LoadGemRBINI` sets every flag from its
-`[resources]` key and clears it otherwise (`Interface.cpp:1584–1591`), so the *spelling* is the law. The
+`[resources]` key and clears it otherwise (`Interface.cpp:1584–1591`), so the _spelling_ is the law. The
 port keeps upstream's key names in one table (`core/Interface.js` `game_flags`, `"HasBeastsIni"`,
 `"HasPartyIni"`), while the vendored `unhardcoded/*/gemrb.ini` files spell those two `HasBeastsINI` and
 `HasPartyINI`. It works only because the INI tag keeps a case-insensitive key map (`INIImporter`'s
-`set`, the *tag* map — `INIImporter.cpp:60–65` is just the section lookup), and nothing pinned that. If
+`set`, the _tag_ map — `INIImporter.cpp:60–65` is just the section lookup), and nothing pinned that. If
 the map went away, `HAS_BEASTS_INI`/`HAS_PARTY_INI` would silently read false and both INI-driven laws
 (beast.ini quests/bestiary reload, iwd2 Party.ini) would stop. `r2064-flag-name-case.test.js` pins the
 loop in both spellings plus the real vendored `bg2ee/gemrb.ini` (HAS_EE_EFFECTS on,
@@ -6969,9 +6999,9 @@ failed**; `npm run check` (with the new floor), `npm run build:web`, `npm run po
 
 ## 2026-12-07 · r2065 — a symbol census is not a binding census
 
-r1336 pinned the *registry*: every link name in upstream `GameScript.cpp`'s trigger/action/object/IDS
+r1336 pinned the _registry_: every link name in upstream `GameScript.cpp`'s trigger/action/object/IDS
 tables has an engine link behind it. That is a statement about our link arrays. It says nothing about
-whether the game's own `Action.IDS` can *reach* those links — and the two answers differ, by design:
+whether the game's own `Action.IDS` can _reach_ those links — and the two answers differ, by design:
 
 `FindLink` (`GameScript.cpp:1285–1297`) takes the IDS symbol name up to its `(`, then accepts the first
 link whose name matches for that many characters. So a row binds only to a link **at least as long** as
@@ -6981,7 +7011,7 @@ census cannot see this; only a boot over the real IDs can.
 
 Measured on stock BG2:EE: actions bind **395 of 472** dispatch slots, triggers **244 of 269**, and the
 entire setup emits exactly four diagnostics — `37 followpath`, `override 93 leaveareaname` and
-`override 399 applyspellpointres` twice (the row is in `Action.IDS` *and* the override table). All four
+`override 399 applyspellpointres` twice (the row is in `Action.IDS` _and_ the override table). All four
 are **parity, not gaps**: the oracle has no `followpath` or `applyspellpointres` link at all, and for
 `leaveareaname` it registers only the shorter `leavearea` (`GameScript.cpp:779`), so its own prefix
 compare fails and it prints the same warning. No collision (`:1402,1463,1518`), synonym
@@ -7001,9 +7031,9 @@ failed**; `npm run check` (970 mechanical ports, 0 unsupported markers), `npm ru
 
 ## 2026-12-07 · r2065 — a symbol census is not a binding census
 
-r1336 pinned the *registry*: every link name in upstream `GameScript.cpp`'s trigger/action/object/IDS
+r1336 pinned the _registry_: every link name in upstream `GameScript.cpp`'s trigger/action/object/IDS
 tables has an engine link behind it. That is a statement about our link arrays. It says nothing about
-whether the game's own `Action.IDS` can *reach* those links — and the two answers differ, by design:
+whether the game's own `Action.IDS` can _reach_ those links — and the two answers differ, by design:
 
 `FindLink` (`GameScript.cpp:1285–1297`) takes the IDS symbol name up to its `(`, then accepts the first
 link whose name matches for that many characters. So a row binds only to a link **at least as long** as
@@ -7013,7 +7043,7 @@ census cannot see this; only a boot over the real IDs can.
 
 Measured on stock BG2:EE: actions bind **395 of 472** dispatch slots, triggers **244 of 269**, and the
 entire setup emits exactly four diagnostics — `37 followpath`, `override 93 leaveareaname` and
-`override 399 applyspellpointres` twice (the row is in `Action.IDS` *and* the override table). All four
+`override 399 applyspellpointres` twice (the row is in `Action.IDS` _and_ the override table). All four
 are **parity, not gaps**: the oracle has no `followpath` or `applyspellpointres` link at all, and for
 `leaveareaname` it registers only the shorter `leavearea` (`GameScript.cpp:779`), so its own prefix
 compare fails and it prints the same warning. No collision (`:1402,1463,1518`), synonym
@@ -7023,7 +7053,7 @@ The round also caught a defect in its own instrument, and that is the more usefu
 `r2065-script-bindings-census.test.js` captured only `warning`/`error` from the boot logger, so the test's
 `/is a synonym/` clause was checking a stream `CheckSynonym` never writes to — it logged `message`. It
 passed for the wrong reason, and it hid the one deviation the real data does exercise: EE's `Action.IDS`
-lists `RestParty()` *then* `RestPartyEx(I:Gold*,I:HPBonus*,I:DisableMovie*)` at id 230, so the port's
+lists `RestParty()` _then_ `RestPartyEx(I:Gold*,I:HPBonus*,I:DisableMovie*)` at id 230, so the port's
 first-wins walk reaches the `restpartyex` branch and replaces the classic handler
 (`ScriptTables.js` `supersedes`) — the recorded GE-1 override, live and correct. The test now keeps
 `message` too and pins both halves: exactly one supersede line, and `rt.actions[230]` **is** the
@@ -7066,7 +7096,7 @@ The same measurement, run in the other direction, found the real defect — 3× 
 
 Why the suite never noticed: every GUI-script test builds its own `svc` fake, and the fake authors
 exactly the names the module reads. That is `FA-22`'s hiding mechanism, one layer over, and it is the
-reason the census has to run against the *real* facade a boot returns, not a fake.
+reason the census has to run against the _real_ facade a boot returns, not a fake.
 
 The round also caught its own instrument. The first scan matched raw file text and reported 74 names;
 four of them — `selectAll`, `readTextFile`, `openBag`, `cantUseSpellbook` — appear only in doc comments
@@ -7085,7 +7115,7 @@ failed**; `npm run check` (970 mechanical ports, 0 unsupported markers), `npm ru
 ## 2026-12-07 · r2067 — `FA-23` slice 1: the clock read the wrong bag
 
 The r2066 census ranked `getGameTime` low (4 sites), but the count said nothing about the consequence:
-the camel `getGameTime` is **not on the GUI facade at all** — it belongs to the *effect* context the
+the camel `getGameTime` is **not on the GUI facade at all** — it belongs to the _effect_ context the
 opcode plugins receive. So every `svc.getGameTime?.() ?? 0` in the GUI scripts answered **0**: the BG2
 and PST clock dials never left hour 0 (`Clock.py:30–52` paints `(hour+12)%24`), and the journal's editor
 title always printed `0 days, hour 0, year …`.
@@ -7099,7 +7129,7 @@ this more than a rename:
   Upstream has no zero guard, so the binding is the faithful one and the port's `|| 15` was its own
   invention. Behaviour is identical on any real install (the INI always sets a non-zero value).
 - **The camel name is still live — on the other object.** Renaming the fakes in `r1456`, `r1516` and
-  `r1517` broke them, because those fakes stand in for the *effect* seam, not the facade. They keep
+  `r1517` broke them, because those fakes stand in for the _effect_ seam, not the facade. They keep
   `getGameTime`; the GUI-script fakes (`r2022`, `r1655`, `r1702`, `gui-hud`, `gui-journal`) switched to
   the upstream key, and `gui-hud`/`gui-journal` now assert the real hour/day instead of 0.
 
@@ -7166,17 +7196,17 @@ at all, so their old call sites (`svc.setMapnote?.()`, `svc.revealArea?.()`, `sv
 unexplored fog never cleared, and the GUIOPT sliders changed nothing.
 
 `r2069-svc-bindings.test.js` pins the surface: all seven are facade members, their camel spellings are
-absent, the map bindings answer `null` with a *named* console refusal on a menu boot (`SetMapnote: no
+absent, the map bindings answer `null` with a _named_ console refusal on a menu boot (`SetMapnote: no
 map`, `RevealArea: no map` — rule 12), an empty journal reads 0, and both GUIOPT setters are callable.
 
 **One rename was reverted, on evidence.** `createMovement` (2 sites) has a facade-visible binding, but
 the host drives travel through its own `windowServices` bag: pointing the module at `svc.CreateMovement`
-made the *engine* binding run instead of the host's seam, and the GUIW10 travel test lost its
+made the _engine_ binding run instead of the host's seam, and the GUIW10 travel test lost its
 `prepareArea` request (`gui-guima.test.js:1383`) — the module consumed the click and the binding failed
 before the host path could. That is a host-seam question (which bag the GUI scripts receive), not a
 rename, so `createMovement` stays in the allowlist for its own round.
 
-The slice also drew the census's own limit: a text scan cannot tell *which* bag a `svc.<name>` is read
+The slice also drew the census's own limit: a text scan cannot tell _which_ bag a `svc.<name>` is read
 from, and several of the remaining rows are local-bag contracts rather than facade names (`leaveStore`
 on the store bag, `refresh`/`portraitWin` on window bags). A rename that ignores ownership trades a
 no-op for a wrong-law.
@@ -7192,23 +7222,23 @@ Eight more `svc.*` call sites moved to the upstream spelling: `getCombatDetails`
 `UseItem`, `loadSymbol` → `LoadSymbol`, `prepareSpontaneousCast` → `PrepareSpontaneousCast`,
 `runRestScripts` → `RunRestScripts`, `restParty` → `RestParty`. `RestParty` is also called positionally
 now (`MenuWindow.py:319` `GemRB.RestParty(15, dream, 1)`) instead of with an options object the binding
-never parsed. Three of the eight are the *actor* trio: the port's GUI scripts hold Actor objects where
+never parsed. Three of the eight are the _actor_ trio: the port's GUI scripts hold Actor objects where
 upstream holds a global id, and `GetPlayerPortrait` now accepts both (the same duck-typed bridge
 `actorOf` makes at `GUIScript.js:2516`; `GUIScript.cpp:6029–6075` parses an int). Renaming an Actor's
 own method was the trap this slice hit: `Actor::UseItem` (`Actor.cpp:9819`) is a different API, and a
 blanket rename of a test fake's `pc.useItem` produced `actor.useItem is not a function` out of
-`hasSpecialItem` — only *facade* reads get renamed.
+`hasSpecialItem` — only _facade_ reads get renamed.
 
 **FA-25 (fixed here): the host had a second facade.** Running the HUD path after the rename showed the
 Rest button no longer running the party's pre-rest scripts. The cause was structural, not a typo:
-`apps/game` bound the ported GUI scripts to a hand-written camelCase bag, so *every* upstream-spelled
+`apps/game` bound the ported GUI scripts to a hand-written camelCase bag, so _every_ upstream-spelled
 read (`svc.RunRestScripts`, `svc.RestParty`, `svc.GetGameTime`, …) was `undefined` on the only path a
 player uses, while the r2066 census — which measures `eng.guiScriptSvc()` — stayed green. The
 module-facing bag is now `{ ...eng.guiScriptSvc(), ...hostSeams }`, so host and headless boot hand the
 scripts the same facade and the census keeps meaning something.
 
 The hooks bag stays host-only on purpose. The engine facade carries `playMovie` and `runGUIScript`,
-which route *back* into `guiHooks.windowServices`: spreading the facade into the hook made
+which route _back_ into `guiHooks.windowServices`: spreading the facade into the hook made
 `playGameMovie` call itself through `windowServices.playMovie` until the stack overflowed (rule 21 —
 bounded by construction now: hooks = host seams only). That is a marked port addition, not an upstream
 shape: GemRB has one `GemRB` module and no second provider to get wrong.
@@ -7246,7 +7276,7 @@ The fixed shape follows upstream: the 17 store reads go through the module's own
 port of `GetPC`'s PC-change law (four indices, `closeRighthandStore`, unselect) — and the other 25 call
 `svc.GameGetSelectedPCSingle()`. Two port laws had to be re-seated as a consequence, both found by tests:
 
-- `openStoreWindow` now seeds `PreviousPC`. Without the seed a shopper left over from the *previous*
+- `openStoreWindow` now seeds `PreviousPC`. Without the seed a shopper left over from the _previous_
   store fired the reset **inside** `GulpDrink`'s own `GetPC` call, zeroing `TopIndex` between "read the
   row" (`TopIndex + row`) and "charge for the row": the tavern test caught it paying for the wrong drink.
   `GUISTORE.py:993–1007` is the same trap upstream; its `PreviousPC` is the module global, and the port's
@@ -7255,7 +7285,7 @@ port of `GetPC`'s PC-change law (four indices, `closeRighthandStore`, unselect) 
   `Store.cpp:59` uses `game->GetSelectedPCSingle()`; GUI callers hand the facade in, so the binding is
   the faithful name to read first (the camel pair stays for engine-side callers, marked as a port fallback).
 
-Pin: `r2071-svc-getpc.test.js` — GETPC-1 is a *source-shape* scan (no `svc.getPC` / `services.getPC` reads
+Pin: `r2071-svc-getpc.test.js` — GETPC-1 is a _source-shape_ scan (no `svc.getPC` / `services.getPC` reads
 anywhere in `GUIScripts/`), GETPC-2/3 pin `storePC`'s binding read, its reset and the open's seed. GETPC-1
 was mutation-checked by re-introducing one call site in `GUIREC.js` (fails, then restored). Behaviour stays
 pinned by `r1666`/`r1690`/`gui-inventory`/`gui-records`.
@@ -7274,7 +7304,7 @@ The fourth-largest census name (34 sites) is the first one that is **not** a mis
 binding. There is no `GemRB.GetFont` upstream: `core->GetFont` is C++-internal, and every binding that
 takes a font ResRef resolves it itself (`Control_SetFont`, GUIScript.cpp:2552–2572; the TextArea/Label
 constructors, :2005–2015; `SetButtonFont`, :2563). Upstream's scripts never need a Font because they hand
-over the *name*: `Button.SetFont("NUMBER")`, and `Window.CreateLabel(id, …)` → `CreateSubview`
+over the _name_: `Button.SetFont("NUMBER")`, and `Window.CreateLabel(id, …)` → `CreateSubview`
 (`GUIClasses.py:154–158`) → `GemRB.CreateView(id, IE_GUI_LABEL, frame, "NUMBER", text, flags)`
 (`GUIClasses.py:352–355`).
 
@@ -7287,7 +7317,7 @@ Decision, in two parts:
 
 - **`getFont` is a port addition**, declared as such in `boot.js` `guiScriptSvc()` and wrapping
   `Interface::GetFont` (Interface.cpp:1665–1672) over the fonts.2da map, with a logged miss. It is the
-  thinnest seam that lets the ported label helper keep upstream's *effect* while our label creation is a
+  thinnest seam that lets the ported label helper keep upstream's _effect_ while our label creation is a
   module helper instead of a Python wrapper. `Control_SetFont` stays the preferred path wherever a script
   is setting a control's font, which is what upstream's call sites actually do.
 - **The five sites that match an upstream `Button.SetFont(...)`** now call the real binding
@@ -7308,7 +7338,7 @@ Census **51 → 50 names / 163 → 129 sites**; FA-23 is 20/70. Verified: `npm t
 
 `GemRB.PlaySound` parses its arguments twice (`GUIScript.cpp:3746–3773`): an **int** first argument is a
 defsound.2da row and goes to `PlayDefaultSound(index, channel)` (`:3750`), with the channel defaulting to
-GUI (`:3743`) and a channel *name* resolved through `AudioSettings::GetChannelByName` (`:3747–3749`);
+GUI (`:3743`) and a channel _name_ resolved through `AudioSettings::GetChannelByName` (`:3747–3749`);
 anything else is a sound ResRef played with the ScreenAction preset.
 
 The port had only the ResRef arm under `playSound`, and the GUI scripts called the index arm on
@@ -7333,7 +7363,7 @@ Census **50 → 49 names / 129 → 124 sites**; FA-23 is 21/70. Verified: `npm t
 
 ## r2074 — FA-23 slice 8: `CanLevelUp`, one bool law in three invented shapes
 
-Upstream has no `GemRB.CanLevelUp`. The level-up check is the *script-layer* function
+Upstream has no `GemRB.CanLevelUp`. The level-up check is the _script-layer_ function
 `LUCommon.CanLevelUp(actor)` (`LUCommon.py:80–128`) and it returns a **bool** — demo pack off, then the
 class row, multiclass/dual-class placement, level-drain/hold, and the class XP table. Three GUI scripts
 read it: `GUIREC.py:108`, `PortraitWindow.py:338`, `pst/GUIREC.py:125–129`.
@@ -7434,7 +7464,7 @@ failed / 211 skipped**; `npm run test:data`; `npm run check:fix && npm run check
 host instead (`svc.setGamedaysAndHourToken?.()`), which had two consequences: the law lived in
 `apps/game/gui-window.js`, so a headless boot never refreshed the tokens and the clock tooltip showed
 raw `<GAMEDAYS>`/`<HOUR>`; and the host version additionally ran
-`setCurrentDateTokens(pc.PCStats, …)` (a party-date write) as a side effect of a *clock* refresh, which
+`setCurrentDateTokens(pc.PCStats, …)` (a party-date write) as a side effect of a _clock_ refresh, which
 upstream never does at that point.
 
 The helpers themselves were shaped around a back channel: `setCurrentDateTokens(stats, game, time,
@@ -7469,7 +7499,7 @@ missing). The port's scripts spelled the pair five ways on five receivers: `svc.
 one string-keyed dispatch (`call(svc, "setToken", …)` in `iwd2/SPPartyFormation.js:204`).
 
 All 79 now name the binding. The census could not see this family — `setToken`/`getToken` are the
-port's own camel seams and therefore *resolve*, so they never entered the unbound count (44 names /
+port's own camel seams and therefore _resolve_, so they never entered the unbound count (44 names /
 113 sites, unchanged). That is precisely how FA-32 hid last round: a writer that looked camel-local.
 
 There was no behavioural defect to fix. A live probe (`gs.setToken("ITEMNAME", …)` →
@@ -7570,7 +7600,7 @@ seam, that seam had no upstream law, the binding it should have used had no came
 gradient table behind one of its branches was missing, and the sprite copy it recoloured shared its
 format object with the cached sprite.
 
-1. **The law (`FA-37`).** `MWinBG` (`MessageWindow.py:85–122`) asks two *bindings*:
+1. **The law (`FA-37`).** `MWinBG` (`MessageWindow.py:85–122`) asks two _bindings_:
    `GemRB.HasResource(bg, RES_MOS)` (`:108`) and `GemRB.GetSprite(bg, -1, 0, 0, 1)["h"]` (`:118`).
    The port read `svc.getBackgroundSprite(name)`, a name no facade defines, so on a real boot
    `setMWSize` threw a `TypeError` and the pane never resized; the `TextScreen` pair
@@ -7582,7 +7612,7 @@ format object with the cached sprite.
 
 2. **`GetSprite` was half a port (`FA-38`).** Upstream (`GUIScript.cpp:3519–3563`) tries the BAM
    factory, then `SpriteFromPy` — which is what makes a MOS background a picture at all — and its
-   fifth argument answers the *image's* dimensions instead of the picture (`:3533–3541`), the only
+   fifth argument answers the _image's_ dimensions instead of the picture (`:3533–3541`), the only
    way `MessageWindow.py:118` can size the pane. Neither existed, and the `palidx >= 0` branch was a
    logged no-op. `spriteFromPy` gained upstream's `Size*` out-parameter (only the ImageMgr branch
    fills it, `PythonConversions.cpp:94–107`) and `getSprite` now reproduces the whole body, with
@@ -7618,7 +7648,7 @@ skipped. Census 43 → 42 names, 109 → 105 sites.
 `helpControl`, `pack`, `onPaneChange` — 33 reads that the port invented where upstream calls
 `GemRB.GetView`, `GUICommon.GetWindowPack` or nothing at all.
 
-**The panes.** `MessageWindow.py` does not receive the HUD's side panes; `OnLoad` *creates* them
+**The panes.** `MessageWindow.py` does not receive the HUD's side panes; `OnLoad` _creates_ them
 (`:44–63`: LoadWindow 25 or 0 for the options pane, `PortraitWindow.OpenPortraitWindow`, LoadWindow 3)
 and every later use is an alias read: `ToggleMenuWindow` (`:81–82`), `ToggleWindowMinimize`'s
 `key == GemRB.GetView("OPTWIN").ID` (`:144` — ids, not object identity),
@@ -7628,14 +7658,14 @@ any facade defines, so the side panes never minimized and the clock never toggle
 
 Decision: the panes reach the binder as its third argument — the port's honest stand-in for the
 windows upstream builds itself, because the host mounts the CHU HUD today (`apps/game/gui-window.js`
-and every harness). Everything *after* binding reads the alias, so a pane the tree registered itself
+and every harness). Everything _after_ binding reads the alias, so a pane the tree registered itself
 works whether or not the binder was told about it; the bound pane is only the fallback for a tree
 whose alias is not up yet. The host's repaint hook (`onPaneChange`) moved into that same argument:
 it is a view concern, not a facade member, and rule 14 keeps it out of the engine's namespace.
 
 **The help text.** Each options page's first statement after `LoadWindow` is
 `GUIOPTControls.OptHelpText(<textarea id>, <default strref>)` (`GUIOPT.py:138,214,248,300,349,386`),
-which writes the default *and* aliases the textarea `OPTHELP` (`GUIOPTControls.py:139`); the helpers
+which writes the default _and_ aliases the textarea `OPTHELP` (`GUIOPTControls.py:139`); the helpers
 and the sub-pages then find it with `GetView("OPTHELP")` (`:36`, `:88`, `:159`). The port skipped the
 registration and threaded the bare control id through a `{...svc, helpControl: N}` bag, so a page
 opened through `GUIOPT.js` had no alias at all — exactly the mechanism whose absence also hid
@@ -7673,7 +7703,7 @@ read it. `GEMRB_STRING` stays the bare name, because the port's window-title law
 
 **Deviation, recorded here and in `found-issues.md` (`FA-45`):** upstream's label is empty because of
 the typo; the port's shows `GemRB v0.9.5-git`. That is the one place this sweep chooses the constant
-over the script's spelling, on the grounds that the constant is what upstream *publishes* for exactly
+over the script's spelling, on the grounds that the constant is what upstream _publishes_ for exactly
 this purpose (its doc name says `GEMRB_VERSION`, its callers all want the version) and that a dead
 label is a bug rather than a behaviour worth preserving. No other name in this family got such a
 licence: the rest were renamed to the binding they should have used.
@@ -7772,7 +7802,7 @@ GemRB.SetNextScript ("Start")
 the `GlobalTimer` and clears `QF_QUITGAME` (`Interface.cpp:821–838`). In the same pass
 `QF_CHANGESCRIPT` is consumed to `LoadScript(nextScript)` + `RunFunction(nextScript, "OnLoad")`
 (`:889–893`). `Start` is the campaign chooser, so the pair takes the player back to the start screen
-*inside this process* — nothing about it needs a host to "go back".
+_inside this process_ — nothing about it needs a host to "go back".
 
 The port had that pair, but as the fallback: `returnToStart` first asked `svc.returnToStart`, and
 `apps/game` always supplied it (`returnToCampaign` = delete the URL params + `location.assign`). So
@@ -7810,8 +7840,8 @@ implementations of it in `boot.js`, and the GUI scripts were getting the wrong o
 - `guiScript` (the object the GUIScript plugin helpers take as `self`) carried the faithful law.
 
 `GemRB_SetVar` (`GUIScript.cpp:3971–3978`) is not just a dictionary write: it ends with
-`UpdateActorConfig ()`, and upstream's comment says why — *"this is a hack to update the settings
-deeper in the core"*. `UpdateActorConfig` (`Actor.cpp:1570–1633`) refreshes `CFGCache` from the
+`UpdateActorConfig ()`, and upstream's comment says why — _"this is a hack to update the settings
+deeper in the core"_. `UpdateActorConfig` (`Actor.cpp:1570–1633`) refreshes `CFGCache` from the
 dictionary: the critical-hit shake strength, the feedback level (`core->SetFeedbackLevel`), the
 selection/command sound frequencies, the footsteps/war-cries flags, and the difficulty trio
 (`gameDifficulty`, `difficultyDamageMod`, `difficultyLuckMod`, plus the Story Mode immunities). The
@@ -7881,7 +7911,7 @@ Pins: `r1883-inventory-slots.test.js`, `r1893-guiinv-refresh.test.js`, `r2028-ps
 
 The store family's smallest census name was `getActorById` (one site): the temple cure pane looked the
 store owner up itself before passing it as the spell's caster. That lookup existed because the binding
-table carried `ApplySpell: "applySpell"` — a bare alias to the port's *engine* face, whose signature is
+table carried `ApplySpell: "applySpell"` — a bare alias to the port's _engine_ face, whose signature is
 `(ref, target, caster, level)`. Upstream's binding is a different function:
 
 ```
@@ -7892,11 +7922,11 @@ GemRB.ApplySpell (globalID, resref[, casterID])
 and the caster by upstream's own chain — `casterID < 1000 → game->FindPC`, otherwise the **current
 area's** `GetActorByGlobalID`, then the game's, and the target itself when nothing resolves
 (:11310–11318) — then `core->ApplySpell(resref, actor, caster, 0)`. So in upstream's world the caller
-passes *ids*, and the binding owns every lookup.
+passes _ids_, and the binding owns every lookup.
 
 Five scripts in the port call it in upstream's order — `bg2/Game.py:40,46` (the Edwin and Anomen
 epilogue spells), `GUICommon.py:197` (`AddClassAbility`'s `AP_*` arm), `LUHLASelection`'s `AP_*` list,
-and `GUISTORE.py:1885–1892`'s temple cures — so each one handed an actor object to the *resref*
+and `GUISTORE.py:1885–1892`'s temple cures — so each one handed an actor object to the _resref_
 parameter. Through the bare alias that meant `core->ApplySpell("[object Object]", …)`: a lookup miss and
 a silent no-cast, on paths that run in the real game (companion epilogues, class abilities, temple
 healing). The one site that used the engine's order had to re-implement GET_ACTOR_GLOBAL in script
@@ -7910,7 +7940,7 @@ pane passes `StoreOwnerID` and lets the binding resolve it; the host's `applySpe
 store-bag members are deleted.
 
 Worth recording as a pattern: three of this sweep's findings (`svc.refresh`, `svc.getWindow`,
-`svc.getActorById`) were *compensations* — script-side code working around a binding or seam that did
+`svc.getActorById`) were _compensations_ — script-side code working around a binding or seam that did
 not match upstream. The census name is the symptom; the defect is one layer underneath, in the binding
 table, and only reading the `.cpp` signature shows it. The same table still carries a few aliases whose
 upstream argument shapes have not been compared — that comparison is the next sweep of this family.
@@ -7930,7 +7960,7 @@ the port's seam did not carry.
 (`CommonTables.py:41–54`, loaded once by `CommonTables.Load()`), and the port mirrors that exactly
 (`CommonTables.js` state + `getCommonTables()`), with `resolveTables(tables)` falling back to the
 globals whenever no bag is passed. None of the three bags was ever supplied by a host, so the helper's
-fallback limb was doing the work; had anyone filled one, it would have silently *overridden* the
+fallback limb was doing the work; had anyone filled one, it would have silently _overridden_ the
 canonical cache with a second copy — the "two homes for one law" shape this sweep keeps meeting. The
 arguments are deleted.
 
@@ -7966,7 +7996,7 @@ had flattened each into a facade member, and the flattening also moved the law:
   call time. The old `svc.closeTopWindow?.()` was additionally silent on a real boot (rule 12).
 - `PortraitWindow.py:69` → `hpBar.SetBAM("GUIHITPT", band, 0)`. `Button.SetBAM` is
   `SetPicture(GetSprite(resref, pal, cycle, frame))` (`GUIClasses.py:343–344`), so the severity band is
-  the **cycle**. The port's `getAnimationFactory(...).getFrame(band, 0)` passed the band as the *frame*
+  the **cycle**. The port's `getAnimationFactory(...).getFrame(band, 0)` passed the band as the _frame_
   — a wrong argument slot that only an IWD2 boot would have shown. It now calls `setBAM`. Rule 12's
   warning survives as `!hpBar.picture` after the call (upstream's `GetSprite` is silent).
 - `LUProfsSelection.py:365` → `Star.SetSprites("GUIPFC", 0,0,0,0,0)`, i.e. `Button_SetSprites`
@@ -8032,7 +8062,7 @@ the engine does.
 
 Same round, same family: the invented `svc.inventoryMode` override is gone. Upstream is
 `Inventory = GemRB.GetView ("WIN_INV") is not None` (`:174`), which the port already had as the `??`
-fallback; the two fixtures that had been *authoring* the override (r1919, r1920) now answer the alias
+fallback; the two fixtures that had been _authoring_ the override (r1919, r1920) now answer the alias
 lookup instead — close enough to a boot that the real BG2:EE store test opens BAG06 through the same
 path.
 
@@ -8054,7 +8084,7 @@ window kept every event to itself, so the party could not be walked or acted wit
 resolved per call exactly as Python resolves the attribute — and the container assigns that.
 
 `GUICommonWindows.py:319` is `GameControl.GetTargetMode()`, the binding at `GUIScript.cpp:3231–3241`.
-The old read made an armed-target press on a portrait *select* that PC instead of casting/using on
+The old read made an armed-target press on a portrait _select_ that PC instead of casting/using on
 them, because `TARGET_MODE_NONE` was the only answer it could ever get. The press now asks the bound
 `gameControlGetTargetMode`, logging an ERROR and falling back to `TARGET_MODE_NONE` when a host omits
 it (rule 12) rather than inventing a second source.
@@ -8064,6 +8094,7 @@ The pin earned a strengthening pass: the container fixture aliases a real `View`
 no longer passes on two nulls.
 
 Census 23 → 22 names, 30 → 28 sites. FA-59.
+
 ## 2026-12-07 · r2095 — two laws the ported scripts asked a member nobody defines
 
 `InventoryCommon.OnDragItem` (`InventoryCommon.py:92`) refuses an armour swap with
@@ -8078,17 +8109,18 @@ the current area the way upstream does), logs an ERROR when a host has no such m
 `inCombat` member is deleted rather than kept beside the law.
 
 `GUICommonWindows.GetActorRaceTitle` (`GUICommonWindows.py:68`) is `GUICommon.GetRaceRowName (actor)` — a
-Python *module* call. The port had flattened that onto the facade too (`svc.getRaceRowName`), and again
+Python _module_ call. The port had flattened that onto the facade too (`svc.getRaceRowName`), and again
 nothing defined it: every IWD2 race title resolved through the empty-string row. It now calls the port's
 canonical `getRaceRowName` (`GUICommon.js:156`), passing the IWD2 branch flag and the facade the IWD2
 subrace lookup needs — the same function the chargen pages already use.
 
-Both fixes came with the fixtures that had been *authoring* the invented names. Each armour-law harness
+Both fixes came with the fixtures that had been _authoring_ the invented names. Each armour-law harness
 (`r1884`, `gui-inventory`, `r1889`, `r1653`) now answers the exact trigger text and asserts it, so a
 drifted call fails instead of passing on a name the test itself supplied; the race-title pin drives a real
 `racetext` table with its `ID` column.
 
 Census 22 → 20 names, 28 → 26 sites. FA-60.
+
 ## 2026-12-07 · r2096 — the journal edit whose binding landed on the other facade object
 
 The personal-note editor is a documented port extension (2026-12-06): selecting a saved note reopens the
@@ -8108,6 +8140,7 @@ the new text and the window closes with its alias cleared. Writing it also pinne
 contract the fake had wrong — the engine passes `INVALID` to mean "allocate a fresh ref" and an existing
 override ref to mean "update in place", so a note edit legitimately moves the journal entry's `strRef`.
 Census 20 → 19 names, 26 → 25 sites. FA-61.
+
 ## 2026-12-07 · r2097 — an action handed to the trigger evaluator
 
 Talking to an item is `GemRB.ExecuteString ("StartDialogOverride(\"…\",Myself,0,0,1)", pc)`
@@ -8117,14 +8150,15 @@ of in-tree caller. The script asked an invented `svc.executeStringForActor(pc, t
 
 The web host did provide it — and there the defect hid behind the wrong half of the script engine: both
 `executeStringForActor` and the host's `executeString` called `eng.evaluateString(sender, text)`, the
-*trigger* evaluator (`GameScript.cpp:1994–2018`). An action text handed to `generateTrigger` does not
+_trigger_ evaluator (`GameScript.cpp:1994–2018`). An action text handed to `generateTrigger` does not
 parse, so it silently executed nothing: the item dialog never started, `SetCursorState(0)` in the death
 window's body never ran, and `AdvanceTime` from the area-info pane never advanced anything.
 
 The site now calls the facade's `ExecuteString` in upstream's order, with a logged ERROR when a host lacks
 it, and both host members are deleted so the engine's action law is the only path (rule 13). The pin
-asserts the exact string *and* that the PC arrives as the sender, so `Myself` provably resolves to that
+asserts the exact string _and_ that the PC arrives as the sender, so `Myself` provably resolves to that
 actor. Census 19 → 18 names, 25 → 24 sites. FA-62.
+
 ## 2026-12-07 · r2098 — the Dual Class button that was never pressable
 
 `GUIREC.py:101` asks `GUICommon.CanDualClass (pc)` — a module call, like the `GetRaceRowName` case one
@@ -8145,10 +8179,11 @@ that had nothing to do with the wiring — the test now raises the six base stat
 `abdcdsrq` minimums, proves `eng.canDualClass(pc).can`, and asserts the button is UNPRESSED; the fake
 `canDualClass` member it used to author is deleted, so the assertion can only pass through the real law.
 Census 18 → 17 names, 24 → 23 sites. FA-63.
+
 ## 2026-12-07 · r2099 — `Gears` was an argument, so every window got the clock
 
 `def SetupMenuWindowControls (Window, Gears = None, CloseWindowCallback = None)` (`MenuWindow.py:81`). The
-port read `svc.gears ?? true`, i.e. it turned a *parameter* into a facade global and then gave every call
+port read `svc.gears ?? true`, i.e. it turned a _parameter_ into a facade global and then gave every call
 site the same fallback. Upstream's callers disagree on purpose: `MessageWindow.py:60` and
 `iwd2/MessageWindow.py:24` pass `1` (the pause/clock button, and the control id the rest button takes),
 while `pst/MessageWindow.py:74` passes nothing. So PST's option pane grew a clock button upstream never
@@ -8161,12 +8196,13 @@ should not have seen.
 The pin is a **throwing** getter: the HUD fixture defines `get gears() { throw … }`, so re-introducing a
 facade read fails loudly instead of quietly defaulting, and the existing clock-dial assertions keep
 proving the BG2 sidebar really is built with `Gears = 1`. Census 17 → 16 names, 23 → 22 sites. FA-64.
+
 ## 2026-12-07 · r2100 — the IWD2 race lookup read a facade member nobody defined
 
 `IDLUCommon.GetRace (pc)` (`iwd2/IDLUCommon.py:41–46`) is two `GetPlayerStat` calls and
 `CommonTables.Races.FindValue ("ID", Race)` — the module global the port already loads through
 `CommonTables.js`. The port had `tables ?? svc.tables ?? null`: a third optional argument is fine (several
-in-tree callers pass their own set), but the *fallback* pointed at a facade member nothing defines. So
+in-tree callers pass their own set), but the _fallback_ pointed at a facade member nothing defines. So
 every caller that passed no table set got `null` — the module's own `SetupSavingThrows` (`:58`) and the
 IWD2 paperdoll path — and the subrace-packed race row never resolved.
 
@@ -8174,6 +8210,7 @@ The fallback is `getCommonTables()` again, which is what upstream reads. The pin
 the globals answer when no argument is given (served through `loadCommonTables`), and an explicit
 argument still beats a deliberately wrong `svc.tables` — so the test cannot pass by accident on either
 side. Census 16 → 15 names, 22 → 21 sites. FA-65.
+
 ## 2026-12-07 · r2101 — the store module's state goes back where upstream keeps it
 
 `GUISTORE.py` holds `Store`, `Bag`, `inventory_slots` and `ItemButtonCount` as **module globals**, and
@@ -8406,8 +8443,8 @@ module-seam `guiScript`). Spread order is the law here: the engine's bindings co
 own members are laid over them, so **a host member named like a binding replaces the engine's behaviour
 for every script bound with that bag** — silently, because the member exists and calls something. That is
 exactly the r2097 defect (`executeString` fed the trigger evaluator) one layer out, and nothing was
-watching for it: the `svc.*` census that closed at r2108 asks *the script read a name nothing binds*, not
-*the script read a host member instead of the binding*.
+watching for it: the `svc.*` census that closed at r2108 asks _the script read a name nothing binds_, not
+_the script read a host member instead of the binding_.
 
 So r2109 turns it into a census rather than a hunt. `apps/game/host-facade-shadow.test.js` strips comments
 from `boot.js`, `apps/game/gui-window.js` and `plugins/GUIScript/GUIScript.js` (a quote-aware scanner, so
@@ -8431,7 +8468,7 @@ The round's trap is worth keeping: the census first read the journal six (`GetJo
 `GetJournalEntry`, `SetJournalEntry`, `updateJournalNote`, with `GetGameVar`/`SetGlobal` beside them) as
 more forwards and deleted them, and `hud-entergame.test.js:816` failed — the journal editor's stored entry
 vanished (actual 2, expected 3). They are not forwards: they go through `eng.guiScript` (the module seam,
-which is *not* `guiScriptSvc ()`) and carry the window refresh that keeps the page in step with
+which is _not_ `guiScriptSvc ()`) and carry the window refresh that keeps the page in step with
 `GemRB.SetJournalEntry` (`bg2/GUIJRNL.py:118–122`, `:179–260`). Restored, and recorded as FA-77
 (`disproven`) with the failing assertion as its evidence — a name is not a forward until its body says so.
 FA-76; pins `host-facade-shadow.test.js`, `hud-entergame.test.js`, `save-window.test.js`.
@@ -8473,7 +8510,7 @@ suite stays green, which is the only claim made for it.
 FA-78 … FA-80. Host bag: eight members deleted (RevealArea, SetMapnote, GetGameVar, SetGlobal,
 GetJournalSize, GetJournalEntry, SetJournalEntry, updateJournalNote); shadow census 32 → 24. `gs`/`game`
 stay on the host bag even though the facade carries both, because the same literal is
-`guiHooks.windowServices` — the hook bag, which is *not* spread over the facade, and a script handed it
+`guiHooks.windowServices` — the hook bag, which is _not_ spread over the facade, and a script handed it
 directly (`gui-dualclass.test.js` does) reads them there and nowhere else.
 
 ## 2026-12-08 · r2111 — the shadow queue goes to five
@@ -8489,7 +8526,7 @@ second copy of a binding — mostly `<eng.x>` or `eng.guiScript.<x>` forwards, t
 feed them (`gamePause`, `getSystemVariable`) go too. What is left on the bag is five names, each with a
 reason: `loadWindow` and `saveConfig` (the facade's own `guiHooks.windowServices?.X` injection points),
 `loadGame` (the browser reload boundary no engine can perform), and `gs`/`game` (the same literal is also
-`guiHooks.windowServices`, the hook bag, which is *not* spread over the facade — a script handed it
+`guiHooks.windowServices`, the hook bag, which is _not_ spread over the facade — a script handed it
 directly reads them there).
 
 The point is not the line count. A GUI script that read `svc.getVar (...)`, `svc.setVar (...)`,
@@ -8522,7 +8559,7 @@ lessons refresh at the same time. Both are cheap and both produce evidence.
 applyspellpointres` (twice). None is a port gap — `Actions.cpp` has no handler for any of the three, so
 GemRB's own `SetupActions`/`SetupOverrideActions` print the same lines (`GameScript.cpp:1443`, `:1610–1615`),
 and all four already stand as accepted entries in `known-issues.md:31`/`:34`. What the probe adds is the
-check that nothing *else* was hiding among them: 57 non-matching lines, all of them ordinary boot messages.
+check that nothing _else_ was hiding among them: 57 non-matching lines, all of them ordinary boot messages.
 
 **The classic gate is green.** `npm run test:data` (both the demo and the EE install): 8294 passed, 0
 failed, 0 skipped. That matters because r2110's fix rewrote ten bindings that the classic game drives too —
@@ -8533,12 +8570,13 @@ the last commit.
 
 **Lessons refresh (rule 17).** `lessons-learned.md` gained "Round refresh (r2102–r2111)" with the three
 generic families these rounds produced, each phrased as prevention + detection + test rule:
-1. *a container's accessor name is not its type* — `game.currentArea` is the resref, `getCurrentArea ()`
+
+1. _a container's accessor name is not its type_ — `game.currentArea` is the resref, `getCurrentArea ()`
    the Map; check the upstream field type, and keep a fake's field the real type or the fake pins the bug
    (r2103 fixed one site and left the comment that the other ten ignored);
-2. *one object literal, two roles* — `hostWindowServices` is both the scripts' spread source and the
+2. _one object literal, two roles_ — `hostWindowServices` is both the scripts' spread source and the
    engine's raw hook bag, so a "duplicate" can be the only supplier in the other role (`gs`/`game`, FA-81);
-3. *a census parser must know the syntax it parses* — teach it `get/set`, and assert a floor on what it
+3. _a census parser must know the syntax it parses_ — teach it `get/set`, and assert a floor on what it
    matched so "nothing found" can never read as "nothing wrong".
 
 FA-82 records (a) and (b) as verified-clean rows. No code change this round; the pins remain the four test
@@ -8549,7 +8587,7 @@ files named in plan items 57–58.
 `npm run chu:live` is the closest thing this repo has to "boot the game and click everything": it opens
 each authored panel through the ported GUI scripts against the real install, renders it, and drives every
 control. It had been exiting 0. After r2111 it exited 1 with one line — `inventory FAILED: svc.getFont is
-not a function` — and that one line is the whole lesson, because the panel had been *outside* the audit
+not a function` — and that one line is the whole lesson, because the panel had been _outside_ the audit
 without saying so: the tool bound `engine.guiHooks.windowServices`, the **hook** bag, as if it were the bag
 the scripts get. Production builds `{ ...eng.guiScriptSvc (), ...hostWindowServices }` for the scripts and
 publishes the host literal raw only as `guiHooks.windowServices`; the two are the same object in one role
@@ -8578,7 +8616,7 @@ were already accepted entries. Two families were not, and neither is a defect:
   branch with the palette colours (`GUIScript.cpp:3474–3479`). Our warning is the rule-12 face of the refusal;
   documented, not "fixed", because the pinned law is the oracle's.
 - two alias lines (`Alias PORTWIN 0 refused: id already taken in that group`, `Window alias GUIINV 3
-  registered over an existing alias`). `View::AssignScriptingRef` (`View.cpp:937–946`) hands the ref to
+registered over an existing alias`). `View::AssignScriptingRef` (`View.cpp:937–946`) hands the ref to
   `ScriptEngine::RegisterScriptingRef`, which refuses a duplicate group+id; upstream then deletes the new ref
   **silently**. A panel re-initialised in one session (the audit opens the portrait and inventory windows more
   than once) re-adds the same alias and lands exactly there. The state after the refusal is upstream's; only
@@ -8595,20 +8633,20 @@ and the triage worked; that is the same shape of work rule 12 wants, and it does
 turns the rule into a census.
 
 `r2114-rule12-catches.test.js` walks every non-test `.js` under `packages/engine/src`, `apps/game`,
-`packages/platform-node` and `packages/platform-web`; strips comments (a comment that *says* "rule 12" must
+`packages/platform-node` and `packages/platform-web`; strips comments (a comment that _says_ "rule 12" must
 not satisfy the check); matches each `catch` body's braces with a quote-aware, always-advancing scan; and
 asks whether the body reports — `Log`, `logData`, `logTo`, an injected `log`/`logger` hook, `scriptError`,
 `warnOnce`, `console.*`, a `throw`, or the documented forwarding helpers (`failed (...)`,
 `reportBootFailure`, `fail`). The result: **145 catches, 140 report, 5 do not**, and the five are deliberate
 and listed with their reasons — the formatter whose logger would recurse into it
-(`Format.js`), the decoder-label fallback whose *caller* reports the refusal once
+(`Format.js`), the decoder-label fallback whose _caller_ reports the refusal once
 (`StringConversion.js`, documented at length), `Interface`'s movie `failed (error)` forward (which logs the
-ref and the message), and the host's own log-console storage pair (the thing that *is* the logger). The list
+ref and the message), and the host's own log-console storage pair (the thing that _is_ the logger). The list
 is keyed `path#ordinal`, not line numbers: a line shift does not churn it, an inserted catch above one does,
 which is exactly when a human should re-read it. A second assertion fails on a stale entry — a fixed block
 still listed — so the list cannot rot upward.
 
-The census found one real defect, FA-85: `NodeFilesystem.userProfilePath ()` caught *every* `statSync`
+The census found one real defect, FA-85: `NodeFilesystem.userProfilePath ()` caught _every_ `statSync`
 failure and answered `false`. `VFS.cpp:523–560` walks four candidate profile folders and takes the first
 that is a directory, so "does not exist" and "EACCES" were the same answer — the EE install's
 `characters/`, `portraits/`, `sounds/` and `override/` folders could drop out of the save path with nothing
@@ -8624,7 +8662,7 @@ going quiet. Full unit suite 8085 passed.
 Rule 14 and rule 21 are the two of the owner's hard rules that no check could see. Both now can.
 
 **Rule 14 — the engine never hears about the host.** `scripts/engine-purity.mjs` scans
-`packages/engine/src/**` for host vocabulary in code *and prose*, and it had been reporting two warnings
+`packages/engine/src/**` for host vocabulary in code _and prose_, and it had been reporting two warnings
 since r2108: `boot.js`'s `PlaySound` comment ("the browser has no SDL mixer") and `Console.js`'s evaluator
 doc ("a browser CSP that refuses `new Function`"). Both were written by this sweep, which is the useful part
 of the finding — the checker works, and the prose drifts back the moment a round is busy with something else.
@@ -8642,7 +8680,7 @@ bounded by a counter we invented, and none depends on a wrap-around. So the test
 **empty** — and it should stay that way: a new unconditional loop with no exit fails here.
 
 The test is honest about its limit: a `break` in an unreachable branch satisfies the scan, so a flag is a
-*question* ("read the escape"), never a verdict. Non-vacuity floor: 15 loops. Mutation-checked by dropping a
+_question_ ("read the escape"), never a verdict. Non-vacuity floor: 15 loops. Mutation-checked by dropping a
 scratch `while (true) { i++; }` into `packages/engine/src`, which fails the test with that path named, and
 deleting it, which passes.
 
@@ -8681,7 +8719,7 @@ the tail of a prose line**, so the last sentence of the port note ran straight i
 `SPDX-License-Identifier: GPL-2.0-or-later`. No SPDX reader sees a header there.
 
 The cause is a generator gap worth naming, because it will recur otherwise: `port-files.mjs` seeds the identifier
-when it *creates* a mirror (`:105`) and preserves one that already exists (`:190`), but it never repairs a file that
+when it _creates_ a mirror (`:105`) and preserves one that already exists (`:190`), but it never repairs a file that
 has none. A module authored by hand — or a vendored table, or archived code — therefore stayed headerless forever,
 and the doc-level rule could not notice. The 21 glued lines are the trace of the opposite: something appended the
 identifier without a leading newline.
@@ -8715,10 +8753,10 @@ on its own line — a literal `import("x")`, and a bare side-effect `import "x"`
 reports any engine module whose code the suite never loads.
 
 The census is clean and worth recording as such: **452 of 505** engine modules are reached, and the 53 that are not
-are *exactly* the 53 comment-only counterparts — the navigation modules `port-files.mjs` creates for an upstream
+are _exactly_ the 53 comment-only counterparts — the navigation modules `port-files.mjs` creates for an upstream
 file whose implementation lives elsewhere (`replaced`/`seam`: `core/Callback.js` for `std::function`, or a moved
 target like `plugins/FXOpcodes/FXOpcodes.js`, whose body is `handlers.js`). `reached + counterpart = modules`, so
-there is no unclassified residue, and the exemption is *measured*: a module is exempt only when a
+there is no unclassified residue, and the exemption is _measured_: a module is exempt only when a
 comment-and-blank stripper leaves its body empty. A module that is merely unimported is an error.
 
 Three deliberate choices. First, the guard says in its header what it does **not** prove: loading is not asserting,
@@ -8754,7 +8792,7 @@ resolved in the live file; an Id still open while the archive records its fix; a
 dispositions. Two parsing decisions are load-bearing. The status is the **last** cell, not the sixth — findings quote
 code containing a pipe (`!(Flags & SF_HOSTILE) || damage`), and the file has only three escaped pipes, so a
 positional split reports the wrong column for ~100 rows and would have produced a guard that cried wolf. And the
-vocabulary is *not* enforced: statuses legitimately carry prose ("`open` (blocked: needs IWD2 data)", "**fixed
+vocabulary is _not_ enforced: statuses legitimately carry prose ("`open` (blocked: needs IWD2 data)", "**fixed
 r1887** (`it…`"), so a strict enum would rewrite history instead of checking it; the counts print instead, which is
 what makes a shrinking corpus visible.
 
@@ -8882,7 +8920,7 @@ Two additions, both mechanical. The body form is now "one call, with or without 
 shape and nothing else — anything with a second statement still stops the walk. And the callee resolution goes through
 a real import map: `scanJsFunctions` records every `import … from "…"` binding (named, aliased as `x as y`, default,
 namespace), and `resolveCallee` walks `local → imported name → that module's scan`. The alias half is what UAL-1 needed:
-the *local* name is `inventorySanitizeItem`, the module defines `sanitizeItem`, and a resolver keyed on the local name
+the _local_ name is `inventorySanitizeItem`, the module defines `sanitizeItem`, and a resolver keyed on the local name
 finds nothing. Returning the target module's scan is not cosmetic — the depth read slices `scan.masked` by the
 definition's offsets, so keeping the wrapper's scan would have measured Inventory's byte range inside Interface's text.
 
@@ -8912,7 +8950,7 @@ classic-data variants), 137 s, tree peak **3.43 GiB** against the 4 GiB ceiling.
 
 **LB-1 closed as superseded by measurement.** The row said the hand `portPercent` values "run 68–99 %" beside a method
 census of 1259/1259, with nothing behind them. That is no longer the shape of the ledger: each partial file carries the
-hand `portPercent` *and* the measured `depthPercent` from `scripts/port-depth.mjs`, `port-depth --check` fails the build
+hand `portPercent` _and_ the measured `depthPercent` from `scripts/port-depth.mjs`, `port-depth --check` fails the build
 when the recorded measurement drifts (one known exception, the r2124 Interface.cpp handoff), and the generated report
 prints the measured table — the mitigation r1928 recorded. Measured across the 25 partial files that carry both
 numbers: the row's own example, `core/Inventory.cpp`, now reads **99**, not 68; `Container.cpp` was the one genuine
@@ -8935,7 +8973,7 @@ The row's backlog number (1017 named cites "whose range never mentions the name"
 first file showed the count mixed two different things. Drift is a lie: the cited lines are a neighbouring function, so
 the number says a law that is not there. A **sub-line pointer** — `Interface::HandleFlags`'s three branches at
 `Interface.cpp:832–836, 845–851, 889–893`, `GetSprite`'s palette lines at `GUI/TextContainer.cpp:3555–3562` — is the
-more precise citation, and the check was flagging it because the function's *name* is not repeated inside its own body.
+more precise citation, and the check was flagging it because the function's _name_ is not repeated inside its own body.
 At the first measurement **127 of the 1005 were that shape** (131 by the end of the round, after the other files).
 
 So the checker learned the shape instead of the cites being reworded around it: a named cite also passes when its range
@@ -8968,7 +9006,7 @@ Then 57 cites were settled, each read against its body:
   music list 1113–1125, resdata 1127–1137, SFX table 1139–1143, `SetScreenSize` 1145, the four managers 1147–1151);
   `Main` 1029–1083→**the do-loop 1030–1079**, which is the frame the port actually implements.
 
-Two lessons for `lessons-learned.md`'s next refresh, both seen here: a *tracker* is code and drifts like code (the
+Two lessons for `lessons-learned.md`'s next refresh, both seen here: a _tracker_ is code and drifts like code (the
 enclosure test is the fourth instrument repaired this sweep after `port-depth`'s wrapper following, `isUnresolved` and
 the `PrintAction` static), and a bulk re-anchor must be driven by a span that was read — the first pass through
 `GUIScript.js` ended every range one line short of its `}` because the brace matcher returned a 0-based index as a
@@ -8982,20 +9020,20 @@ the citation almost never points at a C++ function body: it points at the **stat
 **definition** whose value the seam exposes. Both shapes must be read before a number moves, and the difference decides
 the edit:
 
-- *statement pointers* stay one line: `core->Time.GetHour` is the DAYTIME targeting row at `EffectQueue.cpp:2405`, cited
+- _statement pointers_ stay one line: `core->Time.GetHour` is the DAYTIME targeting row at `EffectQueue.cpp:2405`, cited
   as `2425` (twenty lines into the IWD2 stat rows); `game->GetGlobal("CHAPTER", 0)` is the CHAPTER_CHECK row at `:2451`,
   cited `2444`; `EventMgr::MouseDown` is `GameControl.cpp:1289`, cited `1288`; `EF_TEXTSCREEN` is `Interface.cpp:805–806`,
   cited `803` (the function's closing brace).
-- *definition pointers* take the whole span: `GlobalTimer::SetScreenShake` `:266–278` (cited 150–156 — a different
+- _definition pointers_ take the whole span: `GlobalTimer::SetScreenShake` `:266–278` (cited 150–156 — a different
   function's tail), `Interface::IsAvailable` `:1287–1290` (cited 543–546), `DisplayMarkupString`
   `DisplayMessage.cpp:139–144` (cited 133–138), `GameControl::SetScreenFlags` `:2775–2781` (cited 315–320),
   `DrawSelf` `:577–623` (cited 576), `CheckItemType` `:3019–3022` (cited 3011–3014), `LoadEncoding` `:1607–1662`
   (cited 3045–3093), `LoadGemRBINI` `:1497–1604` (cited 1497–1591).
-- *numbers right, shape wrong* → reworded, never renumbered: `GameGetPartyGold`/`GameGetFormation`
+- _numbers right, shape wrong_ → reworded, never renumbered: `GameGetPartyGold`/`GameGetFormation`
   `GUIScript.cpp:4877–4887,:4931–4953` was already correct (the check matched the second name against the first range);
   the same for `Projectile.cpp:222` (`DisplayMessage` is the class of `displaymsg`) and `:1560,1491` (the `VVC`
   pointers). `GameData::ModifyColor (:573)` + `GetColorName (:575)` replaces one drifted range that contained neither.
-- *wrong file, not drift*: `Interface::SetEventFlag` is a header inline (`Interface.h:715`, cited as
+- _wrong file, not drift_: `Interface::SetEventFlag` is a header inline (`Interface.h:715`, cited as
   `Interface.cpp:617–620` — a different member) and `HandleFlags (GUIScript.cpp:355–358)` names a file that never
   mentions it. Both stay **open** rather than being "fixed" to a plausible line: the next block has to find what the
   seam really mirrors.
@@ -9015,7 +9053,7 @@ four `boot.js` definitions re-read end to end, and the remaining spans all end o
 The trigger table was the next block (25 rows → **0**, the first file in the sweep with no drift left). Every row was
 one of three shapes, and the shape decided the edit rather than the number:
 
-- **Registration rows** (`// ObjItemCountEQ (GameScript.cpp:360)`). All seventeen numbers were *right*: the line is
+- **Registration rows** (`// ObjItemCountEQ (GameScript.cpp:360)`). All seventeen numbers were _right_: the line is
   `{ "objitemcounteq", GameScript::NumItems, 0 }`, the row upstream's keyword table uses. What could never pass is the
   name: the JS spells the trigger in its document/keyword form, the C++ table is lower-case. Rather than teaching the
   checker a lowercase-string rule (measured at 25 of 806 rows last round — too few), each became a plain cite that says
@@ -9042,7 +9080,7 @@ applies and stops it from producing a permanent false positive.
 
 ## 2026-12-08 · r2129 — GUI-5 in two test files: titles that name an effect, lines that are a handler
 
-Both blocks this round were test *titles*, and both had the same root: a title names a player-facing **effect/trigger**,
+Both blocks this round were test _titles_, and both had the same root: a title names a player-facing **effect/trigger**,
 the citation points at a **handler**, and the two never share a spelling. 42 rows, both files now at 0.
 
 `test/fxopcodes.test.js` (29 → 0). The fix is uniform and makes the title truer than it was: name the handler the line
@@ -9061,7 +9099,7 @@ permanent false positive. Reading the numbers was not a formality:
 - every other number (about 30 across the titles) was read against its `int fx_*` definition and left alone.
 
 `test/stat-trigger-links.test.js` (13 → 0) had the mirror-image defect: each title listed N trigger names against M≤N
-line numbers, so the checker paired the *last* name with the *first* number and could never pass. Rewriting them as
+line numbers, so the checker paired the _last_ name with the _first_ number and could never pass. Rewriting them as
 ordered per-name pairs (`IsTeamBitOn (Triggers.cpp:242) / InPartySlot (:336) / …`) is the only form that is checkable,
 and doing it exposed three entries that were not merely unverifiable but **wrong**:
 
@@ -9071,7 +9109,7 @@ and doing it exposed three entries that were not merely unverifiable but **wrong
 - `ActionListEmpty` cited **1493**, which is `ObjectActionListEmpty`; `ActionListEmpty` is `:1507`. Upstream registers
   both (`GameScript.cpp:359` comments "same function"), so the title had quietly converged two triggers.
 
-The general lesson goes to `lessons-learned.md`'s next refresh: a *list-shaped* citation (several names, several
+The general lesson goes to `lessons-learned.md`'s next refresh: a _list-shaped_ citation (several names, several
 numbers) cannot be verified positionally by a checker that matches one name to one range — and it hides omissions,
 because a missing number just shifts the rest. Split the list; then every element is a claim someone can check.
 
@@ -9079,7 +9117,7 @@ because a missing number just shifts the rest. Split the list; then every elemen
 
 Two things kept the backlog inflated, and only one of them was a cite.
 
-**Python has no closing brace.** The enclosure test added at r2126 (a range that lies *inside* the named function's
+**Python has no closing brace.** The enclosure test added at r2126 (a range that lies _inside_ the named function's
 own definition is a sub-line pointer, not drift) only knew C++ — `}` at column 0. GUIScripts are indentation-scoped, so
 every precise Python pointer in a GUIScript was still reported: `CloseStoreWindow (GUISTORE.py:117–121)` is inside
 `def CloseStoreWindow` at 111, `StealPressed (1584)` was cited at 1593, and so on. `definitionSpans` now derives a
@@ -9092,12 +9130,12 @@ nothing was reworded to dodge a check.
 `QueryInteger` was cited into `GUIScript.cpp:10536–10542` but is `QueryInteger` in **`GUIClasses.py:266`**;
 `ChangeStoreItem` cited 7471, a `Flags ^=` line (handler **7605**); `IsValidStoreItem` cited 7245–7285 where its span is
 **7206–7284**; and the four `OpenStore*Window` globals (`Identify` 517→535, `Heal` 742–743→804, `Donate` 699–700→702,
-`Rent` 965–966→967) each pointed at a body line instead of their `CreateTopWinLoader` assignment — the assignment *is*
+`Rent` 965–966→967) each pointed at a body line instead of their `CreateTopWinLoader` assignment — the assignment _is_
 the definition of those names, which is why the Python span test could not rescue them. `BuySum / SellSum` and
 `SHOP_ID|SHOP_SELECT` are not symbols at all; they became plain cites with their true homes (`GUISTORE.py:1210–1230`,
 `GUIDefines.py:305`).
 
-**`core/Scriptable/Actor.js` 10 → 0.** Every row was a *prose* name in the `Name (File:range)` shape — `Time`,
+**`core/Scriptable/Actor.js` 10 → 0.** Every row was a _prose_ name in the `Name (File:range)` shape — `Time`,
 `EffectRefs`, `DamageInfoMap`, `Game::Ticks`, `HP`, `Mage`, `Image`, `Pos`, `PCFs`. One hid a real number drift: the
 CON-bonus block was cited `2837–2840`, a blank line, while the `newHP` math starts at **2829**. The rest were reworded
 so the prose word is not standing where the cited symbol should be (`core->Time — the game's TimeStruct
@@ -9105,7 +9143,7 @@ so the prose word is not standing where the cited symbol should be (`core->Time 
 more precise: the DamageInfoMap insertion is `:951`, the label `ReadDamageTypeTable` is `:937`.
 
 Standing rule for the remaining rows, now that both languages are covered: if a cite names a symbol, its range must
-either mention it or lie inside its definition; if the comment is naming a *concept*, the concept goes before an em
+either mention it or lie inside its definition; if the comment is naming a _concept_, the concept goes before an em
 dash and the number keeps its plain cite. Anything else is drift and gets read.
 
 ## 2026-12-08 · r2131 — GUI-5: the whole-file anchor, and the end of the GUIScript tail
@@ -9134,7 +9172,7 @@ block at Interface.cpp:2730–2800), `SetINIConfig` (the member is `INIConfig`, 
 cited lines are `LoadGemRBINI`'s `ASSIGN_RESREF` block) and `MainLoop` (`Interface::Main`). The rest were simply far off:
 `symbols` 336→298, `GameFeatures` 698→306, `SlotTypes` 80→369, `EventFlag` 186→366, `gameToLoad` 268→367,
 `GetCutSceneRunner` 451→453, `ControlStatus` (Interface.h:68 → **Game.h:262**, the CS_* bits are Game.h:73), `MOUSE_ALL`
-(InterfaceConfig.h:78 → **WindowManager.h:39**), and `EventFlags` (Interface.h:154–167) — where the *range* was exactly
+(InterfaceConfig.h:78 → **WindowManager.h:39**), and `EventFlags` (Interface.h:154–167) — where the _range_ was exactly
 right and only the name was wrong: those sixteen lines are the `EF_*` defines.
 
 The remaining 604 are now a long tail distributed over `GUIScripts/pst/GUIJRNL.js` (13), `core/Map.js` (10),
@@ -9148,7 +9186,7 @@ Forty-one rows in four files, and one of them was not a cite error at all.
 **`GUIScripts/pst/GUIJRNL.js` 13 → 0: the cite was ambiguous, not wrong.** Five GUIScripts variants ship a file called
 `GUIJRNL.py` (`bg1`, `bg2`, `iwd`, `iwd2`, `pst`). This module is the PST journal, so the oracle it mirrors is
 `pst/GUIJRNL.py` — but the cites said `GUIJRNL.py:NNN`, and a bare name resolves to whichever variant the checker
-indexed first. Every number was therefore being compared against *another game's* journal, and every row looked drifted.
+indexed first. Every number was therefore being compared against _another game's_ journal, and every row looked drifted.
 Qualifying the path (`pst/GUIJRNL.py:78–133`, `:222–262`, `:315–358`) made the numbers line up against the pst
 functions, and the spans were re-derived from the pst file's own `def` dedents. The general lesson belongs in
 `lessons-learned.md`: **a cite into a multi-variant tree must name the variant**; an unqualified name is not "shorter",
@@ -9176,11 +9214,11 @@ indentation**, not at column 0 (without that, `CopyFrom` spanned to 311); and a 
 
 ## 2026-12-07 · r2133 — GUI-5: thirteen files (83 rows), and four rows that were not drift
 
-The cite tracker is a *naming* check, not a range check (r2126): a `Name (File:range)` pair is right when the
+The cite tracker is a _naming_ check, not a range check (r2126): a `Name (File:range)` pair is right when the
 name appears in those lines or the range lies inside that name's own definition. This round the failures were
 mostly the boring kind — every function in a block cited a few lines early (`MVEPlayer.js`'s whole `FrameResult`
 chain, `DPadSoftKeyboard.js`'s six members, `SaveGame.js`'s seven header getters) — but four rows had a wrong
-*subject*, and those are the ones worth recording:
+_subject_, and those are the ones worth recording:
 
 - **`GUIFactory::LoadWindowPack` does not exist.** `GUIFactory.h:37` declares it pure virtual; the implementation
   is `CHUImporter::LoadWindowPack` (`CHUImporter.cpp:479–497`), and it is the one that calls
@@ -9188,7 +9226,7 @@ chain, `DPadSoftKeyboard.js`'s six members, `SaveGame.js`'s seven header getters
 - **`Interface::RunFunction (Game.cpp:869–872)`** pointed at `core->LoadProgress(100)` — a `GEM_ERROR` return.
   The LoadScreen calls are `Game.cpp:856–859`, and `RunFunction` itself is `ScriptEngine::RunFunction`
   (`ScriptEngine.h:203`).
-- **`SECONDS (GUIScript.cpp:4775–4782)`** put a *unit* in the name slot. The lines were right; the name was the
+- **`SECONDS (GUIScript.cpp:4775–4782)`** put a _unit_ in the name slot. The lines were right; the name was the
   contract, not a symbol. It is now `GemRB_GetGameTime` — whose body is exactly the ticks ÷ `defaultTicksPerSec`
   division the host seam mirrors.
 - **`GameControlLocateActor` is not a GameControl method.** It is a GUIScript binding
@@ -9198,7 +9236,7 @@ chain, `DPadSoftKeyboard.js`'s six members, `SaveGame.js`'s seven header getters
 Two classes recurred and were settled by shape, not by renumbering:
 
 - **The camelCase-keyword class** (`DialogLinks.js`, 6 rows): a table row is `{ "numberoftimestalkedto",
-  GameScript::NumTimesTalkedTo, 0 }`, so a CamelCase name can never match it. Each row became
+GameScript::NumTimesTalkedTo, 0 }`, so a CamelCase name can never match it. Each row became
   `keyword → Symbol (GameScript.cpp:NNN)`, keeping the (correct) number and naming the handler.
 - **The member-declaration class** (`BufferCache.js`): `AudioPlayback (Playback.h:54)` names the class but cites its
   `AudioBufferCache bufferCache { 40 };` member. Written as the member it is, with both capacity rows in one
@@ -9214,10 +9252,10 @@ re-read end-to-end against the oracle (signature, closing brace, blank line) bef
 
 `core/Video/Video.js`, `core/Region.js`, `core/Projectile.js`, `core/GUI/View.js` and
 `GUIScripts/InventoryCommon.js` are clean; the backlog is 455. Two rows in `Region.js` were
-*overload pairs* — `Region.h` defines `IsZero`/`IsInvalid` twice (point at 43/44, region at
+_overload pairs_ — `Region.h` defines `IsZero`/`IsInvalid` twice (point at 43/44, region at
 136/137), so which one a cite means has to be read from the port body, not from the name.
 
-Three rows named the **port's own method** where the upstream site is a *block inside* another
+Three rows named the **port's own method** where the upstream site is a _block inside_ another
 function: `missileSound` is the `ConfigPresetByChannel(SFXChannel::Missile) … Play(FiringSound)`
 sequence inside `Projectile::Setup` (:327–332), and `explosionSound` spans two sites —
 `InitExplodingPhase1` (:1490–1492) and `SpawnChildren`'s `AreaSound` branch (:1787). A port
@@ -9231,7 +9269,7 @@ not the one on this path: the tooltip strref is resolved by `SetViewTooltipFromR
 the law is the specific helper is the same class as naming the base class for an override.
 
 **Rule 17 refresh (r2123–r2133), appended to `lessons-learned.md`:** a reference is a claim about
-a *subject* and the numbers only locate it (the range-only checker let `GetKnownSpell` and
+a _subject_ and the numbers only locate it (the range-only checker let `GetKnownSpell` and
 `GetMemorizedSpell` cite each other); a cite may name a type, an enumerator, a table row or a
 concept, and each has its own truthful form; a multi-variant tree needs the variant in the path;
 a grouped `A / B (File:x–y)` cite hides the first name entirely; the tracker is code and drifts
@@ -9243,7 +9281,7 @@ read (signature, closing brace, blank line) before the cite is saved.
 `SDLVideo.js`, `MUSImporter.js`, `Strings/String.js`, `ScriptEngine.js` and `GUIOPTExtra.js` are
 clean; the backlog is 435. Two of these files show a shape the earlier rounds had not isolated:
 
-**A cite that sits on the line *above* its symbol.** `String.h` wraps every helper in
+**A cite that sits on the line _above_ its symbol.** `String.h` wraps every helper in
 `template<typename STR>` on its own line, and each port cite had been written against that header
 line rather than the signature below it (`FindFirstOf` 30→41, `RTrimCopy` 93→101, `LTrim` 100→108,
 `TrimString` 106→114). The same shape appears in `ScriptEngine.h`, where the three pure virtuals
@@ -9254,18 +9292,18 @@ declaration that does not contain the thing being cited.
 
 **A cite that drifted to a sibling constant.** `TA_COLOR_NORMAL (GUIDefines.py:139)` pointed at
 `IE_FONT_ALIGN_MIDDLE` — a real constant in the right file, in the wrong block. Both this and the
-SDLVideo rows (`InCutSceneMode`, `DisableGameControl` cited on *neighbouring* Interface methods)
+SDLVideo rows (`InCutSceneMode`, `DisableGameControl` cited on _neighbouring_ Interface methods)
 share one cause: the cite was written from memory of the file's layout rather than read from it.
 
-`GUIOPTExtra.js`'s `OnChange` row is the deliberate opposite: the law is a *lambda assignment*
+`GUIOPTExtra.js`'s `OnChange` row is the deliberate opposite: the law is a _lambda assignment_
 (`secondCtrl.OnChange (lambda: GemRB.SetVar (key, int(secondCtrl.QueryText())))`), which has no
 `def` to brace-match, so `:216` — the assignment line itself — is the correct span.
 
 ## 2026-12-07 · r2136 — GUI-5: five test files (20 rows); a fix that lowers coverage is not a fix
 
 `batch62-actor.test.js`, `truthfulness-sweep.test.js` and the three `r18xx` FX-pin files are
-clean; the backlog is 415. Every row was the r2129 shape — a title names an *effect or stat*
-while the cite lands on the *handler* signature, so the two can never match by name.
+clean; the backlog is 415. Every row was the r2129 shape — a title names an _effect or stat_
+while the cite lands on the _handler_ signature, so the two can never match by name.
 
 The first pass rewrote them as `… — fx_wild_surge_modifier (FXOpcodes.cpp:7595–7600)`, which
 reads well and is range-correct — and it **removed the last checkable name from two of the
@@ -9304,7 +9342,7 @@ prose now, with the branch's real lines cited (`new TextEdit` + `SetFont` at :24
 
 `SDL20Video.js`'s `SetWindowTitle (SDL20Video.h:228)` pointed at the **destructor** declared
 three lines above the inline setter (:232) — the third time this sweep has found a cite on the
-line *above* the symbol (r2135's `template<typename STR>` rows, `ScriptEngine.h`'s comment line,
+line _above_ the symbol (r2135's `template<typename STR>` rows, `ScriptEngine.h`'s comment line,
 `OverHeadText.h`'s `Empty`/`IsDisplaying`). It is cheap to check and easy to get wrong when the
 cite is written from a diff hunk rather than from the file.
 
@@ -9323,7 +9361,7 @@ for this file family: **constant on its body line** (r2136), **effect name on it
 row**, **handler span for the block**.
 
 `test/r1702-audit-fixes.js` had two more concept-in-slot rows worth naming: `Sender` is a
-*parameter* (every `GameScript::` handler takes one), and `SHADOW_MARK_2` is a **race-range
+_parameter_ (every `GameScript::` handler takes one), and `SHADOW_MARK_2` is a **race-range
 comment** — `race >= 53 && race <= 55` — not an identifier at all. A citation that names a
 parameter or a comment is not locating a law; it is quoting the prose that described one.
 
@@ -9339,12 +9377,12 @@ exists at all.
 
 `batch4-image-mgr.js`'s three titles were written as one cite covering both files —
 `ID tag + abstract GetSprite2D (ImageMgr.cpp:11, .h:26)`. The checker pairs the name with the
-*first* range, so `GetSprite2D` was being looked for on the `const TypeID ImageMgr::ID` line: the
+_first_ range, so `GetSprite2D` was being looked for on the `const TypeID ImageMgr::ID` line: the
 title was wrong in a way that reads as an off-by-file. Split, both halves land
 (`ImageMgr.cpp:11` the ID tag, `ImageMgr.h:26` the pure virtual). **A paired-file cite is the
 grouped-cite problem (r2133 §4) in another dress: one name, one file, one range.**
 
-Two rows named the *port's* seam instead of an upstream symbol: `NewStat`
+Two rows named the _port's_ seam instead of an upstream symbol: `NewStat`
 (`batch58`) is the JS service the IWD skill modifiers call, and `GetColorName` (`batch294`) is a
 DisplayMessage method named on the `ModifyColor` line. Both now anchor on the upstream constant or
 function that really carries the claim (`STAT_MOD(IE_DIPLOMACY)` at :1980, `ModifyColor`
@@ -9372,7 +9410,7 @@ Three of the rows were not drift at all but **name changes the port never follow
   constant in a C++ name slot is the same defect as a port-local name (r2137) in a different
   dialect.
 
-`GSUtils.js` carried the third *swapped-pair* this sweep has found (`DisplayStringCore` cited at
+`GSUtils.js` carried the third _swapped-pair_ this sweep has found (`DisplayStringCore` cited at
 the VC function's lines and vice versa) — the pattern to watch is a two-name/two-number comment
 written in one pass: the numbers are usually both right, only their order is not. And
 `Game.js`'s grouped two-range form `A / B (x–y,z–w)` is the same class: split it and both halves
@@ -9385,7 +9423,7 @@ Twelve GUIScripts are clean (`CharGenEnd`, `DualClass`, `GUICG4/6/9/22`, `Contai
 
 `GUIREC.js`'s three rows were the clearest **section-label** family yet: `Stats`,
 `Alignment` and `Gender` are the port's own comments on blocks of `UpdateRecordsWindow`, and
-each had been written in the `Name (File:range)` slot against *neighbouring* field lines (139
+each had been written in the `Name (File:range)` slot against _neighbouring_ field lines (139
 is hp-max, 184 is a `SetColor`). Written as "the stats block (`GUIREC.py:142–184`)" they are
 plain range cites that read correctly; the label belongs in prose, not in the slot.
 
@@ -9414,7 +9452,7 @@ points at the `core->LoadProgress(100)` **error return**, while the two `RunFunc
 the first hit in its body.
 
 `iwd2/GUIINV.js` named a function that **does not exist in any variant** (`UpdateQuickSlots`);
-the iwd2 law is `GetEquippedQuickSlot` at `:148`. `iwd2/GUIREC.js`'s `PC` is a *parameter*
+the iwd2 law is `GetEquippedQuickSlot` at `:148`. `iwd2/GUIREC.js`'s `PC` is a _parameter_
 that every record painter takes. And `Spellbook.js` cited `GetSpelldataIndex` at 8446–8460 —
 the **body** of the binding whose signature is at 8435; `core/AnimationFactory.js` did the same
 in miniature (the `GetFrame`/`GetFrameWithoutCycle` declarations one line above).
@@ -9435,16 +9473,16 @@ Four rows named something that is not a symbol at all:
   `#define`s (`FX_ABORT 0` … `FX_INSERT 4`) at `EffectQueue.h:31–40`, which the port's object
   mirrors. Same for `FX_ABORT` itself, cited as "`ABORT`" at a `const EffectDesc&` line
   (`:1226` is the definition).
-- `SetupSpellSlots` — not in any GUIScripts file. The port helper mirrors the *block* inside
+- `SetupSpellSlots` — not in any GUIScripts file. The port helper mirrors the _block_ inside
   `LevelUp` (`:565–591`), so the citation is a range, not a name.
 - `WindowManager::SetGUIFactory` — no such method: the factory is a **constructor argument**
   (`WindowManager.h:106`), and the setter the port mirrors is `GUIFactory::SetWindowManager`
-  (`:30`). A cite can name the relationship it *assumes* instead of the code.
+  (`:30`). A cite can name the relationship it _assumes_ instead of the code.
 - `IDs` (`CharAnimations.js`) — the literal word "IDs" from "stance IDs" landed in the slot;
   `DELAY_LIMITED` was the middle of `FX_DURATION_DELAY_LIMITED`; `GUIScript` was the binding
   that reads a key.
 
-One real *file* error: `EnablePulsating` has no `.cpp` body — it is a header inline
+One real _file_ error: `EnablePulsating` has no `.cpp` body — it is a header inline
 (`Button.h:130`), so a cite into `Button.cpp:151–158` could never resolve.
 
 ## 2026-12-07 · r2144 — GUI-5: fourteen core files (19 rows); a header inline is not a .cpp body
@@ -9468,7 +9506,7 @@ copy-paste trio (`:1130,:1131,:1133`, one of them a `//bg2` alias). `ScriptTable
 `SetupSavedTriggers` at `LoadActionFlags`'s body (`1341–1370` → `1637–1664`).
 
 Two-of-two on struct/class spans: `SpawnEntry` and `VariableSpec` were cited at the fields of
-the *enclosing* `SpawnHeader`-style struct rather than at their own declarations
+the _enclosing_ `SpawnHeader`-style struct rather than at their own declarations
 (`IniSpawn.h:91–97`, `104–111`).
 
 ## 2026-12-07 · r2145 — GUI-5: fourteen core files (15 rows); a name can live in another file
@@ -9485,7 +9523,7 @@ to a pairing that spans two files.
 
 **An enum is a header declaration, not a .cpp function.** `BundleDirectory` is
 `System/VFS.h:40–44`; `VFS.cpp:139–151` is only the Apple `switch` over it. Same
-family as r2144's `ClearDialogStart` header inline: the port mirrored a *use* of the
+family as r2144's `ClearDialogStart` header inline: the port mirrored a _use_ of the
 declaration and cited the use as if it were the definition. The sibling `BundlePath`
 was two lines early (`133–165` for `135–165`).
 
@@ -9500,7 +9538,7 @@ Two more shapes worth keeping:
   class is at `:147`. `Table.js` cited `TableMgr::npos` at `:30`, inside the class's
   own doc comment (the member is `:36`).
 - A range whose tail runs into the next function: `MBStringFromString
-  (StringConversion.cpp:138–148)` stops inside `TLKStringFromString`. The "too wide"
+(StringConversion.cpp:138–148)` stops inside `TLKStringFromString`. The "too wide"
   class from r1940 again, and this time the checker caught it because the name no
   longer appeared anywhere in the window.
 
@@ -9515,14 +9553,14 @@ silently mangling a line.
 
 ## 2026-12-07 · r2146 — GUI-5: twenty port files (23 rows); the name slot collects prose words
 
-Twenty files are clean and the backlog is 234. This batch was the richest yet in *shapes*
+Twenty files are clean and the backlog is 234. This batch was the richest yet in _shapes_
 rather than drift, and one word explains most of it: the cite's name slot collects whatever
 word happens to precede the parenthesis.
 
 **Three rows were prose, not identifiers.** `Inventory.js` cited `IDs (Inventory.h:33–34)`
 out of "extra slot IDs"; `SClassID.js` cited `IDs (SClassID.h:80–91)` out of "Plugin IDs";
 `Particles.js` cited `Phase (Particles.h:28–30)` out of upstream's own comment
-("global phase for the while spark structure"). All three spans were *nearly* right — the
+("global phase for the while spark structure"). All three spans were _nearly_ right — the
 constant block is where the prose promised — so the fix was to name what actually lives
 there: `SLOT_AUTOEQUIP`/`SLOT_ONLYINVENTORY` (`Inventory.h:36–37`), `PLUGIN_OPCODES_CORE`
 (`SClassID.h:79–89`), `P_GROW`/`P_FADE`/`P_EMPTY` (`Particles.h:29–31`). The r2143
@@ -9533,14 +9571,14 @@ rule is: **a name slot must hold an identifier that the oracle file actually def
 `BumpAway + FindBumpSpot + IsOutOfTheWayOf (Movable.cpp:246–268)`, and 246–268 is exactly
 `BumpAway`. The other two are `:203–244` and `:188–200`. Same for
 `AREFormat.js`'s `PutEffects and PutTraps (AREImporter.cpp:1699–1713,2575–2586)`: 1699 and
-2575 are *call-site locals* inside `Save`, while the bodies are `:2413–2443` and
+2575 are _call-site locals_ inside `Save`, while the bodies are `:2413–2443` and
 `:2445–2485`. Two names in one slot means at most one of them is checked — and here
 neither range pointed at a definition at all.
 
 **Two rows were names that do not exist.** `PutInfoPoint` is not an upstream function:
 infopoints are written inside `PutRegions` (`:2111–2166`, the tail at `:2149–2163` is the
 `INFOPOINT_DIALOGS` / `WriteFilling(36)` law the port names). And `Video/AreaView.js`
-cited `GetLighting (AREImporter.cpp:192–268)` — the wrong *file*: lightmaps become
+cited `GetLighting (AREImporter.cpp:192–268)` — the wrong _file_: lightmaps become
 `TileProps` there, and `Map::GetLighting` is `Map.cpp:2288–2292`.
 
 Off-by-a-line-or-two drift on the rest: `Stdio.cpp` `WriteLogMessage` (88–124 → **77–112**,
@@ -9550,7 +9588,7 @@ the cite started inside the function) and `Flush` (20–23 → **27–30**), `Pa
 77–92 → **95–112**, `SrcMgr::IsEmpty` 27 → **33**, the `SrcMgr` class 30–35 → **36**,
 `DIV255` 149 → **152**, `CHARGE_COUNTERS` 134 → **135**, `IsStar` 188–192 → **193–196**,
 `ReadSamplesIntoChannels` 102–132 → **99–125**, `GetCycleCount` 47 → **48–51**. In each
-case the cited line was the *declaration above* the body or a neighbouring member — the
+case the cited line was the _declaration above_ the body or a neighbouring member — the
 line-above-the-symbol class from r2136, still the single most common shape in the backlog.
 
 ## 2026-12-07 · r2147 — GUI-5: eighteen plugin files (19 rows); the src tree is done
@@ -9560,14 +9598,14 @@ the two files the concurrent session owns** (`GameControl.js` 5, `Scriptable.js`
 down from the 1 017 the tracker started with. What is left of the 215 is test files, whose
 cites are pinned expectations rather than port-law comments; those come next.
 
-Four rows were names that simply do not exist upstream, and each needed the *law* found
+Four rows were names that simply do not exist upstream, and each needed the _law_ found
 before the cite could be written:
 
 - `SyncVersion (GAMImporter.cpp:68–77)` — no such function. `resolveGamVersion` mirrors the
   GAMEV signature dispatch that is the front of `GAMImporter::Import` (`:29–65`, including
   the unknown-signature ERROR branch the port returns `null` for).
 - `PutInfoPoint` (r2146) and `MOSImporter::Import`/`PVRZImporter::Import` cited against
-  `Plugin.h`: the importer classes' `Import` is a *pure virtual declaration* (`Plugin.h:43`),
+  `Plugin.h`: the importer classes' `Import` is a _pure virtual declaration_ (`Plugin.h:43`),
   so a span `46–57` there is `DecompressStream`, not the importer's body. The sentence now
   cites what the span really holds and names the importer in prose.
 - `RUN_BLOCK` is an enumerator in **`BIKPlayer.h:88`**, while the 16 scan patterns the JS
@@ -9586,7 +9624,7 @@ The rest was drift of the usual two shapes: cited the comment line above the `#d
 `CreateArchive` 57 → 72, `CreateSprite` 340 → 351, `SetOccluded` 56 → 52 and `SetPitch`
 57 → 53, both of which cited a blank line and `GetID`).
 
-`Resurrect (FXOpcodes.cpp:1613)` was the right *line* but half a law: 1613 is the
+`Resurrect (FXOpcodes.cpp:1613)` was the right _line_ but half a law: 1613 is the
 `Parameter2 & 0x10000` test, 1614 the call; the branch is `:1613–1615`, and the port's one
 line mirrors all three.
 
@@ -9597,7 +9635,7 @@ line mirrors all three.
 titles and section banners, and they fail in two shapes the src comments did not have.
 
 **A positional title lies to a name-based checker.** `SetTeamBit/ChangeStat/ChangeStatGlobal
-(Actions.cpp:517,371,394)` lists three names and three numbers *in order*; a reader who
+(Actions.cpp:517,371,394)` lists three names and three numbers _in order_; a reader who
 checks only the name adjacent to the parenthesis pairs `ChangeStatGlobal` with 517, which is
 `SetTeamBit`. Every such title became one name / one file / one range —
 `SetTeamBit (Actions.cpp:517) / ChangeStat (Actions.cpp:371) / ChangeStatGlobal
@@ -9614,7 +9652,7 @@ titles read like sentences: `… vs stat DC (Actor.cpp:3287–3312)`, `… at/ab
 (`IsTargeted (Game.cpp:2606–2619): PCs + controllable NPCs`) or replaced by the real
 constant (`EFX_PROFILE_REVERB_INVALID`, `MapReverb.cpp:45`).
 
-The spans themselves were mostly the *neighbouring function*, because these pins were
+The spans themselves were mostly the _neighbouring function_, because these pins were
 written from a test's assumptions rather than read out of the oracle: `GetSavingThrow` is
 **3279–3399** (cited 3287–3312, the middle), `GetNextExplosionState` **1715–1806** (cited
 1400–1430 — a light region in a different body), `LoadCRTable` **1190** (cited 1534),
@@ -9622,7 +9660,7 @@ written from a test's assumptions rather than read out of the oracle: `GetSaving
 **1378** (cited 1381, one branch), `UpdatePhase` **435** (cited 475), `IsMultiClassed`
 **10649** (cited at `HasPlayerClass`), `LRUCache` `SetAt` **71** / `Lookup` **102**.
 
-One row was a wrong *resource*, not a wrong line: `are-writer.test.js` called `linkedInfo`
+One row was a wrong _resource_, not a wrong line: `are-writer.test.js` called `linkedInfo`
 an "InfoPoint NAME" over `AREImporter.cpp:874–877`. It is a **door** field — read by
 `GetDoor` (`:874–884`) as a 24-byte NUL-padded string under `AUTOMAP_INI`, written by
 `PutDoors` (`:1962–1967`). The pin's payload was right; its comment named the wrong record
@@ -9634,13 +9672,13 @@ type, which is exactly the kind of thing the round-tripped fixture would hide.
 re-learned here.
 
 **A header inline inside a .cpp title.** `GetTargetMode (GameControl.cpp:2652–2659)` and
-`InDialog (GameControl.cpp:2783–2787)` put two *header* inlines into the .cpp span of their
+`InDialog (GameControl.cpp:2783–2787)` put two _header_ inlines into the .cpp span of their
 setter siblings — `GetTargetMode` is `GameControl.h:164`, `InDialog` is
 `GameControl.h:169`. The title now splits them by file, which is the same rule as r2144's
 `ClearDialogStart` and r2145's `BundleDirectory`, arriving from the test side.
 
 **A wrong file, again two rows.** `FT_TOHIT` is `Interface.h:244` — `GUIOPT.py:360` is the
-checkbox that *sets* the flag, and the title had fused the two into one cite. And
+checkbox that _sets_ the flag, and the title had fused the two into one cite. And
 `Mix_PlayChannel` is SDL_mixer called from `plugins/SDLAudio/ChannelManager.cpp:44`; the
 port's own body is `SDLAudio.cpp:99–123`, which is `LoadSound`, so the chain now reads
 `LoadSound (SDLAudio.cpp:99–123) → Mix_PlayChannel (ChannelManager.cpp:44)`.
@@ -9664,7 +9702,7 @@ span that starts above the symbol or ends in the next function.
 because it was re-run immediately after the batch instead of at commit time:
 
 - `CoreInitializationException is an Error (InterfaceConfig.h:28–31)` — the range moved but
-  the *slot* still held `Error`. Reordering it to
+  the _slot_ still held `Error`. Reordering it to
   `CoreInitializationException (InterfaceConfig.h:28–31) is an Error` fixed the citation.
 - `SDLAudioBackend::LoadSound (SDLAudio.cpp:99–123)` — I had moved the neighbour
   (`Mix_PlayChannel`) correctly but left `LoadSound` naming 99–123, which is not its body:
@@ -9674,7 +9712,7 @@ because it was re-run immediately after the batch instead of at commit time:
 The lesson is procedural, and it is now how each batch runs: apply, re-run the checker, fix
 what it still reports, and only then gate.
 
-Two rows were names borrowed from a *display* string rather than the law. `Container.py` has
+Two rows were names borrowed from a _display_ string rather than the law. `Container.py` has
 no `INVALID_VALUE` anywhere — an empty ground slot is `LeftIndex is None`
 (`Container.py:264–266`), and the native `SetVarAssoc("LeftIndex", None)` at `:67,:70` is
 where it comes from. And `CS_HIDEGUI` is `Game.h:73`, not `Interface.h`: the control-status
@@ -9696,9 +9734,9 @@ meeting: a name slot holding a **concept** rather than a symbol.
   now `DisplayMessage.cpp:374–388 — upstream:`: the range stands on its own and the prose
   moves out of the slot.
 - `ERRORs (EffectQueue.cpp:1256–1280)`, `WARNING (SDLPixelIterator.h:18)`,
-  `Tuning`-style variants: a log *level* is not a function. They read "is logged" now, which
+  `Tuning`-style variants: a log _level_ is not a function. They read "is logged" now, which
   is lowercase and therefore honestly unchecked.
-- `SPWI101 (GSUtils.cpp:151–166)` named the *result* of the code; the code is
+- `SPWI101 (GSUtils.cpp:151–166)` named the _result_ of the code; the code is
   `ResolveSpellName` and the suffix table is `spell_suffices` at `:147`.
 - `StoredObjects IDs (Objects.cpp:156–458)` and `PlayerN/PlayerNFill/PartySlotN` named port
   vocabulary. Upstream calls them `LastTrigger`, `LastMarked`, … `LastProtectee`, and
@@ -9706,7 +9744,7 @@ meeting: a name slot holding a **concept** rather than a symbol.
 - `ERROR (Inventory.cpp:45–49)` was a level again — and the cited 45 is `[[noreturn]]`, with
   `InvalidSlot` at `:46–49`.
 
-Wrong *subsystem* on four rows, all resolved by grepping the identifier: `FT_TOHIT` is
+Wrong _subsystem_ on four rows, all resolved by grepping the identifier: `FT_TOHIT` is
 `Interface.h:244` (GUIOPT.py is the checkbox), `MOUSE_NONE` is `WindowManager.h:42`
 (InterfaceConfig has no cursor enum), `GameControl::SetDisplayText` is
 `GameControl.cpp:2876` (Game.cpp only calls it), and `GameSetScreenFlags`'s function is
@@ -9725,13 +9763,13 @@ Everything else was the neighbouring-body family, and the bodies were read end-t
 96 → 58. The new family this round is **a name that exists but not as a symbol of the cited
 kind**:
 
-- `QuitAfterSave` is a *dictionary key*, set by `GemRB.SetVar("QuitAfterSave",1)` at
+- `QuitAfterSave` is a _dictionary key_, set by `GemRB.SetVar("QuitAfterSave",1)` at
   `GUIOPT.py:462` — one line below the comment the cite had landed on.
 - `QF_EXITGAME` is port vocabulary: upstream's `QuitGamePress` calls `GemRB.Quit()`
   (`GUIOPT.py:467–469`), and the QF flag is the engine-side consequence.
 - `EXT_BY_TYPE` is the port's table object; upstream has one `TypeExt` table and a
   `extToType` lookup (`ResourceManager.cpp:29`).
-- `CLERIC` is a *row name* in clastext.2da, not a token in `GUICommon.py` — the keyed table
+- `CLERIC` is a _row name_ in clastext.2da, not a token in `GUICommon.py` — the keyed table
   is `CommonTables.ClassSkills` at `GUICommon.py:105–106`. The title had cited a line of
   unrelated save/kit translation at `:313`.
 - `TranslucentBlt`/`StaticAnims` are option names inside `OptCheckbox(..., 'TranslucentBlt')`
@@ -9779,8 +9817,8 @@ The rest was the neighbouring-line family, read end-to-end: `FX_PERMANENT` 2794,
 `SetupFist` 10098, `RemoveItem` 326, `RemoveItemByName` 337, `SEARCHMAP_TILE_DIAGONAL` 531,
 `GetDistance` 483, `WorldMapArray` 542.
 
-**What the sweep proved about the tracker.** A name-checked cite is a claim about *one
-identifier in one file*: prose in the name slot, a grouped `A / B (x–y)` pair, a header
+**What the sweep proved about the tracker.** A name-checked cite is a claim about _one
+identifier in one file_: prose in the name slot, a grouped `A / B (x–y)` pair, a header
 inline cited as a `.cpp` body, a renamed or port-invented name, and a range that starts on
 the line above or ends in the next function were 95 % of the 1 009 rows. All five are now
 Lesson 49 in `lessons-learned.md`, and each round's rule is: apply, re-run the checker, fix
@@ -9791,7 +9829,7 @@ what it still reports, then gate.
 `found-issues.md` carried "‘Button’ has no ‘SetSprites’ port yet, so this waits for the IWD CHU
 sprite pack" since the store panes were first read. Both halves of that claim were wrong:
 
-- **`SetSprites` is not a `Button` method upstream.** It is the `Button_SetSprites` *binding*,
+- **`SetSprites` is not a `Button` method upstream.** It is the `Button_SetSprites` _binding_,
   and the port has had `setSprites` (`plugins/GUIScript/GUIScript.js:1442`) since the GUI-script
   work — with two live callers (`iwd2/GUIINV.js:245`, `GUIOPTControls.js:73`). A
   `Button.h`/`Button.cpp` grep finds nothing and makes the row look blocked; grepping the name
@@ -9801,8 +9839,8 @@ sprite pack" since the store panes were first read. Both halves of that claim we
 
 So `bindStoreIdentifyWindow` gains the two lines upstream has, in upstream's order —
 `bindDictVariable("Index", i)` (`:505`) → `setSprites(svc.gs, button, "GUISTMSC", 0, 1, 2, 0, 3)`
-(`:507–508`) → `setupBorders` (`:510`) — and nothing else. The sprite *data* needs an IWD
-install; the *law* needs none, which is why the pin is a fixture `gameData` that hands back
+(`:507–508`) → `setupBorders` (`:510`) — and nothing else. The sprite _data_ needs an IWD
+install; the _law_ needs none, which is why the pin is a fixture `gameData` that hands back
 distinguishable frames rather than a game-data dependency.
 
 Pins live in the identify pane's one pin file (`r1921-store-identify.test.js`), both
@@ -9824,7 +9862,7 @@ cost of silence (the browser-save outage that "did nothing for days") is exactly
 `sweep-by-reading` misses.
 
 The instrument is `scripts/check-catch-logs.mjs`, wired into `npm run check`. A catch body passes
-when it (1) contains a reporting call — any callee whose *name* carries a log/warn/error/fail/report
+when it (1) contains a reporting call — any callee whose _name_ carries a log/warn/error/fail/report
 word, including the receiver of a method call, so `logger.once?.(…)`, `mainLogger.event(…)` and
 `this.log?.("warning", …)` all count; (2) rethrows; or (3) carries a `rule 12: exempt` comment
 naming why it cannot report. Everything else fails the check.
@@ -9863,7 +9901,7 @@ population is **37 sites in 494 engine files**, and that is small enough to revi
 once and then keep honest mechanically.
 
 `scripts/check-refusal-logs.mjs` does that. Two versions were tried and the mutation check
-picked between them: the first asked that the *function* containing the `return GEM_ERROR` log
+picked between them: the first asked that the _function_ containing the `return GEM_ERROR` log
 somewhere, and deleting `OpenArchive: cannot open '{}'` still passed, because a sibling branch
 logged. The shipped rule is the **innermost `{…}` block** that holds the return, or a
 `rule 12: exempt` marker on the function. On the tree: 37 sites, 1 exempt, 0 unlogged, and
@@ -9886,7 +9924,7 @@ rather than only by the guard, because a log nobody can observe is not a pin:
 `OpenArchive` one.
 
 Scope, stated so the guard is not mistaken for more than it is: `false`/`-1` results stay out (no
-reliable signature), and a log written *after* the return does not count — it is unreachable. The
+reliable signature), and a log written _after_ the return does not count — it is unreachable. The
 header says both.
 
 ## 2026-12-08 — rule 21's loop half gets the same treatment (r2157)
@@ -9913,12 +9951,12 @@ a loop's bound is upstream's, cite upstream's; if the bound is a rule-21 cap thi
 
 Same trade as `check-catch-logs` (r2155) and `check-refusal-logs` (r2156): the guard cannot prove
 termination, and does not pretend to. It forces the review to happen once, in front of the loop, and
-then makes the *next* such loop arrive reviewed instead of discovered later by a hung test.
+then makes the _next_ such loop arrive reviewed instead of discovered later by a hung test.
 
 ## 2026-12-08 — a report's "remaining" sentence is a claim too (r2158)
 
 Three rounds of instruments (r2155–r2157) had just measured the tree clean, so the obvious next
-question was: what is the *report* still claiming, and is it true? The P0 row — "Complete the
+question was: what is the _report_ still claiming, and is it true? The P0 row — "Complete the
 authored BG2 opening and playable campaign" — ended with
 
 > Remaining: VVC rotated/sequenced subset details (vvc-full, P3) and frame-timing polish.
@@ -9949,20 +9987,20 @@ Rule 10 makes `docs/engine/specs/` authoritative: "later work cites the docs and
 upstream C++ for questions the docs already answer". That only holds if the cite can be opened. But
 `check-oracle-cites` deliberately skips `docs/`, for a good reason — the decision log and the audit
 reports record history, and a dated entry quoting a range as it stood must not be rewritten. The
-specs are the other case: they are read *now*, as instructions. Nothing was checking them.
+specs are the other case: they are read _now_, as instructions. Nothing was checking them.
 
 `scripts/check-spec-cites.mjs` does, inside `npm run check`: **2 630 cites in 55 spec files**,
 each resolved against the vendored oracle. Two deliberate policy choices:
 
 - **Any same-named file may satisfy the span.** The oracle carries `GUIJRNL.py` in both
-  `GUIScripts/` and `GUIScripts/pst/`, so a bare `GUIJRNL.py:200` is accepted when *some* candidate
+  `GUIScripts/` and `GUIScripts/pst/`, so a bare `GUIJRNL.py:200` is accepted when _some_ candidate
   has 200 lines. A cite that names a directory must match it as a path suffix, which is what catches
   `core/Game/Game.cpp` (the real file is `core/Game.cpp`).
 - **The span must fit the file** — `1 ≤ start ≤ end ≤ lineCount` — because an overrun is exactly how
   the three clipped spans appeared (`GUIAnimation.cpp:14–95` in an 84-line file).
 
 It found **21 unresolvable cites in 8 of the 55 files**, in two shapes. Seventeen were a path
-*remembered* rather than looked up: `core/Game/Game.cpp`, `core/Map/Map.cpp`, `core/View.cpp`,
+_remembered_ rather than looked up: `core/Game/Game.cpp`, `core/Map/Map.cpp`, `core/View.cpp`,
 `core/GUIScriptInterface.cpp` and `plugins/GUIFactory/…` (all of those live under `core/GUI/`),
 `Scriptable/Actions.cpp` (`core/GameScript/Actions.cpp`), `Scriptable/PSTOpcodes.cpp`
 (`plugins/PSTOpcodes/…`), `plugins/CreImporter/…` (the directory is `CREImporter`), and one file
@@ -9973,7 +10011,7 @@ overloads start at 677).
 
 Every replacement was read in the oracle before it was written — `Game::CheckPartyBanter` really does
 close at 2543, `GUIAnimation.cpp` ends at 84, `SAVImporter::AddToSaveGame` starts at 83. That is the
-point of the guard's placement: a spec fix is a *port* claim, so it gets the same "look at the three
+point of the guard's placement: a spec fix is a _port_ claim, so it gets the same "look at the three
 lines" discipline a code cite gets, not a search-and-replace.
 
 Floors, as with the other guards: the tree test fails below 2 500 cites or 50 spec files, so a broken
@@ -10014,7 +10052,7 @@ Reading it against the oracle found no divergence, which is worth recording as a
 law (`MoviePlayer`'s protected buffer contract and public API), the blocking `Play` loop (video buffer
 centred over the window, the 50-row `DISPLAY_ALPHA` subtitle buffer, `DecodeFrame` → `Stop()`, the
 `SwapBuffers` gate, the controls subview added and removed), `Interface::PlayMovie` (the `mvesnd.2da`
-override, the music/ambient/speech shutdown *before* the picture, all **three** subtitle variable
+override, the music/ambient/speech shutdown _before_ the picture, all **three** subtitle variable
 spellings, the `IESubtitles` palette row, `sound_override`, the cutscene flag restored only when it
 was not already set, the borderless modal window, `vars.Set` + `SaveConfig`) and both codec families.
 
@@ -10109,7 +10147,7 @@ the procedure the audit report hands to the next round.
 r2163 shipped the bare-cite ratchet at 136 suspects and corrected one family. This round takes the
 next: `GUIScripts/iwd2/Enemy.js`, **74 spans, all of them wrong**, and the drift runs opposite to
 `Abilities.js` — `DisplayRaces` **+2**, `OpenEnemyWindow` **−3**, the scrollbar trio **−1…−4**, and
-three function headers starting late. Two spans were not offsets at all but wrong *references*:
+three function headers starting late. Two spans were not offsets at all but wrong _references_:
 "nine racial-enemy slots" cited `:25–26` (the `def DisplayRaces` header) for `22–23`, and "the last
 one never generated" cited `:111` for `129`.
 
@@ -10157,7 +10195,7 @@ numbers belonging to a **different function**: the six-byte read at `:322–325`
 `335–338`. That is a copy of a neighbour's numbering, not an offset, and it is why every round ends
 with a re-read instead of an arithmetic pass.
 
-The round also checked the direction the guard *cannot* check. The member-init block at the top of the
+The round also checked the direction the guard _cannot_ check. The member-init block at the top of the
 port cites `MVEPlayer.h:30–44`, and those spans are correct because they name the header's members —
 the same line numbers in `MVEPlayer.cpp` are the constructor's `palette.SetColor` calls. A reader
 following the guard's candidate list could "fix" them into the constructor and make the file worse,
@@ -10190,7 +10228,7 @@ rather than only the suspect count (103 → **89**).
 Sixth family of the bare-cite sweep: three core modules, 24 spans. The important one is
 `core/Interface.js`, because its cites are not decoration — they are the argument.
 
-`Interface::Main` keeps `time` across iterations and refreshes it *after* the timer sweep. The port's
+`Interface::Main` keeps `time` across iterations and refreshes it _after_ the timer sweep. The port's
 comment says exactly that, cites `:1024` for the seed and `:1052`/"`:1029–1039`" for the refresh and
 the sweep (S1-18 in the parity audit, r1740) — and the refresh is at `:1053`, the sweep at
 `1031–1038`. Every downstream number was one line early too (`oneTick` `:1055`, `GameLoop()` `:1058`,
@@ -10231,10 +10269,10 @@ port.
 
 ## 2026-12-08 — `boot.js`'s "noise" was the defect (r2170)
 
-Earlier rounds filed `boot.js`'s seventeen suspects under *attribution noise* — the guard could not
+Earlier rounds filed `boot.js`'s seventeen suspects under _attribution noise_ — the guard could not
 tell which file their bare spans meant, so they were left alone while cleaner families were fixed.
 That was the wrong call, and this round says why: a bare `:NNNN` whose file is **never named anywhere
-in the module** cannot be resolved by a guard and cannot be followed by a reader. The noise *is* the
+in the module** cannot be resolved by a guard and cannot be followed by a reader. The noise _is_ the
 defect.
 
 Naming all seventeen turned up seven wrong cites — `LoadEncoding`'s EE branch (`1608–1612` →

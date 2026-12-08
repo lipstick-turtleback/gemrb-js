@@ -62,8 +62,8 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `core/PathFinder.cpp` | **46.7%** | 99% | 1,035 |
 | `plugins/SDLVideo/SDL20Video.cpp` | **47.9%** | 90% | 1,122 |
 | `plugins/FXOpcodes/FXOpcodes.cpp` | **48.3%** | 56% | 8,678 |
-| `core/Interface.cpp` | **49.4%** | 99% | 4,292 |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | **50.8%** | 50% | 3,373 |
+| `core/Interface.cpp` | **50.9%** | 99% | 4,292 |
 | `core/Game.cpp` | **52.4%** | 99% | 2,622 |
 | `core/Scriptable/InfoPoint.cpp` | **52.9%** | 99% | 261 |
 | `core/Scriptable/Door.cpp` | **54.2%** | 99% | 389 |
@@ -130,17 +130,17 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | --- | --- | --- |
 | unchecked (transcribed, never checked) | 0 | 0.0% |
 | reviewed (code-review proven faithful) | 1 | 0.1% |
-| verified (named headless test exists) | 970 | 99.9% |
+| verified (named headless test exists) | 969 | 99.9% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
-| **total** | **971** | 100% |
+| **total** | **970** | 100% |
 
 **Realistic working parity — two separate gaps:**
 1. **Structural:** engine-wide faithful-port coverage is ~93.7% LOC; the "Remaining
    (realistic)" line above is the ~6.3% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 971 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **971 (100.0%) are proven** (1 code-review,
-   970 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 970 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **970 (100.0%) are proven** (1 code-review,
+   969 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -191,11 +191,11 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | GUIScripts/pst/GUIINV.js | 0 | 0 | 3 |
 | core/Core.js | 0 | 0 | 3 |
 | core/GUI/ScrollView.js | 0 | 0 | 3 |
-| core/GUI/TextSystem/TextContainer.js | 0 | 0 | 3 |
 | core/Scriptable/InfoPoint.js | 0 | 0 | 3 |
 | core/Scriptable/Scriptable.js | 0 | 0 | 3 |
 | plugins/ITMImporter/ITMImporter.js | 0 | 0 | 3 |
 | core/DisplayMessage.js | 0 | 0 | 2 |
+| core/GUI/TextSystem/TextContainer.js | 0 | 0 | 2 |
 | core/GameScript/VariableLinks.js | 0 | 0 | 2 |
 | core/Streams/DataStream.js | 0 | 0 | 2 |
 | GUIScripts/LUProfsSelection.js | 0 | 0 | 1 |

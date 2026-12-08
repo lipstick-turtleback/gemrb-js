@@ -795,23 +795,34 @@ export class Scriptable {
 	}
 
 	// --- action queue (Scriptable.cpp:371–505) ---
-	/** AddAction (Scriptable.cpp:377–411). */
 	/** AddAction(string) (Scriptable.cpp:371–375) — GenerateAction then AddAction(holder); seam failures logged (rule 12). — verified, unit-tested (scriptable.test.js). */
-	addActionString(actStr) {
+	addActionString(actStr, runtime = this.services.scriptRuntime) {
 		const s = this.svc();
-		const generateAction = s.generateAction ?? s.scriptRuntime?.generateAction;
+		const generateAction = s.generateAction ?? runtime?.generateAction;
 		if (typeof generateAction !== "function") {
 			log(LogLevel.ERROR, "Scriptable", `AddAction(${actStr}): missing GenerateAction seam`);
 			return;
 		}
 		try {
-			this.addAction(generateAction(actStr), s.scriptRuntime);
+			this.addAction(generateAction(actStr), runtime);
 		} catch (error) {
 			log(LogLevel.ERROR, "Scriptable", `AddAction(${actStr}) failed: ${error.message}`);
 		}
 	}
 
+	/** AddAction (Scriptable.cpp:377–411). Upstream declares the queue entry as two
+	 * overloads — `AddAction(std::string)` (:371–375, compile the text, then queue the
+	 * record) and `AddAction(Holder<Action>)` (:377–411). JS has one name, so the text
+	 * limb is resolved here: the GUI passes upstream's literal command strings
+	 * (GameControl.cpp:990 `LeaveParty()`, :1033 `JoinParty()`, :2093 `Dialogue([PC])`,
+	 * :2450 `NIDSpecial2()`), and a string that reached the queue as if it were a record
+	 * made the next ProcessActions throw on `action.objects[0]` (GameScript.js:551) — the
+	 * travel-region click crash, repeating every tick once the poisoned entry was popped. */
 	addAction(aC, runtime = this.services.scriptRuntime) {
+		if (typeof aC === "string") {
+			this.addActionString(aC, runtime);
+			return;
+		}
 		if (!aC) {
 			runtime?.log("warning", `AA: NULL action encountered for ${this.scriptName}!`);
 			return;
@@ -931,7 +942,7 @@ export class Scriptable {
 		if (this.WaitCounter && --this.WaitCounter) return;
 		let lastAction = -1;
 		let executed = 0;
-	// bound: MAX_ACTIONS_PER_TICK — a rule-21 cap upstream does not have; the break below logs it.
+		// bound: MAX_ACTIONS_PER_TICK — a rule-21 cap upstream does not have; the break below logs it.
 		while (true) {
 			if (++executed > MAX_ACTIONS_PER_TICK) {
 				log(

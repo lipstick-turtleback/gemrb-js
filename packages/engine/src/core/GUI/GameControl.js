@@ -638,7 +638,9 @@ export class GameControl extends View {
 		}
 		// p is a searchmap travel region or a plain travel region in pst (matching several criteria)
 		if (party[0].getCurrentArea()?.getCursor?.(p) === 34 /* IE_CURSOR_TRAVEL */ || doWorldMap) {
-			party[0].addAction?.("NIDSpecial2()");
+			// GameControl.cpp:2450 — the string overload, which compiles the text first
+			// (Scriptable.cpp:371–375); a record limb here queued the raw string
+			party[0].addActionString?.("NIDSpecial2()");
 		}
 	}
 
@@ -1154,7 +1156,7 @@ export class GameControl extends View {
 			case 2 /* ST_TRIGGER */:
 				// pst, eg. ar1500
 				if (trap.getDialog?.() && !trap.getDialog().isEmpty?.()) {
-					trap.addAction?.("Dialogue([PC])");
+					trap.addActionString?.("Dialogue([PC])"); // GameControl.cpp:2093 (string overload)
 					return true;
 				}
 				// always display overhead text; totsc's ar0511 library relies on it
@@ -1448,7 +1450,7 @@ export class GameControl extends View {
 				if (lastActor?.InParty) {
 					// :989–994
 					lastActor.stop?.();
-					lastActor.addAction?.("LeaveParty()");
+					lastActor.addActionString?.("LeaveParty()"); // GameControl.cpp:990 (string overload)
 				}
 				break;
 			case "l": // play an animation (vvc/bam) over an actor
@@ -1484,7 +1486,7 @@ export class GameControl extends View {
 				if (lastActor && !lastActor.InParty) {
 					// :1029–1034
 					lastActor.stop?.();
-					lastActor.addAction?.("JoinParty()");
+					lastActor.addActionString?.("JoinParty()"); // GameControl.cpp:1033 (string overload)
 				}
 				break;
 			case "r": // resurrects actor

@@ -151,7 +151,8 @@ test("commandSelectedMovement nudges NIDSpecial2 through a travel cursor or the 
 			getCurrentArea: () => ({ getCursor: () => cursor }),
 			isSelected: () => true,
 			stop: () => {},
-			addAction: (a) => actions.push(a),
+			// GameControl.cpp:2450 is the string overload (Scriptable.cpp:371–375)
+			addActionString: (text) => actions.push(text),
 		});
 		const gc = new GameControl(new Region(), {
 			game: { getPartySize: () => 1, findPC: () => pc, selected: [] },

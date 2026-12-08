@@ -77,7 +77,10 @@ function makeActor(over = {}) {
 		clearActions() {
 			actor.acts.push("ClearActions");
 		},
-		addAction(text) {
+		// GameControl.cpp:990/1033 call the STRING overload (`AddAction("LeaveParty()")`),
+		// i.e. Scriptable.cpp:371–375 — compiled before it reaches the queue. Stubbing the
+		// record limb here is what let a raw command string crash the tick loop (2026-12-07).
+		addActionString(text) {
 			actor.acts.push(text);
 		},
 		getNextAnimation() {

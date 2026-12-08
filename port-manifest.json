@@ -347,7 +347,7 @@
 				"packages/engine/test/r1522-console-gui-wired.test.js",
 				"packages/engine/test/r1615-timestruct-schedule.test.js"
 			],
-			"depthPercent": 49.7,
+			"depthPercent": 50.9,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
@@ -1388,7 +1388,7 @@
 	"meta": {
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
-		"ledgerGenerated": "2026-12-07",
+		"ledgerGenerated": "2026-12-08",
 		"round": 1617,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
