@@ -1248,3 +1248,32 @@ waited on an IWD identify-row sprite port that did not exist; grepping the _name
 (`SetSprites`) across the whole tree found two live callers in a second — it was the
 `Button_SetSprites` binding, already wired. **Prevention:** one grep, using the note's own name,
 before believing any row that says it is blocked.
+
+## Lesson 51 — the oracle's test suite is not our coverage; a neighbour's green proves nothing (r2175)
+
+Recorded with the audit: [`gemrb-test-suite-audit.md`](gemrb-test-suite-audit.md).
+
+Upstream ships tests, but they are opt-in (`USE_TESTS`, default off), they date from 2023 onto a
+2003 codebase, and they cover 20 files / 233 cases of pathfinding, strings, VFS, importers and an
+audio buffer — nothing for `Actor`, combat, `FXOpcodes`, `GameScript`, `WindowManager` or fonts.
+So the tempting shortcut — "upstream already tests this, the pin can wait" — is false twice over:
+most of the engine has no upstream test, and where one exists, `Test_PathFinder` passing in C++
+says nothing about `packages/engine/src/core/PathFinder.js`. The two implementations are different
+code with different failure modes; a green upstream run is not evidence about ours.
+
+What upstream's suite _is_ good for: **case design**. `SearchMapBuilder.h`'s ASCII search maps,
+`Test_VFS`'s encoding fixtures and `Test_DataStream`'s encrypted-stream inputs are well-chosen
+edge cases we would otherwise have to invent. Take the input that made them think, then write the
+pin against our API (Lesson 21).
+
+**Prevention:** before deferring a pin on the grounds that "the oracle tests this", name the
+upstream test file and read its coverage; if it exists, borrow the case and write our own pin, and
+if it does not, the pin is ours with nothing borrowed. Either way the module is pinned in this
+repo before the round ends.
+
+**Why it is urgent rather than tidy:** the ground truth behind every one of these questions is the
+original binary on period hardware in front of someone who remembers the game — and that tier is
+expiring faster than the C++. A question deferred is not waiting for a cheaper moment; it is
+drifting towards unanswerable. See "The oracle is a depleting asset" in
+[`reference-sources.md`](reference-sources.md), and capture the observed value, not just the
+formula derived from it.
