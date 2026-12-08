@@ -41,6 +41,7 @@ work.
 | header + run + carry-over (shipped) | 6 726 | **144** (23 overrun, 121 blank)             |
 | after the iwd2/Abilities.js fix     | 6 726 | **136** (23 overrun, 113 blank)             |
 | after the iwd2/Enemy.js fix         | 6 726 | **126** (23 overrun, 103 blank)             |
+| after the SDLAudio plugin fix       | 6 726 | **112** (23 overrun, 89 blank)              |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -73,11 +74,28 @@ lines late. One cite pointed at a **different file**: `MODAL_SHADOW_GRAY` was `(
 `GUIDefines.py`, where it is at `218` — a span the guard cannot judge (line 120 is not blank) and
 only a reader caught. Both files now report clean.
 
-## The backlog (126 suspects, 51 files)
+## The third family: `plugins/SDLAudio/SDLAudio.js` (87 spans)
 
-`boot.js` (15), `plugins/SDLAudio/SDLAudio.js` (14), `plugins/MVEPlayer/MVEPlayer.js` (9),
-`core/Interface.js` (7), `core/Audio/AudioBackend.js` (7), `core/Scriptable/Actor.js` (6), then 45
-files with one to three each. `scripts/check-bare-cites.mjs` prints every row; the next round should
+Not a remembered-snapshot drift but a **one-line offset that switches direction at the class
+boundary**. Everything in `SDLSoundSourceHandle::Enqueue` and `Feed` cited one line **early** (the
+`Mix_VolumeChunk` call at `:107` was `:106`, `ChannelManager::Request` at `:114` was `:113`,
+`SDL_ConvertAudio` at `:238` was `:239`…), while the `SDLAudioBackend` block cited one line **late**
+(`audioRate` at `:326` was `:328`, `Housekeeping` at `:348` was `:350`, `Mix_QuickLoad_RAW` at `:395`
+was `:396`). The class layout spans in the `.h` were shifted too — `SDLSoundBufferHandle` is
+`SDLAudio.h:19–33` (cited `17–31`), `SDLSoundStreamSourceHandle` `71–92` (cited `72–94`),
+`MixCallbackState` `94–101` (cited `96–104`), `SDLAudioBackend` `103–129` (cited `106–131`) — and
+`SDLAudio.cpp:316–429` was cited `318–434`. Two doc comments inherited the same drift: the header
+note "waits in `SDL_Delay(5)` for ring space (`:242–252`)" and the `resumeBlocked` note "(the loop
+condition fails `:250`)" now say `246–248` and `249`.
+
+Every span was re-read in `SDLAudio.cpp` (437 lines) and `SDLAudio.h` (132 lines); the file reports
+clean and `check-oracle-cites` still resolves its nine named spans.
+
+## The backlog (112 suspects, 50 files)
+
+`boot.js` (15), `plugins/MVEPlayer/MVEPlayer.js` (9), `core/Interface.js` (7),
+`core/Audio/AudioBackend.js` (7), `core/Scriptable/Actor.js` (6), then 46 files with one to three
+each. `scripts/check-bare-cites.mjs` prints every row; the next round should
 fix one family and lower `CEILING` by that count.
 
 Two samples read while designing the guard agree with the iwd2 family: `iwd2/Enemy.js` cites
@@ -89,7 +107,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (126) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (112) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;

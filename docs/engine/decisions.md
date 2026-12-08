@@ -10124,3 +10124,26 @@ lowered by a family that was actually read.
 Two families down, 51 files and 126 suspects to go, the biggest being `boot.js` (15, mostly
 attribution noise because its bare spans belong to `Interface.cpp`, which that module never names) and
 `plugins/SDLAudio/SDLAudio.js` (14, likely the same drift as the GUI scripts).
+
+## 2026-12-08 — the audio plugin's cites drift in both directions (r2165)
+
+Third family of the bare-cite sweep: `plugins/SDLAudio/SDLAudio.js`, **87 spans**. Its shape is new
+and is the reason the sweep cannot be automated: the drift **changes sign at the class boundary**.
+Everything inside `SDLSoundSourceHandle::Enqueue` and `Feed` cites one line early (`Mix_VolumeChunk`
+`:107` where the oracle has it at `:108`, `ChannelManager::Request` `:113` for `114`,
+`SDL_ConvertAudio` `:239` for `238`), while the whole `SDLAudioBackend` block cites one line late
+(`audioRate` `:328` for `326`, `Housekeeping` `:350` for `348`, `Mix_QuickLoad_RAW` `:396` for `395`).
+An "add one everywhere" pass would have doubled the error in half the file.
+
+The header carries the same drift in its class-layout ranges — `SDLSoundBufferHandle` was `17–31` for
+`19–33`, `SDLSoundStreamSourceHandle` `72–94` for `71–92`, `MixCallbackState` `96–104` for `94–101`,
+`SDLAudioBackend` `106–131` for `103–129` — and two prose notes quoted the shifted numbers into the
+file's own header (the `SDL_Delay(5)` ring-space window and the `resumeBlocked` loop condition), so
+the wrong numbers were propagating through the documentation, not just sitting in it.
+
+All 87 were re-read against `SDLAudio.cpp` (437 lines) and `SDLAudio.h` (132 lines); the nine named
+spans still resolve (`check-oracle-cites`), the plugin reports clean under `check-bare-cites`, and the
+ratchet drops 126 → **112**. Two families down and one plugin: what remains is `MVEPlayer.js` (9),
+`core/Interface.js` (7), `AudioBackend.js` (7), `Actor.js` (6), and `boot.js`'s fifteen rows, which
+are attribution noise rather than drift — the guard's own report says which is which, which is why
+the count is a ceiling and not a to-do list.

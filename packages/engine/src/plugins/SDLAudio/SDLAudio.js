@@ -13,7 +13,7 @@
 // or in SDL_mixer, as upstream does.
 //
 // Two host limits, both recorded in docs/engine/audit-platform-shims-2026-12-02.md:
-// - No blocking. Feed waits in SDL_Delay(5) for ring space (:242–252) while the
+// - No blocking. Feed waits in SDL_Delay(5) for ring space (:246–248) while the
 //   SDL_mixer callback drains the ring on another thread. In a JS host the callback runs
 //   on the same thread, so a literal wait never ends. The port parks the rest of the
 //   converted chunk (`blocked`) and finishes the same Feed from MusicLoop's next tick
@@ -50,28 +50,28 @@ function copyConfig(config) {
 	return c;
 }
 
-/** SetChannelPosition (SDLAudio.cpp:22–34). */
+/** SetChannelPosition (SDLAudio.cpp:23–34). */
 function setChannelPosition(listenerPos, config, channel) {
-	const p1 = new Point(listenerPos.x, listenerPos.y); // :24 static_cast<Point>
-	const p2 = new Point(config.position.x, config.position.y); // :25
-	// :27 int16_t(AngleFromPoints(p1, p2) * 180 / M_PI + 90): AngleFromPoints returns
+	const p1 = new Point(listenerPos.x, listenerPos.y); // :25 static_cast<Point>
+	const p2 = new Point(config.position.x, config.position.y); // :26
+	// :28 int16_t(AngleFromPoints(p1, p2) * 180 / M_PI + 90): AngleFromPoints returns
 	// float_t, so `* 180` is a float multiply (rounded), then `/ M_PI + 90` is double and
 	// the int16_t assignment truncates toward zero (the wrap below is the int16 store).
 	const af = Math.fround(angleFromPoints(p1, p2));
 	let angle = Math.trunc(Math.fround(af * 180) / Math.PI + 90);
 	angle = (angle << 16) >> 16;
-	// :28–29 "for unknown reasons, if the hardware reports only 2 channels, the angle
+	// :29–30 "for unknown reasons, if the hardware reports only 2 channels, the angle
 	// needs to be shifted by 180°" (SDL_mixer swaps L/R past 180°, SDL_mixer.js)
 	angle += SDLAudioBackend.audioChannels > 2 ? 0 : 180;
 	angle = (angle << 16) >> 16;
-	// :31 min(255u * Distance(p1, p2) / config.muteDistance, 255u) — unsigned math. A zero
+	// :32 min(255u * Distance(p1, p2) / config.muteDistance, 255u) — unsigned math. A zero
 	// muteDistance divides by zero in C; JS gets Infinity and clamps to 255.
 	const muteDistance = config.muteDistance >>> 0;
 	const distance = Math.min(Math.floor((255 * Distance(p1, p2)) / muteDistance), 255);
-	SDL.Mix_SetPosition(channel, angle, distance); // :32
+	SDL.Mix_SetPosition(channel, angle, distance); // :33
 }
 
-/** SDLSoundBufferHandle (SDLAudio.h:17–31, SDLAudio.cpp:36–66). */
+/** SDLSoundBufferHandle (SDLAudio.h:19–33, SDLAudio.cpp:36–67). */
 export class SDLSoundBufferHandle extends SoundBufferHandle {
 	/** @param {Uint8Array} buffer the chunk's bytes (chunkBuffer) */
 	constructor(chunk, buffer) {
@@ -79,11 +79,11 @@ export class SDLSoundBufferHandle extends SoundBufferHandle {
 		this.chunk = chunk; // :36–37
 		this.chunkBuffer = buffer;
 		/** @type {Set<number>} */
-		this.assignedChannels = new Set(); // SDLAudio.h:30
+		this.assignedChannels = new Set(); // SDLAudio.h:32
 	}
 
 	/**
-	 * Disposable (SDLAudio.cpp:44–58). Upstream returns `playing`: true while one of its
+	 * Disposable (SDLAudio.cpp:44–57). Upstream returns `playing`: true while one of its
 	 * channels still plays this chunk. The port keeps that expression as it stands.
 	 */
 	disposable() {
@@ -109,9 +109,9 @@ export class SDLSoundBufferHandle extends SoundBufferHandle {
 	}
 }
 
-/** SDLSoundSourceHandle (SDLAudio.h:33–70, SDLAudio.cpp:70–200). */
+/** SDLSoundSourceHandle (SDLAudio.h:35–69, SDLAudio.cpp:69–200). */
 export class SDLSoundSourceHandle extends SoundSourceHandle {
-	static nextId = 0; // SDLAudio.cpp:18
+	static nextId = 0; // SDLAudio.cpp:19
 
 	/**
 	 * @param {object} config AudioPlaybackConfig
@@ -134,30 +134,30 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 	}
 
 	getID() {
-		return this.id; // :94–97
+		return this.id; // :95–97
 	}
 
 	/** Enqueue (:99–123). */
 	enqueue(handle) {
-		if (!(handle instanceof SDLSoundBufferHandle)) return false; // :101–104
+		if (!(handle instanceof SDLSoundBufferHandle)) return false; // :102–105
 
-		const chunk = handle.getChunk(); // :106
-		SDL.Mix_VolumeChunk(chunk, Math.trunc((SDL.MIX_MAX_VOLUME * this.config.channelVolume) / 100)); // :107
+		const chunk = handle.getChunk(); // :107
+		SDL.Mix_VolumeChunk(chunk, Math.trunc((SDL.MIX_MAX_VOLUME * this.config.channelVolume) / 100)); // :108
 
 		if (!this.reserved && !SDL.Mix_Playing(this.channel) && this.canOperateOnChannel()) {
-			this.channel = -1; // :109–111
+			this.channel = -1; // :110–112
 		}
 
-		const nextChannel = ChannelManager.request(this, this.channel, chunk, this.config.loop); // :113
+		const nextChannel = ChannelManager.request(this, this.channel, chunk, this.config.loop); // :114
 		if (nextChannel === -1 && !this.reserved) {
-			Log(LogLevel.ERROR, "SDLAudio", "Error playing channel! {}", SDL.Mix_GetError()); // :115
+			Log(LogLevel.ERROR, "SDLAudio", "Error playing channel! {}", SDL.Mix_GetError()); // :116
 			return false;
 		} else if (!this.reserved) {
-			this.channel = nextChannel; // :118
+			this.channel = nextChannel; // :119
 		}
 
-		this.configChannel(); // :121
-		handle.assignChannel(this.channel); // :122
+		this.configChannel(); // :122
+		handle.assignChannel(this.channel); // :123
 		return true;
 	}
 
@@ -167,7 +167,7 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 	}
 
 	isSpatial() {
-		return Boolean(this.config.spatial); // :130–133
+		return Boolean(this.config.spatial); // :133–135
 	}
 
 	/** HasFinishedPlaying (:135–142). */
@@ -215,7 +215,7 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 	setPitch(_pitch) {}
 
 	getPosition() {
-		return this.config.position; // :177–180
+		return this.config.position; // :180–183
 	}
 
 	/** SetPosition (:182–188). */
@@ -234,20 +234,20 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 	}
 }
 
-/** MixCallbackState (SDLAudio.h:96–104) — the handle the music hook drains. */
+/** MixCallbackState (SDLAudio.h:94–101) — the handle the music hook drains. */
 export const MixCallbackState = { handle: null };
 
-/** SDLSoundStreamSourceHandle (SDLAudio.h:72–94, SDLAudio.cpp:202–316). */
+/** SDLSoundStreamSourceHandle (SDLAudio.h:71–92, SDLAudio.cpp:202–314). */
 export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 	/** @param {number} ringBufferSize bytes */
 	constructor(ringBufferSize) {
 		super();
-		this.volume = 128; // SDLAudio.h:89
-		this.ringBuffer = new RingBuffer(ringBufferSize); // :206
-		this.fillWait = true; // SDLAudio.h:91
+		this.volume = 128; // SDLAudio.h:86
+		this.ringBuffer = new RingBuffer(ringBufferSize); // :203
+		this.fillWait = true; // SDLAudio.h:89
 		/** @type {{ buf: Uint8Array, offset: number } | null} the parked rest of a Feed */
 		this.blocked = null;
-		this.reclaim(); // :208
+		this.reclaim(); // :205
 	}
 
 	/**
@@ -259,16 +259,16 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 			memory instanceof Uint8Array
 				? memory
 				: new Uint8Array(memory.buffer, memory.byteOffset, memory.byteLength);
-		let convertBuffer = new Uint8Array(length); // :218
+		let convertBuffer = new Uint8Array(length); // :215
 
-		// :220–229 "We can't use `Mix_VolumeMusic` since we don't use Mix to play files"
+		// :217–228 "We can't use `Mix_VolumeMusic` since we don't use Mix to play files"
 		if (this.volume === SDL.MIX_MAX_VOLUME) {
 			convertBuffer.set(src.subarray(0, length));
 		} else {
 			SDL.SDL_MixAudioFormat(convertBuffer, src, SDL.MIX_DEFAULT_FORMAT, length, this.volume);
 		}
 
-		const cvt = new SDL.SDL_AudioCVT(); // :231
+		const cvt = new SDL.SDL_AudioCVT(); // :230
 		SDL.SDL_BuildAudioCVT(
 			cvt,
 			SDL.AUDIO_S16SYS,
@@ -277,35 +277,35 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 			SDLAudioBackend.audioFormat,
 			SDLAudioBackend.audioChannels,
 			SDLAudioBackend.audioRate,
-		); // :232–234
+		); // :231–233
 
-		const grown = new Uint8Array(convertBuffer.length * cvt.len_mult); // :236
+		const grown = new Uint8Array(convertBuffer.length * cvt.len_mult); // :235
 		grown.set(convertBuffer);
-		cvt.buf = grown; // :237
-		cvt.len = length; // :238
-		SDL.SDL_ConvertAudio(cvt); // :239
-		convertBuffer = grown.subarray(0, Math.trunc(length * cvt.len_ratio)); // :240
+		cvt.buf = grown; // :236
+		cvt.len = length; // :237
+		SDL.SDL_ConvertAudio(cvt); // :238
+		convertBuffer = grown.subarray(0, Math.trunc(length * cvt.len_ratio)); // :239
 
 		this.blocked = { buf: convertBuffer, offset: 0 };
-		this.#fillLoop(); // :242–252
-		return this.fillWait; // :254
+		this.#fillLoop(); // :242–251
+		return this.fillWait; // :251
 	}
 
 	/**
-	 * The do/while of Feed (:242–252). Where upstream sleeps in SDL_Delay(5) for the
+	 * The do/while of Feed (:242–249). Where upstream sleeps in SDL_Delay(5) for the
 	 * mixer thread to drain the ring, the port returns and keeps the rest in `blocked`.
 	 */
 	#fillLoop() {
 		const b = this.blocked;
 		if (!b) return;
 		do {
-			const written = this.ringBuffer.fill(b.buf, b.buf.length - b.offset, b.offset); // :244
-			b.offset += written; // :245
+			const written = this.ringBuffer.fill(b.buf, b.buf.length - b.offset, b.offset); // :243
+			b.offset += written; // :244
 			if (b.offset < b.buf.length) {
-				SDL.SDL_Delay(5); // :247–249 — cannot block here; resumed on the next tick
+				SDL.SDL_Delay(5); // :246–248 — cannot block here; resumed on the next tick
 				break;
 			}
-		} while (b.offset < b.buf.length && this.fillWait); // :250
+		} while (b.offset < b.buf.length && this.fillWait); // :249
 		if (b.offset >= b.buf.length || !this.fillWait) this.blocked = null;
 	}
 
@@ -317,7 +317,7 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 	/** Port addition: one more wake-up of the blocked Feed's loop (another SDL_Delay elapsed). */
 	resumeBlocked() {
 		if (!this.fillWait) {
-			this.blocked = null; // Stop() ended the wait: the loop condition fails (:250)
+			this.blocked = null; // Stop() ended the wait: the loop condition fails (:249)
 			return false;
 		}
 		this.#fillLoop();
@@ -341,21 +341,21 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 
 	/** Reclaim (:272–285). */
 	reclaim() {
-		this.fillWait = true; // :276
+		this.fillWait = true; // :273
 		if (MixCallbackState.handle !== this) {
-			// :278–284
+			// :277–282
 			MixCallbackState.handle = this;
 			this.ringBuffer.reset();
 		}
-		SDL.Mix_HookMusic(SDLSoundStreamSourceHandle.streamCallback, null); // :285
+		SDL.Mix_HookMusic(SDLSoundStreamSourceHandle.streamCallback, null); // :282
 	}
 
 	/** Stop (:287–295). */
 	stop() {
-		this.fillWait = false; // :289 — a waiting Feed's loop ends (:250)
+		this.fillWait = false; // :287 — a waiting Feed's loop ends (:249)
 		this.blocked = null;
-		MixCallbackState.handle = null; // :290–293
-		SDL.Mix_HaltMusic(); // :294
+		MixCallbackState.handle = null; // :290–292
+		SDL.Mix_HaltMusic(); // :292
 	}
 
 	/** SetVolume (:297–300). */
@@ -365,21 +365,21 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 
 	/** StreamCallback (:302–316) — the Mix_HookMusic mixer. */
 	static streamCallback(_udata, dest, len) {
-		const handle = MixCallbackState.handle; // :305
-		if (!handle) return; // :306–308
+		const handle = MixCallbackState.handle; // :303
+		if (!handle) return; // :304–306
 
-		const length = len >>> 0; // :310
-		const read = handle.ringBuffer.consume(dest, length); // :311
+		const length = len >>> 0; // :308
+		const read = handle.ringBuffer.consume(dest, length); // :309
 
-		if (read < length) dest.fill(0, read, length); // :313–315
+		if (read < length) dest.fill(0, read, length); // :311–313
 	}
 }
 
-/** SDLAudioBackend (SDLAudio.h:106–131, SDLAudio.cpp:318–434). */
+/** SDLAudioBackend (SDLAudio.h:103–129, SDLAudio.cpp:316–429). */
 export class SDLAudioBackend extends AudioBackend {
-	static audioRate = 0; // :328
-	static audioFormat = 0; // :329
-	static audioChannels = 0; // :330
+	static audioRate = 0; // :326
+	static audioFormat = 0; // :327
+	static audioChannels = 0; // :328
 
 	/** @param {any} sdl the SDL + SDL_mixer API (`@grb/sdl` createSDL) */
 	constructor(sdl) {
@@ -406,11 +406,11 @@ export class SDLAudioBackend extends AudioBackend {
 	/** Init (:332–346). */
 	init() {
 		if (SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO) < 0) {
-			Log(LogLevel.ERROR, "SDLAudio", "InitSubSystem failed: {}", SDL.SDL_GetError()); // :334
+			Log(LogLevel.ERROR, "SDLAudio", "InitSubSystem failed: {}", SDL.SDL_GetError()); // :333
 			return false;
 		}
 		if (SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024) < 0) {
-			// :336–338 — upstream returns false silently; rule 12 names the reason
+			// :335–337 — upstream returns false silently; rule 12 names the reason
 			Log(LogLevel.ERROR, "SDLAudio", "Mix_OpenAudio failed: {}", SDL.Mix_GetError());
 			return false;
 		}
@@ -429,20 +429,20 @@ export class SDLAudioBackend extends AudioBackend {
 
 	/** CreatePlaybackSource (:348–365). */
 	createPlaybackSource(config, priority = false) {
-		this.housekeeping(); // :350
+		this.housekeeping(); // :348
 
 		if (priority && this.reservedCounter === RESERVED_CHANNELS) {
-			Log(LogLevel.ERROR, "SDLAudio", "Cannot issue any more reserved channels."); // :353
+			Log(LogLevel.ERROR, "SDLAudio", "Cannot issue any more reserved channels."); // :351
 			return null;
 		}
 
-		const channel = priority ? this.reservedCounter++ : -1; // :357
+		const channel = priority ? this.reservedCounter++ : -1; // :355
 		const handle = new SDLSoundSourceHandle(config, () => this.getListenerPosition(), channel);
-		this.issuedChannels.push(new WeakRef(handle)); // :362
+		this.issuedChannels.push(new WeakRef(handle)); // :361
 		return handle;
 	}
 
-	/** CreateStreamable (:367–370); the default comes from AudioBackend.h:85–87. */
+	/** CreateStreamable (:366–369); the default comes from AudioBackend.h:85–87. */
 	createStreamable(_config, minQueueSize = STREAM_QUEUE_MIN_SIZE) {
 		return new SDLSoundStreamSourceHandle(SDLAudioBackend.audioChannels * minQueueSize);
 	}
@@ -453,18 +453,18 @@ export class SDLAudioBackend extends AudioBackend {
 	 *   readSamples(buf: Int16Array, n: number): number }} resource a SoundMgr
 	 */
 	loadSound(resource, _config) {
-		const numSamples = resource.getNumSamples(); // :376
-		const riffChans = resource.getChannels(); // :377
-		const sampleRate = resource.getSampleRate(); // :378
+		const numSamples = resource.getNumSamples(); // :375
+		const riffChans = resource.getChannels(); // :376
+		const sampleRate = resource.getSampleRate(); // :377
 
-		let buffer = new Uint8Array(numSamples * 2); // :380–381
+		let buffer = new Uint8Array(numSamples * 2); // :379–380
 		const actualSamples = resource.readSamples(
 			new Int16Array(buffer.buffer, 0, numSamples),
 			numSamples,
-		); // :382
-		if (actualSamples === 0) return null; // :383–385
+		); // :381
+		if (actualSamples === 0) return null; // :382–384
 
-		const cvt = new SDL.SDL_AudioCVT(); // :387
+		const cvt = new SDL.SDL_AudioCVT(); // :386
 		if (
 			SDL.SDL_BuildAudioCVT(
 				cvt,
@@ -476,7 +476,7 @@ export class SDLAudioBackend extends AudioBackend {
 				SDLAudioBackend.audioRate,
 			) < 0
 		) {
-			// upstream ignores the result (:388); rule 12 says why the bytes pass unconverted
+			// upstream ignores the result (:387); rule 12 says why the bytes pass unconverted
 			Log(
 				LogLevel.WARNING,
 				"SDLAudio",
@@ -487,16 +487,16 @@ export class SDLAudioBackend extends AudioBackend {
 			);
 		}
 
-		const grown = new Uint8Array(actualSamples * 2 * cvt.len_mult); // :390
+		const grown = new Uint8Array(actualSamples * 2 * cvt.len_mult); // :389
 		grown.set(buffer.subarray(0, actualSamples * 2));
 		buffer = grown;
-		cvt.buf = buffer; // :391
-		cvt.len = actualSamples * 2; // :392
-		SDL.SDL_ConvertAudio(cvt); // :393
+		cvt.buf = buffer; // :390
+		cvt.len = actualSamples * 2; // :391
+		SDL.SDL_ConvertAudio(cvt); // :392
 
 		const len = Math.trunc(cvt.len * cvt.len_ratio);
-		buffer = buffer.subarray(0, len); // :395
-		const chunk = SDL.Mix_QuickLoad_RAW(buffer, len); // :396
+		buffer = buffer.subarray(0, len); // :394
+		const chunk = SDL.Mix_QuickLoad_RAW(buffer, len); // :395
 		if (!chunk) {
 			Log(LogLevel.ERROR, "SDLAudio", "Error loading chunk!"); // :398
 			return null;

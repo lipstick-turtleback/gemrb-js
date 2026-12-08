@@ -27,8 +27,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-/** Suspects measured on 2026-12-08, after r2163 corrected the iwd2/Abilities.js and Enemy.js families. */
-export const CEILING = 126;
+/** Suspects measured on 2026-12-08, after r2163/r2164 corrected the iwd2 families and r2165 the SDLAudio plugin. */
+export const CEILING = 112;
 /** A scanner that stops finding cites must not report a clean tree. */
 export const FLOOR = 6000;
 export const SCAN_DIRS = ["packages/engine/src"];
