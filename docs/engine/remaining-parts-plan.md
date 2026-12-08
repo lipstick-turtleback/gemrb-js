@@ -2702,3 +2702,24 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     `gs`/`game` deliberately kept there (the same literal is the `guiHooks.windowServices` hook bag, which
     is not spread over the facade). Pins: `r2110-journal-binding.test.js` (new, three cases),
     `r1720-python-bindings-gui.test.js`, `r2089-applyspell-binding.test.js` APPLY-3, `hud-entergame.test.js`.
+
+58. **r2111 — the shadow queue empties: nineteen more host duplicates, and a harness that bound the hook bag.**
+    The rest of r2109's census queue was the camelCase seam family on both bags: `canLevelUp, createString,
+displayString, gamePause, gameSwapPCs, getFont, getGUIFlags, getOption, getScrollbarTemplate, getSpell,
+getSystemVariable, getVar, playSound, setFullScreen, setOption, setTimedEvent, setToken, setVar,
+toggleRevealDetails` — **19 members, each one a second copy of a facade binding** (mostly `<eng.x>` or
+    `eng.guiScript.<x>` forwards, a few (`getGUIFlags`, `getSpell`, `getOption`) byte-identical to the facade's
+    body). All deleted; the two dead host locals that fed them (`gamePause`, `getSystemVariable`) went with them.
+    The census's `SHADOWED` list is **24 → 5**: `gs`, `game` (the same literal is `guiHooks.windowServices`, which
+    is not spread over the facade), `loadWindow` and `saveConfig` (the facade's own injection points) and
+    `loadGame` (the browser reload boundary). The engine-facing consequence is the point of the round: a
+    GUI script that read `svc.getVar(...)`/`svc.setVar(...)`/`svc.canLevelUp(...)` off the _host_ member now
+    reads the engine's binding, so the host no longer carries a second law for vars, options, sounds, screen
+    mode or level-up.
+    One test fell out of it and it is the round's lesson: `gui-dualclass.test.js` bound
+    `eng.guiHooks.windowServices` — the raw hook bag — as if it were the bag the scripts get, which is
+    `{ ...eng.guiScriptSvc (), ...hostWindowServices }` (`gui-window.js:594`, `:602`). It only worked while the
+    host duplicated those bindings; with the forward gone, `svc.getVar` was `undefined` and the chain's modal
+    focus check failed (`5 !== 7`). The test builds the production bag now (FA-81). Pins:
+    `apps/game/host-facade-shadow.test.js` (5-name allowlist), `gui-dualclass.test.js`, `hud-entergame.test.js`,
+    `save-window.test.js`.

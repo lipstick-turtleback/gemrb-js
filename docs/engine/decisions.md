@@ -8475,3 +8475,38 @@ GetJournalSize, GetJournalEntry, SetJournalEntry, updateJournalNote); shadow cen
 stay on the host bag even though the facade carries both, because the same literal is
 `guiHooks.windowServices` — the hook bag, which is *not* spread over the facade, and a script handed it
 directly (`gui-dualclass.test.js` does) reads them there and nowhere else.
+
+## 2026-12-08 · r2111 — the shadow queue goes to five
+
+r2109's census found 32 host members whose names the engine facade also carries, and the bag is
+`{ ...eng.guiScriptSvc (), ...host }` — so each one replaced engine law for every script bound with it.
+r2109 removed the four that were pure forwards, r2110 the eight journal/map ones; r2111 removes the
+nineteen left: `canLevelUp`, `createString`, `displayString`, `gamePause`, `gameSwapPCs`, `getFont`,
+`getGUIFlags`, `getOption`, `getScrollbarTemplate`, `getSpell`, `getSystemVariable`, `getVar`, `playSound`,
+`setFullScreen`, `setOption`, `setTimedEvent`, `setToken`, `setVar`, `toggleRevealDetails`. Each was a
+second copy of a binding — mostly `<eng.x>` or `eng.guiScript.<x>` forwards, three of them (`getGUIFlags`,
+`getSpell`, `getOption`) byte-identical to the facade body — and the two host locals that existed only to
+feed them (`gamePause`, `getSystemVariable`) go too. What is left on the bag is five names, each with a
+reason: `loadWindow` and `saveConfig` (the facade's own `guiHooks.windowServices?.X` injection points),
+`loadGame` (the browser reload boundary no engine can perform), and `gs`/`game` (the same literal is also
+`guiHooks.windowServices`, the hook bag, which is *not* spread over the facade — a script handed it
+directly reads them there).
+
+The point is not the line count. A GUI script that read `svc.getVar (...)`, `svc.setVar (...)`,
+`svc.getOption (...)`, `svc.playSound (...)`, `svc.setFullScreen (...)` or `svc.canLevelUp (...)` was
+reading the host's copy; it now reads the engine's binding, so the dictionary/None round-trip, the
+`UpdateActorConfig` refresh, the `ScreenAction` preset and the level-up check are the ported law in one
+place instead of two. Nothing else changes for the player — the host copies were equivalent or worse —
+but the class of bug that hides behind "equivalent" (r2109's journal six, r2110's map accessor) has one
+fewer place to hide.
+
+`gui-dualclass.test.js` failed on the deletions and taught the round's lesson: it bound
+`eng.guiHooks.windowServices` — the raw hook bag — as if it were the bag production hands the scripts,
+which is `{ ...eng.guiScriptSvc (), ...hostWindowServices }` (`gui-window.js:594`, and the same shape at
+`:602` for `hudServices`). It passed only because the host duplicated 24 bindings; with `getVar` gone the
+chain's `svc.getVar` was `undefined` and its modal-focus assertion read window 5 instead of 7. The test
+builds the production bag now (FA-81) — a harness that models a shape production never uses is pinning its
+own gap, not the port's behaviour.
+
+Census: 32 → 24 → **5**. Pins: `apps/game/host-facade-shadow.test.js`, `gui-dualclass.test.js`,
+`hud-entergame.test.js`, `save-window.test.js`; full unit suite 8083 passed.

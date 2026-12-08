@@ -108,51 +108,23 @@ function memberNames(body) {
 
 /**
  * The overlaps that exist on purpose today — a shrink-only list, like the `svc.*` census's
- * allowlist. Two groups:
+ * allowlist. Five names, in three groups:
  *
- * - the injection hooks the facade itself looks up (`guiHooks.windowServices?.<name>`):
- *   `loadWindow`, `gs`, `playSound`, `saveConfig` — the host *is* the implementation there, and
- *   the facade's own member is the fallback for a headless boot;
- * - members written against a service the engine cannot own (filesystem reload, screen mode,
- *   logging, EE-only magnifier, the journal editor's window refresh): `game` (the same Game
- *   instance), `gs` (the GUIScript module facade), `getFont`/`getScrollbarTemplate`/`getSpell`/
- *   `getSystemVariable`/`getOption`/`setOption`/`setFullScreen`/`setTimedEvent`/`loadGame`/
- *   `canLevelUp`/`gameSwapPCs`/`getGUIFlags`/`gamePause`/`createString`/`RevealArea`/`SetMapnote`/
- *   `displayString`/`toggleRevealDetails`/`getVar`/`setVar`/`setToken`, plus the journal six
- *   (`GetJournalSize`/`GetJournalEntry`/`SetJournalEntry`/`updateJournalNote`, and `GetGameVar`/
- *   `SetGlobal` beside them) which are *not* plain forwards: they read through `eng.guiScript` and
- *   keep the journal window refreshed (FA-77 — deleting them emptied the entry the editor stores).
- *   Every one still needs a read against its facade counterpart before it stays here — r2109
- *   removed the four that merely forwarded to the engine, and the rest are the queue.
+ * - the injection points the facade itself looks up (`guiHooks.windowServices?.<name>`):
+ *   `loadWindow`, `gs`, `saveConfig` — the host *is* the implementation there, and the facade's
+ *   own member is the fallback for a headless boot;
+ * - the host's own load/quit boundary: `loadGame` (the browser reload the engine cannot perform);
+ * - `gs`/`game`: the same literal is `guiHooks.windowServices`, the hook bag, which is *not* spread
+ *   over the facade — a script handed it directly (`gui-dualclass.test.js` does) reads them there.
  *
- * A name that leaves the host must leave this list in the same round.
+ * Everything else the census found has been deleted in favour of the engine's binding: the four
+ * forwards of r2109, the journal/map eight of r2110, and the nineteen of r2111 (canLevelUp,
+ * createString, displayString, gamePause, gameSwapPCs, getFont, getGUIFlags, getOption,
+ * getScrollbarTemplate, getSpell, getSystemVariable, getVar, playSound, setFullScreen, setOption,
+ * setTimedEvent, setToken, setVar, toggleRevealDetails). A name that leaves the host must leave this
+ * list in the same round; a name that comes back here needs a reason written above.
  */
-const SHADOWED = [
-	"canLevelUp",
-	"createString",
-	"displayString",
-	"game",
-	"gamePause",
-	"gameSwapPCs",
-	"getFont",
-	"getGUIFlags",
-	"getOption",
-	"getScrollbarTemplate",
-	"getSpell",
-	"getSystemVariable",
-	"getVar",
-	"gs",
-	"loadGame",
-	"loadWindow",
-	"playSound",
-	"saveConfig",
-	"setFullScreen",
-	"setOption",
-	"setTimedEvent",
-	"setToken",
-	"setVar",
-	"toggleRevealDetails",
-];
+const SHADOWED = ["game", "gs", "loadGame", "loadWindow", "saveConfig"];
 
 test("the host bags carry no member that shadows an engine GUI-script binding", () => {
 	const boot = stripComments(read("packages/engine/src/boot.js"));

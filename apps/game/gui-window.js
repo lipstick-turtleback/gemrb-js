@@ -427,9 +427,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// treat that as closed (documented deviation, r1037).
 		return null;
 	};
-	// GemRB.GamePause is the engine binding (GUIScript.cpp:10138–10160); the host's
-	// former re-implementation is retired (rule 13).
-	const gamePause = (pause, quiet = 0) => eng.guiScriptSvc().gamePause(pause, quiet);
 	const getTopWindow = () => getScriptingView("WIN_TOP", 0) ?? null;
 	const getSaveWindow = () => getScriptingView("GUISAVE", 0) ?? null;
 	const getLoadWindow = () => getScriptingView("GUILOAD", 0) ?? null;
@@ -461,10 +458,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		Boolean(getTopWindow() || getSaveWindow() || getLoadWindow() || manager.modalWindow());
 	const getSingleSelection = () =>
 		hasTopWindow() ? eng.game.getSelectedPCSingle() : (hud?.getSingleSelection?.() ?? null);
-	/** GetSystemVariable is the engine binding (GUIScript.cpp:9657–9697, owned by
-	 * boot's GUI-script service since r1491); the host's former re-implementation
-	 * is retired (rule 13). */
-	const getSystemVariable = (id) => eng.guiScriptSvc().getSystemVariable(id);
 	// GameCheck.py:13–63 probes. The ported scripts read them two ways — the
 	// GameCheck functions over svc.gameType (Container.js) and plain fields
 	// (svc.isIWD2 in Clock.js) — so both are derived from the same GameCheck law
@@ -509,15 +502,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getPartySize: () => eng.game.getPartySize(),
 		maxPartySize: eng.dictionary.get("MaxPartySize") ?? 6,
 		getView: hudView,
-		getFont,
-		getScrollbarTemplate: eng.cache.peekScrollbarTemplate,
 		getString: (ref) => eng.getString(ref),
-		createString: eng.createString, // GUIScript.cpp:5525–5534 (biography overrides)
 		// core->GetTokenDictionary (Interface.h) — <CLASS>/<LEVEL>/<NEXTLEVEL> tokens
 		// for the record-sheet overview (GUIREC.GetStatOverview).
 		getTokenDictionary: () => eng.getTokenDictionary?.() ?? new Map(),
-		getSystemVariable,
-		gamePause,
 		gameData: eng.gameData,
 		// GemRB.Button.SetSprites (GUIScript.cpp:2386–2414) loads the BAM through
 		// gamedata->GetFactoryResourceAs<AnimationFactory>; the cache seam mirrors it.
@@ -528,7 +516,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// `ApplySpell(pc, resref, ownerID)` and the binding resolves both actors
 		// (GUIScript.cpp:11282–11320). The host's own applySpell/getActorById members are
 		// gone — they re-implemented that binding's GET_ACTOR_GLOBAL half (r2089/FA-51).
-		getSpell: (ref) => eng.gameData?.getSpell?.(ref, true) ?? null,
 		// GemRB.GetRumour (GUIScript.cpp:7815–7831) behind Interface::GetRumour
 		// (Interface.cpp:3551–3569) — tavern/donate rumour generation.
 		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
@@ -542,9 +529,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		saveConfig: () => services.saveConfig?.() ?? eng.saveConfig?.() ?? false,
 		// GUIOPTControls.js reads/writes the gameplay dictionary variables; boot
 		// already restored persisted values into eng.dictionary.
-		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
-		setOption: (name, value) => eng.setGameplayOption(name, value),
-		setFullScreen: (enabled) => eng.video.setFullscreenMode(enabled),
 		// GUIINV/InventoryCommon seams: the top window is the inventory window here.
 		getPC: () => eng.game.getSelectedPCSingle(),
 		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
@@ -552,7 +536,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// DCMainDonePress numeric core (boot DualClass.js port): the GUI chain
 		// saves picks, then asks the engine to switch the class.
 		dualClass: (pc, className, options) => eng.dualClass(pc, className, options),
-		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
 		prepareLevelUp: (pc) => eng.prepareLevelUp(pc),
 		onLevelUp: services.onLevelUp ? (pc) => services.onLevelUp(pc) : undefined,
 		refresh: () => {
@@ -583,9 +566,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// sender the second argument names (an actor object included), so the host's two
 		// stand-ins are gone: the old pair fed an ACTION to the trigger evaluator
 		// (`evaluateString`), which parsed it as a condition and executed nothing (r2097).
-		getVar: (name) => eng.guiScript.getVar(name),
-		setVar: (name, value) => eng.guiScript.setVar(name, value),
-		setToken: (name, value) => eng.guiScript.setToken(name, value),
 		// GameCheck.IsTOB (GameCheck.py:65–66) and GUIJRNL.py's chapter law.
 		hasResource: (ref, type) => eng.gameData.exists(ref, type, true),
 		isTOB: isTOB(gameProbe),
@@ -605,7 +585,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		updatePortraitWindow: () => portraitBinding?.refresh() ?? false,
 		closeContainerWindow: () => closeContainerWindow(windowServices),
 		// GemRB.PlaySound (GUIScript.cpp:3738–3751) routes Records voice previews to speech.
-		playSound: eng.guiScript.playSound,
 		// GemRB.PlaySound (GUIScript.cpp:3738–3751) — defsound.2da index, GUI channel.
 		playDefaultSound: (index) => eng.scriptRuntime?.playDefaultSound?.(index) ?? false,
 	};
@@ -628,8 +607,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		locateActor: (pcID) => hud.locatePortrait?.(pcID >= 0 ? eng.game.findPC(pcID) : null),
 		// PortraitWindow.py:325–351 SetIcons reads the dialog/store vars; the
 		// level-up icon comes from LUCommon.CanLevelUp (core/LevelUp.js port).
-		getVar: (name) => eng.guiScript.getVar(name),
-		canLevelUp: (pc) => Boolean(eng.canLevelUp?.(pc)?.can),
 		// GUICommonWindows.py:304–309 / :310–313 — portrait drags: swap party slots,
 		// or hand the dragged item to the PC under the pointer.
 		swapPortraits: (from, to) => eng.game.swapPCs?.(from, to),
@@ -643,7 +620,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		// GUICommonWindows.js ButtonDrag*Handler read these names (the shared
 		// module-level DragButton store, GUICommonWindows.py:303–329)
-		gameSwapPCs: (from, to) => eng.game.swapPCs?.(from, to),
 		onDropItemToPC: (pcID) => {
 			const pc = eng.game.findPC(pcID);
 			if (!pc) {
@@ -669,7 +645,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		gameSelectPCSingle: (pcID) => eng.game.selectPCSingle(pcID),
 		// BG2:EE "Reveal Details" (PortraitWindow.js port addition): the right-pane
 		// magnifier toggles persistent highlights in GameControl.
-		toggleRevealDetails: () => services.gameControl?.toggleRevealDetails?.() ?? false,
 		isRevealingDetails: () => services.gameControl?.revealDetails ?? false,
 
 		gs: eng.guiScript,
@@ -693,7 +668,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// passes 1), not a game check; the HUD always calls it that way.
 		gears: true,
 		maxPartySize: 6,
-		getFont,
 		getAnimation: eng.cache.peekBamFactory,
 		getHours: () => eng.time.getHour(eng.game.gameTime),
 		isPaused: () => eng.isPaused(),
@@ -701,20 +675,15 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getPartySize: () => eng.game.getPartySize?.(false) ?? 0,
 		// GameSetScreenFlags/GetGUIFlags (GS_* — Game::SetControlStatus, Game.cpp:1405)
 		// are the saved pane flags; GameControlSetScreenFlags (SF_*) is the view's.
-		getGUIFlags: () => eng.game.controlStatus,
 		gameControlSetScreenFlags: (flag, mode) => eng.control.setScreenFlags(flag, mode),
-		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		getSingleSelection,
 		closeTopWindow: () => (hud.closeTop ? hud.closeTop() : closeTopWindow(hostWindowServices)),
 		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
-		setTimedEvent: (handler, count) => eng.game.setTimedEvent(handler, count),
-		gamePause,
 		// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782); the engine clock is ticks.
 		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
 		// GemRB.RestParty (GUIScript.cpp:11597–11635): the { Error, ErrorMsg, Cutscene } dict.
 		restParty: ({ checks, dream, hp }) => eng.guiScript.restParty(checks, dream, hp),
 		runRestScripts: () => eng.guiScript.runRestScripts(),
-		displayString: (ref, color) => eng.guiScript.displayString(ref, color),
 	};
 
 	// GUIScript ports keep the action wiring (MenuWindow.js/PortraitWindow.js);

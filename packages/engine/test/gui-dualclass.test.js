@@ -70,7 +70,11 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 	assert.ok(hud);
 	const { manager, events } = hud;
 	t.after(() => manager.dispose());
-	const svc = eng.guiHooks.windowServices;
+	// The bag the GUI scripts are bound with (apps/game/gui-window.js): the host's seams over
+	// the engine facade. The hook bag alone is not a script bag — it carries only what the
+	// host injects, so a binding the host no longer duplicates (r2111) would be missing here
+	// and the harness would fail on its own gap, not on a port defect.
+	const svc = { ...eng.guiScriptSvc(), ...eng.guiHooks.windowServices };
 	const click = (button) => {
 		now += events.DCDelay + 1;
 		const point = button.convertPointToScreen(
