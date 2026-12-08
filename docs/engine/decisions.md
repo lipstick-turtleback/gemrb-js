@@ -11401,3 +11401,29 @@ the first version happened:
 The pattern worth carrying forward (`lessons-learned.md` material): a page that names a deleted
 package's file or function is not a doc bug to patch cosmetically — it is a _claim_ that must be
 re-measured, because the tree moved and the words did not.
+
+## 2026-12-08 — r2213: the last two doc rows — six corrections and one disproven claim
+
+`R20-DOC-05/-06` closed the review's documentation debt. Seven claims were checked against the
+engine and the retail disc; six held, and **one was wrong in the ledger itself**:
+
+- **`character-creation.md` / `progression.md`** (R20-DOC-05): the New Game handoff _is_ composed
+  (`gui-start.test.js` clicks the authored menu through to a campaign for BG2 and EE), and the party
+  reputation _does_ ride the GAM both ways (`GAMImporter.js:142,:351`) with `GetReaction` ported
+  (`GSUtils.js:297`, `batch71-reaction.test.js`). Both pages corrected. **Disproven:** the page's
+  "defaults to maximum HP" is right — `setupHP` rolls only at `Difficulty Level >= 3` with
+  `Maximum HP` off, which is upstream's own condition (`LUCommon.py:435–436`). The audit that filed
+  the row had measured at core difficulty and read the roll branch as the default. Recorded as
+  `disproven` in the archive rather than "fixed", because the prose was never wrong.
+- **`exploration.md` / `commerce.md`** (R20-DOC-06): five corrections — fog on by default with
+  `?nofog` as the debug opt-out (it _adds_ the engine's `SHOW_FOG_*` flags rather than skipping the
+  renderer); travel time is `WorldMap::GetDistance` feeding the `TravelTime` caption
+  (`WorldMap.js:520`, `WorldMapControl.js:172`); visit state is written on arrival
+  (`WorldMap.js:531`); ambush resolution runs the link's encounter chance/areas
+  (`WorldMapControl.js:184–205`); the buy price applies the charisma term (`StorePricing.js:36`);
+  tavern drinks set intoxication and roll the rumour (r2208); and donations use `repmod` row 8 plus
+  `reputati` row 4 instead of "one point per 100 gp" (`GUISTORE.js:1661–1667`).
+
+Method note for `lessons-learned.md`: a findings row is a claim like any other. Re-verifying the
+prose _against the code_ is what caught the one bad row — the same discipline the rows demand of the
+pages they describe.

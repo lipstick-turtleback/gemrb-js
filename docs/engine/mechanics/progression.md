@@ -107,9 +107,13 @@ modifiers for actions such as attacking or killing innocents.
 `core/GameScript/Triggers.cpp:111–140`,
 `core/Scriptable/Actor.cpp:4485,5705–5710`.
 
-The sim starts at 100, accepts scripted Set/Inc and comparison
-triggers, and uses reputation in merchant buys and donations.
-Automatic crime consequences, full reaction and companion
-responses, and persistence of the live reputation value are
-still open. [Store reputation and donations](commerce.md) ·
+The party reputation is real game state: scripted Set/Inc and comparison
+triggers write it, merchant buys and donations read it, `GetReaction`
+(`core/GameScript/GSUtils.js:297`, pinned by `batch71-reaction.test.js`)
+applies the charisma/reputation reaction with upstream's own clamped
+`rmodchr` quirk, and the value rides the GAM in both directions
+(`plugins/GAMImporter/GAMImporter.js:142,:351`) — a save round-trips it and
+the paladin-fall check reacts to it. What stays outside the engine is
+data/script territory: automatic crime consequences and companion barks,
+which the game's own scripts drive. [Store reputation and donations](commerce.md) ·
 [Save state](persistence.md#state-that-survives-reload)

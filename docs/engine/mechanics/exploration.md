@@ -56,8 +56,10 @@ between script `See` and `Detect` for invisible actors.
 Exploration remembers cells the party has seen. Current visibility is
 recomputed from party positions and obstruction. The browser fog
 option hides unexplored terrain, shades explored terrain outside sight,
-and culls actors and overhead text outside sight. It defaults off in
-the browser, where the area map can also issue movement orders.
+and culls actors and overhead text outside sight. Fog is **on** by
+default — the host's `?nofog` URL flag is the debug opt-out, and it works by
+adding the engine's own `SHOW_FOG_UNEXPLORED|SHOW_FOG_INVISIBLE` debug flags
+rather than skipping the renderer.
 `core/Map.cpp:3032–3084`, `core/FogRenderer.cpp:60–80`.
 [Fog and map behavior](../archive/decisions-through-round-373.md#2026-11-11--round-124-terrain-fog-of-war-rendering-fogrenderer-parity)
 
@@ -103,10 +105,13 @@ finds routes across walkable nodes, and adds `DistanceScale × 4` per
 link. It traces the route in travel order and checks encounter chance
 on each link until an encounter occurs. grb-js reads WMP nodes, links,
 flags and encounter data and can show the map MOS with a destination
-picker. The picker calls the host area loader directly. Campaign
-routing, travel time, visit-state progression and ambush resolution
-are pending. The demo contains no WMP, so its browser test supplies
-synthetic map data. `core/WorldMap.cpp:248–315,361–395`,
+picker. The picker calls the host area loader directly. Travel time is
+GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:520–530`, feeding the
+`TravelTime` caption at `core/GUI/WorldMapControl.js:172`), visit state is
+written as areas are reached (`core/WorldMap.js:531`), and ambush resolution
+runs the WMP link's encounter chance/areas in the same control
+(`core/GUI/WorldMapControl.js:184–205`). The demo contains no WMP, so its
+browser test supplies synthetic map data. `core/WorldMap.cpp:248–315,361–395`,
 `plugins/GUIScript/GUIScript.cpp:2849–2919`.
 [WMP reader](../../../packages/engine/src/plugins/WMPImporter/WMPImporter.js) ·
 [World-map host integration](../archive/decisions-through-round-373.md#2026-11-11--round-133-overland-world-map-window-on-the-wmp-codec)
