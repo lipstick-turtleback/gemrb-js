@@ -47,7 +47,7 @@ import {
 	putEffectV2,
 } from "../EFFImporter/EFFImporter.js";
 
-/** ReadSpellbook (CREImporter.cpp:711–758,1147–1206). Restore saved stock, not LearnSpell. */
+/** ReadSpellbook (CREImporter.cpp:1147–1207,1147–1206). Restore saved stock, not LearnSpell. */
 function readSpellbook(actor, parsed, log = () => {}) {
 	const known = (parsed.knownSpells ?? []).map(
 		(spell) => new CREKnownSpell(spell.resRef, spell.level, spell.type),
@@ -124,7 +124,7 @@ function setupColor(stat, gameData) {
 
 const BG_CHR_HEADER_SIZE = 0x64;
 
-/** Import/SeekCreHeader and ReadChrHeader (CREImporter.cpp:438–455,619–654,702–709).
+/** Import/SeekCreHeader and ReadChrHeader (CREImporter.cpp:619–700,619–654,702–709).
  * The embedded CRE determines the quick-slot layout. The reader supports the
  * same CRE V1.0 format as parseCre, used by BG2 and BG2:EE. */
 export function importCharacter({ name, bytes }, services, inParty, encoding = "windows-1252") {
@@ -329,7 +329,7 @@ export function importCreature(
 	warmStringCache(actor.ShortStrRef);
 	// ReadDialog (CREImporter.cpp:802–810): "NONE" (case-insensitive) resets empty.
 	actor.setDialog((parsed.dialogResRef ?? "").toUpperCase() === "NONE" ? "" : parsed.dialogResRef);
-	// Scriptable::SetScriptName (Scriptable.cpp:86–88) copies an ieVariable, which is never
+	// Scriptable::SetScriptName (Scriptable.cpp:83–87) copies an ieVariable, which is never
 	// absent: a CRE with an all-NUL scripting-name block stores the empty string, not
 	// undefined. Assigning `undefined` here left every nameless creature (most monsters) with
 	// a null name, and the first `.toLowerCase()` on it — AREImporter.cpp:1159's Troll_11 hack,
@@ -844,7 +844,7 @@ function decodeFixed(raw) {
 }
 
 /**
- * @typedef {object} CreKnownSpell 12 B — GetKnownSpell (CREImporter.cpp:738)
+ * @typedef {object} CreKnownSpell 12 B — GetKnownSpell (CREImporter.cpp:721–730)
  * @property {string} resRef
  * @property {number} level stored spell level (spell level − 1)
  * @property {number} type 0 = priority (priest), 1 = mage, 2 = innate
@@ -861,7 +861,7 @@ function decodeFixed(raw) {
  */
 
 /**
- * @typedef {object} CreMemorizedSpell 12 B — GetMemorizedSpell (CREImporter.cpp:729)
+ * @typedef {object} CreMemorizedSpell 12 B — GetMemorizedSpell (CREImporter.cpp:711–719)
  * @property {string} resRef
  * @property {number} flags
  */

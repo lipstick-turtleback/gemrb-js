@@ -68,7 +68,8 @@ const IS = {
 	SHAMAN: 11,
 };
 
-/** The battlesong quick-spells SetQSpellBtn draws SELECTED (ActionsWindow.py:1356). */
+/** The battlesong quick-spells whose branch in SetupActionButton returns the selected state
+ * (ActionsWindow.py:1356–1357). */
 const BATTLESONG_QSPELLS = ["spin151", "spin144", "spin145", "spin146", "spin147", "spin148"];
 
 /**
@@ -120,7 +121,7 @@ function setItemText(btn, charges, oneIsNone) {
 	else btn.setText("");
 }
 
-/** HasAnyActiveCasterLevel (ActionsWindow.py:497–509). */
+/** HasAnyActiveCasterLevel (ActionsWindow.py:1429–1439). */
 function hasAnyActiveCasterLevel(pc) {
 	let levels =
 		pc.getClassLevel(IS.MAGE) +
@@ -134,7 +135,7 @@ function hasAnyActiveCasterLevel(pc) {
 	return levels > 0;
 }
 
-/** CanUseActionButton (ActionsWindow.py:478–495) — BG2 uses class levels. */
+/** CanUseActionButton (ActionsWindow.py:1405–1427) — BG2 uses class levels. */
 function canUseActionButton(pc, btnType) {
 	let capability = 0;
 	if (btnType === ACT.STEALTH) {
@@ -425,7 +426,7 @@ export function bindActionsWindow(win, svc) {
 		return quickSpellButton(gs, btn, pc, tmp, i);
 	}
 
-	/** SetQSlotBtn (ActionsWindow.py:301–322). */
+	/** SetQSlotBtn (ActionsWindow.py:1382–1403). */
 	function setQSlotBtn(btn, pc, tmp, i) {
 		setBAM(gs, btn, "stonitem", 0, 0);
 		if (!pc.PCStats) return ButtonState.DISABLED;
@@ -506,7 +507,7 @@ export function bindActionsWindow(win, svc) {
 		return { state, fistDrawn };
 	}
 
-	/** SetupActionButton (ActionsWindow.py:324–547) — the BG2 branches. */
+	/** SetupActionButton (ActionsWindow.py:1327–1567) — the BG2 branches. */
 	function setupActionButton(pc, action, btn, i, invInfo, fistDrawnIn) {
 		let fistDrawn = fistDrawnIn;
 		let state = ButtonState.UNPRESSED;
@@ -844,7 +845,7 @@ export function bindActionsWindow(win, svc) {
 		};
 	}
 
-	/** SortUsableSpells (Spellbook.py:76–95) via spldisp.2da. BG2's USE_ROW resolves
+	/** SortUsableSpells (Spellbook.py:169–185) via spldisp.2da. BG2's USE_ROW resolves
 	 * to DEFAULT (keys 0), so the list stays in memorization order. */
 	function sortUsableSpells(spells) {
 		const tab = gs.gameData.loadTable("spldisp");
@@ -893,7 +894,7 @@ export function bindActionsWindow(win, svc) {
 		refresh();
 	}
 
-	/** SetupItemAbilities (ActionsWindow.py:201–290) — the item ability-header core.
+	/** SetupItemAbilities (ActionsWindow.py:152–263) — the item ability-header core.
 	 * Ranged ammo choices precede headers. A single choice returns to standard. */
 	function setupItemAbilities(pc, slot, only) {
 		const slotItem = pc.inventory.getSlotItem(slot);
@@ -1250,7 +1251,7 @@ export function bindActionsWindow(win, svc) {
 		}
 	}
 
-	/** EquipmentPressed (ActionsWindow.py:1190–1200): use the equipped ability by
+	/** EquipmentPressed (ActionsWindow.py:1205–1214): use the equipped ability by
 	 * its equipment index (UseItem slot -1). */
 	function equipmentPressed(pc, index) {
 		gc.setTargetMode(TargetMode.Cast);

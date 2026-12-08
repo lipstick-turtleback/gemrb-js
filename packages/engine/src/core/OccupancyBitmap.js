@@ -30,7 +30,7 @@ const ctzIndex = [
 	15, 34, 20, 31, 10, 25, 14, 19, 9, 13, 8, 7, 6,
 ];
 
-/** Bit (OccupancyBitmap.h:118). */
+/** Bit (OccupancyBitmap.h:121–121). */
 function bit(n) {
 	return 1n << BigInt(n);
 }
@@ -58,14 +58,14 @@ export class OccupancyBitmap {
 		this.l3 = 0n;
 	}
 
-	/** Clear (OccupancyBitmap.h:27–32). */
+	/** Clear (OccupancyBitmap.h:41–46). */
 	clear() {
 		this.l1.fill(0n);
 		this.l2.fill(0n);
 		this.l3 = 0n;
 	}
 
-	/** ClearRange (OccupancyBitmap.h:34–42). */
+	/** ClearRange (OccupancyBitmap.h:58–66). */
 	clearRange(lo, hi) {
 		const loWord = lo >> WORD_SHIFT;
 		const hiWord = hi >> WORD_SHIFT;
@@ -74,7 +74,7 @@ export class OccupancyBitmap {
 		this.l3 = 0n;
 	}
 
-	/** Set (OccupancyBitmap.h:44–51). */
+	/** Set (OccupancyBitmap.h:68–75). */
 	set(slot) {
 		const w1 = slot >> WORD_SHIFT;
 		this.l1[w1] |= bit(slot & WORD_MASK);
@@ -82,7 +82,7 @@ export class OccupancyBitmap {
 		this.l3 |= bit(w1 >> WORD_SHIFT);
 	}
 
-	/** Reset (OccupancyBitmap.h:53–66). */
+	/** Reset (OccupancyBitmap.h:77–89). */
 	reset(slot) {
 		const w1 = slot >> WORD_SHIFT;
 		this.l1[w1] &= ~bit(slot & WORD_MASK);
@@ -93,7 +93,7 @@ export class OccupancyBitmap {
 		this.l3 &= ~bit(w2);
 	}
 
-	/** Test (OccupancyBitmap.h:68–73). */
+	/** Test (OccupancyBitmap.h:91–95). */
 	test(slot) {
 		return (this.l1[slot >> WORD_SHIFT] & bit(slot & WORD_MASK)) !== 0n;
 	}

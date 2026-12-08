@@ -8,8 +8,9 @@
 // End GemRB port metadata
 
 // Faithful port of core/Audio/BufferCache.h (round 1188), shared by
-// AudioPlayback (Playback.h:54, capacity 40) and AmbientMgr (AmbientMgr.h:87,
-// capacity 60). Upstream LRUCache<BufferCacheEntry, BufferInUse> (LRUCache.h)
+// AudioPlayback's `AudioBufferCache bufferCache { 40 }` member (Playback.h:54)
+// and AmbientMgr's `{ 60 }` one (AmbientMgr.h:87).
+// Upstream LRUCache<BufferCacheEntry, BufferInUse> (LRUCache.h)
 // evicts the least-recently-used entry unless BufferInUse says it is busy.
 // Recency is pure insertion order (Lookup is const upstream); SetAt evicts once
 // before insert and ignores duplicate keys (LRUCache.h:72–103).
@@ -33,7 +34,7 @@ function bufferInUse(entry) {
 }
 
 /**
- * AudioBufferCache (BufferCache.h:29) = `LRUCache<BufferCacheEntry, BufferInUse>`.
+ * AudioBufferCache (BufferCache.h:32) = `LRUCache<BufferCacheEntry, BufferInUse>`.
  * r1738 (wave-13 S1-04): the generic port in core/LRUCache.js is the implementation —
  * this class is the typed wrapper only (capacity 40 for AudioPlayback, 60 for
  * AmbientMgr), so the cache law has one home.
@@ -43,17 +44,17 @@ export class AudioBufferCache {
 		this.cache = new LRUCache(capacity, bufferInUse);
 	}
 
-	/** Lookup (LRUCache.h:84–90) — CONST upstream: does NOT refresh recency. */
+	/** Lookup (LRUCache.h:102–108) — CONST upstream: does NOT refresh recency. */
 	lookup(resource) {
 		return this.cache.lookup(resource);
 	}
 
-	/** Touch (LRUCache.h:92–103) — move to back. */
+	/** Touch (LRUCache.h:110–121) — move to back. */
 	touch(resource) {
 		return this.cache.touch(resource);
 	}
 
-	/** Remove (LRUCache.h:105–118). */
+	/** Remove (LRUCache.h:123–137). */
 	remove(resource) {
 		return this.cache.remove(resource);
 	}

@@ -386,7 +386,7 @@ export class MVEPlayer extends MoviePlayer {
 		return FrameResult.OK; // :173
 	}
 
-	/** CopyFrame (MVEPlayer.cpp:199–212). */
+	/** CopyFrame (MVEPlayer.cpp:179–190). */
 	copyFrame(videoBuffer) {
 		if (!videoBuffer || typeof videoBuffer.copyPixels !== "function") {
 			// Port addition (rule 12): the codec half must still run headlessly; the
@@ -429,7 +429,7 @@ export class MVEPlayer extends MoviePlayer {
 		);
 	}
 
-	/** ProcessChunksForFrame (MVEPlayer.cpp:214–222) — chunks until one ends the frame. */
+	/** ProcessChunksForFrame (MVEPlayer.cpp:192–201) — chunks until one ends the frame. */
 	processChunksForFrame() {
 		let result = FrameResult.OK;
 
@@ -482,7 +482,7 @@ export class MVEPlayer extends MoviePlayer {
 		return lastResult; // :236
 	}
 
-	/** ProcessSegment (MVEPlayer.cpp:246–301) — the opcode 0x0–0x13 dispatch switch. */
+	/** ProcessSegment (MVEPlayer.cpp:237–278) — the opcode 0x0–0x13 dispatch switch. */
 	processSegment(size, type, version) {
 		switch (type) {
 			case MVE_OC_CREATE_TIMER:
@@ -529,7 +529,7 @@ export class MVEPlayer extends MoviePlayer {
 		return FrameResult.OK;
 	}
 
-	/** UpdateFrameDuration (MVEPlayer.cpp:303–318) — the create-timer segment. */
+	/** UpdateFrameDuration (MVEPlayer.cpp:280–294) — the create-timer segment. */
 	updateFrameDuration() {
 		const buffer = this.#readExact(6); // :305–308
 		if (!buffer) return FrameResult.ERROR;
@@ -543,7 +543,7 @@ export class MVEPlayer extends MoviePlayer {
 		return FrameResult.OK;
 	}
 
-	/** UpdateVideoMode (MVEPlayer.cpp:320–331) — the presentation size. */
+	/** UpdateVideoMode (MVEPlayer.cpp:296–307) — the presentation size. */
 	updateVideoMode() {
 		const buffer = this.#readExact(6); // :322–325
 		if (!buffer) return FrameResult.ERROR;

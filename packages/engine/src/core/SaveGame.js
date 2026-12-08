@@ -40,37 +40,37 @@ export class SaveGame {
 		this.manager?.addSource?.(path, name);
 	}
 
-	/** GetPortraitCount (SaveGame.h:22). */
+	/** GetPortraitCount (SaveGame.h:26–29). */
 	getPortraitCount() {
 		return this.PortraitCount;
 	}
 
-	/** GetSaveID (SaveGame.h:26). */
+	/** GetSaveID (SaveGame.h:30–33). */
 	getSaveID() {
 		return this.SaveID;
 	}
 
-	/** GetName (SaveGame.h:30). */
+	/** GetName (SaveGame.h:34–37). */
 	getName() {
 		return this.Name;
 	}
 
-	/** GetPrefix (SaveGame.h:34). */
+	/** GetPrefix (SaveGame.h:38–41). */
 	getPrefix() {
 		return this.Prefix;
 	}
 
-	/** GetPath (SaveGame.h:38). */
+	/** GetPath (SaveGame.h:42–45). */
 	getPath() {
 		return this.Path;
 	}
 
-	/** GetDate (SaveGame.h:42). */
+	/** GetDate (SaveGame.h:46–49). */
 	getDate() {
 		return this.Date;
 	}
 
-	/** GetSlotName (SaveGame.h:50). */
+	/** GetSlotName (SaveGame.h:51–54). */
 	getSlotName() {
 		return this.SlotName;
 	}

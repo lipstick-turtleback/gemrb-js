@@ -9173,3 +9173,39 @@ The tool gained three corrections this round, all from cases it got wrong first:
 (`... Foo() const { return x; };`) is a definition whose span is its own line; a member's body closes at **its own
 indentation**, not at column 0 (without that, `CopyFrom` spanned to 311); and a single-line cite is written
 `File.h:363`, not `File.h:363–363`, so the rewrite has to try both forms.
+
+## 2026-12-07 · r2133 — GUI-5: thirteen files (83 rows), and four rows that were not drift
+
+The cite tracker is a *naming* check, not a range check (r2126): a `Name (File:range)` pair is right when the
+name appears in those lines or the range lies inside that name's own definition. This round the failures were
+mostly the boring kind — every function in a block cited a few lines early (`MVEPlayer.js`'s whole `FrameResult`
+chain, `DPadSoftKeyboard.js`'s six members, `SaveGame.js`'s seven header getters) — but four rows had a wrong
+*subject*, and those are the ones worth recording:
+
+- **`GUIFactory::LoadWindowPack` does not exist.** `GUIFactory.h:37` declares it pure virtual; the implementation
+  is `CHUImporter::LoadWindowPack` (`CHUImporter.cpp:479–497`), and it is the one that calls
+  `gamedata->GetResourceStream(ref, IE_CHU_CLASS_ID)`. A pause in the base class is not where the read happens.
+- **`Interface::RunFunction (Game.cpp:869–872)`** pointed at `core->LoadProgress(100)` — a `GEM_ERROR` return.
+  The LoadScreen calls are `Game.cpp:856–859`, and `RunFunction` itself is `ScriptEngine::RunFunction`
+  (`ScriptEngine.h:203`).
+- **`SECONDS (GUIScript.cpp:4775–4782)`** put a *unit* in the name slot. The lines were right; the name was the
+  contract, not a symbol. It is now `GemRB_GetGameTime` — whose body is exactly the ticks ÷ `defaultTicksPerSec`
+  division the host seam mirrors.
+- **`GameControlLocateActor` is not a GameControl method.** It is a GUIScript binding
+  (`GemRB_GameControlLocateActor`, `GUIScript.cpp:3249–3266`) that ends in `gc->SetLastActor(actor)`; the host's
+  `locateActor` seam supplies that binding, so the binding is what it should cite.
+
+Two classes recurred and were settled by shape, not by renumbering:
+
+- **The camelCase-keyword class** (`DialogLinks.js`, 6 rows): a table row is `{ "numberoftimestalkedto",
+  GameScript::NumTimesTalkedTo, 0 }`, so a CamelCase name can never match it. Each row became
+  `keyword → Symbol (GameScript.cpp:NNN)`, keeping the (correct) number and naming the handler.
+- **The member-declaration class** (`BufferCache.js`): `AudioPlayback (Playback.h:54)` names the class but cites its
+  `AudioBufferCache bufferCache { 40 };` member. Written as the member it is, with both capacity rows in one
+  sentence.
+
+`plugins/CREImporter/CREImporter.js` had the two spell holders **swapped** (`GetKnownSpell`/`GetMemorizedSpell`),
+which is the kind of error a range check alone would never catch: both numbers were valid line numbers.
+
+Both tool corrections from r2128–r2130 held; nothing new was needed. Every C++ span written this round was
+re-read end-to-end against the oracle (signature, closing brace, blank line) before the cite was saved.

@@ -55,7 +55,8 @@ export function setSaveDir(svc) {
  * has no video driver, so the host passes its screen dimensions through the
  * `width`/`height` params (port seam, docs/engine/decisions.md). `hasChu` is
  * the HasResource("GUIW##", RES_CHU, 1) seam — GameData::exists silent
- * (ResourceManager.cpp:120–163). PST/BG1 (GUICommon.py:25–28) and the
+ * (ResourceManager.cpp:120–163). PST/BG1's pack choice in GetWindowPack
+ * (GUICommon.py:20–48) and the
  * widescreen-mod branch (:42–46) are ported but boot only supports BG2, so
  * the game checks arrive as flags the host derives from the game type.
  */
@@ -250,7 +251,7 @@ export function displayAC(actor, window, labelId, svc) {
 	label.setTooltip(svc.getString(17183));
 }
 
-/** GetClassRowName (GUICommon.py:316–331) — (base) class row from clastext. */
+/** GetClassRowName (GUICommon.py:342–357) — (base) class row from clastext. */
 export function getClassRowName(value, which = -1, tables = null) {
 	const t = resolveTables(tables);
 	// only the "index" method is iwd2-ready (GUICommon.py:313)
@@ -268,7 +269,7 @@ export function getClassRowName(value, which = -1, tables = null) {
 	return t.ClassText.getRowName(classIndex);
 }
 
-/** HasMultiClassBits (GUICommon.py:333–341) — classes.2da MULTI mask. */
+/** HasMultiClassBits (GUICommon.py:359–367) — classes.2da MULTI mask. */
 export function hasMultiClassBits(actor, tables = null) {
 	const t = resolveTables(tables);
 	if (!t?.Classes) return 0;
@@ -298,7 +299,7 @@ export function getKitIndex(actor, tables = null) {
 	return kitIndex;
 }
 
-/** GetKitRowName (GUICommon.py:305–314) — plaintext kit name, class row when unkitted. */
+/** GetKitRowName (GUICommon.py:327–339) — plaintext kit name, class row when unkitted. */
 export function getKitRowName(pc, extraCheck = true, idx = -1, tables = null) {
 	const t = resolveTables(tables);
 	const kitIndex = idx === -1 ? getKitIndex(pc, t) : idx;
@@ -323,7 +324,7 @@ export function updateMageSchool(pc, svc) {
 	svc.setVar?.("MAGESCHOOL", table.getRowIndex(getKitRowName(pc, true, kit)));
 }
 
-/** IsDualClassed (GUICommon.py:343–344). */
+/** IsDualClassed (GUICommon.py:368–370). */
 export function isDualClassed(actor, tables = null) {
 	return isDualClassedDetailed(actor, false, tables)[0] > 0;
 }
@@ -747,7 +748,8 @@ export function overrideDefaultVoiceSet(svc, gender, charSound) {
 	return sound;
 }
 
-/** GUISystemVariable (GUIScript.cpp:9647) — SV_TOUCH: is the host in touch-input mode? */
+/** SV_TOUCH (GUIScript.h:22) — is the host in touch-input mode, read through
+ * GemRB.GetSystemVariable (GUIScript.cpp:9634–9660). */
 const SV_TOUCH = 4;
 
 /** UsingTouchInput (GUICommon.py:741–742) — `GetSystemVariable(SV_TOUCH) != 0`. */

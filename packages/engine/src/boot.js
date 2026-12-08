@@ -2117,7 +2117,8 @@ export function createGameDataServices(cache, opts = {}) {
 		getDictionary: opts.getDictionary ?? (() => getDictionary()),
 		audio: opts.audio ?? {
 			// lazy accessors: AudioPlayback/AudioSettings live on Interface and are
-			// created after GameData (Interface.cpp:1145)
+			// created at the end of its ctor (Interface.cpp:1147–1150), long after
+			// gamedata (Interface.cpp:302)
 			get settings() {
 				return getAudioSettings();
 			},
@@ -6037,7 +6038,8 @@ export async function bootEngine({
 			GEMRB_VERSION,
 			getScreenSize: () => guiHooks.windowManager?.screenSize() ?? { w: 640, h: 480 },
 			/** GemRB.GetGameString (GUIScript.cpp:275–297) — STR_LOADMOS/STR_AREANAME/
-			 * STR_TEXTSCREEN off the live Game (LoadScreen.py:53, GUIMACommon, TextScreen). */
+			 * STR_TEXTSCREEN off the live Game — bg2/LoadScreen.py:41 reads STR_LOADMOS
+			 * through it, GUIMACommon and TextScreen likewise. */
 			getGameString: (index) => guiGetGameString(index, game),
 			/** GemRB.GetSystemVariable (GUIScript.cpp:9657–9697) — the InterfaceConfig
 			 * attributes (Width/Height/Bpp/GamePath/SavePath/GemRBUnhardcodedPath),
@@ -6678,7 +6680,7 @@ export async function bootEngine({
 		closeCurrentContainer,
 		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
 		itemTypes,
-		// EffectQueue::ResolveEffect (EffectQueue.cpp:141–150) — the GUI scripts resolve
+		// EffectQueue::ResolveEffect (EffectQueue.cpp:2265–2269) — the GUI scripts resolve
 		// named EffectRefs (fx_learn_spell_ref, GUIScript.cpp:102, 9181) through the
 		// opcode registry, exactly as the C++ plugin's Globals singleton does.
 		resolveEffect: (ref) => registry.resolveEffect(ref),
@@ -7375,7 +7377,7 @@ export async function bootEngine({
 			// the engine's own Interface calls: StartLoadScreen reaches the script engine
 			// exactly as Game::LoadMap does (Game.cpp:869–872), LoadGame queues
 			// Interface::SetupLoadGame (Interface.cpp:2500–2504) and EnterGame sets
-			// QF_ENTERGAME for HandleFlags (GUIScript.cpp:355–358).
+			// QF_ENTERGAME for HandleFlags (Interface.cpp:816–894).
 			GUILOADGui.quickLoadPressed({
 				getSaveGames: () => saveGames.getSaveGames(),
 				startLoadScreen: () => runGUIScript("LoadScreen", "StartLoadScreen"),
@@ -7743,7 +7745,7 @@ export async function bootEngine({
 		// GUIWMAP travel law needs these GemRB bindings on the boot API (r1072).
 		getWorldMap: worldMapFor,
 		createMovement,
-		/** GemRB.GetRumour (GUIScript.cpp:7815–7831): the percent roll, then
+		/** GemRB.GetRumour (GUIScript.cpp:10104–10115): the percent roll, then
 		 * Interface::GetRumour (Interface.cpp:3551–3569) — rerandomize and pick a
 		 * random eligible dialog state's StrRef (-1 when none). */
 		getRumour: (percent, resRef) => {
@@ -7808,7 +7810,7 @@ export async function bootEngine({
 		saveConfig: () => saveConfig({ config, dictionary }),
 		/** Interface::INIConfig (Interface.h:695) — the GUIScript SV_INICONF value. */
 		getINIConfig,
-		// GetIniText (GUIOPTExtra.py:110–113) — the same module-level law the facade
+		// PrepareINIKeyList (GUIOPTExtra.py:107–167) — the same module-level law the facade
 		// carries, so a script bag sees one implementation (rule 11).
 		getIniText: readIniText,
 		prefetchClassAbilities,

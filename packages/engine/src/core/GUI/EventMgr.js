@@ -45,7 +45,7 @@ export const gemFunctionX = (x) => 0x8f + x;
 /** EventMgr.h:63 — FINGER_MAX. */
 export const FINGER_MAX = 5;
 
-/** InputAxis (EventMgr.h:65–71). */
+/** InputAxis (EventMgr.h:62–68). */
 export const InputAxis = Object.freeze({
 	INVALID: -1,
 	LEFT_X: 0,
@@ -54,7 +54,7 @@ export const InputAxis = Object.freeze({
 	RIGHT_Y: 3,
 });
 
-/** ControllerButton (EventMgr.h:73–89). */
+/** ControllerButton (EventMgr.h:70–87). */
 export const ControllerButton = Object.freeze({
 	INVALID: -1,
 	A: 0,
@@ -92,7 +92,7 @@ export const EventType = Object.freeze({
 	RedrawRequest: 13,
 });
 
-/** EventTypeMask (EventMgr.h:181–200). */
+/** EventTypeMask (EventMgr.h:177–210). */
 export const MouseMoveMask = 1 << EventType.MouseMove;
 export const MouseUpMask = 1 << EventType.MouseUp;
 export const MouseDownMask = 1 << EventType.MouseDown;
@@ -151,7 +151,7 @@ export const numFingersDown = () => fingerStates.size;
 /** EventMgr::ControllerButtonState (EventMgr.cpp:170–173). */
 export const controllerButtonState = (btn) => (controllerButtonFlags & btn) !== 0;
 
-/** ControllerBtnToMouseBtn (EventMgr.cpp:82–93) — the mouse-mapped buttons. */
+/** ControllerBtnToMouseBtn (EventMgr.cpp:76–88) — the mouse-mapped buttons. */
 function controllerBtnToMouseBtn(btn) {
 	switch (btn) {
 		case ControllerButton.A:
@@ -177,7 +177,7 @@ export function mouseEventFromTouch(te, down) {
 	};
 }
 
-/** MouseEventFromController (EventMgr.cpp:95–121). */
+/** MouseEventFromController (EventMgr.cpp:90–113). */
 export function mouseEventFromController(ce, down) {
 	const p = mousePos();
 	const btn = controllerBtnToMouseBtn(ce.button);
@@ -192,7 +192,7 @@ export function mouseEventFromController(ce, down) {
 	};
 }
 
-/** KeyEventFromController (EventMgr.cpp:123–148) — only the DPad maps. */
+/** KeyEventFromController (EventMgr.cpp:115–139) — only the DPad maps. */
 export function keyEventFromController(ce) {
 	const map = {
 		[ControllerButton.DPAD_UP]: GEM_KEY.UP,

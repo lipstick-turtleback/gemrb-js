@@ -293,7 +293,7 @@ function setSpawnPoint(sender, action, enabled, trigger = false) {
 	if (trigger) area.triggerSpawn(spawn);
 }
 
-/** RestParty, RestPartyEx and RestUntilHealed (Actions.cpp:5520–5537,5565–5570). */
+/** RestParty, RestPartyEx and RestUntilHealed (Actions.cpp:5566–5570,5565–5570). */
 function restParty(sender, runtime, dream, hp, fee = 0) {
 	const game = runtime.matching.game;
 	if (game) {
@@ -316,8 +316,8 @@ function restActor(sender, restoreSpells) {
 	actor.setBase(IE.IE_FATIGUE, 0);
 }
 
-/** Attack / Backstab (Actions.cpp:5295–5316) — verified: actor/target-type/STOPATTACK
- * guards then AttackCore. */
+/** Attack (Actions.cpp:5295–5316) serves both the `attack` and the `backstab` action rows
+ * (GameScript.cpp:530) — verified: actor/target-type/STOPATTACK guards then AttackCore. */
 /**
  * The core->/gamedata-> reach of CreateItemCore (GSUtils.cpp:1485–1512): ResolveRandomItem,
  * GetItem (default charges) and SanitizeItem. Wired into every CreateItem* call site since r1455;
@@ -967,7 +967,7 @@ export const actionLinksBatch = [
 		["changespecifics", IE.IE_SPECIFIC],
 		["changegender", IE.IE_SEX],
 		["changealignment", IE.IE_ALIGNMENT],
-		// SetFaction / SetTeam / SetHP (Actions.cpp:438,501,452) — objects[1] or self. The single
+		// SetFaction / SetTeam / SetHP (Actions.cpp:452–464,501,452) — objects[1] or self. The single
 		// home: a second explicit copy registered first shadowed these (wave-16 W16-S6-04).
 		["setfaction", IE.IE_FACTION],
 		["changefaction", IE.IE_FACTION], // pst alias
@@ -1234,7 +1234,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetAreaRestFlag → AllowAreaResting (Actions.cpp:55–64) — verified (2026-11-20 sweep):
+	// SetAreaRestFlag (Actions.cpp:55–64) — the allowarearesting row — verified (2026-11-20 sweep):
 	[
 		"allowarearesting",
 		(sender, action) => {
@@ -2229,7 +2229,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureObjectOffset (Actions.cpp:811–814) — verified (2026-11-20 sweep, flags checked against upstream):
+	// CreateCreatureObjectOffset (Actions.cpp:815–818) — verified (2026-11-20 sweep, flags checked against upstream):
 	[
 		"createcreatureobjectoffset",
 		(sender, action, runtime) =>
@@ -2241,7 +2241,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureObjectOffScreen (Actions.cpp:816–819) — verified (2026-11-20 sweep, flags checked against upstream):
+	// CreateCreatureObjectOffScreen (Actions.cpp:820–823) — verified (2026-11-20 sweep, flags checked against upstream):
 	[
 		"createcreatureobjectoffscreen",
 		(sender, action, runtime) =>
@@ -6242,7 +6242,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// ChangeAIType (Actions.cpp:1010–1053) — objectFields → base stats by object.ids names; verified (2026-11-20 sweep):
+	// ChangeAIType (Actions.cpp:7072–7115) — objectFields → base stats by object.ids names; verified (2026-11-20 sweep):
 	[
 		"changeaitype",
 		(sender, action, runtime) => {

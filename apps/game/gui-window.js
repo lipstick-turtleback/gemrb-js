@@ -260,7 +260,7 @@ export function prepareHudWindowManager(eng, services = {}) {
 		getAnimationFactory: eng.cache.peekBamFactory,
 		scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
 		hasFeature,
-		// GUIFactory::LoadWindowPack (GUIFactory.cpp:14–22) needs the pack's bytes:
+		// CHUImporter::LoadWindowPack (CHUImporter.cpp:479–497) needs the pack's bytes:
 		// the synchronous GameData read mirrors ResourceManager::GetResourceStream
 		// (ResourceManager.cpp:166), the same lazy read the GUIScript LoadWindow
 		// binding goes through upstream (no prefetch, rule 11).
@@ -271,7 +271,7 @@ export function prepareHudWindowManager(eng, services = {}) {
 	// opens authored pack windows on this same manager and the game's draw loop paints
 	// them (rule 11: one window stack).
 	const factory = manager.setGUIFactory(new CHUImporter(windowCreateServices));
-	// Game::LoadMap runs LoadScreen through Interface::RunFunction (Game.cpp:869–872).
+	// Game::LoadMap runs LoadScreen through RunFunction (Game.cpp:856–859).
 	// Publish its LoadWindow boundary before the first map load; openHudCanvas replaces
 	// this minimal bag with the full HUD facade without replacing the manager.
 	eng.guiHooks.windowManager = manager;
@@ -510,13 +510,14 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GemRB.Button.SetSprites (GUIScript.cpp:2386–2414) loads the BAM through
 		// gamedata->GetFactoryResourceAs<AnimationFactory>; the cache seam mirrors it.
 		getAnimationFactory: eng.cache.peekBamFactory,
-		// GemRB.GetSpell / PlaySound (GUIScript.cpp:8349–8377) — the temple cure pane
-		// reads the spell (for its target type) and plays the purchase sound. ApplySpell
+		// GemRB.GetSpell (GUIScript.cpp:8349–8385) / GemRB.PlaySound (GUIScript.cpp:3738–3780) —
+		// the temple cure pane reads the spell (for its target type) and plays the purchase
+		// sound. ApplySpell
 		// itself is the engine binding under its upstream name: the pane calls
 		// `ApplySpell(pc, resref, ownerID)` and the binding resolves both actors
 		// (GUIScript.cpp:11282–11320). The host's own applySpell/getActorById members are
 		// gone — they re-implemented that binding's GET_ACTOR_GLOBAL half (r2089/FA-51).
-		// GemRB.GetRumour (GUIScript.cpp:7815–7831) behind Interface::GetRumour
+		// GemRB.GetRumour (GUIScript.cpp:10104–10115) behind Interface::GetRumour
 		// (Interface.cpp:3551–3569) — tavern/donate rumour generation.
 		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 		// GemRB.RestParty (GUIScript.cpp:11597–11635) — the inn RentConfirm path.
@@ -580,7 +581,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			return eng.game.selectPCSingle(slot);
 		},
 		getSingleSelection,
-		// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782); the engine clock is ticks.
+		// GemRB_GetGameTime (GUIScript.cpp:4775–4781) divides the tick clock by
+		// defaultTicksPerSec; the engine clock here is ticks.
 		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
 		updatePortraitWindow: () => portraitBinding?.refresh() ?? false,
 		closeContainerWindow: () => closeContainerWindow(windowServices),
@@ -601,7 +603,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GemRB spelling, so the engine facade must be under them (r2070).
 		...eng.guiScriptSvc(),
 		...hud,
-		// GameControlLocateActor (GameControl.cpp:1211–1220) → the host's locate seam.
+		// GemRB.GameControlLocateActor (GUIScript.cpp:3249–3266) → the host's locate seam.
 		// GameControl::SetLastActor (GameControl.cpp:2808–2826) takes the Actor;
 		// HoverEnd passes -1 (no actor → clears the highlight).
 		locateActor: (pcID) => hud.locatePortrait?.(pcID >= 0 ? eng.game.findPC(pcID) : null),
@@ -679,7 +681,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getSingleSelection,
 		closeTopWindow: () => (hud.closeTop ? hud.closeTop() : closeTopWindow(hostWindowServices)),
 		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
-		// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782); the engine clock is ticks.
+		// GemRB_GetGameTime (GUIScript.cpp:4775–4781) divides the tick clock by
+		// defaultTicksPerSec; the engine clock here is ticks.
 		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
 		// GemRB.RestParty (GUIScript.cpp:11597–11635): the { Error, ErrorMsg, Cutscene } dict.
 		restParty: ({ checks, dream, hp }) => eng.guiScript.restParty(checks, dream, hp),
@@ -707,7 +710,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	// (boot dialogGuiSvc): LoadWindow(9, pack) lands in the same stack (r1102).
 	eng.guiHooks.windowManager = manager;
 	eng.guiHooks.windowPack = () => chuName;
-	// Game::LoadMap runs LoadScreen through Interface::RunFunction (Game.cpp:869–872);
+	// Game::LoadMap runs LoadScreen through RunFunction (Game.cpp:856–859);
 	// give it the same LoadWindow facade the HUD scripts already use.
 	// The hooks stay the HOST's bag: the engine facade carries members (playMovie,
 	// runGUIScript) that route back into these very hooks, so handing the facade to
@@ -928,7 +931,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// screen size should adjust window positions too" — no live
 		// repositioning); a canvas resize gets the same effect via a fresh
 		// SetPosition pass (Window.cpp:262–280) after the manager's screen
-		// Region (WindowManager.h:141) takes the new size.
+		// Region (WindowManager.h:71) takes the new size.
 		resize() {
 			const size = services.getScreenSize?.();
 			if (!size) return;
