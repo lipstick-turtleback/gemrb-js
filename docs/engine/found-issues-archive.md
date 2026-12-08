@@ -6,6 +6,30 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2185 — wave 17: the save gate, the cache path and a bounded TLK memo
+
+Three P3 rows from the same spine slice, all "the mechanism exists and no supplier reaches it".
+`Interface::WriteGame` sizes the GAM through the importer before it creates anything
+(Interface.cpp:3821–3827, `GetStoredFileSize` at GAMImporter.cpp:568–677) and refuses a
+non-positive size with its own WARNING (:3838–3841); the port asked
+`services.getStoredFileSize?.(game) ?? 1` — a seam no caller supplied, whose 1 made the gate
+unreachable — and it created the stream first, so a refusal left an empty `.gam` behind. The
+gate now runs first, and the canonical GAM writer answers when no importer is injected.
+
+`CachePath` is `path_t CachePath = "./Cache2"` (InterfaceConfig.h:48) and is read from the config
+(Interface.cpp:281); the port hard-coded `"Cache"` in `FileCache.js`, so neither the default nor a
+host's value could ever reach a cache entry. It is now a live binding fed from
+`config.CachePath`, with the empty case refused and logged.
+
+The `dialog.tlk` memo was four unbounded `Map`s keyed by a caller-supplied strref, while the same
+file bounds its resource memos at 512 (`boot.js`). Upstream caches nothing
+(TLKImporter.cpp:381–447 re-reads per call), so the memo is ours to bound: 4096 entries per map,
+oldest evicted and simply re-read on its next use (rule 21).
+
+| W17-S1-02 | P3 | `core/Interface.js:1694`; `boot.js:7212–7218` | `services.getStoredFileSize?.(game) ?? 1` has no supplier, so upstream's "Internal error, game cannot be saved" gate is unreachable (`Interface.cpp:3821–3845`) | `fixed r2185`. `writeGame` asks the importer first (`services.getStoredFileSize`, defaulting to the canonical GAM writer's `gamStoredFileSize` — GAMImporter.cpp:568–677) before any stream exists, logs upstream's `Internal error, game cannot be saved: {}` WARNING and returns -1 — no empty `.gam` is left behind for an unported layout or a zero-size answer. Pin: `gam-write.test.js` (the default supplier sizes the ToB game to the bytes it writes, a `fresh` Game takes the refusal with nothing created, an injected `() => 0` takes the same branch). |
+| W17-S1-03 | P3 | `core/Streams/FileCache.js:87–88` + 4 consumers | hard-coded `CachePath = "Cache"` with a comment claiming the upstream default is `<home>/Cache`; upstream is `./Cache2` (`InterfaceConfig.h:48`) and the port's own `InterfaceConfig.js:77` agrees — a host-supplied value is ignored | `fixed r2185`. `CachePath` is an `export let` defaulting to InterfaceConfig.h:48's `./Cache2` with `setCachePath()` (empty refused + logged), and boot feeds it the parsed `config.CachePath` before the KeepCache clear, so a host-supplied path reaches every cache entry. Pin: `area-swapout.test.js` (the default, a trailing-separator strip, entries following the host path, the empty refusal). |
+| W17-S1-05 | P3 | `boot.js:1127–1129`, `:1193`, `:1199–1200`, `:1207`, `:1271` | the `dialog.tlk` memo is four **unbounded** `Map`s keyed by a caller-supplied strref and never evicted, while the same file bounds its resource memos (`MEMO_LIMIT = 512`, `:2007`); upstream caches nothing (`TLKImporter.cpp:381–447`) — rule 21 | `fixed r2185`. The four memos (`strings`, `soundRefs`, `entryFlags`, `altStrings`) evict their oldest strref past `TLK_MEMO_LIMIT` (4096, overridable through the `memoLimit` option), so a session no longer retains every strref it shows; `cacheSizes()` exposes the sizes for the pin. `wave17-tlk-memo-bound.test.js`: the cap holds across 5 reads with `memoLimit: 2`, an evicted strref is re-read correctly, and the default limit is 4096. |
+
 ## 2026-12-08 · r2184 — wave 17: `PlayingMovie()` answers with the movie that is playing
 
 `Interface::PlayingMovie` (Interface.cpp:4278–4282) is `moviePlayer->IsPlaying()`, and two readers

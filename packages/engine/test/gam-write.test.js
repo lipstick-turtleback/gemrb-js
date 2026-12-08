@@ -5,6 +5,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "../src/core/Game.js";
 import { writeGame } from "../src/core/Interface.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	removeLogWriter,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
@@ -13,6 +21,7 @@ import { GAMVersion } from "../src/core/versions.js";
 import { Cre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 import {
 	exportGame,
+	gamStoredFileSize,
 	importSavedGame,
 	parseGam,
 	putGame,
@@ -186,9 +195,51 @@ test("ToB keeps GAMEV2.1; other versions are refused; WriteGame names the file",
 	const services = { ...tob, gameNameResRef: "BALDUR", log: (...args) => logs.push(args) };
 	assert.equal(writeGame("slot", tob.game, services), 0);
 	sameBytes(fs.files.get("slot/baldur.gam").bytes, campaign("GAMEV2.1"));
-	assert.equal(writeGame("slot", fresh, services), -1);
-	assert.deepEqual(logs, [["WARNING", "Core", "Game cannot be saved: slot"]]);
+	assert.deepEqual(logs, [], "a written game reaches no failure log");
+
+	// A game the writer cannot size is upstream's "internal error, game cannot be saved"
+	// branch (Interface.cpp:3826–3828, 3838–3841): refused before any stream is created, so
+	// no empty .gam is left behind and PutGame's own refusal never runs.
+	fs.makeDirectorySync("slot2");
+	const lines = captureLogs(() => {
+		assert.equal(writeGame("slot2", fresh, services), -1);
+	});
+	assert.equal(fs.files.has("slot2/baldur.gam"), false, "nothing was created");
+	assert.deepEqual(logs, []);
+	assert.ok(
+		lines.some((m) => /Internal error, game cannot be saved: slot2/.test(m?.message ?? String(m))),
+		"the refusal is logged as upstream logs it",
+	);
+
+	// GetStoredFileSize is the byte count PutGame writes (GAMImporter.cpp:568–677).
+	assert.equal(gamStoredFileSize(tob.game, tob), campaign("GAMEV2.1").length);
+	// An injected importer that sizes the game as 0 takes the same refusal.
+	fs.makeDirectorySync("slot3");
+	assert.equal(writeGame("slot3", tob.game, { ...services, getStoredFileSize: () => 0 }), -1);
+	assert.equal(fs.files.has("slot3/baldur.gam"), false);
 });
+
+/** Interface.cpp:3838–3841 names the folder; capture the engine Log line that carries it. */
+function captureLogs(fn) {
+	const lines = [];
+	const writer = {
+		writeLogMessage(m) {
+			lines.push(m);
+		},
+		flush() {},
+	};
+	toggleLogging(true);
+	addLogWriter(writer);
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		fn();
+	} finally {
+		setMainLogLevel(previous);
+		removeLogWriter(writer); // rule 21: the writer does not outlive the test
+	}
+	return lines;
+}
 
 test("the EE header carries the live zoom and encounter fields", () => {
 	const { game, putActor } = load(campaign("GAMEV2.1"));

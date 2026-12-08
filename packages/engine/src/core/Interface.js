@@ -18,7 +18,7 @@ import {
 	DirectoryImporter,
 	StaticDirectoryImporter,
 } from "../plugins/DirectoryImporter/DirectoryImporter.js";
-import { putGame } from "../plugins/GAMImporter/GAMImporter.js";
+import { gamStoredFileSize, putGame } from "../plugins/GAMImporter/GAMImporter.js";
 import { parseIds } from "../plugins/IDSImporter/IDSImporter.js";
 import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
@@ -1686,16 +1686,20 @@ export function swapoutArea(map, services = {}) {
  * @returns {number} 0 on success, -1 on failure
  */
 export function writeGame(folder, game, services) {
+	// Interface.cpp:3821–3827 — `gm->GetStoredFileSize(game)`: the importer sizes the GAM before
+	// anything is created, and a non-positive size is the "internal error" branch (:3838–3841).
+	// The seam is the injected importer; without one the canonical GAM writer answers, so the gate
+	// is reachable on every path instead of defaulting to a size that is always 1.
+	const getSize = services.getStoredFileSize ?? ((g) => gamStoredFileSize(g, services));
+	const storedSize = getSize(game);
+	if (!(storedSize > 0)) {
+		Log(LogLevel.WARNING, "Interface", "Internal error, game cannot be saved: {}", folder);
+		return -1;
+	}
 	// created streams are always autofree (close file on destruct)
 	const str = new FileStream();
 	str.create(pathJoinExt(folder, services.gameNameResRef, "gam"));
 	try {
-		// Interface.cpp:3821–3827 — a zero/negative stored size is an internal error
-		const storedSize = services.getStoredFileSize?.(game) ?? 1;
-		if (storedSize <= 0) {
-			Log(LogLevel.ERROR, "Interface", "Internal error: no GAM data for {}", folder);
-			return -1;
-		}
 		if (putGame(str, game, services) < 0) {
 			services.log?.("WARNING", "Core", `Game cannot be saved: ${folder}`);
 			return -1;

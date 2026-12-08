@@ -10621,3 +10621,109 @@ pretending otherwise.
 Contract `wave17-movie-host` retired — queue 12 → 11 (1 P0 · 3 P1 · 2 P2 · 5 P3); ledger 42 open
 rows, archive 354 (316 fixed). No `wave17-*` contract remains, and the last open wave-17 P2 is
 closed: 35 P3 rows are the tail.
+
+## 2026-12-08 — the oracle's own suite is opt-in and narrow; its maintenance model is recorded, not inherited
+
+The round's question was whether GemRB ships unit tests, and behind it whether upstream's
+tests can carry any of our verification weight. They cannot — and the dig is written down so it
+is not repeated (rule 10): [`gemrb-test-suite-audit.md`](gemrb-test-suite-audit.md).
+
+What the checkout actually says. `USE_TESTS` is `OFF` by default (`CMakeLists.txt:64`), so a
+default build compiles none of it; `CMakeLists.txt:122–128` finds GoogleTest and enables CTest
+only when a builder opts in, and CONTRIBUTING.md:152 states the consequence in their own words.
+The suite is 20 files / 7,430 lines / 233 case declarations (164 `TEST`, 31 `TEST_F`,
+38 `TEST_P`) against 172,471 lines of `core` + `plugins` — pathfinding, strings, the VFS, five
+importers, the bucket queue, palettes and one audio ring buffer. `Actor`, combat,
+`FXOpcodes`, `GameScript`, `WindowManager`, controls and fonts have nothing. Every test file
+carries a 2023–2026 copyright year while 174 of 308 `core` files still carry 2003: the suite is
+a late retrofit, not what carried the project. Two rough edges worth remembering before
+trusting a green run: `Test_SaveGame.cpp:6` compiles itself out on Apple/Windows and OpenGL
+builds under a `// FIXME`, and the genuinely valuable piece — `LiveGameFixture.h`, a headless
+`Interface` on the demo — is used by one test file.
+
+What carried it instead, recorded with the respect it deserves: the original games in the
+hands of players who know them. CONTRIBUTING.md:37 makes "_try playing a game with GemRB and
+make note of any bugs_" the first suggested task, and :78 names the method — "_power users
+tested features in great detail, comparing the original with GemRB behaviour_". Around that:
+47 plugin seams so a format change cannot break a sibling, `unhardcoded/` + 2DA tables so many
+rule fixes are data edits, user-editable and hot-reloadable GUIScripts/BCS, warnings-as-errors
+(`CMakeLists.txt:66`) with `SANITIZE` (`:56`) and valgrind helpers, a "each commit should
+compile and run" ladder (:170), 382 open `FIXME`/`TODO`/`XXX` markers as the to-do list, and a
+CI whose real end-to-end step boots `gemrb/tests/minimal` under `GameType=test` — whose
+`GUIScripts/test/Start.py` `OnLoad()` is `GemRB.Quit()`.
+
+The decision this round is documentation, not policy. Rule 8 already says the pin is ours;
+what was missing was the _why_, in a form later rounds cannot re-litigate.
+
+1. **`docs/engine/gemrb-test-suite-audit.md`** — the audit: coverage table, wiring, file dates,
+   the maintenance mechanisms with cites, the costs stated without blame, and a reproduce block.
+2. **`reference-sources.md`** gains the operative line: a green upstream test says nothing about
+   the ported JavaScript; only a pin of our own does.
+3. **README** gains the preservation argument the finding makes — _why not just keep the C++
+   alive?_ — because the model depends on a pool of players that cannot be inherited by a new
+   engine, and the safety net therefore has to be part of the artifact.
+
+Recorded position, for the tone as much as the content: this is not a finding against GemRB's
+maintainers, who built 172k lines of working engine on volunteer time and no budget, and whose
+suite is a substantial late addition on top of it. Their model was _right_ for a project whose
+oracle is a game the players already own and can compare frame by frame. It simply does not
+transfer: we inherit the C++ and its bug surface, not the crowd that found those bugs, so the
+net has to be constructed deliberately (2,321 test files, the memory guard, the mechanical
+checkers). Recording this is how the next contributor understands why this repo is test-heavy
+and why a green upstream run is not evidence of anything here.
+
+The argument the README leads with is the owner's framing, and the reason the tone matters:
+preservation here means the game must be maintainable by people who cannot be assumed to read
+172k lines of C++ — the cohort that can is small, aging and shrinking, and it will not be the
+cohort around in 2045. When the last developer who knows how the Infinity Engine is _supposed_
+to feel has moved on, the pins are what remember the law on their behalf. That is the whole
+case for "rewrite in modern tech": not speed, not elegance, but a successor who can change one
+behaviour, run `npm test`, and learn in seconds whether anything else moved.
+
+The owner sharpened the argument once more, and it belongs here because it changes the scheduling
+of the whole port: **the oracle expires too.** Tier 1 — the original executables on the hardware
+and OSes of 2000, in front of someone who remembers how the game felt — loses a leg at a time:
+32-bit support, period GPUs and software renderers, then the people. GemRB is a derived reading of
+it, and a re-release cannot settle a classic-vs-EE disagreement. So the questions only tier 1 can
+answer are a **depleting budget**, and the capture duty is now written down operationally in
+`reference-sources.md` ("The oracle is a depleting asset"): a settled question becomes a pin
+literal plus a spec line in the same session, the observed value outranks the derived formula
+where they differ, and the record says which tier it came from. The audit doc carries the
+three-tier table, and the honest note that this checkout can consult tier 1 not at all: it holds a
+real BG2:EE install (a re-release, which cannot settle a classic question) and the GPL demo, so
+our real-data contact is EE files through our own engine plus the demo.
+
+Also corrected while there: `reference-sources.md` still pointed at `packages/core/test/`,
+deleted with `@grb/core` — now `packages/engine/test/`.
+
+## 2026-12-08 — wave 17, eighth fix round: the save gate, the cache path, a bounded TLK memo
+
+Three P3 rows with one shape: the upstream mechanism is ported, and the value that makes it run
+never arrives.
+
+1. **`WriteGame`'s size gate** (W17-S1-02). Upstream sizes the GAM through the importer
+   (`GetStoredFileSize`, GAMImporter.cpp:568–677) _before_ creating the stream and refuses a
+   non-positive answer (Interface.cpp:3821–3827, :3838–3841). The port asked
+   `services.getStoredFileSize?.(game) ?? 1` — no caller supplied it, and the `1` made the gate
+   unreachable — and it created the stream first, so a refusal left an empty `.gam` behind. The
+   gate now runs first; `gamStoredFileSize` (GAMImporter.js) is the canonical importer answer
+   (“the bytes `putGame` would write, or -1 for a layout the writer does not emit”), so the seam
+   only exists for an injected importer.
+2. **`CachePath`** (W17-S1-03). `path_t CachePath = "./Cache2"` (InterfaceConfig.h:48), read from
+   the config (Interface.cpp:281); the port hard-coded `"Cache"` in `FileCache.js`, so neither
+   upstream's default nor a host's value reached an entry. It is now an `export let` +
+   `setCachePath()` fed from `config.CachePath` in boot; an empty value is refused and logged
+   rather than writing entries under a bare separator.
+3. **The `dialog.tlk` memo** (W17-S1-05, rule 21). Four unbounded `Map`s keyed by a
+   caller-supplied strref, while the same file bounds its resource memos at 512. Upstream caches
+   nothing (TLKImporter.cpp:381–447), so the memo is ours to bound: 4096 entries per map, oldest
+   evicted and re-read on its next use, with `cacheSizes()` exposing the sizes so the bound is
+   pin-able.
+
+Tests: `gam-write.test.js` grew the two refusal shapes and the size-is-the-written-bytes pin;
+`area-swapout.test.js` pins `CachePath`'s default/host value/empty refusal; the new
+`wave17-tlk-memo-bound.test.js` pins the eviction and the re-read. The cache prefix change rippled
+through every test that had hard-coded `"Cache/…"` — those now use the `CachePath` binding, which
+is what a test should pin.
+
+Ledger 39 open rows, archive 357 (319 fixed); 32 wave-17 rows are still open, all P3.

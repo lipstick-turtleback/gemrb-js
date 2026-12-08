@@ -1205,6 +1205,37 @@ function writeActors(w, actors, isParty, layout) {
 }
 
 /**
+ * GetStoredFileSize (GAMImporter.cpp:568–677): the byte count `PutGame` writes, or -1 where the
+ * switch answers `default: return -1`. The port's envelope is built by `serializeGam`, so the
+ * size is that envelope's length; the writer emits the three classic layouts, so a GemRB/IWD/IWD2
+ * game is refused here rather than sized into a file `putGame` would then reject.
+ * @param {object} game the live Game
+ * @param {object} [services] the writer services `exportGame`/`putGame` use
+ * @returns {number} the serialized size, or -1 when the game cannot be sized
+ */
+export function gamStoredFileSize(game, services = {}) {
+	if (!game) return -1;
+	if (
+		game.version !== GAMVersion.BG2 &&
+		game.version !== GAMVersion.TOB &&
+		game.version !== GAMVersion.PST
+	)
+		return -1;
+	try {
+		return serializeGam(exportGame(game, services)).length;
+	} catch (error) {
+		// PORT ADDITION (rule 12): upstream's GetStoredFileSize never throws (it is all arithmetic);
+		// a serialization failure here must still read as "cannot size", with the reason named.
+		Log(
+			LogLevel.ERROR,
+			"GAMImporter",
+			`gamStoredFileSize: cannot size the game: ${error?.message ?? error}`,
+		);
+		return -1;
+	}
+}
+
+/**
  * Write a BG2 GAM envelope from campaign fields and already-encoded CREs.
  * This layer neither resolves external CREs nor reads live simulation state.
  * Offsets follow GAMImporter.cpp:568–677/765–850/1186–1249.

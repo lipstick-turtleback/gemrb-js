@@ -11,7 +11,7 @@ import { initializeSearchPath } from "../src/core/Interface.js";
 import { CoreSettings } from "../src/core/InterfaceConfig.js";
 import { ResourceManager } from "../src/core/ResourceManager.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { cacheDirectory } from "../src/core/Streams/FileCache.js";
+import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { SClassID } from "../src/includes/SClassID.js";
 import { setZLibCodec } from "../src/plugins/ZLibManager/ZLibManager.js";
@@ -107,7 +107,7 @@ test("BIFC V1.0 archives decompress once into the CachePath (FileCache)", () => 
 	const rm = new ResourceManager();
 	initializeSearchPath(rm, config);
 	assert.match(text(rm.getResourceStream("ZTAB", T2DA, true)), /FROM BIFC/);
-	assert.ok(cacheDirectory.has("Cache/Comp.bif"));
+	assert.ok(cacheDirectory.has(`${CachePath}/Comp.bif`));
 	assert.match(text(rm.getResourceStream("ZTAB", T2DA, true)), /FROM BIFC/); // served from cache
 });
 

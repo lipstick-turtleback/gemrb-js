@@ -417,7 +417,7 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 	};
 	let loads = 0;
 	const { storeFromRecord } = await import("../src/core/StoreSession.js");
-	const { cacheDirectory } = await import("../src/core/Streams/FileCache.js");
+	const { CachePath, cacheDirectory } = await import("../src/core/Streams/FileCache.js");
 	const { parseSto } = await import("../src/plugins/STOImporter/STOImporter.js");
 	cacheDirectory.clear();
 	// boot's StoreMgr seam (STOImporter::GetStore): a Store from the parsed record, read
@@ -426,7 +426,7 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 		loadStore: (ref) => {
 			if (ref.toUpperCase() !== "BAG01") return null;
 			loads++;
-			const bytes = cacheDirectory.get("Cache/BAG01.sto");
+			const bytes = cacheDirectory.get(`${CachePath}/BAG01.sto`);
 			return storeFromRecord(bytes ? parseSto({ bytes, name: "BAG01" }) : rec, "BAG01");
 		},
 	});

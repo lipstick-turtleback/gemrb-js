@@ -343,7 +343,7 @@ import { buildSpellTables, resolveSpellNameFromNumber, resolveSpellNumber } from
 import { Spellbook } from "./core/Spellbook.js";
 import { StoreSession, storeFromRecord } from "./core/StoreSession.js";
 import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
-import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
+import { CachePath, cacheDirectory, setCachePath } from "./core/Streams/FileCache.js";
 import { FileStream } from "./core/Streams/FileStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { STRING_FLAGS } from "./core/StringMgr.js";
@@ -1124,11 +1124,21 @@ export function textEncodingLabelFor(gameType, encoding = "default") {
  */
 export function createTlkStringCache(
 	filesystem,
-	{ logger = mainLogger, languagePath = "lang/en_US", textEncoding = null } = {},
+	{ logger = mainLogger, languagePath = "lang/en_US", textEncoding = null, memoLimit = 4096 } = {},
 ) {
 	const strings = new Map();
 	const soundRefs = new Map();
 	const entryFlags = new Map(); // the TLK entry type bits (1 text, 2 sound, 4 tokens)
+	// PORT ADDITION (rule 21): upstream's TLKImporter caches nothing (TLKImporter.cpp:381–447
+	// re-reads the table per call), so the memo is our convenience — and it must be bounded, or
+	// every strref the game ever shows is retained for the session (wave-17 S1-05). Past the cap
+	// the oldest strref is dropped and simply re-read on its next use.
+	const TLK_MEMO_LIMIT = Math.max(1, memoLimit);
+	function remember(map, key, value) {
+		map.set(key, value);
+		if (map.size > TLK_MEMO_LIMIT) map.delete(map.keys().next().value);
+		return value;
+	}
 	// GemRB Interface.cpp:500–512: try <root>/dialog.tlk, then
 	// <root>/<config.GameLanguagePath>/dialog.tlk — the EE multi-language
 	// deployment. r1648 W10-SVC-1: the language dir used to be hardcoded to
@@ -1192,14 +1202,14 @@ export function createTlkStringCache(
 		if (t) {
 			const entry = t.getEntrySync(strref);
 			if (entry) soundRef = entry.soundRef ?? "";
-			if (entry) entryFlags.set(strref, entry.flags);
+			if (entry) remember(entryFlags, strref, entry.flags);
 			text = t.getStringSync(strref) ?? "";
 		}
 		if (!text && strref > 0 && strref < 0xffffffff) {
 			logger.warning("TLK", "missing text strref {} (dialog.tlk)", strref);
 		}
-		strings.set(strref, text);
-		soundRefs.set(strref, soundRef);
+		remember(strings, strref, text);
+		remember(soundRefs, strref, soundRef);
 		return text;
 	}
 	// --- alternate (female) talk table, dialogf.tlk (Interface.cpp:518–538) -------
@@ -1270,7 +1280,7 @@ export function createTlkStringCache(
 		if (!text && strref > 0 && strref < 0xffffffff) {
 			logger.warning("TLK", "missing text strref {} (dialogf.tlk)", strref);
 		}
-		altStrings.set(strref, text);
+		remember(altStrings, strref, text);
 		return text;
 	}
 	return {
@@ -1290,6 +1300,14 @@ export function createTlkStringCache(
 			if (!soundRefs.has(strref)) getString(strref);
 			return soundRefs.get(strref) ?? "";
 		},
+		/** PORT ADDITION (rule 21): the memo sizes, so the bound is pin-able and observable. */
+		cacheSizes: () => ({
+			strings: strings.size,
+			soundRefs: soundRefs.size,
+			entryFlags: entryFlags.size,
+			altStrings: altStrings.size,
+			limit: TLK_MEMO_LIMIT,
+		}),
 	};
 }
 
@@ -2559,6 +2577,10 @@ export async function bootEngine({
 			AbsoluteGemRBPath: config.AbsoluteGemRBPath ?? defaults.AbsoluteGemRBPath,
 		});
 	}
+	// InterfaceConfig.h:48 / Interface.cpp:281 — CachePath is the parsed config's value; the
+	// in-memory cache uses it as the entry prefix. Keeping the built-in default here is what the
+	// port did before (a hard-coded "Cache"), so a host-supplied path never reached the cache.
+	setCachePath(config.CachePath ?? new CoreSettings().CachePath);
 	// Interface.cpp:305–312 clears CachePath at startup unless KeepCache is set.
 	// The in-memory cache survives a host-side reboot in the same JS realm.
 	// StupidityDetector(CachePath) (:309–311) has no subject here: the port's CachePath is the

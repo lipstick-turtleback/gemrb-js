@@ -84,8 +84,36 @@ function evictCacheBytes() {
 	}
 }
 
-/** config.CachePath stand-in (Interface.cpp: CachePath defaults to "<home>/Cache"). */
-export const CachePath = "Cache";
+/**
+ * `config.CachePath` (InterfaceConfig.h:48 — `path_t CachePath = "./Cache2"`). It names the
+ * prefix every cache entry carries; the bytes themselves live in `cacheDirectory` (this file's
+ * header), so the value is the path law, not a real directory. Upstream takes it from the
+ * config (Interface.cpp:281) and clears the directory at startup unless KeepCache is set
+ * (:305–312); `boot` feeds the host's value in through `setCachePath` for the same reason a
+ * host-supplied `GamePath` reaches the VFS.
+ */
+export let CachePath = "./Cache2";
+
+/**
+ * Set the cache prefix from the parsed config. An empty value keeps upstream's default rather
+ * than silently writing entries under a bare "/" (rule 12).
+ * @param {string} [value]
+ * @returns {boolean} whether the value was taken
+ */
+export function setCachePath(value) {
+	const next = String(value ?? "").trim();
+	if (next === "") {
+		Log(
+			LogLevel.WARNING,
+			"FileCache",
+			"setCachePath: refusing an empty CachePath, keeping {}",
+			CachePath,
+		);
+		return false;
+	}
+	CachePath = next.replace(/\/+$/, "");
+	return true;
+}
 
 /** A cache filename is case-insensitive: FileExists (FileCache.cpp:25) / ResolveCase (System/VFS.cpp:349). */
 function cacheKey(path) {

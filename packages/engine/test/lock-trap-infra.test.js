@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cacheDirectory } from "../src/core/Streams/FileCache.js";
+import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 
 import {
 	Actor,
@@ -41,7 +41,7 @@ function mkStoreGameData(stores) {
 	const save = gd.saveStore.bind(gd);
 	gd.saveStore = (store) => {
 		save(store);
-		if (cacheDirectory.has(`Cache/${store.Name}.sto`)) saved.push(store.Name);
+		if (cacheDirectory.has(`${CachePath}/${store.Name}.sto`)) saved.push(store.Name);
 	};
 	return { gd, saved };
 }
