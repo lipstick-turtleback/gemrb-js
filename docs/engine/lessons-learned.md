@@ -1102,3 +1102,61 @@ the test run that certifies a source pin, and write source assertions on stateme
 from "…"`), never on whitespace, ordering or line position. A source pin should also carry the one-line reason it
 exists — "this call is unreachable without the full control tree" — so the next reader can delete it the day the
 behaviour becomes reachable.
+
+## Round refresh (r2123–r2133): a reference is a claim about a _subject_, not just a range
+
+Eleven commits of citation work (the GUI-5 tracker: 1 017 → 455 rows) turned up one recurring error family in a
+shape this log had not named. Every case below was found by reading the cite against its body, never by a number
+being out of bounds.
+
+**1. A cite names a subject; the numbers only locate it.** The tracker started as a range check, which let a cite
+drift onto a neighbouring function and still pass (wave-16: six EffectQueue, four Table, three STO). The stricter
+version asks whether the _name_ appears in those lines — and immediately exposed a second family the range check
+could never see: **names that exist nowhere near, or nowhere at all**, with numbers that look perfectly plausible.
+`GetKnownSpell`/`GetMemorizedSpell` were cited at each other's lines (both valid line numbers, both wrong —
+r2133); `GUIFactory::LoadWindowPack` is pure virtual and the read happens in `CHUImporter` (r2133);
+`GameControlLocateActor` is a scripting binding, not a method on the class the cite named (r2133);
+`Interface::RunFunction` pointed at a `LoadProgress(100)` error return. **Prevention:** before trusting a cite you
+are re-reading anyway, ask _what is the thing, and which file actually does it?_ — `grep` the symbol name across
+the oracle once rather than accepting the file the comment already names. **Detection:** a checker that only
+compares ranges is decoration for this class; make it compare the **name** and report the nearest lines that do
+contain it.
+
+**2. A citation may name a type, an enumerator, a table row or a concept — each has its own truthful form.**
+Only one of those has a "definition" to brace-match, so bulk re-anchoring fails loudly on the rest and tempts a
+wrong fix. The forms that survived: a **type** is pinned at its declaration line (`struct CstrHash {`, `using
+AudioBufferCache = …`); an **enumerator** at its entry inside the `enum` header, not past it (`SV_TOUCH`,
+GUIScript.h:22; `InputAxis`, EventMgr.h:62); a **table row** is `{ "keyword", GameScript::Symbol, 0 }`, where the
+CamelCase spelling of the row can never match the lowercase string — write `keyword → Symbol (File:NNN)`; a
+**concept** (`SECONDS`, `TypeError`, `NUL`) must not sit in the name slot at all, or it reads as a claim that a
+symbol of that name exists. Reword so the concept is prose and the file cite stands beside it. **Prevention:** when
+the tool says "no definition or call line", do not nudge the number — classify the row first.
+
+**3. A multi-variant tree needs the variant in the path.** Five GUIScripts ship a `GUIJRNL.py` (bg1/bg2/iwd/iwd2/pst)
+and several ship a `LoadScreen.py`; an unqualified cite resolves to whichever the tool indexed first, so every
+number is silently read against _another game's_ file. `GUIJRNL.js` (the pst journal) and `boot.js`'s
+`LoadScreen.py` row were both "drift" that was really ambiguity — qualifying the path (`pst/GUIJRNL.py`,
+`bg2/LoadScreen.py`) made the existing numbers line up (r2132, r2133). **Prevention:** in a tree with per-game
+variants, the path is part of the reference; a bare basename is not shorter, it is a different file.
+**Detection:** "the name is nowhere in this file" on a GUIScript almost always means the wrong variant, not a
+renumber.
+
+**4. A grouped cite hides omissions.** `A / B (File:1–2)` is checked as _B_ at 1–2: the first name is not checked
+at all, and the pair reads as if one range covers both. Splitting every grouped pair into `A (File:x–y)` and
+`B (File:z–w)` found the second name's number was often absent or belonged to a sibling (r2129's trigger titles,
+r2133's `GetSpell / PlaySound`). **Prevention:** one name, one range, one row — the split costs a line and buys
+the check.
+
+**5. The tracker is code, and it drifts like code.** Two rounds changed the checker itself rather than the cites
+(a range inside the named symbol's own definition is a _sub-line pointer_, not drift; Python scopes are
+indentation-based, so span detection needs `def`/`class` dedent), and the honest backlog moved 1 017 → 829 → the
+number reported today. **Prevention:** when a tracker's count looks like a backlog, verify the instrument on a
+hand-checked sample before trusting it — an unverified count is a guess wearing a number. **Detection:** a fix
+commit that is "N citations re-anchored" with no reading pass behind it; bulk renumbering without opening the
+oracle file is how a wrong cite acquires a confident-looking line number.
+
+**6. Verify a span end-to-end before writing it, and say so in the round.** Every C++ span written in these rounds
+was read as three lines — signature, closing brace, blank line after — because brace matching on a file with
+strings and preprocessor blocks can end early (r2133's `SpawnChildren` enclosure, where a sub-line pointer had to
+be reworded rather than renumbered). A span whose end nobody looked at is the same class of error as a number
+nobody checked.

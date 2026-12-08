@@ -41,7 +41,7 @@ export const AutoresizeFlags = Object.freeze({
 	RESIZE_HEIGHT: 1 << 26,
 });
 
-/** ViewFlags (View.h:56–60). */
+/** ViewFlags (View.h:61–65). */
 export const ViewFlags = Object.freeze({
 	Invisible: 1 << 30,
 	Disabled: 1 << 29,
@@ -429,7 +429,7 @@ export class View {
 		return this.tooltip;
 	}
 
-	/** Cursor / SetCursor (View.h:216–217, View.cpp:57–60) — an optional per-view
+	/** Cursor / SetCursor (View.h:254–254, View.cpp:57–60) — an optional per-view
 	 * cursor sprite that overrides the standard one; the base returns it as-is. */
 	cursor() {
 		return this.cursorSprite;
@@ -479,7 +479,7 @@ export class View {
 		if (this.backgroundColor?.a > 0) video.drawRect(frame, this.backgroundColor, true);
 		if (!this.background) return;
 		const sprite = this.background;
-		// Upstream BlitSprite(background, dp) carries BlitFlags::NONE (Video.h:150);
+		// Upstream BlitSprite(background, dp) carries BlitFlags::NONE (Video.h:151);
 		// a missing flags argument would blend (or skip) the background — the ghost
 		// trails this fixed were visible under scrolling text (deviation: we still
 		// pass the drawing frame as the clip).
@@ -873,7 +873,7 @@ export class View {
 		}
 	}
 
-	/** WillDraw / DidDraw (View.h:97–98) — subclass notification hooks.
+	/** WillDraw / DidDraw (View.h:121–121) — subclass notification hooks.
 	 * ScrollView::ContentView clips here (ScrollView.cpp:72–91). */
 	willDraw(video, drawFrame, clip) {}
 	didDraw(video, drawFrame, clip) {}
@@ -1047,7 +1047,7 @@ export class View {
 		this.scriptingRefs.length = 0;
 	}
 
-	/** GetScriptingRef (View.cpp:962–967) no-arg overload — the first alias. */
+	/** GetScriptingRef (View.cpp:958–964) no-arg overload — the first alias. */
 	firstScriptingRef() {
 		return this.scriptingRefs[0] ?? null;
 	}

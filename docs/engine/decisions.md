@@ -9209,3 +9209,31 @@ which is the kind of error a range check alone would never catch: both numbers w
 
 Both tool corrections from r2128–r2130 held; nothing new was needed. Every C++ span written this round was
 re-read end-to-end against the oracle (signature, closing brace, blank line) before the cite was saved.
+
+## 2026-12-07 · r2134 — GUI-5: five files (25 rows) and the rule-17 refresh (r2123–r2133)
+
+`core/Video/Video.js`, `core/Region.js`, `core/Projectile.js`, `core/GUI/View.js` and
+`GUIScripts/InventoryCommon.js` are clean; the backlog is 455. Two rows in `Region.js` were
+*overload pairs* — `Region.h` defines `IsZero`/`IsInvalid` twice (point at 43/44, region at
+136/137), so which one a cite means has to be read from the port body, not from the name.
+
+Three rows named the **port's own method** where the upstream site is a *block inside* another
+function: `missileSound` is the `ConfigPresetByChannel(SFXChannel::Missile) … Play(FiringSound)`
+sequence inside `Projectile::Setup` (:327–332), and `explosionSound` spans two sites —
+`InitExplodingPhase1` (:1490–1492) and `SpawnChildren`'s `AreaSound` branch (:1787). A port
+method that merges two upstream sites cites both, it does not cite one and imply the other.
+`TypeError (Projectile.cpp:1517–1518)` is a **concept in the name slot** (a JS error type): the
+slot says "there is a symbol called TypeError in this file", which is false. Reworded as prose.
+
+`InventoryCommon.js`'s `core->GetString` row pointed at `GemRB_GetString` — a real binding, but
+not the one on this path: the tooltip strref is resolved by `SetViewTooltipFromRef`
+(GUIScript.cpp:1399–1405), reached from `GemRB_View_SetTooltip`. Citing the generic binding when
+the law is the specific helper is the same class as naming the base class for an override.
+
+**Rule 17 refresh (r2123–r2133), appended to `lessons-learned.md`:** a reference is a claim about
+a *subject* and the numbers only locate it (the range-only checker let `GetKnownSpell` and
+`GetMemorizedSpell` cite each other); a cite may name a type, an enumerator, a table row or a
+concept, and each has its own truthful form; a multi-variant tree needs the variant in the path;
+a grouped `A / B (File:x–y)` cite hides the first name entirely; the tracker is code and drifts
+like code, so its count deserves a hand-checked sample before it is trusted; and a span's end is
+read (signature, closing brace, blank line) before the cite is saved.

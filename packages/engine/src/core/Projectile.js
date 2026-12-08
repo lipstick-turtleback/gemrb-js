@@ -527,12 +527,12 @@ export class Projectile {
 		return new Point(this.Destination.x, this.Destination.y);
 	}
 
-	/** GetName (Projectile.h:319). */
+	/** GetName (Projectile.h:320–320). */
 	getName() {
 		return this.projectileName;
 	}
 
-	/** GetType (Projectile.h:320). */
+	/** GetType (Projectile.h:321–321). */
 	getType() {
 		return this.type;
 	}
@@ -847,7 +847,8 @@ export class Projectile {
 		}
 	}
 
-	/** MissileSound (Projectile.cpp:327–332) — play on the missile-channel preset;
+	/** Projectile::Setup's missile-channel play (Projectile.cpp:327–332) — play on the
+	 * missile-channel preset;
 	 * PSF.SOUND2 belongs to the arrival respawn only (:547): firing leaves it
 	 * unset so UpdateSound stops the firing sound at arrival (r1219 fix — the
 	 * port had wrongly marked SOUND2 here, silencing arrival sounds). */
@@ -892,7 +893,9 @@ export class Projectile {
 		}
 	}
 
-	/** ExplosionSound (Projectile.cpp:1492, 1787) — pinned: non-looping missile-channel play. */
+	/** The explosion play of InitExplodingPhase1 (Projectile.cpp:1490–1492) and of
+	 * SpawnChildren's AreaSound branch (Projectile.cpp:1787) — pinned: non-looping
+	 * missile-channel play. */
 	explosionSound(ref) {
 		const audio = this.services.audio;
 		if (audio?.settings?.configPresetByChannel && audio?.playback?.play) {
@@ -1456,7 +1459,8 @@ export class Projectile {
 				const pal32 = s.getPalette32?.(this.Extension.ExplColor);
 				if (!pal32) {
 					// TODO(unverified): upstream dereferences the missing palette; JS logs instead of
-					// throwing an unlogged TypeError (Projectile.cpp:1517–1518).
+					// throwing an unlogged JS TypeError where upstream dereferences the
+					// missing palette (Projectile.cpp:1517–1518).
 					log(
 						LogLevel.WARNING,
 						"Projectile",

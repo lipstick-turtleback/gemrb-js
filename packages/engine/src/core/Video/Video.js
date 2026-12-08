@@ -70,22 +70,22 @@ export class VideoBuffer {
 		this.rect = new Region(r.x, r.y, r.w, r.h); // Video.h:29
 	}
 
-	/** Size (Video.h:35). */
+	/** Size (Video.h:36–36). */
 	size() {
 		return this.rect.size;
 	}
 
-	/** Origin (Video.h:36). */
+	/** Origin (Video.h:37–37). */
 	origin() {
 		return this.rect.origin;
 	}
 
-	/** Rect (Video.h:37). */
+	/** Rect (Video.h:38–38). */
 	getRect() {
 		return this.rect;
 	}
 
-	/** SetOrigin (Video.h:39). */
+	/** SetOrigin (Video.h:40–40). */
 	setOrigin(p) {
 		this.rect.x = p.x;
 		this.rect.y = p.y;
@@ -106,7 +106,7 @@ export class VideoBuffer {
 		throw new Error("VideoBuffer.copyPixels is driver-implemented");
 	}
 
-	/** RenderOnDisplay (Video.h:46) — pure virtual, driver-implemented. */
+	/** RenderOnDisplay (Video.h:47–47) — pure virtual, driver-implemented. */
 	renderOnDisplay(_display) {
 		throw new Error("VideoBuffer.renderOnDisplay is driver-implemented");
 	}

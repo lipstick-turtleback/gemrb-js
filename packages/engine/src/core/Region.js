@@ -61,12 +61,12 @@ export class BasePoint {
 		return this.x <= p.x && this.y <= p.y;
 	}
 
-	/** IsZero (Region.h:41) */
+	/** IsZero (Region.h:43–43) */
 	isZero() {
 		return this.x === 0 && this.y === 0;
 	}
 
-	/** IsInvalid (Region.h:42) */
+	/** IsInvalid (Region.h:44–44) */
 	isInvalid() {
 		return this.x === -1 && this.y === -1;
 	}
@@ -219,12 +219,12 @@ export class Size {
 		return this.w === 0 && this.h === 0;
 	}
 
-	/** IsInvalid (Region.h:133) — non-positive, not just negative. */
+	/** IsInvalid (Region.h:137–137) — non-positive, not just negative. */
 	isInvalid() {
 		return this.w <= 0 || this.h <= 0;
 	}
 
-	/** PointInside (Region.h:135) — half-open [0,w)×[0,h). */
+	/** PointInside (Region.h:139–139) — half-open [0,w)×[0,h). */
 	pointInside(p) {
 		return p.x < this.w && p.y < this.h && p.x >= 0 && p.y >= 0;
 	}
@@ -320,7 +320,7 @@ export class Region {
 		return new Point(this.x + (Math.trunc(this.w / 2) | 0), this.y + (Math.trunc(this.h / 2) | 0));
 	}
 
-	/** Maximum (Region.h:176) */
+	/** Maximum (Region.h:177–177) */
 	maximum() {
 		return new Point(this.x + this.w, this.y + this.h);
 	}

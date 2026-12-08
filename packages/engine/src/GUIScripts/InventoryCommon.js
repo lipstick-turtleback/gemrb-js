@@ -324,7 +324,7 @@ export function mouseLeaveSlot(svc, button) {
 }
 
 /**
- * MouseEnterGround (InventoryCommon.py:237–240) — the pile is always a valid target.
+ * MouseEnterGround (InventoryCommon.py:234–237) — the pile is always a valid target.
  * — verified, unit-tested (r1653-wave10-guis2.test.js).
  */
 export function mouseEnterGround(svc, button) {
@@ -332,7 +332,7 @@ export function mouseEnterGround(svc, button) {
 }
 
 /**
- * MouseLeaveGround (InventoryCommon.py:242–245).
+ * MouseLeaveGround (InventoryCommon.py:239–242).
  * — verified, unit-tested (r1653-wave10-guis2.test.js).
  */
 export function mouseLeaveGround(svc, button) {
@@ -845,7 +845,7 @@ function prepareClassKitUsabilityMasks(tables) {
 }
 
 /**
- * GetIWD2RestrictedClassesAndKits (InventoryCommon.py:332–368) — every base class whose
+ * GetIWD2RestrictedClassesAndKits (InventoryCommon.py:327–361) — every base class whose
  * USABILITY bit is set, or whose kits' bits are all named individually when the item
  * excludes only some of them (the inner loop lists the matching kit rows).
  */
@@ -1170,7 +1170,7 @@ export function itemFunction(gs, item, resref = item?.Name ?? "") {
 const SPEC2OFFSET = [0, 7, 5, 6, 4, 3, 2, 1];
 
 /**
- * GetPSTPersonalizedRef (InventoryCommon.py:918–926) — the base strref shifted by the
+ * GetPSTPersonalizedRef (InventoryCommon.py:944–951) — the base strref shifted by the
  * party member's SPECIFIC stat (TNO, Morte, Annah, Dakkon, FFG, Nordom, Ignus, Vhailor).
  * Python indexes the list with no check, so an out-of-range SPECIFIC is an IndexError
  * upstream; the port keeps the base ref and logs the refusal (rule 12).
@@ -1463,7 +1463,8 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 	const unknownName = !identified || (item.ItemNameIdentified | 0) === -1; // signed in GetItem
 	// InventoryCommon.py:1120–1124 — `Button.SetTooltip(item["ItemName"])` /
 	// `(item["ItemNameIdentified"])`. The Python binding resolves an integer
-	// through core->GetString (GUIScript.cpp:1431–1447), so the strref must go
+	// through core->GetString — SetViewTooltipFromRef (GUIScript.cpp:1399–1405),
+	// reached from GemRB_View_SetTooltip (:1431–1446) — so the strref must go
 	// through setViewTooltip, not View.setTooltip's String() (r1648 W10-GUISA-1:
 	// every occupied slot showed a StrRef number instead of the item name).
 	setViewTooltip(svc.gs, button, item.getItemName(!unknownName));
