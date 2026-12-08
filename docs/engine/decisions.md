@@ -8510,3 +8510,36 @@ own gap, not the port's behaviour.
 
 Census: 32 → 24 → **5**. Pins: `apps/game/host-facade-shadow.test.js`, `gui-dualclass.test.js`,
 `hud-entergame.test.js`, `save-window.test.js`; full unit suite 8083 passed.
+
+## 2026-12-08 · r2112 — a verification round, not a feature round
+
+Three rounds of binding repair (r2109–r2111) deserve proof before the next feature, and rule 17 owed a
+lessons refresh at the same time. Both are cheap and both produce evidence.
+
+**The boot is quiet and the noise it makes is upstream's.** A probe over a real BG2:EE campaign load
+(`grb-tmp/r2112-boot-warnings.mjs`) records 61 log lines and exactly four script-table setup diagnostics:
+`Couldn't assign function to action: 37 followpath`, `… override action: 93 leaveareaname`, `… 399
+applyspellpointres` (twice). None is a port gap — `Actions.cpp` has no handler for any of the three, so
+GemRB's own `SetupActions`/`SetupOverrideActions` print the same lines (`GameScript.cpp:1443`, `:1610–1615`),
+and all four already stand as accepted entries in `known-issues.md:31`/`:34`. What the probe adds is the
+check that nothing *else* was hiding among them: 57 non-matching lines, all of them ordinary boot messages.
+
+**The classic gate is green.** `npm run test:data` (both the demo and the EE install): 8294 passed, 0
+failed, 0 skipped. That matters because r2110's fix rewrote ten bindings that the classic game drives too —
+`RevealArea`, `SetMapnote`, `SetMapDoor`, `ApplySpell`'s caster lookup, `SetGlobal`'s MYAREA sender — and the
+EE-default suite structurally cannot see a classic regression. It is the same lesson r2059 taught about the
+encoding law: a binding round that touches a shared path runs the classic gate in that round, not only at
+the last commit.
+
+**Lessons refresh (rule 17).** `lessons-learned.md` gained "Round refresh (r2102–r2111)" with the three
+generic families these rounds produced, each phrased as prevention + detection + test rule:
+1. *a container's accessor name is not its type* — `game.currentArea` is the resref, `getCurrentArea ()`
+   the Map; check the upstream field type, and keep a fake's field the real type or the fake pins the bug
+   (r2103 fixed one site and left the comment that the other ten ignored);
+2. *one object literal, two roles* — `hostWindowServices` is both the scripts' spread source and the
+   engine's raw hook bag, so a "duplicate" can be the only supplier in the other role (`gs`/`game`, FA-81);
+3. *a census parser must know the syntax it parses* — teach it `get/set`, and assert a floor on what it
+   matched so "nothing found" can never read as "nothing wrong".
+
+FA-82 records (a) and (b) as verified-clean rows. No code change this round; the pins remain the four test
+files named in plan items 57–58.

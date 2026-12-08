@@ -2723,3 +2723,19 @@ toggleRevealDetails` — **19 members, each one a second copy of a facade bindin
     focus check failed (`5 !== 7`). The test builds the production bag now (FA-81). Pins:
     `apps/game/host-facade-shadow.test.js` (5-name allowlist), `gui-dualclass.test.js`, `hud-entergame.test.js`,
     `save-window.test.js`.
+
+59. **r2112 — verification round: a clean boot, a green classic gate, and the lessons refresh (r2102–r2111).**
+    No engine change; the round exists to prove the previous three and to pay rule 17's debt.
+    (a) A BG2:EE boot probe (`grb-tmp/r2112-boot-warnings.mjs`) prints **61 log lines at campaign load, of
+    which exactly four are script-table setup diagnostics** — `Couldn't assign function to action: 37
+followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointres` ×2 — and every one is
+    upstream's own: `Actions.cpp` binds none of the three and `SetupOverrideActions` emits the same text
+    (`GameScript.cpp:1610–1615`). All four already sit in `known-issues.md:31`/`:34`, so the ledger is accurate
+    (FA-82a). (b) The classic gate (`npm run test:data`) is **8294 passed, 0 failed, 0 skipped** — the
+    r2109–r2111 binding work holds on classic BG2 data, not only on EE (FA-82b). (c) `lessons-learned.md`
+    gained its "Round refresh (r2102–r2111)" with the three generic families those rounds produced: the
+    accessor-name-is-not-its-type trap (`currentArea` resref vs `getCurrentArea ()` Map, with the test rule
+    that a fake keeps the field's real type), the one-literal-two-roles trap (a bag that is both the scripts'
+    spread source and the engine's hook bag, so a "duplicate" may be the only supplier in the other role),
+    and the census-parser rule (teach it `get/set`, assert a floor on what it matched). Probe output stays in
+    `grb-tmp/`; the pins are the four test files named in items 57–58 plus the classic gate.

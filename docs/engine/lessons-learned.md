@@ -1018,3 +1018,39 @@ Two verification rounds produced one wrong-law class and one fixture class worth
   **Prevention:** for every `svc.<name>` a script reads, ask which `.py` line it is; if upstream has a
   binding / `GetView` / module helper for it, the host must not supply a substitute. Grep the host for
   `name:` before trusting a green host test.
+
+## Round refresh (r2102–r2111): the name is not the type, and one literal can play two roles
+
+Ten rounds of one family — a _second home_ for an engine law — but the two shapes that hid it longest are
+worth a pre-flight check on any seam or census round.
+
+**1. A container's accessor name is not its type.** `Game::CurrentArea` is the area **resref**
+(`Game.h:266`); the `Map` is `GetCurrentArea ()`. The port spells the field `game.currentArea` (a string)
+and the accessor `game.getCurrentArea ()`, so ten bindings that read `gs.game?.currentArea` as if it were
+the map compiled, ran, and silently refused — every `?.` guard answered "no map"/"no sender". r2103 had
+already fixed one of them (`createMovement`) and left a comment saying exactly this; the other ten waited
+four hundred rounds because nothing forced a re-read. **Prevention:** when a binding (or any caller) needs
+a _behaviour_ from a value, check the upstream **field type** before choosing the port's member — `Game.h`'s
+`ResRef CurrentArea` next to `Map* GetCurrentArea ()` is the answer; a JS property named `currentArea` is
+not evidence of anything. **Detection:** a guard that is always taken (`if (!map)`, `?? ""`, `|| null`) on a
+value that "is" an object is the smell; in a live boot it shows up as a refused action with no error.
+**Test rule:** a fake must keep the field's real type (`currentArea: "AR0602"`) and add the accessor; a fake
+that models the defect (`currentArea: map`) pins the bug and hides the fix (`r1720`, `r2089`).
+
+**2. One object literal, two roles — a "duplicate" is only duplicate in one of them.** `hostWindowServices`
+is spread _under_ the engine facade for the scripts (`{ ...eng.guiScriptSvc (), ...host }`) **and** published
+raw as `guiHooks.windowServices`, the engine's hook bag. Its 32 name overlaps were real shadows in the first
+role and the _only_ supplier in the second, so the r2109 census is the right instrument and "delete every
+overlap" the wrong conclusion: `gs`/`game` had to stay, and a harness that bound the raw bag as a script bag
+(`gui-dualclass`) failed the moment a forward it relied on left (FA-81). **Prevention:** before deleting a
+member of any shared bag, list the roles the object plays (spread source? hook bag? test fixture?) and grep
+for each; the facade's own `guiHooks.windowServices?.X` lookups are the tell that a member is an injection
+point, not a duplicate. **Test rule:** a harness builds the bag production builds (`{ ...facade, ...host }`),
+never the hook bag.
+
+**3. A census parser must know the syntax it parses, and prove it is not vacuous.** The r2109 test extracts
+member names out of three sources with a brace/quote scanner. It reported `game` missing after that member
+became a getter (`get game ()`) — a false negative that failed the test loudly, which is the point; the fix
+was a second regex for accessor forms. **Prevention:** every source-parsing census asserts a floor on what it
+found (`facade.size > 80`, `pyBindings.size > 200` here) so "nothing matched" can never read as "nothing
+wrong", and its member grammar covers `name:`, `name (…)`, `get/set name`, and `...spread` it can resolve.
