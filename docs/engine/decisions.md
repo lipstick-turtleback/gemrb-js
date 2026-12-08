@@ -10103,3 +10103,24 @@ line at `:32` is 28), `rollPress` `+2…+3`, `openAbilitiesWindow` `0` then `−
 inside one file rules out an arithmetic correction, so every span was matched to the oracle line **by
 its content** — `:32` was accepted as the PC line because the PC line is what it says — and that is
 the procedure the audit report hands to the next round.
+
+## 2026-12-08 — the second bare-cite family, and the limit of the instrument (r2164)
+
+r2163 shipped the bare-cite ratchet at 136 suspects and corrected one family. This round takes the
+next: `GUIScripts/iwd2/Enemy.js`, **74 spans, all of them wrong**, and the drift runs opposite to
+`Abilities.js` — `DisplayRaces` **+2**, `OpenEnemyWindow` **−3**, the scrollbar trio **−1…−4**, and
+three function headers starting late. Two spans were not offsets at all but wrong *references*:
+"nine racial-enemy slots" cited `:25–26` (the `def DisplayRaces` header) for `22–23`, and "the last
+one never generated" cited `:111` for `129`.
+
+One span named the wrong **file**: `MODAL_SHADOW_GRAY` was cited `GUIDefines.py:120` and lives at
+`218`. Line 120 of that file is not blank, so the gate sees nothing — which is the honest statement of
+what this instrument is for. It catches arithmetic drift (past EOF, into a blank line, attributed to a
+file that cannot hold it). It cannot catch a cite that lands on a real but unrelated line, or one that
+names the wrong file at a plausible index. Those need a reader, which is why the audit report says so
+in the same paragraph as the numbers and why the ratchet — 136 → **126** this round — is only ever
+lowered by a family that was actually read.
+
+Two families down, 51 files and 126 suspects to go, the biggest being `boot.js` (15, mostly
+attribution noise because its bare spans belong to `Interface.cpp`, which that module never names) and
+`plugins/SDLAudio/SDLAudio.js` (14, likely the same drift as the GUI scripts).

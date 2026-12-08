@@ -40,8 +40,9 @@ work.
 | run-only attribution (no header)    | 6 726 | 5419 unattributable + 50 overrun + 32 blank |
 | header + run + carry-over (shipped) | 6 726 | **144** (23 overrun, 121 blank)             |
 | after the iwd2/Abilities.js fix     | 6 726 | **136** (23 overrun, 113 blank)             |
+| after the iwd2/Enemy.js fix         | 6 726 | **126** (23 overrun, 103 blank)             |
 
-## The family that was fixed: `GUIScripts/iwd2/Abilities.js` (76 spans)
+## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
 Every cite in the file was re-read against `_blobs_/gemrb-master/gemrb/GUIScripts/iwd2/Abilities.py`
 (250 lines) and corrected. The drift is the signature of a remembered snapshot, and it is worth
@@ -60,12 +61,24 @@ A single uniform offset would have been found by an arithmetic guess; this one d
 directions inside one file, so each span was matched to the oracle line by its **content**. The guard
 now reports this file clean.
 
-## The backlog (136 suspects, 52 files)
+## The second family: `GUIScripts/iwd2/Enemy.js` (74 spans)
 
-`boot.js` (15), `plugins/SDLAudio/SDLAudio.js` (14), `GUIScripts/iwd2/Enemy.js` (10),
-`plugins/MVEPlayer/MVEPlayer.js` (9), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
-`core/Scriptable/Actor.js` (6), then 45 files with one to three each. `scripts/check-bare-cites.mjs`
-prints every row; the next round should fix one family and lower `CEILING` by that count.
+The same remembered-snapshot drift, in the other direction and with more shapes: `DisplayRaces` cited
+**+2** (`GetVar("TopIndex")` at `:30` is 28), the whole of `OpenEnemyWindow` **−3** (`CharGen = chargen`
+at `:58` is 55), the scrollbar block **−1…−4**, the evidence table `Enemy.py:19–26` for the globals at
+`15–23`, the "nine racial-enemy slots" comment pointing at `:25–26` (the `def DisplayRaces` header)
+instead of `22–23`, the "last one never generated" note at `:111` instead of `129`, and
+`GenerateHateLists (125–133)`, `RacePress (135–141)`, `NextPress (150–166)` all starting one or more
+lines late. One cite pointed at a **different file**: `MODAL_SHADOW_GRAY` was `(:120)` in
+`GUIDefines.py`, where it is at `218` — a span the guard cannot judge (line 120 is not blank) and
+only a reader caught. Both files now report clean.
+
+## The backlog (126 suspects, 51 files)
+
+`boot.js` (15), `plugins/SDLAudio/SDLAudio.js` (14), `plugins/MVEPlayer/MVEPlayer.js` (9),
+`core/Interface.js` (7), `core/Audio/AudioBackend.js` (7), `core/Scriptable/Actor.js` (6), then 45
+files with one to three each. `scripts/check-bare-cites.mjs` prints every row; the next round should
+fix one family and lower `CEILING` by that count.
 
 Two samples read while designing the guard agree with the iwd2 family: `iwd2/Enemy.js` cites
 `Enemy.py` lines that are blank in the oracle (the same remembered-snapshot shape), while `boot.js`'s
@@ -76,7 +89,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (136) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (126) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;
