@@ -19,7 +19,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SLOT } from "../src/core/Inventory.js";
 import { StoreType } from "../src/core/Store.js";
-import { bindStoreIdentifyWindow } from "../src/GUIScripts/GUISTORE.js";
+import { bindStoreIdentifyWindow, bindStoreSession } from "../src/GUIScripts/GUISTORE.js";
 import {
 	Button,
 	ButtonState,
@@ -115,6 +115,8 @@ function mkSession({ storeName = 100, type = StoreType.Store, idPrice = 100 } = 
 }
 
 function mkSvc(session, { gameType = "bg2ee", flags = 0 } = {}) {
+	// GUISTORE.py:195 — the store is the module global now (r2101).
+	bindStoreSession(session);
 	const vars = new Map();
 	const tokens = new Map();
 	const pc = mkPc(flags);

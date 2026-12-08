@@ -19,7 +19,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindStoreRentWindow } from "../src/GUIScripts/GUISTORE.js";
+import { bindStoreRentWindow, bindStoreSession } from "../src/GUIScripts/GUISTORE.js";
 import {
 	Button,
 	ButtonState,
@@ -102,11 +102,12 @@ function mkSvc({ gameType = "bg2ee", gold = 100, prices = [5, 0, 20, 0], rest = 
 			return { ok: true, cost };
 		},
 	};
+	// GUISTORE.py:195 — the store is the module global now (r2101).
+	bindStoreSession(session);
 	let confirmWindows = 0;
 	const svc = {
 		gameType,
 		isEE: gameType === "bg2ee",
-		session,
 		game: {
 			partyGold: gold,
 			addGold(delta) {
@@ -146,7 +147,8 @@ function mkSvc({ gameType = "bg2ee", gold = 100, prices = [5, 0, 20, 0], rest = 
 			thrown.push(args);
 			return restInfo;
 		},
-		leaveStore: (ref) => left.push(ref),
+		// GUISTORE.py:123 — the binding (`GemRB.LeaveStore ()`), not an invented member (r2101).
+		LeaveStore: () => left.push(store.Name),
 		gamePause: () => {},
 		playDefaultSound: (ref) => sounds.push(ref),
 	};

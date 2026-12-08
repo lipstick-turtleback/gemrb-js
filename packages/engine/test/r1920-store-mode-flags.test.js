@@ -24,7 +24,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SLOT } from "../src/core/Inventory.js";
 import { StoreType } from "../src/core/Store.js";
-import { bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
+import { bindStoreSession, bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
 import {
 	Button,
 	ButtonState,
@@ -129,8 +129,9 @@ function mkSvc(
 ) {
 	const vars = new Map();
 	const tokens = new Map();
+	// GUISTORE.py:195 — the store session is the module global now (r2101).
+	bindStoreSession(session);
 	const svc = {
-		session,
 		vars,
 		tokens,
 		gameType,
@@ -254,8 +255,10 @@ test("r2093: a bag row is clickable only through CAN_STUFF (GUISTORE.py:1148,169
 	// itemtype *and* an existing .sto. The port read an invented `svc.storeExists`, so no
 	// bag was ever openable on a real boot.
 	const rowState = (stoExists) => {
-		const svc = mkSvc(mkSession(mkStore()), { slots: { 0: POTION }, backpack: [0] });
-		svc.session.isValidStoreItem = () => 0; // the store takes none of it
+		const session = mkSession(mkStore());
+		const svc = mkSvc(session, { slots: { 0: POTION }, backpack: [0] });
+		// The session is GUISTORE's module global now (r2101), so the stub goes there.
+		session.isValidStoreItem = () => 0; // the store takes none of it
 		svc.gs.itemTypes = {
 			checkItemType: (_item, slot) => slot === SLOT.BAG,
 			canUseItemType: () => SLOT.ANY,

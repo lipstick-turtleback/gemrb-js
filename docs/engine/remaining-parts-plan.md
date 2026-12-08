@@ -2562,3 +2562,13 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     passed no table set resolved `null` — the paperdoll's race row and the module's own saving-throw path
     among them. The default is the port's `getCommonTables()` again, and the pin proves both directions.
     Census **16 → 15 names / 22 → 21 sites**; FA-65. Pin: `r1976-idlu-saves-resists.test.js`.
+
+48. **r2101 — the store family: a host transaction bag where upstream has module globals.**
+    `GUISTORE.py` keeps `Store`/`Bag`/`inventory_slots` as module globals and `OpenStoreWindow()` takes
+    no arguments (`:166–260`); the port threaded a host `session` bag through seven pane binders, chose
+    the pane from a host `tab`, and stood in for `LeaveStore`/`GUIINV.OpenInventoryWindow` with invented
+    members. The session is bound as the module global where the engine creates it, the panes read it,
+    and `CloseStoreWindow` runs upstream's body — including the `GemRB.LeaveStore ()` whose absence left
+    the _previous_ store current for the next visit.
+    Census **15 → 10 names / 21 → 13 sites**; FA-66. Pins: the store suites (see the audit report) and
+    `gui-inventory.test.js`'s real BG2:EE merchant/bag flows.

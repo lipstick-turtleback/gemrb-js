@@ -13,7 +13,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SLOT } from "../src/core/Inventory.js";
 import { StoreType } from "../src/core/Store.js";
-import { bindStoreShoppingWindow, bindStoreStealWindow } from "../src/GUIScripts/GUISTORE.js";
+import {
+	bindStoreSession,
+	bindStoreShoppingWindow,
+	bindStoreStealWindow,
+} from "../src/GUIScripts/GUISTORE.js";
 import {
 	Button,
 	ButtonState,
@@ -140,8 +144,9 @@ const defaultPC = mkPc();
 
 function mkSvc(session, extra = {}) {
 	const vars = new Map();
+	// GUISTORE.py:195 — the session is the module global now (r2101).
+	bindStoreSession(session);
 	return {
-		session,
 		vars,
 		isEE: true,
 		getString: String,

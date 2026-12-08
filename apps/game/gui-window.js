@@ -890,7 +890,11 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		/** GUISTORE.py:166–260 — the authored store pane on the HUD manager: the
 		 * service bar (GUISTORE:3) snaps below the shopping/steal top window. */
-		async openStore(ref, actor = null, fromInventory = false, tab = undefined) {
+		async openStore(ref, actor = null) {
+			// GUISTORE.py:195 — `Store = GemRB.GetStore()`: `openStoreSession` binds the session as
+			// GUISTORE's module global (r2101), so nothing store-shaped rides the svc bag: no
+			// `session`, `tab`, `storeRef`, `leaveStore` or `reopenInventory` member. The service
+			// the pane opens on is the store's own first StoreButtons entry, upstream's law.
 			const session = await eng.openStoreSession(ref);
 			if (!session) {
 				mainLogger.warning("GUI", "OpenStoreWindow: store '{}' is unavailable", ref);
@@ -898,16 +902,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			}
 			const svc = {
 				...windowServices,
-				session,
-				tab,
-				storeRef: ref,
-				inventoryMode: fromInventory,
 				getBackpack: () => eng.slotLayout().backpack,
-				leaveStore: () => eng.leaveStore(ref),
-				// GUISTORE.py:1148 — ITM_F_CONTAINER needs `gamedata->Exists(resref,
-				// IE_STO_CLASS_ID)` (GUIScript.cpp:9199–9204), i.e. the item's store file.
-				storeExists: (name) => Boolean(eng.gameData?.exists?.(name, SClassID.IE_STO_CLASS_ID)),
-				reopenInventory: () => trackTop("inventory", openInventoryWindow(windowServices)),
 				playDefaultSound: (sound) => eng.scriptRuntime?.playDefaultSound?.(sound),
 			};
 			if (actor) svc.getPC = () => actor;

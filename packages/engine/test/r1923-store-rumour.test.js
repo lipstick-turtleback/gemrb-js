@@ -16,7 +16,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindStoreRumourWindow } from "../src/GUIScripts/GUISTORE.js";
+import { bindStoreRumourWindow, bindStoreSession } from "../src/GUIScripts/GUISTORE.js";
 import {
 	BitOp,
 	Button,
@@ -115,10 +115,11 @@ function mkSvc({
 			bases.set(stat, value);
 		},
 	};
+	// GUISTORE.py:195 — the store is the module global now (r2101).
+	bindStoreSession(session);
 	const svc = {
 		gameType,
 		isEE: ["bg2ee", "bgee", "pstee"].includes(gameType),
-		session,
 		game: {
 			partyGold: gold,
 			addGold(delta) {

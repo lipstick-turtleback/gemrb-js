@@ -38,7 +38,15 @@ import {
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { isAnyEE, isBG1, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
-import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
+import {
+	closeTopWindow,
+	createTopWinLoader,
+	openWindowOnce,
+	setSelectionChangeHandler,
+} from "./GUICommonWindows.js";
+// GUISTORE.py:135–138 imports GUIINV inside CloseStoreWindow to dodge a cycle; GUIINV does not
+// import this module, so the port can hoist it.
+import { openInventoryWindow } from "./GUIINV.js";
 import {
 	createButtonLabel,
 	ITM_ACTIONS,
@@ -273,7 +281,7 @@ function openItemAmountWindow(svc, entry, amount, select) {
  * The host hands the existing services to its interim panel until their CHU scripts are ported.
  */
 function bindStoreFooter(footer, svc, close, active = "buy") {
-	const { store } = svc.session;
+	const store = storeSession?.store ?? null;
 	press(footer, 0, svc.getString(11973), close);
 	const icon = footer.getControl(5);
 	const storeIcon = [
@@ -333,7 +341,14 @@ function showStoreError(svc, message) {
 /** Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1603–1641). */
 export function bindStoreStealWindow(win, footer, svc) {
 	resetStorePC(); // seed the shopper exactly like the shopping pane (see bindStoreShoppingWindow)
-	const { session, getString } = svc;
+	// GUISTORE.py:195 — `Store` is the module global; no store member is read off the svc
+	// bag (r2101).
+	if (!storeSession) {
+		Log(LogLevel.ERROR, "GUISTORE", "store pane bound without a session");
+		return;
+	}
+	const session = storeSession;
+	const { getString } = svc;
 	const { store } = session;
 	const rows = itemButtonCount(svc);
 	const offset = Number(svc.isEE);
@@ -498,7 +513,14 @@ const BAG_CLOSE = 37452;
 
 export function bindStoreShoppingWindow(win, footer, svc) {
 	resetStorePC(); // a freshly opened pane seeds the shopper, so the first focus cannot fire a reset
-	const { session, getString } = svc;
+	// GUISTORE.py:195 — `Store` is the module global; no store member is read off the svc
+	// bag (r2101).
+	if (!storeSession) {
+		Log(LogLevel.ERROR, "GUISTORE", "store pane bound without a session");
+		return;
+	}
+	const session = storeSession;
+	const { getString } = svc;
 	const bag = session.store.isBag();
 	const rows = itemButtonCount(svc);
 	const selected = [new Map(), new Map()];
@@ -956,6 +978,25 @@ export function positionStoreWinRelativeTo(topwin, svc = storeSvc) {
 let storeWindow = null;
 let storeTab = "buy";
 let storeSvc = null;
+// GUISTORE.py:33–44 — `Store`, `Bag`, `inventory_slots`, `ItemButtonCount` are module globals the GUI
+// functions reach directly; `EnterStore`/EF_OPENSTORE runs OpenStoreWindow with NO arguments. The port
+// keeps the same shape: the engine binds the session it created for the store ref (the async prefetch
+// is the documented deviation, decisions r1690) and the module reads it, instead of the host threading
+// a `svc.session` bag through every pane (r2101).
+let storeSession = null;
+let storeRef = "";
+
+/** Bind the session the engine opened for `ref` (OpenStoreWindow's `Store = GemRB.GetStore()`). */
+export function bindStoreSession(session, ref = "") {
+	storeSession = session ?? null;
+	storeRef = session ? String(ref ?? "") : "";
+	return storeSession;
+}
+
+/** The bound session — the module global a host or a test inspects. */
+export function getStoreSession() {
+	return storeSession;
+}
 
 function svcIsIWD2(svc = storeSvc) {
 	return Boolean(svc?.isIWD2);
@@ -1034,7 +1075,7 @@ function eligible(pc, item, session) {
 
 /** UpdateStoreCommon (GUISTORE.py:969–988) for the identify window ids. */
 function updateStoreIdentifyLabels(win, svc, bag) {
-	const { store } = svc.session;
+	const store = storeSession?.store ?? null;
 	const title = storeTitleText(svc, svc.getString, store.StoreName);
 	if (title !== null) win.getControl(0x10000000).setText(title);
 	const pc = storePC(svc).pc;
@@ -1049,7 +1090,14 @@ function updateStoreIdentifyLabels(win, svc, bag) {
  * :1027–1031 select, :1455–1487 identify, BG2/EE ids: IDBTN 8+i, labels
  * 0x1000000c+i, bar 7, button 5, textarea 23, price 0x10000003). */
 export function bindStoreIdentifyWindow(win, footer, svc) {
-	const { session, getString } = svc;
+	// GUISTORE.py:195 — `Store` is the module global; no store member is read off the svc
+	// bag (r2101).
+	if (!storeSession) {
+		Log(LogLevel.ERROR, "GUISTORE", "store pane bound without a session");
+		return;
+	}
+	const session = storeSession;
+	const { getString } = svc;
 	const rows = itemButtonCount(svc);
 	const bar = win.getControl(7);
 	const identify = win.getControl(5);
@@ -1100,7 +1148,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 		for (const [i, row] of rowButtons.entries()) {
 			const slot = top + i < slots.length ? pc.inventory.getSlotItem(slots[top + i]) : null;
 			if (slot) {
-				const item = svc.session.sv.getItem(slot.ItemResRef);
+				const item = storeSession?.sv?.getItem(slot.ItemResRef);
 				setItemIcon(svc.gs, row.button, slot.ItemResRef, 0);
 				row.button.setText(item && item.MaxStackAmount > 1 ? String(slot.Usages?.[0] ?? 0) : "");
 				row.button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
@@ -1271,7 +1319,14 @@ function spellDescRef(ref, svc) {
  * 23, HWPRICE 0x10000003, gold 0x10000001, title 0x10000000, rows 8+i, labels
  * 0x1000000c+i). */
 export function bindStoreHealWindow(win, footer, svc) {
-	const { session, getString } = svc;
+	// GUISTORE.py:195 — `Store` is the module global; no store member is read off the svc
+	// bag (r2101).
+	if (!storeSession) {
+		Log(LogLevel.ERROR, "GUISTORE", "store pane bound without a session");
+		return;
+	}
+	const session = storeSession;
+	const { getString } = svc;
 	const rows = itemButtonCount(svc);
 	viewAddAlias(win, "WINHEAL", 0, false);
 	const bar = win.getControl(7);
@@ -1494,7 +1549,14 @@ function increaseReputation(svc, donation) {
  * :1802–1835 DonateGold; BG2 ids: DONATE 3, field 5, + 6, − 7, title
  * 0x10000007, gold 0x10000008, graphics 10). */
 export function bindStoreDonateWindow(win, footer, svc) {
-	const { session, getString } = svc;
+	// GUISTORE.py:195 — `Store` is the module global; no store member is read off the svc
+	// bag (r2101).
+	if (!storeSession) {
+		Log(LogLevel.ERROR, "GUISTORE", "store pane bound without a session");
+		return;
+	}
+	const session = storeSession;
+	const { getString } = svc;
 	viewAddAlias(win, "WINDONAT", 0, false);
 	const textarea = win.getControl(0);
 	const graphics = win.getControl(10);
@@ -1609,7 +1671,14 @@ export function openStoreDonateWindow(svc, button = null) {
 /** bindStoreRumourWindow (GUISTORE.py:806–847 init, :849–886 update,
  * :1906–1930 GulpDrink). */
 export function bindStoreRumourWindow(win, footer, svc) {
-	const { session, getString } = svc;
+	// GUISTORE.py:195 — `Store` is the module global; no store member is read off the svc
+	// bag (r2101).
+	if (!storeSession) {
+		Log(LogLevel.ERROR, "GUISTORE", "store pane bound without a session");
+		return;
+	}
+	const session = storeSession;
+	const { getString } = svc;
 	const pst = isPST(svc);
 	const iwd2 = isIWD2(svc);
 	const bg1 = isBG1(svc);
@@ -1806,7 +1875,14 @@ const roomDescPST = [66865, 66866, 66867, 66868];
  * RENTLBL 0x1000000d; PST remaps RentBTN 8 / RENTTA 9 / title 0x1000000a /
  * gold 0x1000000b / RENTLBL 0x1000000c (:893–901). */
 export function bindStoreRentWindow(win, footer, svc) {
-	const { session, getString } = svc;
+	// GUISTORE.py:195 — `Store` is the module global; no store member is read off the svc
+	// bag (r2101).
+	if (!storeSession) {
+		Log(LogLevel.ERROR, "GUISTORE", "store pane bound without a session");
+		return;
+	}
+	const session = storeSession;
+	const { getString } = svc;
 	const pst = isPST(svc);
 	const roomNames = pst ? roomNamesPST : roomNamesClassic;
 	const roomDesc = pst ? roomDescPST : roomDescClassic;
@@ -2038,9 +2114,9 @@ export function openStoreWindow(svc) {
 		Log(LogLevel.DEBUG, "GUISTORE", "OpenStoreWindow: a store is already open");
 		return storeWindow;
 	}
-	const store = svc.session?.store ?? null;
+	const store = storeSession?.store ?? null;
 	if (!store) {
-		Log(LogLevel.ERROR, "GUISTORE", "OpenStoreWindow: no store session on svc");
+		Log(LogLevel.ERROR, "GUISTORE", "OpenStoreWindow: no bound store session (bindStoreSession)");
 		return null;
 	}
 	storeSvc = svc;
@@ -2049,7 +2125,8 @@ export function openStoreWindow(svc) {
 	// index reset on the first read and GulpDrink's TopIndex+row pick goes wrong (r2071).
 	resetStorePC();
 	// The first StoreButtons action is the store's own service (temple: cures).
-	storeTab = svc.tab ?? storeButtons(store)[0]?.tab ?? "buy";
+	// GUISTORE.py:197–205 — `store_buttons[0]` decides the pane the store opens on.
+	storeTab = storeButtons(store)[0]?.tab ?? "buy";
 	const inventory = Boolean(view("WIN_INV", svc));
 
 	// ChangeStoreView (GUISTORE.py:172–180): focus the top window, live portraits.
@@ -2134,10 +2211,22 @@ export function closeStoreWindow(svc, top = view("WIN_TOP", svc)) {
 	}
 	top?.close?.();
 	closeRighthandStore(svc); // GUISTORE.py:117–121 — UnselectBag + CloseRighthandStore
-	svc.leaveStore?.(svc.storeRef ?? "");
+	// :123 — `GemRB.LeaveStore ()`, the binding (GUIScript.cpp:7062–7075), which closes the
+	// current store on the core and re-enables the portrait; the host's own `leaveStore(ref)`
+	// member was an invented stand-in (r2101).
+	if (typeof svc.LeaveStore !== "function")
+		Log(LogLevel.ERROR, "GUISTORE", "CloseStoreWindow: no LeaveStore binding");
+	svc.LeaveStore?.();
 	view("OPTWIN", svc)?.setDisabled(false);
 	view("PORTWIN", svc)?.setDisabled(false);
-	if (inventory) svc.reopenInventory?.();
-	else svc.gamePause?.(0, 3);
-	resetStorePC(); // the next store starts with no shopper memory
+	// :135–142 — with the inventory up it reopens; otherwise the game resumes, the selection
+	// handler is cleared and the top window closes.
+	if (inventory) openInventoryWindow(svc);
+	else {
+		svc.gamePause?.(0, 3);
+		setSelectionChangeHandler(null);
+		closeTopWindow(svc);
+	}
+	bindStoreSession(null); // the next store starts with no shopper memory or session
+	resetStorePC();
 }

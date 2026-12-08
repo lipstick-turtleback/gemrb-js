@@ -8174,3 +8174,28 @@ The fallback is `getCommonTables()` again, which is what upstream reads. The pin
 the globals answer when no argument is given (served through `loadCommonTables`), and an explicit
 argument still beats a deliberately wrong `svc.tables` — so the test cannot pass by accident on either
 side. Census 16 → 15 names, 22 → 21 sites. FA-65.
+## 2026-12-07 · r2101 — the store module's state goes back where upstream keeps it
+
+`GUISTORE.py` holds `Store`, `Bag`, `inventory_slots` and `ItemButtonCount` as **module globals**, and
+`OpenStoreWindow ()` takes no arguments at all — its first act is `Store = GemRB.GetStore ()`
+(`:166–260`). The port instead threaded a host-built `session` bag (the engine's `StoreSession`) into every
+pane. Seven binders read it, three of them through `const { session, getString } = svc`, which is why the
+facade census only ever saw four sites: the destructuring hid the rest from a `svc\.` scan. Alongside it
+went `tab` (which service to open on, a host argument where upstream reads `store_buttons[0]`),
+`storeRef`, and two host members standing in for real bindings — `leaveStore(ref)` and
+`reopenInventory()`.
+
+The consequences ranged from "nothing opens without the host bag" to a state leak the user could see:
+`CloseStoreWindow` never called `GemRB.LeaveStore ()` (`GUISTORE.py:123`, `GUIScript.cpp:7062–7075`), so
+the core kept the old store current and the next merchant visit traded the previous shop's stock. It also
+skipped `SetSelectionChangeHandler (None)` and `CloseTopWindow ()` on the non-inventory branch
+(`:135–142`), so the selection handler and the top window outlived the pane.
+
+Now: the session is bound where the engine creates it (`openStoreSession` → `bindStoreSession`), every pane
+reads the module global and logs an ERROR if a host opens one unbound (rule 12), the first service is
+`store_buttons[0]` again, and `closeStoreWindow` runs upstream's body line for line — `LeaveStore`, then
+`GUIINV.OpenInventoryWindow ()` or `GamePause(0, 3)` + `SetSelectionChangeHandler(None)` + `CloseTopWindow()`.
+The fixture side had to move too: 8 test helpers used to put a `session` on their svc bag and now bind it,
+and `r1666`'s CloseBag pins count `svc.LeaveStore` (the binding) instead of the invented member.
+
+Census 15 → 10 names, 21 → 13 sites. FA-66.

@@ -41,6 +41,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2098 (30 slices landed)**                      | **17 names / 23 sites**    |
 | **remaining at r2099 (31 slices landed)**                      | **16 names / 22 sites**    |
 | **remaining at r2100 (32 slices landed)**                      | **15 names / 21 sites**    |
+| **remaining at r2101 (33 slices landed)**                      | **10 names / 13 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -170,6 +171,23 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2101 — the store family (`session` 4 sites, `tab`, `storeRef`, `leaveStore`, `reopenInventory`):
+  the host's transaction bag replaced GUISTORE's module globals.** Upstream's store module keeps `Store`,
+  `Bag`, `inventory_slots`, `ItemButtonCount` as **module globals** and `OpenStoreWindow()` takes no
+  arguments at all — it reads `Store = GemRB.GetStore()` (`GUISTORE.py:166–260`). The port threaded a
+  host-built `session` bag (the engine's `StoreSession`) through every pane instead, plus `tab` (which
+  pane to open), `storeRef`, and two host members standing in for real bindings. Seven pane binders read
+  `svc.session` (the census could only see four of them: three destructured it first). The session is a
+  module global now — `bindStoreSession(session, ref)` — bound where the engine creates it
+  (`openStoreSession`), with a logged ERROR when a pane opens unbound; the pane's first service is
+  `store_buttons[0]` again; and `CloseStoreWindow` runs upstream's body: `GemRB.LeaveStore ()`
+  (`GUIScript.cpp:7062–7075`), `GUIINV.OpenInventoryWindow ()` when the inventory was up, else
+  `GamePause(0, 3)` + `SetSelectionChangeHandler(None)` + `CloseTopWindow()` (`GUISTORE.py:111–142`) —
+  the last three had been missing entirely. Census **15 → 10 names / 21 → 13 sites**. FA-66. Pins:
+  `r1666-wave10-guis2-1-bag.test.js` (CloseBag through `svc.LeaveStore`, the panes reading the bound
+  session), `r1920`, `r1919`, `r1690`, `r1694`, `gui-store-rent`, `gui-inventory` (real BG2:EE: a
+  merchant opens, a bag opens from the shop pane, `eng.leaveStore` still closes the core store).
 
 - **r2100 — `tables` (1 site): a module global that had been replaced by a facade member.**
   `IDLUCommon.GetRace` (`iwd2/IDLUCommon.py:41–46`) reads `CommonTables.Races`, the module global the port

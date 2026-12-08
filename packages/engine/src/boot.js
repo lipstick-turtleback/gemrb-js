@@ -7850,7 +7850,7 @@ export async function bootEngine({
 				items: store.items.length,
 			});
 			const jewel = ["GEM", "RING", "AMULET"].map((n) => itemTypeRules.getRowIndex(n));
-			return logStoreSession(
+			const session = logStoreSession(
 				logger,
 				ref,
 				new StoreSession(store, {
@@ -7914,6 +7914,12 @@ export async function bootEngine({
 					},
 				}),
 			);
+			// GUISTORE.py:195 — `Store = GemRB.GetStore()`: the store window reads the store
+			// the core holds, so the session becomes GUISTORE's module global instead of riding
+			// the host's svc bag (the async prefetch is the documented r1690 deviation;
+			// upstream's OpenStoreWindow takes no arguments at all).
+			GUISTOREGui.bindStoreSession(session, ref);
+			return session;
 		},
 		/** LeaveStore (GUIScript.cpp), also used by the host for inventory-opened bags. */
 		leaveStore: (ref) => {

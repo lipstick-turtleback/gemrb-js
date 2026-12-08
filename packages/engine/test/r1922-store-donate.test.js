@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Table } from "../src/core/Table.js";
-import { bindStoreDonateWindow } from "../src/GUIScripts/GUISTORE.js";
+import { bindStoreDonateWindow, bindStoreSession } from "../src/GUIScripts/GUISTORE.js";
 import { DS } from "../src/includes/defsounds.js";
 import {
 	Button,
@@ -66,10 +66,11 @@ function mkSvc({ gold = 1000, repMods = { 4: 1, 8: 100 }, rumour = 42, factor = 
 	const rumours = [];
 	let reputation = 10;
 	const store = mkStore();
+	// GUISTORE.py:195 — the store is the module global now (r2101).
+	bindStoreSession({ store });
 	const svc = {
 		gameType: "bg2ee",
 		isEE: true,
-		session: { store },
 		game: {
 			partyGold: gold,
 			get reputation() {

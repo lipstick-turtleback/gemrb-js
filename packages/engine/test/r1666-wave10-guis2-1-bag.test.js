@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SLOT } from "../src/core/Inventory.js";
 import { StoreType } from "../src/core/Store.js";
-import { bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
+import { bindStoreSession, bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
 import {
 	Button,
 	ButtonFlags,
@@ -105,8 +105,9 @@ const defaultPC = mkPc();
 function mkSvc(session, extra = {}) {
 	const vars = new Map();
 	const calls = [];
+	// GUISTORE.py:195 — the store session is the module global now (r2101).
+	bindStoreSession(session);
 	const svc = {
-		session,
 		calls,
 		vars,
 		// The whole pin is the BG2/EE CHU pack's: control 50's redraw sits inside
@@ -162,7 +163,7 @@ test("r1666: control 50 is bound as the close-container button, dead outside a c
 	const win = mkWindow(windows);
 	const svc = mkSvc(mkSession(mkStore()));
 	let closed = 0;
-	svc.leaveStore = () => closed++;
+	svc.LeaveStore = () => closed++; // GUISTORE.py:123 — the binding, not a bag member
 	bindStoreShoppingWindow(win, null, svc);
 	const close = win.getControl(50);
 	// InitStoreShoppingWindow sets DISABLED + text 24892 (:403–405); the redraw that runs at
@@ -188,7 +189,7 @@ test("r1666: the close-container button lights up exactly while a container is o
 	// pressing it runs CloseBag: the four indices reset, the righthand store closes, the
 	// pane goes away
 	let exited = 0;
-	svc.leaveStore = () => exited++;
+	svc.LeaveStore = () => exited++; // GUISTORE.py:123 — `GemRB.LeaveStore ()`
 	assert.equal(close.performAction(ControlAction.Click), true);
 	assert.equal(exited, 1, "leaves the inventory-opened bag");
 	assert.equal(win.isVisible(), false);
@@ -201,7 +202,7 @@ test("r1666: CloseBag is a no-op outside a container (GUISTORE.py:1159–1160)",
 	const win = mkWindow(windows);
 	const svc = mkSvc(mkSession(mkStore()));
 	let closed = 0;
-	svc.leaveStore = () => closed++;
+	svc.LeaveStore = () => closed++; // GUISTORE.py:123 — the binding
 	bindStoreShoppingWindow(win, null, svc);
 	win.getControl(50).performAction(ControlAction.Click);
 	assert.equal(closed, 0, "no righthand store to close");

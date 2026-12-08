@@ -28,7 +28,7 @@ import {
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
 import { Table } from "../src/core/Table.js";
-import { bindStoreHealWindow } from "../src/GUIScripts/GUISTORE.js";
+import { bindStoreHealWindow, bindStoreSession } from "../src/GUIScripts/GUISTORE.js";
 import { IE } from "../src/includes/ie_stats.js";
 import {
 	Button,
@@ -161,11 +161,12 @@ function mkSvc({
 			this.partyGold += delta;
 		},
 	};
+	// GUISTORE.py:195 — the store is the module global now (r2101).
+	bindStoreSession({ store });
 	const svc = {
 		gameType,
 		isEE: gameType === "bg2ee" || gameType === "bgee" || gameType === "pstee",
 		isIWD2: gameType === "iwd2",
-		session: { store },
 		game,
 		getString: (ref) => (ref === 0xffffffff || ref === -1 || ref == null ? "" : `str${ref}`),
 		SetToken: (name, value) => tokens.set(name, value),
