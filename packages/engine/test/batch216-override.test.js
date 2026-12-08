@@ -43,7 +43,7 @@ test("OverrideActions state-override gate suppresses all (Actor.cpp:4004)", () =
 	assert.equal(generated.length, 0, "no forced action under state override");
 });
 
-test("OverrideActions feeblemind forces NoAction (Actor.cpp:4030)", () => {
+test("OverrideActions (Actor.cpp:4030): feeblemind forces NoAction", () => {
 	const { a, generated } = mkActor(
 		{ [IE.IE_STATE_ID]: IE.STATE_FEEBLE },
 		{ game: { gameTime: 0 } },
@@ -63,7 +63,7 @@ test("OverrideActions berserk forces Berserk() (Actor.cpp:4010)", () => {
 	assert.equal(a.BaseStats[IE.IE_CHECKFORBERSERK], 4, "check-for-berserk decremented");
 });
 
-test("CheckCharmOverride dire charm forces AttackReevaluate (Actor.cpp:3938)", () => {
+test("CheckCharmOverride (Actor.cpp:3938–3967): dire charm forces AttackReevaluate", () => {
 	const { a, generated, runtime } = mkActor({
 		[IE.IE_STATE_ID]: IE.STATE_CHARMED,
 		[IE.IE_EA]: IE.EA_CHARMEDPC,

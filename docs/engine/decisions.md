@@ -9589,3 +9589,41 @@ The rest was drift of the usual two shapes: cited the comment line above the `#d
 `Resurrect (FXOpcodes.cpp:1613)` was the right *line* but half a law: 1613 is the
 `Parameter2 & 0x10000` test, 1614 the call; the branch is `:1613–1615`, and the port's one
 line mirrors all three.
+
+## 2026-12-07 · r2148 — GUI-5 reaches the test pins (30 rows); a positional title lies to a name checker
+
+`packages/engine/src` is clean of everything the sweep owns, so the backlog moved into
+`packages/engine/test` — 215 → 185 across twenty-six files. Test cites live in `test("…")`
+titles and section banners, and they fail in two shapes the src comments did not have.
+
+**A positional title lies to a name-based checker.** `SetTeamBit/ChangeStat/ChangeStatGlobal
+(Actions.cpp:517,371,394)` lists three names and three numbers *in order*; a reader who
+checks only the name adjacent to the parenthesis pairs `ChangeStatGlobal` with 517, which is
+`SetTeamBit`. Every such title became one name / one file / one range —
+`SetTeamBit (Actions.cpp:517) / ChangeStat (Actions.cpp:371) / ChangeStatGlobal
+(Actions.cpp:393)`. Same for `SetHPPercent/AddHP`, `VVCSort / AddVVCell`,
+`HasPlayerClass / IsMultiClassed`, `ResetPartyCommentTimes + StartRainOrSnow`,
+`GetNPCCount / GetLoadedMapCount`, `Set / Test`, `SetAt / Lookup`, and `SetCaster / GetCaster
+/ SetIdentifiers`.
+
+**A prose word in the slot is even easier to write in a title** than in a comment, because
+titles read like sentences: `… vs stat DC (Actor.cpp:3287–3312)`, `… at/above SLOTS
+(OccupancyBitmap.h:76)`, `… gates at 30 FPS (Particles.cpp:227–229)`, `… switches to NONE
+(…)`, `… PCs + controllable NPCs (Game.cpp:2606)`, `… does not create CHAPTER
+(Game.cpp:1381)`. Each was re-worded so the identifier sits against the parenthesis
+(`IsTargeted (Game.cpp:2606–2619): PCs + controllable NPCs`) or replaced by the real
+constant (`EFX_PROFILE_REVERB_INVALID`, `MapReverb.cpp:45`).
+
+The spans themselves were mostly the *neighbouring function*, because these pins were
+written from a test's assumptions rather than read out of the oracle: `GetSavingThrow` is
+**3279–3399** (cited 3287–3312, the middle), `GetNextExplosionState` **1715–1806** (cited
+1400–1430 — a light region in a different body), `LoadCRTable` **1190** (cited 1534),
+`GetXPFromCR` **1209** (cited 1553), `SendHotKey` **526** (cited 1333), `IncrementChapter`
+**1378** (cited 1381, one branch), `UpdatePhase` **435** (cited 475), `IsMultiClassed`
+**10649** (cited at `HasPlayerClass`), `LRUCache` `SetAt` **71** / `Lookup` **102**.
+
+One row was a wrong *resource*, not a wrong line: `are-writer.test.js` called `linkedInfo`
+an "InfoPoint NAME" over `AREImporter.cpp:874–877`. It is a **door** field — read by
+`GetDoor` (`:874–884`) as a 24-byte NUL-padded string under `AUTOMAP_INI`, written by
+`PutDoors` (`:1962–1967`). The pin's payload was right; its comment named the wrong record
+type, which is exactly the kind of thing the round-tripped fixture would hide.

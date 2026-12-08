@@ -1,6 +1,6 @@
 // Round 669 (Batch 292): Game LoadCRTable (moncrate.2da).
-// Faithful pin for LoadCRTable (Game.cpp:1534–1551) and its integration with the
-// already-ported GetXPFromCR (Game.cpp:1553–1571).
+// Faithful pin for LoadCRTable (Game.cpp:1190–1207) and its integration with the
+// already-ported GetXPFromCR (Game.cpp:1209–1226).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

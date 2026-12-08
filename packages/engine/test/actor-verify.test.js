@@ -22,7 +22,7 @@ function mkActor(stats = {}, services = {}) {
 	return a;
 }
 
-// --- VVCSort / AddVVCell (Actor.cpp:9246–9249, 9280–9294) ---
+// --- VVCSort (Actor.cpp:9246–9249) / AddVVCell (Actor.cpp:9280–9294) ---
 
 test("vvcSort orders by YOffset (Actor.cpp:9246–9249)", () => {
 	assert.equal(vvcSort({ YOffset: 3 }, { YOffset: 5 }), true);

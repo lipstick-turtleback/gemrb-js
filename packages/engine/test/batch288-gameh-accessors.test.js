@@ -10,7 +10,7 @@ import test from "node:test";
 
 import { BESTIARY_SIZE, Game } from "../src/index.js";
 
-test("GetNPCCount / GetLoadedMapCount (Game.h:312,436)", () => {
+test("GetNPCCount (Game.h:312) / GetLoadedMapCount (Game.h:436)", () => {
 	const g = new Game();
 	assert.equal(g.getNPCCount(), 0);
 	g.npcs = [{}, {}, {}];

@@ -45,7 +45,7 @@ test("SetExpansion only upgrades + fires event (Game.cpp:2360)", () => {
 	assert.equal(flags.length, 2);
 });
 
-test("IsTargeted PCs + controllable NPCs (Game.cpp:2606)", () => {
+test("IsTargeted (Game.cpp:2606–2619): PCs + controllable NPCs", () => {
 	const g = new Game();
 	g.pcs = [mkPC({ objects: { LastTarget: 7, LastSpellTarget: 0 } })];
 	assert.equal(g.isTargeted(7), true);
@@ -65,7 +65,7 @@ test("IsTargeted PCs + controllable NPCs (Game.cpp:2606)", () => {
 	assert.equal(g.isTargeted(10), false);
 });
 
-test("ResetPartyCommentTimes + StartRainOrSnow (Game.cpp:2456,2311)", () => {
+test("ResetPartyCommentTimes (Game.cpp:2456) / StartRainOrSnow (Game.cpp:2311)", () => {
 	let resets = 0;
 	const g = new Game();
 	g.pcs = [mkPC({ resetCommentTime: () => resets++ })]; // Actor::ResetCommentTime

@@ -94,7 +94,7 @@ test("WeaponImmunity: only live effects of the opcode count (EffectQueue.cpp:199
 	assert.equal(q.weaponImmunity(12, 0, 0), true, "live effect matches");
 });
 
-test("WeaponImmunity(enchantment,weapontype): resolves Protection:Weapons (EffectQueue.cpp:2011–2018)", () => {
+test("WeaponImmunity (EffectQueue.cpp:2011–2019): resolves Protection:Weapons", () => {
 	const q = immuneQueue();
 	q.addEffect(fx({ Opcode: 12, Parameter1: 2, Parameter3: 0, Parameter4: 0 }));
 	assert.equal(q.weaponImmunity(0, 0), true, "2-arg form resolves the ref");

@@ -99,7 +99,7 @@ test("RollSaves pre-rolls dice once per IF_USEDSAVE cycle (Actor.cpp:3233–3242
 	assert.equal(n, 10);
 });
 
-test("GetSavingThrow 2ed: roll+mod+luck vs stat DC (Actor.cpp:3287–3312)", () => {
+test("GetSavingThrow 2ed (Actor.cpp:3279–3399): roll+mod+luck vs stat DC", () => {
 	// save vs spells (type 0) DC = IE_SAVEVSSPELL
 	const a = mkActor({ rand: (lo) => lo }, { [IE.IE_SAVEVSSPELL]: 10, [IE.IE_LUCK]: 0 });
 	a.lastSave.savingThrow[0] = 12;
@@ -119,7 +119,7 @@ test("GetSavingThrow 2ed: roll+mod+luck vs stat DC (Actor.cpp:3287–3312)", () 
 	assert.ok(!a.getSavingThrow(0, 0, fx({})));
 });
 
-test("GetSavingThrow 2ed: luck + SaveVsSchoolModifier (Actor.cpp:3289–3296)", () => {
+test("GetSavingThrow 2ed (Actor.cpp:3279–3399): luck + SaveVsSchoolModifier", () => {
 	const a = mkActor({ rand: (lo) => lo }, { [IE.IE_SAVEVSSPELL]: 10, [IE.IE_LUCK]: 3 });
 	a.lastSave.savingThrow[0] = 6;
 	// 6 + 0 + 3 luck = 9 < 10 → fail

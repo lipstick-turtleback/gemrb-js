@@ -18,7 +18,7 @@ class Val {
 	}
 }
 
-test("SetAt / Lookup (LRUCache.h:55–90)", () => {
+test("SetAt (LRUCache.h:71–100) / Lookup (LRUCache.h:102–108)", () => {
 	const c = new LRUCache(4);
 	const a = new Val("a");
 	c.setAt("a", a);

@@ -39,7 +39,7 @@ test("invalid profile falls back by area type (MapReverb.cpp:21–28)", () => {
 	assert.equal(r.properties.reverbData.flDiffusion, 0.3, "FOREST preset via outside fallback");
 });
 
-test("loadProperties out of range returns INVALID (MapReverb.cpp:39–41)", () => {
+test("loadProperties out of range returns EFX_PROFILE_REVERB_INVALID (MapReverb.cpp:45)", () => {
 	const r = new MapReverb(AREA_TYPE.DUNGEON, 0, { loadTable });
 	assert.equal(r.loadProperties(reverbTable, 999), EFX_PROFILE_REVERB_INVALID);
 });

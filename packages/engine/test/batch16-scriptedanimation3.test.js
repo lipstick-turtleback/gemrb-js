@@ -113,7 +113,7 @@ test("GetPaletteCopy copies the first sprite palette (ScriptedAnimation.cpp:704�
 	assert.notEqual(sa.palette, srcPal, "a copy, not the original");
 });
 
-// ── UpdateSound (ScriptedAnimation.cpp:515) ─────────────────────────────────
+// ── UpdateSound (ScriptedAnimation.cpp:526–551) ─────────────────────────────────
 
 test("UpdateSound plays the phase sound via injected audio (ScriptedAnimation.cpp:519–531)", () => {
 	const plays = [];

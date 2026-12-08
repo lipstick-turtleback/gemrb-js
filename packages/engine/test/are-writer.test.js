@@ -154,8 +154,9 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 					{ x: 160, y: 260 },
 				],
 				openFailureText: 9915,
-				// linkedInfo is an InfoPoint NAME (AREImporter.cpp:874–877,
-				// 24 B NUL-padded) — round-tripped verbatim (round 70).
+				// linkedInfo is a DOOR field: GetDoor (AREImporter.cpp:874–884) reads it as a
+				// 24 B NUL-padded string under AUTOMAP_INI, and PutDoors (AREImporter.cpp:1962–1967)
+				// round-trips it verbatim (round 70).
 				linkedInfo: "Tran0702",
 				nameStrRef: 0,
 				dialog: "",

@@ -59,7 +59,7 @@ test("copyRetainedAREs rebuilds the SAV format (SaveGameAREExtractor.cpp:16–72
 	assert.equal(ex.newAreLocations.get("AR0100"), 15, "tracked offset");
 });
 
-test("copyRetainedAREs no save game → GEM_OK (SaveGameAREExtractor.cpp:18–20)", () => {
+test("copyRetainedAREs no save game → GEM_OK (SaveGameAREExtractor.cpp:18–22)", () => {
 	const ex = new SaveGameAREExtractor();
 	assert.equal(ex.copyRetainedAREs(new MemoryStream("d", new Uint8Array(8), 8)), GEM_OK);
 });

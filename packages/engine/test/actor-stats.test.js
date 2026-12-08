@@ -63,7 +63,7 @@ test("SetBase preserves the modified diff (Actor.cpp:2555–2571)", () => {
 	assert.equal(a.getStat(IE.IE_STR), 13, "8 + 5");
 });
 
-test("SetBase PCF gated on IF_INITIALIZED (Actor.cpp:2567)", () => {
+test("SetBase PCF gated on IF_INITIALIZED (Actor.cpp:2568)", () => {
 	const a = new Actor();
 	let calls = 0;
 	a.registerPCF(IE.IE_STR, () => calls++);

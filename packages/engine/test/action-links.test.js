@@ -352,7 +352,7 @@ test("ChangeEnemyAlly/General/Race/Class/Specifics/Gender/Alignment/Faction/Team
 	assert.equal(a.getStat(IE.IE_EA), 200, "sender unchanged");
 });
 
-test("SetTeamBit/ChangeStat/ChangeStatGlobal (Actions.cpp:517,371,394)", () => {
+test("SetTeamBit (Actions.cpp:517) / ChangeStat (Actions.cpp:371) / ChangeStatGlobal (Actions.cpp:393)", () => {
 	const a = mkActor({ [IE.IE_TEAM]: 0b0010 });
 	const r = rt({});
 	// set bit 0b0100
@@ -379,7 +379,7 @@ test("SetTeamBit/ChangeStat/ChangeStatGlobal (Actions.cpp:517,371,394)", () => {
 	assert.equal(a.getBase(IE.IE_STR), 15);
 });
 
-test("SetHPPercent/AddHP (Actions.cpp:466,485)", () => {
+test("SetHPPercent (Actions.cpp:466) / AddHP (Actions.cpp:485)", () => {
 	const a = mkActor({ [IE.IE_MAXHITPOINTS]: 40 });
 	a.setBase(IE.IE_HITPOINTS, 10);
 	const r = rt({});
