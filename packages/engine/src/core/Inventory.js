@@ -17,9 +17,9 @@
 // (r1687 W10-ITEM-18: the header still described the record layer only, as if the
 // class were unported.)
 
-// --- AddSlotItem return values (Inventory.h:27–30) ---
+// --- AddSlotItem return values (Inventory.h:30–33) ---
 export const ASI = Object.freeze({ FAILED: 0, PARTIAL: 1, SUCCESS: 2, SWAPPED: 3 });
-// --- extra slot IDs (Inventory.h:33–34) ---
+// --- SLOT_AUTOEQUIP / SLOT_ONLYINVENTORY (Inventory.h:36–37) ---
 export const SLOT_AUTOEQUIP = -1;
 export const SLOT_ONLYINVENTORY = -3;
 
@@ -47,7 +47,7 @@ export const SLOT = Object.freeze({
 	UMD_MASK: 0x100000 - 1,
 });
 
-/** IW_NO_EQUIPPED (Inventory.h:58) — 1000 == not equipped. */
+/** IW_NO_EQUIPPED (Inventory.h:62) — 1000 == not equipped. */
 export const IW_NO_EQUIPPED = 1000;
 
 /** ieInventoryType (Inventory.h:61–64). */

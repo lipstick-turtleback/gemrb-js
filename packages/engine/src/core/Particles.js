@@ -29,7 +29,7 @@ import { RAND } from "./RNG.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
 
-// Phase (Particles.h:28–30).
+// P_GROW / P_FADE / P_EMPTY (Particles.h:29–31).
 export const P_GROW = 0;
 export const P_FADE = 1;
 export const P_EMPTY = 2;
@@ -101,7 +101,7 @@ function rollDice(dice, size, bonus) {
 	return sum;
 }
 
-/** Element (Particles.h:18–21). */
+/** Element (Particles.h:34–37). */
 class Element {
 	constructor() {
 		this.state = -1;

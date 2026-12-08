@@ -344,7 +344,7 @@ export function shaderSepia(c) {
 	c.b = avg < 32 ? 0 : avg - 32;
 }
 
-// DIV255 (Pixels.h:149) — fast approximation of division by 255.
+// DIV255 (Pixels.h:152) — fast approximation of division by 255.
 const DIV255 = (x) => (x + 1 + (x >> 8)) >> 8;
 
 /** ShaderBlend (Pixels.h:146–158). */

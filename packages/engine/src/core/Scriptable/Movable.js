@@ -20,7 +20,7 @@
 // PathSearchFailed survives until the next WalkTo for the same destination.
 
 import { GA, IE } from "../../includes/ie_stats.js";
-// IE_ANI/MAX_ANIMS canonical home is CharAnimations (CharAnimations.h:29–50);
+// IE_ANI/MAX_ANIMS canonical home is the MAX_ANIMS block (CharAnimations.h:29–50);
 // imported for local use and re-exported for the Scriptable consumers that import
 // them from Movable.
 import { IE_ANI, MAX_ANIMS } from "../CharAnimations.js";
@@ -697,7 +697,7 @@ export class Movable extends Selectable {
 		}
 	}
 
-	/** BumpAway + FindBumpSpot + IsOutOfTheWayOf (Movable.cpp:246–268) — verified, unit-tested (r1612-movable-bumpaway.test.js). */
+	/** BumpAway (Movable.cpp:246–268), FindBumpSpot (Movable.cpp:203–244), IsOutOfTheWayOf (Movable.cpp:188–200) — verified, unit-tested (r1612-movable-bumpaway.test.js). */
 	bumpAway(bumper, dx, dy) {
 		const area = this.getCurrentArea();
 		area.clearSearchMapFor(this);

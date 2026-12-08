@@ -122,7 +122,7 @@ export class CREMemorizedSpell {
 	}
 }
 
-/** CRESpellMemorization (Spellbook.h:69–76) — one spell page. */
+/** CRESpellMemorization (Spellbook.h:85–94) — one spell page. */
 export class CRESpellMemorization {
 	constructor(type = 0, level = 0) {
 		this.Level = level;
@@ -136,7 +136,7 @@ export class CRESpellMemorization {
 	}
 }
 
-/** SpellExtHeader (Spellbook.h:77–92) — a resolved memorized-spell entry. */
+/** SpellExtHeader (Spellbook.h:95–112) — a resolved memorized-spell entry. */
 export class SpellExtHeader {
 	constructor() {
 		this.level = 0;

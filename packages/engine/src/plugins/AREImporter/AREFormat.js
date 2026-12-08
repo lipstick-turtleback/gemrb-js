@@ -1082,7 +1082,7 @@ export function serializeAre(input) {
 	off.variable = place(e.variables.length * ARE_VARIABLE_SIZE);
 	const exploredBitmap = e.exploredBitmap ?? new Uint8Array();
 	off.explored = place(exploredBitmap.length);
-	// PutEffects and PutTraps (AREImporter.cpp:1699–1713,2575–2586).
+	// PutEffects (AREImporter.cpp:2413–2443) / PutTraps (AREImporter.cpp:2445–2485).
 	const trapEffects = traps.map(({ effects }) => {
 		const size = effects.length * CRE_EFFECT_V2_SIZE;
 		if (size > 0xffff || effects.some((effect) => effect.length !== CRE_EFFECT_V2_SIZE))
@@ -1227,7 +1227,7 @@ export function serializeAre(input) {
 		w.i16(ip.infoLaunchPoint?.x ?? 0).i16(ip.infoLaunchPoint?.y ?? 0);
 		w.resRef(ip.keyResRef ?? "").resRef(ip.script ?? "");
 		w.i16(ip.usePoint?.x ?? 0).i16(ip.usePoint?.y ?? 0);
-		// PutInfoPoint (AREImporter.cpp:2149–2160): WriteFilling(36) FIRST, then with
+		// PutRegions (AREImporter.cpp:2149–2163): WriteFilling(36) FIRST, then with
 		// INFOPOINT_DIALOGS the wav/talkPos/dialogName/dialog fields, else WriteFilling(24).
 		if (writeIwd2InfoPoint) {
 			w.u32(ip.altPoint?.x ?? 0)

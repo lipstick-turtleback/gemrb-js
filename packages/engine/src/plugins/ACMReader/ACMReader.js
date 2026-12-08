@@ -311,7 +311,7 @@ export class AcmReader {
 	}
 
 	/**
-	 * ReadSamplesIntoChannels (ACMReader.cpp:102–132) — split an interleaved stream into two
+	 * ReadSamplesIntoChannels (ACMReader.cpp:99–125) — split an interleaved stream into two
 	 * planar channel buffers in CHANNEL_SPLIT_SAMPLE_SIZE frames at a time. Upstream reads the
 	 * frames into a `char*` scratch buffer; the port takes the two channel buffers directly and
 	 * keeps only the scratch sample block.

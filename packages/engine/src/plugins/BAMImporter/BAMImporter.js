@@ -206,7 +206,7 @@ export class Bam {
 		return { w, h, x, y, rgba };
 	}
 
-	/** GetCycleCount (BAMImporter.h:47) — `cycles.size()`, used by BAMFontManager. */
+	/** GetCycleCount (BAMImporter.h:48–51) — `cycles.size()`, used by BAMFontManager. */
 	getCycleCount() {
 		return this.cycles.length;
 	}

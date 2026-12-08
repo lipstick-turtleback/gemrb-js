@@ -176,7 +176,7 @@ export function variableEquals(a, b) {
 	);
 }
 
-/** IsStar (ie_types.h:188–192). */
+/** IsStar (ie_types.h:193–196). */
 export function isStar(str) {
 	return str[0] === "*";
 }

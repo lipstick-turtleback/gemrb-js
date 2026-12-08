@@ -117,7 +117,7 @@ export const GFFlags = {
 	COUNT: 91, // must be last
 };
 
-/** CHARGE_COUNTERS (globals.h:134) — item usage fields in CREItem/STOItem. */
+/** CHARGE_COUNTERS (globals.h:135) — item usage fields in CREItem/STOItem. */
 /** Weather bits (Game.h:78–97) — the whole WB_ family, named where both Game and Map read it. */
 export const WB = Object.freeze({
 	NORMAL: 0, // Game.h:78

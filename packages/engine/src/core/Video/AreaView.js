@@ -524,7 +524,7 @@ export function loadAreaSearchmap({
 	}
 
 	// Lightmap `<wed:.6>LM` (day) / `LN` (night) — MakeTileProps packs it as the per-cell
-	// LIGHTING channel whose palette resolves GetLighting (AREImporter.cpp:192–268).
+	// LIGHTING channel whose palette resolves GetLighting (Map.cpp:2288–2292).
 	let lm = null;
 	let lmName = `${wedName.slice(0, 6)}${nightMode ? "LN" : "LM"}`;
 	let lmBytes = scheduler.getBytesSync(lmName, TYPE_BY_EXT.bmp);

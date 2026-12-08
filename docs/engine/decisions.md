@@ -9512,3 +9512,43 @@ signature, and `VEFObject::CreateCell` cited the tail of the function above it
 Method note: all fifteen replacements were applied by exact-substring assert-and-replace
 under `grb-tmp/`, one occurrence required per edit, so a prose drift aborts instead of
 silently mangling a line.
+
+## 2026-12-07 · r2146 — GUI-5: twenty port files (23 rows); the name slot collects prose words
+
+Twenty files are clean and the backlog is 234. This batch was the richest yet in *shapes*
+rather than drift, and one word explains most of it: the cite's name slot collects whatever
+word happens to precede the parenthesis.
+
+**Three rows were prose, not identifiers.** `Inventory.js` cited `IDs (Inventory.h:33–34)`
+out of "extra slot IDs"; `SClassID.js` cited `IDs (SClassID.h:80–91)` out of "Plugin IDs";
+`Particles.js` cited `Phase (Particles.h:28–30)` out of upstream's own comment
+("global phase for the while spark structure"). All three spans were *nearly* right — the
+constant block is where the prose promised — so the fix was to name what actually lives
+there: `SLOT_AUTOEQUIP`/`SLOT_ONLYINVENTORY` (`Inventory.h:36–37`), `PLUGIN_OPCODES_CORE`
+(`SClassID.h:79–89`), `P_GROW`/`P_FADE`/`P_EMPTY` (`Particles.h:29–31`). The r2143
+`CharAnimations.js` "IDs" row was the same defect; it is now three-of-three, so the sweep
+rule is: **a name slot must hold an identifier that the oracle file actually defines.**
+
+**A name group over one range hides two more bodies.** `Movable.js` cited
+`BumpAway + FindBumpSpot + IsOutOfTheWayOf (Movable.cpp:246–268)`, and 246–268 is exactly
+`BumpAway`. The other two are `:203–244` and `:188–200`. Same for
+`AREFormat.js`'s `PutEffects and PutTraps (AREImporter.cpp:1699–1713,2575–2586)`: 1699 and
+2575 are *call-site locals* inside `Save`, while the bodies are `:2413–2443` and
+`:2445–2485`. Two names in one slot means at most one of them is checked — and here
+neither range pointed at a definition at all.
+
+**Two rows were names that do not exist.** `PutInfoPoint` is not an upstream function:
+infopoints are written inside `PutRegions` (`:2111–2166`, the tail at `:2149–2163` is the
+`INFOPOINT_DIALOGS` / `WriteFilling(36)` law the port names). And `Video/AreaView.js`
+cited `GetLighting (AREImporter.cpp:192–268)` — the wrong *file*: lightmaps become
+`TileProps` there, and `Map::GetLighting` is `Map.cpp:2288–2292`.
+
+Off-by-a-line-or-two drift on the rest: `Stdio.cpp` `WriteLogMessage` (88–124 → **77–112**,
+the cite started inside the function) and `Flush` (20–23 → **27–30**), `Palette.h`
+`HasAlpha` 44 → **47**, `Palette.cpp` `TranslucentShadowColor` 81–86 → **78–84**,
+`Element` 18–21 → **34–37**, `CRESpellMemorization` 69–76 → **85–94**, `SpellExtHeader`
+77–92 → **95–112**, `SrcMgr::IsEmpty` 27 → **33**, the `SrcMgr` class 30–35 → **36**,
+`DIV255` 149 → **152**, `CHARGE_COUNTERS` 134 → **135**, `IsStar` 188–192 → **193–196**,
+`ReadSamplesIntoChannels` 102–132 → **99–125**, `GetCycleCount` 47 → **48–51**. In each
+case the cited line was the *declaration above* the body or a neighbouring member — the
+line-above-the-symbol class from r2136, still the single most common shape in the backlog.
