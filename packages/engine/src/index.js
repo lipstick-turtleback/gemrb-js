@@ -854,6 +854,7 @@ export {
 export { DEFAULT_TERRAIN_FLAGS, PATH_MAP_FLAGS, parseSearchmap } from "./core/Searchmap.js";
 export { SoundMgr } from "./core/SoundMgr.js";
 export {
+	buildSpellTables,
 	getSpellDistance,
 	IE_SPL,
 	NUM_SPELL_TYPES,

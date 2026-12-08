@@ -337,7 +337,7 @@ import { ModalFeat } from "./core/Scriptable/PCStatStruct.js";
 import { SCR, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptEngine } from "./core/ScriptEngine.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
-import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
+import { buildSpellTables, resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
 import { StoreSession, storeFromRecord } from "./core/StoreSession.js";
 import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
@@ -3687,7 +3687,27 @@ export async function bootEngine({
 		}
 	};
 	actorServices.gameData = gameData;
-	// GameData.getAnimationFPS delegates to the canonical Interface law (:4244–4257);
+	// SpellTables::Get() (Spell.cpp:28–68) — the `splfocus` save-bonus matrix, the PST state-flags
+	// latch and the `spldurat` row lookup, built once from the loaded tables. `Spell.getEffectBlock`
+	// reads all three off the *services bag* it is handed, and those bags are `fxServices` (the
+	// projectile/opcode callers, which spread it) and `actorServices` (the cfb path in
+	// `Scriptable::CastSpell`, which spreads `this.services`). Neither carried `spellfocus`/`spldurat`
+	// and the actor bag had no `pstflags`, so PST's only duration/onset override and IWD2's
+	// spell-school save bonus were unreachable (wave-17 S4-02).
+	const spellTables = buildSpellTables({
+		gameData,
+		hasFeature: hf,
+		resolveEffect: (name) => registry.resolveEffect(name), // EffectQueue::ResolveEffect
+		translateStat: (raw) => translateStat(raw, { loadSymbol: (n) => idsAdapter(cache.peekIds(n)) }),
+	});
+	const spellTableSeams = Object.freeze({
+		pstflags: spellTables.pstflags,
+		spellfocus: spellTables.spellfocus,
+		spldurat: spellTables.spldurat,
+	});
+	Object.assign(fxServices, spellTableSeams);
+	Object.assign(actorServices, spellTableSeams);
+	// GameData.getAnimationFPS delegates to the canonical Interface law (Interface.cpp:4244–4257);
 	// GameData cannot import Interface.js (lesson r1148 TDZ), so boot injects it.
 	gameData.getAnimationFPSImpl = (anim) => interfaceGetAnimationFPS(gameData, anim);
 	cache.setBamFactoryResolver((ref) =>
@@ -5053,6 +5073,12 @@ export async function bootEngine({
 		"makeQueue", // EffectQueue construction for GetEffectBlock
 		"applyEffectQueue", // core->ApplyEffectQueue
 		"displayRollStringName", // displaymsg->DisplayRollStringName
+		// SpellTables::Get() (Spell.cpp:28–68) — the builder-level ctx of both opcode plugins feeds
+		// `Spell.getEffectBlock` too (fx_area_effect, fx_projectile_use_effect_list), so the same
+		// three seams go to the handlers' own default bag (wave-17 S4-02).
+		"pstflags", // core->HasFeature(PST_STATE_FLAGS)
+		"spellfocus", // SpellTables::spellfocus (splfocus.2da)
+		"spldurat", // AdjustPSTDurations' spldurat.2da row
 	]) {
 		if (fxctx[key] === undefined) {
 			if (fxServices[key] === undefined) {

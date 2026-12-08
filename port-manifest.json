@@ -1615,19 +1615,6 @@
 			"source": "docs/engine/audit-parity-wave17-2026-12-08/05-gui-render-animation.md"
 		},
 		{
-			"id": "wave17-spell-focus-duration",
-			"priority": "P2",
-			"title": "spellfocus / spldurat / pstflags have no supplier",
-			"detail": "Spell.getEffectBlock takes spellfocus and spldurat defaults, and none of its four call sites supplies them, so Spell.cpp:136–161 (PST's duration/onset override) and :45, :163–182 (IWD2 spell-school save bonus) never run. The same bag is missing pstflags, so pstFriendly is never computed on the cfb path (Spell.js:366 vs Spell.cpp:206) while the applySpell path does have the flag. Supply the three seams from the game tables boot already loads, and pin both game-type limbs.",
-			"cites": [
-				"Spell.cpp:45",
-				"Spell.cpp:136–182",
-				"Spell.cpp:206",
-				"found-issues.md W17-S4-02"
-			],
-			"source": "docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md"
-		},
-		{
 			"id": "wave17-iwd2-altpoint",
 			"priority": "P2",
 			"title": "IWD2 info-point AlternatePoint is read but never written",

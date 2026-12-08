@@ -6,6 +6,31 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2181 — wave 17: the SpellTables statics nobody supplied
+
+`Spell::GetEffectBlock` reads three things from `SpellTables::Get()` (Spell.cpp:28–68): the `splfocus`
+matrix that turns a spell-school stat into a save bonus (:163–182), the PST state-flags latch that
+enables `AdjustPSTDurations` (:140–160) and the `spldurat` row that override reads. The port modelled
+all three as injected services and **no call site supplied `spellfocus` or `spldurat`**, while the
+per-actor bag the casting path spreads had no `pstflags` either — so PST's only duration/onset
+override and IWD2's spell-school save bonus were dead code behind a `?? false` / `[]` default, and
+every generated percentage still called the file verified.
+
+| Id        | Severity | Port location                                      | Finding                                                                                                                                                                                                                                                                                  | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------- | -------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W17-S4-02 | P2       | `core/Spell.js` (`getEffectBlock` callers), `:366` | `spellfocus` and `spldurat` have no supplier at any of the four call sites, so PST's **only** duration/onset override and IWD2's spell-school save bonus are unreachable; the same bag lacks `pstflags`, so `pstFriendly` is never computed on the cfb path (`Spell.cpp:45,136–182,206`) | `fixed r2181` (`wave17-spellfocus-duration.test.js`: 6 cases — the matrix/row build, the PST override needing `pstflags` _and_ the row, the `maxDuration` clamp, the onset `special`, the three save-bonus arms, and a boot-wiring guard). `buildSpellTables` (core/Spell.js) is `SpellTables::Get()`: `Damage` ref, the PST state-flags latch, the `splfocus` matrix built once, `spldurat` as a per-call row lookup; boot spreads the three seams into `fxServices`, `actorServices` and the opcode-plugin ctx. Also fixed while pinning it: `addSpellFocusBonus` read a sparse `Modified` as `undefined` → the `default` arm (val2) where upstream's stat array reads 0; `spell.test.js` had pinned that wrong reading and now pins the three arms. |
+
+`buildSpellTables` is the C++ constructor: the `Damage` EffectRef, `core->HasFeature(PST_STATE_FLAGS)`
+and the `splfocus` matrix built once from the loaded table, with `spldurat` kept as the per-call row
+lookup `AdjustPSTDurations` performs (`gamedata->LoadTable("spldurat", true)`, so the miss is debug
+level, not a warning). boot spreads the three into `fxServices` (which the projectile/opcode callers
+spread) and `actorServices` (the cfb path spreads `this.services`), plus the opcode-plugin ctx list.
+
+Pinning it turned up a second, smaller divergence in the same function: `addSpellFocusBonus` switched
+on `caster.Modified[stat]`, and a sparse stand-in read `undefined` — which falls into upstream's
+`default` arm (val2) instead of `case 0` (nothing). `Modified` is a stat-indexed array in C++, so the
+read is now `?? 0`; `spell.test.js` had pinned the wrong reading and now pins all three arms.
+
 ## 2026-12-08 · r2180 — wave 17: the PST maze spoke Python's table API
 
 `LoadMazeFrom2da` called `GetValue`/`GetRowCount`/`GetRowName` on the port's `core/Table`, whose methods

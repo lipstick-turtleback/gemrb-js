@@ -10512,3 +10512,34 @@ the special-room block; a source guard keeps the Python spellings out.
 
 Ledger: 46 open rows, archive 350 (312 fixed). No contract retires — `wave17-maze`'s siblings (the
 bridge bags, `spellfocus`/`spldurat`, IWD2's `altPoint`, the movie host) are still open.
+
+## 2026-12-08 — wave 17, fourth fix round: the SpellTables statics
+
+`Spell::GetEffectBlock` reads three things from `SpellTables::Get()` (Spell.cpp:28–68): the `splfocus`
+matrix that turns a spell-school stat into a save bonus (:163–182), the PST state-flags latch that
+enables `AdjustPSTDurations` (:140–160), and the `spldurat` row that override reads. The port had
+modelled all three as **injected services** — the faithful shape for a platform-free engine — but no
+call site supplied `spellfocus` or `spldurat`, and the per-actor bag the casting path spreads had no
+`pstflags` either. So the PST duration/onset override and IWD2's spell-school save bonus were
+unreachable, each silently behind a `?? false` / `[]` default, while the record called `Spell.cpp`
+verified. That is the "DEAD seam" family again, one layer deeper than the efftext row: there the table
+was never passed, here the _derived_ statics were never built.
+
+`buildSpellTables` (core/Spell.js) is the C++ constructor: the `Damage` EffectRef, the
+`PST_STATE_FLAGS` feature, and the `splfocus` matrix built once from `gamedata->LoadTable("splfocus",
+true)`; `spldurat` stays a per-call row lookup, exactly where upstream loads it. Both loads are
+upstream's _silent_ variant, so their misses log at debug level rather than warning on every BG2:EE
+boot (which has no such tables) — rule 12 kept, without a new line in the known-log census.
+
+boot builds it once right after `GameData` and spreads the three seams into `fxServices` (the bag the
+projectile and opcode callers spread), `actorServices` (the cfb path's `this.services`) and the
+opcode-plugin ctx key list (so the two IWD2 handlers' own default bag carries them too).
+
+The pin found a second, smaller divergence in the same function: `addSpellFocusBonus` switched on
+`caster.Modified[stat]`, and a sparse stand-in read `undefined`, which falls into upstream's `default`
+arm (val2) instead of `case 0` (nothing). `Modified` is a stat-indexed array in C++, so the read is now
+`?? 0`; `spell.test.js` had pinned the wrong reading and now pins all three arms. **The pins were part
+of the bug** for the third round running.
+
+Contract `wave17-spell-focus-duration` retired — queue 15 → 14 (1 P0 · 3 P1 · 5 P2 · 5 P3); ledger 45
+open rows, archive 351 (313 fixed).

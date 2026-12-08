@@ -12,8 +12,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **93.7%** (133,737 / 142,756 must-port LOC).
 - **Remaining structural work:** **9,019 LOC** across 47 partial files.
-- **Pending work queue:** 15 items (1 P0 · 3 P1 · 6 P2 · 5 P3).
-- **Open verification findings:** **46 rows** (0 P0 · 0 P1 · 4 P2 · 38 P3) across 42 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Pending work queue:** 14 items (1 P0 · 3 P1 · 5 P2 · 5 P3).
+- **Open verification findings:** **45 rows** (0 P0 · 0 P1 · 3 P2 · 38 P3) across 41 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -144,8 +144,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 46 open row(s) in [`found-issues.md`](found-issues.md)
-   (4 of them P2) are proven differences against the oracle in code this table counts as
+   **Third gap — known divergences:** 45 open row(s) in [`found-issues.md`](found-issues.md)
+   (3 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
 
@@ -239,7 +239,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-15 current work contracts (1 P0 · 3 P1 · 6 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+14 current work contracts (1 P0 · 3 P1 · 5 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -331,20 +331,6 @@ AREFormat.js:421–424 decodes AlternatePoint and InfoPoint.js:115 stores it, bu
 Registered-name parity is closed (r1514): buildIwdOpcodes now names every EffectDesc row in IWDOpcodes.cpp, including the four that had been ported but never registered (TurnUndead2 :206, AreaEffect :241, ProjectileUseEffectList :251, TurnUndead3 :279). The only omission is PreventAISlowDown (:260), which upstream comments out. All five modal feats and the summon/control/eye-spell handlers named in earlier rounds are present as registered handlers. What remains is behavioral depth inside already-registered handlers, which needs a live IWD2 run to exercise — not a name-coverage gap. Low BG2 priority (BG2:EE resolves none of these symbols).
 
 **Oracle cites:** `IWDOpcodes.cpp:206`, `IWDOpcodes.cpp:241`, `IWDOpcodes.cpp:251`, `IWDOpcodes.cpp:279`, `FXOpcodes.cpp`
-
-</details>
-
-### P2 · spellfocus / spldurat / pstflags have no supplier
-
-**Focus:** Spell.getEffectBlock takes spellfocus and spldurat defaults, and none of its four call sites supplies them, so Spell.cpp:136–161 (PST's duration/onset override) and :45, :163–182 (IWD2 spell-school save bonus) never run. The same bag is…
-
-**Source:** [docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md](./audit-parity-wave17-2026-12-08/04-rules-effects-items.md)
-
-<details><summary>Full detail and 4 oracle cites</summary>
-
-Spell.getEffectBlock takes spellfocus and spldurat defaults, and none of its four call sites supplies them, so Spell.cpp:136–161 (PST's duration/onset override) and :45, :163–182 (IWD2 spell-school save bonus) never run. The same bag is missing pstflags, so pstFriendly is never computed on the cfb path (Spell.js:366 vs Spell.cpp:206) while the applySpell path does have the flag. Supply the three seams from the game tables boot already loads, and pin both game-type limbs.
-
-**Oracle cites:** `Spell.cpp:45`, `Spell.cpp:136–182`, `Spell.cpp:206`, `found-issues.md W17-S4-02`
 
 </details>
 
@@ -458,7 +444,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ### Open verification findings
 
-**46 open rows** (0 P0 · 0 P1 · 4 P2 · 38 P3) across 42 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**45 open rows** (0 P0 · 0 P1 · 3 P2 · 38 P3) across 41 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 
