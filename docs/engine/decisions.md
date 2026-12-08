@@ -8899,3 +8899,32 @@ the wrapper fails the test. Mutation-checked by disabling the import hop and by 
 `port-manifest.json` still records 49.7; refreshing it is `npm run port:ledger`, and that file belongs to the
 concurrent session this round. `port-depth --check` lists the drift as report-only, so the gate is green and the
 handoff is written into the ledger row and this entry rather than silently skipping the refresh.
+
+## 2026-12-08 · r2125 — the classic gate is green, and a tracker closes on measurement
+
+Two verifications, no port changes.
+
+**The classic gate.** Rule 8 asks for `npm run test:data` before a final commit once the EE data works, and the last
+run was r2112 — before the spell bar moved onto the canonical list (r2122), before the identify charge moved to the GUI
+(r2121), before `ContainsView`'s leading tests (r2123) and before the census learned to follow wrappers (r2124).
+Re-run: **8 339 passed, 0 failed, 0 skipped** (r2112: 8 294 — the difference is the four rounds' new pins and their
+classic-data variants), 137 s, tree peak **3.43 GiB** against the 4 GiB ceiling. The classic demo path is intact.
+
+**LB-1 closed as superseded by measurement.** The row said the hand `portPercent` values "run 68–99 %" beside a method
+census of 1259/1259, with nothing behind them. That is no longer the shape of the ledger: each partial file carries the
+hand `portPercent` *and* the measured `depthPercent` from `scripts/port-depth.mjs`, `port-depth --check` fails the build
+when the recorded measurement drifts (one known exception, the r2124 Interface.cpp handoff), and the generated report
+prints the measured table — the mitigation r1928 recorded. Measured across the 25 partial files that carry both
+numbers: the row's own example, `core/Inventory.cpp`, now reads **99**, not 68; `Container.cpp` was the one genuine
+hand correction (82 → 99 at r1944, after all thirteen bodies were re-read); and 24 of the 25 satisfy
+`portPercent ≥ depthPercent`, which is the intended direction — completeness is a claim about the file, depth is what
+the bodies reproduce, and a hand number ahead of the measurement is normal.
+
+The single exception is a real defect and gets its own row rather than dying inside a tracker: **FA-90**,
+`plugins/IWDOpcodes/IWDOpcodes.cpp` records 50.0 while measuring 50.8. The census backs the measurement — all 113 rows
+resolve, no stubs, and the shallow bodies are IWD2's skill modifiers, whose upstream form is a one-line stat read. The
+fix is one number (`portPercent: 50 → 51`) on the next `npm run port:ledger`, left open for the same reason as r2124's
+refresh: this round does not own `port-manifest.json`.
+
+That is what rule 18 is for — the tracker that cannot be finished honestly becomes a row that can, with the invariant
+named and the exact edit recorded.

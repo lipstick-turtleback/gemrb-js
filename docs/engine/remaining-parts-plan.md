@@ -2940,3 +2940,19 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     One deliberate handoff: `port-manifest.json` needs `npm run port:ledger` to record 50.9, and this round does not own
     that file. `port-depth --check` reports the drift as report-only, so the gate stays green and the next round that
     holds the manifest refreshes it.
+
+72. **r2125 — the classic gate is green, and LB-1 closes on measurement (FA-90).**
+    Rule 8 wants `npm run test:data` before a final commit once the EE data is confirmed working; the last run was
+    r2112, thirteen commits ago, and those rounds touched the spell bar, the store's identify charge, `ContainsView`
+    and the census itself. Re-run: **8 339 passed, 0 failed, 0 skipped** (r2112: 8 294) in 137 s with a **3.43 GiB**
+    tree peak against the 4 GiB ceiling — every classic BG2 check still passes on the demo data, so the sweep has not
+    regressed the classic path.
+    The round also settles **LB-1**, which claimed the hand percentages beside the method census "run 68–99 %" with no
+    evidence behind them. That premise is superseded: the ledger now carries the hand `portPercent` **and** the measured
+    `depthPercent`, `port-depth --check` fails on drift, and the report prints the measured table (the r1928
+    mitigation). Checked across the 25 partial files that carry both: this row's example, `core/Inventory.cpp`, reads
+    **99**, not 68; `Container.cpp` was the one genuine correction (82 → 99, r1944); and 24 of the 25 have
+    `portPercent ≥ depthPercent`, which is the intended direction — completeness is a claim ahead of body depth.
+    The single exception is a real invariant violation and is now its own row: **FA-90**, `IWDOpcodes.cpp` at 50.0
+    against a measured 50.8, whose census backs the measurement (all 113 rows resolve, no stubs). The fix is
+    `portPercent: 50 → 51` on the next ledger run, left open because this round does not own `port-manifest.json`.
