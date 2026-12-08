@@ -6,6 +6,31 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2216 — a "level 5" multiclass member was 5/1, and the other three Setup* laws agree
+
+`R20-TEST-04`'s remaining half is saves/THAC0/lore existing twice. Probing them on retail BG2:EE in
+both engine shapes (chargen: both sides read the actor; level-up: explicit levels on the page side,
+resolved class rows on the facade side) found them **in agreement** — and the probe only got there
+after it was taught two facts about the data:
+
+- **`IE_CLASS` is 1-based** (measured `id2ClassName`: 1 MAGE, 2 FIGHTER, 3 CLERIC, 7 FIGHTER_MAGE,
+  9 FIGHTER_THIEF). The r2214 pin's comments had 8/9 as mage/fighter-mage; they are
+  FIGHTER_CLERIC/FIGHTER_THIEF, corrected in the same round.
+- **`createPartyMember` left the second and third class levels at the CHARBASE template's 1.**
+  A "level 5" fighter/thief therefore answered `IE_LEVEL 5, IE_LEVEL2 1`, and every per-class law
+  (`_SetupLevels`, `SetupHP`, saves, THAC0, lore, `CanLevelUp`) read a character that cannot exist —
+  the first probe "found" a lore divergence (28 vs 40) that was entirely this fixture. The factory
+  now sets every class's level stat from `classTables.levelStats` (CharGen.js:520–543), the same
+  table `_SetupLevels` reads, so a multiclass member carries one level per class.
+
+| Id        | Severity | Port location                   | Oracle                                      | Finding                                                                                                                                                                                                                                                                                                                                                             | Status                                                                                  |
+| --------- | -------- | ------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| R21-MC-01 | P3       | `boot.js` (`createPartyMember`) | `LUCommon.py:155–190`; `CharGen.js:520–543` | The harness factory set only `IE_LEVEL`, leaving `IE_LEVEL2`/`IE_LEVEL3` at the CHARBASE template's 1. A level-5 fighter/thief was 5/1, so every per-class law (SetupHP, saves, THAC0, lore, CanLevelUp) computed on a character nobody could roll, and any host spawning a multiclass PC got the same. Fixed by setting each class's level stat from `levelStats`. | fixed r2216 — pin `r2216-setup-laws-agree.test.js` ("carries one level stat per class") |
+
+The three laws themselves are recorded as verified clean (one line, so a later round need not redo
+it): **saves, THAC0 and lore agree between `GUIScripts/LUCommon.js` and `core/CharGen.js` on five class
+shapes in both engine shapes** — `r2216-setup-laws-agree.test.js`.
+
 ## 2026-12-08 · r2215 — one arithmetic for SetupHP, and IWD2's divisor (R21-HP-01, R21-HP-02)
 
 `R21-HP-01` (open in the ledger since r2214) said the HP law had two implementations. It did — but the

@@ -86,11 +86,12 @@ test("the GUI and facade HP paths agree on retail data", { skip }, async () => {
 		return guiHP;
 	};
 
-	// class 2 = fighter, 8 = mage, 9 = fighter/mage (multi)
+	// IE_CLASS is 1-based on BG2:EE (measured id2ClassName): 2 = FIGHTER, 8 = FIGHTER_CLERIC,
+	// 9 = FIGHTER_THIEF (multi)
 	const plain = [
 		{ label: "fighter 5", classId: 2, level: 5 },
-		{ label: "mage 9", classId: 8, level: 9 },
-		{ label: "fighter/mage 5", classId: 9, level: 5 },
+		{ label: "fighter/cleric 9", classId: 8, level: 9 },
+		{ label: "fighter/thief 5", classId: 9, level: 5 },
 	];
 	for (const c of plain) compare(c.label, c);
 

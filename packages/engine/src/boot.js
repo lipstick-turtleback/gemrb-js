@@ -7243,6 +7243,14 @@ export async function bootEngine({
 		b[IE.IE_CLASS] = classId;
 		b[IE.IE_SEX] = sex;
 		b[IE.IE_LEVEL] = level;
+		// A multiclass member carries one level stat per class (LUCommon.py:_SetupLevels reads
+		// IE_LEVEL/IE_LEVEL2/IE_LEVEL3 by class-name order, CharGen.js:520–543). The CHARBASE
+		// template ships IE_LEVEL2/IE_LEVEL3 at 1, so a "level 5" fighter/thief used to answer
+		// 5/1 and every per-class law (SetupHP/saves/thaco/lore, CanLevelUp) read a character
+		// nobody could have — found r2216 while comparing the two Setup* families.
+		for (const stat of classTables.levelStats?.[classId - 1] ?? []) {
+			if (stat) b[stat] = level;
+		}
 		b[IE.IE_ANIMATION_ID] = animId;
 		actor.Modified = [...b];
 		actor.scriptName = name;

@@ -11492,3 +11492,31 @@ or the second run starts one gold roll late — that was the only failure the ne
 Pins: `packages/engine/test/r2215-hp-law-single-arithmetic.test.js` (9) and the widened
 `r2214-hp-laws-agree.test.js`. Ledger: `R21-HP-01` and new `R21-HP-02` → both `fixed r2215`, rows
 moved to `found-issues-archive.md`.
+
+## 2026-12-08 — r2216: the multiclass harness member was 5/1, and the three remaining Setup* laws agree
+
+`R20-TEST-04`'s other half is saves/THAC0/lore existing twice. The probe for it compares the GUI copies
+(`GUIScripts/LUCommon.js`) with `core/CharGen.js` on retail BG2:EE in both shapes the engine uses —
+chargen (both read the actor) and level-up (explicit levels on the page side, resolved rows on the
+facade side, as LevelUp.py:148–182 does).
+
+It first reported a lore divergence (28 vs 40) on a fighter/thief. That was the fixture, not the law:
+`createPartyMember` set `IE_LEVEL` from its `level` option and left `IE_LEVEL2`/`IE_LEVEL3` at the
+CHARBASE template's 1, so a "level 5" multiclass member was **5/1** — and `_SetupLevels`, `SetupHP`,
+saves, THAC0, lore and `CanLevelUp` all read those stats per class. Any host spawning a multiclass PC
+had the same nonsense character. The factory now writes every class's level stat from
+`classTables.levelStats` (CharGen.js:520–543), the table `_SetupLevels` itself reads.
+
+Two facts worth keeping in the docs, since both tripped the probe:
+
+- **`IE_CLASS` is 1-based on BG2:EE** (`id2ClassName`: 1 MAGE, 2 FIGHTER, 3 CLERIC, 7 FIGHTER_MAGE,
+  9 FIGHTER_THIEF, 10 FIGHTER_MAGE_THIEF). The r2214 HP pin's comments said 8 = mage and 9 =
+  fighter/mage; they are FIGHTER_CLERIC/FIGHTER_THIEF (its DWARVEN_DEFENDER case did use FIGHTER,
+  so the kit measurement was sound). Labels corrected in place.
+- **A multiclass test actor must be built with real levels**, or every per-class law measures the
+  template. The new pin asserts the factory's levels _and_ the law agreement, so the two cannot drift
+  apart again.
+
+With that, the three laws agree across five class shapes and both engine shapes
+(`r2216-setup-laws-agree.test.js`) — recorded as verified clean in the ledger rather than as debt.
+`R21-MC-01` is the one row this round opened, and it is fixed.

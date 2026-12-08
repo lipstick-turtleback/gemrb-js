@@ -9,6 +9,21 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-08T23:20Z · r2216 — a "level 5" multiclass member was 5/1 (R21-MC-01, fixed)
+
+Measuring `R20-TEST-04`'s remaining half (saves/THAC0/lore exist twice) needed a multiclass actor, and
+the probe found the fixture wrong before it found the laws: `createPartyMember` set only `IE_LEVEL`, so
+a "level 5" fighter/thief was **5/1** and every per-class law read a character nobody could roll. The
+factory now writes each class's level stat from `classTables.levelStats` (CharGen.js:520–543) — the
+table `_SetupLevels` itself reads.
+
+With that fixed, the three laws **agree** on five class shapes in both engine shapes:
+`r2216-setup-laws-agree.test.js` (saves/THAC0/lore, chargen and level-up; the pin also fails on the
+5/1 fixture). Also measured: **`IE_CLASS` is 1-based** on BG2:EE — the r2214 HP pin's comments had
+ids 8/9 as mage/fighter-mage; they are FIGHTER_CLERIC/FIGHTER_THIEF, corrected there.
+
+Row moved to [the archive](found-issues-archive.md#2026-12-08--r2216--a-level-5-multiclass-member-was-51-and-the-other-three-setup-laws-agree).
+
 ## 2026-12-08T22:35Z · r2215 — the HP arithmetic exists once, and IWD2's divisor was halving HP
 
 `R21-HP-01` is closed by making the **arithmetic** one function (`core/CharGen.js hpTableGain`,
