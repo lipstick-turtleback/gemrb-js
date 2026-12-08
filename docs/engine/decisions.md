@@ -10029,3 +10029,46 @@ once (a marked rule-21 addition), and the spec says a later change must keep tha
 The spec went through r2159's cite guard, which caught two off-by-one spans before they landed — the
 sound-override block starts at 2208, not 2207, and the header cite started a line late. That is the
 guard doing the job it was built for, one round later.
+
+## 2026-12-08 — a default is behaviour: the settings struct gets a guard and a spec (r2162)
+
+`struct CoreSettings` (`core/InterfaceConfig.h:37–117`) is the aggregate every subsystem reads —
+`MaxPartySize` is the party limit the player sees, `CheatFlag` gates the debug keys, `GUIEnhancements`
+picks the UI variant, `PathfinderThreadsCount` sizes the worker pool — and its defaults are exactly
+what holds when the user's `gemrb.cfg` says nothing. A drifted constant there is a behaviour change
+with no symptom, and nothing was checking it.
+
+**Decision: a default is behaviour, so the defaults are guarded like behaviour.** `scripts/check-config-defaults.mjs`
+parses both sides — the oracle's `struct CoreSettings` and the port's constructor — and compares them
+field by field rather than by count: 54 oracle fields, 66 in the port, 0 missing, 0 mismatched. It is
+in `npm run check` (alias `check:config`), it logs a skip when the oracle checkout is absent instead of
+scoring zero, and it was mutation-checked by setting the port's `MaxPartySize` to 5 (it fails naming
+the field) and back.
+
+Two boundaries are stated rather than silently tolerated:
+
+- **`GemRBPath` is the one documented exception.** Upstream defaults it to `GemDataPath()` — the
+  resources directory derived from the executable's own location. A port has no executable location to
+  derive it from, so the host supplies it; the guard allowlists that single field by name and reason,
+  not the whole file.
+- **The twelve port-only fields are host wrappers, not extra settings.** The guard prints them so the
+  next round can see the shape of the divergence instead of a bare pass.
+
+`docs/engine/specs/interface-config.md` carries the law the guard cannot see (rule 10: dig once). The
+CFG reader is line-oriented with its own quirks worth writing down — blank and `#` lines skipped, the
+split on the **first** `=` only, both sides trimmed; the search order that ends in `./GemRB.cfg` and
+treats "no config at all" as legal; the three consuming lambdas that **erase** every key they take, so
+a typo lands in `vars` instead of being ignored; and every clamp, because a clamp is a rule the player
+feels: `MaxPartySize` to `[1, 10]`, a negative `PathfinderThreadsCount` meaning "detect" through
+`Clamp(hardwareThreads - 1, 2, 8)`, the `immediate`/`queued` whitelist for the main-thread mode, the
+`CDn` candidates constructed from `GamePath` when the config is silent, and the `chitin.key` parent
+probe that lets a config with no `GamePath` still boot.
+
+Writing the spec produced the round's real finding, and it is the reason both halves are in one commit:
+**nine bare `:NNNN` cites in `core/InterfaceConfig.js` pointed at the wrong lines** — the
+`MaxPartySize` clamp cited `:175` for `:179`, the demo fallback `:270` for `:272`, `LoadFromStream` `41–70`
+for `42–73`, and six more. `check-oracle-cites` never saw them because it requires a
+`File.cpp:` prefix, so a bare span in a file whose header already names the source is a shape that
+nothing checks. That gap is now recorded as DOC-8 with the corrected spans, and the spec half is
+covered permanently by `check-spec-cites` — which is what caught the first draft's `InterfaceConfig.h:48–145`
+in a 128-line file before it landed.

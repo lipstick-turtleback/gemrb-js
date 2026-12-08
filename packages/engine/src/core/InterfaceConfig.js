@@ -113,7 +113,7 @@ export class CoreSettings {
 		this.debugMode = 0;
 		this.Logging = true;
 		this.LogColor = -1; // -1 = auto-determine
-		this.MaxPartySize = 6;
+		this.MaxPartySize = 6; // InterfaceConfig.h:92
 		this.GUIEnhancements = 23;
 		this.CheatFlag = true; // InterfaceConfig.h:91
 
@@ -182,8 +182,8 @@ export function loadFromDictionary(cfg, services = {}) {
 	configInt("GUIEnhancements", "GUIEnhancements");
 	configInt("Height", "Height");
 	configInt("KeepCache", "KeepCache");
-	configInt("MaxPartySize", "MaxPartySize");
-	config.MaxPartySize = Math.min(Math.max(1, config.MaxPartySize), 10); // :175
+	configInt("MaxPartySize", "MaxPartySize"); // :178
+	config.MaxPartySize = Math.min(Math.max(1, config.MaxPartySize), 10); // :179
 	configInt("MouseFeedback", "MouseFeedback");
 	configInt("MultipleQuickSaves", "MultipleQuickSaves");
 	configInt("UseAsLibrary", "UseAsLibrary");
@@ -220,11 +220,11 @@ export function loadFromDictionary(cfg, services = {}) {
 	configPath("GUIScriptsPath", "GUIScriptsPath", config.GemRBPath);
 	configPath("GamePath", "GamePath");
 
-	// :249–281 — guess GamePath from chitin.key if the configured one is bad.
+	// :252–284 — guess GamePath from chitin.key if the configured one is bad.
 	let gameFound = true;
 	let testPath = pathJoin(config.GamePath, "chitin.key");
 	if (!fileExists(testPath)) {
-		// :254–257 — the invalid configured path is reported before guessing
+		// :255–257 — the invalid configured path is reported before guessing
 		Log(
 			LogLevel.WARNING,
 			"Interface",
@@ -241,7 +241,7 @@ export function loadFromDictionary(cfg, services = {}) {
 		}
 	}
 	if (!gameFound) {
-		Log(LogLevel.WARNING, "Interface", "Invalid GamePath detected, looking for the GemRB demo!"); // :270
+		Log(LogLevel.WARNING, "Interface", "Invalid GamePath detected, looking for the GemRB demo!"); // :272
 		testPath = pathJoin("..", "demo", "chitin.key");
 		if (fileExists(testPath)) {
 			config.GamePath = pathJoin("..", "demo");
@@ -278,7 +278,7 @@ export function loadFromDictionary(cfg, services = {}) {
 		config.PathfinderMainThreadMode = "immediate";
 	}
 
-	// :328–353 — ModPath + CD1..CD6 (Get does not erase, so these also fall
+	// :329–352 — ModPath + CD1..CD6 (Get does not erase, so these also fall
 	// through into vars below — kept verbatim).
 	const modValue = cfg.getOr("ModPath", "");
 	if (modValue.length) config.ModPath = modValue.split(pathListSeparator).map(resolveFilePath);
@@ -293,12 +293,12 @@ export function loadFromDictionary(cfg, services = {}) {
 		}
 	}
 
-	// :355–358 — everything remaining becomes a game variable.
+	// :354–357 — everything remaining becomes a game variable.
 	for (const [key, val] of cfg) config.vars.set(key, Number.parseInt(val, 10) || 0);
 	return config;
 }
 
-/** LoadFromStream (InterfaceConfig.cpp:41–70) — parse "key = value" CFG lines,
+/** LoadFromStream (InterfaceConfig.cpp:42–73) — parse "key = value" CFG lines,
  * skipping blanks and # comments. */
 export function loadFromStream(text) {
 	const settings = new StringMap();
