@@ -592,6 +592,7 @@ export function openBiographyWindow(svc) {
  */
 function levelsGained(svc, xp, startLevel, className) {
 	let next = startLevel;
+	// bound: the XP threshold must rise; a flat table stops the walk with a warning (GetNextLevels).
 	for (;;) {
 		const threshold = getNextLevelExp(svc, next, className);
 		if (xp < threshold) break;

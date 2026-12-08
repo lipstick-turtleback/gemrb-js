@@ -4660,6 +4660,7 @@ function fxGenerateWish(owner, target, fx, ctx) {
 	const tmp = RAND(1, max);
 	let i = tmp;
 	let pass = true;
+	// bound: i walks back over the rows at most once — the -1 wrap clears `pass`.
 	for (;;) {
 		i--; // -1 stands for TableMgr::npos
 		if (i === tmp || !pass) break;

@@ -931,6 +931,7 @@ export class Scriptable {
 		if (this.WaitCounter && --this.WaitCounter) return;
 		let lastAction = -1;
 		let executed = 0;
+	// bound: MAX_ACTIONS_PER_TICK — a rule-21 cap upstream does not have; the break below logs it.
 		while (true) {
 			if (++executed > MAX_ACTIONS_PER_TICK) {
 				log(

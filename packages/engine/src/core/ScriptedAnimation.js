@@ -540,6 +540,7 @@ export class ScriptedAnimation {
 			this.playOnce();
 		}
 		// the upstream `goto retry` loop.
+		// bound: incrementPhase() raises Phase and the walk returns past P_RELEASE (upstream's `goto retry`, :473–480).
 		for (;;) {
 			if (this.Phase > P_RELEASE) return true;
 			const anim = this.anims[this.Phase * MAX_ORIENT + this.Orientation];

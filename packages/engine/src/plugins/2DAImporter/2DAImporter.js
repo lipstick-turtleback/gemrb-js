@@ -307,6 +307,7 @@ export function parse2da(text, name = "<memory>") {
 
 	// :38–43 — NextLine tests the RAW first char for '#' / '/' comments.
 	const nextLine = () => {
+		// bound: readLine() returns null at EOF.
 		for (;;) {
 			const l = readLine();
 			if (l === null) return null;
@@ -328,6 +329,7 @@ export function parse2da(text, name = "<memory>") {
 	const rows = new Map();
 	/** @type {[string, string[]][]} */
 	const orderedRows = [];
+	// bound: nextLine() returns null at EOF.
 	for (;;) {
 		const l = nextLine();
 		if (l === null) break;

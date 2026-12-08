@@ -2768,6 +2768,7 @@ export class AreaMap extends Scriptable {
 		const queue = [this.runQueue, this.displayQueue];
 		let qq = q;
 		let i = index;
+		// bound: each pass returns, or decrements qq through the two priority buckets.
 		while (true) {
 			switch (qq) {
 				case Priority.RunScripts:
@@ -2796,6 +2797,7 @@ export class AreaMap extends Scriptable {
 	getNextAreaAnimation(iter, gametime) {
 		let i = iter;
 		const anims = this.animations ?? [];
+		// bound: i advances to anims.length, where the walk returns.
 		while (true) {
 			if (i >= anims.length) return { animation: null, iter: i };
 			const a = anims[i++];
@@ -2888,6 +2890,7 @@ export class AreaMap extends Scriptable {
 	getTrapCount(iter) {
 		let cnt = 0;
 		let i = 0; // iter = projectiles.begin()
+		// bound: getNextTrap answers the next index, so the walk advances; no trap ends it.
 		while (true) {
 			const r = this.getNextTrap(i, 0);
 			if (!r.trap) break;

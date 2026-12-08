@@ -202,6 +202,7 @@ function parseSpecList(s) {
 	if (!s.startsWith("[")) return null;
 	let i = 1;
 	const bytes = [];
+	// bound: the index advances by one token each pass (upstream's Explode walk).
 	for (;;) {
 		while (i < s.length && (s[i] === " " || s[i] === "\t" || s[i] === "\n" || s[i] === "\r")) i++;
 		const m = /^\d+/.exec(s.slice(i));

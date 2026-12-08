@@ -9888,3 +9888,29 @@ rather than only by the guard, because a log nobody can observe is not a pin:
 Scope, stated so the guard is not mistaken for more than it is: `false`/`-1` results stay out (no
 reliable signature), and a log written *after* the return does not count — it is unreachable. The
 header says both.
+
+## 2026-12-08 — rule 21's loop half gets the same treatment (r2157)
+
+Rule 21 has two failure classes: unbounded loops and memory that never shrinks. The memory
+half has had an instrument since `mem-guard`; the loop half has been kept by reading, and a
+`while (true)` is precisely the construct whose escape a later edit can remove without breaking
+a single test.
+
+The population turned out to be small and finite: **20 `while (true)`/`for (;;)` loops** in the
+engine, the SDL proxy and the browser host. All 20 were read in this round. **None is unsound.**
+The arguments are ordinary, which is the point of writing them down: stream EOF (`DataStream::ReadLine`),
+an index that advances, a rectangle that shrinks, a list that drains, an explicit
+`MAX_ACTIONS_PER_TICK`, a level threshold that must rise, a two-pass inflate, Bresenham's step, and
+upstream's own `goto retry` phase walk. Not one wanted a code change; each now carries a `bound:`
+line above it saying which argument applies.
+
+`scripts/check-loop-bounds.mjs` keeps it that way, inside `npm run check`: a `while (true)` or
+`for (;;)` needs a `bound:` comment in the **two lines above it**. The window is deliberately
+narrow — the first version allowed three, and a function's own doc comment could satisfy it, so the
+guard was measuring the wrong comment. The implication for future work is stated in the header: if
+a loop's bound is upstream's, cite upstream's; if the bound is a rule-21 cap this port added
+(`Scriptable.ProcessActions`), say so in the line.
+
+Same trade as `check-catch-logs` (r2155) and `check-refusal-logs` (r2156): the guard cannot prove
+termination, and does not pretend to. It forces the review to happen once, in front of the loop, and
+then makes the *next* such loop arrive reviewed instead of discovered later by a hung test.

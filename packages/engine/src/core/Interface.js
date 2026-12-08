@@ -1825,6 +1825,7 @@ export function cheatEnabled(config) {
 /** Full text of an opened stream via the ReadLine loop (upstream parses the file whole). */
 function streamText(stream) {
 	let text = "";
+	// bound: the stream returns null at EOF (DataStream::ReadLine), so the walk ends with the file.
 	for (;;) {
 		const line = stream.readLine();
 		if (line === null) break;

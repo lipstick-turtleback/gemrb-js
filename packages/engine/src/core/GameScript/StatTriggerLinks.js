@@ -2901,6 +2901,7 @@ export const statTriggerLinks = [
 			}
 			if (!iniStream) return 0;
 			iniStream.rewind();
+			// bound: the ini stream returns null at EOF — the trigger reads the whole file once.
 			for (;;) {
 				const line = iniStream.readLine();
 				if (line === null) break; // DataStream::Error

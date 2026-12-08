@@ -50,6 +50,7 @@ export function parsePvrz(data, opts = {}) {
 	let decompressed = false;
 	let r = new MemoryStream("pvrz", bytes);
 	let bigEndian = false;
+	// bound: the walk re-enters only after inflating the payload, so it runs at most twice.
 	for (;;) {
 		const signature = r.readDword();
 		if (signature === 0x50565203) {

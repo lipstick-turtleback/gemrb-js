@@ -301,6 +301,7 @@ export class WorldMap {
 	findNearestEntry(areaName) {
 		let value = parseInt(areaName.slice(2, 6), 10) || 0;
 		const prefix = areaName.slice(0, 2);
+		// bound: value decreases and the sweep stops at the first multiple of 1000 (GetArea's name walk).
 		for (;;) {
 			const tmp = prefix + String(value).padStart(4, "0");
 			const ret = this.getArea(tmp);

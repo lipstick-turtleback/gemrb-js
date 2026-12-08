@@ -176,6 +176,7 @@ export class TextSpan extends Content {
 
 				// trim against other content and our own earlier segments (:100–132)
 				let jumped = false; // the w<=0 case jumps straight to `newline:` (:140–144)
+				// bound: each pass trims lineSegment by the exclusion's own edge, so it strictly shrinks (:126–145).
 				for (;;) {
 					excluded = this.parent?.contentRegionForRect?.(lineSegment) ?? null;
 					if (!excluded) {
@@ -683,6 +684,7 @@ export class ContentContainer extends View {
 		}
 		let top = exclusion.y;
 		let bottom = exclusion.y;
+		// bound: each pass removes one content, so the container drains (:629).
 		for (;;) {
 			const rgn = this.contentRegionForRect(exclusion);
 			if (!rgn) break;

@@ -511,6 +511,7 @@ function bresenham(x0, y0, x1, y1, drawLast, out) {
 	let err = dx + dy;
 	let x = x0;
 	let y = y0;
+	// bound: Bresenham advances x or y toward (x1,y1) on every pass.
 	for (;;) {
 		if (x === x1 && y === y1) {
 			if (drawLast) out.push(x, y, 1, 1);

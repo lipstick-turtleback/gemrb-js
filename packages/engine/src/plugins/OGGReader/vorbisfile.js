@@ -102,6 +102,8 @@ export function ov_info(vf) {
  * forward, and a call that does not is the end, so the loop stops (rule 21).
  */
 function nextPacket(vf) {
+	// bound: every pass moves the stream forward (streamPos changes), and a pass that does
+	// not is reported as the end by the eof/error check below (rule 21).
 	for (;;) {
 		const before = vf.vf.streamPos;
 		const len = { v: 0 };

@@ -422,6 +422,7 @@ export function makeDirectory(path) {
  */
 export function makeDirectories(path) {
 	let from = 0;
+	// bound: `from` advances past each delimiter, and the path is finite.
 	for (;;) {
 		const at = path.indexOf(PathDelimiter, from);
 		const end = at === -1 ? path.length : at;
