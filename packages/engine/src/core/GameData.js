@@ -1592,7 +1592,7 @@ export class GameData {
 			if (bonus === 0) return 0;
 			return Math.min(6, Math.trunc(level / bonus));
 		}
-		// extend the last level value to infinity; `static int cols` (:853) is read once
+		// extend the last level value to infinity; `static int cols` (:851) is read once
 		this._monkBonCols ??= monkBon.getColumnCount();
 		const cols = this._monkBonCols;
 		const lvl = level >= cols ? cols : level;

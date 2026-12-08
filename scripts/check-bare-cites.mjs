@@ -27,8 +27,18 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-/** Suspects measured on 2026-12-08, after r2163–r2172 corrected the iwd2 GUI-script families (Abilities, Enemy, Spells, GUISPL, Feats), the two plugins, the core modules, boot.js, the pst GUI pages, the iwd2 chargen pages, CharGen9 and CharOverview; r2188 fixed GUILOAD's overrun and the SkillsHide range; r2189 fixed AreaAnimation's two-sided cites. */
-export const CEILING = 29;
+/**
+ * Suspects allowed (r2219's discipline: a family that is fixed lowers the number in the same commit).
+ * r2163–r2172 corrected the iwd2 GUI-script families, the two plugins, the core modules, boot.js and the
+ * pst GUI pages; r2188 fixed GUILOAD's overrun; r2189 AreaAnimation's two-sided cites. **r2224 took the
+ * last 21 to zero** — 4 past EOF (a cite into a file that does not have that line) and 17 that pointed
+ * at a blank oracle line, i.e. every one was a wrong cite, not a formatting preference: boot's phantom
+ * `:4590`, Control's `:354` for a 352-line file, Tooltip's `:1979` and Movable's `:2693` naming the wrong
+ * file, GameControl's `:351`/`:918`/`:1090`, View's `:614`/`:616`, AREFormat's `:888`, CHUImporter's
+ * `:193`, GUIScript's `:12686`/`:4844`, OGGReader's six (off by eighteen lines), and IniSpawn's header,
+ * which cited its own JS lines as if they were oracle ones. Zero is now the law.
+ */
+export const CEILING = 0;
 /** A scanner that stops finding cites must not report a clean tree. */
 export const FLOOR = 6000;
 export const SCAN_DIRS = ["packages/engine/src"];

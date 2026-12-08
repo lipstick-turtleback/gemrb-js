@@ -9,6 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T05:50Z · r2224 — all 21 bare-cite suspects were wrong cites; the ceiling is now zero (R22-CITE-01, fixed)
+
+`check-bare-cites` sat at 21 suspects under a ceiling of 29: 4 cites into a line the named file does not
+have (`past EOF`) and 17 that landed on a blank oracle line. Each was re-derived against the oracle and
+every one was a real error — two named the wrong file (`Movable`'s `:2693` is `Map.cpp`, `Tooltip`'s
+`:1979` is `Interface.cpp`), six in `OGGReader` were a single off-by-eighteen family, six in
+`IniSpawn.js`'s header were the port's **own** JS line numbers read as oracle spans, and the rest were
+off by one to four lines.
+
+The ceiling is **0** now (`CEILING`, pinned by `check-bare-cites.test.js`: it must be lowered as families
+are fixed, never raised), so the next suspect fails the gate instead of joining a backlog.
+
+Row moved to [the archive](found-issues-archive.md#2026-12-09--r2224--every-bare-cite-suspect-was-a-wrong-cite-and-the-ceiling-is-zero-r22-cite-01).
+
 ## 2026-12-09T05:05Z · r2223 — verified clean: the facade's level-up is a state machine, not a formula
 
 `levelUpActor` is the whole facade chain — `prepareLevelUpActor` (LevelUp.py:148–182) plus its `commit`

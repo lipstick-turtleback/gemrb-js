@@ -709,8 +709,8 @@ export class View {
 	setFrameOrigin(p) {
 		if (this.frame.x === p.x && this.frame.y === p.y) return; // :612
 		const oldP = new Point(this.frame.x, this.frame.y);
-		this.frame = new Region(p.x, p.y, this.frame.w, this.frame.h); // :614
-		this.markDirty(); // :616
+		this.frame = new Region(p.x, p.y, this.frame.w, this.frame.h); // :615
+		this.markDirty(); // :617
 		this.originChanged(oldP); // :618
 	}
 

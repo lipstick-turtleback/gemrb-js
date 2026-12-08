@@ -76,7 +76,7 @@ export const AV_TYPE = Object.freeze({
 	LR3: 5, // IE_ANI_SIX_FILES_2, e.g. MOGR
 	TWENTYTWO: 6, // IE_ANI_TWENTYTWO "5+3", e.g. MDGU1/MSKL1 (AddMHRSuffix :2015)
 	BIRD: 7,
-	FOUR_FILES_3: 18, // IE_ANI_FOUR_FILES_3 civilians (NBOY/NSIM/NFAM…): [NAME][H|L]G1[/E] (AddHLSuffix :735)
+	FOUR_FILES_3: 18, // IE_ANI_FOUR_FILES_3 civilians (NBOY/NSIM/NFAM…): [NAME][H|L]G1[/E] (CharAnimations.cpp:695–698)
 });
 
 /**

@@ -463,7 +463,7 @@ function getSlider(c, frame, services) {
 	);
 	// CHUImporter.cpp:190 — the background MOS lookup is unconditional.
 	slider.setImage(SliderImage.Background, services.getBackgroundSprite?.(c.background) ?? null);
-	// :193 — the knob BAM lookup is unconditional too (a miss just resets state).
+	// :194 — the knob BAM lookup is unconditional too (a miss just resets state).
 	const bam = services.getAnimationFactory?.(c.knobImage) ?? null;
 	if (bam) {
 		// CHUImporter.cpp:194–199 always selects cycle zero.

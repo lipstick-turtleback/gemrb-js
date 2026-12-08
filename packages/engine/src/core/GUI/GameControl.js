@@ -938,7 +938,7 @@ export class GameControl extends View {
 			video.drawPoint(q4.add(offsetH), color);
 		}
 		if (i >= points.length - 4) {
-			// Upstream asserts (:351); rule 12 turns the failure into a logged refusal.
+			// Upstream asserts (:358); rule 12 turns the failure into a logged refusal.
 			Log(LogLevel.ERROR, "GUI", `DrawTargetReticle: ellipse geometry exhausted at size ${size}`);
 			return;
 		}
@@ -1413,7 +1413,7 @@ export class GameControl extends View {
 			case "c": {
 				// force cast a hardcoded spell: caster = last selected, target = hover
 				if (!game.selected.length) break; // :915–916
-				const hover = this.getHoverObject(); // :918
+				const hover = this.getHoverObject(); // :919–920
 				if (hover) {
 					const src = game.selected[0]; // :919
 					src.setSpellResRef?.(TEST_SPELL); // :920
@@ -1570,7 +1570,7 @@ export class GameControl extends View {
 			case "y": {
 				if (lastActor) {
 					// using an action so the actor is killed correctly (synchronisation)
-					lastActor.stop?.(); // :1090
+					lastActor.stop?.(); // :1087–1089
 					const newfx = (type) =>
 						lastActor.fxqueue?.createEffect?.(
 							damageRef,

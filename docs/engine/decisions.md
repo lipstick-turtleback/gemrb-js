@@ -11627,3 +11627,16 @@ again. Pinned by `r2223-levelup-e2e.test.js`.
 The repeat-call assertion is the one that matters: `levelUpActor` runs `prepareLevelUpActor` and then its
 `commit`, so a `commit` that did not write the level stat would let any caller re-grant the same level
 forever — a silent double-level that no stat comparison would notice until HP looked wrong.
+
+## 2026-12-09 — r2224: the bare-cite ceiling goes to zero, because every suspect was a wrong cite
+
+`check-bare-cites` had a ceiling of 29 and 21 suspects. The tempting reading was "some of those are the
+scanner's own noise". Re-deriving each said otherwise: 4 pointed past the end of the named file, 17 landed
+on a blank line. Two named the wrong file outright (`Movable`'s `:2693` is `Map.cpp`; `Tooltip`'s `:1979`
+is `Interface.cpp`), six in `OGGReader` were one family off by eighteen lines, and six in `IniSpawn.js`'s
+header were the port's own JS line numbers — written bare inside a paragraph that named oracle files, so
+the scanner read them as oracle spans and so would a later human.
+
+All 21 corrected from the oracle text, the ceiling set to **0**, and the number pinned in
+`check-bare-cites.test.js`. The general lesson: a ratchet held above zero invites the belief that the
+remainder is noise; when a family is small enough to read, read it and take it to zero.

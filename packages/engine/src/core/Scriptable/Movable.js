@@ -338,7 +338,7 @@ export class Movable extends Selectable {
 	/** ScheduleFindPath (Movable.cpp:644–697) — cancel-then-file: request data is
 	 * read on the main thread; WalkTo adds PF_ACTORS_ARE_BLOCKING + the CAN_BUMP
 	 * repath privilege; state becomes FindPathScheduled. Map.runAway migrated to
-	 * the upstream call shape (:2693) — the legacy fifth-slot flags shim is gone.
+	 * the upstream call shape (Map.cpp:2693) — the legacy fifth-slot flags shim is gone.
 	 * — verified, unit-tested (movable-verify.test.js). */
 	scheduleFindPath(
 		requestType,

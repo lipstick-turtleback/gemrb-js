@@ -2783,7 +2783,7 @@ let gameTypeHintWeight = 0;
 
 /**
  * AddGameTypeHint (GUIScript.cpp:12672–12685) — the highest weight wins and a tie keeps the
- * first hint (a plain `>`, `:12686`). Exported so the autodetect runner can be given a
+ * first hint (a plain `>`, `:12679`). Exported so the autodetect runner can be given a
  * facade that only carries this one binding.
  * @param {string} type the game type, e.g. "bg2" | "iwd2"
  * @param {number} weight the confidence; standard games stay at or below 100
@@ -4270,7 +4270,7 @@ export const PY_BINDINGS = Object.freeze({
 	 * deactivates it. */
 	SetMapRegion: (gs, name, trapScript = null) => {
 		const ip = findInfoPoint(gs, name);
-		if (!ip) return null; // upstream ignores an unknown region (:4844)
+		if (!ip) return null; // upstream ignores an unknown region (:9974)
 		if (trapScript === null) ip.Flags |= TRAP.DEACTIVATED;
 		else {
 			ip.Flags &= ~TRAP.DEACTIVATED;

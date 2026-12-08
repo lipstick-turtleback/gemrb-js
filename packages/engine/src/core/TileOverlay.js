@@ -83,7 +83,7 @@ export class TileOverlay {
 		const ovTile = overlay.tiles[0]; // :64 — only 1x1 tiles now
 		if (!(tile.om & mask)) return;
 
-		// :68 — half transparent except for BG1.
+		// :75 — half transparent except for BG1.
 		const layered = this.hasFeature(GFFlags.LAYERED_WATER_TILES);
 		const transFlag = layered ? BlitFlags.HALFTRANS : BlitFlags.NONE;
 		this.videoDriver?.blitGameSprite(

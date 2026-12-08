@@ -6,6 +6,37 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-09 · r2224 — every bare-cite suspect was a wrong cite, and the ceiling is zero (R22-CITE-01)
+
+`check-bare-cites` reported 21 suspects under a ceiling of 29 — 4 **past EOF** (a cite into a line the
+named file does not have) and 17 that landed on a **blank** oracle line. Re-derived each against the
+oracle, and every one was a real error, not a formatting preference:
+
+| port site                                                                              | cited                                                      | the oracle line it meant                                                                                                                        |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `boot.js` getDictionary                                                                | `:4590`                                                    | `Interface.cpp:2009–2013` (the `:4590` line never existed)                                                                                      |
+| `core/GUI/Control.js`                                                                  | `:354` (file is 352 lines)                                 | `Control.cpp:207–212` — `ClearActionTimer`'s guard                                                                                              |
+| `core/GUI/Tooltip.js`                                                                  | `:1979`                                                    | `Interface.cpp:1973–1980` — `Interface::CreateTooltip`'s font                                                                                   |
+| `core/Scriptable/Movable.js`                                                           | `:2693`                                                    | `Map.cpp:2693` — the file was named in the prose, not the span                                                                                  |
+| `core/GUI/GameControl.js`                                                              | `:351`, `:918`, `:1090`                                    | `:358` (the assert), `:919–920`, `:1087–1089`                                                                                                   |
+| `core/GUI/View.js`                                                                     | `:614`, `:616`                                             | `:615` (`frame.origin = p`), `:617` (`MarkDirty()`)                                                                                             |
+| `plugins/AREImporter/AREFormat.js`                                                     | `:888`                                                     | `:885–886` (the `Seek(8, GEM_CURRENT_POS)`)                                                                                                     |
+| `plugins/CHUImporter/CHUImporter.js`                                                   | `:193`                                                     | `:194` (the knob BAM lookup)                                                                                                                    |
+| `plugins/GUIScript/GUIScript.js`                                                       | `:12686`, `:4844`                                          | `:12679` (the tie-break `>`), `:9974` (`if (ip)`)                                                                                               |
+| `plugins/OGGReader/OGGReader.js`                                                       | `:117–119`, `:123`, `:124–126`, `:127–129`, `:130`, `:135` | `:99–101`, `:105`, `:106–108`, `:109–111`, `:112`, `:117` — the whole set was eighteen lines out                                                |
+| `core/Avatars.js`                                                                      | `AddHLSuffix :735`                                         | `CharAnimations.cpp:695–698`, the doc block with the `[NAME][H                                                                                  | L]G1[/E]` template |
+| `core/EffectQueue.js` / `core/GameData.js` / `ScriptedAnimation.js` / `TileOverlay.js` | `:790`, `:853`, `:470`, `:68`                              | `:787`, `:851`, `:471–472`, `:75`                                                                                                               |
+| `core/IniSpawn.js` header                                                              | `:422`, `:578`, `:591`, `:598`, `:616`, `:621`             | its **own JS lines**, read as oracle spans — now `IniSpawn.js:430/586/635/606/624/629`, each beside its oracle line (`357/787/628/817/837/843`) |
+
+The ceiling is now **0** (`CEILING`, pinned by `check-bare-cites.test.js`), so a new suspect fails the
+gate instead of joining a backlog. `IniSpawn.js`'s header was the one structural finding: a port line
+number written bare inside a paragraph that names oracle files reads as an oracle cite, and six of them
+did.
+
+| Id          | Severity | Port location                                      | Oracle                 | Finding                                                                                                                                                                                                                                                                                                   | Status                                                                    |
+| ----------- | -------- | -------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| R22-CITE-01 | P3       | the 15 files above; `scripts/check-bare-cites.mjs` | the lines in the table | 21 of 6 983 bare spans were suspects: 4 past EOF and 17 on a blank line. Every one was re-derived and corrected (2 cited a file that does not own the span, 6 were a whole off-by-eighteen family in OGGReader, 6 in IniSpawn's header were the port's own line numbers). The ceiling dropped 29 → **0**. | fixed r2224 — `CEILING = 0`, pinned by `scripts/check-bare-cites.test.js` |
+
 ## 2026-12-09 · r2219 — the ledger grows an instrument for its own rule (R21-LED-01)
 
 `R21-LED-01` is about the ledger's own hygiene: rule 18 says a fixed row moves to this file in the

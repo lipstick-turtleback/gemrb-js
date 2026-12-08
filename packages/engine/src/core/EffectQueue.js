@@ -1983,7 +1983,7 @@ export class EffectQueue {
 			q.hasEffectWithParamPair({ name: "Protection:SpellLevel", opcode: -1 }, fx.Power, 0) &&
 			!self
 		) {
-			Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity"); // :790
+			Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity"); // :787
 			return 0;
 		}
 		// source immunity (spell name); unspecified source is never resisted

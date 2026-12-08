@@ -530,7 +530,7 @@ export class ScriptedAnimation {
 			if (this.Duration !== 0xffffffff) this.Duration = (this.Duration + game.gameTime) >>> 0;
 			this.justCreated = false;
 		}
-		// :470 — looping forever and bumped by an effect.
+		// :471–472 — looping forever and bumped by an effect.
 		if (
 			this.effect_owned &&
 			this.SequenceFlags & IE_VVC.LOOP &&

@@ -369,7 +369,7 @@ export class Control extends View {
 				"DragOperation: scheduling DragDropCreate on {}",
 				this.varName ?? this.controlId,
 			);
-			this.actionTimer = setTimer(() => handler(this), 0, 0); // Control.cpp:246 — keep the handle so the guard at :354 can see it
+			this.actionTimer = setTimer(() => handler(this), 0, 0); // Control.cpp:246 — keep the handle so ClearActionTimer's guard (Control.cpp:207–212) can see it
 		}
 		return new ControlDragOp(this);
 	}

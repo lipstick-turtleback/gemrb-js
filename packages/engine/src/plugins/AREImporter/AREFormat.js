@@ -621,7 +621,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		// (Door.cpp:91–98, TileMap.cpp:307–315).
 		const nameStrRef = rd.readDword(); // trigger name
 		const dialog = rd.readResRef();
-		if (automapIni) rd.seek(rd.Pos + 8, GEM_STREAM_START); // AUTOMAP_INI tail seek, :888
+		if (automapIni) rd.seek(rd.Pos + 8, GEM_STREAM_START); // AUTOMAP_INI tail seek, :885–886
 		// Open/closed polygons are world-coordinate vertices of the shared
 		// pool (Gem_Polygon, :900–920); the impeded blocks index the same
 		// pool but hold SearchmapPoint CELL coordinates stamped onto the

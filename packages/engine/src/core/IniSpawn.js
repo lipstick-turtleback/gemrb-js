@@ -12,9 +12,11 @@
 // spawn-point selection; SpawnEntry groups critters with a respawn interval; VariableSpec is a
 // name/value condition pair.
 //
-// The class is complete, not staged: `readCreature` (:422, ReadCreature IniSpawn.cpp:132–190),
-// `spawnGroup` (:578), `spawnCreature` (:591), `initialSpawn` (:598), `exitSpawn` (:616) and
-// `checkSpawn` (:621) all run against the injected Map/Actor/DataFileMgr services. (The old
+// The class is complete, not staged: `readCreature` (IniSpawn.js:430, oracle ReadCreature
+// IniSpawn.cpp:357), `spawnGroup` (IniSpawn.js:586, oracle :787), `spawnCreature` (IniSpawn.js:635,
+// oracle :628), `initialSpawn` (IniSpawn.js:606, oracle :817), `exitSpawn` (IniSpawn.js:624, oracle
+// :837) and `checkSpawn` (IniSpawn.js:629, oracle :843) all run against the injected
+// Map/Actor/DataFileMgr services. (The old
 // "stage 2/4, needs the DataFileMgr" header outlived the port — W10-WORLD-14.)
 
 import { IE } from "../includes/ie_stats.js";

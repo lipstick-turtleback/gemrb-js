@@ -4016,9 +4016,9 @@ export async function bootEngine({
 		// The value form (name, default), the same shape the GameControl bag uses; the bag
 		// carried no reader, so `EnableRollFeedback()` was a constant 0 and IWD2 Cleave's
 		// forced roll line could never print (wave 19 W19-S3-02).
-		// `getDictionary()` is Interface::GetDictionary (the same store boot's local
-		// `dictionary` binds at :4590), called directly so an early boot call cannot hit the
-		// binding's TDZ.
+		// `getDictionary()` is Interface::GetDictionary (Interface.cpp:2010–2013; boot's own
+		// `dictionary` bag is the same store), called directly so an early boot call cannot hit
+		// the binding's TDZ.
 		getDictionary: (name, def = 0) => getDictionary().get(name) ?? def,
 		// the message-window sinks (DisplayMessage.cpp:133–221). Without them every engine-side
 		// displaymsg call (roll strings, constant strings, rest messages) went nowhere.

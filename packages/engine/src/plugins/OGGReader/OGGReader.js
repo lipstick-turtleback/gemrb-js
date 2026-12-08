@@ -178,20 +178,20 @@ export class OggReader {
 	 */
 	readSamples(buffer, count) {
 		let n = count;
-		if (this.samplesLeft < n) n = this.samplesLeft; // :117–119
+		if (this.samplesLeft < n) n = this.samplesLeft; // :99–101
 		let samplesGot = 0;
 		let samplesNeed = n;
 		let offset = 0;
 		while (samplesNeed) {
-			let rd = ov_read(this.oggStream, buffer, offset, samplesNeed << 1); // :123
-			if (rd === OV_HOLE) continue; // :124–126 (the shim never reports a hole)
-			if (rd <= 0) break; // :127–129
-			rd >>= 1; // :130
+			let rd = ov_read(this.oggStream, buffer, offset, samplesNeed << 1); // :105
+			if (rd === OV_HOLE) continue; // :106–108 (the shim never reports a hole)
+			if (rd <= 0) break; // :109–111
+			rd >>= 1; // :112
 			offset += rd;
 			samplesGot += rd;
 			samplesNeed -= rd;
 		}
-		this.samplesLeft -= samplesGot; // :135
+		this.samplesLeft -= samplesGot; // :117
 		return samplesGot;
 	}
 
