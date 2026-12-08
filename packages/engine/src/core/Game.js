@@ -264,7 +264,7 @@ export class Game extends Scriptable {
 		return this.npcs.indexOf(actor);
 	}
 
-	/** AddNPC / DelNPC (Game.cpp:955–978,276–288). */
+	/** AddNPC (Game.cpp:955–978) / DelNPC (:276–290). */
 	addNPC(actor) {
 		const existing = this.inStore(actor);
 		if (existing >= 0) return existing;
@@ -416,7 +416,7 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** GetGlobalActorByGlobalID / GetActorByGlobalID (Game.cpp:207–220,2413–2420). The `>>> 0`
+	/** GetGlobalActorByGlobalID (Game.cpp:207–220) / GetActorByGlobalID (:2413–2420). The `>>> 0`
 	 * is the ieDword parameter: a JS caller can hand in a negative id and upstream's unsigned
 	 * compare would have wrapped it. */
 	getGlobalActorByGlobalID(id) {
@@ -1137,7 +1137,7 @@ export class Game extends Scriptable {
 		}
 		if (!individual) return;
 		// FT_MISC feedback (Game.cpp:1250–1261), skipped entirely when the share is 0
-		// HasFeedback(FT_MISC) — the FEEDBACK namespace, not GFFlags (Game.cpp:1250;
+		// HasFeedback(FT_MISC) — the FEEDBACK namespace, not the GFFlags feature enum (Game.cpp:1250;
 		// Interface.h:243–253: FT_MISC=32 is a bit of FeedbackLevel, while GFFlags bit 32
 		// is DEATH_ON_ZERO_STAT — a different concept)
 		if (this.svc().hasFeedback?.(FT.MISC)) {

@@ -149,20 +149,20 @@ export class AreaAnimation {
 		if (this.flags & AreaAnimationFlags.Palette) this.setPalette(this.PaletteRef);
 	}
 
-	/** SetPalette (AreaAnimation.cpp:97–102). */
+	/** SetPalette (AreaAnimation.cpp:107–112). */
 	setPalette(pal) {
 		this.flags |= AreaAnimationFlags.Palette;
 		this.PaletteRef = pal;
 		this.palette = this.getPalette(this.PaletteRef);
 	}
 
-	/** Schedule (AreaAnimation.cpp:104–112) — the appearance bits vs gametime. */
+	/** Schedule (AreaAnimation.cpp:114–122) — the appearance bits vs gametime. */
 	schedule(gametime) {
 		if (!(this.flags & AreaAnimationFlags.Active)) return false;
 		return schedule(this.appearance, gametime, this.timeStruct);
 	}
 
-	/** GetHeight (AreaAnimation.cpp:114–117). */
+	/** GetHeight (AreaAnimation.cpp:124–127). */
 	getHeight() {
 		return this.flags & AreaAnimationFlags.Background ? ANI_PRI_BACKGROUND : this.height;
 	}

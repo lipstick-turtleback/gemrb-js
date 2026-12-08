@@ -62,13 +62,13 @@ export class LRUCache {
 		item.queueItem = this.back;
 	}
 
-	/** Lookup (LRUCache.h:84–90). */
+	/** Lookup (LRUCache.h:102–108). */
 	lookup(key) {
 		const item = this.map.get(key);
 		return item ? item.value : null;
 	}
 
-	/** Touch (LRUCache.h:92–103). */
+	/** Touch (LRUCache.h:110–121). */
 	touch(key) {
 		const item = this.map.get(key);
 		if (item) {
@@ -78,7 +78,7 @@ export class LRUCache {
 		return false;
 	}
 
-	/** Remove (LRUCache.h:105–118). */
+	/** Remove (LRUCache.h:123–137). */
 	remove(key) {
 		const item = this.map.get(key);
 		if (item) {

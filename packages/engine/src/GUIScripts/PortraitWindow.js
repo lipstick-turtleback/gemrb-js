@@ -42,7 +42,7 @@ const FRAME_PC_TARGET = 1;
 // GUIDefines.py:180 GS_PORTRAITPANE — the portrait-pane hide bit (GameScreen flags).
 const GS_PORTRAITPANE = 64;
 
-/** MinimizePortraits (PortraitWindow.py:239–240): BG2/EE hiding of the portrait
+/** MinimizePortraits (PortraitWindow.py:252–253): BG2/EE hiding of the portrait
  * pane via the GS_ screen flags. */
 export function minimizePortraits(svc) {
 	svc.setGUIFlags?.(GS_PORTRAITPANE, BitOp.OR);
@@ -227,7 +227,7 @@ export function getPortraitButtons(win, svc, extraSlots = 0, mode = "vertical") 
 	return list;
 }
 
-/** SetupButtonBorders (PortraitWindow.py:222–237): green selection, yellow target. */
+/** SetupButtonBorders (PortraitWindow.py:239–250): green selection, yellow target. */
 function setupButtonBorders(button, isIWD2) {
 	const yellow = new Color(255, 255, 0, 255);
 	const green = new Color(0, 255, 0, 255);
@@ -291,8 +291,9 @@ function addHPLabel(button, pcID, svc) {
 /**
  * SetIcons flag text (PortraitWindow.py:325–351): a blank slot plus the dialog
  * (154) / shopping (155) icon, then the level-up icon (255) with padding.
- * BARTER_PC is set by Interface::OpenStore (Interface.cpp:3514–3534); until that
- * slice lands the shopping icon simply never appears.
+ * BARTER_PC is set by SetCurrentStore (Interface.cpp:3517–3539, the write is
+ * :3534) and cleared by CloseCurrentStore (:3514); until that slice lands the
+ * shopping icon simply never appears.
  */
 function portraitFlagText(pcID, svc, views) {
 	const blank = svc.isBG2OrEE ? String.fromCharCode(238) : String.fromCharCode(32);

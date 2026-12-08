@@ -9353,3 +9353,27 @@ function that really carries the claim (`STAT_MOD(IE_DIPLOMACY)` at :1980, `Modi
 `actor-damage.js`'s `IF_ACTIVE (Actor.cpp:4455–4538)` is the narrowest miss of the sweep: the
 flag write is on **4539**, one line past the range. A range that stops one line short of the
 statement it is cited for is indistinguishable from drift.
+
+## 2026-12-07 · r2140 — GUI-5: seven source files (21 rows); two names that were renamed upstream
+
+`LRUCache.js`, `MusicLoop.js`, `AreaAnimation.js`, `Game.js`, `GSUtils.js` and both
+`PortraitWindow.js` variants are clean; the backlog is 343.
+
+Three of the rows were not drift at all but **name changes the port never followed**:
+
+- `Control::SetVarAssoc` no longer exists. The port's `bindDictVariable` mirrors
+  `Control::BindDictVariable` (`Control.cpp:179–200`), whose `GetDictOp() == BitOp::SET` branch
+  calls `UpdateDictValue()`. A cite to a deleted function reads as plausible and is unfindable.
+- `Interface::OpenStore` no longer exists either. `BARTER_PC` is written by
+  `Interface::SetCurrentStore` (`:3534`) and cleared by `CloseCurrentStore` (`:3514`) — the port
+  cited the 3514–3534 span, which is two functions' worth of lines either side of the write.
+- `WF_BORDERLESS` / `IE_GUI_VIEW_IGNORE_EVENTS` are **GUIDefines.py** spellings. In C++ the same
+  bits are the enumerators `Borderless` (`Window.h:59`) and `IgnoreEvents` (`View.h:64`). A Python
+  constant in a C++ name slot is the same defect as a port-local name (r2137) in a different
+  dialect.
+
+`GSUtils.js` carried the third *swapped-pair* this sweep has found (`DisplayStringCore` cited at
+the VC function's lines and vice versa) — the pattern to watch is a two-name/two-number comment
+written in one pass: the numbers are usually both right, only their order is not. And
+`Game.js`'s grouped two-range form `A / B (x–y,z–w)` is the same class: split it and both halves
+verify.

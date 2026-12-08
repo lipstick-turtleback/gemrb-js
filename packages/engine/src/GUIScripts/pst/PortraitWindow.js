@@ -68,7 +68,7 @@ export function getPortraitButtons(window) {
 			Log(LogLevel.WARNING, "pst/PortraitWindow", "GetPortraitButtons: control {} is missing", i);
 			continue;
 		}
-		// Control::SetVarAssoc (Control.cpp:190–203) mirrors the value into the dictionary.
+		// Control::BindDictVariable (Control.cpp:179–200) mirrors the value into the dictionary.
 		btn.bindDictVariable("portrait", i + 1);
 		portraitList.push(btn);
 	}
@@ -122,7 +122,7 @@ export function openPortraitWindow(svc, pos = WindowPosition.Right | WindowPosit
 		return null;
 	}
 	viewAddAlias(window, "PORTWIN", 0); // :37 AddAlias("PORTWIN")
-	// :38 — one flag word: WF_BORDERLESS (Window.h:59) and IE_GUI_VIEW_IGNORE_EVENTS (View.h:64).
+	// :38 — one flag word: Borderless (Window.h:59) and IgnoreEvents (View.h:64).
 	window.setFlags(WindowFlags.Borderless | ViewFlags.IgnoreEvents, BitOp.OR);
 
 	// :41–43 — Rest, at control 6.

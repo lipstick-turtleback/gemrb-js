@@ -873,7 +873,7 @@ export function getItemContainer(itemslot2, inventory, itemname, count, gameData
 	return false;
 }
 
-// DisplayStringCore / DisplayStringCoreVC (GSUtils.cpp:468–557, 434–466).
+// DisplayStringCore (GSUtils.cpp:468–557) / DisplayStringCoreVC (:434–466).
 // svc seams (the platform boundary stays outside): dictionary ("Subtitles"),
 // hasFeature, getStringBlock(strref) → StringBlock,
 // displaymsg, audio {settings, playback}, time {defaultTicksPerSec},
@@ -1292,7 +1292,7 @@ export function createCreatureCore(sender, action, flags, runtime) {
 			// absolute point, but -1,-1 means AtFeet
 			pnt = action.pointParameter;
 			if (pnt && !(pnt.isInvalid?.() ?? (pnt.x === -1 && pnt.y === -1))) break;
-			// only trap regions launch from TrapLaunch (GSUtils.cpp:897–901); doors use Pos
+			// only trap regions launch from the InfoPoint's TrapLaunch (GSUtils.cpp:901–902); doors use Pos
 			pnt =
 				origin.Type === ScriptableType.ST_PROXIMITY || origin.Type === ScriptableType.ST_TRIGGER
 					? origin.TrapLaunch
@@ -2218,7 +2218,7 @@ export class ScriptVariables {
 		return vars ? (vars.find(key)?.value ?? 0) >>> 0 : null;
 	}
 
-	/** SetPointVariable / CheckPointVariable (GSUtils.cpp:1798–1801,1856–1860). */
+	/** SetPointVariable (GSUtils.cpp:1798–1801) / CheckPointVariable (:1856–1860). */
 	setPointVariable(sender, name, point, context) {
 		this.setVariable(sender, name, ((point.y & 0xffff) << 16) | (point.x & 0xffff), context);
 	}

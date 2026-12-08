@@ -90,18 +90,18 @@ export class MusicLoop {
 		this.loadBuffer = new Int16Array(loadBufferSize); // :49
 	}
 
-	/** UpdateVolume (MusicLoop.cpp:56–59). */
+	/** UpdateVolume (MusicLoop.cpp:61–64). */
 	updateVolume() {
 		// EA-D4 r1626: upstream default is 100 (AudioSettings.cpp:87 Get(name, 100))
 		this.streamHandle?.setVolume?.(getAudioSettings()?.getMusicVolume?.() ?? 100); // :57–58
 	}
 
-	/** Pause (MusicLoop.cpp:61–64). */
+	/** Pause (MusicLoop.cpp:66–69). */
 	pause() {
 		this.streamHandle?.pause?.(); // :62
 	}
 
-	/** Resume (MusicLoop.cpp:66–69). */
+	/** Resume (MusicLoop.cpp:71–74). */
 	resume() {
 		this.streamHandle?.resume?.(); // :67
 	}
