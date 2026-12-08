@@ -383,6 +383,7 @@ import * as ConsoleGui from "./GUIScripts/Console.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
 import * as DemoEndGui from "./GUIScripts/DemoEnd.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
+import { fixRaceTable } from "./GUIScripts/FixRaceTable.js";
 import * as GameGui from "./GUIScripts/Game.js";
 import {
 	isTOB as gameCheckIsTOB,
@@ -2623,6 +2624,15 @@ export async function bootEngine({
 	// GameCheck.IsBG2 (GameCheck.py:36–37) — the family test has one home; only gameType is
 	// needed here, before GameData exists.
 	const isBg2Game = isBG2({ gameType });
+	// Main.py:57–58 — `if GameCheck.IsBG2(): FixRaceTable()`, the ToBEx `racetext.2da` repair.
+	// It runs before anything reads the table (Interface::LoadGame's RACETEXT load and
+	// CharGen's GetRaceRowName), and only on classic BG2, exactly as upstream guards it.
+	if (isBg2Game) {
+		fixRaceTable({
+			getSystemVariable: (index) => guiGetSystemVariable(index, { config }),
+			readTextFile: createLooseTextReader(filesystem),
+		});
+	}
 	if (isBg2Game && config.gameType !== "auto") runAutodetect(config.GamePath ?? "");
 	// `isBg2Demo()` is the ported bg2/Autodetect.py probe (BG2Demo flag), not GameCheck's
 	// IsBG2Demo attribute read — the name collision is upstream's.
@@ -3671,6 +3681,9 @@ export async function bootEngine({
 		},
 		// the cast pipeline's spell lookup (Scriptable.svc default returns null)
 		getSpell: (ref, silent) => gameData.getSpell(ref, silent),
+		// gamedata->FreeSpell (Spellbook.cpp:1079) — the release half Spellbook.addSpellInfo
+		// was missing, so the spell cache's refcount only ever rose (wave-18 W18-S4-03).
+		freeSpell: (spell, ref, free) => gameData.freeSpell(spell, ref, free),
 		displaymsg: null, // the engine DisplayMessage, assigned once it is built below
 		hasStringReference: (idx) => hcString(idx) !== "",
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
@@ -5304,6 +5317,34 @@ export async function bootEngine({
 	} catch (err) {
 		logger.warning("Boot", "script runtime unavailable: {}", err?.message ?? err);
 	}
+
+	/**
+	 * Interface::UpdateWorldMap's plugin seam (Interface.cpp:2624–2652): WMPImporter's stream
+	 * and manager. One home for the script runtime and the GUI-script binding (GUIScript.cpp:
+	 * 2810–2825) — the binding used to reach the law with an empty bag (wave 18 W18-S5-03).
+	 */
+	const updateWorldMapSeam = (wmResRef) => {
+		let parsed = null;
+		const ref = String(wmResRef);
+		interfaceUpdateWorldMap(ref, {
+			getResourceStream: (r) => scheduler.getBytesSync(String(r).toUpperCase(), extToType("wmp")),
+			makeWorldMapMgr: () => ({
+				open: (bytes) => {
+					if (!bytes) return false;
+					try {
+						parsed = readCampaignWorldMap(bytes, ref);
+					} catch {
+						parsed = null;
+						logTo(logger, LOG_LEVEL.ERROR, "Core", `WMP parse failed for ${ref}`); // rule 12 (upstream silent inside Open)
+					}
+					return parsed !== null;
+				},
+				getWorldMapArray: () => parsed,
+			}),
+			areaStatusServices: { hasFeature: hf },
+		});
+	};
+
 	if (script) {
 		actorServices.scriptRuntime = script.runtime;
 		// the global GenerateAction/GenerateActionDirect (GameScript.cpp) actors call directly
@@ -5417,30 +5458,7 @@ export async function bootEngine({
 		actorServices.hasFeedback = hasFeedback;
 		displaymsg.services.hasFeedback = hasFeedback;
 		script.runtime.hasFeedback = hasFeedback;
-		// Interface::UpdateWorldMap (Interface.cpp:2624–2652) canonical in Interface.js:
-		// SetWorldmap swaps in a new WMP and carries over the status of every area
-		// the old map knew. The WMPImporter host seam supplies stream+plugin here.
-		script.runtime.updateWorldMap = (wmResRef) => {
-			let parsed = null;
-			const ref = String(wmResRef);
-			interfaceUpdateWorldMap(ref, {
-				getResourceStream: (r) => scheduler.getBytesSync(String(r).toUpperCase(), extToType("wmp")),
-				makeWorldMapMgr: () => ({
-					open: (bytes) => {
-						if (!bytes) return false;
-						try {
-							parsed = readCampaignWorldMap(bytes, ref);
-						} catch {
-							parsed = null;
-							logTo(logger, LOG_LEVEL.ERROR, "Core", `WMP parse failed for ${ref}`); // rule 12 (upstream silent inside Open)
-						}
-						return parsed !== null;
-					},
-					getWorldMapArray: () => parsed,
-				}),
-				areaStatusServices: { hasFeature: hf },
-			});
-		};
+		script.runtime.updateWorldMap = updateWorldMapSeam;
 		// core->DitherSprites: the script actions write the same flag the maps read
 		Object.defineProperty(script.runtime, "ditherSprites", {
 			configurable: true,
@@ -6165,6 +6183,16 @@ export async function bootEngine({
 				FloatMenuWindowPstGui.openFloatMenuWindow(guiScriptSvc(), x, y),
 			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:24)
 			getScrollbarTemplate: cache.peekScrollbarTemplate, // ScrollView.cpp:114–118
+			// Wave 18 W18-S5-03 — the names the binding bodies read and no bag carried.
+			// Button/ScrollView construction (GUIScript.cpp:1984–2116) needs a BAM factory;
+			// LoadSymbol (GUIScript.cpp:923–935) wraps an ids table (PST GUIREC.js:352);
+			// GetWorldMap/UpdateWorldMap are `core->` reads (Interface.cpp:1292–1296, :2624–2652).
+			getAnimationFactory: cache.peekBamFactory,
+			loadSymbol: (name) => idsAdapter(cache.peekIds(name)),
+			// GemRB.GetWorldMap takes an optional area (GUIScript.cpp:2797–2840): with one,
+			// Interface::GetWorldMap(:1298–1312) finds that map; without, the current one.
+			getWorldMap: (area) => worldMapFor(area),
+			updateWorldMap: updateWorldMapSeam,
 			getMosaic: (name) => cache.peekMosSprite(name),
 			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
 			 * Python's calendar call has no C++ counterpart, and "time" is one of the
@@ -6602,6 +6630,23 @@ export async function bootEngine({
 		};
 		// The Python module surface the C++ method table registers
 		// (GUIScript.cpp:12811–13136): every binding is reachable under its own name.
+		// Wave 18 W18-S5-03: four binding reads (`gs.keyMap`, `gs.runKeymapFunction`,
+		// `gs.getLocalizedSoundDirectory`, `gs.closeCurrentContainer`) lived only on the
+		// host-facing `guiScript` bag, one hop away, so `Button_SetHotKey(btn, "Inventory", True)`
+		// and `TextArea_ListResources` were dead *through the binding*. The facade answers too;
+		// the getter defers to call time because `guiScript` is declared after this factory.
+		Object.assign(svc, {
+			get keyMap() {
+				return guiScript.keyMap;
+			},
+			runKeymapFunction: (moduleName, functionName, button) =>
+				guiScript.runKeymapFunction(moduleName, functionName, button),
+			getLocalizedSoundDirectory: (type) => guiScript.getLocalizedSoundDirectory(type),
+			closeCurrentContainer: () => guiScript.closeCurrentContainer(),
+			// TextArea_ListResources (GUIScript.cpp:4626–4701, `core->GetResourceDirectory`).
+			getResourceDirectory: (type, profile = false) =>
+				guiScript.getResourceDirectory(type, profile),
+		});
 		return installPythonBindings(svc);
 	}
 
@@ -8211,6 +8256,10 @@ export async function bootEngine({
 				getVar: (name) => dictionary.get(name) ?? 0,
 				isAnyEE: guiGameFamilyFlags().isAnyEE, // see prepareLevelUp above
 				isBG1: guiGameFamilyFlags().isBG1,
+				// LevelUp.py:532–533 asks GameCheck.IsBG2OrEE for the proficiency arm; the
+				// families are disjoint, so the engine-side default is a logged refusal and
+				// this is the answer (wave-18 W18-S3-02).
+				isBG2OrEE: guiGameFamilyFlags().isBG2OrEE,
 			});
 			if (result.ok) pc.refreshEffects?.();
 			return result;

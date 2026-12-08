@@ -302,7 +302,7 @@ export class ConeShape {
 	}
 }
 
-/** TravelData (Projectile.h:156–177). */
+/** TravelData (Projectile.h:160). */
 export class TravelData {
 	constructor() {
 		this.flags = 0;
@@ -314,7 +314,7 @@ export class TravelData {
 	}
 }
 
-/** ProjectileExtension (Projectile.h:179–203). */
+/** ProjectileExtension (Projectile.h:186). */
 /**
  * GetStartOffset (Projectile.cpp:2193–2252) as a service-taking function — the only
  * service the law reads is `hasFeature(GFFlags.PST_STATE_FLAGS)`, so a caller without a
@@ -414,7 +414,7 @@ export class ProjectileExtension {
 	}
 }
 
-/** Projectile (Projectile.h:205–458). */
+/** Projectile (Projectile.h:212). */
 export class Projectile {
 	constructor(options = {}) {
 		this.server = options.server ?? null; // Projectile.cpp:38 (injected)

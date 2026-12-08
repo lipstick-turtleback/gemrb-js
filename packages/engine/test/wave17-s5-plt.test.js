@@ -3,10 +3,13 @@
 // `fmt.HasColorKey = true; fmt.ColorKey = green_mask` (`PLTImporter.cpp:63–66`): the sprite is
 // keyed on pure green, not described by per-pixel alpha. The port folded the key into the decoder
 // (a green palette entry was skipped) and left the format unmarked, so the pair was lost. It is
-// now carried on the format as well, in the port's r,g,b,a byte order; `Pixels::ReadRGBA` cannot
-// apply it numerically (an alpha byte makes `pixel == ColorKey` unreachable — upstream has the
-// same arithmetic, `Pixels.cpp:194–201`), so the decoder's skip is what enforces it, and this pin
-// holds both halves in place.
+// now carried on the format as well. Wave 18 (W18-S5-04) corrected the WORD: it was `0x00ff00ff`,
+// which under `rgba32Bit` (Rmask 0xff, Gmask 0xff00, Bmask 0xff0000, Amask 0xff000000) decodes to
+// r=255 g=0 b=255 **a=0** — magenta and transparent — not the "green, alpha 0xff" its comment
+// claimed. Upstream's `green_mask` is 0x0000ff00 and the port's green mask is the same value
+// (rgba32Bit swaps R and B, not G), so the key is `format.Gmask`. `Pixels::ReadRGBA` still cannot
+// apply it numerically (`format.Amask` wins, `Pixels.cpp:193–201`), exactly as upstream — so the
+// decoder's skip is what enforces transparency, and this pin holds both halves in place.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -49,9 +52,10 @@ test("W17-S5-05: the sprite carries upstream's colour-key pair (PLTImporter.cpp:
 	assert.equal(sprite.format.HasColorKey, true, "HasColorKey = true");
 	assert.equal(
 		sprite.format.ColorKey,
-		0x00ff00ff,
-		"green in the port's r,g,b,a layout (upstream's green_mask, 0x0000ff00)",
+		0x0000ff00,
+		"upstream's green_mask, byte for byte (PLTImporter.cpp:64–66)",
 	);
+	assert.equal(sprite.format.ColorKey, sprite.format.Gmask, "the key IS the format's green mask");
 	// pixel order: the file is bottom-up, a 1-row sprite reads left to right
 	const pixels = sprite.pixels ?? sprite.data;
 	const at = (i) => [...pixels.subarray(i * 4, i * 4 + 4)];

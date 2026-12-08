@@ -550,10 +550,23 @@ export function exportCreature(actor, services = {}) {
 	].map((stat) => signedWord(base[stat]));
 	cre.thac0 = signedByte(actor.ToHit.GetBase());
 	let apr = byte(base[IE.IE_NUMBEROFATTACKS]);
+	// CREImporter.cpp:2078 — the fold is `creVersion != V2_2 && InParty && HasPlayerClass()`;
+	// exportCreature refuses anything but V1.0/V1.1 above, so only the last two gates remain.
 	if (actor.InParty && actor.hasPlayerClass()) {
 		// not setting to 2 just in case they got a permanent APR change applied
 		const extra = actor.getStyleExtraAPR().apr;
 		apr = byte(apr - (2 * (actor.isDualWielding() ? 1 : 0) + extra));
+		// CREImporter.cpp:2083–2085 — upstream reports the value it had to normalise, on the
+		// path that writes the CRE (`PutActor` via Interface::WriteCharacter), with the
+		// halved figure it is about to store.
+		if (apr !== 2)
+			Log(
+				LogLevel.DEBUG,
+				"CREImporter",
+				"Detected creature '{}' with uncommon APR: {}",
+				actor.getName(),
+				Math.trunc(apr / 2),
+			);
 	}
 	cre.numAttacks = apr & 1 ? Math.trunc(apr / 2) + 6 : Math.trunc(apr / 2);
 	cre.saves = [

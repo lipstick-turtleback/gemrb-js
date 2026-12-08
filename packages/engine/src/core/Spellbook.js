@@ -889,6 +889,16 @@ export class Spellbook {
 		seh.Projectile = eh.ProjectileAnimation;
 		seh.CastingTime = eh.CastingTime & 0xffff; // ieWord (Spellbook.cpp:1071)
 		seh.strref = spl.SpellName;
+		// gamedata->FreeSpell(spl, spellname, false) (Spellbook.cpp:1079) — release the
+		// reference GetSpell took at :1040. Upstream frees only on this creating path:
+		// the two early returns and the `seh->count++` return above leak there, so the
+		// port matches it line for line rather than "fixing" upstream. `false` keeps the
+		// resource resident and drops the count, exactly like Inventory's #releaseItem
+		// (r2196). Two limbs: the bag's own freeSpell is the twin of its getSpell, and
+		// the actor bag's gameData carries one today (Actor.js's GetClabSpellType spells
+		// the same upstream call this way).
+		if (this.services.freeSpell) this.services.freeSpell(spl, spellname, false);
+		else this.services.gameData?.freeSpell?.(spl, spellname, false);
 	}
 
 	/** GenerateSpellInfo (Spellbook.cpp:1109–1124) — from memorized spells. */

@@ -322,7 +322,7 @@ export function matchIds(target, table, value) {
 	return target.getStat(stat) === value;
 }
 
-/** EffectQueue (EffectQueue.h:225–387). */
+/** EffectQueue (EffectQueue.h:228). */
 // static EffectQueue::CreateEffect(opcode, …) lives in Effect.js (import-cycle note there).
 export { createEffect };
 

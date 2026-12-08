@@ -26,7 +26,7 @@ export class ImporterBase {
 	}
 }
 
-/** ItemMgr (ItemMgr.h:24–33) — loader for Item objects. */
+/** ItemMgr (ItemMgr.h:27) — loader for Item objects. */
 export class ItemMgr extends ImporterBase {
 	constructor(services = {}) {
 		super(services);

@@ -10606,7 +10606,7 @@ Three parts, all now on the engine's own path:
 2. **The player is the ported class.** The browser's decoder is the `<video>` element — the
    codec seam, libVLC's counterpart, exactly as `VLCPlayer` models libvlc as a platform backend
    — so `BrowserMoviePlayer extends MoviePlayer` (`platform-web/src/video.js:95`) rather than a
-   bare `{ play }`. Inherited: `isPlaying` across playback (MoviePlayer.cpp:56),
+   bare `{ play }`. Inherited: `isPlaying` across playback (MoviePlayer.cpp:68),
    `isPlayingNow()` (:36–39), `SetSubtitles`/`EnableSubtitles`; `Stop()` (:96–101, used by
    `Interface::StopMovie` :1994) aborts the element and still counts as a played movie (:2244).
 3. **The controls law is on the element's events**: `'s'` toggles subtitles, any other key or a
@@ -11024,3 +11024,61 @@ header getters (152/164/165/168/169), `Interface::AskAndExit` (1988–2007), `Re
 which is the `moviePlayer` member, not a `GetMoviePlayer` function.
 
 Ledger 0 open rows; wave 17 is closed.
+
+## 2026-12-08 — wave 18 fix round: two importers, two armed traps (W18-S5-05, W18-S5-07)
+
+**W18-S5-05 — the MOS V1 colour key is the format's, not a decoder trick.** Upstream builds the V1
+frame format with **amask 0** (`MOSImporter.cpp:167`) and publishes `HasColorKey`/`ColorKey` on it
+(`:146–170`); `Pixels::ReadRGBA` then answers `pixel == ColorKey ? 0 : 255` for alpha
+(`Video/Pixels.cpp:193–201`). The audit row suggested copying `Col[bp].a` verbatim into the pixels;
+that would blank every V1 page on this host, whose renderer reads the RGBA buffer directly (retail
+`ar0100.mos` carries 0 in that byte for every entry — measured). The port therefore keeps the
+oracle's _arithmetic_ (the whole pixel word, `Col.a` included, against `green_mask`) and publishes the
+missing format pair. A faithful follow-up, if the host ever gains a real `ReadRGBA` path, is amask 0
+plus a key pass in the host's `textureFor` — recorded here so it is not re-dug.
+
+**W18-S5-07 — the PVRZ dimension refusal is a deliberate, marked deviation.** Upstream logs ERROR on a
+negative/overflown dimension and continues (`PVRZImporter.cpp:76–78`); the port throws
+`BinaryFormatError`. Continuing here means `0xFFFFFFFF` reaches an allocation or a `RangeError` with
+no name, which rule 21 (unbounded loop / OOM) forbids outright. The refusal is therefore kept, marked
+with the cite and the row id in code, and pinned (`wave18-s4s5-pvrz-harden.test.js`). Deviation
+reason: rule 21 beats a silent upstream continue on adversarial input.
+
+## 2026-12-08 — the 75 GB / 120 GB night: a failing assert was the bomb, and the caps moved inside the process (r2202)
+
+A stale pin (`assert.equal(fallback.textarea, area)`, the field W18-S5-08 removed from `ScrollBar`)
+compared `undefined` with a `TextArea`. The assertion failed — correctly — and node then built the
+failure report from the operand: `TextArea` → `ScrollView` → `ScrollBar` → `Control`/`View` is a
+**cyclic** graph, and a full-depth `util.inspect` of one 20-line TextArea is **16 MB of text**
+(measured: 170 ms, +210 MB RSS). Feeding that into the assertion/diff machinery grew the process past
+**1.26 GiB in under 250 ms** — synchronously, so no timer can observe it, and
+`--max-old-space-size` does not stop it (measured with a 512 MB cap). Two unguarded runs reached
+**75 GB** and **120 GB**; the guard killed both instantly when it was used. `gui-scrollview.test.js`
+now pins the real link (`fallback.superView === area.scrollview`) and cites
+`core/GUI/ScrollBar.h` + `TextArea.cpp:652`.
+
+Prevention, in the order it protects (all measured this round):
+
+1. **`scripts/test-assert-bounds.mjs`** (new, `--import`ed by `npm test`): equality asserts decide
+   equality cheaply (`Object.is`/`isDeepStrictEqual`) and, when a failure involves a class instance,
+   throw a bounded `AssertionError` carrying short _strings_ — never the live operands. The same
+   failing assert now reports 1,082 chars in 1 ms at 48 MB RSS. `scripts/test-assert-bounds.test.js`
+   pins it.
+2. **`scripts/test-env.mjs`** refuses to start (exit 70) unless `GRB_MEM_GUARDED=1`, which only
+   `scripts/mem-guard.mjs` sets (also via `systemd-run --setenv`). A bare `node --test` — the exact
+   bypass that produced the 120 GB — can no longer run.
+3. **`scripts/test-memory-probe.mjs`** samples in-process RSS every 100 ms and exits 137 at
+   `GRB_TEST_MEM_HARD_MB` (default 1280): the defence that travels with the process and covers
+   external memory the heap flag ignores (verified: 225 MB ≥ 200 MB ceiling, heap only 5 MB).
+4. **`scripts/mem-guard.mjs`** now samples the first time at 60 ms and switches to 40 ms above 60% of
+   the ceiling (a synchronous external spin overshot a 400 MiB ceiling to 1.8 GiB at a flat 250 ms
+   cadence; adaptive cadence brought that overshoot down, but see the limit below). `npm test` also
+   carries `GRB_MEM_GUARD_MAX_MS=2700000` (45 min wall clock) and `--test-timeout=180000`.
+5. **`npm test` wall-clock + timeout**: an async hang now fails at 180 s, not at the 6 h default.
+
+The honest limit, recorded so nobody re-tests it: **V8 on Node 26 cannot cap external memory.**
+`--max-external-memory` is rejected by node's option parser; `--external-memory-accounted-in-global-limit`
+with `--max-old-space-size=256` and with `--max-heap-size=400` were both measured and a typed-array
+spin still reached 1.5–1.8 GiB before the external guard killed it. A synchronous loop that allocates
+only ArrayBuffers therefore has exactly one defence: the external supervisor (rule 22's wrapper) plus
+rule 21's bounded loops. That is why the guard stays mandatory rather than optional.

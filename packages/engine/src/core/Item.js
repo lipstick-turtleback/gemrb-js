@@ -91,7 +91,7 @@ export const ITEM_TARGET = Object.freeze({
 // --- charge depletion flags (Item.h:92–95) ---
 export const CHG = Object.freeze({ NONE: 0, BREAK: 1, NOSOUND: 2, DAY: 3 });
 
-/** ITMExtHeader (Item.h:104–146) — the 56-byte extended header record. */
+/** ITMExtHeader (Item.h:113) — the 56-byte extended header record. */
 export class ITMExtHeader {
 	constructor() {
 		this.AttackType = 0;
@@ -122,7 +122,7 @@ export class ITMExtHeader {
 	}
 }
 
-/** Item (Item.h:152–253). */
+/** Item (Item.h:156). */
 /** miscrule.2da ITEM_CASTERLEVEL's own default (unhardcoded/shared.js carries 10). */
 const DEFAULT_ITEM_CASTERLEVEL = 10;
 

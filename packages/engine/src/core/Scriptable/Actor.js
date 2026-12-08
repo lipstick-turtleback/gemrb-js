@@ -5468,13 +5468,13 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CheckOnDeath (Actor.cpp:5788–5922) — known divergent, deliberately carries no
-	 * tier marker: wave 17 (W17-S3-01) found this body still builds `${scriptName}_DEAD`
-	 * without upstream's 32-char `ieVariable` guard and ERROR log (:5867–5876) — the
-	 * third site of the W16-S3-06 family, the same file and law as the two that were
-	 * fixed. The r1553 pin never covered that limb, so the method leaves the tier
-	 * population (and the proven figure) until the row is fixed and re-pinned; see
-	 * docs/engine/found-issues.md (W17-S3-01). */
+	/** CheckOnDeath (Actor.cpp:5788–5922): the death pass — the loot drop (with the
+	 * Difficulty::Core+ disintegration sweep), the "let him die first" holds, the kaputz /
+	 * global death variables and the KILL_CNT counters, then true when the actor is spent.
+	 * Actor.cpp:5867–5876 — `${scriptName}_DEAD` goes through `ieVariable`'s 32-character
+	 * buffer: an over-long name is logged (ERROR, "Actor") and the key truncated, never
+	 * written under a key upstream would not produce (`deathVariable`, :7599–7611).
+	 * — verified, unit-tested (r1553-actor-checkondeath.test.js, wave17-s3-stats.test.js). */
 	checkOnDeath() {
 		if (this.InternalFlags & IF.CLEANUP) return true;
 		// drop loot ASAP, in case scripts will DestroySelf the actor before we can clean up

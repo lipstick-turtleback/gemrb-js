@@ -365,3 +365,35 @@ auditors themselves ranked them:
 Probes parked under `grb-tmp/audit18/` (never committed, rule 16): `file-census.mjs`, `freefn-census.mjs`,
 `census-links.mjs`, `census-final.mjs`, `api-diff*.mjs`, `control-ids.mjs`, `strrefs.mjs`,
 `facade-census.mjs`, `oracle-links.json`, `s1/`, plus S2's `s2-cite-probe.mjs` and `s2-header-cites.mjs`.
+
+## Fix round — r2201 / r2202: all 34 rows closed
+
+Round 1 (`0e3cd067`, r2201) closed the five rows that were pure wiring: the `fxctx` fill-in gained
+`getGameControl`/`getListFrom2DA`/`getEffect` (`W18-S1-01`, `W18-S1-02`), the `CharAnimations` bag
+gained `exists`/`randomFlip`/`rand` (`W18-S5-01`, `W18-S5-02`), and every `Store` stock read hands a
+shopper bag (`W18-S4-02`) — each with a census test (`wave18-seam-census.test.js`,
+`wave18-store-shopper.test.js`) so the family cannot come back.
+
+Round 2 (r2202) closed the remaining 29 (5 P2, 24 P3) across four fixer slices plus the
+coordinator's facade work. Every fix was red-checked (revert the patch, confirm the pin fails) and
+every cite was re-read against the blob while fixing. Three of this report's own numbers were
+corrected in the process and the ledger rows carry the corrections:
+
+- `W18-S5-09` — the singular owner string has **18** upstream sites (`CharAnimations.cpp`), not 17;
+  the port now matches at all of them (`r1858`/`r1859` pins updated with the reason).
+- `W18-S2-04` — the `Name (X.h:N)` family is **22** sites, not the 18 counted here; all 22 are
+  re-anchored, and `check-oracle-cites`'s `definitionSpans` now recognises `struct`/`class`/`union`
+  declarations so the family is gated.
+- `W18-S2-01` — the two `AreaAnimation` ERROR logs are `:55`/`:61`; `:54`/`:60` are the `if` lines
+  above them (the port's per-site cites were already right; the note is now too).
+
+One row is a **kept** deviation rather than a match: `W18-S5-07` (PVRZ negative/overflown dimension)
+refuses where upstream logs and continues, because continuing feeds `0xFFFFFFFF` into an allocation
+(rule 21). The reason is in `decisions.md` and cited in the code.
+
+Round 2 also produced the in-process memory caps described in `decisions.md` (2026-12-08):
+`scripts/test-assert-bounds.mjs`, the `GRB_MEM_GUARDED` preflight in `scripts/test-env.mjs`, the
+`GRB_TEST_MEM_HARD_MB` sampler in `scripts/test-memory-probe.mjs`, and the adaptive cadence in
+`scripts/mem-guard.mjs`. The trigger was a genuine finding of this round's own fixing: a stale pin
+(`bar.textarea`) compared `undefined` with a `TextArea`, and node's failure message for that
+comparison grew two unguarded runs to **75 GB** and **120 GB**.

@@ -508,8 +508,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getTokenDictionary: () => eng.getTokenDictionary?.() ?? new Map(),
 		gameData: eng.gameData,
 		// GemRB.Button.SetSprites (GUIScript.cpp:2386–2414) loads the BAM through
-		// gamedata->GetFactoryResourceAs<AnimationFactory>; the cache seam mirrors it.
-		getAnimationFactory: eng.cache.peekBamFactory,
+		// gamedata->GetFactoryResourceAs<AnimationFactory>; the host copy of the seam is
+		// gone (r2202, rule 13): `eng.guiScriptSvc()` publishes the same
+		// `cache.peekBamFactory` under that name, so the spread at `windowServices`
+		// below already carries it and a host twin would only shadow the engine's.
 		// GemRB.GetSpell (GUIScript.cpp:8349–8385) / GemRB.PlaySound (GUIScript.cpp:3738–3780) —
 		// the temple cure pane reads the spell (for its target type) and plays the purchase
 		// sound. ApplySpell
@@ -561,8 +563,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		// GemRB.GetWorldMap (GUIScript.cpp:2797–2840) — the GUIWMAP travel pane's kernel
 		// seam; CreateMovement is the engine facade's own binding (GUIScript.cpp:2773–
-		// 2789), so the host member that stood in for it is gone (rule 13).
-		getWorldMap: (area) => eng.getWorldMap(area),
+		// 2789), and the forward itself is gone too (r2202, rule 13): the facade now
+		// publishes `getWorldMap(area)` from `Interface::GetWorldMap`
+		// (Interface.cpp:1298–1312), so the spread carries the engine's binding and the
+		// host twin no longer shadows it.
 		// GUIScript.cpp:7878–7899 — the facade's own ExecuteString runs the action on the
 		// sender the second argument names (an actor object included), so the host's two
 		// stand-ins are gone: the old pair fed an ACTION to the trigger evaluator

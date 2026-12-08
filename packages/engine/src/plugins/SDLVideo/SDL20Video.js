@@ -226,7 +226,7 @@ export class SDLTextureVideoBuffer extends VideoBuffer {
 	}
 }
 
-/** SDL20VideoDriver (SDL20Video.h:202–296). */
+/** SDL20VideoDriver (SDL20Video.h:207). */
 export class SDL20VideoDriver extends SDLVideoDriver {
 	/** `static bool unitIsPixels` of ProcessEvent's wheel heuristic (SDL20Video.cpp:907). */
 	static unitIsPixels = false;
@@ -905,8 +905,11 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			case SDL.SDL_CONTROLLERBUTTONUP:
 				// ignore, handled in ProcessControllerEvent when needed (:866–872)
 				break;
+			// FINGERDOWN shares FINGERUP's body (SDL20Video.cpp:876); the two labels are
+			// adjacent, so this is a label pair, not a fallthrough clause — the suppression
+			// comment this code carried was unused, and biome reports an unused suppression
+			// as an error (r2202).
 			case SDL.SDL_FINGERDOWN:
-			// biome-ignore lint/suspicious/noFallthroughSwitchClause: FINGERDOWN falls through to FINGERUP (SDL20Video.cpp:876)
 			case SDL.SDL_FINGERUP: {
 				// :876–888
 				const fingers = [{}];

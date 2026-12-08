@@ -426,7 +426,7 @@ export const PaletteType = Object.freeze({
 	count: 8,
 });
 
-/** AvatarStruct (CharAnimations.h:113–143) — one avatars.2da row. */
+/** AvatarStruct (CharAnimations.h:118) — one avatars.2da row. */
 export class AvatarStruct {
 	constructor() {
 		this.AnimID = 0;
@@ -506,7 +506,7 @@ export const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0,
 // NINE_FRAMES_PALETTE (CharAnimations.cpp:460): dragons pick a palette per stance.
 const ninePalette = (stance) => StancePrefix[stance].charCodeAt(0) - 49;
 
-/** CharAnimations (CharAnimations.h:148–305) — the avatar accessor slice. The
+/** CharAnimations (CharAnimations.h:150) — the avatar accessor slice. The
  * animation loading / palette setup / drawing are later stages (host raster). */
 export class CharAnimations {
 	constructor(services = {}) {
@@ -1111,7 +1111,7 @@ export class CharAnimations {
 				c += 27;
 				break;
 			default:
-				error("CharAnimations", `Four frames 2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `Four frames 2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		// change the placeholder 0 to a part number
 		const idx = d.length - 2;
@@ -1168,7 +1168,7 @@ export class CharAnimations {
 				c += 64;
 				break;
 			default:
-				error("CharAnimations", `Four frames Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `Four frames Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		d += String.fromCharCode(part + 49); // '1'
 		return { dest: d, cycle: c };
@@ -1215,7 +1215,7 @@ export class CharAnimations {
 				c = 32 + offset + h;
 				break;
 			default:
-				error("CharAnimations", `HL Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `HL Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		let d = dest + (offset ? "hg1" : "lg1");
 		if (orient > 9) d += "e";
@@ -1258,7 +1258,7 @@ export class CharAnimations {
 				c = 32 + o;
 				break;
 			default:
-				error("CharAnimations", `LR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `LR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		d += o >= 4 ? "g1e" : "g1";
 		return { dest: d, cycle: c };
@@ -1317,7 +1317,7 @@ export class CharAnimations {
 				c = 24 + h;
 				break;
 			default:
-				error("CharAnimations", `LR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `LR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
@@ -1386,7 +1386,7 @@ export class CharAnimations {
 				c = 40 + h;
 				break;
 			default:
-				error("CharAnimations", `LR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `LR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) {
 			d += "e";
@@ -1455,7 +1455,7 @@ export class CharAnimations {
 				c = 40 + h;
 				break;
 			default:
-				error("CharAnimations", `LRSuffix2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `LRSuffix2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) {
 			d += "e";
@@ -1553,7 +1553,7 @@ export class CharAnimations {
 				c = o;
 				break;
 			default:
-				error("CharAnimations", `MHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `MHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (o >= 5) {
 			d += "e";
@@ -1620,7 +1620,7 @@ export class CharAnimations {
 				c = h;
 				break;
 			default:
-				error("CharAnimations", `MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
@@ -1678,7 +1678,7 @@ export class CharAnimations {
 				d += "wk";
 				break;
 			default:
-				error("CharAnimations", `MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (!mirror && orient > 9) d += "e";
 		return { dest: d, cycle: c };
@@ -1827,7 +1827,7 @@ export class CharAnimations {
 				c = 64 + orient;
 				break;
 			default:
-				error("CharAnimations", `Six Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `Six Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
@@ -1978,7 +1978,7 @@ export class CharAnimations {
 				c = 8 + h;
 				break;
 			default:
-				error("CharAnimations", `Two-piece Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `Two-piece Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
@@ -2045,7 +2045,7 @@ export class CharAnimations {
 				d += "g22";
 				break;
 			default:
-				error("CharAnimations", `VHR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `VHR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		return { dest: d, cycle: c };
 	}
@@ -2106,7 +2106,7 @@ export class CharAnimations {
 				d += "g11";
 				break;
 			default:
-				error("CharAnimations", `VHR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `VHR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		return { dest: d, cycle: c };
 	}
@@ -2202,7 +2202,7 @@ export class CharAnimations {
 				ed.Suffix = "g1";
 				break;
 			default:
-				error("CharAnimations", `VHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `VHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		ed.Cycle = c;
 		return { dest: d, cycle: c, equipData: ed };

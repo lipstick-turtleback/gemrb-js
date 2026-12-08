@@ -264,7 +264,9 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 		[89, 64, -2],
 	]) {
 		const bar = bars.find((c) => c.controlId === barId);
-		const area = bar.textarea;
+		// The bar↔area link is the CHU record, resolved at import (CHUImporter.cpp:274–288):
+		// read the area by its own control id, not through a bar back-pointer (W18-S5-08).
+		const area = win.getControl(textId);
 		assert.equal(area.controlId, textId);
 		assert.equal(area.scrollbar, bar);
 		assert.ok(area.font.LineHeight > 0);
@@ -431,7 +433,12 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	assert.ok(getString(10233).length > 500);
 	assert.equal(biography.getControl(0).text, getString(10233));
 	assert.equal(biography.focusedView(), biography.getControl(0));
-	assert.equal(biography.getControl(1).textarea, biography.getControl(0));
+	// The old pin here was `bar.textarea === TextArea` — a field upstream never had
+	// (core/GUI/ScrollBar.h declares no back-pointer). TextArea::SetScrollbar
+	// (TextArea.cpp:652–660) wires the bar into the TextArea's ScrollView, so that is
+	// the link to pin (and the operands stay scalars: comparing engine objects is what
+	// grew a test process past 1.2 GiB, see scripts/test-assert-bounds.mjs).
+	assert.equal(biography.getControl(0).scrollview.vscroll, biography.getControl(1));
 	click(biography.getControl(2));
 	assert.equal(manager.getFocusWindow(), modal);
 	click(done);

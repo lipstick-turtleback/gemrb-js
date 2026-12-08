@@ -80,10 +80,7 @@ test("AddLRSuffix2: EquipData.Cycle is written from the resolved cycle, and RUN 
 });
 
 test("AddLRSuffix2: an unhandled stance hits upstream's error() (:2306)", () => {
-	assert.throws(
-		() => lr2(99, 0),
-		/CharAnimations: LRSuffix2 Animation: unhandled stance: CHMB1 99/,
-	);
+	assert.throws(() => lr2(99, 0), /CharAnimation: LRSuffix2 Animation: unhandled stance: CHMB1 99/);
 });
 
 // ── AddMMR2Suffix (:2512) ───────────────────────────────────────────────────
@@ -148,5 +145,5 @@ test("AddMMR2Suffix: returns only {dest, cycle} — no EquipData (:2512)", () =>
 });
 
 test("AddMMR2Suffix: an unhandled stance hits upstream's error() (:2580)", () => {
-	assert.throws(() => mmr2(99, 0), /CharAnimations: MMR Animation: unhandled stance: CHMB1 99/);
+	assert.throws(() => mmr2(99, 0), /CharAnimation: MMR Animation: unhandled stance: CHMB1 99/);
 });

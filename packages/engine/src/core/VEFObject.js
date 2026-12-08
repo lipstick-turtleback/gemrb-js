@@ -33,7 +33,7 @@ export const VEFTypes = Object.freeze({
 	_2DA: 3,
 });
 
-/** ScheduleEntry (VEFObject.h:26–34). */
+/** ScheduleEntry (VEFObject.h:30). */
 class ScheduleEntry {
 	constructor() {
 		this.resourceName = "";
@@ -46,7 +46,7 @@ class ScheduleEntry {
 	}
 }
 
-/** VEFObject (VEFObject.h:36–79). */
+/** VEFObject (VEFObject.h:40). */
 export class VEFObject {
 	constructor(sca = null, options = {}) {
 		this.services = options;

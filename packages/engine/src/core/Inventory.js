@@ -252,7 +252,7 @@ let SLOT_LEFT = -1;
 let SLOT_ARMOR = -1;
 let IWD2 = false;
 
-/** ItemExtHeader (Inventory.h:110–133) — the usable-item mash record. */
+/** ItemExtHeader (Inventory.h:116) — the usable-item mash record. */
 export class ItemExtHeader {
 	constructor() {
 		this.slot = 0;

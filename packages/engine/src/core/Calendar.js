@@ -14,7 +14,7 @@
 // pure. The single-day-month quirk (days[i] != 1 to increment the month
 // counter) is kept.
 
-/** Calendar (Calendar.h:18–32). */
+/** Calendar (Calendar.h:15–27). */
 export class Calendar {
 	/** Calendar() (Calendar.cpp:14–30) — `services.loadTable("months")` returns
 	 * rows of { days, name } (QueryFieldSigned col0, QueryFieldAsStrRef col1). */

@@ -238,7 +238,10 @@ export function consoleServices(svc) {
 export function evaluateConsoleCommand(cmd, scope = {}, write = () => {}) {
 	const names = Object.keys(scope);
 	const body = `"use strict";\nreturn (${cmd}\n);`;
-	// biome-ignore lint/security/noGlobalEval: the debug console evaluates the typed line, exactly as Console.py:97 does with Python's eval.
+	// `new Function`, not eval: the debug console evaluates the typed line exactly as
+	// Console.py:97 does with Python's eval. (The old `biome-ignore lint/security/noGlobalEval`
+	// here was unused — no rule flags a Function constructor — and biome's
+	// `suppressions/unused` turned that into a check error, r2202.)
 	const evaluate = new Function(...names, body);
 	return evaluate(...names.map((name) => scope[name]));
 }

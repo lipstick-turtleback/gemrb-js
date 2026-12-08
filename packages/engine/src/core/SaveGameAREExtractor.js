@@ -31,7 +31,7 @@ import { pathJoin } from "./System/VFS.js";
 // ".are\0" — the extension literal carries its null (char-array WriteString).
 const ARE_EXT = Uint8Array.from([0x2e, 0x61, 0x72, 0x65, 0x00]);
 
-/** SaveGameAREExtractor (SaveGameAREExtractor.h:13–33). */
+/** SaveGameAREExtractor (SaveGameAREExtractor.h:19–39). */
 export class SaveGameAREExtractor {
 	constructor(saveGame = null, services = {}) {
 		this.saveGame = saveGame;

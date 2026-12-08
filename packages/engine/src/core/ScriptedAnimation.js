@@ -123,7 +123,7 @@ const cTypes = [
 	CycleType.Three | CycleType.Five,
 ];
 
-/** ScriptedAnimation (ScriptedAnimation.h:86–179). */
+/** ScriptedAnimation (ScriptedAnimation.h:87). */
 export class ScriptedAnimation {
 	constructor(options = {}) {
 		// Injected platform/services (upstream reads core globals).

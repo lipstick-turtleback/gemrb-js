@@ -97,7 +97,7 @@ export class STOItem {
 	}
 }
 
-/** STODrink (Store.h:99–104). */
+/** STODrink (Store.h:101). */
 export class STODrink {
 	constructor() {
 		this.RumourResRef = "";
@@ -107,7 +107,7 @@ export class STODrink {
 	}
 }
 
-/** STOCure (Store.h:110–113). */
+/** STOCure (Store.h:114). */
 export class STOCure {
 	constructor() {
 		this.CureResRef = "";
@@ -115,7 +115,7 @@ export class STOCure {
 	}
 }
 
-/** Store (Store.h:119–201). */
+/** Store (Store.h:124). */
 export class Store {
 	constructor() {
 		this.items = []; // STOItem[]

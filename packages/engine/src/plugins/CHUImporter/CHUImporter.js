@@ -512,7 +512,9 @@ function getScrollbar(c, frame, services) {
 		trough: frameTrough,
 		slider: frameSlider,
 	});
-	bar.textareaId = c.textareaId;
+	// ScrollBar carries no textarea id of its own (ScrollBar.h:32–104): the record's
+	// `textareaId` is consumed by getLinkedControl below, which is where upstream resolves
+	// the link (CHUImporter.cpp:274–288).
 	return bar;
 }
 

@@ -183,14 +183,26 @@ test("the extra action levels build a spell row and publish Type", async () => {
 		// Every spell row publishes its book mask for ActionQWeaponRightPressed (ActionsWindow.py:569).
 		assert.notEqual(eng.dictionary.get("Type"), undefined, `level ${level} publishes Type`);
 		if (level !== UAW.BOOK) {
+			// The all-mage row (Nahal's Reckless Dweomer) is the one arm that overwrites the
+			// mask: Spellbook.py:236–239 sets `Type = 3` after listing the known wizard
+			// spells, which W18-S6-01 ported. The -1 this pin used to expect was the
+			// pre-fix behaviour (the row ran the generic mask loop with -1).
 			assert.equal(
 				eng.dictionary.get("Type"),
-				level === UAW.ALLMAGE ? -1 : type,
+				level === UAW.ALLMAGE ? 3 : type,
 				`level ${level} Type mask`,
 			);
 		}
 		const pictures = [...Array(12).keys()].filter((i) => win.getControl(i).picture);
-		assert.ok(pictures.length > 0, `level ${level} draws spell icons`);
+		if (level === UAW.ALLMAGE) {
+			// The all-mage row lists the KNOWN wizard spells (Spellbook.py:221–223), and this
+			// fixture knows none: upstream's empty arm (:229–234) draws the twelve buttons
+			// with no picture at all. The pre-W18-S6-01 port drew spell icons here because
+			// it ran the generic mask loop with -1.
+			assert.equal(pictures.length, 0, "no known spells → the empty arm, no icons");
+		} else {
+			assert.ok(pictures.length > 0, `level ${level} draws spell icons`);
+		}
 	}
 });
 

@@ -151,6 +151,10 @@ function runUnderSystemd({ command, limit, label }) {
 		"MemorySwapMax=0",
 		"-p",
 		"OOMPolicy=kill",
+		// The scope does not necessarily inherit the caller's environment, and the
+		// in-process caps refuse to run unguarded (scripts/test-env.mjs). Say it
+		// explicitly so the child always sees it.
+		"--setenv=GRB_MEM_GUARDED=1",
 		"--",
 		...command,
 	];
@@ -169,6 +173,16 @@ function runUnderSystemd({ command, limit, label }) {
 }
 
 /* ────────────────────── RSS watchdog path (macOS / no cgroups) ────────────────────── */
+
+/** Fast sampling cadence (ms) once the tree is near the ceiling; see `tick`. */
+const FAST_INTERVAL_MS = 40;
+
+/**
+ * First sample (ms) after spawn, then the cadence doubles while the tree is calm.
+ * A synchronous spin can allocate ~GBs per 250 ms window (measured 1.80 GiB on the
+ * first sample), so the first look must come much sooner than the steady cadence.
+ */
+const FIRST_SAMPLE_MS = 60;
 
 /** `ps` snapshot timeout (ms); see sampleTree. */
 const PS_TIMEOUT_MS = 5000;
@@ -241,7 +255,7 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 	const finish = (code) => {
 		if (settled) return;
 		settled = true;
-		if (timer) clearInterval(timer);
+		if (timer) clearTimeout(timer);
 		if (hardStop) clearTimeout(hardStop);
 		if (peak > 0)
 			log(`${label}: peak tree RSS ${formatBytes(peak)} (ceiling ${formatBytes(limit)})`);
@@ -315,25 +329,45 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 		);
 	}
 
-	timer = setInterval(() => {
+	// Adaptive cadence (round of 2026-12-08): a synchronous leak can allocate GBs
+	// inside one sampling window — an external-only spin measured 1.80 GiB against a
+	// 400 MiB ceiling at 250 ms cadence. So: look early, sample hard while the tree is
+	// near the ceiling, and settle back to the configured cadence when it is calm.
+	const FAST_AT = 0.6;
+	const CALM_AT = 0.3;
+	const fastInterval = Math.max(FAST_INTERVAL_MS, Math.floor(interval / 6));
+	let current = Math.min(interval, FIRST_SAMPLE_MS);
+
+	const tick = () => {
 		if (settled) return;
 		const rows = sampleChild();
-		if (rows.length === 0) return; // ptrace-less race with exit, or the tree is gone
-		let total = 0;
-		for (const [, rss] of rows) total += rss;
-		if (total > peak) peak = total;
-		if (total <= limit) return;
-		const worst = [...rows]
-			.sort((a, b) => b[1] - a[1])
-			.slice(0, 5)
-			.map(([pid, rss]) => `pid ${pid}=${formatBytes(rss)}`)
-			.join(", ");
-		log(
-			`${label}: tree RSS ${formatBytes(total)} > ceiling ${formatBytes(limit)} ` +
-				`(${rows.length} procs; top: ${worst})`,
-		);
-		killTree("LIMIT EXCEEDED (RSS ceiling breach)", 137, rows);
-	}, interval);
+		let next = current;
+		if (rows.length) {
+			let total = 0;
+			for (const [, rss] of rows) total += rss;
+			if (total > peak) peak = total;
+			if (total > limit) {
+				const worst = [...rows]
+					.sort((a, b) => b[1] - a[1])
+					.slice(0, 5)
+					.map(([pid, rss]) => `pid ${pid}=${formatBytes(rss)}`)
+					.join(", ");
+				log(
+					`${label}: tree RSS ${formatBytes(total)} > ceiling ${formatBytes(limit)} ` +
+						`(${rows.length} procs; top: ${worst})`,
+				);
+				killTree("LIMIT EXCEEDED (RSS ceiling breach)", 137, rows);
+				return;
+			}
+			if (total >= limit * FAST_AT) next = fastInterval;
+			else if (total < limit * CALM_AT)
+				next = Math.min(interval, Math.max(FIRST_SAMPLE_MS, next * 2));
+			else next = Math.max(fastInterval, Math.floor(next / 2));
+		}
+		current = next;
+		timer = setTimeout(tick, next);
+	};
+	timer = setTimeout(tick, current);
 
 	const maxMs = Number(process.env.GRB_MEM_GUARD_MAX_MS ?? DEFAULT_MAX_MS);
 	if (Number.isFinite(maxMs) && maxMs > 0) {
@@ -348,6 +382,11 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 
 function main() {
 	const opts = parseArgs(process.argv.slice(2));
+	// Every guarded child sees this and may refuse to run without it (rule 22:
+	// scripts/test-env.mjs exits 70 when a bare `node --test` bypasses the guard).
+	// Inherited by the detached-scope and plain spawn paths; the systemd path also
+	// passes it explicitly.
+	process.env.GRB_MEM_GUARDED = "1";
 	if (process.env.GRB_MEM_GUARD === "off") {
 		log(
 			`!! GUARD DISABLED by GRB_MEM_GUARD=off for ${opts.label}: ${opts.command.join(" ")} ` +

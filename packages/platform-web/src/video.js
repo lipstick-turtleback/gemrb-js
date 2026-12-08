@@ -9,7 +9,8 @@ export function fitCanvasToStage(canvas, stage) {
 	canvas.style.height = `${Math.max(1, Math.floor(canvas.height * scale))}px`;
 }
 
-/** SDL20Video.cpp:1061–1086 — transition the host display from a user gesture. */
+/** SetFullscreenMode (SDL20Video.cpp:1078–1103) — transition the host display from a user
+ * gesture. This is the browser's analogue of SDL_SetWindowFullscreen, not a port of the driver. */
 export function setCanvasFullscreen(canvas, enabled) {
 	const root = canvas.parentElement ?? canvas;
 	const doc = canvas.ownerDocument;
@@ -85,7 +86,7 @@ export function canvasMouseCapture(canvas) {
  * (`plugins/VLCPlayer/VLCPlayer.js` header); the browser's equivalent decoder is the
  * `HTMLVideoElement`. That element is the codec seam, not a second movie implementation —
  * everything upstream's `MoviePlayer` owns stays here by inheritance: the `isPlaying` state
- * machine (`MoviePlayer.h:68`, `MoviePlayer.cpp:36–39,56`) that `Interface::PlayingMovie`
+ * machine (`MoviePlayer.h:68`, `MoviePlayer.cpp:36–39,68`) that `Interface::PlayingMovie`
  * (`Interface.cpp:4278–4282`) reports and the SDL driver's cutscene gate reads
  * (`SDLVideo.cpp:135`), plus `SetSubtitles`/`EnableSubtitles` and `Stop`
  * (`MoviePlayer.cpp:96–101`, used by `Interface.cpp:1994`). The decode loop
@@ -105,7 +106,7 @@ class BrowserMoviePlayer extends MoviePlayer {
 	play(_win) {
 		this.stopped = false;
 		this.controller = new AbortController();
-		this.isPlaying = true; // MoviePlayer.cpp:56
+		this.isPlaying = true; // isPlaying (MoviePlayer.cpp:68)
 		const done = (value) => {
 			this.isPlaying = false;
 			this.controller = null;

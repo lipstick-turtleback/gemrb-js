@@ -176,7 +176,7 @@ export class IniFile {
 		return this.tags.length;
 	}
 
-	/** find (INIImporter.cpp:60–65) — case-insensitive section lookup. */
+	/** find (INIImporter.cpp:71–76) — case-insensitive section lookup. */
 	find(tag) {
 		const lower = tag.toLowerCase();
 		return this.tags.find((t) => t.getName().toLowerCase() === lower) ?? null;

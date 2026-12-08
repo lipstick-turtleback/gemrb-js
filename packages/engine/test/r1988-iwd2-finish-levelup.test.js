@@ -296,7 +296,7 @@ test("GUIREC.py:1432–1434 — no selected PC and a missing raceflag are report
 	);
 });
 
-test("GUIREC.py:1467–1472 — a missing BAB table is reported and the class level stays put", () => {
+test("GUIREC.py:1467–1484 — a missing BAB table is reported and the class level still lands", () => {
 	installTables({ tohit: "nothere" });
 	const svc = levelUpSvc({
 		stats: { [IE.IE_CLASSLEVELSUM]: 6 },
@@ -307,9 +307,13 @@ test("GUIREC.py:1467–1472 — a missing BAB table is reported and the class le
 		lines.some((l) => l.message.includes("the BAB table (nothere) is missing")),
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
+	// W18-S6-09: upstream hoists `newLevel` and writes the class level outside the BAB
+	// `else` arm (iwd2/GUIREC.py:1475–1484), so a missing TOHIT table loses only the
+	// THAC0 write — the level itself still lands. The old pin asserted the opposite
+	// (the pre-fix nesting), which is exactly what the row reported.
 	assert.equal(
 		svc.writes.some(([stat]) => stat === LEVELS[6]),
-		false,
-		"the class level is only written with a BAB table",
+		true,
+		"the class level is written even when the BAB table is missing",
 	);
 });

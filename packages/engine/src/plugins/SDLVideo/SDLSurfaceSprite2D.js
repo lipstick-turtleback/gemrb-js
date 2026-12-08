@@ -353,7 +353,7 @@ const textureReaper =
 		? new FinalizationRegistry((texture) => SDL.SDL_DestroyTexture(texture))
 		: null;
 
-/** SDLTextureSprite2D (SDLSurfaceSprite2D.h:63–82, .cpp:283–326). */
+/** SDLTextureSprite2D (SDLSurfaceSprite2D.h:68–82, .cpp:283–326). */
 export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 	constructor(rgn, pixels, fmt) {
 		super(rgn, pixels, fmt);

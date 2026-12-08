@@ -794,7 +794,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetLinePath / GetLineEnd (Map.cpp:2706–2714). */
+	/** GetLinePath (Map.cpp:2701–2704) / GetLineEnd (Map.cpp:2706–2709). */
 	getLinePath(start, dest, speed, orientation, flags) {
 		return this.tileProps
 			? calculateLinePath(this.tileProps, start, dest, speed, orientation, flags)
@@ -1510,7 +1510,7 @@ export class AreaMap extends Scriptable {
 		);
 	}
 
-	/** FillExplored and ExploreTile (Map.cpp:3017–3035). */
+	/** FillExplored (Map.cpp:3012–3015) / ExploreTile (Map.cpp:3017–3030). */
 	fillExplored(explored) {
 		this.exploredBitmap?.fill(explored ? 0xff : 0);
 	}
@@ -1816,14 +1816,14 @@ export class AreaMap extends Scriptable {
 		return this.spawns.find((spawn) => distance(pos, spawn.pos) < radius) ?? null;
 	}
 
-	/** IsVisibleLOS (Map.cpp:2319–2327) — both the Point and the SearchmapPoint overload. */
+	/** IsVisibleLOS (Map.cpp:2314–2317, 2319–2322) — the Point and the SearchmapPoint overloads. */
 	isVisibleLOS(from, to) {
 		return this.tileProps
 			? isVisibleLOS(this.tileProps, from, to)
 			: (this.services.isVisibleLOS?.(from, to) ?? false);
 	}
 
-	/** IsWalkableTo (Map.cpp:2330–2341). */
+	/** IsWalkableTo (Map.cpp:2325–2328, 2330–2334) — the Point and the SearchmapPoint overloads. */
 	isWalkableTo(from, to, actorsAreBlocking, caller) {
 		return Boolean(
 			this.tileProps &&
@@ -1989,7 +1989,7 @@ export class AreaMap extends Scriptable {
 		return sp;
 	}
 
-	/** AddVVCell (Map.cpp:2530–2541) — verified (insert in height order). */
+	/** AddVVCell (Map.cpp:2525–2528, 2530–2536) — verified (insert in height order). */
 	addVVCell(vvc) {
 		this.vvcCells ??= [];
 		let i = 0;

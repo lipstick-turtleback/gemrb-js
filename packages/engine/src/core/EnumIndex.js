@@ -25,7 +25,7 @@ export function enumIndex(val, count) {
 	return Math.min(Math.max(val, 0), count);
 }
 
-/** EnumIterator (EnumIndex.h:29–66) — iterate [begin, end). */
+/** EnumIterator (EnumIndex.h:38) — iterate [begin, end). */
 export class EnumIterator {
 	constructor(begin = 0, end = 0) {
 		this.val = begin;

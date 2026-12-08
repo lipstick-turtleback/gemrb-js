@@ -5,7 +5,7 @@
 // rows came from two such objects:
 //
 //   * `fxctx` (the opcode context the FX/IWD/PST handlers spread) lacked `getGameControl`
-//     (FXOpcodes.cpp:7918–7922, op 0x133's SetTracker limb) and `getListFrom2DA`
+//     (FXOpcodes.cpp:7918–7922, op 0x133's SetTracker limb — W18-S1-01) and `getListFrom2DA`
 //     (IWDOpcodes.cpp:2525–2528, op 421's projectile-immunity loop) while `fxServices` carried
 //     both; `getEffect` (Interface.cpp:3721–3736) was the third read with no supplier.
 //   * the `CharAnimations` services bag lacked `exists` (CharAnimations.cpp:396),
@@ -96,6 +96,7 @@ test("every ctx.<name> an opcode handler reads is supplied by boot (the W18-S1 f
 	);
 	// The two rows this wave fixed must stay fixed even if the fill-in list is rewritten.
 	assert.ok(supplied.has("getGameControl"), "fxctx carries core->GetGameControl");
+	// W18-S1-02 — IWD2 421 EntropyShield's projectile-immunity list (IWDOpcodes.cpp:2525–2528).
 	assert.ok(supplied.has("getListFrom2DA"), "fxctx carries core->GetListFrom2DA");
 	assert.ok(supplied.has("getEffect"), "fxctx carries core->GetEffect");
 });

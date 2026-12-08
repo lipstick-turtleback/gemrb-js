@@ -355,8 +355,11 @@ test("setup diagnostics print through printFunction (upstream console text)", ()
 		messages.some((m) => m === "beta(i:two*) is in collision with 7 beta(i:two*)"),
 		JSON.stringify(messages),
 	);
+	// W18-S6-05 — the retry pass is CheckSynonym (GameScript.cpp:1373–1381): the symbol and
+	// the **link table's** name whose function already owns that id ("beta"), not
+	// printFunction(name, i). The debug-mode limb above is the one that prints a number.
 	assert.ok(
-		messages.some((m) => m === "gamma(i:x*) is a synonym of 12 gamma(i:x*)"),
+		messages.some((m) => m === "gamma(i:x*) is a synonym of beta"),
 		JSON.stringify(messages),
 	);
 	assert.ok(

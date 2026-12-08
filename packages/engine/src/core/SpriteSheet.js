@@ -22,7 +22,7 @@ import { VideoDriver } from "./Video/Video.js";
 // SpriteSheet.h:48 — the null region returned for an invalid/occupied segment.
 const NULL_REGION = new Region(0, 0, -1, -1);
 
-/** SpriteSheet (SpriteSheet.h:14–68). */
+/** SpriteSheet (SpriteSheet.h:18). */
 export class SpriteSheet {
 	constructor(sheet = null, options = {}) {
 		this.Sheet = sheet; // SpriteSheet.h:21

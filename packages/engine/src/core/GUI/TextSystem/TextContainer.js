@@ -55,7 +55,7 @@ export class Content {
 	}
 }
 
-/** TextSpan (TextContainer.h:57–87) — ctors at cpp:24–27 and :29–32. */
+/** TextSpan (TextContainer.h:58) — ctors at cpp:24–27 and :29–32. */
 export class TextSpan extends Content {
 	/** Text-span ctors (TextContainer.cpp:24–27 and TextContainer.cpp:29–32). */
 	constructor(text, font, colors = null, frame = null) {
@@ -346,7 +346,7 @@ class TextLayoutRegion extends LayoutRegion {
 	}
 }
 
-/** ImageSpan (TextContainer.h:90–99, cpp:249–257). */
+/** ImageSpan (TextContainer.h:98–99, cpp:249–257). */
 export class ImageSpan extends Content {
 	constructor(image) {
 		super(new Size(image.frame.w, image.frame.h));

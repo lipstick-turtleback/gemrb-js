@@ -24,8 +24,11 @@ const source = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url)
 
 test("W17-S2-02: the AREImporter note credits r1766, the round that landed the body", () => {
 	const js = source("plugins/AREImporter/AREImporter.js");
-	assert.match(js, /the body landed in r1766/);
+	// W18-S2-05 rewrote the sentence: it now names the archive row and the `git log -S`
+	// answer instead of the self-contradicting "was stale — the body landed in r1766".
+	assert.match(js, /it landed in r1766/);
 	assert.doesNotMatch(js, /the body landed in r1702/);
+	assert.doesNotMatch(js, /was stale/);
 });
 
 test("W17-S2-04: Map::UpdateScripts logs the expired backoff before re-pathing (Map.cpp:530–537)", () => {
@@ -76,8 +79,12 @@ test("W17-S2-06: the spawngrp out-of-bounds guard is recorded as a deviation (Ma
 
 test("W17-S2-07: the AreaAnimation log cites name the file on both sides", () => {
 	const js = source("core/AreaAnimation.js");
-	assert.match(js, /AreaAnimation\.cpp:55 → AreaAnimation\.cpp:114/);
-	assert.match(js, /AreaAnimation\.cpp:61 → AreaAnimation\.cpp:119/);
+	// W18-S2-01 replaced the port-line arrows with the two functions' own lines, so the
+	// note now names "Cannot load animation" at :55 and "Will not load empty animation"
+	// at :61 — both are `Log` statements, no arrow into a port line survives.
+	assert.match(js, /"Cannot load animation" AreaAnimation\.cpp:55/);
+	assert.match(js, /"Will not load empty animation"\s*\n?\s*\/\/ AreaAnimation\.cpp:61/);
+	assert.doesNotMatch(js, /AreaAnimation\.cpp:55 → AreaAnimation\.cpp:114/);
 	assert.doesNotMatch(js, /→ :\d/);
 });
 

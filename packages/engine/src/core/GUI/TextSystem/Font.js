@@ -264,7 +264,7 @@ export class GlyphAtlasPage {
 	}
 }
 
-/** Glyph (Font.h:40–48) — one character's bitmap + placement. */
+/** Glyph (Font.h:48) — one character's bitmap + placement. */
 export class Glyph {
 	constructor(size, pos, pixels, pitch, bytesPerPx) {
 		this.size = size;

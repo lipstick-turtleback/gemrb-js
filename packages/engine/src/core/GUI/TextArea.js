@@ -302,7 +302,6 @@ export class TextArea extends Control {
 		// TextArea.cpp:214–235 installs its scroll view inside the control.
 		this.scrollview = new ScrollView(new Region(new Point(), this.frame.size), scrollbarTemplate);
 		this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
-		this.scrollview.vscroll?.setTextarea(this);
 		this.scrollview.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
 		super.addSubviewInFrontOfView(this.scrollview); // TextArea.cpp:227 — the base attach, not the override
 		this.margins = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -793,7 +792,9 @@ export class TextArea extends Control {
 		this.setFrame(combined);
 		this.textContainer.setMargin(this.margins);
 		sb.setFrameOrigin(barOrigin.sub(combined.origin));
-		sb.setTextarea(this);
+		// The bar holds no back-reference to this area (ScrollBar.h:32–104 has no such
+		// member): the CHU record's link is resolved at import (CHUImporter.cpp:274–288)
+		// and the ScrollView parent (`setVScroll`, TextArea.cpp:678) is the live one.
 		sb.stepIncrement = this.font?.LineHeight ?? 1;
 		this.scrollview.setVScroll(sb); // TextArea.cpp:678 — end of SetScrollbar
 	}

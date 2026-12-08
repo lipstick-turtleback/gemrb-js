@@ -20,6 +20,9 @@
 const DEFAULT_WARN_MB = 200; // a single test adding this much is worth a line
 const DEFAULT_LEAK_MB = 500; // a single test adding this much is called a leak
 const DEFAULT_PEAK_MB = 1000; // per-file process peak near the 1 GB heap cap (rule 19)
+const DEFAULT_HARD_MB = 1280; // in-process RSS ceiling: above heap cap + slack, far below 4 GB
+const HARD_MIN_MB = 128; // never set a ceiling so low that a healthy file cannot load
+const HARD_MAX_MB = 4096; // the tree ceiling is absolute (rule 22): refuse more
 
 function envMb(env, name, fallback) {
 	const raw = env?.[name];
@@ -70,3 +73,18 @@ export function summaryWorthReporting({ peakMb = 0, netMb = 0, leakJumps = 0, th
 
 /** Per-file peak at the hard 4 GB tree ceiling — always reported (rule 22). */
 export const CEILING_MB = 3500;
+
+/**
+ * In-process RSS ceiling for one test-file process (MB).
+ * `GRB_TEST_MEM_HARD_MB` (default **1280**): the JS heap is capped at 1 GB by
+ * `--max-old-space-size`, but Buffers/ArrayBuffers/native memory escape that cap —
+ * so `scripts/test-memory-probe.mjs` also samples RSS from *inside* the process and
+ * kills it at this ceiling. Clamped to [128, 4096]: a ceiling above the 4 GB tree
+ * limit would never be the thing that stops the run, and a tiny one fails healthy
+ * files. `0` disables it and must say so (rule 12).
+ */
+export function rssCeilingMbFromEnv(env = process.env) {
+	const value = envMb(env, "GRB_TEST_MEM_HARD_MB", DEFAULT_HARD_MB);
+	if (value === 0) return 0;
+	return Math.min(Math.max(value, HARD_MIN_MB), HARD_MAX_MB);
+}

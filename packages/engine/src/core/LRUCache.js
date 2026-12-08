@@ -18,7 +18,7 @@
 // QueueItem becomes object references. The upstream SetAt evicts before
 // checking key existence (kept verbatim).
 
-/** QueueItem (LRUCache.h:21–32). */
+/** QueueItem (LRUCache.h:27). */
 class QueueItem {
 	constructor(key, prev = null) {
 		this.prev = prev;
@@ -27,7 +27,7 @@ class QueueItem {
 	}
 }
 
-/** CacheItem (LRUCache.h:34–42). */
+/** CacheItem (LRUCache.h:40). */
 class CacheItem {
 	constructor(value) {
 		this.queueItem = null;
@@ -35,7 +35,7 @@ class CacheItem {
 	}
 }
 
-/** LRUCache (LRUCache.h:18–189). */
+/** LRUCache (LRUCache.h:20). */
 export class LRUCache {
 	constructor(size, predicate = () => true) {
 		this.front = null;

@@ -125,7 +125,7 @@ export class RawPcmReader {
 	}
 
 	/**
-	 * RawPCMReader::read_samples (WAVReader.cpp:57–76). Clamps to what is left, reads
+	 * RawPCMReader::read_samples (WAVReader.cpp:55–77). Clamps to what is left, reads
 	 * `count * (is16bit ? 2 : 1)` bytes and returns the SAMPLE count actually produced.
 	 * @param {Int16Array} buffer
 	 * @param {number} count samples requested

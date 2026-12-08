@@ -133,7 +133,7 @@ export class PointAnimation extends GUIAnimation {
 }
 
 /**
- * ColorAnimation (GUIAnimation.h:91–112, GUIAnimation.cpp:50–59) — "fast optionally
+ * ColorAnimation (GUIAnimation.h:97–112, GUIAnimation.cpp:50–59) — "fast optionally
  * infinitely repeating transition between 2 colors" via the 7-speed ColorCycle.
  * Default-constructed (no args) mirrors `ColorAnimation() = default` (GUIAnimation.h:100):
  * ended immediately (current == end == Color()), so Button's default overlayAnim

@@ -27,7 +27,7 @@ import { clampToOrientation } from "./Orientation.js";
 import { Point } from "./Region.js";
 import { RAND } from "./RNG.js";
 
-/** CritterEntry (IniSpawn.h:18–56). */
+/** CritterEntry (IniSpawn.h:52–86). */
 export class CritterEntry {
 	constructor() {
 		this.CreFile = []; // spawn one of these creatures
@@ -76,7 +76,7 @@ export class SpawnEntry {
 	}
 }
 
-/** VariableSpec (IniSpawn.h:108–115). */
+/** VariableSpec (IniSpawn.h:104–111). */
 export class VariableSpec {
 	constructor(name = "", value = 0) {
 		this.Name = name;
@@ -235,7 +235,7 @@ export function parsePointDef(pointString) {
 	};
 }
 
-/** IniSpawn (IniSpawn.h:77–120) — the whole class: the INI read (ReadCreature), the spawn
+/** IniSpawn (IniSpawn.h:113–149) — the whole class: the INI read (ReadCreature), the spawn
  * pipeline (SpawnCreature/SpawnGroup/InitialSpawn/CheckSpawn/ExitSpawn), GetDiffMode and
  * SelectSpawnPoint, all over the injected services. */
 export class IniSpawn {

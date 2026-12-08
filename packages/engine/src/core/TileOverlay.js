@@ -22,7 +22,7 @@ import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
 
-/** TileOverlay (TileOverlay.h:14–39). */
+/** TileOverlay (TileOverlay.h:16–36). */
 export class TileOverlay {
 	constructor(size, options = {}) {
 		this.size = size; // TileOverlay.h:16

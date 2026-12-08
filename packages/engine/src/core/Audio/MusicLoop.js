@@ -30,7 +30,7 @@ function logOnce(level, owner, msg) {
 	Log(level, owner, msg);
 }
 
-/** MusicLoop (MusicLoop.h:16–43). */
+/** MusicLoop (MusicLoop.h:17). */
 export class MusicLoop {
 	constructor() {
 		const audio = getAudioDrv(); // :17

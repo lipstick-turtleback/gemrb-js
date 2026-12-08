@@ -39,11 +39,51 @@ import { getKitIndex as getWindowKitIndex } from "./GUICommonWindows.js";
 import { RES } from "./ieRestype.js";
 
 /**
+ * The Python `GemRB.GetSpell` dictionary (GUIScript.cpp:8352–8380) for one spell, plus the
+ * per-list annotations every spellbook getter adds. Upstream returns the *whole* Spell dict and
+ * then overrides a handful of keys; the port's cached `Spell` carries the same data under the
+ * engine's own names, so this is the one translation table — GetUsableMemorizedSpells
+ * (Spellbook.py:32–73) and GetKnownSpells (:75–91) both use it, and the action bar's disable
+ * law (`Spell['HeaderFlags']`, `Spell['SpellType']`, :291–320) reads the keys it produces.
+ * @param {object} spell the cached engine Spell (`gameData.getSpell(ref, true)`)
+ * @param {string} resref the resref the caller looks the spell up by
+ * @param {number} bookType the book index the getter was asked for
+ * @param {number} spellIndex `SpellIndex` — the memorization index, or the book base
+ */
+function pythonSpellDict(spell, resref, bookType, spellIndex) {
+	return {
+		...spell,
+		SpellType: spell.SpellType,
+		SpellName: spell.SpellName,
+		SpellDesc: spell.SpellDesc,
+		SpellbookIcon: spell.SpellbookIcon,
+		SpellExclusion: spell.ExclusionSchool ?? spell.SpellExclusion ?? 0,
+		SpellDivine: spell.PriestType ?? 0,
+		SpellSchool: spell.PrimaryType,
+		SpellSecondary: spell.SecondaryType ?? 0,
+		SpellLevel: spell.SpellLevel,
+		Completion: spell.CompletionSound ?? "",
+		SpellTargetType: spell.ext_headers?.[0]?.Target ?? 0,
+		SpellLocation: spell.ext_headers?.[0]?.Location ?? 0,
+		HeaderFlags: spell.Flags,
+		// GUIScript.cpp:8379 — !(Flags & SF_HOSTILE) && !spell->ContainsDamageOpcode()
+		NonHostile: !(spell.Flags & SPL_FLAGS.HOSTILE) && !spell.containsDamageOpcode?.({}) ? 1 : 0,
+		BookType: bookType, // :51 — just another sorting key
+		SpellResRef: resref, // :52 — unify to the lowercased key
+		SpellIndex: spellIndex, // :57
+	};
+}
+
+/**
  * GetKnownSpells (Spellbook.py:75–91) — the deduplicated known spells of one book,
  * levels 0–8 in page order. `svc.getSpell(resref)` stands in for GemRB.GetSpell
  * (GUIScript.cpp:8352–8380); the engine Spell carries the same SpellName and
  * SpellLevel fields the dictionary exposes. Unreadable spells are logged and
  * skipped (rule 12 port addition; GetSpell raises upstream).
+ *
+ * The entry is the whole Python spell dict with `BookType`, `MemoCount = 0` and
+ * `SpellIndex = 1000 * (1 << BookType)` overridden — the UAW_ALLMAGE row reads its
+ * HeaderFlags/SpellType (`Spellbook.py:299–320`) as well as its name.
  */
 export function getKnownSpells(pc, bookType, svc) {
 	const knownSpells = [];
@@ -64,14 +104,11 @@ export function getKnownSpells(pc, bookType, svc) {
 				Log(LogLevel.WARNING, "Spellbook", "GetKnownSpells: {} is unavailable", spell0.SpellResRef);
 				continue;
 			}
-			knownSpells.push({
-				SpellResRef: spell0.SpellResRef,
-				SpellName: spell.SpellName,
-				SpellLevel: spell.SpellLevel,
-				BookType: bookType, // just another sorting key
-				MemoCount: 0,
-				SpellIndex: (1000 * 1) << bookType, // this gets assigned properly later
-			});
+			// :88 — `SpellIndex = 1000 * 1<<BookType` "gets assigned properly later" (the
+			// caller adds the row index on the UAW_ALLMAGE row, Spellbook.py:306–309).
+			const entry = pythonSpellDict(spell, spell0.SpellResRef, bookType, 1000 * (1 << bookType));
+			entry.MemoCount = 0; // :87
+			knownSpells.push(entry);
 		}
 	}
 	return knownSpells;
@@ -713,27 +750,9 @@ export function getUsableMemorizedSpells(gs, actor, bookType) {
 				);
 				continue; // :54–56
 			}
-			memorizedSpells.push({
-				...spell,
-				SpellType: spell.SpellType,
-				SpellName: spell.SpellName,
-				SpellDesc: spell.SpellDesc,
-				SpellbookIcon: spell.SpellbookIcon,
-				SpellExclusion: spell.ExclusionSchool ?? spell.SpellExclusion ?? 0,
-				SpellDivine: spell.PriestType ?? 0,
-				SpellSchool: spell.PrimaryType,
-				SpellSecondary: spell.SecondaryType ?? 0,
-				SpellLevel: spell.SpellLevel,
-				Completion: spell.CompletionSound ?? "",
-				SpellTargetType: spell.ext_headers?.[0]?.Target ?? 0,
-				SpellLocation: spell.ext_headers?.[0]?.Location ?? 0,
-				HeaderFlags: spell.Flags,
-				// :8379 — !(Flags & SF_HOSTILE) && !ContainsDamageOpcode()
-				NonHostile: !(spell.Flags & SPL_FLAGS.HOSTILE) && !spell.containsDamageOpcode?.({}) ? 1 : 0,
-				BookType: bookType, // :51 — just another sorting key
-				SpellResRef: resref, // :52 — unify to the lowercased key
-				SpellIndex: index + 1000 * (1 << bookType), // :57
-			});
+			memorizedSpells.push(
+				pythonSpellDict(spell, resref, bookType, index + 1000 * (1 << bookType)),
+			);
 		}
 	}
 	if (!memorizedSpells.length) return []; // :60–61

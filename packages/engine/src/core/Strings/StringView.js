@@ -26,7 +26,7 @@ export class StringView {
 		this.len = Math.max(0, end - begpos); // StringView.h:143
 	}
 
-	/** c_str (StringView.h:73–76). */
+	/** c_str (StringView.h:69–72). */
 	cStr() {
 		return this.data.slice(this.begin, this.begin + this.len);
 	}
@@ -35,22 +35,22 @@ export class StringView {
 		return this.cStr();
 	}
 
-	/** length (StringView.h:78–81). */
+	/** length (StringView.h:74–77). */
 	get length() {
 		return this.len;
 	}
 
-	/** empty (StringView.h:83–86). */
+	/** empty (StringView.h:79–82). */
 	empty() {
 		return this.len === 0;
 	}
 
-	/** operator[] (StringView.h:111–114). */
+	/** operator[] (StringView.h:114–117). */
 	charAt(i) {
 		return this.data[this.begin + i];
 	}
 
-	/** operator== (StringView.h:115–122) — case-sensitive Traits::compare. */
+	/** operator== (StringView.h:119–126) — case-sensitive Traits::compare. */
 	equals(other) {
 		const s = other instanceof StringView ? other.cStr() : String(other);
 		if (s.length !== this.len) return false;

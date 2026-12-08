@@ -1946,9 +1946,15 @@ function applyDamageNearby(owner, target, fx, damagetype, ctx) {
 		// not sure if this is needed
 		if (target === victim) continue;
 		if (personalDistance(target, victim) < 20) {
-			const newfx = ctx.createEffectCopy(fx, "Damage", fx.Parameter1, damagetype << 16);
+			// CreateEffect, not CreateEffectCopy (IWDOpcodes.cpp:331) — a fresh Effect
+			// (EffectQueue.cpp:307–323), so Resistance/SourceRef/PrimaryType stay 0.
+			const newfx = ctx.createEffect(
+				"Damage",
+				fx.Parameter1,
+				damagetype << 16,
+				FX_DURATION.INSTANT_PERMANENT,
+			);
 			newfx.Target = FX_TARGET.PRESET;
-			newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
 			newfx.Power = fx.Power;
 			newfx.DiceThrown = fx.DiceThrown;
 			newfx.DiceSides = fx.DiceSides;
@@ -2072,13 +2078,13 @@ function fx_rod_of_smithing(owner, target, fx, ctx) {
 	if (damage) {
 		let newfx;
 		if (damage < 0) {
-			// create death effect (chunked death)
-			newfx = ctx.createEffectCopy(fx, "Death", 0, 8);
+			// create death effect (chunked death) — CreateEffect, not a copy
+			// (IWDOpcodes.cpp:1835): fresh Effect, Resistance/SourceRef/PrimaryType 0.
+			newfx = ctx.createEffect("Death", 0, 8, FX_DURATION.INSTANT_PERMANENT);
 		} else {
-			// create damage effect (blunt)
-			newfx = ctx.createEffectCopy(fx, "Damage", damage, 0);
+			// create damage effect (blunt) (IWDOpcodes.cpp:1838)
+			newfx = ctx.createEffect("Damage", damage, 0, FX_DURATION.INSTANT_PERMANENT);
 		}
-		newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
 		ctx.applyEffect(newfx, target, owner);
 	}
 	return FX_RESULT.NOT_APPLIED;
@@ -2130,15 +2136,14 @@ function fx_mace_of_disruption(owner, target, fx, ctx) {
 			break;
 	}
 	if (chance < ctx.roll(1, 100, 0)) return FX_RESULT.NOT_APPLIED;
-	let newfx = ctx.createEffectCopy(fx, "IWDVisualSpellHit", 0, 8);
+	// both effects are CreateEffect, not copies (IWDOpcodes.cpp:1779/1785).
+	let newfx = ctx.createEffect("IWDVisualSpellHit", 0, 8, FX_DURATION.INSTANT_PERMANENT);
 	newfx.Target = FX_TARGET.PRESET;
 	newfx.Power = fx.Power;
-	newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
 	ctx.applyEffect(newfx, target, owner);
-	newfx = ctx.createEffectCopy(fx, "Death", 0, 8);
+	newfx = ctx.createEffect("Death", 0, 8, FX_DURATION.INSTANT_PERMANENT);
 	newfx.Target = FX_TARGET.PRESET;
 	newfx.Power = fx.Power;
-	newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
 	ctx.applyEffect(newfx, target, owner);
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -2319,8 +2324,8 @@ function fx_soul_eater(owner, target, fx, ctx) {
 		const actor = owner instanceof Actor ? owner : null;
 		if (actor) {
 			for (const ref of ["StrengthModifier", "DexterityModifier", "ConstitutionModifier"]) {
-				const bonus = ctx.createEffectCopy(fx, ref, 1, MOD_TYPE.ADDITIVE);
-				bonus.TimingMode = FX_DURATION.INSTANT_LIMITED;
+				// CreateEffect per stat, not a copy (IWDOpcodes.cpp:1391/1395/1399).
+				const bonus = ctx.createEffect(ref, 1, MOD_TYPE.ADDITIVE, FX_DURATION.INSTANT_LIMITED);
 				bonus.Duration = ctx.turnSec();
 				ctx.applyEffect(bonus, actor, owner);
 			}
@@ -2361,10 +2366,10 @@ function fx_cloak_of_fear(owner, target, fx, ctx) {
 		const victim = area.getActor(i, true);
 		if (target === victim) continue;
 		if (personalDistance(target, victim) < 20) {
-			// how style (probably better would be to provide effcof.spl)
-			const newfx = ctx.createEffectCopy(fx, "UmberHulkGaze", 0, 8);
+			// how style (probably better would be to provide effcof.spl) — CreateEffect,
+			// not a copy (IWDOpcodes.cpp:1236).
+			const newfx = ctx.createEffect("UmberHulkGaze", 0, 8, FX_DURATION.INSTANT_PERMANENT);
 			newfx.Power = fx.Power;
-			newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
 			// upstream applies to the target, not the victim (kept verbatim)
 			ctx.applyEffect(newfx, target, owner);
 		}

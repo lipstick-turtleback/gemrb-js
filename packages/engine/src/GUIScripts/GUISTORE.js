@@ -281,7 +281,19 @@ function openItemAmountWindow(svc, entry, amount, select) {
 		select(constrain(read()));
 		win.close();
 	};
-	edit.setAction(ControlAction.CustomAction, confirm);
+	// GUISTORE.py:1329–1334 binds nothing to the amount field. Upstream's TextEdit fires
+	// `Action::Done` on Return (TextEdit.cpp:52–56, `ControlAction.CustomAction` in the
+	// port's TextEdit.js:37) and OpenItemAmountWindow leaves that action unset, so Enter is a
+	// no-op there and the Done button (:1361–1364) is the only confirm path. The earlier port
+	// confirmed the purchase on Enter — a QoL deviation (W18-S6-07); kept as a logged no-op
+	// so the "Enter does nothing" answer is in the console (rule 12).
+	edit.setAction(ControlAction.CustomAction, () => {
+		Log(
+			LogLevel.DEBUG,
+			"GUISTORE",
+			"OpenItemAmountWindow: Enter is a no-op upstream (TextEdit.cpp:52–56, GUISTORE.py:1329–1334); press Done",
+		);
+	});
 	press(win, 2, svc.getString(11973), confirm).makeDefault();
 	press(win, 1, svc.getString(13727), () => win.close());
 	win.displayModal(ModalShadow.Gray);

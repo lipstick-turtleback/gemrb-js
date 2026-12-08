@@ -239,7 +239,7 @@ function cloneTrigger(entry) {
 	return copy;
 }
 
-/** StoredObjects (Scriptable.h:207–238). */
+/** StoredObjects (Scriptable.h:210). */
 export class StoredObjects {
 	constructor() {
 		this.LastAttacker = 0;

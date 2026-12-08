@@ -67,7 +67,7 @@ export const NUM_SPELL_TYPES = 6; // not the book types (3 or 11)
  * CreateContingency 234, Sequencer:Store 256, Sequencer:Create 257. */
 export const TAMING_OPCODES = new Set([32, 192, 214, 232, 234, 256, 257]);
 
-/** SPLExtHeader (Spell.h:55–80). */
+/** SPLExtHeader (Spell.h:56). */
 export class SPLExtHeader {
 	constructor() {
 		this.SpellForm = 0;

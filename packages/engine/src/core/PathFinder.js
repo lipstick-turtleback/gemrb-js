@@ -61,7 +61,7 @@ import {
 
 export const PF = Object.freeze({ SIGHT: 1, BACKAWAY: 2, ACTORS_ARE_BLOCKING: 4 }); // PathFinder.h:150–154
 
-/** LineActorBlockingData (PathFinder.cpp:273–287) — verified, unit-tested (batch74-line-queries.test.js). */
+/** LineActorBlockingData (PathFinder.cpp:274) — verified, unit-tested (batch74-line-queries.test.js). */
 export class LineActorBlockingData {
 	constructor(
 		cache,
@@ -662,7 +662,7 @@ function postProcessRadiusFlags(result) {
 }
 
 /**
- * GridRayCast (PathFinder.h:377–444, PathFinder.cpp:774–795): skip the source tile and take
+ * GridRayCast (PathFinder.h:370–434, PathFinder.cpp:766–794): skip the source tile and take
  * both axes at exact corners. — the tile sequence from `from` to `to`.
  *
  * Upstream's `GridRayCast::Current()` hands out `const SearchmapPoint&` to ONE `current`
@@ -800,7 +800,7 @@ export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize 
 	return isLineWalkable(flags, actorsAreBlocking);
 }
 
-/** ActorSearchMapData (PathFinder.h:40–51) — verified, unit-tested (search-map-runtime.test.js). */
+/** ActorSearchMapData (PathFinder.h:44–51) — verified, unit-tested (search-map-runtime.test.js). */
 export class ActorSearchMapData {
 	constructor() {
 		this.identity = null;

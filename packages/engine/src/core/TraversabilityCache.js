@@ -56,7 +56,7 @@ export function computeActorFootprint(pos, circleSize, width, height) {
 	};
 }
 
-/** CachedActorsState (TraversabilityCache.h:128–181) — parallel actor-state vectors. */
+/** CachedActorsState (TraversabilityCache.h:132) — parallel actor-state vectors. */
 class CachedActorsState {
 	constructor() {
 		this.actor = [];

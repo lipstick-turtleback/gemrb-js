@@ -13,7 +13,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 - **Realistic structural coverage:** **93.7%** (133,737 / 142,756 must-port LOC).
 - **Remaining structural work:** **9,019 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
-- **Open verification findings:** **41 rows** (0 P0 · 0 P1 · 9 P2 · 28 P3) across 53 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Open verification findings:** **7 rows** (0 P0 · 0 P1 · 0 P2 · 3 P3) across 3 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -131,21 +131,21 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | --- | --- | --- |
 | unchecked (transcribed, never checked) | 0 | 0.0% |
 | reviewed (code-review proven faithful) | 1 | 0.1% |
-| verified (named headless test exists) | 968 | 99.9% |
+| verified (named headless test exists) | 969 | 99.9% |
 | unsupported `verified` markers (no test named, or the named file is missing) | 0 | — |
-| **total** | **969** | 100% |
+| **total** | **970** | 100% |
 
 **Realistic working parity — three separate gaps:**
 1. **Structural:** engine-wide faithful-port coverage is ~93.7% LOC; the "Remaining
    (realistic)" line above is the ~6.3% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 969 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **969 (100.0%) are proven** (1 code-review,
-   968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
+2. **Verification:** the 970 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **970 (100.0%) are proven** (1 code-review,
+   969 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 36 open row(s) in [`found-issues.md`](found-issues.md)
-   (5 of them P2) are proven differences against the oracle in code this table counts as
+   **Third gap — known divergences:** 7 open row(s) in [`found-issues.md`](found-issues.md)
+   (0 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
 
@@ -154,7 +154,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | File | unchecked | reviewed | verified |
 | --- | --- | --- | --- |
-| core/Scriptable/Actor.js | 0 | 0 | 194 |
+| core/Scriptable/Actor.js | 0 | 0 | 195 |
 | core/GameScript/StatTriggerLinks.js | 0 | 0 | 124 |
 | core/GameScript/ActionLinks.js | 0 | 0 | 74 |
 | core/GUI/GameControl.js | 0 | 0 | 42 |
@@ -402,7 +402,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ### Open verification findings
 
-**41 open rows** (0 P0 · 0 P1 · 9 P2 · 28 P3) across 53 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**7 open rows** (0 P0 · 0 P1 · 0 P2 · 3 P3) across 3 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 

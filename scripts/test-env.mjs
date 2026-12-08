@@ -8,6 +8,26 @@
 // Loaded via `node --test --import ./scripts/test-env.mjs` in the test scripts,
 // so the flag is set before any test file is imported.
 
+// ── Unguarded-run preflight (AGENTS.md rule 22, owner hard rule) ────────────────
+// The 250 ms RSS watchdog in scripts/mem-guard.mjs is the only ceiling that covers
+// a *synchronous* allocation spin (a timer cannot fire inside one). So a bare
+// `node --test` — however well meant — can still take the whole machine down; that
+// is exactly how a 120 GB tree happened. This hook runs inside every test process,
+// before any test file is imported, and refuses to start unless a guard launched it
+// (`GRB_MEM_GUARDED=1`, set by scripts/mem-guard.mjs). Refuse loudly, never silently.
+if (process.env.GRB_MEM_GUARDED !== "1") {
+	process.stderr.write(
+		"[mem][refused] this test process was not started by the memory guard.\n" +
+			"  A bare `node --test` has no process-tree RSS ceiling: a synchronous leak inside a\n" +
+			"  test can grow to tens of GB before V8 notices (Buffers/ArrayBuffers are not the JS heap).\n" +
+			"  Run it guarded instead (rule 22):\n" +
+			`    npm test\n` +
+			`    npm run mem:guard -- --limit 4G --label <name> -- node --max-old-space-size=1024 --test \\\n` +
+			`      --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs ${process.argv.slice(2).join(" ") || "<files>"}\n`,
+	);
+	process.exit(70);
+}
+
 if (process.env.GRB_TEST_EE === undefined) process.env.GRB_TEST_EE = "1";
 
 // Deterministic dice for the whole suite (r1650): the live engine now seeds the

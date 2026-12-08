@@ -636,92 +636,96 @@ export function lukitPress(svc) {
  * end in `FinishLevelUp ()`), and `LUNextPress` is the port's entry point into them.
  */
 export function finishLevelUp(svc) {
-	const pc = svc.GameGetSelectedPCSingle?.() ?? null; // :1432
+	const pc = svc.GameGetSelectedPCSingle?.() ?? null; // :1438
 	if (!pc) {
 		Log(LogLevel.ERROR, "iwd2/GUIREC", "FinishLevelUp: no selected PC");
 		return;
 	}
-	const luKit = svc.GetVar("LUKit") || 0; // :1433
+	const luKit = svc.GetVar("LUKit") || 0; // :1439
 
-	// :1435–1439 — saving throws. `LUClass` is an index into classes.2da, `LUClassID` its
+	// :1441–1445 — saving throws. `LUClass` is an index into classes.2da, `LUClassID` its
 	// CLASSID; upstream hands the id to SetupSavingThrows, which indexes IDLUCommon.Levels with
 	// `Class - 1` — the same id/index conflation the kit step lives with, kept as is.
-	const luClass = svc.GetVar("LUClass") || 0; // :1436 — index, not ID
-	const luClassName = getCommonTables()?.Classes?.getRowName(luClass); // :1437
-	const luClassId = tableGetValue(getCommonTables()?.ClassText, luClassName, "CLASSID"); // :1438
-	setupSavingThrows(svc, pc, luClassId); // :1439
+	const luClass = svc.GetVar("LUClass") || 0; // :1442 — index, not ID
+	const luClassName = getCommonTables()?.Classes?.getRowName(luClass); // :1443
+	const luClassId = tableGetValue(getCommonTables()?.ClassText, luClassName, "CLASSID"); // :1444
+	setupSavingThrows(svc, pc, luClassId); // :1445
 
-	// :1441–1447 — hit points: SetupHP expects the *target* level, so the chosen class is already
+	// :1447–1453 — hit points: SetupHP expects the *target* level, so the chosen class is already
 	// moved by LevelDiff before the call
-	const levels = LEVELS.map((stat) => svc.getPlayerStat(pc, stat)); // :1442
-	const diff = svc.GetVar("LevelDiff") || 0; // :1443
-	const levelDiffs = new Array(levels.length).fill(0); // :1444
+	const levels = LEVELS.map((stat) => svc.getPlayerStat(pc, stat)); // :1448
+	const diff = svc.GetVar("LevelDiff") || 0; // :1449
+	const levelDiffs = new Array(levels.length).fill(0); // :1450
 	levelDiffs[luClass] = diff;
 	levels[luClass] += diff;
-	setupHP(pc, svc, levels, levelDiffs); // :1447
+	setupHP(pc, svc, levels, levelDiffs); // :1454
 
-	// :1449–1453 — racial spell resistance grows per level (hardcoded in the original)
-	const raceFlagTable = svc.LoadTable("raceflag"); // :1450
+	// :1455–1461 — racial spell resistance grows per level (hardcoded in the original)
+	const raceFlagTable = svc.LoadTable("raceflag"); // :1457
 	if (!raceFlagTable) {
 		Log(LogLevel.ERROR, "iwd2/GUIREC", "FinishLevelUp: raceflag is missing");
 	} else {
-		const raceName = getRaceRowName(pc, -1, getCommonTables(), true, svc); // :1451
-		const orig = svc.getPlayerStat(pc, IE.IE_RESISTMAGIC, 1); // :1452
-		const perLevel = tableGetValue(raceFlagTable, raceName, "MAGICRES"); // :1453
-		svc.SetPlayerStat(pc, IE.IE_RESISTMAGIC, orig + diff * perLevel); // :1454
+		const raceName = getRaceRowName(pc, -1, getCommonTables(), true, svc); // :1458
+		const orig = svc.getPlayerStat(pc, IE.IE_RESISTMAGIC, 1); // :1459
+		const perLevel = tableGetValue(raceFlagTable, raceName, "MAGICRES"); // :1460
+		svc.SetPlayerStat(pc, IE.IE_RESISTMAGIC, orig + diff * perLevel); // :1461
 	}
 
-	// :1456–1464 — class/kit resistances, only when the class is new to the actor
-	const levelStat = LEVELS[luClass]; // :1457
-	const oldLevel = svc.getPlayerStat(pc, levelStat, 1); // :1458
-	let luKitName = luClassName; // :1460
+	// :1462–1472 — class/kit resistances, only when the class is new to the actor
+	const levelStat = LEVELS[luClass]; // :1464
+	const oldLevel = svc.getPlayerStat(pc, levelStat, 1); // :1465
+	let luKitName = luClassName; // :1467
 	if (luKit !== 0) {
-		// :1461–1463 — the kit's own row, looked up by its CLASSID
+		// :1468–1470 — the kit's own row, looked up by its CLASSID
 		const kitIndex = getCommonTables()?.ClassText?.findTableValue?.("CLASSID", luKit) ?? -1;
 		luKitName = getCommonTables()?.Classes?.getRowName(kitIndex) ?? luKitName;
 	}
-	if (oldLevel === 0) addResistances(svc, pc, luKitName, "clssrsmd"); // :1464–1465
+	if (oldLevel === 0) addResistances(svc, pc, luKitName, "clssrsmd"); // :1471–1472
 
-	// :1467–1472 — base attack: the class names its BAB table in the TOHIT column
-	const babName = tableGetValue(getCommonTables()?.Classes, luClassName, "TOHIT"); // :1468
-	const babTable = babName ? svc.LoadTable(babName) : null; // :1469
+	// :1474–1481 — base attack: the class names its BAB table in the TOHIT column
+	const babName = tableGetValue(getCommonTables()?.Classes, luClassName, "TOHIT"); // :1475
+	const babTable = babName ? svc.LoadTable(babName) : null; // :1476
+	const newLevel = oldLevel + diff; // :1479
 	if (!babTable) {
+		// :1478 raises AttributeError upstream (LoadTable answered None), which aborts the
+		// whole chain *before* the class-level write; the port logs and carries on (rule 12),
+		// so the write below still happens — W18-S6-09.
 		Log(LogLevel.ERROR, "iwd2/GUIREC", "FinishLevelUp: the BAB table ({}) is missing", babName);
 	} else {
-		const currentBAB = svc.getPlayerStat(pc, IE.IE_TOHIT, 1); // :1470
-		const oldBAB = tableGetValue(babTable, String(oldLevel), "BASE_ATTACK", GTV.INT); // :1471
-		const newLevel0 = oldLevel + diff; // :1472
-		const newBAB = tableGetValue(babTable, String(newLevel0), "BASE_ATTACK", GTV.INT); // :1473
-		svc.SetPlayerStat(pc, IE.IE_TOHIT, currentBAB + newBAB - oldBAB); // :1474
-		// :1477 — and the class level itself
-		svc.SetPlayerStat(pc, levelStat, newLevel0);
+		const currentBAB = svc.getPlayerStat(pc, IE.IE_TOHIT, 1); // :1477
+		const oldBAB = tableGetValue(babTable, String(oldLevel), "BASE_ATTACK", GTV.INT); // :1478
+		const newBAB = tableGetValue(babTable, String(newLevel), "BASE_ATTACK", GTV.INT); // :1480
+		svc.SetPlayerStat(pc, IE.IE_TOHIT, currentBAB + newBAB - oldBAB); // :1481
 	}
+	// :1483–1484 — the class level itself, written **outside** the BAB block: a missing TOHIT
+	// table must not swallow the gained level.
+	svc.SetPlayerStat(pc, levelStat, newLevel);
 
-	// :1480–1482 — the chain is done; the flags go home
+	// :1486–1489 — the chain is done; the flags go home
 	svc.SetVar("LevelDiff", 0);
 	svc.SetVar("LUClass", null);
 	svc.SetVar("LUKit", 0);
 
-	// :1484 — repaint the record
+	// :1491 — repaint the record
 	if (recordsWindow) updateRecordsWindow(svc, recordsWindow);
 	else Log(LogLevel.ERROR, "iwd2/GUIREC", "FinishLevelUp: no record window to repaint");
 }
 
 /**
- * HandleSpecFlagExclusion (GUIREC.py:1272–1321) — a paladin or monk that multiclasses away from its
+ * HandleSpecFlagExclusion (GUIREC.py:1272–1319) — a paladin or monk that multiclasses away from its
  * order loses further progression in it.
  *
- * `orderFavs` is the order each special kit may still take (`:1280–1281`), keyed by the kit's bit in
+ * `orderFavs` is the order each special kit may still take (`:1279–1281`), keyed by the kit's bit in
  * `IE_KIT`; `0x8000` means "any class of that order". Two early exits: a same-class level-up
  * (`lukit` matching the current kit) and a new class that is one of the current kits' favourites.
  * Everything else falls through and sets `SPECF_MONKOFF` / `SPECF_PALADINOFF` on the actor.
  */
 export function handleSpecFlagExclusion(svc, pc, lucls, lukit) {
-	const monkLevel = svc.getPlayerStat(pc, IE.IE_LEVELMONK); // :1267
-	const paladinLevel = svc.getPlayerStat(pc, IE.IE_LEVELPALADIN); // :1268
-	if (monkLevel === 0 && paladinLevel === 0 && lucls !== 6 && lucls !== 7) return; // :1269–1270
+	const monkLevel = svc.getPlayerStat(pc, IE.IE_LEVELMONK); // :1274
+	const paladinLevel = svc.getPlayerStat(pc, IE.IE_LEVELPALADIN); // :1275
+	if (monkLevel === 0 && paladinLevel === 0 && lucls !== 6 && lucls !== 7) return; // :1276–1277
 
-	// :1272–1281 — paladins: ilmater, helm→fighter, mystra→wizard; monks: old→rogue,
+	// :1279–1281 — paladins: ilmater, helm→fighter, mystra→wizard; monks: old→rogue,
 	// broken→ilmater, dark moon→sorcerer
 	const orderFavs = new Map([
 		[1, 0x8000],
@@ -731,13 +735,16 @@ export function handleSpecFlagExclusion(svc, pc, lucls, lukit) {
 		[0x10, 0x8000],
 		[0x20, 10],
 	]);
-	const kit = svc.getPlayerStat(pc, IE.IE_KIT, 1); // :1282 — the base kit, not the modified one
+	const kit = svc.getPlayerStat(pc, IE.IE_KIT, 1); // :1283 — the base kit, not the modified one
 
-	// :1284–1293 — the most common level-up path: the same class
-	if (svc.getPlayerStat(pc, LEVELS[lucls - 1]) > 0) {
-		if (lukit === 0) return; // :1285–1288 — kitless class, matching current one(s)
-		if ((lukit & kit) !== 0) return; // :1291–1292 — picked the current kit
-		// :1293–1294 — upstream raises here; a loud failure, kept (rule 12 logs it first)
+	// :1285–1296 — the most common level-up path: the same class. `lucls - 1` is Python's
+	// negative index when lucls is 0: `Levels[-1]` wraps to the last entry, IE_LEVEL2, the
+	// wizard level (IDLUCommon.py:22–24). JS answers `undefined` there, so express the wrap.
+	const sameClassStat = LEVELS[(((lucls - 1) % LEVELS.length) + LEVELS.length) % LEVELS.length];
+	if (svc.getPlayerStat(pc, sameClassStat) > 0) {
+		if (lukit === 0) return; // :1287–1290 — kitless class, matching current one(s)
+		if ((lukit & kit) !== 0) return; // :1293–1294 — picked the current kit
+		// :1295–1296 — upstream raises here; a loud failure, kept (rule 12 logs it first)
 		Log(
 			LogLevel.ERROR,
 			"iwd2/GUIREC",
@@ -748,7 +755,7 @@ export function handleSpecFlagExclusion(svc, pc, lucls, lukit) {
 		throw new Error(`Picked second or non-existing kit (${lukit}) of same class (${lucls})!?`);
 	}
 
-	// :1295–1308 — a new class: the current kits decide whether it is allowed
+	// :1297–1309 — a new class: the current kits decide whether it is allowed
 	const kitBits = [];
 	for (let x = 31; x >= 0; x--) {
 		const bit = ((kit >> x) & 1) << x;
@@ -757,15 +764,15 @@ export function handleSpecFlagExclusion(svc, pc, lucls, lukit) {
 	for (const k of kitBits) {
 		if (!orderFavs.has(k)) continue; // :1302–1303
 		const fav = orderFavs.get(k);
-		if (lukit === 0 && fav === lucls) return; // :1305–1307
-		if (lukit > 0 && fav === lukit) return; // :1308–1310
+		if (lukit === 0 && fav === lucls) return; // :1305–1306
+		if (lukit > 0 && fav === lukit) return; // :1308–1309
 	}
 
-	// :1312–1315 — only bad combinations remain: disable further level-ups in the base class
-	let specFlags = svc.getPlayerStat(pc, IE.IE_SPECFLAGS); // :1314
+	// :1311–1318 — only bad combinations remain: disable further level-ups in the base class
+	let specFlags = svc.getPlayerStat(pc, IE.IE_SPECFLAGS); // :1313
 	if (monkLevel) specFlags |= IE.SPECF_MONKOFF;
 	if (paladinLevel) specFlags |= IE.SPECF_PALADINOFF;
-	svc.SetPlayerStat(pc, IE.IE_SPECFLAGS, specFlags); // :1315
+	svc.SetPlayerStat(pc, IE.IE_SPECFLAGS, specFlags); // :1318
 }
 
 /**

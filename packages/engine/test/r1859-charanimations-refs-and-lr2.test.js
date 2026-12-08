@@ -127,5 +127,5 @@ test("AddLR2Suffix: the g1e gate reads the HALVED orient (orient >= 8, not 4)", 
 });
 
 test("AddLR2Suffix: an unhandled stance hits upstream's error() (:2008)", () => {
-	assert.throws(() => lr2(99, 0), /CharAnimations: LR2 Animation: unhandled stance: CLAB1 99/);
+	assert.throws(() => lr2(99, 0), /CharAnimation: LR2 Animation: unhandled stance: CLAB1 99/);
 });

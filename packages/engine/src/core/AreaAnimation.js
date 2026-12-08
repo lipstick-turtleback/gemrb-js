@@ -15,12 +15,12 @@
 // Deviations: gamedata (GetFactoryResourceAs / GetPalette), the global time
 // struct (Schedule) and the VideoDriver (Draw) are injected via options. The
 // flags/animFlags C++ union becomes a single `flags` field (same bits). The two
-// upstream ERROR logs ARE present and cited (`initAnimation`: "Cannot load
-// animation" AreaAnimation.cpp:55 → AreaAnimation.cpp:114, "Will not load empty
-// animation" AreaAnimation.cpp:61 → AreaAnimation.cpp:119). They are rule-12
-// diagnostics, not presentation — do not delete them (corrected r1640, wave-7
-// W7-13; the cites carry the file name on both sides so no bare span can bind a
-// wrong line, wave-17 S2-07).
+// upstream ERROR logs ARE present, each cited at its own `Log` call (`initAnimation`:
+// "Cannot load animation" AreaAnimation.cpp:55 and "Will not load empty animation"
+// AreaAnimation.cpp:61 — the `Log` statements themselves, not the `if` lines above
+// them). They are rule-12 diagnostics, not presentation — do not delete them
+// (corrected r1640, wave-7 W7-13; wave-17 S2-07 appended port line numbers here and
+// read them back as oracle lines, corrected in wave-18 S2-01).
 
 import { AnimationFlags } from "./Animation.js";
 import { bg2TimeStruct, schedule } from "./Core.js";
@@ -78,7 +78,7 @@ export class AreaAnimation {
 		this.PaletteRef = ""; // AreaAnimation.h:72
 		this.palette = null; // AreaAnimation.h:74
 
-		if (src) this.copyFrom(src); // copy ctor (AreaAnimation.cpp:38–41)
+		if (src) this.copyFrom(src); // AreaAnimation::AreaAnimation (AreaAnimation.cpp:46–49)
 	}
 
 	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
@@ -90,7 +90,7 @@ export class AreaAnimation {
 		this._videoDriver = v;
 	}
 
-	/** operator= (AreaAnimation.cpp:11–36). */
+	/** operator= (AreaAnimation.cpp:17–44). */
 	copyFrom(src) {
 		this.animation = [...src.animation]; // a vector copy, not shared
 		this.sequence = src.sequence;
@@ -169,7 +169,7 @@ export class AreaAnimation {
 		return this.flags & AreaAnimationFlags.Background ? ANI_PRI_BACKGROUND : this.height;
 	}
 
-	/** DrawingRegion (AreaAnimation.cpp:119–131). */
+	/** DrawingRegion (AreaAnimation.cpp:129–142). */
 	drawingRegion() {
 		const r = new Region(this.Pos.x, this.Pos.y, 0, 0);
 		let ac = this.animation.length;
@@ -188,7 +188,7 @@ export class AreaAnimation {
 		return r;
 	}
 
-	/** Draw (AreaAnimation.cpp:133–156) — through the injected video driver. */
+	/** Draw (AreaAnimation.cpp:144–162) — through the injected video driver. */
 	draw(viewport, tint, bf) {
 		let flags = bf; // local copy; upstream mutates the bf parameter
 		if (this.transparency) {

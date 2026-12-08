@@ -279,7 +279,7 @@ export class AcmReader {
 		return this.samples;
 	}
 
-	/** make_new_samples (ACMReader.cpp:63–76) — unpack + inverse-transform the next block. */
+	/** make_new_samples (ACMReader.cpp:64–76) — unpack + inverse-transform the next block. */
 	makeNewSamples() {
 		if (!this.#unpackNextBlock()) return 0;
 		this.valueIndex = 0;

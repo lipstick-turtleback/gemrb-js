@@ -83,14 +83,16 @@ test("TextArea links its scrollbar and uses the regular font's line step (TextAr
 	ta.setScrollbar(sb);
 	assert.equal(ta.scrollbar, sb);
 	assert.equal(ta.scrollview.vscroll, sb);
-	assert.equal(sb.textarea, ta);
+	// The bar keeps no back-reference (ScrollBar.h:32–104 — W18-S5-08 deleted the invented
+	// `textarea`/`textareaId`/`setTextarea` trio); the live link is the area's own fields.
+	assert.equal("textarea" in sb, false, "no invented textarea member");
 	assert.equal(sb.stepIncrement, 11);
 	// upstream has no detach path: a second area adopts the bar and the first keeps its reference
 	const next = new TextArea(new Region(), { LineHeight: 13 });
 	next.setScrollbar(sb);
 	assert.equal(ta.scrollbar, sb, "the previous area is not detached");
 	assert.equal(next.scrollbar, sb);
-	assert.equal(sb.textarea, next);
+	assert.equal(ta.scrollbar, sb, "the first area keeps its own reference");
 	assert.equal(sb.stepIncrement, 13);
 	// a null bar is upstream's dereference; the port refuses it and leaves the link alone
 	next.setScrollbar(null);

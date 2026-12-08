@@ -189,6 +189,32 @@ function definitionSpans(ident, candidates) {
 			}
 			continue;
 		}
+		// A struct/class/union DECLARATION is a definition too. It has no `(` after the name, so
+		// the call-shaped matcher below cannot see it and the type's *constructor* became "the
+		// definition" — which is how a correct `Name (X.h:27–38)` span was reported as 6 lines
+		// early while the struct starts at :27 (wave 18 W18-S2-03, W18-S3-04). The span runs to
+		// the `};` that closes it.
+		const typeHead = new RegExp(
+			`^\\s*(?:struct|class|union)\\s+(?:GEM_EXPORT\\s+)?(?:\\w+\\s+)*${ident}\\s*(?:final\\s*)?[:{]`,
+		);
+		for (let i = 0; i < candidate.text.length; i++) {
+			const line = candidate.text[i];
+			const trimmedType = line.trimStart();
+			if (trimmedType.startsWith("//") || trimmedType.startsWith("*")) continue;
+			if (!typeHead.test(line)) continue;
+			// A type's span starts at its DECLARATION. A doc comment above it is not the
+			// declaration — citing one is exactly the drift W18-S2-04 filed (a `Name (X.h:N)`
+			// that lands on the prose, the constructor or a field instead of the type).
+			const start = i + 1;
+			let end = i + 1;
+			for (let j = i + 1; j < candidate.text.length; j++) {
+				if (/^\};?$/u.test(candidate.text[j])) {
+					end = j + 1;
+					break;
+				}
+			}
+			spans.push({ start, end });
+		}
 		for (let i = 0; i < candidate.text.length; i++) {
 			const line = candidate.text[i];
 			// A COMMENT that names the function is not its definition — the W17-S1-04 sweep's

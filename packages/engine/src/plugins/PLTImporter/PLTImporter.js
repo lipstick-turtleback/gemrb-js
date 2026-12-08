@@ -62,14 +62,18 @@ export function parsePlt({ name, bytes }) {
 			}
 			const format = PixelFormat.rgba32Bit();
 			// PLTImporter.cpp:63–66 — upstream marks transparency as a **colour key**, not as
-			// per-pixel alpha: `fmt.HasColorKey = true; fmt.ColorKey = green_mask`. The pair is
-			// carried here too, in the port's r,g,b,a byte order (green with alpha 0xff). The
-			// decoder above already skips both the 0xff intensity and a pure-green palette
-			// entry, which is what the key is for, so the two descriptions agree — and
-			// `Pixels::ReadRGBA` cannot apply this key itself for the same reason it cannot
-			// upstream (an alpha byte makes `pixel == ColorKey` unreachable, Pixels.cpp:194–201).
+			// per-pixel alpha: `PixelFormat fmt(4, red_mask 0x00ff0000, green_mask 0x0000ff00,
+			// blue_mask 0x000000ff, 0); fmt.HasColorKey = true; fmt.ColorKey = green_mask;`.
+			// rgba32Bit swaps R and B for the port's r,g,b,a byte order (Rmask 0xff, Bmask
+			// 0xff0000) — the GREEN mask is unchanged at 0x0000ff00, so deriving the key from
+			// the format reproduces upstream's word exactly rather than restating it. There is
+			// no alpha byte in it: r2195's `0x00ff00ff` was magenta-with-alpha-0 under this
+			// layout, which is neither upstream's value nor what its own comment claimed.
+			// The key is metadata only in both engines: `ReadRGBA` tests `format.Amask` first
+			// (Pixels.cpp:193–201 ↔ Pixels.js:283), so with Amask 0xff000000 no pixel ever
+			// compares equal, and `Pixels::ReadRGBA` cannot apply it (same reason here).
 			format.HasColorKey = true;
-			format.ColorKey = 0x00ff00ff; // green, alpha 0xff — the port's rgba32Bit layout
+			format.ColorKey = format.Gmask; // == green_mask 0x0000ff00
 			return new Sprite2D(new Region(0, 0, width, height), pixels, format, width * 4);
 		},
 	};

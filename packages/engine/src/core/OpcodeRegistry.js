@@ -24,7 +24,7 @@ import { ieStrRef } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { error, log as Log } from "./Logging/Logging.js";
 
-/** EffectDesc (EffectQueue.h:118–142). */
+/** EffectDesc (EffectQueue.h:120). */
 export function makeEffectDesc(name, fn, flags = 0, opcode = -1) {
 	return { name, fn, flags, opcode, strref: ieStrRef.INVALID };
 }

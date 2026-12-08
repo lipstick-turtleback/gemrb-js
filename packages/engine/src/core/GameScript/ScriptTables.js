@@ -163,18 +163,24 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 			handlers[id] = link[1];
 			if (kind !== "object") flags[id] = metadata(symbol, value, link[2] ?? 0);
 		} else {
-			missing.push({ id, symbol });
+			// `value` rides along for the retry pass: upstream re-reads the row by index
+			// (`table->GetValueIndex(j)`, unmasked) in the "Couldn't assign" line.
+			missing.push({ id, symbol, value });
 		}
 	}
-	for (const { id, symbol } of missing) {
+	for (const { id, symbol, value } of missing) {
 		const existing = handlers[id];
 		if (existing) {
-			// GameScript.cpp:1441,1495,1547 (CheckSynonym, :1373–1381) —
-			// "{} is a synonym of " + printFunction(name, i)
-			log("message", `${symbol} is a synonym of ${printFunction(symbol, id)}`);
+			// CheckSynonym (GameScript.cpp:1373–1381, called at :1438/:1494/:1546) is a plain
+			// two-string Log — `"{} is a synonym of {}"` with the symbol and the *link table's*
+			// name for the shared handler (`names[i].Name`), never printFunction(name, i).
+			const linkName = links.find(([, fn]) => fn === existing)?.[0];
+			log("message", `${symbol} is a synonym of ${linkName ?? symbol}`);
 		} else {
-			// GameScript.cpp:1443,1498,1550 — "Couldn't assign function to {}: " + printFunction(table, j)
-			log("warning", `Couldn't assign function to ${kind}: ${printFunction(symbol, id)}`);
+			// GameScript.cpp:1443,1498,1550 — printFunction(table, j) prints
+			// `table->GetValueIndex(j)` **unmasked** (:1333–1341), so a condition trigger
+			// shows 16774 where the port printed the masked 14470… (:1334 vs opcode()).
+			log("warning", `Couldn't assign function to ${kind}: ${printFunction(symbol, value)}`);
 		}
 	}
 	return { handlers, flags, metadata, opcode, symbols, links, kind, limit };

@@ -1277,3 +1277,29 @@ expiring faster than the C++. A question deferred is not waiting for a cheaper m
 drifting towards unanswerable. See "The oracle is a depleting asset" in
 [`reference-sources.md`](reference-sources.md), and capture the observed value, not just the
 formula derived from it.
+
+## Lesson — a failing assertion on an engine object is a memory bomb
+
+**Observed (2026-12-08, r2202):** one stale pin asserted identity between `undefined` and a
+`TextArea`. `assert.equal` failed and then serialised the operand: the GUI graph (`Control` ↔ `View`
+↔ `ScrollView` ↔ `ScrollBar`, action closures, timer objects) is cyclic, and a full-depth inspect of
+one 20-line TextArea is **16 MB of text**. The diff/report built from it grew the process past
+**1.26 GiB in <250 ms**; two unguarded runs reached **75 GB** and **120 GB**. Nothing in the engine
+was leaking — the _failure message_ was.
+
+**Why it is a class, not an accident:** every engine object is a large cyclic graph, so _any_ failed
+`assert.*` that receives one as an operand can serialise it. The bigger the fixture (a booted
+`Game`, a `Map`, an `Actor`), the bigger the bomb — and it goes off only when the test is already
+failing, i.e. exactly when you least need a Gigabyte of diff.
+
+**Prevention (all now enforced, not remembered):**
+
+- Compare **scalars or identity of a named field** (`assert.equal(bar.superView, area.scrollview)`),
+  never a whole engine object. A pin that needs "the same object" wants `===` on one field.
+- `scripts/test-assert-bounds.mjs` (loaded by `npm test`) bounds such messages: a failure involving a
+  class instance reports ≤ ~1.4 KB of strings, with the class name and the first level of fields, and
+  never attaches the live operands.
+- The same rule applies to **debug logging**: `Log(\`${view}\`)` on an engine object is the same bomb
+  in the engine (rule 21's "giant strings built in a hot path"). Log ids, names, coordinates.
+- Do not try to fix it with `util.inspect.defaultOptions`: node's assert passes its own options and
+  ignores them (measured). The wrapper is the fix.

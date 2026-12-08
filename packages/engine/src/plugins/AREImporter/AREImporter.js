@@ -442,8 +442,10 @@ export function importArea(record, deps = {}) {
 		// AREImporter.cpp:1137–1161 — IWD2 specific hacks (RULES_3ED): MC flags from the entry's
 		// area flags, EA_EVILCUTOFF + MC_ENABLED for an enabled actor, and the difficulty margin
 		// that destroys every variant the area's AreaDifficulty does not select (r1962 pins it).
-		// W16-S2-01's note that this was unported was stale — the body landed in r1766
-		// (verified with `git log -S`; wave-17 S2-02 corrected the round number here).
+		// W16-S2-01 filed this block as unported against the r1763 snapshot and was right at
+		// the time: it landed in r1766, the archive row's own answer (`found-issues-archive.md`,
+		// "fixed r1766"; `git log -S AF_SEEN_PARTY` returns that commit alone). Wave-17 S2-02
+		// corrected the round number; wave-18 S2-05 dropped the "stale" that contradicted it.
 		if (hasFeature?.(GFFlags.RULES_3ED)) {
 			if (ent.flags & 2 /* AF_SEEN_PARTY, Map.h:100 */) actor.setMCFlag(IE.MC_SEENPARTY, BitOp.OR);
 			if (ent.flags & 4 /* AF_INVULNERABLE */) actor.setMCFlag(IE.MC_INVULNERABLE, BitOp.OR);

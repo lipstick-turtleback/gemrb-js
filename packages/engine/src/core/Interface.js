@@ -3457,7 +3457,7 @@ function getItemDragDummy() {
 }
 
 /**
- * ItemDragOp (Interface.h:252–266, Interface.cpp:181–204): the item lifted onto the
+ * ItemDragOp (Interface.h:258–266, Interface.cpp:181–204): the item lifted onto the
  * cursor and its dragging icon, frame 1 of the inventory icon BAM, else frame 0.
  * Upstream derives it from `Control::ControlDragOp` over the static dummy control
  * (`: ControlDragOp(&dragDummy)`) whose GUI variable is "itembutton" (see the
@@ -3886,8 +3886,8 @@ export function applyTooltipDelay(hasFeatureFn = hasFeature, dictionary = getGui
 
 /** PlayingMovie (Interface.cpp:4278–4282) — verified, unit-tested (interface-small-laws.test.js). */
 /** Interface.h:358 — `ResourceHolder<MoviePlayer> moviePlayer`, the player `PlayMovie` created.
- * `Interface::PlayingMovie` (:4278–4282) reads it through `core->GetMoviePlayer()`, which is what the
- * video driver's `BlocksEvents` asks (SDLVideo.cpp:136). The port created the player locally inside
+ * `Interface::PlayingMovie` (:4278–4282) reads it through `core->GetMoviePlayer()`, which is what
+ * BlocksEvents (SDLVideo.cpp:135) asks. The port created the player locally inside
  * `playMovie` and kept no handle, so a driver asking for it got `null` and kept drawing/compositing
  * under a running movie (wave-17 S1-01). */
 let currentMoviePlayer = null;
@@ -4034,7 +4034,7 @@ export function playMovie(movieRef, seams = {}) {
 		return finish(false);
 	};
 	// Interface.h:358 — the player is the Interface's member for as long as it plays; the driver's
-	// `PlayingMovie()` gate (SDLVideo.cpp:136) and `Interface.cpp:1995`'s `moviePlayer->Stop()` both
+	// PlayingMovie (SDLVideo.cpp:135) gate and `Interface.cpp:1995`'s `moviePlayer->Stop()` both
 	// read it there.
 	currentMoviePlayer = moviePlayer;
 	const done = (value) => {

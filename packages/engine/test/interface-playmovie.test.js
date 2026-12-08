@@ -166,7 +166,7 @@ test("GetMoviePlayer/PlayingMovie hold the player only while it plays (:358, :42
 	assert.equal(isPlayingMovie(), false);
 	const { seams } = baseSeams({ player });
 	assert.equal(playMovie("MVE05", seams), 0);
-	assert.equal(during, player); // the driver's PlayingMovie gate (SDLVideo.cpp:136) sees it
+	assert.equal(during, player); // PlayingMovie (SDLVideo.cpp:135) — the driver's gate sees it
 	assert.equal(duringPlaying, true);
 	assert.equal(getMoviePlayer(), null); // :4039 — cleared once the movie ends
 	assert.equal(isPlayingMovie(), false);

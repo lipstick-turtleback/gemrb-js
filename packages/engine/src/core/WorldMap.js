@@ -43,7 +43,7 @@ export const WMP_ENTRY = Object.freeze({
 	PASSABLE: 0x1 | 0x4 | 0x8,
 });
 
-/** WMPAreaEntry (WorldMap.h:52–83). */
+/** WMPAreaEntry (WorldMap.h:55–86). */
 export class WMPAreaEntry {
 	constructor() {
 		this.AreaStatus = 0;
@@ -141,7 +141,7 @@ export class WMPAreaEntry {
 	}
 }
 
-/** WMPAreaLink (WorldMap.h:89–96). */
+/** WMPAreaLink (WorldMap.h:93–100). */
 export class WMPAreaLink {
 	constructor() {
 		this.AreaIndex = 0;
@@ -153,7 +153,7 @@ export class WMPAreaLink {
 	}
 }
 
-/** WorldMap (WorldMap.h:103–163). */
+/** WorldMap (WorldMap.h:108–177). */
 export class WorldMap {
 	constructor(services = {}) {
 		this.services = services;
@@ -580,7 +580,7 @@ export class WorldMap {
 	}
 }
 
-/** WorldMapArray (WorldMap.h:165–184). */
+/** WorldMapArray (WorldMap.h:179–198). */
 export class WorldMapArray {
 	constructor(count, services = {}) {
 		this.maps = Array.from({ length: count }, () => new WorldMap(services));

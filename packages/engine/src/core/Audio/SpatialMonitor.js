@@ -29,7 +29,7 @@ function logOnce(owner, msg) {
 	Log(LogLevel.DEBUG, owner, msg);
 }
 
-/** SpatialMonitor (SpatialMonitor.h:16–31, SpatialMonitor.cpp).
+/** SpatialMonitor (SpatialMonitor.h:19–31, SpatialMonitor.cpp).
  * @param {{ game?: () => any }} [services] DI seam for core->GetGame() */
 export class SpatialMonitor {
 	constructor(services = {}) {

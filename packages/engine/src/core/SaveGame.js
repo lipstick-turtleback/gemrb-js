@@ -20,7 +20,7 @@
 import { SClassID } from "../includes/SClassID.js";
 import { TypeID } from "./TypeID.js";
 
-/** SaveGame (SaveGame.h:14–76). */
+/** SaveGame (SaveGame.h:19–72). */
 export class SaveGame {
 	static ID = new TypeID("SaveGame"); // SaveGameIterator.cpp:39
 

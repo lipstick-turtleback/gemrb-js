@@ -39,8 +39,6 @@ export class ScrollBar extends Control {
 		super(frame);
 		this.ControlType = ControlType.SCROLLBAR;
 		this.images = null; // { bam, cycle, upUnpressed, upPressed, downUnpressed, downPressed, trough, slider }
-		this.textareaId = 0xffff;
-		this.textarea = null;
 		this.frames = frames;
 		this.stepIncrement = 1;
 		this.state = 0;
@@ -62,11 +60,6 @@ export class ScrollBar extends Control {
 		bar.stepIncrement = this.stepIncrement;
 		bar.setValueRange(this.min, this.max);
 		return bar;
-	}
-
-	/** Retain the authored TextArea reference alongside the ScrollView parent. */
-	setTextarea(ta) {
-		this.textarea = ta;
 	}
 
 	/** TracksMouseDown (ScrollBar.h:61). */

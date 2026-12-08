@@ -104,7 +104,7 @@ function arrayWithFirst(n, first) {
 }
 const favoriteList = () => Array.from({ length: MAX_FAVOURITES }, () => ({ first: "", second: 0 }));
 
-/** PCStatsStruct::State (PCStatStruct.h:107–115). */
+/** PCStatsStruct::State (PCStatStruct.h:111). */
 export class PCState {
 	constructor() {
 		this.enabled = false;
@@ -115,7 +115,7 @@ export class PCState {
 	}
 }
 
-/** PCStatsStruct (PCStatStruct.h:100–160). */
+/** PCStatsStruct (PCStatStruct.h:106). */
 export class PCStatsStruct {
 	constructor() {
 		this.BestKilledName = ieStrRef.INVALID;

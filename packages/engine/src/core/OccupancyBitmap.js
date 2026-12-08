@@ -47,7 +47,7 @@ function countTrailingZeros(v) {
 	return ctzIndex[key];
 }
 
-/** OccupancyBitmap (OccupancyBitmap.h:13–177). */
+/** OccupancyBitmap (OccupancyBitmap.h:28–179). */
 export class OccupancyBitmap {
 	constructor(slots) {
 		this.SLOTS = slots;
@@ -98,7 +98,7 @@ export class OccupancyBitmap {
 		return (this.l1[slot >> WORD_SHIFT] & bit(slot & WORD_MASK)) !== 0n;
 	}
 
-	/** NextSetFrom (OccupancyBitmap.h:75–98). */
+	/** NextSetFrom (OccupancyBitmap.h:98–118). */
 	nextSetFrom(from) {
 		if (from >= this.SLOTS) return this.SLOTS;
 		const w1 = from >> WORD_SHIFT;

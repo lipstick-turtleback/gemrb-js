@@ -4,7 +4,7 @@
 //      disabled control calls Interface::ResetActionBar (Interface.h:723–727) and is
 //      still absorbed; the action button never resets, and a target-less press tracks
 //      the window itself (DispatchMouseDown, Window.cpp:388–401).
-//   2. Interface::ItemDragOp (Interface.h:252–266, Interface.cpp:175–204) as a real
+//   2. Interface::ItemDragOp (Interface.h:258–266, Interface.cpp:175–204) as a real
 //      DragOp over the static dummy control ("itembutton"), with ~ItemDragOp refocusing
 //      WIN_INV on every path that clears the owned operation
 //      (Interface::ReleaseDraggedItem / DragItem's destroy-old branch,

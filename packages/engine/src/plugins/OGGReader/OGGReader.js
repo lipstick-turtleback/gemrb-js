@@ -172,7 +172,7 @@ export class OggReader {
 	}
 
 	/**
-	 * read_samples (OGGReader.cpp:113–135). Upstream compares samplesLeft (frames) with
+	 * read_samples (OGGReader.cpp:95–120). Upstream compares samplesLeft (frames) with
 	 * count (samples) as it stands; the port keeps that comparison.
 	 * @param {Int16Array} buffer
 	 */

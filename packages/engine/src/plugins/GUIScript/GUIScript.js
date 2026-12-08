@@ -72,7 +72,6 @@ import {
 	setEventFlag,
 	setMouseScrollSpeed,
 	setTimer,
-	updateWorldMap,
 } from "../../core/Interface.js";
 import {
 	ASI,
@@ -415,7 +414,9 @@ export function getSpellCastOn(gs, globalID) {
  * SetFont(font, which). Never stores the raw resref string (Button.font is a Font). */
 export function controlSetFont(gs, control, fontResref, which = 0) {
 	if (!control) return scriptError("SetFont", "no control");
-	const font = gs?.getFont?.(fontResref) ?? gs?.cache?.peekBamFont?.(fontResref) ?? null;
+	// Interface::GetFont (Interface.cpp:1665–1682) is the one font home; the facade carries it
+	// (wave 18 W18-S5-03 — the invented `gs.cache.peekBamFont` second hop was dead).
+	const font = gs?.getFont?.(fontResref) ?? null;
 	if (!font) {
 		Log(LogLevel.ERROR, "GUIScript", "SetFont: font {} not found", fontResref);
 		return false;
@@ -4154,8 +4155,11 @@ export const PY_BINDINGS = Object.freeze({
 		const services = {
 			getFont: (ref) => gs.getFont?.(ref) ?? null,
 			getButtonFont: () => gs.getButtonFont?.() ?? null,
-			getAnimationFactory: (ref) => gs.cache?.peekBamFactory?.(ref) ?? null,
-			getScrollbarTemplate: () => gs.cache?.peekScrollbarTemplate?.() ?? null,
+			// ScrollView.cpp:114–118 needs the template and Button needs a BAM factory at
+			// construction; both are facade seams (wave 18 W18-S5-03 — the `gs.cache` hop
+			// existed on no bag, so a runtime View was built image-less).
+			getAnimationFactory: (ref) => gs.getAnimationFactory?.(ref) ?? null,
+			getScrollbarTemplate: () => gs.getScrollbarTemplate?.() ?? null,
 			getGame: () => gs.getGame?.() ?? gs.game,
 			getWorldMap: (area) => gs.getWorldMap?.(area) ?? null,
 		};
@@ -4487,13 +4491,19 @@ export const PY_BINDINGS = Object.freeze({
 	// boot API reuses the one copy (rule 11).
 	CreateMovement: createMovement,
 	/** UpdateWorldMap (GUIScript.cpp:2810–2825) — with a second resref, the update is
-	 * skipped when the current world map already knows that area. */
+	 * skipped when the current world map already knows that area. The action itself is
+	 * `core->UpdateWorldMap`, so the facade owns the plugin seam (wave 18 W18-S5-03: the
+	 * binding used to pass an empty `worldMapSeams` bag and the law refused every time). */
 	UpdateWorldMap: (gs, wmResRef, areaResRef = null) => {
 		const wm = getWorldMap();
 		let update = true;
 		if (areaResRef !== null) update = !wm?.getWorldMap?.(0)?.getArea?.(String(areaResRef));
 		if (!update) return null;
-		updateWorldMap(String(wmResRef), gs.worldMapSeams ?? {});
+		if (typeof gs.updateWorldMap !== "function") {
+			Log(LogLevel.ERROR, "GUIScript", "UpdateWorldMap: the facade carries no core seam");
+			return null;
+		}
+		gs.updateWorldMap(String(wmResRef));
 		return null;
 	},
 

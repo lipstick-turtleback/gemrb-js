@@ -215,7 +215,10 @@ test("LoadWindow loads the pack, instantiates the CHU window and focuses it", ()
 	assert.equal(area.ControlType, ControlType.TEXTAREA);
 	// The linked scrollbar resolves through the authored ids (CHUImporter.cpp:356–372).
 	assert.equal(area.scrollbar, win.getControl(5));
-	assert.equal(area.scrollbar.textareaId, 4);
+	// The old extra pin here was `bar.textareaId === 4` — ScrollBar.h has no such
+	// back-pointer (W18-S5-08 removed it). TextArea::SetScrollbar wires the bar into the
+	// TextArea's ScrollView (TextArea.cpp:652–660), so pin that link instead.
+	assert.equal(area.scrollview.vscroll, win.getControl(5));
 });
 
 test("LoadWindow reuses the aliased window instead of instantiating twice", () => {

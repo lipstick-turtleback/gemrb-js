@@ -206,7 +206,7 @@ export class Size {
 		return !this.equals(s);
 	}
 
-	/** Center (Region.h:130) — int division. */
+	/** Center (Region.h:134) — int division. */
 	center() {
 		return new Point(Math.trunc(this.w / 2) | 0, Math.trunc(this.h / 2) | 0);
 	}
@@ -315,7 +315,7 @@ export class Region {
 		return new Region(ix1, iy1, ix2 - ix1, iy2 - iy1);
 	}
 
-	/** Center (Region.h:175) — int division on w/h. */
+	/** Center (Region.h:176) — int division on w/h. */
 	center() {
 		return new Point(this.x + (Math.trunc(this.w / 2) | 0), this.y + (Math.trunc(this.h / 2) | 0));
 	}

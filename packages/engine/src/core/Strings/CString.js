@@ -23,7 +23,7 @@
 
 import { formatToN } from "./Format.js";
 
-/** C-locale ASCII tolower (CString.h:31–34). */
+/** C-locale ASCII tolower (CString.h:51–54). */
 function asciiToLower(c) {
 	return c >= 65 && c <= 90 ? c + 32 : c;
 }
@@ -61,7 +61,7 @@ export function noTransform(c) {
 	return c;
 }
 
-/** CstrHash (CString.h:38–54) — nHash = (nHash << 5) ^ TRANS(c). */
+/** CstrHash (CString.h:39) — nHash = (nHash << 5) ^ TRANS(c). */
 export function cstrHash(str, transform = noTransform) {
 	let nHash = 0;
 	for (let i = 0; i < str.length; i++) {
@@ -75,7 +75,7 @@ export function cstrHashCI(str) {
 	return cstrHash(str, asciiToLower);
 }
 
-/** CstrLess (CString.h:58–70) — min-length compare, then length tiebreak. */
+/** CstrLess (CString.h:59) — min-length compare, then length tiebreak. */
 export function cstrLess(lhs, rhs, cmp = strncmp) {
 	const len = Math.min(lhs.length, rhs.length);
 	const ret = cmp(lhs, rhs, len);
@@ -88,7 +88,7 @@ export function cstrLessCI(lhs, rhs) {
 	return cstrLess(lhs, rhs, strnicmp);
 }
 
-/** CstrEq (CString.h:74–82) — length match + compare == 0. */
+/** CstrEq (CString.h:75) — length match + compare == 0. */
 export function cstrEq(lhs, rhs, cmp = strncmp) {
 	if (lhs.length !== rhs.length) return false;
 	return cmp(lhs, rhs, lhs.length) === 0;
@@ -216,18 +216,18 @@ export class FixedSizeString {
 		return this.buf.charCodeAt(0) !== 0;
 	}
 
-	/** explicit operator std::string (CString.h:247–250) — only the bytes before
+	/** explicit operator std::string (CString.h:246–249) — only the bytes before
 	 * the terminator; toString() is the same value for JS callers. */
 	toStdString() {
 		return this.cStr();
 	}
 
-	/** begin (CString.h:252–255) — index of the first character. */
+	/** begin (CString.h:251–254) — index of the first character. */
 	begin() {
 		return 0;
 	}
 
-	/** end (CString.h:257–259) — index one past the last character (length()). */
+	/** end (CString.h:256–259) — index one past the last character (length()). */
 	end() {
 		return this.length;
 	}

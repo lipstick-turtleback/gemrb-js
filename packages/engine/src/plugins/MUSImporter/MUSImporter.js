@@ -25,7 +25,7 @@ const musicsubfolder = "music";
 // MUSString = FixedSizeString<10> (MUSImporter.h:16) — 9 chars + terminator.
 const MUS_SIZE = 9;
 
-/** PLString (MUSImporter.h:17–23). */
+/** PLString (MUSImporter.h:21). */
 class PLString {
 	constructor() {
 		this.PLFile = "";
@@ -38,7 +38,7 @@ class PLString {
 
 const isblank = (ch) => ch === " " || ch === "\t"; // isblank (:63)
 
-/** MUSImporter (MUSImporter.h:25–56). */
+/** MUSImporter (MUSImporter.h:29). */
 export class MUSImporter extends MusicMgr {
 	/**
 	 * @param {{

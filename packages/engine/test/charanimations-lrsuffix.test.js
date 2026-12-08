@@ -349,9 +349,11 @@ test("GetShadowAnimation: ReduceToHalf stores the orientation pair, not orientat
 });
 
 test("suffix default arms throw like upstream error() (r1332)", () => {
+	// The log owner is upstream's "CharAnimation" at every fatal stance site
+	// (CharAnimations.cpp:1882; wave-18 W18-S5-09 corrected the plural rename).
 	assert.throws(
 		() => CharAnimations.prototype.addVHRSuffix.call({}, "X", 999, 0, 0, {}),
-		/CharAnimations: VHR Animation: unhandled stance/,
+		/CharAnimation: VHR Animation: unhandled stance/,
 	);
 	assert.throws(
 		() => CharAnimations.prototype.addFF2Suffix.call({}, "X", 999, 0, 0, {}),

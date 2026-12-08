@@ -185,7 +185,7 @@ export class SDLVideoDriver extends Video {
 	}
 
 	/**
-	 * BlocksEvents (SDLVideo.cpp:131–147) — in cutscenes: disable everything but cursor
+	 * BlocksEvents (SDLVideo.cpp:130–141) — in cutscenes: disable everything but cursor
 	 * moves, cheats and console interaction, and make sure textscreens still work.
 	 */
 	blocksEvents(event, modState) {

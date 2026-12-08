@@ -947,10 +947,19 @@ test("Feats.py:401–413 — NextPress pays Toughness out before handing over to
 	const lines = captureLogs(() => nextPress(svc));
 	assert.equal(window.closed, 1);
 	// :405–406 — three hit points per extra level, written onto the base
-	assert.deepEqual(svc.writes, [
+	// The subject here is the ordering: Toughness pays out first (:401–406). The chain then
+	// finishes the level-up through Spells.py's no-spellbook arm, and GUIREC.FinishLevelUp
+	// writes the class level (:1483–1484, hoisted out of the BAB arm by W18-S6-09) — that
+	// write's stat is `LEVELS[lucls-1]`, which this fake leaves at 0, so its value is
+	// pinned where the fixture has a real class (`r1988-iwd2-finish-levelup.test.js`).
+	assert.deepEqual(svc.writes.slice(0, 2), [
 		[IE.IE_MAXHITPOINTS, 15, 0],
 		[IE.IE_HITPOINTS, 13, 0],
 	]);
+	assert.ok(
+		svc.writes.length >= 3,
+		`the chain finished the level-up after the Toughness payout (got ${JSON.stringify(svc.writes)})`,
+	);
 	// :412–413 — the page hands over to iwd2/Spells.py, whose "no spellbook" branch finishes the
 	// level-up. (The feats page itself is why the Toughness points were paid first.)
 	assert.ok(

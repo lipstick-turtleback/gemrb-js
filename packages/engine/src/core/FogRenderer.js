@@ -25,7 +25,7 @@ import { BasePoint, Point, Region, SearchmapPoint, Size } from "./Region.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 
-/** FogMapData (FogRenderer.h:21–43). */
+/** FogMapData (FogRenderer.h:20–42). */
 export class FogMapData {
 	constructor(exploredMask, visibleMask, vp, mapSize, fogSize, largeFog) {
 		this.exploredMask = exploredMask;
@@ -37,10 +37,10 @@ export class FogMapData {
 	}
 }
 
-// Size of the fog-of-war shadow tile (FogRenderer.h:82).
+// Size of the fog-of-war shadow tile (FogRenderer.h:88).
 export const CELL_SIZE = 32;
 
-/** FogPoint (FogRenderer.h:54–70) — a fog cell coordinate. Built from (x, y),
+/** FogPoint (FogRenderer.h:44–60) — a fog cell coordinate. Built from (x, y),
  * from a Point (C++ integer division by CELL_SIZE, truncating toward zero), or
  * from a SearchmapPoint through its navmap origin. */
 export class FogPoint extends BasePoint {
@@ -58,13 +58,13 @@ export class FogPoint extends BasePoint {
 		return new FogPoint(p);
 	}
 
-	/** operator+ (FogRenderer.h:55–58). */
+	/** operator+ (FogRenderer.h:56–59). */
 	add(p) {
 		return new FogPoint(this.x + p.x, this.y + p.y);
 	}
 }
 
-/** Direction (FogRenderer.h:71–83) — a compass bitmask. */
+/** Direction (FogRenderer.h:74–85) — a compass bitmask. */
 export const FogDirection = Object.freeze({
 	O: 0,
 	N: 1,
@@ -78,7 +78,7 @@ export const FogDirection = Object.freeze({
 	count: 13,
 });
 
-/** BAM_FLAGS (FogRenderer.cpp:15, FogRenderer.h:84–89) — per-direction mirror. */
+/** BAM_FLAGS (FogRenderer.cpp:15, FogRenderer.h:89–94) — per-direction mirror. */
 export const BAM_FLAGS = Object.freeze([
 	BlitFlags.NONE,
 	BlitFlags.NONE,
@@ -95,8 +95,8 @@ export const BAM_FLAGS = Object.freeze([
 	BlitFlags.MIRRORX | BlitFlags.MIRRORY,
 ]);
 
-export const OPAQUE_FOG = BlitFlags.NONE; // FogRenderer.h:91
-export const TRANSPARENT_FOG = BlitFlags.HALFTRANS | BlitFlags.BLENDED; // FogRenderer.h:92
+export const OPAQUE_FOG = BlitFlags.NONE; // FogRenderer.h:96
+export const TRANSPARENT_FOG = BlitFlags.HALFTRANS | BlitFlags.BLENDED; // FogRenderer.h:97
 
 /** FogRenderer (FogRenderer.h:62–120) — the coordinate/mask slice. */
 export class FogRenderer {
