@@ -2891,3 +2891,21 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     test says so rather than faking it. Mutation-checked both ways (re-adding the session debit, dropping the
     assignment) → 3/3 red. The pre-existing `store-session.test.js` assertion that pinned the per-item debit was
     rewritten to the new law and its title no longer claims identify charges gold.
+
+69. **r2122 — FM-1: the action bar reads the one spell list (and casts what it decodes).**
+    The action bar carried a private `getUsableMemorizedSpells` that diverged three ways: `NonHostile` was hard-wired
+    to 0 instead of `!(Flags & SF_HOSTILE) && !ContainsDamageOpcode()` (`GUIScript.cpp:8379`); the index was the raw
+    `spellinfo` position instead of the `+ 1000 * (1 << BookType)` encoding `SpellPressed` decodes
+    (`Spellbook.py:310`, `ActionsWindow.py:1142–1144`); and its lookup matched `(type, level, resref)` while
+    `GetSpelldataIndex` uses `FindSpellInfo`'s per-type offset (`Spellbook.cpp:1004–1023`). With a gap in the vector
+    the three agreed by accident only while every row sat at its level's first slot — so a memorized spell could cast
+    the wrong index.
+    The private copy and its `spellDataIndex` scan are gone; the painter reads the canonical list and maps the Python
+    keys in one place (`toActionBarSpell`), and `spellPressed(encoded)` performs upstream's decode
+    (`Type = Spell // 1000; Spell = Spell % 1000`), with the spontaneous-cast path re-encoding its returned index.
+    Pinned by `r2122-actionbar-spellindex.test.js`, which builds the gap the law is about: a real `Spellbook` whose
+    `spellinfo` has a priest row between two mage rows, so the raw slot (2) and the per-type index (1) differ and the
+    encoded `1001` decodes to 1; plus the two-part `NonHostile` test and a source check that no second spell-list law
+    or bare `spellPressed(pc, spell.type, …)` call survives. Mutation-checked by dropping the offset or the
+    `NonHostile` expression (2 of 3 red). The real BG2:EE action bar still casts through `gui-spellbar.test.js`
+    (5/5), which is the check that the refactor did not just move the bug.

@@ -8817,3 +8817,29 @@ pinning a fake. Mutation-checked both ways: re-adding the session debit or dropp
 One pre-existing assertion had pinned the divergence: `store-session.test.js` asserted `.cost === 30` and the title
 of its test claimed identify charges gold. Both now assert the upstream law — the test was pinning the bug, which is
 the quiet way a divergence survives a suite.
+
+## 2026-12-08 · r2122 — FM-1: the action bar's private spell list is gone
+
+The row described three divergences between the action bar's private `getUsableMemorizedSpells` and the canonical one
+in `GUIScripts/Spellbook.js`. Reading the oracle showed they are one bug with three symptoms: the private copy
+computed its own index from a `(type, level, resref)` scan of `spellinfo`, hard-wired `NonHostile` to 0, and handed
+`spellPressed` a raw per-type index that the GUI layer upstream never uses — `Spellbook.py:310` stores
+`SpellIndex = index + 1000 * (1 << BookType)` and `ActionsWindow.py:1142–1144` decodes it back
+(`Type = Spell // 1000; Spell = Spell % 1000`). Because the raw scan only differs when the vector has a gap, the
+divergence was invisible in every test whose book happened to be dense.
+
+The fix is the one the row asked for: the action bar now calls the canonical `getUsableMemorizedSpells(gs, pc, t)` and
+maps the Python dict to its local shape in one place (`toActionBarSpell`), so the port has one spell-list law. The
+click path passes `spell.encoded` and `spellPressed` performs upstream's decode; the spontaneous-casting path
+re-encodes `PrepareSpontaneousCast`'s returned index (`spell.type * 1000 + index`), which is the same value upstream
+writes into the `Spell` variable before `SpellPressed` reads it.
+
+Two checks that it is fixed rather than moved. `r2122-actionbar-spellindex.test.js` builds the gap deliberately: a
+real `Spellbook` whose `spellinfo` holds `SPWI101`, `SPPR101`, `SPWI303`, so the third mage row's raw slot is 2 and its
+per-type index is 1; the canonical list must answer `SpellIndex = 1001`, and the decode must give type 1 / index 1 —
+with the two-part `NonHostile` test beside it (hostile flag, damage opcode, harmless). Mutation-checked by dropping
+`FindSpellInfo`'s offset or the `NonHostile` expression: 2 of 3 red. And `gui-spellbar.test.js` still drives the real
+BG2:EE action bar — Cast opens the sub-row, a click casts, the quick-spell assignment still lands — 5/5, which is the
+part that would have caught a refactor that merely relocated the bug.
+
+`ActionsWindow.js` is ~30 lines shorter with the private copy deleted; the ledger's FM-1 row is closed and archived.

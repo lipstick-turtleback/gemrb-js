@@ -51,7 +51,7 @@ import { isIWD2 } from "./GameCheck.js";
 import { getClassRowName } from "./GUICommon.js";
 import { openMageSpellInfoWindow } from "./GUIMG.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
-import { getKnownSpells } from "./Spellbook.js";
+import { getKnownSpells, getUsableMemorizedSpells } from "./Spellbook.js";
 
 // ie_stats.py:375–386 — class-level indices for GetPlayerLevel.
 const IS = {
@@ -819,58 +819,29 @@ export function bindActionsWindow(win, svc) {
 
 	/** GetSpelldataIndex (GUIScript.cpp:8435–8448): the spell's index in the
 	 * type-filtered spellinfo list, which getSpellInfo(type, index) reads back. */
-	function spellDataIndex(book, type, level, resref) {
-		book.getSpellInfoSize(type); // ensure spellinfo is generated
-		let idx = 0;
-		for (const seh of book.spellinfo) {
-			if (!((1 << seh.type) & type)) continue;
-			if (seh.level === level && seh.spellName === resref) return idx;
-			idx++;
-		}
-		return -1;
-	}
-
-	/** GetUsableMemorizedSpells (Spellbook.py:32–73): non-depleted memorized spells,
-	 * deduplicated with a memo count, each carrying its spellinfo index. */
-	function getUsableMemorizedSpells(pc, bookType) {
-		const book = pc.spellbook;
-		if (!book) return [];
-		const counts = new Map();
-		for (let level = 0; level < 20; level++) {
-			for (const ms of book.spells[bookType]?.[level]?.memorizedSpells ?? []) {
-				if (!ms.Flags) continue; // depleted
-				const ref = ms.SpellResRef.toLowerCase();
-				counts.set(ref, (counts.get(ref) ?? 0) + 1);
-			}
-		}
-		const out = [];
-		const seen = new Set();
-		for (let level = 0; level < 20; level++) {
-			for (const ms of book.spells[bookType]?.[level]?.memorizedSpells ?? []) {
-				if (!ms.Flags) continue;
-				const ref = ms.SpellResRef.toLowerCase();
-				if (seen.has(ref)) continue;
-				seen.add(ref);
-				const spell = gs.gameData.getSpell(ref, true);
-				if (!spell) continue;
-				const index = spellDataIndex(book, 1 << bookType, level, ms.SpellResRef);
-				if (index < 0) continue;
-				out.push({
-					resref: ref,
-					name: spell.SpellName,
-					memoCount: counts.get(ref),
-					type: 1 << bookType,
-					index,
-					spellType: spell.SpellType,
-					spellLevel: level,
-					bookType,
-					nonHostile: 0,
-					spellSchool: spell.PrimaryType,
-					flags: spell.Flags,
-				});
-			}
-		}
-		return out;
+	/** The canonical list's keys → the action bar's local shape. `GetUsableMemorizedSpells`
+	 * (Spellbook.py:32–73) is the port's single implementation, in `Spellbook.js`; the Python
+	 * dict is the same data under its own names, so the painter reads it through this map
+	 * instead of keeping a second spell-list law (found-issues FM-1, closed r2122). */
+	function toActionBarSpell(spell) {
+		return {
+			resref: spell.SpellResRef,
+			name: spell.SpellName,
+			memoCount: spell.MemoCount,
+			// :310 — `SpellIndex` already carries `index + 1000 * (1 << BookType)`, which is
+			// exactly the value `SpellPressed` decodes (`ActionsWindow.py:1142–1144`).
+			encoded: spell.SpellIndex,
+			type: Math.floor(spell.SpellIndex / 1000),
+			index: spell.SpellIndex % 1000,
+			spellType: spell.SpellType,
+			// 0-based: `spellShiftPressed` asks for `spellLevel + 1` and the canonical
+			// `SpellLevel` is the 1-based SPL header value (Spellbook.py:311 comment).
+			spellLevel: spell.SpellLevel - 1,
+			bookType: spell.BookType,
+			nonHostile: spell.NonHostile,
+			spellSchool: spell.SpellSchool,
+			flags: spell.HeaderFlags,
+		};
 	}
 
 	/** SortUsableSpells (Spellbook.py:76–95) via spldisp.2da. BG2's USE_ROW resolves
@@ -1031,7 +1002,12 @@ export function bindActionsWindow(win, svc) {
 
 	/** SpellPressed (ActionsWindow.py:1129–1163) — the JS port binds each button's
 	 * own (type, index) closure instead of the shared Spell/Type script vars. */
-	function spellPressed(pc, type, index) {
+	function spellPressed(pc, encoded) {
+		// ActionsWindow.py:1142–1144 — `Type = Spell // 1000` then `Spell = Spell % 1000`:
+		// the GUI variable carries the book-type *bit* in the thousands, so a spellbook with
+		// gaps cannot cast the wrong index (FM-1).
+		const type = Math.floor(encoded / 1000);
+		const index = encoded % 1000;
 		let target = null;
 		if (qSpellSlot !== null) {
 			// assigning a quick spell (SetupQuickSpell); self/none targets don't cast
@@ -1142,7 +1118,7 @@ export function bindActionsWindow(win, svc) {
 		const sponCastName = tables?.ClassSkills?.queryField(classRow, "SPONCAST");
 		if (!sponCastName || sponCastName === "*") {
 			// :1090–1094 — no spontaneous casting for this class: as if nothing happened
-			return spellPressed(pc, spell.type, spell.index);
+			return spellPressed(pc, spell.encoded);
 		}
 		const sponCast = gs.gameData.loadTable(sponCastName, true);
 		if (!sponCast) {
@@ -1152,7 +1128,7 @@ export function bindActionsWindow(win, svc) {
 				"SpellShiftPressed: skipping, non-existent spontaneous casting table used! ResRef: {}",
 				sponCastName,
 			);
-			return spellPressed(pc, spell.type, spell.index);
+			return spellPressed(pc, spell.encoded);
 		}
 		// :1095–1099 — the alignment's column: evil is the harm one
 		const cureOrHarm = pc.getStat(IE.IE_ALIGNMENT) % 16 === 3 ? 1 : 0;
@@ -1170,7 +1146,7 @@ export function bindActionsWindow(win, svc) {
 				level,
 				replacement,
 			);
-			if (index >= 0) return spellPressed(pc, spell.type, index);
+			if (index >= 0) return spellPressed(pc, spell.type * 1000 + index);
 			Log(
 				LogLevel.ERROR,
 				"GUI",
@@ -1179,7 +1155,7 @@ export function bindActionsWindow(win, svc) {
 				spell.resref,
 			);
 		}
-		return spellPressed(pc, spell.type, spell.index);
+		return spellPressed(pc, spell.encoded);
 	}
 
 	/** SetupSpellIcons (Spellbook.py:192–360) — the BG2 core path.
@@ -1188,7 +1164,9 @@ export function bindActionsWindow(win, svc) {
 		// SetupSpellIcons:222–227 aggregates usable spells across the book-type mask.
 		const allSpells = [];
 		for (let t = 0; t < 16; t++) {
-			if (bookType & (1 << t)) allSpells.push(...getUsableMemorizedSpells(pc, t));
+			if (bookType & (1 << t)) {
+				allSpells.push(...getUsableMemorizedSpells(gs, pc, t).map(toActionBarSpell));
+			}
 		}
 		const spells = sortUsableSpells(allSpells);
 		if (!spells.length) {
@@ -1245,7 +1223,7 @@ export function bindActionsWindow(win, svc) {
 				btn.setState(ButtonState.DISABLED);
 			} else {
 				btn.setState(ButtonState.UNPRESSED);
-				btn.setAction(ControlAction.Click, () => spellPressed(pc, spell.type, spell.index));
+				btn.setAction(ControlAction.Click, () => spellPressed(pc, spell.encoded));
 				// Spellbook.py:326–327 binds OnRightPress(SpellRightPressed) and
 				// OnShiftPress(SpellShiftPressed) on the same button.
 				btn.setAction(ControlAction.RightClick, () => spellRightPressed(spell));
