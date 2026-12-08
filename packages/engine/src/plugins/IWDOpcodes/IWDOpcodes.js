@@ -34,6 +34,7 @@ import {
 import { SevenEyes } from "../../core/GameData.js";
 import { idAlignment } from "../../core/GameScript/StatTriggerLinks.js";
 import { GFFlags } from "../../core/globals.js";
+import { getTokenDictionary } from "../../core/Interface.js"; // core->GetTokenDictionary (Interface.cpp:2016–2019)
 import { ieStrRef, isStar } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log } from "../../core/Logging/Logging.js";
@@ -682,7 +683,10 @@ function fx_turn_undead2(owner, target, fx, ctx) {
 		);
 		const levelSum = target.getStat(IE.IE_CLASSLEVELSUM);
 		if (maxTurnableLevel < levelSum) {
-			ctx.setDictionary?.({ RESOURCE: fx.SourceRef });
+			// IWDOpcodes.cpp:1583–1584 — `core->GetTokenDictionary()["RESOURCE"] = StringFromASCII(
+			// fx->SourceRef)`: the *token* store `<RESOURCE>` expands from, not the GUI dictionary
+			// (wave 19 W19-S4-06; the same law as W19-S4-03 in EffectQueue/FXOpcodes).
+			getTokenDictionary().set("RESOURCE", String(fx.SourceRef ?? ""));
 			ctx.displayConstantStringName(HCStrings.ResResisted, GUIColors.WHITE, target);
 			return FX_RESULT.NOT_APPLIED;
 		}

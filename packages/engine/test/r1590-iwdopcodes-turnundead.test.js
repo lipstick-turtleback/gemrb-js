@@ -19,6 +19,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FX_DURATION } from "../src/core/Effect.js";
+import { getTokenDictionary, resetDictionaries } from "../src/core/Interface.js";
 import { Actor, PanicMode } from "../src/core/Scriptable/Actor.js";
 import { TRIGGER, TriggerEntry } from "../src/core/Scriptable/Scriptable.js";
 import { DAMAGE } from "../src/includes/damages.js";
@@ -36,7 +37,6 @@ function mkCtx(over = {}) {
 		playSound: (s) => calls.sounds.push(s),
 		displayStringName: (...a) => calls.strings.push(a),
 		displayConstantStringName: (...a) => calls.consts.push(a),
-		setDictionary: (d) => calls.dict.push(d),
 		resolveEffect: (r) => (calls.resolved.push(r), 999),
 		applySpell: (...a) => calls.spells.push(a),
 		...over,
@@ -155,6 +155,7 @@ test("r1590: fx_turn_undead2 — Parameter2==4 ward: level check, ResResisted, m
 
 	// target levelSum 20 > 13 → resisted
 	{
+		resetDictionaries(); // the token store is process-wide (Interface.h)
 		const { ctx, calls } = mkCtx({ getCasterObject: () => caster });
 		const target = mkActor({});
 		target.getStat = (s) => (s === IE.IE_CLASSLEVELSUM ? 20 : 0);
@@ -165,7 +166,9 @@ test("r1590: fx_turn_undead2 — Parameter2==4 ward: level check, ResResisted, m
 			FX_RESULT.NOT_APPLIED,
 			"maxTurnable 13 < 20 → NOT_APPLIED (:1584–1588)",
 		);
-		assert.deepEqual(calls.dict, [{ RESOURCE: "WARD" }]);
+		// IWDOpcodes.cpp:1584 writes the *token* dictionary (`core->GetTokenDictionary()`), the store
+		// `<RESOURCE>` expands from — wave 19 W19-S4-06; the GUI dictionary is not touched.
+		assert.equal(getTokenDictionary().get("RESOURCE"), "WARD");
 		assert.deepEqual(calls.consts[0].slice(0, 2), [HCStrings.ResResisted, GUIColors.WHITE]);
 	}
 

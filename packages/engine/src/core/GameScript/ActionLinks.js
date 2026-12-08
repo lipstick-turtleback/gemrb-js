@@ -1731,7 +1731,15 @@ export const actionLinksBatch = [
 				);
 				return;
 			}
-			while (n--) store.addItem(itm); // AddItem handles stacking
+			// Actions.cpp:7833 — `store->AddItem(item)`: upstream's Store reads the global Game for
+			// a conditional-stock merge (Store.cpp:280–324 ⇒ :59), so the port hands the same bag
+			// its session paths do (wave 19 W19-S4-07).
+			const shopperBag = {
+				game: runtime.matching?.game ?? runtime.game ?? null,
+				getItem: (ref) => gameData?.getItem?.(ref) ?? null,
+				hasFeature: (flag) => Boolean(runtime.matching?.game?.services?.hasFeature?.(flag)),
+			};
+			while (n--) store.addItem(itm, shopperBag); // AddItem handles stacking
 			gameData.saveStore(store); // store changed, save it
 		},
 		0,

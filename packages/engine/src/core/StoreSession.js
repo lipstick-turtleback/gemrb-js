@@ -175,6 +175,20 @@ export class StoreSession {
 		return { ...this.stockServices, hasFeature: this.sv.hasFeature };
 	}
 
+	/** The bag `Store::AddItem` reads (Store.cpp:280–324): `AddItem` calls `IdentifyItem`
+	 * (:263–278, needs `getItem`), `ReChargeItem` (:246–261, needs `getItem` + `hasFeature`)
+	 * and `FindItemExact` → `IsItemAvailable` (:50–63, needs the Game for the shopper), so a
+	 * deposit bag without the Game makes a trigger-carrying store warn on every deposit
+	 * (W19-S4-07: the four `addItem` call sites here and the script action passed no bag, a
+	 * `{ getItem }` bag, or `this.sv` — none of them carried `game`). */
+	get storeServices() {
+		return {
+			...this.stockServices,
+			getItem: this.sv.getItem,
+			hasFeature: this.sv.hasFeature,
+		};
+	}
+
 	get store() {
 		// GameData::SaveStore evicts its object. Reopen the cached copy after a save.
 		return this.sv.getStore?.(this.initialStore.Name) ?? this.initialStore;
@@ -382,7 +396,7 @@ export class StoreSession {
 				si.AmountInStock = (si.AmountInStock - 1) >>> 0; // GUIScript.cpp:7406 — ieDword
 			}
 			si.PurchasedAmount = (si.PurchasedAmount - 1) & 0xffff; // :7408 — ieWord, unguarded, wraps at 0
-			dest.addItem(ci, { getItem: this.sv.getItem });
+			dest.addItem(ci, this.storeServices);
 		}
 		return ASI.SUCCESS;
 	}
@@ -491,7 +505,7 @@ export class StoreSession {
 				if (!si) return this.#missing("Item not found!");
 				if (!si.Expired && si.Flags & IE_INV_ITEM.RESELLABLE) {
 					si.Flags &= ~IE_INV_ITEM.SELECTED;
-					this.store.addItem(si);
+					this.store.addItem(si, this.storeServices);
 				}
 				return ASI.SUCCESS;
 			}
@@ -603,7 +617,7 @@ export class StoreSession {
 			const taken = pc.inventory.removeItem(slotIndex);
 			if (!taken) return { ok: false, reason: "missing" };
 			taken.Flags &= ~IE_INV_ITEM.SELECTED;
-			this.store.addItem(taken, this.sv);
+			this.store.addItem(taken, this.storeServices);
 			return { ok: true, gain: 0 };
 		}
 		if (!(this.isValidStoreItem(pc, item, ITEM_PC) & StoreActionFlags.Sell))
@@ -616,7 +630,7 @@ export class StoreSession {
 		// vanish!!!"); the gold is still paid via SellSum in SellPressed.
 		if (!taken.Expired && taken.Flags & IE_INV_ITEM.RESELLABLE) {
 			taken.Flags &= ~IE_INV_ITEM.SELECTED;
-			this.store.addItem(taken, { getItem: this.sv.getItem });
+			this.store.addItem(taken, this.storeServices);
 		}
 		return { ok: true, gain };
 	}

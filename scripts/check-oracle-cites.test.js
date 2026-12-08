@@ -192,7 +192,7 @@ test("the backlog is recorded under the ceiling, not silently accepted", () => {
 	try {
 		const out = f.run();
 		assert.equal(out.status, 0, out.stderr);
-		assert.match(out.stdout, /1\/324 start off their declaration \(1\/238 before it, 0 after it\)/);
+		assert.match(out.stdout, /1\/277 start off their declaration \(1\/210 before it, 0 after it\)/);
 		assert.match(
 			out.stderr,
 			new RegExp(`starts ${CLOSE_AT - 3} line\\(s\\) before its declaration at ${CLOSE_AT}`),
@@ -204,23 +204,23 @@ test("the backlog is recorded under the ceiling, not silently accepted", () => {
 });
 
 // The two directions are counted against separate ceilings (wave-19 decision): the early class —
-// "starts in the symbol above" — has its own recorded 238, so the late class shrinking can never
-// buy it room. A fixture of 241 early cites is one past that ceiling and is still inside the 324
-// total, so only the early check can be the one that stops it.
+// "starts in the symbol above" — has its own recorded 210, so the late class shrinking can never
+// buy it room. A fixture of one past the early ceiling is still inside the total, so only the early
+// check can be the one that stops it (CO-3 step 1 lowered both: 324/238 → 277/210).
 test("the early class carries its own ceiling, so the late class cannot buy it room", () => {
-	const cites = Array.from({ length: 241 }, () => `// Close (Foo.cpp:3-${CLOSE_AT + 3}).`);
+	const cites = Array.from({ length: 211 }, () => `// Close (Foo.cpp:3-${CLOSE_AT + 3}).`);
 	const f = fixture({ "core/Foo.cpp": LONG }, { "A.js": cites });
 	try {
 		const out = f.run();
 		assert.equal(out.status, 1, out.stdout);
 		assert.match(
 			out.stdout,
-			/241\/324 start off their declaration \(241\/238 before it, 0 after it\)/,
+			/211\/277 start off their declaration \(211\/210 before it, 0 after it\)/,
 			"the measured numbers are printed before the failure",
 		);
 		assert.match(
 			out.stderr,
-			/241 named cite\(s\) start before their declaration span — above the recorded ceiling 238 \(the early class; 241\/324 off-start in total\)/,
+			/211 named cite\(s\) start before their declaration span — above the recorded ceiling 210 \(the early class; 211\/277 off-start in total\)/,
 			"the early ceiling is the one named",
 		);
 	} finally {
@@ -233,6 +233,29 @@ test("a named cite whose name has no declaration span is still not judged", () =
 	try {
 		const out = f.run(["--range-ceiling", "0"]);
 		assert.equal(out.status, 0, out.stderr);
+	} finally {
+		f.cleanup();
+	}
+});
+
+// CO-3 step 1 (r2205): a cite that lists several names for one range block is prose. The gate used
+// to take the last name (`RedrawStoreStealWindow` in `Init/Update/RedrawStoreStealWindow
+// (GUISTORE.py:537–630,1603–1641)`) and measure it against the FIRST range, which made 47 correct
+// cites look displaced. A name preceded by `/` is counted in the summary instead of judged.
+test("a multi-name cite is counted, not measured against one of its ranges", () => {
+	const f = fixture(
+		{ "core/Foo.cpp": LONG },
+		{ "A.js": [`// Clone/Close (Foo.cpp:3-${CLOSE_AT + 3}).`] },
+	);
+	try {
+		const out = f.run();
+		assert.equal(out.status, 0, `a name list is not drift: ${out.stderr}`);
+		assert.match(
+			out.stdout,
+			/0\/277 start off their declaration .*1 name a list/,
+			"it is counted so the exemption cannot hide a family",
+		);
+		assert.doesNotMatch(out.stderr, /Close \(Foo\.cpp/, "and it is not listed as drift");
 	} finally {
 		f.cleanup();
 	}

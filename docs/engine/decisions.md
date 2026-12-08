@@ -11128,3 +11128,29 @@ answers "not updated" for a map whose `tileProps` are still null (upstream's `Ma
 constructed with its TileProps; `PathFinderScheduler.cpp:477–481` now walks every map), and
 `cheatEnabled` answers "off" with a DEBUG line when no boot config is injected
 (`Interface.h:710–713`). Both log, both are pinned, and neither adds a host stand-in.
+
+## 2026-12-08 — r2205: wave 19's last two engine rows, and the range gate learns to read a name list (CO-3)
+
+`W19-S4-06` and `W19-S4-07` close the wave-19 engine findings. TurnUndead's `<RESOURCE>` write now
+targets the **token** dictionary (`IWDOpcodes.cpp:1584` — `core->GetTokenDictionary()["RESOURCE"]`),
+the same law `W19-S4-03` applied to `EffectQueue`/`FXOpcodes`; its old pin asserted the GUI store the
+opcode never touches, so the harness lost its `setDictionary` seam and reads the token store instead.
+`Store::AddItem`'s bag became `StoreSession.storeServices` (`{ game, getItem, hasFeature }`), because
+`AddItem` reaches `IdentifyItem` (:263–278), `ReChargeItem` (:246–261) and `FindItemExact` →
+`IsItemAvailable` (:50–63 ⇒ :59) — the four session sites and `AddStoreItem` (`Actions.cpp:7833`,
+which built no bag at all) now hand it in.
+
+**CO-3 step 1 — what the range rule was actually measuring.** 47 of the 324 "cites whose start is off
+their declaration" were correct cites of the shape `Init/Update/RedrawStoreStealWindow
+(GUISTORE.py:537–630,1603–1641)`: a name _list_ for a range _block_, where the last name belongs to
+the second range. The gate took the last name and measured it against the first range, so the model —
+not the tree — was wrong. A name preceded by `/` is now counted as `multiNameCites` (91 today,
+printed in the summary so the exemption cannot hide a family) instead of judged, and the ceilings
+dropped **324 → 277** and **238 → 210**. The remaining 277 are single-name cites that really do start
+off their declaration (210 in the symbol above, 67 on a later overload or row), plus three
+`core/Interface.js` false positives the row names (`PC (Interface.cpp:3561)`,
+`DeathVarFormat (Interface.cpp:168–169)`, `EventFlag (Interface.h:366)`) — those need the name
+resolution to stop matching substrings, which is CO-3 step 2, not a ceiling change.
+
+No sweep: r2199 grew this class by 637 by re-anchoring without reading. Every batch stays a reading
+batch, and each one lowers the two constants by exactly what it fixed.

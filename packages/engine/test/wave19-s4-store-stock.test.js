@@ -221,3 +221,60 @@ test("isValidStoreItem: a shopper-less bag leaves the conditional entry uncounte
 		"and the miss is logged",
 	);
 });
+
+// ── Store.AddItem's own bag: a deposit into a trigger store (W19-S4-07) ──────
+
+/** A store whose one entry already carries a condition, plus a pc holding a resellable item. */
+function depositHarness() {
+	const store = new Store();
+	store.Name = "TRIGSTO";
+	store.Type = 0;
+	store.Flags = StoreActionFlags.Buy | StoreActionFlags.Sell;
+	store.HasTriggers = true;
+	// the store buys category 5 — `AcceptableItemType` clears Sell for anything else
+	// (`Store.cpp:120–129`: `purchased_categories`)
+	store.purchased_categories = [5];
+	store.items = [conditional("CONDIT01", shopper)];
+	const held = new STOItem();
+	held.ItemResRef = "SW1H01";
+	held.Usages = [1, 0, 0];
+	// DESTRUCTIBLE is what `Store.cpp:222–225` requires before a pc's item is sellable
+	held.Flags = IE_INV_ITEM.RESELLABLE | IE_INV_ITEM.DESTRUCTIBLE;
+	const inventory = {
+		getSlotItem: () => held,
+		removeItem: () => held,
+	};
+	const pc = { inventory };
+	const session = new StoreSession(store, {
+		game,
+		services: {
+			getItem: () => ({
+				ItemType: 5,
+				MaxStackAmount: 0,
+				usages: [0],
+				extHeaders: [],
+				getExtHeader: () => null, // `Store.ReChargeItem` walks them (Store.cpp:246–261)
+			}),
+			getStore: () => store,
+			hasFeature: () => false,
+			// `StoreSession.price`'s sell mode reads these two (`Store.cpp:145–160`)
+			isJewelry: () => false,
+			chrBonus: () => 0,
+			repMod: () => ({ buy: 0, sell: 0 }),
+		},
+	});
+	return { session, store, pc };
+}
+
+test("a deposit into a trigger store evaluates through the Game, not null (W19-S4-07)", () => {
+	const { session, store, pc } = depositHarness();
+	const logged = captureLogs(() => session.sell(pc, 0));
+	assert.equal(logged.result.ok, true, "the resellable item is accepted");
+	assert.equal(store.items.length, 2, "and joins the stock");
+	assert.deepEqual(
+		logged.lines.filter((l) => l.includes("no shopper services")),
+		[],
+		"`Store::AddItem` passes the Game bag, so the conditional entry needs no wiring warning",
+	);
+	assert.equal(session.storeServices.game, game, "the bag is the session's own");
+});

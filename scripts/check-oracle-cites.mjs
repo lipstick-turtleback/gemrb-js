@@ -57,8 +57,14 @@ const SUGGEST = suggestArg >= 0;
 // The 86 late ones are a different shape — cites whose name sits on a later overload/table row than
 // the span model picks — and are tracked under the total, not under the early ceiling.
 // `--range-ceiling 0` holds the tree to the strict rule; lower a constant as a family is fixed.
-const RANGE_CEILING_DEFAULT = 324;
-const RANGE_BEFORE_CEILING_DEFAULT = 238;
+//
+// CO-3 step 1 (r2205): a cite that lists several names for one range block —
+// `Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1603–1641)` — is not a single-name span.
+// The gate used to take the LAST name and measure it against the FIRST range, which is why 47 of the
+// 324 looked displaced; a multi-name cite now counts as `multiNameCites` instead, printed in the
+// summary so the exemption cannot hide a family. The ceilings moved 324 → 277 and 238 → 210.
+const RANGE_CEILING_DEFAULT = 277;
+const RANGE_BEFORE_CEILING_DEFAULT = 210;
 const RANGE_LIST_LIMIT = 20;
 const rangeCeilingArg = args.indexOf("--range-ceiling");
 let RANGE_CEILING = RANGE_CEILING_DEFAULT;
@@ -279,6 +285,7 @@ const rangeDrift = [];
 let citeCount = 0;
 let namedCount = 0;
 let subLineCount = 0;
+let multiNameCites = 0;
 // 3. A NAMED cite — `GetEffectOrder (EffectQueue.cpp:2229–2241)` — must START on the line its
 //    name is defined on. W19-S1-03 tightened this: the old rule accepted any range that merely
 //    CONTAINED the name (`mentions`) or lay inside the definition (`inside`, "a sub-line pointer
@@ -310,6 +317,15 @@ for (const scan of SCAN) {
 				const [, fullName, name, startText, endText = startText] = match;
 				const known = oracle.get(name);
 				if (!known) continue; // reported by the file check below
+				// CO-3 span model, step 1: a cite that lists several names for one range —
+				// `Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1603–1641)` — is prose,
+				// not a single-name span: the last name may legitimately sit in the *second* range
+				// while the gate would measure it against the first. Only a cite whose name stands
+				// alone is judged by the start line.
+				if (/\/$/.test(lines[i].slice(0, match.index))) {
+					multiNameCites++;
+					continue;
+				}
 				namedCount++;
 				const ident = fullName.split("::").pop();
 				const start = Number(startText);
@@ -419,7 +435,8 @@ console.log(
 	`check-oracle-cites: ${namedCount} named cite(s), ${nameDrift.length} off their definition, ` +
 		`${rangeDrift.length}/${RANGE_CEILING} start off their declaration ` +
 		`(${rangeBefore}/${RANGE_BEFORE_CEILING} before it, ${rangeAfter} after it), ` +
-		`${subLineCount} point inside one (exempt sub-line pointers)`,
+		`${subLineCount} point inside one (exempt sub-line pointers), ` +
+		`${multiNameCites} name a list (not judged against one range)`,
 );
 if (nameDrift.length) for (const drift of nameDrift) console.error(`  ${drift}`);
 if (rangeDrift.length) {
