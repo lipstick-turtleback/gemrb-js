@@ -433,6 +433,13 @@ export function bindStoreStealWindow(win, footer, svc) {
 	const backpack = win.getControl(37);
 	const number = svc.getFont("NUMBER");
 	let selected = null;
+	// The pressed button's ROW (not the store index): GUISTORE.py:568–569 binds
+	// `SetVarAssoc("LeftIndex", i)` to each SWLBTN, and `StealPressed` (:1584–1592) feeds that
+	// variable straight to ChangeStoreItem. SelectSteal (:1041–1042) computes the absolute
+	// `btn.Value + LeftTopIndex` only for its own SHOP_SELECT call and never writes it back,
+	// so after a scroll the steal acts on the row index — an upstream bug this port keeps
+	// (r2191, W17-S6-17).
+	let selectedRow = null;
 	let slots;
 	let hasRoom;
 	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
@@ -448,7 +455,12 @@ export function bindStoreStealWindow(win, footer, svc) {
 	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
 
 	const steal = press(win, 1, getString(14179), () => {
-		const result = session.steal(storePC(svc).pc, store.items.indexOf(selected));
+		if (selectedRow == null) {
+			Log(LogLevel.WARNING, "GUISTORE", "StealPressed: no row selected");
+			return;
+		}
+		// :1584–1588 — GetVar("LeftIndex") is the last SWLBTN row, used raw
+		const result = session.steal(storePC(svc).pc, selectedRow);
 		if (result.closed) {
 			// GUISTORE.py:1598–1599 — StealFailed closes the WHOLE store, not just the
 			// top window: the module teardown plus this window (a no-op when they're
@@ -512,7 +524,13 @@ export function bindStoreStealWindow(win, footer, svc) {
 					ControlAction.Click,
 					eligible
 						? () => {
-								selected = selected === entry ? null : entry;
+								if (selected === entry) {
+									selected = null;
+									selectedRow = null;
+								} else {
+									selected = entry;
+									selectedRow = i; // :568–569 — SetVarAssoc("LeftIndex", i)
+								}
 								redraw();
 							}
 						: null,
@@ -529,7 +547,10 @@ export function bindStoreStealWindow(win, footer, svc) {
 			pc.inventory.getSlotItem(id),
 		);
 		hasRoom = svc.GetSlots(pc, SLOT.INVENTORY, -1).length > 0;
-		if (!store.items.includes(selected)) selected = null;
+		if (!store.items.includes(selected)) {
+			selected = null;
+			selectedRow = null;
+		}
 		setupScrollBar(bars[0], store.items.length - rows, "LeftTopIndex", svc);
 		setupScrollBar(bars[1], slots.length - rows, "RightTopIndex", svc);
 		backpack.setState(hasRoom ? ButtonState.LOCKED : ButtonState.PRESSED);
@@ -971,7 +992,10 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				svc,
 			);
 		}
-		backpack.setState(slots.every(([, entry]) => entry) ? ButtonState.PRESSED : ButtonState.LOCKED);
+		// GUISTORE.py:1236–1243 — PRESSED only when the backpack has **no empty slot left**.
+		// `slots` above is the FILLED list (GetSlots' default flag), so testing it for
+		// emptiness was tautological and the icon always read PRESSED (W17-S6-16).
+		backpack.setState(freeSlots() === 0 ? ButtonState.PRESSED : ButtonState.LOCKED);
 		setEncumbranceLabels(win, 0x10000043, 0x10000044, pc, svc.getFont);
 		redraw();
 	}

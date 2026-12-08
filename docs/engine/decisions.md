@@ -10842,3 +10842,33 @@ balance per public entry point, every release `free = false`). Also de-flaked a 
 constructor rolls `100 + RAND(0, 350)`.
 
 Ledger 13 open rows, archive 377; 7 wave-17 rows remain, all P3.
+
+## 2026-12-08 — wave 17, thirteenth fix round: two store indicators that could not answer, and a quirk put back
+
+- **The backpack icon (S6-16).** `GetSlots(pc, SLOT_INVENTORY)` already returns only _filled_
+  slots, so `slots.every(([, entry]) => entry)` was true whenever the list existed at all and the
+  icon read PRESSED for an empty backpack. Upstream asks for the **empty** ones and shades the
+  icon when there are none (`GUISTORE.py:1236–1243`); the port had the expression 30 lines up in
+  the steal pane (`freeSlots()`), so the shopping pane now uses it too.
+- **The steal row (S6-17) — a re-quirk, on purpose.** Each `SWLBTN` binds `LeftIndex` to its row
+  (`:568–569`); `SelectSteal` computes the absolute `btn.Value + LeftTopIndex` for its own
+  `SHOP_SELECT` call and never writes it back (`:1041–1042`); `StealPressed` then feeds the raw
+  variable to `ChangeStoreItem` (`:1584–1592`). After scrolling, GemRB therefore steals whatever
+  sits at the _row_ index — a bug. The port had been passing the absolute index (the obvious
+  intent) and so deviated silently. Rules 11/13 settle which one to ship: the oracle's behaviour,
+  with the deviation candidate recorded here. The pane now keeps `selectedRow` beside `selected`:
+  the highlight (and the `SHOP_SELECT` marking) stays on the absolute entry, the theft uses the
+  row.
+- **The dead `*` guard (S6-03).** `Number(cell) || 0` ran first, so `"*"` became 0 and every
+  non-caster class in the IWD2 record sheet read `IE_HITPOINTS` on every redraw. The guard now
+  tests the raw cell (`GUIREC.py:146–148`), and the stat index is derived only after it.
+- **S6-19 disproven.** The `nextPress` doc block no longer claims the spells window is unported;
+  r2179 rewrote it to name `iwd2/Spells.py` and its dispatcher. The row was filed against a
+  pre-r2179 snapshot.
+
+Pins: `wave17-s6-store.test.js` (full/partial/empty backpack icon states; a scrolled page stealing
+row 2 rather than store item 6, with the highlight still on the absolute row; a full backpack
+disabling the button) and a new `W17-S6-03` arm in `r1979-iwd2-guirec-core.test.js` (a levelled
+`*`-casting class is dropped before any `getPlayerStat`, the numeric cell is still read).
+
+Ledger 9 open rows; 8 wave-17 rows remain, all P3.

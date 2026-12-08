@@ -6,6 +6,31 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2191 — wave 17: the store pane's two indicators, the steal row quirk, and a dead `*` guard
+
+Four rows. Two are store-pane indicators that could not answer: the backpack icon tested the
+**filled** slot list for emptiness (`GetSlots`' default flag already filters to filled slots), so
+`every()` was always true and the icon read PRESSED for an empty backpack — upstream counts the
+_empty_ slots (`GUISTORE.py:1236–1243`). The steal pane's `StealPressed` fed the pressed button's
+row to `ChangeStoreItem` after the port had replaced it with the absolute store index; upstream
+binds `LeftIndex` to the row (`:568–569`), never rewrites it in `SelectSteal` (`:1041–1042`) and
+uses the variable raw (`:1584–1592`), so a scrolled page steals whatever sits at that row index.
+That is a GemRB bug, and the port now reproduces it rather than silently fixing it (rule 11/13) —
+the entry stays highlighted at the absolute row, only the theft follows the row index.
+
+The third is a dead guard in the IWD2 record sheet: `Number(cell) || 0` ran before
+`if (stat === "*") continue`, so `"*"` became `0` and every non-caster class read stat 0
+(`IE_HITPOINTS`) on every redraw. The guard now tests the raw cell, like `GUIREC.py:146–148`.
+
+`W17-S6-19` is **disproven**: the doc block it names no longer claims the spells window "is not
+ported yet" — r2179 removed that sentence, and the block now names `iwd2/Spells.py` and the
+dispatcher it ports. The row was filed against a pre-r2179 snapshot.
+
+| W17-S6-03 | P3 | `GUIScripts/iwd2/GUIREC.js:216` | a dead `stat === "*"` guard after `Number()`: non-caster classes fall through to `getPlayerStat(pc, 0)` = `IE_HITPOINTS` and log a spurious ERROR on every record redraw (`iwd2/GUIREC.py:146–151`) | `fixed r2191`. `getBonusSpells` reads the raw `CASTING` cell, skips on `"*"`, and only then turns the cell into a stat index (`Number(raw) || 0`), so the guard is live and a non-caster class is dropped before any stat read. Pin: `r1979-iwd2-guirec-core.test.js` (a levelled `*`-casting class is not listed, no `getPlayerStat(…, 0)` happens, and the numeric cell is still read). |
+| W17-S6-16 | P3 | `GUIScripts/GUISTORE.js:963` | the shopping pane's backpack indicator is `slots.every(([, entry]) => entry) ? PRESSED : LOCKED` over `GetSlots(pc, SLOT.INVENTORY)`, whose default flag `1` already selects _filled_ slots — the predicate is tautological, so the button always reads PRESSED; upstream counts empties (`GUISTORE.py:1237–1243`) | `fixed r2191`. The icon now reads `freeSlots() === 0 ? PRESSED : LOCKED`, the same `len(GetSlots(pc, SLOT_INVENTORY, -1))` expression the steal pane 30 lines up already used. Pin: `wave17-s6-store.test.js` (a full backpack → PRESSED, one free slot → LOCKED, a single item → LOCKED). |
+| W17-S6-17 | P3 | `GUIScripts/GUISTORE.js:440` | `steal` passes the absolute store index where upstream binds `SetVarAssoc("LeftIndex", i)` to the scrolled page row and `StealPressed` uses that value raw (`GUISTORE.py:568–569,1041–1042,1584–1592`) — a scrolled page steals the wrong item; upstream quirk folded silently | `fixed r2191`, as a **re-quirk** (rule 11/13): the steal pane tracks the pressed button's row beside the selected entry and `StealPressed` feeds that row to `ChangeStoreItem`, exactly as `GetVar("LeftIndex")` does — so with `LeftTopIndex = 4`, pane row 2 steals store item 2, not 6, while the row stays highlighted at the absolute entry. Pin: `wave17-s6-store.test.js` (scrolled: steal index 2; unscrolled: 2; a full backpack disables the button). |
+| W17-S6-19 | P3 | `GUIScripts/iwd2/Feats.js:538–540` | the `nextPress` doc block still says the level-up "opens the spells window, which is not ported yet", while the body at `:585` calls `setupSpellsWindow` (`iwd2/Feats.py:412–413`) | `disproven r2191`. The sentence was removed in **r2179** (before this wave's fix rounds): the block now says chargen continues to the spells page and the level-up "opens the spells step (`:412–413`, `iwd2/Spells.py` — a dispatcher that goes straight on to the record sheet when there is nothing to pick)", and the body calls `setupSpellsWindow(svc, 0)`. The row was filed against a pre-r2179 snapshot; no change was needed. |
+
 ## 2026-12-08 · r2190 — wave 17: the S3 stats rows, the item-refcount family and two record fixes
 
 Six rows. Two were live behaviour bugs on the character paths: `checkOnDeath` built its

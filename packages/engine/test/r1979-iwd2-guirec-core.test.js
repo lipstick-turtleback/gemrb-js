@@ -320,6 +320,49 @@ test("r1979 GetBonusSpells walks the classes with a casting stat (GUIREC.py:135�
 	resetRecordTables();
 });
 
+test("W17-S6-03: a `*` CASTING cell skips the class before any stat read (GUIREC.py:146–151)", () => {
+	// The old guard ran after `Number(cell) || 0`, so "*" became 0 and every non-caster class
+	// read IE_HITPOINTS (stat 0), logging a spurious error on every record redraw. The class
+	// must drop out on the raw cell, exactly like `if Stat == "*": continue`.
+	// every row carries the same columns: the 2DA stub derives its column list from row 0
+	const classSkills = table({
+		FIGHTER: { CASTING: "*", CLERICSPELL: "*", MAGESPELL: "*" },
+		MAGE: { CASTING: IE.IE_INT, CLERICSPELL: "*", MAGESPELL: "mxsplwiz" },
+	});
+	const classes = table({
+		FIGHTER: {},
+		b: {},
+		c: {},
+		d: {},
+		e: {},
+		f: {},
+		g: {},
+		h: {},
+		i: {},
+		MAGE: {},
+	});
+	installTables({ clskills: classSkills, classes });
+	const svc = spySvc({
+		tables: { mxsplwiz: table({ 3: { 1: 2 } }), mxsplbon: table({ 16: { 1: 1 }, 18: { 1: 1 } }) },
+	});
+	const stats = { [IE.IE_TITLE1]: 7000, [IE.IE_INT]: 18 };
+	stats[LEVELS[0]] = 1; // the fighter row is levelled, so the loop reaches its CASTING cell
+	stats[LEVELS[9]] = 3; // and a real caster is present, so the matrix is not empty
+	const { classes: rows } = getBonusSpells(svc, actor(stats));
+	assert.deepEqual(rows, [7000], "only the caster class is listed");
+	assert.equal(
+		svc.calls.filter((c) => c[0] === "getPlayerStat" && c[1] === 0).length,
+		0,
+		"no class reads stat 0 (IE_HITPOINTS) — the `*` guard is live",
+	);
+	assert.ok(
+		svc.calls.some((c) => c[0] === "getPlayerStat" && c[1] === IE.IE_INT),
+		"the numeric CASTING cell is still read",
+	);
+	resetCommonTables();
+	resetRecordTables();
+});
+
 test("r1979 DisplayFavouredEnemy names the race and weakens later picks (GUIREC.py:190–204)", () => {
 	const hateRace = table({ DRAGON: { 0: 3001, 1: 5 }, GOBLIN: { 0: 3002, 1: 6 } });
 	installTables();

@@ -213,9 +213,13 @@ export function getBonusSpells(svc, pc) {
 		const className = getClassRowName(i, "index", tables); // :145
 		// :146 — GetValue(ClassName, "CASTING") with no type: clskills holds the stat *id*
 		// (core/CharGen.js reads the same cell with queryFieldSigned), not a stat name
-		let stat = Number(tableGetValue(classSkills, className, "CASTING")) || 0;
-		if (stat === "*") continue; // :147–148
-		stat = svc.getPlayerStat(pc, stat); // :149
+		// :147–148 compares the raw table cell against "*" — *before* it becomes a stat
+		// index. Number("*") is NaN, so the old `Number(...) || 0` made the guard dead and
+		// sent every non-caster class to stat 0 (IE_HITPOINTS) with an ERROR from the
+		// caller's stat read (r2191, W17-S6-03).
+		const rawStat = tableGetValue(classSkills, className, "CASTING");
+		if (rawStat === "*") continue; // :147–148
+		const stat = svc.getPlayerStat(pc, Number(rawStat) || 0); // :149
 		if (stat < 12) continue; // :150–151 — "boni start with positive modifiers"
 
 		// :155–161 — the class's own max-spell-level table; a cleric table wins over a mage one,
