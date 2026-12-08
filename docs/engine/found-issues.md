@@ -9,6 +9,26 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T00:10Z · r2217 — verified clean: the level-up facade writes what the page functions write
+
+`R20-TEST-04` also asks for coverage of the level-up chain. Its numeric half is now pinned end to end
+on retail BG2:EE: `prepareLevelUpActor` (LevelUp.py:148–182) versus the authored
+`GUIScripts/LUCommon.js` calls with explicit levels/diffs — **HP, the five saves, THAC0 and lore all
+agree** for a single class, two multiclasses, and the case where the evenly split XP advances only one
+of the two classes (`r2217-levelup-facade-parity.test.js`).
+
+No new row: nothing diverged. Two probe mistakes are recorded so they are not repeated:
+
+- `canLevelUp` answers `{name, level, newLevel}` — the pages take **newLevel** and `newLevel - level`.
+  Feeding `level` made the page path apply the old levels and "diverged" by an off-by-one that does
+  not exist.
+- A multiclass XP figure is the _total_: the engine splits it, so a 5→6 fighter/thief needs 40 000
+  (20 000 each), not 20 000. At 40 000 only the thief advances — which is the interesting case and is
+  the one the pin keeps.
+
+Still open in `R20-TEST-04`: `runCharGenScreen` has no test, and no single test spans chooser →
+`CharGenEnd` → `QF_ENTERGAME`.
+
 ## 2026-12-08T23:20Z · r2216 — a "level 5" multiclass member was 5/1 (R21-MC-01, fixed)
 
 Measuring `R20-TEST-04`'s remaining half (saves/THAC0/lore exist twice) needed a multiclass actor, and
@@ -102,10 +122,10 @@ install, the real host in a browser, and seven slice audits. Its fixed rows are 
 What stays open is **documentation and pins**, not behaviour: the pages that describe the port are
 written against a tree that no longer exists, and several tests pin a shape rather than the law.
 
-| Id          | Severity | Port location                                       | Oracle                              | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Status                                  |
-| ----------- | -------- | --------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| R20-TEST-03 | P3       | `test/gui-item-description.test.js:136`             | — (pin shape)                       | The item-description pin handed the production function a mock whose `getAbilityBonus` had the 3-arg shape the caller wished for, so it was green over `R20-MAGIC-01`. Corrected in r2208 along with the other fakes; recorded so the family (a fake that invents the shape the code expects) stays visible.                                                                                                                                                                          | open as a family; the instance is fixed |
-| R20-TEST-04 | P3       | `test/gui-chargen-*`, `apps/game/chargen-screen.js` | `GUICG.py`, `Interface.cpp:852–884` | The chargen chain **is** GUI-driven, but `runCharGenScreen` has no test and no single test spans chooser → `CharGenEnd` → `QF_ENTERGAME`; the four `Setup*` stat laws also exist twice (`core/CharGen.js` vs `GUIScripts/LUCommon.js`) — the **HP** one is now single-home (r2215, `hpTableGain`) — the tests pin the core copy and the GUI runs the GUIScripts copy, which already differ in the dual-class class list. Latent today (35/35, 40/40, 50/50, 20/20 with gates pinned). | open                                    |
+| Id          | Severity | Port location                                       | Oracle                              | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Status                                                                                                               |
+| ----------- | -------- | --------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| R20-TEST-03 | P3       | `test/gui-item-description.test.js:136`             | — (pin shape)                       | The item-description pin handed the production function a mock whose `getAbilityBonus` had the 3-arg shape the caller wished for, so it was green over `R20-MAGIC-01`. Corrected in r2208 along with the other fakes; recorded so the family (a fake that invents the shape the code expects) stays visible.                                                                                                                                                                          | open as a family; the instance is fixed                                                                              |
+| R20-TEST-04 | P3       | `test/gui-chargen-*`, `apps/game/chargen-screen.js` | `GUICG.py`, `Interface.cpp:852–884` | The chargen chain **is** GUI-driven, but `runCharGenScreen` has no test and no single test spans chooser → `CharGenEnd` → `QF_ENTERGAME`; the four `Setup*` stat laws also exist twice (`core/CharGen.js` vs `GUIScripts/LUCommon.js`) — the **HP** one is now single-home (r2215, `hpTableGain`) — the tests pin the core copy and the GUI runs the GUIScripts copy, which already differ in the dual-class class list. Latent today (35/35, 40/40, 50/50, 20/20 with gates pinned). | open — the numeric half (HP/saves/THAC0/lore) is now pinned facade-vs-pages by `r2217-levelup-facade-parity.test.js` |
 
 ### Verified clean in this round (one line each, so a later round need not re-audit)
 

@@ -11520,3 +11520,22 @@ Two facts worth keeping in the docs, since both tripped the probe:
 With that, the three laws agree across five class shapes and both engine shapes
 (`r2216-setup-laws-agree.test.js`) — recorded as verified clean in the ledger rather than as debt.
 `R21-MC-01` is the one row this round opened, and it is fixed.
+
+## 2026-12-09 — r2217: the level-up facade and the page functions, compared end to end
+
+`R20-TEST-04`'s coverage half: run the level-up the way the engine does and compare every stat the two
+paths write. `prepareLevelUpActor` (core, from LevelUp.py:148–182) against the authored
+`GUIScripts/LUCommon.js` calls with explicit levels and level diffs.
+
+Result: **agreement** — HP, the five saves, THAC0 and lore — for a single class, two multiclasses, and
+the case where the split XP advances only one class. Pinned as `r2217-levelup-facade-parity.test.js`.
+
+Two probe lessons, both about reading the API rather than the law:
+
+- `canLevelUp` answers `{name, level, newLevel}`; the page functions take the NEW level and the diff.
+  Passing `level` applied the old levels and manufactured an off-by-one (saves 16 vs 15, lore 25 vs 21)
+  that a careful reader of the shapes would have caught immediately.
+- A multiclass XP number is the total, split evenly: 40 000 for a 5→6 fighter/thief, not 20 000. The
+  total that advances one class is the more interesting fixture and the one the pin keeps.
+
+Nothing to fix this round; the ledger gets a verified-clean section instead of a row.
