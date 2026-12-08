@@ -2645,3 +2645,14 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     calls the module function with its own bag, `openStoreWindow` starts through it, and nothing writes to
     the bag. Census **3 → 2 names / 4 → 2 sites**; FA-73. Pins: `gui-inventory.test.js` (the steal tab opens
     `GUISTORE:6` through the real dispatch) plus the store suites.
+
+55. **r2108 — the console's evaluator and the portrait magnifier: the sweep's last two names, and an empty census.**
+    `Console.Exec` is upstream `eval (cmd, globals(), locals0)` (`Console.py:97`) writing into a redirected
+    `sys.stdout` (`:85–96`); the port read an evaluator off the bag that nothing supplied, so every console
+    line was dropped. `GUIScripts/Console.js` owns `evaluateConsoleCommand (cmd, scope, write)` (one function
+    built from the line, the `consoleScope` shorthands as parameters, a new `print`, the value returned) and
+    `exec` prefers a host evaluator of the same shape — the escape hatch for a browser CSP that refuses
+    `new Function`. The BG2:EE portrait magnifier (a marked port addition; GemRB wires no such control)
+    called `svc.toggleRevealDetails`, implemented on `GameControl`; the facade exposes it now, logging when
+    the control lacks it. Census **2 → 0 names / 2 → 0 sites** — `UNBOUND` is `[]` and the test fails on the
+    first new name. FA-74, FA-75. Pins: `gui-console-window.test.js`, `r2066-svc-names.test.js`.

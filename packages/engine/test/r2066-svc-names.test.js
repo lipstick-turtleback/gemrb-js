@@ -21,8 +21,9 @@ const GAME = decodeURIComponent(
 	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 );
 
-/** The measured unbound set (2 names) — shrink-only, see the audit report. */
-const UNBOUND = ["evalConsoleCommand", "toggleRevealDetails"];
+/** The measured unbound set — EMPTY since r2108: every name a GUI script reads is bound
+ * on the boot facade (or gone). Keep it empty; a new entry is a new defect. */
+const UNBOUND = [];
 
 /** The 8 renames r2067–r2070 landed (FA-23 slices 1–4): the GUI scripts now call
  * the upstream binding name, and the camelCase spelling is gone from src. If a
@@ -73,10 +74,10 @@ test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, 
 	assert.ok(used.size > 200, `the scan found the GUI scripts' facade reads (${used.size})`);
 	const unbound = [...used].filter((name) => svc[name] === undefined).sort();
 	assert.deepEqual(unbound, [...UNBOUND].sort());
-	// The remaining 5 are Python module helpers and host-bag contracts the port
-	// flattened onto svc and never wrote; each needs its .py read (GUISTORE.py:990
-	// `def GetPC()` is the largest). Until then this is the census.
-	assert.equal(unbound.length, 2);
+	// The sweep that started at 60 names / 217 sites is complete: every name a GUI
+	// script reads is either an upstream binding on the facade, a ported module function
+	// the script imports, or a documented port addition bound in boot.js.
+	assert.equal(unbound.length, 0);
 });
 
 test("the console and ini stands the scripts read carry the boot's own values", {

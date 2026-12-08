@@ -6357,6 +6357,26 @@ export async function bootEngine({
 			// GetIniText — the `core->config`/filesystem stand GUIOPTExtra.py:110–113 reads
 			// (port addition, see readIniText above).
 			getIniText: readIniText,
+			/** Port addition (rule 1): the BG2:EE portrait pane's magnifier toggles the
+			 * engine's "Reveal Details" mode (`PortraitWindow.js` `bindRevealDetails`). GemRB
+			 * has no Python binding for it — the behaviour is `GameControl`'s own — so the
+			 * facade exposes it for the scripted control and logs when the control lacks it. */
+			toggleRevealDetails: () => {
+				if (typeof coreGameControl?.toggleRevealDetails !== "function") {
+					Log(
+						LogLevel.ERROR,
+						"GUIScript",
+						"toggleRevealDetails: the game control has no reveal toggle",
+					);
+					return false;
+				}
+				return coreGameControl.toggleRevealDetails();
+			},
+			/** GemRB::Console's `Exec` evaluation (Console.py:97) — upstream Python's own
+			 * `eval`, which the port supplies as a module function. Port addition: a host with
+			 * a stricter source-evaluation policy installs its own `(cmd, scope, write)`
+			 * evaluator on its bag and `exec` prefers it. */
+			evalConsoleCommand: ConsoleGui.evaluateConsoleCommand,
 			// core->config.GamePath — the console's history file joins it
 			// (Console.cpp:142,152) and GUIOPTExtra's parsed ini lives under it
 			// (GUIOPTExtra.py:113). A `core->` value, not a Python binding.

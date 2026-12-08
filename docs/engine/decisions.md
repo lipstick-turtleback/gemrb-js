@@ -8370,3 +8370,30 @@ the same function. Nothing is written to the bag.
 Census 3 → 2 names, 4 → 2 sites. FA-73. Pins: `gui-inventory.test.js` now drives the footer's steal tab and
 asserts the pane the real dispatch loads (`GUISTORE:6`) instead of faking a member, and the store suites
 (`gui-store-rent`, `r1666`, `r1653`, `r1918`, `r1690`) stay green.
+
+## 2026-12-08 · r2108 — the last two names, and the census goes empty
+
+The `svc.*` census ends here: `0 names / 0 sites`, with `UNBOUND = []` in `r2066-svc-names.test.js` so a
+new name fails the suite instead of joining a list. Both of the last two were missing **seams** rather than
+wrong spellings.
+
+`Console.Exec` is `eval (cmd, globals(), locals0)` in Python (`Console.py:97`), with `sys.stdout` swapped
+for a capture object that appends into the window's output area (`:85–96`). A JS engine has no Python `eval`
+to borrow, so the port asked `svc.evalConsoleCommand` — and nothing ever supplied it, which is why the debug
+console logged "no evalConsoleCommand seam" and dropped every line a player typed. `GUIScripts/Console.js`
+now owns `evaluateConsoleCommand (cmd, scope, write)`: it builds one function from the line, hands it the
+`consoleScope` shorthands as parameters (including a new `print`, which is what the captured stdout is),
+evaluates it, and returns the value so `Exec` can hand it back to the console control. This is the port's
+one place that evaluates source text, marked as such. A host whose policy refuses `new Function` (a browser
+CSP) installs its own evaluator under `svc.evalConsoleCommand` with the same `(cmd, scope, write)` shape,
+and `exec` prefers it; the facade binds the engine one so the console works with no host wiring at all.
+
+The other was the BG2:EE portrait pane's magnifier. `bindRevealDetails` is a marked port addition — GemRB
+wires no such control, since its highlight flag is ALT-driven (`GameControl.cpp:587–590`) — and the
+behaviour it toggles lives on `GameControl.toggleRevealDetails`. The script called
+`svc.toggleRevealDetails`, which the facade did not carry, so the button did nothing on the very UI
+(BG2:EE's right pane) the port targets first. The facade exposes it now, delegating to the control and
+logging an ERROR if the control has no toggle (rule 12).
+
+Census 2 → 0. FA-74, FA-75. Pins: `gui-console-window.test.js` (the engine evaluator evaluates `1 + 1`,
+captures `print`, and lands a syntax error in the window) and the census test's empty allowlist.

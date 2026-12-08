@@ -48,6 +48,13 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2105 (37 slices landed)**                      | **5 names / 6 sites**      |
 | **remaining at r2106 (38 slices landed)**                      | **3 names / 4 sites**      |
 | **remaining at r2107 (39 slices landed)**                      | **2 names / 2 sites**      |
+| **remaining at r2108 (40 slices landed — SWEEP COMPLETE)**     | **0 names / 0 sites**      |
+
+> **The census is empty (r2108).** The `r2066-svc-names` test's `UNBOUND` allowlist is `[]`, and the
+> assertion is `assert.equal(unbound.length, 0)`: a name a GUI script reads without a binding is now a
+> failing test by construction, not a row in this table. The last two rows were the console's evaluator
+> (a language seam the engine now supplies itself) and the BG2:EE portrait magnifier (a documented port
+> addition the facade carries).
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -177,6 +184,20 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2108 — the last two: `evalConsoleCommand` (1 site) and `toggleRevealDetails` (1 site).**
+  Both were seams rather than mistakes. `Console.Exec` is upstream `eval (cmd, globals(), locals0)`
+  (`Console.py:97`) with `sys.stdout` redirected into the window (`:85–96`); a JS engine has no Python
+  `eval`, so the port read an evaluator off the bag that nothing supplied and every console line was
+  dropped. `GUIScripts/Console.js` owns `evaluateConsoleCommand (cmd, scope, write)` now: it builds one
+  function from the line, passes the `consoleScope` shorthands as its parameters (so `gps`, `sps`, `mta`,
+  … and a new `print` are in scope), and returns the expression's value; `exec` prefers a host-installed
+  evaluator of the same shape (the escape hatch for a browser CSP that refuses `new Function`). And the
+  BG2:EE portrait pane's magnifier — `bindRevealDetails`, a marked port addition, since GemRB wires no such
+  control — called `svc.toggleRevealDetails`, which the engine implements on `GameControl`; the facade now
+  exposes it with a logged ERROR when the control has none. Census **2 → 0 names / 2 → 0 sites**; FA-74,
+  FA-75. Pins: `gui-console-window.test.js` (the engine evaluator runs `1 + 1`, `print` captures, a syntax
+  error lands in the window) and `r2066-svc-names.test.js` (the empty allowlist).
 
 - **r2107 — `openService` (2 sites): the store's own dispatch, published on the bag.**
   GUISTORE's footer tabs are module functions upstream — `OpenBuySellWindow`, `OpenIdentifyWindow`,
@@ -706,3 +727,8 @@ removes the trap that let FA-32 hide (a writer that _looked_ camel-local was act
 1. **The 2 remaining mechanical spellings** first (`createMovement`, `leaveStore` — both blocked on which bag the GUI scripts receive, see r2069/r2070): rename each call site to the upstream name. They need no new behaviour, and each rename removes a guaranteed `TypeError`. The other 8 landed in r2067–r2070.
 2. **The 50 helpers**, highest site count first (`getPC` 40, `getFont` 34, then `optionsWin`, `portraitWin`, `actionsWin`, `refresh`, …), each with its Python source read: a module-local helper stays module-local; a helper several modules share belongs in the family's `*Common.js`, never on the facade (the facade is the upstream `GemRB` module, not a bag of script helpers).
 3. Re-run the census after each slice; the allowlist in `r2066-svc-names.test.js` only ever shrinks.
+
+4. **Done (r2108).** Every name is bound; the allowlist in `r2066-svc-names.test.js` is empty and the test
+   fails on the first new unbound name. The shapes the sweep found are the useful part: a Python module
+   helper flattened onto `svc` (the 50 helpers), a misspelt binding, a function parameter or module global
+   published on the bag, and a `core->` value nobody bound. New GUI work should look for the same four.
