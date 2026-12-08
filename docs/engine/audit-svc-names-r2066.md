@@ -39,6 +39,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2096 (28 slices landed)**                      | **19 names / 25 sites**    |
 | **remaining at r2097 (29 slices landed)**                      | **18 names / 24 sites**    |
 | **remaining at r2098 (30 slices landed)**                      | **17 names / 23 sites**    |
+| **remaining at r2099 (31 slices landed)**                      | **16 names / 22 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -168,6 +169,17 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2099 — `gears` (1 site): a function _parameter_ flattened onto the facade.** `MenuWindow.py:81` is
+  `def SetupMenuWindowControls (Window, Gears = None, CloseWindowCallback = None)`; the port read
+  `svc.gears ?? true`, so every call site got the same fallback instead of its own argument. Two of them
+  pass `1` (`MessageWindow.py:60`, `iwd2/MessageWindow.py:24` — the pause/clock block and the rest
+  button's id) and PST passes nothing (`pst/MessageWindow.py:74`), so PST's option pane grew a clock
+  button upstream never creates and its rest button took the gears id. `setupMenuWindowControls` takes
+  upstream's parameter again (`gears = false`), the two MessageWindow sites pass `true`, and the HUD
+  fixture carries a **throwing** `gears` getter so a re-added facade read fails loudly instead of
+  silently defaulting. Census **17 → 16 names / 23 → 22 sites**. FA-64. Pins: `gui-hud.test.js` (the
+  getter, plus the existing clock-dial assertions that prove `Gears = 1` on the BG2 sidebar).
 
 - **r2098 — `canDualClass` (1 site): a third facade flattening of a module call, and the button it kept
   shut.** `GUIREC.py:101` is `GUICommon.CanDualClass (pc)`. The port asked `svc.canDualClass`, nothing

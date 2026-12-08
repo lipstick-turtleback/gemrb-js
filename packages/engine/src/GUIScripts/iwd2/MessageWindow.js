@@ -97,7 +97,7 @@ export function onLoad(svc) {
 	viewAddAlias(opt, "OPTWIN", 0, false);
 	viewAddAlias(opt, "HIDE_CUT", 2, false);
 	viewAddAlias(opt, "NOT_DLG", 1, false);
-	setupMenuWindowControls(opt, svc); // :24 SetupMenuWindowControls(OptionsWindow, 1, None)
+	setupMenuWindowControls(opt, svc, true); // :24 SetupMenuWindowControls(OptionsWindow, 1, None)
 
 	// :26–35 — the same window is also the small message window; the bogus CHU scrollbar is
 	// compensated for by the small text area's own resize flags.

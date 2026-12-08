@@ -300,14 +300,21 @@ export function updateMenuWindowControls(svc) {
  * DEVIATION: window-opening keymap functions run through the host's
  * guiHooks.runGUIFunction seam until those windows are engine-drawn.
  */
-export function setupMenuWindowControls(win, svc) {
+/**
+ * SetupMenuWindowControls (MenuWindow.py:81–…) — `gears` is upstream's `Gears`
+ * _parameter_ (the pause/clock block and the rest button's position); the port had
+ * flattened it onto the facade as `svc.gears`, so every call site got the `?? true`
+ * fallback instead of its own argument (PST, which passes nothing, grew the clock it
+ * must not have) — r2099.
+ * @param {boolean} [gears] upstream's `Gears`; only the two MessageWindow call sites pass it
+ */
+export function setupMenuWindowControls(win, svc, gears = false) {
 	const table = optionTables(svc);
 	const bg1 = Boolean(svc.isBG1);
 	const iwd1 = Boolean(svc.isIWD1);
 	const bg2 = svc.isBG2OrEE ?? true;
 	const iwd2 = Boolean(svc.isIWD2);
 	const pst = Boolean(svc.isPST);
-	const gears = svc.gears ?? true;
 
 	// MenuWindow.py:92–94 — the Escape button closes the top window.
 	const esc = createButton(win, 99, 0, 0, 0, 0);
@@ -425,7 +432,7 @@ export function setupMenuWindowControls(win, svc) {
  * button states; SelectionChanged refreshes the rows), so nothing here polls it.
  */
 export function bindMenuWindow(win, svc) {
-	setupMenuWindowControls(win, svc);
+	setupMenuWindowControls(win, svc, true); // MessageWindow.py:60 — Gears = 1
 	const refreshDial = makeDialRefresher(svc);
 	// Clock.UpdateClock runs when the game hour changes (Game.cpp:1444) and on
 	// top-window open/close; the host repaint hook re-runs the dial check.

@@ -2547,3 +2547,11 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     `WeakMap`, so nothing on the boot path is rebuilt per repaint).
     Census **18 → 17 names / 24 → 23 sites**; FA-63. Pins: `gui-records.test.js` (real BG2:EE boot, the
     stats raised to the table minimums, the button state asserted), `r1652-wave10-effects.test.js`.
+
+46. **r2099 — `gears`: a function parameter flattened onto the facade.**
+    `SetupMenuWindowControls (Window, Gears = None, CloseWindowCallback = None)` (`MenuWindow.py:81`) —
+    the port read `svc.gears ?? true`, so every caller behaved like `Gears = 1`: PST's option pane grew
+    the clock and rest-id block that upstream's `pst/MessageWindow.py:74` (which passes nothing) never
+    creates. The parameter is back, the two MessageWindow call sites pass `true` as upstream does, and
+    the fixture's throwing getter keeps the member from coming back.
+    Census **17 → 16 names / 23 → 22 sites**; FA-64. Pin: `gui-hud.test.js`.

@@ -149,6 +149,11 @@ for (const [edition, install, env, packs] of [
 			game: eng.game,
 			isBG2OrEE: true,
 			isEE: eng.isEE,
+			// MenuWindow.py:81 — `Gears` is SetupMenuWindowControls' own parameter; the
+			// ported script must not read a facade member of that name any more (r2099).
+			get gears() {
+				throw new Error("SetupMenuWindowControls reads its Gears parameter, not svc.gears");
+			},
 			getFont: eng.cache.peekBamFont,
 			getAnimation: eng.cache.peekBamFactory,
 			getHours: () => hours,

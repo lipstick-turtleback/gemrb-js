@@ -8145,3 +8145,19 @@ that had nothing to do with the wiring — the test now raises the six base stat
 `abdcdsrq` minimums, proves `eng.canDualClass(pc).can`, and asserts the button is UNPRESSED; the fake
 `canDualClass` member it used to author is deleted, so the assertion can only pass through the real law.
 Census 18 → 17 names, 24 → 23 sites. FA-63.
+## 2026-12-07 · r2099 — `Gears` was an argument, so every window got the clock
+
+`def SetupMenuWindowControls (Window, Gears = None, CloseWindowCallback = None)` (`MenuWindow.py:81`). The
+port read `svc.gears ?? true`, i.e. it turned a *parameter* into a facade global and then gave every call
+site the same fallback. Upstream's callers disagree on purpose: `MessageWindow.py:60` and
+`iwd2/MessageWindow.py:24` pass `1` (the pause/clock button, and the control id the rest button takes),
+while `pst/MessageWindow.py:74` passes nothing. So PST's option pane grew a clock button upstream never
+creates there, sitting where its rest button should be.
+
+The function takes upstream's parameter again (`gears = false`, the two MessageWindow sites pass `true`,
+PST passes nothing), which is the whole fix — one call site never had an opinion, it had a default it
+should not have seen.
+
+The pin is a **throwing** getter: the HUD fixture defines `get gears() { throw … }`, so re-introducing a
+facade read fails loudly instead of quietly defaulting, and the existing clock-dial assertions keep
+proving the BG2 sidebar really is built with `Gears = 1`. Census 17 → 16 names, 23 → 22 sites. FA-64.
