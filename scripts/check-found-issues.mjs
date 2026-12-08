@@ -33,8 +33,11 @@ const ROOT = join(import.meta.dirname, "..");
 export const LIVE = "docs/engine/found-issues.md";
 export const ARCHIVE = "docs/engine/found-issues-archive.md";
 
-/** Floors: live 210 rows / archive 100 today. Below them the parse is broken. */
-export const FLOORS = { live: 200, archive: 90 };
+/**
+ * Floors: live 150 rows / archive 280 after the r2160 migration moved 78 all-fixed sections
+ * (1 203 lines) to the archive; before it the pair was 200/90. Below them the parse is broken.
+ */
+export const FLOORS = { live: 145, archive: 270 };
 
 const ID = /^[A-Z]{2,4}-\d+$/u;
 

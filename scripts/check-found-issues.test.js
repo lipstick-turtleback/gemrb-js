@@ -49,8 +49,10 @@ function fixture(liveRows, archiveRows) {
 test("the repository's ledgers are consistent", () => {
 	const { live, archive, problems } = scanLedger(ROOT);
 	assert.deepEqual(problems, []);
-	assert.ok(live.length > 200, `live rows ${live.length}`);
-	assert.ok(archive.length > 90, `archive rows ${archive.length}`);
+	// The r2160 migration moved 78 all-fixed sections to the archive, so the two counts
+	// crossed; both floors live in the guard and are asserted below.
+	assert.ok(live.length >= FLOORS.live, `live rows ${live.length}`);
+	assert.ok(archive.length >= FLOORS.archive, `archive rows ${archive.length}`);
 	assert.equal(disposition("*`open` (blocked: needs IWD2 data)*"), "open");
 });
 
@@ -115,9 +117,9 @@ test("a parse that finds too few rows fails instead of reporting a clean ledger"
 	try {
 		const { problems } = scanLedger(root);
 		assert.equal(problems.length, 2);
-		assert.match(problems[0].why, /below the 200 floor/u);
-		assert.match(problems[1].why, /below the 90 floor/u);
-		assert.deepEqual(FLOORS, { live: 200, archive: 90 });
+		assert.match(problems[0].why, new RegExp(`below the ${FLOORS.live} floor`, "u"));
+		assert.match(problems[1].why, new RegExp(`below the ${FLOORS.archive} floor`, "u"));
+		assert.deepEqual(FLOORS, { live: 145, archive: 270 });
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

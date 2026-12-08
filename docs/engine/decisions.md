@@ -9979,3 +9979,24 @@ lines" discipline a code cite gets, not a search-and-replace.
 Floors, as with the other guards: the tree test fails below 2 500 cites or 50 spec files, so a broken
 regex cannot report clean; the mutation (re-breaking `SAVImporter.cpp:83–132`) fails at
 `savegame.md:65`.
+
+## 2026-12-08 — 78 sections leave the live ledger, and a three-way id collision falls out (r2160)
+
+Rule 18 asks the live ledger to stay short; r2119 named the next step (archive the fixed rows) once
+the guard existed to make the move safe. This round did it: **78 sections with no `open` row — 1 203
+lines — moved verbatim** to `found-issues-archive.md`, taking the live file from 320 sections / 5 055
+lines to 242 / 3 889. Nothing was rewritten; the sections are byte-identical, only relocated.
+
+Moving them exposed a defect the live file could hide: **three findings shared the id `ST-2`** — the
+Actor stat-index row (`fixed r1622`), the store heal-sound row (`fixed r1918`), and the `currentareais`
+row (`disproven r1835`). While two of the three lived in different files the guard's "one Id cannot be
+open and resolved" and "resolved twice" rules never saw them together; after the move, two of them sat
+in the archive with different dispositions and the guard fired. Resolution respects the references:
+`ST-2` stays with `currentareais`, because `remaining-parts-plan.md` and this log cite that id by name;
+the other two become **ST-22** and **ST-23**, each row carrying its own "renumbered r2160" note, and the
+archive preamble explains the collision for a reader who meets an old `ST-2` in an audit report.
+
+Two follow-throughs so the next migration is mechanical rather than brave: the guard's floors moved
+with the file (200/90 → 145/270, with the migration recorded in the comment that holds them), and its
+test now reads the floors **from the guard** instead of hard-coding 200/90 — the previous test would
+have passed a ledger that had lost a third of its rows.
