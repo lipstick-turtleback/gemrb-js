@@ -86,56 +86,56 @@ export function resetAbilityState() {
  */
 export function calcLimits(svc, abidx) {
 	if (!charGen) {
-		const pc = svc.GameGetSelectedPCSingle?.() ?? null; // :32
-		minimum = pc ? svc.getPlayerStat(pc, STATS[abidx], 1) : 0; // :33
-		maximum = 25; // :34
+		const pc = svc.GameGetSelectedPCSingle?.() ?? null; // :28
+		minimum = pc ? svc.getPlayerStat(pc, STATS[abidx], 1) : 0; // :29
+		maximum = 25; // :30
 		return;
 	}
 
-	minimum = 3; // :37
-	maximum = 18; // :38
+	minimum = 3; // :33
+	maximum = 18; // :34
 
-	const abclasrq = svc.LoadTable("ABCLASRQ"); // :40
+	const abclasrq = svc.LoadTable("ABCLASRQ"); // :36
 	if (!abclasrq) {
 		Log(LogLevel.ERROR, "iwd2/Abilities", "CalcLimits: ABCLASRQ is missing");
 	} else {
-		const tmp = tableGetValue(abclasrq, kitIndex, abidx); // :41
-		if (tmp > minimum) minimum = tmp; // :42–43
+		const tmp = tableGetValue(abclasrq, kitIndex, abidx); // :37
+		if (tmp > minimum) minimum = tmp; // :38–39
 	}
 
-	// :45–46 — the race row for the *slot* being edited, not the current PC
+	// :41–42 — the race row for the *slot* being edited, not the current PC
 	const myChar = svc.GetVar("Slot");
-	const raceName = getRaceRowName(myChar, svc.GetVar("Race"), getCommonTables()); // :46
+	const raceName = getRaceRowName(myChar, svc.GetVar("Race"), getCommonTables()); // :42
 
-	const abracerq = svc.LoadTable("ABRACERQ"); // :47
+	const abracerq = svc.LoadTable("ABRACERQ"); // :43
 	if (!abracerq) {
 		Log(LogLevel.ERROR, "iwd2/Abilities", "CalcLimits: ABRACERQ is missing");
 	} else {
-		const race = abracerq.getRowIndex(raceName); // :48
-		const minReq = tableGetValue(abracerq, race, abidx * 2); // :49
-		if (minReq > minimum) minimum = minReq; // :50–51
+		const race = abracerq.getRowIndex(raceName); // :44
+		const minReq = tableGetValue(abracerq, race, abidx * 2); // :45
+		if (minReq > minimum) minimum = minReq; // :46–47
 
-		const maxReq = tableGetValue(abracerq, race, abidx * 2 + 1); // :53
-		if (maxReq > maximum) maximum = maxReq; // :54–55
+		const maxReq = tableGetValue(abracerq, race, abidx * 2 + 1); // :49
+		if (maxReq > maximum) maximum = maxReq; // :50–51
 	}
 
-	const abracead = svc.LoadTable("ABRACEAD"); // :57
+	const abracead = svc.LoadTable("ABRACEAD"); // :53
 	if (!abracead) {
 		Log(LogLevel.ERROR, "iwd2/Abilities", "CalcLimits: ABRACEAD is missing");
 		return;
 	}
-	const race = abracead.getRowIndex(raceName); // :58
-	add = tableGetValue(abracead, race, abidx); // :59
-	maximum = maximum + add; // :60
-	minimum = minimum + add; // :61
-	if (minimum < 1) minimum = 1; // :62–63
+	const race = abracead.getRowIndex(raceName); // :54
+	add = tableGetValue(abracead, race, abidx); // :55
+	maximum = maximum + add; // :56
+	minimum = minimum + add; // :57
+	if (minimum < 1) minimum = 1; // :58–59
 }
 
 /** GetModColor (Abilities.py:63–70) — the bonus colour: red down, green up, white flat. */
 export function getModColor(mod) {
-	if (mod < 0) return COLOR_RED; // :67–68
-	if (mod > 0) return COLOR_GREEN; // :69–70
-	return COLOR_WHITE; // :71–72
+	if (mod < 0) return COLOR_RED; // :64–65
+	if (mod > 0) return COLOR_GREEN; // :66–67
+	return COLOR_WHITE; // :68–69
 }
 
 /** `"%+d" % b` (Abilities.py:91) — a signed bonus, `+` included. */
@@ -151,33 +151,33 @@ function signed(value) {
  * both its score label and its bonus label are filled in. The bonus is `value // 2 - 5` (`:87`).
  */
 export function rollPress(svc) {
-	svc.SetVar("Ability", 0); // :76
+	svc.SetVar("Ability", 0); // :74
 	const window = abilityWindow;
-	const sumLabel = window?.getControl(0x10000002) ?? null; // :77
-	svc.Control_SetColor?.(sumLabel, COLOR_YELLOW); // :78
-	svc.Control_SetText?.(sumLabel, String(pointsLeft)); // :79
+	const sumLabel = window?.getControl(0x10000002) ?? null; // :75
+	svc.Control_SetColor?.(sumLabel, COLOR_YELLOW); // :76
+	svc.Control_SetText?.(sumLabel, String(pointsLeft)); // :77
 
 	for (let i = 0; i < 6; i++) {
-		calcLimits(svc, i); // :82
-		let v = 10 + add; // :83
-		if (!charGen) v = minimum; // :84–85
-		const b = Math.trunc(v / 2) - 5; // :87
-		svc.SetVar(`Ability ${i}`, v); // :88
-		svc.Control_SetText?.(window?.getControl(0x10000003 + i), String(v)); // :89–90
+		calcLimits(svc, i); // :80
+		let v = 10 + add; // :81
+		if (!charGen) v = minimum; // :82–83
+		const b = Math.trunc(v / 2) - 5; // :84
+		svc.SetVar(`Ability ${i}`, v); // :85
+		svc.Control_SetText?.(window?.getControl(0x10000003 + i), String(v)); // :86–87
 
-		const bonusLabel = window?.getControl(0x10000024 + i); // :92
-		svc.Control_SetColor?.(bonusLabel, getModColor(b)); // :93
-		svc.Control_SetText?.(bonusLabel, signed(b)); // :94
+		const bonusLabel = window?.getControl(0x10000024 + i); // :89
+		svc.Control_SetColor?.(bonusLabel, getModColor(b)); // :90
+		svc.Control_SetText?.(bonusLabel, signed(b)); // :91
 	}
 }
 
-/** OnLoad (Abilities.py:95–96) — the chargen hook: one point pool, chargen mode. */
+/** OnLoad (Abilities.py:94–95) — the chargen hook: one point pool, chargen mode. */
 export function onLoad(svc) {
 	openAbilitiesWindow(svc, 1, svc.GetVar("DefaultCharGenPointsPool"));
 }
 
 /**
- * OpenAbilitiesWindow (Abilities.py:98–145) — build the window.
+ * OpenAbilitiesWindow (Abilities.py:97–160) — build the window.
  *
  * Chargen uses GUICG window 4 and positions it inside the chargen frame; a level-up uses GUIREC
  * window 7 and shows it modally. The kit's `ABCLASRQ` row is resolved once, in chargen only
@@ -209,12 +209,12 @@ export function openAbilitiesWindow(svc, chargen, points) {
 		}
 	}
 
-	// :114–119 — the same control ids in both window packs
+	// :115–120 — the same control ids in both window packs
 	if (chargen) {
 		abilityWindow = svc.LoadWindow?.(4, "GUICG") ?? null;
-		if (abilityWindow) positionCharGenWin(abilityWindow); // :124
+		if (abilityWindow) positionCharGenWin(abilityWindow); // :118
 	} else {
-		abilityWindow = svc.LoadWindow?.(7, "GUIREC") ?? null; // :126
+		abilityWindow = svc.LoadWindow?.(7, "GUIREC") ?? null; // :120
 	}
 	const window = abilityWindow;
 	if (!window) {
@@ -227,10 +227,10 @@ export function openAbilitiesWindow(svc, chargen, points) {
 		return;
 	}
 
-	rollPress(svc); // :128
+	rollPress(svc); // :122
 
 	for (let i = 0; i < 6; i++) {
-		// :129–142 — the six rows: a row button, and the -/+ pair, all with a repeat delay
+		// :123–136 — the six rows: a row button, and the -/+ pair, all with a repeat delay
 		const row = window.getControl(i + 30);
 		svc.Control_SetAction?.(row, () => justPress(svc, i));
 		svc.Control_SetValue?.(row, i);
@@ -247,30 +247,30 @@ export function openAbilitiesWindow(svc, chargen, points) {
 	}
 
 	if (chargen) {
-		// :144–148 — Back returns to the class/kit page and scraps the scores
+		// :138–142 — Back returns to the class/kit page and scraps the scores
 		const backButton = window.getControl(36);
 		svc.Control_SetText?.(backButton, 15416);
 		backButton?.makeEscape?.();
 		svc.Control_SetAction?.(backButton, () => backPress(svc));
 	} else {
-		deleteControl(window, 36, "iwd2/Abilities"); // :150
+		deleteControl(window, 36, "iwd2/Abilities"); // :144
 	}
 
-	// :152–155 — done
+	// :146–150 — done
 	doneButton = window.getControl(0);
 	svc.Control_SetText?.(doneButton, 36789);
 	doneButton?.makeDefault?.();
 	svc.Button_SetState?.(doneButton, ButtonState.DISABLED);
 	svc.Control_SetAction?.(doneButton, () => nextPress(svc));
 
-	// :157–159 — the description area is the window's event proxy
+	// :152–154 — the description area is the window's event proxy
 	textAreaControl = window.getControl(29);
 	svc.Control_SetText?.(textAreaControl, 17247);
 	window.setEventProxy?.(textAreaControl);
 
 	if (!chargen)
-		svc.Window_ShowModal?.(window, MODAL_SHADOW_GRAY); // :161–162
-	else window.focus?.(); // :163
+		svc.Window_ShowModal?.(window, MODAL_SHADOW_GRAY); // :156–157
+	else window.focus?.(); // :159
 
 	return window;
 }
@@ -284,13 +284,13 @@ function showAbilityHelp(svc, abidx) {
 }
 
 /**
- * RightPress (Abilities.py:149–189) — take a point back: the score may not go below the minimum,
+ * RightPress (Abilities.py:162–187) — take a point back: the score may not go below the minimum,
  * and the change re-colours the sum label, the score and its bonus, and re-disables Done.
  */
 export function rightPress(svc, abidx) {
-	let ability = svc.GetVar(`Ability ${abidx}`); // :153
-	calcLimits(svc, abidx); // :155
-	showAbilityHelp(svc, abidx); // :156–171
+	let ability = svc.GetVar(`Ability ${abidx}`); // :166
+	calcLimits(svc, abidx); // :168
+	showAbilityHelp(svc, abidx); // :169–171
 	if (ability <= minimum) return; // :172–173
 
 	ability -= 1; // :174
@@ -309,39 +309,39 @@ export function rightPress(svc, abidx) {
 	svc.Button_SetState?.(doneButton, ButtonState.DISABLED); // :185
 }
 
-/** JustPress (Abilities.py:187–194) — only show the row's help text. */
+/** JustPress (Abilities.py:189–195) — only show the row's help text. */
 export function justPress(svc, abidx) {
-	calcLimits(svc, abidx); // :189
-	showAbilityHelp(svc, abidx); // :190–194
+	calcLimits(svc, abidx); // :191
+	showAbilityHelp(svc, abidx); // :192–195
 }
 
 /**
- * LeftPress (Abilities.py:196–225) — spend a point. Blocked with no points left or at the maximum;
+ * LeftPress (Abilities.py:197–225) — spend a point. Blocked with no points left or at the maximum;
  * the sum label turns white when the pool empties, and Done becomes available on the same press.
  */
 export function leftPress(svc, abidx) {
-	calcLimits(svc, abidx); // :200
-	svc.SetToken("MINIMUM", String(minimum)); // :201
-	svc.SetToken("MAXIMUM", String(maximum)); // :202
-	let ability = svc.GetVar(`Ability ${abidx}`); // :203
-	showAbilityHelp(svc, abidx); // :204
-	if (pointsLeft === 0) return; // :205–206
-	if (ability >= maximum) return; // :207–208
+	calcLimits(svc, abidx); // :201
+	svc.SetToken("MINIMUM", String(minimum)); // :202
+	svc.SetToken("MAXIMUM", String(maximum)); // :203
+	let ability = svc.GetVar(`Ability ${abidx}`); // :204
+	showAbilityHelp(svc, abidx); // :205
+	if (pointsLeft === 0) return; // :206–207
+	if (ability >= maximum) return; // :208–209
 
-	ability += 1; // :209
-	svc.SetVar(`Ability ${abidx}`, ability); // :210
-	pointsLeft = pointsLeft - 1; // :211
+	ability += 1; // :210
+	svc.SetVar(`Ability ${abidx}`, ability); // :211
+	pointsLeft = pointsLeft - 1; // :212
 	const window = abilityWindow;
 	const sumLabel = window?.getControl(0x10000002);
-	if (pointsLeft === 0) svc.Control_SetColor?.(sumLabel, COLOR_WHITE); // :213–214
-	svc.Control_SetText?.(sumLabel, String(pointsLeft)); // :215
-	svc.Control_SetText?.(window?.getControl(0x10000003 + abidx), String(ability)); // :216–217
+	if (pointsLeft === 0) svc.Control_SetColor?.(sumLabel, COLOR_WHITE); // :214–215
+	svc.Control_SetText?.(sumLabel, String(pointsLeft)); // :216
+	svc.Control_SetText?.(window?.getControl(0x10000003 + abidx), String(ability)); // :217–218
 
-	const b = Math.trunc(ability / 2) - 5; // :218
+	const b = Math.trunc(ability / 2) - 5; // :220
 	const bonusLabel = window?.getControl(0x10000024 + abidx);
-	svc.Control_SetColor?.(bonusLabel, getModColor(b)); // :219
-	svc.Control_SetText?.(bonusLabel, signed(b)); // :220
-	if (pointsLeft === 0) svc.Button_SetState?.(doneButton, ButtonState.ENABLED); // :221–222
+	svc.Control_SetColor?.(bonusLabel, getModColor(b)); // :221
+	svc.Control_SetText?.(bonusLabel, signed(b)); // :222
+	if (pointsLeft === 0) svc.Button_SetState?.(doneButton, ButtonState.ENABLED); // :223–224
 }
 
 /** BackPress (Abilities.py:227–233) — chargen only: close, go back a page, scrap the scores. */

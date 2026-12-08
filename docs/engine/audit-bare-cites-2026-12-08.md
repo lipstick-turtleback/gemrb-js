@@ -1,0 +1,91 @@
+# Audit — the bare `:NNNN` cites (r2163, 2026-12-08)
+
+Status: **report first, then fix** (rule 20). The instrument and the first corrected family are in
+this round; the rest of the backlog is measured below and carried as a ratchet.
+
+## Why this exists
+
+`check-oracle-cites` resolves a cite that names its file — `Store.cpp:97`, `Interface.cpp:889–893`. A
+port comment usually names the file **once** and then writes the remaining spans bare:
+
+```js
+// LoadGamePress (GUIOPT.py:454–456) — hand the next GUI script over to GUILOAD;
+// Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and the flag pump
+// loads+runs it (Interface.cpp:889–893).
+```
+
+`r2162` found nine such spans in `core/InterfaceConfig.js` pointing at the wrong lines (`:175` for the
+clamp at `:179`, `41–70` for `42–73`, …) while the guard reported **no stale cites** — it never saw
+them. Measured this round: **6 726 bare spans in 505 engine files**, i.e. a quarter of the citation
+record that nothing was resolving.
+
+## Method
+
+A bare span is attributed to an oracle file named where a reader can see it: the same run of comment
+lines, the file's own header (a ported module names its primary source there), or the last file named
+before it. Any candidate may satisfy it — a comment listing `GUIOPT.py` and `GUIOPTControls.py` may
+point into either. Then:
+
+1. the span must fit inside one candidate (a span past EOF is always drift);
+2. a single-line span must not land on a blank line in **every** candidate (it names nothing).
+
+The first rule is arithmetic; the second is the cheap half of "does the line say what the comment
+says". Neither claims the semantic match — that needs a reader, and this round's fix is a reader's
+work.
+
+## Measurement
+
+| Stage                               | Spans | Suspects                                    |
+| ----------------------------------- | ----- | ------------------------------------------- |
+| run-only attribution (no header)    | 6 726 | 5419 unattributable + 50 overrun + 32 blank |
+| header + run + carry-over (shipped) | 6 726 | **144** (23 overrun, 121 blank)             |
+| after the iwd2/Abilities.js fix     | 6 726 | **136** (23 overrun, 113 blank)             |
+
+## The family that was fixed: `GUIScripts/iwd2/Abilities.js` (76 spans)
+
+Every cite in the file was re-read against `_blobs_/gemrb-master/gemrb/GUIScripts/iwd2/Abilities.py`
+(250 lines) and corrected. The drift is the signature of a remembered snapshot, and it is worth
+recording because it shows why "it resolves" is not "it is right":
+
+| Port region                                | Cited                                                                                           | True                            | Shift             |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------- | ----------------- |
+| `calcLimits` first block (`:32`…`:71–72`)  | 32…72                                                                                           | 28…69                           | **+4**            |
+| `rollPress` body (`:76`…`:94`)             | 76…94                                                                                           | 74…91                           | **+2…+3**         |
+| `openAbilitiesWindow` body (`:102`…`:163`) | 102…163                                                                                         | 102…159                         | 0, then **−1…−4** |
+| `rightPress` body (`:153`…`:184`)          | 153…184                                                                                         | 166…184                         | **−13**, then 0   |
+| `leftPress` body (`:200`…`:222`)           | 200…222                                                                                         | 201…224                         | **+1**            |
+| function headers                           | `OnLoad (95–96)`, `RightPress (149–189)`, `JustPress (187–194)`, `OpenAbilitiesWindow (98–145)` | 94–95, 162–187, 189–195, 97–160 | up to −14         |
+
+A single uniform offset would have been found by an arithmetic guess; this one drifts in both
+directions inside one file, so each span was matched to the oracle line by its **content**. The guard
+now reports this file clean.
+
+## The backlog (136 suspects, 52 files)
+
+`boot.js` (15), `plugins/SDLAudio/SDLAudio.js` (14), `GUIScripts/iwd2/Enemy.js` (10),
+`plugins/MVEPlayer/MVEPlayer.js` (9), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
+`core/Scriptable/Actor.js` (6), then 45 files with one to three each. `scripts/check-bare-cites.mjs`
+prints every row; the next round should fix one family and lower `CEILING` by that count.
+
+Two samples read while designing the guard agree with the iwd2 family: `iwd2/Enemy.js` cites
+`Enemy.py` lines that are blank in the oracle (the same remembered-snapshot shape), while `boot.js`'s
+rows are **attribution noise** — its bare spans belong to `Interface.cpp`, which the module header
+does not name — so the guard's `blank`/`overrun` rows are suspects to re-read, not verdicts.
+
+## The instrument
+
+`scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
+
+- `--check` fails when the suspect count rises above `CEILING` (136) — a new drifted cite cannot land
+  quietly;
+- it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
+  clean;
+- it skips with a logged line when the oracle checkout is absent (rule 2: the sources are local-only).
+
+Mutation-checked by appending `// mutation Store.cpp — a cite past EOF (:99999)` to
+`core/BucketPriorityQueue.js`: 137 suspects, exit 1, naming the file; restored, exit 0.
+
+`scripts/check-bare-cites.test.js` pins ten cases against throwaway oracles: a resolving span, an
+overrun, a blank landing, a range judged by its end, header attribution, the same-run candidate set,
+a span with no named file left alone, a `//` inside a string not invented as a comment, the mention
+vs bare-cite regex shapes, and the ratchet constants.

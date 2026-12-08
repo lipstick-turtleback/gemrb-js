@@ -10072,3 +10072,34 @@ for `42–73`, and six more. `check-oracle-cites` never saw them because it requ
 nothing checks. That gap is now recorded as DOC-8 with the corrected spans, and the spec half is
 covered permanently by `check-spec-cites` — which is what caught the first draft's `InterfaceConfig.h:48–145`
 in a 128-line file before it landed.
+
+## 2026-12-08 — a bare `:NNNN` is half a citation, so the gate resolves the other half (r2163)
+
+`check-oracle-cites` resolves `File.cpp:123`; a port comment usually names the file once and then
+writes the rest of the spans bare — `the clamp (:179)`, `LoadEncoding's silent false (:1620–1622)`.
+Measured: **6 726 bare spans in 505 engine files**, none of them checked, and r2162 had already found
+nine of them pointing at the wrong lines in a single file.
+
+**Decision: the gate resolves bare spans, and ships as a ratchet rather than a wall.** Attribution is
+the whole difficulty — a span belongs to a file named somewhere a reader can see it, not necessarily
+the nearest one — so the rule is deliberately generous: the files named in the same comment run, the
+module header (a ported module names its primary source there, which is what makes `boot.js`'s
+`(:2338)` mean `Interface.cpp`), and the last file named before it. Any candidate may satisfy the
+span. Then two arithmetic laws: it must fit in one candidate, and a single-line span must not land on
+a blank line in every candidate. What survives is a **suspect**, not a verdict — `boot.js`'s fifteen
+rows are attribution noise, `iwd2/Enemy.js`'s ten are the same remembered-snapshot drift as the family
+fixed here — and the report says so.
+
+The ratchet, not a clean-tree assertion, because the backlog predates the gate: `--check` fails when
+the count rises above `CEILING` (136) or when the scan finds fewer than `FLOOR` (6 000) spans, so a
+new drifted cite cannot land quietly and a scanner that stops seeing comments cannot look clean.
+Fixing a family lowers the ceiling in the same commit; the number is the file's own memory of how
+much of the citation record is still unread.
+
+The fix half is one family, re-read span by span: **all 76 spans in `GUIScripts/iwd2/Abilities.js`
+were wrong**, and the drift was not a constant. `calcLimits` cited `+4` (its `GameGetSelectedPCSingle`
+line at `:32` is 28), `rollPress` `+2…+3`, `openAbilitiesWindow` `0` then `−1…−4`, `rightPress`
+`−13`, `leftPress` `+1`, and `RightPress (149–189)` named a body that runs `162–187`. Both directions
+inside one file rules out an arithmetic correction, so every span was matched to the oracle line **by
+its content** — `:32` was accepted as the PC line because the PC line is what it says — and that is
+the procedure the audit report hands to the next round.
