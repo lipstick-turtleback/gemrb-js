@@ -9009,3 +9009,33 @@ The tooling stayed throwaway (`grb-tmp/cite-fix.mjs`), and its second strategy w
 `--suggest` output alone cannot tell a definition from a call, so the tool now prefers a definition-shaped mention and
 falls back to a call-shaped one, marking the latter with `*`. Every applied span was then verified against its body —
 four `boot.js` definitions re-read end to end, and the remaining spans all end on their `}`.
+
+## 2026-12-08 · r2128 — GUI-5 in `StatTriggerLinks.js`: three shapes, one file clean
+
+The trigger table was the next block (25 rows → **0**, the first file in the sweep with no drift left). Every row was
+one of three shapes, and the shape decided the edit rather than the number:
+
+- **Registration rows** (`// ObjItemCountEQ (GameScript.cpp:360)`). All seventeen numbers were *right*: the line is
+  `{ "objitemcounteq", GameScript::NumItems, 0 }`, the row upstream's keyword table uses. What could never pass is the
+  name: the JS spells the trigger in its document/keyword form, the C++ table is lower-case. Rather than teaching the
+  checker a lowercase-string rule (measured at 25 of 806 rows last round — too few), each became a plain cite that says
+  what it is: `X = the registration row at GameScript.cpp:NNN, aliasing <handler>`. The range check still guards the
+  number; the sentence now carries the fact the name was standing in for.
+- **Grouped pointers** (`// Race / Gender / General / Specifics (Triggers.cpp:1898–1927,471–505)`) were split per name
+  pair — `Race / Gender (Triggers.cpp:1898–1927), General / Specifics (Triggers.cpp:471–505)` — because the first range
+  covers the first two definitions exactly and the second covers the other two. A grouped cite is only checkable per
+  group.
+- **Real drift**, four neighbours of the same family: `Acquired` 1217–1230 → **1201–1212** (1217 is `PartyHasItem`),
+  `PartyHasItemIdentified` 1246–1260 → **1232–1244**, `InventoryFull` 1262–1276 → **1246–1258** (1262 is mid-body),
+  `CalendarDay` 3231–3244 → **4237–4244** (3231 is `AnimationID`'s tail), `CheckItemType` 3011–3014 → **3019–3022**.
+  Each new end line was read (`1212`, `1244`, `1258`, `4244` are the closing braces).
+
+Two rows named something the oracle does not contain, and both were reworded against the evidence instead of being
+renumbered to a plausible line: `Interface::Setup (Interface.cpp:322)` — there is no `Interface::Setup` in the checkout;
+line 322 is the `EventMgr::TouchInputEnabled` latch inside the **constructor**, so the comment now says "the Interface
+ctor". `Format truncates at the NUL (CString.h:160)` — `NUL` is the concept, and the cited line genuinely holds
+`str[LEN] = '\0';`; the number was never wrong, only the name-shape.
+
+The pattern worth carrying: in table-driven ports the cite names a **row**, not a symbol, and the checker can only ever
+verify symbols. Converting those to a plain sentence (number + what the row registers) keeps the check's power where it
+applies and stops it from producing a permanent false positive.
