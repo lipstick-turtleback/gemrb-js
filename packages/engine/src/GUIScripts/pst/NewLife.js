@@ -3,17 +3,17 @@
 //
 // PST creates the Nameless One from the `charbase` record and spends **21** points over the
 // six stats, each clamped to 9…18 with the STR/STREXTRA ladder standing in for the 18/xx
-// exception (:58–79, :86–110, :354–412). The page also shows the AC and HP the current DEX
+// exception (:60–69, :86–114, :248–295, :345–376). The page also shows the AC and HP the current DEX
 // and CON would give — 10 − (DEX − 14) and 20 + (CON − 9)·2 + (CON − 14) (:167–186) — and
 // Accept writes `hpinit`'s HP cell into both hit-point stats, then `FillPlayerInfo` and
-// `EnterGame` (:189–215).
+// `EnterGame` (:189–221).
 //
 // `OpenLUStatsWindow(Type = 1, LevelDiff = 0)` is both the chargen page and the level-up
 // page: with `Type` set it only runs for TNO (`IE_SPECIFIC == 2`) and the level difference
 // is the point pool, the limits are 25 instead of 18, the Cancel button is disabled and
-// Accept cannot be pressed while any point is left (:49–57, :138–141, :192–206).
+// Accept cannot be pressed while any point is left (:46–51, :60–65, :146–147, :190–204).
 //
-// Python's `str.format` on the stat descriptions (:353, :369) has no C++ counterpart — the
+// Python's `str.format` on the stat descriptions (:294, :300, :306, :314, :322, :328) has no C++ counterpart — the
 // text comes from the game's own TLK — so the port carries the small `{}`/`{n}` formatter
 // upstream's data relies on, marked as a port addition.
 //

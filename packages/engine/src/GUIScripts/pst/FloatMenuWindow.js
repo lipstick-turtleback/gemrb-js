@@ -83,7 +83,7 @@ import { openSpellWindow } from "./GUIMG.js";
 import { openPriestWindow } from "./GUIPR.js";
 import { openRecordsWindow } from "./GUIREC.js";
 
-/** FloatMenuWindow.py:16–21 — the authored control ids and the slot band. */
+/** FloatMenuWindow.py:28–41 — the authored control ids and the slot band. */
 const CID = Object.freeze({
 	PORTRAIT: 0,
 	DIALOG: 1,
@@ -436,7 +436,7 @@ export function updateFloatMenuGroupAction(svc, i) {
  */
 export function refreshSpellList(svc, pc, innate) {
 	if (innate) {
-		spellType = IE_SPELL_TYPE_INNATE; // :314
+		spellType = IE_SPELL_TYPE_INNATE; // :316
 	} else {
 		const className = getClassRowName(pc, -1, null); // :316
 		// :317–321 — CLERICSPELL "*" means the mage book, every other class the priest scroll

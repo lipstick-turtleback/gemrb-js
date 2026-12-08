@@ -48,6 +48,7 @@ work.
 | after the Actor.js fix + parser fix | 6 716 | **68** (20 overrun, 48 blank)               |
 | after boot.js names its sources     | 6 699 | **52** (8 overrun, 44 blank)                |
 | after the iwd2 spell pages          | 6 699 | **44** (8 overrun, 36 blank)                |
+| after the pst GUI pages             | 6 705 | **39** (7 overrun, 32 blank)                |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -207,7 +208,32 @@ keeps appearing in this family: the **head of each function is right and the tai
 - `Feats.py`: the `CheckFeatCondition` return is `:75` (cited `76`) and the plus-button's
   `SetActionInterval` `:297` (cited `298`).
 
-## The backlog (44 suspects, 29 files)
+## The tenth round: the pst GUI pages (three files, one of them rebuilt whole)
+
+`pst/Maze.js` (161 spans), `pst/NewLife.js` (header only) and `pst/FloatMenuWindow.js` (two). `Maze.js`
+turned out to be the sweep's worst file so far, and the reason is instructive: **every** span in it was
+off, by one to three lines, and the offset changed inside single functions, so no arithmetic could fix
+it and only the oracle could:
+
+- the globals block was cited `12–30` for `13–27`; `Possible`'s `pos = …` is `:32` (cited `33`),
+  `GetPossible`'s two neighbour calls `:44`/`:48` (cited `46`/`51`), `LoadMazeFrom2da` starts at `63`
+  (cited `64`) and its tail is off by three (`MH_TRAPCOUNT` `:96` for `99`, `MH_INITED` `:98` for
+  `101`), `AddRoom` is `101–107` (cited `103–109`), `MainRoomFits` `109–127` (cited `111–125`) with its
+  three comparisons at `113`/`116`/`120`, `PrintMaze` `132–181` (cited `133–173`), and `CreateMaze` —
+  `187–301` (cited `187–295`) — drifts by two from the difficulty table (`dims = 4` `:202` for `200`)
+  and by three by the end (`MH_INITED` `:300` for `299`). `FormatAreaName` is `303–306`,
+  `CustomizeMaze` `308–436`, `CustomizeArea` `438–442`.
+- `pst/NewLife.js` is the opposite case: its **body** is right and only the header had gone stale —
+  `:354–412` ran past a 380-line file (the point spending is `345–376`, the STR ladder `248–295`), the
+  Accept span stopped at `215` and so excluded `FillPlayerInfo`/`EnterGame` (`:221`), and the
+  `str.format` note pointed at `353`/`369` (a comparison and a blank line) instead of the six
+  description formats at `294`, `300`, `306`, `314`, `322`, `328`.
+- `pst/FloatMenuWindow.js` cited its control-id block as `16–21`, which is the **import list**; the ids
+  are `28–41`. `RefreshSpellList`'s innate branch is `:316` (cited `314`). The rest of its 40 spans —
+  including the whole `OpenFloatMenuWindow` block — matched the oracle line for line, which is how a
+  two-row file can hide for eight rounds.
+
+## The backlog (39 suspects, 26 files)
 
 `boot.js` (15), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
 `core/Scriptable/Actor.js` (6), `core/GUI/GameControl.js` (3), `core/BucketPriorityQueue.js` (3),
@@ -223,7 +249,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (44) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (39) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;

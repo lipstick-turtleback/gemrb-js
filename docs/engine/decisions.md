@@ -10262,3 +10262,18 @@ right and a spot check cannot see the tail. All twenty spans were re-derived fro
 two header ranges recomputed from the `def` lines, eight rows flagged (DOC-18), and the gate ratcheted
 52 → 44. The backlog is now 28 files of one or two rows each; they stay in the sweep in that order after
 `core/GUI/GameControl.js`, which belongs to the other session's branch work and is left untouched.
+
+## 2026-12-08 — the pst GUI pages: one file rebuilt, one header, one survivor (r2172)
+
+The bare-cite sweep reached the pst GUI scripts. `pst/Maze.js` was off on every one of its 161 spans,
+by one to three lines, with the offset changing inside single functions — `LoadMazeFrom2da` starts one
+line early and ends three early, `CreateMaze` starts right, ends two short and drifts by two in the
+middle (`dims = 4` cited `200`, really `202`) — so instead of patching the two flagged rows the whole
+cite set was re-derived from `Maze.py` (445 lines) in one pass: 158 spans corrected, and the
+`maze_defs.py:37/:38` header kept as the one part that was already right. `pst/NewLife.js` is the
+inverse case: its body matched the oracle line for line and only the header had gone stale
+(`:354–412` past a 380-line file, an Accept range that stopped before `EnterGame`, and a
+`str.format` note pointing at a comparison and a blank line instead of the six description formats).
+`pst/FloatMenuWindow.js` gave the sweep its third face of the guard's blind spot: `16–21` resolves, is
+not blank, and describes the control ids while actually landing on the import list (`28–41`). Ratchet
+44 → 39 (DOC-19).
