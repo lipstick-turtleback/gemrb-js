@@ -386,7 +386,7 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		game,
 		gameData,
 		time: { defaultTicksPerSec: 15 },
-		// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782); GemRB.SetToken publishes
+		// GemRB_GetGameTime (GUIScript.cpp:4775–4781) divides ticks by defaultTicksPerSec; GemRB.SetToken publishes
 		// the GAMEDAYS/HOUR the information page's date label is composed from (:3909–3922).
 		GetGameTime: () => Math.trunc(game.gameTime / 15),
 		SetToken: (name, value) => tokens.set(name, String(value)),
@@ -861,7 +861,7 @@ test("playDefaultSound resolves DS_* indices through defsound.2da and plays the 
 	assert.ok(played[0] > 0);
 });
 
-test("DisplayStringCoreVC: strref → console text; no strref → soundset WAV (GSUtils.cpp:434–466)", {
+test("DisplayStringCoreVC (GSUtils.cpp:434–466): strref → console text; no strref → the soundset's WAV", {
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
@@ -1009,7 +1009,7 @@ test("an EE area floor composes with no compression service passed (PVRZ pages v
 	skip,
 }, async () => {
 	// AR0600's tileset is nine zlib-deflated PVRZ pages (DXT5). Upstream's PVRZImporter decompresses
-	// them through DecompressStream → ZLibManager (PVRZImporter.cpp:18–28, Plugin.h:46–57) — the
+	// them through DecompressStream → the ZLibManager plugin (PVRZImporter.cpp:18–28, Plugin.h:46–57) — the
 	// compressor is an engine plugin, not a per-call service. Boot installs the platform codec
 	// (game-sources.js:125), so composeAreaView must paint the authored floor with `compression`
 	// left out; before r1510 every page failed with "unsupported file format" and the floor

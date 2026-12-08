@@ -26,7 +26,7 @@ test("Resource is the ImporterBase alias (Resource.h:34)", () => {
 
 // ── ImageMgr (ImageMgr.h + .cpp) ────────────────────────────────────────────
 
-test("ImageMgr extends Resource; ID tag + abstract GetSprite2D (ImageMgr.cpp:11, .h:26)", () => {
+test("ImageMgr extends Resource; ID tag (ImageMgr.cpp:11) + abstract GetSprite2D (ImageMgr.h:26)", () => {
 	const m = new ImageMgr();
 	assert.ok(m instanceof Resource);
 	assert.equal(ImageMgr.ID.description, "ImageMgr");
@@ -65,7 +65,7 @@ test("ImageMgr.GetImageFactory wraps the decoded sprite (ImageMgr.cpp:18–21)",
 
 // ── PalettedImageMgr (PalettedImageMgr.h + .cpp) ────────────────────────────
 
-test("PalettedImageMgr extends Resource; ID tag + abstract GetSprite2D (PalettedImageMgr.cpp:9, .h:30)", () => {
+test("PalettedImageMgr extends Resource; ID tag (PalettedImageMgr.cpp:9) + abstract GetSprite2D (PalettedImageMgr.h:30)", () => {
 	const m = new PalettedImageMgr();
 	assert.ok(m instanceof Resource);
 	assert.equal(PalettedImageMgr.ID.description, "PalettedImageMgr");
@@ -74,7 +74,7 @@ test("PalettedImageMgr extends Resource; ID tag + abstract GetSprite2D (Paletted
 
 // ── FontManager (FontManager.h + .cpp) ──────────────────────────────────────
 
-test("FontManager extends Resource; ID tag is FontMgr + abstract GetFont (FontManager.cpp:9, .h:23)", () => {
+test("FontManager extends Resource; ID tag is FontMgr (FontManager.cpp:9) + abstract GetFont (FontManager.h:23)", () => {
 	const m = new FontManager();
 	assert.ok(m instanceof Resource);
 	assert.equal(FontManager.ID.description, "FontMgr");

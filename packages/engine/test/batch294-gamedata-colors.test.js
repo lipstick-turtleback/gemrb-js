@@ -1,6 +1,6 @@
 // Round 671 (Batch 294): GameData color palette.
-// Faithful pins for PreloadColors (GameData.cpp:999–1008), GetColor
-// (GameData.cpp:1010–1017) and ModifyColor (GameData.cpp:1019–1022).
+// Faithful pins for PreloadColors (GameData.cpp:554–562), GetColor
+// (GameData.cpp:564–571) and ModifyColor (GameData.cpp:573–576).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -42,7 +42,7 @@ test("GetColor: named color, default red (GameData.cpp:1010–1017)", () => {
 	assert.equal(fresh.getColor("COLOR1"), ColorRed);
 });
 
-test("ModifyColor: override a GUI color by index via GetColorName (GameData.cpp:1019–1022)", () => {
+test("ModifyColor: override a GUI color by index via GetColorName (GameData.cpp:573–576)", () => {
 	const gd = gdWith(colors, { getColorName: (idx) => (idx === 5 ? "COLOR1" : "") });
 	gd.preloadColors();
 	const replacement = new Color(0xaabbccdd);

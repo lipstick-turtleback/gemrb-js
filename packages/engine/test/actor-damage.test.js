@@ -90,7 +90,7 @@ test("ReadDamageTypeTable (Interface.cpp:937) — dmginfo.2da → DamageInfoMap"
 	assert.equal(gd.readDamageTypeTable(), map, "cached");
 });
 
-test("HandleDamageTypeMods (Actor.cpp:7815) — the 2ed percentage law", () => {
+test("HandleDamageTypeMods (Actor.cpp:7816–7875) — the 2ed percentage law", () => {
 	const gd = gameDataWithDmginfo();
 	const services = { damageInfo: () => gd.readDamageTypeTable() };
 	// 50% fire resistance: 20 damage → resisted 10 → 10 gets through
@@ -248,7 +248,7 @@ test("Damage — petrified/frozen chunking (Actor.cpp:4410) sets the chunk bit",
 	assert.equal(summon.getStat(IE.IE_HITPOINTS), 29, "30 - 1 (MINHITPOINTS only floors below 1)");
 });
 
-test("Damage — difficulty modifier keys on the HITTER's EA (Actor.cpp:4364–4372)", () => {
+test("Damage — difficulty modifier keys on the HITTER's EA (Actor.cpp:4360–4372)", () => {
 	const gd = gameDataWithDmginfo();
 	const services = {
 		damageInfo: () => gd.readDamageTypeTable(),
@@ -426,7 +426,7 @@ test("Damage — Mirror Image absorbs a non-poison hit (Actor.cpp:4352–4362)",
 	);
 });
 
-test("Damage — LastHitter, TookDamage/HitBy triggers, GetHit stance, IF_ACTIVE (Actor.cpp:4455–4538)", () => {
+test("Damage — LastHitter, TookDamage/HitBy triggers, GetHit stance, IF_ACTIVE (Actor.cpp:4455–4539)", () => {
 	const gd = gameDataWithDmginfo();
 	const services = { rand: (lo) => lo, damageInfo: () => gd.readDamageTypeTable() };
 	const hitter = mkActor(services, { [IE.IE_EA]: 100 });

@@ -9331,3 +9331,25 @@ parameter or a comment is not locating a law; it is quoting the prose that descr
 cited 30–2 000 lines away from their definitions (`ModifyAllEffectSources` 2324 → **349**).
 Header comments age worst because nothing executes them — the same reason the GUI-5 tracker
 exists at all.
+
+## 2026-12-07 · r2139 — GUI-5: six test files (18 rows); a paired cpp/h cite checks only the first half
+
+`batch58-iwdopcodes`, `batch4-image-mgr`, `batch299-map-cursor-notes`,
+`batch294-gamedata-colors`, `actor-damage` and `ee-real-data` are clean; the backlog is 364.
+
+`batch4-image-mgr.js`'s three titles were written as one cite covering both files —
+`ID tag + abstract GetSprite2D (ImageMgr.cpp:11, .h:26)`. The checker pairs the name with the
+*first* range, so `GetSprite2D` was being looked for on the `const TypeID ImageMgr::ID` line: the
+title was wrong in a way that reads as an off-by-file. Split, both halves land
+(`ImageMgr.cpp:11` the ID tag, `ImageMgr.h:26` the pure virtual). **A paired-file cite is the
+grouped-cite problem (r2133 §4) in another dress: one name, one file, one range.**
+
+Two rows named the *port's* seam instead of an upstream symbol: `NewStat`
+(`batch58`) is the JS service the IWD skill modifiers call, and `GetColorName` (`batch294`) is a
+DisplayMessage method named on the `ModifyColor` line. Both now anchor on the upstream constant or
+function that really carries the claim (`STAT_MOD(IE_DIPLOMACY)` at :1980, `ModifyColor`
+:573–576).
+
+`actor-damage.js`'s `IF_ACTIVE (Actor.cpp:4455–4538)` is the narrowest miss of the sweep: the
+flag write is on **4539**, one line past the range. A range that stops one line short of the
+statement it is cited for is indistinguishable from drift.
