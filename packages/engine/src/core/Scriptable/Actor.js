@@ -1254,6 +1254,41 @@ function partyAttackRecord(attacker, time, target = null) {
 	};
 }
 
+/**
+ * The non-critical half of the hit comparison (Actor.cpp:7561–7575), extracted so its law can be
+ * pinned without a live weapon chain (r2210, R20-TEST-01):
+ *
+ * ```cpp
+ * if (target->Immobile() || (target->GetStat(IE_STATE_ID) & STATE_SLEEP)) success = true;
+ * else if (roll == 1) success = false;
+ * else success = (roll + rollMod) > (ReverseToHit ? tohit : defense);
+ * ```
+ *
+ * The comparison is **strict**: a roll that exactly ties the defense misses. Flipping it to `>=`
+ * keeps every "the target lost HP" test green, which is why this lives in one named place.
+ *
+ * @param {object} a
+ * @param {number} a.roll the d20 (or the attacker's own attack-roll dice)
+ * @param {number} a.rollMod `tohit`, or `defense` when ReverseToHit is on
+ * @param {number} a.defense `target->GetDefense(damagetype, wflags, attacker)`
+ * @param {number} a.toHit the attacker's effective THAC0
+ * @param {boolean} a.reverseToHit Actor's ReverseToHit (PST-style roll-under)
+ * @param {boolean} a.immobile the target is immobile or asleep — always hit
+ * @returns {boolean}
+ */
+export function resolveNonCriticalAttack({
+	roll,
+	rollMod,
+	defense,
+	toHit,
+	reverseToHit,
+	immobile,
+}) {
+	if (immobile) return true;
+	if (roll === 1) return false;
+	return roll + rollMod > (reverseToHit ? toHit : defense);
+}
+
 export class Actor extends Movable {
 	/** IsCriticalEffectEligible (Actor.cpp:7320) — verified, unit-tested (r1603-actor-misc-laws.test.js). Weapon/category/attack-type filters. */
 	static isCriticalEffectEligible(wi, fx) {
@@ -8231,15 +8266,19 @@ export class Actor extends Movable {
 		let success = critical;
 		const defense = target.getDefense(damagetype, wi.wflags, this);
 		const rollMod = this.ReverseToHit ? defense : toHit;
+		// Actor.cpp:7561–7575, extracted so the comparison is pinnable on its own (r2210,
+		// R20-TEST-01): `roll + rollMod > (ReverseToHit ? toHit : defense)` — strict, so a
+		// roll that exactly ties the defense MISSES.
 		if (!critical) {
-			// autohit immobile enemies (true for atleast stun, sleep, timestop)
-			if (target.immobile() || target.getStat(IE.IE_STATE_ID) & IE.STATE_SLEEP) {
-				success = true;
-			} else if (roll === 1) {
-				success = false;
-			} else {
-				success = roll + rollMod > (this.ReverseToHit ? toHit : defense);
-			}
+			success = resolveNonCriticalAttack({
+				roll,
+				rollMod,
+				defense,
+				toHit,
+				reverseToHit: this.ReverseToHit,
+				// autohit immobile enemies (true for atleast stun, sleep, timestop)
+				immobile: target.immobile() || Boolean(target.getStat(IE.IE_STATE_ID) & IE.STATE_SLEEP),
+			});
 		}
 		if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_SWORD) {
 			target.fxqueue?.removeAllEffects?.(

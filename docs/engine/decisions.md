@@ -11304,3 +11304,36 @@ page uses when the decision log cannot be read — was still **2177** while the 
 refreshed to 2209 and now gated (`scripts/port-metadata.test.js`: the fallback may not be behind the
 newest `rNNNN` in the log), because a hand-kept counter with no reader is how R20-CO-02's drift
 happened one layer up.
+
+## 2026-12-08 — r2210: the journal's User page was blank, and two instruments that could not see it
+
+The three `R20-TEST-*` rows left open by the review round were test debt, but one of them carried a
+player-visible defect:
+
+1. **The journal's "User" page rendered empty** (R20-TEST-05). `GUIJRNL.js` saw `Section == 0`,
+   installed a TextArea option list over the notes and returned — where upstream's
+   `UpdateLogWindow` (`GUIScripts/bg2/GUIJRNL.py:229–244`) runs ONE loop and, inside it, prints a
+   user note as the date in `[color=003d00]` followed by the note text. Upstream's "too annoying to
+   implement" note (`:218–220`) is about click-to-edit, not about drawing the page; the port had
+   turned the unimplemented affordance into a missing page. Restored to upstream's single loop
+   (click-to-edit stays unimplemented, as upstream leaves it).
+2. **The hit comparison had no pin** (R20-TEST-01). `r1340-combat-ee` and `boot-combat` assert only
+   "the target lost HP", so `roll + rollMod > (ReverseToHit ? tohit : defense)`
+   (Actor.cpp:7561–7575) could flip to `>=` with every test green. The non-critical half is now one
+   exported function, `resolveNonCriticalAttack`, called from `attack()` with exactly upstream's
+   order (critical → immobile/sleep autohit → natural 1 → comparison), so the tie, the natural 1 and
+   the ReverseToHit branch are each pinned directly.
+3. **The unbound-service census could not see its own class of defect** (R20-TEST-02). It matched the
+   literal `svc.`, so `svcInner.restParty` / `svcInner.getRumour` — the two dead bindings of r2208 —
+   never entered it, and it reported "0 unbound" on the tree that carried them. It now matches
+   `svc`/`svcInner`/`svc2` (the same parameter under its local aliases) and passes over all 174 GUI
+   script modules, which is the evidence that nothing else hides behind an alias.
+
+Consequence recorded, not hidden: the option list was also the **only entry point** for the port's
+note-editing extension (r2096). With upstream's text page restored, a saved note can no longer be
+re-opened from the journal — which matches upstream exactly (it cannot edit a saved note at all),
+but it does retire the extension's UI. The engine capability is untouched and still pinned
+(`addUserEntry(svc, entry)` + `updateJournalNote`, `test/gui-journal.test.js`), so re-seating it
+later is a seam-level override of the proven page (rule 13's order), not a rewrite. The host test
+that exercised the list (`apps/game/hud-entergame.test.js`) now asserts what the page shows: the
+authored date string, the note text, and no option list.

@@ -6,6 +6,20 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2210 — the journal's User page, and two instruments that could not see it
+
+Three rows the review left open were test/instrument debt with a real defect behind one of them.
+The **journal's User page rendered empty**: `GUIJRNL.js` installed a TextArea option list for
+`Section == 0` and returned, where upstream (`GUIJRNL.py:229–244`) prints each note under its date
+and only leaves _click-to-edit_ unimplemented (:218–220). Fixed to upstream's single loop; the pin
+now asserts the date-titled text rather than the selector.
+
+| Id          | Severity | Port location                               | Oracle                                | Finding                                                                                                                                                                                                                                                                              | Status                                                                                           |
+| ----------- | -------- | ------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| R20-TEST-05 | P3       | `GUIScripts/GUIJRNL.js` (`updateLogWindow`) | `GUIScripts/bg2/GUIJRNL.py:229–244`   | The "User" section installed an option list and returned before appending, so the player's own journal page came out blank. The notes are text: date as the title (colour `003d00`), note body under it, one loop with the branch inside.                                            | fixed r2210 — `gui-journal.test.js` (date-first text, no option list, refresh after save/rename) |
+| R20-TEST-01 | P3       | `core/Scriptable/Actor.js` (hit comparison) | `core/Scriptable/Actor.cpp:7561–7575` | No test pinned `roll + rollMod > (ReverseToHit ? toHit : defense)`, so flipping `>` to `>=` kept the suite green. The non-critical half is now one exported function, `resolveNonCriticalAttack`, pinned at the tie, tie+1, natural 1, immobile autohit and the ReverseToHit branch. | fixed r2210 — `r2210-attack-hit-law.test.js` (5 cases)                                           |
+| R20-TEST-02 | P3       | `test/r2066-svc-names.test.js`              | — (instrument)                        | The unbound-service census matched only the literal `svc.`, so the r2208 store defects behind `svcInner.` never appeared and it reported "0 unbound". The census is alias-aware now (`svc`/`svcInner`/`svc2`) and would fail on `svcInner.restParty`.                                | fixed r2210 — the census itself, re-run over all 174 GUI-script modules                          |
+
 ## 2026-12-08 · r2209 — save-state breadth verified; the fallback counter gated
 
 `save-writing`'s P1 ask is breadth, so the round-trip matrix was widened and pinned (gold, XP, HP,

@@ -1,4 +1,5 @@
-// r2066 pins: every `svc.<name>` a GUI script reads must exist on the facade a boot hands it.
+// r2066 pins: every `svc.<name>` a GUI script reads must exist on the facade a boot hands it —
+// including the `svcInner.`/`svc2.` aliases of the same bag (r2210, R20-TEST-02).
 //
 // The facade is two layers (boot.js:5908 + installPythonBindings, GUIScript.js:4529): the camelCase
 // seams, then the upstream Python binding names of GemRBMethods[] (GUIScript.cpp:12810-13136). GUI
@@ -39,7 +40,9 @@ const RENAMED = [
 	"SetEquippedQuickSlot",
 ];
 
-test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, async () => {
+test("every svc.<name> (or svcInner./svc2.) a GUI script reads exists on the boot facade", {
+	skip,
+}, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
@@ -68,7 +71,12 @@ test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, 
 			const source = readFileSync(new URL(file, path), "utf8")
 				.replaceAll(/\/\*[\s\S]*?\*\//g, "")
 				.replaceAll(/\/\/.*$/gm, "");
-			for (const m of source.matchAll(/svc\.([A-Za-z_][A-Za-z0-9_]*)/g)) used.add(m[1]);
+			// Every alias of the same bag counts (r2210, R20-TEST-02): the r2208 store defects hid
+			// behind `svcInner.`, which the census's literal `svc.` never matched, so it reported
+			// "0 unbound" while two bindings were dead. `svcInner`/`svc2` are local aliases of the
+			// same parameter in the store/rent modules, not a different object.
+			for (const m of source.matchAll(/(?:svc|svcInner|svc2)\.([A-Za-z_][A-Za-z0-9_]*)/g))
+				used.add(m[1]);
 		}
 	}
 	assert.ok(used.size > 200, `the scan found the GUI scripts' facade reads (${used.size})`);

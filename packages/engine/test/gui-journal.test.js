@@ -309,7 +309,23 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	win.getControl(9).performAction(ControlAction.Click);
 	assert.equal(win.getControl(10).text, "(45488)");
 	assert.equal(win.getControl(0x1000000a).text, "");
-	assert.ok(win.getControl(1).selectOptions.spans[0].text().includes("User note"));
+	// R20-TEST-05 / r2210 — the User page is TEXT, not an option list: GUIJRNL.py:233–236
+	// prints each note under its date in the player-journal colour. The port's selector path
+	// rendered the page empty, which is what this assertion now guards.
+	const userPage = win.getControl(1).text;
+	assert.ok(userPage.includes("User note"), "the note's text prints");
+	assert.ok(userPage.includes("User body"), "the note's body prints");
+	// The date is the note's title (GUIJRNL.py:233–235): it prints first, then the note body.
+	assert.ok(
+		userPage.startsWith("\n10 days, hour 0, year 1368"),
+		`the date titles the note; text=${JSON.stringify(userPage.slice(0, 80))}`,
+	);
+	assert.ok(userPage.indexOf("User note") < userPage.indexOf("User body"));
+	assert.equal(
+		win.getControl(1).selectOptions?.spans?.length ?? 0,
+		0,
+		"no option list is installed on the user page",
+	);
 
 	game.gameTime = 4500 * 24 * 10; // the editor title prints the current date
 	win.getControl(10).performAction(ControlAction.Click);
@@ -335,10 +351,7 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	assert.equal(added.section, 0);
 	assert.equal(added.chapter, 2);
 	assert.equal(strings.get(500), "My note");
-	assert.ok(
-		win.getControl(1).selectOptions.spans.some((span) => span.text().includes("My note")),
-		"the list refreshed after saving",
-	);
+	assert.ok(win.getControl(1).text.includes("My note"), "the page refreshed after saving");
 
 	// Re-selecting a saved note opens the editor on it (the port extension upstream's
 	// own Python leaves as a TODO, GUIJRNL.py:220–222) and Done writes the new text
@@ -354,10 +367,7 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	editor.getControl(1).performAction(ControlAction.Click);
 	assert.equal(editor.firstScriptingRef(), null, "Done closes the editor instead of refusing");
 	assert.equal(strings.get(note.strRef), "My renamed note");
-	assert.ok(
-		win.getControl(1).selectOptions.spans.some((span) => span.text().includes("My renamed note")),
-		"the list shows the edited note",
-	);
+	assert.ok(win.getControl(1).text.includes("My renamed note"), "the page shows the edited note");
 
 	// DeleteEntry opens the authored draft-discard confirmation.
 	win.getControl(10).performAction(ControlAction.Click);

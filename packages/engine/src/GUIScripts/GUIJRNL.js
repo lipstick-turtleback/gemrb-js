@@ -246,32 +246,24 @@ export function updateLogWindow(journalWindow, svc) {
 		actionButton?.setTooltip(sortLabel.queryText());
 	}
 
-	if (section === 0 && text && entryList.length) {
-		// GUIJRNL.py:220–222 describes selecting a note to edit it. Use the
-		// TextArea's list selector (TextArea.cpp:687–714) for the notes.
-		text.setColor(text.colors.normal, COLOR_TYPE.OPTIONS);
-		text.setColor(new Color(0x003d00ff), COLOR_TYPE.HOVER);
-		text.setSelectOptions(
-			entryList.map((entry, value) => ({
-				value,
-				text: `${getGameTime(entry.GameTime, svc)}\n${svc.getString(entry.Text).trimEnd()}\n\n`,
-			})),
-		);
-		text.setAction(ControlAction.CustomAction, (area) => {
-			const entry = entryList[area.getValue()];
-			area.selectAvailableOption(-1);
-			if (entry) addUserEntry(svc, entry);
-		});
-		return;
-	}
-
-	// GUIJRNL.py:227–230 — the player journal uses a different title color.
+	// GUIJRNL.py:229–244 — one loop, with the user-notes branch inside it. The port used to
+	// install a TextArea option list for Section 0 and return, so the "User" page of the
+	// journal rendered EMPTY where upstream prints every note under its date (r2210,
+	// R20-TEST-05). Upstream's "too annoying to implement" note (:218–220) is about
+	// click-to-edit, not about drawing the page.
 	const color = section === 4 ? "003d00" : "800000";
 	for (const je of entryList) {
 		const entryTime = getGameTime(je.GameTime, svc);
+		if (section === 0) {
+			// User notes use the date as the title and the note itself as the body (:233–236).
+			text?.appendText(
+				`\n[color=003d00]${entryTime}[/color]\n${svc.getString(je.Text).trimEnd()}\n`,
+			);
+			continue;
+		}
 		const lines = svc.getString(je.Text).split(/\n(.*)/s);
 		const journalTitle = `\n[color=${color}]${lines[0]}[/color]\n${entryTime}`;
-		// A BG1-style entry without a title line break prints no body.
+		// A BG1-style entry without a title line break prints no body (:240–244).
 		const journalText = lines.length === 1 ? "" : `\n${lines[1].trimEnd()}\n`;
 		text?.appendText(journalTitle + journalText);
 	}

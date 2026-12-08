@@ -767,11 +767,9 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		"sort caption does not overprint the chapter",
 	);
 	click(journal, 9);
-	const noteRows = (page) => page.getControl(1).selectOptions.spans;
-	const notes = (page) =>
-		noteRows(page)
-			.map((row) => row.text())
-			.join("\n");
+	// r2210 (R20-TEST-05): the User page is TEXT — GUIJRNL.py:233–236 prints each note under
+	// its date — not a TextArea option list, which is what the port used to install here.
+	const notes = (page) => page.getControl(1).text;
 	// Game::AddJournalEntry stamps every entry's chapter from the CHAPTER global
 	// (Game.cpp:1042–1045,1057–1060) and GemRB.GetJournalSize pages by that field
 	// (GUIScript.cpp:5013–5017), so the note written while chapter two was current shows on
@@ -781,8 +779,8 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.match(notes(journal), /Chapter two user note/);
 	key(GEM_KEY.LEFT);
 	assert.equal(
-		journal.getControl(1).selectOptions,
-		null,
+		journal.getControl(1).text.trim(),
+		"",
 		"chapter one holds no entries: both notes carry the campaign chapter",
 	);
 	click(journal, 4);
@@ -859,39 +857,24 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	const reopenedJournal = getScriptingView("GUIJRNL", 2);
 	assert.equal(reopenedJournal.getControl(9).state, ButtonState.SELECTED);
 	assert.match(notes(reopenedJournal), /Temporary journal entr!y/);
-	const clickNote = (caption) => {
-		const row = noteRows(reopenedJournal).find((note) => note.text().includes(caption));
-		assert.ok(row, "saved note is present in the authored list");
-		clickPoint(row.convertPointToScreen(new Point(8, Math.floor(row.frame.h / 2))));
-	};
-	const savedSnapshot = { ...savedEntry };
-	clickNote("Temporary journal entr!y");
-	const edit = hud.manager.modalWindow();
-	assert.equal(edit?.windowId, 9);
-	assert.equal(edit.getControl(0).queryText(), "Temporary journal entr!y");
-	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: " more" } });
-	click(edit, 3);
+	// r2210 (R20-TEST-05): the User page renders upstream's text — date title + note body
+	// (`GUIJRNL.py:229–244`) — instead of the port's TextArea option list. The list was also
+	// the only way to re-open a saved note for editing; upstream cannot edit a saved note at
+	// all ("too annoying to implement", :218–220), and the engine-side capability stays
+	// available as `addUserEntry(svc, entry)` / `updateJournalNote` (pinned in
+	// `packages/engine/test/gui-journal.test.js`).
 	assert.equal(
-		edit.getControl(0).queryText(),
-		"Temporary journal entr!y",
-		"Revert reloads saved text",
+		reopenedJournal.getControl(1).selectOptions,
+		null,
+		"no option list is installed on the user page",
 	);
-	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: " revised" } });
-	click(edit, 1);
-	assert.deepEqual(savedEntry, savedSnapshot, "editing retains the reference, date and chapter");
-	assert.match(notes(reopenedJournal), /Temporary journal entr!y revised/);
-	clickNote("Temporary journal entr!y revised");
-	const deleteEditor = hud.manager.modalWindow();
-	click(deleteEditor, 4);
-	click(hud.manager.modalWindow(), 1);
-	assert.equal(hud.manager.modalWindow(), deleteEditor);
-	assert.equal(eng.game.getJournalCount(), journalCount + 2);
-	click(deleteEditor, 4);
-	click(hud.manager.modalWindow(), 0);
-	assert.equal(hud.manager.modalWindow(), null);
-	assert.equal(eng.game.getJournalCount(), journalCount + 1);
-	assert.match(notes(reopenedJournal), /Chapter two user note/);
-	assert.doesNotMatch(notes(reopenedJournal), /Temporary journal entr!y/);
+	// The authored date string (strref 15980) titles each note, then the note text follows.
+	assert.match(
+		reopenedJournal.getControl(1).text,
+		/Day \d+, Hour \d+ \(\d+ \w+, \d+\)\nChapter two user note/u,
+		"the note prints under its date",
+	);
+	hud.closeTop();
 	hud.closeTop();
 
 	await eng.cache.prefetchArea("AR0601");
