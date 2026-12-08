@@ -58,7 +58,6 @@ import {
 	restPress,
 	SClassID,
 	ScrollView,
-	SearchmapPoint,
 	SFXChannel,
 	STRING_FLAGS,
 	StartLoadScreen,
@@ -488,6 +487,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// returnToStart runs GemRB.QuitGame + SetNextScript("Start"), GUIOPT.py:475–476).
 		// The browser host used to fill an invented member with a page reload, which kept
 		// the upstream pair from ever running (FA-47).
+		// `gs`/`game` stay here even though the facade now carries both: this bag is also
+		// `guiHooks.windowServices` (the host hook bag, below), which is *not* spread over
+		// the facade — a script handed that bag directly (`gui-dualclass.test.js` does)
+		// reads them here and nowhere else (r2110).
 		gs: eng.guiScript,
 		game: eng.game,
 		// GameCheck reads GemRB.GameType directly.
@@ -531,28 +534,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 		// GemRB.RestParty (GUIScript.cpp:11597–11635) — the inn RentConfirm path.
 		restParty: (flags, dream, hp) => eng.syncRestParty?.(flags, dream, hp) ?? null,
-		// GemRB.RevealArea (GUIScript.cpp:10042–10054) — ExploreMapChunk on the
-		// current area's searchmap; the farsight reveal behind GUIMA.py:RevealMap.
-		RevealArea: (x, y, radius, flags) => {
-			const map = eng.game.getCurrentArea();
-			if (!map) {
-				mainLogger.warning("GUI", "RevealArea: no current area to explore");
-				return false;
-			}
-			map.exploreMapChunk(new SearchmapPoint(new Point(x, y)), radius, Boolean(flags));
-			return true;
-		},
-		// GemRB.SetMapnote (GUIScript.cpp:9845–9862) — add or clear a map note.
-		SetMapnote: (x, y, color, text) => {
-			const map = eng.game.getCurrentArea();
-			if (!map) {
-				mainLogger.warning("GUI", "SetMapnote: no current area for the note");
-				return false;
-			}
-			if (text) map.addMapNote(new Point(x, y), color, text, false);
-			else map.removeMapNote(new Point(x, y));
-			return true;
-		},
 		// GUIOPT.py:32–75's Load/Save/Quit buttons now run the ported engine mechanics
 		// (GUILOAD via SetNextScript, GUISAVE's own open, QuitGame + Start) — the host
 		// no longer substitutes its own dialogs (rule 13; r1659 W10-GUISB-4).
@@ -607,19 +588,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		setToken: (name, value) => eng.guiScript.setToken(name, value),
 		// GameCheck.IsTOB (GameCheck.py:65–66) and GUIJRNL.py's chapter law.
 		hasResource: (ref, type) => eng.gameData.exists(ref, type, true),
-		// The GUI-script facade speaks the upstream Python binding names (GemRBMethods[],
-		// GUIScript.cpp:12810–13136) — the engine's own facade installs them all
-		// (installPythonBindings), so the host bag must answer to the same names.
-		GetGameVar: (name) => eng.guiScript.getGameVar(name),
-		SetGlobal: (name, context, value) => eng.guiScript.setGlobal(name, context, value),
 		isTOB: isTOB(gameProbe),
-		// The journal bindings (GUIScript.cpp:4985–5121) GUIJRNL.js reads and writes.
-		GetJournalSize: (chapter, section) => eng.guiScript.getJournalSize(chapter, section),
-		GetJournalEntry: (chapter, index, section) =>
-			eng.guiScript.getJournalEntry(chapter, index, section),
-		SetJournalEntry: (refOrText, section, chapter, feedback) =>
-			eng.guiScript.setJournalEntry(refOrText, section, chapter, feedback),
-		updateJournalNote: (ref, chapter, text) => eng.guiScript.updateJournalNote(ref, chapter, text),
 		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		gameGetFirstSelectedPC: () => eng.game.getFirstSelectedPC(),
 		gameSelectPCSingle(selection) {

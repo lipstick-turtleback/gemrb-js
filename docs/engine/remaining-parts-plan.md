@@ -2676,3 +2676,29 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     are restored and recorded as FA-77 (`disproven`); a name is not a forward until its body says so. Pins:
     `apps/game/host-facade-shadow.test.js` (the census fails on any new overlap), `hud-entergame.test.js`,
     `save-window.test.js`.
+
+57. **r2110 — ten bindings read the area resref as the map.**
+    Removing r2109's journal/map host members exposed what they had been covering. `Game::CurrentArea` is
+    the area **resref** (`Game.h:266`); upstream's `GET_MAP ()` is `GetCurrentArea ()` — the `Map`. Ten
+    bindings read `gs.game?.currentArea` as if it were the map (findInfoPoint, SetGlobal's MYAREA sender,
+    RevealArea, ExploreArea, StealFailed's owner lookup, SetMapDoor, SetMapnote, SetMapAnimation,
+    ApplySpell's caster, LoadRighthandStore), so under a real game each failed its `?.` guard and refused;
+    only `apps/game`'s inline `RevealArea`/`SetMapnote` copies did the work, which is the host stand-in
+    rule 13 forbids. They call `getCurrentArea ()` now, and the two unit suites that had pinned the wrong
+    accessor keep `currentArea` a string in their fakes and expose `getCurrentArea ()`. The failing
+    assertion that proved it: `hud-entergame.test.js`'s BG2:EE map-note editor (`0 !== 1` — the note never
+    reached the ARE), green after the fix (FA-78).
+    Two more defects fell out of the same read. `SetJournalEntry` had no `core->UpdateString` allocator
+    (`GUIScript.cpp:5104–5108`), so a bag whose member was the binding dropped every note the journal
+    editor stores — masked by the host member until r2109 removed it (FA-79; the binding threads the
+    facade's `createString`, `:5525–5534`). `LoadRighthandStore` ignored its own argument and read a
+    `TextScreen` off the resref string (`:6677–6692`); it loads the store it is asked for and saves the
+    replaced one through `gameData.saveStore` (FA-80).
+    Hardening in the same round: the facade's `game` member was a **snapshot** taken when the literal was
+    built (the shorthand `game,`), so a facade constructed before `StartGame`/`LoadGame` pinned `null` for
+    all 55 `gs.game` reads; it is a getter over `gameRef` now, like `getGame ()`. Host bag: eight
+    duplicates deleted (RevealArea, SetMapnote, GetGameVar, SetGlobal, GetJournalSize, GetJournalEntry,
+    SetJournalEntry, updateJournalNote); the shadow census's `SHADOWED` list is 32 → **24**, with
+    `gs`/`game` deliberately kept there (the same literal is the `guiHooks.windowServices` hook bag, which
+    is not spread over the facade). Pins: `r2110-journal-binding.test.js` (new, three cases),
+    `r1720-python-bindings-gui.test.js`, `r2089-applyspell-binding.test.js` APPLY-3, `hud-entergame.test.js`.

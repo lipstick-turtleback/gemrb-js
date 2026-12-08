@@ -93,7 +93,13 @@ function memberNames(body) {
 		else if (ch === "{" || ch === "[" || ch === "(") depth++;
 		else if (ch === "}" || ch === "]" || ch === ")") depth--;
 		else if (ch === "\n" && depth === 0) {
-			const m = /^\n[ \t]*([A-Za-z_$][\w$]*)[ \t]*(?=[:(,])/.exec(body.slice(i));
+			const rest = body.slice(i);
+			// `name: …`, `name (…)` and the accessor forms `get name ()` / `set name (v)`
+			// / `async name (…)` — the facade's `game` is a getter, so a plain
+			// `name` match alone would report it missing (r2110).
+			const m =
+				/^\n[ \t]*([A-Za-z_$][\w$]*)[ \t]*(?=[:(,])/.exec(rest) ??
+				/^\n[ \t]*(?:get|set|async|static)[ \t]+([A-Za-z_$][\w$]*)[ \t]*(?=[:(])/.exec(rest);
 			if (m) names.add(m[1]);
 		}
 	}
@@ -122,13 +128,6 @@ function memberNames(body) {
  * A name that leaves the host must leave this list in the same round.
  */
 const SHADOWED = [
-	"GetGameVar",
-	"GetJournalEntry",
-	"GetJournalSize",
-	"RevealArea",
-	"SetGlobal",
-	"SetJournalEntry",
-	"SetMapnote",
 	"canLevelUp",
 	"createString",
 	"displayString",
@@ -153,7 +152,6 @@ const SHADOWED = [
 	"setToken",
 	"setVar",
 	"toggleRevealDetails",
-	"updateJournalNote",
 ];
 
 test("the host bags carry no member that shadows an engine GUI-script binding", () => {

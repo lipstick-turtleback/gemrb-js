@@ -658,7 +658,9 @@ test("game-state, slot and exploration bindings forward to the engine law", () =
 			calls.push(["controlStatus", bits, op]);
 			return true;
 		},
-		currentArea: area,
+		// `Game::CurrentArea` is the resref (Game.h:266); the Map is GetCurrentArea().
+		currentArea: "AR0602",
+		getCurrentArea: () => area,
 	};
 	const gameControl = {
 		last: undefined,
@@ -955,7 +957,7 @@ test("the area setters reach the map's doors, exits, regions and notes", () => {
 		removeMapNote: (p) => notes.push(["remove", p.x, p.y]),
 		addAnimation: (a) => animations.push(a),
 	};
-	const svc = facade({ game: { currentArea: map } });
+	const svc = facade({ game: { currentArea: "AR0602", getCurrentArea: () => map } });
 
 	svc.SetMapDoor("door01", 1);
 	assert.equal(door.open, 1);

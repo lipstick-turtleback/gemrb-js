@@ -6182,8 +6182,13 @@ export async function bootEngine({
 			// SpriteFromPy for a resref (PythonConversions.cpp:94–107): an ImageMgr sprite.
 			getPicture: (ref) => cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
 			// GET_ACTOR_GLOBAL: party ids below 1000 resolve through Game::FindPC.
-			// core->GetGame() for the scripts' Game-side helpers (SetGameGUIHidden, …)
-			game,
+			// core->GetGame() for the scripts' Game-side helpers (SetGameGUIHidden, …) — the
+			// 55 binding sites that read `gs.game` take it here. A getter, not the boot-time
+			// snapshot the literal used to capture: a facade built before LoadGame/StartGame
+			// pinned the null and every one of those guards answered "no game" (r2110).
+			get game() {
+				return gameRef.game;
+			},
 			getPlayer: (slot) => game.findPC(slot),
 			countEffects: (id, name, param1, param2, resource = "", source = "") =>
 				guiCountEffects(guiScript, id, name, param1, param2, resource, source),

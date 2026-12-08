@@ -8435,3 +8435,43 @@ which is *not* `guiScriptSvc ()`) and carry the window refresh that keeps the pa
 `GemRB.SetJournalEntry` (`bg2/GUIJRNL.py:118–122`, `:179–260`). Restored, and recorded as FA-77
 (`disproven`) with the failing assertion as its evidence — a name is not a forward until its body says so.
 FA-76; pins `host-facade-shadow.test.js`, `hud-entergame.test.js`, `save-window.test.js`.
+
+## 2026-12-08 · r2110 — the map is not the resref
+
+r2109 left 24 host-bag members that shadow the engine facade. Working the journal/map end of that
+queue turned up the defect the host members had been standing in for: `Game::CurrentArea` is the area
+**resref** (`Game.h:266`), while upstream's `GET_MAP ()` is `GetCurrentArea ()` — the `Map`. Ten
+bindings read `gs.game?.currentArea` as if it were the map: findInfoPoint's info-point scan, SetGlobal's
+MYAREA sender, RevealArea, ExploreArea, StealFailed's owner lookup, SetMapDoor, SetMapnote,
+SetMapAnimation, ApplySpell's caster and LoadRighthandStore. A resref string has no `tileMap`, no
+`addMapNote`, no `getActorByGlobalID`, so all ten failed their `?.` guard and refused — silently, because
+the browser path only looked fine thanks to `apps/game`'s own `RevealArea`/`SetMapnote` copies doing the
+work, which is the host stand-in rule 13 says to delete rather than rely on. They call `getCurrentArea ()`
+now, and the assertion that proved the family is real was already in the tree: `hud-entergame.test.js`'s
+BG2:EE map-note editor (right-click the authored area map, type, save, read the ARE) went `0 !== 1` once
+the host copy was gone, and green once the binding asked the accessor. The two unit suites that had
+pinned the wrong shape (`r1720-python-bindings-gui.test.js`, `r2089-applyspell-binding.test.js`) keep
+`currentArea` a string in their fakes and add `getCurrentArea ()`: a fake that models the defect cannot
+catch it.
+
+Two more defects fell out of the same read. `PY_BINDINGS.SetJournalEntry` spread its arguments into
+`setJournalEntry`, whose text branch needs the `core->UpdateString` allocator (`GUIScript.cpp:5104–5108`);
+without one it logged "no string table for new text" and returned, so a bag whose `SetJournalEntry` was
+the binding dropped every note the journal editor stores (`bg2/GUIJRNL.py:118–122`) — again masked by a
+host member. The binding threads `gs.createString (INVALID, text)` (the facade's `Interface::UpdateString`,
+`:5525–5534`), pinned by `r2110-journal-binding.test.js` (allocated ref stored, the chapter-global and
+delete paths, and the logged refusal when a facade genuinely has no allocator). `LoadRighthandStore`
+ignored its own argument, reading a `TextScreen` off the resref string instead (`:6677–6692`); it loads
+the store it is asked for and saves the replaced one through `gameData.saveStore`.
+
+Hardening, not a reproduced bug: the facade's `game` member was the shorthand `game,` — a **snapshot**
+of the boot-scope variable taken when the literal was built. A facade constructed before
+`StartGame`/`LoadGame` therefore pinned `null` for all 55 `gs.game` reads, and even a live facade never
+followed a later load. It is a getter over `gameRef` now, like the `getGame ()` beside it; the whole
+suite stays green, which is the only claim made for it.
+
+FA-78 … FA-80. Host bag: eight members deleted (RevealArea, SetMapnote, GetGameVar, SetGlobal,
+GetJournalSize, GetJournalEntry, SetJournalEntry, updateJournalNote); shadow census 32 → 24. `gs`/`game`
+stay on the host bag even though the facade carries both, because the same literal is
+`guiHooks.windowServices` — the hook bag, which is *not* spread over the facade, and a script handed it
+directly (`gui-dualclass.test.js` does) reads them there and nowhere else.

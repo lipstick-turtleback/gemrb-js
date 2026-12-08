@@ -41,7 +41,9 @@ function harness({ area = null, game = {} } = {}) {
 			return true;
 		},
 		game: {
-			currentArea: area,
+			// The area resref property stays a string; the Map is GetCurrentArea().
+			currentArea: "AR0600",
+			getCurrentArea: () => area,
 			findPC: (id) => (id === 3 ? actor(`pc${id}`) : null),
 			getActorByGlobalID: (id) => (id === 5000 ? actor(`game${id}`) : null),
 			...game,

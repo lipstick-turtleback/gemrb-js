@@ -2629,7 +2629,8 @@ export function actorOf(gs, globalID) {
 /** The area's info point by name (GUIScript.cpp's `map->TMap->GetInfoPoint(ieVariable)`). */
 function findInfoPoint(gs, name) {
 	const wanted = String(name ?? "").toLowerCase();
-	for (const ip of gs.game?.currentArea?.tileMap?.getInfoPoints?.() ?? []) {
+	// GET_MAP() — `game.currentArea` is the resref string, `getCurrentArea()` the Map.
+	for (const ip of gs.game?.getCurrentArea?.()?.tileMap?.getInfoPoints?.() ?? []) {
 		const ipName = String(ip.Name ?? ip.getScriptName?.() ?? "").toLowerCase();
 		if (ipName === wanted) return ip;
 	}
@@ -3269,8 +3270,19 @@ export const PY_BINDINGS = Object.freeze({
 	GetJournalSize: (gs, chapter, section = -1) => getJournalSize(gs.getGame?.(), chapter, section),
 	GetJournalEntry: (gs, chapter, index, section = -1) =>
 		getJournalEntry(gs.getGame?.(), chapter, index, section),
-	/** SetJournalEntry (GUIScript.cpp:10104) — game comes from the facade. */
-	SetJournalEntry: (gs, ...rest) => setJournalEntry(gs.getGame?.() ?? gs, ...rest),
+	/** SetJournalEntry (GUIScript.cpp:5066–5121) — game comes from the facade, and new
+	 * text is allocated through `core->UpdateString` (`:5104–5108`), which the facade's
+	 * `CreateString` is (`:5525–5534` → Interface.cpp:1344–1351). Passing no allocator
+	 * made every user note a logged refusal ("no string table for new text"), so a
+	 * binding-only bag (no host member over it) dropped the text GUIJRNL.py:118–122
+	 * stores. */
+	SetJournalEntry: (gs, refOrText, section = -1, chapter = -1, feedback = ieStrRef.INVALID) => {
+		const allocate =
+			typeof gs.createString === "function"
+				? (text) => gs.createString(ieStrRef.INVALID, text)
+				: null;
+		return setJournalEntry(gs.getGame?.() ?? gs, refOrText, section, chapter, feedback, allocate);
+	},
 
 	/* ---- the player / party readouts (GUIScript.cpp:4775–6261, 9769–12310) ---- */
 	/** GetPlayerLevel (GUIScript.cpp:5422–5432). */
@@ -3537,7 +3549,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!vars?.setVariable) return scriptError("SetGlobal", "no variable store");
 		let sender = null;
 		if (ctx === "MYAREA" || ctx === "LOCALS") {
-			sender = gs.gameControl?.getLastActor?.() ?? gs.game?.currentArea ?? null;
+			sender = gs.gameControl?.getLastActor?.() ?? gs.game?.getCurrentArea?.() ?? null;
 			if (!sender) return scriptError("SetGlobal", "no sender for MYAREA");
 		}
 		vars.setVariable(sender, name, value, ctx);
@@ -3679,14 +3691,14 @@ export const PY_BINDINGS = Object.freeze({
 	},
 	/** RevealArea (GUIScript.cpp:11344–11360) — ExploreMapChunk at the searchmap point. */
 	RevealArea: (gs, x, y, radius, value) => {
-		const map = gs.game?.currentArea;
+		const map = gs.game?.getCurrentArea?.();
 		if (!map?.exploreMapChunk) return scriptError("RevealArea", "no map");
 		map.exploreMapChunk({ x, y }, radius, value);
 		return null;
 	},
 	/** ExploreArea (GUIScript.cpp:11362–11375) — FillExplored(true|false). */
 	ExploreArea: (gs, explored = false) => {
-		const map = gs.game?.currentArea;
+		const map = gs.game?.getCurrentArea?.();
 		if (!map?.fillExplored) return scriptError("ExploreArea", "no map");
 		map.fillExplored(Boolean(explored));
 		return null;
@@ -4005,8 +4017,12 @@ export const PY_BINDINGS = Object.freeze({
 	},
 	/** LoadRighthandStore (GUIScript.cpp:7077–7090) — the two-window container view's
 	 * second store (upstream's `rhstore` static). */
-	LoadRighthandStore: (gs) => {
-		rhStore = gs.gameData?.getStore?.(gs.game?.currentArea?.TextScreen ?? "") ?? rhStore;
+	LoadRighthandStore: (gs, resref) => {
+		// GUIScript.cpp:6677–6692 — the *argument* is the store to load; the port read a
+		// TextScreen off the area instead and ignored what the caller asked for.
+		const store = gs.gameData?.getStore?.(String(resref ?? "")) ?? null;
+		if (rhStore && rhStore !== store) gs.gameData?.saveStore?.(rhStore);
+		rhStore = store ?? rhStore;
 		return null;
 	},
 	/** CloseRighthandStore (GUIScript.cpp:7092–7100). */
@@ -4071,7 +4087,7 @@ export const PY_BINDINGS = Object.freeze({
 		const store = getCurrentStore();
 		if (!store) return scriptError("StealFailed", "No store loaded!");
 		const game = gs.getGame?.() ?? gs.game;
-		const map = game?.currentArea;
+		const map = game?.getCurrentArea?.();
 		const ownerId = store.getOwnerID();
 		const owner = map?.getActorByGlobalID?.(ownerId) ?? game?.getActorByGlobalID?.(ownerId);
 		if (!owner) {
@@ -4207,7 +4223,7 @@ export const PY_BINDINGS = Object.freeze({
 	/* ---- the area setters the GUIScripts drive (GUIScript.cpp:4700–4900) ---- */
 	/** SetMapDoor (GUIScript.cpp:4780–4795) — the door looks the name up in the area. */
 	SetMapDoor: (gs, name, state) => {
-		const map = gs.game?.currentArea;
+		const map = gs.game?.getCurrentArea?.();
 		const door =
 			map?.tileMap
 				?.getDoors?.()
@@ -4250,7 +4266,7 @@ export const PY_BINDINGS = Object.freeze({
 	/** SetMapnote (GUIScript.cpp:4870–4895) — empty text removes the note at the
 	 * point, anything else adds it. */
 	SetMapnote: (gs, x, y, color = 0, text = null) => {
-		const map = gs.game?.currentArea;
+		const map = gs.game?.getCurrentArea?.();
 		if (!map?.addMapNote) return scriptError("SetMapnote", "no map");
 		const point = { x, y };
 		if (text) map.addMapNote(point, color, String(text));
@@ -4260,7 +4276,7 @@ export const PY_BINDINGS = Object.freeze({
 	/** SetMapAnimation (GUIScript.cpp:4900–4925) — the defaults are the C++'s own
 	 * (flags 0x19, height 0x1e, appearance "every hour"). */
 	SetMapAnimation: (gs, x, y, resref, flags = 0x19, cycle = 0, height = 0x1e) => {
-		const map = gs.game?.currentArea;
+		const map = gs.game?.getCurrentArea?.();
 		if (!map?.addAnimation) return scriptError("SetMapAnimation", "no map");
 		map.addAnimation({
 			Pos: { x, y },
@@ -4583,7 +4599,7 @@ export const PY_BINDINGS = Object.freeze({
 			caster =
 				casterID < 1000
 					? (gs.game?.findPC?.(casterID) ?? null)
-					: (gs.game?.currentArea?.getActorByGlobalID?.(casterID) ??
+					: (gs.game?.getCurrentArea?.()?.getActorByGlobalID?.(casterID) ??
 						gs.game?.getActorByGlobalID?.(casterID) ??
 						null);
 		}
