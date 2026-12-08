@@ -6,6 +6,25 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-09 · r2225 — the last two open documentation rows close (DOC-4, DOC-10)
+
+`DOC-4` was the one status claim the port's own report made about work that was finished: the P0 row's
+detail ended `Remaining: VVC rotated/sequenced subset details (vvc-full, P3) and frame-timing polish`,
+although `vvc-full` was removed from the queue at r1514 and the two bodies the sentence pointed at were
+re-read and pinned then (`r1868-scriptedanimation-bodies.test.js`: 6 `Draw` + 11 `UpdatePhase` cases;
+`r1870-scriptedanimation-vvc.test.js`). The row was held open only because the round that wrote it did not
+own `port-manifest.json`. This round does: the sentence now reads _"Remaining: none identified in the
+VVC/phase law (vvc-full closed r1514, pinned by r1868/r1870)"_, and the regenerated report carries it.
+
+`DOC-10` documented the `check-bare-cites` ratchet when it still allowed 44 suspects. r2224 took the last
+21 to zero and pinned `CEILING = 0`, so the row's premise ("a row is a suspect, not a verdict") is now
+enforced rather than tolerated: a suspect fails the gate.
+
+Both rows moved below verbatim.
+
+| DOC-4 | P3 | `port-manifest.json` → P0 `detail` (the sentence mirrored into `port-status.md` § Pending) | `ScriptedAnimation.cpp:434–516,588–649`; `ScriptedAnimation.h:26–72`; archived decision r1514 | **The P0 row's "Remaining" sentence describes work that is done and was already recorded as done.** It reads: _"Remaining: VVC rotated/sequenced subset details (vvc-full, P3) and frame-timing polish."_ Two problems. (1) `vvc-full` was **removed from the queue at r1514** precisely because it described finished work: `ScriptedAnimation.js` is a 1:1 port of the 746-line module, and the only unhandled flags are the eight upstream itself marks `// TODO: implement` (`ScriptedAnimation.h:26–72`). (2) The two bodies the sentence gestures at were re-read this round against the oracle: `Draw` (`:588–649`) matches line for line — TRANSPARENT/SEPIA/NO_SEPIA/TINT/BLENDED, the NO_TIMESTOP-else-GREYSCALE pair, the by-value tint multiply, `HEIGHT`, NOCOVER/NOCOVER_2, the two mirror windows, the palette blit and the light blit after it — and `UpdatePhase` (`:434–516`) matches the whole timing machine (the `1000/FrameRate` delay arithmetic with its integer truncations, LIGHTSPOT, the forever-Duration shift, the `goto retry` walk, the explicit HOLD duration, FREEZE, and the HOLD fade). Both are already case-pinned: `r1868-scriptedanimation-bodies.test.js` (**6 `Draw` cases, 11 `UpdatePhase` cases**) and `r1870-scriptedanimation-vvc.test.js` (loadVVC, sounds, palette). **Fix (owner of the file):** replace the sentence with `Remaining: none identified in the VVC/phase law (vvc-full closed r1514, pinned by r1868/r1870).` Left open for the same handoff reason as FA-90 — this round did not own `port-manifest.json`. | `fixed r2225` — the P0 sentence now reads "none identified in the VVC/phase law" in `port-manifest.json` and the regenerated report |
+| DOC-10 | P3 | `scripts/check-bare-cites.mjs`; 44 suspects in 29 files | the vendored oracle `_blobs_/gemrb-master/gemrb` | **What the instrument can and cannot do, measured.** A bare span is attributed through the oracle files named in the same comment run, the module header, or the last name before it; then it must fit in one candidate and must not land on a blank line in every candidate. That leaves **44 suspects** (8 past EOF, 36 on a blank line) in 29 files — `core/GUI/GameControl.js` (3), then a tail of 28 files with one or two rows each. The samples the sweep opened with have since been re-read: `iwd2/Enemy.js` was remembered-snapshot drift (DOC-11), `boot.js`'s rows were attribution noise because its bare spans belong to `Interface.cpp`, which that module's header never names (DOC-17) — so a row is a **suspect, not a verdict**, and only a content re-read settles it. The gate therefore ships as a ratchet — `--check` fails when the count rises above 44 or when the scan sees fewer than 6 000 spans — and every family fixed in a later round lowers the ceiling in the same commit. | `fixed r2224` — the ratchet reached **0** (`R22-CITE-01`); `CEILING = 0`, pinned by `scripts/check-bare-cites.test.js` |
+
 ## 2026-12-09 · r2224 — every bare-cite suspect was a wrong cite, and the ceiling is zero (R22-CITE-01)
 
 `check-bare-cites` reported 21 suspects under a ceiling of 29 — 4 **past EOF** (a cite into a line the

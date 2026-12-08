@@ -11640,3 +11640,19 @@ the scanner read them as oracle spans and so would a later human.
 All 21 corrected from the oracle text, the ceiling set to **0**, and the number pinned in
 `check-bare-cites.test.js`. The general lesson: a ratchet held above zero invites the belief that the
 remainder is noise; when a family is small enough to read, read it and take it to zero.
+
+## 2026-12-09 — r2225: the report stops claiming finished work is remaining (DOC-4), and DOC-10 closes with the ratchet
+
+The P0 row's `detail` in `port-manifest.json` ended with `Remaining: VVC rotated/sequenced subset details
+(vvc-full, P3) and frame-timing polish`. `vvc-full` was removed from the queue at r1514 because it
+described finished work, and both bodies the sentence pointed at were re-read and pinned then. The row was
+only held open because the round that wrote it did not own the manifest — this round does, so the sentence
+now reads `Remaining: none identified in the VVC/phase law (vvc-full closed r1514, pinned by r1868/r1870)`
+and the regenerated report says the same.
+
+`DOC-10` documented the bare-cite ratchet at 44 suspects. r2224 took the count to zero and pinned
+`CEILING = 0`, so the row closed with it: a suspect now fails the gate instead of being judged one by one.
+
+A status sentence is a claim, and the report is the one place a reader checks it. Leaving a finished item
+listed as remaining costs the reader exactly the trust the report exists to earn — worth remembering when
+a row's fix looks like "someone else's file".
