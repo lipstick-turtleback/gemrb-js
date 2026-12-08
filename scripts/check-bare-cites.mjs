@@ -27,8 +27,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-/** Suspects measured on 2026-12-08, after r2163–r2169 corrected the iwd2 families, the two plugins and five core modules (the parser's own 4-digit truncation was fixed in r2169 too). */
-export const CEILING = 68;
+/** Suspects measured on 2026-12-08, after r2163–r2170 corrected the iwd2 families, the two plugins, the core modules and boot.js (the parser's own 4-digit truncation was fixed in r2169 too). */
+export const CEILING = 52;
 /** A scanner that stops finding cites must not report a clean tree. */
 export const FLOOR = 6000;
 export const SCAN_DIRS = ["packages/engine/src"];

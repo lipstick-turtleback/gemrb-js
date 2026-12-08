@@ -46,6 +46,7 @@ work.
 | after the audio core fix            | 6 723 | **89** (20 overrun, 69 blank)               |
 | after the core modules fix          | 6 723 | **76** (19 overrun, 57 blank)               |
 | after the Actor.js fix + parser fix | 6 716 | **68** (20 overrun, 48 blank)               |
+| after boot.js names its sources     | 6 699 | **52** (8 overrun, 44 blank)                |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -167,7 +168,30 @@ Both are fixed in the parser (`\d{1,5}` plus a `(?![A-Za-z0-9])` boundary) and p
 tests: a five-digit span must be read whole, and `"0x{:4X}"` / `"{:04d}"` must match nothing. The span
 total moves with it (6 723 → 6 716) because seven "cites" never were.
 
-## The backlog (68 suspects, 38 files)
+## The eighth round: `boot.js` names its sources (17 spans)
+
+`boot.js` was reported as "attribution noise" in earlier rounds, and that was half true — but the
+fix is the same one the code needed anyway: **a bare span whose file is never named cannot be checked
+by anyone**. All seventeen now name their oracle file, and resolving them found seven wrong ones:
+
+| Port claim                           | Was          | Is                                                   |
+| ------------------------------------ | ------------ | ---------------------------------------------------- |
+| `LoadEncoding`'s EE branch           | `:1608–1612` | `Interface.cpp:1609–1613`                            |
+| `GetDictionary`                      | `:2012–2015` | `Interface.cpp:2010–2013`                            |
+| `GetAudioDrv`                        | `:1316–1319` | `Interface.cpp:1319–1322`                            |
+| `GetResRefFrom2DA`                   | `:2628`      | `Interface.cpp:4108`                                 |
+| `GetAudioPlayback().Play`            | `:498`       | `Interface.cpp:1329` (preset `AudioSettings.cpp:87`) |
+| `GameGetFirstSelectedPC`             | `:5603–5613` | `GUIScript.cpp:5940`                                 |
+| "entries the host set keep priority" | `:2338`      | `Interface.cpp:2341–2345`                            |
+
+Two were not oracle cites at all but **port-self references** (`Actor.js:11309`, `Interface.js:4403`),
+which is why the guard could not resolve them: a bare `:NNNN` in a comment may point at the port
+itself. The two `:1052` tick-sample notes were the same one-line-early error r2168 fixed in
+`Interface.js`, and are now `Interface.cpp:1053`; `Interface.cpp:1060` → `:1062` beside them.
+`TooltipFontResRef` is declared in `Interface.h:317` and assigned in `Interface.cpp:1519`, which the
+single `(Interface.h:317, :1519)` had conflated.
+
+## The backlog (52 suspects, 33 files)
 
 `boot.js` (15), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
 `core/Scriptable/Actor.js` (6), `core/GUI/GameControl.js` (3), `core/BucketPriorityQueue.js` (3),
@@ -183,7 +207,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (68) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (52) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;

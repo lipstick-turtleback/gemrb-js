@@ -10228,3 +10228,25 @@ The lesson is the one this sweep keeps re-learning: an instrument that mis-parse
 produces work orders as confidently as it produces findings, and the only defence is to read the
 parser when a row looks odd instead of patching the row. Four rows here pointed at the tool, not the
 port.
+
+## 2026-12-08 — `boot.js`'s "noise" was the defect (r2170)
+
+Earlier rounds filed `boot.js`'s seventeen suspects under *attribution noise* — the guard could not
+tell which file their bare spans meant, so they were left alone while cleaner families were fixed.
+That was the wrong call, and this round says why: a bare `:NNNN` whose file is **never named anywhere
+in the module** cannot be resolved by a guard and cannot be followed by a reader. The noise *is* the
+defect.
+
+Naming all seventeen turned up seven wrong cites — `LoadEncoding`'s EE branch (`1608–1612` →
+`1609–1613`), `GetDictionary` (`2012–2015` → `2010–2013`), `GetAudioDrv` (`1316–1319` → `1319–1322`),
+`GetResRefFrom2DA` (`:2628` → `Interface.cpp:4108`), `GetAudioPlayback().Play` (`:498` → `1329`),
+`GameGetFirstSelectedPC` (`5603–5613` → `GUIScript.cpp:5940`) and the "GemRB.cfg has priority" note
+(`:2338` → `2341–2345`). Two more were not oracle cites at all but **port-self references**
+(`Actor.js:11309`, `Interface.js:4403`) — a bare span may point at the port, which is exactly why
+nothing could resolve it, and the fix is to write the file name so the two kinds are distinguishable.
+Two others repeated the `:1052` tick-sample error r2168 corrected in `Interface.js` (`Interface.cpp:1053`,
+with `1060` → `1062` beside it), and `TooltipFontResRef` had a declaration and an assignment
+(`Interface.h:317` / `Interface.cpp:1519`) written as one range.
+
+Ratchet 68 → **52**; the span total also drops (6 716 → 6 699) because seventeen bare spans became
+checkable named ones.

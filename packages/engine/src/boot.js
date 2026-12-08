@@ -1107,7 +1107,7 @@ const resref = (name) =>
  * @returns {string} a decoder label (`UTF-8`, `ISO-8859-1`, `EUCKR`, `GBK`, `SJIS`, `BIG5`)
  */
 export function textEncodingLabelFor(gameType, encoding = "default") {
-	if (String(gameType).slice(-2) === "ee") return "UTF-8"; // :1608–1612
+	if (String(gameType).slice(-2) === "ee") return "UTF-8"; // Interface.cpp:1609–1613
 	const table = UNHARDCODED_SHARED[`${String(encoding ?? "default")}.ini`];
 	if (typeof table === "string") {
 		return parseIni(table).getKeyAsString("encoding", "TLKEncoding", "ISO-8859-1");
@@ -2528,8 +2528,8 @@ export async function bootEngine({
 	registerPngPlugin({ compression });
 	// Canonical core->config store (Interface.h:331; Interface.js getConfig).
 	setConfig(config);
-	// Canonical Interface::vars/tokens stores (Interface.h; GetDictionary :2012–2015,
-	// GetTokenDictionary :2016–2019). Upstream owns one Interface per process; the
+	// Canonical Interface::vars/tokens stores (Interface.h; GetDictionary (Interface.cpp:2010–2013),
+	// GetTokenDictionary (Interface.cpp:2016–2019)). Upstream owns one Interface per process; the
 	// reset is the harness seam for a fresh engine in the same realm.
 	resetDictionaries();
 	// ScriptEngine::GUIDict is a process static (ScriptEngine.cpp:9) emptied when the old
@@ -2634,8 +2634,8 @@ export async function bootEngine({
 	setDeathVarFormatFromFeature(interfaceHasFeature);
 	// A host may still inject `hasFeature` (tests); otherwise the canonical store.
 	const hf = hasFeature ?? ((flag) => interfaceHasFeature(flag));
-	// Interface::AudioDriver canonical store (Interface.h; GetAudioDrv :1316–1319)
-	// Interface::AudioSettings canonical store (GetAudioSettings :1324–1327) — the
+	// Interface::AudioDriver canonical store (Interface.h; GetAudioDrv (Interface.cpp:1319–1322))
+	// Interface::AudioSettings canonical store (GetAudioSettings (Interface.cpp:1324–1327)) — the
 	// mixer channels and playback presets (core/Audio/AudioSettings.js). The
 	// dictionary arrives through the DI seam (AudioSettings.cpp:87,102).
 	const audioSettings = new AudioSettings({ dictionary: getDictionary() });
@@ -3157,7 +3157,7 @@ export async function bootEngine({
 		displayRollStringName: (stridx, color, speaker, ...args) =>
 			displaymsg.displayRollStringName(stridx, color, speaker, ...args),
 		// r1456 tail: EffectQueue::CreateEffect (:356–363), Interface::GetResRefFrom2DA
-		// (:2628), GameData::LoadTable, TimeStruct.turn_sec, config UseAsLibrary.
+		// (Interface.cpp:4108), GameData::LoadTable, TimeStruct.turn_sec, config UseAsLibrary.
 		createEffect: (op, p1, p2, timing) =>
 			new EffectQueue(fxServices).createEffect(op, p1, p2, timing),
 		getResRefFrom2DA: (ref) =>
@@ -3427,7 +3427,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:172) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3262),
-		// readItem's IWD gold roll (:3246), Actor's party regrouping (:11309 of the port),
+		// readItem's IWD gold roll (:3246), Actor's party regrouping (Actor.js:11309),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -4384,7 +4384,7 @@ export async function bootEngine({
 				// reaches (GUICommon.py:85–89), so the control gets it as a seam.
 				guiScriptFacade: () => guiScriptSvc(),
 				// DrawArrowMarker (GameControl.cpp:301–315): the video driver, the WindowManager
-				// (core->GetWindowManager) and gamedata for GetScrollCursorSprite (:3616–3623).
+				// (core->GetWindowManager) and gamedata for GetScrollCursorSprite (Interface.cpp:3616).
 				get video() {
 					return video;
 				},
@@ -4464,10 +4464,10 @@ export async function bootEngine({
 	// startGameControl (:701–710).
 	// core->GetDictionary() slice for the GameControl options (Interface.cpp LoadConfig);
 	// GemRB's defaults: no edge scrolling speed set by the host, keyboard scroll 64.
-	// Interface::vars canonical store (Interface.h; GetDictionary :2012–2015)
+	// Interface::vars canonical store (Interface.h; GetDictionary (Interface.cpp:2010–2013))
 	const dictionary = getDictionary();
-	// InitializeVarsWithINI (Interface.cpp:2308–2377) seeds GemRB's defaults.ini;
-	// entries the host already set keep priority, exactly like GemRB.cfg (:2338).
+	// InitializeVarsWithINI (Interface.cpp:2308–2378) seeds GemRB's defaults.ini;
+	// entries the host already set keep priority, exactly like GemRB.cfg (Interface.cpp:2341–2345).
 	// Interface.cpp:446 — upstream logs this WARNING when InitializeVarsWithINI fails
 	if (
 		!initializeVarsWithINI({ dictionary, config, defaultsText: UNHARDCODED_SHARED["defaults.ini"] })
@@ -4989,7 +4989,7 @@ export async function bootEngine({
 	actorServices.game = game;
 	setGame(game); // Interface::SetGame (Interface.h:482) — canonical core->GetGame() home
 	// Interface.h:368 owns a default-constructed extractor even for a new game;
-	// LoadGame replaces it with the extractor for the selected SAV (:2533).
+	// LoadGame replaces it with the extractor for the selected SAV (Interface.cpp:2533).
 	game.services.saveGameAREExtractor = new SaveGameAREExtractor();
 	// bind the opcode handlers now that the Game/GameData exist (ctx is spread)
 	fxctx.game = game;
@@ -5094,7 +5094,8 @@ export async function bootEngine({
 	// core->timer.SetFadeToColor / SetFadeFromColor (GlobalTimer.cpp:229–256)
 	fxctx.setFadeToColor = (count, factor = 1) => timer.setFadeToColor(count, factor);
 	fxctx.setFadeFromColor = (count, factor = 1) => timer.setFadeFromColor(count, factor);
-	// core->GetAudioPlayback().Play(ref, AudioPreset::ScreenAction, SFXChannel::Hits) (:498)
+	// core->GetAudioPlayback().Play(ref, AudioPreset::ScreenAction, SFXChannel::Hits)
+	// (Interface.cpp:1329; the preset is AudioSettings.cpp:87)
 	fxctx.playScreenAction = (ref) => {
 		if (!audioPlaybackRef) {
 			Log(LogLevel.WARNING, "PSTOpcodes", "ScreenAction sound {}: no audio playback", ref);
@@ -5725,7 +5726,7 @@ export async function bootEngine({
 			// (not uniform RAND). The PST scripts need it for their own randomness
 			// (`pst/PortraitWindow.py:118,124` roll 1d30 / 1d20 to pick a portrait frame).
 			roll: interfaceRoll,
-			// GemRB.GameGetFirstSelectedPC (:5603–5613) — the console/CC selectors.
+			// GemRB.GameGetFirstSelectedPC (GUIScript.cpp:5940) — the console/CC selectors.
 			gameGetFirstSelectedPC: () => game.getFirstSelectedPC?.(false) ?? null,
 			// Selection/portrait seams the shared window scripts call (W10-GUISC3-5):
 			// upstream these are the GemRB module functions GUICommonWindows.py:112–128,
@@ -6009,7 +6010,7 @@ export async function bootEngine({
 			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
 			 * Python's calendar call has no C++ counterpart, and "time" is one of the
 			 * closed platform boundaries (platform-interface.md) — the precedent inside
-			 * the engine is Interface.js's `Date.now()` timer clock (:4403). */
+			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4403). */
 			getLocalHour: () => new Date().getHours(),
 			/** gamedata->GetResourceHolder<ImageMgr> (PythonConversions.cpp:94–107):
 			 * every ImageMgr plugin in the order the engine tries them — MOS first
@@ -6921,7 +6922,7 @@ export async function bootEngine({
 			gameLoopSeams: { game, gameControl: null, timer },
 			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
 			lastGameUpdate: frameState.lastGameUpdate,
-			frameClock: frameState, // the tick writes its own :1052 sample back
+			frameClock: frameState, // the tick writes its own Interface.cpp:1053 sample back
 		});
 		return getQuitFlag() !== QuitFlags.KILL;
 	}
@@ -6943,9 +6944,9 @@ export async function bootEngine({
 			guiSeams: dialogGuiBehaviourSeams(),
 			gameLoopSeams: { game, gameControl, timer },
 			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
-			// Interface.cpp:1060 lastGameUpdate = time when the tick fired
+			// Interface.cpp:1062 lastGameUpdate = time when the tick fired
 			lastGameUpdate: frameState.lastGameUpdate,
-			frameClock: frameState, // the tick writes its own :1052 sample back
+			frameClock: frameState, // the tick writes its own Interface.cpp:1053 sample back
 		});
 		// AmbientMgr::Play (:159–169) runs as a thread upstream; JS hosts tick it
 		// from the frame loop instead (deviation r1188 — same Tick law).
@@ -7656,7 +7657,7 @@ export async function bootEngine({
 	// prepared at init (Interface.cpp:1535–1542): one BAM, frames 0/1/2 = center,
 	// left curl, right curl; TooltipMargin/TooltipSpeed come from the game ini.
 	const tooltipFontRef = gameIni.getKeyAsString("resources", "TooltipFont");
-	// Interface::TooltipFontResRef canonical store (Interface.h:317, :1519)
+	// Interface::TooltipFontResRef canonical store (Interface.h:317, Interface.cpp:1519)
 	setTooltipFontResRef(tooltipFontRef);
 	let tooltipBackground = null;
 	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
