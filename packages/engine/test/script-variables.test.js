@@ -355,7 +355,7 @@ const vruntime = (map) => ({
 	},
 });
 
-test("BitCheck/BitCheckExact/BitGlobal/Xor (Triggers.cpp:507–530,615)", () => {
+test("BitCheck (Triggers.cpp:507–530) / Xor (Triggers.cpp:615)", () => {
 	const r = vruntime({ flags: 0b1010 });
 	assert.equal(
 		vh.bitcheck(null, vtrig({ string0Parameter: "flags", int0Parameter: 0b1000 }), r),

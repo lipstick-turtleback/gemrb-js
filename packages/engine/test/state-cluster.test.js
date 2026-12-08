@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// State-cluster verification pins (round 937): Actor.ResetMC (Actor.cpp:3340),
-// Actor.SetupFist (Actor.cpp:6502), Actor.ResetState (Actor.cpp:10960–10966).
+// State-cluster verification pins (round 937): Actor.ResetMC (Actor.cpp:10570),
+// Actor.SetupFist (Actor.cpp:10098), Actor.ResetState (Actor.cpp:10960–10966).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CREVersion } from "../src/core/versions.js";

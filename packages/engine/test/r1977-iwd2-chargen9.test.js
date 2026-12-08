@@ -217,7 +217,7 @@ function spySvc({ win = null, vars = {}, tokens = {}, pc = null } = {}) {
 		calls.push(["CreateItem", globalID, ref, row, count]);
 	svc.SetEquippedQuickSlot = (globalID, slot) =>
 		calls.push(["SetEquippedQuickSlot", globalID, slot]);
-	// Roll (GUIScript.cpp:4118–4128) is a RAND dice roll; the gold assertion needs a fixed
+	// GemRB.Roll (GUIScript.cpp:4572) is a RAND dice roll; the gold assertion needs a fixed
 	// die, and the roll semantics have their own suite.
 	svc.Roll = (dice, size, add) => {
 		calls.push(["Roll", dice, size, add]);

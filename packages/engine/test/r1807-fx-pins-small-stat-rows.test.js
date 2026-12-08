@@ -46,7 +46,7 @@ function setup(ctx = {}) {
 
 const fx = (o) => Object.assign(new Effect(), o);
 
-test("op 63 State:Infravision sets the state or the base state, and is FX_PERMANENT (FXOpcodes.cpp:2786)", () => {
+test("op 63 State:Infravision sets the state or the base state, and is FX_PERMANENT (FXOpcodes.cpp:2794)", () => {
 	const reg = setup();
 	const transient = new Actor({});
 	assert.equal(

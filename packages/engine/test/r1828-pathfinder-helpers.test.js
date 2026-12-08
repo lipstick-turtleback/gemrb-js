@@ -58,7 +58,7 @@ test("the small-size child status reads only its own tile (PathFinder.h:253–25
 	);
 });
 
-test("the big-size child status scans the radius and clears PASSABLE (PathFinder.h:245–251)", () => {
+test("the big-size child status scans the radius and clears PASSABLE (PathFinder.h:204)", () => {
 	// A single blocked tile next to the query: size > 2 scans the circle, size 2 uses the
 	// one-tile radius fixup. That difference is the whole point of the two entry points.
 	const props = grid(8, 8, (x, y) => x === 4 && y === 4);

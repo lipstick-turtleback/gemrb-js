@@ -49,7 +49,7 @@ test("GETPC-1: no GUI script reads a facade-level getPC — only the Game or the
 	assert.deepEqual(offenders, []);
 });
 
-test("GETPC-2: GUISTORE's shopper law reads GemRB.GameGetSelectedPCSingle (GUISTORE.py:993)", () => {
+test("GETPC-2: GUISTORE's shopper law reads GemRB.GameGetSelectedPCSingle (GUISTORE.py:994)", () => {
 	const source = stripComments(readFileSync(new URL("GUISTORE.js", ROOT), "utf8"));
 	const body = source.slice(source.indexOf("function storePC("));
 	const head = body.slice(0, body.indexOf("if (!previousPC)"));

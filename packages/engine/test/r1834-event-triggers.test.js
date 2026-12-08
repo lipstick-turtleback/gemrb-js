@@ -2,7 +2,7 @@
 // r1834 (plan §7.1 step 2): StatTriggerLinks' event triggers. Their law is the *dispatch*: which
 // MatchTrigger/MatchTriggerWithObject id is asked, whether the object parameter and int0 are handed
 // over, and the extra gate (SecretDoorDetected's door type + open state). Oracles:
-// TargetUnreachable (Triggers.cpp:2977–2980), TriggerClick (GameScript.cpp:464),
+// TargetUnreachable (Triggers.cpp:2977–2980), TriggerClick as a triggernames row (GameScript.cpp:464),
 // FailedToOpen (:147), TrapTriggered (:3307–3310), TurnedBy (:4267–4270), SpellCast family
 // (:4216–4234), SecretDoorDetected (:4840–4850).
 

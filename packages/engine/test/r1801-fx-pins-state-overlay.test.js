@@ -59,7 +59,7 @@ function actor(services = { resolveEffect }) {
 	return a;
 }
 
-test("op 65 State:Blur sets STATE_BLUR and returns FX_PERMANENT (FXOpcodes.cpp:2808)", () => {
+test("op 65 State:Blur sets STATE_BLUR and returns FX_PERMANENT (FXOpcodes.cpp:2794)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(
@@ -262,7 +262,7 @@ test("op 163 FreeAction removes MovementRateModifier2 (0xb0) by opcode, not by s
 	assert.equal(other.TimingMode, FX_DURATION.INSTANT_LIMITED, "an unrelated opcode is untouched");
 });
 
-test("op 291 DisableOverlay writes IE_DISABLEOVERLAY from Parameter2 (FXOpcodes.cpp:7711)", () => {
+test("op 291 DisableOverlay writes IE_DISABLEOVERLAY from Parameter2 (FXOpcodes.cpp:7713)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(new Actor({}).maximumValues[IE.IE_DISABLEOVERLAY], 1);

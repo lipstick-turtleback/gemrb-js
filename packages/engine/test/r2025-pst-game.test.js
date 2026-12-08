@@ -66,7 +66,7 @@ test("pst/Game resolves to PST's module, not the shared one", () => {
 	assert.equal(typeof PstGame.CheckKarachUpgrade, "function");
 });
 
-test("EnterGame sets the party size, the protagonist mode, then PST's HUD (Game.py:12–16)", () => {
+test("EnterGame (Game.py:12–17) sets the party size, the protagonist mode, then PST's HUD", () => {
 	const svc = fakeSvc({ partySize: 6 });
 	PstGame.EnterGame(svc);
 	assert.equal(svc.game.partySize, 6, "GameSetPartySize(MAX_PARTY_SIZE)");

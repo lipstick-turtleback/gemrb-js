@@ -1,4 +1,4 @@
-// r1907 — DCOpenProfsWindow / DCMainSkillsPress (DualClass.py:446–493), hoisted to
+// r1907 — DCOpenProfsWindow / DCMainSkillsPress (DualClass.py:443–493), hoisted to
 // `dcOpenProfsWindowIn` / `dcMainSkillsPressIn` (the port used to merge the two). Laws: the
 // main skills button goes off and the step to 3 *before* the window is loaded (so a missing
 // window does not rewind the chain), `NewClassId` is re-read from clastext by class name, the

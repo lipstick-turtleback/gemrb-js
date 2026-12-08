@@ -31,7 +31,7 @@ test("tests/core/Test_Palette.cpp — SetColor/CopyColors store colours and the 
 	// Constructor
 	assert.equal(new Palette().isNamed(), false);
 
-	// SetAndGetColor (Palette.cpp:58–62)
+	// SetColor (Palette.cpp:55–59)
 	const c = new Color(0x12, 0x34, 0x56, 0);
 	const direct = new Palette();
 	direct.setColor(17, c);

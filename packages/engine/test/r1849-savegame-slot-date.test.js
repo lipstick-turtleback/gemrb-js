@@ -87,7 +87,7 @@ test("isSaveGameSlot rejects dot names and non-slot directory names (SaveGameIte
 	);
 });
 
-test("isSaveGameSlot requires the preview BITMAP (SaveGameIterator.cpp:222–228)", (t) => {
+test("isSaveGameSlot requires GetPreview (SaveGameIterator.cpp:144)", (t) => {
 	const fs = mount(t);
 	const services = { prefix: "baldur", worldMapName: ["worldmap"], enhancedEdition: true };
 	fs.makeDirectorySync("save/000000002-NoPreview");

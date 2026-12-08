@@ -282,7 +282,7 @@ test("r1980 DisplayMisc prints the favourites, the vanquished and the kill share
 	assert.ok(text.includes("[p]str11952: 75%[/p]"), ":903 the kill share");
 });
 
-test("r1980 DisplayMisc divides by zero defensively and logs a missing PCStats (GUIREC.py:892–904)", () => {
+test("r1980 DisplayMisc divides by zero defensively and logs a missing PCStats row (GUIREC.py:892–904)", () => {
 	const me = { KillsTotalXP: 0, KillsTotalCount: 0, JoinDate: 0, AwayTime: 0 };
 	const svc = spySvc({
 		pcStats: { 1: me },

@@ -5,7 +5,7 @@
 // The port asked the *host* for a `setGamedaysAndHourToken()` seam instead, so a headless boot never
 // refreshed the tokens and the host's version also ran an unrelated party-date write. The two
 // helpers now take the facade (`GemRB`), write through `SetToken`, and read `GetGameTime()` — which
-// is SECONDS (GUIScript.cpp:4775–4782), not ticks (W10-GUISC3-2).
+// is seconds (GUIScript.cpp:4775–4782), not ticks (W10-GUISC3-2).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

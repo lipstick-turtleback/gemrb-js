@@ -132,7 +132,7 @@ test("demo stores and the world map survive load + write", { skip }, async () =>
 		if (!bytes) continue;
 		const before = parseSto({ bytes, name: ref });
 		const after = parseSto({ bytes: putStore(storeFromRecord(before, ref)), name: ref });
-		// GetItem fixes an empty stock to 1, and CopyCREItem clears PurchasedAmount (STOImporter.cpp:152–200)
+		// GetItem fixes an empty stock to 1, and CopyCREItem clears PurchasedAmount (STOImporter.cpp:320)
 		const loaded = before.saleItems.map((item) => ({
 			...item,
 			stock: item.stock || 1,

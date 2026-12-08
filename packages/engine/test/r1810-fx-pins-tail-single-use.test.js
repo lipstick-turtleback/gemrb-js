@@ -137,7 +137,7 @@ test("op 137 ChantBadNonCumulative subtracts luck once (FXOpcodes.cpp:4495)", ()
 	assert.equal(a.getStat(IE.IE_LUCK), 8);
 });
 
-test("op 103 ChangeName and op 149 Identify (FXOpcodes.cpp:3586, 4822)", () => {
+test("ChangeName (FXOpcodes.cpp:3585) and op 149 Identify (FXOpcodes.cpp:4821)", () => {
 	const flags = [];
 	const reg = setup({ setEventFlag: (f) => flags.push(f) });
 	const pc = new Actor({});

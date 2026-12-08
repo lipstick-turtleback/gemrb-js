@@ -88,7 +88,7 @@ test("TOKENSPELL-3: the store rows write through the facade, not the engine-side
 	const { readFileSync } = await import("node:fs");
 	const source = readFileSync(new URL("../src/GUIScripts/GUISTORE.js", import.meta.url), "utf8");
 	assert.ok(source.includes('svc.SetToken("ITEMNAME"'), "the shopping rows publish ITEMNAME");
-	assert.ok(source.includes('svc.SetToken("ITEMCOST"'), "…and ITEMCOST (GUISTORE.py:346,355)");
+	assert.ok(source.includes('svc.SetToken("ITEMCOST"'), "…and ITEMCOST (GUISTORE.py:784)");
 	assert.equal(source.includes("svc.gs.setToken"), false, "the gs object is not the GemRB global");
 });
 

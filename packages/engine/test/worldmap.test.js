@@ -119,7 +119,7 @@ test("FindNearestEntry decrements to the 1000 boundary (WorldMap.cpp:228–246)"
 	assert.equal(wm.findNearestEntry("AR9999"), null, "no match down to boundary");
 });
 
-test("CalculateDistances BFS ×4 scale + GetDistance (WorldMap.cpp:248–317)", () => {
+test("CalculateDistances BFS ×4 scale + GetDistance (WorldMap.cpp:483)", () => {
 	const wm = buildMap();
 	assert.equal(wm.calculateDistances("AR0100", WMPDirection.EAST), 0);
 	assert.equal(wm.getDistance("AR0100"), 0);
@@ -193,7 +193,7 @@ test("UpdateReachableAreas via worlde.2da globals (WorldMap.cpp:520–541)", () 
 	assert.ok(wm.area_entries[2].AreaStatus & WMP_ENTRY.ADJACENT);
 });
 
-test("InsertAreaLink shifts indices; WorldMapArray (WorldMap.cpp:114–132,548–557)", () => {
+test("InsertAreaLink (WorldMap.cpp:114) shifts indices; WorldMapArray (WorldMap.cpp:542–557)", () => {
 	const wm = buildMap();
 	const newLink = Object.assign(new WMPAreaLink(), { AreaIndex: 2, DistanceScale: 1 });
 	wm.insertAreaLink(0, WMPDirection.EAST, newLink);

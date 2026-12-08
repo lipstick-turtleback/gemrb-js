@@ -29,7 +29,7 @@ const GAME = decodeURIComponent(
 );
 
 /** Boot BG2:EE headlessly and keep every diagnostics line the script setup emits.
- * `message` matters: CheckSynonym (GameScript.cpp:1441,1495,1547) and the EE RestPartyEx
+ * `message` matters: CheckSynonym (GameScript.cpp:1438–1441) and the EE RestPartyEx
  * supersede both log at that level, so a warning/error-only capture would silently
  * "pass" the synonym clause below. */
 async function bootCapture() {

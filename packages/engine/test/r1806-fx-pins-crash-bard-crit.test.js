@@ -175,7 +175,7 @@ test("op 301 CriticalHitModifier forwards through the eligibility filter (FXOpco
 	);
 });
 
-test("op 170 DamageAnimation is a presentation seam returning FX_NOT_APPLIED (FXOpcodes.cpp:5233)", () => {
+test("op 170 DamageAnimation is a presentation seam returning FX_NOT_APPLIED (FXOpcodes.cpp:5240)", () => {
 	const reg = setup();
 	const a = actor();
 	const calls = [];
@@ -213,7 +213,7 @@ test("op 280 ForceSurgeModifier is STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE) (FX
 	assert.equal(additive.getStat(IE.IE_FORCESURGE), 41);
 });
 
-test("op 297 Protection:Turn sets IE_NOTURNABLE from Parameter2 (FXOpcodes.cpp:7759)", () => {
+test("op 297 Protection:Turn sets IE_NOTURNABLE from Parameter2 (FXOpcodes.cpp:7761)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(

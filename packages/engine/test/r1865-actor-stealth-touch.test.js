@@ -150,7 +150,7 @@ const hideCtx = (over = {}) => {
 };
 
 const neighbour = (over = {}) => ({
-	// withinRange() reads the observer's own Pos (Core.cpp:198–201)
+	// withinRange() reads the observer's own Pos (Core.cpp:203)
 	Pos: over.pos ?? new Point(100, 100),
 	getStat: (s) => {
 		if (s === IE.IE_STATE_ID) return over.state ?? 0;

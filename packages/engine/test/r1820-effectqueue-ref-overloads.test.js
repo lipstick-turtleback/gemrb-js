@@ -105,7 +105,7 @@ test("r1820 ref removals: an unresolvable EffectRef expires nothing", () => {
 	assert.equal(
 		q.effects[1].TimingMode,
 		FX_DURATION.JUST_EXPIRED,
-		"positive control: JUST_EXPIRED (EffectQueue.cpp:1321)",
+		"positive control: FX_DURATION_JUST_EXPIRED (EffectQueue.cpp:1327)",
 	);
 	assert.equal(q.effects[2].TimingMode, FX_DURATION.JUST_EXPIRED);
 });

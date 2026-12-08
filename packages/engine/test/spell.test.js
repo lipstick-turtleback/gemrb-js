@@ -71,7 +71,7 @@ test("GetCastingDistance: min(Range, visual), TARGET_DEAD infinite (Spell.cpp:28
 	assert.equal(s.getCastingDistance(actor), 50, "level 6 → header 1");
 });
 
-test("ContainsDamageOpcode / ContainsTamingOpcode (Spell.cpp:315–341)", () => {
+test("ContainsDamageOpcode (Spell.cpp:357) / ContainsTamingOpcode (Spell.cpp:373)", () => {
 	const s = new Spell();
 	s.ext_headers = [hdr({ features: [fx({ Opcode: 12 })] })];
 	assert.ok(s.containsDamageOpcode());

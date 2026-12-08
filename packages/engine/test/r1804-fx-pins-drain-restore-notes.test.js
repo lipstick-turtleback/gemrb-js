@@ -92,7 +92,7 @@ test("op 244 terminates on an adversarial Parameter1 (rule 21) — the book boun
 	assert.equal(calls, 3, "two successful depletes, then the failing one that breaks");
 });
 
-test("op 261 RestoreSpells forwards both parameters to Actor.RestoreSpellLevel (FXOpcodes.cpp:7247)", () => {
+test("op 261 RestoreSpells forwards both parameters to Actor.RestoreSpellLevel (FXOpcodes.cpp:7250)", () => {
 	const reg = setup();
 	const seen = [];
 	const a = new Actor({});
@@ -122,7 +122,7 @@ test("op 254 RemoveMapNote removes by position, and delays while mapless (FXOpco
 	assert.deepEqual(removed, [e.Pos], "RemoveMapNote(fx->Pos) uses the effect position");
 });
 
-test("op 199 Bounce:SpellLevel or-ises BNC_LEVEL into IE_BOUNCE (FXOpcodes.cpp:5817)", () => {
+test("op 199 Bounce:SpellLevel or-ises BNC_LEVEL into IE_BOUNCE (FXOpcodes.cpp:5820)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_BOUNCE, BNC.OPCODE); // a bounce on the opcode axis

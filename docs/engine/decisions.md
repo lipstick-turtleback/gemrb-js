@@ -9748,3 +9748,40 @@ The rest was the neighbouring-body family, read end-to-end: `TryToDefend` 1810�
 `SetStat` 2524, `GetHighestLevel` 10803, `DelMap` 747–826, `HandleBonus` 876–890,
 `SetSubtitles` `MoviePlayer.cpp:21`, `Length` `PosixFile.cpp:33–40`, `AddLRSuffix` 2369,
 `GetPartySize` 4754.
+
+## 2026-12-07 · r2153 — GUI-5 closes: forty-eight test files (47 rows), backlog 58 → 8
+
+The sweep's own scope is done. 1 017 named cites were off their definition when the tracker
+started reporting properly; **8 remain, and all 8 are in the two files the concurrent session
+owns** (`GameControl.js` 5, `Scriptable.js` 2) plus `r1464-cheat-keys.test.js`. 8 228 named
+cites are checked, 0 are stale.
+
+Three rows this round were **relapses of my own earlier edits**, and the immediate re-run is
+what caught them: `TranslucentBlt`/`StaticAnims` — the `OptCheckbox` calls are at
+`GUIOPT.py:168/:169`, one below where I had just moved them; `LeftTopIndex` — my split left
+the old `104–109` range, but the `SetupScrollBar` call is at `:446`.
+
+Two **port-only identifiers** were the last of that family: `TriggerClick` (a triggernames
+row, not a C++ symbol — the cite is prose now) and `SetAndGetColor` (upstream is
+`Palette::SetColor`, `:55–59`). Two **2da/alias names**: `CAN_STUFF` lives in
+`ITMActions` at `GUIScript.cpp:9110` while `GUISTORE.py:1148` is the row that tests it, and
+`FILLBAR` is the BAM name handed to `ButtonHP.SetBAM` at `PortraitWindow.py:63`.
+
+The rest was the neighbouring-line family, read end-to-end: `FX_PERMANENT` 2794,
+`Parameter2` 7713/7761, `RestoreSpellLevel` 7250, `IE_BOUNCE` 5820, `fx.Pos` 4033,
+`FX_NOT_APPLIED` 5240, `ChangeName` 3585, `FX_DURATION_JUST_EXPIRED` 1327, `PASSABLE`
+`PathFinder.h:204`, `CachedActorsState` 68, `GetPreview` 144, `CanMoveItem` 9407,
+`DCMainSkillsPress` 443, `GemRB.Roll` 4572, `GetItem` 9212, `IE_GUI_BUTTON_PICTURE`
+`Button.h:29`, `EnterGame` `Game.py:12–17`, `Resource` 4985, `CheckSynonym` 1438,
+`GetGameVar` 4156, `PointInside` `Region.h:139`, `PurchasedAmount` 320, `Xor` 615,
+`GEM_ERROR` 146, `CreateSprite` 351–366, `CreateStats`/`SetActionButtonRow`/`InitButtons`
+6522/9081/9978, `ContainsDamageOpcode` 357, `ContainsTamingOpcode` 373, `ResetMC` 10570,
+`SetupFist` 10098, `RemoveItem` 326, `RemoveItemByName` 337, `SEARCHMAP_TILE_DIAGONAL` 531,
+`GetDistance` 483, `WorldMapArray` 542.
+
+**What the sweep proved about the tracker.** A name-checked cite is a claim about *one
+identifier in one file*: prose in the name slot, a grouped `A / B (x–y)` pair, a header
+inline cited as a `.cpp` body, a renamed or port-invented name, and a range that starts on
+the line above or ends in the next function were 95 % of the 1 009 rows. All five are now
+Lesson 49 in `lessons-learned.md`, and each round's rule is: apply, re-run the checker, fix
+what it still reports, then gate.

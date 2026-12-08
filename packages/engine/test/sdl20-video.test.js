@@ -192,7 +192,7 @@ test("engine Sprite2D objects are adopted once and follow SetPalette", () => {
 	assert.equal(a.format.palette, spr.format.palette);
 });
 
-test("RLE sprites are decoded like SDLVideoDriver::CreateSprite (SDLVideo.cpp:340–350)", () => {
+test("RLE sprites are decoded like SDLVideoDriver::CreateSprite (SDLVideo.cpp:351–366)", () => {
 	const { video, pixel } = driver();
 	const pal = new Palette();
 	pal.setColor(2, new Color(10, 20, 30, 255));

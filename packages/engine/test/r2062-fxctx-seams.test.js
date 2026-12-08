@@ -90,7 +90,7 @@ test("every ctx seam the opcode plugins read is supplied by boot (or by the plug
 	assert.deepEqual(missing, [], "a handler reads a seam nothing supplies");
 });
 
-test("fx_play_movie plays the effect's Resource (FXOpcodes.cpp:4983)", () => {
+test("fx_play_movie plays the effect's Resource (FXOpcodes.cpp:4985)", () => {
 	// Upstream: core->PlayMovie(fx->Resource) then FX_NOT_APPLIED — an instant effect that must not
 	// stick. Before r2062 `ctx.playMovie` had no supplier, so the movie never played.
 	const played = [];

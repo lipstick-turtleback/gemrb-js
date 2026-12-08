@@ -62,7 +62,7 @@ function mover(x = 0, y = 0) {
 	};
 }
 
-test("op 124 DimensionDoor mode 0 moves the target to fx.Pos (FXOpcodes.cpp:4026)", () => {
+test("op 124 DimensionDoor mode 0 moves the target to fx.Pos (FXOpcodes.cpp:4033)", () => {
 	const reg = setup();
 	const target = mover(10, 20);
 	const e = fx({ Opcode: 124, Parameter2: 0 });

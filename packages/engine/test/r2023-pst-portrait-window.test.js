@@ -218,7 +218,7 @@ test("the state cycles are not animated and stop the chain (PortraitWindow.py:12
 	assert.equal(svc.calls.filter((c) => c[0] === "roll").length, 0);
 });
 
-test("the HP bar is the ratio colour plus the clipped FILLBAR (PortraitWindow.py:147–159)", () => {
+test("the HP bar is the ratio colour plus the clipped FILLBAR (PortraitWindow.py:63)", () => {
 	const window = fakeWindow();
 	const svc = fakeSvc({ pcs: { 1: { hp: 10, maxHP: 20 } }, window, rolls: [1] });
 	Pst.UpdatePortraitButton(svc, window.getControl(0));
@@ -386,6 +386,6 @@ test("OpenPortraitWindow wires the pane (PortraitWindow.py:35–67)", () => {
 
 test("the placeholder BAM and PLAY_ONCE flags are the upstream ones (PortraitWindow.py:56, 125)", () => {
 	assert.equal(AnimationFlags.Once, 8, "GUIDefines.py:171 A_ANI_PLAYONCE = Animation::Flags::Once");
-	assert.equal(ButtonFlags.PICTURE, 0x2, "IE_GUI_BUTTON_PICTURE (Button.h:53)");
+	assert.equal(ButtonFlags.PICTURE, 0x2, "IE_GUI_BUTTON_PICTURE (Button.h:29)");
 	assert.equal(ButtonState.LOCKED, ButtonState.LOCKED);
 });

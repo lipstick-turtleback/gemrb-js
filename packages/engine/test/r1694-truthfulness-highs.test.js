@@ -334,7 +334,7 @@ test("r1694 P0-4a: shopping rows carry LeftIndex (GUISTORE.py:346) / RightIndex 
 	assert.equal(win.getControl(13 + 3).value, 3);
 });
 
-test("r1694 P0-4c: the store scrollbars bind LeftTopIndex (GUISTORE.py:104–109) / RightTopIndex (GUISTORE.py:455)", () => {
+test("r1694 P0-4c: the store scrollbars bind LeftTopIndex (GUISTORE.py:446) / RightTopIndex (GUISTORE.py:455)", () => {
 	const windows = new WindowManager();
 	const win = mkShoppingWindow(windows);
 	const vars = new Map();
