@@ -480,7 +480,7 @@ activation laws out of GemRB produced the map-level spec
   Manhattan px and always-≤ — both replaced with the law (this alone kills the
   phantom dialog's 90-ft trigger).
 - **Clock family** (`Triggers.cpp:3262–3288`) rides `GemRB::Schedule(mask,
-GameTime)` (`misc/Globals.h:158`): `hour_sec = 300`, `hour_size = 4500`,
+GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): `hour_sec = 300`, `hour_size = 4500`,
   day = 7200 s; sim equivalent `1 << Math.floor(((t − 2250) >>> 0 / 15 % 7200) / 300)`
   — 2250 = the dawn hour offset GemRB folds into `GameTime`
   (`Interface.cpp:908–911`). **Upstream quirks verbatim**: hour 0 = the

@@ -184,14 +184,14 @@ control-status bit — there is no per-window visibility API in play.
   by calling `RemoveScriptingRef` on **its owning object** (`GetObject()`), then
   `AssignScriptingRef`. Registry law: `ScriptEngine::GUIDict` group→id→ref
   (`core/ScriptEngine.cpp:11–37`, collision refused), `View::ReplaceScriptingRef`
-  (`core/View.cpp:895–912`) re-creates via virtual `CreateScriptingRef`,
+  (`core/GUI/View.cpp:895–912`) re-creates via virtual `CreateScriptingRef`,
   `RemoveScriptingRef` tombstones the slot into group `__DEL__`
-  (`core/View.cpp:914–918`). Ref classes: `ViewScriptingRef`/`WindowScriptingRef`/
+  (`core/GUI/View.cpp:914–918`). Ref classes: `ViewScriptingRef`/`WindowScriptingRef`/
   `ControlScriptingRef` (`GUIScriptInterface.h:14–120`); `GetWindow`
   (`GUIScriptInterface.cpp:39–43`) resolves **only** `WindowScriptingRef`s.
   Every CHU window gets a pack alias at creation:
   `GUIFactory::CreateWindow` → `RegisterScriptableWindow(win, winPack, winId)`
-  (`plugins/GUIFactory/GUIFactory.cpp:14–22`, `core/GUIScriptInterface.cpp:81–87`).
+  (`core/GUI/GUIFactory.cpp:14–22`, `core/GUI/GUIScriptInterface.cpp:81–87`).
 - **`ToggleViewsVisible(visible, group)`** (`core/Interface.cpp:1839–1847`): for
   `group=="HIDE_CUT"` it first mirrors the intent into `Game::ControlStatus` —
   `SetControlStatus(CS_HIDEGUI, visible ? NAND : OR)` (`CS_HIDEGUI` = 16,
@@ -205,7 +205,7 @@ control-status bit — there is no per-window visibility API in play.
   then `RunFunction("MessageWindow", "UpdateControlStatus")` and **return** — so
   a control-status change is applied once, synchronously, on the next tick.
 - **Deferred**: `RegisterScriptableControl` + `ModifiedCtrlIdForWin`
-  (`core/GUIScriptInterface.cpp:8–16,58–78`) — the high-bit remap that lets
+  (`core/GUI/GUIScriptInterface.cpp:8–16,58–78`) — the high-bit remap that lets
   `GetControl` resolve aliased controls; unported, needed when GUI scripts start
   fetching controls by alias.
 - **JS seams/deviations**: `ControlStatus`/`EventFlags` in `core/Interface.js`;

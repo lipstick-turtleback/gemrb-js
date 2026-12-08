@@ -9942,3 +9942,40 @@ that proves it. Three of this session's four checkers were written, run green, a
 marker that exempted its own fix, the function-level rule that cannot see a branch, the three-line
 window that let a function's doc comment answer for its loop. Each was caught by writing the defect
 back for one minute.
+
+## 2026-12-08 — the specs are the law, so their cites get a guard (r2159)
+
+Rule 10 makes `docs/engine/specs/` authoritative: "later work cites the docs and must not re-read
+upstream C++ for questions the docs already answer". That only holds if the cite can be opened. But
+`check-oracle-cites` deliberately skips `docs/`, for a good reason — the decision log and the audit
+reports record history, and a dated entry quoting a range as it stood must not be rewritten. The
+specs are the other case: they are read *now*, as instructions. Nothing was checking them.
+
+`scripts/check-spec-cites.mjs` does, inside `npm run check`: **2 630 cites in 55 spec files**,
+each resolved against the vendored oracle. Two deliberate policy choices:
+
+- **Any same-named file may satisfy the span.** The oracle carries `GUIJRNL.py` in both
+  `GUIScripts/` and `GUIScripts/pst/`, so a bare `GUIJRNL.py:200` is accepted when *some* candidate
+  has 200 lines. A cite that names a directory must match it as a path suffix, which is what catches
+  `core/Game/Game.cpp` (the real file is `core/Game.cpp`).
+- **The span must fit the file** — `1 ≤ start ≤ end ≤ lineCount` — because an overrun is exactly how
+  the three clipped spans appeared (`GUIAnimation.cpp:14–95` in an 84-line file).
+
+It found **21 unresolvable cites in 8 of the 55 files**, in two shapes. Seventeen were a path
+*remembered* rather than looked up: `core/Game/Game.cpp`, `core/Map/Map.cpp`, `core/View.cpp`,
+`core/GUIScriptInterface.cpp` and `plugins/GUIFactory/…` (all of those live under `core/GUI/`),
+`Scriptable/Actions.cpp` (`core/GameScript/Actions.cpp`), `Scriptable/PSTOpcodes.cpp`
+(`plugins/PSTOpcodes/…`), `plugins/CreImporter/…` (the directory is `CREImporter`), and one file
+that does not exist at all — `misc/Globals.h:158` for the `hour_sec`/`hour_size` constants, which are
+`core/Interface.cpp:908–909` with the fields at `core/Interface.h:108–109`. Four were spans that
+overran their file, and one pointed at a blank line (`core/Game/Game.cpp:676`; the `GetMap`
+overloads start at 677).
+
+Every replacement was read in the oracle before it was written — `Game::CheckPartyBanter` really does
+close at 2543, `GUIAnimation.cpp` ends at 84, `SAVImporter::AddToSaveGame` starts at 83. That is the
+point of the guard's placement: a spec fix is a *port* claim, so it gets the same "look at the three
+lines" discipline a code cite gets, not a search-and-replace.
+
+Floors, as with the other guards: the tree test fails below 2 500 cites or 50 spec files, so a broken
+regex cannot report clean; the mutation (re-breaking `SAVImporter.cpp:83–132`) fails at
+`savegame.md:65`.

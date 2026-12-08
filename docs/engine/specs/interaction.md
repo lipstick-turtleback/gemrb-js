@@ -207,7 +207,7 @@ The hint and the cursor are one decision made per frame in `WindowManager::DrawM
 (`core/GUI/WindowManager.cpp:476–497`):
 
 - `cursorPos = EventMgr::MousePos()` and `tooltipPos = cursorPos` — the hint is **centered on the
-  pointer by design**: `Tooltip::Draw` (`core/GUI/Tooltip.cpp:109–130`) does `Region textr(pos,
+  pointer by design**: `Tooltip::Draw` (`core/GUI/Tooltip.cpp:107–128`) does `Region textr(pos,
 textSize); textr.x -= textr.w / 2;` under the comment "the tooltip is centered at pos", and with a
   background also `textr.h = maxs.h; textr.y = pos.y - textr.h / 2;`, then `Print` with
   `IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE`.

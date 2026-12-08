@@ -503,7 +503,7 @@ all; it landed with round 50 below.
 **Where.** `combat.js` damage assembly in `attackRoll`; `area-boot.js`
 seeds the CRE flags dword into `STAT.MC_FLAGS` (slot 215, `ie_stats.h:514`)
 via `seedBase`, mirroring the raw import read `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
-(`plugins/CreImporter/CreImporter.cpp:829`). The weapon header carries the
+(`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the
 alt triplet (`altDiceSides`/`altDiceThrown`/`altDamageBonus`, Item.h, read
 in `ITMImporter.cpp`) through `loadWeapon`.
 
