@@ -6,6 +6,19 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2193 — wave 17: the time-of-day conditional stops parsing itself
+
+`COND_TIMEOFDAY` synthesised a script string — `` `TimeOfDay(${fx.IsVariable})` `` — and pushed it
+back through `evaluateString` and the install's `trigger.ids`, when upstream builds a `Trigger`,
+sets `int0Parameter = fx->IsVariable` and calls `GameScript::TimeOfDay(nullptr, parameters)`
+directly (FXOpcodes.cpp:6585–6590). The band law reads only that word (Triggers.cpp:3965–3981), so
+the round trip bought nothing and added a dependency on the IDS prototype: an install whose
+`trigger.ids` spells `TimeOfDay` differently (or lacks the row) silently answered false. The
+opcode now calls a `timeOfDay(which)` seam that reads `core->Time.GetHour(core->GetGame()->GameTime)`
+and applies the shared band law; the handler has no string path left.
+
+| W17-S4-11 | P3 | `plugins/FXOpcodes/handlers.js:4566–4569` | `COND_TIMEOFDAY` re-parses a synthesised script string instead of calling the trigger function with a hand-built `Trigger` (`FXOpcodes.cpp:6585–6590`; band law `Triggers.cpp:3965–3981` reads `int0Parameter` only), so it now depends on the install's `trigger.ids` prototype | `fixed r2193`. The conditional calls `ctx.timeOfDay(fx.IsVariable)`; boot's opcode services supply it as `timeOfDay(timeStruct.getHour(game.gameTime), which)` — the same band law the `TimeOfDay` trigger uses — so no string is parsed and the IDS prototype plays no part. Pin: `fxopcodes.test.js` (a matching band casts and receives `int0Parameter` 3; a non-matching band records the word and casts nothing). |
+
 ## 2026-12-08 · r2192 — wave 17: the script diagnostics' symbol format, and the mod-detection seam
 
 Two rows whose common shape is a diagnostic that could not tell the truth. `printFunction` sliced

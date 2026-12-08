@@ -5732,6 +5732,26 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 	e.Modified[IE.IE_MAXHITPOINTS] = 10;
 	cond.fn(e, e, fx({ Parameter1: 0, Parameter2: 2 /* COND_HP_HALF */, Resource: "SP3" }));
 	assert.equal(casts.length, 2);
+	// COND_TIMEOFDAY (W17-S4-11): the conditional passes `fx->IsVariable` to the band law
+	// (Triggers.cpp:3965–3981, FXOpcodes.cpp:6585–6590) instead of re-parsing a synthesised
+	// "TimeOfDay(N)" string through trigger.ids.
+	const hours = [];
+	const condCtx = { ...ctx, timeOfDay: (which) => hours.push(which) > 0 && which === 3 };
+	const condTime = buildFxOpcodes(condCtx).find((x) => x.name === "CastSpellOnCondition");
+	const castsBefore = casts.length;
+	condTime.fn(
+		e,
+		e,
+		fx({ Parameter1: 0, Parameter2: 13 /* COND_TIMEOFDAY */, IsVariable: 3, Resource: "SPN" }),
+	);
+	assert.deepEqual(hours, [3], "int0Parameter = fx->IsVariable");
+	assert.equal(casts.length, castsBefore + 1, "a matching band casts");
+	assert.deepEqual(casts.at(-1), [e, "SPN"]);
+	// a different band (NIGHT) answers false for the same hour word
+	hours.length = 0;
+	condTime.fn(e, e, fx({ Parameter1: 0, Parameter2: 13, IsVariable: 2, Resource: "SPN2" }));
+	assert.deepEqual(hours, [2]);
+	assert.equal(casts.length, castsBefore + 1, "no cast when the band does not match");
 	// GenerateWish (FXOpcodes.cpp:7966–7998): wishcode.2da [spell, min, max] rows; the row
 	// whose range holds WIS casts. Every start row lands on the matching one.
 	const rows = [

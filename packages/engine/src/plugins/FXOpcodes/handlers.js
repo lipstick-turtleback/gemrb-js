@@ -4565,7 +4565,11 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 			break;
 		case P.COND_TIMEOFDAY: // BGEE: Night Club
 			if (actor !== target) break;
-			condition = Boolean(ctx.evaluateString?.(target, `TimeOfDay(${fx.IsVariable})`));
+			// FXOpcodes.cpp:6585–6590 — `parameters->int0Parameter = fx->IsVariable;
+			// GameScript::TimeOfDay(nullptr, parameters)`: the band law reads only that word
+			// (Triggers.cpp:3965–3981). Calling it directly replaces a synthesised
+			// "TimeOfDay(N)" string re-parsed through the install's trigger.ids (W17-S4-11).
+			condition = ctx.timeOfDay ? Boolean(ctx.timeOfDay(fx.IsVariable)) : false;
 			break;
 		case P.COND_NEARX: // PersonalSpaceDistance([ANYONE], 'Extra')
 			nearest = getNearestOf(map, target, ORIGIN_SEES_ENEMY, ctx.hasFeature);

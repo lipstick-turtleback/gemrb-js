@@ -10909,3 +10909,17 @@ the debug synonym limb, with the two EE expectations updated) and `wave17-s6-gam
 assertions for the boot wiring and the host call).
 
 Ledger 14 open rows (7 of them wave-17), all P3.
+
+## 2026-12-08 — wave 17, fifteenth fix round: the conditional asks the clock, not the parser
+
+`COND_TIMEOFDAY` synthesised a `TimeOfDay(N)` string and pushed it back through
+`evaluateString`, i.e. through the script parser and the install's `trigger.ids`. Upstream builds a
+`Trigger`, sets `int0Parameter = fx->IsVariable` and calls `GameScript::TimeOfDay(nullptr,
+parameters)` (FXOpcodes.cpp:6585–6590); the band law reads that word and nothing else
+(Triggers.cpp:3965–3981). The round trip therefore added a dependency on the IDS prototype — a
+different spelling or a missing row answered false — while computing what a two-line band check
+computes. The opcode now calls a `timeOfDay(which)` seam on its services bag, wired in boot as
+`timeOfDay(timeStruct.getHour(game.gameTime), which)`; the string path is gone, and the pin records
+the word that reaches the law.
+
+Ledger 13 open rows (6 of them wave-17), all P3.

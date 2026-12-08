@@ -3054,6 +3054,10 @@ export async function bootEngine({
 		displayStringCoreVC: (target, vc) => displayStringCoreVC(target, vc, DSF.HEAD),
 		// GameScript::EvaluateString (GameScript.cpp:2004–2018)
 		evaluateString: (sender, text) => script?.runtime.evaluateString(sender, text) ?? 0,
+		// GameScript::TimeOfDay's band law over core->Time.GetHour(core->GetGame()->GameTime)
+		// (Triggers.cpp:3965–3981) — the COND_TIMEOFDAY conditional passes
+		// `fx->IsVariable` as int0Parameter and nothing else (FXOpcodes.cpp:6585–6590).
+		timeOfDay: (which) => timeOfDay(timeStruct.getHour(game?.gameTime ?? 0), which),
 		// GlobalTimer::SetScreenShake (GlobalTimer.cpp:266–278)
 		setScreenShake: (x, y, count) => timer.setScreenShake(new Point(x, y), count),
 		// fx_sparkle → Map::Sparkle (FXOpcodes.cpp:2286): Parameter3 is the FragAnimID,
