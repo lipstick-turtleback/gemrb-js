@@ -2739,3 +2739,25 @@ followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointre
     spread source and the engine's hook bag, so a "duplicate" may be the only supplier in the other role),
     and the census-parser rule (teach it `get/set`, assert a floor on what it matched). Probe output stays in
     `grb-tmp/`; the pins are the four test files named in items 57–58 plus the classic gate.
+
+60. **r2113 — the live CHU audit was binding the hook bag; the PLT/alias noise is upstream's (FA-83, FA-84).**
+    `npm run chu:live` — the audit that opens the real panels through the ported scripts, renders them and
+    clicks every control — exited 1 with `inventory FAILED: svc.getFont is not a function`: the tool bound
+    `engine.guiHooks.windowServices` (the **hook** bag) as the script bag, exactly r2111's FA-81 shape one
+    layer out. It had been green because the host duplicated 24 facade bindings; the moment r2111 deleted the
+    camelCase `getFont` forward, the one panel that draws the paperdoll and the encumbrance numbers dropped
+    out of the audit silently. The tool builds `{ ...engine.guiScriptSvc (), ...engine.guiHooks.windowServices }`
+    now (its own comment says which bag is which), and the census test grew a second case that **scans
+    `tools/*.mjs`** for the direct assignment — mutation-checked: restoring the old line fails the test with
+    the message naming the tool (FA-83). All seven panels audit with `EXIT=0`: inventory 75 controls/18
+    clicked, records 45/39, journal 13/13, mage 53/53, priest 51/51, map 6/6, options 12/6 — the first time
+    the inventory panel has been inside that sweep.
+    The same run prints 101 warning/error lines; two families were unknown to `known-issues.md` and are now
+    recorded there with evidence (FA-84): the four `PLT plt:<ref> … Invalid PLT header` lines are **data**
+    (BG2:EE's `data/PaperDol.bif` stores the `pdolls.2da` PLTs as `BAMCV1` streams, and `BAMCV1` is
+    decompressed only by `BAMImporter` — `PLTImporter` has no compressed branch either upstream; this
+    install's own `GemRB.log` shows its VFS not resolving the refs at all), and the two alias lines are the
+    rule-12 face of `ScriptEngine`'s duplicate-ref refusal, which upstream performs silently. Nothing was
+    fixed because nothing diverges: `Button_SetPLT` takes the paperdoll-BAM branch in both engines
+    (`GUIScript.cpp:3474–3479`). The remaining 95 lines were already accepted entries (`Bad signature`,
+    `KeyMap: Ignoring key a`, the scrollbar template, the search-path misses).

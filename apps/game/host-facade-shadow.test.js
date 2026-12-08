@@ -10,7 +10,7 @@
 // shrink-only `SHADOWED` list below.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const ROOT = new URL("../../", import.meta.url);
@@ -145,4 +145,21 @@ test("the host bags carry no member that shadows an engine GUI-script binding", 
 
 	const shadows = [...hostMembers].filter((name) => engineNames.has(name)).sort();
 	assert.deepEqual(shadows, SHADOWED);
+});
+
+/**
+ * The other half of the same trap (FA-81, FA-83): a *harness* that binds the raw hook bag as if it
+ * were a script bag. Production hands the scripts `{ ...eng.guiScriptSvc(), ...host }`
+ * (`apps/game/gui-window.js:594`, `:602`); `guiHooks.windowServices` is only what the host injects.
+ * The audit tools are exactly the place where the two got confused, so they are scanned too.
+ */
+test("no tool binds the host hook bag as if it were a script bag", () => {
+	const hookBag = /=\s*(?:engine|eng)\.guiHooks\.windowServices\s*;/;
+	for (const name of readdirSync(new URL("tools/", ROOT)).filter((f) => f.endsWith(".mjs"))) {
+		const source = stripComments(read(`tools/${name}`));
+		assert.ok(
+			!hookBag.test(source),
+			`${name} must build { ...engine.guiScriptSvc(), ...engine.guiHooks.windowServices }`,
+		);
+	}
 });

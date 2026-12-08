@@ -161,7 +161,11 @@ const windows = await openHudCanvas(
 );
 if (!windows) throw new Error(`the ${pack} HUD did not load`);
 const { events, manager } = prepared;
-const svc = engine.guiHooks.windowServices;
+// The bag the GUI scripts are bound with (apps/game/gui-window.js): the host's seams over the
+// engine facade. `guiHooks.windowServices` alone is the host's *hook* bag — it carries only what
+// the host injects, so a binding the host no longer duplicates (r2111) is missing there and the
+// panel would fail on the harness's gap (`svc.getFont is not a function`, FA-83).
+const svc = { ...engine.guiScriptSvc(), ...engine.guiHooks.windowServices };
 // Never let an audit click write to the install or leave the process.
 const stubs = { saveConfig: () => {}, quitGame: () => 0, exit: () => 0, loadGame: () => 0 };
 for (const [name, fn] of Object.entries(stubs)) if (typeof svc[name] === "function") svc[name] = fn;

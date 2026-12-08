@@ -8543,3 +8543,46 @@ generic families these rounds produced, each phrased as prevention + detection +
 
 FA-82 records (a) and (b) as verified-clean rows. No code change this round; the pins remain the four test
 files named in plan items 57–58.
+
+## 2026-12-08 · r2113 — the audit was binding the hook bag, and the PLT noise is the data
+
+`npm run chu:live` is the closest thing this repo has to "boot the game and click everything": it opens
+each authored panel through the ported GUI scripts against the real install, renders it, and drives every
+control. It had been exiting 0. After r2111 it exited 1 with one line — `inventory FAILED: svc.getFont is
+not a function` — and that one line is the whole lesson, because the panel had been *outside* the audit
+without saying so: the tool bound `engine.guiHooks.windowServices`, the **hook** bag, as if it were the bag
+the scripts get. Production builds `{ ...eng.guiScriptSvc (), ...hostWindowServices }` for the scripts and
+publishes the host literal raw only as `guiHooks.windowServices`; the two are the same object in one role
+and different objects in the other. While the host still duplicated 24 facade bindings the tool could not
+tell the difference; the first deletion it noticed was `getFont`, which `GUIINV.js:109`/`:229` needs for the
+encumbrance numbers.
+
+So the fix is the same one r2111 made for `gui-dualclass.test.js`, in the tool this time: build the bag
+production builds, and say which is which in the comment above it. The census test grew a second case that
+scans `tools/*.mjs` for the direct `= engine.guiHooks.windowServices;` assignment and fails naming the tool
+— mutation-checked by restoring the old line (it fails) and putting the fix back (it passes). With that, all
+seven panels audit: inventory 75 controls/18 clicked, records 45/39, journal 13/13, mage 53/53, priest
+51/51, map 6/6, options 12/6, exit 0. The inventory paperdoll and encumbrance labels are inside the sweep
+for the first time.
+
+The run then hands over 101 warning/error lines, and triaging them is the second half of the round. Ninety-five
+were already accepted entries. Two families were not, and neither is a defect:
+
+- four `PLT plt:<ref> could not be loaded: Invalid PLT header` lines (the `pdolls.2da` set). The EE install's
+  `data/PaperDol.bif` stores those entries as **BAMCV1** streams — probed: 1076 bytes, signature `BAMCV1  `,
+  while the real `BAM V1` paperdoll art sits in `data/GUIIcon.bif` under the same name and a different
+  extension. `BAMCV1` is decompressed only by `BAMImporter` (`:24`); `PLTImporter::Import` accepts the
+  literal `PLT V1  ` and nothing else (`:25–28`), so upstream refuses the same bytes. This install's own
+  `GemRB.log` shows its VFS not even resolving the refs (`Cache file Cache/PaperDol.bif not found`), so the
+  two engines reach the same place by different roads: no PLT, and `Button_SetPLT` takes its paperdoll-BAM
+  branch with the palette colours (`GUIScript.cpp:3474–3479`). Our warning is the rule-12 face of the refusal;
+  documented, not "fixed", because the pinned law is the oracle's.
+- two alias lines (`Alias PORTWIN 0 refused: id already taken in that group`, `Window alias GUIINV 3
+  registered over an existing alias`). `View::AssignScriptingRef` (`View.cpp:937–946`) hands the ref to
+  `ScriptEngine::RegisterScriptingRef`, which refuses a duplicate group+id; upstream then deletes the new ref
+  **silently**. A panel re-initialised in one session (the audit opens the portrait and inventory windows more
+  than once) re-adds the same alias and lands exactly there. The state after the refusal is upstream's; only
+  the line is ours.
+
+Both are now `known-issues.md` entries with their evidence, which is the point of that file: the next round
+that sees them does not re-dig. FA-83, FA-84.
