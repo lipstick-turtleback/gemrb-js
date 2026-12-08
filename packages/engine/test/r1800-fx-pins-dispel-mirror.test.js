@@ -86,7 +86,7 @@ function dispelTarget() {
 	return a;
 }
 
-test("op 220 DispelSchool removes by level with MATCHSCHOOL (FXOpcodes.cpp:6306)", () => {
+test("op 220 DispelSchool removes by level with RL_MATCHSCHOOL (FXOpcodes.cpp:6308), in fx_dispel_school (:6306–6310)", () => {
 	const reg = setup();
 	const a = dispelTarget();
 	const e = fx({ Opcode: 220, Parameter1: 3, Parameter2: 42 });
@@ -95,7 +95,7 @@ test("op 220 DispelSchool removes by level with MATCHSCHOOL (FXOpcodes.cpp:6306)
 	assert.equal(RL.MATCHSCHOOL, 2, "EffectQueue.h:45–48");
 });
 
-test("op 221 DispelSecondaryType uses MATCHSECTYPE (FXOpcodes.cpp:6312)", () => {
+test("op 221 DispelSecondaryType uses RL_MATCHSECTYPE (FXOpcodes.cpp:6314), in fx_dispel_secondary_type (:6312–6316)", () => {
 	const reg = setup();
 	const a = dispelTarget();
 	const e = fx({ Opcode: 221, Parameter1: 4, Parameter2: 7 });
@@ -103,7 +103,7 @@ test("op 221 DispelSecondaryType uses MATCHSECTYPE (FXOpcodes.cpp:6312)", () => 
 	assert.deepEqual(a.fxqueue.calls.removeLevelEffects, [[4, RL.MATCHSECTYPE, 7, a]]);
 });
 
-test("ops 229/230 DispelSchool|SecondaryType One add REMOVEFIRST (FXOpcodes.cpp:6424, 6432)", () => {
+test("ops 229/230 DispelSchool|SecondaryType One add RL_REMOVEFIRST (FXOpcodes.cpp:6426), in fx_dispel_school_one (:6424–6428) and fx_dispel_secondary_type_one (:6432–6436)", () => {
 	const reg = setup();
 	const a = dispelTarget();
 	assert.equal(

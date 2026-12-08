@@ -141,7 +141,7 @@ test("op 271 SummonDisable sets disable + caster hold, plus avatar removal for m
 	assert.equal(b.getStat(IE.IE_SUMMONDISABLE), 1, "the two stat writes happen regardless");
 });
 
-test("op 184 DontJumpModifier and op 268 ExploreModifier (FXOpcodes.cpp:5483, 7339)", () => {
+test("op 184 DontJumpModifier (FXOpcodes.cpp:534) and op 268 ExploreModifier (FXOpcodes.cpp:543) — the handlers are fx_dontjump_modifier (:5483) and fx_explore_modifier (:7339–7349)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	assert.equal(
@@ -159,7 +159,7 @@ test("op 184 DontJumpModifier and op 268 ExploreModifier (FXOpcodes.cpp:5483, 73
 	assert.equal(a.getStat(IE.IE_EXPLORE), 1, "Parameter2 0 forces 1, ignoring Parameter1");
 });
 
-test("op 167 MissileHitModifier is STAT_MOD on IE_MISSILEHITBONUS (FXOpcodes.cpp:5185)", () => {
+test("op 167 MissileHitModifier is STAT_MOD on IE_MISSILEHITBONUS (FXOpcodes.cpp:5189), in fx_missile_to_hit_modifier (:5185–5192)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_MISSILEHITBONUS, 1);
@@ -230,7 +230,7 @@ test("op 258 needs an actor owner with a stored sequencer (FXOpcodes.cpp:7202–
 	assert.equal(casts, 0);
 });
 
-test("op 290 TitleModifier writes TITLE1 or TITLE2 (FXOpcodes.cpp:7697)", () => {
+test("op 290 TitleModifier writes TITLE1 or IE_TITLE2 (FXOpcodes.cpp:7700), in fx_title_modifier (:7697–7702)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	assert.equal(

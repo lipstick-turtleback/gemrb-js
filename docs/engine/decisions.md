@@ -9307,3 +9307,27 @@ three lines above the inline setter (:232) — the third time this sweep has fou
 line *above* the symbol (r2135's `template<typename STR>` rows, `ScriptEngine.h`'s comment line,
 `OverHeadText.h`'s `Empty`/`IsDisplaying`). It is cheap to check and easy to get wrong when the
 cite is written from a diff hunk rather than from the file.
+
+## 2026-12-07 · r2138 — GUI-5: five test files (15 rows); the registration row is a name's home
+
+`r1808-*`, `r1800-*`, `r1702-audit-fixes`, `r1666-wave10-guis2-1-bag` and
+`r1608-effectqueue-queries` are clean; the backlog is 382.
+
+The FX rows settled into a third form this round, for effects whose handler body contains no
+all-caps constant to cite: **the `EffectDesc` registration row**. `EffectDesc("ExploreModifier",
+fx_explore_modifier, 0, -1)` at `FXOpcodes.cpp:543` is the one line in the file where the effect's
+own name appears, it is uppercase-initial (so `NAMED` checks it), and it names the handler — so
+`ExploreModifier (FXOpcodes.cpp:543)` is checkable, searchable and honest, where
+`fx_explore_modifier (:7339)` would have been none of the first two. The three forms now in use
+for this file family: **constant on its body line** (r2136), **effect name on its registration
+row**, **handler span for the block**.
+
+`test/r1702-audit-fixes.js` had two more concept-in-slot rows worth naming: `Sender` is a
+*parameter* (every `GameScript::` handler takes one), and `SHADOW_MARK_2` is a **race-range
+comment** — `race >= 53 && race <= 55` — not an identifier at all. A citation that names a
+parameter or a comment is not locating a law; it is quoting the prose that described one.
+
+`test/r1608-effectqueue-queries.js` was pure drift on a header comment: all three functions were
+cited 30–2 000 lines away from their definitions (`ModifyAllEffectSources` 2324 → **349**).
+Header comments age worst because nothing executes them — the same reason the GUI-5 tracker
+exists at all.

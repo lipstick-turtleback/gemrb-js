@@ -82,14 +82,15 @@ function mkSession(store, { containerItem = null } = {}) {
 		saleQuote: () => 5,
 		// IsValidStoreItem (GUIScript.cpp:7245–7285) returns the sell flags of the item, so a
 		// `1` is not "sellable": `1 & F.Sell` is 0, which leaves every right-column row
-		// DISABLED (GUISTORE.py:1687–1689) and its press refused. Return the whole mask.
+		// IE_GUI_BUTTON_DISABLED (GUISTORE.py:1703) and its press refused. Return the whole mask.
 		isValidStoreItem: () => 0xffff,
 		buy: () => ({ ok: true }),
 		sellSelected: () => ({ ok: true }),
 	};
 }
 
-/** The encumbrance labels read two stats off the PC (InventoryCommon.py:1154–1194). */
+/** The encumbrance labels read two stats off the selected pc — SetEncumbranceLabels
+ * (InventoryCommon.py:1154–1194). */
 function mkPc(ref = "SW1H01") {
 	return {
 		inventory: { getSlotItem: () => ({ ItemResRef: ref, Usages: [1], Flags: 0 }) },
@@ -128,7 +129,7 @@ function mkSvc(session, extra = {}) {
 		playDefaultSound: () => {},
 		SetToken: () => {},
 		gs: {
-			// SetItemIcon (GUIScript.cpp:8247–8290) reads the item + its icon through gs.gameData
+			// SetItemIcon (GUIScript.cpp:6513–6590) reads the item + its icon through gs.gameData
 			gameData: {
 				getItem: (ref) => ({
 					Name: ref,

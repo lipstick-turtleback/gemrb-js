@@ -112,13 +112,13 @@ test("r1702 S1: the Actor feedback reads the same Map (no second plain-object al
 
 // ---------- S2: the PST laws pass a null Sender ----------
 
-test("r1702 S2: CheckVariable/PartyHasItem are asked with a null Sender (Actor.cpp:7301–7316)", () => {
+test("r1702 S2: CheckVariable/PartyHasItem get a null Sender — PartyHasItem (Actor.cpp:7311), in GetDefense's PST block (:7301–7316)", () => {
 	const actor = new Actor({ hasPCStats: true });
 	const calls = [];
 	const attacker = {
 		getStat: (stat) => {
 			if (stat === IE.IE_GENERAL) return IE.GEN_UNDEAD;
-			if (stat === IE.IE_RACE) return 54; // SHADOW_MARK_2 (Actor.cpp:7309)
+			if (stat === IE.IE_RACE) return 54; // inside the 53..55 SHADOW_MARK range (Actor.cpp:7308)
 			return 0;
 		},
 	};
@@ -297,7 +297,7 @@ test("r1702 E2: fxBriefRGB restarts the global colour phase (FXOpcodes.cpp:2496�
 
 // ---------- E3: the sticky arm measures the sequence ----------
 
-test("r1702 E3: fx_play_bam_blended's sticky arm uses GetSequenceDuration (PSTOpcodes.cpp:181–183)", () => {
+test("r1702 E3: fx_play_bam_blended's sticky arm uses GetSequenceDuration (PSTOpcodes.cpp:186)", () => {
 	const durations = [];
 	const sca = {
 		setBlend: () => {},
