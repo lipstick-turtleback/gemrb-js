@@ -223,7 +223,7 @@ export function consoleServices(svc) {
  *
  * Port addition, and the one place the port evaluates source text: a JS engine has no
  * Python `eval`, so the console builds a function from the line. A host with a stricter
- * policy (a browser CSP that refuses `new Function`) can install its own evaluator as
+ * policy (one that refuses `new Function` outright) can install its own evaluator as
  * `svc.evalConsoleCommand` — the same signature — and `exec` prefers it.
  *
  * @param {string} cmd one console line (an expression)

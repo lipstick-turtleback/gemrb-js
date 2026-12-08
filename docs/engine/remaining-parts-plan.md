@@ -2779,3 +2779,17 @@ followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointre
     Pins: `r2114-rule12-catches.test.js` (non-vacuity floor `> 100` catches, the shrink-only allowlist, and the
     stale-entry check that fails when a fixed block is still listed) — mutation-checked by silencing a
     `GameData` log, which fails the test, and restoring it, which passes. FA-85.
+
+62. **r2115 — rule 14 to zero warnings, and rule 21 gets a census (FA-86).**
+    Two hard rules had no instrument. Rule 14's checker (`scripts/engine-purity.mjs`) had carried the same two
+    warnings since r2108 — `boot.js`'s `PlaySound` comment said "the browser has no SDL mixer" and `Console.js`'s
+    evaluator doc said "a browser CSP that refuses `new Function`" — both ported _by this sweep_, which is the
+    point: the checker works, and the prose slips back in when the round is busy. Both now say "the host" and the
+    checker reports **0 errors, 0 host-vocabulary warnings in 505 engine files**. Rule 21's loop census:
+    `r2115-bounded-loops.test.js` finds every `while (true)` / `for (;;)` with a block body (comment-stripped,
+    quote-aware brace matching, `path#ordinal` keys) and fails on one whose body never leaves. The port has
+    **19**, and all 19 escape through a data condition — a `readLine` at EOF, an index past the end, the
+    `MAX_ACTIONS_PER_TICK` budget (`Scriptable.ProcessActions`), the one-shot PVRZ decompress retry — so the
+    shrink-only allowlist is **empty**. The test says what it cannot prove (that the escape is _reachable_) so the
+    next reader knows a flag is a question, not a verdict; non-vacuity floor 15; mutation-checked by adding a
+    scratch `while (true) { i++; }` file, which fails it.

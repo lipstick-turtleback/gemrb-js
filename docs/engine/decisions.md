@@ -8618,3 +8618,32 @@ the errno now, at debug level because the loader already logs the profile it set
 Mutation-checked both ways: silencing a `GameData` store-save log fails the test naming the message, and
 restoring it passes; the non-vacuity floor (`> 100` catches seen) makes a broken scanner fail instead of
 going quiet. Full unit suite 8085 passed.
+
+## 2026-12-08 · r2115 — two hard rules get instruments
+
+Rule 14 and rule 21 are the two of the owner's hard rules that no check could see. Both now can.
+
+**Rule 14 — the engine never hears about the host.** `scripts/engine-purity.mjs` scans
+`packages/engine/src/**` for host vocabulary in code *and prose*, and it had been reporting two warnings
+since r2108: `boot.js`'s `PlaySound` comment ("the browser has no SDL mixer") and `Console.js`'s evaluator
+doc ("a browser CSP that refuses `new Function`"). Both were written by this sweep, which is the useful part
+of the finding — the checker works, and the prose drifts back the moment a round is busy with something else.
+Both say "the host" now and the checker reports **0 errors, 0 host-vocabulary warnings across 505 engine
+files**. That number is the round's evidence, not a claim: it is the same command the gate runs.
+
+**Rule 21 — a loop needs a proof it ends.** The census looks for the shape that cannot have one: `while
+(true)` / `for (;;)` with a block body, comment-stripped and brace-matched quote-aware, across the engine,
+both platform packages and the host. The port has **19**, and all 19 leave through a condition the data
+drives — `readLine` returning null at EOF (Interface, StatTriggerLinks, ParseBCS, 2DAImporter ×2, WorldMap's
+BFS queue), an index past the end (Map's queue and animation cursors, TextContainer's line search,
+FXOpcodes' table walk), the `MAX_ACTIONS_PER_TICK` budget (`Scriptable.ProcessActions`), a one-shot retry
+after a PVRZ decompress (`PVRZImporter`), a VFS path walk that advances `from` past each delimiter. None is
+bounded by a counter we invented, and none depends on a wrap-around. So the test's shrink-only allowlist is
+**empty** — and it should stay that way: a new unconditional loop with no exit fails here.
+
+The test is honest about its limit: a `break` in an unreachable branch satisfies the scan, so a flag is a
+*question* ("read the escape"), never a verdict. Non-vacuity floor: 15 loops. Mutation-checked by dropping a
+scratch `while (true) { i++; }` into `packages/engine/src`, which fails the test with that path named, and
+deleting it, which passes.
+
+FA-86 records both as verified-clean rows; the full unit suite is 8086 passed.

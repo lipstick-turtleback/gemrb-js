@@ -6064,8 +6064,8 @@ export async function bootEngine({
 			 * GUI (:3743) and a string naming a channel resolved through
 			 * `AudioSettings::GetChannelByName` (:3747–3749). Anything else is a
 			 * sound ResRef played through the ScreenAction preset (:3754–3773); the
-			 * host's audio seam serves that arm (the browser has no SDL mixer), so it
-			 * stays a delegation. The port used to expose only the ResRef arm under
+			 * host's audio seam serves that arm (the host has no SDL mixer of its own),
+			 * so it stays a delegation. The port used to expose only the ResRef arm under
 			 * this name and a separate invented `playDefaultSound`, which is why
 			 * `GemRB.PlaySound(DEF_IDENTIFY)` (InventoryCommon.py:979,992;
 			 * GUISTORE.py:1132,1595,1834) resolved to nothing (r2073). */
