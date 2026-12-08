@@ -1618,7 +1618,6 @@ Third store slice. Slice report:
 | ST-17 | P2       | cure row labels               | `GUISTORE.py:753–755`   | The cure pane's own triple: +1 on IWD2 and **0x10000008** on PST (not the identify pane's 0x10000009). Found because both binders shared one expression.                                                  | `fixed r1921`                                  |
 | ST-18 | P2       | `updateStoreIdentifyLabels`   | `GUISTORE.py:978–985`   | A container's identify pane must show the **bag's** name; the port always passed `null` and showed the PC's.                                                                                              | `fixed r1921`                                  |
 | ST-19 | P2       | `updateStoreIdentifyLabels`   | `GUISTORE.py:983–984`   | The name label read `pc.Name`, which the actor record does not carry — an empty label. `GetPlayerName (pc, 0)` is `pc.getName()`.                                                                         | `fixed r1921`                                  |
-| ST-20 | P3       | identify row sprites          | `GUISTORE.py:499–500`   | IWD1/IWD2 rows get `SetSprites ("GUISTMSC", 0,1,2,0,3)`; `Button` has no `SetSprites` port yet, so this waits for the IWD CHU sprite pack.                                                                | `open`                                         |
 
 Verified stays **966**.
 

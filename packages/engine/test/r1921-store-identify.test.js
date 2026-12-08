@@ -242,3 +242,61 @@ test("r1921: no gold → the refusal, no identification (GUISTORE.py:1466–1470
 	assert.equal(win.getControl(23).text, "", "nothing is appended");
 	assert.equal(svc.game.partyGold, 10, "no gold leaves the party");
 });
+
+// r2154 (ST-20) — the identify rows' IWD icon override, and the last pane gap the row named.
+// GUISTORE.py:507–508 repaints every IDBTN from `GUISTMSC` (cycle 0, unpressed 1, pressed 2,
+// selected 0, disabled 3) on IWD1/IWD2 only; every other game keeps the CHU-authored picture.
+// The sprite *data* needs an IWD install — which is why the row sat open — but the law does
+// not: a fixture gameData that hands back distinguishable frames proves the call, its
+// arguments and its family gate.
+function frameSpy() {
+	const calls = [];
+	const af = {
+		getFrame: (index, cycle) => {
+			const frame = { index, cycle };
+			calls.push(frame);
+			return frame;
+		},
+	};
+	return {
+		calls,
+		gameData: { getFactoryResource: (resref) => (resref === "GUISTMSC" ? af : null) },
+	};
+}
+
+test("r2154: IWD1/IWD2 repaint the identify rows from GUISTMSC (GUISTORE.py:507–508)", () => {
+	for (const gameType of ["iwd", "how", "iwd2"]) {
+		const svc = mkSvc(mkSession(), { gameType });
+		const spy = frameSpy();
+		// Keep the fixture's getItem/getAnySprite/exists: the redraw path needs them.
+		svc.gs.gameData = { ...svc.gs.gameData, ...spy.gameData };
+		const win = mkIdentifyWindow(new WindowManager(), gameType);
+		bindStoreIdentifyWindow(win, null, svc);
+		// Four images per row button (unpressed/pressed/selected/disabled) at cycle 0.
+		// ItemButtonCount is 6 on IWD2 and EE, 4 otherwise (GUISTORE.py:1041 arm).
+		const rows = spy.calls.length / 4;
+		assert.equal(spy.calls.length, rows * 4, `${gameType}: four frames per row`);
+		assert.equal(rows, gameType === "iwd2" ? 6 : 4, `${gameType}: every identify row is repainted`);
+		assert.deepEqual(
+			spy.calls.slice(0, 4).map((f) => f.index),
+			[1, 2, 0, 3],
+			`${gameType}: GUISTMSC 0, 1,2,0,3`,
+		);
+		assert.ok(
+			spy.calls.every((f) => f.cycle === 0),
+			`${gameType}: cycle 0 for every frame`,
+		);
+	}
+});
+
+test("r2154: BG2/PST keep the CHU picture and never ask for GUISTMSC (GUISTORE.py:507)", () => {
+	for (const gameType of ["bg2", "bg2ee", "bgee", "pst", "pstee"]) {
+		const svc = mkSvc(mkSession(), { gameType });
+		const spy = frameSpy();
+		// Keep the fixture's getItem/getAnySprite/exists: the redraw path needs them.
+		svc.gs.gameData = { ...svc.gs.gameData, ...spy.gameData };
+		const win = mkIdentifyWindow(new WindowManager(), gameType);
+		bindStoreIdentifyWindow(win, null, svc);
+		assert.equal(spy.calls.length, 0, `${gameType}: no GUISTMSC frames`);
+	}
+});

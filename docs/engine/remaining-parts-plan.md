@@ -2956,3 +2956,22 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     The single exception is a real invariant violation and is now its own row: **FA-90**, `IWDOpcodes.cpp` at 50.0
     against a measured 50.8, whose census backs the measurement (all 113 rows resolve, no stubs). The fix is
     `portPercent: 50 → 51` on the next ledger run, left open because this round does not own `port-manifest.json`.
+
+73. **r2154 — ST-20 was never blocked, and its premise was wrong twice.**
+    `found-issues.md` had carried "IWD1/IWD2 identify rows get `SetSprites ("GUISTMSC", 0,1,2,0,3)`; `Button` has no
+    `SetSprites` port yet, so this waits for the IWD CHU sprite pack" since the store panes were read. Both halves are
+    false: `SetSprites` is not a `Button` method upstream at all — it is the `Button_SetSprites` binding, and the port has
+    had `setSprites` (`plugins/GUIScript/GUIScript.js:1442`) since the GUI-script work, with two live callers
+    (`iwd2/GUIINV.js:245`, `GUIOPTControls.js:73`) — and the oracle span was the _price label_, while the law sits in the
+    `for i in range (ItemButtonCount)` loop at `GUISTORE.py:503–508`. What actually blocked the row was imaginary: the
+    sprite **data** needs an IWD install, the **law** does not.
+    `bindStoreIdentifyWindow` now calls `setSprites(svc.gs, button, "GUISTMSC", 0, 1, 2, 0, 3)` between the `Index`
+    VarAssoc and `SetupBorders` — upstream's order (`:505` → `:507–508` → `:510`) — and the pane's one pin file gained
+    both directions: an IWD/HOW/IWD2 loop with a fixture `gameData` that hands back distinguishable frames (proves the
+    call, its five frame/cycle arguments and the per-family row count) and a BG2/bg2ee/bgee/PST/pstee loop proving no
+    frame is ever requested. Mutation-checked by deletion (1 red) and restore (7 green).
+    **The transferable rule:** a row that says "waits for <data>" deserves one grep before it is believed. Here the
+    claimed missing port was a _binding_, not a method, so a `Button.h`/`Button.cpp` grep found nothing and the row
+    read as blocked for eleven rounds; grepping the _name the note used_ (`SetSprites`) across the whole tree found two
+    live callers in a second. And the same read corrected the cite: a `:499–500` span that pointed at the price label
+    while the loop that carries the law is four lines further down.

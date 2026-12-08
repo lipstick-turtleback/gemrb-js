@@ -1186,7 +1186,11 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 	const labelBase = isIWD2(svc) ? 0x1000000d : isPST(svc) ? 0x10000009 : 0x1000000c;
 	const rowButtons = Array.from({ length: rows }, (_, i) => {
 		const button = win.getControl(8 + i);
-		button.bindDictVariable("Index", i); // GUISTORE.py:502–516
+		button.bindDictVariable("Index", i); // GUISTORE.py:505
+		// GUISTORE.py:507–508 — IWD1/IWD2 repaint the row icon from the shared GUISTMSC
+		// frames (cycle 0, unpressed 1, pressed 2, selected 0, disabled 3). Every other
+		// game keeps the CHU-authored picture. Upstream order: VarAssoc, sprites, borders.
+		if (isIWD1(svc) || isIWD2(svc)) setSprites(svc.gs, button, "GUISTMSC", 0, 1, 2, 0, 3);
 		setupBorders(button, svc); // InitStoreIdentifyWindow (GUISTORE.py:510)
 		button.enableBorder(0, false);
 		button.font = svc.getFont("NUMBER");

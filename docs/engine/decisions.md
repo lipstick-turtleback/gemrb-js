@@ -9785,3 +9785,32 @@ inline cited as a `.cpp` body, a renamed or port-invented name, and a range that
 the line above or ends in the next function were 95 % of the 1 009 rows. All five are now
 Lesson 49 in `lessons-learned.md`, and each round's rule is: apply, re-run the checker, fix
 what it still reports, then gate.
+
+## 2026-12-07 · r2154 — ST-20 closes: the row's blocker did not exist
+
+`found-issues.md` carried "‘Button’ has no ‘SetSprites’ port yet, so this waits for the IWD CHU
+sprite pack" since the store panes were first read. Both halves of that claim were wrong:
+
+- **`SetSprites` is not a `Button` method upstream.** It is the `Button_SetSprites` *binding*,
+  and the port has had `setSprites` (`plugins/GUIScript/GUIScript.js:1442`) since the GUI-script
+  work — with two live callers (`iwd2/GUIINV.js:245`, `GUIOPTControls.js:73`). A
+  `Button.h`/`Button.cpp` grep finds nothing and makes the row look blocked; grepping the name
+  the note itself used finds the port in one step.
+- **The oracle span was the price label.** `GUISTORE.py:499–500` is `IDPRICE`/`SetText("0")`;
+  the law is `:507–508`, inside `for i in range (ItemButtonCount)` at `:503`.
+
+So `bindStoreIdentifyWindow` gains the two lines upstream has, in upstream's order —
+`bindDictVariable("Index", i)` (`:505`) → `setSprites(svc.gs, button, "GUISTMSC", 0, 1, 2, 0, 3)`
+(`:507–508`) → `setupBorders` (`:510`) — and nothing else. The sprite *data* needs an IWD
+install; the *law* needs none, which is why the pin is a fixture `gameData` that hands back
+distinguishable frames rather than a game-data dependency.
+
+Pins live in the identify pane's one pin file (`r1921-store-identify.test.js`), both
+directions: IWD/HOW/IWD2 must request `cycle 0` frames `1,2,0,3` for every row (6 rows on
+IWD2, 4 elsewhere — `ItemButtonCount`'s own family arm), and BG2/bg2ee/bgee/PST/pstee must
+request none. Mutation-checked: deleting the call turns 1 of 7 red, restoring it turns all 7
+green. ST-20 moves verbatim to `found-issues-archive.md` with that status.
+
+The rule is the one the plan now records as item 73: **a row that says "waits for <data>"
+deserves one grep before it is believed** — and the grep must use the name the note used, not
+the class the note guessed.
