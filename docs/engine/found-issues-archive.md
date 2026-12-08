@@ -6,6 +6,21 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2194 — wave 17: the donation clamp is upstream's, in upstream's place
+
+The row read a clamp in the port's donation pane as a silent quirk fix. It is not: upstream clamps
+in **two** places and the port has both. `SetItemAmount` (`GUISTORE.py:668–675`) clamps the +/−
+arithmetic to `[0, party gold]`; `UpdateStoreDonateWindow` (`:688–698`) clamps the _field_ on every
+redraw and rewrites the text; and `DonateGold` itself reads `int("0"+Field.QueryText())` and
+subtracts it with **no** clamp (`:1813`). The port's `setAmount`, `update` and `donateGold` mirror
+those three one for one, so a typed overdraft is honoured exactly where upstream honours it.
+`W17-S6-18` is therefore **disproven**, and the new pin locks the quirk down: after arming the
+button, leaving a larger value in the field and pressing DONATE debits the full amount (gold 40 →
+−460) and buys the reputation, while the redraw arm (already pinned by r1922) still rewrites the
+field to the gold.
+
+| W17-S6-18 | P3 | `GUIScripts/GUISTORE.js:1682–1688` | the donation field is clamped to the party's gold and the text rewritten; upstream reads `int("0"+Field.QueryText())` and subtracts with no clamp, so a typed overdraft is honoured (`GUISTORE.py:1813,1822`) — a silent quirk fix that needs a deviation note or a re-quirk | `disproven r2194`. The clamp the row cites is `UpdateStoreDonateWindow`'s own (`GUISTORE.py:688–698`, text rewritten to the gold) and `SetItemAmount`'s (`:668–675`); the press path reads the field raw in both the C++-era Python and the port (`:1813`). Nothing was silently fixed — the port already carries the quirk. Pin: `r1922-store-donate.test.js` (arming the button, leaving 500 in the field and pressing debits 500 from 40 gold and buys the point; the redraw clamp test beside it still rewrites the field). |
+
 ## 2026-12-08 · r2193 — wave 17: the time-of-day conditional stops parsing itself
 
 `COND_TIMEOFDAY` synthesised a script string — `` `TimeOfDay(${fx.IsVariable})` `` — and pushed it

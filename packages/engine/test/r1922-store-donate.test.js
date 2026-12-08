@@ -201,3 +201,25 @@ test("r1922: the rumour chance never exceeds 100 and scales with the factor", ()
 		assert.equal(rumours[0].chance, chance, `factor ${factor} × ${donation}`);
 	}
 });
+
+test("W17-S6-18 disproven: DonatePress spends the typed amount unclamped (GUISTORE.py:1813)", () => {
+	// The row read the redraw's clamp (:693–695, pinned above) as if it lived in the press.
+	// Upstream's DonateGold reads `int("0"+Field.QueryText())` and subtracts it with no clamp,
+	// so a typed overdraft goes through and the party can be driven past zero — a quirk the
+	// port keeps. Only the redraw (SetItemAmount / UpdateStoreDonateWindow) clamps.
+	const { svc } = mkSvc({ gold: 40, repMods: { 4: 1, 8: 1 } });
+	const win = mkDonateWindow(new WindowManager());
+	bindStoreDonateWindow(win, null, svc);
+	const field = win.getControl(5);
+	// arm the button through the normal path, then leave a larger value in the field
+	field.setText("40");
+	field.performAction(TextEdit.Action.Change);
+	field.setText("500"); // no Change event: the press reads the field as typed, like DonateGold
+	win.getControl(3).performAction(ControlAction.Click);
+	assert.equal(svc.game.partyGold, 40 - 500, "GameSetPartyGold(gold - donation) with no clamp");
+	assert.equal(
+		svc.game.reputation,
+		11,
+		"IncreaseReputation(500) clears the floor and buys a point",
+	);
+});

@@ -10923,3 +10923,16 @@ computes. The opcode now calls a `timeOfDay(which)` seam on its services bag, wi
 the word that reaches the law.
 
 Ledger 13 open rows (6 of them wave-17), all P3.
+
+## 2026-12-08 — wave 17, sixteenth fix round: the donation clamp is upstream's own
+
+`W17-S6-18` was filed as a silent quirk fix in the donation pane. Reading the oracle end to end
+shows the opposite: `SetItemAmount` (`GUISTORE.py:668–675`) clamps the +/− arithmetic to `[0, gold]`,
+`UpdateStoreDonateWindow` (`:688–698`) clamps the field on every redraw and rewrites its text, and
+`DonateGold` (`:1813`) reads `int("0"+Field.QueryText())` and subtracts it **unclamped**. The port
+has all three, one for one (`setAmount`, `update`, `donateGold`), so the typed overdraft is honoured
+exactly where upstream honours it. The row is disproven, and a pin now holds the quirk down: arm the
+button, leave a larger number in the field, press — the full amount leaves the party (40 → −460) and
+buys the reputation, while the redraw arm still rewrites the field to the gold.
+
+Ledger 12 open rows (5 of them wave-17), all P3.
