@@ -80,7 +80,7 @@ export const SF = Object.freeze({
  */
 export const FX_VARIABLE_STORE_LOCAL = 0xbb;
 
-/** Effect (Effect.h:73–178). */
+/** Effect (Effect.h:87). */
 export class Effect {
 	constructor() {
 		this.Opcode = 0;

@@ -294,7 +294,7 @@ test("with no resolver at all the book logs and derives the type from the mask (
 	}
 });
 
-// ── SpellEntry (CREImporter.cpp:52–99) ─────────────────────────────────────
+// ── SpellEntry (CREImporter.cpp:35) ─────────────────────────────────────
 
 test("SpellEntry stores 0-based levels per column and ignores a 0 level (:91–99)", () => {
 	const entry = new SpellEntry();

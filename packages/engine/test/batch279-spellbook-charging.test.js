@@ -78,7 +78,7 @@ test("CreateSorcererMemory: rebuilds page as knownSpells × SlotCountWithBonus (
 	assert.equal(sm.memorizedSpells.filter((m) => m.SpellResRef === "SPWI110").length, 2);
 });
 
-test("ChargeAllSpells: sorcerer page rebuilt via CreateSorcererMemory (Spellbook.cpp:856–859)", () => {
+test("ChargeAllSpells: sorcerer page rebuilt via CreateSorcererMemory (Spellbook.cpp:840–851)", () => {
 	const sb = mkBook();
 	sb.sorcerer = 1 << IE_SPELL_TYPE_WIZARD;
 	const sm = wizardPage(sb, 1, false);

@@ -5669,7 +5669,7 @@ export async function bootEngine({
 	const itemTypes = new ItemTypeTable(itemTypeRules, gameData.loadTable("itemdata", true));
 	// Interface::itemTypeTable canonical store (Interface.h)
 	setItemTypeTable(itemTypes);
-	// core->GetArmorFailure … GetCriticalRange (Interface.cpp:2866–2922) canonical in
+	// core->GetArmorFailure … GetCriticalRange (Interface.cpp:2915–2922) canonical in
 	// Interface.js: Actor's spell failure and skill penalties, Inventory's
 	// CacheWeaponInfo crit range/multiplier
 	for (const fn of [
@@ -6136,7 +6136,7 @@ export async function bootEngine({
 		const svc = {
 			...dialogGuiSvc(),
 			...scriptCoreSeams,
-			/** GemRB.SetGlobal (GUIScript.cpp:4111–4152) reaches the variable store through
+			/** GemRB.SetGlobal (GUIScript.cpp:4127–4154) reaches the variable store through
 			 * GSUtils' SetVariable (`GSUtils.cpp:1753–1795`), which addresses `game->locals`,
 			 * an area's or an actor's. The port owns that law on the script runtime
 			 * (`ScriptVariables`), so the facade hands the binding the same instance the
@@ -6278,7 +6278,7 @@ export async function bootEngine({
 					return -1;
 				}),
 			playMovie: playGameMovie,
-			/** GemRB.PlaySound (GUIScript.cpp:3715–3790) — both arms of the one
+			/** GemRB.PlaySound (GUIScript.cpp:3738–3780) — both arms of the one
 			 * binding. An **int** first argument is a defsound.2da row:
 			 * `PlayDefaultSound(index, channel)` (:3746–3750), channel defaulting to
 			 * GUI (:3743) and a string naming a channel resolved through
@@ -6968,7 +6968,7 @@ export async function bootEngine({
 			);
 			refreshActorConfig();
 		},
-		/** GemRB.SetGlobal (GUIScript.cpp:4111–4147) — write a script variable in an explicit
+		/** GemRB.SetGlobal (GUIScript.cpp:4127–4154) — write a script variable in an explicit
 		 * scope: GLOBAL (and KAPUTZ/area names) need no sender, LOCALS/MYAREA resolve the
 		 * GameControl's last actor or the current area exactly like the binding, and a missing
 		 * runtime is a logged refusal (rule 12). */
@@ -6990,7 +6990,7 @@ export async function bootEngine({
 			variables.setVariable(sender, String(name), Number(value) | 0, ctx);
 			return null;
 		},
-		/** GemRB.GetGameVar (GUIScript.cpp:4156–4192) — GLOBAL game variables. */
+		/** GemRB.GetGameVar (GUIScript.cpp:4175–4183) — GLOBAL game variables. */
 		getGameVar: (name) => (gameRef.game?.getGlobal(String(name).toUpperCase(), 0) ?? 0) >>> 0,
 		// GemRB.GetGameTime (GUIScript.cpp:4775–4782) is SECONDS: GameTime divided by
 		// core->Time.defaultTicksPerSec. The internal fx/effect services keep the raw tick
@@ -7020,7 +7020,7 @@ export async function bootEngine({
 		 * Cutscene }. ErrorMsg is a StrRef; the caller displays it. */
 		restParty: (flags, dream, hp) => restPartyScript(flags, dream, hp),
 		runRestScripts: () => guiRunRestScripts(guiScript),
-		/** GemRB.DisplayString (GUIScript.cpp:12033–12067): strref + Color → the
+		/** GemRB.DisplayString (GUIScript.cpp:12052–12067): strref + Color → the
 		 * message window with STRING_FLAGS::SOUND (:12064), the colour arriving
 		 * through ColorFromPy (PythonConversions.cpp:16–39; the ported scripts hold
 		 * Color constants, MenuWindow.py:331 passes ColorRed). */
@@ -8363,7 +8363,7 @@ export async function bootEngine({
 			return { sprite, hidden: false, grey: world && coreGameControl.isDisabledCursor() };
 		},
 		getQuickWeapon,
-		/** GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11194–11427) for the host action bar. */
+		/** GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11347–11426) for the host action bar. */
 		spellCast: (actor, type, spell, resRef) =>
 			canIssuePlayerCommand() && guiSpellCast(guiScript, actor, type, spell, resRef),
 		useItem: (actor, slot, header, forcetarget) =>

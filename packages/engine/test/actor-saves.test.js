@@ -93,7 +93,7 @@ test("RollSaves pre-rolls dice once per IF_USEDSAVE cycle (Actor.cpp:3233–3242
 	a.rollSaves();
 	assert.deepEqual(a.lastSave.savingThrow, [7, 7, 7, 7, 7]);
 	// 10 rolls: the Scriptable ctor arms IF_USEDSAVE for ST_ACTOR (Scriptable.cpp:52),
-	// so Actor's ctor RollSaves (Actor.cpp:285) consumed 5 dice before this re-arm.
+	// so Actor's ctor RollSaves (Actor.cpp:3233–3242) consumed 5 dice before this re-arm.
 	assert.equal(n, 10);
 	assert.ok(!(a.InternalFlags & IF.USEDSAVE), "flag cleared");
 	a.rollSaves(); // no re-roll without the flag

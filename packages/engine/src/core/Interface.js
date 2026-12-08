@@ -732,7 +732,7 @@ let questsIni = null;
 let palettes16 = [];
 let palettes32 = [];
 let palettes256 = [];
-// Interface::game (Interface.h:478–482) — SetGame/GetGame.
+// SetGame/GetGame (Interface.h:478–482) — the Interface's own `Interface::game` member.
 let gameHolder = null;
 
 /** Interface::GetVideoDriver (Interface.h) — reads the Video.js live binding. */
@@ -1265,7 +1265,7 @@ export function resetLists() {
 	listsStore.clear();
 }
 
-// Interface::DeathVarFormat (Interface.cpp:168–169): the death-variable format
+// Interface::DeathVarFormat (Interface.cpp:169): the death-variable format
 // string; LoadGame arms IWD2's "_DEAD{}" when the game has the feature (:584–586).
 const IWD2DeathVarFormat = "_DEAD{}"; // :168
 let deathVarFormat = "SPRITE_IS_DEAD{}"; // :169

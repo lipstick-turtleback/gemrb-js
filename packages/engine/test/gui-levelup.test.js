@@ -464,7 +464,7 @@ for (const [edition, install, env] of [
 		// `DoneButton.MakeEscape()`, and `Button::SetHotKey` (Button.cpp:690–711) starts with
 		// `UnregisterHotKey()` — so the ESC binding *replaces* the RETURN one and the button
 		// keeps a single hotkey slot. ESC therefore runs Done (commit + close) instead of
-		// Window::OnKeyPress's Close (Window.cpp:681–683) — that is the anti-stacking guard
+		// `Window::OnKeyPress`'s `Close()` (Window.cpp:673–684) — that is the anti-stacking guard
 		// ("so we don't stack upgrades"), and RETURN no longer closes the window at all.
 		lu.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.ESCAPE, mod: 0 });
 		lu.dispatchEvent({ type: EventType.KeyUp, keycode: GEM_KEY.ESCAPE, mod: 0 });

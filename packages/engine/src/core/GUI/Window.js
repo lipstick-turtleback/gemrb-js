@@ -153,7 +153,7 @@ export class Window extends ScrollView {
 	recreateBuffer() {
 		if (!this.video) return; // created on first draw (no global video driver)
 		// `backBuffer = CreateBuffer(...)` drops the old VideoBufferPtr, whose deleter
-		// is Video::DestroyBuffer (Video.cpp:71–82): JS has no refcount, so release it.
+		// is Video::DestroyBuffer (Video.cpp:84–97): JS has no refcount, so release it.
 		this.releaseBuffer(this.backBuffer);
 		this.backBuffer = null;
 		const fmt =
@@ -688,7 +688,7 @@ export class Window extends ScrollView {
 					this.onMouseDrag(event);
 					return true;
 				}
-				// DispatchMouseMotion (Window.cpp:350–384): leave/enter fire around
+				// DispatchMouseMotion (Window.cpp:361–386): leave/enter fire around
 				// the move, carrying the live drag; hoverView follows the target.
 				if (this.hoverView && target !== this.hoverView)
 					this.hoverView.mouseLeave(event, this.drag);

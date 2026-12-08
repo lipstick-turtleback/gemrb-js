@@ -109,7 +109,7 @@ class Element {
 	}
 }
 
-/** Particles (Particles.h:23–135). */
+/** Particles (Particles.h:78). */
 export class Particles {
 	constructor(s, options = {}) {
 		this.getMilliseconds = options.getMilliseconds ?? (() => Date.now());
@@ -244,7 +244,7 @@ export class Particles {
 		return true;
 	}
 
-	/** AddParticles (Particles.cpp:188–218). */
+	/** AddParticles (Particles.cpp:206–235). */
 	addParticles(count) {
 		let remaining = count; // local; upstream mutates the parameter
 		while (remaining--) {
@@ -276,7 +276,7 @@ export class Particles {
 		}
 	}
 
-	/** Update (Particles.cpp:220–329) — true if anything was drawn. */
+	/** Update (Particles.cpp:237–328) — true if anything was drawn. */
 	update() {
 		let drawn = false;
 		if (this.phase === P_EMPTY) return drawn;

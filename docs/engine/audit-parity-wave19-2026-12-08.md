@@ -281,11 +281,11 @@ patch is reverted; the rows moved verbatim to
 [`found-issues-archive.md`](found-issues-archive.md#2026-12-08--r2204--wave-19-fix-round-43-of-46-rows-13-p2-30-p3),
 newest first. What is still open:
 
-| Id          | Why it stayed open                                                                                                                                                                                                                                                                                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `W19-S4-06` | `IWDOpcodes`' TurnUndead `<RESOURCE>` write still targets the GUI dictionary, and its pin (`r1590-iwdopcodes-turnundead.test.js:168`) asserts the wrong store — the row needs the _test_ rewritten first, which is its own round.                                                                             |
-| `W19-S4-07` | The four `StoreSession` `Store.addItem` sites pass no shopper bag, so a trigger-carrying store logs a spurious warning on deposit. A behaviour-neutral fix needs the store's deposit path to know the selected PC, which is the same seam `W18-S4-02` opened — deliberately not rushed inside a 43-row round. |
-| `CO-3`      | The range-cite backlog itself: 324 named cites whose start is off the declaration (238 early, 86 after). The gate now enforces the rule with those ceilings; driving the number down is reading work for later waves, not a sweep (r2199 grew the class by 637 when a sweep tried).                           |
+| Id          | Why it stayed open                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `W19-S4-06` | `IWDOpcodes`' TurnUndead `<RESOURCE>` write still targets the GUI dictionary, and its pin (`r1590-iwdopcodes-turnundead.test.js:168`) asserts the wrong store — the row needs the _test_ rewritten first, which is its own round.                                                                                                                                                                                                        |
+| `W19-S4-07` | The four `StoreSession` `Store.addItem` sites pass no shopper bag, so a trigger-carrying store logs a spurious warning on deposit. A behaviour-neutral fix needs the store's deposit path to know the selected PC, which is the same seam `W18-S4-02` opened — deliberately not rushed inside a 43-row round.                                                                                                                            |
+| `CO-3`      | **Closed in r2206.** The backlog was mostly the gate's model: two thirds of the 324 came from name lists (`A/B`, `A, B`), multi-range blocks, `GemRB.X` binding cites, variable/`typedef` declarations, substring matches (`PC` vs `GetFirstSelectedPC(`) and the wrong one of a name's spans (`pst/PortraitWindow.py`). Six rules plus ~110 re-anchored cites took it to 0/0, and both ceilings are 0 — the strict rule is the default. |
 
 Three of this report's own numbers were corrected while fixing, and the corrections live in the
 archive rows: `W19-S1-07(a)` is **disproven** (`CSubbandDecoder::block_size` is `1 << lev_cnt`, not
@@ -294,6 +294,13 @@ ACM's block size), `W19-S1-09`'s bare `ACMReader.cpp:104` points seven lines int
 `StoreSession` deposit sites wave 18 counted. Four deviations are kept and recorded in
 [`decisions.md`](decisions.md): `saveConfig`'s `false`-on-failure, ACM `amplitude`'s domain refusal,
 `subtitleAtFrame`'s logged end-of-table branch, and `applyNamedEffect`'s missing timing parameter.
+
+**CO-3 (r2206)** closed the instrument backlog: `check-oracle-cites` now reads a declaration as a
+declaration (a call shape, a member/variable, a `typedef struct`, or a `GemRB_X` binding), treats a
+name list or a multi-range block as prose, matches names as whole words, and judges a cite against the
+span nearest it. That plus ~110 re-anchored cites leaves 0 off-start / 0 early / 0 off-definition and
+both ceilings at 0, so no new drift can pass. Every rule is pinned by a fixture that fails when the
+rule is removed (`scripts/check-oracle-cites.test.js`, 17 cases).
 
 Two engine additions came out of the gate itself, both logged and pinned: `Map`'s
 `updateTraversabilityCache` answers "not updated" for a map with no tile grid yet (the scheduler now

@@ -42,7 +42,7 @@ export function ttfPalette() {
 }
 
 /**
- * TTFFontManager (TTFFontManager.cpp:14–153) — the FontManager for a `.ttf` resource.
+ * TTFFontManager (TTFFontManager.cpp:32–35) — the FontManager for a `.ttf` resource.
  * Upstream keeps the stream (`Import`), the face (`Close`) and builds one font per
  * `GetFont(pxSize, style, background)` call; `style` and `background` are unused by the
  * implementation (upstream comments the parameters out at :87), so a TTF font is always

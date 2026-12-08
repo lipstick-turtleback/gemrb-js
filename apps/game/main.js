@@ -1676,7 +1676,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	})().catch((error) =>
 		mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message),
 	);
-	// WindowManager::GetScreenshotPreview (WindowManager.cpp:734–762) captures the
+	// WindowManager::GetScreenshotPreview (WindowManager.cpp:757–762) captures the
 	// game window alone at one fifth the original dimensions — through the driver
 	// seam (SDL20Video.cpp:732–754), not a raw canvas read.
 	const screenshotPreview = () => {
@@ -1836,7 +1836,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		// (rule 13: the host projects, it never owns the law). `gc` is the real
 		// GameControl instance (eng.control); eng.gameControl is the boot facade.
 		if (highlightEl) highlightEl.checked = gc.revealDetails;
-		// GameControl::DrawSelf (GameControl.cpp:560–606) is the engine's whole control
+		// GameControl::DrawSelf (GameControl.cpp:577–623) is the engine's whole control
 		// layer: the outline passes, the fog-updating map, the tracking arrows, the
 		// lastActor marker, the selection rect and the on-screen text countdown. The host
 		// used to re-implement all of that here and never call the method, so the arrows and

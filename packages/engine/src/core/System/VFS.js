@@ -33,14 +33,14 @@ export function pathAppend(target, name) {
 	return target + sep + name;
 }
 
-/** PathJoin (VFS.h:68–84) — append all args, then resolve their case. */
+/** PathJoin (VFS.h:83–98) — append all args, then resolve their case. */
 export function pathJoin(...args) {
 	let result = "";
 	for (const a of args) result = pathAppend(result, String(a));
 	return resolveCase(result);
 }
 
-/** PathJoinExt (VFS.h:86–112) — dir/base.ext, then resolve its case. */
+/** PathJoinExt (VFS.h:101–112) — dir/base.ext, then resolve its case. */
 export function pathJoinExt(dir, base, ext) {
 	let path = `${dir}${SPathDelimiter}${base}`;
 	if (ext && ext[0] !== "\0" && ext !== "") path = `${path}.${ext}`;

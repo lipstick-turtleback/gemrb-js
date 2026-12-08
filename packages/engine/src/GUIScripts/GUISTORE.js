@@ -1303,7 +1303,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 			Log(LogLevel.DEBUG, "GUISTORE", "Identify selection refused for slot {}", index);
 			return;
 		}
-		// ChangeStoreItem (GUIScript.cpp:7605) with SHOP_ID|SHOP_SELECT (GUIDefines.py:305): TOGGLE selected
+		// ChangeStoreItem (GUIScript.cpp:7493) with SHOP_ID|SHOP_SELECT (GUIDefines.py:305): TOGGLE selected
 		item.Flags ^= IE_INV_ITEM.SELECTED;
 		redraw();
 	}

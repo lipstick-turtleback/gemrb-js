@@ -235,7 +235,7 @@ export class WindowManager {
 		return this.windows.includes(win);
 	}
 
-	/** ModalWindow (WindowManager.cpp:139–143) — front window if modal.
+	/** ModalWindow (WindowManager.cpp:132–136) — front window if modal.
 	 * Port addition: `fwin &&` — upstream dereferences `windows.front()` unconditionally,
 	 * which is undefined on an empty list (no window is ever modal then). */
 	modalWindow() {

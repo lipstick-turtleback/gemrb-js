@@ -470,7 +470,7 @@ export function guessControlType(keyData) {
 }
 
 /**
- * AddKeyControls (GUIOPTExtra.py:165–205) — one ini key's row: a right-aligned
+ * AddKeyControls (GUIOPTExtra.py:185–221) — one ini key's row: a right-aligned
  * label button that shows the key and its help on click, plus the value control
  * (checkbox, or a text area standing in for a TextEdit).
  */
@@ -572,7 +572,7 @@ export function addKeyControls(window, keyData, position, offset, introText, svc
 }
 
 /**
- * OpenINIConfigWindow (GUIOPTExtra.py:207–273) — the "Hidden options" window: a
+ * OpenINIConfigWindow (GUIOPTExtra.py:224–284) — the "Hidden options" window: a
  * full-screen two-column list of ini keys built out of the reused autopause
  * window, with the help area moved to the top.
  */

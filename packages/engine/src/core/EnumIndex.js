@@ -47,7 +47,7 @@ export class EnumIterator {
 	}
 }
 
-/** EnumArray (EnumIndex.h:68–130) — a fixed-size array keyed by enum value. */
+/** EnumArray (EnumIndex.h:80) — a fixed-size array keyed by enum value. */
 export class EnumArray {
 	constructor(count, fill = 0) {
 		this.size = count;

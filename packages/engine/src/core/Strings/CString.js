@@ -106,7 +106,7 @@ export class FixedSizeString {
 	static npos = -1;
 
 	constructor(value = "", size, cmp = strncmp) {
-		this.size = size; // static Size (CString.h:90)
+		this.size = size; // static Size (CString.h:114)
 		this.cmp = cmp;
 		this.buf = "\0".repeat(size);
 		this.assign(value);

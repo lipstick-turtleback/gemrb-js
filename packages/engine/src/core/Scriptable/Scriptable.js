@@ -666,7 +666,7 @@ export class Scriptable {
 	unhide() {
 		this.InternalFlags |= IF.VISIBLE;
 	}
-	/** Interrupt (Scriptable.cpp:597–600). */
+	/** Interrupt (Scriptable.cpp:592–595). */
 	interrupt() {
 		this.InternalFlags &= ~IF.NOINT;
 	}

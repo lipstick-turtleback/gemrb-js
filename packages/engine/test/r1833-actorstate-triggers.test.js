@@ -89,7 +89,7 @@ test("FallenPaladin/Ranger read the sender's MC flags (Triggers.cpp:3525–3543)
 	assert.equal(handlers.fallenpaladin(mkActor(), trig(), rt({ target: fallenPaladin })), 0);
 });
 
-test("IsPlayerNumber resolves a 1-based party slot and compares InParty (Triggers.cpp:3726–3740)", () => {
+test("IsPlayerNumber resolves a 1-based party slot and compares IsPlayerNumber (Triggers.cpp:3726–3740)", () => {
 	const actor = mkActor({ InParty: 3 });
 	const game = { getPC: (index) => (index === 2 ? { InParty: 3 } : null) };
 	assert.equal(

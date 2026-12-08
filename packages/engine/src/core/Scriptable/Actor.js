@@ -2163,7 +2163,7 @@ export class Actor extends Movable {
 	/** CheckSilenced (Actor.cpp:4215–4221) — silence, minus the escape hatches. */
 	checkSilenced() {
 		if (!(this.Modified[IE.IE_STATE_ID] & IE.STATE_SILENCED)) return false;
-		// HasFeat (Actor.cpp:4218), not GetFeat: a feat whose mapped stat is 0 is still a feat.
+		// HasFeat (Actor.cpp:10442–10451), not GetFeat: a feat whose mapped stat is 0 is still a feat.
 		if (this.hasFeat?.(Feat.SubvocalCasting)) return false;
 		if (this.hasSpellState(OpcodeParams.SS_VOCALIZE)) return false;
 		return true;
@@ -2189,7 +2189,7 @@ export class Actor extends Movable {
 		const roll = this.luckyRoll(1, 20, 0);
 		const concentration = this.getSkill?.(IE.IE_CONCENTRATION) ?? 0;
 		let bonus = 0;
-		if (this.hasFeat?.(Feat.CombatCasting)) bonus += 4; // HasFeat (Actor.cpp:4186)
+		if (this.hasFeat?.(Feat.CombatCasting)) bonus += 4; // HasFeat (Actor.cpp:10442–10451)
 		const spl = this.services.getSpell?.(this.SpellResRef, true) ?? null;
 		if (!spl) return true;
 		const spellLevel = spl.SpellLevel;
@@ -7708,7 +7708,7 @@ export class Actor extends Movable {
 		// initial setup of modified stats
 		this.Modified = [...this.BaseStats];
 		// add wisdom/casting_ability bonus spells (typically done by RefreshEffects)
-		this.svc().addBonusSpells?.(this); // AddBonusSpells (Actor.cpp:6209)
+		this.svc().addBonusSpells?.(this); // AddBonusSpells (Actor.cpp:2721–2738)
 	}
 
 	/** Interact (Actor.cpp:3514–3551) — verified, unit-tested (r1582-actor-interact-cluster.test.js). */

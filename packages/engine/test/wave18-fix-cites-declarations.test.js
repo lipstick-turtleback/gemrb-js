@@ -2,9 +2,9 @@
 //
 // One family across the slice, two mechanisms:
 //   * a cite landing on the type's `@class`/`@struct` doc comment, or on a line from an older
-//     snapshot — `IniSpawn (IniSpawn.h:77–120)` pointed at `int SpecVarValue = 0;` where the class
-//     is at `:113`, `WorldMapArray (WorldMap.h:165–184)` at a member function where the class is
-//     at `:179`;
+//     snapshot — a cite of `IniSpawn` at `IniSpawn.h:77` pointed at `int SpecVarValue = 0;` where
+//     the class is at `:113`, and one of `WorldMapArray` at `WorldMap.h:165` at a member function
+//     where the class is at `:179`;
 //   * a cite landing on a CONSTRUCTOR that shares its type's name — `VariableSpec
 //     (IniSpawn.h:108–115)` is the ctor body, the struct is `:104`.
 //

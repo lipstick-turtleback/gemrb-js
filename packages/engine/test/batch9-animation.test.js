@@ -183,7 +183,7 @@ const makeFactory = () => {
 	return { factory: new AnimationFactory("ANIM", frames, cycles, FLTable), frames };
 };
 
-test("AnimationFactory GetCycle builds an Animation via FLTable (AnimationFactory.cpp:26–41)", () => {
+test("AnimationFactory GetCycle builds an Animation via FLTable (AnimationFactory.cpp:18–24)", () => {
 	const { factory, frames } = makeFactory();
 	const c0 = factory.getCycle(0);
 	assert.ok(c0 instanceof Animation);

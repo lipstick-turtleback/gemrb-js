@@ -1,6 +1,6 @@
 // r2068 pins: the GLOBAL variable pair under its upstream names, case-insensitively.
 //
-// GemRB.SetGlobal / GemRB.GetGameVar (GUIScript.cpp:4156–4192) write and read the
+// GemRB.SetGlobal / GemRB.GetGameVar (GUIScript.cpp:4175–4183) write and read the
 // Game's GLOBAL store. Upstream's store is `unordered_map<ieVariable, ieDword, CstrHashCI>`
 // (includes/ie_types.h:108), i.e. **case-insensitive**, and the binding passes the name through
 // unchanged — so `GetGameVar("appearance")` and `GetGameVar("APPEARANCE")` are the same variable.

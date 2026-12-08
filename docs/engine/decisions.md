@@ -11154,3 +11154,45 @@ resolution to stop matching substrings, which is CO-3 step 2, not a ceiling chan
 
 No sweep: r2199 grew this class by 637 by re-anchoring without reading. Every batch stays a reading
 batch, and each one lowers the two constants by exactly what it fixed.
+
+## 2026-12-08 — r2206: CO-3 closes, and it was mostly the instrument (the range-cite gate measures declarations)
+
+`CO-3` filed 324 "named cites whose start is off their declaration" as a backlog for reading batches.
+Working it showed that two thirds of the number was the gate's model, not the tree, so the row closed
+at **0/0** after six rules and ~110 re-anchored cites:
+
+1. **A name list is prose.** `A/B`, `A / B`, `A, B`, `A and B` and `A + B` all name several symbols
+   for one range block (`Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1603–1641)`); the
+   gate used to take the LAST name and measure it against the FIRST range. 343 such cites today,
+   counted as `multiNameCites` in the summary.
+2. **Several ranges for one block** (`ReleaseFamiliar (InventoryCommon.py:524–528, 865–870)`): which
+   range the name belongs to is prose. 57 today, `multiRangeCites`.
+3. **`GemRB.X (GUIScript.cpp:N)` names the binding `GemRB_X`**, not the same-named method — the cite
+   of `GemRB.SetPlayerStat` pointed at `GemRB_SetPlayerStat:6171` and was measured against
+   `GameScript::SetPlayerStat:5276`, a 900-line "drift" that never existed.
+4. **A declaration is not only a call.** `int EventFlag = EF_CONTROL;` (`Interface.h:366`),
+   `static const char* DeathVarFormat = …` (`Interface.cpp:169`) and `typedef struct AVFrame`
+   (`BIKPlayer.h:97`) are the declarations their cites name; a `return GEM_OK;` is not (the first
+   version of this rule matched 7 `return` lines and was caught by the new early-drift report).
+5. **A name matches as a whole word.** `PC (Interface.cpp:3561)` resolved to every function whose name
+   ends in `PC` (`GetFirstSelectedPC(`) and was reported 2 000 lines late.
+6. **Judge against the nearest span, not the earliest.** A bare `PortraitWindow.py` matches BG2's and
+   `GUIScripts/pst/`'s; taking the earliest measured a BG2 cite against the other game's file. The
+   same applies to overloads.
+
+Every rule is pinned in `scripts/check-oracle-cites.test.js` with a fixture that FAILS when the rule is
+removed (checked by reverting two of them and watching the case fail) — a rule that only accepts more
+is indistinguishable from turning the check off. The gates are also visible: both names of the
+exemption counts (`multiNameCites`, `multiRangeCites`, sub-line pointers) print in the summary, so no
+exemption can hide a family.
+
+The other third is real: ~110 cites across `core/`, `plugins/` and the test pins were re-anchored onto
+the declaration they name, each read against the oracle at both the old cited line and the declaration
+line. A few subjects were prose and were reworded instead (`View (View.cpp:846–892)` became
+`View::OnControllerButtonDown`, `InParty (Triggers.cpp:3726–3740)` became `IsPlayerNumber`,
+`Spell::Name` now cites `Spell.h:95`, `StoreButtons` rows say `the temple row of StoreButtons`).
+
+Result: `check-oracle-cites` reports 0 off-definition, 0/0 off-start, 0/0 early, 0 stale, and both
+ceilings are **0**, so the strict rule is the default and any new drift fails the gate. New switches
+(`--range-list-limit`, `--drift-json`) exist so the next batch can list and diff the whole backlog
+instead of re-deriving it.

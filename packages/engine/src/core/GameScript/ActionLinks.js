@@ -1587,7 +1587,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// RunningAttack (Actions.cpp:5229–5249) — verified (2026-11-20 sweep):
+	// RunningAttack (Actions.cpp:5273–5293) — verified (2026-11-20 sweep):
 	[
 		"runningattack",
 		(sender, action, runtime) => {
@@ -2628,7 +2628,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// BitGlobal (Actions.cpp:3772–3777) — HandleBitMod/SetBits on int0 with the
+	// BitGlobal (Actions.cpp:3765–3770) — HandleBitMod/SetBits on int0 with the
 	// int1 BitOp; unknown op leaves the value unchanged (SetVariable still
 	// writes it). — verified, unit-tested (action-links-bit-verify.test.js).
 	[

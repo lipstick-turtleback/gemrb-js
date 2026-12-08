@@ -251,7 +251,7 @@ test("r1920: a SHOP_ID row is worth exactly one gold in SellSum (:1232–1234)",
 
 test("r2093: a bag row is clickable only through CAN_STUFF (GUIScript.cpp:9110) at GUISTORE.py:1148", () => {
 	// `Item['Function'] & ITM_F_CONTAINER` is the only reason a refused row still enables
-	// (:1694–1696). The word comes from GemRB.GetItem (GUIScript.cpp:9212): a SLOT_BAG
+	// (:1694–1696). The word comes from GemRB.GetItem (GUIScript.cpp:9114): a SLOT_BAG
 	// itemtype *and* an existing .sto. The port read an invented `svc.storeExists`, so no
 	// bag was ever openable on a real boot.
 	const rowState = (stoExists) => {

@@ -684,7 +684,7 @@ export function getMemorizedSpells(pc, bookType, level, svc) {
 			Log(LogLevel.WARNING, "Spellbook", "GetMemorizedSpells: {} unavailable", ms.SpellResRef);
 			continue;
 		}
-		// GemRB.GetSpell exposes Spell::Name as SpellResRef (GUIScript.cpp:8365–8382).
+		// GemRB.GetSpell exposes Spell::Name as SpellResRef (GemRB.GetSpell, GUIScript.cpp:8349–8382).
 		// The port reads the cached Spell directly, so supply that dictionary field
 		// with the counters on a fresh object. Use lowercase for the exclusions.
 		const spell = {

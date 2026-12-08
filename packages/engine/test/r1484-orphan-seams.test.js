@@ -35,7 +35,7 @@ test("QuitGame hands over the next GUIScript module (Actions.cpp:4919)", () => {
 		dictionary: { set: (k, v) => calls.push(["dict", k, v]) },
 		setNextScript: (name) => calls.push(["script", name]),
 	};
-	// QuitGame starts with ClearAllActions (Actions.cpp:4915), which walks the area
+	// QuitGame starts with ClearAllActions (Actions.cpp:3618–3638), which walks the area
 	const sender = { Type: ScriptableType.ST_ACTOR, getCurrentArea: () => null };
 	handlers.quitgame(sender, { int0Parameter: 1, int1Parameter: 2, int2Parameter: 3 }, runtime);
 	assert.deepEqual(calls.at(-1), ["script", "QuitGame"]);
@@ -108,7 +108,7 @@ test("SetNextScript records the module the main loop switches to (Interface.cpp:
 	if (before !== undefined) setNextScript(before);
 });
 
-// --- IniSpawn calls its own SpawnCreature (IniSpawn.cpp:810) --------------------------
+// --- IniSpawn calls its own SpawnCreature (IniSpawn.cpp:628) --------------------------
 
 test("SpawnGroup spawns through the object's own SpawnCreature method", () => {
 	let calls = 0;

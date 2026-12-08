@@ -116,7 +116,7 @@ const NO_BONUS = new Array(9).fill(0);
 // checkIWDTargeting's STI.INVALID guard relies on that (W6-1).
 const badSpellProtEntry = Object.freeze({ value: 0, stat: 0xffff, relation: 0 }); // GameData.cpp:659 badEntry = {}
 
-// Explore::MaxVisibility (GameData.h:103–104) — "iwds supported also much higher
+// Explore::MaxVisibility (GameData.h:104) — "iwds supported also much higher
 // values than 30, but there is no known need for that".
 export const MAX_VISIBILITY = 30;
 
@@ -353,7 +353,7 @@ export class GameData {
 
 	constructor(services = {}) {
 		this.services = services;
-		// GameData.h/cpp: ItemCache/SpellCache are ResRefRCCache (Cache.h:100–101) — the
+		// GameData.h/cpp: ItemCache/SpellCache are ResRefRCCache (Cache.h:101) — the
 		// ResRef key hashes/comparses case-insensitively (CstrHashCI), so the same resource
 		// under two spellings is ONE entry with one refCount (r1707).
 		this.ItemCache = new RCCache(resRefCacheKey);
@@ -1098,7 +1098,7 @@ export class GameData {
 	}
 
 	/**
-	 * PolymorphStats::Get (FXOpcodes.cpp:4356–4378) — the polystat.2da column-0 stat list,
+	 * PolymorphStats::Get (FXOpcodes.cpp:4372–4398) — the polystat.2da column-0 stat list,
 	 * translated once and kept for the session.
 	 */
 	getPolymorphStats() {

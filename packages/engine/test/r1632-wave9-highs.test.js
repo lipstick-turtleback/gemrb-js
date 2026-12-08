@@ -105,7 +105,7 @@ test("r1632 w9-UI-2: an unported row is still reported (rule 12) and reports unh
 
 // ── w9-SCRIPTABLE-1: the real IsInvisibleTo law is consulted ────────────────
 
-test("r1632 w9-SCRIPTABLE-1: GA_NO_HIDDEN consults the real IsInvisibleTo (Actor.cpp:6259–6261)", () => {
+test("r1632 w9-SCRIPTABLE-1: GA_NO_HIDDEN consults the real IsInvisibleTo (Actor.cpp:11482–11512)", () => {
 	const hidden = mkActor({}, { [IE.IE_STATE_ID]: IE.STATE_INVISIBLE });
 	assert.equal(hidden.validTarget(GA.NO_HIDDEN, null), false, "invisible target refused");
 	// a SEEINVISIBLE actor checker sees through it (:11494–11497)

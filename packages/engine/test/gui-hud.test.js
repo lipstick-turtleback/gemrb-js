@@ -542,7 +542,7 @@ for (const [edition, install, env, packs] of [
 		assert.equal(refused2.Cutscene, false);
 		assert.equal(typeof refused2.ErrorMsg, "number");
 		assert.ok(refused2.ErrorMsg > 0, "strings.2da resolves the refusal StrRef");
-		// GemRB.DisplayString (GUIScript.cpp:12033–12064) → the feedback sink
+		// GemRB.DisplayString (GUIScript.cpp:12052–12067) → the feedback sink
 		const shown = [];
 		eng.onDisplayString = (text) => shown.push(text);
 		eng.guiScript.displayString(refused2.ErrorMsg, ColorRed);

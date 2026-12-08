@@ -361,7 +361,7 @@ export class ImageSpan extends Content {
 	}
 }
 
-/** ContentContainer (TextContainer.h:102–194, ctor at cpp:269–273). */
+/** ContentContainer (TextContainer.h:112, ctor at cpp:269–273). */
 export class ContentContainer extends View {
 	/** ContentContainer ctor (TextContainer.cpp:269–273). */
 	constructor(frame) {

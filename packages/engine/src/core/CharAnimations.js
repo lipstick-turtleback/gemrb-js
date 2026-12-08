@@ -412,7 +412,7 @@ export const RangedType = Object.freeze({ RANGED_BOW: 0, RANGED_XBOW: 1, RANGED_
 export const AV_NO_BODY_HEAT = 1;
 export const AV_BUFFET_IMMUNITY = 0x1000;
 
-/** PaletteType (CharAnimations.h:100–111). */
+/** PaletteType (CharAnimations.h:121). */
 export const PaletteType = Object.freeze({
 	MAIN: 0,
 	MAIN_2: 1,

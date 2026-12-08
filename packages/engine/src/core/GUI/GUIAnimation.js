@@ -177,7 +177,7 @@ export class ColorAnimation extends GUIAnimation {
 	}
 }
 
-/** SpriteAnimation (GUIAnimation.h:114–127, GUIAnimation.cpp:61–82) — a BAM Animation wrapper. */
+/** SpriteAnimation (GUIAnimation.h:124, GUIAnimation.cpp:61–82) — a BAM Animation wrapper. */
 export class SpriteAnimation extends GUIAnimation {
 	constructor(anim) {
 		super(0); // GUIAnimation(/*anim->starttime*/ 0) — GUIAnimation.cpp:62

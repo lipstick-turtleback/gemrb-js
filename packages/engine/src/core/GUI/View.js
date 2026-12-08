@@ -89,7 +89,7 @@ export class View {
 		this.subViews = [];
 		this.superView = null;
 		this.window = null;
-		// Responder::responderStack (ViewInterfaces.h:57–64, :91) — live response
+		// Responder::responderStack (ViewInterfaces.h:69, :91) — live response
 		// callbacks, guarding reentrant Focus events.
 		this.responderStack = [];
 		this.eventProxy = null;

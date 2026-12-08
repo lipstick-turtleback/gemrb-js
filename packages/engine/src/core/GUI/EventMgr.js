@@ -120,7 +120,7 @@ export const MOUSE_DRAG_RADIUS = 10;
 // explicitly (View.cpp:866,885). Console/GameControl read it via modState.
 let modKeys = 0;
 
-/** EventMgr::ModState (EventMgr.cpp:146–149). */
+/** EventMgr::ModState (EventMgr.cpp:141–144). */
 export const modState = (mod) => (modKeys & mod) !== 0;
 
 /** EventMgr::SetModState (EventMgr.cpp:146–153). */

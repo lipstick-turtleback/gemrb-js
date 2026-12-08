@@ -384,7 +384,7 @@ for (const [root, dataFlag] of [
 		assert.equal(footer.getControl(service).state, ButtonState.SELECTED);
 		const item = window.getControl(4);
 		const steal = window.getControl(1);
-		// InitStoreStealWindow's SetupBorders (GUISTORE.py:561–577) armed all three overlays
+		// InitStoreStealWindow's SetupBorders (GUISTORE.py:267–280) armed all three overlays
 		assert.ok(item.borders.slice(0, 3).every((border) => border?.filled));
 		assert.equal(steal.state, ButtonState.DISABLED);
 
@@ -1229,7 +1229,7 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 
 	const bar = openStoreWindow(svc);
 	assert.equal(bar?.windowId, 3, "service bar");
-	// Temple StoreButtons (GUIScript.cpp:7079–7086): Cure is the first action.
+	// The temple row of `StoreButtons` (GUIScript.cpp:7079–7086): Cure is the first action.
 	const cure = getScriptingView("WIN_TOP", 0);
 	assert.equal(cure?.windowId, 5, "cure pane opened as the store's first service");
 	assert.equal(bar.frame.y, cure.frame.y + cure.frame.h, "bar snaps under the cure pane");
@@ -1583,7 +1583,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 
 	const bar = openStoreWindow(svc);
 	assert.equal(bar?.windowId, 3, "service bar");
-	// Tavern StoreButtons (GUIScript.cpp:7072–7078): Drink is the mandatory first action.
+	// The tavern row of `StoreButtons` (GUIScript.cpp:7072–7078): Drink is the mandatory first action.
 	const rumour = getScriptingView("WIN_TOP", 0);
 	assert.equal(rumour?.windowId, 8, "rumour pane opened as the tavern's first service");
 	assert.equal(bar.frame.y, rumour.frame.y + rumour.frame.h, "bar snaps under the rumour pane");
@@ -1750,7 +1750,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 
 	const bar = openStoreWindow(svc);
 	assert.equal(bar?.windowId, 3, "service bar");
-	// Inn StoreButtons (GUIScript.cpp:7075–7082): RoomRent is the mandatory first action.
+	// The inn row of `StoreButtons` (GUIScript.cpp:7075–7082): RoomRent is the mandatory first action.
 	const rent = getScriptingView("WIN_TOP", 0);
 	assert.equal(rent?.windowId, 7, "rent pane opened as the inn's first service");
 	assert.equal(bar.frame.y, rent.frame.y + rent.frame.h, "bar snaps under the rent pane");

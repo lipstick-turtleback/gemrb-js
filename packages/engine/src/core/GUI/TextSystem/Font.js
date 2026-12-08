@@ -94,7 +94,7 @@ export function blitGlyphToCanvas(glyph, p, canvas, size) {
 }
 
 /**
- * GlyphAtlasPage (Font.cpp:36–181) — one 1024-wide packed page. `AddGlyph` copies a glyph
+ * GlyphAtlasPage (Font.cpp:59–66) — one 1024-wide packed page. `AddGlyph` copies a glyph
  * into `pageData` and records its sheet segment, `GlyphForChr` answers the page-local glyph,
  * and `Draw` blits the segment. Upstream keeps a paletted sheet when the font has a palette
  * and builds the inverted sheet from a flipped palette; the port's glyph sources are already

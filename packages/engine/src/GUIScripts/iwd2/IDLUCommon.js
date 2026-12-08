@@ -77,7 +77,7 @@ export function makeSpellCount(svc, pc, spell, count) {
 }
 
 /**
- * SetSpell (IDLUCommon.py:164–168) — a feat with a payload spell gets it, a feat without
+ * SetSpell (IDLUCommon.py:150–155) — a feat with a payload spell gets it, a feat without
  * loses it. The removal is the half that makes the call idempotent after a respec.
  */
 export function setSpell(svc, pc, spellName, feat) {

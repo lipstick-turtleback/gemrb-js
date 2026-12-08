@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1596 — Game::CastOnRest (Game.cpp:2014–2134, ported as core/Rest.js) pins.
+// r1596 — Game::CastOnRest (Game.cpp:2027–2134, ported as core/Rest.js) pins.
 // The fix this round: DirectlyCastSpell is void upstream (Scriptable.cpp:1241) and
 // CastOnRest applies its healing estimate UNCONDITIONALLY (:2057–2062, :2107–2109) —
 // the port previously gated the decrement on the cast's return value, which is always

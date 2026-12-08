@@ -12,7 +12,7 @@ import { Font } from "../../core/GUI/TextSystem/Font.js";
 import { applyPalette } from "../../core/Palette.js";
 
 /**
- * TTFFont (TTFFont.cpp:24–175). Glyph rasterization is injected by the video driver
+ * TTFFont (TTFFont.cpp:177–191). Glyph rasterization is injected by the video driver
  * (`face.getGlyph`), and the manager passes the metrics FreeType reports
  * (`TTFFontManager.cpp:112–151`), exactly as upstream's constructor takes them.
  * Port addition: `zeroSpace` (gemrb.ini `[encoding] NoSpaces` → `TLKEncoding.zerospace`,

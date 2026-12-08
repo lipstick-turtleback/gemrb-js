@@ -164,7 +164,7 @@ test('The dragged item is a DragOp over the shared dummy control bound to "itemb
 
 	// ItemDragOp : Control::ControlDragOp : DragOp — the JS port derives it straight
 	// from DragOp (see the class comment); the drag protocol it must satisfy is the
-	// base's, and the operation owns the CREItem (Interface.h:260).
+	// base's, and the operation owns the CREItem (`class CREItem`, Inventory.h:144).
 	assert.ok(op instanceof ItemDragOp);
 	assert.ok(op instanceof DragOp, "the interface drag is a DragOp");
 	assert.equal(op.item, item);

@@ -200,7 +200,7 @@ function readFormationRows(table) {
 }
 
 /**
- * Formations::GetFormation (GameControl.cpp:47–75) — the canonical home of the law.
+ * Formations::GetFormation (GameControl.cpp:70–88) — the canonical home of the law.
  * Upstream keeps a process-global singleton built from `gamedata->LoadTable("formatio")`;
  * the port takes the loaded table and caches per table identity, so a game with its own
  * table and a test with a synthetic one cannot see each other's rows.
@@ -842,7 +842,7 @@ export class GameControl extends View {
 		return this.revealDetails;
 	}
 
-	/** DrawSelf (GameControl.cpp:560–606): info outlines, the fog-updating map,
+	/** DrawSelf (GameControl.cpp:577–623): info outlines, the fog-updating map,
 	 * tracking arrows, the hover arrow, the selection rect, and the on-screen
 	 * DisplayText countdown. `screen` is the draw region for the centered text. */
 	drawSelf(video, screen, clip) {

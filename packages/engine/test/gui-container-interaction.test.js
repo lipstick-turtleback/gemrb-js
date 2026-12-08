@@ -699,7 +699,7 @@ test("a release without a press dispatches nothing, and closing the window stops
 	assert.equal(session.events.dispatchEvent(orphan), false);
 	assert.deepEqual(inventoryRefs(session.inventory), []);
 
-	// The done button's handler is LeaveContainer (Container.py:222–247): it only
+	// The done button's handler is LeaveContainer (Container.py:246–247): it only
 	// tells the core to drop the container (Interface::CloseCurrentContainer sets
 	// UseContainer = false); the window itself goes on the next GUI-behaviour
 	// tick (Interface.cpp:1963–1967).

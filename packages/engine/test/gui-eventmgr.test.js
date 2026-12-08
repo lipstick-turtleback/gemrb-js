@@ -180,7 +180,7 @@ test("EventMgr: presses capture the mouse, non-screen events stop text input (Ev
 	mgr.dispatchEvent(EventMgr.createRedrawRequestEvent());
 	assert.deepEqual(calls, [["stopText"]], "non-screen events stop text input");
 
-	// DispatchEvent stores the key modifier bits for ModState (EventMgr.cpp:146)
+	// DispatchEvent stores the key modifier bits for ModState (EventMgr.cpp:141–144)
 	setModState(2, false);
 	mgr.dispatchEvent({ ...EventMgr.createKeyEvent(65, true, 2), mod: 2 });
 	assert.equal(modState(2), true);

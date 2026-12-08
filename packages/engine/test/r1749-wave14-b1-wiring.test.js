@@ -2,7 +2,7 @@
 //  S1-02 getSkillStat reads the InitActorTables table (Actor.cpp:72–73, 10391–10395)
 //  S1-03 pcf_stat (Actor.cpp:1196–1207): MinimumBaseStats immunity asks the EffectQueue
 //  S1-04 svc().hasPlayerClass delegates to the actor (Actor.cpp:2808–2810, 11742–11749)
-//  S1-05 GetNumberOfAttacks' 3ed base is the actor's SetBaseAPRandAB (Actor.cpp:6694–6698)
+//  S1-05 GetNumberOfAttacks' 3ed base is the actor's SetBaseAPRandAB (Actor.cpp:6731–6784)
 //  S5-01 WillDraw's key-scroll cancel is View::IsReceivingEvents (GameControl.cpp:431–435)
 //  S5-07 WillDraw calls UpdateCursor unconditionally (GameControl.cpp:419)
 //  S6-03 a runtime built outside boot fills its core seams from the game's services

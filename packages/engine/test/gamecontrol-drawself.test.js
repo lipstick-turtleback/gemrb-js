@@ -1,4 +1,4 @@
-// GameControl::DrawSelf (GameControl.cpp:560–606) and DrawTrackingArrows (:424–440):
+// GameControl::DrawSelf (GameControl.cpp:577–623) and DrawTrackingArrows (:424–440):
 // outlines + fog-updating drawMap, alt-mod debug bits, hover arrow, selection rect,
 // on-screen text countdown, and tracking arrows around the tracked actor.
 // SPDX-License-Identifier: GPL-2.0-or-later

@@ -3,8 +3,8 @@
 //
 // `check-oracle-cites` accepts a named *range* as soon as the identifier appears ANYWHERE inside
 // it (scripts/check-oracle-cites.mjs:295–305), so nine cites whose range began one symbol earlier
-// passed the gate for four waves: `SetAt (LRUCache.h:55–82)` cited the constructor above it, and
-// `evictionNotice (BufferCache.h:19)` cited the entry's constructor. Each case below states the
+// passed the gate for four waves: a `SetAt` cite that started at `LRUCache.h:55` (the constructor
+// above it) and an `evictionNotice` one at `BufferCache.h:19` (the entry's constructor). Each case below states the
 // law a reader depends on — the cited START is the line the symbol is declared on, the cited END
 // is its own closing line — and re-derives both from the oracle, not from the audit report.
 //

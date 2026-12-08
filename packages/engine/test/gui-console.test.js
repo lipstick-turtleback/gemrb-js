@@ -121,7 +121,7 @@ test("Console history moves a repeated command to the newest slot (CircularBuffe
 	assert.equal(con.History.retrieve(1), "b");
 });
 
-test("Console history is bounded to HistoryMaxSize (Console.h:32)", () => {
+test("Console history is bounded to HistoryMaxSize (Console.h:30)", () => {
 	const con = makeConsole();
 	for (let i = 0; i < 12; i++) type(con, `c${i}`);
 	assert.equal(HistoryMaxSize, 10);

@@ -21,7 +21,7 @@ import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { ResourceDesc } from "./ResourceDesc.js";
 
-/** PluginMgr (PluginMgr.h:18–124). */
+/** PluginMgr (PluginMgr.h:39). */
 export class PluginMgr {
 	constructor() {
 		this.plugins = new Map(); // PluginMgr.h:30 (SClass_ID → PluginFunc)

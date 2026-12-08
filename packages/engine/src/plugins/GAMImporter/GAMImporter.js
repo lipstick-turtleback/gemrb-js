@@ -820,7 +820,7 @@ function readMaze(reader) {
 }
 
 /**
- * Import (GAMImporter.cpp:76–225).
+ * Import (GAMImporter.cpp:25–68).
  * @param {object} options
  * @param {string} [options.encoding]
  * @param {boolean} [options.enhancedEdition] interpret the trailing EE header block

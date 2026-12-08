@@ -445,7 +445,7 @@ export class SDLVideoDriver extends Video {
 		this.pointerConfig = { pointerSpeed, pointerAccel, deadZoneL, deadZoneR };
 	}
 
-	/** CreateSprite (SDLVideo.cpp:338–353), SDL 2: RLE is decoded first. */
+	/** CreateSprite (SDLVideo.cpp:351–366), SDL 2: RLE is decoded first. */
 	createSprite(rgn, pixels, fmt) {
 		if (fmt.RLE) {
 			// SDL2 should not allow RLE sprites so convert it

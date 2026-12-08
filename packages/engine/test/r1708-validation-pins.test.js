@@ -397,7 +397,7 @@ test("r1708: IWD2 AddBonusSpells gives each class its casting stat's bonus in it
 	assert.deepEqual(calls, [[IE_IWD2_SPELL_WIZARD, 17]], "only the levelled wizard book, at INT");
 });
 
-test("r1708: Map.loadIniSpawn builds the engine IniSpawn from the WED ref and runs InitialSpawn (IniSpawn.cpp:119)", async () => {
+test("r1708: Map.loadIniSpawn builds the engine IniSpawn from the WED ref and runs InitialSpawn (IniSpawn.cpp:817–835)", async () => {
 	const { AreaMap } = await import("../src/index.js");
 	const { IniSpawn } = await import("../src/core/IniSpawn.js");
 	const opened = [];

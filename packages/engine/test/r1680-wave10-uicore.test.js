@@ -317,7 +317,7 @@ test("W10-UIC-5: Window::OnControllerButtonDown closes on controller BACK", () =
 	assert.equal(window.onControllerButtonDown({ button: ControllerButton.BACK }), true);
 	assert.equal(closed, 1, "BACK closes the window (Window.cpp:699–702)");
 
-	// everything else falls through to View (View.cpp:846–892): A is the left button
+	// everything else falls through to `View::OnControllerButtonDown` (View.cpp:846–892): A is the left button
 	const downs = [];
 	window.onMouseDown = (point, me) => {
 		downs.push([point.x, point.y, me.buttonStates]);

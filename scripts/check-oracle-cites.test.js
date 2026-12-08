@@ -182,6 +182,9 @@ test("a cite that starts past its declaration is recorded as its own class", () 
 	}
 });
 
+// CO-3 is closed (r2206): both ceilings are 0, so the tree holds the strict rule. The ceiling
+// mechanics stay pinned through the explicit `--range-ceiling` switch, which is also what a future
+// reading batch would use while it drives a family down.
 test("the backlog is recorded under the ceiling, not silently accepted", () => {
 	const f = fixture(
 		{ "core/Foo.cpp": LONG },
@@ -190,9 +193,9 @@ test("the backlog is recorded under the ceiling, not silently accepted", () => {
 		},
 	);
 	try {
-		const out = f.run();
+		const out = f.run(["--range-ceiling", "1"]);
 		assert.equal(out.status, 0, out.stderr);
-		assert.match(out.stdout, /1\/277 start off their declaration \(1\/210 before it, 0 after it\)/);
+		assert.match(out.stdout, /1\/1 start off their declaration \(1\/1 before it, 0 after it\)/);
 		assert.match(
 			out.stderr,
 			new RegExp(`starts ${CLOSE_AT - 3} line\\(s\\) before its declaration at ${CLOSE_AT}`),
@@ -204,23 +207,23 @@ test("the backlog is recorded under the ceiling, not silently accepted", () => {
 });
 
 // The two directions are counted against separate ceilings (wave-19 decision): the early class —
-// "starts in the symbol above" — has its own recorded 210, so the late class shrinking can never
-// buy it room. A fixture of one past the early ceiling is still inside the total, so only the early
-// check can be the one that stops it (CO-3 step 1 lowered both: 324/238 → 277/210).
+// "starts in the symbol above" — has its own ceiling, so the late class shrinking can never buy it
+// room. Both are 0 today (CO-3 closed); the switch sets both, and the fixture is one past the early
+// ceiling so only the early check can be the one that stops it.
 test("the early class carries its own ceiling, so the late class cannot buy it room", () => {
-	const cites = Array.from({ length: 211 }, () => `// Close (Foo.cpp:3-${CLOSE_AT + 3}).`);
+	const cites = Array.from({ length: 212 }, () => `// Close (Foo.cpp:3-${CLOSE_AT + 3}).`);
 	const f = fixture({ "core/Foo.cpp": LONG }, { "A.js": cites });
 	try {
-		const out = f.run();
+		const out = f.run(["--range-ceiling", "211"]);
 		assert.equal(out.status, 1, out.stdout);
 		assert.match(
 			out.stdout,
-			/211\/277 start off their declaration \(211\/210 before it, 0 after it\)/,
+			/212\/211 start off their declaration \(212\/211 before it, 0 after it\)/,
 			"the measured numbers are printed before the failure",
 		);
 		assert.match(
 			out.stderr,
-			/211 named cite\(s\) start before their declaration span — above the recorded ceiling 210 \(the early class; 211\/277 off-start in total\)/,
+			/212 named cite\(s\) start before their declaration span — above the recorded ceiling 211 \(the early class; 212\/211 off-start in total\)/,
 			"the early ceiling is the one named",
 		);
 	} finally {
@@ -252,10 +255,122 @@ test("a multi-name cite is counted, not measured against one of its ranges", () 
 		assert.equal(out.status, 0, `a name list is not drift: ${out.stderr}`);
 		assert.match(
 			out.stdout,
-			/0\/277 start off their declaration .*1 name a list/,
+			/0\/0 start off their declaration .*1 name a list/,
 			"it is counted so the exemption cannot hide a family",
 		);
 		assert.doesNotMatch(out.stderr, /Close \(Foo\.cpp/, "and it is not listed as drift");
+	} finally {
+		f.cleanup();
+	}
+});
+
+// ── CO-3 step 2: the span model (r2206) ──────────────────────────────────────
+// Each case is a shape the audit's 324-cite backlog was made of. The fixture that would fail
+// WITHOUT the rule is deliberate: a rule that only ever accepts more is indistinguishable from
+// turning the check off.
+
+const DECLS = [
+	"// the top comment",
+	"", // 2
+	"class Foo {", // 3
+	"public:", // 4
+	"\tint Flag = 1;", // 5: a member declaration is a definition (CO-3 2b)
+	"};", // 6
+	"", // 7
+	"int GetThing()", // 8
+	"{", // 9
+	"\treturn 1;", // 10
+	"}", // 11
+	"", // 12
+	"typedef struct Frame {", // 13: a typedef'd struct too (CO-3 2b)
+	"\tint plane[3];", // 14
+	"} Frame;", // 15
+	"", // 16
+	"static PyObject* GemRB_GetThing(PyObject* self, PyObject* args)", // 17
+	"{", // 18
+	"\treturn nullptr;", // 19
+	"}", // 20
+	"", // 21
+	"Actor* Interface::GetFirstSelectedPC(bool forced)", // 22
+	"{", // 23
+	"\treturn nullptr;", // 24
+	"}", // 25
+];
+
+test("a variable or member declaration is the definition its cite names", () => {
+	const f = fixture({ "core/Foo.cpp": DECLS }, { "A.js": ["// Flag (Foo.cpp:5)."] });
+	try {
+		const out = f.run();
+		assert.equal(out.status, 0, `a member declaration is a definition: ${out.stderr}`);
+		assert.match(out.stdout, /0\/0 start off their declaration/);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("a typedef'd struct declaration is a definition too", () => {
+	const f = fixture({ "core/Foo.cpp": DECLS }, { "A.js": ["// Frame (Foo.cpp:13-15)."] });
+	try {
+		const out = f.run();
+		assert.equal(out.status, 0, `typedef struct is a definition: ${out.stderr}`);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("a `GemRB.X` cite is measured against the binding `GemRB_X`, not the same-named method", () => {
+	// `GemRB.GetThing` is `GemRB_GetThing` at :17; the bare `GetThing` at :8 is a different
+	// function. Before CO-3 2c the binding cite was measured against :8 and reported 9 lines early.
+	const f = fixture({ "core/Foo.cpp": DECLS }, { "A.js": ["// GemRB.GetThing (Foo.cpp:17-20)."] });
+	try {
+		const out = f.run();
+		assert.equal(out.status, 0, `the binding resolves: ${out.stderr}`);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("a cite that lists several ranges is counted, not measured against the first", () => {
+	const f = fixture({ "core/Foo.cpp": DECLS }, { "A.js": ["// GetThing (Foo.cpp:3-6, 17-20)."] });
+	try {
+		const out = f.run();
+		assert.equal(out.status, 0, `two ranges are prose: ${out.stderr}`);
+		assert.match(out.stdout, /1 list several ranges/);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("a name that only matches inside a longer identifier is not that identifier", () => {
+	// `PC (` used to resolve to `GetFirstSelectedPC(` at :22 — every function whose name ENDS in
+	// "PC" — and the prose cite was reported as off its declaration.
+	const f = fixture({ "core/Foo.cpp": DECLS }, { "A.js": ["// PC (Foo.cpp:1)."] });
+	try {
+		const out = f.run();
+		assert.equal(out.status, 0, `PC is prose, not GetFirstSelectedPC: ${out.stderr}`);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("a bare file name that matches two oracle files is judged against the nearer span", () => {
+	// `PortraitWindow.py` exists for BG2 and under `GUIScripts/pst/`. Taking the EARLIEST span
+	// measured a BG2 cite against `pst/PortraitWindow.py:2` and reported 8 lines of drift that the
+	// tree does not have (CO-3 2e).
+	const bg2 = [
+		"# bg2",
+		...Array.from({ length: 7 }, () => ""),
+		"def OpenPortraitWindow ():",
+		"\tpass",
+	];
+	const pst = ["# pst", "def OpenPortraitWindow ():", "\tpass"];
+	const f = fixture(
+		{ "GUIScripts/PortraitWindow.py": bg2, "GUIScripts/pst/PortraitWindow.py": pst },
+		{ "A.js": ["// OpenPortraitWindow (PortraitWindow.py:9)."] },
+	);
+	try {
+		const out = f.run();
+		assert.equal(out.status, 0, `the nearer span is the BG2 one: ${out.stderr}`);
 	} finally {
 		f.cleanup();
 	}

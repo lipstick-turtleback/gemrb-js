@@ -91,7 +91,7 @@ export function openCustomizeWindow(actor, services) {
 	return window;
 }
 
-/** OpenBiographyEditWindow (GUIRECCommon.py:308–399), BG2 and BG2:EE path. */
+/** OpenBiographyEditWindow (GUIRECCommon.py:323–378), BG2 and BG2:EE path. */
 function openBiographyEditWindow(actor, services) {
 	const { loadWindow, getString, createString } = services;
 	const window = loadWindow(23, "GUIREC"); // GUIRECCommon.py:339

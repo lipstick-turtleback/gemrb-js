@@ -281,7 +281,7 @@ test("DrawSelf note fallbacks: colored ellipse, NO_NOTES hides, unexplored skipp
 	assert.equal(video.calls.filter((c) => c.op === "ellipse").length, 0);
 });
 
-test("DrawSelf with no area only fills black; the fog debug flag skips DrawFog (MapControl.cpp:143–152)", () => {
+test("DrawSelf with no area only fills black; the fog debug flag skips DrawFog (MapControl.cpp:45–68)", () => {
 	const { control, game, map } = setup();
 	game.currentArea = null;
 	control.updateMap();

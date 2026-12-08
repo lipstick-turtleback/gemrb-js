@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins for the four unchecked ActionLinks entries reviewed r1218: GlobalBAnd
-// (Actions.cpp:3511–3517), BitGlobal (Actions.cpp:3772–3777), GlobalBitGlobal
+// (Actions.cpp:3511–3517), BitGlobal (Actions.cpp:3765–3770), GlobalBitGlobal
 // (Actions.cpp:3772–3778), ForceMarkedSpell (Actions.cpp:5678–5685) — all four
 // faithful. Plus the trigger-side family ported the same round: BitGlobal_Trigger,
 // GlobalBAndGlobal_Trigger, GlobalBAndGlobalExact, GlobalBitGlobal_Trigger

@@ -1351,7 +1351,7 @@ function overrideSound(gs, itemRef, col) {
 	return gs.gameData.getItemSound(item.ItemType, item.AnimationType, col)?.sound ?? "";
 }
 
-/** GemRB.LeaveContainer (GUIScript.cpp:6713–6729) — close the current container. */
+/** GemRB.LeaveContainer (GUIScript.cpp:6726–6730) — close the current container. */
 export function leaveContainer(gs) {
 	gs.closeCurrentContainer?.();
 }
@@ -1757,7 +1757,7 @@ export function textAreaSetChapterText(gs, ta, text) {
 	return null;
 }
 
-/** GemRB.TextArea_SetOptions (GUIScript.cpp:4695–4740) — a Python list of strings
+/** GemRB.TextArea_SetOptions (GUIScript.cpp:4707–4738) — a Python list of strings
  * or strrefs becomes the TextArea's selectable options (value = list index). */
 export function textAreaSetOptions(gs, ta, list) {
 	if (!ta) return scriptError("TextArea_SetOptions", "no text area");
@@ -1907,7 +1907,7 @@ export function controlSetColor(gs, control, color, colorType = COLOR_TYPE.NORMA
 	return null;
 }
 
-/** GemRB.GetPlayerPortrait (GUIScript.cpp:6029–6069) — { Sprite, ResRef } for a
+/** GemRB.GetPlayerPortrait (GUIScript.cpp:6048–6069) — { Sprite, ResRef } for a
  * party slot, or null when the slot has no actor. `which` is SmallOrLarge. */
 export function getPlayerPortrait(gs, partyID, which = 0) {
 	// GUIScript.cpp's GemRB_GetPlayerPortrait parses an int PartyID and calls
@@ -1925,7 +1925,7 @@ export function getPlayerPortrait(gs, partyID, which = 0) {
 	};
 }
 
-/** GemRB.FillPlayerInfo (GUIScript.cpp:6294–6379) — apply the chosen portraits,
+/** GemRB.FillPlayerInfo (GUIScript.cpp:6324–6377) — apply the chosen portraits,
  * rebuild the animation id (avprefix chain), optionally clear the chargen PCStats
  * (keeping away-time, happiness, sound folder/set and portrait states), drop the
  * hover flag, and force-reinit the action bar. */
@@ -1991,7 +1991,7 @@ function setLeavePartyDialogFile(gs, actor) {
 	actor.setDialog(resRef);
 }
 
-/** GemRB.LeaveParty (GUIScript.cpp:10417–10455) — optionally start the leave
+/** GemRB.LeaveParty (GUIScript.cpp:10436–10455) — optionally start the leave
  * dialog, then remove the member without returning critical items. */
 export function leaveParty(gs, globalId, initDialog = 0) {
 	const game = gs.getGame();
@@ -2203,7 +2203,7 @@ export function getJournalEntry(game, chapter, index, section = -1) {
 	return null;
 }
 
-/** GemRB.SetJournalEntry (GUIScript.cpp:5070–5121). A numeric ref with section
+/** GemRB.SetJournalEntry (GUIScript.cpp:5087–5125). A numeric ref with section
  * -1 deletes (INVALID clears the whole journal); a non-numeric argument is new
  * text, allocated through `updateString(text)` (core->GetNextStrRef +
  * UpdateString). Chapter -1 means the current GLOBAL CHAPTER. */
@@ -3411,7 +3411,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!game) return 0;
 		return Math.trunc(game.gameTime / (game.time?.defaultTicksPerSec ?? 15));
 	},
-	/** GetGameVar (GUIScript.cpp:4175–4187) — an unknown variable reads 0. */
+	/** GemRB.GetGameVar (GUIScript.cpp:4175–4187) — an unknown variable reads 0. */
 	GetGameVar: (gs, name) => (gs.game ? gs.game.getGlobal(String(name ?? ""), 0) >>> 0 : 0),
 	/** GetMaxEncumbrance (GUIScript.cpp:10337–10347). */
 	GetMaxEncumbrance: (gs, globalID) => {
@@ -4051,7 +4051,7 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/** ChangeStoreItem (GUIScript.cpp:7444–7609) — the Select bit toggles a stock/slot
+	/** ChangeStoreItem (GUIScript.cpp:7493–7603) — the Select bit toggles a stock/slot
 	 * entry, everything else is a store transaction (StoreSession.changeStoreItem).
 	 * `rhstore` is the container view's second store, as upstream's static. */
 	ChangeStoreItem: (gs, globalID, slot, actint) => {
@@ -4651,7 +4651,7 @@ export const PY_BINDINGS = Object.freeze({
 	EnterGame: "enterGame",
 	EvaluateString: "evaluateString",
 	ExecuteString: "executeString",
-	// FillPlayerInfo (GUIScript.cpp:6294–6379) — takes the actor's global id.
+	// FillPlayerInfo (GUIScript.cpp:6035–6069) — takes the actor's global id.
 	FillPlayerInfo: (gs, globalID, portrait1 = null, portrait2 = null, clear = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("FillPlayerInfo", "actor not found", String(globalID));
@@ -4709,7 +4709,7 @@ export const PY_BINDINGS = Object.freeze({
 	SetFullScreen: "setFullScreen",
 	SetMasterScript: "setMasterScript",
 	SetNextScript: "setNextScript",
-	// SetPlayerStat (GUIScript.cpp:6171–6186) — same global-id contract as the read above.
+	// SetPlayerStat (GUIScript.cpp:5276–5345) — same global-id contract as the read above.
 	SetPlayerStat: (gs, globalID, statID, value, pcf = 1) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetPlayerStat", "actor not found", String(globalID));

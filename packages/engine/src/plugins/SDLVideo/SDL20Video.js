@@ -887,7 +887,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return numf;
 	}
 
-	/** ProcessEvent (SDL20Video.cpp:829–1018). */
+	/** ProcessEvent (SDL20Video.cpp:856–1035). */
 	processEvent(event) {
 		const modstate = GetModState(SDL.SDL_GetModState()); // :831
 		let e;

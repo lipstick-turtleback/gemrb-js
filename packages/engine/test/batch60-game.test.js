@@ -104,7 +104,7 @@ test("GetSelectedPCSingle alive filter (Game.cpp:1503–1513)", () => {
 
 // ── party management (round 498) ────────────────────────────────────────────
 
-test("DelPC removes by slot, deselecting through Game::SelectActor (Game.cpp:259–274)", () => {
+test("DelPC removes by slot, deselecting through Game::SelectActor (Game.cpp:575–646)", () => {
 	const g = new Game();
 	const a = mkActor(1);
 	const b = mkActor(2);
@@ -154,7 +154,7 @@ test("SelectPCSingle sets the selection and raises EF_SELECTION (Game.cpp:535–
 
 // ── join/leave party (round 503) ────────────────────────────────────────────
 
-test("JoinParty adds actor and assigns InParty (Game.cpp:433–508)", () => {
+test("JoinParty adds actor and assigns InParty (Game.cpp:249–257)", () => {
 	const g = new Game();
 	const a = mkActor(0);
 	const slot = g.joinParty(a, 0);

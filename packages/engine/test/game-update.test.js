@@ -44,7 +44,7 @@ test("world script pass updates the game, drains paths, and visits maps added du
 	game.pcs.push(new Actor());
 	game.addMap(first);
 	game.getMap("first", true);
-	trace.length = 0; // SetCurrentMap's own ChangeSong (Game.cpp:703)
+	trace.length = 0; // SetCurrentMap's own ChangeSong (Game.cpp:2251–2274)
 	game.partyAttack = true;
 	game.stateOverrideTime = 2;
 	game.banterBlockTime = 1;

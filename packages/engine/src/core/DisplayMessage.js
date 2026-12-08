@@ -151,7 +151,7 @@ export class StrRefs {
 	}
 }
 
-/** DisplayMessage (DisplayMessage.h:50–142). */
+/** DisplayMessage (DisplayMessage.h:64). */
 export class DisplayMessage {
 	/** The missing-`getDictionary` report fires once per instance, not once per roll. */
 	#noDictionarySeam = false;

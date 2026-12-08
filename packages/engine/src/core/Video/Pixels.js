@@ -196,7 +196,7 @@ export class PixelIterator {
 	}
 }
 
-/** PixelFormatIterator (Pixels.cpp:13–239) — reads and writes RGBA via the format. */
+/** PixelFormatIterator (Pixels.h:406) — reads and writes RGBA via the format. */
 export class PixelFormatIterator {
 	constructor(data, pitch, format, clip, xdir = 1, ydir = 1) {
 		this.data = data;

@@ -153,7 +153,7 @@ test("r1694 W11-WORLD-P0-1: the day/night tint resolves the hour through core->T
 
 // ---------- 3. GameControl controller buttons (GameControl.cpp:2491–2504) ----------
 
-test("r1694 P0-3: BACK sets the action flag, and Y/X/A/START delegate like View (GameControl.cpp:2491–2504)", () => {
+test("r1694 P0-3: BACK sets the action flag, and Y/X/A/START delegate like GameControl::OnControllerButtonDown (GameControl.cpp:2491–2504)", () => {
 	const gc = new GameControl();
 	const flags = [];
 	gc.services = { setEventFlag: (f) => flags.push(f) };

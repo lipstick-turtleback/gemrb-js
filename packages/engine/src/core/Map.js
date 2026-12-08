@@ -692,7 +692,7 @@ export class AreaMap extends Scriptable {
 		const center = smPos.toNavmapCenter();
 		let container = this.tileMap?.getContainerByPosition(center, IE_CONTAINER_PILE);
 		if (!container) {
-			// upstream calls the map's own AddContainer (Map.cpp:3247), not a seam
+			// upstream calls the map's own AddContainer (Map.cpp:3262–3275), not a seam
 			container = this.addContainer(pileName, IE_CONTAINER_PILE, null);
 			if (!container) return null;
 			container.setPos?.(center);

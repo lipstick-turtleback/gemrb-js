@@ -323,8 +323,8 @@ export function openLevelUpWindow(pc, services) {
 	// LevelUp.py:79–80 — `DoneButton.MakeEscape()`: "also disable closing by ESC, so we
 	// don't stack upgrades". `Button::SetHotKey` (Button.cpp:690–711) starts with
 	// `UnregisterHotKey()`, so ESC *replaces* the RETURN binding and the button keeps one
-	// hotkey slot: ESC now runs Done (commit + close) instead of Window::OnKeyPress's
-	// Close (Window.cpp:681–683). RETURN still activates the focused control
+	// hotkey slot: ESC now runs Done (commit + close) instead of `Window::OnKeyPress`'s
+	// `Close()` (Window.cpp:673–684). RETURN still activates the focused control
 	// (Control.cpp:326–333), so Done stays keyboard-usable.
 	done?.makeEscape?.();
 	done?.setAction(ControlAction.Click, () => {

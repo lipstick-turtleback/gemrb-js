@@ -137,7 +137,7 @@ test("Movable SetStance: death guard, invalid, random attack (Movable.cpp:49–9
 	assert.equal(m3.getStance(), IE_ANI.ATTACK_JAB, "99 >= 50+30 → JAB");
 });
 
-test("Movable orientation (Movable.cpp:95–110) + ClearPath (Movable.cpp:305) + Stop (Movable.cpp:943–975)", () => {
+test("Movable orientation (Movable.cpp:95–110) + ClearPath (Movable.cpp:949–976) + Stop (Movable.cpp:943–975)", () => {
 	const m = movableActor();
 	m.setOrientation(Orient.E, false);
 	assert.equal(m.getOrientation(), Orient.E);

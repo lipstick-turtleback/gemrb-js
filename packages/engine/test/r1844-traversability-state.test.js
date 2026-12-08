@@ -1,4 +1,4 @@
-// r1844 — CachedActorsState (TraversabilityCache.cpp:68–320).
+// r1844 — `CachedActorsState` (TraversabilityCache.h:132; its methods are TraversabilityCache.cpp:68–320).
 // batch68-traversability.test.js drives the whole class through update() and asserts
 // the resulting token grid; this file pins the parallel-vector state machine the grid
 // is built from, so each helper names its own law instead of hiding behind update().

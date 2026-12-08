@@ -1100,7 +1100,7 @@ export function swapKitWords(kit) {
  * @param {Uint8Array} raw
  */
 function decodeFixed(raw) {
-	// ReadResRef = ReadRTrimString (DataStream.h:36): NUL-cut then rtrim " \t\r\n"
+	// ReadResRef = ReadRTrimString (DataStream.h:142): NUL-cut then rtrim " \t\r\n"
 	// (String.h:89–98 RTRIM set), so "NONE    " compares equal to "NONE".
 	const text = new TextDecoder("windows-1252", { fatal: false }).decode(raw);
 	const nul = text.indexOf("\0");

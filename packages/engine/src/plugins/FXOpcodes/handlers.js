@@ -5613,7 +5613,7 @@ function getSpecialHealAmount(type, caster) {
 // RemoveAllNonPermanentEffects (0x20000 bit), bloodrage block, then the
 // additive/absolute/percent/special-heal NewBase on IE_HITPOINTS. FX_NOT_APPLIED.
 function fxCurrentHpModifier(owner, target, fx, ctx) {
-	if (fx.Parameter2 & 0x10000) resurrectCore(owner, target, fx, ctx); // Resurrect (FXOpcodes.cpp:1613–1615)
+	if (fx.Parameter2 & 0x10000) resurrectCore(owner, target, fx, ctx); // Resurrect (FXOpcodes.cpp:942–954)
 	if (fx.Parameter2 & 0x20000) target.fxqueue.removeAllNonPermanentEffects();
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
 	const type = fx.Parameter2 & 0xffff;

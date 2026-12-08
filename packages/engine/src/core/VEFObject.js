@@ -87,7 +87,7 @@ export class VEFObject {
 		}
 	}
 
-	/** Init (VEFObject.cpp:30–45) — clear the schedule's objects. */
+	/** Init (VEFObject.cpp:40–56) — clear the schedule's objects. */
 	init() {
 		for (const entry of this.entries) {
 			if (!entry.vptr && !entry.sptr) continue;
@@ -104,7 +104,7 @@ export class VEFObject {
 		}
 	}
 
-	/** AddEntry (VEFObject.cpp:47–58). */
+	/** AddEntry (VEFObject.cpp:58–69). */
 	addEntry(res, st, len, pos, type, gtime) {
 		const entry = new ScheduleEntry();
 		entry.resourceName = res;
@@ -124,7 +124,7 @@ export class VEFObject {
 		return sca;
 	}
 
-	/** CreateObject (VEFObject.cpp:69–84). */
+	/** CreateObject (VEFObject.cpp:80–95). */
 	createObject(res, id) {
 		if (this.gamedata?.exists?.(res, id, true)) {
 			const obj = new VEFObject(null, this.services);
@@ -140,7 +140,7 @@ export class VEFObject {
 		return null;
 	}
 
-	/** CreateObjectFromEntry (VEFObject.cpp:86–107) — reproduces the upstream
+	/** CreateObjectFromEntry (VEFObject.cpp:97–120) — reproduces the upstream
 	 * intentional fallthrough chain (2DA → VEF → BAM/VVC) as an if-chain. */
 	createObjectFromEntry(entry) {
 		if (entry.type === VEFTypes._2DA) {
@@ -161,7 +161,7 @@ export class VEFObject {
 		}
 	}
 
-	/** UpdateDrawingState (VEFObject.cpp:109–148). */
+	/** UpdateDrawingState (VEFObject.cpp:122–158). */
 	updateDrawingState(orientation) {
 		this.drawQueue = [];
 		const GameTime = this.game.gameTime;
@@ -191,7 +191,7 @@ export class VEFObject {
 		return false;
 	}
 
-	/** Draw (VEFObject.cpp:150–167). */
+	/** Draw (VEFObject.cpp:160–176). */
 	draw(vp, tint, height, flags) {
 		for (const entry of this.drawQueue) {
 			switch (entry.type) {

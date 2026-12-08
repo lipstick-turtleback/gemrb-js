@@ -330,7 +330,7 @@ export function isDualClassed(actor, tables = null) {
 }
 
 /**
- * IsDualClassedDetailed (GUICommon.py:346–431) — [status, oldClass, newClass,
+ * IsDualClassedDetailed (GUICommon.py:371–430) — [status, oldClass, newClass,
  * kitName, null, kitRowName]; status 1 = old class kitted, 3 = new class
  * kitted, 2 otherwise, 0 = not dual-classed.
  */
@@ -749,7 +749,7 @@ export function overrideDefaultVoiceSet(svc, gender, charSound) {
 }
 
 /** SV_TOUCH (GUIScript.h:22) — is the host in touch-input mode, read through
- * GemRB.GetSystemVariable (GUIScript.cpp:9634–9660). */
+ * GemRB.GetSystemVariable (GUIScript.cpp:9657–9696). */
 const SV_TOUCH = 4;
 
 /** UsingTouchInput (GUICommon.py:741–742) — `GetSystemVariable(SV_TOUCH) != 0`. */

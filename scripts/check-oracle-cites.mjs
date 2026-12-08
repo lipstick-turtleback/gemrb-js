@@ -58,14 +58,33 @@ const SUGGEST = suggestArg >= 0;
 // the span model picks — and are tracked under the total, not under the early ceiling.
 // `--range-ceiling 0` holds the tree to the strict rule; lower a constant as a family is fixed.
 //
+// CO-3 CLOSED (r2206): the backlog is empty — 0 off-start, 0 early, 0 off-definition — so both
+// ceilings are 0 and the strict rule is the default. Most of what closed it was the GATE, not the
+// tree: a name list (`A/B`, `A, B`, `A and B`), several ranges for one block, a `GemRB.X` binding, a
+// variable/member/`typedef struct` declaration, a name that only matched as a substring
+// (`GetFirstSelectedPC(` for `PC`), and a name judged against the wrong one of its spans (another
+// game's `GUIScripts/pst/` file, or an overload far away). The per-cite re-anchors are the smaller
+// half, and every one of them now names a declaration the gate checks.
+//
 // CO-3 step 1 (r2205): a cite that lists several names for one range block —
 // `Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1603–1641)` — is not a single-name span.
 // The gate used to take the LAST name and measure it against the FIRST range, which is why 47 of the
 // 324 looked displaced; a multi-name cite now counts as `multiNameCites` instead, printed in the
 // summary so the exemption cannot hide a family. The ceilings moved 324 → 277 and 238 → 210.
-const RANGE_CEILING_DEFAULT = 277;
-const RANGE_BEFORE_CEILING_DEFAULT = 210;
-const RANGE_LIST_LIMIT = 20;
+const RANGE_CEILING_DEFAULT = 0;
+const RANGE_BEFORE_CEILING_DEFAULT = 0;
+let RANGE_LIST_LIMIT = 20;
+// `--range-list-limit N` prints more of the backlog (CO-3 is worked in reading batches: the whole
+// list has to be visible to plan one). 0 means "all".
+const rangeListArg = args.indexOf("--range-list-limit");
+if (rangeListArg >= 0) {
+	const value = Number(args[rangeListArg + 1]);
+	if (!Number.isInteger(value) || value < 0) {
+		console.error("check-oracle-cites: --range-list-limit needs a non-negative integer");
+		process.exit(64);
+	}
+	RANGE_LIST_LIMIT = value || Number.MAX_SAFE_INTEGER;
+}
 const rangeCeilingArg = args.indexOf("--range-ceiling");
 let RANGE_CEILING = RANGE_CEILING_DEFAULT;
 let RANGE_BEFORE_CEILING = RANGE_BEFORE_CEILING_DEFAULT;
@@ -220,7 +239,7 @@ function definitionSpans(ident, candidates) {
 					if (depth <= indent) break;
 					end = j + 1;
 				}
-				spans.push({ start: i + 1, end });
+				spans.push({ start: i + 1, end, rel: candidate.path });
 			}
 			continue;
 		}
@@ -230,7 +249,7 @@ function definitionSpans(ident, candidates) {
 		// early while the struct starts at :27 (wave 18 W18-S2-03, W18-S3-04). The span runs to
 		// the `};` that closes it.
 		const typeHead = new RegExp(
-			`^\\s*(?:struct|class|union)\\s+(?:GEM_EXPORT\\s+)?(?:\\w+\\s+)*${ident}\\s*(?:final\\s*)?[:{]`,
+			`^\\s*(?:typedef\\s+)?(?:struct|class|union)\\s+(?:GEM_EXPORT\\s+)?(?:\\w+\\s+)*${ident}\\s*(?:final\\s*)?[:{]`,
 		);
 		for (let i = 0; i < candidate.text.length; i++) {
 			const line = candidate.text[i];
@@ -248,8 +267,24 @@ function definitionSpans(ident, candidates) {
 					break;
 				}
 			}
-			spans.push({ start, end });
+			spans.push({ start, end, rel: candidate.path });
 		}
+		// CO-3 step 2a: a definition is a WHOLE-WORD match. `line.indexOf("PC(")` also fires on
+		// `GetFirstSelectedPC(`, so a prose cite of `PC (Interface.cpp:3561)` resolved to every
+		// function whose name merely ENDS in "PC" and was reported as 2 000+ lines late.
+		const callHead = new RegExp(`(?<![A-Za-z0-9_])${ident}\\(`);
+		// CO-3 step 2b: a variable or member declaration is a definition too —
+		// `int EventFlag = EF_CONTROL;` (Interface.h:366) and
+		// `static const char* DeathVarFormat = "SPRITE_IS_DEAD{}";` (Interface.cpp:169) are the
+		// declarations their cites name, and the call-shaped matcher cannot see either. The head
+		// must carry a TYPE token (so `EventFlag = 3;` inside a body is not a declaration) and no
+		// `(`, `=`, `.` or `->`.
+		const varHead = new RegExp(
+			`^(?:\\s*)(?:static\\s+|const\\s+|constexpr\\s+|inline\\s+|extern\\s+|using\\s+)*` +
+				`(?!return\\b|if\\b|else\\b|while\\b|for\\b|case\\b|goto\\b|throw\\b|delete\\b|new\\b|` +
+				`switch\\b|do\\b|break\\b|continue\\b|sizeof\\b|assert\\b|static_assert\\b|typedef\\b)` +
+				`[A-Za-z_][\\w:<>,\\s*&\\[\\]]*\\s+(?<![A-Za-z0-9_])${ident}\\b\\s*(?:=[^;]*)?;\\s*$`,
+		);
 		for (let i = 0; i < candidate.text.length; i++) {
 			const line = candidate.text[i];
 			// A COMMENT that names the function is not its definition — the W17-S1-04 sweep's
@@ -257,12 +292,19 @@ function definitionSpans(ident, candidates) {
 			// signature to any matcher that only looks for `Name(`.
 			const trimmed = line.trimStart();
 			if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) continue;
-			if (!line.includes(ident) || line.includes(";") || line.includes("**")) continue;
-			const head = line.slice(0, line.indexOf(`${ident}(`));
-			if (line.indexOf(`${ident}(`) < 0) continue;
-			if (head.includes("(")) continue; // an argument mentioning the name, not its signature
+			if (!line.includes(ident)) continue;
+			const callAt = line.search(callHead);
+			if (callAt < 0) {
+				const decl = varHead.exec(line);
+				if (decl && !decl[0].includes("("))
+					spans.push({ start: i + 1, end: i + 1, rel: candidate.path });
+				continue;
+			}
+			if (line.includes(";") || line.includes("**")) continue;
+			const head = line.slice(0, callAt);
+			if (head.includes("(")) continue; // an argument mentioning the name, not your signature
 			if (line.includes("}")) {
-				spans.push({ start: i + 1, end: i + 1 }); // an inline body, e.g. a header getter
+				spans.push({ start: i + 1, end: i + 1, rel: candidate.path }); // an inline body, e.g. a header getter
 				continue;
 			}
 			let end = null;
@@ -272,7 +314,7 @@ function definitionSpans(ident, candidates) {
 					break;
 				}
 			}
-			if (end) spans.push({ start: i + 1, end });
+			if (end) spans.push({ start: i + 1, end, rel: candidate.path });
 		}
 	}
 	return spans;
@@ -286,6 +328,7 @@ let citeCount = 0;
 let namedCount = 0;
 let subLineCount = 0;
 let multiNameCites = 0;
+let multiRangeCites = 0;
 // 3. A NAMED cite — `GetEffectOrder (EffectQueue.cpp:2229–2241)` — must START on the line its
 //    name is defined on. W19-S1-03 tightened this: the old rule accepted any range that merely
 //    CONTAINED the name (`mentions`) or lay inside the definition (`inside`, "a sub-line pointer
@@ -299,7 +342,7 @@ let multiNameCites = 0;
 //    four Table cites, three STO cites), which is why the plain `Identifier (File:range)` shape is
 //    checked too.
 const NAMED =
-	/\b([A-Z][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)?) \(([A-Za-z0-9_./-]+\.(?:cpp|h|py)):(\d+)(?:[–-](\d+))?[),;]/g;
+	/\b([A-Z][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)?) \(([A-Za-z0-9_./-]+\.(?:cpp|h|py)):([\d–-]+(?:,\s*[\d–-]+)*)[),;]/g;
 
 for (const scan of SCAN) {
 	let files;
@@ -314,7 +357,12 @@ for (const scan of SCAN) {
 		const lines = text.split("\n");
 		for (let i = 0; i < lines.length; i++) {
 			for (const match of lines[i].matchAll(NAMED)) {
-				const [, fullName, name, startText, endText = startText] = match;
+				const [, fullName, name, rangeText] = match;
+				// CO-3 step 2d: a cite may list SEVERAL ranges for one block
+				// (`ReleaseFamiliar (InventoryCommon.py:524–528, 865–870)`). Which range the name
+				// belongs to is prose, so the cite is counted, not measured against the first one.
+				const rangeList = rangeText.split(",").map((part) => part.trim());
+				const [startText, endText = startText] = rangeList[0].split(/[–-]/);
 				const known = oracle.get(name);
 				if (!known) continue; // reported by the file check below
 				// CO-3 span model, step 1: a cite that lists several names for one range —
@@ -322,12 +370,28 @@ for (const scan of SCAN) {
 				// not a single-name span: the last name may legitimately sit in the *second* range
 				// while the gate would measure it against the first. Only a cite whose name stands
 				// alone is judged by the start line.
-				if (/\/$/.test(lines[i].slice(0, match.index))) {
+				// `A/B (…)` and `A / B (…)` are both name lists (`OptHelpText / OptBuddyLabel`);
+				// only a single name of its own is judged by the start line.
+				// `A/B`, `A / B`, `A, B`, `A and B` and `A + B` are all name lists for one range
+				// block (`SpawnPtActivate, SpawnPtDeactivate and SpawnPtSpawn (Actions.cpp:6451–6483)`).
+				if (/[A-Za-z0-9_]\s*(?:,|\+|\/|and)\s*$/.test(lines[i].slice(0, match.index))) {
 					multiNameCites++;
 					continue;
 				}
+				if (rangeList.length > 1) {
+					multiRangeCites++;
+					continue;
+				}
 				namedCount++;
-				const ident = fullName.split("::").pop();
+				let ident = fullName.split("::").pop();
+				// CO-3 step 2c: a `GemRB.X (GUIScript.cpp:N)` cite names the Python BINDING, whose
+				// C function is `GemRB_X` (`GemRB_SetPlayerStat` at :6171, while `GameScript::`
+				// `SetPlayerStat` — the same word — is defined at :5276). Resolving the bare name
+				// measured the binding cite against the wrong function and reported ~900 lines of
+				// drift that the tree does not have.
+				if (/(?:^|[^A-Za-z0-9_])GemRB\.$/.test(lines[i].slice(0, match.index))) {
+					ident = `GemRB_${ident}`;
+				}
 				const start = Number(startText);
 				const end = Number(endText);
 				const spans = definitionSpans(ident, known);
@@ -386,7 +450,14 @@ for (const scan of SCAN) {
 						}
 						continue;
 					}
-					const span = spans.reduce((a, b) => (b.start < a.start ? b : a));
+					// CO-3 step 2e: judge against the span NEAREST the cited line, not the earliest.
+					// A bare file name can match several oracle files (`PortraitWindow.py` exists
+					// for BG2 and under `GUIScripts/pst/`), and a name can be overloaded: taking
+					// the earliest span measured a BG2 cite against `pst/PortraitWindow.py:35`
+					// (207 lines away) when the right declaration was 13 lines away.
+					const span = spans.reduce((a, b) =>
+						Math.abs(b.start - start) < Math.abs(a.start - start) ? b : a,
+					);
 					rangeDrift.push({
 						at: `${file}:${i + 1}`,
 						name: fullName,
@@ -394,6 +465,13 @@ for (const scan of SCAN) {
 						kind: start < span.start ? "before" : "after",
 						declared: span.start,
 						delta: start - span.start,
+						// `--drift-json` output: everything a reading batch needs to re-anchor the
+						// cite without re-deriving the span model (CO-3).
+						file: name,
+						start,
+						end,
+						spans,
+						line: lines[i],
 					});
 				}
 			}
@@ -436,8 +514,13 @@ console.log(
 		`${rangeDrift.length}/${RANGE_CEILING} start off their declaration ` +
 		`(${rangeBefore}/${RANGE_BEFORE_CEILING} before it, ${rangeAfter} after it), ` +
 		`${subLineCount} point inside one (exempt sub-line pointers), ` +
-		`${multiNameCites} name a list (not judged against one range)`,
+		`${multiNameCites} name a list, ${multiRangeCites} list several ranges ` +
+		`(neither judged against one range)`,
 );
+const driftJsonArg = args.indexOf("--drift-json");
+if (driftJsonArg >= 0) {
+	console.log(JSON.stringify(rangeDrift, null, 1));
+}
 if (nameDrift.length) for (const drift of nameDrift) console.error(`  ${drift}`);
 if (rangeDrift.length) {
 	for (const drift of rangeDrift.slice(0, RANGE_LIST_LIMIT))

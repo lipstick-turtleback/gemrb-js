@@ -15,7 +15,7 @@
 // view (not the underlying buffer) and makeString() yields an owned string.
 // The SFINAE constructor overloads collapse to (str, begpos, endpos).
 
-/** StringView (StringView.h:30–146, StringViewImp<const char>). */
+/** StringView (StringView.h:148, StringViewImp<const char>). */
 export class StringView {
 	static npos = Number.MAX_SAFE_INTEGER; // size_type(-1) sentinel
 

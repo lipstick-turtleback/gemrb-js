@@ -469,7 +469,7 @@ export function bindRevealDetails(win, svc) {
 }
 
 /**
- * OpenPortraitWindow (PortraitWindow.py:242–304) + UpdatePortraitWindow
+ * OpenPortraitWindow (PortraitWindow.py:255–314) + UpdatePortraitWindow
  * (PortraitWindow.py:316–397). `needcontrols` selects the main-game binding
  * (AI, Select All, rest/minimize) instead of the framed-view portrait list.
  * — verified, unit-tested (r1876-portrait-branches.test.js) for the flags at :263 and the

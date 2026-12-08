@@ -1,4 +1,4 @@
-// Interface::DeathVarFormat (Interface.cpp:168–169, 584–586, 919–922): the
+// Interface::DeathVarFormat (Interface.cpp:169, 584–586, 919–922): the
 // default SPRITE_IS_DEAD{} and the IWD2 "_DEAD{}" arm from the game feature.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
