@@ -11656,3 +11656,27 @@ and the regenerated report says the same.
 A status sentence is a claim, and the report is the one place a reader checks it. Leaving a finished item
 listed as remaining costs the reader exactly the trust the report exists to earn — worth remembering when
 a row's fix looks like "someone else's file".
+
+## 2026-12-09 — r2226: R20-TEST-04 was three rounds of stale claims in one row, and only its host half is real
+
+`R20-TEST-04` had been narrowed by r2215–r2223 one claim at a time without anyone re-reading the whole
+row, so this round re-checked each claim against the files rather than against the previous round's text.
+Every engine-side part was wrong:
+
+- The chain **is** pinned end to end by a single test. `test/gui-chargen-dispatch.test.js` is one
+  `test()` per edition (`:48`) whose body runs `setNextScript("CharGen")` — the call `Start2.py:124–131`
+  NewSingle makes — through every GUICG chooser window, then `CharGenEnd`, and asserts
+  `getQuitFlag() & QuitFlags.ENTERGAME` (`:414`) before the export-only branch reaches `ExportFile` (`:425`).
+  The row had said "no single test spans chooser → `CharGenEnd` → `QF_ENTERGAME`"; nobody had grepped
+  `ENTERGAME`. The file header now names the span so the next reader cannot conclude otherwise.
+- The two `Setup*` families are pinned **against each other** on retail BG2:EE by
+  `r2217-levelup-facade-parity.test.js` — HP, the five saves, THAC0 and lore, for a single class, two
+  multiclasses, the XP-split case and a fighter→mage dual. The "differ in the dual-class class list"
+  caveat is measured and dead, and HP has had one home (`hpTableGain`) since r2215.
+- `runCharGenScreen` genuinely has no test — but it is `apps/game` code (canvas, `requestAnimationFrame`,
+  window listeners), i.e. the e2e class rule 8 keeps out of the per-commit gate, so it was never an
+  engine gap the unit suite could close.
+
+The row is now the host-only gap it actually is, with its engine scope recorded as verified. The lesson is
+about the ledger itself: a row narrowed incrementally, round after round, can end up describing work that
+no longer exists anywhere, and a future round will trust it. Re-read the whole row, then the files.

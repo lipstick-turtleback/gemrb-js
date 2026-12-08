@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Interface::HandleFlags CHANGESCRIPT (Interface.cpp:889–893) runs the ported
 // chargen scripts by name: SetNextScript → LoadScript → RunFunction(OnLoad).
+//
+// This file is ONE `test()` per edition on purpose: it is the single span the
+// ledger's `R20-TEST-04` asked for — `setNextScript("CharGen")` (what Start2.py's
+// NewSingle does) → every GUICG chooser window → `CharGenEnd` →
+// `assert.ok(getQuitFlag() & QuitFlags.ENTERGAME)` → the export-only branch →
+// `ExportFile`. Do not split it into per-screen tests: the value is that no
+// screen can start passing while a later one silently stops being reached
+// (r2226 verified the span and recorded it, `docs/engine/found-issues.md`).
 
 import assert from "node:assert/strict";
 import test from "node:test";
