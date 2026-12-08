@@ -8647,3 +8647,27 @@ scratch `while (true) { i++; }` into `packages/engine/src`, which fails the test
 deleting it, which passes.
 
 FA-86 records both as verified-clean rows; the full unit suite is 8086 passed.
+
+## 2026-12-08 · r2116 — the doc's promise becomes a test
+
+[`known-issues.md`](known-issues.md) opens with a promise: "if a log line matches an entry here, it is accepted".
+That makes the file the project's exemption list for rule 12, and nothing checked it — a new warning could ship
+unlisted (it had: the headless video-driver line, twin of the accepted audio one) and a fixed one could linger
+forever. r2114 gave rule 12 a catch census and r2115 gave rule 14 and rule 21 checkers; this round does the same
+for the list itself.
+
+The measured baseline on a real BG2:EE campaign-template boot: **61 log lines, 25 warning/error**, 24 matching an
+accepted family — the 25th was `Core: No Video Driver Available (headless harness).`, which needed a row rather
+than a fix (it is the documented r1625 headless pair, present upstream's way: `SDL_VideoInit` has no device and
+the driver reports unsupported, `Logging.cpp:98–118`).
+
+`r2116-known-log-lines.test.js` makes three assertions, because each guards a different failure. (1) Every
+warning/error must match an accepted family: new noise fails the run instead of quietly joining the file. (2) Every
+family must still appear: once a path is fixed the test fails, forcing the row out of the doc — the test is
+shrink-only in spirit, same as the rule-12 allowlist. (3) Each family's text must still exist in
+`known-issues.md`: the code and the doc cannot drift apart, so a reworded log line is a diff in both. The messages
+are rebuilt through the logger's `(owner, "{}", message)` contract, since `logTo` passes a format placeholder.
+
+Mutation check: a `Core r2116 mutation line` warning added to `boot.js` fails the test naming that line; removing
+it restores the pass byte-for-byte. The suite runs only under `GRB_TEST_EE=1` (it needs the real install), so the
+unit-only gate skips it — the EE gate is where it bites.

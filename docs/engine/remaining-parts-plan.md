@@ -2793,3 +2793,17 @@ followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointre
     shrink-only allowlist is **empty**. The test says what it cannot prove (that the escape is _reachable_) so the
     next reader knows a flag is a question, not a verdict; non-vacuity floor 15; mutation-checked by adding a
     scratch `while (true) { i++; }` file, which fails it.
+
+63. **r2116 — the known-issues contract becomes a test (FA-87).**
+    [`known-issues.md`](known-issues.md) opens by promising that "if a log line matches an entry here, it is
+    accepted" — which made the whole file a hand-maintained exemption list with nothing checking it. This round
+    turned the promise into an instrument, the same move r2114/r2115 made for rules 12 and 14. A real BG2:EE
+    campaign-template boot prints **61 log lines, 25 of them warning/error**; 24 matched an accepted family and the
+    25th was the accepted _audio_ line's unlisted twin — `Core: No Video Driver Available (headless harness).`, the
+    other half of the r1625 headless pair — so the doc gained a row and the test would have caught the gap.
+    `r2116-known-log-lines.test.js` boots the install, rebuilds each message through the logger's
+    `(owner, "{}", message)` contract, and asserts three things a looser check could miss: every warning/error
+    matches an accepted family (**nothing new is ignored**), every family still appears (**a fixed code path drops
+    its row instead of lingering in the doc**), and each family's text is still present in `known-issues.md`
+    (**the doc and the code cannot drift apart**). Mutation-checked by adding a `Core r2116 mutation line` warning
+    to boot, which fails the test naming that line; restored byte-identical afterwards.
