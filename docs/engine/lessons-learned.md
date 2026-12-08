@@ -1207,3 +1207,44 @@ body (`GetPitch` 103 → 99), or at a range whose tail runs into the following f
 (`MBStringFromString` 138–148 stops inside `TLKStringFromString`). **Prevention:** write a
 span the way it will be read — signature line, closing brace, blank line after — and say in
 the round that the three lines were looked at.
+
+## Lesson 50 — a guard is only as good as the mutation that proves it, and the proof is cheap (r2149–r2157)
+
+The last nine rounds built three checkers (`check-catch-logs`, `check-refusal-logs`,
+`check-loop-bounds`) and refreshed one (`check-found-issues`). Two of the three passed on the
+first tree they were run against and were still **wrong**, in the same way: they were measuring
+something adjacent to the rule. Writing the defect back — deleting the log line, deleting the
+`bound:` line, reopening a fixed ledger row — took a minute each time and caught both.
+
+**1. An exemption marker must not be satisfiable by prose that cites the rule.** The catch guard
+first accepted `rule 12:` anywhere in the body. The fix for the very defect it existed for carried
+the comment `// rule 12: the status bar is not the dev console`, so the body exempted itself and
+the mutation came back green. The marker is `rule 12: exempt` now — the word is the contract.
+**Prevention:** an exemption is a deliberate act with a word of its own; if the marker's prefix can
+appear in ordinary discussion of the rule, the prefix is too weak.
+
+**2. Match the guard's granularity to the defect's.** The refusal guard first asked that the
+_function_ containing `return GEM_ERROR` log somewhere. `BIFImporter.openArchive` has six refusals
+and one log, so deleting the `cannot open '{}'` line still passed. The rule is branch-level now (the
+innermost block holding the return), and the tree still measures clean — granularity was free.
+**Prevention:** before shipping a checker, ask what the _smallest_ unit is that can be wrong (the
+branch, the loop, the line) and check that unit; then re-run the tree to see whether precision
+costs anything.
+
+**3. A window is a comment's neighbourhood, not its function.** The loop guard allowed the `bound:`
+line within three lines above the loop; a function's own doc comment ended three lines above and
+satisfied it, so the guard read the wrong comment. Two lines, and the doc comment cannot reach.
+**Prevention:** when a rule is enforced by a nearby comment, the test suite gets a case where the
+_wrong_ nearby comment is present and the guard must still fail.
+
+**4. A gate that never fails is not a gate — mutation-check it the same round it lands.** Each of
+the three guards ships with its own mutation in the commit message (`delete this line → fails at
+this line; restore → green`), because the next reader cannot re-derive that the tool ever worked.
+**Prevention:** the round that adds or changes a checker states the mutation and its result, in the
+commit body and in the found-issues row.
+
+**5. "Waits for data" is a claim about a name, and the name may be a binding.** ST-20 said its row
+waited on an IWD identify-row sprite port that did not exist; grepping the _name the note used_
+(`SetSprites`) across the whole tree found two live callers in a second — it was the
+`Button_SetSprites` binding, already wired. **Prevention:** one grep, using the note's own name,
+before believing any row that says it is blocked.

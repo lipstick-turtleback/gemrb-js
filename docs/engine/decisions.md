@@ -9914,3 +9914,31 @@ a loop's bound is upstream's, cite upstream's; if the bound is a rule-21 cap thi
 Same trade as `check-catch-logs` (r2155) and `check-refusal-logs` (r2156): the guard cannot prove
 termination, and does not pretend to. It forces the review to happen once, in front of the loop, and
 then makes the *next* such loop arrive reviewed instead of discovered later by a hung test.
+
+## 2026-12-08 — a report's "remaining" sentence is a claim too (r2158)
+
+Three rounds of instruments (r2155–r2157) had just measured the tree clean, so the obvious next
+question was: what is the *report* still claiming, and is it true? The P0 row — "Complete the
+authored BG2 opening and playable campaign" — ended with
+
+> Remaining: VVC rotated/sequenced subset details (vvc-full, P3) and frame-timing polish.
+
+Both halves are stale, and one of them had been stale for six hundred rounds. `vvc-full` was removed
+from the queue at r1514 for exactly this reason (the module is a 1:1 port; the only unhandled flags
+are the eight upstream marks `// TODO: implement`). The bodies the sentence gestures at were re-read
+against the oracle in this round: `Draw` (`ScriptedAnimation.cpp:588–649`) matches line for line, and
+so does the whole `UpdatePhase` timing machine (`:434–516`) — the delay arithmetic with its integer
+truncations, LIGHTSPOT, the forever-`Duration` shift, the `goto retry` walk, FREEZE, the HOLD fade.
+Six `Draw` and eleven `UpdatePhase` cases already pin them.
+
+The finding is recorded as **DOC-4** with the exact replacement sentence, because the file that
+carries it (`port-manifest.json`) is owned by the concurrent session this round — the same handoff
+FA-90 has been waiting on. The general rule it adds: a status sentence is a claim about code, so it
+decays exactly like a cite does, and the round that proves an area clean should check what the report
+still says about it in the same pass.
+
+The rule-17 refresh for r2149–r2157 landed as **Lesson 50**: a guard is only as good as the mutation
+that proves it. Three of this session's four checkers were written, run green, and still wrong — the
+marker that exempted its own fix, the function-level rule that cannot see a branch, the three-line
+window that let a function's doc comment answer for its loop. Each was caught by writing the defect
+back for one minute.
