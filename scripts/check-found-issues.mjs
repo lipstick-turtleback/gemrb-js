@@ -39,6 +39,13 @@ export const ARCHIVE = "docs/engine/found-issues-archive.md";
  */
 export const FLOORS = { live: 145, archive: 270 };
 
+/**
+ * Fixed rows still allowed in the open ledger (r2219). The legacy population from r1773–r1930 is
+ * 136; every round since r2215 archives its own rows, so the ceiling may only go down. Lower it
+ * whenever a round drains some — the number is the instrument, not a target.
+ */
+export const FIXED_CEILING = 136;
+
 // Three id schemes: the subsystem ids (`FA-23`, `ST-10`, `UAL-1`), the six-auditor waves'
 // per-slice ids (`W16-S1-01`, `W17-S6-10`), and the review rounds' scoped ids
 // (`R20-DOC-01`, `R20-TEST-05`, `R20-CO-01`). The wave scheme was invisible to this parser for
@@ -83,13 +90,13 @@ export function parseRows(text) {
 /**
  * Check the two ledgers against each other.
  * @param {string} root repository root
- * @param {{ floors?: { live: number, archive: number } }} [options]
+ * @param {{ floors?: { live: number, archive: number }, fixedCeiling?: number }} [options]
  * @returns {{
  *   live: ReturnType<typeof parseRows>, archive: ReturnType<typeof parseRows>,
  *   problems: { file: string, id: string, why: string }[]
  * }}
  */
-export function scanLedger(root, { floors = FLOORS } = {}) {
+export function scanLedger(root, { floors = FLOORS, fixedCeiling = FIXED_CEILING } = {}) {
 	const live = parseRows(readFileSync(join(root, LIVE), "utf8"));
 	const archive = parseRows(readFileSync(join(root, ARCHIVE), "utf8"));
 	const problems = [];
@@ -118,6 +125,21 @@ export function scanLedger(root, { floors = FLOORS } = {}) {
 	};
 	const liveById = byId(live);
 	const archiveById = byId(archive);
+	// Rule 18: a fixed row belongs in the archive, so the open file stays short and readable.
+	// Nothing used to notice one left behind, and 136 accumulated between r1773 and r1930 (each
+	// round's own rows were moved, the legacy ones were not). A hard zero would mean archiving all
+	// of them in one commit; a ratchet — the same instrument `check-bare-cites` uses — forbids new
+	// strays and lets rounds drain the backlog. Lower the ceiling as rows move.
+	const fixedCount = live.filter((row) => row.disposition === "fixed").length;
+	if (fixedCount > fixedCeiling) {
+		problems.push({
+			file: LIVE,
+			id: "—",
+			why:
+				`${fixedCount} fixed rows in the open ledger, above the ${fixedCeiling} ceiling — ` +
+				"a fixed row moves to the archive verbatim in the round that fixes it (rule 18)",
+		});
+	}
 	for (const [id, rows] of liveById) {
 		const open = rows.filter((row) => row.disposition === "open");
 		const resolved = rows.filter(
@@ -165,7 +187,7 @@ if (import.meta.main) {
 	const count = (rows, kind) => rows.filter((row) => row.disposition === kind).length;
 	console.log(
 		`\nfound-issues ledger: ${problems.length} problem(s) — live ${live.length} rows ` +
-			`(${count(live, "open")} open, ${count(live, "fixed")} fixed), ` +
+			`(${count(live, "open")} open, ${count(live, "fixed")} fixed / ${FIXED_CEILING} allowed), ` +
 			`archive ${archive.length} rows (${count(archive, "fixed")} fixed)`,
 	);
 	process.exit(problems.length > 0 ? 1 : 0);

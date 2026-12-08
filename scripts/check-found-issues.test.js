@@ -19,6 +19,7 @@ import test from "node:test";
 import {
 	ARCHIVE,
 	disposition,
+	FIXED_CEILING,
 	FLOORS,
 	LIVE,
 	parseRows,
@@ -156,4 +157,18 @@ test("a wave row is a row: the audit id scheme is parsed and checked", () => {
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test("a fixed row left in the open ledger is refused once the ceiling is passed", () => {
+	// r2219: 136 legacy fixed rows sit in the open file; the ratchet forbids a 137th, so a round
+	// that fixes a row must archive it instead of leaving it behind (rule 18).
+	const rows = (n) => Array.from({ length: n }, (_, i) => row(`FX-${i}`, "`fixed r2000`", "Done."));
+	const ceiling = fixture(rows(FIXED_CEILING), []);
+	assert.deepEqual(scanLedger(ceiling, { floors: NO_FLOORS }).problems, []);
+	const over = fixture(rows(FIXED_CEILING + 1), []);
+	const { problems } = scanLedger(over, { floors: NO_FLOORS });
+	assert.equal(problems.length, 1);
+	assert.match(problems[0].why, /above the 136 ceiling/);
+	rmSync(ceiling, { recursive: true, force: true });
+	rmSync(over, { recursive: true, force: true });
 });

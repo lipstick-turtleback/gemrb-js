@@ -11555,3 +11555,22 @@ Worth a general note for the family: a silent refusal is invisible to every gate
 `check-refusal-logs` only sees `return GEM_ERROR` and `check-catch-logs` only sees `catch` bodies. A
 bare `return;` in a `Setup*`-style law is a third shape, and reading the function is still the only
 way to find it.
+
+## 2026-12-09 — r2219: rule 18 gets an instrument (a ceiling, not a big-bang archive)
+
+Rule 18 (a fixed row moves to the archive in the round that fixes it) had no checker, and the ledger
+showed why it needs one: 22 unbackticked `fixed` rows sat in fourteen all-fixed sections and 136
+backticked ones stayed in the open file, so its own summary read `136 fixed` beside `9 open`.
+
+Two moves, on purpose different:
+
+- The 22 rows' sections moved **verbatim** into the archive (headings demoted), leaving a pointer for
+  `S-2`, the only one whose section still carries an open row.
+- The 136 legacy rows are a **ratchet**: `FIXED_CEILING = 136`, a 137th refused, the count printed in
+  the summary. Archiving 136 rows in one commit would be an unreviewable diff and would bury the
+  section narratives that give them meaning; a ceiling forbids new strays and each later round lowers
+  it as it drains. This is the same instrument `check-bare-cites` uses, and for the same reason.
+
+The instrument is pinned by `scripts/check-found-issues.test.js`: 136 fixture rows are clean, 137 are
+one problem naming the ceiling. Worth remembering when adding a rule: a convention without a count is
+a convention nobody keeps.
