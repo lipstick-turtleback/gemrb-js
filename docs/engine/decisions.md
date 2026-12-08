@@ -9039,3 +9039,38 @@ ctor". `Format truncates at the NUL (CString.h:160)` — `NUL` is the concept, a
 The pattern worth carrying: in table-driven ports the cite names a **row**, not a symbol, and the checker can only ever
 verify symbols. Converting those to a plain sentence (number + what the row registers) keeps the check's power where it
 applies and stops it from producing a permanent false positive.
+
+## 2026-12-08 · r2129 — GUI-5 in two test files: titles that name an effect, lines that are a handler
+
+Both blocks this round were test *titles*, and both had the same root: a title names a player-facing **effect/trigger**,
+the citation points at a **handler**, and the two never share a spelling. 42 rows, both files now at 0.
+
+`test/fxopcodes.test.js` (29 → 0). The fix is uniform and makes the title truer than it was: name the handler the line
+really is, after an em dash — `Protection:Projectile sets IMM_PROJECTILE — fx_protection_from_projectile
+(FXOpcodes.cpp:3317)`. Handler names are `snake_case`, so these become plain cites: the file/range check still guards
+every number, while the CamelCase check (which only ever matches UpperCamelCase symbols, by design) stops producing a
+permanent false positive. Reading the numbers was not a formality:
+
+- **a wrong name**: `// RemoveEffectsFromLevel (EffectQueue.cpp:843)` — nothing by that name exists in the checkout; the
+  law it describes is `EffectQueue::RemoveLevelEffects` at **:1655**. The cite had been pointing at a `EffectRef`
+  initialiser.
+- three spans off by a few lines: `FistHitModifier`'s **label** (7679) instead of its handler (7680, `fx_fist_to_hit_modifier`);
+  `TimelessState` cited at 7958, which is the opening brace (handler 7957); `FindTraps` cited at 4878, mid-body (handler
+  4840, label 4831).
+- `Alignment:Invert`/`Change` cited two label lines (2601 mid-comment, 2636); the handlers are 2606/2637.
+- every other number (about 30 across the titles) was read against its `int fx_*` definition and left alone.
+
+`test/stat-trigger-links.test.js` (13 → 0) had the mirror-image defect: each title listed N trigger names against M≤N
+line numbers, so the checker paired the *last* name with the *first* number and could never pass. Rewriting them as
+ordered per-name pairs (`IsTeamBitOn (Triggers.cpp:242) / InPartySlot (:336) / …`) is the only form that is checkable,
+and doing it exposed three entries that were not merely unverifiable but **wrong**:
+
+- `AnyPCOnMap` had no number at all — the list skipped it and shifted the rest (`InActiveArea` was cited at the
+  `AnyPCOnMap` line). True lines: 2881, **2895**, 2909, 4017, 4324.
+- `HasImmunity` had no number, and no such handler exists: the trigger runs `HasImmunityEffects` (`:4169`).
+- `ActionListEmpty` cited **1493**, which is `ObjectActionListEmpty`; `ActionListEmpty` is `:1507`. Upstream registers
+  both (`GameScript.cpp:359` comments "same function"), so the title had quietly converged two triggers.
+
+The general lesson goes to `lessons-learned.md`'s next refresh: a *list-shaped* citation (several names, several
+numbers) cannot be verified positionally by a checker that matches one name to one range — and it hides omissions,
+because a missing number just shifts the rest. Split the list; then every element is a claim someone can check.
