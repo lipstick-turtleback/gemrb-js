@@ -10543,3 +10543,24 @@ of the bug** for the third round running.
 
 Contract `wave17-spell-focus-duration` retired — queue 15 → 14 (1 P0 · 3 P1 · 5 P2 · 5 P3); ledger 45
 open rows, archive 351 (313 fixed).
+
+## 2026-12-08 — wave 17, fifth fix round: one bag for the scripts' `GemRB` and a binding's `gs`
+
+GUIScript.cpp installs its method table on the very object it hands the scripts, so upstream's `gs`
+and the scripts' `GemRB` are one dictionary: `GemRB.UseItem` reads `gs->gameControl`
+(GUIScript.cpp:11194–11279) and calls straight through it. The port had split the `core`/`displaymsg`
+seams across two objects — `guiScriptSvc()` for the scripts, `guiScript` for the plugin's module
+services — and the facade was missing seven of them (`gameControl`, `itemTypes`, `generateAction`,
+`setCurrentContainer`, `getPlt`, `getPalette256`, `getTranslucentShadows`). `svc.UseItem(...)` from
+`InventoryCommon.js`'s quick-item press therefore threw `Cannot read properties of undefined` on a
+default BG2 path. The 278-name surface census could not see it: the _names_ are all installed, and only
+the bag they read from was incomplete — a census of names cannot prove a bag is whole.
+
+boot now builds one `scriptCoreSeams` object and spreads it into both bags, and `guiScript`'s
+duplicate copies are deleted, so there is one canonical home per seam. The pin is a real-BG2:EE boot
+(`wave17-guiscript-bag.test.js`): the seven types on the facade, `gs.gameControl.setupItemUse` and
+`tryToCast` — the exact dereference that threw — and the upstream (non-camel) binding names.
+
+Contract `wave17-python-bridge-bags` retired — queue 14 → 13 (1 P0 · 3 P1 · 4 P2 · 5 P3); ledger 44
+open rows, archive 352 (314 fixed). Remaining P2s: the movie host (rule-13 decision to delete the
+`<video>` stand-in) and IWD2's `AlternatePoint` write-back.

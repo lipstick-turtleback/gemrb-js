@@ -12,8 +12,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **93.7%** (133,737 / 142,756 must-port LOC).
 - **Remaining structural work:** **9,019 LOC** across 47 partial files.
-- **Pending work queue:** 14 items (1 P0 · 3 P1 · 5 P2 · 5 P3).
-- **Open verification findings:** **45 rows** (0 P0 · 0 P1 · 3 P2 · 38 P3) across 41 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Pending work queue:** 13 items (1 P0 · 3 P1 · 4 P2 · 5 P3).
+- **Open verification findings:** **44 rows** (0 P0 · 0 P1 · 2 P2 · 38 P3) across 41 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -144,8 +144,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 45 open row(s) in [`found-issues.md`](found-issues.md)
-   (3 of them P2) are proven differences against the oracle in code this table counts as
+   **Third gap — known divergences:** 44 open row(s) in [`found-issues.md`](found-issues.md)
+   (2 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
 
@@ -239,7 +239,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-14 current work contracts (1 P0 · 3 P1 · 5 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+13 current work contracts (1 P0 · 3 P1 · 4 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -331,20 +331,6 @@ AREFormat.js:421–424 decodes AlternatePoint and InfoPoint.js:115 stores it, bu
 Registered-name parity is closed (r1514): buildIwdOpcodes now names every EffectDesc row in IWDOpcodes.cpp, including the four that had been ported but never registered (TurnUndead2 :206, AreaEffect :241, ProjectileUseEffectList :251, TurnUndead3 :279). The only omission is PreventAISlowDown (:260), which upstream comments out. All five modal feats and the summon/control/eye-spell handlers named in earlier rounds are present as registered handlers. What remains is behavioral depth inside already-registered handlers, which needs a live IWD2 run to exercise — not a name-coverage gap. Low BG2 priority (BG2:EE resolves none of these symbols).
 
 **Oracle cites:** `IWDOpcodes.cpp:206`, `IWDOpcodes.cpp:241`, `IWDOpcodes.cpp:251`, `IWDOpcodes.cpp:279`, `FXOpcodes.cpp`
-
-</details>
-
-### P2 · The Python bindings sit on an object without the seams their bodies read
-
-**Focus:** The 279-entry PyMethodDef surface is an exact set match again (0 missing, 0 invented, 64/64 aliases resolve), but guiScriptSvc() carries none of gameControl, itemTypes, generateAction, setCurrentContainer, getPlt, getPalette256,…
-
-**Source:** [docs/engine/audit-parity-wave17-2026-12-08/05-gui-render-animation.md](./audit-parity-wave17-2026-12-08/05-gui-render-animation.md)
-
-<details><summary>Full detail and 5 oracle cites</summary>
-
-The 279-entry PyMethodDef surface is an exact set match again (0 missing, 0 invented, 64/64 aliases resolve), but guiScriptSvc() carries none of gameControl, itemTypes, generateAction, setCurrentContainer, getPlt, getPalette256, getTranslucentShadows — they live only on the separate guiScript bag (boot.js:6658–6800). Seven non-optional gs.<seam> reads therefore throw (W17-S5-01), reached from five UseItem sites: InventoryCommon.js:1009, :1060, pst/FloatMenuWindow.js:158, ActionsWindow.js:283, :1258 — the first real item use dies in gc.setupItemUse. Eleven more reads are ?.-guarded and silently dead (W17-S5-02), including all seven gs.log?.() refusals in spellCast/useItem, gs.setEventFlag?.(EF_SELECTION) and getCurrentContainer, so GetContainerItem/ChangeContainerItem always answer 'no container' (rule 12). This needs a decision — merge the two bags, or install the bindings on the bag the bodies were written against — not a patch.
-
-**Oracle cites:** `GUIScript.cpp:11194–11279`, `GUIScript.cpp:11347–11427`, `GUIScript.cpp:11238–11245`, `found-issues.md W17-S5-01`, `found-issues.md W17-S5-02`
 
 </details>
 
@@ -444,7 +430,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ### Open verification findings
 
-**45 open rows** (0 P0 · 0 P1 · 3 P2 · 38 P3) across 41 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**44 open rows** (0 P0 · 0 P1 · 2 P2 · 38 P3) across 41 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 

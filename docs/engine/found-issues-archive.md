@@ -6,6 +6,27 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2182 — wave 17: one bag for the scripts' `GemRB` and a binding's `gs`
+
+GUIScript.cpp installs its method table on the very object it hands the scripts, so upstream's `gs`
+and the scripts' `GemRB` are one dictionary: `GemRB.UseItem` reads `gs->gameControl`
+(GUIScript.cpp:11194–11279) and that is the GameControl the scripts call through. The port had split
+the `core`/`displaymsg` seams across two objects — `guiScriptSvc()` for the scripts, `guiScript` for
+the plugin's module services — and the facade was missing seven of them. `svc.UseItem(...)` from
+`InventoryCommon.js`'s quick-item press therefore threw `Cannot read properties of undefined` on a
+default BG2 path: the quick-item role was broken for every player, and the 278-name surface census
+(a set match) could not see it, because the names are installed and only the _bag_ was incomplete.
+
+| Id        | Severity | Port location                                                                   | Finding                                                                                                                                                                                                                                                                                                                                                                              | Status                                                                                                                                                                                                                                                                                                                                       |
+| --------- | -------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W17-S5-01 | P2       | `plugins/GUIScript/GUIScript.js:530,615,757,763,1043,1463,1465,1479` (+`:2447`) | the 278-name surface is an exact set match, but the object the bindings are installed on carries none of `gameControl, itemTypes, generateAction, setCurrentContainer, getPlt, getPalette256, getTranslucentShadows` (they live on the separate `guiScript` bag) — `svc.UseItem(...)` from `InventoryCommon.js:1009,1060` throws on a default BG2 path (`GUIScript.cpp:11194–11279`) | `fixed r2182` (`wave17-guiscript-bag.test.js`: two real-BG2:EE boot cases — the seven seams on `guiScriptSvc()`, `gs.gameControl`'s own `setupItemUse`/`tryToCast` dereference, and that the bag keeps upstream's names). One canonical `scriptCoreSeams` in boot is spread into both bags, so the duplicate copies on `guiScript` are gone. |
+
+boot now builds one `scriptCoreSeams` object (`gameControl`, `itemTypes`, `generateAction`,
+`setCurrentContainer`, `getPlt`, `getPalette256`, `getTranslucentShadows`) and spreads it into both
+bags, and `guiScript`'s duplicate copies are deleted — one canonical home, two readers. The pin boots
+real BG2:EE and checks the seven types plus `gs.gameControl.setupItemUse`/`tryToCast`, the exact
+dereference that threw.
+
 ## 2026-12-08 · r2181 — wave 17: the SpellTables statics nobody supplied
 
 `Spell::GetEffectBlock` reads three things from `SpellTables::Get()` (Spell.cpp:28–68): the `splfocus`

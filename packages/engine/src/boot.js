@@ -5976,9 +5976,30 @@ export async function bootEngine({
 		return scheduler.getTextSync(ref, extToType("ini")) ?? null;
 	}
 
+	/**
+	 * The `core`/`displaymsg` seams a `GemRB.*` binding reads off its first argument (`gs`).
+	 *
+	 * GUIScript.cpp installs its method table on the very object it hands the scripts, so upstream's
+	 * `gs` and the scripts' `GemRB` are one bag. The port had split these seven onto `guiScript` (the
+	 * plugin's module services) alone, so `GemRB.UseItem`'s `gs.gameControl` (GUIScript.cpp:11194–11279,
+	 * reached from `InventoryCommon.js`'s quick-item press) read `undefined` and threw. One canonical
+	 * home, spread into both bags.
+	 */
+	const scriptCoreSeams = {
+		gameControl: coreGameControl,
+		itemTypes,
+		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
+		// SetCurrentContainer (GUIScript.cpp) — the container the actor is looking into.
+		setCurrentContainer: (actor, container) => setCurrentContainer(actor, container),
+		getPlt: cache.peekPlt,
+		getPalette256: palettes256At,
+		getTranslucentShadows: () => dictionary.get("Translucent Shadows") ?? 0,
+	};
+
 	function guiScriptSvc() {
 		const svc = {
 			...dialogGuiSvc(),
+			...scriptCoreSeams,
 			/** GemRB.SetGlobal (GUIScript.cpp:4111–4152) reaches the variable store through
 			 * GSUtils' SetVariable (`GSUtils.cpp:1753–1795`), which addresses `game->locals`,
 			 * an area's or an actor's. The port owns that law on the script runtime
@@ -6697,7 +6718,7 @@ export async function bootEngine({
 	// The GUIScript module's `core` and `displaymsg` services.
 
 	const guiScript = {
-		gameControl: coreGameControl,
+		...scriptCoreSeams,
 		hasFeature: hf,
 		displaymsg,
 		applySpell: (ref, target, caster, level) =>
@@ -6721,8 +6742,6 @@ export async function bootEngine({
 		 * for the ported Container.py bindings (PartyID 0 = the current container). */
 		getCurrentContainer: () => interfaceGetCurrentContainer(),
 		closeCurrentContainer,
-		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
-		itemTypes,
 		// EffectQueue::ResolveEffect (EffectQueue.cpp:2265–2269) — the GUI scripts resolve
 		// named EffectRefs (fx_learn_spell_ref, GUIScript.cpp:102, 9181) through the
 		// opcode registry, exactly as the C++ plugin's Globals singleton does.
@@ -6813,10 +6832,7 @@ export async function bootEngine({
 			updateJournalNote(gameRef.game, ref, chapter, text, (strRef, content) =>
 				tlkImporter.updateString(strRef, content),
 			),
-		getPlt: cache.peekPlt,
 		getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
-		getPalette256: palettes256At,
-		getTranslucentShadows: () => dictionary.get("Translucent Shadows") ?? 0,
 		setEventFlag: (flag) => {
 			setEventFlag(flag);
 		},

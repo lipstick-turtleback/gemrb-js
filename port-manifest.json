@@ -1601,20 +1601,6 @@
 			"source": "AGENTS.md rule 8"
 		},
 		{
-			"id": "wave17-python-bridge-bags",
-			"priority": "P2",
-			"title": "The Python bindings sit on an object without the seams their bodies read",
-			"detail": "The 279-entry PyMethodDef surface is an exact set match again (0 missing, 0 invented, 64/64 aliases resolve), but guiScriptSvc() carries none of gameControl, itemTypes, generateAction, setCurrentContainer, getPlt, getPalette256, getTranslucentShadows — they live only on the separate guiScript bag (boot.js:6658–6800). Seven non-optional gs.<seam> reads therefore throw (W17-S5-01), reached from five UseItem sites: InventoryCommon.js:1009, :1060, pst/FloatMenuWindow.js:158, ActionsWindow.js:283, :1258 — the first real item use dies in gc.setupItemUse. Eleven more reads are ?.-guarded and silently dead (W17-S5-02), including all seven gs.log?.() refusals in spellCast/useItem, gs.setEventFlag?.(EF_SELECTION) and getCurrentContainer, so GetContainerItem/ChangeContainerItem always answer 'no container' (rule 12). This needs a decision — merge the two bags, or install the bindings on the bag the bodies were written against — not a patch.",
-			"cites": [
-				"GUIScript.cpp:11194–11279",
-				"GUIScript.cpp:11347–11427",
-				"GUIScript.cpp:11238–11245",
-				"found-issues.md W17-S5-01",
-				"found-issues.md W17-S5-02"
-			],
-			"source": "docs/engine/audit-parity-wave17-2026-12-08/05-gui-render-animation.md"
-		},
-		{
 			"id": "wave17-iwd2-altpoint",
 			"priority": "P2",
 			"title": "IWD2 info-point AlternatePoint is read but never written",
