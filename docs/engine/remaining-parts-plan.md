@@ -2529,3 +2529,13 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     lost. The binding now sits on the facade with the same TLK override seam.
     Census **20 → 19 names / 26 → 25 sites**; FA-61. Pin: `gui-journal.test.js` (the whole edit flow,
     plus the override-table contract in its fakes).
+
+44. **r2097 — `executeStringForActor`: an action routed into the trigger evaluator.**
+    `InventoryCommon.py:960–968` talks to an item with `GemRB.ExecuteString (…, pc)` — the second
+    argument is the sender, not a slot. The port invented `svc.executeStringForActor(pc, text)`, and
+    the host's stand-ins for it and `executeString` both called `eng.evaluateString(sender, text)`,
+    i.e. the trigger parser, so every script action sent through the host's window services executed
+    nothing (the item dialog never started). The site now calls the facade's `ExecuteString(text, pc)`,
+    and both host members are deleted (rule 13).
+    Census **19 → 18 names / 25 → 24 sites**; FA-62. Pins: `gui-item-description.test.js` (exact text
+    plus the PC as sender), `r1887-item-info-window.test.js`.

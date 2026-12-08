@@ -260,8 +260,12 @@ test("The item description window dispatches special uses in the upstream order 
 		playSound: (ref) => {
 			press.sound = ref;
 		},
-		executeStringForActor: (actor, text) => {
+		// InventoryCommon.py:960–968 — `GemRB.ExecuteString (text, pc)`; the sender is the
+		// second argument (an actor object, GUIScript.cpp:7878–7899). The invented
+		// `executeStringForActor` never existed on any facade (r2097).
+		executeString: (text, actor) => {
 			press.dialog = text;
+			press.dialogActor = actor;
 			return 1;
 		},
 		gameType: "bg2", // GameCheck reads GemRB.GameType
@@ -363,8 +367,9 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 		UseItem: (_actor, slot) => {
 			press.use = slot;
 		},
-		executeStringForActor: (_actor, text) => {
+		executeString: (text, actor) => {
 			press.dialog = text;
+			press.dialogActor = actor;
 			return 1;
 		},
 		gameType: "bg2", // GameCheck reads GemRB.GameType
@@ -390,6 +395,11 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 	assert.equal(windows[5].getControl(9).text, "str1234"); // 'talk to item' uses DialogName
 	windows[5].getControl(9).fn();
 	assert.equal(press.dialog, 'StartDialogOverride("dlg01",Myself,0,0,1)');
+	assert.equal(
+		press.dialogActor,
+		pc,
+		"the PC is ExecuteString's sender, so `Myself` is that actor",
+	);
 
 	openItemInfoWindow(svc, { value: 4 }, false);
 	assert.equal(windows[5].getControl(9).text, "str4373"); // Release Familiar

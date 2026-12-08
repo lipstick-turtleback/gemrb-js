@@ -1275,10 +1275,13 @@ function openItemWindow(svc, entry) {
 /** DialogItemWindow (InventoryCommon.py:960–968): converse with an item through its
  * scripted dialog. ExecuteString runs on the acting PC, so `Myself` is that actor. */
 function dialogItemWindow(svc, pc, dialogRef) {
-	const run = svc.executeStringForActor?.(pc, `StartDialogOverride("${dialogRef}",Myself,0,0,1)`);
-	if (!run) {
-		Log(LogLevel.WARNING, "GUIScript", "DialogItemWindow: dialog {} did not start", dialogRef);
-	}
+	// InventoryCommon.py:960–968 — `GemRB.ExecuteString ("StartDialogOverride(\"…\",Myself,0,0,1)",
+	// pc)` (GUIScript.cpp:7878–7899): the PC is the sender, so `Myself` is that actor. The invented
+	// `svc.executeStringForActor` was never bound; ExecuteString takes the sender as its second
+	// argument, object included (r2097).
+	if (typeof svc.executeString !== "function")
+		Log(LogLevel.ERROR, "GUIScript", "DialogItemWindow: no ExecuteString for {}", dialogRef);
+	svc.executeString?.(`StartDialogOverride("${dialogRef}",Myself,0,0,1)`, pc);
 }
 
 /**

@@ -602,10 +602,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// — the GUIWMAP travel pane's kernel seams.
 		getWorldMap: (area) => eng.getWorldMap(area),
 		createMovement: (area, entrance, direction) => eng.createMovement(area, entrance, direction),
-		executeString: (text) => eng.evaluateString?.(null, text) ?? 0,
-		// GemRB.ExecuteString on an acting PC (GUIScript.cpp:2694–2712) — the item
-		// dialog (DialogItemWindow) needs `Myself` to be that actor.
-		executeStringForActor: (actor, text) => eng.evaluateString?.(actor, text) ?? 0,
+		// GUIScript.cpp:7878–7899 — the facade's own ExecuteString runs the action on the
+		// sender the second argument names (an actor object included), so the host's two
+		// stand-ins are gone: the old pair fed an ACTION to the trigger evaluator
+		// (`evaluateString`), which parsed it as a condition and executed nothing (r2097).
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),

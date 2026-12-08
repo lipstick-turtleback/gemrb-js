@@ -37,6 +37,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2094 (26 slices landed)**                      | **22 names / 28 sites**    |
 | **remaining at r2095 (27 slices landed)**                      | **20 names / 26 sites**    |
 | **remaining at r2096 (28 slices landed)**                      | **19 names / 25 sites**    |
+| **remaining at r2097 (29 slices landed)**                      | **18 names / 24 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -166,6 +167,20 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2097 — `executeStringForActor` (1 site), and the host members that fed actions to the trigger
+  evaluator.** `InventoryCommon.py:960–968` converses with an item through
+  `GemRB.ExecuteString ("StartDialogOverride(\"…\",Myself,0,0,1)", pc)` — the binding's second argument
+  is the _sender_, so `Myself` is that PC (`GUIScript.cpp:7878–7899`, whose port accepts the Scriptable
+  itself). The port asked an invented `svc.executeStringForActor(pc, text)`. On the web host a
+  stand-in existed, but it (and its sibling `executeString`) called `eng.evaluateString(sender, text)` —
+  the **trigger** evaluator (`GameScript.cpp:1994–2018`), so a script _action_ was parsed as a condition
+  and executed nothing: the item-dialog press and every other `svc.executeString` through the host's
+  window services were silent no-ops. The site now calls the facade's `ExecuteString` in upstream order
+  (logged ERROR when a host has none) and both host members are deleted, so the engine's action law is
+  the only path (rule 13). Census **19 → 18 names / 25 → 24 sites**. FA-62. Pins:
+  `gui-item-description.test.js` (the press passes the exact string and the PC as the sender — so
+  `Myself` resolves to that actor), `r1887-item-info-window.test.js`.
 
 - **r2096 — `updateJournalNote` (1 site): a port extension whose binding landed on the other object.**
   The journal editor's Done handler edits an existing personal note through a port-only law — the flow

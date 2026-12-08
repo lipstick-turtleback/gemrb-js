@@ -8108,3 +8108,20 @@ the new text and the window closes with its alias cleared. Writing it also pinne
 contract the fake had wrong — the engine passes `INVALID` to mean "allocate a fresh ref" and an existing
 override ref to mean "update in place", so a note edit legitimately moves the journal entry's `strRef`.
 Census 20 → 19 names, 26 → 25 sites. FA-61.
+## 2026-12-07 · r2097 — an action handed to the trigger evaluator
+
+Talking to an item is `GemRB.ExecuteString ("StartDialogOverride(\"…\",Myself,0,0,1)", pc)`
+(`InventoryCommon.py:960–968`). The binding's second argument is the **sender**, so `Myself` is that PC
+(`GUIScript.cpp:7878–7899`); the port's own binding accepts the Scriptable directly for exactly this kind
+of in-tree caller. The script asked an invented `svc.executeStringForActor(pc, text)`.
+
+The web host did provide it — and there the defect hid behind the wrong half of the script engine: both
+`executeStringForActor` and the host's `executeString` called `eng.evaluateString(sender, text)`, the
+*trigger* evaluator (`GameScript.cpp:1994–2018`). An action text handed to `generateTrigger` does not
+parse, so it silently executed nothing: the item dialog never started, `SetCursorState(0)` in the death
+window's body never ran, and `AdvanceTime` from the area-info pane never advanced anything.
+
+The site now calls the facade's `ExecuteString` in upstream's order, with a logged ERROR when a host lacks
+it, and both host members are deleted so the engine's action law is the only path (rule 13). The pin
+asserts the exact string *and* that the PC arrives as the sender, so `Myself` provably resolves to that
+actor. Census 19 → 18 names, 25 → 24 sites. FA-62.
