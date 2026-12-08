@@ -274,7 +274,7 @@ function fx_tint_screen(_owner, _target, fx, ctx) {
 	}
 	if (fx.FirstApply) ctx.playScreenAction?.(fx.Resource);
 	// Only some types actually use the duration, the rest are permanent.
-	const fromTime = ctx.defaultTicksPerSec();
+	const fromTime = ctx.defaultTicksPerSec;
 	const toTime = fromTime;
 	const fadeTo = (count, factor = 1) => ctx.setFadeToColor?.(count, factor);
 	const fadeFrom = (count, factor = 1) => ctx.setFadeFromColor?.(count, factor);
@@ -313,8 +313,8 @@ function fx_tint_screen(_owner, _target, fx, ctx) {
 			return FX_RESULT.NOT_APPLIED;
 		case 9: // very fast light→black→light: instant inverted RGB for the effect's duration
 			ctx.setFadeColor(ColorBlack);
-			fadeTo(Math.trunc(ctx.defaultTicksPerSec() / 2));
-			fadeFrom(Math.trunc(ctx.defaultTicksPerSec() / 2));
+			fadeTo(Math.trunc(ctx.defaultTicksPerSec / 2));
+			fadeFrom(Math.trunc(ctx.defaultTicksPerSec / 2));
 			return FX_RESULT.NOT_APPLIED;
 		case 10: // instant black for the effect's duration, then instant light
 			ctx.setFadeColor(ColorBlack);
@@ -331,7 +331,7 @@ function fx_tint_screen(_owner, _target, fx, ctx) {
 				return FX_RESULT.NOT_APPLIED;
 			}
 			// about to expire
-			if (fx.Duration === ctx.getGameTime()) fadeFrom(ctx.defaultTicksPerSec());
+			if (fx.Duration === ctx.getGameTime()) fadeFrom(ctx.defaultTicksPerSec);
 			break;
 		case 200: // meant to fade back to the starting lighting, but just kills it
 			fadeTo(1);
@@ -508,7 +508,7 @@ function fx_play_bam_blended(owner, target, fx, ctx) {
 		// PSTOpcodes.cpp:181–183 — the "sticky" bit means a fixed four-cycle life measured
 		// by the sequence itself (milliseconds from defaultTicksPerSec), not by Duration.
 		// The port only implemented the Duration arm, which upstream never reaches here.
-		sca.setDefaultDuration(sca.getSequenceDuration(ctx.defaultTicksPerSec()));
+		sca.setDefaultDuration(sca.getSequenceDuration(ctx.defaultTicksPerSec));
 	} else {
 		sca.setDefaultDuration(fx.Duration - ctx.getGame().Ticks);
 	}
@@ -618,7 +618,7 @@ function fx_multiple_vvc(owner, _target, fx, ctx) {
 
 function convertTiming(fx, duration, ctx) {
 	// GameTime is added by the EffectQueue, not here.
-	fx.Duration = (duration ? duration * ctx.defaultTicksPerSec() : 1) >>> 0;
+	fx.Duration = (duration ? duration * ctx.defaultTicksPerSec : 1) >>> 0;
 	if (fx.TimingMode === FX_DURATION.ABSOLUTE) fx.Duration = (fx.Duration + ctx.getGameTime()) >>> 0;
 	fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
 }
@@ -681,7 +681,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				break;
 			case 1: // shield
 				convertTiming(fx, 25 * fx.CasterLevel, ctx);
-				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 3, 16);
+				target.applyEffectCopy(fx, "ACVsDamageTypeModifier", owner, 3, 16);
 				target.applyEffectCopy(fx, "SaveVsBreathModifier", owner, 1, 0);
 				target.applyEffectCopy(fx, "SaveVsDeathModifier", owner, 1, 0);
 				target.applyEffectCopy(fx, "SaveVsPolyModifier", owner, 1, 0);
@@ -696,7 +696,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				target.fxqueue.removeAllEffectsWithProjectile(tmp);
 				fx.Projectile = tmp;
 				convertTiming(fx, RAND(10, 30), ctx);
-				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 2, 0);
+				target.applyEffectCopy(fx, "ACVsDamageTypeModifier", owner, 2, 0);
 				fx.Parameter3 = 0xffffffff;
 				break;
 			}
@@ -719,7 +719,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				// armor
 				target.applyEffectCopy(fx, "Color:SetRGBGlobal", owner, 0x825a2800, 0xffffffff);
 				// timing is permanent, so the AC effect has to be fixed up by hand
-				const newfx = ctx.createEffectCopy(fx, "ArmorClassModifier", 6, 16);
+				const newfx = ctx.createEffectCopy(fx, "ACVsDamageTypeModifier", 6, 16);
 				if (newfx) {
 					newfx.TimingMode = FX_DURATION.INSTANT_LIMITED;
 					newfx.Duration = 0xffff; // just something big to mimic permanence
@@ -765,7 +765,7 @@ function fx_overlay(owner, target, fx, ctx) {
 			}
 			case 12: // protection from evil
 				convertTiming(fx, 10 * fx.CasterLevel, ctx);
-				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 2, 0);
+				target.applyEffectCopy(fx, "ACVsDamageTypeModifier", owner, 2, 0);
 				target.applyEffectCopy(fx, "SaveVsBreathModifier", owner, 2, 0);
 				target.applyEffectCopy(fx, "SaveVsDeathModifier", owner, 2, 0);
 				target.applyEffectCopy(fx, "SaveVsPolyModifier", owner, 2, 0);
@@ -786,7 +786,7 @@ function fx_overlay(owner, target, fx, ctx) {
 			case 15: // submerge the will
 				tint = 0x538d90;
 				convertTiming(fx, 12 * fx.CasterLevel, ctx);
-				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 2, 16);
+				target.applyEffectCopy(fx, "ACVsDamageTypeModifier", owner, 2, 16);
 				target.applyEffectCopy(fx, "SaveVsBreathModifier", owner, 1, 0);
 				target.applyEffectCopy(fx, "SaveVsDeathModifier", owner, 1, 0);
 				target.applyEffectCopy(fx, "SaveVsPolyModifier", owner, 1, 0);
@@ -929,7 +929,7 @@ export function buildPstOpcodes(ctx = {}) {
 		addFadeColor: () => {},
 		setFadeToColor: () => {},
 		setFadeFromColor: () => {},
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15, // core->Time.defaultTicksPerSec (a value, not a call)
 		playScreenAction: () => {},
 		getGameTime: () => 0,
 		// fx_overlay's effect-copy seams (EffectQueue::CreateEffect(Copy) + core->ApplyEffect).

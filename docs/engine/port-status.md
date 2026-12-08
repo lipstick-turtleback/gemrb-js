@@ -12,8 +12,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **93.7%** (133,737 / 142,756 must-port LOC).
 - **Remaining structural work:** **9,019 LOC** across 47 partial files.
-- **Pending work queue:** 19 items (1 P0 · 3 P1 · 10 P2 · 5 P3).
-- **Open verification findings:** **59 rows** (0 P0 · 0 P1 · 13 P2 · 42 P3) across 53 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Pending work queue:** 16 items (1 P0 · 3 P1 · 7 P2 · 5 P3).
+- **Open verification findings:** **53 rows** (0 P0 · 0 P1 · 9 P2 · 40 P3) across 48 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -144,8 +144,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 59 open row(s) in [`found-issues.md`](found-issues.md)
-   (13 of them P2) are proven differences against the oracle in code this table counts as
+   **Third gap — known divergences:** 53 open row(s) in [`found-issues.md`](found-issues.md)
+   (9 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
 
@@ -239,7 +239,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-19 current work contracts (1 P0 · 3 P1 · 10 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+16 current work contracts (1 P0 · 3 P1 · 7 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -306,20 +306,6 @@ GFFlags sweep (r1521): flag-level matrix across the tree shows 91 upstream flags
 **Source:** [gameplay-gap-review.md P2](./archive/gameplay-gap-review.md)
 
 
-### P2 · defaultTicksPerSec: a number supplied to ten function calls
-
-**Focus:** boot supplies ctx.defaultTicksPerSec as the number 15 (boot.js:2963, :3083, :5062; Core.js:230), but ten handler sites in plugins/PSTOpcodes/PSTOpcodes.js (:277, :316–317, :334, :511, :621) and plugins/IWDOpcodes/IWDOpcodes.js (:810–811,…
-
-**Source:** [docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md §7](./audit-parity-wave17-2026-12-08/04-rules-effects-items.md)
-
-<details><summary>Full detail and 4 oracle cites</summary>
-
-boot supplies ctx.defaultTicksPerSec as the number 15 (boot.js:2963, :3083, :5062; Core.js:230), but ten handler sites in plugins/PSTOpcodes/PSTOpcodes.js (:277, :316–317, :334, :511, :621) and plugins/IWDOpcodes/IWDOpcodes.js (:810–811, :1101, :2351) call it as a function — upstream reads core->Time.defaultTicksPerSec as a value everywhere (PSTOpcodes.cpp:738, IWDOpcodes.cpp:2447/2449/2409/1218). With the real builders Overlay and AreaEffect throw TypeError, convertTiming alone gates 13 PST call sites, and EffectQueue.js:1262 has no try/catch. The two unit pins that should have caught it supply `() => 15` (batch57-pstopcodes.test.js:342, batch58-iwdopcodes.test.js:775,791), so the fix must change the pins to boot's number at the same time.
-
-**Oracle cites:** `PSTOpcodes.cpp:738`, `IWDOpcodes.cpp:2447`, `Core.cpp:230`, `found-issues.md W17-S4-05`
-
-</details>
-
 ### P2 · Five 'not ported yet' refusals of functions that are ported
 
 **Focus:** iwd2/GUIREC.js:799 refuses the Enemy window although iwd2/Enemy.js is ported and wired from Abilities.js:20,375 (GUIREC.py:1424–1429) — three of every four IWD2 level-ups dead-end; pst/FloatMenuWindow.js:84 imports openRecordsWindow from…
@@ -331,20 +317,6 @@ boot supplies ctx.defaultTicksPerSec as the number 15 (boot.js:2963, :3083, :506
 iwd2/GUIREC.js:799 refuses the Enemy window although iwd2/Enemy.js is ported and wired from Abilities.js:20,375 (GUIREC.py:1424–1429) — three of every four IWD2 level-ups dead-end; pst/FloatMenuWindow.js:84 imports openRecordsWindow from pst/GUIREC.js and never calls it (:181–188), leaving 1 708 lines unreachable (FloatMenuWindow.py:83); LUCommon.js:136–139 refuses IDLUCommon.Levels although iwd2/IDLUCommon.js:219–231 has it (LUCommon.py:155–162); GUIPortraitCommon.js:141–143 refuses CharOverview.positionCharGenWin although iwd2/CharOverview.js:73 has it; ActionsWindow.js:1092–1100 refuses iwd2/GUISPL.openSpellBookSpellInfoWindow although iwd2/GUISPL.js:466 is a line-for-line port. The same sweep also found LUProfsSelection.js:138–151 gating upstream's IWD1/BG1-only clasweap arm on the table's existence, which loses the kit proficiency column on BG2/EE (W17-S6-13). Sweep every 'not ported' string in GUIScripts/** against the module tables in boot.js when these land.
 
 **Oracle cites:** `GUIREC.py:1424–1429`, `FloatMenuWindow.py:83`, `LUCommon.py:155–162`, `LUProfsSelection.py:168–173`, `found-issues.md W17-S6-02…-13`
-
-</details>
-
-### P2 · Four effect-reference names resolve to -2 (and a gate so the next one cannot)
-
-**Focus:** ctx.resolveEffect is fed names no desc/ids row defines: PST fx_overlay passes 'ArmorClassModifier' where the oracle's ref is 'ACVsDamageTypeModifier' (PSTOpcodes.cpp:688) at five sites, so shield / black barbed shield /…
-
-**Source:** [docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md §7](./audit-parity-wave17-2026-12-08/04-rules-effects-items.md)
-
-<details><summary>Full detail and 5 oracle cites</summary>
-
-ctx.resolveEffect is fed names no desc/ids row defines: PST fx_overlay passes 'ArmorClassModifier' where the oracle's ref is 'ACVsDamageTypeModifier' (PSTOpcodes.cpp:688) at five sites, so shield / black barbed shield / protection-from-evil / submerge-the-will lose the AC limb and each cast logs ERROR; IWD2 LichTouch (0xfb) passes 'HoldCreature' for 'State:Hold' (IWDOpcodes.cpp:299) so the hold half is dead; the simulacrum arm passes 'LevelDrain' for 'LevelDrainModifier' (FXOpcodes.cpp:826,6863); the DisplayString suppression guard asks for 'Protection:DisplayString' instead of 'Protection:String' (FXOpcodes.cpp:830,4552). Fix the four names and add scripts/check-effectrefs.mjs — a diff of every resolveEffect/createEffect string against the 513 registered EffectDesc names, with one allowlisted upstream quirk ('Charm', IWDOpcodes.cpp:284, a no-op on both sides).
-
-**Oracle cites:** `PSTOpcodes.cpp:688`, `IWDOpcodes.cpp:299`, `FXOpcodes.cpp:826`, `FXOpcodes.cpp:830`, `found-issues.md W17-S4-06…-09`
 
 </details>
 
@@ -373,20 +345,6 @@ AREFormat.js:421–424 decodes AlternatePoint and InfoPoint.js:115 stores it, bu
 Registered-name parity is closed (r1514): buildIwdOpcodes now names every EffectDesc row in IWDOpcodes.cpp, including the four that had been ported but never registered (TurnUndead2 :206, AreaEffect :241, ProjectileUseEffectList :251, TurnUndead3 :279). The only omission is PreventAISlowDown (:260), which upstream comments out. All five modal feats and the summon/control/eye-spell handlers named in earlier rounds are present as registered handlers. What remains is behavioral depth inside already-registered handlers, which needs a live IWD2 run to exercise — not a name-coverage gap. Low BG2 priority (BG2:EE resolves none of these symbols).
 
 **Oracle cites:** `IWDOpcodes.cpp:206`, `IWDOpcodes.cpp:241`, `IWDOpcodes.cpp:251`, `IWDOpcodes.cpp:279`, `FXOpcodes.cpp`
-
-</details>
-
-### P2 · Pass the vendored efftext table to OpcodeRegistry.init
-
-**Focus:** Globals::Init's efftext half is ported exactly (OpcodeRegistry.init takes the table, lookupEffText scans it) but boot.js:5109 passes `{ hasFeature }` and nothing else, so every EffectDesc.strref stays INVALID (OpcodeRegistry.js:29) and…
-
-**Source:** [docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md](./audit-parity-wave17-2026-12-08/04-rules-effects-items.md)
-
-<details><summary>Full detail and 4 oracle cites</summary>
-
-Globals::Init's efftext half is ported exactly (OpcodeRegistry.init takes the table, lookupEffText scans it) but boot.js:5109 passes `{ hasFeature }` and nothing else, so every EffectDesc.strref stays INVALID (OpcodeRegistry.js:29) and applyEffect's displayStringName early-returns on INVALID (EffectQueue.js:1247; DisplayMessage.cpp:345). The five live BG2:EE rows (13 Death, 25 Poison, 39 Sleep, 68 Unsummon, 134 Petrification) and 30+ IWD2 rows never print. Wave 17 traced every hop end to end: cache.peekTable('efftext') already resolves override/bg2ee/efftext.2da, Table2da has the three methods lookupEffText uses, and displayStringName is fully implemented — the table is the only missing link, so this is a one-line wiring fix.
-
-**Oracle cites:** `EffectQueue.cpp:83`, `EffectQueue.cpp:108–118`, `DisplayMessage.cpp:345`, `found-issues.md W17-S4-01`
 
 </details>
 
@@ -514,7 +472,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ### Open verification findings
 
-**59 open rows** (0 P0 · 0 P1 · 13 P2 · 42 P3) across 53 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**53 open rows** (0 P0 · 0 P1 · 9 P2 · 40 P3) across 48 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 

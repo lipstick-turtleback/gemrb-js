@@ -248,7 +248,7 @@ function fx_lich_touch(owner, target, fx, ctx) {
 		fx.SavingThrowType,
 	);
 	// convert to hold creature.
-	fx.Opcode = ctx.resolveEffect("HoldCreature");
+	fx.Opcode = ctx.resolveEffect("State:Hold");
 	fx.Duration = fx.Parameter1;
 	fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
 	fx.prepareDuration?.(ctx.getGameTime?.());
@@ -806,9 +806,7 @@ function fx_area_effect(owner, target, fx, ctx) {
 	const map = target ? target.getCurrentArea() : game?.getCurrentArea?.();
 	if (!map) return fx.Parameter2 & AE_REPEAT ? FX_RESULT.APPLIED : FX_RESULT.NOT_APPLIED;
 	if (fx.FirstApply) {
-		fx.Parameter3 = fx.Parameter3
-			? fx.Parameter3 * ctx.defaultTicksPerSec()
-			: ctx.defaultTicksPerSec();
+		fx.Parameter3 = fx.Parameter3 ? fx.Parameter3 * ctx.defaultTicksPerSec : ctx.defaultTicksPerSec;
 		fx.Parameter4 = 0;
 	}
 	const gameTime = game?.gameTime ?? ctx.getGameTime();
@@ -1098,7 +1096,7 @@ function fx_bleeding_wounds(owner, target, fx, ctx) {
 			log(LogLevel.ERROR, "IWDOpcodes", "Unknown type in fx_bleeding_wounds: {}!", fx.Parameter2); // IWDOpcodes.cpp:2405
 			break;
 	}
-	tmp *= ctx.defaultTicksPerSec();
+	tmp *= ctx.defaultTicksPerSec;
 	if (tmp && ctx.getGameTime() % tmp) return FX_RESULT.APPLIED;
 	target.damage(
 		damage,
@@ -2348,7 +2346,7 @@ function fx_cloak_of_fear(owner, target, fx, ctx) {
 	// timing (set up next fire)
 	fx.TimingMode = FX_DURATION.DELAY_PERMANENT;
 	// not rounds, that's the total duration!
-	fx.Duration = ctx.getGameTime() + 3 * ctx.defaultTicksPerSec();
+	fx.Duration = ctx.getGameTime() + 3 * ctx.defaultTicksPerSec;
 	fx.Parameter1--;
 	// iwd2 style
 	if (fx.Resource) {
@@ -2574,7 +2572,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		summonCreature: () => {},
 		roundSec: () => 6,
 		turnSec: () => 60,
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15, // core->Time.defaultTicksPerSec (a value, not a call)
 		createEffect: () => ({}),
 		applyEffect: () => {},
 		checkIWDTargeting: () => false,

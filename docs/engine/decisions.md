@@ -10398,3 +10398,48 @@ the tier population entirely (968 verified / 1 reviewed): its r1553 pin never co
 nor "reviewed against upstream" is true of a body an audit has just disproved. The ratchet baseline
 (`docs/engine/verification-baseline.json`) is lowered deliberately with it — the only sanctioned way
 to move it down — and `check-test-pins`/`verify-status --strict` stay green on the new numbers.
+
+## 2026-12-08 — wave 17's first fix round: a table nobody passed, a value nobody read, four names nobody defined
+
+Six of the thirteen open P2 rows were silent — no log, no failing test, no stale cite, and every
+generated percentage called the subsystem verified. They share one shape: a correct mechanism whose
+supplier was missing in a way nothing checks.
+
+`Globals::Init` (EffectQueue.cpp:65–123) loads `efftext` itself and stamps each bound opcode's Strref
+from it. The port implemented that half exactly — `OpcodeRegistry.init` takes the table,
+`lookupEffText` scans the rows — and boot called `init(effectsIds, { hasFeature })`. So every
+EffectDesc kept `ieStrRef.INVALID` from `makeEffectDesc`, `applyEffect`'s feedback limb
+(EffectQueue.js:1247) hit `DisplayMessage.cpp:345`'s INVALID early-return, and the "effect applied"
+line never printed for any opcode on any game. boot now passes `gameData.loadTable("efftext", true)`
+— the oracle's own `gamedata->LoadTable` — and logs a marked warning when the file is absent, where
+upstream is silent. Against real BG2:EE the five live rows resolve: 13 → 14026 "Death", 25 → 14017
+"Poison", 39 → 20438 "Unconscious", 68 → 14065 "Unsummoned", 134 → 14127 "Petrification".
+
+The tick seam was a type mismatch rather than a missing link. boot supplies
+`defaultTicksPerSec: timeStruct.defaultTicksPerSec` — the **number** 15, as `core->Time` holds it —
+and ten handler sites in the two opcode plugins called it as a function. With the real builder ctx
+`convertTiming`, `Overlay` and `AreaEffect` threw `TypeError`, and `EffectQueue.applyEffect` has no
+try/catch, so a PST Overlay effect took the whole apply down. Upstream reads the field as a value
+everywhere (PSTOpcodes.cpp:738, IWDOpcodes.cpp:2447), so the sites read it and the two plugin fallback
+ctxs carry the number. **The pins were part of the bug**: `batch57-pstopcodes.test.js:342` and
+`batch58-iwdopcodes.test.js:775,791` supplied `() => 15`, a fixture that agreed with the code instead
+of with boot — the same lesson as effectqueue.test.js:372, which had already recorded that this seam
+is a number. They now supply `15`.
+
+Four effect-reference **strings** resolved to `-2`: PST's `fx_overlay` asked for
+`"ArmorClassModifier"` where the oracle's ref is `"ACVsDamageTypeModifier"` (PSTOpcodes.cpp:688) at
+five sites — four PST shield spells lost their AC limb and logged an ERROR per cast — IWD2
+`LichTouch` asked for `"HoldCreature"` for `"State:Hold"` (:299), simulacrum for `"LevelDrain"` for
+`"LevelDrainModifier"` (FXOpcodes.cpp:826) and the DisplayString guard for
+`"Protection:DisplayString"` for `"Protection:String"` (:830). A name is not a cite: the registry's
+375 rows are the only vocabulary, so `wave17-effectrefs.test.js` diffs every literal this tree hands
+to `resolveEffect`/`createEffect`/`createEffectCopy`/`applyEffectCopy` against them (76 distinct
+names, 0 unresolved) and that sweep is the gate the wave asked for.
+
+Pins: `wave17-efftext-wiring.test.js` (6 cases — the row scan, the `#12` commented-row quirk that
+`valid_signednumber` rejects, the no-table control, and the real-EE boot),
+`wave17-default-ticks.test.js` (Overlay's pain-mirror/guardian-mantle arms bake exactly `25 × 15` and
+`75 × 15` ticks, AreaEffect stops throwing, plus a static guard against `defaultTicksPerSec(`), and
+`wave17-effectrefs.test.js` (the sweep, the four corrected spellings, and the shield arm's copied
+names). The six rows move to `found-issues-archive.md` and the three `wave17-*` contracts are
+retired — the queue is 16 items, the ledger 53 open rows.

@@ -1601,46 +1601,6 @@
 			"source": "AGENTS.md rule 8"
 		},
 		{
-			"id": "wave17-default-ticks",
-			"priority": "P2",
-			"title": "defaultTicksPerSec: a number supplied to ten function calls",
-			"detail": "boot supplies ctx.defaultTicksPerSec as the number 15 (boot.js:2963, :3083, :5062; Core.js:230), but ten handler sites in plugins/PSTOpcodes/PSTOpcodes.js (:277, :316–317, :334, :511, :621) and plugins/IWDOpcodes/IWDOpcodes.js (:810–811, :1101, :2351) call it as a function — upstream reads core->Time.defaultTicksPerSec as a value everywhere (PSTOpcodes.cpp:738, IWDOpcodes.cpp:2447/2449/2409/1218). With the real builders Overlay and AreaEffect throw TypeError, convertTiming alone gates 13 PST call sites, and EffectQueue.js:1262 has no try/catch. The two unit pins that should have caught it supply `() => 15` (batch57-pstopcodes.test.js:342, batch58-iwdopcodes.test.js:775,791), so the fix must change the pins to boot's number at the same time.",
-			"cites": [
-				"PSTOpcodes.cpp:738",
-				"IWDOpcodes.cpp:2447",
-				"Core.cpp:230",
-				"found-issues.md W17-S4-05"
-			],
-			"source": "docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md §7"
-		},
-		{
-			"id": "wave17-efftext-feedback",
-			"priority": "P2",
-			"title": "Pass the vendored efftext table to OpcodeRegistry.init",
-			"detail": "Globals::Init's efftext half is ported exactly (OpcodeRegistry.init takes the table, lookupEffText scans it) but boot.js:5109 passes `{ hasFeature }` and nothing else, so every EffectDesc.strref stays INVALID (OpcodeRegistry.js:29) and applyEffect's displayStringName early-returns on INVALID (EffectQueue.js:1247; DisplayMessage.cpp:345). The five live BG2:EE rows (13 Death, 25 Poison, 39 Sleep, 68 Unsummon, 134 Petrification) and 30+ IWD2 rows never print. Wave 17 traced every hop end to end: cache.peekTable('efftext') already resolves override/bg2ee/efftext.2da, Table2da has the three methods lookupEffText uses, and displayStringName is fully implemented — the table is the only missing link, so this is a one-line wiring fix.",
-			"cites": [
-				"EffectQueue.cpp:83",
-				"EffectQueue.cpp:108–118",
-				"DisplayMessage.cpp:345",
-				"found-issues.md W17-S4-01"
-			],
-			"source": "docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md"
-		},
-		{
-			"id": "wave17-effectref-names",
-			"priority": "P2",
-			"title": "Four effect-reference names resolve to -2 (and a gate so the next one cannot)",
-			"detail": "ctx.resolveEffect is fed names no desc/ids row defines: PST fx_overlay passes 'ArmorClassModifier' where the oracle's ref is 'ACVsDamageTypeModifier' (PSTOpcodes.cpp:688) at five sites, so shield / black barbed shield / protection-from-evil / submerge-the-will lose the AC limb and each cast logs ERROR; IWD2 LichTouch (0xfb) passes 'HoldCreature' for 'State:Hold' (IWDOpcodes.cpp:299) so the hold half is dead; the simulacrum arm passes 'LevelDrain' for 'LevelDrainModifier' (FXOpcodes.cpp:826,6863); the DisplayString suppression guard asks for 'Protection:DisplayString' instead of 'Protection:String' (FXOpcodes.cpp:830,4552). Fix the four names and add scripts/check-effectrefs.mjs — a diff of every resolveEffect/createEffect string against the 513 registered EffectDesc names, with one allowlisted upstream quirk ('Charm', IWDOpcodes.cpp:284, a no-op on both sides).",
-			"cites": [
-				"PSTOpcodes.cpp:688",
-				"IWDOpcodes.cpp:299",
-				"FXOpcodes.cpp:826",
-				"FXOpcodes.cpp:830",
-				"found-issues.md W17-S4-06…-09"
-			],
-			"source": "docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md §7"
-		},
-		{
 			"id": "wave17-python-bridge-bags",
 			"priority": "P2",
 			"title": "The Python bindings sit on an object without the seams their bodies read",

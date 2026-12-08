@@ -17,7 +17,7 @@ const desc = (ctx = {}) => buildPstOpcodes(ctx).find((d) => d.name === "Overlay"
 const makeCtx = (over = {}) => {
 	const rec = { created: [], applied: [], sounds: [] };
 	const ctx = {
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15,
 		getGameTime: () => 100,
 		getGame: () => ({ gameTime: 100 }),
 		roll: (d, _s, adj) => (adj | 0) + d,
@@ -130,7 +130,7 @@ test("r1517: mode 1 (shield) converts the timing and copies the six save/AC effe
 	assert.deepEqual(
 		rec.copies.map((c) => [c.ref, c.p1, c.p2]),
 		[
-			["ArmorClassModifier", 3, 16],
+			["ACVsDamageTypeModifier", 3, 16],
 			["SaveVsBreathModifier", 1, 0],
 			["SaveVsDeathModifier", 1, 0],
 			["SaveVsPolyModifier", 1, 0],
@@ -255,7 +255,7 @@ test("r1517: mode 7 (armor) fixes the permanent AC effect by hand", () => {
 	assert.deepEqual(rec.copies, [{ ref: "Color:SetRGBGlobal", p1: 0x825a2800, p2: 0xffffffff }]);
 	assert.equal(crec.applied.length, 1);
 	const ac = crec.applied[0];
-	assert.equal(ac.name, "ArmorClassModifier");
+	assert.equal(ac.name, "ACVsDamageTypeModifier");
 	assert.equal(ac.Parameter1, 6);
 	assert.equal(ac.Parameter2, 16);
 	assert.equal(ac.TimingMode, FX_DURATION.INSTANT_LIMITED);

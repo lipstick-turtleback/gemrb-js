@@ -2941,7 +2941,7 @@ function fxDisplayString(_o, target, fx, ctx) {
 		if (rndstr2.length) fx.Parameter1 = rndstr2[RAND(0, rndstr2.length - 1)];
 	}
 	const guarded = target.fxqueue?.hasEffectWithParamPair?.(
-		ctx.resolveEffect("Protection:DisplayString"),
+		ctx.resolveEffect("Protection:String"),
 		fx.Parameter1,
 		0,
 	);
@@ -5379,7 +5379,7 @@ function fxProjectImage(_o, target, fx, ctx) {
 			// simulacrum: healable level drain at half the copy's level
 			puppetRef = "simulacr";
 			newfx = target.fxqueue.createEffect(
-				ctx.resolveEffect("LevelDrain"),
+				ctx.resolveEffect("LevelDrainModifier"),
 				Math.trunc(copy.getXPLevel(1) / 2),
 				0,
 				FX_DURATION.INSTANT_PERMANENT,

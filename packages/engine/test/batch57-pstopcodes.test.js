@@ -339,7 +339,7 @@ test("fx_detect_evil duration fix + periodic pulse (PSTOpcodes.cpp:702–727)", 
 	t.Pos = { x: 0, y: 0 };
 	const descs = buildPstOpcodes({
 		getGame: () => ({ gameTime: 30 }),
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15,
 		createEffect: (name, color) => ({ name, color }),
 		makeQueue: () => ({
 			setOwner: (owner) => queued.push(["owner", owner]),

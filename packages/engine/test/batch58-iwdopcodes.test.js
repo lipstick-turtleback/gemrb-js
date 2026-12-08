@@ -772,7 +772,7 @@ test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {
 	const descs = buildIwdOpcodes({
 		getGameTime: () => 90,
 		roundSec: () => 6,
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15,
 	});
 	const bw = descs.find((d) => d.name === "BleedingWounds");
 	// mode 0: per round (6*15=90), GameTime 90 % 90 == 0 → damage
@@ -788,7 +788,7 @@ test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {
 	const descs2 = buildIwdOpcodes({
 		getGameTime: () => 91,
 		roundSec: () => 6,
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15,
 	});
 	const before = dmg.length;
 	descs2

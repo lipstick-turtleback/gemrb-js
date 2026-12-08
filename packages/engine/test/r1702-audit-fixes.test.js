@@ -250,7 +250,7 @@ test("r1702 P0-1: fx_overlay uses Color:*Global refs, and BriefRGB for the flame
 
 function ctxStub() {
 	return {
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15,
 		hourSec: 300,
 		GetGameTime: () => 0,
 		getGame: () => ({ Ticks: 0, gameTime: 0 }),

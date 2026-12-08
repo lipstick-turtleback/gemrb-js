@@ -5106,7 +5106,23 @@ export async function bootEngine({
 	registry.registerOpcodes(buildIwdOpcodes(fxctx));
 	registry.registerOpcodes(buildPstOpcodes(fxctx));
 	const effectsIds = cache.peekIds("effects");
-	if (effectsIds) registry.init(effectsIds.valueToSymbol, { hasFeature: hf });
+	// Globals::Init (EffectQueue.cpp:83) loads `efftext` itself —
+	// `AutoTable efftextTable = gamedata->LoadTable("efftext")` — and stamps each bound
+	// opcode's Strref from it (:108–118). Without the table every EffectDesc keeps
+	// ieStrRef::INVALID (makeEffectDesc) and applyEffect's displayStringName
+	// (EffectQueue.js:1247) hits DisplayMessage.cpp:345's INVALID early-return, so the
+	// "effect applied" feedback line never printed for any opcode (wave 17 W17-S4-01).
+	// Upstream is silent when the table is absent (`if (!efftextTable) continue;`); the
+	// log is a marked port addition (rule 12).
+	const efftext = gameData.loadTable("efftext", true);
+	if (!efftext) {
+		Log(
+			LogLevel.WARNING,
+			"EffectQueue",
+			"efftext.2da not found — effect feedback strings will stay INVALID (EffectQueue.cpp:83)",
+		);
+	}
+	if (effectsIds) registry.init(effectsIds.valueToSymbol, { hasFeature: hf, efftext });
 
 	// --- script runtime (InitializeIEScript, GameScript.cpp:1736–1801) ---
 	// Actions/triggers/objects dispatch from the game's IDS tables; the host commands

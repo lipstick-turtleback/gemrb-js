@@ -598,7 +598,7 @@ test("r1652 W10-OPC-12: fx_detect_evil rewrites its duration through the local C
 	const fanout = [];
 	const queued = [];
 	const desc = pstDesc("DetectEvil", {
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15,
 		getGame: () => ({ gameTime: 0 }),
 		createEffect: (ref, p1, p2, timing) => ({
 			ref,
