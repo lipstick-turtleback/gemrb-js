@@ -1670,7 +1670,7 @@ export function gameGetPartyGold(gs) {
 }
 
 /**
- * GemRB.GameControlLocateActor (GUIScript.cpp:3211–3229) — `-1` clears the last actor, anything
+ * GemRB.GameControlLocateActor (GUIScript.cpp:3249–3266) — `-1` clears the last actor, anything
  * else makes that party slot the sender for the next SetGlobal. The portrait pane's hover actions
  * are the negative form (`pst/PortraitWindow.py:55`).
  */
@@ -2637,7 +2637,7 @@ function findInfoPoint(gs, name) {
 	return null;
 }
 
-/** StoreActionType::Optional (Store.h:44) — the button table's "only if the store
+/** StoreActionType::Optional (Store.h:38) — the button table's "only if the store
  * allows it" marker. */
 /** storebuttons (GUIScript.cpp:7047–7089) — the per-store-type button order, before
  * the Optional filtering. Values are StoreActionType. */
@@ -2776,7 +2776,7 @@ let gameTypeHint = "";
 let gameTypeHintWeight = 0;
 
 /**
- * AddGameTypeHint (GUIScript.cpp:344–357) — the highest weight wins and a tie keeps the
+ * AddGameTypeHint (GUIScript.cpp:12672–12685) — the highest weight wins and a tie keeps the
  * first hint (a plain `>`, `:12686`). Exported so the autodetect runner can be given a
  * facade that only carries this one binding.
  * @param {string} type the game type, e.g. "bg2" | "iwd2"
@@ -3169,7 +3169,7 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/* ---- Table / Symbol (GUIScript.cpp:695–896, 923–1005) ---- */
+	/* ---- Table / Symbol sections — GUIScript.cpp:695–896 (table), 923–1005 (symbol) ---- */
 	/** Table_FindValue (GUIScript.cpp:695–735) — npos reads as None. */
 	Table_FindValue: (_gs, table, column, value, start = 0) => {
 		const found = table.findTableValue(column, value, start);
@@ -3265,7 +3265,7 @@ export const PY_BINDINGS = Object.freeze({
 	TextArea_SetOptions: textAreaSetOptions,
 	UnmemorizeSpell: unmemorizeSpell,
 	UseItem: useItem,
-	/** GetJournalSize / GetJournalEntry (GUIScript.cpp:4707, 1009-game side): the
+	/** GetJournalSize (GUIScript.cpp:5004–5013) / GetJournalEntry (GUIScript.cpp:5043–5064) — the
 	 * facade's game replaces upstream's `GET_GAME()` here. */
 	GetJournalSize: (gs, chapter, section = -1) => getJournalSize(gs.getGame?.(), chapter, section),
 	GetJournalEntry: (gs, chapter, index, section = -1) =>
@@ -3450,7 +3450,7 @@ export const PY_BINDINGS = Object.freeze({
 	GameControlGetTargetMode: "gameControlGetTargetMode",
 
 	/* ---- flow / modal / debug controls (GUIScript.cpp:3136–12000) ---- */
-	/** ClearActions (GUIScript.cpp:3136–3175) — IF_NOINT refuses to break, and an
+	/** ClearActions (GUIScript.cpp:10740–10760) — IF_NOINT refuses to break, and an
 	 * actor with nothing pending has nothing to break (:3157–3162). */
 	ClearActions: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
@@ -3474,7 +3474,7 @@ export const PY_BINDINGS = Object.freeze({
 		actor.setModal(Modal.None);
 		return null;
 	},
-	/** SetDefaultActions (GUIScript.cpp:3120–3130) — Actor::SetDefaultActions is a
+	/** SetDefaultActions (GUIScript.cpp:10778–10785) — Actor::SetDefaultActions is a
 	 * static upstream, so the module-level default-button table is written here. */
 	SetDefaultActions: (_gs, qslot, slot1, slot2, slot3) => {
 		Actor.prototype.setDefaultActions.call(
@@ -3502,20 +3502,20 @@ export const PY_BINDINGS = Object.freeze({
 		if (actor.modalSpellSkillCheck?.()) actor.applyModal(actor.modal.Spell);
 		return null;
 	},
-	/** DumpActor (GUIScript.cpp:4001–4012) — Actor::dump writes the debug block. */
+	/** DumpActor (GUIScript.cpp:4236–4246) — Actor::dump writes the debug block. */
 	DumpActor: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("DumpActor", "actor not found", String(globalID));
 		actor.dump();
 		return null;
 	},
-	/** Log (GUIScript.cpp:11987–11997) — the Python level, owner and message are
+	/** Log (GUIScript.cpp:12734–12746) — the Python level, owner and message are
 	 * passed through unchanged. */
 	Log: (_gs, level, owner, message) => {
 		Log(level, owner, "{0}", String(message ?? ""));
 		return null;
 	},
-	/** Roll (GUIScript.cpp:4118–4128) — core->Roll: `Dice` rolls of `Size`, plus
+	/** Roll (GUIScript.cpp:4572–4577) — core->Roll: `Dice` rolls of `Size`, plus
 	 * `Add` (dice are 1-based, so RAND(1, Size)). */
 	Roll: (_gs, dice, size, add) => {
 		let total = add;
@@ -3534,13 +3534,13 @@ export const PY_BINDINGS = Object.freeze({
 		enableCheatKeys(getConfig(), flag);
 		return null;
 	},
-	/** AddGameTypeHint (GUIScript.cpp:344–357) — the heaviest hint wins, so the
+	/** AddGameTypeHint (GUIScript.cpp:12672–12685) — the heaviest hint wins, so the
 	 * facade can report one game-type guess to the host. */
 	AddGameTypeHint: (_gs, type, weight, _flags = 0) => {
 		addGameTypeHint(type, weight);
 		return null;
 	},
-	/** SetGlobal (GUIScript.cpp:3800–3840) — MYAREA/LOCALS resolve against the last
+	/** SetGlobal (GUIScript.cpp:4127–4154) — MYAREA/LOCALS resolve against the last
 	 * actor (or the current area), everything else is the game variable. */
 	SetGlobal: (gs, variable, context, value) => {
 		const name = String(variable ?? "");
@@ -3567,7 +3567,7 @@ export const PY_BINDINGS = Object.freeze({
 		setMouseScrollSpeed(speed);
 		return null;
 	},
-	/** SetGamma (GUIScript.cpp:10930–10950) — brightness 0–40, contrast 0–5. */
+	/** SetGamma (GUIScript.cpp:11444–11459) — brightness 0–40, contrast 0–5. */
 	SetGamma: (_gs, brightness, contrast) => {
 		if (brightness < 0 || brightness > 40)
 			return scriptError("SetGamma", "brightness must be 0-40");
@@ -3631,15 +3631,15 @@ export const PY_BINDINGS = Object.freeze({
 		gs.game.setProtagonistMode(mode & 0xff);
 		return null;
 	},
-	/** GameSetScreenFlags (GUIScript.cpp:5020) — Game::SetControlStatus returns the
+	/** GameSetScreenFlags (GUIScript.cpp:3136–3143) — Game::SetControlStatus returns the
 	 * changed flag. */
 	GameSetScreenFlags: (gs, flags, operation) => {
 		if (!gs.game) return scriptError("GameSetScreenFlags", "no game");
 		return gs.game.setControlStatus(flags, operation);
 	},
-	/** GameControlLocateActor (GUIScript.cpp:3211–3229) — see the exported helper. */
+	/** GameControlLocateActor (GUIScript.cpp:3249–3266) — see the exported helper. */
 	GameControlLocateActor: gameControlLocateActor,
-	/** GetEquippedAmmunition (GUIScript.cpp:5700–5715) — the inventory slot index of
+	/** GetEquippedAmmunition (GUIScript.cpp:11045–11060) — the inventory slot index of
 	 * the equipped missile, or -1 when the equipped slot is not a missile. */
 	GetEquippedAmmunition: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
@@ -3650,7 +3650,7 @@ export const PY_BINDINGS = Object.freeze({
 		const equipped = actor.inventory.getEquippedSlot();
 		return slots.querySlotEffects(equipped) === SLOT_EFFECT.MISSILE ? slots.findSlot(equipped) : -1;
 	},
-	/** CanUseItemType (GUIScript.cpp:3288–3310) — the slot type law; a missing item
+	/** CanUseItemType (GUIScript.cpp:8935–8969) — the slot type law; a missing item
 	 * reads 0 with the logged refusal (:3300–3303). */
 	CanUseItemType: (gs, slotType, resref, globalID = 0, equipped = 0) => {
 		if (!resref) return 0;
@@ -3677,7 +3677,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!slots) return scriptError("ChangeItemFlag", "no slot table");
 		return actor.inventory.changeItemFlag(slots.querySlot(slot), flags, mode) ? 1 : 0;
 	},
-	/** CheckSpecialSpell (GUIScript.cpp:5860–5872) — GameData::CheckSpecialSpell. */
+	/** CheckSpecialSpell (GUIScript.cpp:8408–8418) — GameData::CheckSpecialSpell. */
 	CheckSpecialSpell: (gs, globalID, resref) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("CheckSpecialSpell", "actor not found", String(globalID));
@@ -3747,7 +3747,7 @@ export const PY_BINDINGS = Object.freeze({
 		actor.fxqueue.modifyEffectPoint({ name, opcode: -1 }, px, py);
 		return null;
 	},
-	/** CountSpells (GUIScript.cpp:5866–5880) — Spellbook::CountSpells(name, type, flag). */
+	/** CountSpells (GUIScript.cpp:8159–8169) — Spellbook::CountSpells(name, type, flag). */
 	CountSpells: (gs, globalID, resref, spellType = -1, flag = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.spellbook) return scriptError("CountSpells", "actor not found", String(globalID));
@@ -3776,7 +3776,7 @@ export const PY_BINDINGS = Object.freeze({
 		const { index } = actor.spellbook.findSpellInfoByName(resref, type);
 		return index - 1;
 	},
-	/** LearnSpell (GUIScript.cpp:6005–6030) — Booktype is a bit index, and a success
+	/** LearnSpell (GUIScript.cpp:8509–8528) — Booktype is a bit index, and a success
 	 * sets EF_ACTION like the C++ (:6022–6023). */
 	LearnSpell: (gs, globalID, spell, flags = 0, booktype = -1, level = -1) => {
 		const actor = actorOf(gs, globalID);
@@ -3809,7 +3809,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!ini) return scriptError("GetINIPartyCount", "party.ini not loaded");
 		return ini.getTagsCount();
 	},
-	/** GetINIPartyKey (GUIScript.cpp:5180–5200). */
+	/** GetINIPartyKey (GUIScript.cpp:5255–5266). */
 	GetINIPartyKey: (_gs, tag, key, def = "") => {
 		const ini = getPartyIni();
 		if (!ini) return scriptError("GetINIPartyKey", "party.ini not loaded");
@@ -3841,7 +3841,7 @@ export const PY_BINDINGS = Object.freeze({
 			Visited: view.getUint32(base + 24, true),
 		};
 	},
-	/** GetMazeHeader (GUIScript.cpp:4520–4560) — no maze reads as None. */
+	/** GetMazeHeader (GUIScript.cpp:12586–12609) — no maze reads as None. */
 	GetMazeHeader: (gs) => {
 		const view = mazeView(gs);
 		if (!view) return null;
@@ -3862,7 +3862,7 @@ export const PY_BINDINGS = Object.freeze({
 			Inited: word(11),
 		};
 	},
-	/** SetMazeData (GUIScript.cpp:4560–4600) — MH_POS1X (0) is header word 2. */
+	/** SetMazeData (GUIScript.cpp:12520–12575) — MH_POS1X (0) is header word 2. */
 	SetMazeData: (gs, entry, value) => {
 		const view = mazeView(gs);
 		if (!view) return scriptError("SetMazeData", "no maze set up");
@@ -3871,7 +3871,7 @@ export const PY_BINDINGS = Object.freeze({
 		view.setUint32(h + (entry + 2) * 4, value >>> 0, true);
 		return null;
 	},
-	/** SetMazeEntry (GUIScript.cpp:4600–4700) — ME_OVERRIDE/TRAP/WALLS/VISITED write;
+	/** SetMazeEntry (GUIScript.cpp:12434–12505) — ME_OVERRIDE/TRAP/WALLS/VISITED write;
 	 * VALID and ACCESSIBLE are refused, and a wall also marks the neighbour (:4660). */
 	SetMazeEntry: (gs, entry, index, value) => {
 		if (entry < 0 || entry > MAZE_ENTRY_COUNT - 1) return null;
@@ -3916,7 +3916,7 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return null;
 	},
-	/** SetupMaze (GUIScript.cpp:4440–4480) — sizes clamped to MAZE_MAX_DIM, every
+	/** SetupMaze (GUIScript.cpp:12392–12415) — sizes clamped to MAZE_MAX_DIM, every
 	 * in-range cell valid and accessible. */
 	SetupMaze: (gs, xsize, ysize) => {
 		const game = gs.game;
@@ -3936,7 +3936,7 @@ export const PY_BINDINGS = Object.freeze({
 	},
 
 	/* ---- the store window's store access (GUIScript.cpp:6800–7600) ---- */
-	/** GetStoreCure (GUIScript.cpp:6900–6925) — the cure plus its TLK description. */
+	/** GetStoreCure (GUIScript.cpp:7827–7841) — the cure plus its TLK description. */
 	GetStoreCure: (gs, index) => {
 		const store = getCurrentStore();
 		if (!store) return scriptError("GetStoreCure", "no current store");
@@ -3946,7 +3946,7 @@ export const PY_BINDINGS = Object.freeze({
 		const desc = gs.gameData?.getSpell?.(cure.CureResRef, true)?.SpellDesc ?? -1;
 		return { CureResRef: cure.CureResRef, Price: cure.Price, Description: desc };
 	},
-	/** GetStoreDrink (GUIScript.cpp:6927–6950). */
+	/** GetStoreDrink (GUIScript.cpp:7741–7756). */
 	GetStoreDrink: (_gs, index) => {
 		const store = getCurrentStore();
 		if (!store) return scriptError("GetStoreDrink", "no current store");
@@ -3955,7 +3955,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!drink) return null;
 		return { DrinkName: drink.DrinkName, Price: drink.Price, Strength: drink.Strength };
 	},
-	/** GetStoreItem (GUIScript.cpp:6952–7010) — the STO record plus the item's
+	/** GetStoreItem (GUIScript.cpp:7655–7720) — the STO record plus the item's
 	 * name/description and the sell price with the store's markup. */
 	GetStoreItem: (gs, index, rh = 0, rhstore = null) => {
 		const store = rh ? rhstore : getCurrentStore();
@@ -3991,7 +3991,7 @@ export const PY_BINDINGS = Object.freeze({
 			Price: price,
 		};
 	},
-	/** FindStoreItem (GUIScript.cpp:7012–7045) — 0 when absent, infinite or gone. */
+	/** FindStoreItem (GUIScript.cpp:7301–7327) — 0 when absent, infinite or gone. */
 	FindStoreItem: (_gs, resref) => {
 		const store = getCurrentStore();
 		if (!store) return scriptError("FindStoreItem", "no current store");
@@ -4001,7 +4001,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!si) return 0;
 		return si.InfiniteSupply === -1 ? 0 : si.AmountInStock;
 	},
-	/** EnterStore (GUIScript.cpp:7047–7060) — SetCurrentStore + EF_OPENSTORE. */
+	/** EnterStore (GUIScript.cpp:6625–6637) — SetCurrentStore + EF_OPENSTORE. */
 	EnterStore: (gs, resref) => {
 		setCurrentStore(resref, 0, { gamedata: gs.gameData, game: gs.game });
 		setEventFlag(EventFlags.OPENSTORE);
@@ -4030,7 +4030,7 @@ export const PY_BINDINGS = Object.freeze({
 		rhStore = null;
 		return null;
 	},
-	/** SetPurchasedAmount (GUIScript.cpp:7102–7130) — clamped to the stock, and the
+	/** SetPurchasedAmount (GUIScript.cpp:7348–7385) — clamped to the stock, and the
 	 * SELECTED flag follows a non-zero amount. */
 	SetPurchasedAmount: (_gs, slot, tmp, type = 0) => {
 		const store = type ? rhStore : getCurrentStore();
@@ -4221,7 +4221,7 @@ export const PY_BINDINGS = Object.freeze({
 	},
 
 	/* ---- the area setters the GUIScripts drive (GUIScript.cpp:4700–4900) ---- */
-	/** SetMapDoor (GUIScript.cpp:4780–4795) — the door looks the name up in the area. */
+	/** SetMapDoor (GUIScript.cpp:9880–9900) — the door looks the name up in the area. */
 	SetMapDoor: (gs, name, state) => {
 		const map = gs.game?.getCurrentArea?.();
 		const door =
@@ -4236,7 +4236,7 @@ export const PY_BINDINGS = Object.freeze({
 		door.setDoorOpen(state, 0, 0);
 		return null;
 	},
-	/** SetMapExit (GUIScript.cpp:4800–4830) — an exit is a ST_TRAVEL info point; no
+	/** SetMapExit (GUIScript.cpp:9917–9948) — an exit is a ST_TRAVEL info point; no
 	 * area deactivates it, an area re-points it and optionally its entrance. */
 	SetMapExit: (gs, name, newArea = null, newEntrance = null) => {
 		const ip = findInfoPoint(gs, name);
@@ -4251,7 +4251,7 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return null;
 	},
-	/** SetMapRegion (GUIScript.cpp:4840–4860) — a region's trap script; no script
+	/** SetMapRegion (GUIScript.cpp:9964–9984) — a region's trap script; no script
 	 * deactivates it. */
 	SetMapRegion: (gs, name, trapScript = null) => {
 		const ip = findInfoPoint(gs, name);
@@ -4263,7 +4263,7 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return null;
 	},
-	/** SetMapnote (GUIScript.cpp:4870–4895) — empty text removes the note at the
+	/** SetMapnote (GUIScript.cpp:9842–9864) — empty text removes the note at the
 	 * point, anything else adds it. */
 	SetMapnote: (gs, x, y, color = 0, text = null) => {
 		const map = gs.game?.getCurrentArea?.();
@@ -4273,7 +4273,7 @@ export const PY_BINDINGS = Object.freeze({
 		else map.removeMapNote(point);
 		return null;
 	},
-	/** SetMapAnimation (GUIScript.cpp:4900–4925) — the defaults are the C++'s own
+	/** SetMapAnimation (GUIScript.cpp:9799–9823) — the defaults are the C++'s own
 	 * (flags 0x19, height 0x1e, appearance "every hour"). */
 	SetMapAnimation: (gs, x, y, resref, flags = 0x19, cycle = 0, height = 0x1e) => {
 		const map = gs.game?.getCurrentArea?.();
@@ -4291,13 +4291,13 @@ export const PY_BINDINGS = Object.freeze({
 	},
 
 	/* ---- IWD2 feats, ability tables and the record windows (GUIScript.cpp:9700–12200) ---- */
-	/** HasFeat (GUIScript.cpp:9740–9752) — Actor::GetFeat. */
+	/** HasFeat (GUIScript.cpp:10286–10294) — Actor::GetFeat. */
 	HasFeat: (gs, globalID, feat) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("HasFeat", "actor not found", String(globalID));
 		return actor.getFeat(feat);
 	},
-	/** SetFeat (GUIScript.cpp:9760–9775) — SetFeatValue(feat, value, false). */
+	/** SetFeat (GUIScript.cpp:10312–10322) — SetFeatValue(feat, value, false). */
 	SetFeat: (gs, globalID, feat, value) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.setFeatValue) return scriptError("SetFeat", "actor not found", String(globalID));
@@ -4306,7 +4306,7 @@ export const PY_BINDINGS = Object.freeze({
 	},
 	/** GameIsBeastKnown (GUIScript.cpp:5143–5150) — Game::IsBeastKnown. */
 	GameIsBeastKnown: (gs, index) => gs.game?.isBeastKnown?.(index) ?? 0,
-	/** GetAbilityBonus (GUIScript.cpp:9700–9740) — the ability table's bonus column
+	/** GetAbilityBonus (GUIScript.cpp:10373–10415) — the ability table's bonus column
 	 * for the single selected PC. */
 	GetAbilityBonus: (gs, stat, column, value, ex = 0) => {
 		const actor = gs.game?.findPC?.(gs.game.getSelectedPCSingle?.() ?? 0);
@@ -4334,7 +4334,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!actor) return scriptError("GetCombatDetails", "actor not found", String(globalID));
 		return getCombatDetailsReport(actor, leftOrRight);
 	},
-	/** GetRumour (GUIScript.cpp:9800–9820) — `percent` gates the lookup, -1 when the
+	/** GetRumour (GUIScript.cpp:10104–10115) — `percent` gates the lookup, -1 when the
 	 * roll fails. */
 	GetRumour: (_gs, percent, rumourRef) => {
 		if (RAND(0, 99) >= percent) return -1;
@@ -4350,14 +4350,14 @@ export const PY_BINDINGS = Object.freeze({
 	},
 
 	/* ---- items and resting (GUIScript.cpp:5100–5600, 10100–10180) ---- */
-	/** FindItem (GUIScript.cpp:5150–5165) — Inventory::FindItem with the
+	/** FindItem (GUIScript.cpp:9050–9064) — Inventory::FindItem with the
 	 * UNDROPPABLE mask upstream passes. */
 	FindItem: (gs, globalID, resref) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.inventory) return scriptError("FindItem", "actor not found", String(globalID));
 		return actor.inventory.findItem(resref, IE_INV_ITEM.UNDROPPABLE);
 	},
-	/** RemoveItem (GUIScript.cpp:5490–5520) — unequip, then remove; the boolean is
+	/** RemoveItem (GUIScript.cpp:8657–8677) — unequip, then remove; the boolean is
 	 * "an item was there". */
 	RemoveItem: (gs, globalID, slot, count = 0) => {
 		const actor = actorOf(gs, globalID);
@@ -4374,17 +4374,17 @@ export const PY_BINDINGS = Object.freeze({
 	RestParty: restParty,
 
 	/* ---- the load/save window's slot readers (GUIScript.cpp:2000–2400) ---- */
-	/** SaveGame_GetDate (GUIScript.cpp:2072–2082) — the real-world save date. */
+	/** SaveGame_GetDate (GUIScript.cpp:4432–4440) — the real-world save date. */
 	SaveGame_GetDate: (_gs, slot) => slot?.getDate?.() ?? "",
-	/** SaveGame_GetGameDate (GUIScript.cpp:2084–2094) — the in-game date string. */
+	/** SaveGame_GetGameDate (GUIScript.cpp:4453–4461) — the in-game date string. */
 	SaveGame_GetGameDate: (_gs, slot) => slot?.getGameDate?.() ?? "",
-	/** SaveGame_GetName (GUIScript.cpp:2096–2106) — the save's display name. */
+	/** SaveGame_GetName (GUIScript.cpp:4410–4419) — the save's display name. */
 	SaveGame_GetName: (_gs, slot) => slot?.getName?.() ?? "",
-	/** SaveGame_GetPortrait (GUIScript.cpp:2108–2118) — the party member's portrait. */
+	/** SaveGame_GetPortrait (GUIScript.cpp:4518–4526) — the party member's portrait. */
 	SaveGame_GetPortrait: (_gs, slot, index) => slot?.getPortrait?.(index) ?? null,
-	/** SaveGame_GetPreview (GUIScript.cpp:2120–2130) — the screenshot preview. */
+	/** SaveGame_GetPreview (GUIScript.cpp:4494–4501) — the screenshot preview. */
 	SaveGame_GetPreview: (_gs, slot) => slot?.getPreview?.() ?? null,
-	/** SaveGame_GetSaveID (GUIScript.cpp:2132–2142) — the slot's numeric id. */
+	/** SaveGame_GetSaveID (GUIScript.cpp:4474–4481) — the slot's numeric id. */
 	SaveGame_GetSaveID: (_gs, slot) => slot?.getSaveID?.() ?? 0,
 	/** GetMultiClassPenalty (GUIScript.cpp:12797–12808) — Actor::GetFavoredPenalties
 	 * (the IWD2 third-edition xp penalty). */
@@ -4618,7 +4618,7 @@ export const PY_BINDINGS = Object.freeze({
 	ConsoleWindowLog: "consoleWindowLog",
 	CountEffects: "countEffects",
 	CreateCreature: "createCreature",
-	// CreateItem (GUIScript.cpp:5600–5650) — takes the actor's global id.
+	// CreateItem (GUIScript.cpp:9713–9752) — takes the actor's global id.
 	CreateItem: (gs, globalID, ref, row = -1, count = 1, charge1 = 0, charge2 = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("CreateItem", "actor not found", String(globalID));

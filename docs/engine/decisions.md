@@ -9107,3 +9107,36 @@ more precise: the DamageInfoMap insertion is `:951`, the label `ReadDamageTypeTa
 Standing rule for the remaining rows, now that both languages are covered: if a cite names a symbol, its range must
 either mention it or lie inside its definition; if the comment is naming a *concept*, the concept goes before an em
 dash and the number keeps its plain cite. Anything else is drift and gets read.
+
+## 2026-12-08 · r2131 — GUI-5: the whole-file anchor, and the end of the GUIScript tail
+
+Two files closed (49 + 18) and the re-anchoring tool got its last significant correction.
+
+**The tool now reads the whole oracle file.** Until this round it consulted only the three nearest mention lines that
+`--suggest` prints, so a definition sitting further away was invisible and the fallback ("the nearest call") fired
+instead — which is exactly how `GUIScript.js` drifted in the first place. `grb-tmp/cite-fix.mjs` indexes the oracle
+tree by basename, finds the **nearest definition-shaped line in the file** (first call-shaped token on the line, no
+`;`, no `(` before the name), and only falls back to a call line if there is none. It also had to learn that a
+`PyDoc_STRVAR` continuation (`**Prototype:** GemRB.SetGlobal (...)\n\`) is documentation: without that, the tool
+"fixed" `Roll` onto the doc example at 4568 instead of the handler at 4572.
+
+**`plugins/GUIScript/GUIScript.js` 49 → 0.** Forty-six rows landed on their `static PyObject* GemRB_<Name>` definitions,
+which closes the file's story from r2126: it was written against a much older `GUIScript.cpp`, and the fixes are large
+(`GameControlLocateActor` 3211–3229 → 3249–3266, `AddGameTypeHint` 344–357 → 12672–12685, `GetJournalEntry` 4707 →
+5043–5064, the whole `SaveGame_Get*` block 2072–2142 → 4410–4526, the `SetMap*` block 4780–4925 → 9842–9984). Three
+rows could not be mechanical and were read: a **section header** whose two ranges are sections and not symbols
+(`Table / Symbol — 695–896, 923–1005`), a **two-name doc block** (`GetJournalSize` 5004–5013 / `GetJournalEntry`
+5043–5064), and an **enumerator** (`StoreActionType::Optional` is Store.h:**38**; :44 is `Donate`).
+
+**`core/Interface.js` 18 → 0.** These were member/enum/define cites, and four of them named something that does not
+exist in the checkout: `InitSlotTypes` (the law is `struct SlotType` at Interface.h:80–88 plus the ctor's slottype
+block at Interface.cpp:2730–2800), `SetINIConfig` (the member is `INIConfig`, Interface.h:695), `Interface::Init` (the
+cited lines are `LoadGemRBINI`'s `ASSIGN_RESREF` block) and `MainLoop` (`Interface::Main`). The rest were simply far off:
+`symbols` 336→298, `GameFeatures` 698→306, `SlotTypes` 80→369, `EventFlag` 186→366, `gameToLoad` 268→367,
+`GetCutSceneRunner` 451→453, `ControlStatus` (Interface.h:68 → **Game.h:262**, the CS_* bits are Game.h:73), `MOUSE_ALL`
+(InterfaceConfig.h:78 → **WindowManager.h:39**), and `EventFlags` (Interface.h:154–167) — where the *range* was exactly
+right and only the name was wrong: those sixteen lines are the `EF_*` defines.
+
+The remaining 604 are now a long tail distributed over `GUIScripts/pst/GUIJRNL.js` (13), `core/Map.js` (10),
+`GUICommonWindows.js` (10) and singles; every one of them names either a concept (reword), a table row (plain cite) or
+a symbol (fix the range), and the reader decides which.

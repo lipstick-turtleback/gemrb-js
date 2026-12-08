@@ -94,7 +94,7 @@ import { GAMVersion } from "./versions.js";
 // declares the same bit values, so re-export them instead of maintaining a second table.
 export { FT as FeedbackType };
 
-/** SlotType and the slottype.2da half of InitSlotTypes (Interface.h:80–88, Interface.cpp:2730–2800). */
+/** SlotType (Interface.h:80–88) and the slottype.2da half of the ctor (Interface.cpp:2730–2800). */
 export class SlotTable {
 	constructor(table, hasFeature) {
 		this.slots = Array.from({ length: table.getRowCount() }, () => ({
@@ -618,7 +618,7 @@ export function getPluginFlags() {
 	return pluginFlags;
 }
 
-/** plugin_flags_t::Set (PluginLoader.h:20–24) for one name. */
+/** plugin_flags_t (PluginLoader.h:19) — StringMap::Set for one name. */
 export function setPluginFlag(name, type) {
 	pluginFlags.set(String(name).toUpperCase(), type);
 }
@@ -1367,7 +1367,7 @@ export function setSaveGameIterator(iterator) {
 // Interface::CutSceneRunner (Interface.h:348; Get/Set at :451–453).
 let cutSceneRunner = null;
 
-/** Interface::GetCutSceneRunner (Interface.h:451). */
+/** Interface::GetCutSceneRunner (Interface.h:453). */
 export function getCutSceneRunner() {
 	return cutSceneRunner;
 }
@@ -1459,7 +1459,7 @@ export function quitGame(backToMain, seams = {}) {
 	gsUpdate(true, seams.timer ?? null); // Interface.cpp:2497
 }
 
-// Interface::slotTypes / SlotTypes (Interface.h:80, filled by InitSlotTypes
+// Interface::slotTypes / SlotTypes (Interface.h:369, filled by the ctor's slottype block
 // :2737–2740) — canonical store; SlotTable's ctor owns it.
 let slotTypesStore = [];
 
@@ -1626,7 +1626,7 @@ export function compressSave(folder, overrideRunning, services) {
  * SwapoutArea (Interface.cpp:3739–3776): `AF_NOSAVE` areas (ambushes) are not
  * saved — DEBUG log + cache removal (Interface.cpp:3747–3752); a missing ARE importer
  * returns -1 (Interface.cpp:3754–3757); `GetStoredFileSize > 0` writes the area into
- * CachePath (Interface.cpp:3758–3766), and a failed write (`PutArea != GEM_OK`) or an empty
+ * CachePath removal and a failed write (Interface.cpp:3758–3767, `PutArea != GEM_OK`) or an empty
  * size warns and **removes the cache entry** (Interface.cpp:3767–3772) — a successful write
  * keeps it, so the next read finds the cached area first.
  * @param {import("./Map.js").AreaMap} map
@@ -1651,7 +1651,7 @@ export function swapoutArea(map, services = {}) {
 	try {
 		bytes = putArea(map, services); // GetImporter<MapMgr> + GetStoredFileSize + PutArea
 	} catch (error) {
-		// PutArea != GEM_OK (Interface.cpp:3762–3765)
+		// PutArea != GEM_OK (Interface.cpp:3766)
 		services.log?.("WARNING", "Core", `Area removed: ${map.getScriptName()} (${error.message})`);
 		removeFromCache();
 		return 0;
@@ -1934,7 +1934,7 @@ export function initializeVarsWithINI(opts = {}) {
 }
 
 /**
- * Interface::symbols (Interface.h:336) — loaded SymbolMgr tables, index order.
+ * Interface::symbols (Interface.h:298) — loaded SymbolMgr tables, index order.
  * Deviation: the engine's IDS importer hands back a parsed `IdsTable` instead of
  * a `SymbolMgr` plugin instance (the abstract class mirrors SymbolMgr.h; the
  * concrete decode lives in plugins/IDSImporter).
@@ -2042,7 +2042,7 @@ export function resetActionBar(dictionary) {
 	setEventFlag(EventFlags.ACTION);
 }
 
-/** PauseFlags (Interface.h:185–186). */
+/** the PF_* pause flags (Interface.h:185–186). */
 export const PauseFlags = Object.freeze({
 	QUIET: 1, // PF_QUIET — no feedback
 	FORCED: 2, // PF_FORCED — pause even in cutscene/dialog
@@ -2742,13 +2742,13 @@ export function getMaximumAbility() {
 	return maximumAbility;
 }
 
-/** Interface::INIConfig (Interface.h:350) — the ini file name SaveConfig writes
+/** Interface::INIConfig (Interface.h:695) — the ini file name SaveConfig writes
  * (`gem-<name>`, Interface.cpp:2384–2425) and GUIScript's SV_INICONF reports. */
 export function getINIConfig() {
 	return iniConfig;
 }
 
-/** Interface::SetINIConfig (Interface.h:350, set by Interface::LoadConfig). */
+/** Interface::INIConfig (Interface.h:695, set by Interface::LoadConfig). */
 export function setINIConfig(name) {
 	iniConfig = String(name ?? "");
 }
@@ -2853,7 +2853,7 @@ export function getEffect(resname, level, p, seams = {}) {
 	return effect;
 }
 
-// Interface::GameFeatures (Interface.h:698) — canonical GFFlags store.
+// Interface::GameFeatures (Interface.h:306) — canonical GFFlags store.
 let gameFeatures = new Set();
 
 /** Bulk install of the flags parsed from [resources] (LoadGemRBINI :1584–1591). */
@@ -2982,7 +2982,7 @@ let movieFontResRef = "";
 
 /**
  * Sets the engine default font ResRefs from the game ini. The three ASSIGN_RESREF
- * lines in Interface::Init (Interface.cpp:1518, :1520, :1522).
+ * lines in LoadGemRBINI's ASSIGN_RESREF block (Interface.cpp:1518, :1520, :1522).
  */
 export function setFontConfigResRefs({ textFont = "", buttonFont = "", movieFont = "" } = {}) {
 	textFontResRef = String(textFont).trim();
@@ -3561,7 +3561,7 @@ export function dragItem(item, gameData) {
 	getWindowManager()?.getGameWindow?.()?.setCursor?.(op.cursor);
 }
 
-/** ControlStatus (Interface.h:68–75) — the CS_* game window status bits.
+/** ControlStatus (Game.h:262) — the CS_* game window status bits (Game.h:73).
  * GUIScripts/MessageWindow.js GS_* is the GUIScript mirror (GUIDefines.py:176–184). */
 export const ControlStatus = Object.freeze({
 	PARTY_AI: 1, // CS_PARTY_AI
@@ -3573,7 +3573,7 @@ export const ControlStatus = Object.freeze({
 	PORTRAIT: 64, // CS_PORTRAIT
 });
 
-/** EventFlags (Interface.h:154–167) — the lazy-update bitmask Interface::MainLoop
+/** the EF_* event flags (Interface.h:154–167) — the lazy-update bitmask Interface::Main
  * feeds to HandleEvents (Interface.cpp:716–805). */
 export const EventFlags = Object.freeze({
 	CONTROL: 1, // EF_CONTROL
@@ -3630,7 +3630,7 @@ export function getNextScript() {
 	return nextScript;
 }
 
-// Interface::gameToLoad (Interface.h:268–271, :367) — queued by SetupLoadGame.
+// Interface::gameToLoad (Interface.h:367) — queued by SetupLoadGame.
 let gameToLoad = { save: null, versionOverride: GAMVersion.GemRB };
 
 /**
@@ -4312,7 +4312,7 @@ export function stupidityDetector(path, { protectedExtension: guard = protectedE
 
 /** The EF_CONTROL slice of Interface::HandleEvents (Interface.cpp:746–755) —
  * "handle this before clearing EF_CONTROL or we do this every frame". Upstream
- * reads the member Interface::EventFlag (Interface.h:186); our port keeps the
+ * reads the member Interface::EventFlag (Interface.h:366); our port keeps the
  * flag in boot.js's loop closure, so `flags` is a {get,set}-backed {eventFlag}.
  * Returns true when the flag was consumed (HandleEvents returns after it). */
 export function consumeControlFlag(game, flags, runGUIScript) {
@@ -4404,7 +4404,7 @@ export function handleEvents(seams = {}) {
 	if (eventFlagValue & EventFlags.TEXTSCREEN) {
 		eventFlagValue &= ~EventFlags.TEXTSCREEN; // Interface.cpp:802–805
 		// Interface.cpp:803 — `winmgr->SetCursorFeedback(config.MouseFeedback)`.
-		// config.MouseFeedback defaults to 0 = MOUSE_ALL (InterfaceConfig.h:78), so an
+		// config.MouseFeedback defaults to 0 = MOUSE_ALL (WindowManager.h:39), so an
 		// unset config must NOT fall back to MOUSE_NONE (3), which hid the cursor.
 		seams.cursorFeedback?.(getConfig()?.MouseFeedback ?? CursorFeedback.MOUSE_ALL);
 		runGUI?.("TextScreen", "StartTextScreen");
@@ -4414,7 +4414,7 @@ export function handleEvents(seams = {}) {
 
 // --- Timers: Interface::SetTimer + the MainLoop timer deque ------------------
 // Interface.h:346 keeps `std::deque<Timer> timers`; SetTimer (Interface.cpp:4232–4236)
-// appends one and returns it, and the MainLoop (Interface.cpp:1030–1039) updates
+// appends one and returns it, and the Main loop (Interface.cpp:1030–1039) updates
 // every running timer once per frame, erasing the invalidated ones. The tick time
 // is passed in explicitly (platform time belongs to the host, like core/Timer.js).
 
