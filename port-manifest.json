@@ -1389,7 +1389,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-12-08",
-		"round": 2177,
+		"round": 2209,
 		"updated": "2026-12-08",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1428,7 +1428,7 @@
 			"id": "save-writing",
 			"priority": "P1",
 			"title": "Verify native save-state parity",
-			"detail": "Named and numbered slots, scripted and travel autosaves, quicksave history, authored Save and Biography, and serialized area eviction work in classic BG2 and EE. Native round trips pin item expiry on the saved clock and at later area entry, and live areas write and restore dormant projectile traps. The remaining edition-specific save state is audited on retail BG2:EE (r1347): a fresh EE campaign saves GAM+SAV into a numbered slot (SAV carries ar0602.are + worldmap.wmp), a rebooted engine lists the slot and restores party gold, the PC, current area, an area local and the actor, and a second save from the loaded game writes the visited area — pinned by packages/engine/test/r1347-save-ee.test.js (GRB_TEST_EE=1) with a rule-12 sweep. Fresh campaigns own an empty ARE extractor, and case-insensitive cache replacement prevents duplicate saved AREs (r1199). Running-slot overwrite and retained-area blob wiring are repaired and pinned (r1262).",
+			"detail": "Named and numbered slots, scripted and travel autosaves, quicksave history, authored Save and Biography, and serialized area eviction work in classic BG2 and EE. Native round trips pin item expiry on the saved clock and at later area entry, and live areas write and restore dormant projectile traps. The remaining edition-specific save state is audited on retail BG2:EE (r1347): a fresh EE campaign saves GAM+SAV into a numbered slot (SAV carries ar0602.are + worldmap.wmp), a rebooted engine lists the slot and restores party gold, the PC, current area, an area local and the actor, and a second save from the loaded game writes the visited area — pinned by packages/engine/test/r1347-save-ee.test.js (GRB_TEST_EE=1) with a rule-12 sweep. Fresh campaigns own an empty ARE extractor, and case-insensitive cache replacement prevents duplicate saved AREs (r1199). Running-slot overwrite and retained-area blob wiring are repaired and pinned (r1262). r2209 widens this to a pinned round-trip matrix (gold read straight after the load, XP, HP, name, an area local, the backpack resref by resref, the known-spell book, the journal count, the party formation) — packages/engine/test/r2209-save-state-matrix.test.js (GRB_TEST_EE=1). Two probe results checked against the oracle and dismissed: pcf_gold's one-time IE_GOLD donation on a loaded map's first refresh (Actor.cpp:1277–1287) and addKnownSpell taking a CREKnownSpell, not a parsed Spell (Spellbook.cpp:503–550).",
 			"cites": [
 				"SaveGameIterator.cpp",
 				"Interface.cpp",

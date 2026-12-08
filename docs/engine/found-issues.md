@@ -9,6 +9,33 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-08T20:01Z · r2209 — save-state breadth: verified clean, no new open rows
+
+Round 2209 widened `save-writing`'s round-trip matrix (`audit` follow-up, see `decisions.md` r2209).
+Nine pieces of state now ride save → reboot → load exactly on the retail BG2:EE disc:
+party gold (read immediately after the load), XP, hit points, the character name, an area local, the
+whole backpack resref by resref, the known-spell book, the journal count and the party formation —
+`r2209-save-state-matrix.test.js`.
+
+Two probe results that looked like defects were checked against the oracle and are **not**:
+
+- **Party gold growing after a load** — `pcf_gold`'s one-time donation of `BaseStats[IE_GOLD]` on a
+  map's first refresh (Actor.cpp:1277–1287). The harness adds the actor with `addActor`, so the
+  donation never ran before the save; a real session zeroes the stat first. `disproven`, not a bug.
+- **`addKnownSpell` returning false for a parsed `Spell`** — the binding takes a `CREKnownSpell`
+  (Spellbook.cpp:503–550); the API is faithful, the probe was wrong.
+
+Two static sweeps of the r2208 bug class (a script reading a member nothing supplies) came back
+clean: **38** service-bag members that the bare facade does not carry are all host/`core/GUI` seams
+(`GameControl`, `WindowManager`, `MapControl`), none a GUIScript; and of **66** `keymap.2da` rows the
+three resolving to nothing in every game are GemRB's own dead rows (`GUICommon.ResolveKey` is an
+empty function upstream, `GUICommonWindows.HardPausePressed` and `GUISPL.ToggleSpellBookWindow` do
+not exist upstream at all). Pathfinding is a real port (`core/PathFinder.js` + scheduler/worker), not
+a straight-line stand-in.
+
+One record fix, `R20-CO-05` in the archive: `port-manifest.json`'s fallback `meta.round` (2177)
+is refreshed and gated.
+
 ## 2026-12-08T21:40Z · review round 20 — what the behavioural pass left open: the record understates the engine (R20-DOC-01 … R20-TEST-05)
 
 Round 20 (`audit-review-2026-12-08.md`) ran the gates, every permanent soak against a retail BG2:EE

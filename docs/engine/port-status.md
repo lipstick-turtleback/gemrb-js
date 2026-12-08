@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **2208** · 2026-12-08 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **2209** · 2026-12-08 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -263,7 +263,7 @@ Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit
 
 <details><summary>Full detail and 13 oracle cites</summary>
 
-Named and numbered slots, scripted and travel autosaves, quicksave history, authored Save and Biography, and serialized area eviction work in classic BG2 and EE. Native round trips pin item expiry on the saved clock and at later area entry, and live areas write and restore dormant projectile traps. The remaining edition-specific save state is audited on retail BG2:EE (r1347): a fresh EE campaign saves GAM+SAV into a numbered slot (SAV carries ar0602.are + worldmap.wmp), a rebooted engine lists the slot and restores party gold, the PC, current area, an area local and the actor, and a second save from the loaded game writes the visited area — pinned by packages/engine/test/r1347-save-ee.test.js (GRB_TEST_EE=1) with a rule-12 sweep. Fresh campaigns own an empty ARE extractor, and case-insensitive cache replacement prevents duplicate saved AREs (r1199). Running-slot overwrite and retained-area blob wiring are repaired and pinned (r1262).
+Named and numbered slots, scripted and travel autosaves, quicksave history, authored Save and Biography, and serialized area eviction work in classic BG2 and EE. Native round trips pin item expiry on the saved clock and at later area entry, and live areas write and restore dormant projectile traps. The remaining edition-specific save state is audited on retail BG2:EE (r1347): a fresh EE campaign saves GAM+SAV into a numbered slot (SAV carries ar0602.are + worldmap.wmp), a rebooted engine lists the slot and restores party gold, the PC, current area, an area local and the actor, and a second save from the loaded game writes the visited area — pinned by packages/engine/test/r1347-save-ee.test.js (GRB_TEST_EE=1) with a rule-12 sweep. Fresh campaigns own an empty ARE extractor, and case-insensitive cache replacement prevents duplicate saved AREs (r1199). Running-slot overwrite and retained-area blob wiring are repaired and pinned (r1262). r2209 widens this to a pinned round-trip matrix (gold read straight after the load, XP, HP, name, an area local, the backpack resref by resref, the known-spell book, the journal count, the party formation) — packages/engine/test/r2209-save-state-matrix.test.js (GRB_TEST_EE=1). Two probe results checked against the oracle and dismissed: pcf_gold's one-time IE_GOLD donation on a loaded map's first refresh (Actor.cpp:1277–1287) and addKnownSpell taking a CREKnownSpell, not a parsed Spell (Spellbook.cpp:503–550).
 
 **Oracle cites:** `SaveGameIterator.cpp`, `Interface.cpp`, `SAVImporter.cpp`, `TlkOverride.cpp`, `VFS.cpp`, `GUISAVE.py`, `GUILOAD.py`, `GUIMACommon.py`, `GUISTORE.py`, `GUIRECCommon.py`, `Game.cpp`, `SaveGameAREExtractor.cpp`, `AREImporter.cpp`
 
@@ -396,7 +396,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-351 source→target mappings: 226 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2208); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+351 source→target mappings: 226 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2209); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

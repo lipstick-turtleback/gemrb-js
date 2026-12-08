@@ -171,3 +171,20 @@ test("the status page reports the newest round the decision log names", () => {
 	const reported = Number(text.match(/^Round \*\*(\d+)\*\*/mu)?.[1]);
 	assert.ok(reported >= newest, `page says round ${reported}, the decision log reaches ${newest}`);
 });
+
+// r2209 — the manifest's hand-kept `meta.round` is the *fallback* the status page uses when the
+// decision log cannot be read (`port-status.mjs`'s `latestRound`). It had drifted thirty rounds
+// (2177 while HEAD was r2207), so a reader that lost the log would be told a round nobody worked
+// in — the R20-CO-02 failure one layer down. The gate keeps the two in step instead of trusting
+// whoever last edited the JSON.
+test("the manifest's fallback round is not behind the decision log", () => {
+	const manifest = JSON.parse(readFileSync(join(ROOT, "port-manifest.json"), "utf8"));
+	const fallback = Number(manifest.meta?.round ?? 0);
+	const decisions = readFileSync(join(ROOT, "docs/engine/decisions.md"), "utf8");
+	let newest = 0;
+	for (const m of decisions.matchAll(/\br(\d{3,5})\b/gu)) newest = Math.max(newest, Number(m[1]));
+	assert.ok(
+		fallback >= newest,
+		`port-manifest.json meta.round is ${fallback} but the decision log reaches r${newest}`,
+	);
+});

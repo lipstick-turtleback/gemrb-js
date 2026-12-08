@@ -6,6 +6,19 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2209 — save-state breadth verified; the fallback counter gated
+
+`save-writing`'s P1 ask is breadth, so the round-trip matrix was widened and pinned (gold, XP, HP,
+name, area local, backpack resrefs, known spells, journal, formation — all exact through
+save → reboot → load on the retail disc, `r2209-save-state-matrix.test.js`). Two probe results that
+looked like bugs are upstream law and are documented in `decisions.md` r2209 instead of being
+"fixed": `pcf_gold`'s one-time donation on a loaded map's first refresh (Actor.cpp:1277–1287), and
+`addKnownSpell` taking a `CREKnownSpell` rather than a parsed `Spell` (Spellbook.cpp:503–550).
+
+| Id        | Severity | Port location               | Oracle     | Finding                                                                                                                                                                                                                                             | Status                                                                                                         |
+| --------- | -------- | --------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| R20-CO-05 | P3       | `port-manifest.json` (meta) | — (record) | `meta.round` — the status page's _fallback_ round when the decision log cannot be read — still said **2177** at r2208, so a reader that lost the log would be told a round nobody worked in. Refreshed, and now gated against the newest log round. | fixed r2209 — `scripts/port-metadata.test.js` ("the manifest's fallback round is not behind the decision log") |
+
 ## 2026-12-08 · r2208 — review round 20: four seams a player could feel, and the record's own numbers
 
 The round that asked whether the mechanics and the windows actually work (`audit-review-2026-12-08.md`).

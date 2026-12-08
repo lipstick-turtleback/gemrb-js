@@ -11276,3 +11276,31 @@ already-resolved roster member, a stranger answers null like upstream's `nullptr
 `r2208-findpc-actor-selector.test.js`. Lesson for `lessons-learned.md`: a test that asserts a binding
 **name** against a hand-built fake pins the fake; only the real facade answers whether the name
 exists.
+
+## 2026-12-08 — r2209: save-state breadth, and the two false positives a probe must survive
+
+The P1 queue item `save-writing` ("verify native save-state parity") asks for _breadth_, not a new
+pipeline: `r1347` already pinned the EE write → parse → reboot → load path for the party, the current
+area, one area local and the actors. This round widened the round-trip matrix to the state a player
+would notice going missing and pinned each item: party gold, XP, hit points, the character name, an
+area local, the whole backpack (resref by resref), the known-spell book, the journal count and the
+party formation. All nine survive save → reboot → load unchanged on the retail disc
+(`packages/engine/test/r2209-save-state-matrix.test.js`, EE-gated).
+
+Two things the probes flagged looked like defects and are not — recorded here so a later round does
+not "fix" upstream behaviour:
+
+- **Party gold can grow when a loaded map first refreshes.** `pcf_gold` (Actor.cpp:1277–1287) makes a
+  party member donate `BaseStats[IE_GOLD]` to the pool once and zero the stat; a harness that adds an
+  actor with `addActor` (rather than `setMap`) never runs that refresh before saving, so the donated
+  stat is written and paid out on load. Upstream behaves identically. Gold is exact immediately after
+  the load (GAM `partyGold` → `game.partyGold`), which is what the test asserts.
+- **`addKnownSpell` answers `false` for a parsed `Spell`.** Its argument is a CRE known-spell record
+  (`Spellbook::AddKnownSpell(Holder<CREKnownSpell>)`, Spellbook.cpp:503–550), not
+  `gamedata->GetSpell()`. `CREKnownSpell` (or `{Type, Level, SpellResRef}`) is the shape.
+
+One record fix in the same round: `port-manifest.json`'s `meta.round` — the _fallback_ the status
+page uses when the decision log cannot be read — was still **2177** while the tree was at r2208. It is
+refreshed to 2209 and now gated (`scripts/port-metadata.test.js`: the fallback may not be behind the
+newest `rNNNN` in the log), because a hand-kept counter with no reader is how R20-CO-02's drift
+happened one layer up.
