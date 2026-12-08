@@ -2874,3 +2874,20 @@ r1920` row**, the same Id asserting two opposite things in one file.
     test reads the call from the source and says so, while the _semantics_ it depends on are pinned behaviourally
     on the message pane. Mutation-checked both ways: flipping either site back to `BitOp.OR` fails the pin.
     RS-6 was the last open row of the r1923 store sweep, so that whole section moved to the archive with it.
+
+68. **r2121 — ST-21: the identify charge is the GUI's aggregate total, not a per-item debit.**
+    Upstream splits the law in two, and the port had both halves on the wrong side. `ChangeStoreItem (pc, slot,
+SHOP_ID)` reaches `StoreActionFlags::ID`, whose only work is `si->Flags |= IE_INV_ITEM_IDENTIFIED;
+res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `IdentifyPressed`'s: it computes
+    `EndGold = GameGetPartyGold() - Store['IDPrice'] * len(toID)` before the loop, refuses only when that total is
+    negative, and assigns the absolute total **inside** the loop (`GemRB.GameSetPartyGold (EndGold)`,
+    `GUISTORE.py:1471,1481`). So the debit is `IDPrice × selected`, not `IDPrice × succeeded`, and a refused
+    transfer is still paid for. The port debited per item inside `StoreSession.identify` (with its own gold gate)
+    and the GUI skipped failed slots, which made a failing transfer free.
+    `StoreSession.identify` now mirrors the C++ arm exactly (mark, no gold, no price gate) and `identifyPressed`
+    assigns `svc.game.partyGold = endGold` at the end of every loop iteration, logging an ERROR if there is no game
+    to charge. Pinned by `r2121-identify-charge-law.test.js`: a fixture session moves no gold for one item or for
+    several, and the GUI's assignment is read from the source because the closure needs the CHU window tree — the
+    test says so rather than faking it. Mutation-checked both ways (re-adding the session debit, dropping the
+    assignment) → 3/3 red. The pre-existing `store-session.test.js` assertion that pinned the per-item debit was
+    rewritten to the new law and its title no longer claims identify charges gold.

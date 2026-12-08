@@ -1274,25 +1274,31 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 			const result = session.identify(pc, index);
 			if (!result.ok) {
 				Log(LogLevel.WARNING, "GUISTORE", "Identify failed for slot {} ({})", index, result.reason);
-				continue;
-			}
-			const item = pc.inventory.getSlotItem(index);
-			const gameItem = session.sv.getItem(item?.ItemResRef ?? "");
-			if (textarea) {
-				textarea.appendText(getString(gameItem?.ItemNameIdentified ?? -1));
-				textarea.appendText("\n\n");
-				textarea.appendText(getString(gameItem?.ItemDescIdentified ?? -1));
-				textarea.appendText("\n\n\n");
 			} else {
-				Log(
-					LogLevel.WARNING,
-					"GUISTORE",
-					"IdentifyPressed: identify window has no textarea control 23",
-				);
+				const item = pc.inventory.getSlotItem(index);
+				const gameItem = session.sv.getItem(item?.ItemResRef ?? "");
+				if (textarea) {
+					textarea.appendText(getString(gameItem?.ItemNameIdentified ?? -1));
+					textarea.appendText("\n\n");
+					textarea.appendText(getString(gameItem?.ItemDescIdentified ?? -1));
+					textarea.appendText("\n\n\n");
+				} else {
+					Log(
+						LogLevel.WARNING,
+						"GUISTORE",
+						"IdentifyPressed: identify window has no textarea control 23",
+					);
+				}
+			}
+			// GUISTORE.py:1481 — `GemRB.GameSetPartyGold (EndGold)` runs inside the loop,
+			// assigning the absolute total `gold - IDPrice * len(toID)` the precheck
+			// validated. It is not a per-item debit, so an item whose identify refused is
+			// still paid for (ST-21).
+			if (svc.game) svc.game.partyGold = endGold;
+			else {
+				Log(LogLevel.ERROR, "GUISTORE", "IdentifyPressed: no game to charge for slot {}", index);
 			}
 		}
-		// session.identify charges IDPrice per item (ChangeStoreItem SHOP_ID,
-		// GUIScript.cpp:7544–7554); the precheck above mirrors the aggregate test.
 		update();
 	}
 

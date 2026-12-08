@@ -8792,3 +8792,28 @@ default would have made every no-argument upstream call additive and both port s
 Mutation-checked both directions: flipping either site back to `BitOp.OR` fails the pin (2 of 3 tests red), restoring
 passes 3/3. RS-6's section — r1923, RS-1..RS-5 fixed, RS-6 now too — moved to the archive, so the live ledger is down
 to 11 open rows.
+
+## 2026-12-08 · r2121 — ST-21: the identify charge is aggregate, not per item
+
+The row said "upstream charges `IDPrice × len(toID)` before the per-item transfer, so a refused identify is paid for;
+the port charges per success". Reading the oracle showed the split is cleaner than that: `ChangeStoreItem (pc, slot,
+SHOP_ID)` reaches `StoreActionFlags::ID`, and that arm's whole body is `si->Flags |= IE_INV_ITEM_IDENTIFIED; res =
+ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — the C++ never touches gold. The charge is `IdentifyPressed`'s
+(`GUISTORE.py:1458–1483`): `EndGold = gold - IDPrice * len(toID)`, one negative-total gate, then
+`GemRB.GameSetPartyGold (EndGold)` **inside** the loop. Absolute assignment, not a debit, which is why a failed
+transfer still costs.
+
+The port had the money in `StoreSession.identify` (per item, with its own `partyGold < cost` gate) and the GUI
+`continue`d past a failed slot — two errors that cancelled into "a failing transfer is free". Both halves are now
+where upstream puts them: the session marks the item and moves nothing; the script assigns the aggregate total at the
+end of each iteration (with the log an ERROR when there is no game to charge, rule 12).
+
+Pins: `r2121-identify-charge-law.test.js` builds a real `StoreSession` over a `storeFromRecord` fixture and asserts
+gold is untouched for one item and for several, that the three refusal reasons (`identified`, `no-identify`,
+`missing`) never debit, and reads the GUI's assignment from the source — the closure lives inside the identify
+window's binder, and reaching it means building the CHU window tree, so the test states what it reads instead of
+pinning a fake. Mutation-checked both ways: re-adding the session debit or dropping the assignment turns 3/3 red.
+
+One pre-existing assertion had pinned the divergence: `store-session.test.js` asserted `.cost === 30` and the title
+of its test claimed identify charges gold. Both now assert the upstream law — the test was pinning the bug, which is
+the quiet way a divergence survives a suite.

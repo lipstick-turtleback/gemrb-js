@@ -597,17 +597,23 @@ export class StoreSession {
 		return { ok: true, gain };
 	}
 
-	/** Pay the store's ID price to identify a pc item. */
+	/**
+	 * Mark a pc item identified — `ChangeStoreItem(..., StoreActionFlags::ID)`
+	 * (`GUIScript.cpp:7541–7552`: `si->Flags |= IE_INV_ITEM_IDENTIFIED; res = ASI_SUCCESS`).
+	 * **No gold moves here.** Upstream's charge lives one layer up in the GUI script:
+	 * `IdentifyPressed` (GUISTORE.py:1458–1483) computes `EndGold = gold - IDPrice *
+	 * len(toID)` before the loop and assigns that absolute total every iteration
+	 * (`GemRB.GameSetPartyGold (EndGold)`), so a refused identify is still paid for
+	 * (ST-21). The port charged per item here and the GUI skipped failures, which made
+	 * a failing transfer free.
+	 */
 	identify(pc, slotIndex) {
 		const item = pc.inventory.getSlotItem(slotIndex);
 		if (!item) return { ok: false, reason: "missing" };
 		if (item.Flags & IE_INV_ITEM.IDENTIFIED) return { ok: false, reason: "identified" };
 		if (!(this.store.Flags & StoreActionFlags.ID)) return { ok: false, reason: "no-identify" };
-		const cost = this.store.IDPrice;
-		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
-		this.game.addGold(-cost);
 		item.Flags |= IE_INV_ITEM.IDENTIFIED;
-		return { ok: true, cost };
+		return { ok: true };
 	}
 
 	/** GUIScript.cpp:7134–7145 — unavailable room tiers have no price. */
