@@ -10147,3 +10147,18 @@ ratchet drops 126 → **112**. Two families down and one plugin: what remains is
 `core/Interface.js` (7), `AudioBackend.js` (7), `Actor.js` (6), and `boot.js`'s fifteen rows, which
 are attribution noise rather than drift — the guard's own report says which is which, which is why
 the count is a ceiling and not a to-do list.
+
+## 2026-12-08 — the movie plugin: a whole-function offset, and a check the other way (r2166)
+
+Fourth family: `plugins/MVEPlayer/MVEPlayer.js`, **32 spans**. `InitializeVideo` cited **+4** and
+`ProcessChunk` **−2**, but the interesting half is `UpdateVideoMode`/`UpdatePalette`, which cited
+numbers belonging to a **different function**: the six-byte read at `:322–325` is `298–301`, the
+`UpdatePalette` header span `333–344` is `309–344`, and the four colour shifts `:359`–`:362` are
+`335–338`. That is a copy of a neighbour's numbering, not an offset, and it is why every round ends
+with a re-read instead of an arithmetic pass.
+
+The round also checked the direction the guard *cannot* check. The member-init block at the top of the
+port cites `MVEPlayer.h:30–44`, and those spans are correct because they name the header's members —
+the same line numbers in `MVEPlayer.cpp` are the constructor's `palette.SetColor` calls. A reader
+following the guard's candidate list could "fix" them into the constructor and make the file worse,
+so the audit report records that the block was verified as-is. Ratchet 112 → **103**.

@@ -347,14 +347,14 @@ export class MVEPlayer extends MoviePlayer {
 
 		let format = 0; // :150–153
 		if (version > 1) format = gstReadUint16LE(buffer, 6);
-		this.movieFormat = format > 0 ? BufferFormat.RGB555 : BufferFormat.RGBPAL8; // :154
+		this.movieFormat = format > 0 ? BufferFormat.RGB555 : BufferFormat.RGBPAL8; // :158
 
-		this.gstData.width = gstReadUint16LE(buffer, 0) << 3; // :156
-		this.gstData.height = gstReadUint16LE(buffer, 2) << 3; // :157
+		this.gstData.width = gstReadUint16LE(buffer, 0) << 3; // :160
+		this.gstData.height = gstReadUint16LE(buffer, 2) << 3; // :161
 
-		const backBufSize = 2 * this.gstData.width * this.gstData.height * (format > 0 ? 2 : 1); // :159
+		const backBufSize = 2 * this.gstData.width * this.gstData.height * (format > 0 ? 2 : 1); // :163
 		if (backBufSize > MAX_BACKBUFSIZE) {
-			// :160–162 (port addition: logged)
+			// :164–166 (port addition: logged)
 			Log(
 				LogLevel.ERROR,
 				"MVEPlayer",
@@ -365,11 +365,11 @@ export class MVEPlayer extends MoviePlayer {
 		// :163–166 — `resize` + `std::fill(0)`: a fresh Uint8Array is zero-filled.
 		this.videoBackBuffer = new Uint8Array(backBufSize);
 
-		// :168–170 — back_buf2 is the second half; the struct keeps guint16 units.
+		// :167–170 — back_buf2 is the second half; the struct keeps guint16 units.
 		this.gstData.buffer = this.videoBackBuffer;
 		this.gstData.back_buf1 = 0;
 		this.gstData.back_buf2 = Math.trunc(backBufSize / 2 / 2);
-		// :171 — (guint32) of (height - 7) * width - 8; a degenerate size wraps upstream
+		// :174 — (guint32) of (height - 7) * width - 8; a degenerate size wraps upstream
 		// too, and the decoders' explicit store check is what refuses it (rule 21).
 		this.gstData.max_block_offset = ((this.gstData.height - 7) * this.gstData.width - 8) >>> 0;
 
@@ -445,12 +445,12 @@ export class MVEPlayer extends MoviePlayer {
 
 	/** ProcessChunk (MVEPlayer.cpp:203–244). */
 	processChunk() {
-		const buffer = this.#readExact(4); // :206–209
+		const buffer = this.#readExact(4); // :205–208
 		if (!buffer) return FrameResult.ERROR;
 
-		let lastResult = FrameResult.OK; // :211
-		const chunkSize = gstReadUint16LE(buffer, 0); // :212
-		let offset = 0; // :213 — uint16_t upstream, masked below
+		let lastResult = FrameResult.OK; // :210
+		const chunkSize = gstReadUint16LE(buffer, 0); // :211
+		let offset = 0; // :212 — uint16_t upstream, masked below
 
 		// Termination (rule 21): `offset` advances by 4 + segmentSize >= 4 per pass
 		// unless a segment ends the chunk, and every pass consumes 4 bytes of a finite
@@ -473,13 +473,13 @@ export class MVEPlayer extends MoviePlayer {
 				return FrameResult.ERROR;
 			}
 
-			lastResult = this.processSegment(segmentSize, segmentType, segmentVersion); // :228
-			if (lastResult !== FrameResult.OK) break; // :229–231
+			lastResult = this.processSegment(segmentSize, segmentType, segmentVersion); // :226
+			if (lastResult !== FrameResult.OK) break; // :227–229
 
-			offset = (offset + 4 + segmentSize) & 0xffff; // :233 — uint16_t, kept as-is
+			offset = (offset + 4 + segmentSize) & 0xffff; // :231 — uint16_t, kept as-is
 		}
 
-		return lastResult; // :236
+		return lastResult; // :234
 	}
 
 	/** ProcessSegment (MVEPlayer.cpp:237–278) — the opcode 0x0–0x13 dispatch switch. */
@@ -545,25 +545,25 @@ export class MVEPlayer extends MoviePlayer {
 
 	/** UpdateVideoMode (MVEPlayer.cpp:296–307) — the presentation size. */
 	updateVideoMode() {
-		const buffer = this.#readExact(6); // :322–325
+		const buffer = this.#readExact(6); // :298–301
 		if (!buffer) return FrameResult.ERROR;
 
-		this.movieSize.w = gstReadUint16LE(buffer, 0); // :327
-		this.movieSize.h = gstReadUint16LE(buffer, 2); // :328
+		this.movieSize.w = gstReadUint16LE(buffer, 0); // :303
+		this.movieSize.h = gstReadUint16LE(buffer, 2); // :304
 
 		return FrameResult.OK;
 	}
 
-	/** UpdatePalette (MVEPlayer.cpp:333–344) — 3-byte RGB triples, shifted << 2. */
+	/** UpdatePalette (MVEPlayer.cpp:309–344) — 3-byte RGB triples, shifted << 2. */
 	updatePalette() {
-		const buffer = this.#readExact(4); // :335–338
+		const buffer = this.#readExact(4); // :311–314
 		if (!buffer) return FrameResult.ERROR;
 
-		const startIdx = gstReadUint16LE(buffer, 0); // :340
-		const numEntries = gstReadUint16LE(buffer, 2); // :341
-		const paletteNumBytes = numEntries * 3; // :342
+		const startIdx = gstReadUint16LE(buffer, 0); // :316
+		const numEntries = gstReadUint16LE(buffer, 2); // :317
+		const paletteNumBytes = numEntries * 3; // :318
 		if (paletteNumBytes > MAX_PALETTENUMBYTES) {
-			// :343–345 (port addition: logged)
+			// :319–321 (port addition: logged)
 			Log(
 				LogLevel.ERROR,
 				"MVEPlayer",
@@ -572,7 +572,7 @@ export class MVEPlayer extends MoviePlayer {
 			return FrameResult.ERROR;
 		}
 		if (startIdx + numEntries > 255) {
-			// :346–348 (port addition: logged)
+			// :322–324 (port addition: logged)
 			Log(
 				LogLevel.ERROR,
 				"MVEPlayer",
@@ -581,20 +581,20 @@ export class MVEPlayer extends MoviePlayer {
 			return FrameResult.ERROR;
 		}
 
-		const paletteData = this.#readExact(paletteNumBytes); // :350–355
+		const paletteData = this.#readExact(paletteNumBytes); // :326–331
 		if (!paletteData) return FrameResult.ERROR;
 
-		const palBuffer = []; // std::array<Color, 256> (:357)
+		const palBuffer = []; // std::array<Color, 256> (:333)
 		for (let i = startIdx, j = 0; i < startIdx + numEntries; i++, j += 3) {
 			palBuffer[i] = new Color(
-				paletteData[j] << 2, // :359
-				paletteData[j + 1] << 2, // :360
-				paletteData[j + 2] << 2, // :361
-				0xff, // :362
+				paletteData[j] << 2, // :335
+				paletteData[j + 1] << 2, // :336
+				paletteData[j + 2] << 2, // :337
+				0xff, // :338
 			);
 		}
 
-		// :364 — CopyColors(startIdx, +startIdx, +startIdx+numEntries)
+		// :341 — CopyColors(startIdx, +startIdx, +startIdx+numEntries)
 		this.palette.copyColors(startIdx, palBuffer.slice(startIdx, startIdx + numEntries));
 
 		return FrameResult.OK;

@@ -146,6 +146,6 @@ test("MENTION reads the file name and BARE ignores the file-qualified form", () 
 });
 
 test("the ratchet's numbers are the measured ones, and the floor is not vacuous", () => {
-	assert.equal(CEILING, 112, "ceiling must be lowered as families are fixed, never raised");
+	assert.equal(CEILING, 103, "ceiling must be lowered as families are fixed, never raised");
 	assert.ok(FLOOR > 5000, "the floor guards against a scanner that stops seeing cites");
 });

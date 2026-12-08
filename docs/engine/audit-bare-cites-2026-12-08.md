@@ -42,6 +42,7 @@ work.
 | after the iwd2/Abilities.js fix     | 6 726 | **136** (23 overrun, 113 blank)             |
 | after the iwd2/Enemy.js fix         | 6 726 | **126** (23 overrun, 103 blank)             |
 | after the SDLAudio plugin fix       | 6 726 | **112** (23 overrun, 89 blank)              |
+| after the MVE player fix            | 6 726 | **103** (23 overrun, 80 blank)              |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -91,11 +92,24 @@ condition fails `:250`)" now say `246–248` and `249`.
 Every span was re-read in `SDLAudio.cpp` (437 lines) and `SDLAudio.h` (132 lines); the file reports
 clean and `check-oracle-cites` still resolves its nine named spans.
 
-## The backlog (112 suspects, 50 files)
+## The fourth family: `plugins/MVEPlayer/MVEPlayer.js` (32 spans)
 
-`boot.js` (15), `plugins/MVEPlayer/MVEPlayer.js` (9), `core/Interface.js` (7),
-`core/Audio/AudioBackend.js` (7), `core/Scriptable/Actor.js` (6), then 46 files with one to three
-each. `scripts/check-bare-cites.mjs` prints every row; the next round should
+The movie plugin's drift is not uniform either, but its largest piece is a block shift: the
+`InitializeVideo` parser cited **+4** (`movieFormat` at `:158` was `:154`, `backBufSize` at `:163` was
+`:159`, `max_block_offset` at `:174` was `:171`), `ProcessChunk` cited **−2** (`ProcessSegment` at
+`:226` was `:228`, `return lastResult` at `:234` was `:236`), and the palette/video-mode functions were
+cited against numbers that belong to another function entirely — `UpdateVideoMode`'s `readExact(6)`
+was `:322–325` for `298–301`, `UpdatePalette`'s header span `333–344` for `309–344`, and its per-field
+colour shifts `:359`–`:362` for `335–338`. Every span was re-read in `MVEPlayer.cpp` (448 lines), and
+the member-init block at the top of the port was confirmed correct against `MVEPlayer.h:30–44` (it
+cites the header, not the constructor — the one place where the guard's attribution could have
+misled a reader).
+
+## The backlog (103 suspects, 47 files)
+
+`boot.js` (15), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
+`core/Scriptable/Actor.js` (6), `core/GUI/GameControl.js` (3), `core/BucketPriorityQueue.js` (3),
+then 41 files with one or two each. `scripts/check-bare-cites.mjs` prints every row; the next round should
 fix one family and lower `CEILING` by that count.
 
 Two samples read while designing the guard agree with the iwd2 family: `iwd2/Enemy.js` cites
@@ -107,7 +121,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (112) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (103) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;
