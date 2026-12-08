@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * mem-guard.test.js — pins the rule-22 memory guard (scripts/mem-guard.mjs).
  *

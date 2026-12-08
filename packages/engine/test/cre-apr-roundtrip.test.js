@@ -1,4 +1,5 @@
-// The CRE store/load APR encoding (CREImporter.cpp:1301–1305). SPDX-License-Identifier: GPL-2.0-or-later
+// The CRE store/load APR encoding (CREImporter.cpp:1301–1305).
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Upstream reads the attacks byte as a signed byte, doubles it and folds anything above
 // 10 by −11:

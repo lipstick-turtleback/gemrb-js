@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r1672 — wave-10 PLG-3: the ACM reader streams (SoundMgr::read_samples), it does not
 // materialise whole sounds.
 //

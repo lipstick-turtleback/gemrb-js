@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Batch 63 — Highlightable thieving lock/trap mechanics (round 527).
 // Pins DetectTrap/TryBashLock/TryPickLock/TryUnlock/TryDisarm
 // (Highlightable.cpp:81–246).

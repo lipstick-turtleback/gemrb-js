@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Batch 67 — Door state/lock/secret mechanics (round 532).
 // Pins IsOpen/SetDoorOpen/SetDoorLocked/Visible/TryDetectSecret/Try*Lock/
 // CanDetectTrap (Door.cpp).

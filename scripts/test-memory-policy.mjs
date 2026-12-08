@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * test-memory-policy.mjs — when does the suite say anything about memory? (AGENTS.md
  * rule 22: the run must prove it stayed under the ceiling; rule 12: a failure is never

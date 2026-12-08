@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r2046 — `core/GUI/Window.cpp`'s two flagged census rows, read against the oracle and pinned:
 //   Window::TrySetFocus              Window.cpp:293–314 (SHALLOW; the port folds it into
 //                                   `setFocused` + `#changeFocus`)

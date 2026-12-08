@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-2.0-or-later
 import { execFileSync } from "node:child_process";
 /**
  * Mirror the IESDP (Infinity Engine Structures Description Project) into the local-only

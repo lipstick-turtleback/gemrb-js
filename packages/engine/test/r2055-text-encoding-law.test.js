@@ -6,7 +6,8 @@
 // one struct: `Interface::TLKEncoding`, filled by LoadEncoding — EEs by game-type suffix
 // (Interface.cpp:1608–1612), classic games from their `config.Encoding` INI (:1616–1629),
 // otherwise EncodingStruct's ISO-8859-1 default (StringConversion.h:13–18). Both homes now ask
-// that law. SPDX-License-Identifier: GPL-2.0-or-later
+// that law.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 

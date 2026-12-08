@@ -8671,3 +8671,37 @@ are rebuilt through the logger's `(owner, "{}", message)` contract, since `logTo
 Mutation check: a `Core r2116 mutation line` warning added to `boot.js` fails the test naming that line; removing
 it restores the pass byte-for-byte. The suite runs only under `GRB_TEST_EE=1` (it needs the real install), so the
 unit-only gate skips it — the EE gate is where it bites.
+
+## 2026-12-08 · r2117 — license hygiene gets a checker
+
+Rule 2 ("GPL-2.0-or-later everywhere") had no instrument, and the census showed why it needed one: **83 source
+files carried no `SPDX-License-Identifier` at all** — the whole `_archive_/` tree, the vendored GemRB tables under
+`packages/engine/src/data/`, `apps/cli/index.js`, and ~60 engine tests — and **21 more had the identifier glued to
+the tail of a prose line**, so the last sentence of the port note ran straight into
+`SPDX-License-Identifier: GPL-2.0-or-later`. No SPDX reader sees a header there.
+
+The cause is a generator gap worth naming, because it will recur otherwise: `port-files.mjs` seeds the identifier
+when it *creates* a mirror (`:105`) and preserves one that already exists (`:190`), but it never repairs a file that
+has none. A module authored by hand — or a vendored table, or archived code — therefore stayed headerless forever,
+and the doc-level rule could not notice. The 21 glued lines are the trace of the opposite: something appended the
+identifier without a leading newline.
+
+All 104 files are fixed (identifier inserted where absent; glued lines split back into prose + header), and
+`scripts/check-license-headers.mjs` enforces the rule inside `npm run check` — same shape as the r2114 catch census
+and the r2115 loop census. It walks every `.js`/`.mjs` outside the data/vendor/throwaway trees (`_blobs_`,
+`node_modules`, `grb-tmp`, build/test output), includes `_archive_/` because archived code is still committed GPL
+code, and requires `GPL-2.0-or-later` within the first 120 lines. There is **no allowlist**: a headerless file is a
+bug to fix, not an exception to record. A 1 900-file non-vacuity floor makes a broken walk fail loudly instead of
+reporting a clean tree (rule 12's failure mode), and the walk throws when a directory cannot be listed.
+
+Placement is deliberately free — first line, after a shebang, after the generated metadata block, or inside a port
+note (52 files keep it there; the deepest is line 67). Reordering those description blocks to satisfy a checker
+would churn far more than it proves, so the checker accepts all four shapes and the test pins each one.
+
+`check-license-headers.test.js` covers eight cases (accepted placements, missing, truncated value, wrong license,
+glued line, skip trees, scope, broken walk) and the guard is mutation-checked by dropping a headerless module into
+`packages/engine/src`, which fails the gate naming that file.
+
+One process note: the first repair probe "repaired" values it had misread from a 600-byte window and clobbered 121
+files' prose. It was reverted with `git checkout HEAD --` before anything was staged, and the real census was redone
+reading whole files — the numbers above come from the second pass.

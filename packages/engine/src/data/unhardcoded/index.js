@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Upstream: unhardcoded/ (vendored GemRB engine tables, not game data)
 /**
  * Vendored GemRB unhardcoded/ engine tables (see sibling files for

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r1671 — wave-10 GUISC-3: the PNG importer is an ImageMgr, not just an encoder.
 //
 // Oracle: plugins/PNGImporter/PNGImporter.cpp — Import (:66–123) checks the signature and the

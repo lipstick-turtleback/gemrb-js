@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r1673 — wave-10 world LOW batch: warn-don't-throw, named bits, one time-of-day law,
 // one step-time resolver, and the logs the oracle emits.
 //

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // GetRealPrice (GUISTORE.py:1747–1801)
 import assert from "node:assert/strict";
 import test from "node:test";

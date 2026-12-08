@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // apps/web/sprites.js — host-side actor sprite resolution (view layer only).
 //
 // Resolves a sim actor to standing body BAM frames without mutating sim

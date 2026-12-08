@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r2042 — PST's level-up accept press and the specialisation bonuses
 // (`GUIScripts/pst/GUIREC.py:741–783` and `:785–879`).
 

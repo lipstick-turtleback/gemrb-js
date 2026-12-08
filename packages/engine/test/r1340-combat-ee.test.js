@@ -3,7 +3,8 @@
 // (Actor.cpp:7548–7666) → UseItem attack projectile (Actor.cpp:9498+) → projectile
 // travel/payload → fx_damage → Actor.damage → death — plus a rule-12 sweep asserting
 // the combat path logs no silent ERRORs. Mirrors boot-combat.test.js (demo) with the
-// EE game folder. SPDX-License-Identifier: GPL-2.0-or-later
+// EE game folder.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@grb/engine";

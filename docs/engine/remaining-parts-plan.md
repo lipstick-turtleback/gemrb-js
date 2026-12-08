@@ -2807,3 +2807,21 @@ followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointre
     its row instead of lingering in the doc**), and each family's text is still present in `known-issues.md`
     (**the doc and the code cannot drift apart**). Mutation-checked by adding a `Core r2116 mutation line` warning
     to boot, which fails the test naming that line; restored byte-identical afterwards.
+
+64. **r2117 — license hygiene gets a checker (FA-88).**
+    Rule 2 says "GPL-2.0-or-later everywhere", and nothing checked it. The census found **83 source files
+    with no identifier at all** — the archived trees, the vendored GemRB tables under
+    `packages/engine/src/data/`, `apps/cli/index.js`, and 60-odd engine tests — plus **21 whose identifier was
+    glued to the tail of a prose line** (the last sentence of a port note running straight into
+    `SPDX-License-Identifier: …`), the trace of a tool that appended the line without a leading newline. The
+    cause of the first half is `port-files.mjs`: it seeds the identifier when it _creates_ a mirror (`:105`)
+    and preserves one that exists (`:190`), but it never repairs a file that has none, so anything authored by
+    hand stayed headerless forever. All 104 are fixed (identifier inserted, glued lines split back into prose
+    and header), and `scripts/check-license-headers.mjs` now enforces the rule inside `npm run check`: every
+    `.js`/`.mjs` outside the data/vendor/throwaway trees — `_archive_/` included, since it is committed GPL
+    code — must carry `GPL-2.0-or-later` in its first 120 lines, with a 1 900-file non-vacuity floor and **no
+    allowlist**. Where the line sits is deliberately free (first line, after a shebang, after the generated
+    GemRB metadata block, or inside a port note): 52 files keep it in their port note and reordering them would
+    churn more than it proves. Pinned by `check-license-headers.test.js` — eight cases covering every accepted
+    placement plus missing, truncated, wrong-license, glued, skip-tree and broken-walk — and mutation-checked by
+    dropping a headerless module into `packages/engine/src`, which fails `npm run check` naming that file.

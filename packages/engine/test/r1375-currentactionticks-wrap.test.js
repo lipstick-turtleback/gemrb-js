@@ -1,6 +1,7 @@
 // r1375 — Scriptable::ProcessActions increments CurrentActionTicks, an ieDword
 // (Scriptable.h:272), so the C++ `CurrentActionTicks++` (Scriptable.cpp:523)
-// wraps mod 2^32 at 0xffffffff. SPDX-License-Identifier: GPL-2.0-or-later
+// wraps mod 2^32 at 0xffffffff.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Actor } from "../src/core/Scriptable/Actor.js";

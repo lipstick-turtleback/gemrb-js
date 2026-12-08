@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Binary fixture builders for parser tests (mirrors the formats as written
  * by BioWare tools / GemRB writers).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: core/Interface.cpp:347–360 (override/<GameType> + override/shared above the game files)
 /**
  * Vendored GemRB override/<gameType>/ engine data (see sibling files for

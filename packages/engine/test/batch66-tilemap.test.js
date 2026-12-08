@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Batch 66 — TileMap registries and position lookups (round 531).
 // Pins AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/
 // CleanupContainer (TileMap.cpp).

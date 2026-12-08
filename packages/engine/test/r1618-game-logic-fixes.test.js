@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r1618 — pins for the game-logic verification fixes (docs/engine/found-issues.md,
 // 2026-11-30 sweep): trading flag direction, XP bonus keys, store wrap semantics,
 // combat difficulty/chunky/stoneskin/APR/favourite/save-feedback/damage-mod laws,

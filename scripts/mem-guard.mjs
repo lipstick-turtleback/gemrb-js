@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * mem-guard.mjs — hard memory ceiling for every test/tooling run (AGENTS.md rule 22).
  *

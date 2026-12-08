@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Verification-status tracker for the mechanical-port population.
 // Three greppable marker tiers (owner decision, round 724):
 //   unchecked  — "unverified, mechanically translated" (bulk import, not yet reviewed).

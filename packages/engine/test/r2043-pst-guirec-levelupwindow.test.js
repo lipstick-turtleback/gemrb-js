@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r2043 — PST's level-up page (`GUIScripts/pst/GUIREC.py:890–1183`) and the two shared helpers it
 // needs (`LUCommon.py:27–59` GetNextLevels, `:61–78` GetLevelDiff).
 //

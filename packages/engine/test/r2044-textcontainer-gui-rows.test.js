@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r2044 — `core/GUI/TextSystem/TextContainer.cpp`'s five flagged census rows, read against the
 // oracle and pinned. All five are real behaviour worth holding; three of them also carried drifted
 // cites from an older upstream revision (the plan's GUI-5 class), which this round settled:

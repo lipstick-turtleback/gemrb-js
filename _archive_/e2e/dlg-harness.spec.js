@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Dialog harness e2e (apps/web/dlg-harness.{html,js}): boots the real KEY'd
 // install in the browser, lists the dialogs an area's actors reference,
 // decodes them, and resolves TLK text. The ?dlg= deep link must add a

@@ -1,6 +1,7 @@
 // r1445 — GameData::ReadResRefTable's missing-table guard is upstream's verbatim
 // ERROR "Cannot find {}.2da." (GameData.cpp:627) — was a rephrased WARNING
-// ("ReadResRefTable could not load {}"). SPDX-License-Identifier: GPL-2.0-or-later
+// ("ReadResRefTable could not load {}").
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameData } from "../src/core/GameData.js";

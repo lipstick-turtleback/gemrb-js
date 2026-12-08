@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Regenerate the vendored GemRB `override/<gameType>/` data.
  *

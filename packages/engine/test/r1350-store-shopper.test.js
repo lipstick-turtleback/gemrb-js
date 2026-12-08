@@ -1,7 +1,8 @@
 // r1350 pins: Store's conditional stock evaluates its triggers against the SELECTED PC
 // via the engine Game — upstream `game->GetSelectedPCSingle(false)` (Store.cpp:59) —
 // not a null seam. The port previously called an unsupplied `services.getSelectedPC`,
-// so every conditional trigger evaluated against null. SPDX-License-Identifier: GPL-2.0-or-later
+// so every conditional trigger evaluated against null.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { STOItem, Store } from "../src/core/Store.js";

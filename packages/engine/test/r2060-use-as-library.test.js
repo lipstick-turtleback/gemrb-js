@@ -6,7 +6,8 @@
 // `FXOpcodes` handlers that test the value (`FXOpcodes.cpp:3682, 5707–5708`) always took the
 // library-mode arm, and the library-mode skips that read the key (`Interface.cpp:3262, 3246,
 // 3409`, `Map.cpp:1718–1728`) never fired. Upstream reads a bool member everywhere
-// (`InterfaceConfig.js:172` is the port's one home). SPDX-License-Identifier: GPL-2.0-or-later
+// (`InterfaceConfig.js:172` is the port's one home).
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import test from "node:test";

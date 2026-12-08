@@ -1,6 +1,7 @@
 // WMP v1 parser — synthetic fixture mirroring GemRB WMPImporter read order
 // (16 B header, 184 B map entry, area entries + links with 128 B skips), plus
-// signature gating. SPDX-License-Identifier: GPL-2.0-or-later
+// signature gating.
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";

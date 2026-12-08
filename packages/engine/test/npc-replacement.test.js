@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Game.cpp:99–115 (npclevel load) + 828–844/906–951 (PlacePersistents / CheckForReplacementActor)
 import assert from "node:assert/strict";
 import test from "node:test";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r2038 — PST's options pages (`GUIScripts/pst/GUIOPT.py`).
 
 import assert from "node:assert/strict";

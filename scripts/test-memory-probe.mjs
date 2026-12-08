@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * test-memory-probe.mjs — per-test memory accounting for the whole suite (AGENTS.md
  * rule 22: "no Node process may exceed 4 GB", and rule 21: hunt leaks, do not hide

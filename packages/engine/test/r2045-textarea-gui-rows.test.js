@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r2045 — `core/GUI/TextArea.cpp`'s one flagged census row (`SpanSelector::OnMouseUp`,
 // `:187–202`, SHALLOW) plus the selection law around it, and the file's drifted cites.
 //

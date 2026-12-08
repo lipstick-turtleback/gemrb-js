@@ -1,7 +1,8 @@
 // r1345 — rule-12 pins for the SDL shim's failure paths: every failure return in
 // SDL_surface.js / SDL_pixels.js must set the SDL error string (SDL_GetError) AND
 // reach the injectable log hook (setErrorLogHook, wired to opts.log in createSDL),
-// matching SDL2, which sets an error on invalid params. SPDX-License-Identifier: GPL-2.0-or-later
+// matching SDL2, which sets an error on invalid params.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL } from "../src/index.js";

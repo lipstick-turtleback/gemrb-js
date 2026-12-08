@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r2039 — PST's record sheet (`GUIScripts/pst/GUIREC.py`), slice 1 of the file:
 // the window globals, InitRecordsWindow/UpdateRecordsWindow (GUIREC.py:59–243), the nine
 // help handlers (:249–364), GetCharacterHeader (:366–422), GetNextLevelExp (:425–435) and

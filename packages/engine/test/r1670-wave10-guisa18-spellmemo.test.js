@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r1670 — wave-10 GUISA-18: BG1 / IWD2 mage chargen learns first, then memorises.
 //
 // Oracle: GUIScripts/LUSpellSelection.py — OpenSpellsWindow lists the *learnable* spells for

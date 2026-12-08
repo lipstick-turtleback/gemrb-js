@@ -3,7 +3,8 @@
 // options are offered, and walking the choices to the natural end has observable
 // consequences — reply lines, journal entries, Imoen joining the party (InParty),
 // and a clean DF_IN_DIALOG teardown. Mirrors boot-dialog.test.js (demo) with the EE
-// game folder. SPDX-License-Identifier: GPL-2.0-or-later
+// game folder.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import {

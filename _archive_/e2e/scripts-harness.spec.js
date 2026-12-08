@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 import { expect, test } from "@playwright/test";
 
 // Script harness e2e (apps/web/scripts-harness.{html,js}): boots the real

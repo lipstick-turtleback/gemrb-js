@@ -2,7 +2,8 @@
 // Pins the two laws the port had drifted from (Spellbook.cpp:413–426): the
 // memorized sweep is keyed by the *matched resref* (`RemoveMemorization`, :420),
 // not by the parsed id, and the spellinfo cache is cleared on every removal
-// (:421). SPDX-License-Identifier: GPL-2.0-or-later
+// (:421).
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";

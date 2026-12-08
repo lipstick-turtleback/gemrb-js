@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r2037 — PST's floating menu (`GUIScripts/pst/FloatMenuWindow.py`).
 
 import assert from "node:assert/strict";

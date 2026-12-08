@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Loader for the vendored GemRB upstream unit-test fixtures
  * (`_blobs_/gemrb-master/gemrb/tests/resources/`, GPL-2.0-or-later — same

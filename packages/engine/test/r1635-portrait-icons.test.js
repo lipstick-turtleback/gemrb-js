@@ -6,7 +6,8 @@
 // changed (`PCStats->States != previousStates`, :2883–2887). The port had replaced
 // that with a `hasPCStats` service latch and an off-engine `Set`, so every status
 // icon (DRUNK/FATIGUE/PROJIMAGE/…) was dead and no portrait refresh was ever
-// requested. SPDX-License-Identifier: GPL-2.0-or-later
+// requested.
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";

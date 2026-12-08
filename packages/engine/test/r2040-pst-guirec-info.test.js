@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r2040 — PST's information and biography pages (`GUIScripts/pst/GUIREC.py:600–740`).
 
 import assert from "node:assert/strict";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r2041 — PST's level-up helpers (`GUIScripts/pst/GUIREC.py:1184–1297`) and `RedrawSkills`.
 
 import assert from "node:assert/strict";

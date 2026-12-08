@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Browser GameFilesystem host adapter over the File System Access API.
  *

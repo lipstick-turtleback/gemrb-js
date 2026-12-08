@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Test-environment defaults (owner directive, r1628): the BG2:EE real-data checks
 // are the DEFAULT real-data target — every `npm test` run includes them unless
 // explicitly disabled (GRB_TEST_EE=0). Classic-BG2 demo checks (GRB_TEST_DATA=1)

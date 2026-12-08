@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * mem-watchdog.mjs — standing enforcer for AGENTS.md rule 22.
  *

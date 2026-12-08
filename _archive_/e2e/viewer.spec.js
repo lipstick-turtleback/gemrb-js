@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 import { expect, test } from "@playwright/test";
 
 // Renders a real KEY'd area in the browser and reads pixels back out of the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Batch 68 — TraversabilityCache per-frame token grid (round 533).
 // Pins ValidateTraversabilityCacheSize/Update/getCell (TraversabilityCache.cpp).
 import assert from "node:assert/strict";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * r1770 — the pathfinder debug traces (plan §4 item 1.10).
  *
