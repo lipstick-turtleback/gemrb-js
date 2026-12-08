@@ -9074,3 +9074,36 @@ and doing it exposed three entries that were not merely unverifiable but **wrong
 The general lesson goes to `lessons-learned.md`'s next refresh: a *list-shaped* citation (several names, several
 numbers) cannot be verified positionally by a checker that matches one name to one range — and it hides omissions,
 because a missing number just shifts the rest. Split the list; then every element is a claim someone can check.
+
+## 2026-12-08 · r2130 — GUI-5: the tracker learns Python, and two more files close
+
+Two things kept the backlog inflated, and only one of them was a cite.
+
+**Python has no closing brace.** The enclosure test added at r2126 (a range that lies *inside* the named function's
+own definition is a sub-line pointer, not drift) only knew C++ — `}` at column 0. GUIScripts are indentation-scoped, so
+every precise Python pointer in a GUIScript was still reported: `CloseStoreWindow (GUISTORE.py:117–121)` is inside
+`def CloseStoreWindow` at 111, `StealPressed (1584)` was cited at 1593, and so on. `definitionSpans` now derives a
+`def`/`class` span the way Python defines one — the header line, then every following line until the next **non-blank**
+line indented no deeper than the header. That accepted **38** rows tree-wide and is the same claim the C++ branch makes;
+nothing was reworded to dodge a check.
+
+**`GUIScripts/GUISTORE.js` 18 → 0.** The remaining rows were real: `IncreaseReputation` cited
+`GUIScript.cpp:7754–7769`, which is `GetDrink`'s body (the handler is `GemRB_IncreaseReputation` at **4845–4862**);
+`QueryInteger` was cited into `GUIScript.cpp:10536–10542` but is `QueryInteger` in **`GUIClasses.py:266`**;
+`ChangeStoreItem` cited 7471, a `Flags ^=` line (handler **7605**); `IsValidStoreItem` cited 7245–7285 where its span is
+**7206–7284**; and the four `OpenStore*Window` globals (`Identify` 517→535, `Heal` 742–743→804, `Donate` 699–700→702,
+`Rent` 965–966→967) each pointed at a body line instead of their `CreateTopWinLoader` assignment — the assignment *is*
+the definition of those names, which is why the Python span test could not rescue them. `BuySum / SellSum` and
+`SHOP_ID|SHOP_SELECT` are not symbols at all; they became plain cites with their true homes (`GUISTORE.py:1210–1230`,
+`GUIDefines.py:305`).
+
+**`core/Scriptable/Actor.js` 10 → 0.** Every row was a *prose* name in the `Name (File:range)` shape — `Time`,
+`EffectRefs`, `DamageInfoMap`, `Game::Ticks`, `HP`, `Mage`, `Image`, `Pos`, `PCFs`. One hid a real number drift: the
+CON-bonus block was cited `2837–2840`, a blank line, while the `newHP` math starts at **2829**. The rest were reworded
+so the prose word is not standing where the cited symbol should be (`core->Time — the game's TimeStruct
+(Interface.h:100–117)`, `Eye of the Mage — EXTSTATE_EYE_MAGE (Actor.cpp:4341–4349)`), which also made two of them
+more precise: the DamageInfoMap insertion is `:951`, the label `ReadDamageTypeTable` is `:937`.
+
+Standing rule for the remaining rows, now that both languages are covered: if a cite names a symbol, its range must
+either mention it or lie inside its definition; if the comment is naming a *concept*, the concept goes before an em
+dash and the number keeps its plain cite. Anything else is drift and gets read.

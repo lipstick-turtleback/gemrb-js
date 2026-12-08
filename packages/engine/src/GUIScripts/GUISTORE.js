@@ -692,7 +692,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 
 	const getSelection = (side) => lists[side].filter(({ entry }) => selected[side].has(entry));
 	/**
-	 * BuySum / SellSum (GUISTORE.py:1215–1228), row by row. With an inventory window both
+	 * BuySum / SellSum accumulated row by row — GUISTORE.py:1210–1230. With an inventory window both
 	 * sums count **1 per selected row** — they are row counters, not money; without one the
 	 * left side is `GetRealPrice("sell") * Purchased` (floored to `Purchased`) and the right
 	 * side `GetRealPrice("buy")`, times `Purchased` only in bag mode, with a SHOP_ID row
@@ -1132,7 +1132,7 @@ function storeButtons(store) {
 	return out;
 }
 
-/** IsValidStoreItem for ITEM_PC (GUIScript.cpp:7245–7285) — the SELECTED flag report is
+/** IsValidStoreItem (GUIScript.cpp:7206–7284) for ITEM_PC (GUISTORE.py:31) — the SELECTED flag report is
  * inside the engine law now, not duplicated here (w10 GS-4). */
 function eligible(pc, item, session) {
 	if (!item) return 0;
@@ -1252,7 +1252,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 			Log(LogLevel.DEBUG, "GUISTORE", "Identify selection refused for slot {}", index);
 			return;
 		}
-		// ChangeStoreItem SHOP_ID|SHOP_SELECT (GUIScript.cpp:7471): TOGGLE selected
+		// ChangeStoreItem (GUIScript.cpp:7605) with SHOP_ID|SHOP_SELECT (GUIDefines.py:305): TOGGLE selected
 		item.Flags ^= IE_INV_ITEM.SELECTED;
 		redraw();
 	}
@@ -1328,7 +1328,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 	return { selectPC: update };
 }
 
-/** OpenStoreIdentifyWindow (GUISTORE.py:517) + InitStoreIdentifyWindow alias law. */
+/** OpenStoreIdentifyWindow (GUISTORE.py:535) + InitStoreIdentifyWindow alias law. */
 export function openStoreIdentifyWindow(svc, button = null) {
 	let bound = null;
 	const window = createTopWinLoader(
@@ -1588,7 +1588,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 	return { selectPC: update };
 }
 
-/** OpenStoreHealWindow (GUISTORE.py:742–743, InitStoreHealWindow alias law). */
+/** OpenStoreHealWindow (GUISTORE.py:804, the cure-count math at :742–743; InitStoreHealWindow alias law). */
 export function openStoreHealWindow(svc, button = null) {
 	let bound = null;
 	const window = createTopWinLoader(
@@ -1607,7 +1607,7 @@ export function openStoreHealWindow(svc, button = null) {
 	return window;
 }
 
-/** IncreaseReputation (GUIScript.cpp:7754–7769): the donation must reach the
+/** IncreaseReputation (GUIScript.cpp:4845–4862): the donation must reach the
  * repmod.2da limit (row 8) before reputation row 4 raises it. */
 function increaseReputation(svc, donation) {
 	const limit = svc.gameData?.getReputationMod?.(8) ?? 0;
@@ -1649,7 +1649,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 	field.setFlags(TextEditFlags.Alpha, BitOp.NAND); // numeric-only entry (GUISTORE.py:662)
 	win.setFocused(field);
 
-	// QueryInteger (GUIScript.cpp:10536–10542) — an empty or non-numeric entry reads 0, where
+	// QueryInteger (GUIClasses.py:266) — an empty or non-numeric entry reads 0, where
 	// `Number(text)` is NaN and made "+" write "NaN" into the field (DT-1, r1922).
 	const queryInteger = () => {
 		const value = Number.parseInt(field.queryText?.() ?? "", 10);
@@ -1721,7 +1721,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 	return { selectPC: update };
 }
 
-/** OpenStoreDonateWindow (GUISTORE.py:699–700). */
+/** OpenStoreDonateWindow (GUISTORE.py:702). */
 export function openStoreDonateWindow(svc, button = null) {
 	let bound = null;
 	const window = createTopWinLoader(
@@ -2137,7 +2137,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 	return { selectPC: update };
 }
 
-/** OpenStoreRentWindow (GUISTORE.py:965–966). */
+/** OpenStoreRentWindow (GUISTORE.py:967). */
 export function openStoreRentWindow(svc, button = null) {
 	let bound = null;
 	const window = createTopWinLoader(

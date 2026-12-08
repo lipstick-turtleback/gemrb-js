@@ -392,7 +392,7 @@ const WEAPON_BYPASS = 0x10000;
 
 // core->Time for headless actors without a game (Interface::ReadGameTimeTable on BG2's table)
 const BG2_TIME = bg2TimeStruct();
-/** core->Time (Interface.h:110–117) — the game's TimeStruct. */
+/** core->Time — the game's TimeStruct (Interface.h:100–117). */
 function coreTime(actor) {
 	return actor.svc().getTime?.() ?? BG2_TIME;
 }
@@ -458,7 +458,7 @@ export const DNJ = Object.freeze({
 const OrientdX = [0, -4, -7, -9, -10, -9, -7, -4, 0, 4, 7, 9, 10, 9, 7, 4];
 const OrientdY = [10, 9, 7, 4, 0, -4, -7, -9, -10, -9, -7, -4, 0, 4, 7, 9];
 const MirrorImageLocation = [4, 12, 8, 0, 6, 14, 10, 2];
-// static EffectRefs (Actor.cpp:219–250, 6580, 7696–7697): name + lazily resolved opcode
+// static effect refs (Actor.cpp:219–250, 6580, 7696–7697): name + lazily resolved opcode
 const FX_ITEM_USABILITY_REF = { name: "Usability:ItemUsability", opcode: -1 };
 const FX_CANT_USE_ITEM_REF = { name: "CantUseItem", opcode: -1 };
 const FX_CANT_USE_ITEM_TYPE_REF = { name: "CantUseItemType", opcode: -1 };
@@ -2977,7 +2977,7 @@ export class Actor extends Movable {
 	/**
 	 * Actor-level service defaults on top of Scriptable's — the damage pipeline
 	 * (HandleDamageTypeMods / ModifyDamage / Damage) reads these. `damageInfo()`
-	 * returns GameData's DamageInfoMap (Interface.cpp:937); `third`/`pstflags`/
+	 * returns GameData's DamageInfoMap (:951, filled by ReadDamageTypeTable at Interface.cpp:937); `third`/`pstflags`/
 	 * `iwd2fx` mirror the Globals latches; the difficulty-mod trio is the
 	 * CFGCache/game state the upstream Damage consults.
 	 */
@@ -3044,10 +3044,10 @@ export class Actor extends Movable {
 			gameActorByGlobalID: () => null, // game->GetActorByGlobalID
 			getGlobal: () => 0, // game->GetGlobal (PST APPEARANCE)
 			gameTime: this.services.game?.gameTime ?? 0, // delayed-HP hack + ValidTarget schedule
-			// Game::RealTime / Game::Ticks (Game.h:254, Scriptable.h:278 — Game derives from
+			// Game::RealTime (Game.h:254) / Game::Ticks (Scriptable.h:278) — Game derives from
 			// Scriptable, so its own update tick is Ticks). Both were frozen at 0, which kept
 			// the "fresh out of chargen" guard permanently true: every delayed-HP refresh
-			// re-added the CON bonus to a PC's HP (Actor.cpp:2837–2840) and the immobile
+			// re-added the CON bonus to a PC's HP (Actor.cpp:2829–2840) and the immobile
 			// step reset always read tick 0 (:2886). Refreshed below like gameTime
 			// (w9-SCRIPTABLE-5).
 			realTime: this.services.game?.realTime ?? 0, // chargen CON-bonus window
@@ -4240,7 +4240,7 @@ export class Actor extends Movable {
 				return 0;
 		}
 
-		// Eye of the Mage (Actor.cpp:4341–4349): elemental damage pops the eye
+		// Eye of the Mage — EXTSTATE_EYE_MAGE (Actor.cpp:4341–4349): elemental damage pops the eye
 		if (this.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MAGE) {
 			if (
 				damagetype &
@@ -4253,7 +4253,7 @@ export class Actor extends Movable {
 			}
 		}
 
-		// Mirror Image (Actor.cpp:4352–4362): non-poison damage can hit an image instead
+		// Mirror Image — the image pool (Actor.cpp:4352–4362): non-poison damage can hit an image instead
 		if (dmg && (damagetype === DAMAGE.DAMAGE_POISON || !(saveflags & SF.BYPASS_MIRROR_IMAGE))) {
 			const mirrorimages = this.Modified[IE.IE_MIRRORIMAGES];
 			if (mirrorimages && this.luckyRoll(1, mirrorimages + 1, 0) !== 1) {
@@ -8646,7 +8646,7 @@ export class Actor extends Movable {
 		if (!found) {
 			const sound = { ref: "" };
 			this.getSoundFromFile(sound, Verbal.Select);
-			// Play(sound, EnvVoice, Char0+InParty-1) — no Pos (Actor.cpp:3789–3790)
+			// Play(sound, EnvVoice, Char0+InParty-1) — no position (Actor.cpp:3789–3790)
 			const selChannel = (SFXChannel.CHAR0 + (this.InParty ?? 0) - 1) & 0xff;
 			this.services.playSound?.(sound.ref, null, AudioPreset.ENV_VOICE, selChannel);
 		}
@@ -8825,7 +8825,7 @@ export class Actor extends Movable {
 		if (count <= 0) return 0;
 		const choice = (this.services.roll ?? coreRoll)(1, count, -1);
 		const resRef = elements[choice];
-		// Play(resRef, Dialog, Char0+InParty-1) — no Pos (Actor.cpp:3652–3653)
+		// Play(resRef, Dialog, Char0+InParty-1) — no position (Actor.cpp:3652–3653)
 		const channel = (SFXChannel.CHAR0 + (this.InParty ?? 0) - 1) & 0xff;
 		const handle = this.services.playSound?.(resRef, null, AudioPreset.DIALOG, channel);
 		if (!handle) return 0;
@@ -11154,7 +11154,7 @@ export function pcf_sanctuary(actor, oldValue, newValue) {
 	}
 }
 
-/** The single-overlay PCFs (Actor.cpp:1384–1443): bit 0 (any value for bounce) adds it. */
+/** The single-overlay PCFs — Actor.cpp:1384–1443: bit 0 (any value for bounce) adds it. */
 function overlayPCF(idx, anyValue = false) {
 	return (actor, oldValue, newValue) => {
 		if (anyValue ? newValue : newValue & 1) {

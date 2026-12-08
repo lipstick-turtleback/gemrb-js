@@ -166,6 +166,26 @@ function citedLines(candidates, line) {
 function definitionSpans(ident, candidates) {
 	const spans = [];
 	for (const candidate of candidates) {
+		// Python has no closing brace: a `def`/`class` block ends at the next non-blank line
+		// indented no deeper than its own header (GUIScripts are indentation-scoped).
+		if (candidate.path.endsWith(".py")) {
+			const header = new RegExp(`^(\\s*)(?:def|class)\\s+${ident}\\s*[(:]`);
+			for (let i = 0; i < candidate.text.length; i++) {
+				const match = header.exec(candidate.text[i]);
+				if (!match) continue;
+				const indent = match[1].length;
+				let end = i + 1;
+				for (let j = i + 1; j < candidate.text.length; j++) {
+					const line = candidate.text[j];
+					if (!line.trim()) continue;
+					const depth = line.length - line.trimStart().length;
+					if (depth <= indent) break;
+					end = j + 1;
+				}
+				spans.push({ start: i + 1, end });
+			}
+			continue;
+		}
 		for (let i = 0; i < candidate.text.length; i++) {
 			const line = candidate.text[i];
 			if (!line.includes(ident) || line.includes(";") || line.includes("**")) continue;
