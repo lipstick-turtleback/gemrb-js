@@ -278,7 +278,10 @@ export function getRace(svc, pc, tables) {
 	let race = getStat?.(pc, IE.IE_RACE) ?? 0;
 	const subrace = getStat?.(pc, IE.IE_SUBRACE) ?? 0;
 	if (subrace) race = ((race << 16) | subrace) >>> 0; // :45
-	const table = tables ?? svc.tables ?? null;
+	// IDLUCommon.py:42–46 reads the CommonTables.Races _module global_, so the caller's
+	// table set is optional and the globals are the default; the invented `svc.tables`
+	// member was never bound (r2100).
+	const table = tables ?? getCommonTables() ?? null;
 	// Table::FindValue (TableMgr.h) — the port's table is `findTableValue`, which answers the
 	// row index or -1. (`findValue` never existed on it, so the IWD2 race row used to come
 	// back null for every character — found-issues FA-1.)

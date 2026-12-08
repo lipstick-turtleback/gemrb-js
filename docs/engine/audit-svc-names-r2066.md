@@ -40,6 +40,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2097 (29 slices landed)**                      | **18 names / 24 sites**    |
 | **remaining at r2098 (30 slices landed)**                      | **17 names / 23 sites**    |
 | **remaining at r2099 (31 slices landed)**                      | **16 names / 22 sites**    |
+| **remaining at r2100 (32 slices landed)**                      | **15 names / 21 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -169,6 +170,16 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2100 — `tables` (1 site): a module global that had been replaced by a facade member.**
+  `IDLUCommon.GetRace` (`iwd2/IDLUCommon.py:41–46`) reads `CommonTables.Races`, the module global the port
+  already loads through `CommonTables.js`. `getRace` fell back to `tables ?? svc.tables ?? null`, and no
+  facade carries `tables`, so every caller that did not pass its own table set — which is the module's own
+  call at `IDLUCommon.py:58` and the IWD2 paperdoll path — found nothing and the race lookup answered
+  `null` (the doll fell back to the default). The default is the globals again. Census **16 → 15 names /
+  22 → 21 sites**. FA-65. Pin: `r1976-idlu-saves-resists.test.js` loads the globals through
+  `loadCommonTables`, asserts `getRace(svc, 1)` answers without any table argument, and that an explicit
+  argument still wins over a (deliberately wrong) `svc.tables`.
 
 - **r2099 — `gears` (1 site): a function _parameter_ flattened onto the facade.** `MenuWindow.py:81` is
   `def SetupMenuWindowControls (Window, Gears = None, CloseWindowCallback = None)`; the port read

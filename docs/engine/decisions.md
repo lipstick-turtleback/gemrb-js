@@ -8161,3 +8161,16 @@ should not have seen.
 The pin is a **throwing** getter: the HUD fixture defines `get gears() { throw … }`, so re-introducing a
 facade read fails loudly instead of quietly defaulting, and the existing clock-dial assertions keep
 proving the BG2 sidebar really is built with `Gears = 1`. Census 17 → 16 names, 23 → 22 sites. FA-64.
+## 2026-12-07 · r2100 — the IWD2 race lookup read a facade member nobody defined
+
+`IDLUCommon.GetRace (pc)` (`iwd2/IDLUCommon.py:41–46`) is two `GetPlayerStat` calls and
+`CommonTables.Races.FindValue ("ID", Race)` — the module global the port already loads through
+`CommonTables.js`. The port had `tables ?? svc.tables ?? null`: a third optional argument is fine (several
+in-tree callers pass their own set), but the *fallback* pointed at a facade member nothing defines. So
+every caller that passed no table set got `null` — the module's own `SetupSavingThrows` (`:58`) and the
+IWD2 paperdoll path — and the subrace-packed race row never resolved.
+
+The fallback is `getCommonTables()` again, which is what upstream reads. The pin proves both directions:
+the globals answer when no argument is given (served through `loadCommonTables`), and an explicit
+argument still beats a deliberately wrong `svc.tables` — so the test cannot pass by accident on either
+side. Census 16 → 15 names, 22 → 21 sites. FA-65.

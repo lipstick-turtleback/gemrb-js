@@ -2555,3 +2555,10 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     creates. The parameter is back, the two MessageWindow call sites pass `true` as upstream does, and
     the fixture's throwing getter keeps the member from coming back.
     Census **17 → 16 names / 23 → 22 sites**; FA-64. Pin: `gui-hud.test.js`.
+
+47. **r2100 — `tables`: the IWD2 race lookup read a member nobody defined.**
+    `IDLUCommon.GetRace` (`iwd2/IDLUCommon.py:41–46`) reads the `CommonTables.Races` module global; the
+    port fell back to `tables ?? svc.tables ?? null` and nothing binds `svc.tables`, so callers that
+    passed no table set resolved `null` — the paperdoll's race row and the module's own saving-throw path
+    among them. The default is the port's `getCommonTables()` again, and the pin proves both directions.
+    Census **16 → 15 names / 22 → 21 sites**; FA-65. Pin: `r1976-idlu-saves-resists.test.js`.
