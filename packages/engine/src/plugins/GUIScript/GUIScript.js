@@ -2588,6 +2588,11 @@ export function getGameString(index, game) {
  * (the port's camelCase spelling) that already implements it.
  * ========================================================================== */
 
+/** Store.cpp:59 — the trigger's shopper is the game's selected PC, a global upstream. The
+ * binding reads the facade's `getGame` (GUIScript.cpp's own GetGame) so every store call site
+ * hands the store a shopper (wave 18 W18-S4-02). */
+const storeServices = (gs) => ({ game: gs?.getGame?.() ?? null });
+
 /** GemRB.GemRB_LoadSymbol (GUIScript.cpp:923–935) — LoadSymbol(.ids) → Symbol. */
 function loadSymbol(gs, resref) {
 	const table = gs.loadSymbol?.(resref);
@@ -3960,11 +3965,11 @@ export const PY_BINDINGS = Object.freeze({
 	GetStoreItem: (gs, index, rh = 0, rhstore = null) => {
 		const store = rh ? rhstore : getCurrentStore();
 		if (!store) return scriptError("GetStoreItem", "no current store");
-		if (index >= store.getRealStockSize()) {
+		if (index >= store.getRealStockSize(storeServices(gs))) {
 			Log(LogLevel.WARNING, "GUIScript", "GetStoreItem: item {} is not available", index);
 			return null;
 		}
-		const si = store.getItem(index, true);
+		const si = store.getItem(index, true, storeServices(gs));
 		if (!si) {
 			Log(LogLevel.WARNING, "GUIScript", "GetStoreItem: item {} is not available", index);
 			return null;
@@ -3992,12 +3997,12 @@ export const PY_BINDINGS = Object.freeze({
 		};
 	},
 	/** FindStoreItem (GUIScript.cpp:7301–7327) — 0 when absent, infinite or gone. */
-	FindStoreItem: (_gs, resref) => {
+	FindStoreItem: (gs, resref) => {
 		const store = getCurrentStore();
 		if (!store) return scriptError("FindStoreItem", "no current store");
-		const slot = store.findItem(resref, false);
+		const slot = store.findItem(resref, false, storeServices(gs));
 		if (slot === -1) return 0;
-		const si = store.getItem(slot, true);
+		const si = store.getItem(slot, true, storeServices(gs));
 		if (!si) return 0;
 		return si.InfiniteSupply === -1 ? 0 : si.AmountInStock;
 	},
@@ -4032,10 +4037,10 @@ export const PY_BINDINGS = Object.freeze({
 	},
 	/** SetPurchasedAmount (GUIScript.cpp:7348–7385) — clamped to the stock, and the
 	 * SELECTED flag follows a non-zero amount. */
-	SetPurchasedAmount: (_gs, slot, tmp, type = 0) => {
+	SetPurchasedAmount: (gs, slot, tmp, type = 0) => {
 		const store = type ? rhStore : getCurrentStore();
 		if (!store) return scriptError("SetPurchasedAmount", "no current store");
-		const si = store.getItem(slot, true);
+		const si = store.getItem(slot, true, storeServices(gs));
 		if (!si) return scriptError("SetPurchasedAmount", "store item not found", String(slot));
 		let amount = tmp >>> 0;
 		if (si.InfiniteSupply !== -1 && si.AmountInStock < amount) amount = si.AmountInStock;
@@ -4436,7 +4441,7 @@ export const PY_BINDINGS = Object.freeze({
 	 * reads. `rh` selects the righthand store (the container view). The button tuple
 	 * follows the C++'s per-type table (`storebuttons`, :7047–7089) and drops the
 	 * optional actions the store's Flags do not allow. */
-	GetStore: (_gs, rh = 0) => {
+	GetStore: (gs, rh = 0) => {
 		const store = rh ? rhStore : getCurrentStore();
 		if (!store) return null;
 		// :7115–7117 — an out-of-range type is clamped to the bag
@@ -4466,7 +4471,7 @@ export const PY_BINDINGS = Object.freeze({
 			StoreName: store.StoreName,
 			StoreDrinkCount: store.DrinksCount,
 			StoreCureCount: store.CuresCount,
-			StoreItemCount: store.getRealStockSize(),
+			StoreItemCount: store.getRealStockSize(storeServices(gs)),
 			StoreCapacity: store.Capacity,
 			StoreOwner: store.getOwnerID?.() ?? 0,
 			StoreRoomPrices: rooms,

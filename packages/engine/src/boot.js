@@ -308,7 +308,7 @@ import {
 	ColorWhite,
 	ColorYellow,
 } from "./core/RGBAColor.js";
-import { RAND } from "./core/RNG.js";
+import { RAND, RandomFlip } from "./core/RNG.js";
 import { SaveGameAREExtractor } from "./core/SaveGameAREExtractor.js";
 import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
@@ -3312,7 +3312,8 @@ export async function bootEngine({
 		getScriptedAnimation: (ref, dh) => gameData.getScriptedAnimation(ref, dh),
 		// AddTrail's gamedata->GetVEFObject (Projectile.cpp:652)
 		getVEFObject: (ref, doublehint) => gameData.getVEFObject(ref, doublehint),
-		// SpawnChild calls the RNG global RandomFlip directly (Projectile.cpp:1564).
+		// (Projectile.cpp:1564's RandomFlip is the RNG global, imported directly by
+		// core/Projectile.js:2263 — it needs no seam here.)
 	};
 
 	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---
@@ -3452,6 +3453,32 @@ export async function bootEngine({
 		getPalette: (ref) => actorServices.gameData?.getPalette?.(ref) ?? null,
 		getMilliseconds,
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
+		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
+		// avatar keeps its two-handed weapon type. GameData owns GameData::Exists (:1703) and
+		// is built after this factory (boot.js:3692), so the seam resolves through the same
+		// lazy `actorServices.gameData` the getPalette seam above uses. Without it the port's
+		// `!services.exists?.(…)` read `!undefined` and forced `w = 0` for every such avatar
+		// (wave-18 W18-S5-01).
+		exists: (ref, type, silent) => {
+			const gd = actorServices.gameData;
+			if (!gd?.exists) {
+				Log(
+					LogLevel.ERROR,
+					"Boot",
+					"CharAnimations exists({}, {}): GameData is not attached",
+					ref,
+					type,
+				);
+				return false;
+			}
+			return gd.exists(ref, type, silent);
+		},
+		// RNG.h:90–93 RandomFlip() / RNG.h:36–60 rand(min,max) — the two draws
+		// CharAnimations.cpp:1411, :1839 and :1274 make (PST/VHR head turns and the 0x0100
+		// fragment cycle). Both were unsupplied, so `randomFlip?.() ?? 0` and `rand?.(0,8) ?? 0`
+		// returned constants (wave-18 W18-S5-02).
+		randomFlip: () => RandomFlip(),
+		rand: (min, max) => RAND(min, max),
 		log: (level, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "CharAnimations", message),
 	});
@@ -5132,6 +5159,13 @@ export async function bootEngine({
 		"pstflags", // core->HasFeature(PST_STATE_FLAGS)
 		"spellfocus", // SpellTables::spellfocus (splfocus.2da)
 		"spldurat", // AdjustPSTDurations' spldurat.2da row
+		// wave-18 W18-S1-01/-02: both names existed only on fxServices, so the handlers'
+		// `ctx.x?.()` reads fell through. FXOpcodes.cpp:7918–7922 GetGameControl (op 0x133's
+		// SetTracker limb) and Interface.cpp:4143–4148 GetListFrom2DA (IWD2 op 421's
+		// projectile-immunity loop).
+		"getGameControl", // core->GetGameControl()
+		"getListFrom2DA", // core->GetListFrom2DA(resref)
+		"getEffect", // core->GetEffect(ref, level, pos) — FXOpcodes.cpp's three sub-effect reads
 	]) {
 		if (fxctx[key] === undefined) {
 			if (fxServices[key] === undefined) {

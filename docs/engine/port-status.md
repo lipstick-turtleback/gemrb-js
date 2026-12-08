@@ -144,8 +144,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 41 open row(s) in [`found-issues.md`](found-issues.md)
-   (9 of them P2) are proven differences against the oracle in code this table counts as
+   **Third gap — known divergences:** 36 open row(s) in [`found-issues.md`](found-issues.md)
+   (5 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
 

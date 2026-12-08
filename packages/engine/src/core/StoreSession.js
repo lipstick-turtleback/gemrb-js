@@ -160,6 +160,13 @@ export class StoreSession {
 		this.sv = services;
 	}
 
+	/** Store.cpp:59 — the trigger's shopper is `game->GetSelectedPCSingle(false)`, a global
+	 * upstream. Wave 18 W18-S4-02: every one of these call sites passed no bag at all, so the
+	 * conditional items evaluated against null. */
+	get stockServices() {
+		return { game: this.game };
+	}
+
 	get store() {
 		// GameData::SaveStore evicts its object. Reopen the cached copy after a save.
 		return this.sv.getStore?.(this.initialStore.Name) ?? this.initialStore;
@@ -169,9 +176,9 @@ export class StoreSession {
 	 * GetItem(slot, true); infinite supply counts 0 (depreciation-free), not the sum
 	 * over duplicate entries. */
 	stock(ref) {
-		const slot = this.store.findItem(ref, false);
+		const slot = this.store.findItem(ref, false, this.stockServices);
 		if (slot === -1) return 0;
-		const si = this.store.getItem(slot, true);
+		const si = this.store.getItem(slot, true, this.stockServices);
 		if (!si || si.InfiniteSupply === -1) return 0;
 		return si.AmountInStock;
 	}
@@ -244,7 +251,10 @@ export class StoreSession {
 		if (resRefEquals(creItem.ItemResRef, this.store.Name)) ret &= ~F.Sell; // :7256–7258
 		if (creItem.Flags & IE_INV_ITEM.SELECTED) ret |= F.Select; // :7260–7262
 		// don't allow overstuffing bags
-		if (this.store.Capacity && this.store.Capacity <= this.store.getRealStockSize()) {
+		if (
+			this.store.Capacity &&
+			this.store.Capacity <= this.store.getRealStockSize(this.stockServices)
+		) {
 			ret = (ret | F.Capacity) & ~F.Sell; // :7264–7267
 		}
 		if (rhstore && type !== ITEM_PC) {
@@ -254,7 +264,7 @@ export class StoreSession {
 			});
 			if (!(accept & F.Sell)) ret &= ~F.Buy;
 			if (!(accept & F.Buy)) ret &= ~F.Sell;
-			if (rhstore.Capacity && rhstore.Capacity <= rhstore.getRealStockSize()) {
+			if (rhstore.Capacity && rhstore.Capacity <= rhstore.getRealStockSize(this.stockServices)) {
 				ret = (ret | F.Capacity) & ~F.Buy;
 			}
 		}
@@ -355,7 +365,7 @@ export class StoreSession {
 		ci.Flags &= ~IE_INV_ITEM.SELECTED;
 		if (action === StoreActionFlags.Steal) ci.Flags |= IE_INV_ITEM.STOLEN;
 		while (si.PurchasedAmount) {
-			if (dest.Capacity && dest.Capacity <= dest.getRealStockSize()) {
+			if (dest.Capacity && dest.Capacity <= dest.getRealStockSize(this.stockServices)) {
 				Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
 				return ASI.FAILED;
 			}
@@ -380,7 +390,7 @@ export class StoreSession {
 		switch (action) {
 			case F.Buy:
 			case F.Steal: {
-				const si = this.store.getItem(slot, true);
+				const si = this.store.getItem(slot, true, this.stockServices);
 				if (!si) return this.#missing("Store item not found!");
 				si.Flags ^= IE_INV_ITEM.SELECTED;
 				si.PurchasedAmount = si.Flags & IE_INV_ITEM.SELECTED ? 1 : 0;
@@ -393,7 +403,7 @@ export class StoreSession {
 					if (!si) return this.#missing("Item not found!");
 					si.Flags ^= IE_INV_ITEM.SELECTED;
 				} else {
-					const si = rhstore.getItem(slot, true);
+					const si = rhstore.getItem(slot, true, this.stockServices);
 					if (!si) return this.#missing("Bag item not found!");
 					si.Flags ^= IE_INV_ITEM.SELECTED;
 					si.PurchasedAmount = si.Flags & IE_INV_ITEM.SELECTED ? 1 : 0;
@@ -417,7 +427,7 @@ export class StoreSession {
 		switch (action) {
 			case F.Steal:
 			case F.Buy: {
-				const si = this.store.getItem(slot, true);
+				const si = this.store.getItem(slot, true, this.stockServices);
 				if (!si) return this.#missing("Store item not found!");
 				// always stealing only one item (GUIScript.cpp:7502–7504)
 				if (action === F.Steal) si.PurchasedAmount = 1;
@@ -444,7 +454,7 @@ export class StoreSession {
 					if (!si) return this.#missing("Item not found!");
 					si.Flags |= IE_INV_ITEM.IDENTIFIED;
 				} else {
-					const si = rhstore.getItem(slot, true);
+					const si = rhstore.getItem(slot, true, this.stockServices);
 					if (!si) return this.#missing("Bag item not found!");
 					si.Flags |= IE_INV_ITEM.IDENTIFIED;
 				}
@@ -452,12 +462,15 @@ export class StoreSession {
 			}
 			case F.Sell: {
 				// store/bag is at full capacity (:7562–7566)
-				if (this.store.Capacity && this.store.Capacity <= this.store.getRealStockSize()) {
+				if (
+					this.store.Capacity &&
+					this.store.Capacity <= this.store.getRealStockSize(this.stockServices)
+				) {
 					Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
 					return ASI.FAILED;
 				}
 				if (rhstore) {
-					const si = rhstore.getItem(slot, true);
+					const si = rhstore.getItem(slot, true, this.stockServices);
 					if (!si) return this.#missing("Bag item not found!");
 					const res = this.sellBetweenStores(si, action, this.store);
 					// if no item remained, remove it (:7584–7590)
@@ -566,7 +579,10 @@ export class StoreSession {
 	#sell(pc, slotIndex, quote) {
 		// store/bag is at full capacity (GUIScript.cpp:7563–7567) — checked before anything
 		// leaves the inventory, exactly upstream; the refusal is logged (rule 12, upstream log)
-		if (this.store.Capacity && this.store.Capacity <= this.store.getRealStockSize()) {
+		if (
+			this.store.Capacity &&
+			this.store.Capacity <= this.store.getRealStockSize(this.stockServices)
+		) {
 			Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
 			return { ok: false, reason: "full" };
 		}

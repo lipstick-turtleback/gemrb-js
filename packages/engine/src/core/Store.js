@@ -19,6 +19,8 @@ import { CHARGE_COUNTERS, GFFlags } from "./globals.js";
 import { IE_INV_ITEM } from "./Inventory.js";
 import { IE_ITEM_RECHARGE } from "./Item.js";
 import { ieStrRef, resRefEquals } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 /** StoreType (Store.h:30–38). */
 export const StoreType = Object.freeze({
@@ -162,6 +164,11 @@ export class Store {
 	 * hand in the GemRB facade instead, so the port also accepts the binding
 	 * (`GameGetSelectedPCSingle`, GUIScript.cpp:1985–2000) — the camel pair below is
 	 * the pre-r2071 port spelling, kept for engine-side callers (marked port addition).
+	 *
+	 * Every caller must hand in a bag: wave 18 W18-S4-02 found all twelve of them passing
+	 * none, so `Evaluate(nullptr)` ran for every conditional item and a PST-style trigger
+	 * stock counted its item out of the pane. A bag with no provider at all is a wiring bug,
+	 * not a game state, so it logs (rule 12) instead of quietly evaluating against null.
 	 */
 	isItemAvailable(item, services = {}) {
 		if (item.triggers) {
@@ -171,6 +178,19 @@ export class Store {
 				services.getSelectedPC?.() ??
 				services.getPC?.() ??
 				null;
+			const anyProvider =
+				services.game !== undefined ||
+				services.GameGetSelectedPCSingle !== undefined ||
+				services.getSelectedPC !== undefined ||
+				services.getPC !== undefined;
+			if (!anyProvider) {
+				Log(
+					LogLevel.WARNING,
+					"Store",
+					"IsItemAvailable: no shopper services — conditional item {} evaluated against null (Store.cpp:59 reads game->GetSelectedPCSingle)",
+					item.ItemResRef,
+				);
+			}
 			return item.triggers.evaluate(shopper) !== 0;
 		}
 		return true;
@@ -227,7 +247,7 @@ export class Store {
 	 * Store.cpp:280–324), which has NO expired/resellable/cursed refusal — the vanish
 	 * rule exists only in the pc→store Sell branch (:7588–7593), so bags accept them. */
 	getBagDepositRefusal(item, type, pc, services) {
-		if (this.Capacity && this.Capacity <= this.getRealStockSize()) return "bag-full";
+		if (this.Capacity && this.Capacity <= this.getRealStockSize(services)) return "bag-full";
 		const accepts = this.acceptableItemType(type, item.Flags, pc, services);
 		if (resRefEquals(item.ItemResRef, this.Name) || !(accepts & StoreActionFlags.Sell)) {
 			return "unsellable";
