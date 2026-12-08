@@ -8734,3 +8734,37 @@ every module untested. A guard that can fail in that direction needs a floor tha
 gains one line of code and stops being exempt, literal vs computed dynamic import, the floors, and the specifier
 parser. Mutation-checked by dropping a three-line `__mutation-unpinned.js` into `packages/engine/src/core`, which
 fails the guard naming the file.
+
+## 2026-12-08 · r2119 — the found-issues ledger gets a guard
+
+Rule 18 says a fixed row moves verbatim to the archive in the same session. Nothing checked that, and the ledger had
+drifted exactly as you would expect: **FA-23** still read `open` — "43 of 70 facade names remain" — eleven rounds
+after the census closed at r2108, when `r2066-svc-names.test.js` emptied its `UNBOUND` allowlist; and **ST-10, ST-6
+and ST-8** each carried an `open` row beside their own `fixed r1920` row, so one Id asserted two opposite things in
+one file. A reader could not tell which store captions worked.
+
+The verification came first: `r2066-svc-names.test.js` re-run under `GRB_TEST_EE=1` is 3/3 green (the facade read
+against a live BG2:EE boot's `guiScriptSvc()`, `unbound.length === 0`), and it bites — a `svc.r2119MutationName()`
+call inserted into `GUIScripts/GUIINV.js` fails it with `✖ every svc.<name> a GUI script reads exists on the boot
+facade`, and reverting the file passes again. FA-23's status is now `fixed r2108`, and its section moved to the
+archive with that record rather than being deleted.
+
+`scripts/check-found-issues.mjs` then makes the discipline mechanical, in `npm run check`: one Id both open and
+resolved in the live file; an Id still open while the archive records its fix; an Id resolved twice with different
+dispositions. Two parsing decisions are load-bearing. The status is the **last** cell, not the sixth — findings quote
+code containing a pipe (`!(Flags & SF_HOSTILE) || damage`), and the file has only three escaped pipes, so a
+positional split reports the wrong column for ~100 rows and would have produced a guard that cried wolf. And the
+vocabulary is *not* enforced: statuses legitimately carry prose ("`open` (blocked: needs IWD2 data)", "**fixed
+r1887** (`it…`"), so a strict enum would rewrite history instead of checking it; the counts print instead, which is
+what makes a shrinking corpus visible.
+
+Cleanup: the live file went from 315 rows to **306** (12 open, 245 fixed), the archive from 123 to **130**. The r1920
+section (seven rows, all fixed or recorded) moved wholesale, and the superseded `open` copies of ST-6/ST-8/ST-10 were
+removed — their Id and law live on in the archived `fixed` row, which is the record rule 18 asks for.
+
+`check-found-issues.test.js` covers each fault (parallel open+fixed, open-after-archive, double disposition, the
+pipe-in-a-cell regression, the floors, the real ledger, `disposition` spellings) and the guard is mutation-checked by
+re-opening ST-10 in the real ledger — exit 1 naming the Id — then restoring the file byte-for-byte.
+
+The 245 `fixed` rows still sitting in the live file are the next target: rule 18 wants them archived, and with the
+guard in place the move can proceed section by section without risking a lost record.

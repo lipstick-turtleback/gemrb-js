@@ -2842,3 +2842,21 @@ followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointre
     the guard naming the file and its size. Two known blind spots are written down rather than hidden: a module
     loaded through a computed `import(path)` is invisible to a static graph (none is today), and a specifier
     quoted inside a trailing comment could add a phantom edge.
+
+66. **r2119 — the found-issues ledger gets a guard, and four stale rows fall out (FA-23 closed, ST-6/ST-8/ST-10).**
+    Rule 18 ("record every finding, move fixed rows to the archive") had no instrument, and the ledger showed what
+    that costs: **FA-23 stayed `open` for eleven rounds after its fix landed** — the svc-facade census closed at
+    r2108 when `r2066-svc-names.test.js` emptied its `UNBOUND` allowlist, so the file still told a reader that 43 of
+    70 facade names were broken — and **ST-10, ST-6 and ST-8 each carried an `open` row beside their own `fixed
+r1920` row**, the same Id asserting two opposite things in one file.
+    `scripts/check-found-issues.mjs` now runs in `npm run check` and fails three bookkeeping faults: one Id both
+    open and resolved in the live file, an Id still open while the archive records its fix, and an Id resolved twice
+    with different dispositions. The status is read from the **last** cell, not the sixth, because findings quote
+    code containing `|` (`Flags & SF_HOSTILE || …`) and a positional split lies about the columns; vocabulary is
+    deliberately unchecked (statuses carry prose such as "`open` (blocked: needs IWD2 data)"), with the counts
+    printed so a shrinking corpus stays visible. Cleaning up took the live file from 315 rows to **306** (12 open,
+    245 fixed) and the archive from 123 to **130**, FA-23's section moving wholesale with its fix record.
+    Pinned by `check-found-issues.test.js` (8 cases, including the pipe-in-a-cell regression) and mutation-checked by
+    re-opening ST-10 in the real ledger, which fails the guard naming the Id. Next target: the **245 `fixed` rows
+    still in the live file** — rule 18 wants them archived, and now that the guard exists the move can be done
+    section by section without fear of losing a record.
