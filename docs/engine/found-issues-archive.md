@@ -6,6 +6,22 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2195 — wave 17: the PLT sprite carries its transparency law again
+
+`PLTImporter::GetSprite2D` builds a 32-bit `PixelFormat` and then marks transparency as a **colour
+key**: `fmt.HasColorKey = true; fmt.ColorKey = green_mask` (PLTImporter.cpp:63–66). The port had
+folded that into the decoder — a palette entry of pure green was simply skipped — and never marked
+the format, so the pair was gone and the only trace of the law was an `if` in a loop. The sprite now
+carries `HasColorKey`/`ColorKey` as well, expressed in the port's r,g,b,a byte order (green with
+alpha `0xff`).
+
+The numeric comparison stays unreachable, and upstream has the same arithmetic: `ReadRGBA` tests the
+key only in its `else` branch, after the alpha mask, and the pixel word includes the alpha byte — so
+on both sides the _decoder_ is what enforces the key (Pixels.cpp:194–201). The pin therefore holds
+both halves: the format pair, and the transparent pixels the pair means.
+
+| W17-S5-05 | P3 | `plugins/PLTImporter/PLTImporter.js:57–60,66` | the PLT colorkey is folded into the decoder; upstream's `HasColorKey`/`ColorKey` pair on the `PixelFormat` is dropped, today only masked by `rgba32Bit`'s alpha mask (`PLTImporter.cpp:40–68`) | `fixed r2195`. The sprite's format is now built once, marked `HasColorKey = true` with `ColorKey` = pure green in the port's rgba32Bit layout (`0x00ff00ff`, upstream's `green_mask`), and the decoder's skip of a green entry / the `0xff` intensity stays as the enforcement (the same division of labour upstream has, since `ReadRGBA`'s key test is unreachable when the pixel word carries an alpha byte, Pixels.cpp:194–201). Pin: `wave17-s5-plt.test.js` (the format pair, an ordinary entry opaque, a green entry and the `0xff` intensity transparent). |
+
 ## 2026-12-08 · r2194 — wave 17: the donation clamp is upstream's, in upstream's place
 
 The row read a clamp in the port's donation pane as a silent quirk fix. It is not: upstream clamps

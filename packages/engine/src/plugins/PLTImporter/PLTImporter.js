@@ -60,12 +60,17 @@ export function parsePlt({ name, bytes }) {
 					pixels.set([color.r, color.g, color.b, 255], (y * width + x) * 4);
 				}
 			}
-			return new Sprite2D(
-				new Region(0, 0, width, height),
-				pixels,
-				PixelFormat.rgba32Bit(),
-				width * 4,
-			);
+			const format = PixelFormat.rgba32Bit();
+			// PLTImporter.cpp:63–66 — upstream marks transparency as a **colour key**, not as
+			// per-pixel alpha: `fmt.HasColorKey = true; fmt.ColorKey = green_mask`. The pair is
+			// carried here too, in the port's r,g,b,a byte order (green with alpha 0xff). The
+			// decoder above already skips both the 0xff intensity and a pure-green palette
+			// entry, which is what the key is for, so the two descriptions agree — and
+			// `Pixels::ReadRGBA` cannot apply this key itself for the same reason it cannot
+			// upstream (an alpha byte makes `pixel == ColorKey` unreachable, Pixels.cpp:194–201).
+			format.HasColorKey = true;
+			format.ColorKey = 0x00ff00ff; // green, alpha 0xff — the port's rgba32Bit layout
+			return new Sprite2D(new Region(0, 0, width, height), pixels, format, width * 4);
 		},
 	};
 }

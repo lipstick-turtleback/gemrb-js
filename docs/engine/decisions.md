@@ -10936,3 +10936,20 @@ button, leave a larger number in the field, press — the full amount leaves the
 buys the reputation, while the redraw arm still rewrites the field to the gold.
 
 Ledger 12 open rows (5 of them wave-17), all P3.
+
+## 2026-12-08 — wave 17, seventeenth fix round: the PLT key comes back to the format
+
+`PLTImporter::GetSprite2D` ends by marking the sprite's transparency as a colour key
+(`fmt.HasColorKey = true; fmt.ColorKey = green_mask`, PLTImporter.cpp:63–66). The port had folded
+that law into the decode loop — a green palette entry was skipped — and left the format bare, which
+is the kind of "the mechanism lives nowhere" shape wave 17 keeps finding. The format now carries the
+pair (green with alpha `0xff`, i.e. `0x00ff00ff`, because the port's `rgba32Bit` is r,g,b,a while
+upstream's masks are b,g,r,a), and the decode loop stays the enforcement.
+
+Keeping the loop is not a shortcut: `ReadRGBA` tests the key only in the branch _after_ the alpha
+mask, and the 32-bit pixel word includes the alpha byte, so `pixel == ColorKey` is unreachable
+whenever alpha is present — upstream has exactly the same arithmetic (Pixels.cpp:194–201). Both
+sides therefore rely on the decoder; the format field is the declaration, the loop is the effect,
+and the pin asserts both.
+
+Ledger 11 open rows (4 of them wave-17), all P3.
