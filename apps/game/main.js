@@ -2475,6 +2475,13 @@ function offerImport(label) {
 			);
 			importButton.hidden = true;
 		} catch (err) {
+			// rule 12: the status bar is not the dev console — a failed copy names its cause there
+			// too, or the only trace is a message the user cannot copy out of the page.
+			mainLogger.error(
+				"Import",
+				"Copying the game into browser storage failed: {}",
+				err?.message ?? err,
+			);
 			setStatus(`copy failed: ${err.message}`);
 		} finally {
 			importButton.disabled = false;

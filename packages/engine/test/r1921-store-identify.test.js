@@ -289,7 +289,7 @@ test("r2154: IWD1/IWD2 repaint the identify rows from GUISTMSC (GUISTORE.py:507â
 	}
 });
 
-test("r2154: BG2/PST keep the CHU picture and never ask for GUISTMSC (GUISTORE.py:507)", () => {
+test("r2154: BG2/PST keep the CHU picture and never ask for GUISTMSC (GUISTORE.py:507â€“508)", () => {
 	for (const gameType of ["bg2", "bg2ee", "bgee", "pst", "pstee"]) {
 		const svc = mkSvc(mkSession(), { gameType });
 		const spy = frameSpy();

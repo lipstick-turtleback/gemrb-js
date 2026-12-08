@@ -140,7 +140,9 @@ export function diagnosticSnapshot(value) {
 	try {
 		return copy(value, 0);
 	} catch {
-		// Reporting the error through the logger would recurse into this formatter.
+		// rule 12: exempt — reporting through the logger would recurse into this formatter
+		// (the logger formats its own messages through it). The marker is what
+		// scripts/check-catch-logs.mjs reads.
 		return "[unserializable]";
 	}
 }

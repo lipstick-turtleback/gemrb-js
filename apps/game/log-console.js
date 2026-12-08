@@ -41,7 +41,10 @@ function readStored(storage) {
 		const raw = storage?.getItem(LOG_STORAGE_KEY);
 		return raw ? JSON.parse(raw) : null;
 	} catch {
-		return null; // private mode / blocked storage / corrupt JSON → defaults
+		// rule 12: exempt — this *is* the log console reading its own persisted filter;
+		// private mode / blocked storage / corrupt JSON means "no saved filter", which
+		// falls back to DEFAULT_LOG_CONFIG below.
+		return null;
 	}
 }
 
@@ -60,7 +63,8 @@ export function createLogControl(
 		try {
 			storage?.setItem(LOG_STORAGE_KEY, JSON.stringify(logger.getConfig()));
 		} catch {
-			// storage unavailable: the filter still works for this page
+			// rule 12: exempt — persistence of the filter is optional; the console itself is
+			// up and the filter still applies for this page load.
 		}
 		for (const fn of listeners) fn();
 	};

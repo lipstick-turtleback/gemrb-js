@@ -134,6 +134,9 @@ export function canonicalDecoderLabel(label) {
 	try {
 		return new TextDecoder(label).encoding;
 	} catch {
+		// rule 12: exempt — this is the label lookup, not a failure path of its own: the
+		// caller reports the unknown encoding once (unmappedEncodings) so the same refusal
+		// is never logged twice.
 		return label;
 	}
 }

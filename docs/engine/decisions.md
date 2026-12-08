@@ -9814,3 +9814,41 @@ green. ST-20 moves verbatim to `found-issues-archive.md` with that status.
 The rule is the one the plan now records as item 73: **a row that says "waits for <data>"
 deserves one grep before it is believed** — and the grep must use the name the note used, not
 the class the note guessed.
+
+## 2026-12-08 — rule 12 gets a floor: every catch must say something (r2155)
+
+The hard owner rules mostly have instruments now — purity, oracle cites, licence headers, test
+pins, the found-issues ledger, the memory guard, the depth census. Rule 12 ("no silent failures —
+every failure is logged to the dev console") did not, and the file that rule 12 itself cites as the
+cost of silence (the browser-save outage that "did nothing for days") is exactly the shape a
+`sweep-by-reading` misses.
+
+The instrument is `scripts/check-catch-logs.mjs`, wired into `npm run check`. A catch body passes
+when it (1) contains a reporting call — any callee whose *name* carries a log/warn/error/fail/report
+word, including the receiver of a method call, so `logger.once?.(…)`, `mainLogger.event(…)` and
+`this.log?.("warning", …)` all count; (2) rethrows; or (3) carries a `rule 12: exempt` comment
+naming why it cannot report. Everything else fails the check.
+
+Two things are worth keeping from building it. First, **the marker had to be tightened against the
+guard's own output**: with `rule 12:` as the marker, the comment written on the SF-1 fix exempted
+the very body it was fixing, and the mutation check (delete the log line → expect red) came back
+green. `rule 12: exempt` and a test case for "merely cites the rule" closed it. Second, **the
+receiver rule is not a convenience**: without it, `logger.once?.(…)` and `this.log?.(…)` read as
+silent, which would have produced 27 false positives and made the check something people turn off.
+
+The sweep's census, for the record: **145 catch bodies in 561 files** across `packages/engine/src`,
+the three platform packages and `apps/game`. Two were silent — `apps/game/main.js`'s game-copy path
+(SF-1) and `apps/game/lab.js`'s action runner (SF-2) — both fixed with `mainLogger.error` beside the
+status line, and both are the shape rule 12 names in its own words ("a `catch` that only updates UI
+status"). Four are marked exempt, all four being the reporter itself: `core/Strings/Format.js`
+(logging through the formatter would recurse into the formatter), `core/Strings/StringConversion.js`
+(the caller reports the unknown encoding once), and `apps/game/log-console.js` twice (the log console
+reading and writing its own persisted filter).
+
+Scope is deliberate: the check reads **catch bodies only**. Rule 12 also covers guard early-returns
+and `false`/`GEM_ERROR` results, and those have no cheap static signature — a `return false` is a
+refusal in one function and an ordinary answer in the next. The check is a floor, and its header says
+so, the same way `check-found-issues` checks bookkeeping rather than truth.
+
+Gates: see the commit. SF-1/SF-2 are recorded in `found-issues.md` with the sweep's verified-clean
+note; the plan records the round as item 74.
