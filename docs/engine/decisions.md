@@ -9237,3 +9237,26 @@ concept, and each has its own truthful form; a multi-variant tree needs the vari
 a grouped `A / B (File:x–y)` cite hides the first name entirely; the tracker is code and drifts
 like code, so its count deserves a hand-checked sample before it is trusted; and a span's end is
 read (signature, closing brace, blank line) before the cite is saved.
+
+## 2026-12-07 · r2135 — GUI-5: five files (20 rows); a cite one line early is still wrong
+
+`SDLVideo.js`, `MUSImporter.js`, `Strings/String.js`, `ScriptEngine.js` and `GUIOPTExtra.js` are
+clean; the backlog is 435. Two of these files show a shape the earlier rounds had not isolated:
+
+**A cite that sits on the line *above* its symbol.** `String.h` wraps every helper in
+`template<typename STR>` on its own line, and each port cite had been written against that header
+line rather than the signature below it (`FindFirstOf` 30→41, `RTrimCopy` 93→101, `LTrim` 100→108,
+`TrimString` 106→114). The same shape appears in `ScriptEngine.h`, where the three pure virtuals
+follow a comment line (`Init` 196→199, `LoadScript` 197→201, `ExecString` 213→215) — and in
+`MUSImporter.h`, where the `Initialized` member follows a blank/`private:` line (28→31). The
+numbers are "close enough" only if the check is a range check; to a reader the line lands on a
+declaration that does not contain the thing being cited.
+
+**A cite that drifted to a sibling constant.** `TA_COLOR_NORMAL (GUIDefines.py:139)` pointed at
+`IE_FONT_ALIGN_MIDDLE` — a real constant in the right file, in the wrong block. Both this and the
+SDLVideo rows (`InCutSceneMode`, `DisableGameControl` cited on *neighbouring* Interface methods)
+share one cause: the cite was written from memory of the file's layout rather than read from it.
+
+`GUIOPTExtra.js`'s `OnChange` row is the deliberate opposite: the law is a *lambda assignment*
+(`secondCtrl.OnChange (lambda: GemRB.SetVar (key, int(secondCtrl.QueryText())))`), which has no
+`def` to brace-match, so `:216` — the assignment line itself — is the correct span.

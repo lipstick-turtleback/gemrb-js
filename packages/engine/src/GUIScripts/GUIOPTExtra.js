@@ -59,7 +59,7 @@ export const SV_INICONF = 6;
 
 /** ColorWhitish (GUIDefines.py:71), the editable value color. */
 const ColorWhitish = new Color(215, 215, 215, 255);
-/** TA_COLOR_NORMAL (GUIDefines.py:139) — TextArea color slot 0. */
+/** TA_COLOR_NORMAL (GUIDefines.py:63) — TextArea color slot 0. */
 const TA_COLOR_NORMAL = 0;
 
 /** The id the extras button takes (GUIOPTExtra.py:45) — 50 in both branches. */
@@ -257,7 +257,7 @@ export function openGemRBOptionsWindow(svc = {}) {
 	return window;
 }
 
-/** CloseConfigWindow (GUIOPTExtra.py:69–72). */
+/** CloseConfigWindow (GUIOPTExtra.py:74–76). */
 export function closeConfigWindow(svc = {}) {
 	subWindow(svc)?.close();
 	svc.saveConfig?.();
@@ -449,7 +449,7 @@ export function prepareINIKeyList(svc = {}) {
 	return coolKeys;
 }
 
-/** GuessControlType (GUIOPTExtra.py:148–161). */
+/** GuessControlType (GUIOPTExtra.py:169–181). */
 export function guessControlType(keyData) {
 	const [key, controlType, value] = keyData;
 	if (controlType !== "") return controlType;
@@ -555,7 +555,7 @@ export function addKeyControls(window, keyData, position, offset, introText, svc
 		secondCtrl.setFlags(TextAreaFlags.Editable, BitOp.OR); // IE_GUI_TEXTAREA_EDITABLE
 		secondCtrl.setColor(ColorWhitish, TA_COLOR_NORMAL);
 		secondCtrl.setText(value ?? "");
-		// OnChange (GUIOPTExtra.py:193–195): the text becomes the ini value
+		// OnChange (GUIOPTExtra.py:216–216): the text becomes the ini value
 		secondCtrl.setAction(ControlAction.ValueChange, () => {
 			svc.setVar?.(key, Math.trunc(Number(secondCtrl.queryText()) || 0));
 		});

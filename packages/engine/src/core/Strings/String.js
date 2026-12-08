@@ -20,7 +20,7 @@
 export const WHITESPACE = " \t\n\r";
 const NPOS = -1;
 
-/** FindFirstOf (String.h:30–39). */
+/** FindFirstOf (String.h:41–48). */
 export function findFirstOf(s, chars, pos = 0) {
 	if (pos >= s.length || s.length === 0) return NPOS;
 	for (let i = pos; i < s.length; i++) {
@@ -58,18 +58,18 @@ export function rtrim(s, chars = WHITESPACE) {
 	return pos === NPOS ? "" : s.slice(0, pos + 1);
 }
 
-/** RTrimCopy (String.h:93–98). */
+/** RTrimCopy (String.h:101–105). */
 export function rtrimCopy(s, chars = WHITESPACE) {
 	return rtrim(s, chars);
 }
 
-/** LTrim (String.h:100–104). */
+/** LTrim (String.h:108–111). */
 export function ltrim(s, chars = WHITESPACE) {
 	const pos = findFirstNotOf(s, chars);
 	return pos === NPOS ? "" : s.slice(pos);
 }
 
-/** TrimString (String.h:106–111). */
+/** TrimString (String.h:114–118). */
 export function trimString(s, chars = WHITESPACE) {
 	return rtrim(ltrim(s, chars), chars);
 }

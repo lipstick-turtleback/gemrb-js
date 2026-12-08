@@ -53,7 +53,7 @@ export class MUSImporter extends MusicMgr {
 		super();
 		this.services = opts.services ?? {};
 		this.gamePath = opts.gamePath ?? "";
-		this.initialized = false; // Initialized (MUSImporter.h:28)
+		this.initialized = false; // Initialized (MUSImporter.h:31)
 		this.playing = false; // Playing (:29)
 		this.plName = ""; // PLName (:30)
 		this.plNameNew = ""; // PLNameNew (:31)
@@ -70,7 +70,7 @@ export class MUSImporter extends MusicMgr {
 		return true; // :32
 	}
 
-	/** OpenPlaylist (MUSImporter.cpp:50–139). */
+	/** OpenPlaylist (MUSImporter.cpp:46–134). */
 	openPlaylist(name) {
 		// :63 — already playing or already loaded: nothing to do
 		if (this.playing || this.isCurrentPlayList(name)) return true;
@@ -326,12 +326,12 @@ export class MUSImporter extends MusicMgr {
 		}
 	}
 
-	/** IsPlaying (MUSImporter.h:53). */
+	/** IsPlaying (MUSImporter.h:65–65). */
 	isPlaying() {
 		return this.playing; // :53
 	}
 
-	/** IsCurrentPlayList (MUSImporter.cpp:265–269) — ignores the ".mus" suffix. */
+	/** IsCurrentPlayList (MUSImporter.cpp:276–280) — ignores the ".mus" suffix. */
 	isCurrentPlayList(name) {
 		return name.startsWith(this.plName) && name.length - 4 === this.plName.length; // :267–268
 	}

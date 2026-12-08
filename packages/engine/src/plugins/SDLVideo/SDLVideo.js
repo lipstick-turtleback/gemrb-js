@@ -171,12 +171,12 @@ export class SDLVideoDriver extends Video {
 		return this.core?.config ?? {};
 	}
 
-	/** core->InCutSceneMode (Interface.cpp:1817–1824). */
+	/** core->InCutSceneMode (Interface.cpp:2452–2463). */
 	InCutSceneMode(checkDialog = true) {
 		return inCutSceneMode(() => this.coreCall("getGameControl"), checkDialog);
 	}
 
-	/** core->DisableGameControl (Interface.cpp:3786–3792). */
+	/** core->DisableGameControl (Interface.cpp:3625–3629). */
 	DisableGameControl(disable) {
 		disableGameControl(disable, {
 			gameControl: this.coreCall("getGameControl"),
@@ -430,12 +430,12 @@ export class SDLVideoDriver extends Video {
 		SDL.SDL_Delay(w);
 	}
 
-	/** GetDisplayRefreshRate (SDLVideo.h:58). */
+	/** GetDisplayRefreshRate (SDLVideo.h:59–59). */
 	getDisplayRefreshRate() {
 		return this.refreshRate;
 	}
 
-	/** GetVirtualRefreshCap (SDLVideo.h:59). */
+	/** GetVirtualRefreshCap (SDLVideo.h:60–60). */
 	getVirtualRefreshCap() {
 		return 0;
 	}
