@@ -14,18 +14,21 @@ memory. Arcane spell selection, priest access, and learning from
 scrolls have different eligibility paths. `core/Spellbook.cpp:281–301,459–495,746–763,853–869`,
 `GUIScripts/Spellbook.py:515–675,706–775,860–896`.
 
-**grb-js.** The CRE codec preserves known, memorization-page, and
-memorized records. The browser lists known spells and displays
-memorized markers. Its spellbook and target picker call
-`castSpellNow`, which applies the SPL payload directly at the caster's
-level with no slot expenditure, cast countdown, or projectile
-flight. The BCS `HaveSpell` binding currently accepts a matching
-known or memorized record regardless of its usable flag. GemRB's
-`HaveSpell` checks for a usable memorized copy. Learning and
-memorization management, spell depletion, and rest recharge are
-open. [CRE spell records](../specs/cre-format.md#4-section-entries) ·
-[Spellbook trigger tests](../../../_archive_/sim/test/have-spell.test.js) ·
-[Current casting code](../../../_archive_/sim/src/spells.js)
+**grb-js.** `core/Spellbook.js` is the ported spellbook: known spells,
+the per-book/level memorization pages and the individual memorized copies
+are separate state, `memorizeSpell` respects the slot limit, and
+`haveSpell(resref, flags)` walks the memorized copies — a copy whose usable
+flag is clear does not count, and `HS_DEPLETE` spends it (the "does
+`HaveSpell` ignore the flag" question this page used to raise is answered by
+the flag argument itself, `Spellbook.js:389–403`; `Spellbook.cpp:281–301`).
+Casting depletes through the same code (`depleteSpell`, sorcerer level
+pools included), and rest recharges memorized copies and rebuilds
+spontaneous memory (`core/Rest.js`). Scroll learning, priest access and
+the class/kit eligibility paths are the GUIScripts side
+(`GUIScripts/Spellbook.js`, `Spellbook.py:515–675,706–775,860–896`).
+[CRE spell records](../specs/cre-format.md#4-section-entries) ·
+[Scroll-scribing pin](../../../packages/engine/test/r2208-scroll-scribing.test.js) ·
+[Casting code](../../../packages/engine/src/core/Scriptable/Scriptable.js)
 
 ## Script casting and impact
 
@@ -35,27 +38,34 @@ and may walk into range. GemRB's cast time in logical ticks is
 `clamp(header time − mental speed, 0, 10) × round size / 10`, with
 instant variants skipping the countdown. The script port includes
 blocking actor- and point-target actions, force/instant flags, and
-cast-end trigger bookkeeping. The port uses a fixed 60-tick
-casting round and omits mental speed.
-Normal depleting script casts are refused while the spellbook model
-is absent. Dead-magic, indoor restrictions, silence, concentration,
-and aura need fuller parity. `core/Spell.cpp:62–75`,
-`core/GameScript/GSUtils.cpp:2236–2403`,
+cast-end trigger bookkeeping. The engine implements the arithmetic
+itself — `casting_time = header time`, shortened or lengthened by the
+`CastingSpeedModifier` effect (parameter 2 names the maximum it may be
+capped to), then `clamp(time, 0, 10) × round_size / 10`
+(`core/Scriptable/Scriptable.js:1252–1290`; `Scriptable.cpp:1346–1390`).
+`round_size` is the game's own ini value: **90** ticks on BG2:EE (6 s at
+15 Hz), so a casting time of N is N × 9 ticks. Depleting script casts
+spend the copy through the spellbook (`directlyCastSpell(..., deplete)`,
+`boot.js:4953`), and dead-magic, indoor restrictions, silence and
+concentration run through the same `CanCast`/`SpellCore` gates as the GUI.
+`core/Spell.cpp:62–75`, `core/GameScript/GSUtils.cpp:2236–2403`,
 `core/Scriptable/Scriptable.cpp:1100–1169,1346–1390`.
-[Script casting tests](../../../_archive_/sim/test/spell-casting.test.js)
+[Casting-time spec](../specs/casting-time.md)
 
 GemRB delivers the cast through a projectile, including an
 invisible default where required. Self-targeted effects go to the
 caster at cast end. Other payload effects go to the target at
 impact. The port supports direct and point projectiles, follows
 moving targets, and expires an actor-target projectile if the actor
-disappears. An area-extension projectile or cold definition can
-fall back to direct application in grb-js. Persistent clouds, area
-detonation, cones, recurring hits, and bounces are important gaps
-for full spell fidelity. `core/Spell.cpp:234–290`,
-`core/Projectile.cpp:411–517,555–646,1303–1355,1490–2044`.
+disappears. `Projectile` is the ported class: explode-on-overlap
+(`CheckTrigger`), the secondary-target AOE pass over every actor in
+radius, cone-shaped areas, area-extension projectiles with their cold
+definitions, and the bam/aoe scale factor (`core/Projectile.js:1029,
+:1104, :2101, :2231`). Area-target selection is `SpecialSpell.AreaTarget`
+(32) at both click-to-cast gates (`core/GUI/GameControl.js:2411–2415`).
+`core/Spell.cpp:234–290`, `core/Projectile.cpp:411–517,555–646,1303–1355,1490–2044`.
 [Projectile spec](../specs/projectiles.md) ·
-[Projectile tests](../../../_archive_/sim/test/projectiles.test.js)
+[Ranged combat pin](../../../packages/engine/test/r1340-combat-ee.test.js)
 
 ## Saving throws, probability, and resistance
 
@@ -95,7 +105,8 @@ a record explicitly. `core/EffectQueue.cpp:1127–1280`,
 | Poison, cures, and regeneration        | Poison's modulo gate, deduplication, poison resistance and cure, opcode 98 regeneration cadence, and Constitution regeneration when the table exists. [Poison](../specs/equipment-effects.md#11-opcode-25--statepoisoned-fx_set_poisoned_state) · [Regeneration](../specs/equipment-effects.md#6-opcode-98--regeneration-fx_set_regenerating_state) |
 | Opening cutscene effects               | Position-aware Dimension Door, IDS-gated Disintegrate, spell hit visuals, and PlaySound are exercised in the opening slice. [Opening effects](../specs/effects.md#opening-effects-on-the-bg2-demo-disc)                                                                                                                                             |
 
-The supported opcode set lives in the [handler registry](../../../_archive_/sim/src/spells.js).
+The supported opcode set lives in the
+[handler registry](../../../packages/engine/src/plugins/FXOpcodes/handlers.js).
 A decoded effect is only executable when it has a handler. Specialist
 save modifiers, full spell-defense and dispel interactions, area
 projectiles, and broad retail spell coverage are tracked in

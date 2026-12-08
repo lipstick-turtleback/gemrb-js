@@ -813,13 +813,23 @@ Alt damage dice round (round 50):
 
 GetDefense round (round 56):
 
-20. The weapon-style AC block (`Actor.cpp:7247–7263`) is documented dead
-    (no proficiency-star writers on BG2) rather than ported; the `pstflags`
-    tail (`:7301+`) is PST-only, and the `third` (RULES_3ED) limbs in
-    GetDefense/IsInvisibleTo are dead on BG2.
+20. The weapon-style AC block (`Actor.cpp:7247–7263`) **is ported and live**
+    (`Scriptable/Actor.js:4749–4760`): with a single melee weapon and no
+    dual-wield, single-weapon style adds `WSB::ACBase` for the
+    `IE_PROFICIENCYSINGLEWEAPON` stars, and sword-and-shield adds
+    `ACMissile` against missile damage. Measured on the retail BG2:EE disc:
+    `stylbonu.2da` answers 0 / 1 / 1 for 0 / 1 / 2 stars. The r2208 review
+    row that called this "dead" mistook **no shipped creature carrying the
+    pips** (0 of 4 735 CREs) for nothing writing the stat: BG2 trains
+    proficiency stats 111–114 at level-up, so a player's CHARNAME does get
+    the bonus. `WEAPON_BYPASS` (`:4762–4773`), the attacker-invisibility DEX
+    strip (`:4781–4790`) and the self-invisible +4 are ported in the same
+    function. The `pstflags` tail (`:7301+`) is PST-only, and the `third`
+    (RULES_3ED) limbs in GetDefense/IsInvisibleTo are dead on BG2.
 21. `IsInvisibleTo`'s underground-ankheg limb (`:11496–11498`, WALK stance +
-    two-piece body sprite) is skipped — the sim models no animation stance;
-    invisibility reads as STATE_INVISIBLE|STATE_INVIS2 only.
+    two-piece body sprite) is ported (`Actor.js:7865–7870`), reading the
+    animation stance and `getAnimType()` — the port does model stance, so
+    the old "the sim has no stance" note no longer applies.
 22. The DEX→AC bucket lives in the flat AC slot (round-42 "AC is flat"),
     refreshed once per `refreshActorEffects` pass rather than in an
     ArmorClass term vector; the per-pass reset+fold ≡ the bucket overwrite.

@@ -11366,3 +11366,38 @@ broken — a doc must not point outside the checkout.
 What this does **not** fix is the content: `R20-DOC-02/03/04` (the stale gameplay claims in
 `mechanics/` and `specs/`) stay open. But their root cause is gone — a claim can no longer hide
 behind a link that leads nowhere, and the next reader can follow every one of them.
+
+## 2026-12-08 — r2212: the mechanics pages were describing a package that no longer exists
+
+`R20-DOC-02/-03/-04` were all the same failure: pages written against `@grb/sim` (archived rounds
+ago) still spoke as if that were the port, so they called engine mechanics missing and credited the
+sim's `castSpellNow` as "the current casting code". Every claim was re-verified against
+`packages/engine` and the retail disc **before** rewriting — a doc that merely sounds right is how
+the first version happened:
+
+- **`mechanics/combat.md`** claimed 60-tick rounds, no initiative delays, no dual-wield, no monk APR,
+  a ranged "reach heuristic", and the death chain "outside the port". Measured this round:
+  `attack_round_size` = **100** on BG2:EE; dual-wield is `weaponInfo[usedLeftHand]`; monk APR is
+  `GetMonkBonus(0, level, actor)` = levels / `clswpbon` `UNARMED_DIVISOR`, cap 6; `Projectile` is the
+  real class (`CheckTrigger`, AOE pass, cones); `Actor::Die` is implemented in full. The page now
+  describes the engine with its own line cites, and its hit-roll section names
+  `resolveNonCriticalAttack` (r2210's extracted, pinned comparison).
+- **`specs/stat-mods.md` + `specs/equipment-effects.md`** called weapon-style AC "dead / unported".
+  Both halves were false: the block is ported (`Actor.js:4749–4760`) and `stylbonu.2da` answers
+  0/1/1 AC for 0/1/2 stars on the retail disc. The original mistake was reading "no shipped CRE
+  carries the pips" (0 of 4 735) as "nothing writes them" — BG2 trains proficiency stats 111–114 at
+  level-up. The same pass found _five more_ stale "unported" claims in `equipment-effects.md`
+  (resistances, `WEAPON_BYPASS`, the invisibility/DEX strip, `Timers.checkHP`, portrait icons, the
+  rest fast-forward): all ported. That file now contains zero "unported" assertions.
+- **`mechanics/magic.md` + `specs/casting-time.md`** claimed no slot expenditure, no countdown,
+  `HaveSpell` ignoring the usable flag, no area detonation, and `round_size = 60`. All false:
+  `haveSpell(resref, flags)` honours the flag and spends under `HS_DEPLETE`;
+  `Scriptable.spellCast` applies mental speed and `clamp(0,10) × round_size / 10`; `Projectile` has
+  the explode/AOE/cone passes; `round_size` is **90** (so N → N × 9 ticks), `attack_round_size`
+  **100**. `specs/casting-window.md` is a round-261 design record, so it is now annotated as
+  historical — naming `castSpellNow`/`sim.game.worldTick` as belonging to the deleted package and
+  pointing at `Scriptable.spellCast` instead.
+
+The pattern worth carrying forward (`lessons-learned.md` material): a page that names a deleted
+package's file or function is not a doc bug to patch cosmetically — it is a _claim_ that must be
+re-measured, because the tree moved and the words did not.

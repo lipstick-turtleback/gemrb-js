@@ -7,8 +7,8 @@
 An Attack action resolves its target, walks to weapon reach when needed,
 and resumes the attack when close enough. The ITM header's range
 contributes `range + 1` feet and the reach calculation accounts for the
-actors' footprints. The sim reuses its persistent Attack action for
-manual orders and authored AI. Equipped weapon headers supply speed,
+actors' footprints. One persistent Attack action serves manual orders
+and authored AI alike. Equipped weapon headers supply speed,
 reach, THAC0 bonus, and damage dice. With no weapon the port uses a
 1d2 fist fallback. `core/GameScript/GSUtils.cpp:1638–1641`,
 `core/Inventory.cpp:1515`, `core/Scriptable/Actor.cpp:7125–7133,7670–7672`.
@@ -19,11 +19,18 @@ APR is stored doubled. CRE import doubles the raw byte and subtracts
 computes `(APR + bit) >> 1`, giving two swings in the first round and
 one in the next for doubled APR 3. A true zero-APR actor gets zero
 swings. Haste can alter the doubled value after normal stat modifiers.
-GemRB uses weapon speed, speed bonuses and a luck-adjusted roll for
-the first swing's delay, then schedules subsequent swings at
-`round_size / attacks_this_round` intervals. The sim batches the
-swings once per 60 GameTime ticks. It omits the individual initiative
-delays and dual-wield and monk APR bonuses.
+The engine runs GemRB's own schedule: a round lasts
+`ATTACK_ROUND` from the game's ini (`core/Core.js`, `ATTACK_ROUND` →
+`DURATION`; BG2:EE ships **100** ticks, 6.7 s at 15 Hz), the first swing
+waits weapon speed + speed bonus + a luck-adjusted roll, and later
+swings follow at `attack_round_size × spdfactor / (attacksperround × 10)`
+(`core/Scriptable/Actor.js:8069,:8148`; `Actor.cpp:6814–6849,7455–7486`).
+Dual wielding is a real second attack — the off hand is
+`weaponInfo[usedLeftHand]` and is dispatched as its own swing
+(`Actor.js:2422–2423`; `Actor.cpp:7113`). Monk unarmed APR is
+`GetMonkBonus(0, level, actor)` — class levels divided by the
+`clswpbon` `UNARMED_DIVISOR`, capped at 6 (`core/GameData.js:1566–1594`;
+`GameData.cpp:820–858`).
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
 `core/Scriptable/Actor.cpp:2837–2855,6689–6712,6814–6849,7455–7486`.
 [APR and Haste details](../specs/stat-mods.md#reversetohit-and-the-thac0apr-import-round-45)
@@ -33,11 +40,17 @@ delays and dual-wield and monk APR bonuses.
 1. Roll a d20 with `LuckyRoll`. Luck shifts ordinary results,
    preserves natural extremes, and cannot promote an ordinary result
    to 20.
-2. In the sim, a natural 20 connects. Immobilized or sleeping targets
-   auto-hit even on a 1. Otherwise a natural 1 misses, and the BG2
-   threshold is strictly `d20 + defense > effective THAC0`.
-3. Effective THAC0 in the sim subtracts the weapon's hit bonus, opcode
-   54 bonus, and a Strength hit bonus when the weapon flags allow it.
+2. A natural 20 connects, and any critical roll at or above the attack
+   dice sides does (`criticalroll >= attackRollDiceSides`). Immobilized
+   or sleeping targets auto-hit even on a 1. Otherwise a natural 1
+   misses, and the BG2 threshold is strictly
+   `d20 + rollMod > (ReverseToHit ? THAC0 : defense)` — a roll that
+   ties the defense misses. That non-critical half is one named function
+   (`resolveNonCriticalAttack`, `Actor.js`), pinned at the tie, tie+1,
+   natural 1, the immobile autohit and the `ReverseToHit` branch
+   (`r2210-attack-hit-law.test.js`; `Actor.cpp:7561–7575`).
+3. Effective THAC0 subtracts the weapon's hit bonus, the opcode 54
+   bonus, and a Strength hit bonus when the weapon flags allow it.
    Lower THAC0 is better for the attacker. Lower AC is better for the
    defender.
 4. Defense includes AC, the applicable damage-type AC adjustment and
@@ -48,13 +61,20 @@ delays and dual-wield and monk APR bonuses.
    described in the defense spec.
 
 For example, effective THAC0 17 and defense 5 require an ordinary roll
-of 13 or higher. A 12 sums to 17 and misses. Natural-20 success in the
-sim does not model GemRB's full critical-hit handling, which includes
-equipment and effect rules. Weapon specialization, style bonuses, and
-full backstab damage are further port gaps.
+of 13 or higher. A 12 sums to 17 and misses. Critical handling is the
+ported one: the `CriticalMissModifier` effect raises the fumble
+threshold, immunity/protection/helmet-aversion effects clear the
+critical on the damage side, and `EXTSTATE_EYE_SWORD` strips the
+critical, forces a miss and burns a `SevenEyes` charge
+(`Actor.js:8230–8265`; `Actor.cpp:7561–7600,9674–9691`). Weapon
+specialisation and style bonuses are live: `weapprof` stars feed the
+specialisation table and `stylbonu.2da` gives the style AC and damage
+(`core/GameData.js:1228–1232`; `GameData.cpp:858–875`). Melee backstab
+applies its multiplier from an invisible attacker (`Actor.js:4779`;
+`Actor.cpp:4781–4949`).
 `core/Scriptable/Actor.cpp:7162–7300,7530–7574,10866–10919`.
 [Defense, stat buckets, and invisibility](../specs/stat-mods.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56) ·
-[Defense tests](../../../_archive_/sim/test/defense.test.js)
+[Hit-law pin](../../../packages/engine/test/r2210-attack-hit-law.test.js)
 
 ## Damage, ranged attacks, and recovery
 
@@ -70,21 +90,25 @@ at 1 HP. `core/Scriptable/Actor.cpp:4438–4454,7548–7558,7675–7689,9888`.
 [Damage types and resistances](../specs/stat-mods.md#damage-type-resistances-ops-2731-8489--dmginfo2da) ·
 [Stunning damage](../specs/stat-mods.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
 
-The browser's ranged path uses a reach heuristic to launch a
-projectile, then applies the attack pass on impact. This is a playable
-approximation. Launcher/ammunition selection, consumption, ranged
-attack modifiers, and full projectile-hit timing need their own port.
-[Ranged attack dispatch](../../../_archive_/sim/src/script-actions.js#L556) ·
-[Projectile behavior](../specs/projectiles.md)
+Ranged attacks go through the ported projectile system: `UseItem`
+launches the missile (`Projectile`, `core/Projectile.js`), the map
+carries it (`Map.addProjectile`), and the attack pass runs on impact
+with the same hit comparison as melee. Launcher/ammunition selection
+and consumption follow the item's extended headers, ranged modifiers
+are the ITM's own, and the travel law (speed, area of effect, traps,
+dormant projectiles written into a save) is the one in
+[Projectile behavior](../specs/projectiles.md).
+[Combat tests](../../../packages/engine/test/r1340-combat-ee.test.js)
 
-Actors with lethal ordinary damage enter the sim's death state and
-stop acting. Scripted rewards can grant XP independently. GemRB's
-`Actor::Die` also has kill credit, XP, morale, and reputation side
-effects; that full chain is outside the current combat port. The
-browser can show the fallen party overlay, then restart or reload.
+Lethal ordinary damage runs `Actor::Die` in full: the `REALLYDIED`
+once-only guard, kill credit and the party XP split, morale and
+reputation side effects, the death animation and the removal from the
+search map (`core/Scriptable/Actor.js:4815`+; `Actor.cpp:5613–5722`).
+Chunky deaths, the fallen-party overlay and the game-over path follow
+the same law.
 Healing, poisons, regeneration, and their timings are covered under
 [effects](magic.md#effects-stats-and-duration). Inn rest is a separate
 [recovery path](commerce.md#rooms-and-rest).
 `core/Scriptable/Actor.cpp:5613–5722`.
-[Combat tests](../../../_archive_/sim/test/combat.test.js) ·
+[Combat test](../../../packages/engine/test/r1340-combat-ee.test.js) ·
 [Weapon dice and bonuses](../specs/equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header)
