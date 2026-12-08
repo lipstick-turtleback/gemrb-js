@@ -2635,3 +2635,13 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     load state ran where no `GC` exists. `openLoadWindow` derives it from the view itself. Census
     **5 → 3 names / 6 → 4 sites**; FA-71, FA-72. Pins: `r1975-iwd2-charoverview.test.js`,
     `r2003-iwd2-guiload.test.js`, `r2031-pst-guiload.test.js`, `gui-options.test.js`.
+
+54. **r2107 — `openService`: the store's tab dispatch was a closure published onto the bag.**
+    GUISTORE's footer tabs are `Open<X>Window ()` module functions (`GUISTORE.py:68–104`); the port had that
+    law but as a closure inside `openStoreWindow` which it then assigned onto the service bag
+    (`svc.openService = openService`) for the footer binder, leaking it onto the host's shared
+    `windowServices` for the rest of the session. `openStoreService(tab, svc)` and `changeStoreView` are
+    module level now, over the module's `storeTab`/`storeWindow` globals as upstream has them; the footer
+    calls the module function with its own bag, `openStoreWindow` starts through it, and nothing writes to
+    the bag. Census **3 → 2 names / 4 → 2 sites**; FA-73. Pins: `gui-inventory.test.js` (the steal tab opens
+    `GUISTORE:6` through the real dispatch) plus the store suites.

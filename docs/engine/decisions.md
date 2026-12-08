@@ -8348,3 +8348,25 @@ it for both answers; the host member is gone.
 
 Census 5 → 3 names, 6 → 4 sites. FA-71, FA-72. Pins: `r1975-iwd2-charoverview.test.js` (the overview),
 `r2003-iwd2-guiload.test.js` and `r2031-pst-guiload.test.js` (the load panes), `gui-options.test.js`.
+
+## 2026-12-08 · r2107 — the store's own dispatch stops living on the bag
+
+The store's service bar is four radio buttons whose presses are, upstream, plain module calls:
+`OpenBuySellWindow ()`, `OpenIdentifyWindow ()`, `OpenStealWindow ()` and so on (`GUISTORE.py:68–104`), each
+reading the module's `Store`/`Window` globals and ending in `ChangeStoreView` (`:172–180`). The port had the
+dispatch correct — the tab table, the "not ported yet" warning, the pane switch — but wrote it as a closure
+inside `openStoreWindow`, and then published it **onto the service bag** (`svc.openService = openService`) so
+the footer binder, bound much later and from a different function, could call it.
+
+That assignment is the whole defect. The bag the store is opened with is the host's shared `windowServices`
+object, so one store visit left an `openService` closure on it for the rest of the session, closing over that
+visit's `svc` and `storeWindow`; and the census could see the name only because the module had put it there.
+
+Now `openStoreService(tab, svc)` and `changeStoreView(svc, fn)` are module-level functions over the module's
+own `storeTab`/`storeWindow` globals, which is what upstream's globals are. `bindStoreFooter` calls
+`openStoreService(tab, svc)` with the bag it was bound with, and `openStoreWindow` starts the store through
+the same function. Nothing is written to the bag.
+
+Census 3 → 2 names, 4 → 2 sites. FA-73. Pins: `gui-inventory.test.js` now drives the footer's steal tab and
+asserts the pane the real dispatch loads (`GUISTORE:6`) instead of faking a member, and the store suites
+(`gui-store-rent`, `r1666`, `r1653`, `r1918`, `r1690`) stay green.

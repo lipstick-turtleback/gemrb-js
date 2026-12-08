@@ -47,6 +47,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2104 (36 slices landed)**                      | **7 names / 8 sites**      |
 | **remaining at r2105 (37 slices landed)**                      | **5 names / 6 sites**      |
 | **remaining at r2106 (38 slices landed)**                      | **3 names / 4 sites**      |
+| **remaining at r2107 (39 slices landed)**                      | **2 names / 2 sites**      |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -176,6 +177,19 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2107 — `openService` (2 sites): the store's own dispatch, published on the bag.**
+  GUISTORE's footer tabs are module functions upstream — `OpenBuySellWindow`, `OpenIdentifyWindow`,
+  `OpenStealWindow`, … (`GUISTORE.py:68–104`) — and the port had them right, but as a **closure local to
+  `openStoreWindow`** that it then _assigned onto the service bag_ (`svc.openService = openService`) so the
+  footer binder could find it later. That mutation is why the census saw the name at all, and it leaked the
+  closure onto the host's shared `windowServices` for the rest of the session. The dispatch and
+  `ChangeStoreView` are module level now (`openStoreService(tab, svc)`, `changeStoreView`), reading the
+  module's own `storeTab`/`storeWindow` globals exactly as upstream reads `Store`/`Window`; the footer calls
+  the module function with the bag it was bound with, `openStoreWindow` starts through it, and the bag is
+  never written to. Census **3 → 2 names / 4 → 2 sites**. FA-73. Pins: `gui-inventory.test.js` records the
+  pane a footer tab opens (steal → `GUISTORE:6`) instead of faking the member, and the store suites
+  (`gui-store-rent`, `r1666`, `r1653`, `r1918`, `r1690`) keep the panes green.
 
 - **r2106 — `openService`'s two neighbours: `Spellbook_GetKnownSpells` (1 site) and
   `loadReplacesSession` (1 site).** Two more names that should never have been bag members.

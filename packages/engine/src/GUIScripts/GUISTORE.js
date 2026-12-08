@@ -280,6 +280,70 @@ function openItemAmountWindow(svc, entry, amount, select) {
 /** OpenStoreWindow (GUISTORE.py:215–264) and GetStore (GUIScript.cpp:7044–7055,7144–7163).
  * The host hands the existing services to its interim panel until their CHU scripts are ported.
  */
+/** ChangeStoreView (GUISTORE.py:172–180): focus the top window, live portraits. */
+function changeStoreView(svc, fn) {
+	const top = view("WIN_TOP", svc);
+	top?.focus?.();
+	view("PORTWIN", svc)?.setDisabled(false);
+	return fn();
+}
+
+/**
+ * The store's service dispatch — GUISTORE.py's footer tabs, each an `Open<X>Window ()`
+ * module call (`:68–104`). Upstream they are module functions over the `Store`/`Window`
+ * globals; the port's module globals are `storeTab`/`storeWindow`, and the bag the store
+ * was opened with is passed straight in by whoever holds it. A tab upstream has not
+ * ported yet logs and stays on the current service (rule 12).
+ * @param {string} tab buy|steal|identify|cures|donate|drinks|rooms
+ * @param {object} svc the store's binding surface
+ * @returns {object|null} the pane window that became the top window
+ */
+export function openStoreService(tab, svc) {
+	if (!svc) {
+		Log(LogLevel.ERROR, "GUISTORE", "openStoreService({}): no store services bound", tab);
+		return null;
+	}
+	// Re-selecting the current service keeps the window; a fresh open still loads.
+	if (tab === storeTab && view("WIN_TOP", svc)) return view("WIN_TOP", svc);
+	if (
+		tab !== "buy" &&
+		tab !== "steal" &&
+		tab !== "identify" &&
+		tab !== "cures" &&
+		tab !== "donate" &&
+		tab !== "drinks" &&
+		tab !== "rooms"
+	) {
+		Log(
+			LogLevel.WARNING,
+			"GUISTORE",
+			"OpenStoreWindow: service '{}' is not ported yet; staying on '{}'",
+			tab,
+			storeTab,
+		);
+		return null;
+	}
+	storeTab = tab;
+	const topwin = changeStoreView(svc, () =>
+		tab === "steal"
+			? openStoreStealWindow(svc)
+			: tab === "identify"
+				? openStoreIdentifyWindow(svc)
+				: tab === "cures"
+					? openStoreHealWindow(svc)
+					: tab === "donate"
+						? openStoreDonateWindow(svc)
+						: tab === "drinks"
+							? openStoreRumourWindow(svc)
+							: tab === "rooms"
+								? openStoreRentWindow(svc)
+								: openStoreShoppingWindow(svc),
+	);
+	if (!topwin) return null;
+	if (storeWindow) bindStoreFooter(storeWindow, svc, () => closeStoreWindow(svc), tab);
+	return topwin;
+}
+
 function bindStoreFooter(footer, svc, close, active = "buy") {
 	const store = storeSession?.store ?? null;
 	press(footer, 0, svc.getString(11973), close);
@@ -319,7 +383,9 @@ function bindStoreFooter(footer, svc, close, active = "buy") {
 		if (tab) {
 			button.setAction(ControlAction.Click, () => {
 				if (tab === active) button.setState(ButtonState.SELECTED);
-				else svc.openService(tab);
+				// GUISTORE.py:71–104 — each footer tab is an `Open<X>Window ()` module
+				// call, not a bag member; the dispatch lives in this module.
+				else openStoreService(tab, svc);
 			});
 		}
 	}
@@ -2106,9 +2172,9 @@ export function openStoreStealWindow(svc, button = null) {
  * session (`svc.session`), GameGetSelectedPCSingle, GetSlots, loadWindow, getView, setVar,
  * gamePause, leaveStore, and optionally reopenInventory. The service bar (GUISTORE:3)
  * loads after the top window so the placement snap (PositionStoreWinRelativeTo,
- * :146–162) lands; footer tabs re-run the service law through openService, which
- * routes buy/identify/steal/cures/donate/drinks/rooms to their ported windows and
- * logs (rule 12) only for an unknown tab. */
+ * :146–162) lands; footer tabs re-run the service law through the module's
+ * openStoreService, which routes buy/identify/steal/cures/donate/drinks/rooms to their
+ * ported windows and logs (rule 12) only for an unknown tab. */
 export function openStoreWindow(svc) {
 	if (storeWindow && view("WIN_STORE", svc) === storeWindow) {
 		Log(LogLevel.DEBUG, "GUISTORE", "OpenStoreWindow: a store is already open");
@@ -2129,58 +2195,7 @@ export function openStoreWindow(svc) {
 	storeTab = storeButtons(store)[0]?.tab ?? "buy";
 	const inventory = Boolean(view("WIN_INV", svc));
 
-	// ChangeStoreView (GUISTORE.py:172–180): focus the top window, live portraits.
-	const changeView = (fn) => {
-		const top = view("WIN_TOP", svc);
-		top?.focus?.();
-		view("PORTWIN", svc)?.setDisabled(false);
-		return fn();
-	};
-
-	const openService = (tab) => {
-		// Re-selecting the current service keeps the window; a fresh open still loads.
-		if (tab === storeTab && view("WIN_TOP", svc)) return view("WIN_TOP", svc);
-		if (
-			tab !== "buy" &&
-			tab !== "steal" &&
-			tab !== "identify" &&
-			tab !== "cures" &&
-			tab !== "donate" &&
-			tab !== "drinks" &&
-			tab !== "rooms"
-		) {
-			Log(
-				LogLevel.WARNING,
-				"GUISTORE",
-				"OpenStoreWindow: service '{}' is not ported yet; staying on '{}'",
-				tab,
-				storeTab,
-			);
-			return null;
-		}
-		storeTab = tab;
-		const topwin = changeView(() =>
-			tab === "steal"
-				? openStoreStealWindow(svc)
-				: tab === "identify"
-					? openStoreIdentifyWindow(svc)
-					: tab === "cures"
-						? openStoreHealWindow(svc)
-						: tab === "donate"
-							? openStoreDonateWindow(svc)
-							: tab === "drinks"
-								? openStoreRumourWindow(svc)
-								: tab === "rooms"
-									? openStoreRentWindow(svc)
-									: openStoreShoppingWindow(svc),
-		);
-		if (!topwin) return null;
-		if (storeWindow) bindStoreFooter(storeWindow, svc, () => closeStoreWindow(svc), tab);
-		return topwin;
-	};
-	svc.openService = openService;
-
-	const topwin = openService(storeTab);
+	const topwin = openStoreService(storeTab, svc);
 	if (!topwin) return null;
 
 	// repmodst rides the session price law (boot.openStoreSession); storespl and

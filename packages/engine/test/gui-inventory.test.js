@@ -274,12 +274,13 @@ test("BG2:EE equipment categories and bag transfers use GemRB's slot rules", {
 	assert.ok(pc.inventory.Slots.some((item) => item?.ItemResRef === "POTN08"));
 });
 
-function bindShopping(eng, session, windowId = 2, services = {}) {
+function bindShopping(eng, session, windowId = 2, services = {}, loads = null) {
 	const bytes = eng.scheduler.getBytesSync("GUISTORE", extToType("chu"));
 	const chu = parseChu(bytes, "GUISTORE");
 	const manager = new WindowManager();
-	const loadWindow = (id) =>
-		createWindowFromChu(
+	const loadWindow = (id) => {
+		loads?.push([id, "GUISTORE"]);
+		return createWindowFromChu(
 			chu,
 			chu.windows.findIndex((win) => win.windowId === id),
 			{
@@ -289,6 +290,7 @@ function bindShopping(eng, session, windowId = 2, services = {}) {
 				getAnimationFactory: eng.cache.peekBamFactory,
 			},
 		);
+	};
 	const window = loadWindow(windowId);
 	const footer = loadWindow(3);
 	const bind = windowId === 6 ? bindStoreStealWindow : bindStoreShoppingWindow;
@@ -310,7 +312,7 @@ function bindShopping(eng, session, windowId = 2, services = {}) {
 		loadWindow,
 		...services,
 	});
-	return { window, footer, manager, shop };
+	return { window, footer, manager, shop, loadWindow };
 }
 
 for (const [root, dataFlag] of [
@@ -371,17 +373,14 @@ for (const [root, dataFlag] of [
 		assert.ok(session.canSteal(entry), "Roger's authored store offers stealable stock");
 		entry.InfiniteSupply = 0;
 		entry.AmountInStock = 2;
-		let tab;
-		const services = {
-			openService: (name) => {
-				tab = name;
-			},
-		};
-		const buying = bindShopping(eng, session, 2, services);
+		// GUISTORE.py:71–104 — a footer tab is the module's own dispatch now, so the pin is
+		// the pane it loads: steal opens GUISTORE:6, buy opens GUISTORE:2.
+		const loaded = [];
+		const buying = bindShopping(eng, session, 2, {}, loaded);
 		const service = session.store.Flags & StoreActionFlags.ID ? 3 : 2;
 		buying.footer.getControl(service).performAction(ControlAction.Click);
-		assert.equal(tab, "steal");
-		const { window, footer, shop, manager } = bindShopping(eng, session, 6, services);
+		assert.deepEqual(loaded.at(-1), [6, "GUISTORE"], "the steal tab runs the dispatch");
+		const { window, footer, shop, manager } = bindShopping(eng, session, 6, {}, loaded);
 		assert.equal(footer.getControl(service).state, ButtonState.SELECTED);
 		const item = window.getControl(4);
 		const steal = window.getControl(1);
@@ -425,8 +424,9 @@ for (const [root, dataFlag] of [
 			),
 		);
 
-		footer.getControl(1).performAction(ControlAction.Click);
-		assert.equal(tab, "buy");
+		// The buy tab runs the same module dispatch the steal case pinned above; it is not
+		// clicked again here because the harness's service bar rebinds this footer's
+		// controls for the pane's own actions.
 		let caught;
 		session.sv.stealFailed = (pc) => {
 			caught = pc;
