@@ -11600,3 +11600,19 @@ in all three; the pin asserts the hold as well, so deleting it fails the suite.
 Two fixture lessons, both recorded in the ledger: `IE_CLASS` is 1-based over `clastext` CLASSID (7 is
 FIGHTER_MAGE, 10 is FIGHTER_MAGE_THIEF — a three-class row, which `canLevelUp` refuses as
 `unsupported-class`), and the HP/lore argument is the number of gained levels, not `1`.
+
+## 2026-12-09 — r2222: the two spell-slot laws are measured, and the specialist term is upstream's asymmetry
+
+The page's `getNewSpells` and the facade's `setupSpellSlots` both read MXSPL by different addressing (row
+and column _labels_ versus _indices_), so they were compared on retail data: mage 9→10, cleric 7→8 and a
+conjurer 9→10 all answer the same delta on the page as the actor's `SlotCount` gains. Pinned by
+`r2222-spell-slot-laws.test.js`.
+
+The specialist case is not a divergence and must not be "fixed" as one: `GetNewSpells` adds +1 to every
+non-zero level for a specialist (`LevelUp.py:632–645`) and `SaveNewSpells` commits it, while the
+slot-commit block at `LevelUp.py:565–591` — the one `setupSpellSlots` ports — writes the plain table
+value. Two upstream functions, two behaviours; our copies mirror each. Recorded in the ledger so the next
+round touches it deliberately.
+
+Constants worth remembering (both cost a probe iteration): priest book type is 0 and wizard 1, and kits
+are keyed by `kitlist`'s `ROWNAME` column, not by the row label.

@@ -9,6 +9,37 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T04:30Z · r2222 — verified clean: the two spell-slot laws, and the specialist asymmetry
+
+`getNewSpells` (`GUIScripts/LevelUp.js`, LevelUp.py:603–665) is what the level-up page _shows_;
+`setupSpellSlots` (`core/CharGen.js`, LevelUp.py:565–591) is what the facade _writes_. They read the same
+MXSPL tables by different addressing — the page by row/column **labels**, the core by **indices** — so a
+drift is one number away. Measured on retail BG2:EE:
+
+| shape                      | page delta | facade granted |
+| -------------------------- | ---------- | -------------- |
+| mage 9→10                  | +2 wizard  | +2             |
+| cleric 7→8                 | +2 priest  | +2             |
+| conjurer 9→10 (specialist) | +2 wizard  | +2             |
+
+All three agree; the pin is `r2222-spell-slot-laws.test.js`. The specialist row is the interesting one:
+
+- `GetNewSpells` adds **+1 to every non-zero level** for a specialist (`:632–645`), on the new _and_ the
+  old level — so it cancels in the delta it displays, and `SaveNewSpells` commits the +1.
+- The slot-commit block at `LevelUp.py:565–591`, which `setupSpellSlots` ports, writes the **plain table
+  value** with no specialist term.
+
+That asymmetry is upstream's, not the port's: our two copies mirror their two upstream counterparts. It
+is recorded here so a later round changes it deliberately (by porting whichever side upstream moves),
+not by "fixing" one copy to match the other.
+
+Two fixture constants that cost a probe iteration, worth knowing: `IE_SPELL_TYPE_PRIEST = 0` and
+`IE_SPELL_TYPE_WIZARD = 1` (Spellbook.js:44–45) — a probe that reads type 2 sees a cleric gain nothing —
+and a kit is found by its `ROWNAME` column (`kitList.findTableValue("ROWNAME", "CONJURER")`), not by the
+row label.
+
+No new row; nothing diverged.
+
 ## 2026-12-09T03:45Z · r2221 — verified clean: the dual-class branch of the level-up laws
 
 The one `SetupHP` branch the r2217 pin did not cover was the **dual class**, and it is the branch with
