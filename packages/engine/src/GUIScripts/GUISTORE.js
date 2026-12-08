@@ -1752,7 +1752,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 		const rumourTable = svcInner.gameData?.loadTable?.("donarumr", true) ?? null;
 		const factor = Number(rumourTable?.queryField("RUMORRATE", "VALUE") ?? 0);
 		const chance = Math.min(factor * donation, 100);
-		const text = svcInner.getRumour?.(chance, session.store.RumoursTemple ?? "") ?? -1;
+		const text = svcInner.GetRumour?.(chance, session.store.RumoursTemple ?? "") ?? -1;
 		svcInner.game?.addGold?.(-donation);
 		const good = increaseReputation(svcInner, donation);
 		if (textarea) {
@@ -1952,7 +1952,7 @@ export function bindStoreRumourWindow(win, footer, svc) {
 		}
 		// GulpDrink law (:1922–1924): intoxication rises by the drink's Strength.
 		pc.setBase(IE.IE_INTOXICATION, intox + drink.Strength);
-		const text = svcInner.getRumour?.(drink.Strength, session.store.RumoursTavern ?? "") ?? -1;
+		const text = svcInner.GetRumour?.(drink.Strength, session.store.RumoursTavern ?? "") ?? -1;
 		if (text > -1 && textarea) {
 			textarea.appendText(getString(text));
 			textarea.appendText("\n\n");
@@ -2156,10 +2156,13 @@ export function bindStoreRentWindow(win, footer, svc) {
 		}
 		const restTable = svcInner.gameData?.loadTable?.("restheal", true) ?? null;
 		const healFor = restTable?.queryFieldSigned(index, 0) ?? 0; // GUISTORE.py:1940–1941
-		if (!svcInner.restParty) {
-			Log(LogLevel.WARNING, "GUISTORE", "RentConfirm: no restParty seam on svc");
+		// GemRB.RestParty (GUIScript.js:4387, GUIScript.cpp:11597–11635) — the binding's own
+		// name is capitalised, like GetRumour below: the GUIScript service object carries the
+		// Python binding names, not the boot facade's camelCase seams (r2208).
+		if (!svcInner.RestParty) {
+			Log(LogLevel.WARNING, "GUISTORE", "RentConfirm: no RestParty binding on svc");
 		}
-		const info = (await svcInner.restParty?.(18, 1, healFor)) ?? {
+		const info = (await svcInner.RestParty?.(18, 1, healFor)) ?? {
 			Error: true,
 			ErrorMsg: -1,
 			Cutscene: false,

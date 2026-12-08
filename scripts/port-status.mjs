@@ -45,7 +45,11 @@ function openFindings() {
 	const paths = new Set();
 	for (const row of open) {
 		const cells = (lines[row.line - 1] ?? "").split("|").map((c) => c.trim());
-		const severity = cells[2] ?? "?";
+		// The severity cell carries prose (`P3 (blocks 2b)`, `P4 (measurement)`, `low`), so the
+		// bucket comes from the leading `Pn` and anything else lands in `other` — the buckets must
+		// always sum to the row count. r2208: the four off-vocabulary cells made the page print
+		// "7 rows (0 P0 · 0 P1 · 0 P2 · 3 P3)", a total contradicted by its own parts.
+		const severity = /^P\d/u.exec(cells[2] ?? "")?.[0] ?? "other";
 		bySeverity[severity] = (bySeverity[severity] ?? 0) + 1;
 		for (const m of (cells[3] ?? "").matchAll(/`([\w./-]+\.(?:js|mjs|cpp|h|py))(?::[^`]*)?`/g)) {
 			paths.add(m[1]);
@@ -54,9 +58,29 @@ function openFindings() {
 	return { rows: open.length, bySeverity, files: paths.size };
 }
 const openDebt = openFindings();
-const severityLine = ["P0", "P1", "P2", "P3"]
-	.map((s) => `${openDebt.bySeverity[s] ?? 0} ${s}`)
-	.join(" · ");
+
+/**
+ * The round the page reports: the highest `rNNNN` the append-only decision log names, or
+ * `meta.round` when the log cannot be read. The manifest field is hand-maintained and had drifted
+ * thirty rounds behind (r2177 while HEAD was r2207) — the header of the page AGENTS.md rule 7 calls
+ * the single source of truth stated a round no one had worked in (r2208, R20-CO-02).
+ * @returns {number|null}
+ */
+function latestRound() {
+	let fromLog = 0;
+	try {
+		const text = readFileSync(join(ROOT, "docs/engine/decisions.md"), "utf8");
+		for (const m of text.matchAll(/\br(\d{3,5})\b/gu)) fromLog = Math.max(fromLog, Number(m[1]));
+	} catch (error) {
+		console.error(`port-status: cannot read the decision log: ${error.message}`);
+	}
+	return Math.max(fromLog, Number(meta.round ?? 0)) || null;
+}
+const round = latestRound();
+const severityBuckets = ["P0", "P1", "P2", "P3", "P4"]
+	.filter((s) => s !== "P4" || (openDebt.bySeverity.P4 ?? 0) > 0)
+	.concat((openDebt.bySeverity.other ?? 0) > 0 ? ["other"] : []);
+const severityLine = severityBuckets.map((s) => `${openDebt.bySeverity[s] ?? 0} ${s}`).join(" · ");
 
 // ---------------------------------------------------------------------------
 // Tallies
@@ -300,7 +324,7 @@ L.push(``);
 L.push(`# Port status — single source of truth`);
 L.push(``);
 L.push(
-	`Round **${meta.round ?? "?"}** · ${meta.updated ?? meta.ledgerGenerated ?? ""} · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)`,
+	`Round **${round ?? "?"}** · ${meta.updated ?? meta.ledgerGenerated ?? ""} · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)`,
 );
 L.push(``);
 L.push(
@@ -548,7 +572,7 @@ L.push(
 		.map(([k, v]) => `${v} ${k}`)
 		.join(
 			", ",
-		)}. These record the behavioral port milestones (rounds 1–${meta.round ?? "?"}); the mechanical ledger above records structural completeness. Full list: the \`entries\` arrays across the split ledger files (see \`scripts/manifest-io.mjs\`).`,
+		)}. These record the behavioral port milestones (rounds 1–${round ?? "?"}); the mechanical ledger above records structural completeness. Full list: the \`entries\` arrays across the split ledger files (see \`scripts/manifest-io.mjs\`).`,
 );
 L.push(``);
 if (archivedSimEntries) {

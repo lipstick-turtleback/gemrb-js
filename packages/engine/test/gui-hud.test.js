@@ -608,6 +608,10 @@ for (const [edition, install, env, packs] of [
 			openSpellbook: (type) => opened.push(["spells", type]),
 			openEquipment: () => opened.push(["equipment"]),
 			playSound: (ref) => sounds.push(ref),
+			// The bar dispatches a modal press through GemRB.SetModalState (ActionsWindow.py:791–879,
+			// r2208), so the fake carries the engine's own binding.
+			SetModalState: (...args) => eng.guiScriptSvc().SetModalState(...args),
+			ClearActions: (...args) => eng.guiScriptSvc().ClearActions(...args),
 			getView: (name) => (name === "ACTWIN" ? win : null),
 			gamePause: (mode, flags) => pauseRequests.push([mode, flags]),
 			isBG2OrEE: true,

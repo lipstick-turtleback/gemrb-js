@@ -93,7 +93,7 @@ function mkSvc({ gold = 1000, repMods = { 4: 1, 8: 100 }, rumour = 42, factor = 
 		getString: (ref) => `s${ref}`,
 		getVar: (name) => vars.get(name) ?? 0,
 		setVar: (name, value) => vars.set(name, value),
-		getRumour: (chance, table) => {
+		GetRumour: (chance, table) => {
 			rumours.push({ chance, table });
 			return rumour;
 		},

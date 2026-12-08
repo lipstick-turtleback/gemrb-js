@@ -594,14 +594,14 @@ test("the flow/modal/debug bindings keep upstream's guards", () => {
 	const idle = {
 		getInternalFlag: () => 0,
 		hasMovementInProgress: () => false,
-		modal: { State: 0 },
+		Modal: { State: 0 },
 		objects: {},
 		stop: () => logs.push("stop"),
 	};
 	const busy = {
 		getInternalFlag: () => 0,
 		hasMovementInProgress: () => true,
-		modal: { State: 0 },
+		Modal: { State: 0 },
 		objects: {},
 		stop: () => logs.push("stop"),
 		setModal: (m) => logs.push(["modal", m]),
@@ -612,17 +612,17 @@ test("the flow/modal/debug bindings keep upstream's guards", () => {
 	assert.deepEqual(logs, ["stop", ["modal", 0]]);
 	// Get/SetModalState ride Actor::Modal
 	const modalActor = {
-		modal: { State: 2, Spell: "SPWISH01" },
-		setModal: (s) => (modalActor.modal.State = s),
-		setModalSpell: (s, spell) => (modalActor.modal.Spell = spell),
+		Modal: { State: 2, Spell: "SPWISH01" },
+		setModal: (s) => (modalActor.Modal.State = s),
+		setModalSpell: (s, spell) => (modalActor.Modal.Spell = spell),
 		modalSpellSkillCheck: () => false,
 		applyModal: () => logs.push("applied"),
 	};
 	const svc2 = facade({ game: { findPC: () => modalActor, getActorByGlobalID: () => modalActor } });
 	assert.equal(svc2.GetModalState(1), 2);
 	svc2.SetModalState(1, 3, "SPDETECT");
-	assert.equal(modalActor.modal.State, 3);
-	assert.equal(modalActor.modal.Spell, "SPDETECT");
+	assert.equal(modalActor.Modal.State, 3);
+	assert.equal(modalActor.Modal.Spell, "SPDETECT");
 	// AddGameTypeHint keeps the heaviest hint
 	svc2.AddGameTypeHint("bg2", 10);
 	svc2.AddGameTypeHint("iwd2", 5);

@@ -277,9 +277,21 @@ export function bindActionsWindow(win, svc) {
 	const modal = (state, sound, channel = null) => {
 		const pc = firstSelected();
 		if (!pc) return Log(LogLevel.WARNING, "GUI", "Action bar: no actor for modal state {}", state);
-		// GemRB.SetModalState (GUIScript.cpp:11122) passes force == false, so pressing the same
-		// modal button again turns the state off (Actor.cpp:6605–6610).
-		pc.setModal(state, false);
+		// ActionsWindow.py:791–879 all read `GemRB.SetModalState (pc, MS_x)`, i.e. the GUIScript
+		// binding (GUIScript.cpp:11113–11129), never `Actor::SetModal` directly: the binding also
+		// stores the modal spell name and runs `modalSpellSkillCheck` → `ApplyModal`, so a direct
+		// `setModal` left `Modal.Spell` empty and skipped the skill check for Search, Turn Undead,
+		// Bard Song, Dance and Stealth (r2208, R20-S5-01). `force` is upstream's `false`
+		// (:11917–11919), so pressing the same button again turns the state off (Actor.cpp:6605–6610).
+		if (!svc.SetModalState) {
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"Action bar: no SetModalState binding for modal state {}",
+				state,
+			);
+		}
+		svc.SetModalState?.(pc, state);
 		// ActionsWindow.py:825 (`GemRB.PlaySound("act_07", CHAN_HITS)`) is the one modal call
 		// that names a channel; :792 and :840 pass none (GUIScript.cpp:3715–3790's
 		// `playSound(ref, channel, x, y, flags)`), and search/dance play nothing at all.
@@ -313,7 +325,13 @@ export function bindActionsWindow(win, svc) {
 		refresh();
 	};
 	const stop = () => {
-		for (const actor of game.selected) actor.clearActions();
+		// ActionsWindow.py:1231–1233 — `GemRB.ClearActions(i)` for every selected actor, the
+		// GUIScript binding (GUIScript.cpp:10778's neighbours, `:3470` here), not `Actor::clearActions`:
+		// the binding also honours IF_NOINT and resets the modal state, so a Stop press used to leave
+		// Search/Turn Undead running (r2208, R20-S5-10).
+		if (!svc.ClearActions)
+			Log(LogLevel.WARNING, "GUI", "ActionStopPressed: no ClearActions binding");
+		for (const actor of game.selected) svc.ClearActions?.(actor);
 		refresh();
 	};
 	/** EquipMostDamagingMelee / EquipRanged (ActionsWindow.py:726–740) — upstream

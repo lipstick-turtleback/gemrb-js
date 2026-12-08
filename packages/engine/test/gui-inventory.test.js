@@ -1407,7 +1407,8 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 				0,
 			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
+		// The binding name the ported GUISTORE reads (GUIScript.js:4352, r2208).
+		GetRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 	};
 
 	const bar = openStoreWindow(svc);
@@ -1574,7 +1575,8 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 				0,
 			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		getRumour: (percent, ref) => {
+		// The binding name GUISTORE reads (GUIScript.js:4352, r2208).
+		GetRumour: (percent, ref) => {
 			rumourRequests.push([percent, ref]);
 			return session.store.getDrink(1).DrinkName;
 		},
@@ -1739,10 +1741,12 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 				0,
 			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
+		// The binding name the ported GUISTORE reads (GUIScript.js:4352, r2208).
+		GetRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 		// The inn pin stubs RestParty (GUIScript.cpp:11597–11635) so no area check
-		// or day advance runs; the RentConfirm law around it stays engine-owned.
-		restParty: (...args) => {
+		// or day advance runs; the RentConfirm law around it stays engine-owned. The name is the
+		// binding's own (GUIScript.js:4387, r2208).
+		RestParty: (...args) => {
 			restCalls.push(args);
 			return { Error: false, ErrorMsg: -1, Cutscene: false };
 		},
@@ -1816,7 +1820,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 		"confirm window closed",
 	);
 
-	svc.restParty = eng.syncRestParty;
+	svc.RestParty = eng.syncRestParty;
 	const deniedTime = eng.game.gameTime;
 	click(rent.getControl(0));
 	click(rent.getControl(11));

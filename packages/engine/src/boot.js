@@ -1541,6 +1541,9 @@ export function createResourceCache(
 		// points' INFOPOINT_DIALOGS tail (AREImporter.cpp:607–612); default to the canonical store,
 		// which bootEngine fills after the cache exists.
 		hasFeature = interfaceHasFeature,
+		// GameCheck's game type (bg2/bg2ee/iwd2/pst/…): the SBGLOB scrollbar template picks its
+		// BAM and frame order per game (GUIClasses.py:15–39, r2208 R20-S6-02).
+		gameType = "",
 	} = {},
 ) {
 	const tables = new Map();
@@ -1972,7 +1975,7 @@ export function createResourceCache(
 				parsed,
 				"SBGLOB",
 				"scrollbar template",
-				() => createScrollbarTemplate(loadBamFactory),
+				() => createScrollbarTemplate(loadBamFactory, { gameType }),
 				true,
 			),
 		peekBamFont: loadBamFont,
@@ -2669,6 +2672,7 @@ export async function bootEngine({
 		compression,
 		getMilliseconds,
 		hasFeature: (flag) => (hasFeature ?? interfaceHasFeature)(flag),
+		gameType,
 	});
 	// Repeated in-process boot: release the previous boot's memoized resource bytes.
 	if (activeResourceCache && activeResourceCache !== cache) activeResourceCache.dispose?.();

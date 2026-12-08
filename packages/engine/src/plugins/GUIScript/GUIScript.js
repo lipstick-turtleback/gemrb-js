@@ -3468,7 +3468,7 @@ export const PY_BINDINGS = Object.freeze({
 		const lastPos = actor.objects?.LastTargetPos;
 		const idle =
 			!actor.hasMovementInProgress?.() &&
-			!actor.modal?.State &&
+			!actor.Modal?.State && // Actor.h:488 — capital `Modal` (r2208, R20-S5-02)
 			!actor.objects?.LastTarget &&
 			(!lastPos || lastPos.isInvalid?.()) &&
 			!actor.objects?.LastSpellTarget;
@@ -3496,7 +3496,9 @@ export const PY_BINDINGS = Object.freeze({
 	GetModalState: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("GetModalState", "actor not found", String(globalID));
-		return actor.modal?.State ?? 0;
+		// Actor.h:488 — the field is `Modal` (capital); a lowercase read answered 0 for
+		// every state and made SetModalState throw on a real actor (r2208, R20-S5-02).
+		return actor.Modal?.State ?? 0;
 	},
 	/** SetModalState (GUIScript.cpp:11113–11129) — the skill-checked modal applies
 	 * immediately (:11917–11919). */
@@ -3505,7 +3507,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!actor) return scriptError("SetModalState", "actor not found", String(globalID));
 		actor.setModal(state, false);
 		actor.setModalSpell?.(state, spell ?? "");
-		if (actor.modalSpellSkillCheck?.()) actor.applyModal(actor.modal.Spell);
+		if (actor.modalSpellSkillCheck?.()) actor.applyModal(actor.Modal.Spell);
 		return null;
 	},
 	/** DumpActor (GUIScript.cpp:4236–4246) — Actor::dump writes the debug block. */

@@ -565,6 +565,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		getMilliseconds: gameClock,
 		...createCharacterExportServices(saves),
 	});
+	// The debug handle exists as soon as the engine does: the pre-game phase (campaign menu →
+	// chargen) is the host's DEFAULT screen and never reaches the world-boot assignment far below,
+	// so a tool waiting on `__grbBoot` (scripts/shot.mjs) reported "boot never happened" on a
+	// perfectly healthy boot (r2208, R20-CO-04).
+	window.__grbBoot = eng;
 	// Rule 12 (r1702 J4): a failed TLK prefetch is reported, never swallowed into an empty
 	// string that then reads like real (empty) game text.
 	const prefetchOrEmpty = (ref) =>

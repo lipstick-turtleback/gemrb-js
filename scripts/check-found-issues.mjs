@@ -39,11 +39,13 @@ export const ARCHIVE = "docs/engine/found-issues-archive.md";
  */
 export const FLOORS = { live: 145, archive: 270 };
 
-// Two id schemes: the subsystem ids (`FA-23`, `ST-10`, `UAL-1`) and the six-auditor waves'
-// per-slice ids (`W16-S1-01`, `W17-S6-10`). The wave scheme was invisible to this parser for
-// two waves — wave 17 filed 36 rows and the count above did not move — so a wave row could
-// carry any status, including a contradiction, and no instrument would see it.
-const ID = /^(?:[A-Z]{2,4}-\d+|W\d+-S\d+-\d+)$/u;
+// Three id schemes: the subsystem ids (`FA-23`, `ST-10`, `UAL-1`), the six-auditor waves'
+// per-slice ids (`W16-S1-01`, `W17-S6-10`), and the review rounds' scoped ids
+// (`R20-DOC-01`, `R20-TEST-05`, `R20-CO-01`). The wave scheme was invisible to this parser for
+// two waves — wave 17 filed 36 rows and the count above did not move — and the review-round
+// scheme was invisible for exactly the same reason (r2208 filed eleven rows and the generated
+// page still said seven), so a row could carry any status and no instrument would see it.
+const ID = /^(?:[A-Z]{2,4}-\d+|W\d+-S\d+-\d+|R\d{2}-[A-Z]{2,6}-\d+)$/u;
 
 /**
  * The disposition a status cell records.

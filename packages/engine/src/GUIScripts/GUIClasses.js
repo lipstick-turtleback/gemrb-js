@@ -33,12 +33,36 @@ export const ViewType = Object.freeze({
 	VIEW: 254,
 });
 
-/** BG2 and BG2:EE's shared SBGLOB template (GUIClasses.py:15–41, Main.py:44–50). */
-export function createScrollbarTemplate(getAnimationFactory) {
-	const factory = getAnimationFactory("GUISCRCW");
-	if (!factory) return null;
-	// GUIScript.cpp:2021–2042 reads the six indices from the factory's cycle zero.
-	const frames = [0, 1, 2, 3, 5, 4].map((index) => factory.getFrame(index));
+/**
+ * The SBGLOB scrollbar template (GUIClasses.py:15–41, Main.py:44–50): the game's own default
+ * scrollbar BAM and its frame order, then the six indices from the factory's cycle zero
+ * (GUIScript.cpp:2021–2042).
+ *
+ * `svc` selects the game through `DefaultScrollbars`; it used to be omitted and the BG2/EE pair
+ * hardcoded, so every non-BG2 game drew BG2's `GUISCRCW` art while `createScrollbarArgs` below
+ * held the correct table (r2208, R20-S6-02). A caller that passes no `svc` falls back to the
+ * table's own unknown-game row (`scrlbar1`, GUIClasses.py's demo entry).
+ * @param {(ref: string) => object|null} getAnimationFactory
+ * @param {{gameType?: string}|null} [svc]
+ */
+export function createScrollbarTemplate(getAnimationFactory, svc = null) {
+	// A caller that does not know the game (a bare resource cache, a unit fixture) keeps the
+	// BG2/EE template this function used to hardcode; every real session knows its gameType and
+	// gets its own row of the table.
+	const game = svc?.gameType ? svc : { gameType: "bg2" };
+	const { bam, frames: order } = createScrollbarArgs(game);
+	const factory = getAnimationFactory(bam);
+	if (!factory) {
+		Log(
+			LogLevel.WARNING,
+			"GUIClasses",
+			"CreateScrollbarTemplate: no BAM {} for {}",
+			bam,
+			game.gameType,
+		);
+		return null;
+	}
+	const frames = order.map((index) => factory.getFrame(index));
 	return frames.every(Boolean) ? new ScrollBar(new Region(), frames) : null;
 }
 

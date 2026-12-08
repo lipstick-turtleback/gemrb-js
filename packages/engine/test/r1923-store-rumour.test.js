@@ -139,7 +139,7 @@ function mkSvc({
 		getVar: (name) => getGuiDictionary().get(name) ?? vars.get(name) ?? 0,
 		setVar: (name, value) => vars.set(name, value),
 		GameGetSelectedPCSingle: () => pc,
-		getRumour: (chance, table) => {
+		GetRumour: (chance, table) => {
 			rumours.push({ chance, table });
 			return rumour;
 		},

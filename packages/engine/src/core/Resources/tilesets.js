@@ -75,12 +75,34 @@ export function resolveTilesetPages(
 			tis.pvrPages.set(page, null);
 			continue;
 		}
-		const pageName = tis.pvrzName(page);
+		let pageName = tis.pvrzName(page);
+		let raw = getPage(pageName);
+		// A night tileset whose install ships no `…N`-page: upstream's literal `{:.4}` name
+		// (which drops the night marker) is the day page, so that is the fallback — logged,
+		// because a night tileset reading day art is a visible divergence (rule 12).
+		if (!raw && tis.nightSuffix?.()) {
+			const dayName = tis.pvrzDayName(page);
+			const dayRaw = getPage(dayName);
+			if (dayRaw) {
+				logger.once?.(
+					`tis-pvrz-night-fallback:${pageName}`,
+					LOG_LEVEL.WARNING,
+					"TISImporter",
+					"night tileset {} has no PVRZ page {} — using the day page {} (TISImporter.cpp:112–121)",
+					name,
+					pageName,
+					dayName,
+				);
+				pageName = dayName;
+				raw = dayRaw;
+			}
+		}
+		// A page already decoded by another tileset (the shared cache) is reused without a
+		// second getPage/parse — the effect GetResourceHolder has upstream.
 		if (decodedPages?.has(pageName)) {
 			tis.pvrPages.set(page, decodedPages.get(pageName));
 			continue;
 		}
-		const raw = getPage(pageName);
 		if (!raw) {
 			logger.once?.(
 				`tis-pvrz-missing:${pageName}`,
@@ -172,7 +194,11 @@ export function createTilesetLoader({
 			if (tis?.pvr) {
 				for (const page of tis.pvrPageList()) {
 					if (page > 0xffff) continue;
-					await loadPvrBytes(tis.pvrzName(page));
+					// Preload the page the resolution will read: the night page when the tileset
+					// is a night variant, else the day page it falls back to (r2208).
+					if (!(await loadPvrBytes(tis.pvrzName(page))) && tis.nightSuffix?.()) {
+						await loadPvrBytes(tis.pvrzDayName(page));
+					}
 				}
 				resolveTilesetPages(tis, {
 					name: key,

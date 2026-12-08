@@ -102,12 +102,21 @@ const resref = (name) => name.slice(0, RESREF_SIZE).toLowerCase();
 /** IsAlive (Game.cpp:145–151) — not dead (petrified counts as alive). */
 const isAlive = (actor) => !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
 
-/** FindPC / FindNPC (Game.cpp:171–205). Party positions are one-based. */
+/**
+ * FindPC / FindNPC (Game.cpp:171–205). Party positions are one-based. A selector that is
+ * already a roster member is returned as-is: upstream has two `GetSelectedPCSingle`
+ * overloads — the party index (`Game.cpp:547–550`) and the Actor (`:552–561`) — and this
+ * port's getter mirrors the second, so the upstream-shaped call
+ * `game->FindPC(game->GetSelectedPCSingle())` (GUIScript.cpp:10373) hands this function an
+ * Actor. Without the branch it threw `selector.toLowerCase is not a function`
+ * (r2208, R20-MAGIC-06).
+ */
 function findRosterActor(actors, selector) {
+	if (selector && typeof selector === "object") return actors.includes(selector) ? selector : null;
 	const matches =
 		typeof selector === "number"
 			? (actor) => Number(actor.InParty) === selector
-			: (actor) => actor.getScriptName().toLowerCase() === selector.toLowerCase();
+			: (actor) => actor.getScriptName().toLowerCase() === String(selector).toLowerCase();
 	return actors.find(matches) ?? null;
 }
 

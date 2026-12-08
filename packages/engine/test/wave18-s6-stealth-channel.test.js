@@ -79,6 +79,10 @@ async function bootBar() {
 		spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
 		UseItem: () => {},
 		playSound: (ref, channel) => sounds.push([ref, channel ?? null]),
+		// The bar dispatches modals through the binding (ActionsWindow.py:791–879, r2208), so the
+		// fake carries the engine's own so the test pins production behaviour.
+		SetModalState: (...args) => eng.guiScriptSvc().SetModalState(...args),
+		ClearActions: (...args) => eng.guiScriptSvc().ClearActions(...args),
 	});
 	return { eng, pc, sounds };
 }

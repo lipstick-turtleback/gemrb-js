@@ -155,8 +155,9 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 	// a previous long list cannot offset the next character's short list.
 	vars.set("HLATopIndex", 0);
 	if (list.length > 25) {
-		const scrollbar = createScrollbarTemplate((ref) =>
-			svc.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
+		const scrollbar = createScrollbarTemplate(
+			(ref) => svc.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
+			svc,
 		);
 		if (scrollbar) {
 			scrollbar.controlId = 1000;

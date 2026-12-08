@@ -143,7 +143,7 @@ function mkSvc({ gameType = "bg2ee", gold = 100, prices = [5, 0, 20, 0], rest = 
 			confirmWindows++;
 			return mkRentConfirmWindow();
 		},
-		restParty: async (...args) => {
+		RestParty: async (...args) => {
 			thrown.push(args);
 			return restInfo;
 		},

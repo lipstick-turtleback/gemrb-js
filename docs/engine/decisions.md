@@ -11196,3 +11196,83 @@ Result: `check-oracle-cites` reports 0 off-definition, 0/0 off-start, 0/0 early,
 ceilings are **0**, so the strict rule is the default and any new drift fails the gate. New switches
 (`--range-list-limit`, `--drift-json`) exist so the next batch can list and diff the whole backlog
 instead of re-deriving it.
+
+## 2026-12-08 — r2208: the full quality review, and the four seams a player could feel (R20-*)
+
+The round the user asked for a project-wide quality and completeness review, with a specific
+question — do all the game mechanics and all the UI windows work? — so the round was **behavioural**
+rather than another reading pass: the gates, every permanent soak harness against a retail BG2:EE
+install, the real host driven in headless Chromium, and seven auditors who had to produce executable
+evidence. Report: [`audit-review-2026-12-08.md`](audit-review-2026-12-08.md).
+
+Breadth came out clean: 8 611 tests green; `npm run check` green across fifteen gates; every item
+(2 867), spell (1 648), store (172), dialog (2 884) and creature (4 735) of the retail install ran
+through the port with no exception; 476/476 authored windows render, 4 449/4 449 controls answer
+input, and the stock menu → intro → campaign-select → single-player chain works in a browser.
+
+What failed was **wiring**, in four places a player would feel, and every one of them was invisible
+to the test that claimed the area. All four are fixed with pins that fail when the patch is reverted:
+
+1. **Scroll scribing was impossible** (R20-MAGIC-01). `Spellbook.js:239/:241` called
+   `pc.getAbilityBonus(IE_INT, column, intelligence)` — `Actor::GetAbilityBonus`, the AD&D `stat/2-5`
+   modifier, which ignores the column and answered -5/-4 for every intelligence. `known >= -4` is
+   always true, so every scroll reported "spellbook full". Upstream's three-argument form is the
+   GUIScript binding `GemRB.GetAbilityBonus` → `GetIntelligenceBonus` (GUIScript.cpp:10373–10415),
+   which the port already had. Pin: `r2208-scroll-scribing.test.js` (the fake actor throws if
+   `getAbilityBonus` is touched at all).
+2. **Five modal action-bar buttons did nothing** (R20-S5-01). The bar called `Actor::SetModal`
+   directly instead of `GemRB.SetModalState` (ActionsWindow.py:791–879), so `Modal.Spell` stayed
+   empty and the skill check never ran: Search, Turn Undead, Bard Song, Dance and Stealth were inert
+   from the bar. Stop had the same shape (`clearActions` vs `GemRB.ClearActions`). Pins:
+   `r2208-store-and-actionbar-seams.test.js` drives the authored GUIW row and asserts the binding.
+   The same audit found `GUIScript.js` reading `actor.modal` where the field is `Modal`
+   (Actor.h:488) — a real `TypeError` on `SetModalState`, hidden by a test whose fake fabricated
+   the lowercase field (that fake is corrected too).
+3. **Inn rooms charged and never rested; drinks and donations never produced a rumour**
+   (R20-S3-01/-02/-03). `GUISTORE` asked for `svcInner.restParty` / `svcInner.getRumour`, camelCase
+   names the GUIScript service object does not carry — the bindings are `RestParty` and `GetRumour`
+   (GUIScript.js:4387/:4352). Behind `?.`, so nothing failed loudly: gold left the party, no rest
+   happened, the error box was blank.
+4. **Every outdoor area drew its night tiles from the day page** (R20-CO-01). `pvrzName` builds
+   `{first char}{4 digits}{page}`, following TISImporter.cpp:112–121 — whose own comment says the
+   suffix is "the four digits of the area code, **the optional 'N' from night tilesets**", while its
+   `{:.4}` truncates that 'N' away. The install ships both families (`A030000…` and `A0300N00…`):
+   measured on AR0300N, 5 229 of 5 324 tiles decoded from the wrong image and 95 asked for a region
+   outside the page. **Deliberate deviation, recorded here per rule 1:** the port keeps the night
+   marker, and falls back to the day page (upstream's literal result) only when an install has no
+   night page, logging the fallback. 31/31 night tilesets in the retail key carry `…N` pages, so no
+   game is served by the truncated name. Pin: `r2208-night-pvrz-pages.test.js`, including a real-data
+   case that decodes all 5 324 tiles of AR0300N with 0 refusals.
+
+Smaller fixes in the same round: the SBGLOB scrollbar template now picks the game's own BAM and
+frame order (GUIClasses.py:15–39) instead of hardcoding BG2's pair — a caller with no game type keeps
+the old default; `TextArea`'s touch spacing reads `EventMgr.TouchInputEnabled` (the class static,
+EventMgr.cpp:49) instead of a property nothing assigns; `window.__grbBoot` is set when the engine
+exists, so `scripts/shot.mjs` no longer reports "boot never happened" on the campaign menu; the
+generated status page derives its round from the decision log instead of a hand-kept counter that had
+drifted thirty rounds, and its open-findings severity buckets now sum to the row count (four ledger
+rows carry severity prose the bucket loop dropped); `soak-creatures` unpauses per creature — a
+creature script that pauses the game stops `Map::Update`, so nothing was cleaned up and the run OOM'd
+at 1 GB with 302 actors left on the map (unpaused: 5).
+
+The lasting quality finding is the **docs**: 90 evidence links across `mechanics/` and `specs/` still
+point at `packages/sim/`, deleted rounds ago, and the pages' "grb-js" columns contradict the shipped
+engine in both directions (they call implemented mechanics missing — dual-wield, monk APR, backstab,
+the die-XP chain, weapon-style AC — and describe absent ones as present). Those are filed open, not
+rewritten here: a page rewritten from a stale snapshot is how this happened.
+
+Post-fix verification (same round): every fix above switched a script to a **binding name**, and a
+green unit test only proves the name the test's fake carries — so the real facade was probed on the
+retail install (`grb-tmp/probe-svc-bindings.mjs`). `SetModalState`, `ClearActions`, `RestParty`,
+`GetRumour`, `GetAbilityBonus` all resolve on `guiScriptSvc()`; `GetAbilityBonus(IE_INT,1,18)` = 9 and
+`(IE_INT,2,18)` = 18 off `intmod` (so `known >= 18` is the real full-book threshold, not the `-4` the
+round found), `SetModalState(pc,4)` writes `Modal { State: 4, Spell: 'TURN' }`, `ClearActions` clears
+it, and `RestParty(18,1,0)` answers the refusal dict. The probe also found `R20-MAGIC-06`:
+`GemRB.GetAbilityBonus` threw `TypeError: selector.toLowerCase is not a function`, because
+`Game.findPC` took only a party index or a scripting name while the binding calls the upstream shape
+`game->FindPC(game->GetSelectedPCSingle())` (GUIScript.cpp:10373) and the port's getter answers the
+Actor overload (Game.cpp:552–561). Fixed in `core/Game.js` (`findRosterActor` returns an
+already-resolved roster member, a stranger answers null like upstream's `nullptr`), pinned by
+`r2208-findpc-actor-selector.test.js`. Lesson for `lessons-learned.md`: a test that asserts a binding
+**name** against a hand-built fake pins the fake; only the real facade answers whether the name
+exists.

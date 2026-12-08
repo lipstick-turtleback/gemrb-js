@@ -192,8 +192,9 @@ export function openSpellsWindow(
 	let scrollbar = window.getControl(ee ? 40 : 1000);
 	if (enhance) {
 		// LUSpellSelection.py:143–149 adds the last icon and scrollbar in classic.
-		const template = createScrollbarTemplate((ref) =>
-			svc.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
+		const template = createScrollbarTemplate(
+			(ref) => svc.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
+			svc,
 		);
 		if (template) {
 			scrollbar = template;

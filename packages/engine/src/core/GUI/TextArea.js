@@ -14,7 +14,7 @@ import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { Control, ControlAction, ControlType, INVALID_VALUE } from "./Control.js";
-import { KeyDownMask } from "./EventMgr.js";
+import { EventMgr, KeyDownMask } from "./EventMgr.js";
 import { ScrollView } from "./ScrollView.js";
 import { IE_FONT_ALIGN_RIGHT } from "./TextSystem/Font.js";
 import { GemMarkupParser } from "./TextSystem/GemMarkup.js";
@@ -112,7 +112,10 @@ export class SpanSelector extends ContentContainer {
 			selOption.appendContent(new TextSpan(opts[i], null, null, flexFrame)); // :50
 			this.addSubviewInFrontOfView(selOption);
 			this.spans.push(selOption);
-			if (ta.events?.touchInputEnabled) {
+			// EventMgr::TouchInputEnabled is a CLASS STATIC upstream (EventMgr.cpp:49), not a
+			// property of a window's event manager; reading `ta.events` — assigned by nothing —
+			// made the touch spacing unreachable (r2208, R20-TXT-01).
+			if (EventMgr.TouchInputEnabled) {
 				// keeping the options spaced out (for touch screens) (:53–56)
 				r.y += ta.lineHeight();
 			}
@@ -156,7 +159,8 @@ export class SpanSelector extends ContentContainer {
 		// rows may not exist yet: ContentContainer's ctor runs SizeChanged first
 		for (const span of this.spans ?? []) {
 			span.setFrame(r);
-			if (this.ta.events?.touchInputEnabled) r.y += this.ta.lineHeight();
+			// EventMgr::TouchInputEnabled, the class static (EventMgr.cpp:49, :88–91).
+			if (EventMgr.TouchInputEnabled) r.y += this.ta.lineHeight();
 			r.y += span.frame.h;
 		}
 		this.frame.h = Math.max(this.frame.h, r.y + margin.bottom);

@@ -133,7 +133,6 @@ test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", (
 	const base = (level, knownCount, intelligence, difficulty) => ({
 		pc: {
 			getStat: (stat) => (stat === IE.IE_INT ? intelligence : 0),
-			getAbilityBonus: (_stat, bonus, value) => (bonus === 1 ? (value >= 18 ? 2 : 1) : 2),
 			spellbook: {
 				getKnownSpellsCount: () => knownCount,
 				getKnownSpell: () => null,
@@ -142,6 +141,11 @@ test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", (
 		svc: {
 			getSpell: () => ({ SpellLevel: level }),
 			gs: { getVar: (name) => (name === "Difficulty Level" ? difficulty : 0) },
+			// GemRB.GetAbilityBonus (GUIScript.cpp:10373–10415) — the intmod columns. The old
+			// shape read `pc.getAbilityBonus` (Actor::GetAbilityBonus, `stat/2-5`), which answered
+			// -5/-4 for every intelligence and made every scroll "spellbook full" (r2208,
+			// R20-MAGIC-01); the actor no longer carries the seam at all.
+			GetAbilityBonus: (_stat, column, value) => (column === 1 ? (value >= 13 ? 3 : 1) : 2),
 		},
 	});
 
@@ -156,7 +160,6 @@ test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", (
 			getKnownSpell: () => ({ SpellResRef: "spcl301" }),
 		},
 		getStat: () => 18,
-		getAbilityBonus: () => 2,
 	};
 	assert.equal(cannotLearnSlotSpell(base(3, 0, 18, 1).svc, knownPc, "spcl301"), LSR_KNOWN);
 	// core+ difficulty: level above the intelligence bonus (LSR_LEVEL)
@@ -253,6 +256,8 @@ test("The item description window dispatches special uses in the upstream order 
 		},
 		getString: (ref) => `str${ref}`,
 		getSpell: () => ({ SpellLevel: 3 }),
+		// GemRB.GetAbilityBonus (GUIScript.cpp:10373–10415): the intmod columns for INT 18.
+		GetAbilityBonus: (_stat, column) => (column === 1 ? 11 : 18),
 		refresh: () => {},
 		UseItem: (_actor, slot) => {
 			press.use = slot;
@@ -306,9 +311,10 @@ test("The item description window dispatches special uses in the upstream order 
 	assert.equal(windows[7].getControl(3).text, "str10830");
 	assert.equal(windows[7].getControl(0).text, "str11973");
 
-	// a full book answers the BG2 "full" strref and the failure sound
+	// a full book answers the BG2 "full" strref and the failure sound. The limit is the intmod
+	// column (GemRB.GetAbilityBonus, GUIScript.cpp:10373–10415), not an actor method (r2208).
 	pc.spellbook.getKnownSpellsCount = () => 2;
-	pc.getAbilityBonus = () => 1;
+	svc.GetAbilityBonus = () => 1;
 	openItemInfoWindow(svc, { value: 4 }, false);
 	windows[5].getControl(9).fn();
 	assert.equal(press.sound, "EFF_M10");

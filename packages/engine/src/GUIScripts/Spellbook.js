@@ -236,9 +236,39 @@ export function cannotLearnSlotSpell(svc, pc, spellRef) {
 	// core+ difficulties need enough intelligence for this level of spell
 	const intelligence = pc.getStat(IE.IE_INT);
 	const hard = (svc.gs?.getVar?.("Difficulty Level") ?? 0) >= 3;
-	if (hard && level > pc.getAbilityBonus(IE.IE_INT, 1, intelligence)) return LSR_LEVEL;
+	// GemRB.GetAbilityBonus (Spellbook.py:722, :729 → GUIScript.cpp:10373–10415 → Interface.cpp:3974–3980):
+	// the intmod table's column, NOT `Actor.getAbilityBonus`, which is the AD&D `stat/2-5` modifier and
+	// ignores the column — reading it here answered -5/-4 for every intelligence, so `known >= -4` was
+	// always true and every scroll reported "spellbook full" (r2208, R20-MAGIC-01).
+	const intBonus = (column) => intelligenceBonus(svc, column, intelligence);
+	if (hard && level > intBonus(1)) return LSR_LEVEL;
 	const known = pc.spellbook?.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, level - 1) ?? 0;
-	if (known >= pc.getAbilityBonus(IE.IE_INT, 2, intelligence)) return LSR_FULL;
+	if (known >= intBonus(2)) return LSR_FULL;
+	return 0;
+}
+
+/**
+ * `GemRB.GetAbilityBonus(IE_INT, column, value)` — the `intmod` table (GUIScript.cpp:10373–10415,
+ * `core->GetIntelligenceBonus`, Interface.cpp:3974–3980). A headless facade may carry only the
+ * table (`gameData.getIntelligenceBonus`), which is the same law one layer down; a caller that has
+ * neither is a wiring bug and is logged (rule 12) rather than silently answering 0.
+ * @param {object} svc GUIScript service bag
+ * @param {number} column intmod column
+ * @param {number} value the INT stat
+ * @returns {number}
+ */
+function intelligenceBonus(svc, column, value) {
+	const fromBinding = svc.GetAbilityBonus?.(IE.IE_INT, column, value);
+	if (typeof fromBinding === "number") return fromBinding;
+	const fromTable = svc.gameData?.getIntelligenceBonus?.(column, value);
+	if (typeof fromTable === "number") return fromTable;
+	Log(
+		LogLevel.WARNING,
+		"Spellbook",
+		"CannotLearnSlotSpell: no intelligence-bonus source for column {} (INT {})",
+		column,
+		value,
+	);
 	return 0;
 }
 

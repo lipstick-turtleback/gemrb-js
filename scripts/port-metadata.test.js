@@ -131,3 +131,43 @@ test("every engine module states its upstream provenance", () => {
 		"add a `// GemRB port: <upstream>` / `// Port addition:` header line (L-8)",
 	);
 });
+
+// r2208 (R20-CO-02, R20-CO-03) — the generated status page's two headline numbers must be true:
+// the round it reports, and the severity buckets of its open-findings line. Both were wrong on the
+// tree that carried wave 19: the header said "Round 2177" while HEAD was r2207, and the line read
+// "7 open rows (0 P0 · 0 P1 · 0 P2 · 3 P3)" because four ledger rows carry severity prose the
+// bucket loop did not understand.
+
+/** The generated page's headline open-findings line. */
+function openFindingsLine() {
+	const text = readFileSync(join(ROOT, "docs/engine/port-status.md"), "utf8");
+	const match = text.match(/Open verification findings:\*\* \*\*(\d+) rows\*\* \(([^)]*)\)/u);
+	assert.ok(match, "the generated page carries the open-findings line");
+	return { total: Number(match[1]), buckets: match[2] };
+}
+
+/** Sum the `N Pn` / `N other` buckets of that line. */
+function bucketSum(line) {
+	return [...line.buckets.matchAll(/(\d+) [A-Za-z0-9]+/gu)].reduce(
+		(sum, m) => sum + Number(m[1]),
+		0,
+	);
+}
+
+test("the open-findings line's severity buckets sum to its row count", () => {
+	const { total, buckets } = openFindingsLine();
+	assert.equal(
+		bucketSum({ buckets }),
+		total,
+		`buckets (${buckets}) must sum to the ${total} open rows — an off-vocabulary severity lands in 'other'`,
+	);
+});
+
+test("the status page reports the newest round the decision log names", () => {
+	const decisions = readFileSync(join(ROOT, "docs/engine/decisions.md"), "utf8");
+	let newest = 0;
+	for (const m of decisions.matchAll(/\br(\d{3,5})\b/gu)) newest = Math.max(newest, Number(m[1]));
+	const text = readFileSync(join(ROOT, "docs/engine/port-status.md"), "utf8");
+	const reported = Number(text.match(/^Round \*\*(\d+)\*\*/mu)?.[1]);
+	assert.ok(reported >= newest, `page says round ${reported}, the decision log reaches ${newest}`);
+});
