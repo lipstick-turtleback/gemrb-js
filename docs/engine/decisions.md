@@ -11574,3 +11574,14 @@ Two moves, on purpose different:
 The instrument is pinned by `scripts/check-found-issues.test.js`: 136 fixture rows are clean, 137 are
 one problem naming the ceiling. Worth remembering when adding a rule: a convention without a count is
 a convention nobody keeps.
+
+## 2026-12-09 — r2220: the CHU audits re-run on the post-r2219 tree (verified clean)
+
+r2215–r2219 touched the level-up laws, the party-member factory and two gates. The authored CHU pack is
+the surface that would notice a window regression first, so both permanent audits were re-run on this
+tree: **476/476 windows rendered** (`chu:gallery`, 35 packs, 2.40 GiB peak) and **4 449/4 449 controls
+dispatching with 0 exceptions and 0 missing controls** (`chu:interact`, 1.98 GiB peak). The suite is
+8 664/0/211 on the same tree.
+
+The only log lines are the two already accepted in `known-issues.md`. No fix this round; the ledger gets
+a verified-clean section so the next round can trust this baseline instead of re-running the sweeps.

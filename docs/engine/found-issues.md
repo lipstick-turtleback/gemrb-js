@@ -9,6 +9,27 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T03:00Z · r2220 — verified clean: every authored CHU window still builds and answers after r2215–r2219
+
+The four rounds before this one changed the level-up laws (`LUCommon.js`), the actor factory
+(`boot.js`) and two gates; the CHU pack is the one surface that exercises all authored windows against
+the real retail data. Both permanent audits re-run clean on this tree:
+
+- **`npm run chu:gallery`** — **476 / 476** windows rendered (35 packs), per-window PNGs plus the
+  per-pack contact sheets; peak tree RSS 2.40 GiB under the 4 GB ceiling. No engine errors.
+- **`npm run chu:interact`** — **35 packs, 476 windows, 0 windows errored, 4 449 controls,
+  0 controls missing, 208 carrying an action at bare-import time, 0 exceptions**; peak 1.98 GiB. The
+  unconsumed `MouseUp` share is upstream law (`WindowManager.cpp:409–417`), unchanged from the r2208
+  baseline.
+- `npm test` **8 664 passed / 0 failed / 211 skipped** on the same tree (the r2219 round's totals).
+
+The two log lines the sweeps print are the accepted ones in
+[`known-issues.md`](known-issues.md): `WORLD` window 5's four missing `ACTFIGHT` BAMs (retained
+buttons) and `ScrollView`'s missing default scrollbar template.
+
+Nothing to fix; no new row. Recorded so a later round need not re-run the sweeps to know this tree is
+sound.
+
 ## 2026-12-09T02:10Z · r2219 — the ledger gets an instrument for its own rule (R21-LED-01, fixed)
 
 Rule 18 says a fixed row moves to the archive in the round that fixes it. Nothing checked, so 22
