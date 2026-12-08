@@ -441,6 +441,9 @@ export class SaveGameIterator {
 	}
 
 	#saveFailed() {
+		// rule 12: exempt — every caller names the slot and the reason before falling through
+		// to here (`Saving '{}' failed`, `CreateSavePath`'s directory failure), so this is the
+		// user-facing tail of a failure that is already on the console, not a silent one.
 		this.services.displayMsgCentered?.(HCStrings.CantSave);
 		return GEM_ERROR;
 	}

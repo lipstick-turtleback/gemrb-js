@@ -68,7 +68,17 @@ export class SaveGameAREExtractor {
 	copyRetainedAREs(destStream, trackLocations = false) {
 		if (!this.saveGame) return GEM_OK;
 		const saveGameStream = this.saveGame.getSave();
-		if (!saveGameStream) return GEM_ERROR;
+		if (!saveGameStream) {
+			// rule 12 port addition (upstream is silent here): the SAV archive is the only
+			// source of the retained AREs, so a missing stream means the copy produced nothing.
+			Log(
+				LogLevel.ERROR,
+				"SaveGameAREExtractor",
+				"copyRetainedAREs: the save game hands out no SAV stream ({} retained areas)",
+				this.areLocations.size,
+			);
+			return GEM_ERROR;
+		}
 		if (trackLocations) this.newAreLocations.clear();
 
 		let i = 0;
@@ -110,6 +120,8 @@ export class SaveGameAREExtractor {
 
 	/** extractARE (SaveGameAREExtractor.cpp:88–96). */
 	extractARE(key) {
+		// rule 12: exempt — extractByEntry names the failing entry and its reason; a
+		// second line here would report the same refusal twice.
 		if (this.areLocations.has(key) && this.extractByEntry(key) !== GEM_OK) return GEM_ERROR;
 		return GEM_OK;
 	}
@@ -117,7 +129,16 @@ export class SaveGameAREExtractor {
 	/** extractByEntry (SaveGameAREExtractor.cpp:98–127). */
 	extractByEntry(key) {
 		const saveGameStream = this.saveGame.getSave();
-		if (!saveGameStream) return GEM_ERROR;
+		if (!saveGameStream) {
+			// rule 12 port addition (upstream is silent here).
+			Log(
+				LogLevel.ERROR,
+				"SaveGameAREExtractor",
+				"extractByEntry: no SAV stream for entry '{}'",
+				key,
+			);
+			return GEM_ERROR;
+		}
 		saveGameStream.seek(this.areLocations.get(key), GEM_STREAM_START);
 		const declen = saveGameStream.readDword();
 		const complen = saveGameStream.readDword();
@@ -129,6 +150,18 @@ export class SaveGameAREExtractor {
 			declen,
 		);
 		const returnValue = cached ? GEM_OK : GEM_ERROR;
+		// rule 12 port addition (upstream returns the code and says nothing): the cache
+		// stream refusing the slice is why an area cannot be restored from a save.
+		if (returnValue === GEM_ERROR) {
+			Log(
+				LogLevel.ERROR,
+				"SaveGameAREExtractor",
+				"extractByEntry: entry '{}' could not be decompressed (complen {}, declen {})",
+				key,
+				complen,
+				declen,
+			);
+		}
 		// :127 — `delete saveGameStream` before the location bookkeeping
 		saveGameStream.close?.();
 		this.areLocations.delete(key);

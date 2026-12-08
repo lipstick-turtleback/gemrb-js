@@ -2,8 +2,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
-import { BinaryFormatError } from "../src/core/errors.js";
-import { openBifArchive } from "../src/plugins/BIFImporter/BIFImporter.js";
+import { BinaryFormatError, GEM_ERROR } from "../src/core/errors.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
+import { BIFImporter, openBifArchive } from "../src/plugins/BIFImporter/BIFImporter.js";
 import { buildBif, memoryRandomAccess } from "./helpers/fixtures.js";
 
 const zlibService = { inflate: async (bytes) => new Uint8Array(inflateSync(bytes)) };
@@ -111,4 +118,32 @@ test("BIFImporter: lazy mode reads only header+tables and serves entries by rang
 	assert.ok(maxEnd <= bytes.length);
 	// the whole file was never requested as one read
 	assert.ok(archive.reader.size < bytes.length, "only header + tables are resident");
+});
+
+// --- rule 12 (r2156): the refusals OpenArchive reports with nothing on the console.
+
+function captureLogs(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		return { lines, result: fn() };
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
+
+test("OpenArchive names an archive it cannot open (rule 12 port addition, BIFImporter.cpp:76–135)", () => {
+	const importer = new BIFImporter();
+	const missing = "/nonexistent-r2156/missing.bif";
+	const { lines, result } = captureLogs(() => importer.openArchive(missing));
+	assert.equal(result, GEM_ERROR);
+	assert.match(lines.join("\n"), new RegExp(`OpenArchive: cannot open '${missing}'`));
 });

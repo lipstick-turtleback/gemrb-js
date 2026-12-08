@@ -9852,3 +9852,39 @@ so, the same way `check-found-issues` checks bookkeeping rather than truth.
 
 Gates: see the commit. SF-1/SF-2 are recorded in `found-issues.md` with the sweep's verified-clean
 note; the plan records the round as item 74.
+
+## 2026-12-08 — the refusal half: `GEM_ERROR` gets a branch-level guard (r2156)
+
+`check-catch-logs` (r2155) closed the caught-exception half of rule 12. The other half —
+"every error, refusal, guard early-return, `false`/`GEM_ERROR` result" — has no cheap static
+signature in general: a `return false` is a refusal in one function and an ordinary answer in
+the next. But `GEM_ERROR` is different. It is the engine's one unambiguous refusal value, the
+population is **37 sites in 494 engine files**, and that is small enough to review by reading
+once and then keep honest mechanically.
+
+`scripts/check-refusal-logs.mjs` does that. Two versions were tried and the mutation check
+picked between them: the first asked that the *function* containing the `return GEM_ERROR` log
+somewhere, and deleting `OpenArchive: cannot open '{}'` still passed, because a sibling branch
+logged. The shipped rule is the **innermost `{…}` block** that holds the return, or a
+`rule 12: exempt` marker on the function. On the tree: 37 sites, 1 exempt, 0 unlogged, and
+deleting any single log fails at that exact line.
+
+The read found **eleven** refusals GemRB reports with nothing on the console, on two paths that
+matter:
+
+- `SaveGameAREExtractor.copyRetainedAREs`/`extractByEntry` (3) — the path that puts an area back
+  after a save is loaded. A missing SAV stream or a refused decompression left a blank area and
+  no reason.
+- `BIFImporter.openArchive`/`readBIF` (7) — an unopenable BIF, five different ways (no file, an
+  unknown signature, a decompressor that produced no stream, a stream that is not a BIF, an
+  empty index, a truncated entry table). Each one makes an archive's whole contents unreachable.
+
+All eleven are marked port additions (`rule 12 port addition`, upstream silent, cite included),
+following the rule's own instruction for exactly this case. Two of them are pinned behaviourally
+rather than only by the guard, because a log nobody can observe is not a pin:
+`batch31-savegamearextractor.test.js` captures the two extractor lines, `bif.test.js` the
+`OpenArchive` one.
+
+Scope, stated so the guard is not mistaken for more than it is: `false`/`-1` results stay out (no
+reliable signature), and a log written *after* the return does not count — it is unreachable. The
+header says both.
