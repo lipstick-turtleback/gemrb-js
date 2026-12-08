@@ -24,7 +24,7 @@ export function onLoad(svc) {
 }
 
 /**
- * SetupSpellsWindow (Spells.py:19–70) — the spell step in both modes.
+ * SetupSpellsWindow (Spells.py:19–72) — the spell step in both modes.
  *
  * Chargen first clears what the charbase left behind: the memorisable domain slots (`:37–39`) and
  * every known spell of every book the class uses (`:42–47`), then re-learns through
@@ -78,12 +78,12 @@ export function setupSpellsWindow(svc, chargen = 0) {
 	// :38–40 — charbase reserves domain slots, so nuke them
 	if (chargen) unsetupSpellLevels(actor, "MXSPLCLR", IE_IWD2_SPELL_DOMAIN, 1, svc);
 
-	// :42–47 — nullify any previous spells, then learn this class's books
+	// :42–51 — nullify any previous spells, then learn this class's books
 	if (chargen) {
 		const classSkills = tables?.ClassSkills;
 		for (let row = 0; row < (classSkills?.getRowCount?.() ?? 0); row++) {
-			const rowName = classSkills.getRowName(row); // :44
-			// :45 — upstream compares the *text* against "*" and only then uses it as a book type,
+			const rowName = classSkills.getRowName(row); // :46
+			// :47 — upstream compares the *text* against "*" and only then uses it as a book type,
 			// so a row without a spellbook is skipped instead of being read as book 0.
 			const spellBookTypeText = tableGetValue(classSkills, rowName, "SPLTYPE", GTV.STR);
 			if (spellBookTypeText !== "*") {
@@ -95,24 +95,24 @@ export function setupSpellsWindow(svc, chargen = 0) {
 					0,
 					0,
 					svc,
-				); // :46–47
+				); // :48–49
 			}
 		}
-		removeKnownSpells(actor, IE_IWD2_SPELL_DOMAIN, 1, 9, 0, 0, svc); // :48
+		removeKnownSpells(actor, IE_IWD2_SPELL_DOMAIN, 1, 9, 0, 0, svc); // :50
 	}
-	learnAnySpells(svc, actor, className, chargen); // :49
+	learnAnySpells(svc, actor, className, chargen); // :51
 
-	// :51–53 — a class without a spell table, or a non-sorcerer book on a level-up, has no picks
-	const bookType = tableGetValue(tables?.ClassSkills, className, "BOOKTYPE", GTV.INT); // :52
+	// :52–56 — a class without a spell table, or a non-sorcerer book on a level-up, has no picks
+	const bookType = tableGetValue(tables?.ClassSkills, className, "BOOKTYPE", GTV.INT); // :54
 	const canLearn = chargen || isSorcererBook(bookType);
 	if (spellTableName === "*" || !canLearn) {
 		if (chargen)
-			svc.SetNextScript("CharGen7"); // :61
-		else finishLevelUp(svc); // :63
+			svc.SetNextScript("CharGen7"); // :58
+		else finishLevelUp(svc); // :59–61
 		return null;
 	}
 
-	// :68–72 — pass the effective caster level: the level this book already had
+	// :64–72 — pass the effective caster level: the level this book already had
 	let passedLevel = level;
 	if (!chargen) {
 		if (classIndex < 0 || !LEVELS[classIndex]) {
@@ -124,7 +124,7 @@ export function setupSpellsWindow(svc, chargen = 0) {
 			);
 			return null;
 		}
-		passedLevel = svc.GetPlayerStat(myChar, LEVELS[classIndex]); // :70 — the global id, as upstream
+		passedLevel = svc.GetPlayerStat(myChar, LEVELS[classIndex]); // :68 — the global id, as upstream
 	}
 
 	const spellBookType = tableGetValue(tables?.ClassSkills, className, "SPLTYPE", GTV.INT); // :71

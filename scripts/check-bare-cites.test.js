@@ -159,6 +159,6 @@ test("a format spec is not a cite (the `0x{:4X}` shape)", () => {
 });
 
 test("the ratchet's numbers are the measured ones, and the floor is not vacuous", () => {
-	assert.equal(CEILING, 52, "ceiling must be lowered as families are fixed, never raised");
+	assert.equal(CEILING, 44, "ceiling must be lowered as families are fixed, never raised");
 	assert.ok(FLOOR > 5000, "the floor guards against a scanner that stops seeing cites");
 });

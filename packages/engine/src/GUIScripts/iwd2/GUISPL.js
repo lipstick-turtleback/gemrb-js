@@ -146,7 +146,7 @@ export function updateSpellBooksRow(svc, window, activeBooks) {
 			// exactly like the port's other SetText(strref) call sites.
 			button.setText(svc.getString(BOOK_NAMES[activeBooks[i]]));
 		} else {
-			button.setState(ButtonState.DISABLED); // :121
+			button.setState(ButtonState.DISABLED); // :119
 			button.setText("");
 		}
 	}
@@ -185,7 +185,7 @@ export function resetCurrentPC() {
 	currentPC = null;
 }
 
-/** The aliased window, read by the animation callbacks (`GemRB.GetView("WIN_SPL")`, `:303`). */
+/** The aliased window, read by the animation callbacks (`GemRB.GetView("WIN_SPL")`, `:302`). */
 const spellWindow = () => getScriptingView("WIN_SPL", 0);
 
 /**
@@ -576,7 +576,7 @@ export function openSpellBookSpellRemoveWindow(svc, button, spellIdx) {
 	}
 	const cancel = window.getControl(1);
 	if (cancel) {
-		cancel.setText(svc.getString(13727)); // :338
+		cancel.setText(svc.getString(13727)); // :341
 		cancel.setAction(ControlAction.Click, () => window.close());
 		cancel.makeEscape?.();
 	}

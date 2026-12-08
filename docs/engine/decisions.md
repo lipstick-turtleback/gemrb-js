@@ -10250,3 +10250,15 @@ with `1060` → `1062` beside it), and `TooltipFontResRef` had a declaration and
 
 Ratchet 68 → **52**; the span total also drops (6 716 → 6 699) because seventeen bare spans became
 checkable named ones.
+
+## 2026-12-08 — the iwd2 spell pages: right head, drifted tail (r2171)
+
+The bare-cite sweep reached `GUIScripts/iwd2/Spells.js` (13 spans), `GUISPL.js` (3) and `Feats.js` (2).
+`Spells.py` is the sharpest example of the family pattern the sweep keeps meeting: the port tracks the
+oracle line for line down to `:34`, then slides two lines, inverting sign partway through one function
+(`SetNextScript("CharGen7")` cited `61`, really `58`; the `GetPlayerStat` level read cited `70`, really
+`68`) — both are drift against a revision whose comment block was shorter, so the head of each span is
+right and a spot check cannot see the tail. All twenty spans were re-derived from the `def` bodies, the
+two header ranges recomputed from the `def` lines, eight rows flagged (DOC-18), and the gate ratcheted
+52 → 44. The backlog is now 28 files of one or two rows each; they stay in the sweep in that order after
+`core/GUI/GameControl.js`, which belongs to the other session's branch work and is left untouched.

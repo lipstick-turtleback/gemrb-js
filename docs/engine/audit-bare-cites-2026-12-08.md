@@ -47,6 +47,7 @@ work.
 | after the core modules fix          | 6 723 | **76** (19 overrun, 57 blank)               |
 | after the Actor.js fix + parser fix | 6 716 | **68** (20 overrun, 48 blank)               |
 | after boot.js names its sources     | 6 699 | **52** (8 overrun, 44 blank)                |
+| after the iwd2 spell pages          | 6 699 | **44** (8 overrun, 36 blank)                |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -191,7 +192,22 @@ itself. The two `:1052` tick-sample notes were the same one-line-early error r21
 `TooltipFontResRef` is declared in `Interface.h:317` and assigned in `Interface.cpp:1519`, which the
 single `(Interface.h:317, :1519)` had conflated.
 
-## The backlog (52 suspects, 33 files)
+## The ninth round: the iwd2 spell pages (eight flagged, twenty corrected)
+
+`iwd2/Spells.js` (13), `iwd2/GUISPL.js` (3) and `iwd2/Feats.js` (2). The pattern is the one that
+keeps appearing in this family: the **head of each function is right and the tail has slid**.
+
+- `Spells.py`'s `SetupSpellsWindow` matches line for line down to `:34`, then drifts by two: the
+  domain `RemoveKnownSpells` is `:50` (cited `48`), `LearnAnySpells` `:51`, `BOOKTYPE` `:54`,
+  `SetNextScript("CharGen7")` `:58` (cited `61`), the level-up hand-off `:59–61` (cited `63`) and the
+  `GetPlayerStat` level read `:68` (cited `70`) — the port's numbers came from a revision where the
+  priest-spell comment block was shorter.
+- `GUISPL.py`: `SetState(DISABLED)` is `:119` (cited `121`), `GetView("WIN_SPL")` `:302` (cited `303`)
+  and the Cancel button's `13727` `:341` (cited `338`).
+- `Feats.py`: the `CheckFeatCondition` return is `:75` (cited `76`) and the plus-button's
+  `SetActionInterval` `:297` (cited `298`).
+
+## The backlog (44 suspects, 29 files)
 
 `boot.js` (15), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
 `core/Scriptable/Actor.js` (6), `core/GUI/GameControl.js` (3), `core/BucketPriorityQueue.js` (3),
@@ -207,7 +223,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (52) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (44) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;

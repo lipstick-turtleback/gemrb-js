@@ -152,7 +152,7 @@ export function isFeatUsable(svc, feat) {
 		bOp,
 		cOp,
 		dOp,
-	); // :76
+	); // :75
 }
 
 /**
@@ -445,7 +445,7 @@ export function openFeatsWindow(svc, chargen = 0) {
 		const plus = window.getControl(i * 2 + 14);
 		svc.Control_SetVarAssoc?.(plus, "Feat", i); // :296
 		svc.Control_SetAction?.(plus, () => leftPress(svc)); // :297
-		plus?.setActionInterval?.(200); // :298
+		plus?.setActionInterval?.(200); // :297
 
 		const minus = window.getControl(i * 2 + 15);
 		svc.Control_SetVarAssoc?.(minus, "Feat", i); // :301
