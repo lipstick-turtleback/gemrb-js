@@ -17,6 +17,7 @@ import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
 import { isBG1, isBG2Demo, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
+	canDualClass,
 	displayAC,
 	getActorClassTitle,
 	getClassRowName,
@@ -274,7 +275,12 @@ export function updateRecordsWindow(window, svc) {
 	const enable = (id, on) =>
 		window.getControl(id)?.setState(on ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 	enable(36, exportable(pc));
-	enable(0, capability(svc.canDualClass, pc));
+	// GUIREC.py:101 — `GUICommon.CanDualClass (pc)`, a module call, so the rule is the module's
+	// (the invented `svc.canDualClass` was never bound and the button stayed DISABLED, r2098).
+	enable(
+		0,
+		capability((actor) => canDualClass(actor, svc.gameData), pc),
+	);
 	// GUIREC.py:108 — LUCommon.CanLevelUp(pc) is a bool.
 	enable(37, svc.canLevelUp?.(pc) === true);
 

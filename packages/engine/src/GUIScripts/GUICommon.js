@@ -2,6 +2,8 @@
 // GemRB port: GUIScripts/GUICommon.py — the shared window-pack picker, the
 // class/kit/race row helpers over CommonTables and the date tokens.
 
+import { initActorTables } from "../core/CharGen.js";
+import { canDualClass as coreCanDualClass } from "../core/DualClass.js";
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
@@ -174,6 +176,42 @@ export function getRaceRowName(actor, race = -1, tables = null, isIWD2Game = fal
 	const raceIndex = t.Races.findTableValue("ID", raceId);
 	if (raceIndex < 0) return null;
 	return t.Races.getRowName(raceIndex);
+}
+
+/**
+ * CanDualClass (GUICommon.py:545–642) — a GUICommon _module_ function, not a `GemRB.*`
+ * binding, so the port keeps it here and lets the rule live once in `core/DualClass.js`
+ * (the Actor/GUICommon shared home). It needs the actor table set `initActorTables` builds
+ * (`id2ClassName`, the same map `Actor.cpp` reads); that set is expensive and upstream
+ * builds its `CommonTables` globals once, so build it once per game data.
+ * @param {object} actor the Scriptable
+ * @param {object} gameData GameData (the tables + the feature-set questions)
+ * @param {object} [tables] a prebuilt actor table set (tests, boot's own `classTables`)
+ * @returns {{can: boolean, choices?: string[], reason?: string}}
+ */
+const classTablesCache = new WeakMap();
+export function classTablesFor(gameData) {
+	if (classTablesCache.has(gameData)) return classTablesCache.get(gameData);
+	// Asset.cpp: a missing classes.2da is FATAL upstream; a host that hands the records
+	// window no game data gets a logged refusal instead of taking the boot down (rule 12).
+	if (!gameData?.loadTable?.("classes", true)) {
+		Log(LogLevel.WARNING, "GUICommon", "classTablesFor: no classes.2da for this game data");
+		classTablesCache.set(gameData, null);
+		return null;
+	}
+	const tables = initActorTables(gameData);
+	classTablesCache.set(gameData, tables);
+	return tables;
+}
+
+export function canDualClass(actor, gameData, tables = null) {
+	if (!actor || !gameData) {
+		Log(LogLevel.ERROR, "GUICommon", "CanDualClass: no actor or game data");
+		return { can: false, reason: "no-data" };
+	}
+	const set = tables ?? classTablesFor(gameData);
+	if (!set) return { can: false, reason: "no-tables" };
+	return coreCanDualClass(actor, gameData, set);
 }
 
 /** GetACStyleBonus (GUICommon.py:778–793): the stylbonu.2da AC bonus for the

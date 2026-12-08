@@ -8125,3 +8125,23 @@ The site now calls the facade's `ExecuteString` in upstream's order, with a logg
 it, and both host members are deleted so the engine's action law is the only path (rule 13). The pin
 asserts the exact string *and* that the PC arrives as the sender, so `Myself` provably resolves to that
 actor. Census 19 → 18 names, 25 → 24 sites. FA-62.
+## 2026-12-07 · r2098 — the Dual Class button that was never pressable
+
+`GUIREC.py:101` asks `GUICommon.CanDualClass (pc)` — a module call, like the `GetRaceRowName` case one
+round earlier. The port had flattened it onto the facade (`svc.canDualClass`), nothing bound it, and the
+records page built its control 0 state from `undefined`: the Dual Class button was DISABLED on every
+boot, so no player could begin a dual-class from the records screen.
+
+`GUICommon.js` owns the module function again — `canDualClass(actor, gameData, tables)` — and the rule
+itself stays in its one home, `core/DualClass.js` (the port already had it there for the host's
+`eng.canDualClass` and for `DualClass.js`'s commit path). The only real question was the actor table set:
+`initActorTables` builds `id2ClassName`, `dualSwap`, `classcount`… and is far too heavy to run per
+repaint, while upstream's `CommonTables` globals are built once. So the port memoises it per game data in
+a `WeakMap` (nothing retains a discarded GameData) and logs a WARNING when the game data has no
+`classes.2da` rather than letting upstream's FATAL exit take a host down (rule 12).
+
+The pin is a real BG2:EE boot. The harness PC is a blank sheet, so it could not dual-class for a reason
+that had nothing to do with the wiring — the test now raises the six base stats to the `abdcscrq` /
+`abdcdsrq` minimums, proves `eng.canDualClass(pc).can`, and asserts the button is UNPRESSED; the fake
+`canDualClass` member it used to author is deleted, so the assertion can only pass through the real law.
+Census 18 → 17 names, 24 → 23 sites. FA-63.

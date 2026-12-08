@@ -2539,3 +2539,11 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     and both host members are deleted (rule 13).
     Census **19 → 18 names / 25 → 24 sites**; FA-62. Pins: `gui-item-description.test.js` (exact text
     plus the PC as sender), `r1887-item-info-window.test.js`.
+
+45. **r2098 — `canDualClass`: the records page's Dual Class button was never pressable.**
+    `GUIREC.py:101` calls `GUICommon.CanDualClass (pc)`; the port asked an invented facade member, so
+    the button was always DISABLED. `GUICommon.js` owns the module function again, delegating to the one
+    copy of the rule in `core/DualClass.js` and memoising the actor table set per game data (a
+    `WeakMap`, so nothing on the boot path is rebuilt per repaint).
+    Census **18 → 17 names / 24 → 23 sites**; FA-63. Pins: `gui-records.test.js` (real BG2:EE boot, the
+    stats raised to the table minimums, the button state asserted), `r1652-wave10-effects.test.js`.
