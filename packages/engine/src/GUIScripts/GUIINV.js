@@ -47,7 +47,7 @@ import { selectPickerColor, setStanceAnim, updatePaperDoll } from "./PaperDoll.j
 // rest). Only GetActorPaperDoll's demo/IWD2 arms read it (PaperDoll.py:82,113).
 setStanceAnim("G11");
 
-/** Ground slots: 5, plus 3 on the EEs (GUIINV.py:41). */
+/** Ground slots: 5, plus 3 on the enhanced editions (GUIINV.py:41). */
 const groundSlots = (svc) => 5 + (svc.isEE ? 3 : 0);
 
 /**

@@ -105,7 +105,7 @@ export function openSkillsWindow(pc, services) {
 	return { window, selection, redrawSkills };
 }
 
-/** OnLoad (GUICG6.py:18) by script name: the Slot actor from the shared services. */
+/** OnLoad (bg2/GUICG6.py:26–61) by script name: the Slot actor from the shared services. */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "GUICG6");
 	return pc ? openSkillsWindow(pc, svc) : null;

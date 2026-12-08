@@ -223,7 +223,7 @@ function redrawKits() {
 	}
 }
 
-/** KitPress (GUICG22.py:183–216). */
+/** KitPress (bg2/GUICG22.py:175–206). */
 function kitPress() {
 	const tables = getCommonTables();
 	const vars = getGuiDictionary();

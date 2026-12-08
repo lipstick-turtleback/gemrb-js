@@ -310,7 +310,7 @@ function dcMainClassPress() {
 }
 
 /**
- * DCClassSelect (DualClass.py:351–383) — one click on a class button.
+ * DCClassSelect (DualClass.py:344–378) — one click on a class button.
  *
  * Two branches: a *new* class un-selects the old button (`ENABLED`), selects the clicked one
  * (`SELECTED`), enables Done and writes that class's `DESCSTR` into the text area; clicking the
@@ -385,7 +385,7 @@ function dcClassDonePress() {
 }
 
 /**
- * DCClassBackPress (DualClass.py:439–444) — close the class window, nothing else. The pick
+ * DCClassBackPress (DualClass.py:435–442) — close the class window, nothing else. The pick
  * (`DCClass`) and the main step are left as they are; `DCMainClassPress` resets the pick the
  * next time the window is opened.
  * — verified, unit-tested (r1906-dualclass-classwindow.test.js).
@@ -456,7 +456,7 @@ export function dcOpenProfsWindowIn(state, { setup = setupProfsWindow } = {}) {
 }
 
 /**
- * DCMainSkillsPress (DualClass.py:446–456) — leave the class step behind and open the
+ * DCMainSkillsPress (DualClass.py:443–456) — leave the class step behind and open the
  * proficiency window. The button is disabled and the step moved **before** the open, so a
  * window that cannot be loaded does not rewind the chain.
  * — verified, unit-tested (r1907-dualclass-profswindow.test.js).

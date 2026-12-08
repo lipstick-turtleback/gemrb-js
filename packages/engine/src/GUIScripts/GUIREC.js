@@ -317,7 +317,8 @@ export function updateRecordsWindow(window, svc) {
 		hpMax.setTooltip(svc.getString(17378));
 	}
 
-	// Stats (GUIREC.py:139–171): the 18/xx strength form, coloured by base delta.
+	// the stats block (GUIREC.py:142–184): the 18/xx strength form (:146–147),
+	// coloured by base delta.
 	const str = pc.getStat(IE.IE_STR);
 	const strExtra = pc.getStat(IE.IE_STREXTRA);
 	const setStat = (id, text, stat) => {
@@ -351,7 +352,7 @@ export function updateRecordsWindow(window, svc) {
 	}
 	window.getControl(0x1000000f)?.setText(raceName < 0 ? "" : svc.getString(raceName));
 
-	// Alignment (GUIREC.py:184–187): aligns column 3 holds the alignment value.
+	// the alignment block (GUIREC.py:197–200): Aligns column 3 holds the value.
 	const aligns = tables?.Aligns;
 	if (aligns) {
 		let row = -1;
@@ -368,7 +369,7 @@ export function updateRecordsWindow(window, svc) {
 		Log(LogLevel.WARNING, "GUIScript", "Records window: aligns table is not loaded");
 	}
 
-	// Gender (GUIREC.py:189–193): 7198 male, 7199 female.
+	// the gender block (GUIREC.py:203–208): 7198 male, 7199 female.
 	window.getControl(0x10000011)?.setText(svc.getString(pc.getStat(IE.IE_SEX) === 1 ? 7198 : 7199));
 
 	if (recordsLastPC !== pc.InParty) {

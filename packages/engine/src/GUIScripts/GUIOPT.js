@@ -99,7 +99,7 @@ export function bindOptionsWindow(window, svc) {
 		}
 		svc.setNextScript("GUILOAD");
 	});
-	// OpenSaveMsgWindow (GUIOPT.py:450–453) — a plain save: clear the quit-after arm,
+	// OpenSaveMsgWindow (GUIOPT.py:446–451) — a plain save: clear the quit-after arm,
 	// then open the ported GUISAVE window itself.
 	optButton(window, svc, 6, 13730, () => {
 		svc.gs?.setVar?.("QuitAfterSave", 0);
@@ -161,7 +161,7 @@ export function openOptionsWindow(svc, button = null) {
 	)(button);
 }
 
-/** OpenQuitMsgWindow (GUIOPT.py:241–273, called via RunFunction from
+/** OpenQuitMsgWindow (GUIOPT.py:480–516, called via RunFunction from
  * Interface::AskAndExit, Interface.cpp:1102): Save / Quit / Cancel confirmation. */
 export function openQuitMsgWindow(svc) {
 	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486

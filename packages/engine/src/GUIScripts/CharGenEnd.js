@@ -133,7 +133,7 @@ export function onLoad(svc) {
 	return myChar;
 }
 
-/** CustomizeChar (CharGenEnd.py:100–118) — name, portraits and biography. */
+/** CustomizeChar (CharGenEnd.py:95–111) — name, portraits and biography. */
 export function customizeChar(myChar, svc) {
 	// save the name and starting xp (can level right away in game) — GemRB.SetPlayerName
 	// (GUIScript.cpp:5497–5510)
@@ -156,7 +156,7 @@ export function customizeChar(myChar, svc) {
 	myChar.StrRefs[Verbal.Bio] = bioStrRef;
 }
 
-/** RunGame (CharGenEnd.py:120–150). */
+/** RunGame (CharGenEnd.py:112–148). */
 export function runGame(myChar, svc) {
 	// will also add the starting inventory for tob
 	if (isTOB(svc)) call(svc, "gameSetExpansion", 4);

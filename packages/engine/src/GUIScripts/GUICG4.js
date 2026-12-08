@@ -251,7 +251,8 @@ export function onLoad(svc) {
 	return AbilityWindow;
 }
 
-/** The shared head of Minus/Just/PlusPress (GUICG4.py:239–244,256–260,264–269). */
+/** The shared head of MinusPress (GUICG4.py:239–243), JustPress (:256–260) and
+ * PlusPress (:264–282). */
 function showLimits(abidx) {
 	calcLimits(abidx);
 	services.SetToken?.("MINIMUM", String(Minimum));

@@ -70,7 +70,7 @@ function flashResRef(svc) {
 
 const SPELL_TYPE = IE_SPELL_TYPE_PRIEST;
 
-/** View_SetText (GUIScript.cpp:1391–1397) — a number is a StrRef, a string is
+/** GemRB_Control_SetText (GUIScript.cpp:1332–1357) — a number is a StrRef, a string is
  * literal text (GetPlayerName(pc, 0) already resolved its name). */
 function setTextRef(control, ref, svc) {
 	if (!control) return;

@@ -9377,3 +9377,25 @@ the VC function's lines and vice versa) — the pattern to watch is a two-name/t
 written in one pass: the numbers are usually both right, only their order is not. And
 `Game.js`'s grouped two-range form `A / B (x–y,z–w)` is the same class: split it and both halves
 verify.
+
+## 2026-12-07 · r2141 — GUI-5: twelve GUIScripts files (18 rows); section labels are not symbols
+
+Twelve GUIScripts are clean (`CharGenEnd`, `DualClass`, `GUICG4/6/9/22`, `Container`,
+`GUIINV`, `GUIMG`, `GUIOPT`, `GUIPR`, `GUIREC`); the backlog is 325.
+
+`GUIREC.js`'s three rows were the clearest **section-label** family yet: `Stats`,
+`Alignment` and `Gender` are the port's own comments on blocks of `UpdateRecordsWindow`, and
+each had been written in the `Name (File:range)` slot against *neighbouring* field lines (139
+is hp-max, 184 is a `SetColor`). Written as "the stats block (`GUIREC.py:142–184`)" they are
+plain range cites that read correctly; the label belongs in prose, not in the slot.
+
+Two more rows cited a **variant's line in the other variant's file**: `OnLoad` is 26 in both
+bg1 and bg2 `GUICG6.py` but 20 (bg2) vs 25 (bg1) in `GUICG9.py`, and both port files had line
+18 — `def RedrawSkills`. Qualifying `bg2/` (r2132's rule) is what makes those numbers mean
+something. `GUICG4.js` carried a **three-range group** (`239–244,256–260,264–269`) for three
+handlers that share a head; split per name, all three land.
+
+`GUIMG.js` and `GUIPR.js` had the same wrong binding: `View_SetText` does not exist —
+`GemRB_Control_SetText` (`GUIScript.cpp:1332–1357`) is the one that resolves a StrRef, and the
+cited 1391–1397 was `GemRB_TextArea_Append`. Two files, one wrong name: when a name is wrong,
+grep the whole tree once and fix every file that copied it.

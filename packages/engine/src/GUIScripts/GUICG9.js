@@ -85,7 +85,7 @@ export function openProfsWindow(pc, services) {
 	return { window, selection };
 }
 
-/** OnLoad (GUICG9.py:17) by script name: the Slot actor from the shared services. */
+/** OnLoad (bg2/GUICG9.py:20–43) by script name: the Slot actor from the shared services. */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "GUICG9");
 	return pc ? openProfsWindow(pc, svc) : null;

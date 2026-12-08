@@ -457,7 +457,8 @@ export function setItemButton(svc, button, slot, pressHandler, rightPressHandler
 		}
 
 		// OnPress / OnRightPress (Container.py:291–292); the JS alias of the packed
-		// key (Click, 0, GEM_MB_MENU, 1) is ControlAction.RightClick (GUIClasses.py:269–273).
+		// key (Click, 0, GEM_MB_MENU, 1) is the port's ControlAction.RightClick —
+		// OnPress (GUIClasses.py:269–273) is its plain-click counterpart.
 		button.setAction(ControlAction.Click, pressHandler);
 		button.setAction(ControlAction.RightClick, rightPressHandler);
 	} else {
