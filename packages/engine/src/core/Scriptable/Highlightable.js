@@ -81,7 +81,7 @@ export class Highlightable extends Scriptable {
 	EnterWav = "";
 	OriginalName = "";
 
-	/** IsOver / SetCursor (Highlightable.cpp:18–25,47–50). */
+	/** IsOver / SetCursor (Highlightable.cpp:47–50,47–50). */
 	isOver(point) {
 		return this.outline?.pointIn(point) ?? false;
 	}
@@ -91,7 +91,7 @@ export class Highlightable extends Scriptable {
 		return false;
 	}
 
-	/** GetOriginalName (Highlightable.h:30) — verified, unit-tested (batch63-highlightable.test.js). */
+	/** GetOriginalName (Highlightable.h:58–58) — verified, unit-tested (batch63-highlightable.test.js). */
 	getOriginalName() {
 		return this.OriginalName;
 	}
@@ -311,7 +311,7 @@ export class Highlightable extends Scriptable {
 		if (!this.KeyResRef) return false;
 		const s = this.svc();
 		const gameData = s.gameData ?? s.game?.services?.gameData;
-		// core->CheckItemType (Highlightable.cpp:118) is a core global; its canonical
+		// core->CheckItemType (Highlightable.cpp:121–123) is a core global; its canonical
 		// home is Interface's item-type table, exactly as GSUtils::HasItemCore reads it.
 		// Highlightables are not Actors, so no map/door/container services bundle ever
 		// carried the seam: in the live game the key check always refused (r1710 —

@@ -155,7 +155,7 @@ class CachedActorsState {
 		this.erase(addedIndex);
 	}
 
-	/** Clear (TraversabilityCache.cpp:277–283) — verified, unit-tested (r1844-traversability-state.test.js). */
+	/** CachedActorsState::clear (TraversabilityCache.cpp:277–283) — verified, unit-tested (r1844-traversability-state.test.js). */
 	clear() {
 		this.actor.length = 0;
 		this.pos.length = 0;
@@ -163,7 +163,7 @@ class CachedActorsState {
 		this.sizeCategory.length = 0;
 	}
 
-	/** Erase (TraversabilityCache.cpp:285–291) — verified, unit-tested (r1844-traversability-state.test.js). */
+	/** CachedActorsState::erase (TraversabilityCache.cpp:285–291) — verified, unit-tested (r1844-traversability-state.test.js). */
 	erase(index) {
 		this.actor.splice(index, 1);
 		this.pos.splice(index, 1);
@@ -171,7 +171,7 @@ class CachedActorsState {
 		this.sizeCategory.splice(index, 1);
 	}
 
-	/** EmplaceBack (TraversabilityCache.cpp:293–300) — verified, unit-tested (r1844-traversability-state.test.js). */
+	/** CachedActorsState::emplace_back (TraversabilityCache.cpp:293–300) — verified, unit-tested (r1844-traversability-state.test.js). */
 	emplaceBack(other) {
 		for (const actor of other.actor) this.actor.push(actor);
 		for (const pos of other.pos) this.pos.push(pos);

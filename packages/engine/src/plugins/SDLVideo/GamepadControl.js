@@ -34,7 +34,7 @@ export class GamepadControl {
 		this.gamepadScrollDownKeyPressed = false;
 	}
 
-	/** ConfigurePointer (GamepadControl.cpp:15–21). */
+	/** ConfigurePointer (GamepadControl.cpp:7–13). */
 	configurePointer(pointerSpeed, pointerAccel, deadL, deadR) {
 		this.joyPointerSpeed = pointerSpeed / GamepadControl.JOY_SPEED_MOD;
 		this.joyPointerAccel = pointerAccel / 100.0;
@@ -42,12 +42,12 @@ export class GamepadControl {
 		this.deadZoneR = deadR;
 	}
 
-	/** GetPointerSpeed (GamepadControl.cpp:23–26). */
+	/** GetPointerSpeed (GamepadControl.cpp:15–18). */
 	getPointerSpeed() {
 		return this.joyPointerSpeed;
 	}
 
-	/** SetGamepadPosition (GamepadControl.cpp:28–32). */
+	/** SetGamepadPosition (GamepadControl.cpp:20–24). */
 	setGamepadPosition(x, y) {
 		this.xAxisFloatPos = x;
 		this.yAxisFloatPos = y;

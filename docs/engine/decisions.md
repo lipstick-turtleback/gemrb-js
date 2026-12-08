@@ -9283,3 +9283,27 @@ returned to 3/4/3 named cites across the three files with the same row count.
 This is lesson 3 of the r2123–r2133 refresh applied to its own remedy: an instrument that
 reports "0 problems" over an emptier population is decoration, and a fix must be measured on
 the instrument's coverage, not only on its backlog.
+
+## 2026-12-07 · r2137 — GUI-5: six source files (18 rows); a port name is not an upstream name
+
+`SDL20Video.js`, `GamepadControl.js`, `CHUImporter.js`, `TraversabilityCache.js`,
+`OverHeadText.js` and `Highlightable.js` are clean; the backlog is 397.
+
+`core/TraversabilityCache.js` is the clearest case yet of a cite whose numbers were **right**
+and whose name was **wrong**: upstream's state holder declares lowercase members
+(`void CachedActorsState::clear()`, `erase(const size_t)`, `emplace_back(...)` at 277/285/293)
+while the port class exposes `clear`/`erase`/`emplaceBack` in the house camelCase. Three rows
+wrote the port's spelling in the `Name (File:range)` slot, which the checker can never match and
+a reader can never find. Written as `CachedActorsState::clear (TraversabilityCache.cpp:277–283)`
+the citation is both checkable and searchable — the `Class::member` form is what a lowercase
+upstream method needs.
+
+Two `CHUImporter.js` rows were **concepts in the name slot**: `TEXTEDIT` (a CHU control-type
+name, not a symbol) and `ResRefs` (a struct field mentioned in a neighbouring comment). Both are
+prose now, with the branch's real lines cited (`new TextEdit` + `SetFont` at :248–252).
+
+`SDL20Video.js`'s `SetWindowTitle (SDL20Video.h:228)` pointed at the **destructor** declared
+three lines above the inline setter (:232) — the third time this sweep has found a cite on the
+line *above* the symbol (r2135's `template<typename STR>` rows, `ScriptEngine.h`'s comment line,
+`OverHeadText.h`'s `Empty`/`IsDisplaying`). It is cheap to check and easy to get wrong when the
+cite is written from a diff hunk rather than from the file.

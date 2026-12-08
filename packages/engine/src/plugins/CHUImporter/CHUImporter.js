@@ -374,7 +374,7 @@ export function parseChu(input, name = "<memory>") {
 function getButton(c, frame, noImage, services, location) {
 	const button = new Button(frame);
 	// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24): CHU carries a font
-	// only for TEXTEDIT (CHUImporter.cpp:250) and TEXTAREA (:278), so the engine's
+	// only for the TEXTEDIT branch (CHUImporter.cpp:248–252) and TEXTAREA (:278), so the engine's
 	// button font is injected by the creator (DI seam; no global core).
 	button.font = services.getButtonFont?.() ?? null;
 	button.setImages({
@@ -428,7 +428,7 @@ function getProgressbar(c, frame, services) {
 	pbar.setSliderPos(new Point(c.knobX ?? 0, c.knobY ?? 0), new Point(c.capX ?? 0, c.capY ?? 0));
 
 	// MOS1 is the control background (View::SetBackground, :158), MOS2 fills the
-	// bar; both lookups are skipped for empty ResRefs (CHUImporter.cpp:143, :147).
+	// bar; both lookups are skipped when the BAM ResRef is empty (CHUImporter.cpp:143, :147).
 	pbar.setBackground(c.mosFile ? (services.getBackgroundSprite?.(c.mosFile) ?? null) : null);
 	const fill = c.mosFile2 ? (services.getBackgroundSprite?.(c.mosFile2) ?? null) : null;
 	let cap = null;
@@ -715,7 +715,7 @@ export class CHUImporter extends GUIFactory {
 		return true;
 	}
 
-	/** GetWindowsCount (CHUImporter.cpp:477). */
+	/** GetWindowsCount (CHUImporter.cpp:473–476). */
 	getWindowsCount() {
 		return this.chu?.windows?.length ?? 0;
 	}

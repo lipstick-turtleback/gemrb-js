@@ -220,7 +220,7 @@ export class SDLTextureVideoBuffer extends VideoBuffer {
 		}
 	}
 
-	/** GetTexture (SDL20Video.h:195–198). */
+	/** GetTexture (SDL20Video.h:201–204). */
 	getTexture() {
 		return this.texture;
 	}
@@ -321,7 +321,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return ret;
 	}
 
-	/** SetWindowTitle (SDL20Video.h:228). */
+	/** SetWindowTitle (SDL20Video.h:232–232). */
 	setWindowTitle(title) {
 		SDL.SDL_SetWindowTitle(this.window, title);
 	}
@@ -484,7 +484,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return this.stencilBuffer.getTexture();
 	}
 
-	/** UpdateRenderTarget (SDL20Video.cpp:349–382). */
+	/** UpdateRenderTarget (SDL20Video.cpp:344–378). */
 	updateRenderTarget(color = null, flags = BlitFlags.NONE) {
 		// TODO: add support for BlitFlags::HALFTRANS, BlitFlags::COLOR_MOD, and others (no use for them ATM)
 
