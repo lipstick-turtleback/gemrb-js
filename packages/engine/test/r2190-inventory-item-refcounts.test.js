@@ -12,11 +12,13 @@
 // (AddSlotEffects).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
 	CREItem,
 	EQUIP,
+	IE_INV_DEPLETABLE,
 	IE_INV_ITEM,
 	Inventory,
 	ITEM_LOC,
@@ -283,4 +285,51 @@ test("r2190: CountItems / HasItem release the bag- and flag-probe loads (:289, :
 	frees.length = 0;
 	assert.equal(inv.hasItem("", 0, 8), true, "flag probe matches");
 	assertBalanced(loads, frees, "HasItem");
+});
+
+test("W17-S4-12: the remaining direct reads release too (:754, :1395, :2090, :2144)", () => {
+	// depleteItem — the weapon probe (:749–754)
+	let itm = mkItem();
+	itm.getExtHeader = () => ({ RechargeFlags: 1, Charges: 3 });
+	let c = countingInv({
+		items: { RING: itm },
+		slots: { 20: cre({ ItemResRef: "RING", Flags: IE_INV_DEPLETABLE }) },
+	});
+	c.inv.depleteItem(0);
+	assertBalanced(c.loads, c.frees, "depleteItem");
+
+	// ChargeAllItems — one load per recharging slot, released at the end (:2090)
+	c = countingInv({
+		items: { WAND: itm },
+		slots: { 21: cre({ ItemResRef: "WAND", Usages: [1, 0, 0] }) },
+	});
+	c.inv.chargeAllItems(0);
+	assertBalanced(c.loads, c.frees, "ChargeAllItems");
+
+	// ProvidesCriticalAversion — the TOGGLE_CRITS probe (:2144)
+	itm = mkItem({ Flags: 0x8000 /* IE_ITEM.TOGGLE_CRITS */ });
+	c = countingInv({
+		items: { HELM: itm },
+		slots: { 0: cre({ ItemResRef: "HELM", Flags: IE_INV_ITEM.EQUIPPED }) },
+	});
+	assert.equal(c.inv.providesCriticalAversion(), true, "worn on a non-helmet slot → aversion");
+	assertBalanced(c.loads, c.frees, "ProvidesCriticalAversion");
+
+	// GetEquippedExtHeader — the header is read, then the reference released (:1395)
+	c = countingInv({ items: { SWORD: mkItem() } });
+	c.inv.getUsedWeapon = () => ({ item: cre({ ItemResRef: "SWORD" }), slot: 9 });
+	assert.ok(c.inv.getEquippedExtHeader(0), "the header comes back");
+	assertBalanced(c.loads, c.frees, "GetEquippedExtHeader");
+
+	// EquipItem / CacheWeaponInfo / EnforceUsability: the release sits on the long paths, so
+	// pin the cite at the source (the site is asserted, the behaviour is exercised above).
+	const src = readFileSync(new URL("../src/core/Inventory.js", import.meta.url), "utf8");
+	for (const cite of [
+		"Inventory.cpp:1062", // EquipItem's tail
+		"Inventory.cpp:1500", // CacheWeaponInfo's launcher
+		"Inventory.cpp:1522–1524", // CacheWeaponInfo's weapon
+		"Inventory.cpp:2200", // EnforceUsability
+	]) {
+		assert.ok(src.includes(cite), `${cite} is the release site`);
+	}
 });

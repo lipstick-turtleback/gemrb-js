@@ -1034,7 +1034,7 @@ export class Inventory {
 
 	/** DepleteItem (Inventory.cpp:730–766). */
 	depleteItem(flags) {
-		const { getItem, checkItemType } = this.svc();
+		const { getItem, freeItem, checkItemType } = this.svc();
 		for (const item of this.Slots) {
 			if (!item) continue;
 			if ((item.Flags & (IE_INV_ITEM.CRITICAL | IE_INV_DEPLETABLE)) !== IE_INV_DEPLETABLE) continue;
@@ -1046,6 +1046,7 @@ export class Inventory {
 				}
 				// usable in a weapon slot ⇒ a weapon (Inventory.cpp:752–753)
 				const weapon = checkItemType(itm, SLOT.WEAPON);
+				freeItem(itm, item.ItemResRef, false); // Inventory.cpp:754
 				if (weapon) continue;
 			}
 			item.Usages = [0, 0, 0];
@@ -1055,7 +1056,7 @@ export class Inventory {
 
 	/** ChargeAllItems (Inventory.cpp:2070–2091). */
 	chargeAllItems(hours) {
-		const { getItem } = this.svc();
+		const { getItem, freeItem } = this.svc();
 		for (const item of this.Slots) {
 			if (!item) continue;
 			const itm = getItem(item.ItemResRef);
@@ -1068,6 +1069,7 @@ export class Inventory {
 				// std::min<ieWord> (Inventory.cpp:2088): both args narrow to ieWord first
 				item.Usages[h] = Math.min((add + item.Usages[h]) & 0xffff, header.Charges & 0xffff);
 			}
+			freeItem(itm, item.ItemResRef, false); // Inventory.cpp:2090
 		}
 	}
 
@@ -1257,7 +1259,7 @@ export class Inventory {
 	 * aversion when worn on the head (togglesCrits ^ isHelmet).
 	 */
 	providesCriticalAversion() {
-		const { getItem } = this.svc();
+		const { getItem, freeItem } = this.svc();
 		const maxSlot = this.Slots.length;
 		for (let i = 0; i < maxSlot; i++) {
 			const item = this.Slots[i];
@@ -1270,6 +1272,7 @@ export class Inventory {
 			if (!itm) continue;
 			const togglesCrits = Boolean(itm.Flags & IE_ITEM.TOGGLE_CRITS);
 			const isHelmet = i === Inventory.getHeadSlot();
+			freeItem(itm, item.ItemResRef, false); // Inventory.cpp:2144
 			if (togglesCrits !== isHelmet) return true;
 		}
 		return false;
@@ -1529,6 +1532,7 @@ export class Inventory {
 				wi.prof = launcherItem.WeaProf;
 				wi.enchantment = Math.max(item.Enchantment, launcherItem.Enchantment);
 				if (launcherHeader.RechargeFlags & 0x20000 /* IE_ITEM_KEEN */) wi.critrange--;
+				this.svc().freeItem?.(launcherItem, launcher.ItemResRef, false); // Inventory.cpp:1500
 			}
 		} else {
 			wi.wflags = 1; // WEAPON_MELEE
@@ -1553,6 +1557,9 @@ export class Inventory {
 		if (hittingHeader.RechargeFlags & 0x20000 /* IE_ITEM_KEEN */) wi.critrange--;
 		if (hittingHeader.Location !== ITEM_LOC.WEAPON) return;
 		wi.extHeader = hittingHeader;
+		// Inventory.cpp:1522–1524 — "make sure we use 'false' in this FreeItem": wi.item keeps
+		// the pointer, the refcount is still dropped here.
+		this.svc().freeItem?.(item, weapon.ItemResRef, false);
 	}
 
 	/**
@@ -1700,6 +1707,7 @@ export class Inventory {
 					true,
 				);
 			}
+			this.svc().freeItem?.(item, itm.ItemResRef, false); // Inventory.cpp:2200
 		}
 	}
 
@@ -1857,6 +1865,7 @@ export class Inventory {
 		}
 		// final:
 		if (effect) this.addSlotEffects(s);
+		this.svc().freeItem?.(itm, item.ItemResRef, false); // Inventory.cpp:1062
 		return ret;
 	}
 
@@ -1923,7 +1932,9 @@ export class Inventory {
 		if (!creItem) return null;
 		const item = this.svc().getItem(creItem.ItemResRef);
 		if (!item) return null;
-		return item.getExtHeader(header);
+		const ext = item.getExtHeader(header);
+		this.svc().freeItem?.(item, creItem.ItemResRef, false); // Inventory.cpp:1395
+		return ext;
 	}
 
 	// GetItemPointer is private upstream (Inventory.h:364) and already ported

@@ -10953,3 +10953,21 @@ sides therefore rely on the decoder; the format field is the declaration, the lo
 and the pin asserts both.
 
 Ledger 11 open rows (4 of them wave-17), all P3.
+
+## 2026-12-08 — wave 17, eighteenth fix round: the follow-up refcounts
+
+The seven direct `svc().getItem` reads that `W17-S4-04` left behind (and filed as `W17-S4-12`) now
+release like the rest: `depleteItem`'s weapon probe, `equipItem`'s final, `getEquippedExtHeader`,
+both `cacheWeaponInfo` loads (launcher and weapon — the weapon one keeps upstream's own "make sure
+we use 'false'" note because `wi.item` retains the pointer), `chargeAllItems`,
+`providesCriticalAversion` and `enforceUsability`. Upstream's early-return paths that leak are kept
+as they are: the point is to stop the refcount from only rising, not to add releases the oracle does
+not perform.
+
+Two traps worth remembering: `equipItem` and `setEquippedSlot` end with the same three lines
+(`cacheAllWeaponInfo(); updateWeaponAnimation(); return …`), so a tail-anchored edit lands on the
+wrong one — the EE boot caught it immediately with `itm is not defined`; and the launcher release
+must sit inside the branch where a launcher exists, since the port's rule-12 path is exactly the
+missing-launcher case.
+
+Ledger 10 open rows (3 of them wave-17), all P3.

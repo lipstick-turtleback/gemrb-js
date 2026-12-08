@@ -6,6 +6,24 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2196 — wave 17: the last seven direct `GetItem` reads get their release
+
+`W17-S4-04` closed the `#getItemPointer` family and filed this follow-up rather than folding seven
+longer paths into that round. They are now closed the same way: `DepleteItem`'s weapon probe
+(:754), `EquipItem`'s final (:1062), `GetEquippedExtHeader` (:1395), `CacheWeaponInfo`'s launcher
+(:1500) and weapon (:1522–1524, with upstream's own "make sure we use 'false'" note), `ChargeAllItems`
+(:2090), `ProvidesCriticalAversion` (:2144) and `EnforceUsability` (:2200). Where upstream returns
+early without releasing (`CacheWeaponInfo`'s non-weapon-location return, `EnforceUsability`'s
+unusable-index `continue`), the port keeps that shape — the point is to stop the refcount from only
+ever rising, not to invent releases upstream does not perform.
+
+Two of the fixes needed care with the harness rather than the law: `EquipItem`'s release sits on its
+`// final:` tail (the first attempt landed on `setEquippedSlot`, whose tail reads the same, and the
+EE boot immediately threw `itm is not defined`), and `CacheWeaponInfo`'s launcher release belongs
+inside the branch that has a launcher, because the port's own rule-12 path handles a _missing_ one.
+
+| W17-S4-12 | P3 | `core/Inventory.js` remaining direct `svc().getItem` reads (`depleteItem`, `equipItem`, `getEquippedExtHeader`, `cacheWeaponInfo`, `chargeAllItems`, `providesCriticalAversion`, `enforceUsability`) | the r2190 `#releaseItem` pass closed the `#getItemPointer` family, but seven direct reads still skip the matching `FreeItem`, so the RCCache refcount for those paths keeps rising — same dead-eviction class, outside that row's scope (`Inventory.cpp:754,1062,1395,1500,1524,2090,2144,2200`) | `fixed r2196`. Each of the seven paths now releases its load at the upstream line (launcher inside the branch that has one; `EquipItem` on its `// final:` tail), leaving upstream's own early-return leaks in place. Pin: `r2190-inventory-item-refcounts.test.js` (GetItem/FreeItem balance for `depleteItem`, `ChargeAllItems`, `ProvidesCriticalAversion`, `GetEquippedExtHeader`, plus source assertions for the three long paths). |
+
 ## 2026-12-08 · r2195 — wave 17: the PLT sprite carries its transparency law again
 
 `PLTImporter::GetSprite2D` builds a 32-bit `PixelFormat` and then marks transparency as a **colour
