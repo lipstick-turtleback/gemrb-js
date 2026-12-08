@@ -155,7 +155,7 @@ test("op 309 ModifyLocalVariable writes the target's own locals (FXOpcodes.cpp:7
 	assert.deepEqual(calls.incrementOrCreate, [["LOCAL", 2, false]]);
 });
 
-test("op 49 WisdomModifier is the main-stat shape: STAT_MOD or BASE_MOD + FX_PERMANENT (FXOpcodes.cpp:2475)", () => {
+test("op 49 WisdomModifier is the main-stat shape: STAT_MOD or BASE_MOD + FX_PERMANENT (FXOpcodes.cpp:2487), in fx_wisdom_modifier (FXOpcodes.cpp:2476–2488)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(49);
 
@@ -184,7 +184,7 @@ test("op 49 WisdomModifier is the main-stat shape: STAT_MOD or BASE_MOD + FX_PER
 	assert.equal(permanent.getStat(IE.IE_WIS), 12);
 });
 
-test("op 49 HandleMainStatBonus is inert without RULES_3ED (FXOpcodes.cpp:2222)", () => {
+test("op 49 HandleMainStatBonus (FXOpcodes.cpp:895–932) is inert without RULES_3ED", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_WIS, 10);
@@ -195,7 +195,7 @@ test("op 49 HandleMainStatBonus is inert without RULES_3ED (FXOpcodes.cpp:2222)"
 	assert.equal(a.getBase(IE.IE_WIS), 10);
 });
 
-test("op 190 AttackSpeedModifier is STAT_MOD on IE_PHYSICALSPEED (FXOpcodes.cpp:5570)", () => {
+test("op 190 AttackSpeedModifier is STAT_MOD on IE_PHYSICALSPEED (FXOpcodes.cpp:5572), in fx_attackspeed_modifier (FXOpcodes.cpp:5570–5574)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(190);
 
@@ -274,7 +274,7 @@ test("op 136 ForceVisible fixes the mislead puppet marker (FXOpcodes.cpp:4475–
 	assert.equal(b.getStat(IE.IE_PUPPETTYPE), 2);
 });
 
-test("op 269 ScreenShake builds the shake vector by Parameter2 (FXOpcodes.cpp:7351)", () => {
+test("op 269 ScreenShake builds the shake vector by Parameter2 (FXOpcodes.cpp:7363), in fx_screenshake (FXOpcodes.cpp:7351–7381)", () => {
 	const shakes = [];
 	const game = gameStub(); // gameTime 1000
 	const reg = setup({

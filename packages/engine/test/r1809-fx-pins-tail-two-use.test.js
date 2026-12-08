@@ -78,7 +78,7 @@ function actor() {
 	return a;
 }
 
-test("op 247 BerserkStage2Modifier sets the stat and STATE_BERSERK (FXOpcodes.cpp:7016)", () => {
+test("op 247 BerserkStage2Modifier sets the stat and STATE_BERSERK (FXOpcodes.cpp:7020), in fx_berserkstage2_modifier (FXOpcodes.cpp:7016–7022)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(
@@ -133,7 +133,7 @@ test("op 14 Cure:Defrost revives a frozen corpse to 1 HP and cures the state (FX
 	assert.equal(b.getBase(IE.IE_HITPOINTS), 7);
 });
 
-test("op 332 DamageBonusModifier2 maps the damage-type modes onto IE_DAMAGEBONUS (FXOpcodes.cpp:3024)", () => {
+test("op 332 DamageBonusModifier2 maps the damage-type modes onto IE_DAMAGEBONUS (FXOpcodes.cpp:3030), in fx_damage_bonus_modifier2 (FXOpcodes.cpp:3024–3053)", () => {
 	const reg = setup();
 	const a = actor();
 	a.setBase(IE.IE_DAMAGEBONUS, 2);
@@ -162,7 +162,7 @@ test("op 332 DamageBonusModifier2 maps the damage-type modes onto IE_DAMAGEBONUS
 	);
 });
 
-test("op 289 FistDamageModifier is STAT_MOD on IE_FISTDAMAGE (FXOpcodes.cpp:7688)", () => {
+test("op 289 FistDamageModifier is STAT_MOD on IE_FISTDAMAGE (FXOpcodes.cpp:7691), in fx_fist_damage_modifier (FXOpcodes.cpp:7688–7693)", () => {
 	const reg = setup();
 	const a = actor();
 	a.setBase(IE.IE_FISTDAMAGE, 1);

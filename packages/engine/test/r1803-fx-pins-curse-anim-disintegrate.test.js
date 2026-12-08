@@ -136,7 +136,7 @@ test("op 123 Item:RemoveInventory calls DestroyItem(res, bitfield|0, 0) (FXOpcod
 	);
 });
 
-test("op 281 WildSurgeModifier is STAT_MOD on IE_SURGEMOD (FXOpcodes.cpp:7595)", () => {
+test("op 281 WildSurgeModifier is STAT_MOD on IE_SURGEMOD (FXOpcodes.cpp:7598), in fx_wild_surge_modifier (FXOpcodes.cpp:7595–7600)", () => {
 	const reg = setup();
 	const a = actor();
 	a.setBase(IE.IE_SURGEMOD, 10);
@@ -156,7 +156,7 @@ test("op 281 WildSurgeModifier is STAT_MOD on IE_SURGEMOD (FXOpcodes.cpp:7595)",
 	assert.equal(absolute.getStat(IE.IE_SURGEMOD), 7);
 });
 
-test("op 238 Disintegrate vetoes on IE_DISABLECHUNKING (FXOpcodes.cpp:6899)", () => {
+test("op 238 Disintegrate vetoes on IE_DISABLECHUNKING (FXOpcodes.cpp:6902), in fx_disintegrate (FXOpcodes.cpp:6899–6912)", () => {
 	const reg = setup();
 	const a = actor();
 	a.setStat(IE.IE_DISABLECHUNKING, 1);
@@ -220,11 +220,15 @@ test("op 283 ApplyEffectCurse applies the file effect with the inherited fields 
 	assert.equal(myfx.RandomValue, 40);
 	assert.equal(myfx.TimingMode, FX_DURATION.DELAY_LIMITED);
 	assert.equal(myfx.Duration, 90);
-	assert.equal(myfx.Target, FX_TARGET.PRESET, "FX_TARGET_PRESET (EffectQueue.cpp:1769)");
+	assert.equal(
+		myfx.Target,
+		FX_TARGET.PRESET,
+		"FX_TARGET_PRESET — fx_apply_effect_curse stamps it on the inner copy (FXOpcodes.cpp:7638)",
+	);
 	assert.equal(myfx.CasterID, 7);
 });
 
-test("op 283 propagates the inner result, including ABORT (FXOpcodes.cpp:7641)", () => {
+test("op 283 propagates the inner result, including ABORT — ApplyEffect (FXOpcodes.cpp:7640) result is returned, in fx_apply_effect_curse (FXOpcodes.cpp:7618–7645)", () => {
 	const reg = setup({ getEffect: () => fx({ Opcode: 174 }) });
 	const a = actor();
 	a.fxqueue.applyEffect = () => FX_RESULT.ABORT;

@@ -9260,3 +9260,26 @@ share one cause: the cite was written from memory of the file's layout rather th
 `GUIOPTExtra.js`'s `OnChange` row is the deliberate opposite: the law is a *lambda assignment*
 (`secondCtrl.OnChange (lambda: GemRB.SetVar (key, int(secondCtrl.QueryText())))`), which has no
 `def` to brace-match, so `:216` — the assignment line itself — is the correct span.
+
+## 2026-12-07 · r2136 — GUI-5: five test files (20 rows); a fix that lowers coverage is not a fix
+
+`batch62-actor.test.js`, `truthfulness-sweep.test.js` and the three `r18xx` FX-pin files are
+clean; the backlog is 415. Every row was the r2129 shape — a title names an *effect or stat*
+while the cite lands on the *handler* signature, so the two can never match by name.
+
+The first pass rewrote them as `… — fx_wild_surge_modifier (FXOpcodes.cpp:7595–7600)`, which
+reads well and is range-correct — and it **removed the last checkable name from two of the
+files**. `NAMED` accepts a symbol starting uppercase; every FX handler is a lowercase `fx_*`
+free function, so the cite became unverifiable and `r1803`/`r1809` dropped to 0 named cites.
+That is the same defect the row was about, moved one level up: a citation nobody checks is
+how the drift started.
+
+The form that holds both properties: **cite the constant on its own body line, and the handler
+as a span** — `IE_SURGEMOD (FXOpcodes.cpp:7598), in fx_wild_surge_modifier (:7595–7600)`. The
+body line is where the title's claim actually lives (`STAT_MOD(IE_SURGEMOD)`), it is uppercase
+and therefore checked, and the handler span still tells a reader where the law begins. Coverage
+returned to 3/4/3 named cites across the three files with the same row count.
+
+This is lesson 3 of the r2123–r2133 refresh applied to its own remedy: an instrument that
+reports "0 problems" over an emptier population is decoration, and a fix must be measured on
+the instrument's coverage, not only on its backlog.

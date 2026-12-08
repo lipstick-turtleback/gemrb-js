@@ -68,7 +68,7 @@ test("GetBaseCasterLevel priest/wizard class resolution (Actor.cpp:2509–2537)"
 	assert.equal(a.getBaseCasterLevel(1), 7, "wizard → mage"); // IE_SPL.WIZARD
 });
 
-test("CastingLevelBonus + GetCasterLevel (Actor.cpp:2539–2562)", () => {
+test("CastingLevelBonus (Actor.cpp:5276–5294) + GetCasterLevel (Actor.cpp:5296–5300)", () => {
 	const a = new Actor();
 	a.Modified[IE.IE_CASTINGLEVELBONUSCLERIC] = 2;
 	assert.equal(a.castingLevelBonus(5, 2), 2, "priest bonus stat");
@@ -271,7 +271,7 @@ test("MeleePenalty monk/fists (Actor.cpp:2529–2534)", () => {
 	assert.equal(a.meleePenalty(), 0);
 });
 
-test("GetRacialEnemyBonus BG/IWD2 (Actor.cpp:2536–2560)", () => {
+test("GetRacialEnemyBonus (Actor.cpp:10984–11007) — BG and IWD2 branches", () => {
 	const a = new Actor();
 	a.Modified[IE.IE_HATEDRACE] = 5;
 	const target = { Modified: { [IE.IE_RACE]: 5 } };
@@ -321,7 +321,7 @@ test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:11371
 
 // ── encumbrance / armor failure (round 512) ─────────────────────────────────
 
-test("GetMaxEncumbrance strength + StrongBack (Actor.cpp:2609–2621)", () => {
+test("GetMaxEncumbrance (Actor.cpp:10368–10379) — strength bonus plus the StrongBack feat", () => {
 	const a = new Actor();
 	a.services = { getStrengthBonus: () => 100 };
 	a.hasFeat = () => false;
@@ -343,7 +343,7 @@ test("GetEncumbranceFactor load bands (Actor.cpp:2623–2641)", () => {
 	assert.equal(a.getEncumbranceFactor(), 123456789, "can't move");
 });
 
-test("GetArmorFailure / GetTotalArmorFailure (Actor.cpp:2643–2664)", () => {
+test("GetTotalArmorFailure (Actor.cpp:11452–11457) / GetArmorFailure (Actor.cpp:11459–11475)", () => {
 	const a = new Actor();
 	assert.equal(a.getTotalArmorFailure(), 0, "non-IWD2");
 	a.third = true;
@@ -358,7 +358,7 @@ test("GetArmorFailure / GetTotalArmorFailure (Actor.cpp:2643–2664)", () => {
 
 // ── kit/class/race names (round 516) ────────────────────────────────────────
 
-test("GetKitName/GetClassName/GetRaceName (Actor.cpp:2666–2693)", () => {
+test("GetKitName (Actor.cpp:11722–11734) / GetClassName (Actor.cpp:11716–11719) / GetRaceName (Actor.cpp:11835–11842)", () => {
 	const a = new Actor();
 	a.services = {
 		class2kits: [
