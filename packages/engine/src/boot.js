@@ -334,7 +334,7 @@ import {
 } from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
 import { ModalFeat } from "./core/Scriptable/PCStatStruct.js";
-import { CT, SCR, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
+import { SCR, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptEngine } from "./core/ScriptEngine.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
@@ -1042,6 +1042,7 @@ import {
 	addNewArea as guiAddNewArea,
 	countEffects as guiCountEffects,
 	createItem as guiCreateItem,
+	createMovement as guiCreateMovement,
 	createPlayer as guiCreatePlayer,
 	fillPlayerInfo as guiFillPlayerInfo,
 	getGameString as guiGetGameString,
@@ -2921,39 +2922,12 @@ export async function bootEngine({
 		return getWorldMapForArea(area ?? game.currentArea);
 	}
 
-	/** GemRB.CreateMovement (GUIScript.cpp:2773–2789): TEAM_MOVEMENT games send
-	 * the whole party (CT_WHOLE), the rest only the members coming closer
-	 * (CT_GO_CLOSER); the current map drives MoveToNewArea (Map.cpp:258–354). */
+	/** GemRB.CreateMovement (GUIScript.cpp:2773–2789) — the binding keeps the one copy
+	 * of the travel law (`plugins/GUIScript`:createMovement), which the GUI scripts
+	 * reach as `svc.CreateMovement`; the boot API re-exposes it for the host (rule 11:
+	 * no second implementation). */
 	function createMovement(area, entrance, direction = 0) {
-		const map = game.getCurrentArea();
-		if (!map) {
-			logger.warning("GUI", "CreateMovement: no current area for {}", area);
-			return false;
-		}
-		const everyone = hf(GFFlags.TEAM_MOVEMENT) ? CT.WHOLE : CT.GO_CLOSER;
-		const move = () => {
-			map.moveToNewArea(area, entrance, direction >>> 0, everyone, null, game);
-			return true;
-		};
-		if (game.getMap(area, false)) return move();
-
-		// GemRB's GetMap loads synchronously (Map.cpp:263). A platform that needs
-		// asynchronous preparation must resume this one-shot command after loading.
-		const preparation = game.services.prepareArea?.(area);
-		if (preparation) {
-			return Promise.resolve(preparation)
-				.then(() => {
-					if (game.getCurrentArea() === map && game.getMap(area, false)) return move();
-					logger.warning("GUI", "CreateMovement: {} unavailable or the source area changed", area);
-					return false;
-				})
-				.catch((err) => {
-					logger.error("GUI", "CreateMovement: could not travel to {}: {}", area, err);
-					return false;
-				});
-		}
-		logger.warning("GUI", "CreateMovement: failed to load destination {}", area);
-		return false;
+		return guiCreateMovement(guiScript, area, entrance, direction);
 	}
 	const fxctx = {
 		hasFeature: hf,

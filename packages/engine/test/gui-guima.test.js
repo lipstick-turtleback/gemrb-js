@@ -152,7 +152,11 @@ function makeSvc({ game = makeGame(), worldmap = makeWorldMap(), ...flags } = {}
 		gamePause: (...args) => calls.pauses.push(args),
 		SetMapnote: (...args) => calls.mapnotes.push(args),
 		SetToken: (name, value) => calls.tokens.set(name, value),
-		createMovement: (...args) => calls.movements.push(args),
+		// The GemRB binding name the ported script reads (GUIMACommon.py:34).
+		CreateMovement: (...args) => {
+			calls.movements.push(args);
+			return true;
+		},
 		executeString: (...args) => calls.exec.push(args),
 		displayString: (...args) => calls.display.push(args),
 		...flags,
@@ -932,7 +936,7 @@ test("MoveToNewArea advances time after a prepared destination succeeds", async 
 	});
 
 	const { promise, resolve } = Promise.withResolvers();
-	svc.createMovement = () => promise;
+	svc.CreateMovement = () => promise;
 	const travel = moveToNewArea(svc);
 	assert.deepEqual(svc.calls.exec, [], "loading does not advance game time");
 	assert.deepEqual(svc.calls.display, []);
@@ -941,7 +945,7 @@ test("MoveToNewArea advances time after a prepared destination succeeds", async 
 	assert.deepEqual(svc.calls.exec, [["AdvanceTime(600)", 1]]);
 	assert.deepEqual(svc.calls.display, [[10689, ColorWhite]]);
 
-	svc.createMovement = () => Promise.resolve(false);
+	svc.CreateMovement = () => Promise.resolve(false);
 	await moveToNewArea(svc);
 	assert.equal(svc.calls.exec.length, 1, "failed preparation does not consume travel time");
 	assert.equal(svc.calls.display.length, 1);
@@ -1031,7 +1035,7 @@ test("MoveToNewArea: the PST map window closes and unpauses on travel", () => {
 test("MoveToNewArea without a CreateMovement seam logs and stops", () => {
 	resetScripting();
 	const svc = makeSvc();
-	delete svc.createMovement;
+	delete svc.CreateMovement;
 	setupTravel(svc, {
 		Target: "AR0700",
 		Destination: "AR0700",
@@ -1312,7 +1316,8 @@ test("BG2:EE GUIW10 opens the authored GUIWMAP and travels on a destination clic
 		gamePause: () => 0,
 		// GemRB.GetWorldMap/CreateMovement/ExecuteString (GUIScript.cpp:2773–2789).
 		getWorldMap: (area) => eng.getWorldMap(area),
-		createMovement: (area, entrance, direction) => eng.createMovement(area, entrance, direction),
+		CreateMovement: (area, entrance, direction) =>
+			eng.guiScriptSvc().CreateMovement(area, entrance, direction),
 		executeString: () => 0,
 	};
 

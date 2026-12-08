@@ -2590,3 +2590,16 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     (real BG2 demo data: refusal + HC string, equip, attack arm with the exact filter word, next press
     clears) and `r1652-wave10-guisc.test.js` (the keymap's `ActionQWeapon2Pressed` still equips set 2,
     now through the real binding).
+
+50. **r2103 — `createMovement`: the GUI asked for a camelCase name while the binding was dead.**
+    `GUIMACommon.MoveToNewArea` calls `GemRB.CreateMovement (…)` (`GUIMACommon.py:34`); the port read
+    `svc.createMovement`, which no facade carries. The host's map page is bound with `windowServices`,
+    whose stand-in member called `eng.createMovement` — so the authored click worked and the defect hid —
+    but boot's `RunFunction("GUIMA", "OpenTravelWindow", d)` hands the module the plain facade, so that
+    pane refused every destination. The binding behind the real name was itself broken: it read
+    `gs.game?.currentArea`, the area-name **string** (`Game.js:216`), instead of `Game::GetCurrentArea()`,
+    so it always answered `scriptError(…, "no map")`. The law is one module-level function in
+    `plugins/GUIScript` now (feature-selected travel mode, the asynchronous `prepareArea` platform seam
+    with every refusal logged), bound as `CreateMovement`; boot's helper delegates and the host member is
+    deleted. Census **9 → 8 names / 11 → 9 sites**; FA-68. Pins: `gui-guima.test.js` (binding-name harness,
+    no-seam log, promise branch) plus its real BG2:EE GUIWMAP travel case.

@@ -34,7 +34,7 @@ const LOG_MESSAGE = LogLevel.MESSAGE;
  * MoveToNewArea (GUIMACommon.py:12–57) — port patch: the Python module imports
  * GUIMA lazily for `WorldMapControl`; here the live getter keeps the same link.
  * svc needs: getGameString(STR_AREANAME) (or `game.currentArea`), getView,
- * gamePause, createMovement, executeString, setToken, displayString.
+ * gamePause, CreateMovement, ExecuteString, SetToken, DisplayString.
  */
 export function moveToNewArea(svc) {
 	const control = getWorldMapControl();
@@ -65,7 +65,7 @@ export function moveToNewArea(svc) {
 
 	// pst drops you off in the center (GUIMACommon.py:30–34)
 	const entrance = travel.Entrance || "FROMMAP";
-	if (!svc.createMovement) {
+	if (!svc.CreateMovement) {
 		Log(
 			LogLevel.ERROR,
 			"GUIMACommon",
@@ -74,7 +74,7 @@ export function moveToNewArea(svc) {
 		);
 		return;
 	}
-	const movement = svc.createMovement(travel.Destination, entrance, travel.Direction ?? 0);
+	const movement = svc.CreateMovement(travel.Destination, entrance, travel.Direction ?? 0);
 	// GUIMACommon.py:35–40 runs after synchronous CreateMovement. The
 	// asynchronous loading seam retains that order for an uncached destination.
 	if (movement?.then) return movement.then((moved) => describeJourney(moved, hours, svc));

@@ -8241,3 +8241,36 @@ Census 10 → 9 names, 13 → 11 sites. FA-67. Pins: `quickslot.test.js` on real
 refused with the HC string, the switch equips, the next press arms attack with the exact filter word, the
 one after clears it) and `r1652-wave10-guisc.test.js` (the keymap's `ActionQWeapon2Pressed` still equips
 set 2, now through the real binding rather than a recorded host member).
+
+## 2026-12-08 · r2103 — world-map travel: the name, and the binding behind it
+
+`GUIMACommon.MoveToNewArea` ends with `GemRB.CreateMovement (travel["Destination"], entrance,
+travel["Direction"])` (`GUIMACommon.py:34`). The port read `svc.createMovement` — a camelCase spelling no
+facade defines — and the defect stayed invisible because this module is bound with two different bags. The
+host's authored map page (`apps/game` `windowServices`) carried its own `createMovement` member calling
+`eng.createMovement`, so a click on the world map worked. Boot's `RunFunction("GUIMA",
+"OpenTravelWindow", d)` path (`ScriptableRuntime`) hands the module `guiScriptSvc()`, which has no such
+member, so that travel pane logged "no CreateMovement seam" and refused every destination.
+
+Looking at the real binding to fix the spelling turned up a second, worse defect: `CreateMovement` read
+`gs.game?.currentArea`, and `Game.currentArea` is the area-name **string** (`Game.js:216`, `:457`) — the Map
+is `Game::GetCurrentArea()`. Every call therefore fell into `scriptError("CreateMovement", "no map")`. Both
+halves were dead code that nothing exercised, which is exactly why the census matters.
+
+Now there is one implementation, module level in `plugins/GUIScript` (`createMovement(gs, area, entrance,
+direction)`), doing upstream's work: `TEAM_MOVEMENT` decides `CT_WHOLE` versus `CT_GO_CLOSER`
+(`GUIScript.cpp:2779–2783`), `GetCurrentArea()` gives the Map, and `Map::MoveToNewArea` receives
+`direction >>> 0` as upstream's `(unsigned int)` cast does. The port's one platform deviation stays where
+it was and is now inside the binding rather than beside it: `Map.cpp:263` loads the destination
+synchronously, while a web host must prepare it, so `game.services.prepareArea` (wired in `apps/game
+main.js`) is awaited and the promise is handed back to `GUIMACommon.py:35–40`'s travel feedback. Every
+refusal logs (no map, destination unprepared, source area changed, load error).
+
+The boot API keeps `eng.createMovement` as a one-line delegate to that function (the host's keymap travel
+still uses it), and `windowServices` no longer carries a `createMovement` member at all — the facade's
+`CreateMovement` is what the script finds there now.
+
+Census 9 → 8 names, 11 → 9 sites. FA-68. Pins: `gui-guima.test.js` (the harness bag speaks the binding
+name; the no-seam path still logs and stops; the promise branch still defers the travel feedback) and its
+real BG2:EE case, which travels on a destination click through the binding with the asynchronous ARE
+preparation.

@@ -2830,6 +2830,68 @@ export function autodetectGameType(svc, modules) {
 /** Window::ShowModal shadow enum (Window.h) — DisplayModal's argument. */
 const ModalShadow = Object.freeze({ None: 0, Grey: 1, Black: 2 });
 
+/**
+ * GemRB.CreateMovement (GUIScript.cpp:2773–2789) — `Map::MoveToNewArea` with the
+ * feature-selected travel mode (TEAM_MOVEMENT sends the whole party, `CT_WHOLE`;
+ * every other game only the members coming closer, `CT_GO_CLOSER`). Upstream returns
+ * None after a synchronous load; a platform whose filesystem is asynchronous
+ * prepares the destination first (`game.services.prepareArea`), and the port hands
+ * that promise back so the GUI's travel feedback can still wait for the move
+ * (GUIMACommon.py:34–40). Module level so the boot API reuses this one copy of the
+ * law (rule 11) instead of keeping its own.
+ *
+ * @param {object} gs the GemRB facade
+ * @param {string} area destination resref
+ * @param {string} entrance entrance name (GUIMACommon falls back to FROMMAP)
+ * @param {number} [direction] the travel direction
+ * @returns {true|false|Promise<true|false>} false when the move was refused
+ */
+export function createMovement(gs, area, entrance, direction = 0) {
+	const game = gs.getGame?.() ?? gs.game ?? null;
+	// `Game::currentArea` is the MAP (`Game::GetCurrentArea`, Game.h); `game.currentArea`
+	// is only the area-name string (Game.js:216/457), so ask the accessor.
+	const map = game?.getCurrentArea?.() ?? null;
+	if (!map?.moveToNewArea) {
+		scriptError("CreateMovement", "no map");
+		return false;
+	}
+	const everyone = gs.hasFeature?.(GFFlags.TEAM_MOVEMENT) ? CT.WHOLE : CT.GO_CLOSER;
+	const move = () => {
+		map.moveToNewArea(String(area), String(entrance), direction >>> 0, everyone, null, game);
+		return true;
+	};
+	if (game.getMap?.(String(area), false)) return move();
+	// Map.cpp:263 loads the destination synchronously upstream; the port's platform
+	// seam may need to prepare it first, so the move resumes on the promise.
+	const preparation = game.services?.prepareArea?.(String(area));
+	if (!preparation) {
+		Log(
+			LogLevel.ERROR,
+			"GUIScript",
+			"CreateMovement: destination {} is not loaded and the host cannot prepare it",
+			area,
+		);
+		return false;
+	}
+	return Promise.resolve(preparation)
+		.then(() => {
+			if (game.getCurrentArea?.() !== map || !game.getMap?.(String(area), false)) {
+				Log(
+					LogLevel.WARNING,
+					"GUIScript",
+					"CreateMovement: {} unavailable or the source area changed",
+					area,
+				);
+				return false;
+			}
+			return move();
+		})
+		.catch((err) => {
+			Log(LogLevel.ERROR, "GUIScript", "CreateMovement: could not travel to {}: {}", area, err);
+			return false;
+		});
+}
+
 export const PY_BINDINGS = Object.freeze({
 	/* ---- Button (GUIScript.cpp:2386–3637) ---- */
 	/** Button_EnableBorder (GUIScript.cpp:2524–2534). */
@@ -4400,15 +4462,9 @@ export const PY_BINDINGS = Object.freeze({
 			Lore: store.Lore,
 		};
 	},
-	/** CreateMovement (GUIScript.cpp:5330–5360) — Map::MoveToNewArea with the
-	 * feature-selected travel mode (TEAM_MOVEMENT → CT_WHOLE, else CT_GO_CLOSER). */
-	CreateMovement: (gs, area, entrance, direction = 0) => {
-		const map = gs.game?.currentArea;
-		if (!map?.moveToNewArea) return scriptError("CreateMovement", "no map");
-		const everyone = gs.hasFeature?.(GFFlags.TEAM_MOVEMENT) ? CT.WHOLE : CT.GO_CLOSER;
-		map.moveToNewArea(String(area), String(entrance), direction, everyone, null, gs.game);
-		return null;
-	},
+	// CreateMovement (GUIScript.cpp:2773–2789) — the law is module level below, so the
+	// boot API reuses the one copy (rule 11).
+	CreateMovement: createMovement,
 	/** UpdateWorldMap (GUIScript.cpp:4320–4345) — with a second resref, the update is
 	 * skipped when the current world map already knows that area. */
 	UpdateWorldMap: (gs, wmResRef, areaResRef = null) => {

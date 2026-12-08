@@ -598,10 +598,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			}
 			return services.onLoadGame(slot);
 		},
-		// GemRB.GetWorldMap / CreateMovement / ExecuteString (GUIScript.cpp:2773–2789)
-		// — the GUIWMAP travel pane's kernel seams.
+		// GemRB.GetWorldMap (GUIScript.cpp:2797–2840) — the GUIWMAP travel pane's kernel
+		// seam; CreateMovement is the engine facade's own binding (GUIScript.cpp:2773–
+		// 2789), so the host member that stood in for it is gone (rule 13).
 		getWorldMap: (area) => eng.getWorldMap(area),
-		createMovement: (area, entrance, direction) => eng.createMovement(area, entrance, direction),
 		// GUIScript.cpp:7878–7899 — the facade's own ExecuteString runs the action on the
 		// sender the second argument names (an actor object included), so the host's two
 		// stand-ins are gone: the old pair fed an ACTION to the trigger evaluator

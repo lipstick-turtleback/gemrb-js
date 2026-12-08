@@ -43,6 +43,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2100 (32 slices landed)**                      | **15 names / 21 sites**    |
 | **remaining at r2101 (33 slices landed)**                      | **10 names / 13 sites**    |
 | **remaining at r2102 (34 slices landed)**                      | **9 names / 11 sites**     |
+| **remaining at r2103 (35 slices landed)**                      | **8 names / 9 sites**      |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -172,6 +173,26 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2103 — `createMovement` (2 sites): the binding existed, the script asked for a name nobody had.**
+  `GUIMACommon.MoveToNewArea` (`GUIMACommon.py:12–57`) calls `GemRB.CreateMovement (Destination,
+Entrance, Direction)` (`:34`); the port read `svc.createMovement` — a camelCase name no facade carries.
+  The two bags that reach this module differ, which is why the defect hid: the host's map page is bound
+  with `windowServices`, whose own `createMovement` stand-in called `eng.createMovement`, so the authored
+  GUIWMAP click worked; but boot's `RunFunction("GUIMA", "OpenTravelWindow", d)` hands the module the
+  **facade** (`boot.js` `runGUIScript(…, guiScriptSvc())`), which has no such member, so that travel pane
+  logged "no CreateMovement seam" and refused every destination. And the binding behind the real name was
+  itself dead: it read `gs.game?.currentArea`, which is the area-name **string** (`Game.js:216`, `:457`),
+  not the Map (`Game::GetCurrentArea` is the accessor), so it answered `scriptError("CreateMovement", "no
+map")` on every call. The law now lives once, module level in `plugins/GUIScript` (`createMovement`), does
+  the `TEAM_MOVEMENT`/`CT_GO_CLOSER` choice, uses `GetCurrentArea()`, keeps the port's asynchronous
+  platform seam (`game.services.prepareArea`, which the web host wires in `main.js`) with every refusal
+  logged, and is bound as `CreateMovement`; boot's `createMovement` and the host's `windowServices` member
+  are now thin delegates/nothing (rule 11 + 13), and `GUIMACommon` reads the upstream name. Census
+  **9 → 8 names / 11 → 9 sites**. FA-68. Pins: `gui-guima.test.js` (the harness bag carries the binding
+  name; the no-seam case still logs and stops; the promise branch still defers the travel feedback) and its
+  real BG2:EE case "GUIW10 opens the authored GUIWMAP and travels on a destination click", which now rides
+  the real binding through the asynchronous ARE preparation.
 
 - **r2102 — `pressQuickWeapon` (2 sites): a Python module function ported into the plugin layer.**
   Upstream `ActionQWeaponPressed (which, reset = True)` is module level in `ActionsWindow.py:549–567`;
