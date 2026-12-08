@@ -24,8 +24,8 @@ known or memorized record regardless of its usable flag. GemRB's
 `HaveSpell` checks for a usable memorized copy. Learning and
 memorization management, spell depletion, and rest recharge are
 open. [CRE spell records](../specs/cre-format.md#4-section-entries) ·
-[Spellbook trigger tests](../../../packages/sim/test/have-spell.test.js) ·
-[Current casting code](../../../packages/sim/src/spells.js)
+[Spellbook trigger tests](../../../_archive_/sim/test/have-spell.test.js) ·
+[Current casting code](../../../_archive_/sim/src/spells.js)
 
 ## Script casting and impact
 
@@ -42,7 +42,7 @@ is absent. Dead-magic, indoor restrictions, silence, concentration,
 and aura need fuller parity. `core/Spell.cpp:62–75`,
 `core/GameScript/GSUtils.cpp:2236–2403`,
 `core/Scriptable/Scriptable.cpp:1100–1169,1346–1390`.
-[Script casting tests](../../../packages/sim/test/spell-casting.test.js)
+[Script casting tests](../../../_archive_/sim/test/spell-casting.test.js)
 
 GemRB delivers the cast through a projectile, including an
 invisible default where required. Self-targeted effects go to the
@@ -55,7 +55,7 @@ detonation, cones, recurring hits, and bounces are important gaps
 for full spell fidelity. `core/Spell.cpp:234–290`,
 `core/Projectile.cpp:411–517,555–646,1303–1355,1490–2044`.
 [Projectile spec](../specs/projectiles.md) ·
-[Projectile tests](../../../packages/sim/test/projectiles.test.js)
+[Projectile tests](../../../_archive_/sim/test/projectiles.test.js)
 
 ## Saving throws, probability, and resistance
 
@@ -95,7 +95,7 @@ a record explicitly. `core/EffectQueue.cpp:1127–1280`,
 | Poison, cures, and regeneration        | Poison's modulo gate, deduplication, poison resistance and cure, opcode 98 regeneration cadence, and Constitution regeneration when the table exists. [Poison](../specs/equipment-effects.md#11-opcode-25--statepoisoned-fx_set_poisoned_state) · [Regeneration](../specs/equipment-effects.md#6-opcode-98--regeneration-fx_set_regenerating_state) |
 | Opening cutscene effects               | Position-aware Dimension Door, IDS-gated Disintegrate, spell hit visuals, and PlaySound are exercised in the opening slice. [Opening effects](../specs/effects.md#opening-effects-on-the-bg2-demo-disc)                                                                                                                                             |
 
-The supported opcode set lives in the [handler registry](../../../packages/sim/src/spells.js).
+The supported opcode set lives in the [handler registry](../../../_archive_/sim/src/spells.js).
 A decoded effect is only executable when it has a handler. Specialist
 save modifiers, full spell-defense and dispel interactions, area
 projectiles, and broad retail spell coverage are tracked in

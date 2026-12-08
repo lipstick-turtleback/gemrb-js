@@ -108,7 +108,7 @@ routing, travel time, visit-state progression and ambush resolution
 are pending. The demo contains no WMP, so its browser test supplies
 synthetic map data. `core/WorldMap.cpp:248–315,361–395`,
 `plugins/GUIScript/GUIScript.cpp:2849–2919`.
-[WMP reader](../../../packages/core/src/formats/wmp.js) ·
+[WMP reader](../../../packages/engine/src/plugins/WMPImporter/WMPImporter.js) ·
 [World-map host integration](../archive/decisions-through-round-373.md#2026-11-11--round-133-overland-world-map-window-on-the-wmp-codec)
 
 ## Area encounters and rest

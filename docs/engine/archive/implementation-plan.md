@@ -109,7 +109,7 @@ acceleration (only if A*/effects profiling demands it), multiplayer, and the Pyt
 GUIScript layer (replaced by direct JS — behavioral equivalence only for what scripts
 observe). Campaign-depth gaps that remain (casting time/concentration, wild magic,
 turn undead/bard song, stealth toggles, rest interrupts, authored encounter areas,
-full save compatibility) are tracked in the [gap review](.././gameplay-gap-review.md),
+full save compatibility) are tracked in the [gap review](gameplay-gap-review.md),
 not deferred here — they are breadth on top of the proven architecture.
 
 _Landed since the original plan:_ stores + services, world-map travel + encounters,

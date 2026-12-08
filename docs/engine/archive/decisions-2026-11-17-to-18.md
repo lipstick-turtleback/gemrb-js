@@ -606,7 +606,7 @@ temporary canvas host advances the area and actor queues through their engine
 methods before presenting the current frames. This prevents a refresh from
 replaying a one-shot visual and lets sticky cells finish when their effect ends.
 The demo regression exercises the original opening spells and advances game and
-animation clocks headlessly. See [PlayVisualEffect](specs/effects.md#playvisualeffect-opcode-215).
+animation clocks headlessly. See [PlayVisualEffect](../specs/effects.md#playvisualeffect-opcode-215).
 
 ## 2026-11-18 — actor health, speech and combat labels in the web host
 
@@ -614,7 +614,7 @@ Use one DOM stack above the BAM cycle for the actor's name, HP ratio and health
 bar. Keep speech and damage in dedicated rows with independent lifetimes.
 Carry the script's overhead flag through boot feedback and drive damage labels
 from positive damage events on the target. The combat log uses the structured
-attack result, roll and modifier. See [Overhead speech](specs/rendering-order.md#overhead-speech).
+attack result, roll and modifier. See [Overhead speech](../specs/rendering-order.md#overhead-speech).
 
 ## 2026-11-18 — dialog UI redesign, cutscene camera/fade/shake, audio, area narration
 
@@ -916,7 +916,7 @@ dwarf, halfling) never applied; GemRB uses `racetext.2da` (now vendored from the
 Dug GemRB's area lifetime (`MAX_MAPS_LOADED 1`, synchronous `LoadMap`, swapout to save cache), TIS/WED terrain
 (per-64×64 paletted tile sprites, animated at 15 fps, never pre-baked), stencil-buffer wall occlusion with dithering,
 lightmap tinting, `AreaAnimation` draw/update, and the GameData factory/palette caches. All recorded in
-[`specs/map-loading-and-drawing.md`](specs/map-loading-and-drawing.md) with a 12-row gap table for the web host.
+[`specs/map-loading-and-drawing.md`](../specs/map-loading-and-drawing.md) with a 12-row gap table for the web host.
 Host changes this round: FPS/TPS overlay + 60 fps frame cap; wall redraws culled to sprite footprints (a `clip()` per wall per
 frame dominated draw cost); parsed body BAMs and decoded cycle frames cached across stance/orientation/actors (previously one entry
 per actor, re-decoded on every turn); area-animation BlendBlack now `screen` (ONE_MINUS_DST) instead of `lighter`.
@@ -951,7 +951,7 @@ per-frame draw (C++ batches cheaply; JS per-cell canvas calls + `FogPoint` alloc
 
 ## 2026-11-18 — Referee report; draw-flow fixes; icon tiles
 
-[`specs/map-load-referee.md`](specs/map-load-referee.md) compares `GetMap`/`DrawMap` with our importer and host. Two discrepancies fixed in the
+[`specs/map-load-referee.md`](../specs/map-load-referee.md) compares `GetMap`/`DrawMap` with our importer and host. Two discrepancies fixed in the
 host straight away: actors are drawn only when explored **and** visible (birds/dead/party exempt — `Map.cpp:1048–1056`), and the selection circle is
 drawn under the sprite in its depth slot (`Actor.cpp:8726–8742`) instead of over everything after the fog. BAM spell/item icons are 1-bit-alpha art
 authored for BG2's sand UI, so the UI seats them on a sand tile rather than recolouring them.
@@ -988,7 +988,7 @@ contains no night variants, so tests pin only the selection logic.
 
 Re-read `Map.cpp:86–140,2402–2485`. Host now draws only queued actors (`displayQueue ∪ runQueue`; Priority::Ignore is not drawn), paints Display-queue
 (dead) actors first, then pile markers, then everything else by depth — correcting an earlier note that put piles on top. See
-[`specs/rendering-order.md`](specs/rendering-order.md) (pile + queue rules).
+[`specs/rendering-order.md`](../specs/rendering-order.md) (pile + queue rules).
 
 ## 2026-11-18 — Browser-storage read cache (OPFS)
 

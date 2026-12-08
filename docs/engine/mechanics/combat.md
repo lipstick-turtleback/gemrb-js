@@ -54,7 +54,7 @@ equipment and effect rules. Weapon specialization, style bonuses, and
 full backstab damage are further port gaps.
 `core/Scriptable/Actor.cpp:7162–7300,7530–7574,10866–10919`.
 [Defense, stat buckets, and invisibility](../specs/stat-mods.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56) ·
-[Defense tests](../../../packages/sim/test/defense.test.js)
+[Defense tests](../../../_archive_/sim/test/defense.test.js)
 
 ## Damage, ranged attacks, and recovery
 
@@ -74,7 +74,7 @@ The browser's ranged path uses a reach heuristic to launch a
 projectile, then applies the attack pass on impact. This is a playable
 approximation. Launcher/ammunition selection, consumption, ranged
 attack modifiers, and full projectile-hit timing need their own port.
-[Ranged attack dispatch](../../../packages/sim/src/script-actions.js#L556) ·
+[Ranged attack dispatch](../../../_archive_/sim/src/script-actions.js#L556) ·
 [Projectile behavior](../specs/projectiles.md)
 
 Actors with lethal ordinary damage enter the sim's death state and
@@ -86,5 +86,5 @@ Healing, poisons, regeneration, and their timings are covered under
 [effects](magic.md#effects-stats-and-duration). Inn rest is a separate
 [recovery path](commerce.md#rooms-and-rest).
 `core/Scriptable/Actor.cpp:5613–5722`.
-[Combat tests](../../../packages/sim/test/combat.test.js) ·
+[Combat tests](../../../_archive_/sim/test/combat.test.js) ·
 [Weapon dice and bonuses](../specs/equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header)

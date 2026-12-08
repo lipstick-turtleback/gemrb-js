@@ -11337,3 +11337,32 @@ but it does retire the extension's UI. The engine capability is untouched and st
 later is a seam-level override of the proven page (rule 13's order), not a rewrite. The host test
 that exercised the list (`apps/game/hud-entergame.test.js`) now asserts what the page shows: the
 authored date string, the note text, and no option list.
+
+## 2026-12-08 — r2211: the docs' evidence trail — 313 broken links, then a gate
+
+`R20-DOC-01` filed 90 dead links into `packages/sim/`. Fixing them measured the real number:
+**313 broken relative links across 154 targets**, in three families —
+
+- **250 mis-relatived** (a page linking `05-gui-render-animation.md` from `docs/engine/` while the
+  file lives in the sibling `audit-parity-2026-12-05/`, or an archive page linking `specs/x` from
+  `docs/engine/archive/`);
+- **42 archived-package** (`packages/sim/**` → `_archive_/sim/**`, `apps/web/**` →
+  `_archive_/web-ui/**`);
+- **21 hand fixes** (`packages/core/**` deleted by the absorption — the links now point at the engine
+  readers that took the code over: `plugins/STOImporter`, `plugins/WMPImporter`,
+  `plugins/PROImporter`, `plugins/ACMReader`, `core/GameScript/ParseBCS`, `core/Map`).
+
+Repair order was mechanical then surgical: unique-basename resolution rewrote 250 links, the
+archival plus sibling-directory pass 51, and 12 were hand-done with the target chosen against the
+tree. Every link now resolves: 1 956 relative links over 251 markdown files.
+
+The gate (`scripts/check-doc-links.mjs`, in `npm run check`) is strict rather than a ratchet — the
+tree is at zero — with one guard in the other direction: a run that finds fewer than `FLOOR` links
+fails, so a broken scanner cannot report a clean tree. It strips code fences and inline code first
+(a `post_change_functions[stat](...)` snippet is not a link, which is how a naive scan invented one
+phantom), accepts anchors/titles/directory links, and treats an absolute or out-of-repo target as
+broken — a doc must not point outside the checkout.
+
+What this does **not** fix is the content: `R20-DOC-02/03/04` (the stale gameplay claims in
+`mechanics/` and `specs/`) stay open. But their root cause is gone — a claim can no longer hide
+behind a link that leads nowhere, and the next reader can follow every one of them.

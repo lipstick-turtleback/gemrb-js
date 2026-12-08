@@ -290,4 +290,4 @@ Focused suites run: `combat.test.js` (18), `defense.test.js`,
 | HUD-01/03 input       | match    | round 177 exact GemRB mouse schema + combat harness e2e                                                                                   |
 
 Unverified/missing cases remain unchecked above; see
-[gameplay-gap-review.md](../gameplay-gap-review.md) for the prioritized fix list.
+[gameplay-gap-review.md](../archive/gameplay-gap-review.md) for the prioritized fix list.

@@ -246,7 +246,7 @@ The provisional host still generates its hero separately.
 [Proficiency engine law](../../../packages/engine/src/GUIScripts/GUICG9.js) ·
 [Proficiency allocator](../../../packages/engine/src/GUIScripts/LUProfsSelection.js) ·
 [Proficiency tests](../../../packages/engine/test/gui-chargen-profs.test.js) ·
-[Default hero implementation](../../../packages/sim/src/chargen.js)
+[Default hero implementation](../../../_archive_/sim/src/chargen.js)
 
 ## Starting area, position, and facing
 
@@ -268,5 +268,5 @@ and adjusts blocked landings. Travel keeps the same live hero and uses
 the exit's destination placement. Loading a save uses the saved area,
 coordinates, and party. The normal-start test is independent of travel
 and preview placement. [Placement law and vectors](../specs/area-placement.md) ·
-[Resolver tests](../../../packages/sim/test/entrance.test.js) ·
+[Resolver tests](../../../_archive_/sim/test/entrance.test.js) ·
 [Opening route](../specs/feature-audit.md#integrated-dungeon-encounter)

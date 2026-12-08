@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **2210** · 2026-12-08 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **2211** · 2026-12-08 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -13,7 +13,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 - **Realistic structural coverage:** **93.7%** (133,737 / 142,756 must-port LOC).
 - **Remaining structural work:** **9,019 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
-- **Open verification findings:** **15 rows** (0 P0 · 0 P1 · 0 P2 · 12 P3 · 2 P4 · 1 other) across 5 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Open verification findings:** **14 rows** (0 P0 · 0 P1 · 0 P2 · 11 P3 · 2 P4 · 1 other) across 5 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -144,7 +144,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 15 open row(s) in [`found-issues.md`](found-issues.md)
+   **Third gap — known divergences:** 14 open row(s) in [`found-issues.md`](found-issues.md)
    (0 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
@@ -396,13 +396,13 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-351 source→target mappings: 226 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2210); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+351 source→target mappings: 226 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2211); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 
 ### Open verification findings
 
-**15 open rows** (0 P0 · 0 P1 · 0 P2 · 12 P3 · 2 P4 · 1 other) across 5 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**14 open rows** (0 P0 · 0 P1 · 0 P2 · 11 P3 · 2 P4 · 1 other) across 5 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 

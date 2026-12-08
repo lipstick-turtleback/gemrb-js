@@ -534,14 +534,14 @@ Live report (web host, BG2:EE, Chateau Irenicus): message-pane and overhead text
   buffer, and a refusing driver is logged instead of drawn into. Five of the six fail on the
   pre-fix code.
 - **Docs:** the atlas law and its two invisible halves are written up in
-  [`specs/gui-fonts.md`](specs/gui-fonts.md) § "The glyph atlas and its upload law" (which also
+  [`specs/gui-fonts.md`](../specs/gui-fonts.md) § "The glyph atlas and its upload law" (which also
   drops the stale r1016 "no glyph atlas" note).
 
 ## 2026-12-06 · r1763 — wave-15 closes: the last 31 review rows (B2–B7)
 
-Report: [`audit-code-review-wave15-2026-12-06.md`](audit-code-review-wave15-2026-12-06.md). Every
+Report: [`audit-code-review-wave15-2026-12-06.md`](../audit-code-review-wave15-2026-12-06.md). Every
 row was re-read against the cited oracle line before it was changed; outcomes and pins are in
-[`found-issues-archive.md`](found-issues-archive.md) under r1763.
+[`found-issues-archive.md`](../found-issues-archive.md) under r1763.
 
 - **Silent paths now speak (W15-07…10).** Python aliases resolve through `callAlias`, which logs
   an unresolved seam the way upstream reports an uncallable entry point (`GUIScript.cpp:13419–13423`);

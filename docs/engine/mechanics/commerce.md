@@ -11,7 +11,7 @@ sale, theft, or transfer. Critical items and stolen items have
 special restrictions, and stores can limit which categories they
 buy. `core/Store.cpp:84–153`,
 `plugins/STOImporter/STOImporter.cpp` (`GetStore`).
-[STO codec](../../../packages/core/src/formats/sto.js)
+[STO codec](../../../packages/engine/src/plugins/STOImporter/STOImporter.js)
 
 grb-js opens a merchant through `StartStore` or the developer panel.
 Buying checks stock and available gold, subtracts the payment, and
@@ -21,8 +21,8 @@ same gold pool. The current merchant tracks stock and resale
 depreciation within the open session. It does not fully enforce
 GemRB's trade restrictions or carry session changes across reopen
 or reload. `core/GameScript/Actions.cpp:5428–5437`.
-[Store model](../../../packages/sim/src/store.js) ·
-[Store tests](../../../packages/sim/test/store.test.js)
+[Store model](../../../_archive_/sim/src/store.js) ·
+[Store tests](../../../_archive_/sim/test/store.test.js)
 
 ## Buy and sell prices
 
@@ -45,7 +45,7 @@ count into the price helper and multiplies by stack count again.
 The sell handler currently passes the stack cap without the usage
 count. This can show a different total from the actual gold
 change when selling a multi-unit stack.
-[Merchant preview and transaction dispatch](../../../apps/web/main.js#L638)
+[Merchant preview and transaction dispatch](../../../_archive_/web-ui/main.js#L638)
 
 ## Identification, theft, and drinks
 
@@ -92,7 +92,7 @@ offered tier. It does not pass campaign time, apply room-specific
 healing, or recharge spells and items. The developer rest control
 is a separate test convenience. Camping, ambushes, fatigue, dreams,
 and full resurrection behavior remain open.
-[Inn implementation](../../../packages/sim/src/store.js#L127)
+[Inn implementation](../../../_archive_/sim/src/store.js#L127)
 
 ## Temple cures and donations
 

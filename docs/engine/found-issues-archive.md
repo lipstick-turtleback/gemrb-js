@@ -6,6 +6,20 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2211 — every doc link resolves, and a gate keeps it that way
+
+`R20-DOC-01` measured 90 evidence links into the deleted `packages/sim/`. The repair found the rot was
+wider — **313 broken relative links across 154 targets** — in three families: 250 links that had moved
+one directory up or into a sibling audit folder (`audit-parity-2026-12-05.md` linking bare
+`05-gui-render-animation.md`), 42 into `packages/sim/` (archived to `_archive_/sim/`), and the rest
+into the deleted `packages/core/`, the archived `apps/web/`, or directory links written with a
+trailing slash. All 313 now resolve (1 956 relative links over 251 markdown files), and
+`scripts/check-doc-links.mjs` — wired into `npm run check` — fails on the next one.
+
+| Id         | Severity | Port location  | Oracle     | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Status                                                                                                      |
+| ---------- | -------- | -------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| R20-DOC-01 | P3       | `docs/**/*.md` | — (record) | 313 broken relative links (the row's own estimate of 90 covered only the `packages/sim/` family): 250 mis-relatived, 42 archived-package, the rest deleted-package/archived-app/directory links. The reader who follows one finds nothing, which is how four stale gameplay claims survived a dozen reviews. Repaired by unique-basename resolution (250), archival remapping (51) and 12 hand fixes; `check-doc-links` gates the next one, with a FLOOR so a broken scanner cannot look clean. | fixed r2211 — `scripts/check-doc-links.mjs` + `scripts/check-doc-links.test.js` (5 cases, mutation-checked) |
+
 ## 2026-12-08 · r2210 — the journal's User page, and two instruments that could not see it
 
 Three rows the review left open were test/instrument debt with a real defect behind one of them.

@@ -54,10 +54,10 @@ Current work lives in [port status](../port-status.md).
   land. AdvanceTime still defers door closing and map transitions.
 - The file-index pass landed in the same commit: every oracle source has a
   ledger entry with readiness (`portPercent`), wave and purpose;
-  `npm run port:files` renders [port-files.md](port-files.md) and
+  `npm run port:files` renders [port-files.md](../port-files.md) and
   synchronizes a compact generated header (upstream link, purpose,
   readiness, wave) into each counterpart. Stale status docs moved to
-  [archive/](archive/README.md).
+  [archive/](README.md).
 - **Merged `.h.js` counterparts into their `.js` modules** (owner
   decision): JS has no separate declaration files, so `X.cpp` + `X.h`
   share `X.js`; the mirror convention strips both extensions. Standalone
@@ -80,7 +80,7 @@ Current work lives in [port status](../port-status.md).
   `Scriptable/TileObject`, `FactoryObject` + `Factory` (resource registry,
   case-insensitive ResRef match), `ResourceDesc` (type descriptor + Create
   dispatch). 16 headless pins in
-  [batch1-foundations.test.js](../../packages/engine/test/batch1-foundations.test.js).
+  [batch1-foundations.test.js](../../../packages/engine/test/batch1-foundations.test.js).
   Conventions kept: camelCase methods, plain-string ResRef, `_create` private
   field to avoid the Create() method collision, GC in place of free().
 - **Wild-surge case '3' deferred, dig preserved:** the in-flight case-3 edits
@@ -88,13 +88,13 @@ Current work lives in [port status](../port-status.md).
   exact upstream law — the reroll chaining, the (-1,-1) targetpos quirk, the
   WMLevelMod save/restore, and the correction that CastSpellPoint _does_ call
   CheckWildSurge — is documented in
-  [wild-surge.md](specs/wild-surge.md) so the port need not re-dig.
+  [wild-surge.md](../specs/wild-surge.md) so the port need not re-dig.
 
 ## 2026-11-14 — round 378: breadth-first Batch 2 — manager/loader contracts
 
 - Ported the abstract loader contracts that extend the round-318 ResourceMgr
   pattern, all `verified` with 8 contract pins
-  ([batch2-managers.test.js](../../packages/engine/test/batch2-managers.test.js)):
+  ([batch2-managers.test.js](../../../packages/engine/test/batch2-managers.test.js)):
   `Plugin` (empty plugin root), `DialogMgr` (DLG), `SaveGameMgr` (GAM),
   `MapMgr` (ARE day/night), `SymbolMgr` (IDS), `ProjectileMgr` (PRO). The
   concrete decode paths already live in @grb/core; these express the
@@ -113,7 +113,7 @@ Current work lives in [port status](../port-status.md).
 
 - Ported the abstract I/O plugin contracts and the SRC weighted-string tables,
   all `verified` with 11 pins
-  ([batch3-io-src.test.js](../../packages/engine/test/batch3-io-src.test.js)):
+  ([batch3-io-src.test.js](../../../packages/engine/test/batch3-io-src.test.js)):
   `Compressor`, `ArchiveImporter`, `ImageWriter`, `MusicMgr` (abstract Plugin
   subclasses), `ImageFactory` (FactoryObject tagging IE_BMP_CLASS_ID), and
   `SrcMgr`/`SrcVector`.
@@ -131,7 +131,7 @@ Current work lives in [port status](../port-status.md).
 ## 2026-11-14 — round 380: breadth-first Batch 4 — image-manager chain
 
 - Ported the image-plugin base classes and the Resource alias, all `verified`
-  with 7 pins ([batch4-image-mgr.test.js](../../packages/engine/test/batch4-image-mgr.test.js)):
+  with 7 pins ([batch4-image-mgr.test.js](../../../packages/engine/test/batch4-image-mgr.test.js)):
   `Resource` (= ImporterBase alias; ResRefMap/ResourceHolder collapse to a
   case-insensitive Map / GC), `ImageMgr` (abstract GetSprite2D, GetPalette
   default -1, GetImageFactory wrapping the decoded sprite), `PalettedImageMgr`
@@ -145,7 +145,7 @@ Current work lives in [port status](../port-status.md).
 
 - Ported the case-insensitive string map, UTF-8 comparison, and the resource
   source / sound contracts, all `verified` with 15 pins
-  ([batch5-strings-source.test.js](../../packages/engine/test/batch5-strings-source.test.js)):
+  ([batch5-strings-source.test.js](../../../packages/engine/test/batch5-strings-source.test.js)):
   `ResourceSource` (+ the `TypeExt` class-ID→extension table from
   ResourceManager.cpp:17, BIOGRAPHY_RES feature injected as a boolean),
   `SoundMgr` (GetLengthMs integer-division duration), `StringMap`
@@ -164,7 +164,7 @@ Current work lives in [port status](../port-status.md).
 ## 2026-11-14 — round 382: breadth-first Batch 6 — string foundation
 
 - Ported the core string types and file-filter predicates, all `verified` with
-  13 pins ([batch6-cstring-view.test.js](../../packages/engine/test/batch6-cstring-view.test.js)):
+  13 pins ([batch6-cstring-view.test.js](../../../packages/engine/test/batch6-cstring-view.test.js)):
   `CString` (stricmp/strnicmp with null-terminated semantics, the CstrHash /
   CstrEq / CstrLess case-insensitive functors, and FixedSizeString — the type
   ResRef `<8, strnicmp>` and ieVariable `<32, strnicmp>` ride upstream),
@@ -182,7 +182,7 @@ Current work lives in [port status](../port-status.md).
 ## 2026-11-14 — round 383: breadth-first Batch 7 — timer, TLK contract, keymap
 
 - Ported three service classes, all `verified` with 13 pins
-  ([batch7-timer-keymap.test.js](../../packages/engine/test/batch7-timer-keymap.test.js)):
+  ([batch7-timer-keymap.test.js](../../../packages/engine/test/batch7-timer-keymap.test.js)):
   `Timer` (repeats=-1 forever / >0 countdown / 0 one-shot; SetInterval shifts
   the fire date by the delta), `StringMgr` (the TLK string-manager contract +
   StringBlock + STRING_FLAGS), and `KeyMap` (INI keymap parse with the
@@ -201,7 +201,7 @@ Current work lives in [port status](../port-status.md).
 
 - Ported the engine-tree Logging subsystem (the structural counterpart of the
   behavioral port already in @grb/core/logging.js), all `verified` with 13 pins
-  ([batch8-logging.test.js](../../packages/engine/test/batch8-logging.test.js)):
+  ([batch8-logging.test.js](../../../packages/engine/test/batch8-logging.test.js)):
   `Logger` (LogLevel/LogMessage/LogWriter/Logger), the global `Logging` API,
   and the `Stdio` stream writer. Must-port coverage crosses 60% (196/321).
 - Deviations: GemRB's background logging thread (mutex + condition variable)
@@ -225,7 +225,7 @@ Current work lives in [port status](../port-status.md).
 - Started the wave-6 animation cluster, the core sprite types the rendering
   modules ride: `Animation` (fps-driven frame playback) and `AnimationFactory`
   (BAM cycle store), `verified` with 14 pins
-  ([batch9-animation.test.js](../../packages/engine/test/batch9-animation.test.js)).
+  ([batch9-animation.test.js](../../../packages/engine/test/batch9-animation.test.js)).
   NextFrame advances by whole frame deltas (slow renders skip frames), Once
   clamps at the last frame, looping wraps, GetSyncedNextFrame locks a slave to
   a master's phase, MirrorAnimation flips Frame/renderFlags/animArea.
@@ -243,7 +243,7 @@ Current work lives in [port status](../port-status.md).
 - Continued the animation cluster: `Tile` (dual-animation map tile with the
   tileIndex slot-0 fallback) and `AreaAnimation` (BAM-backed area animation),
   `verified` with 12 pins
-  ([batch10-tile-areaanim.test.js](../../packages/engine/test/batch10-tile-areaanim.test.js)).
+  ([batch10-tile-areaanim.test.js](../../../packages/engine/test/batch10-tile-areaanim.test.js)).
   AreaAnimation ports InitAnimation (per-cycle pieces, AllCycles, Mirror),
   Schedule (appearance bits via Core.schedule), GetHeight (Background →
   ANI_PRI_BACKGROUND), DrawingRegion, Update (Sync master/first) and Draw.
@@ -261,7 +261,7 @@ Current work lives in [port status](../port-status.md).
 - Continued the rendering cluster: `TileOverlay` (the 64px tile grid drawn over
   an area, with om-mask overlay layers) and `SpriteSheet` (a sprite atlas),
   `verified` with 10 pins
-  ([batch11-tileoverlay-spritesheet.test.js](../../packages/engine/test/batch11-tileoverlay-spritesheet.test.js)).
+  ([batch11-tileoverlay-spritesheet.test.js](../../../packages/engine/test/batch11-tileoverlay-spritesheet.test.js)).
   TileOverlay ports the visible-tile range, the BG1-vs-layered-water overlay
   blending (HALFTRANS + slot-1 mask vs terrain blend) and the global tint;
   SpriteSheet ports MapSheetSegment (clip to sheet, cache once, null region).
@@ -275,7 +275,7 @@ Current work lives in [port status](../port-status.md).
 ## 2026-11-14 — round 388: wave-6 light sprite (Batch 12)
 
 - Ported `Light` (CreateLight), `verified` with 6 pins
-  ([batch12-light.test.js](../../packages/engine/test/batch12-light.test.js)):
+  ([batch12-light.test.js](../../../packages/engine/test/batch12-light.test.js)):
   the radial 8-bit intensity buffer (Pythagorean falloff over the four ellipse
   quadrants), the light palette (index 0 black, 1..255 white with alpha=index),
   the radii origin offset, and the injected CreateSprite seam.
@@ -292,7 +292,7 @@ Current work lives in [port status](../port-status.md).
 
 - Ported `PluginMgr` (the singleton plugin/resource/driver registry),
   `verified` with 9 pins
-  ([batch13-pluginmgr.test.js](../../packages/engine/test/batch13-pluginmgr.test.js)):
+  ([batch13-pluginmgr.test.js](../../../packages/engine/test/batch13-pluginmgr.test.js)):
   plugin registration with duplicate rejection, ResourceDesc lists keyed by
   TypeID, initializer/cleanup lifecycle hooks, and driver lookup.
 - **Parity detail kept:** GetDriver's fallback uses std::map::begin() — the
@@ -314,7 +314,7 @@ Current work lives in [port status](../port-status.md).
   (SetPhase/SetSound/PlayOnce/SetDelay/SetDefaultDuration/SetOrientation/
   SetBlend/SetFade/SetPos/SetEffectOwned), GetCurrentFrame,
   GetSequenceDuration, DrawingRegion and DetachTwin — `verified` behavior with
-  11 pins ([batch14-scriptedanimation.test.js](../../packages/engine/test/batch14-scriptedanimation.test.js)).
+  11 pins ([batch14-scriptedanimation.test.js](../../../packages/engine/test/batch14-scriptedanimation.test.js)).
 - Stage 2 (deferred): the VVC stream constructor, Draw / UpdateDrawingState /
   UpdatePhase (need the Game), the sound methods (need PlaybackHandle) and the
   palette methods (need gamedata/GetPalette16). StopSound is a no-op stub until
@@ -331,7 +331,7 @@ Current work lives in [port status](../port-status.md).
   duration handling, timestop, freeze-fade), IncrementPhase,
   UpdateDrawingState, Draw (the full transparency-flag → BlitFlags mapping +
   ShaderTint, injected video driver) and a real StopSound — 9 more pins
-  ([batch15-scriptedanimation2.test.js](../../packages/engine/test/batch15-scriptedanimation2.test.js)).
+  ([batch15-scriptedanimation2.test.js](../../../packages/engine/test/batch15-scriptedanimation2.test.js)).
 - The twin now inherits the injected services (game/videoDriver/time/factory).
 - Stage 3 (deferred): UpdateSound (needs the audio playback/settings/spatial
   layer) and the palette methods (need gamedata/GetPalette16/
@@ -345,7 +345,7 @@ Current work lives in [port status](../port-status.md).
   playback/settings/spatial — the audio layer is a host seam), GetPaletteCopy,
   SetPalette (gradient slot), SetFullPalette (ResRef + name/index overloads)
   and AlterPalette — 8 more pins
-  ([batch16-scriptedanimation3.test.js](../../packages/engine/test/batch16-scriptedanimation3.test.js)).
+  ([batch16-scriptedanimation3.test.js](../../../packages/engine/test/batch16-scriptedanimation3.test.js)).
   Added Sprite2D.getPalette and the VVC constructor's TranslucentShadows
   dictionary read (injected). ScriptedAnimation now fully unblocks VEFObject.
 - Ported the palette-modification slice into its upstream home
@@ -358,7 +358,7 @@ Current work lives in [port status](../port-status.md).
 ## 2026-11-14 — round 393: VEFObject (Batch 17)
 
 - Ported `VEFObject` (the composite video effect), `verified` with 11 pins
-  ([batch17-vefobject.test.js](../../packages/engine/test/batch17-vefobject.test.js)):
+  ([batch17-vefobject.test.js](../../../packages/engine/test/batch17-vefobject.test.js)):
   the single-VVC wrap, AddEntry timing math, the 2DA table loader and the
   binary VEF V1.0 loader (ReadEntry), the lazy CreateObjectFromEntry
   fallthrough chain (2DA → VEF → BAM/VVC), UpdateDrawingState cycle gating,
@@ -377,7 +377,7 @@ Current work lives in [port status](../port-status.md).
   ProjectileExtension, the full .pro data shape, and the simple accessors /
   target geometry (SetCaster, GetHeight, SetupZPos, PointInRadius, InCone,
   FailedIDS, SetGradient, StaticTint, Cleanup) — 13 pins
-  ([batch18-projectile.test.js](../../packages/engine/test/batch18-projectile.test.js)).
+  ([batch18-projectile.test.js](../../../packages/engine/test/batch18-projectile.test.js)).
 - Stage 2 (deferred): Setup/Update/MoveTo/NextTarget (path), Draw, Payload,
   EndTravel, CreateAnimations, GetStartOffset, SetupWall. The ProjectileServer,
   Map (area) and game services are injected. GA_BIGBAD (Actor.h:157) is a local
@@ -387,7 +387,7 @@ Current work lives in [port status](../port-status.md).
 
 - Ported `Particles` (the spark/particle system for snow/rain/explosions/
   fountains), `verified` with 10 pins
-  ([batch19-particles.test.js](../../packages/engine/test/batch19-particles.test.js)):
+  ([batch19-particles.test.js](../../../packages/engine/test/batch19-particles.test.js)):
   the phase/type/path/spawn enums, AddNew slot allocation, AddParticles
   spawning, the per-path Update physics (30 FPS gate, fall/rain/flit/expl/
   fount), Draw (point/line/circle/bitmap), and the sprklclr.2da spark colors.
@@ -400,7 +400,7 @@ Current work lives in [port status](../port-status.md).
 ## 2026-11-14 — round 396: LRUCache (Batch 20)
 
 - Ported `LRUCache` (the generic linked-list LRU cache), `verified` with 6
-  pins ([batch20-lrucache.test.js](../../packages/engine/test/batch20-lrucache.test.js)):
+  pins ([batch20-lrucache.test.js](../../../packages/engine/test/batch20-lrucache.test.js)):
   SetAt/Lookup, capacity eviction (front oldest, evictionNotice), Touch
   recency, Remove, and the eviction predicate.
 - Deviations: the C++ template <T, PRED> becomes a value-accepting setAt + an
@@ -412,7 +412,7 @@ Current work lives in [port status](../port-status.md).
 
 - Ported `OccupancyBitmap` (the three-level hierarchical occupancy bitmap),
   `verified` with 8 pins
-  ([batch21-occupancybitmap.test.js](../../packages/engine/test/batch21-occupancybitmap.test.js)):
+  ([batch21-occupancybitmap.test.js](../../../packages/engine/test/batch21-occupancybitmap.test.js)):
   Set/Test/Reset, Clear/ClearRange, and NextSetFrom across l1-word, l2-word and
   l3 boundaries (exercising the de Bruijn CountTrailingZeros).
 - Deviations: the C++ template <SLOTS> becomes a constructor argument; uint64_t
@@ -424,7 +424,7 @@ Current work lives in [port status](../port-status.md).
 
 - Ported `MapReverb` (Map::MapReverb — the area EAX reverb profile loader),
   `verified` with 6 pins
-  ([batch22-mapreverb.test.js](../../packages/engine/test/batch22-mapreverb.test.js)):
+  ([batch22-mapreverb.test.js](../../../packages/engine/test/batch22-mapreverb.test.js)):
   the 26 EFX_REVERB presets, reverbID=0 disable, name→preset selection + decay
   override, the area-type fallback (outside/dungeon/default), and obtainProfile
   (area resref → profile index from reverbs.2da).
@@ -438,7 +438,7 @@ Current work lives in [port status](../port-status.md).
 - Ported the standalone RLE decoders (`partial`, ~50%): DecodeRLEData (literal
   pixels + colorKey runs, clamped to the buffer) and FindRLEPos (skip to a
   pixel coordinate in the compressed stream) — 7 pins
-  ([batch23-rle.test.js](../../packages/engine/test/batch23-rle.test.js)). These
+  ([batch23-rle.test.js](../../../packages/engine/test/batch23-rle.test.js)). These
   are the BAM/MOS sprite-decode foundation.
 - The RLEIterator (RLE-aware pixel navigation) depends on the PixelIterator
   base (Video/Pixels.h) and lands with that port.
@@ -451,7 +451,7 @@ Current work lives in [port status](../port-status.md).
   (`partial`): the CritterEntry (spawn resources, IDS qualifiers, script
   overrides, spawn-point selection), SpawnEntry (critter group + interval) and
   VariableSpec (name/value condition) data shapes — 4 pins
-  ([batch24-inispawn.test.js](../../packages/engine/test/batch24-inispawn.test.js)).
+  ([batch24-inispawn.test.js](../../../packages/engine/test/batch24-inispawn.test.js)).
 - Stage 2 (deferred): the IniSpawn class methods (ReadCreature, SpawnCreature,
   InitialSpawn, ExitSpawn, CheckSpawn, spawn-point selection) which need the
   Map/DataFileMgr/Actor services.
@@ -461,7 +461,7 @@ Current work lives in [port status](../port-status.md).
 - Advanced `IniSpawn`: added the IniSpawn class shape, GetDiffMode (keyword →
   DiffMode mapping), ParsePointDef ("[x,y:orient]" / "[x,y]" parser) and
   VarHasContext (the "::" context separator) — 3 more pins
-  ([batch24-inispawn.test.js](../../packages/engine/test/batch24-inispawn.test.js)).
+  ([batch24-inispawn.test.js](../../../packages/engine/test/batch24-inispawn.test.js)).
   The CF_* critter flags are exported.
 - Stage 3 (deferred): the spawn pipeline (ReadCreature, SpawnCreature,
   InitialSpawn, ExitSpawn, CheckSpawn, SelectSpawnPoint) which needs the
@@ -487,7 +487,7 @@ Current work lives in [port status](../port-status.md).
   cre_file list, spec numeric/name, AI stats, script overrides, death counters
   and flags), ReadSpawnEntry (interval lower bound + critter list),
   PrepareSpawnPoints (point_select mode + spawn-point flags) and AssignScripts
-  — 8 more pins ([batch24-inispawn.test.js](../../packages/engine/test/batch24-inispawn.test.js)).
+  — 8 more pins ([batch24-inispawn.test.js](../../../packages/engine/test/batch24-inispawn.test.js)).
   The DataFileMgr is injected (find/getKeyAsInt/getKeyAsString/getKeyAsBool).
 - Expanded the CF_* flag set to the full IniSpawn.h table; DC_GOOD..DC_MURDER
   death-counter indices. The spec parse keeps the numeric "[a.b.c]" vs name
@@ -501,7 +501,7 @@ Current work lives in [port status](../port-status.md).
 - Completed the IniSpawn spawn scheduling: SpawnGroup (interval + Schedule
   gating, SpawnCount loop, CF_HOLD_POINT point reuse), InitialSpawn (enter
   spawn + LOCALS variables + party relocation), ExitSpawn, CheckSpawn — 5 more
-  pins ([batch24-inispawn.test.js](../../packages/engine/test/batch24-inispawn.test.js)).
+  pins ([batch24-inispawn.test.js](../../../packages/engine/test/batch24-inispawn.test.js)).
   SpawnCreature (creature creation) is injected; the nameless-respawn logic
   remains. IniSpawn is now ~95% (header) / ~55% (cpp).
 - Also landed (external tool, this tree): the lock/trap infrastructure —
@@ -517,7 +517,7 @@ Current work lives in [port status](../port-status.md).
 
 - Ported `StringConversion` (encoding conversion between game byte encodings
   and JS strings), `verified` with 9 pins
-  ([batch29-stringconversion.test.js](../../packages/engine/test/batch29-stringconversion.test.js)):
+  ([batch29-stringconversion.test.js](../../../packages/engine/test/batch29-stringconversion.test.js)):
   EncodingStruct, the decode direction (UTF-8/ASCII/ISO-8859-1/TLK widechar),
   MBStringFromString (UTF-8 encode + null truncation), and the reverse
   direction (UTF-8 TextEncoder, latin1 fallback, injected encoder for other
@@ -532,7 +532,7 @@ Current work lives in [port status](../port-status.md).
 
 - Ported the `SaveGame` data shape (`partial`): the save-slot fields, inline
   getters, constructor and lazy GetGameDate — 4 pins
-  ([batch30-savegame.test.js](../../packages/engine/test/batch30-savegame.test.js)).
+  ([batch30-savegame.test.js](../../../packages/engine/test/batch30-savegame.test.js)).
 - Deviations: the portrait-bmp modification time + date formatting and the
   ResourceManager source registration are injected (the host owns the
   filesystem); Name is already a JS string (StringFromUtf8 collapse).
@@ -544,7 +544,7 @@ Current work lives in [port status](../port-status.md).
 ## 2026-11-14 — round 407: SaveGameAREExtractor (Batch 31)
 
 - Ported `SaveGameAREExtractor` (SAV archive ARE extraction), `verified` with
-  6 pins ([batch31-savegameareextractor.test.js](../../packages/engine/test/batch31-savegameareextractor.test.js)):
+  6 pins ([batch31-savegameareextractor.test.js](../../../packages/engine/test/batch31-savegameareextractor.test.js)):
   the location registry (registerLocation/isRunningSaveGame/updateSaveGame
   rebase), copyRetainedAREs (the SAV entry format: nameLength + name + ".are\0"
   - declen + complen + compressed data, with offset tracking), extractARE/
@@ -561,7 +561,7 @@ Current work lives in [port status](../port-status.md).
 - Ported the `InterfaceConfig` data shapes (`partial`): CoreSettings (the
   engine configuration — paths, video/audio, input, gameplay knobs — with the
   upstream defaults), CoreInitializationException and MAX_CD — 5 pins
-  ([batch32-interfaceconfig.test.js](../../packages/engine/test/batch32-interfaceconfig.test.js)).
+  ([batch32-interfaceconfig.test.js](../../../packages/engine/test/batch32-interfaceconfig.test.js)).
 - Deviations: variables_t / InterfaceConfig are StringMap aliases (the C++
   template aliases collapse); CaseSensitive defaults to the non-WIN32 value
   (true); GemRBPath (GemDataPath()) is host-resolved.
@@ -601,7 +601,7 @@ Current work lives in [port status](../port-status.md).
   (`partial`): GUIColors (27 colors), the markup format strings, GetAllColors/
   GetColorName/GetColor (colors.2da), GetSpeakerColor (the speaker's major
   color with the too-dark clamp), and the display dispatch — 6 pins
-  ([batch35-displaymessage.test.js](../../packages/engine/test/batch35-displaymessage.test.js)).
+  ([batch35-displaymessage.test.js](../../../packages/engine/test/batch35-displaymessage.test.js)).
 - Deviations: the GUI sink (TextArea/Label), GetPalette16/GetString/GetColor and
   gamedata.LoadTable are injected (the host renders to DOM/canvas per the
   rendering-layer split). GetSpeakerColor returns {name, color} (C++ out-param).
@@ -665,7 +665,7 @@ Current work lives in [port status](../port-status.md).
 ## 2026-11-14 — round 417: ProjectileServer (Batch 41)
 
 - Ported `ProjectileServer` (the projectile type registry), `verified` with 7
-  pins ([batch41-projectileserver.test.js](../../packages/engine/test/batch41-projectileserver.test.js)):
+  pins ([batch41-projectileserver.test.js](../../../packages/engine/test/batch41-projectileserver.test.js)):
   the gemprjtl/projectl IDS symbol loading (gemrb built-ins override game/mod
   projectiles), areapro.2da explosion resources (254-row cap), PrepareSymbols/
   AddSymbols (MAX_PROJ_IDX 0x1fff guard), GetExplosion (star/empty handling),
@@ -681,7 +681,7 @@ Current work lives in [port status](../port-status.md).
   FindFirstNotOf/FindLastNotOf (the reverse-iterator logic translated to
   indices), the RTrim/LTrim/TrimString family, Explode, SubStr, ASCII case
   fold, Count and AsRanges (consecutive-range formatting) — 7 pins
-  ([batch42-string.test.js](../../packages/engine/test/batch42-string.test.js)).
+  ([batch42-string.test.js](../../../packages/engine/test/batch42-string.test.js)).
 - Deviations: String is std::u16string upstream → native JS string; trim
   returns a new string (immutable); npos becomes -1.
 - **Quirk kept:** Explode skips leading whitespace per element but keeps
@@ -692,7 +692,7 @@ Current work lives in [port status](../port-status.md).
 - Advanced `Sprite2D` (`partial`): GetIterator (the MIRRORX/MIRRORY direction
   flip), GetPixel (bounds + iterator advance), HasTransparency (colorkey/alpha
   mask), IsPixelTransparent and LockSprite — 5 pins
-  ([batch43-sprite2d.test.js](../../packages/engine/test/batch43-sprite2d.test.js)).
+  ([batch43-sprite2d.test.js](../../../packages/engine/test/batch43-sprite2d.test.js)).
 - The concrete pixel iterator is injected via format.makeIterator (the host
   raster seam); the engine-facing behavior (transparency hit-testing, mirror
   flags) is ported.
@@ -703,7 +703,7 @@ Current work lives in [port status](../port-status.md).
   enumIndex (clamp to [0, count]), formatAs (identity for numeric enums),
   EnumIterator (a [begin, end) range iterator with distance) and EnumArray (a
   fixed-size array keyed by enum value, with keyIterator) — 4 pins
-  ([batch44-enumindex.test.js](../../packages/engine/test/batch44-enumindex.test.js)).
+  ([batch44-enumindex.test.js](../../../packages/engine/test/batch44-enumindex.test.js)).
 - The C++ SFINAE / under_t machinery has no JS runtime equivalent (numeric
   enums); the template <ENUM, BEGIN, END> becomes constructor args.
 
@@ -726,7 +726,7 @@ Current work lives in [port status](../port-status.md).
   verified, `.h` partial): Register/UnregisterScriptingRef (group + id, duplicate
   rejection), GetScriptingGroup/GetScriptingRef (case-insensitive groups),
   ScriptingRef/ScriptingRefCast, and the RunFunction dispatch — 5 pins
-  ([batch46-scriptengine.test.js](../../packages/engine/test/batch46-scriptengine.test.js)).
+  ([batch46-scriptengine.test.js](../../../packages/engine/test/batch46-scriptengine.test.js)).
 - Deviations: ScriptingGroup_t is a case-insensitive FixedSizeString → group
   keys lowercased; RunFunction (the Python call) is injected via services. The
   Parameter type-erasure wrapper and the Python interpreter are the host
@@ -739,7 +739,7 @@ Current work lives in [port status](../port-status.md).
   the frame timer (timer_start/timer_wait with frameskip accounting), the Play
   decode loop, and MoviePlayerControls key handling ('s' toggles subtitles,
   other keys stop) — 5 pins
-  ([batch47-movieplayer.test.js](../../packages/engine/test/batch47-movieplayer.test.js)).
+  ([batch47-movieplayer.test.js](../../../packages/engine/test/batch47-movieplayer.test.js)).
 - Deviations: get_current_time is injected (services.getMicroseconds); the
   timer sleep is injected (headless no-op); the blocking Play loop's window/
   buffer management, DecodeFrame (codec) and SubtitleSet rendering are the host
@@ -752,7 +752,7 @@ Current work lives in [port status](../port-status.md).
   FRAGMENT/NINE_FRAMES/...), PSTCode, armor/weapon/ranged type enums,
   AV_NO_BODY_HEAT/AV_BUFFET_IMMUNITY flags, PaletteType and AvatarStruct
   (one avatars.2da row) — 5 pins
-  ([batch48-charanimations.test.js](../../packages/engine/test/batch48-charanimations.test.js)).
+  ([batch48-charanimations.test.js](../../../packages/engine/test/batch48-charanimations.test.js)).
 - MAX_ANIMS is already exported from Movable.js (same value 19) — the duplicate
   export was dropped. The animation-selection class methods are a later stage.
 
@@ -762,7 +762,7 @@ Current work lives in [port status](../port-status.md).
   PathListSeparator (POSIX), PathAppend, PathJoin, PathJoinExt, FixPath
   (collapse consecutive delimiters + drop trailing), ExtractFileFromPath and
   ResolveFilePath (~ expansion with injected home) — 5 pins
-  ([batch49-vfs.test.js](../../packages/engine/test/batch49-vfs.test.js)).
+  ([batch49-vfs.test.js](../../../packages/engine/test/batch49-vfs.test.js)).
 - Deviations: path_t → JS string (helpers return new strings); ResolveCase is a
   host no-op. The filesystem operations (FileExists/DirExists/
   FileModificationTime/MakeDirectory/DelTree/HomePath/DirectoryIterator) are the
@@ -774,7 +774,7 @@ Current work lives in [port status](../port-status.md).
   descriptor — loss/shift/mask fields, Bpp/Depth, ColorKey/HasColorKey/RLE,
   palette) with the Paletted8Bit/RLE8Bit/ARGB32Bit static factories, and
   Pixel24Bit (the little-endian 3-byte pixel with uint32 round-trip) — 4 pins
-  ([batch50-pixels.test.js](../../packages/engine/test/batch50-pixels.test.js)).
+  ([batch50-pixels.test.js](../../../packages/engine/test/batch50-pixels.test.js)).
 - Deviations: Holder<Palette> → a palette reference; the C++ multi-constructor
   overloads collapse to a bpp+masks constructor + the static factories.
 - Later stages: IPixelIterator/PixelIterator (raster iteration), the RGBBlender
@@ -797,7 +797,7 @@ Current work lives in [port status](../port-status.md).
   (CreateBuffer/DestroyBuffer/PushDrawingBuffer/PopDrawingBuffer — can't pop the
   last), SetStencilBuffer, and ClippedDrawingRect (screen ∩ buffer ∩ clip, with
   the safe zero-size fallback) — 5 pins
-  ([batch52-video.test.js](../../packages/engine/test/batch52-video.test.js)).
+  ([batch52-video.test.js](../../../packages/engine/test/batch52-video.test.js)).
 - Deviations: NewVideoBuffer is injected; the VideoBufferPtr shared_ptr/deque
   collapses to JS array references. The drawing primitives (DrawRectImp/
   DrawLineImp/...), SwapBuffers and display creation are abstract — the host
@@ -810,7 +810,7 @@ Current work lives in [port status](../port-status.md).
   FogDirection compass bitmask (N/W/S/E + diagonals), BAM_FLAGS (per-direction
   mirror), OPAQUE_FOG/TRANSPARENT_FOG, ConvertFogPointToScreen and IsUncovered
   (mask getAt) — 5 pins
-  ([batch53-fogrenderer.test.js](../../packages/engine/test/batch53-fogrenderer.test.js)).
+  ([batch53-fogrenderer.test.js](../../../packages/engine/test/batch53-fogrenderer.test.js)).
 - Deviations: the Bitmap mask is injected (getAt); EnumArray<Direction, T>
   becomes a plain array indexed by the Direction value. The fog drawing
   (DrawFog/DrawExploredCell/DrawVisibleCell/vertices/smoothing) is the host
@@ -823,7 +823,7 @@ Current work lives in [port status](../port-status.md).
   SCROLL_* direction bits, the control state (zoom/spell-targeting/mouse), and
   the flag accessors SetTargetMode/SetScreenFlags/SetDialogueFlags/InDialog/
   SetDisplayText — 6 pins
-  ([batch54-gamecontrol.test.js](../../packages/engine/test/batch54-gamecontrol.test.js)).
+  ([batch54-gamecontrol.test.js](../../../packages/engine/test/batch54-gamecontrol.test.js)).
 - Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; the View base
   (window/cursor) is host-side; SetTargetMode's cursor update is injected. The
   input handling, viewport scrolling, formation drawing and targeting actions
@@ -858,7 +858,7 @@ Current work lives in [port status](../port-status.md).
 - Began `PSTOpcodes` (`partial`, stage 1): the PST-specific effect opcodes
   fx_bless (0x82), fx_curse (0xcb), fx_embalm (0xce) + buildPstOpcodes
   registration — 5 pins
-  ([batch57-pstopcodes.test.js](../../packages/engine/test/batch57-pstopcodes.test.js)).
+  ([batch57-pstopcodes.test.js](../../../packages/engine/test/batch57-pstopcodes.test.js)).
   They ride the Actor state/stat engine (stateGet/stateSet, STAT_ADD/SUB,
   BASE_ADD) + ToHit/AC HandleFxBonus, following the FXOpcodes handler pattern
   (ctx captured for global reads, 3-arg dispatch kept).
@@ -873,7 +873,7 @@ Current work lives in [port status](../port-status.md).
   fx_ironskins (0xda, both the ironskins and iwd2-stoneskins branches with the
   CasterLevel*10 cap at 150), fx_cold_damage (0xea), fx_crushing_damage (0xed) +
   buildIwdOpcodes registration — 5 pins
-  ([batch58-iwdopcodes.test.js](../../packages/engine/test/batch58-iwdopcodes.test.js)).
+  ([batch58-iwdopcodes.test.js](../../../packages/engine/test/batch58-iwdopcodes.test.js)).
   They ride the Actor setSpellState/stat/damage engine, following the FXOpcodes
   handler pattern.
 - **Milestone: every `port`-kind file is now started** (zero not-started port

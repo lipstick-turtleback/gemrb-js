@@ -353,7 +353,7 @@ traces (`Debug.h:14`, `InDebugMode(ACTIONS)` at `GameScript.cpp:2276`, `ScriptDe
   set, only, all, reset, recent, debugMode), saved in localStorage, plus Debug tools › Log filter.
   The host's own `console.*` lines were removed; it only filters and projects.
 
-Spec: [`specs/logging.md`](./specs/logging.md). Pinned by `logging.test.js`, `log-sites.test.js`,
+Spec: [`specs/logging.md`](../specs/logging.md). Pinned by `logging.test.js`, `log-sites.test.js`,
 and `apps/game/log-console.test.js`.
 Totals: unit 2592/2459/0 (GRB_TEST_DATA=1: 2592/2580/0).
 
