@@ -6,6 +6,26 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2188 — wave 17: four GUI-script rows — one invented deadline, two ranges, one window id
+
+`displaystringwait` had grown a second deadline source: it stored the start tick in `int1Parameter`
+and, on the next tick, preferred `sender.GetWait()` over the stored one. Upstream reads
+`int2Parameter` alone (Actions.cpp:1770–1774) and computes it from the _target_'s wait
+(:1777–1781); `int1Parameter` is not this action's field at all. Whenever the target was not the
+sender, the port's wait and upstream's disagreed.
+
+The two cite rows are the same class: a bare span the instrument attributes to the wrong file, and
+a range that ran past EOF. They are named and corrected, and the bare-cite ratchet dropped 32 → 30.
+
+`OpenItemAmountWindow` hard-coded `GUISTORE:16`; upstream picks 20 on IWD1/IWD2, 16 on BG2/EE and
+no window at all elsewhere (GUISTORE.py:1302–1310), so an IWD session got the wrong pane and a PST
+session got one it should never see.
+
+| W17-S6-04 | P3 | `core/GameScript/ActionLinks.js:670` | `displaystringwait`'s second-tick deadline reads `sender.getWait()`, which upstream never does (it uses `int2Parameter` alone), so it diverges whenever the target is not the sender (`Actions.cpp:1767–1786`) | `fixed r2188`. `displaystringwait` reads `int2Parameter` alone, exactly as Actions.cpp:1770–1774/1777–1781 does: the first call computes `gt + (target.GetWait() || round_size)` into `int2Parameter`, the second tick compares `gt` against it, and `int1Parameter` is left untouched (upstream never used it; the port's sender-`GetWait` deadline was invented). Pin: `action-links.test.js` (a long sender wait does not stretch the stored deadline; int1Parameter stays 0). |
+| W17-S6-06 | P3 | `GUIScripts/GUILOAD.js:368–369` | a bare cite the instrument attributes to `GUILOAD.py` runs past that file's 217 lines — one of the two overrun suspects at the bare-cite ceiling | `fixed r2188`. The bare `:355–359` in `GUILOAD.js` attributed to GUILOAD.py (217 lines) is now `Interface.cpp:852–854` — the `QuitFlag & QF_ENTERGAME` → `winmgr->CloseAllWindows()` block that closes the load screen. Bare-cite ratchet lowered 32 → 30 in the same commit. |
+| W17-S6-07 | P3 | `GUIScripts/LUSkillsSelection.js:459` | the `hideSkill` doc block cites `:435–447`; `SkillsHide` ends at `:445`, which is EOF (`LUSkillsSelection.py:435–445`) | `fixed r2188`. `SkillsHide`'s doc block cites `LUSkillsSelection.py:435–445` (the function is the file's last, :435–445 of 445 lines) instead of the overrunning `:435–447`. |
+| W17-S6-08 | P3 | `GUIScripts/GUISTORE.js:245` | `openItemAmountWindow` hardcodes window 16; upstream computes 16, then 20 for IWD1/IWD2, and returns without a window for other game types (`GUISTORE.py:1302–1310`) | `fixed r2188`. `OpenItemAmountWindow` picks the window by game type like GUISTORE.py:1302–1310: 20 for IWD1/IWD2, 16 for BG2/EE, and no window at all for the other types (refused with a log, rule 12) instead of always loading GUISTORE:16. Pin: `r1666-wave10-guis2-1-bag.test.js` (iwd/iwd2 → 20, bg2ee → 16, pst → none). |
+
 ## 2026-12-08 · r2187 — wave 17: a drag that is not a drop, a detach upstream never had
 
 Two GUI rows and one cite row, each a place where a host convenience had become the law.

@@ -456,7 +456,7 @@ export function setupSkillsWindow(
 		clickCount = 0;
 	}
 
-	/** SkillsHide (:435–447). */
+	/** SkillsHide (LUSkillsSelection.py:435–445 — the file's last function). */
 	function hideSkill(i) {
 		window.getControl(0x10000000 + offsets.name + i)?.setText("");
 		const [plus, minus] = buttons[i];

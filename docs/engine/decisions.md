@@ -10747,3 +10747,21 @@ Ledger 39 open rows, archive 357 (319 fixed); 32 wave-17 rows are still open, al
   cites all three functions it ports.
 
 Ledger 36 open rows, archive 360 (322 fixed); 29 wave-17 rows remain, all P3.
+
+## 2026-12-08 — wave 17, tenth fix round: the invented deadline, two cites, one window id
+
+- **W17-S6-04 (`displaystringwait`).** Upstream's second tick compares `GameTime` against
+  `int2Parameter`, where the first tick stored `gt + (target.GetWait() || round_size)`
+  (Actions.cpp:1770–1774, 1777–1781). The port stored a start tick in `int1Parameter` and preferred
+  `sender.GetWait()` on the second tick — a deadline upstream never reads, divergent whenever the
+  target is not the sender. Both are gone; `int1Parameter` is untouched now.
+- **W17-S6-06 / W17-S6-07 (cites).** The GUILOAD comment's bare `:355–359` (attributed to
+  GUILOAD.py, 217 lines) is `Interface.cpp:852–854`, the `QF_ENTERGAME` → `CloseAllWindows` block;
+  `SkillsHide` cites `LUSkillsSelection.py:435–445`, the file's last function. The bare-cite ratchet
+  is lowered 32 → 30 in the same commit, per the script's own instruction.
+- **W17-S6-08 (`OpenItemAmountWindow`).** GUISTORE.py:1302–1310 picks the amount window by game
+  type — 20 for IWD1/IWD2, 16 for BG2/EE, nothing for the rest — where the port always loaded
+  `GUISTORE:16`. Now the id follows the game type and the unsupported families are refused with a
+  log (rule 12).
+
+Ledger 32 open rows, archive 364 (325 fixed); 25 wave-17 rows remain, all P3.

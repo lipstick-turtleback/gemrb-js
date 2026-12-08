@@ -663,14 +663,10 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const gt = (runtime.matching.game?.gameTime ?? sender.svc().getGameTime()) >>> 0;
 			if (sender.CurrentActionState) {
-				// The speech wait lands asynchronously (displayString queues behind the
-				// string prefetch, then DisplayStringCore sets it, GSUtils.cpp:553–555);
-				// once set, honor the audio length from the action start instead of the
-				// round fallback.
-				const wait = sender.getWait();
-				const deadline =
-					wait > 0 ? (action.int1Parameter >>> 0) + wait : action.int2Parameter >>> 0;
-				if (gt >= deadline) sender.releaseCurrentAction();
+				// Actions.cpp:1770–1774 — the deadline is int2Parameter, where the first call
+				// stored `gt + wait`; upstream never reads GetWait here (that is the target's)
+				// and never touches int1Parameter (wave-17 S6-04).
+				if (gt >= action.int2Parameter >>> 0) sender.releaseCurrentAction();
 				return;
 			}
 			const target = displayTarget(sender, action, runtime);
@@ -680,9 +676,8 @@ export const actionLinksBatch = [
 			// limb re-played the line with a fixed preset (wave-16 W16-S1-02); deleted.
 			runtime.displayString(target, action.int0Parameter, flags);
 			sender.CurrentActionState = 1;
-			// int1Parameter stores the start tick; int2Parameter the provisional deadline
-			// (one round so strings without audio still have time to display).
-			action.int1Parameter = gt;
+			// Actions.cpp:1777–1781 — int2Parameter holds the deadline (one round, so a string
+			// without audio still has time to display); int1Parameter is not used by this action.
 			const waitCounter = target.getWait();
 			action.int2Parameter = gt + (waitCounter > 0 ? waitCounter : runtime.timeStruct.round_size);
 		},

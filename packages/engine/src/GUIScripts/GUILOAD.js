@@ -366,7 +366,7 @@ export function onLoad(svc) {
 					// LoadGamePress (GUILOAD.py:135–151). IWD1 skips the load screen and
 					// hands the party formation to a script; every other game starts the
 					// load screen, enters the game (HandleFlags closes the windows the load
-					// screen opened, :355–359) and hard-ends the old playlist — all three
+					// screen opened, Interface.cpp:852–854) and hard-ends the old playlist — all three
 					// were missing here, so no load screen appeared on the from-ingame
 					// path and the previous campaign's music played into the new one.
 					if (isIWD1(svc)) svc.setNextScript?.("PartyFormation");

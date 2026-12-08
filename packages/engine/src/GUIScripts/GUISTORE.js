@@ -242,9 +242,20 @@ export function infoWindow(svc, entry, item) {
 
 /** OpenItemAmountWindow (GUISTORE.py:1300–1385). */
 function openItemAmountWindow(svc, entry, amount, select) {
-	const win = svc.loadWindow?.(16, "GUISTORE", storeWindowPlacement(svc));
+	// GUISTORE.py:1302–1310 — IWD1/IWD2 use the 20-pane amount window, BG2/EE the 16-pane one,
+	// and every other game type has none at all (`else: return`).
+	const wid = isIWD1(svc) || isIWD2(svc) ? 20 : isBG2OrEE(svc) ? 16 : 0;
+	if (!wid) {
+		Log(
+			LogLevel.WARNING,
+			"GUISTORE",
+			"OpenItemAmountWindow: no amount window for this game type (GUISTORE.py:1304–1310)",
+		);
+		return;
+	}
+	const win = svc.loadWindow?.(wid, "GUISTORE", storeWindowPlacement(svc));
 	if (!win) {
-		Log(LogLevel.ERROR, "GUISTORE", "OpenItemAmountWindow: GUISTORE:16 is unavailable");
+		Log(LogLevel.ERROR, "GUISTORE", `OpenItemAmountWindow: GUISTORE:${wid} is unavailable`);
 		return;
 	}
 	const icon = win.getControl(0);

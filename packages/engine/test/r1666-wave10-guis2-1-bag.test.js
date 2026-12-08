@@ -229,6 +229,34 @@ test("r1666: inside a container the double press sets the take amount (GUISTORE.
 	assert.equal(amountWindow?.id, 16, "OpenItemAmountWindow is GUISTORE:16");
 });
 
+test("r1666: the amount window follows the game type (GUISTORE.py:1302–1310)", () => {
+	const amountWindowId = (gameType) => {
+		const windows = new WindowManager();
+		const win = mkWindow(windows);
+		const svc = mkSvc(mkSession(mkStore({ bag: true })), {
+			gameType,
+			isEE: gameType.endsWith("ee"),
+		});
+		const ids = [];
+		svc.loadWindow = (id) => {
+			ids.push(id);
+			const w = windows.createWindow(id, new Region(0, 0, 200, 100));
+			for (const cid of [0, 1, 2, 3, 4, 6]) {
+				const b = add(w, cid, new Button(new Region(0, cid, 10, 10)));
+				if (cid === 6) b.queryText = () => "1";
+			}
+			return w;
+		};
+		bindStoreShoppingWindow(win, null, svc);
+		win.getControl(5).performAction(ControlAction.DoubleClick);
+		return ids[ids.length - 1];
+	};
+	assert.equal(amountWindowId("iwd2"), 20, "IWD2 uses GUISTORE:20");
+	assert.equal(amountWindowId("iwd"), 20, "IWD1 uses GUISTORE:20");
+	assert.equal(amountWindowId("bg2ee"), 16, "BG2/EE keep GUISTORE:16");
+	assert.equal(amountWindowId("pst"), undefined, "no amount window for the other game types");
+});
+
 test("r1666: a container item in the pack becomes the righthand store (GUISTORE.py:1144–1156)", () => {
 	const windows = new WindowManager();
 	const win = mkWindow(windows);
