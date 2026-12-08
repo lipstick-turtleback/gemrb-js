@@ -9,6 +9,29 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T08:05Z · r2227 — kitted characters level up identically through both `Setup*` families
+
+`r2217-levelup-facade-parity` only ever built **unkitted** actors (2 FIGHTER, 7 FIGHTER_MAGE, 9 FIGHTER_THIEF
+plus one fighter→mage dual), so `R20-TEST-04`'s kit arm — the one that actually broke once (r1648: a kit
+rolled its base class's die because the EE `kitlist.2DA CLASS` branch of `LUCommon.py:389–404` was missing) —
+was unpinned. Measured on retail BG2:EE for a fighter 5→6 at 32 000 XP:
+
+| kit              | `kitlist` row | facade gains | pages gain | agree |
+| ---------------- | ------------- | ------------ | ---------- | ----- |
+| BERSERKER        | 1 (CLASS 2)   | 10           | 10         | yes   |
+| DWARVEN_DEFENDER | 34 (CLASS 2)  | **12**       | 12         | yes   |
+| KENSAI           | 3 (CLASS 2)   | 10           | 10         | yes   |
+
+The two implementations resolve the kit's class differently on purpose — `core/CharGen.js setupHP` compares
+`getKitRow().classId` with the class row's `CLASSID` column, `GUIScripts/LUCommon.js setupHP` compares
+`kitlist.CLASS` with the `IE_CLASS` the level loop carries — and the measurement says those two number spaces
+answer the same for every kit that ships on the disc's fighter tree. HP, the five saves, THAC0 and lore agree
+in all three cases, and the Dwarven Defender's 12 is the r1648 arm being taken (a regression to the d10 base
+die now fails `r2227-kit-parity.test.js`).
+
+No new row: nothing diverged. Verified clean in this round: **kit-HP/saves/THAC0/lore parity, facade vs pages,
+BERSERKER · DWARVEN_DEFENDER · KENSAI on BG2:EE**.
+
 ## 2026-12-09T07:20Z · r2226 — R20-TEST-04's engine half was stale in every part (R20-TEST-04 rewritten)
 
 The row had been whittled by r2215–r2223 without ever being re-read as a whole, and this round

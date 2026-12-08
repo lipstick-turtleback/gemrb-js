@@ -11680,3 +11680,24 @@ Every engine-side part was wrong:
 The row is now the host-only gap it actually is, with its engine scope recorded as verified. The lesson is
 about the ledger itself: a row narrowed incrementally, round after round, can end up describing work that
 no longer exists anywhere, and a future round will trust it. Re-read the whole row, then the files.
+
+## 2026-12-09 — r2227: the kit arm of the two `Setup*` families is measured, not argued
+
+`r2217` pinned facade-vs-pages agreement for unkitted classes and one dual. The kit arm stayed unmeasured
+even though it is the one that actually broke before: r1648 fixed a kit that gained its base class's die
+because the EE `kitlist.2DA CLASS` branch of `LUCommon.py:389–404` was missing.
+
+The two implementations reach the kit's class through different numbers by design —
+`core/CharGen.js setupHP` compares `getKitRow().classId` (kitlist `CLASS`) with `classIdOf(className)`
+(the class row's `CLASSID` column, the GUICommon.GetClassRowName source), while
+`GUIScripts/LUCommon.js setupHP` compares `kitlist.CLASS` with the raw `IE_CLASS` the level loop carries.
+Whether `CLASSID` and `IE_CLASS` are the same number space for kits is a property of the retail tables, so
+`r2227-kit-parity.test.js` measures it: fighter 5→6 at 32 000 XP, difficulty 1 (the deterministic
+`rolls × sides + bonus` branch), for BERSERKER, DWARVEN_DEFENDER and KENSAI.
+
+They agree in all three cases, and the die each kit gains is the level's hpclass value — 10, **12**, 10 — so
+the Dwarven Defender's HPBARB row is being taken and a regression to the d10 base die now fails the pin,
+not just the format of the code. HP, saves, THAC0 and lore included.
+
+The general point: "two copies agree" is only a law inside the population you built. A fixture family that
+never sets a kit cannot see a kit bug, however many classes it loops over.
