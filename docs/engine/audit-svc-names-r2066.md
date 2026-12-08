@@ -35,6 +35,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2092 (24 slices landed)**                      | **25 names / 35 sites**    |
 | **remaining at r2093 (25 slices landed)**                      | **23 names / 30 sites**    |
 | **remaining at r2094 (26 slices landed)**                      | **22 names / 28 sites**    |
+| **remaining at r2095 (27 slices landed)**                      | **20 names / 26 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -164,6 +165,24 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2095 — `inCombat` (1 site) and `getRaceRowName` (1 site): two laws the port answered with a
+  member no facade had.** `InventoryCommon.py:92` refuses an armour swap with
+  `GemRB.EvaluateString ("ActuallyInCombat()", True)`; the port asked an invented `svc.inCombat`. The
+  web host happened to carry a stand-in for it, so the bug hid on the browser and showed everywhere
+  else: on any boot without that member (headless, CLI, a test harness) `inCombat?.()` was `undefined`,
+  so **armour could be swapped in the middle of a fight** and the party silently lost its AC. The site
+  now asks the real binding — the facade's `EvaluateString` (`GUIScript.cpp:7930–7944`, which sends the
+  current area like upstream) — with a logged ERROR when a host has none, and the host's `inCombat`
+  stand-in is deleted rather than kept beside the law (rule 13).
+  `GUICommonWindows.py:68` is `GUICommon.GetRaceRowName (actor)` — a Python _module_ call, which the
+  port had again flattened onto the facade, so every IWD2 race title resolved through an empty-string
+  row. The title helper now calls the port's canonical `getRaceRowName` (`GUICommon.js:156`, the same
+  function the chargen pages use), passing the IWD2 branch flag and the facade the subrace lookup
+  needs. Census **22 → 20 names / 28 → 26 sites**. FA-60. Pins: `gui-common-windows.test.js` (the race
+  title resolves through a real `racetext` table with its ID column), `r1884-dragitem-laws.test.js`,
+  `gui-inventory.test.js` and `r1889-amount-window.test.js` (the armour law asserts the exact trigger
+  text, so a drifted call fails instead of passing on a fake).
 
 - **r2094 — `gameControl` (2 sites): the container's event proxy and the portrait's target-mode read,
   both written as a facade bag that no facade ever carried.** Upstream's game control is not a

@@ -9,7 +9,7 @@
 //   getFont(ref)  BAM font by resref (Button.SetFont / CreateLabel)
 //   getWindow()   the WIN_INV alias
 //   vars          GemRB.GetVar/SetVar dictionary (TopIndex)
-//   inCombat()    EvaluateString("ActuallyInCombat()")
+//   evaluateString(text)   GemRB.EvaluateString (the combat trigger below)
 //   setGlobal(name, area, value)
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
@@ -452,7 +452,11 @@ export function onDragItem(svc, btn) {
 	// :91–104 — "no armor switching during combat", but the refusal exists only for the
 	// families that ship a message for it (BG2/EE 62024, BGEE 24169, PSTEE 68554); a
 	// family with no ref (IWD1/IWD2) is allowed to swap, so the drag continues.
-	if (slotType.Type === SLOT.ARMOUR && svc.inCombat?.()) {
+	// Upstream asks `GemRB.EvaluateString ("ActuallyInCombat()", True)` (:92);
+	// the invented `svc.inCombat` was never bound, so armour swapped mid-fight (r2095).
+	if (typeof svc.evaluateString !== "function")
+		Log(LogLevel.ERROR, "GUIScript", "OnDragItem: no EvaluateString for the combat check");
+	if (slotType.Type === SLOT.ARMOUR && svc.evaluateString?.("ActuallyInCombat()")) {
 		const errorRef = isBG2OrEE(svc) ? 62024 : isBGEE(svc) ? 24169 : isPSTEE(svc) ? 68554 : -1;
 		if (errorRef !== -1) {
 			svc.gs.displaymsg?.displayStringRef(errorRef, ColorWhite);

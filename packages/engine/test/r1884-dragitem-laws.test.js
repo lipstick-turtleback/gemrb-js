@@ -77,7 +77,12 @@ function harness({
 		gameType,
 		GameGetSelectedPCSingle: () => pc,
 		getFont: () => ({}),
-		inCombat: () => inCombat,
+		// InventoryCommon.py:92 — `GemRB.EvaluateString ("ActuallyInCombat()", True)`: the
+		// fake answers that trigger and reports any other, so a drifted call fails.
+		evaluateString: (text) => {
+			assert.equal(text, "ActuallyInCombat()");
+			return inCombat;
+		},
 		SetGlobal: (name, area, value) => globals.push([name, area, value]),
 		refresh: () => {},
 	};

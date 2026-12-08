@@ -8064,3 +8064,28 @@ The pin earned a strengthening pass: the container fixture aliases a real `View`
 no longer passes on two nulls.
 
 Census 23 → 22 names, 30 → 28 sites. FA-59.
+## 2026-12-07 · r2095 — two laws the ported scripts asked a member nobody defines
+
+`InventoryCommon.OnDragItem` (`InventoryCommon.py:92`) refuses an armour swap with
+`GemRB.EvaluateString ("ActuallyInCombat()", True)`. The port asked `svc.inCombat?.()`, which no facade
+member answered. The web host carried a stand-in for it (`() => eng.evaluateString("ActuallyInCombat()")`),
+which is exactly the rule-13 shape that hides a defect: on the browser the law worked, and on every other
+boot — headless probes, the CLI, a harness — `inCombat?.()` was `undefined`, so **armour could be swapped
+in the middle of a fight** and the AC changed under the player without the refusal message.
+
+The site now asks the real binding, the facade's `EvaluateString` (`GUIScript.cpp:7930–7944`, which sends
+the current area the way upstream does), logs an ERROR when a host has no such member, and the host's own
+`inCombat` member is deleted rather than kept beside the law.
+
+`GUICommonWindows.GetActorRaceTitle` (`GUICommonWindows.py:68`) is `GUICommon.GetRaceRowName (actor)` — a
+Python *module* call. The port had flattened that onto the facade too (`svc.getRaceRowName`), and again
+nothing defined it: every IWD2 race title resolved through the empty-string row. It now calls the port's
+canonical `getRaceRowName` (`GUICommon.js:156`), passing the IWD2 branch flag and the facade the IWD2
+subrace lookup needs — the same function the chargen pages already use.
+
+Both fixes came with the fixtures that had been *authoring* the invented names. Each armour-law harness
+(`r1884`, `gui-inventory`, `r1889`, `r1653`) now answers the exact trigger text and asserts it, so a
+drifted call fails instead of passing on a name the test itself supplied; the race-title pin drives a real
+`racetext` table with its `ID` column.
+
+Census 22 → 20 names, 28 → 26 sites. FA-60.

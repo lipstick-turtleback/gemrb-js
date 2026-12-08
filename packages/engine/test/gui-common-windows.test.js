@@ -437,7 +437,8 @@ test("IWD2 title helpers read the CommonTables globals", async () => {
 		"../src/GUIScripts/GUICommonWindows.js"
 	);
 	const tables = {
-		racetext: new Table("2DA V1.0\n0\n UPPERCASE\nHUMAN 1000\nELF 1001\n", "racetext"),
+		// GUICommon.GetRaceRowName (GUICommon.py:249–261) finds the row by its ID column.
+		racetext: new Table("2DA V1.0\n0\n ID UPPERCASE\nHUMAN 1 1000\nELF 2 1001\n", "racetext"),
 		// IWD2 classes.2da carries CLASSID/CLASS/LOWER for classes and kits alike.
 		classes: new Table(
 			"2DA V1.0\n0\n CLASSID CLASS LOWER\nFIGHTER 2 0 2000\nMAGE 1 0 *\nKITA 64 7 3000\nKITB 128 2 4000\n",
@@ -458,7 +459,8 @@ test("IWD2 title helpers read the CommonTables globals", async () => {
 		assert.ok(!requested.includes("races") && !requested.includes("clastext"));
 		const actor = (stats) => ({ getStat: (stat) => stats[stat] ?? 0 });
 
-		assert.equal(getActorRaceTitle(actor({}), { getRaceRowName: () => "ELF" }), 1001);
+		// GUICommonWindows.py:68 — the module call GUICommon.GetRaceRowName, not a facade member.
+		assert.equal(getActorRaceTitle(actor({ [IE.IE_RACE]: 2 }), { isIWD2: false }), 1001);
 		// KitOffset = first CLASS==7 row (2); KITB (base 2 = FIGHTER) matches kit bit 128.
 		assert.equal(getKitIndex(actor({ [IE.IE_KIT]: 128 }), 0), 3);
 		assert.equal(getKitIndex(actor({ [IE.IE_KIT]: 0 }), 0), 0);

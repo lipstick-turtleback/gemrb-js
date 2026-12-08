@@ -151,7 +151,9 @@ test("BG2:EE GUIINV binds the colour pickers, the drag hovers and the close hook
 			const win = getScriptingView("WIN_INV", 0);
 			if (win) updateInventoryWindow(win, svc);
 		},
-		inCombat: () => false,
+		// InventoryCommon.py:92 — the armour-switch refusal asks this trigger through
+		// GemRB.EvaluateString, never a facade `inCombat` (r2095).
+		evaluateString: (text) => text === "ActuallyInCombat()" && false,
 		updatePortraitWindow: () => false,
 		closeContainerWindow: () => false,
 		playSound: () => false,

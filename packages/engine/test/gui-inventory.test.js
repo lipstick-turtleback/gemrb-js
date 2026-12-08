@@ -674,7 +674,12 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 		// gone (r2087/FA-48) and GUIINV must not read it back.
 		SetVar: (name, value) => eng.dictionary.set(name, value),
 		GetVar: (name) => eng.dictionary.get(name) ?? null,
-		inCombat: () => inCombat,
+		// InventoryCommon.py:92 — the armour-switch refusal asks this exact trigger through
+		// GemRB.EvaluateString; the invented `svc.inCombat` never existed (r2095/FA-60).
+		evaluateString: (text) => {
+			assert.equal(text, "ActuallyInCombat()");
+			return inCombat;
+		},
 		updatePortraitWindow: () => false,
 		closeContainerWindow: () => false,
 		playSound: () => false,

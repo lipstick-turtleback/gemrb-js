@@ -2473,25 +2473,7 @@ next wave what to skip.
     seam. Census **26 → 25 names / 39 → 35 sites**; FA-57. Pins: `gui-deathwindow.test.js` (QuitGame
     then GUILOAD, in order, with a throwing getter proving `openLoadWindow` is unread),
     `gui-options.test.js` (the Load button sets the next script).
-40. **r2094 — `gameControl`: the control is a view, not a facade bag.**
-    Upstream's game control is aliased into the scripting group `"GC"`
-    (`Interface::StartGameControl`, `Interface.cpp:701–710`) and pinned once as a module global —
-    `GameControl = GUIClasses.GView(ID=0, SCRIPT_GROUP="GC")` (`GUICommon.py:770`). Two sites read it:
-    `Container.py:128` (`ContainerWindow.SetEventProxy (GUICommon.GameControl)`) and
-    `GUICommonWindows.py:319` (`GameControl.GetTargetMode()`). The port had invented `svc.gameControl`
-    as a facade bag, so both fell through to `??` fallbacks: the loot window had **no** event proxy
-    (a proxied view is what forwards keys/clicks to the control — `View.cpp:673–684` — so the party
-    could not be walked or acted with while looting), and an armed spell/item press on a portrait
-    selected that PC instead of casting on them. `GUICommon.js` now exports `gameControlView()` =
-    `getScriptingView("GC", 0)` — the module global, resolved per call the way Python resolves the
-    attribute — the container assigns it, and the portrait press asks the bound
-    `gameControlGetTargetMode` (`GUIScript.cpp:3231–3241`), logging an ERROR and defaulting to
-    `TARGET_MODE_NONE` when a host omits it (rule 12).
-    Census **23 → 22 names / 30 → 28 sites**; FA-59. Pins: `gui-container.test.js` (the proxy is a real
-    `View` aliased through `viewAddAlias`, so the assertion cannot pass on two nulls),
-    `gui-common-windows.test.js` (each portrait button under each target mode).
-
-41. **r2093 — `inventoryMode` and `storeExists`: the bag that could never open.**
+40. **r2093 — `inventoryMode` and `storeExists`: the bag that could never open.**
     Two store-mode questions, both with an upstream answer already in the tree. `inventoryMode` was a
     pure override — upstream is `Inventory = GemRB.GetView ("WIN_INV") is not None`
     (`GUISTORE.py:174`), which the port already had as the `??` fallback — so the name is deleted and
@@ -2509,3 +2491,32 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     Census **25 → 23 names / 35 → 30 sites**; FA-58. Pins: `r1920-store-mode-flags.test.js` (a refused
     bag row is DISABLED without a `.sto` and UNPRESSED with one), `r1666-wave10-guis2-1-bag.test.js`,
     `gui-item-description.test.js`, `gui-inventory.test.js` (real BG2:EE BAG06 opens from the shop).
+
+41. **r2094 — `gameControl`: the control is a view, not a facade bag.**
+    Upstream's game control is aliased into the scripting group `"GC"`
+    (`Interface::StartGameControl`, `Interface.cpp:701–710`) and pinned once as a module global —
+    `GameControl = GUIClasses.GView(ID=0, SCRIPT_GROUP="GC")` (`GUICommon.py:770`). Two sites read it:
+    `Container.py:128` (`ContainerWindow.SetEventProxy (GUICommon.GameControl)`) and
+    `GUICommonWindows.py:319` (`GameControl.GetTargetMode()`). The port had invented `svc.gameControl`
+    as a facade bag, so both fell through to `??` fallbacks: the loot window had **no** event proxy
+    (a proxied view is what forwards keys/clicks to the control — `View.cpp:673–684` — so the party
+    could not be walked or acted with while looting), and an armed spell/item press on a portrait
+    selected that PC instead of casting on them. `GUICommon.js` now exports `gameControlView()` =
+    `getScriptingView("GC", 0)` — the module global, resolved per call the way Python resolves the
+    attribute — the container assigns it, and the portrait press asks the bound
+    `gameControlGetTargetMode` (`GUIScript.cpp:3231–3241`), logging an ERROR and defaulting to
+    `TARGET_MODE_NONE` when a host omits it (rule 12).
+    Census **23 → 22 names / 30 → 28 sites**; FA-59. Pins: `gui-container.test.js` (the proxy is a real
+    `View` aliased through `viewAddAlias`, so the assertion cannot pass on two nulls),
+    `gui-common-windows.test.js` (each portrait button under each target mode).
+
+42. **r2095 — `inCombat` and `getRaceRowName`: two laws answered by members nobody defines.**
+    `InventoryCommon.py:92` is `GemRB.EvaluateString ("ActuallyInCombat()", True)`; the port asked an
+    invented `svc.inCombat`, which the web host happened to stand in for — so armour could be swapped
+    mid-fight on every other boot. `GUICommonWindows.py:68` is `GUICommon.GetRaceRowName (actor)`, a
+    module call the port had flattened onto the facade, so IWD2 race titles resolved through the empty
+    row. Both sites now ask the canonical law (`EvaluateString`, `GUICommon.getRaceRowName`), the host
+    stand-in is deleted (rule 13), and each fake harness asserts the exact trigger text so a drifted
+    call fails instead of passing on a name it authored itself.
+    Census **22 → 20 names / 28 → 26 sites**; FA-60. Pins: `r1884-dragitem-laws.test.js`,
+    `gui-inventory.test.js`, `r1889-amount-window.test.js`, `gui-common-windows.test.js`.

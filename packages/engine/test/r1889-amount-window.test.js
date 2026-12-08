@@ -110,7 +110,8 @@ function harness({
 		refresh: () => redraws.push("page"),
 		updateSlot: (s, sl) => redraws.push(sl),
 		SetGlobal: () => {},
-		inCombat: () => false,
+		// InventoryCommon.py:92 — the combat law is the EvaluateString trigger (r2095).
+		evaluateString: (text) => text === "ActuallyInCombat()" && false,
 		loadWindow: (id) => {
 			const win = {
 				id,

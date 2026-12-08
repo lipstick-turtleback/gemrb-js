@@ -29,7 +29,7 @@ import { setActionLevel, updateActionsWindow } from "./ActionsWindow.js";
 import { updateClock } from "./Clock.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isGameGUIHidden } from "./CommonWindow.js";
-import { updateMageSchool } from "./GUICommon.js";
+import { getRaceRowName, updateMageSchool } from "./GUICommon.js";
 import { updateMenuWindowControls } from "./MenuWindow.js";
 import { snapPortraitWindow as portraitSnapPortraitWindow } from "./PortraitWindow.js";
 
@@ -193,7 +193,10 @@ function commonTables(caller) {
  * from CommonTables.Races (racetext, CommonTables.py:28).
  * — verified, unit-tested (gui-common-windows.test.js). */
 export function getActorRaceTitle(actor, svc) {
-	const raceName = svc.getRaceRowName?.(actor) ?? "";
+	// GUICommonWindows.py:68 — `GUICommon.GetRaceRowName (actor)`, a module call, not a
+	// GemRB binding; the invented `svc.getRaceRowName` was never bound, so every IWD2 race
+	// title fell through to the empty-string row (r2095).
+	const raceName = getRaceRowName(actor, -1, null, Boolean(svc?.isIWD2), svc) ?? "";
 	const races = commonTables("GetActorRaceTitle")?.Races ?? null;
 	return tableInt(races, races?.getRowIndex?.(raceName) ?? -1, "UPPERCASE");
 }

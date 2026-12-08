@@ -514,10 +514,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// for the record-sheet overview (GUIREC.GetStatOverview).
 		getTokenDictionary: () => eng.getTokenDictionary?.() ?? new Map(),
 		getSystemVariable,
-		// Container.py:128 ContainerWindow.SetEventProxy(GUICommon.GameControl) —
-		// GUICommon.py:770's GC view IS the core GameControl, which here is the same
-		// View-derived instance the host feeds the EventMgr taps.
-		gameControl: eng.control ?? services.gameControl ?? null,
 		gamePause,
 		gameData: eng.gameData,
 		// GemRB.Button.SetSprites (GUIScript.cpp:2386–2414) loads the BAM through
@@ -583,7 +579,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			const win = getScriptingView("WIN_INV", 0);
 			if (win) updateInventoryWindow(win, windowServices);
 		},
-		inCombat: () => eng.evaluateString?.("ActuallyInCombat()") ?? false,
 		useItem: (pc, slot) => eng.useItem(pc, slot, 0, 5),
 		setGlobal: (name, _area, value) => eng.game.locals.set(name, value),
 		// GUISAVE.py seams: the save slot list; writes/deletes use the transactional services above.
@@ -698,7 +693,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// selection while a top window's handler is active.
 		gameSelectPC: (pcID, select, mode) => eng.game.selectActor(eng.game.findPC(pcID), select, mode),
 		gameIsPCSelected: (pcID) => eng.game.selected?.includes(eng.game.findPC(pcID)) ?? false,
-		getTargetMode: () => services.gameControl?.getTargetMode?.() ?? 0,
 		actOnPC: (pcID) => {
 			const pc = eng.game.findPC(pcID);
 			if (!pc) {
