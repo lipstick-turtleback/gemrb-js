@@ -9,6 +9,34 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T03:45Z · r2221 — verified clean: the dual-class branch of the level-up laws
+
+The one `SetupHP` branch the r2217 pin did not cover was the **dual class**, and it is the branch with
+the most code: a hold (`Levels[0] <= Levels[1]`, LUCommon.py:355–358), the new class's own die, and
+the `IsDualSwap` level-diff reorder. Probed on retail BG2:EE with a fighter→mage dual
+(`IE_CLASS 7` = FIGHTER_MAGE, `MC_WAS` bits 0x0008 for FIGHTER, levels 5/3) at three XP totals, page
+path against the facade:
+
+| xp     | mage reaches    | HP held?                              | result    |
+| ------ | --------------- | ------------------------------------- | --------- |
+| 20 000 | 5 (= old level) | yes, both paths leave max HP at 20    | **agree** |
+| 40 000 | 6               | no, both take the mage die from there | **agree** |
+| 90 000 | 8               | no                                    | **agree** |
+
+Saves, THAC0, lore and HP are identical in all three. The pin is the second test in
+`r2217-levelup-facade-parity.test.js`; it also asserts the hold itself (max HP unchanged while the new
+class has not passed the old), so removing the hold fails the suite.
+
+Two measured facts worth keeping, both of which cost a probe iteration:
+
+- **`IE_CLASS` ids are 1-based over `clastext` CLASSID**, not `classes.2da` row indices: 7 =
+  FIGHTER_MAGE, 10 = FIGHTER_MAGE_THIEF. A fixture built with class 10 is a _three_-class row and
+  `canLevelUp` answers `unsupported-class`.
+- A dual's `Level` array is **new class first** (`LevelUp.py:139–142`), which is why the hold reads
+  `Levels[0] <= Levels[1]`; and the HP/lore call needs the _gained_ level count as the diff, not `1`.
+
+No new row; nothing diverged.
+
 ## 2026-12-09T03:00Z · r2220 — verified clean: every authored CHU window still builds and answers after r2215–r2219
 
 The four rounds before this one changed the level-up laws (`LUCommon.js`), the actor factory

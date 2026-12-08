@@ -11585,3 +11585,18 @@ dispatching with 0 exceptions and 0 missing controls** (`chu:interact`, 1.98 GiB
 
 The only log lines are the two already accepted in `known-issues.md`. No fix this round; the ledger gets
 a verified-clean section so the next round can trust this baseline instead of re-running the sweeps.
+
+## 2026-12-09 — r2221: the dual-class level-up branch is pinned (verified clean)
+
+`SetupHP`'s dual arm was the last unpinned branch: it holds HP until the new class passes the old level
+(`LUCommon.py:355–358`), then uses the **new** class's die, and upstream passes a dual's levels
+new-class-first (`LevelUp.py:139–142`) so that the hold reads `Levels[0] <= Levels[1]`.
+
+Built the fixture on the retail disc — `IE_CLASS 7` (FIGHTER_MAGE) + `MC_WAS` bits `0x0008` (FIGHTER) +
+levels 5/3 — and compared the facade against the page functions at three XP totals: mage 5 (equal to the
+old level: both hold, max HP stays 20), 6 and 8 (both take the mage die). Saves, THAC0, lore and HP agree
+in all three; the pin asserts the hold as well, so deleting it fails the suite.
+
+Two fixture lessons, both recorded in the ledger: `IE_CLASS` is 1-based over `clastext` CLASSID (7 is
+FIGHTER_MAGE, 10 is FIGHTER_MAGE_THIEF — a three-class row, which `canLevelUp` refuses as
+`unsupported-class`), and the HP/lore argument is the number of gained levels, not `1`.
