@@ -132,15 +132,18 @@ export function loadMazeFrom2da(svc, tablename) {
 		Log(LogLevel.WARNING, "pst/Maze", "LoadMazeFrom2da: table {} is unavailable", tablename);
 		return;
 	}
-	const size = mazeTable.GetValue(-1, -1); // :67
+	// :67 — `GetValue (-1, -1)` reaches TableMgr::QueryField(npos, npos), which answers the 2DA's
+	// DEFAULT cell (2DAImporter.cpp:102–108); GUIScript's binding then reads it as a number when it
+	// parses (GUIScript.cpp:671–677). `easymaze` carries the dimension there, so this is the size.
+	const size = mazeTable.queryFieldSigned(-1, -1);
 	svc.SetupMaze?.(size, size); // :68
 	let traps = 0;
-	for (let i = 0; i < mazeTable.GetRowCount(); i++) {
-		const area = mazeTable.GetRowName(i); // :71
-		const override = mazeTable.GetValue(area, "OVERRIDE"); // :72
-		const trapType = mazeTable.GetValue(area, "TRAPTYPE"); // :73
-		const walls = mazeTable.GetValue(area, "WALLS"); // :74
-		const visited = mazeTable.GetValue(area, "VISITED"); // :75
+	for (let i = 0; i < mazeTable.getRowCount(); i++) {
+		const area = mazeTable.getRowName(i); // :71
+		const override = mazeTable.queryFieldSigned(area, "OVERRIDE"); // :72
+		const trapType = mazeTable.queryFieldSigned(area, "TRAPTYPE"); // :73
+		const walls = mazeTable.queryFieldSigned(area, "WALLS"); // :74
+		const visited = mazeTable.queryFieldSigned(area, "VISITED"); // :75
 		// :76 — the row name's digits are the 1-based reversed position.
 		const pos = convertPos(Number(String(area).slice(4)) - 1);
 		svc.SetMazeEntry?.(pos, ME_OVERRIDE, override); // :77

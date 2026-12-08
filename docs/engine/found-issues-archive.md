@@ -6,6 +6,24 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2180 — wave 17: the PST maze spoke Python's table API
+
+`LoadMazeFrom2da` called `GetValue`/`GetRowCount`/`GetRowName` on the port's `core/Table`, whose methods
+carry the C++ spellings — a guaranteed `TypeError` on the one path that reaches it
+(`EF_CREATEMAZE` → `Maze.CreateMaze` when `EnginInMaze` is set, Interface.cpp:783–786). The sweep the
+auditor asked for found this file alone.
+
+| Id        | Severity | Port location                            | Finding                                                                                                                                                                                                                                                                | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------- | -------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W17-S6-01 | P2       | `GUIScripts/pst/Maze.js:135`, `:138–143` | `loadMazeFrom2da` calls the **Python** table API (`GetValue`/`GetRowCount`/`GetRowName`) on the port's `core/Table.js`, a guaranteed `TypeError` reachable from `EF_CREATEMAZE` → `Interface.js:4391`; the whole-tree sweep finds this file only (`pst/Maze.py:64–80`) | `fixed r2180` (`wave17-maze-table-api.test.js`: `LoadMazeFrom2da reads the DEFAULT cell as the size and walks the rows`, an easymaze-shaped 2DA through the real `core/Table`; plus a source guard that the module never regains the Python spellings). `GetValue(-1,-1)` is `queryFieldSigned(-1,-1)` — TableMgr's npos read answers the 2DA DEFAULT cell (2DAImporter.cpp:102–108, GUIScript.cpp:639–677) — and the row cells are `queryFieldSigned(rowName, col)`. |
+
+The subtlety is `GetValue (-1, -1)`: `TableMgr::index_t` is unsigned, so -1 fails `QueryField`'s bounds
+test and the call answers the 2DA's **DEFAULT** cell (2DAImporter.cpp:102–108) — which the binding then
+reads as a number when it parses (GUIScript.cpp:671–677). `easymaze` stores the maze dimension there, so
+that cell is the size; the pin drives an easymaze-shaped table through the real `core/Table` and asserts
+the setup call, the twelve cell writes, the trap census (a `TRAPTYPE` of `-1` does not count, `0` does)
+and the special-room block.
+
 ## 2026-12-08 · r2179 — wave 17: five refusals whose target was already ported, and four pages that could not open
 
 A refusal is worse than a missing branch: "not ported yet" reads as a deliberate gap, so nothing

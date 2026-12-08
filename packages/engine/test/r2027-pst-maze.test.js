@@ -171,8 +171,10 @@ test("LoadMazeFrom2da reads the table, the row-name digits and the special rooms
 	PstMaze.resetMazeState();
 	const svc = fakeSvc();
 	const rows = ["AR1301", "AR1310"];
+	// wave-17 S6-01: the port speaks TableMgr's spellings (queryFieldSigned/getRowCount/getRowName);
+	// this stub used to answer the Python ones, agreeing with the bug.
 	svc.mazeTable = {
-		GetValue: (row, col) => {
+		queryFieldSigned: (row, col) => {
 			if (row === -1 && col === -1) return 4; // the size cell
 			const index = rows.indexOf(row);
 			if (col === "OVERRIDE") return index;
@@ -181,8 +183,8 @@ test("LoadMazeFrom2da reads the table, the row-name digits and the special rooms
 			if (col === "VISITED") return 0;
 			return 0;
 		},
-		GetRowCount: () => rows.length,
-		GetRowName: (i) => rows[i],
+		getRowCount: () => rows.length,
+		getRowName: (i) => rows[i],
 	};
 	PstMaze.LoadMazeFrom2da(svc, "easymaze");
 	assert.deepEqual(

@@ -10491,3 +10491,24 @@ fails the test; so does deleting one of the eight without removing its allowlist
 Rows moved to `found-issues-archive.md`: S6-02, S6-11, S6-12, S6-13, S6-14, S6-15 and the new
 S6-20 (the PST loaders). The `wave17-guiscript-stale-refusals` contract is retired — the queue is 15
 items (1 P0 · 3 P1 · 6 P2 · 5 P3), the ledger 47 open rows.
+
+## 2026-12-08 — wave 17, third fix round: the PST maze's Python table calls
+
+`GW_Maze.py`'s authored path (`LoadMazeFrom2da`) is the only consumer of `easymaze.2da`, and the port
+had written it against **Python's** table API: `GetValue`/`GetRowCount`/`GetRowName` on a
+`core/Table.js` instance, whose methods carry the C++ spellings (`queryField*`, `getRowCount`,
+`getRowName`). A `TypeError`, not a silent miss: `EF_CREATEMAZE` → `Maze.CreateMaze` takes that branch
+whenever `EnginInMaze` is set (Interface.cpp:783–786), so a table-driven maze could never load. The
+whole-tree sweep the auditor asked for found the file alone.
+
+One cell needed the oracle to read right. `GetValue (-1, -1)` is not an error: `TableMgr::index_t` is
+unsigned, so -1 fails `QueryField`'s bounds test and the call answers the 2DA's **DEFAULT** cell
+(2DAImporter.cpp:102–108), which GUIScript's binding returns as a number when it parses
+(GUIScript.cpp:639–677). `easymaze` keeps the maze dimension there, so `queryFieldSigned(-1, -1)` is
+the size, and the row reads are `queryFieldSigned(rowName, col)` — the numeric arm of the same binding.
+`wave17-maze-table-api.test.js` drives an easymaze-shaped table through the real `core/Table` and pins
+the setup call, the twelve cell writes, the trap census (a `TRAPTYPE` of -1 does not count, 0 does) and
+the special-room block; a source guard keeps the Python spellings out.
+
+Ledger: 46 open rows, archive 350 (312 fixed). No contract retires — `wave17-maze`'s siblings (the
+bridge bags, `spellfocus`/`spldurat`, IWD2's `altPoint`, the movie host) are still open.
