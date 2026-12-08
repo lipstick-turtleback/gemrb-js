@@ -10765,3 +10765,29 @@ Ledger 36 open rows, archive 360 (322 fixed); 29 wave-17 rows remain, all P3.
   log (rule 12).
 
 Ledger 32 open rows, archive 364 (325 fixed); 25 wave-17 rows remain, all P3.
+
+## 2026-12-08 — wave 17, eleventh fix round: the S2 spine — one gate, one writer offset, five records
+
+- **W17-S2-03 (`UseAsLibrary`).** `TileMap::CleanupContainer` keeps an emptied pile in library mode
+  (TileMap.cpp:228). The port's method already read `services.useAsLibrary`, but `boot.js` built
+  the tile map as `new TileMap({})`, so the parsed `config.UseAsLibrary` never arrived and a library
+  area deleted the pile. boot passes it now (through the ctor's `services` bag — the first attempt
+  put it at the top level, which the pin caught).
+- **W17-S2-05 (WMP header offset).** `PutWorldMap` hard-coded `16` and derived the area-entry table
+  from it. Upstream writes the `WorldMapsOffset1/2` words `Open()` memorised
+  (WMPImporter.cpp:230–244) and computes `AreaEntriesOffset = WorldMapsOffset + count * 184`
+  (:323). `parseWmp` keeps both words, `buildWorldMapArray` carries them (a port addition: the
+  importer's members have no other home here) and `putMap` takes the offset; a map array built
+  without a parsed file logs the fallback to 16.
+- **Five records** (S2-02, S2-04, S2-06, S2-07, S2-08): the AREImporter round number is r1766
+  (`git log -S`), `Map::UpdateScripts` emits the backoff-expiry `LogDebugPathfinder` line
+  (Map.cpp:530–537), `readSpawnGroups`' guard is labelled as the deviation it is (Map.cpp:56–84),
+  the AreaAnimation cites carry the file name on both sides (dropping the bare-cite ratchet 30 → 29),
+  and the AreaView header describes the night/water code the same file contains.
+
+The comment rows are pinned by reading the source — the comment is the artefact — and the two code
+rows functionally: `batch66-tilemap.test.js` (pile kept in library mode) and
+`wave17-s2-guards.test.js` (a synthetic WMP with offset 40 round-trips the header word and the
+derived table offset).
+
+Ledger 25 open rows, archive 371 (332 fixed); 18 wave-17 rows remain, all P3.

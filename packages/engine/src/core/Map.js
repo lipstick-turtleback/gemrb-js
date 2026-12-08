@@ -55,6 +55,7 @@ import {
 	getBlockedTile,
 	isVisibleLOS,
 	isWalkableTo,
+	logDebugPathfinder,
 	PF,
 } from "./PathFinder.js";
 import { FindPathRequest, FindPathRequestType } from "./PathFinderRequest.js";
@@ -958,7 +959,18 @@ export class AreaMap extends Scriptable {
 	#updateMovement(actor, time, game, control) {
 		if (actor.getRandomBackoff()) {
 			actor.decreaseBackoff();
-			if (!actor.getRandomBackoff() && actor.getSpeed() > 0) this.#newPath(actor);
+			if (!actor.getRandomBackoff() && actor.getSpeed() > 0) {
+				// Map.cpp:532–536 — the backoff expiry is reported before the re-path so a
+				// pathfinder debug build shows why the actor moved again.
+				logDebugPathfinder(
+					"Map::UpdateScripts",
+					"{}: backoff expired at {}, re-pathing to {}",
+					actor.getScriptName(),
+					`${actor.Pos.x}.${actor.Pos.y}`,
+					`${actor.Destination.x}.${actor.Destination.y}`,
+				);
+				this.#newPath(actor);
+			}
 			return;
 		}
 		if (actor.inMove() && actor.getSpeed()) {

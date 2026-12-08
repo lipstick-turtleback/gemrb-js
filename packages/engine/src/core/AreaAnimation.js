@@ -16,9 +16,11 @@
 // struct (Schedule) and the VideoDriver (Draw) are injected via options. The
 // flags/animFlags C++ union becomes a single `flags` field (same bits). The two
 // upstream ERROR logs ARE present and cited (`initAnimation`: "Cannot load
-// animation" AreaAnimation.cpp:55 → :114, "Will not load empty animation" :61 →
-// :119). They are rule-12 diagnostics, not presentation — do not delete them
-// (corrected r1640, wave-7 W7-13).
+// animation" AreaAnimation.cpp:55 → AreaAnimation.cpp:114, "Will not load empty
+// animation" AreaAnimation.cpp:61 → AreaAnimation.cpp:119). They are rule-12
+// diagnostics, not presentation — do not delete them (corrected r1640, wave-7
+// W7-13; the cites carry the file name on both sides so no bare span can bind a
+// wrong line, wave-17 S2-07).
 
 import { AnimationFlags } from "./Animation.js";
 import { bg2TimeStruct, schedule } from "./Core.js";

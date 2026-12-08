@@ -6,6 +6,32 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2189 — wave 17: the S2 spine rows — one real gate, one writer offset, five records
+
+Seven rows from the area/world-map slice. Two were live wiring bugs: `TileMap.cleanupContainer`
+already tested `services.useAsLibrary`, but the only production `new TileMap({})` passed no
+services, so `core->config.UseAsLibrary` (TileMap.cpp:228) never arrived and a library area deleted
+its emptied ground pile; and `PutWorldMap` wrote a hard-coded `16` for `WorldMapsOffset1` where
+upstream writes the value `Open()` memorised (WMPImporter.cpp:230–244) and derives the area-entry
+table from it (:323). The other five are records that had drifted: a round number in the AREImporter
+note (r1702 → the r1766 `git log -S` shows), a missing `LogDebugPathfinder` line at the backoff
+expiry (Map.cpp:530–537), an unstated out-of-bounds deviation in `readSpawnGroups`
+(Map.cpp:56–84), a two-sided cite form that made `check-bare-cites` bind a bare span to a blank
+line, and an `AreaView` header still promising "day tilesets only" over its own night and water
+code.
+
+The pins for the record rows read the source, because the comment _is_ the artefact under test; the
+two code rows are exercised (a pile kept under library mode; a synthetic WMP whose header says 40
+round-trips that word and the derived table offset). The bare-cite ratchet drops 30 → 29.
+
+| W17-S2-02 | P3 | `plugins/AREImporter/AREImporter.js:445` | the comment claims wave 16's missing-`RULES_3ED` row "was stale, the body landed in r1702"; `git log -S` shows **r1766**, and the ledger row was right — the comment will make wave 18 distrust a correct row (`AREImporter.cpp:1137–1161`) | `fixed r2189`. The comment now credits r1766 (the round `git log -S` shows landed the `RULES_3ED` body) instead of r1702, so wave 18 reads a row that matches history. Pin: `wave17-s2-guards.test.js` (the source names r1766 and not r1702). |
+| W17-S2-03 | P3 | `core/TileMap.js:237` | the `UseAsLibrary` gate is unreachable (`new TileMap({})` is the only site), so library mode deletes an emptied ground pile where upstream keeps it (`TileMap.cpp:228`) | `fixed r2189`. `TileMap.cleanupContainer` already honoured `services.useAsLibrary`, but the only production construction (`boot.js`) passed `{}`, so `core->config.UseAsLibrary` (TileMap.cpp:228) never reached it and a library area deleted its emptied pile. boot now passes the parsed config's flag. Pin: `batch66-tilemap.test.js` (a pile is removed normally and kept with `useAsLibrary: true`). |
+| W17-S2-04 | P3 | `core/Map.js:958–964` | `Map::UpdateScripts`'s debug `LogDebugPathfinder("… backoff expired …")` is absent; the helper is ported and used at the three `FindPath` sites (`Map.cpp:530–537`) | `fixed r2189`. `Map.#updateMovement` now emits upstream's `LogDebugPathfinder("Map::UpdateScripts", "{}: backoff expired at {}, re-pathing to {}")` before `NewPath()` (Map.cpp:530–537). Pin: `wave17-s2-guards.test.js` (the call, its exact message and the cite are asserted in the source; the re-path itself is unchanged). |
+| W17-S2-05 | P3 | `plugins/WMPImporter/WMPImporter.js:230` | the writer hard-codes the first map header offset as `16` where upstream writes the `WorldMapsOffset1/2` memorised in `Open()`; the port's own reader honours the stored offset (`WMPImporter.cpp:229–245`) | `fixed r2189`. `PutWorldMap` wrote a hard-coded 16 for `WorldMapsOffset1` and recomputed the area-entry table from it, while upstream writes the `WorldMapsOffset1/2` values `Open()` memorised (WMPImporter.cpp:230–244) and derives `AreaEntriesOffset = WorldMapsOffset + count * 184` (:323). `parseWmp` keeps both header words, `buildWorldMapArray` carries them, and the writer emits them (a DEBUG line when nothing was memorised). Pin: `wave17-s2-guards.test.js` (a synthetic WMP with offset 40 round-trips the header word and the derived table offset; a bare array falls back to 16). |
+| W17-S2-06 | P3 | `core/Spawn.js:34–38` | `readSpawnGroups` skips an all-default `spawngrp` column where upstream's unsigned `while (j--)` walks out of bounds (`Map.cpp:56–84`); the guard is right, the missing deviation note is the finding (rule 1/12) | `fixed r2189`. The all-default-column skip is correct but was an unstated deviation from upstream's unsigned `while (j--)` (Map.cpp:56–84); the code now says so at the guard. Pin: `wave17-s2-guards.test.js` (the note is asserted) plus the existing `r1774-spawngrp.test.js` behavioural pin. |
+| W17-S2-07 | P3 | `core/AreaAnimation.js:19–20` | the two-sided `area:line → :portLine` notation makes `check-bare-cites` bind a bare `:119` to a blank oracle line — one of the 32 suspects at the instrument's ceiling (`AreaAnimation.cpp:61`) | `fixed r2189`. The two log cites now name the file on both sides (`AreaAnimation.cpp:55 → AreaAnimation.cpp:114`, `:61 → :119`) instead of the `→ :NNN` form `check-bare-cites` bound to a blank oracle line; the bare-cite ratchet dropped 30 → 29. Pin: `wave17-s2-guards.test.js` (no `→ :NNN` remains). |
+| W17-S2-08 | P3 | `core/Video/AreaView.js:1–10` | the module header still promises "day tilesets only · animated tiles static · stencils deferred", contradicted by the same file's night, animated-water and `doorArt` code (`TileOverlay.cpp` Draw; `AREImporter.cpp:1432–1436`) | `fixed r2189`. The module header no longer claims "day tilesets only · animated tiles static · stencils deferred"; it states what the file bakes (day or extended-night WED, static floor at frame 0, per-cell water frames for the host's 15 fps recomposite) and what it does not (non-water frame playback, wall occlusion). Pin: `wave17-s2-guards.test.js` (the stale claim is gone, the night/water statements are present). |
+
 ## 2026-12-08 · r2188 — wave 17: four GUI-script rows — one invented deadline, two ranges, one window id
 
 `displaystringwait` had grown a second deadline source: it stored the start tick in `int1Parameter`

@@ -4934,7 +4934,9 @@ export async function bootEngine({
 				tileProps: makeTileProps(cache.peekSearchmap(name)),
 				// container/door registry — ground piles (Map.GetPile) add their own
 				// heap containers here; fog/pathfinding use the searchmap, not this.
-				tileMap: new TileMap({}),
+				// core->config.UseAsLibrary (TileMap.cpp:228): library mode keeps an emptied pile,
+				// because the area is a template rather than live play (wave-17 S2-03).
+				tileMap: new TileMap({ services: { useAsLibrary: Boolean(config.UseAsLibrary) } }),
 				mapServices: {
 					gameControl,
 					// Map::IsVisible/IsExplored (Map.cpp:2711–2719) and MapControl::DrawSelf

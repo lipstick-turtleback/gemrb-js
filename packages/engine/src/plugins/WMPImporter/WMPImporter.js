@@ -61,6 +61,9 @@ export function parseWmp({ bytes, name = "wmp", bytes2 = null, name2 = `${name}2
 		// GetWorldMapArray() against GemRB sees the same malformed first entry.
 		const second = parseWmpFile(bytes2, name2, { firstMapOffset: all.mapsOffset });
 		all.maps.push(...second.maps);
+		// WMPImporter.h: WorldMapsOffset2 is the second file's own header word; PutWorldMap
+		// writes the memorised values back (WMPImporter.cpp:230–244, wave-17 S2-05).
+		all.mapsOffset2 = second.mapsOffset;
 	}
 	return all;
 }
@@ -153,6 +156,10 @@ function parseWmpFile(bytes, name, { firstMapOffset = null } = {}) {
  */
 export function buildWorldMapArray(parsed, services = {}) {
 	const array = new WorldMapArray(parsed.maps.length, services);
+	// PORT ADDITION (wave-17 S2-05): the importer remembers the file's WorldMapsOffset1/2
+	// (WMPImporter.h:24–25) so PutWorldMap can write them back (WMPImporter.cpp:230–244).
+	array.mapsOffset = parsed.mapsOffset;
+	array.mapsOffset2 = parsed.mapsOffset2 ?? null;
 	for (let i = 0; i < parsed.maps.length; i++) {
 		const src = parsed.maps[i];
 		const m = array.getWorldMap(i);
@@ -224,11 +231,13 @@ const fixed = (w, text, size) => {
  * PutMap (WMPImporter.cpp:307–360) — the worldmaps the file holds: all of them when
  * single, else map 0 in the first file and the rest in the second.
  */
-function putMap(maps) {
+function putMap(maps, mapsOffset = 16) {
 	const w = new ByteWriter();
 	fixed(w, WMP_V1, 8);
-	w.u32(maps.length).u32(16);
-	let areaEntriesOffset = 16 + maps.length * 184;
+	// WMPImporter.cpp:230–244 — the header carries the offset memorised by Open(), not a
+	// computed 16; the body layout starts where that offset says (wave-17 S2-05).
+	w.u32(maps.length).u32(mapsOffset);
+	let areaEntriesOffset = mapsOffset + maps.length * 184;
 	let areaLinksOffset = areaEntriesOffset;
 	for (const map of maps) areaLinksOffset += map.area_entries.length * 240;
 	for (const map of maps) {
@@ -278,6 +287,20 @@ function putMap(maps) {
  */
 export function putWorldMap(wmap) {
 	const maps = Array.from({ length: wmap.getMapCount() }, (_, i) => wmap.getWorldMap(i));
-	if (wmap.isSingle()) return [putMap(maps), null];
-	return [putMap(maps.slice(0, 1)), putMap(maps.slice(1))];
+	// WMPImporter.cpp:230–244 writes WorldMapsOffset1/2 as Open() memorised them. A map array
+	// built without a parsed file has no memorised offset; the 16-byte header is then the only
+	// layout the writer can produce, so it says so (rule 12) instead of silently guessing.
+	const offsetOf = (value, index) => {
+		if (Number.isFinite(value)) return value;
+		Log(
+			LogLevel.DEBUG,
+			"WMPImporter",
+			"PutWorldMap: no memorised WorldMapsOffset{}; writing the 16-byte header layout",
+			index,
+		);
+		return 16;
+	};
+	const first = offsetOf(wmap.mapsOffset, 1);
+	if (wmap.isSingle()) return [putMap(maps, first), null];
+	return [putMap(maps.slice(0, 1), first), putMap(maps.slice(1), offsetOf(wmap.mapsOffset2, 2))];
 }

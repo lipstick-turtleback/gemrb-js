@@ -2,9 +2,13 @@
 // TileOverlay::Draw draw order (base terrain tile, then per-bit overlay
 // layers with a 50%-alpha pass and a secondary mask tile).
 //
-// Phase scope: day tilesets only, frame 0 of every animation (animated
-// tiles are static for now — sequence playback lands with the animation
-// work), wall occlusion/stencils deferred with the WED geometry commit.
+// What is baked here: the day or extended-night WED (`night` picks the `…N`
+// tileset when the area sets AREA_TYPE.EXTENDED_NIGHT, falling back to day
+// resources when a night file is missing), the static floor at frame 0, and the
+// per-cell water frames the host re-composites at 15 fps (`waterFrames`,
+// TileOverlay.cpp:78–95). What is not baked: per-frame animation playback for
+// non-water overlays, and wall occlusion/stencils — the floor is opaque over the
+// WED's wall polygons, so a wall never hides an actor standing behind it.
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: core/TileOverlay.cpp (Draw) — the area floor/overlay composition below.
 
