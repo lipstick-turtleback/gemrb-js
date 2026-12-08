@@ -8768,3 +8768,27 @@ re-opening ST-10 in the real ledger — exit 1 naming the Id — then restoring 
 
 The 245 `fixed` rows still sitting in the live file are the next target: rule 18 wants them archived, and with the
 guard in place the move can proceed section by section without risking a lost record.
+
+## 2026-12-08 · r2120 — RS-6: `SetFlags` is SET, not OR
+
+The last open row of the r1923 store sweep was a P4 with a sharp edge: `SetFlags` with no second argument. Upstream's
+binding is `PARSE_ARGS(args, "OI|i", &self, &Flags, &Operation)` over `BitOp Operation = BitOp::SET`
+(`GUIScript.cpp:2290–2297`), and the doc block says it plainly — "the bit operation to use, defaults to SET" (`:2280`).
+The GUI scripts lean on that default: `Console.py:29`'s `consoleOut.SetFlags (IE_GUI_TEXTAREA_AUTOSCROLL)` replaces the
+area's authored flag word rather than adding a bit. The port OR-ed it in two places — the console output area and
+`MessageWindow.py:28–29`'s pane — so an authored `IE_GUI_TEXTAREA_EDITABLE` bit survived in the port and would not
+have upstream. Both are `BitOp.SET` now, each with the cite and the reason in place.
+
+The interesting part is the pin, because the law lives in a script that needs a window. For the message pane the test
+drives the real `bindMessageWindow` with a view-shaped double (a Proxy: known members record, unknown ones answer a
+no-op) and asserts the op and the mask the area receives — `BitOp.SET`, `AutoScroll | ClearHistory`, matching
+`GUIDefines.py:58–59`. For the console the call sits behind the console window factory, which needs a Console view
+replacing the history area and a live control tree; two attempts to fake it only moved the failure deeper
+(`textArea.setAction`, `parent.addSubview`), which is the signal that the fake, not the law, was being tested. So the
+test reads that one call from the source, says so in its header, and keeps the semantics pinned behaviourally on the
+message pane. The third assertion records why all of this matters: `BitOp.SET` is `0` and not `BitOp.OR`, so an OR
+default would have made every no-argument upstream call additive and both port sites harmless.
+
+Mutation-checked both directions: flipping either site back to `BitOp.OR` fails the pin (2 of 3 tests red), restoring
+passes 3/3. RS-6's section — r1923, RS-1..RS-5 fixed, RS-6 now too — moved to the archive, so the live ledger is down
+to 11 open rows.

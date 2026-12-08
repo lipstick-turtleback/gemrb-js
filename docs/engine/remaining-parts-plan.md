@@ -2860,3 +2860,17 @@ r1920` row**, the same Id asserting two opposite things in one file.
     re-opening ST-10 in the real ledger, which fails the guard naming the Id. Next target: the **245 `fixed` rows
     still in the live file** — rule 18 wants them archived, and now that the guard exists the move can be done
     section by section without fear of losing a record.
+
+67. **r2120 — RS-6: `SetFlags` is SET, not OR (the last store-sweep leftover).**
+    `GemRB_View_SetFlags` parses `"OI|i"` into `BitOp Operation = BitOp::SET`
+    (`GUIScript.cpp:2290–2297`) and its own doc block says "the bit operation to use, defaults to SET"
+    (`:2280`), so upstream's `SetFlags (IE_GUI_TEXTAREA_AUTOSCROLL)` **replaces** the authored CHU flag word.
+    Two port sites passed `BitOp.OR` instead — `Console.js`'s output area (`Console.py:29`) and
+    `MessageWindow.js`'s pane (`MessageWindow.py:28–29`) — so a CHU record that authored another text-area bit
+    kept it, and Console.py's area could end up editable or non-scrolling depending on the record.
+    Both are SET now. The pin is honest about what it can reach: `r2120-setflags-set-law.test.js` drives the real
+    `bindMessageWindow` with a view-shaped double and asserts the op and mask it hands the area; for the console
+    the call sits behind the window factory and a full control tree — faking that tree would pin the fake, so the
+    test reads the call from the source and says so, while the _semantics_ it depends on are pinned behaviourally
+    on the message pane. Mutation-checked both ways: flipping either site back to `BitOp.OR` fails the pin.
+    RS-6 was the last open row of the r1923 store sweep, so that whole section moved to the archive with it.

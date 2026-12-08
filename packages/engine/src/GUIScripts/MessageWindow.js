@@ -189,7 +189,9 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 	viewAddAlias(win, "HIDE_CUT", 0, true);
 	const area = win.getControl(1);
 	// OnLoad: autoscroll + history (MessageWindow.py:28–29).
-	area.setFlags(TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory, BitOp.OR);
+	// MessageWindow.py:28–29 passes no second argument — SET, not OR (RS-6): a CHU
+	// area record that authored another text-area bit loses it here, as upstream does.
+	area.setFlags(TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory, BitOp.SET);
 	// OnLoad option colors (MessageWindow.py:34–35): ColorWhite/ColorRed
 	// (GUIDefines.py:70,72) into TA_COLOR_OPTIONS/TA_COLOR_HOVER.
 	area.setColor(new Color(0xff0000ff), COLOR_TYPE.OPTIONS);

@@ -96,7 +96,11 @@ export function onLoad(svc) {
 
 	const consoleOut = consoleWin.getControl(1);
 	if (consoleOut) {
-		consoleOut.setFlags(TextAreaFlags.AutoScroll, BitOp.OR);
+		// Console.py:29 passes no second argument, and SetFlags' default op is SET
+		// (GUIScript.cpp:2290–2297; the doc block at :2280 spells it out: "defaults to SET"): the authored CHU flag word is *replaced*, not
+		// extended. RS-6 — the port OR-ed the bit in here and in MessageWindow.js, so a
+		// console area whose CHU record already carried a bit kept it.
+		consoleOut.setFlags(TextAreaFlags.AutoScroll, BitOp.SET);
 		viewAddAlias(consoleOut, "CONSOLE", 1);
 		consoleOut.setBackground(null, consoleBackground());
 	} else {
