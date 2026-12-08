@@ -8274,3 +8274,26 @@ Census 9 → 8 names, 11 → 9 sites. FA-68. Pins: `gui-guima.test.js` (the harn
 name; the no-seam path still logs and stops; the promise branch still defers the travel feedback) and its
 real BG2:EE case, which travels on a destination click through the binding with the asynchronous ARE
 preparation.
+
+## 2026-12-08 · r2104 — the chargen overview step calls the function it imports
+
+`CharGen6.py:97` ends with `return DisplayOverview ()`, the `CharGenCommon` module function. `CharGen6.js`
+already imported that exact function — and still asked `svc.displayOverview (6)`, with `onLoad` manufacturing
+the member (`{ ...svc, displayOverview: (step) => displayOverview(step, svc) }`). Nothing bound it on the
+engine facade, so any caller that reached the chargen-6 step through the real bag got `undefined` back
+instead of the overview, silently.
+
+The host was leaning on the same seam in the opposite direction: `apps/game/random-hero.js` passed
+`displayOverview: () => null` purely to keep the overview window from opening while it generated a
+character. That is a host convenience standing where the engine seam belongs (rule 13), and it also made the
+invented name look intentional.
+
+Now the body calls the imported `displayOverview(6, svc)` and nothing else, and the first half of
+`CharGen6.py`'s OnLoad — the skills/profs/spells reset and the arcane/divine slot rebuild (`:21–95`) — is
+exported as `resetCharGenSkillPicks(pc, svc)`. The host's generator calls that, so it runs the engine's
+picks law and simply does not ask for the GUI step it never wanted.
+
+Census 8 → 7 names, 9 → 8 sites. FA-69. Pins: `gui-chargen-skills-overview.test.js` now observes the step
+the honest way — through the window `DisplayOverview` loads (`loadWindow(0, "GUICG")`) and the `Step` var it
+publishes — instead of a fake callback; `gui-chargen-overview.test.js` continues to drive the overview
+against the real CHU, and `apps/game/random-hero.test.js` covers the generator path.

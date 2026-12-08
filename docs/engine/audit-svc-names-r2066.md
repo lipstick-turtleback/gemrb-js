@@ -44,6 +44,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2101 (33 slices landed)**                      | **10 names / 13 sites**    |
 | **remaining at r2102 (34 slices landed)**                      | **9 names / 11 sites**     |
 | **remaining at r2103 (35 slices landed)**                      | **8 names / 9 sites**      |
+| **remaining at r2104 (36 slices landed)**                      | **7 names / 8 sites**      |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -173,6 +174,19 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2104 — `displayOverview` (1 site): a module function reached through the service bag.**
+  `CharGen6.py:97` ends in `return DisplayOverview ()` from `CharGenCommon`, and the ported
+  `CharGen6.js` already imported that function — yet its body asked `svc.displayOverview(6)` and its
+  `onLoad` invented the member by spreading `{ ...svc, displayOverview: () => null }`. The result: with any
+  bag that did not author the name (the engine facade among them) the chargen step silently returned
+  `undefined`; the host's random-hero path relied on the stub to _suppress_ the overview, i.e. a host
+  convenience standing in for the engine seam (rule 13). The body now calls the imported
+  `displayOverview(6, svc)`, and the picks/rebuild half is its own export,
+  `resetCharGenSkillPicks(pc, svc)`, which `apps/game/random-hero.js` calls instead of faking the overview.
+  Census **8 → 7 names / 9 → 8 sites**. FA-69. Pin: `gui-chargen-skills-overview.test.js` observes the
+  step through the window `DisplayOverview` loads and the `Step` var it publishes, with the real CHU
+  behaviour still pinned by `gui-chargen-overview.test.js`.
 
 - **r2103 — `createMovement` (2 sites): the binding existed, the script asked for a name nobody had.**
   `GUIMACommon.MoveToNewArea` (`GUIMACommon.py:12–57`) calls `GemRB.CreateMovement (Destination,

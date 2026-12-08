@@ -20,14 +20,27 @@ import {
 	setupSpellLevels,
 } from "./Spellbook.js";
 
-/** OnLoad (CharGen6.py:16–97). The owning flow supplies Slot and DisplayOverview. */
+/** OnLoad (CharGen6.py:16–97). `DisplayOverview` is the module function the port
+ * already imports from CharGenCommon (upstream `CharGen6.py` imports it too), never
+ * an `svc` member. */
 export function openCharGenSkillsOverview(pc, svc) {
+	const outcome = resetCharGenSkillPicks(pc, svc);
+	if (outcome === null) return null;
+	return displayOverview(6, svc);
+}
+
+/** CharGen6.py:21–95 — reset the skills/profs/spells and rebuild the arcane and divine
+ * slots (the whole OnLoad body before its closing `DisplayOverview ()`). Split out so a
+ * host that generates a character without walking the GUI can still run the engine's
+ * picks law (`apps/game/random-hero.js`) instead of suppressing the overview with a
+ * stub (rule 13). */
+export function resetCharGenSkillPicks(pc, svc) {
 	const tables = getCommonTables();
-	if (!pc?.spellbook || !svc?.gameData || !svc?.displayOverview || !tables?.ClassSkills) {
+	if (!pc?.spellbook || !svc?.gameData || !tables?.ClassSkills) {
 		Log(
 			LogLevel.ERROR,
 			"CharGen6",
-			"OnLoad requires an actor with a spellbook, game data, class skills and the overview callback",
+			"OnLoad requires an actor with a spellbook, game data and class skills",
 		);
 		return null;
 	}
@@ -75,16 +88,12 @@ export function openCharGenSkillsOverview(pc, svc) {
 			break;
 		}
 	}
-	return svc.displayOverview(6);
+	return true;
 }
 
-/** The CharGen6 OnLoad entry with the Slot actor and DisplayOverview resolved
- * from the shared chargen services (CharGen6.py:16–19, :97). */
+/** The CharGen6 OnLoad entry (CharGen6.py:16–19, :97). */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "CharGen6");
 	if (!pc) return null;
-	return openCharGenSkillsOverview(pc, {
-		...svc,
-		displayOverview: (step) => displayOverview(step, svc),
-	});
+	return openCharGenSkillsOverview(pc, svc);
 }

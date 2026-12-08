@@ -2603,3 +2603,14 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     with every refusal logged), bound as `CreateMovement`; boot's helper delegates and the host member is
     deleted. Census **9 → 8 names / 11 → 9 sites**; FA-68. Pins: `gui-guima.test.js` (binding-name harness,
     no-seam log, promise branch) plus its real BG2:EE GUIWMAP travel case.
+
+51. **r2104 — `displayOverview`: a module function the script had already imported, reached as a facade member.**
+    `CharGen6.py:97` ends in `return DisplayOverview ()`, the `CharGenCommon` module function; the port
+    imported it and still asked `svc.displayOverview(6)`, and `onLoad` authored that member by spreading a
+    stub. Any bag without the invented name (the engine facade included) got `undefined` from the chargen
+    step, and the host's random-hero flow used the stub to suppress the overview — a host convenience where
+    the engine seam belongs (rule 13). The body calls the imported function now, and the picks/rebuild half
+    is its own export (`resetCharGenSkillPicks`), which the host's random generator calls directly. Census
+    **8 → 7 names / 9 → 8 sites**; FA-69. Pins: `gui-chargen-skills-overview.test.js` (the step observed
+    through the window `DisplayOverview` loads and the `Step` var it publishes),
+    `gui-chargen-overview.test.js` (the overview itself, real CHU).

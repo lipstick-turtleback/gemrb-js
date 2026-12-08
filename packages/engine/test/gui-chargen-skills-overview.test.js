@@ -91,12 +91,6 @@ for (const [edition, install, env] of [
 			},
 		});
 		const tables = loadCommonTables(eng.gameData);
-		const overview = [];
-		const svc = {
-			gameType: eng.gameType,
-			gameData: eng.gameData,
-			displayOverview: (step) => overview.push(step),
-		};
 		const vars = getGuiDictionary();
 		const classId = tables.ClassText.queryFieldSigned("CLERIC_MAGE", "CLASSID");
 		assert.ok(classId);
@@ -117,6 +111,26 @@ for (const [edition, install, env] of [
 		book.addKnownSpell(new CREKnownSpell("SPWI901", 8, wizard));
 		book.addKnownSpell(new CREKnownSpell("SPPR701", 6, priest));
 		book.addKnownSpell(new CREKnownSpell("SPCL211", 0, innate));
+		// CharGen6.py:97 ends in `DisplayOverview()`, the CharGenCommon module function
+		// (never an `svc` member), so the step is observed through the window it loads and
+		// the `Step` var it publishes (CharGenCommon.py:27–35). A control-less window keeps
+		// this test on the chargen-6 law while `gui-chargen-overview.test.js` drives the
+		// overview itself against the real CHU.
+		const loads = [];
+		const overviewWindow = { getControl: () => null, focus: () => {} };
+		const svc = {
+			gameType: eng.gameType,
+			gameData: eng.gameData,
+			loadWindow: (id, pack) => {
+				loads.push([id, pack]);
+				return overviewWindow;
+			},
+			getString: (ref) => eng.getString(ref),
+			getVar: (name) => vars.get(name),
+			setVar: (name, value) => vars.set(name, value),
+			setNextScript: () => {},
+			getPlayer: () => pc,
+		};
 		openCharGenSkillsOverview(pc, svc);
 
 		const track = tables.ClassSkills;
@@ -142,7 +156,11 @@ for (const [edition, install, env] of [
 			assert.equal(vars.get(key), 0);
 		openCharGenSkillsOverview(pc, svc);
 		assert.equal(book.getKnownSpellsCount(priest, 0), knownPriest);
-		assert.deepEqual(overview, [6, 6]);
+		assert.deepEqual(loads, [
+			[0, "GUICG"],
+			[0, "GUICG"],
+		]);
+		assert.equal(vars.get("Step"), 6);
 
 		if (edition === "EE") {
 			const sorcererId = tables.ClassText.queryFieldSigned("SORCERER", "CLASSID");
@@ -155,7 +173,8 @@ for (const [edition, install, env] of [
 			const slots = discipleTable.queryFieldSigned("5", "1");
 			assert.ok(slots > 0);
 			assert.equal(disciple.spellbook.getMemorizableSpellsCount(wizard, 0), slots + 1);
-			assert.deepEqual(overview, [6, 6, 6]);
+			assert.equal(loads.length, 3);
+			assert.equal(vars.get("Step"), 6);
 		}
 	});
 }

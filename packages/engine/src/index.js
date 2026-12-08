@@ -1041,7 +1041,10 @@ export {
 	updateActionsWindow,
 } from "./GUIScripts/ActionsWindow.js";
 export { onLoad as charGenOnLoad } from "./GUIScripts/CharGen.js";
-export { openCharGenSkillsOverview } from "./GUIScripts/CharGen6.js";
+export {
+	openCharGenSkillsOverview,
+	resetCharGenSkillPicks,
+} from "./GUIScripts/CharGen6.js";
 export {
 	backPress as charGenBackPress,
 	cancelPress as charGenCancelPress,
