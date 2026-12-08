@@ -11427,3 +11427,28 @@ engine and the retail disc; six held, and **one was wrong in the ledger itself**
 Method note for `lessons-learned.md`: a findings row is a claim like any other. Re-verifying the
 prose _against the code_ is what caught the one bad row — the same discipline the rows demand of the
 pages they describe.
+
+## 2026-12-08 — r2214: the HP law twice — the divergence was dice, and the debt is real
+
+`R20-TEST-04` says the `Setup*` stat laws exist twice. I took the measurable half — `setupHP` in
+`GUIScripts/LUCommon.js` (authored chargen/level-up, LUCommon.py:331–457) versus `core/CharGen.js`
+(what `core/LevelUp.js`, the host facade's `eng.levelUp`, calls) — and probed both on the retail disc.
+
+The first probe "found" a divergence (26 vs 23, 21 vs 30, 14 vs 17). It was wrong: `setupHP` rolls
+dice whenever `Difficulty Level >= 3` and `Maximum HP` is off, and my probe had left difficulty at
+its default. With difficulty below 3 both laws take upstream's deterministic `rolls × sides + bonus`
+branch and answer **50 / 49 / 28** for fighter 5, mage 9 and fighter/mage 5 — identical.
+
+So the finding is narrower than the row and still worth fixing:
+
+- `core/CharGen.js`'s copy is a **documented single-class-focus subset** (its header says the
+  multi/dual-class limbs are simplified), while the GUI copy is the full port;
+- it **throws** if a caller omits the `tables` argument (`Cannot read properties of null (reading
+'id2ClassName')`), where the GUI law reads from `svc`;
+- the roll branch cannot be compared value-for-value at all, because each copy draws its own dice —
+  which is exactly the class of bug a duplicated random law produces and a test cannot see.
+
+Filed `R21-HP-01` (P2, open) with a guard: `r2214-hp-laws-agree.test.js` pins the max-HP agreement
+for three actor shapes, so the moment either copy drifts the suite fails. The fix is rule 11's:
+delete the `core/` copy and inject `LUCommon.setupHP` through boot, moving the tests that pin the
+core signature to the GUI law. That is a dedicated round, not a tail-end change to this one.

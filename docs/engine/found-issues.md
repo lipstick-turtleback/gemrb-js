@@ -36,6 +36,27 @@ a straight-line stand-in.
 One record fix, `R20-CO-05` in the archive: `port-manifest.json`'s fallback `meta.round` (2177)
 is refreshed and gated.
 
+## 2026-12-08T20:34Z · r2214 — the HP law exists twice, and its divergence was dice, not law
+
+Chasing `R20-TEST-04`'s "the four `Setup*` stat laws exist twice and already differ", the one part
+that can be checked mechanically is HP: `GUIScripts/LUCommon.js setupHP` (authored chargen/level-up)
+and `core/CharGen.js setupHP` (what `core/LevelUp.js` — the host facade's `eng.levelUp` — calls).
+Probed on the retail disc:
+
+- **The claimed divergence is not there (on the max-HP branch).** With `Difficulty Level` < 3 both
+  take upstream's `rolls × sides + bonus` branch; fighter 5, mage 9 and fighter/mage 5 answer
+  **50 / 49 / 28** from _both_ laws, identical. An earlier probe that reported 26 vs 23, 21 vs 30 and
+  14 vs 17 had left difficulty at its default and was measuring dice.
+- **The duplication is still rule-11 debt**, and two risks remain by construction rather than by
+  measurement: `core/CharGen.js`'s copy is a documented "single-class focus" subset (its own header
+  says the multi/dual-class limbs are simplified), and it **throws** when a caller omits its `tables`
+  argument (`Cannot read properties of null (reading 'id2ClassName')`) where the GUI law takes
+  `svc`. The roll branch cannot be compared value-for-value at all, because both draw dice.
+
+| Id        | Severity | Port location                                                                          | Oracle                           | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                       | Status                                                                                                                                                                                                              |
+| --------- | -------- | -------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R21-HP-01 | P2       | `GUIScripts/LUCommon.js` (`setupHP`); `core/CharGen.js` (`setupHP`); `core/LevelUp.js` | `GUIScripts/LUCommon.py:331–457` | The same upstream function has two implementations. Measured behaviour agrees on the deterministic max-HP branch (50/49/28 for fighter 5 / mage 9 / F-M 5), so this is not a live divergence — but the `core/` copy is a single-class-focus subset, it throws on a missing `tables` argument, and the roll branch (`difficulty >= 3`, `Maximum HP` off) cannot be compared value-for-value because each copy rolls its own dice. Guard added. | open — pin `r2214-hp-laws-agree.test.js` fails the moment the two drift; the fix is to delete the `core/` copy and inject `LUCommon.setupHP` through boot (rule 11, one home), which needs its callers' tests moved |
+
 ## 2026-12-08T21:40Z · review round 20 — what the behavioural pass left open: the record understates the engine (R20-TEST-03/-04 only; DOC-01 closed r2211, DOC-02…-06 in r2212–r2213, TEST-01/-02/-05 in r2210)
 
 Round 20 (`audit-review-2026-12-08.md`) ran the gates, every permanent soak against a retail BG2:EE
