@@ -8705,3 +8705,32 @@ glued line, skip trees, scope, broken walk) and the guard is mutation-checked by
 One process note: the first repair probe "repaired" values it had misread from a 600-byte window and clobbered 121
 files' prose. It was reverted with `git checkout HEAD --` before anything was staged, and the real census was redone
 reading whole files — the numbers above come from the second pass.
+
+## 2026-12-08 · r2118 — rule 8 gets a floor
+
+Rule 8 says a port increment is not done until its law is exercised headlessly, and nothing checked that a ported
+module was exercised at all. `scripts/check-test-pins.mjs` supplies the floor: it parses every relative specifier
+out of the **1 213** `*.test.js` files (a `from` clause — including a wrapped specifier list, since the `from` sits
+on its own line — a literal `import("x")`, and a bare side-effect `import "x"`), walks the resulting graph, and
+reports any engine module whose code the suite never loads.
+
+The census is clean and worth recording as such: **452 of 505** engine modules are reached, and the 53 that are not
+are *exactly* the 53 comment-only counterparts — the navigation modules `port-files.mjs` creates for an upstream
+file whose implementation lives elsewhere (`replaced`/`seam`: `core/Callback.js` for `std::function`, or a moved
+target like `plugins/FXOpcodes/FXOpcodes.js`, whose body is `handlers.js`). `reached + counterpart = modules`, so
+there is no unclassified residue, and the exemption is *measured*: a module is exempt only when a
+comment-and-blank stripper leaves its body empty. A module that is merely unimported is an error.
+
+Three deliberate choices. First, the guard says in its header what it does **not** prove: loading is not asserting,
+and a test that boots `Game.js` transitively loads 300 modules without pinning each. This is the floor rule 8 was
+missing, not a substitute for the rule. Second, the blind spots are written down — a module reached only through a
+computed `import(path)` is invisible to a static graph (none today; if one appears it fails loudly and the fix is a
+literal specifier), and a specifier quoted in a trailing comment could add a phantom edge, so comment lines are
+skipped. Third, the non-vacuity floors (500 modules, 1 100 tests, 440 reached) exist because the first version of
+this guard resolved its specifiers against the wrong base and cheerfully reported **0 of 505** modules loaded —
+every module untested. A guard that can fail in that direction needs a floor that fails before it does.
+
+`check-test-pins.test.js` pins the shapes: direct, transitive, unloaded, exempt-counterpart, the counterpart that
+gains one line of code and stops being exempt, literal vs computed dynamic import, the floors, and the specifier
+parser. Mutation-checked by dropping a three-line `__mutation-unpinned.js` into `packages/engine/src/core`, which
+fails the guard naming the file.

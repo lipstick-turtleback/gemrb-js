@@ -2825,3 +2825,20 @@ followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointre
     churn more than it proves. Pinned by `check-license-headers.test.js` — eight cases covering every accepted
     placement plus missing, truncated, wrong-license, glued, skip-tree and broken-walk — and mutation-checked by
     dropping a headerless module into `packages/engine/src`, which fails `npm run check` naming that file.
+
+65. **r2118 — rule 8 gets a floor: no engine module with a body is unloaded (FA-89).**
+    Rule 8 ("every ported piece gets a unit test") had no instrument either. `scripts/check-test-pins.mjs` builds
+    the import graph from every `*.test.js` in the repository — **1 213 files** — and asks, per engine module,
+    whether the suite loads it: **452 of 505** are reached, and the remaining **53 are exactly the 53 comment-only
+    counterparts** the ledger creates for a `replaced`/`seam` disposition or a moved target (`core/Callback.js` for
+    `std::function`, `plugins/FXOpcodes/FXOpcodes.js` whose body lives in `handlers.js`). So
+    `reached + counterpart = modules`, with no third bucket, and the exemption is measured — a module is exempt
+    only when a comment-and-blank stripper leaves its body empty, never because it is merely unimported.
+    The guard states its own limit in the header: loading is not asserting, since a test that boots `Game.js`
+    transitively loads 300 modules without pinning each. It is the floor that was missing — a module nothing
+    imports cannot be exercised by any assertion at all — and it closes the hole rule 8 shipped with. Non-vacuity
+    floors (500 modules / 1 100 tests / 440 reached), a throwing walk for a missing engine tree, and no allowlist;
+    mutation-checked by dropping a three-line `__mutation-unpinned.js` into `packages/engine/src/core`, which fails
+    the guard naming the file and its size. Two known blind spots are written down rather than hidden: a module
+    loaded through a computed `import(path)` is invisible to a static graph (none is today), and a specifier
+    quoted inside a trailing comment could add a phantom edge.
