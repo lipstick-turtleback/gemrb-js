@@ -8586,3 +8586,35 @@ were already accepted entries. Two families were not, and neither is a defect:
 
 Both are now `known-issues.md` entries with their evidence, which is the point of that file: the next round
 that sees them does not re-dig. FA-83, FA-84.
+
+## 2026-12-08 · r2114 — rule 12 gets an instrument
+
+Rule 12 has been the project's hardest rule since 2026-11-21 — every failure names itself in the dev
+console — and it has been enforced by reading, one catch at a time. r2113's audit run printed 101 lines
+and the triage worked; that is the same shape of work rule 12 wants, and it does not scale. So this round
+turns the rule into a census.
+
+`r2114-rule12-catches.test.js` walks every non-test `.js` under `packages/engine/src`, `apps/game`,
+`packages/platform-node` and `packages/platform-web`; strips comments (a comment that *says* "rule 12" must
+not satisfy the check); matches each `catch` body's braces with a quote-aware, always-advancing scan; and
+asks whether the body reports — `Log`, `logData`, `logTo`, an injected `log`/`logger` hook, `scriptError`,
+`warnOnce`, `console.*`, a `throw`, or the documented forwarding helpers (`failed (...)`,
+`reportBootFailure`, `fail`). The result: **145 catches, 140 report, 5 do not**, and the five are deliberate
+and listed with their reasons — the formatter whose logger would recurse into it
+(`Format.js`), the decoder-label fallback whose *caller* reports the refusal once
+(`StringConversion.js`, documented at length), `Interface`'s movie `failed (error)` forward (which logs the
+ref and the message), and the host's own log-console storage pair (the thing that *is* the logger). The list
+is keyed `path#ordinal`, not line numbers: a line shift does not churn it, an inserted catch above one does,
+which is exactly when a human should re-read it. A second assertion fails on a stale entry — a fixed block
+still listed — so the list cannot rot upward.
+
+The census found one real defect, FA-85: `NodeFilesystem.userProfilePath ()` caught *every* `statSync`
+failure and answered `false`. `VFS.cpp:523–560` walks four candidate profile folders and takes the first
+that is a directory, so "does not exist" and "EACCES" were the same answer — the EE install's
+`characters/`, `portraits/`, `sounds/` and `override/` folders could drop out of the save path with nothing
+in the console. That is precisely the failure class rule 12 was written for. The catch names the folder and
+the errno now, at debug level because the loader already logs the profile it settles on.
+
+Mutation-checked both ways: silencing a `GameData` store-save log fails the test naming the message, and
+restoring it passes; the non-vacuity floor (`> 100` catches seen) makes a broken scanner fail instead of
+going quiet. Full unit suite 8085 passed.

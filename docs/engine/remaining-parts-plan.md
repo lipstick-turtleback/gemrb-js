@@ -2761,3 +2761,21 @@ followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointre
     fixed because nothing diverges: `Button_SetPLT` takes the paperdoll-BAM branch in both engines
     (`GUIScript.cpp:3474–3479`). The remaining 95 lines were already accepted entries (`Bad signature`,
     `KeyMap: Ignoring key a`, the scrollbar template, the search-path misses).
+
+61. **r2114 — the rule-12 census: 145 catches, one silent EACCES (FA-85).**
+    Rule 12 ("no silent failures") had no instrument, only discipline. This round built one: a census
+    that walks every non-test `.js` under `packages/engine/src`, `apps/game`, `packages/platform-node` and
+    `packages/platform-web`, strips comments (so a comment saying "rule 12" cannot satisfy it), matches each
+    `catch` body's braces quote-aware, and asks whether the body logs, refuses or rethrows — `Log`/`logData`/
+    `logTo`, an injected `log`/`logger` hook, `scriptError`, `warnOnce`, `console.*`, a `throw`, or one of the
+    documented forwarding helpers. **145 blocks, 140 report, 5 are deliberate** (the formatter that cannot log
+    through itself, the decoder-label fallback whose caller reports once, `Interface`'s `failed()` forward, and
+    the host's own log-console storage pair) — a shrink-only allowlist keyed by `path#ordinal` so a line shift
+    does not churn it while an inserted catch does.
+    One real defect fell out: the Node adapter's `userProfilePath ()` caught _every_ `statSync` failure and
+    answered `false`, so an `EACCES`/`EIO` on `~/Documents` read exactly like "no such folder" — the VFS fell
+    through to the next candidate in silence and the EE `characters/`/`portraits/`/`sounds/`/`override/` folders
+    vanished from the save path (`VFS.cpp:523–560`). The catch names the folder and the errno at debug level now.
+    Pins: `r2114-rule12-catches.test.js` (non-vacuity floor `> 100` catches, the shrink-only allowlist, and the
+    stale-entry check that fails when a fixed block is still listed) — mutation-checked by silencing a
+    `GameData` log, which fails the test, and restoring it, which passes. FA-85.
