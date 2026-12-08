@@ -2614,3 +2614,14 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     **8 → 7 names / 9 → 8 sites**; FA-69. Pins: `gui-chargen-skills-overview.test.js` (the step observed
     through the window `DisplayOverview` loads and the `Step` var it publishes),
     `gui-chargen-overview.test.js` (the overview itself, real CHU).
+
+52. **r2105 — `getIniText` / `gamePath`: `core->` values kept off the facade.**
+    `GUIOPTExtra.PrepareINIKeyList` reads `GamePath + "/gem-" + iniFile` (`GUIOPTExtra.py:110–113`) and the
+    Console control joins its history file onto `core->config.GamePath` (`Console.cpp:142,152`). The port
+    left both on host bags: `getIniText` on the boot API plus an `apps/game` `windowServices` member, and
+    `gamePath` forwarded by `consoleServices()` from an `svc` member nothing defined. They are `core->`
+    values, so `boot.js` now has one `readIniText` function bound on the facade (engine stream first, then
+    the mounted install) shared with the boot API, and `gamePath` is `config.GamePath` (the empty mount root
+    — the platform filesystem is already rooted at the install). The host member is deleted. Census
+    **7 → 5 names / 8 → 6 sites**; FA-70. Pin: `r2066-svc-names.test.js`'s console/ini case on real BG2:EE
+    data.

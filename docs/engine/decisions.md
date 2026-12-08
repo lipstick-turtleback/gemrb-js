@@ -8297,3 +8297,31 @@ Census 8 → 7 names, 9 → 8 sites. FA-69. Pins: `gui-chargen-skills-overview.t
 the honest way — through the window `DisplayOverview` loads (`loadWindow(0, "GUICG")`) and the `Step` var it
 publishes — instead of a fake callback; `gui-chargen-overview.test.js` continues to drive the overview
 against the real CHU, and `apps/game/random-hero.test.js` covers the generator path.
+
+## 2026-12-08 · r2105 — two `core->` values that had been living on host bags
+
+`GUIOPTExtra.PrepareINIKeyList` parses `GamePath + "/gem-" + iniFile` with Python's configparser
+(`GUIOPTExtra.py:110–113`), and GemRB's Console control joins its history file onto
+`core->config.GamePath` (`Console.cpp:142,152`). Both are `core->` state, and the port had both on host
+bags rather than on the facade:
+
+- `getIniText` was defined on the boot API and then re-exposed by `apps/game`'s `windowServices` so the
+  "Hidden options" pane could list a `gem-<INIConfig>` file. Any bag without that hand-wiring — the engine
+  facade included — read `undefined`, and the pane listed nothing.
+- `gamePath` never existed anywhere: `consoleServices()` forwarded `svc.gamePath`, and no facade defines
+  it, so the console's history path fell back to `"."` and the load/save of `gemrb_console.txt` pointed at
+  the process's working directory instead of the game.
+
+`boot.js` owns one `readIniText(name)` now: the engine's own `FileStream` first (the platform filesystem
+the engine was given), then the mounted install through the resource scheduler, decoded as `windows-1252`
+like upstream's byte read. It is bound on the facade as `getIniText` and the boot API delegates to it, so
+there is a single implementation (rule 11) and the host member is gone (rule 13).
+
+`gamePath` rides the facade as `config.GamePath`. In the port that is the empty mount root, because the
+platform filesystem handed to the engine is already rooted at the install — which resolves
+`pathJoin("", "gemrb_console.txt")` to the same place upstream's `<GamePath>/gemrb_console.txt` lands, next
+to `dialog.tlk` and `chitin.key`.
+
+Census 7 → 5 names, 8 → 6 sites. FA-70. Pin: `r2066-svc-names.test.js` gains a case that boots real
+BG2:EE data and asserts `svc.gamePath` is the mount root and that `svc.getIniText` answers for a missing
+`gem-…` file without throwing.

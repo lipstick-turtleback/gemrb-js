@@ -21,12 +21,10 @@ const GAME = decodeURIComponent(
 	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 );
 
-/** The measured unbound set (7 names) — shrink-only, see the audit report. */
+/** The measured unbound set (5 names) — shrink-only, see the audit report. */
 const UNBOUND = [
 	"openService",
 	"evalConsoleCommand",
-	"gamePath",
-	"getIniText",
 	"loadReplacesSession",
 	"Spellbook_GetKnownSpells",
 	"toggleRevealDetails",
@@ -81,10 +79,47 @@ test("every svc.<name> a GUI script reads exists on the boot facade", { skip }, 
 	assert.ok(used.size > 200, `the scan found the GUI scripts' facade reads (${used.size})`);
 	const unbound = [...used].filter((name) => svc[name] === undefined).sort();
 	assert.deepEqual(unbound, [...UNBOUND].sort());
-	// The remaining 10 are Python module helpers and host-bag contracts the port
+	// The remaining 5 are Python module helpers and host-bag contracts the port
 	// flattened onto svc and never wrote; each needs its .py read (GUISTORE.py:990
 	// `def GetPC()` is the largest). Until then this is the census.
-	assert.equal(unbound.length, 7);
+	assert.equal(unbound.length, 5);
+});
+
+test("the console and ini stands the scripts read carry the boot's own values", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { bootEngine } = await import("../src/boot.js");
+	const quiet = () => {};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression,
+		config: { gamePath: GAME, gameType: "bg2ee" },
+		logger: {
+			warning: quiet,
+			error: quiet,
+			message: quiet,
+			debug: quiet,
+			once: quiet,
+			getLevel: () => 0,
+		},
+		getMilliseconds: () => 0,
+	});
+	const svc = eng.guiScriptSvc();
+	// core->config.GamePath: Console.cpp:142,152 join the history file onto it. The
+	// port's filesystem is already rooted at the install, so the engine-side value is
+	// the empty mount root and the history file lands next to the game data, exactly
+	// where upstream's `<GamePath>/gemrb_console.txt` resolves.
+	assert.equal(svc.gamePath, "");
+	// GetIniText: GUIOPTExtra.py:110–113 hands it `gem-<INIConfig>`; a missing file is
+	// null (logged by the caller), never a throw.
+	assert.equal(typeof svc.getIniText, "function");
+	const missingIni = svc.getIniText("gem-definitely-missing");
+	assert.ok(
+		missingIni === "" || missingIni === null,
+		`a missing ini reads empty, never a throw (got ${JSON.stringify(missingIni)})`,
+	);
 });
 
 test("the upstream spellings behind the r2067–r2070 renames stay bound", { skip }, async () => {

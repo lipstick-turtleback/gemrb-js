@@ -5913,6 +5913,25 @@ export async function bootEngine({
 	// it, so it is declared once, above them.
 	const PY_NONE_AS_INT = -12345;
 
+	/** GetIniText — the `gem-<INIConfig>` text GUIOPTExtra lists (GUIOPTExtra.py:110–113).
+	 * Upstream parses it with Python's configparser after `GemRB.SaveConfig ()`; the port
+	 * reads the same file through the engine's own stream, falling back to the mounted
+	 * install. Port addition: no `GemRB` binding exists for it, so it rides the facade as
+	 * the `core->config`/filesystem stand the script needs (rule 1 deviation note). */
+	function readIniText(name) {
+		const ref = String(name ?? "").toUpperCase();
+		const stream = FileStream.openFile(name);
+		if (stream) {
+			try {
+				const bytes = stream.read(stream.size);
+				return bytes instanceof Uint8Array ? new TextDecoder("windows-1252").decode(bytes) : null;
+			} finally {
+				stream.close();
+			}
+		}
+		return scheduler.getTextSync(ref, extToType("ini")) ?? null;
+	}
+
 	function guiScriptSvc() {
 		const svc = {
 			...dialogGuiSvc(),
@@ -6335,6 +6354,13 @@ export async function bootEngine({
 			// GetSlots, LeaveParty, UseItem, SetGlobal … threw a TypeError under their upstream
 			// names (wave-16 W16-S5-04).
 			getGame: () => gameRef.game,
+			// GetIniText — the `core->config`/filesystem stand GUIOPTExtra.py:110–113 reads
+			// (port addition, see readIniText above).
+			getIniText: readIniText,
+			// core->config.GamePath — the console's history file joins it
+			// (Console.cpp:142,152) and GUIOPTExtra's parsed ini lives under it
+			// (GUIOPTExtra.py:113). A `core->` value, not a Python binding.
+			gamePath: config.GamePath ?? "",
 			// core->GetDisplayMessage(): every GUIScript.cpp entry point may print through
 			// it — SetEquippedQuickSlot's curse refusal and set feedback do (`GemRB.
 			// SetEquippedQuickSlot` -> GUIScript.cpp:10939–10984). `guiScript` carried it,
@@ -7757,22 +7783,9 @@ export async function bootEngine({
 		saveConfig: () => saveConfig({ config, dictionary }),
 		/** Interface::INIConfig (Interface.h:350) — the GUIScript SV_INICONF value. */
 		getINIConfig,
-		/** GetIniText — the `gem-<INIConfig>` text GUIOPTExtra lists (GUIOPTExtra.py:110–113).
-		 * Upstream opens it with Python's configparser; the port reads the same file
-		 * through the engine's own stream, falling back to the mounted install. */
-		getIniText: (name) => {
-			const ref = String(name ?? "").toUpperCase();
-			const stream = FileStream.openFile(name);
-			if (stream) {
-				try {
-					const bytes = stream.read(stream.size);
-					return bytes instanceof Uint8Array ? new TextDecoder("windows-1252").decode(bytes) : null;
-				} finally {
-					stream.close();
-				}
-			}
-			return scheduler.getTextSync(ref, extToType("ini")) ?? null;
-		},
+		// GetIniText (GUIOPTExtra.py:110–113) — the same module-level law the facade
+		// carries, so a script bag sees one implementation (rule 11).
+		getIniText: readIniText,
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,

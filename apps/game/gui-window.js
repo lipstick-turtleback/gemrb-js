@@ -584,8 +584,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GUISAVE.py seams: the save slot list; writes/deletes use the transactional services above.
 		getSaveGames: () => eng.getSaveGames(),
 		openLoadWindow: openLoadList,
-		// GUIOPTExtra.py:110–113 — the gem-<ini> text the "Hidden options" window lists.
-		getIniText: (name) => eng.getIniText?.(name) ?? null,
 		// GUILOAD.py:135–150 — the chosen slot reaches the host reload boundary.
 		loadGame: (slot) => {
 			if (!services.onLoadGame) {

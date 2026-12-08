@@ -45,6 +45,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2102 (34 slices landed)**                      | **9 names / 11 sites**     |
 | **remaining at r2103 (35 slices landed)**                      | **8 names / 9 sites**      |
 | **remaining at r2104 (36 slices landed)**                      | **7 names / 8 sites**      |
+| **remaining at r2105 (37 slices landed)**                      | **5 names / 6 sites**      |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -174,6 +175,21 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2105 — `getIniText` and `gamePath` (2 sites): two `core->` stands the facade never carried.**
+  `GUIOPTExtra.PrepareINIKeyList` parses `GamePath + "/gem-" + iniFile` through Python's configparser
+  (`GUIOPTExtra.py:110–113`), and the engine Console control joins its history file onto
+  `core->config.GamePath` (`Console.cpp:142,152`). The port had both as host-bag members: `getIniText`
+  lived on the boot API and was re-exposed by `apps/game`'s `windowServices`, so any bag without that
+  hand-wiring (the engine facade among them) found nothing to read; `gamePath` was forwarded by
+  `consoleServices()` from a `svc` member no facade defined. Both are `core->` values, so they belong on the
+  facade: `readIniText` is one module-level function in `boot.js` (engine stream first, then the mounted
+  install, `windows-1252` decoded as upstream's byte read) bound as `getIniText` and shared with the boot
+  API, and `gamePath` is `config.GamePath` — the empty mount root, because the port's filesystem is already
+  rooted at the install, which puts the history file exactly where upstream's `<GamePath>/gemrb_console.txt`
+  resolves. The host's `getIniText` member is deleted (rule 13). Census **7 → 5 names / 8 → 6 sites**.
+  FA-70. Pin: `r2066-svc-names.test.js`'s new "console and ini stands" case boots real BG2:EE data and
+  asserts both values.
 
 - **r2104 — `displayOverview` (1 site): a module function reached through the service bag.**
   `CharGen6.py:97` ends in `return DisplayOverview ()` from `CharGenCommon`, and the ported
