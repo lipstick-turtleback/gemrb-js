@@ -1599,19 +1599,6 @@
 			"title": "Re-pin e2e after core parity",
 			"detail": "Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.",
 			"source": "AGENTS.md rule 8"
-		},
-		{
-			"id": "wave17-movie-host",
-			"priority": "P2",
-			"title": "The web host denies its own movie player (rule 13)",
-			"detail": "apps/game/main.js:556–562 installs createWebMovieFactory() and :1235–1246 answers getMoviePlayer: () => null (comment 'movies are skipped (boot-plan)', stale since r1746). On the default web backend (videoBackend = 'sdl', main.js:237) Interface::PlayingMovie (Interface.cpp:4278–4282) is therefore permanently false and SDLVideo's BlocksEvents never takes the movie branch (SDLVideo.cpp:131–145), so the ported MoviePlayer/subtitle/frameskip/control law never runs while both implementations remain in place. Pick one: delete the shim and implement the host's MoviePlayer against the ported contract, or delete the ported law with a recorded deviation.",
-			"cites": [
-				"Interface.cpp:4278–4282",
-				"SDLVideo.cpp:131–145",
-				"MoviePlayer.cpp:41–94",
-				"found-issues.md W17-S1-01"
-			],
-			"source": "docs/engine/audit-parity-wave17-2026-12-08/01-spine-boot-io.md"
 		}
 	]
 }

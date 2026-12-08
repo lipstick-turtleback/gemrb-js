@@ -10585,3 +10585,39 @@ layout's 36-byte fill reads no alt point at all.
 Contract `wave17-iwd2-altpoint` retired — queue 13 → 12 (1 P0 · 3 P1 · 3 P2 · 5 P3); ledger 43 open
 rows, archive 353 (315 fixed). The last open wave-17 P2 is the host movie leak (S1-01), which is a
 rule-13 decision plus host work rather than an engine seam.
+
+## 2026-12-08 — wave 17, seventh fix round: `PlayingMovie()` answers with the playing movie
+
+`Interface::PlayingMovie` is `moviePlayer->IsPlaying()` (Interface.cpp:4278–4282) over the
+`Interface.h:358` member, and the SDL driver's cutscene gate reads it through
+`core->GetMoviePlayer()` (SDLVideo.cpp:135) to let the skip key through while a movie runs.
+The port had the whole law — `MoviePlayer`'s state machine, `MoviePlayerControls`,
+`IESubtitles` — and **no member and no supplier**: the web host answered
+`getMoviePlayer: () => null` while installing its own `<video>` element, so `PlayingMovie()` was
+false for the entire movie and `blocksEvents` swallowed every key. Two implementations, the
+engine's invisible (rule 13).
+
+Three parts, all now on the engine's own path:
+
+1. **The member.** `core/Interface.js` carries `currentMoviePlayer` again (:3889) with
+   `getMoviePlayer()` / `isPlayingMovie()` (:3892/:3897), set before `play()` and cleared when
+   the sync value, the promise or the error path settles (:4035–4046). `boot` re-exports both
+   (:7797–7798) and the host answers with them (`apps/game/main.js:1242`) instead of `null`.
+2. **The player is the ported class.** The browser's decoder is the `<video>` element — the
+   codec seam, libVLC's counterpart, exactly as `VLCPlayer` models libvlc as a platform backend
+   — so `BrowserMoviePlayer extends MoviePlayer` (`platform-web/src/video.js:95`) rather than a
+   bare `{ play }`. Inherited: `isPlaying` across playback (MoviePlayer.cpp:56),
+   `isPlayingNow()` (:36–39), `SetSubtitles`/`EnableSubtitles`; `Stop()` (:96–101, used by
+   `Interface::StopMovie` :1994) aborts the element and still counts as a played movie (:2244).
+3. **The controls law is on the element's events**: `'s'` toggles subtitles, any other key or a
+   press on the picture stops the movie (MoviePlayer.cpp:128–141, MoviePlayer.h:116–120) — the
+   host's old Escape-only listener was a stand-in for exactly this.
+
+Recorded deviation, not claimed: subtitle **rasterisation** still has no web path (the base class
+draws through the video seam's pushed buffers; the element paints its own pixels), so `'s'`
+toggles state that no web painter reads yet. `decisions.md` records it here instead of the pin
+pretending otherwise.
+
+Contract `wave17-movie-host` retired — queue 12 → 11 (1 P0 · 3 P1 · 2 P2 · 5 P3); ledger 42 open
+rows, archive 354 (316 fixed). No `wave17-*` contract remains, and the last open wave-17 P2 is
+closed: 35 P3 rows are the tail.

@@ -1235,7 +1235,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		gameVideo.core = {
 			config: eng.config ?? {},
 			getGameControl: () => gc,
-			getMoviePlayer: () => null, // movies are skipped (boot-plan)
+			// SDLVideo.cpp:136 — `core->GetMoviePlayer()` answers the Interface's live player
+			// (Interface.h:358), so the driver's `PlayingMovie()` gate blocks compositing and events
+			// while the movie the web factory is playing runs. It was `() => null`, which made the gate
+			// permanently false and left the ported MoviePlayer law unreachable (wave-17 S1-01).
+			getMoviePlayer: () => eng.getMoviePlayer?.() ?? null,
 			askAndExit: () => eng.askAndExit(),
 			setPause: (on) => eng.setPause(on),
 			// SDL20Video.cpp:973–978 core->GetMusicLoop().Pause()/Resume()

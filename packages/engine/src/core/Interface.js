@@ -3881,6 +3881,23 @@ export function applyTooltipDelay(hasFeatureFn = hasFeature, dictionary = getGui
 }
 
 /** PlayingMovie (Interface.cpp:4278–4282) — verified, unit-tested (interface-small-laws.test.js). */
+/** Interface.h:358 — `ResourceHolder<MoviePlayer> moviePlayer`, the player `PlayMovie` created.
+ * `Interface::PlayingMovie` (:4278–4282) reads it through `core->GetMoviePlayer()`, which is what the
+ * video driver's `BlocksEvents` asks (SDLVideo.cpp:136). The port created the player locally inside
+ * `playMovie` and kept no handle, so a driver asking for it got `null` and kept drawing/compositing
+ * under a running movie (wave-17 S1-01). */
+let currentMoviePlayer = null;
+
+/** Interface::GetMoviePlayer (Interface.h:358) — the player the current movie runs on, or null. */
+export function getMoviePlayer() {
+	return currentMoviePlayer;
+}
+
+/** Interface::PlayingMovie (Interface.cpp:4278–4282) over the stored player. */
+export function isPlayingMovie() {
+	return playingMovie(currentMoviePlayer);
+}
+
 export function playingMovie(moviePlayer) {
 	if (!moviePlayer) return false;
 	// Interface::PlayingMovie (Interface.cpp:4278–4282) — `moviePlayer->IsPlaying()`.
@@ -4012,13 +4029,25 @@ export function playMovie(movieRef, seams = {}) {
 		Log(LogLevel.ERROR, "Interface", "PlayMovie {} failed: {}", ref, error?.message ?? error);
 		return finish(false);
 	};
+	// Interface.h:358 — the player is the Interface's member for as long as it plays; the driver's
+	// `PlayingMovie()` gate (SDLVideo.cpp:136) and `Interface.cpp:1995`'s `moviePlayer->Stop()` both
+	// read it there.
+	currentMoviePlayer = moviePlayer;
+	const done = (value) => {
+		currentMoviePlayer = null;
+		return value;
+	};
 	try {
 		const result = moviePlayer.play?.(win); // Interface.cpp:2228
 		// Keep the modal open while an asynchronous video driver is playing.
-		if (result?.then) return result.then(finish, failed);
-		return finish(result);
+		if (result?.then)
+			return result.then(
+				(v) => done(finish(v)),
+				(e) => done(failed(e)),
+			);
+		return done(finish(result));
 	} catch (error) {
-		return failed(error);
+		return done(failed(error));
 	}
 }
 

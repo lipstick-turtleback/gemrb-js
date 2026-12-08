@@ -12,8 +12,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **93.7%** (133,737 / 142,756 must-port LOC).
 - **Remaining structural work:** **9,019 LOC** across 47 partial files.
-- **Pending work queue:** 12 items (1 P0 · 3 P1 · 3 P2 · 5 P3).
-- **Open verification findings:** **43 rows** (0 P0 · 0 P1 · 1 P2 · 38 P3) across 40 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
+- **Open verification findings:** **42 rows** (0 P0 · 0 P1 · 0 P2 · 38 P3) across 38 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -144,8 +144,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 43 open row(s) in [`found-issues.md`](found-issues.md)
-   (1 of them P2) are proven differences against the oracle in code this table counts as
+   **Third gap — known divergences:** 42 open row(s) in [`found-issues.md`](found-issues.md)
+   (0 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
 
@@ -239,7 +239,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-12 current work contracts (1 P0 · 3 P1 · 3 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+11 current work contracts (1 P0 · 3 P1 · 2 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -317,20 +317,6 @@ GFFlags sweep (r1521): flag-level matrix across the tree shows 91 upstream flags
 Registered-name parity is closed (r1514): buildIwdOpcodes now names every EffectDesc row in IWDOpcodes.cpp, including the four that had been ported but never registered (TurnUndead2 :206, AreaEffect :241, ProjectileUseEffectList :251, TurnUndead3 :279). The only omission is PreventAISlowDown (:260), which upstream comments out. All five modal feats and the summon/control/eye-spell handlers named in earlier rounds are present as registered handlers. What remains is behavioral depth inside already-registered handlers, which needs a live IWD2 run to exercise — not a name-coverage gap. Low BG2 priority (BG2:EE resolves none of these symbols).
 
 **Oracle cites:** `IWDOpcodes.cpp:206`, `IWDOpcodes.cpp:241`, `IWDOpcodes.cpp:251`, `IWDOpcodes.cpp:279`, `FXOpcodes.cpp`
-
-</details>
-
-### P2 · The web host denies its own movie player (rule 13)
-
-**Focus:** apps/game/main.js:556–562 installs createWebMovieFactory() and :1235–1246 answers getMoviePlayer: () => null (comment 'movies are skipped (boot-plan)', stale since r1746). On the default web backend (videoBackend = 'sdl', main.js:237)…
-
-**Source:** [docs/engine/audit-parity-wave17-2026-12-08/01-spine-boot-io.md](./audit-parity-wave17-2026-12-08/01-spine-boot-io.md)
-
-<details><summary>Full detail and 4 oracle cites</summary>
-
-apps/game/main.js:556–562 installs createWebMovieFactory() and :1235–1246 answers getMoviePlayer: () => null (comment 'movies are skipped (boot-plan)', stale since r1746). On the default web backend (videoBackend = 'sdl', main.js:237) Interface::PlayingMovie (Interface.cpp:4278–4282) is therefore permanently false and SDLVideo's BlocksEvents never takes the movie branch (SDLVideo.cpp:131–145), so the ported MoviePlayer/subtitle/frameskip/control law never runs while both implementations remain in place. Pick one: delete the shim and implement the host's MoviePlayer against the ported contract, or delete the ported law with a recorded deviation.
-
-**Oracle cites:** `Interface.cpp:4278–4282`, `SDLVideo.cpp:131–145`, `MoviePlayer.cpp:41–94`, `found-issues.md W17-S1-01`
 
 </details>
 
@@ -416,7 +402,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ### Open verification findings
 
-**43 open rows** (0 P0 · 0 P1 · 1 P2 · 38 P3) across 40 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**42 open rows** (0 P0 · 0 P1 · 0 P2 · 38 P3) across 38 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 

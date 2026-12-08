@@ -122,6 +122,7 @@ import {
 	getGlobalScript,
 	getINIConfig,
 	getMaximumAbility,
+	getMoviePlayer as getMoviePlayerRef,
 	getMusicLoop,
 	getMusicMgr,
 	getMusicPlaylist,
@@ -191,6 +192,7 @@ import {
 	setPause as interfaceSetPause,
 	updateString as interfaceUpdateString,
 	updateWorldMap as interfaceUpdateWorldMap,
+	isPlayingMovie,
 	loadEncoding,
 	loadFonts,
 	loadGemRBFeatures,
@@ -7789,9 +7791,14 @@ export async function bootEngine({
 		pumpFlags,
 		guiScriptEngine,
 		guiScriptSvc,
+		// Interface.h:358 — the player the current movie runs on. The video driver's
+		// `core->GetMoviePlayer()` seam (SDLVideo.cpp:136's `PlayingMovie` gate) answers with it, so a
+		// running movie suspends compositing exactly as upstream (wave-17 S1-01).
+		getMoviePlayer: () => getMoviePlayerRef(),
+		isPlayingMovie: () => isPlayingMovie(),
 		newSingle,
 		updatePregameLoop,
-		/** Interface::AskAndExit (:1090–1104): first press pauses + opens the quit
+		/** Interface::AskAndExit (Interface.cpp:1090–1104): first press pauses + opens the quit
 		 * message, second press exits (movies are skipped, so no movie-stop seam). */
 		askAndExit: () =>
 			askAndExit({

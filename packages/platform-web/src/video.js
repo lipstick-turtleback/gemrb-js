@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { MoviePlayer } from "@grb/engine";
+
 /** Fit a fixed game video mode into the stage without changing its backing surface. */
 export function fitCanvasToStage(canvas, stage) {
 	const scale = Math.min(stage.clientWidth / canvas.width, stage.clientHeight / canvas.height);
@@ -76,98 +78,152 @@ export function canvasMouseCapture(canvas) {
 	return capture;
 }
 
+/**
+ * The browser's movie codec, shaped as the ported `MoviePlayer`.
+ *
+ * libVLC is a native library, so `VLCPlayer` models it as a platform backend
+ * (`plugins/VLCPlayer/VLCPlayer.js` header); the browser's equivalent decoder is the
+ * `HTMLVideoElement`. That element is the codec seam, not a second movie implementation —
+ * everything upstream's `MoviePlayer` owns stays here by inheritance: the `isPlaying` state
+ * machine (`MoviePlayer.h:68`, `MoviePlayer.cpp:36–39,56`) that `Interface::PlayingMovie`
+ * (`Interface.cpp:4278–4282`) reports and the SDL driver's cutscene gate reads
+ * (`SDLVideo.cpp:135`), plus `SetSubtitles`/`EnableSubtitles` and `Stop`
+ * (`MoviePlayer.cpp:96–101`, used by `Interface.cpp:1994`). The decode loop
+ * (`MoviePlayer.cpp:41–94`) is the element's; its controls law
+ * (`MoviePlayer.cpp:128–141`, `MoviePlayer.h:116–120`) is mirrored on the element events.
+ */
+class BrowserMoviePlayer extends MoviePlayer {
+	/** @param {(signal: AbortSignal, player: BrowserMoviePlayer) => any} playback */
+	constructor(playback) {
+		super({});
+		this.playback = playback;
+		this.controller = null;
+		this.stopped = false;
+	}
+
+	/** Play (`MoviePlayer.cpp:41–94`) — the element decodes, the port's state machine runs. */
+	play(_win) {
+		this.stopped = false;
+		this.controller = new AbortController();
+		this.isPlaying = true; // MoviePlayer.cpp:56
+		const done = (value) => {
+			this.isPlaying = false;
+			this.controller = null;
+			return value;
+		};
+		const result = this.playback(this.controller.signal, this);
+		if (result?.then) {
+			return result.then(done, (error) => {
+				console.error(`Movie playback failed: ${error?.message ?? error}`);
+				return done(false);
+			});
+		}
+		return done(result);
+	}
+
+	/** Stop (`MoviePlayer.cpp:96–101`) — `Interface::StopMovie` (`Interface.cpp:1994`). */
+	stop() {
+		this.stopped = true;
+		super.stop();
+		this.controller?.abort();
+	}
+}
+
 /** Interface.cpp:2140,2228 — browser playback of the EE's standalone WebM movies. */
 export function createWebMovieFactory(canvas, filesystem, signal, getVolume) {
 	return (ref) => {
 		if (!/^[a-z0-9_]{1,8}$/i.test(ref)) return null;
 		const path = `movies/${ref.toLowerCase()}.wbm`;
-		return {
-			async play() {
-				if (signal.aborted) return false;
-				let url = filesystem.mediaUrl?.(path);
-				let objectURL = false;
-				if (!url) {
-					const file = await filesystem.open(path);
-					try {
-						const blob = file.blob ?? (await file.ready?.());
-						if (!blob) throw new Error(`No browser media source for ${path}`);
-						if (signal.aborted) return false;
-						url = URL.createObjectURL(blob);
-						objectURL = true;
-					} finally {
-						await file.close();
-					}
-				}
-				const doc = canvas.ownerDocument;
-				const video = doc.createElement("video");
-				const events = new AbortController();
-				let timer;
-				const listen = { signal: events.signal };
+		return new BrowserMoviePlayer(async (own, player) => {
+			if (signal.aborted) return false;
+			let url = filesystem.mediaUrl?.(path);
+			let objectURL = false;
+			if (!url) {
+				const file = await filesystem.open(path);
 				try {
-					return await new Promise((resolve) => {
-						if (signal.aborted) {
-							resolve(false);
+					const blob = file.blob ?? (await file.ready?.());
+					if (!blob) throw new Error(`No browser media source for ${path}`);
+					if (signal.aborted) return false;
+					url = URL.createObjectURL(blob);
+					objectURL = true;
+				} finally {
+					await file.close();
+				}
+			}
+			const doc = canvas.ownerDocument;
+			const video = doc.createElement("video");
+			const events = new AbortController();
+			let timer;
+			const listen = { signal: events.signal };
+			try {
+				return await new Promise((resolve) => {
+					if (signal.aborted) {
+						resolve(false);
+						return;
+					}
+					const parent = canvas.parentElement;
+					if (!parent) {
+						throw new Error(`No display for movie ${ref}`);
+					}
+					video.style.cssText =
+						"position:absolute;inset:0;width:100%;height:100%;background:#000;z-index:10";
+					video.volume = Math.min(1, Math.max(0, getVolume() / 100));
+					video.playsInline = true;
+					video.tabIndex = 0;
+					// MoviePlayerControls (MoviePlayer.cpp:128–141, MoviePlayer.h:116–120): 's'
+					// toggles the subtitles, any other key or a press on the picture stops the movie.
+					const control = (event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						if (event.type === "keydown" && event.key === "s") {
+							player.enableSubtitles(!player.subtitlesEnabled());
 							return;
 						}
-						const parent = canvas.parentElement;
-						if (!parent) {
-							throw new Error(`No display for movie ${ref}`);
+						player.stop();
+					};
+					doc.addEventListener("keydown", control, { ...listen, capture: true });
+					video.addEventListener("pointerdown", control, listen);
+					// Stop (MoviePlayer.cpp:96–101) and a host shutdown both end playback; a
+					// stopped movie still counts as played (PlayMovie's loop just ends, :2244).
+					own.addEventListener("abort", () => resolve(player.stopped), listen);
+					signal.addEventListener("abort", () => resolve(false), listen);
+					video.addEventListener("ended", () => resolve(true), listen);
+					video.addEventListener(
+						"error",
+						() => {
+							console.error(`Movie ${ref}: ${video.error?.message || "media unavailable"}`);
+							resolve(false);
+						},
+						listen,
+					);
+					video.addEventListener("playing", () => clearTimeout(timer), listen);
+					timer = setTimeout(() => {
+						console.warn(`Movie ${ref}: playback did not start`);
+						resolve(false);
+					}, 15000);
+					video.src = url;
+					parent.append(video);
+					video.focus();
+					video.play().catch((error) => {
+						if (events.signal.aborted) return;
+						if (error.name === "NotAllowedError") {
+							video.controls = true;
+							return;
 						}
-						video.style.cssText =
-							"position:absolute;inset:0;width:100%;height:100%;background:#000;z-index:10";
-						video.volume = Math.min(1, Math.max(0, getVolume() / 100));
-						video.playsInline = true;
-						video.tabIndex = 0;
-						// SDLVideo.cpp movie event handling permits Escape to skip a movie.
-						doc.addEventListener(
-							"keydown",
-							(event) => {
-								if (event.key !== "Escape") return;
-								event.preventDefault();
-								event.stopPropagation();
-								resolve(true);
-							},
-							{ ...listen, capture: true },
-						);
-						signal.addEventListener("abort", () => resolve(false), listen);
-						video.addEventListener("ended", () => resolve(true), listen);
-						video.addEventListener(
-							"error",
-							() => {
-								console.error(`Movie ${ref}: ${video.error?.message || "media unavailable"}`);
-								resolve(false);
-							},
-							listen,
-						);
-						video.addEventListener("playing", () => clearTimeout(timer), listen);
-						timer = setTimeout(() => {
-							console.warn(`Movie ${ref}: playback did not start`);
-							resolve(false);
-						}, 15000);
-						video.src = url;
-						parent.append(video);
-						video.focus();
-						video.play().catch((error) => {
-							if (events.signal.aborted) return;
-							if (error.name === "NotAllowedError") {
-								video.controls = true;
-								return;
-							}
-							console.error(`Movie ${ref}: ${error.message}`);
-							resolve(false);
-						});
+						console.error(`Movie ${ref}: ${error.message}`);
+						resolve(false);
 					});
-				} finally {
-					events.abort();
-					clearTimeout(timer);
-					video.pause();
-					video.removeAttribute("src");
-					video.load();
-					video.remove();
-					if (objectURL) URL.revokeObjectURL(url);
-				}
-			},
-		};
+				});
+			} finally {
+				events.abort();
+				clearTimeout(timer);
+				video.pause();
+				video.removeAttribute("src");
+				video.load();
+				video.remove();
+				if (objectURL) URL.revokeObjectURL(url);
+			}
+		});
 	};
 }
 
