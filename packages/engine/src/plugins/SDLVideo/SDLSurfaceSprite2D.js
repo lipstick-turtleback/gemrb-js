@@ -431,7 +431,7 @@ export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 				return null;
 			}
 			if (fmt.RLE) {
-				// SDLVideoDriver::CreateSprite (SDLVideo.cpp:340–350): SDL2 decodes RLE first
+				// SDLVideoDriver::CreateSprite (SDLVideo.cpp:351–366): SDL2 decodes RLE first
 				const newfmt = Object.assign(Object.create(Object.getPrototypeOf(fmt)), fmt);
 				newfmt.RLE = false;
 				t = new SDLTextureSprite2D(

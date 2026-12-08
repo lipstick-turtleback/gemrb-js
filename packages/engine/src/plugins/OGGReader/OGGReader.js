@@ -126,7 +126,7 @@ export function oggSoundInfo({ name = "OGG", bytes }) {
 	return { channels, sampleRate, samples, frames, lengthMs };
 }
 
-/** CHANNEL_SPLIT_BUFFER_SIZE (OGGReader.cpp:137) — bytes per ov_read in the channel split. */
+/** CHANNEL_SPLIT_BUFFER_SIZE (OGGReader.cpp:122) — bytes per ov_read in the channel split. */
 export const CHANNEL_SPLIT_BUFFER_SIZE = 4096;
 
 /**
@@ -196,7 +196,7 @@ export class OggReader {
 	}
 
 	/**
-	 * ReadSamplesIntoChannels (OGGReader.cpp:139–167): split interleaved stereo into two
+	 * ReadSamplesIntoChannels (OGGReader.cpp:124–158): split interleaved stereo into two
 	 * planar Int16 buffers. Upstream copies bytes; the port copies the same 16-bit words.
 	 * @param {Int16Array} channel1
 	 * @param {Int16Array} channel2

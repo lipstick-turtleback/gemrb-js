@@ -169,7 +169,7 @@ export function parseMosSync({ name, bytes }, options = {}) {
 }
 
 /**
- * The `DecompressStream` half of MOSImporter::Import (Plugin.h:46–57): inflate the zlib payload
+ * The `DecompressStream` (Plugin.h:46) half of `MOSImporter::Import`: inflate the zlib payload
  * after the signature + length word. Returns null when nothing can inflate.
  */
 function inflateMosPayload(src, options) {

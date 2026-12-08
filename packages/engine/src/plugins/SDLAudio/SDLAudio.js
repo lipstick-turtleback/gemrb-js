@@ -208,10 +208,10 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 		}
 	}
 
-	/** SetOccluded (SDLAudio.h:56) — nop upstream. */
+	/** SetOccluded (SDLAudio.h:52) — nop upstream. */
 	setOccluded(_state) {}
 
-	/** SetPitch (SDLAudio.h:57) — "no known implementation yet". */
+	/** SetPitch (SDLAudio.h:53) — "no known implementation yet". */
 	setPitch(_pitch) {}
 
 	getPosition() {

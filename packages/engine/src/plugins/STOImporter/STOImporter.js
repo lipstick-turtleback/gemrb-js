@@ -67,7 +67,7 @@ function readFixed(s, length) {
 	return bytes === StreamError ? new Uint8Array(length) : new Uint8Array(bytes);
 }
 
-/** STOImporter::Open + GetStore (STOImporter.cpp:22–46, 48–151) — the header + section decode.
+/** STOImporter::Open (STOImporter.cpp:22–46) + GetStore (STOImporter.cpp:48–152) — the header + section decode.
  * @param {{ bytes: Uint8Array, name?: string }} source @returns {Store} */
 export function parseSto({ bytes, name = "sto" }) {
 	const s = new MemoryStream(name, bytes);

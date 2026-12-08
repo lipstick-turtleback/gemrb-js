@@ -11,7 +11,8 @@
 //
 // The format is a per-channel predictor plus one 8-bit delta index per output
 // sample: ipaudio_uncompress (mveaudiodec.cpp:37–65). MVEPlayer only calls it
-// when the audio-buffer segment advertised MVE_AUDIO_COMPRESSED (MVEPlayer.cpp:371–381),
+// when the audio-buffer segment advertised MVE_AUDIO_COMPRESSED (mve.h:40), read while
+// decoding a frame (MVEPlayer.cpp:371–381),
 // but it is ordinary upstream code and is ported whether or not a movie uses it.
 //
 // DEVIATIONS

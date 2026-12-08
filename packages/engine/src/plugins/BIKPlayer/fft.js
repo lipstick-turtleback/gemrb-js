@@ -57,7 +57,7 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { FFTContext } from "./dsputil.js";
 import { av_freep, av_malloc } from "./mem.js";
 
-/** (float) M_SQRT1_2 (fft.cpp:201). */
+/** sqrthalf = (float) M_SQRT1_2 (fft.cpp:196). */
 const sqrthalf = Math.fround(Math.SQRT1_2);
 
 /** float rounding of a JS double — the C `float` temporary (deviation 2). */

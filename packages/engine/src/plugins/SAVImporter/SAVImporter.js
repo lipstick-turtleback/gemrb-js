@@ -213,7 +213,7 @@ export async function serializeSav(files, compression) {
 	return out.bytes.slice(0, out.size);
 }
 
-/** CreateArchive (SAVImporter.cpp:57–66). */
+/** CreateArchive (SAVImporter.cpp:72–81). */
 export function createArchive(stream) {
 	return stream.write(Uint8Array.from(SIGNATURE, (c) => c.charCodeAt(0))) === SIGNATURE.length;
 }

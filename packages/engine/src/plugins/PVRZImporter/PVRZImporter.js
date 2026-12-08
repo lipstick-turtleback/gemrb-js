@@ -97,7 +97,7 @@ export function parsePvrz(data, opts = {}) {
 }
 
 /**
- * The `DecompressStream` half of PVRZImporter::Import (Plugin.h:46–57): inflate the payload that
+ * The `DecompressStream` (Plugin.h:46) half of `PVRZImporter::Import`: inflate the payload that
  * follows the consumed signature dword. A caller may hand us a CompressionService (or a raw
  * `inflate`), but the engine also owns the compressor plugin, installed once at boot
  * (`setZLibCodec`), exactly like `parseBamSync`. Returns null when nothing can inflate.

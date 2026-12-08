@@ -9552,3 +9552,40 @@ the cite started inside the function) and `Flush` (20–23 → **27–30**), `Pa
 `ReadSamplesIntoChannels` 102–132 → **99–125**, `GetCycleCount` 47 → **48–51**. In each
 case the cited line was the *declaration above* the body or a neighbouring member — the
 line-above-the-symbol class from r2136, still the single most common shape in the backlog.
+
+## 2026-12-07 · r2147 — GUI-5: eighteen plugin files (19 rows); the src tree is done
+
+The plugin tree is clean and **every `packages/engine/src` row that remains is now inside
+the two files the concurrent session owns** (`GameControl.js` 5, `Scriptable.js` 2) — 7 rows,
+down from the 1 017 the tracker started with. What is left of the 215 is test files, whose
+cites are pinned expectations rather than port-law comments; those come next.
+
+Four rows were names that simply do not exist upstream, and each needed the *law* found
+before the cite could be written:
+
+- `SyncVersion (GAMImporter.cpp:68–77)` — no such function. `resolveGamVersion` mirrors the
+  GAMEV signature dispatch that is the front of `GAMImporter::Import` (`:29–65`, including
+  the unknown-signature ERROR branch the port returns `null` for).
+- `PutInfoPoint` (r2146) and `MOSImporter::Import`/`PVRZImporter::Import` cited against
+  `Plugin.h`: the importer classes' `Import` is a *pure virtual declaration* (`Plugin.h:43`),
+  so a span `46–57` there is `DecompressStream`, not the importer's body. The sentence now
+  cites what the span really holds and names the importer in prose.
+- `RUN_BLOCK` is an enumerator in **`BIKPlayer.h:88`**, while the 16 scan patterns the JS
+  table mirrors really are `binkdata.h:108` — the file was wrong, the range was right.
+
+Three more two-name groups collapsed to their real owners: `GetActor and GetPCStats
+(GAMImporter.cpp:352–356,423–452,509–532)` — the first two ranges are both inside `GetActor`,
+only the third is `GetPCStats`; `STOImporter::Open + GetStore (…22–46, 48–151)` — the checker
+only ever saw the first range, so the second name was unchecked (and its end was 152);
+`Audio flags … read in InitializeAudio (MVEPlayer.cpp:148–155)` — 148 is inside the function
+(the body is 114–145).
+
+The rest was drift of the usual two shapes: cited the comment line above the `#define`
+(`DC_START_BITS` 1009 → 1010), or cited a neighbouring function's lines by a few
+(`PUT2x2` 1058 → 1072, `M_SQRT1_2` 201 → 196, `SetAttackMoveChances` 78 → 112,
+`CreateArchive` 57 → 72, `CreateSprite` 340 → 351, `SetOccluded` 56 → 52 and `SetPitch`
+57 → 53, both of which cited a blank line and `GetID`).
+
+`Resurrect (FXOpcodes.cpp:1613)` was the right *line* but half a law: 1613 is the
+`Parameter2 & 0x10000` test, 1614 the call; the branch is `:1613–1615`, and the port's one
+line mirrors all three.

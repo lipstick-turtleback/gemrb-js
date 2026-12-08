@@ -38,7 +38,7 @@ const SIGNATURE_VERSION = new Map([
 ]);
 
 /**
- * SyncVersion (GAMImporter.cpp:68–77) — "GAMEV1.1" is shared by IWD, PST and ToTSC and is told
+ * The GAM signature dispatch, Import (GAMImporter.cpp:29–65) — "GAMEV1.1" is shared by IWD, PST and ToTSC and is told
  * apart by game features: HAS_KAPUTZ means PST, SOUNDFOLDERS means IWD, otherwise plain BG.
  * Returns null for a signature this importer does not know.
  */
@@ -415,7 +415,7 @@ function restoreGamActor(actor, record) {
 	actor.PCStats = readPCStats(record);
 }
 
-/** GetActor and GetPCStats (GAMImporter.cpp:352–356,423–452,509–532). */
+/** GetActor (GAMImporter.cpp:352–356,423–452) + GetPCStats (GAMImporter.cpp:509–532). */
 export function readPCStats(record) {
 	const stats = new PCStatsStruct();
 	if (record.quickData) {

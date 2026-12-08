@@ -61,7 +61,7 @@ function importExtHeader(h, itemType = 0, hasFeature = () => false) {
 	eh.ProjectileAnimation = pa;
 	// :314–316 — the three MeleeAnimation words (slash/backslash/jab percentages). They were
 	// decoded but never copied, so every header kept ITMExtHeader's [0,0,0] and
-	// Movable::SetAttackMoveChances (Movable.cpp:78–82) always picked the JAB (wave-16 W16-S4-01).
+	// Movable::SetAttackMoveChances (Movable.cpp:112–115) always picked the JAB (wave-16 W16-S4-01).
 	eh.MeleeAnimation = [...(h.meleeAnimation ?? [0, 0, 0])];
 	// :316–333 — ProjectileQualifier from the arrow/xbow/bullet words + hacks
 	let pq = 0;
