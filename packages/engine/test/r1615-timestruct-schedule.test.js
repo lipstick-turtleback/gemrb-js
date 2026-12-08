@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bg2TimeStruct, schedule, TimeStruct } from "../src/core/Core.js";
 
-test("r1615 ReadGameTimeTable maps gametime.2da rows into the TimeStruct (Interface.cpp:895–914)", () => {
+test("r1615 ReadGameTimeTable (Interface.cpp:896–916) maps gametime.2da rows into the TimeStruct", () => {
 	const t = new TimeStruct();
 	t.defaultTicksPerSec = 15;
 	const table = {

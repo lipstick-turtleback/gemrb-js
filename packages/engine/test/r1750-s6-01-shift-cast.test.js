@@ -32,7 +32,8 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, g
 /** clskills.2da as GemRB's spontaneous-casting games carry it: the class row names its
  * SPONCAST table. The replacement column for a level-1 priest spell is Cure Light Wounds. */
 const CLSKILLS = new Table("2DA V1.0\n*\n\tSPONCAST\nCLERIC\tsponcast\n");
-/** clastext.2da: CLASSID 3 (cleric) lives on the row named CLERIC (GUICommon.py:313). */
+/** clastext.2da: CLASSID 3 (cleric) lives on the row named CLERIC; the class skills table is keyed
+ * by that row (GUICommon.py:105–106). */
 const CLASTEXT = new Table("2DA V1.0\n*\n\tCLASSID\nCLERIC\t3\n");
 const SPONCAST = new Table("2DA V1.0\n*\n\t0\t1\n0\tSPPR103\tSPPR313\n1\tSPPR104\tSPPR319\n");
 const EMPTY = new Table("2DA V1.0\n*\n\tVALUE\nROW\t0\n");

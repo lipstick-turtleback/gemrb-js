@@ -214,7 +214,7 @@ test("buildGlowEffect falls back to the shipped effects.ids value and logs an un
 
 // --- Game.cpp:817 — `delete map` releases the Map's terrain with it ----------------------
 
-test("DelMap tells the resource cache to release the map's WED/TIS (Game.cpp:817)", () => {
+test("DelMap (Game.cpp:747–826) tells the resource cache to release the map's WED/TIS", () => {
 	// Upstream's `delete map` frees the Map and its TileMap; the port's resource cache is
 	// process-wide, so the teardown has to be named. Refused deletions must not release.
 	const released = [];

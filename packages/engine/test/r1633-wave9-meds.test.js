@@ -3,7 +3,7 @@
 //  · w9-UI-7   CHUImporter bounds its window/control loops by the file length
 //              (rule 21; upstream CHUImporter.cpp:36–39,389–400 is unchecked)
 //  · w9-UI-8   a short ReadPoint names the record + offset instead of a
-//              contextless TypeError (DataStream.cpp:78–84)
+//              contextless type error (DataStream.cpp:78–84)
 //  · w9-UI-9   TextContainer's layout exclusion progress guard
 //              (TextContainer.cpp:592 `assert(exContent != content)`)
 //  · w9-EFFECTS-2 removeLevelEffects shows the mschool/msectype row through

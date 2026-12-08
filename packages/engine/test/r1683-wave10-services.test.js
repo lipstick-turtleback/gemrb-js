@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1683 wave-10 services LOW pins:
-//   W10-SVC-8   one TypeExt table: `chr` reaches extToType/EXT_BY_TYPE (ResourceManager.cpp:29)
+//   W10-SVC-8   one TypeExt table: `chr` reaches extToType (ResourceManager.cpp:29)
 //   W10-SVC-9   an encoding with no encoder seam is reported, not silently latin-1
 //               (StringConversion.cpp:94–124 logs the iconv failure)
 //   W10-SVC-10  MoviePlayer's clock is the injected seam, never a host global

@@ -249,7 +249,7 @@ test("r1650 W10-SVC-5: a lying count truncates to the stream and terminates (rul
 	const lines = captureLogs(() => {
 		const src = new SrcVector("RNDSRC", { getResourceStream: () => stream });
 		assert.equal(src.strings.length, 2, "clamped to the stream's capacity");
-		// the array stays REVERSED (SrcMgr.cpp:39–43): the first entry lands last
+		// the array stays reversed (SrcMgr.cpp:39–43): the first entry lands last
 		assert.deepEqual(src.strings[1], { ref: 11, weight: 2 });
 		assert.deepEqual(src.strings[0], { ref: 22, weight: 3 });
 		assert.equal(src.totalWeight, 5);

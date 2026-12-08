@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The quit dialog sets the GUI dictionary's QuitAfterSave (GUIOPT.py:461).
+// The quit dialog sets the GUI dictionary's QuitAfterSave (GUIOPT.py:462).
 // The save window consumes it and returns to Start after the successful write
 // (GUISAVE.py:197,315–317).
 

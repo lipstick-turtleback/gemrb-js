@@ -334,7 +334,7 @@ test("C4: BaseAttackBonusDecrement = 5 (Actor.cpp:6716) — BAB 0 still yields A
 	assert.equal(a.bAB2APR(6, 5, false), 4, "BAB 6 → trunc(5/5)+1 = 2 attacks → 4");
 });
 
-test("C5: RegisterFavourite routes weapons to FavouriteWeapons (PCStatStruct.h:101–104)", () => {
+test("C5: RegisterFavourite routes weapons to FavouriteWeapons (PCStatStruct.h:134)", () => {
 	const pcs = new PCStatsStruct();
 	pcs.registerFavourite("SW1H01", Favourite.Weapon);
 	assert.ok(
@@ -461,7 +461,7 @@ test("S1: canSee halveRange=true halves the visual range (GSUtils.cpp:573–575,
 	);
 });
 
-test("S2: extendedstatecheck never sets LastTrigger (Triggers.cpp:2580–2594)", () => {
+test("S2: extendedstatecheck never calls SetLastTrigger (Triggers.cpp:2575–2579)", () => {
 	const entry = statTriggerLinks.find(([name]) => name === "extendedstatecheck");
 	assert.ok(entry, "exactly one entry resolves");
 	const marks = [];

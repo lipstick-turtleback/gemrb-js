@@ -6,7 +6,7 @@
 //     + Attack → BashDoor("<scriptname>"), Pick → TryToPick, default →
 //     trigger_clicked with the actor's global ID + NIDSpecial9() toggle with
 //     the door's global ID as int0Parameter.
-//   - TryToDefend (GameControl.cpp:2030–2034): Modal::None + NIDSpecial4() at tgt.
+//   - TryToDefend (GameControl.cpp:1810–1814): Modal::None + NIDSpecial4() at tgt.
 //   - TryToPick on a door (GameControl.cpp:1857–1870): RemoveTraps([-1]) when
 //     trapped+detected, else PickLock([-1]).
 
@@ -114,7 +114,7 @@ test("r1609 TryToDefend: Modal::None + NIDSpecial4() at the target (GameControl.
 	]);
 });
 
-test("r1609 TryToPick on doors: trapped+detected → RemoveTraps, else PickLock (GameControl.cpp:1857–1870)", () => {
+test("r1609 TryToPick (GameControl.cpp:1819–1841) on doors: trapped+detected → RemoveTraps, else PickLock", () => {
 	const { gc, actor, door, generated, commands } = mk();
 	delete gc.tryToPick; // mk stubbed it for the HandleDoor Pick branch — restore the real one
 	gc.tryToPick(actor, door);

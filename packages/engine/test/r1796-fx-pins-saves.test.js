@@ -69,7 +69,7 @@ test("ops 33–37 each write their own save stat and return FX_PERMANENT (FXOpco
 	}
 });
 
-test("HandleBonus subtracts instead of adding under REVERSE_TOHIT (FXOpcodes.cpp:876–890)", () => {
+test("HandleBonus (FXOpcodes.cpp:876–890) subtracts instead of adding under REVERSE_TOHIT", () => {
 	// BG2 sets REVERSE_TOHIT=1 (gemrb.ini:146) because its save stats descend.
 	const reg = setup((f) => f === GFFlags.REVERSE_TOHIT);
 	const a = new Actor({});

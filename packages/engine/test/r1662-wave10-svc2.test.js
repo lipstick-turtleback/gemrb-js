@@ -5,7 +5,7 @@
 // legitimised it ("BG2:EE ships a single dialog.tlk") is wrong for a localised SKU:
 // `lang/*/dialogf.tlk` exists in the shipped installs.
 //
-// Upstream (Interface.cpp:518–538):
+// Interface.cpp:518–538 — upstream:
 //   if (strings->HasAltTLK())            // TLKImporter.cpp:426–430 — language id != 0
 //     strings2 = <TLK plugin>; open dialogf.tlk (GamePath, then GameLanguagePath)
 //     on failure: two ERRORs and strings2 = strings

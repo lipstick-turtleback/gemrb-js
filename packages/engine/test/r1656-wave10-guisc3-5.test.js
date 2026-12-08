@@ -95,9 +95,9 @@ test("W10-GUISC3-5: the portrait seams select, report and act on party members",
 	const pc1 = fakePC(1);
 	const pc2 = fakePC(2);
 	eng.game.pcs.push(pc1, pc2);
-	assert.equal(svc.getPartySize(), 2, "GetPartySize (GUIScript.cpp:4837–4848)");
+	assert.equal(svc.getPartySize(), 2, "GetPartySize (GUIScript.cpp:4754)");
 
-	// PortraitButtonOnPress (GUICommonWindows.py:331–348): SELECT_REPLACE selects.
+	// PortraitButtonOnPress (GUICommonWindows.py:315–330): SELECT_REPLACE selects.
 	svc.gameSelectPC(1, true, 0x40 /* SELECT_REPLACE */);
 	assert.equal(pc1.isSelected(), true);
 	assert.equal(svc.gameIsPCSelected(1), true, "GameIsPCSelected reflects the actor");

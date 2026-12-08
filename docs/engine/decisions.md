@@ -9719,3 +9719,32 @@ Everything else was the neighbouring-body family, and the bodies were read end-t
 585–615, `LeftDialog` 577–580, `PartyMemberDied` 1339–1376, `AddProjectileImmunity` 10461,
 `UpdatePosCounter` 11844, `ForceScriptCheck` 8390–8400, `TranslateStat` 659, `ClearAllActions`
 4915, `TakePartyItem` 4151–4189 / `TakePartyItemAll` 4190.
+
+## 2026-12-07 · r2152 — GUI-5: thirty-eight test files (38 rows); a dict key is not a symbol
+
+96 → 58. The new family this round is **a name that exists but not as a symbol of the cited
+kind**:
+
+- `QuitAfterSave` is a *dictionary key*, set by `GemRB.SetVar("QuitAfterSave",1)` at
+  `GUIOPT.py:462` — one line below the comment the cite had landed on.
+- `QF_EXITGAME` is port vocabulary: upstream's `QuitGamePress` calls `GemRB.Quit()`
+  (`GUIOPT.py:467–469`), and the QF flag is the engine-side consequence.
+- `EXT_BY_TYPE` is the port's table object; upstream has one `TypeExt` table and a
+  `extToType` lookup (`ResourceManager.cpp:29`).
+- `CLERIC` is a *row name* in clastext.2da, not a token in `GUICommon.py` — the keyed table
+  is `CommonTables.ClassSkills` at `GUICommon.py:105–106`. The title had cited a line of
+  unrelated save/kit translation at `:313`.
+- `TranslucentBlt`/`StaticAnims` are option names inside `OptCheckbox(..., 'TranslucentBlt')`
+  — the call is at `:167`, one below the cited line.
+
+Two relapses also landed here, both from my own earlier fixes: `Upstream (…)` in `r1662`
+(the third of the family), and `r1372`'s `AddEffect` — 1191 is inside **`ApplyEffect`**, and
+`AddEffect` appears at 677 only as a commented-out call, so the name check could not accept
+it. The lesson stands: re-run the checker after every batch, including the fixes.
+
+The rest was the neighbouring-body family, read end-to-end: `TryToDefend` 1810–1814,
+`TryToPick` 1819–1841, `ReadGameTimeTable` 896–916, `SetLastTrigger` 2575–2579,
+`Control::OnKeyPress` 326–332, `IniSpawn::IniSpawn` 51–120, `IE_TRAPS` 274, `PLLoop` 112,
+`SetStat` 2524, `GetHighestLevel` 10803, `DelMap` 747–826, `HandleBonus` 876–890,
+`SetSubtitles` `MoviePlayer.cpp:21`, `Length` `PosixFile.cpp:33–40`, `AddLRSuffix` 2369,
+`GetPartySize` 4754.

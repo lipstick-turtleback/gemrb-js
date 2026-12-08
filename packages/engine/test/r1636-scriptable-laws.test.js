@@ -223,7 +223,7 @@ test("r1636 w9-SCRIPTABLE-9: the stance→resfile law is CharAnimations.getAnimR
 	anims.AvatarTable = [{ AnimationType: 2, Prefixes: ["MDKN"], StanceOverride: [] }];
 	const r = anims.getAnimResRef(IE_ANI.READY, 0, "MDKN", 0, 0, {});
 	// the suffix keeps avatars.2da's case (upstream appends to the table prefix verbatim)
-	assert.equal(r.dest.toLowerCase(), "mdkng1", "AddLRSuffix READY → G1 (CharAnimations.cpp:2399)");
+	assert.equal(r.dest.toLowerCase(), "mdkng1", "AddLRSuffix (CharAnimations.cpp:2369) READY → G1");
 });
 
 // keep the unused-import warnings honest

@@ -50,7 +50,7 @@ test("toggleRevealDetails flips the container/door pair the ALT modifier uses", 
 	assert.equal(gc.mapDebugFlags(), 0, "no highlight flags left");
 });
 
-test("mapDebugFlags is DrawSelf's expression: DebugFlags plus Alt (GameControl.cpp:587–590)", () => {
+test("mapDebugFlags is DrawSelf's expression: DebugFlags plus ModState(GEM_MOD_ALT) (GameControl.cpp:587–590)", () => {
 	const gc = control();
 	assert.equal(gc.mapDebugFlags(), 0);
 	setModState(GEM_MOD.ALT, true);

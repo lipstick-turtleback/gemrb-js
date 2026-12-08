@@ -156,7 +156,7 @@ test("r1652 W10-FXA-2: a supplied GetSpellProt seam drives the ids matcher", () 
 	const target = actorStub(1, { getStat: (stat) => (stat === IE.IE_GENERAL ? 2 : 0) });
 	const q = new EffectQueue({
 		// EffectQueue.cpp:2382 — gamedata->GetSpellProt(type) = {stat, value, relation};
-		// 0x10b is STI.GENERAL (EffectQueue.h:172), rel 0 = DiffMode.EQUALS.
+		// 0x10b is STI.GENERAL (EffectQueue.h:169), rel 0 = DiffMode.EQUALS.
 		getSpellProt: (type) => (type === 0x10b ? { stat: 0x10b, value: 2, relation: 0 } : null),
 	});
 	let res;

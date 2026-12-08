@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Actor.js's rule-1 cites must point at the `Actor.cpp` limb they name (wave-13 S3-03: 27 of
-// them pointed at neighbouring functions, e.g. `GetHighestLevel (Actor.cpp:2469–2477)` landed
+// them pointed at neighbouring functions, e.g. `GetHighestLevel (Actor.cpp:10803)` landed
 // inside PlayDamageAnimation). The oracle checkout is local-only; the test skips without it.
 
 import assert from "node:assert/strict";

@@ -55,7 +55,7 @@ test("r1620: Window dragOrigin defaults to Point(0,0) (Window.h:158)", () => {
 
 // ---------- Control.cpp:326–332 — Button has no OnKeyPress; RETURN = PerformAction ----------
 
-test("r1620: Button RETURN falls through to Control (PerformAction), no DragDropDest (Control.cpp:326–332)", () => {
+test("r1620: Button RETURN falls through to Control::OnKeyPress (Control.cpp:326–332), no DragDropDest", () => {
 	const b = new Button(new Region(0, 0, 10, 10));
 	let clicks = 0;
 	let drops = 0;

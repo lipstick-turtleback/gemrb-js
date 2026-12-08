@@ -310,7 +310,7 @@ function mkSvc(vars = new Map()) {
 	};
 }
 
-test("r1694 P0-4a: shopping rows carry LeftIndex/RightIndex (GUISTORE.py:346,355)", () => {
+test("r1694 P0-4a: shopping rows carry LeftIndex (GUISTORE.py:346) / RightIndex (GUISTORE.py:355)", () => {
 	const windows = new WindowManager();
 	const win = mkShoppingWindow(windows);
 	const session = {
@@ -334,7 +334,7 @@ test("r1694 P0-4a: shopping rows carry LeftIndex/RightIndex (GUISTORE.py:346,355
 	assert.equal(win.getControl(13 + 3).value, 3);
 });
 
-test("r1694 P0-4c: the store scrollbars bind LeftTopIndex/RightTopIndex (GUISTORE.py:104–109,446,455)", () => {
+test("r1694 P0-4c: the store scrollbars bind LeftTopIndex (GUISTORE.py:104–109) / RightTopIndex (GUISTORE.py:455)", () => {
 	const windows = new WindowManager();
 	const win = mkShoppingWindow(windows);
 	const vars = new Map();

@@ -9,7 +9,7 @@
 //  - GAM bestiary (SL-2): importSavedGame loads gam.beasts into Game.beasts
 //    (GAMImporter.cpp:281–288).
 //  - boot soundDurationMs (A1): truncating GetLengthMs law with the /channels step
-//    for ACM (SoundMgr.h:29–35) and the WAV samples law (WAVReader.cpp:172–176).
+//    for ACM sources (SoundMgr.h:27–28) and the WAV samples law (WAVReader.cpp:172–176).
 //  - LUSpellSelection G3: chargen memo mode (BG1/IWD2 wizard) toggles MemoBook via
 //    MemorizePress (LUSpellSelection.py:386–420) and Done memorizes the picks first
 //    (SpellsDonePress :253–258).

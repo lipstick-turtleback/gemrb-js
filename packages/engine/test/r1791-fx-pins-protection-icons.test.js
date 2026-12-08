@@ -134,7 +134,7 @@ test("op 201 at one or more sets the level-dec immunity, the bounce icon and the
 	assert.deepEqual(overlays, [OV.OV_SPELLTRAP]);
 	// Upstream's own quirk, pinned so nobody "fixes" it into a divergence:
 	// maximum_values[IE_IMMUNITY] is 255 (Actor.cpp:1504–1524), so STAT_BIT_OR's 0x400 is
-	// clamped away by SetStat (Actor.cpp:2516–2518). The stat ends at 255, not 0x400.
+	// clamped away by SetStat (Actor.cpp:2524). The stat ends at 255, not 0x400.
 	assert.equal(IMM.LEVEL_DEC, 0x400);
 	assert.equal(
 		a.getStat(IE.IE_IMMUNITY),

@@ -180,7 +180,7 @@ test("the extra action levels build a spell row and publish Type", async () => {
 			pc.getActionButtonRow(new Array(12)).includes(ACT.CAST),
 			`level ${level} re-renders a row`,
 		);
-		// Every spell row publishes its book mask for Spell/RightPressed (ActionsWindow.py:471–524).
+		// Every spell row publishes its book mask for ActionQWeaponRightPressed (ActionsWindow.py:569).
 		assert.notEqual(eng.dictionary.get("Type"), undefined, `level ${level} publishes Type`);
 		if (level !== UAW.BOOK) {
 			assert.equal(
