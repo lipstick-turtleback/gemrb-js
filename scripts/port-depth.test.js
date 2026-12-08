@@ -12,6 +12,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import test from "node:test";
 import {
 	BUILD_DEFINES,
@@ -27,6 +28,7 @@ import {
 	extractCites,
 	factoryArgBodies,
 	flagsFor,
+	followForwarder,
 	forwardedShimCiteCount,
 	helperBodiesFor,
 	isAbstractThrowBody,
@@ -40,6 +42,7 @@ import {
 	parseHandlerExpr,
 	parseSignature,
 	planResolutions,
+	resolveCallee,
 	resolveJsName,
 	scanCppFunctions,
 	scanJsFunctions,
@@ -1811,4 +1814,81 @@ test("a preprocessor directive is not a branch or a body line (r1826)", () => {
 	const selected = selectBranches(source);
 	assert.equal(selected.length, source.length);
 	assert.equal(selected.split("\n").length, source.split("\n").length);
+});
+
+// ── r2124 (UAL-1): a wrapper's callee can live in another module ───────────────
+//
+// `Interface.js` holds `sanitizeItem (item, svc) { inventorySanitizeItem (item, svc); }`,
+// importing `sanitizeItem as inventorySanitizeItem` from `Inventory.js`. The census read
+// that wrapper as the whole body (loc 1) and reported `Interface::SanitizeItem` as
+// dropping the flag work that lives in Inventory.js. Following it needs two things the
+// tool did not have: a bare-call body form, and an import-alias hop to the definition.
+
+const ROOT = join(import.meta.dirname, "..");
+const INTERFACE = "packages/engine/src/core/Interface.js";
+const INVENTORY = "packages/engine/src/core/Inventory.js";
+
+/** A scan with its repo path attached, the way `loadJsScans` builds them. */
+async function scanOf(rel) {
+	const { readFileSync } = await import("node:fs");
+	return { ...scanJsFunctions(readFileSync(join(ROOT, rel), "utf8")), path: rel };
+}
+
+test("the scanner records import bindings, including an `as` alias", () => {
+	const scan = scanJsFunctions(
+		[
+			'import { alpha, beta as bee } from "../core/Thing.js";',
+			'import Thing, { gamma } from "./Other.js";',
+			'import * as ns from "./Third.js";',
+			"export function w(x) { alpha(x, 1); }",
+		].join("\n"),
+	);
+	assert.deepEqual(
+		[...scan.imports.entries()],
+		[
+			["alpha", { spec: "../core/Thing.js", imported: "alpha" }],
+			["bee", { spec: "../core/Thing.js", imported: "beta" }],
+			["gamma", { spec: "./Other.js", imported: "gamma" }],
+			["Thing", { spec: "./Other.js", imported: "Thing" }],
+			["ns", { spec: "./Third.js", imported: "ns" }],
+		],
+	);
+});
+
+test("resolveCallee follows an alias into the module that defines the real name", async () => {
+	const iface = await scanOf(INTERFACE);
+	// The local wrapper answers first — the same-file binding wins.
+	assert.equal(resolveCallee(iface, "sanitizeItem").definition.name, "sanitizeItem");
+	// The imported alias resolves to Inventory's definition, with that module's scan.
+	const hop = resolveCallee(iface, "inventorySanitizeItem");
+	assert.equal(hop.definition.name, "sanitizeItem");
+	assert.equal(hop.scan.path, INVENTORY);
+});
+
+test("resolveCallee refuses the logging library and a bare package specifier", async () => {
+	const iface = await scanOf(INTERFACE);
+	// `log` is a library, not a ported law: following it would score Logging's depth.
+	assert.equal(resolveCallee(iface, "log"), null);
+	const synthetic = {
+		...scanJsFunctions('import { x } from "lodash";'),
+		path: "a.js",
+		imports: new Map([["x", { spec: "lodash", imported: "x" }]]),
+	};
+	assert.equal(resolveCallee(synthetic, "x"), null);
+});
+
+test("followForwarder binds Interface::SanitizeItem to Inventory's body", async () => {
+	const iface = await scanOf(INTERFACE);
+	const definition = iface.all.get("sanitizeItem")[0];
+	const entry = { resolved: { scan: iface, definition } };
+	followForwarder(entry, new Set());
+	assert.equal(entry.resolved.definition.name, "sanitizeItem");
+	assert.equal(entry.resolved.scan.path, INVENTORY, "the depth read must slice Inventory's text");
+	assert.deepEqual(entry.forwarded, [{ from: "sanitizeItem", line: definition.startLine }]);
+	// The followed body is the flag law, not the one-line wrapper: well over a few lines.
+	const body = entry.resolved.scan.masked.slice(
+		entry.resolved.definition.bodyStart,
+		entry.resolved.definition.bodyEnd,
+	);
+	assert.ok(body.trim().length > 200, `followed body is ${body.trim().length} chars`);
 });

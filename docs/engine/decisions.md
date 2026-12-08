@@ -8869,3 +8869,33 @@ all meta rather than emulated law:
    source pin; biome merged an import and broke a literal regex in the gate (8 120 passed, 1 failed).
 
 The ledger's GUI-15 row is closed and archived; the live file is down to 8 open rows.
+
+## 2026-12-08 · r2124 — UAL-1: the census learns to follow a wrapper out of its file
+
+`followForwarder` existed for one shape: a body that is exactly `return name(args)`, resolved against the same file's
+definitions. `Interface.js`'s `SanitizeItem` is neither — it is a bare-call wrapper,
+`sanitizeItem (item, svc) { inventorySanitizeItem (item, svc); }`, importing `sanitizeItem as inventorySanitizeItem`
+from `Inventory.js`. So the census measured one line and reported the row as dropping the whole flag law that lives one
+module away.
+
+Two additions, both mechanical. The body form is now "one call, with or without `return`", which is the mutating-wrapper
+shape and nothing else — anything with a second statement still stops the walk. And the callee resolution goes through
+a real import map: `scanJsFunctions` records every `import … from "…"` binding (named, aliased as `x as y`, default,
+namespace), and `resolveCallee` walks `local → imported name → that module's scan`. The alias half is what UAL-1 needed:
+the *local* name is `inventorySanitizeItem`, the module defines `sanitizeItem`, and a resolver keyed on the local name
+finds nothing. Returning the target module's scan is not cosmetic — the depth read slices `scan.masked` by the
+definition's offsets, so keeping the wrapper's scan would have measured Inventory's byte range inside Interface's text.
+
+Two exclusions keep the walk honest. `core/Logging/` is refused by path: a single-call wrapper that logs is not
+forwarding a law, and following it would score the logging library's depth as the row's. A bare package specifier is
+refused because there is no scanned module behind it.
+
+The measured effect is the evidence that this is a measurement fix and not a rescoring: `Interface::SanitizeItem`
+goes from 1 to 36 LOC and `core/Interface.cpp` from 49.7% to 50.9%, and no other file in the census moved. Pinned by
+four cases in `scripts/port-depth.test.js` — the import map (aliases and namespace included), the alias hop, both
+refusals, and `followForwarder` binding the row to Inventory's body with a body-length floor so a silent fallback to
+the wrapper fails the test. Mutation-checked by disabling the import hop and by restoring the `return`-only form: 2 red.
+
+`port-manifest.json` still records 49.7; refreshing it is `npm run port:ledger`, and that file belongs to the
+concurrent session this round. `port-depth --check` lists the drift as report-only, so the gate is green and the
+handoff is written into the ledger row and this entry rather than silently skipping the refresh.

@@ -1046,7 +1046,33 @@ export function scanJsFunctions(source) {
 			bodyEnd: target ? target.bodyEnd : endOffset,
 		});
 	}
-	return { masked, raw: source, lines, definitions, all };
+	// Module bindings, so a wrapper's callee can be followed out of this file
+	// (found-issues UAL-1: `Interface.js` holds a bare-call wrapper whose law lives in
+	// `Inventory.js`). Parsed from the raw text, because `maskSource` blanks string
+	// literals and the specifier would be gone; a specifier quoted inside a comment costs
+	// nothing, since it only matters when a wrapper's body calls that name.
+	const imports = new Map();
+	for (const m of source.matchAll(/import\s+([^;]*?)\s*from\s*["']([^"']+)["']/gu)) {
+		const [, clause, spec] = m;
+		const named = /\{([^}]*)\}/u.exec(clause)?.[1];
+		for (const part of (named ?? "").split(",")) {
+			// `sanitizeItem as inventorySanitizeItem` — the local binding is the call name,
+			// the original is what the other module defines (Interface.js:55, the UAL-1 case).
+			const [original, alias] = part.trim().split(/\s+as\s+/u);
+			const local = (alias ?? original)?.trim();
+			if (local) imports.set(local, { spec, imported: original?.trim() ?? local });
+		}
+		const bare = clause
+			.replace(/\{[^}]*\}/u, "")
+			.replace(/,\s*$/u, "")
+			.trim();
+		if (bare) {
+			const ns = /\*\s*as\s+([A-Za-z_$][\w$]*)/u.exec(bare)?.[1];
+			if (ns) imports.set(ns, { spec, imported: ns });
+			else if (/^[A-Za-z_$][\w$]*$/u.test(bare)) imports.set(bare, { spec, imported: bare });
+		}
+	}
+	return { masked, raw: source, lines, definitions, all, imports };
 }
 
 /** Metrics for one JS definition, with the upstream span for cite accounting. */
@@ -1310,11 +1336,65 @@ function bestCiteMatch(up, scans, claimed) {
 function loadJsScans(targets) {
 	const scans = new Map();
 	for (const target of targets) {
-		const full = join(ROOT, target);
-		if (!existsSync(full)) continue;
-		scans.set(target, scanJsFunctions(readFileSync(full, "utf8")));
+		const scan = scanModule(target);
+		if (scan) scans.set(target, scan);
 	}
 	return scans;
+}
+
+/** Scanned modules by repo-relative path — one read per file per process (rule 21). */
+const MODULE_SCANS = new Map();
+
+/** Which modules are libraries, never a ported law: following a wrapper into
+ * `log()` would attribute the logging module's depth to the row that logs. */
+const NON_LAW = /^packages\/engine\/src\/core\/Logging\//u;
+
+/**
+ * Scan one module by repo-relative path, cached.
+ * @param {string} rel
+ * @returns {object|null} null when the file does not exist
+ */
+function scanModule(rel) {
+	if (MODULE_SCANS.has(rel)) return MODULE_SCANS.get(rel);
+	const full = join(ROOT, rel);
+	const scan = existsSync(full)
+		? { ...scanJsFunctions(readFileSync(full, "utf8")), path: rel }
+		: null;
+	MODULE_SCANS.set(rel, scan);
+	return scan;
+}
+
+/**
+ * Resolve a callee name to a definition, in this module or — via the import map — in the
+ * module it was imported from. Returns the scan the definition lives in, because the
+ * depth read has to slice *that* module's masked text.
+ *
+ * @param {object} scan the calling module's scan
+ * @param {string} name the called function
+ * @returns {{scan: object, definition: object} | null}
+ */
+export function resolveCallee(scan, name) {
+	const local = scan.all?.get(name)?.[0];
+	if (local) return { scan, definition: local };
+	const binding = scan.imports?.get(name);
+	if (!binding?.spec.startsWith(".") || !scan.path) return null;
+	const target = posixJoin(scan.path, binding.spec);
+	if (!target || NON_LAW.test(target)) return null;
+	const targetScan = scanModule(target);
+	// The definition carries the module's own name, which an `as` alias may differ from.
+	const definition = targetScan?.all?.get(binding.imported)?.[0];
+	return definition ? { scan: targetScan, definition } : null;
+}
+
+/** Resolve an import specifier against the importing file's directory, posix-style. */
+function posixJoin(fromPath, spec) {
+	const parts = fromPath.split("/").slice(0, -1);
+	for (const part of spec.split("/")) {
+		if (part === "" || part === ".") continue;
+		if (part === "..") parts.pop();
+		else parts.push(part);
+	}
+	return parts.length ? parts.join("/") : null;
 }
 
 /** Every module that defines `name` (for the relocated case). */
@@ -1445,22 +1525,25 @@ const FORWARD_LIMIT = 4;
  * @param {{resolved: object|null, forwarded?: object[]}} entry planned row
  * @param {Set<object>} reserved definitions owned by another row's name match
  */
-function followForwarder(entry, reserved) {
-	let { definition } = entry.resolved;
-	const { scan } = entry.resolved;
+export function followForwarder(entry, reserved) {
+	let { definition, scan } = entry.resolved;
 	const seen = new Set();
 	for (let hop = 0; hop < FORWARD_LIMIT; hop++) {
 		if (seen.has(definition)) return;
 		seen.add(definition);
 		const body = scan.masked.slice(definition.bodyStart, definition.bodyEnd).trim();
-		const match = body.match(/^return\s+([A-Za-z_$][\w$]*)\s*\([\s\S]*\)\s*;?$/);
+		// `return name(...)` is the shim shape; a bare `name(...)` statement is the
+		// mutating-wrapper shape (`Interface.js`'s `inventorySanitizeItem(item, svc)`).
+		// Only a body that is *one* call qualifies — anything else could be a different law.
+		const match = body.match(/^(?:return\s+)?([A-Za-z_$][\w$]*)\s*\([\s\S]*\)\s*;?$/u);
 		if (!match) return;
-		const target = scan.all?.get(match[1])?.[0];
-		if (!target || target === definition || reserved.has(target)) return;
+		const found = resolveCallee(scan, match[1]);
+		if (!found || found.definition === definition || reserved.has(found.definition)) return;
 		entry.forwarded ??= [];
 		entry.forwarded.push({ from: definition.name, line: definition.startLine });
-		definition = target;
-		entry.resolved = { ...entry.resolved, definition: target };
+		definition = found.definition;
+		scan = found.scan;
+		entry.resolved = { ...entry.resolved, definition, scan };
 	}
 }
 

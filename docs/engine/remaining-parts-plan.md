@@ -2924,3 +2924,19 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     one in the gate). The refresh also records the sharpest one from this round itself: **a pin that passes against the
     pre-fix code pins nothing** — r2123's first `containsView` test did exactly that, so the check is now "revert the
     fix and watch the new pin go red", written into the file as the only meaningful version of it.
+
+71. **r2124 — UAL-1: the depth census follows a wrapper into the module that owns the law.**
+    The census reported `Interface::SanitizeItem` as dropping `MAGICBIT`/`NO_UNDROPPABLE`/`PST_STATE_FLAGS` because it
+    measured `Interface.js`'s one-line wrapper (`loc: 1`) instead of the law in `Inventory.js` — `followForwarder` only
+    followed a body that was exactly `return name(...)`, and only within the same file. Both gaps are closed: a body
+    that is **one call**, with or without `return` (the mutating-wrapper shape), and a callee that lives in another
+    module through an `as` alias — `resolveCallee` maps `inventorySanitizeItem` back to `sanitizeItem` in
+    `Inventory.js` and returns **that module's scan**, since the depth read has to slice its masked text. `core/Logging/`
+    is refused by path: following a wrapper into `log()` would score the logging library's depth as the row's.
+    Measured effect, and it is remarkably contained: `Interface::SanitizeItem` 1 → 36 LOC and `core/Interface.cpp`
+    49.7% → **50.9%**, with no other file moving. Pinned by four new cases in `scripts/port-depth.test.js` (the import
+    map incl. aliases and namespaces, the alias hop, both refusals, and `followForwarder` binding the row to Inventory's
+    body) and mutation-checked by disabling the import hop and restoring the `return`-only form (2 red).
+    One deliberate handoff: `port-manifest.json` needs `npm run port:ledger` to record 50.9, and this round does not own
+    that file. `port-depth --check` reports the drift as report-only, so the gate stays green and the next round that
+    holds the manifest refreshes it.
