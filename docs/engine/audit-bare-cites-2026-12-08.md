@@ -43,6 +43,7 @@ work.
 | after the iwd2/Enemy.js fix         | 6 726 | **126** (23 overrun, 103 blank)             |
 | after the SDLAudio plugin fix       | 6 726 | **112** (23 overrun, 89 blank)              |
 | after the MVE player fix            | 6 726 | **103** (23 overrun, 80 blank)              |
+| after the audio core fix            | 6 723 | **89** (20 overrun, 69 blank)               |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -105,7 +106,27 @@ the member-init block at the top of the port was confirmed correct against `MVEP
 cites the header, not the constructor — the one place where the guard's attribution could have
 misled a reader).
 
-## The backlog (103 suspects, 47 files)
+## The fifth family: the audio core (82 spans over four files)
+
+`core/Audio/AudioBackend.js` (39), `core/Audio/Ambient.js` (29), `core/Audio/PlaybackConfig.js` (11)
+and `core/Audio/SpatialMonitor.js` (3). Two shapes:
+
+- **Backend**: one line late per class — `STREAM_QUEUE_MIN_SIZE` is `AudioBackend.h:17` (cited `15`),
+  `AudioBufferFormat` `19–33` (cited `17–31`), `SoundSourceHandle` `42–59` (cited `40–57`), and every
+  abstract member one line off, because the port had counted from `class` where the oracle counts from
+  `class … public:`. `SoundStreamSourceHandle` and `AudioBackend` were shifted by two and the last
+  three getters by one, so no single offset fits.
+- **Ambient**: a _structural_ error rather than drift — the class and its field block sit at
+  `Ambient.h:23–60` with `name` at `49`, while the port cited `20–57` and `:43`; the flag macros are
+  `16–21` (cited `13–17`). Getters were off by four. `GetTotalGain`/`GetTotalInterval`/
+  `GetTotalPitch` — which cite `Ambient.cpp` — were already correct, so the file mixed right and wrong
+  halves.
+- `PlaybackConfig.h`'s `AudioPlaybackConfig` starts at `30` (cited `29`) and `AudioPoint` at `16–28`
+  (cited `19–27`), and `SpatialMonitor.js`'s three call-site spans were **correct but anonymous**:
+  `Map.cpp:3080`, `Map.cpp:3113`, `GUI/GameControl.cpp:1791` were written as bare `(:3080)` etc., so
+  nothing could resolve them. They now name their files (which is why the span total fell to 6 723).
+
+## The backlog (89 suspects, 43 files)
 
 `boot.js` (15), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
 `core/Scriptable/Actor.js` (6), `core/GUI/GameControl.js` (3), `core/BucketPriorityQueue.js` (3),
@@ -121,7 +142,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (103) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (89) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;

@@ -60,7 +60,8 @@ export class SpatialMonitor {
 	}
 
 	/** UpdateSoundEffects (cpp:43–54) — called from Map::ExploreMapChunk
-	 * (:3080), Map::UpdateFog (:3113) and GameControl::MoveViewportTo (:1791). */
+	 * (Map.cpp:3080), Map::UpdateFog (Map.cpp:3113) and GameControl::MoveViewportTo
+	 * (GUI/GameControl.cpp:1791). */
 	updateSoundEffects() {
 		if (!this.active) {
 			logOnce("SpatialMonitor", "updateSoundEffects: occlusion inactive (:45–47)");

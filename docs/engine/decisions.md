@@ -10162,3 +10162,25 @@ port cites `MVEPlayer.h:30–44`, and those spans are correct because they name 
 the same line numbers in `MVEPlayer.cpp` are the constructor's `palette.SetColor` calls. A reader
 following the guard's candidate list could "fix" them into the constructor and make the file worse,
 so the audit report records that the block was verified as-is. Ratchet 112 → **103**.
+
+## 2026-12-08 — the audio core, where a file was half right and one defect was invisible (r2167)
+
+Fifth family of the bare-cite sweep: the audio core, 82 spans over four files. It settles the last
+hope of an arithmetic fix.
+
+`core/Audio/AudioBackend.js` counted each class from `class` where the oracle counts from
+`class … public:`, so every member sits one line later than the cite (`STREAM_QUEUE_MIN_SIZE` is `:17`
+for the cited `:15`, `AudioBufferFormat` `19–33` for `17–31`, `SoundSourceHandle` `42–59` for
+`40–57`), with two- and three-line shifts further down. `core/Audio/Ambient.js` is worse than drift:
+it is **structural**. The class is `Ambient.h:23–60`, the field block `48–59`, the flag macros
+`16–21` — and its getters are off by four. But its `Ambient.cpp` half (`GetTotalGain`,
+`GetTotalInterval`, `GetTotalPitch`) was already correct, so the file mixed right and wrong spans;
+a rewrite driven by one offset would have broken the good half while "fixing" the rest.
+`PlaybackConfig.h` needed only the class line (`30`, not `29`).
+
+The round also found the defect class the gate **cannot** see, and fixed it anyway:
+`core/Audio/SpatialMonitor.js` cited three call sites as `(:3080)`, `(:3113)`, `(:1791)`, which are
+`Map.cpp:3080`, `Map.cpp:3113` and `GUI/GameControl.cpp:1791`. They are correct, they are not flagged
+by any guard (no file name in the run, no oracle candidate), and they cannot be checked by anyone.
+Naming them is the only fix, and it is the reason the total span count itself moved (6 726 → 6 723)
+rather than only the suspect count (103 → **89**).
