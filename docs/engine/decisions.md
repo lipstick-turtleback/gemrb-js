@@ -8928,3 +8928,49 @@ refresh: this round does not own `port-manifest.json`.
 
 That is what rule 18 is for — the tracker that cannot be finished honestly becomes a row that can, with the invariant
 named and the exact edit recorded.
+
+## 2026-12-08 · r2126 — GUI-5: the cite tracker gets an honest baseline, and 57 cites are settled by reading
+
+The row's backlog number (1017 named cites "whose range never mentions the name") could not be worked: reading the
+first file showed the count mixed two different things. Drift is a lie: the cited lines are a neighbouring function, so
+the number says a law that is not there. A **sub-line pointer** — `Interface::HandleFlags`'s three branches at
+`Interface.cpp:832–836, 845–851, 889–893`, `GetSprite`'s palette lines at `GUI/TextContainer.cpp:3555–3562` — is the
+more precise citation, and the check was flagging it because the function's *name* is not repeated inside its own body.
+At the first measurement **127 of the 1005 were that shape** (131 by the end of the round, after the other files).
+
+So the checker learned the shape instead of the cites being reworded around it: a named cite also passes when its range
+lies inside the named symbol's own definition, found by brace-matching the definition line to the next `}` at column 0
+(`check-oracle-cites.mjs`, `definitionSpans`). It reports those separately — **131 accepted, backlog 829, not 1017** —
+because "inside the function" and "the name is on these lines" are different claims and a reader should see which one
+holds. `--suggest` now prints, under every real drift, the line the cite actually points at and the nearest lines that
+do mention the name; `--only <path>` narrows the scan to one file. Both are report-only by default, so `npm run check`
+stays a gate, not a chore list.
+
+Then 57 cites were settled, each read against its body:
+
+- **`TextSystem/TextContainer.js` (12) + `GUI/TextArea.js` (1) + the r1611 pin (3)** — a whole stale header numbering:
+  `ContentFrame` 41→48, `DrawContentsInRegions` 44→52, `ContentRemoved` 190→223, `Editable` 214→255,
+  `TextColors` 220→279, `Font` 221→280, `TextFont` 222→281, `SetAlignment` 223→282, the class 197–287→**230–295**;
+  in the `.cpp`, `DeleteContentsInRect` 588–610→**618–641**, `CursorHome/CursorEnd` 885–895→**928–941**,
+  `AdvanceCursor` 897–906→**943–953**, `FindContentForChar` 909–924→**955–969**. Every body was read before its number
+  moved; the getters are one-liners in `TextContainer.h:48–282`, so the numbers are the whole claim.
+- **`plugins/GUIScript/GUIScript.js` (39)** — written against a much older `GUIScript.cpp`: `GetModalState` 11887→11078,
+  `IsValidStoreItem` 7218→7206, `GetINIQuestsKey` 5230→5194, `Window_SetupEquipmentIcons` 10691→10633,
+  `AddJournalEntry` (Game.cpp) 1042→**1029–1097**, `GET_ACTOR_GLOBAL` 1180→the macro itself **123–132**. Re-anchored
+  by definition span, not by guesswork: four spans were re-read end to end (`GetModalState` 11078–11086,
+  `IsValidStoreItem` 7206–7284, `GetINIQuestsKey` 5194–5205, `Window_SetupEquipmentIcons` 10633–10726) and every
+  rewritten range now ends on its function's closing brace. `GetSlotItem`'s `:8837` was **already right** — the shared
+  doc block named two functions and the check matched the second name against the first range — so that line was
+  reworded, not renumbered.
+- **`core/Interface.js` (21)** — `LoadEncoding` 3045–3093→**1607–1662** plus its three in-body sub-cites
+  (`:3047–3051`→`:1609–1614`, `:1620–1622`→`:1617–1619`, `:3063`→`:1630`); `AskAndExit` 1090→**1988–2007**;
+  `initAudio`'s statement map corrected by the +3 the function actually has (driver 1097–1105, music manager 1107–1111,
+  music list 1113–1125, resdata 1127–1137, SFX table 1139–1143, `SetScreenSize` 1145, the four managers 1147–1151);
+  `Main` 1029–1083→**the do-loop 1030–1079**, which is the frame the port actually implements.
+
+Two lessons for `lessons-learned.md`'s next refresh, both seen here: a *tracker* is code and drifts like code (the
+enclosure test is the fourth instrument repaired this sweep after `port-depth`'s wrapper following, `isUnresolved` and
+the `PrintAction` static), and a bulk re-anchor must be driven by a span that was read — the first pass through
+`GUIScript.js` ended every range one line short of its `}` because the brace matcher returned a 0-based index as a
+1-based line, which is exactly the class of error that a second, independent check (does the range end on `}`?)
+catches in seconds.

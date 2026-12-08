@@ -541,7 +541,7 @@ export class TextArea extends Control {
 		if (this.dialogBeginNode) return;
 		const height = this.lineHeight() * lines;
 		this.scrollview.scrollDelta(new Point(0, height));
-		// DeleteContentsInRect (TextContainer.cpp:588–610): every content whose
+		// DeleteContentsInRect (TextContainer.cpp:618–641): every content whose
 		// layout region intersects the top band is dropped, then everything
 		// relayouts — the container shrinks back through RESIZE_* flags.
 		this.textContainer.deleteContentsInRect(new Region(0, 0, this.frame.w, height));

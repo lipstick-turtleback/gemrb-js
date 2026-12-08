@@ -875,28 +875,28 @@ export function setupInputStatics(config = getConfig()) {
 }
 
 /**
- * Interface::InitAudio (Interface.cpp:1095–1149): sound driver (throw on
+ * Interface::InitAudio (Interface.cpp:1095–1151): sound driver (throw on
  * missing/failed init), Music Manager holder (throw), music list from
- * `songlist` col 1 with HAS_SONGLIST else `music` col 0 (Interface.cpp:1110–1119),
- * resdata/sounds INI when RESDATA_INI/SOUNDS_INI (Interface.cpp:1124–1133), SFX channel
- * table (Interface.cpp:1136–1140), screen size into AudioSettings (Interface.cpp:1142), then the
- * AmbientMgr / AudioPlayback / SpatialMonitor / MusicLoop members (Interface.cpp:1144–1148).
+ * `songlist` col 1 with HAS_SONGLIST else `music` col 0 (Interface.cpp:1113–1125),
+ * resdata/sounds INI when RESDATA_INI/SOUNDS_INI (Interface.cpp:1127–1137), SFX channel
+ * table (Interface.cpp:1139–1143), screen size into AudioSettings (:1145), then the
+ * AmbientMgr / AudioPlayback / SpatialMonitor / MusicLoop members (Interface.cpp:1147–1151).
  * Every backend piece is a seam — audio is a platform boundary.
  */
 export function initAudio(seams = {}) {
 	const config = seams.config ?? getConfig();
-	initAudioDriver(seams); // Interface.cpp:1097–1106
-	initAudioMusicManager(seams); // Interface.cpp:1108–1112
-	initAudioMusicList(seams); // Interface.cpp:1114–1122
-	initAudioResdata(seams); // Interface.cpp:1124–1133
-	initAudioSoundChannels(seams); // Interface.cpp:1136–1140
+	initAudioDriver(seams); // Interface.cpp:1097–1105
+	initAudioMusicManager(seams); // Interface.cpp:1107–1111
+	initAudioMusicList(seams); // Interface.cpp:1113–1125
+	initAudioResdata(seams); // Interface.cpp:1127–1137
+	initAudioSoundChannels(seams); // Interface.cpp:1139–1143
 
-	getAudioSettings()?.setScreenSize?.({ width: config?.Width ?? 0, height: config?.Height ?? 0 }); // Interface.cpp:1142
+	getAudioSettings()?.setScreenSize?.({ width: config?.Width ?? 0, height: config?.Height ?? 0 }); // Interface.cpp:1145
 
-	ambientManager = seams.makeAmbientManager?.() ?? null; // Interface.cpp:1144
-	audioPlayback = seams.makeAudioPlayback?.(seams.defaultSounds ?? null) ?? null; // Interface.cpp:1145
-	audioSpatialMonitor = seams.makeSpatialMonitor?.() ?? null; // Interface.cpp:1146
-	musicLoop = seams.makeMusicLoop?.() ?? null; // Interface.cpp:1147–1148
+	ambientManager = seams.makeAmbientManager?.() ?? null; // Interface.cpp:1147
+	audioPlayback = seams.makeAudioPlayback?.(seams.defaultSounds ?? null) ?? null; // Interface.cpp:1148
+	audioSpatialMonitor = seams.makeSpatialMonitor?.() ?? null; // Interface.cpp:1149
+	musicLoop = seams.makeMusicLoop?.() ?? null; // Interface.cpp:1150
 }
 
 /**
@@ -1109,7 +1109,7 @@ export function resetDictionaries() {
 }
 
 /**
- * Interface::AskAndExit (Interface.cpp:1090–1104): movies stop first (they eat
+ * Interface::AskAndExit (Interface.cpp:1988–2007): movies stop first (they eat
  * events); the first attempt pauses the game, arms `AskAndExit=1`, opens the
  * GUIOPT quit message; the second attempt exits immediately.
  * @param {{ moviePlaying?: () => boolean, movieStop?: Function|null, game?: object|null,
@@ -2154,7 +2154,7 @@ export function getTLKEncoding() {
 }
 
 /**
- * Interface::LoadEncoding (Interface.cpp:3045–3093). EEs ship UTF-8; classic
+ * Interface::LoadEncoding (Interface.cpp:1607–1662). EEs ship UTF-8; classic
  * games read `config.Encoding` as an INI whose `TLKEncoding.encoding` selects the
  * charset, `NoSpaces` sets zerospace, and the wide/multibyte lists flip the flags.
  * @param {{ config?: object|null, gamedata?: { getResourceStream?: Function }|null }} opts
@@ -2162,7 +2162,7 @@ export function getTLKEncoding() {
 export function loadEncoding({ config = null, gamedata = null } = {}) {
 	const cfg = config ?? configInstance;
 	const enc = tlkEncoding;
-	// EEs come with UTF-8 thankfully (:3047–3051)
+	// EEs come with UTF-8 thankfully (:1609–1614)
 	if (
 		String(cfg?.GameType ?? "")
 			.slice(-2)
@@ -2178,7 +2178,7 @@ export function loadEncoding({ config = null, gamedata = null } = {}) {
 		true,
 	);
 	if (!stream) {
-		// Upstream LoadEncoding is silent here (Interface.cpp:1620–1622); the caller
+		// Upstream LoadEncoding is silent here (Interface.cpp:1617–1619); the caller
 		// (Interface.cpp:493, wired in boot.js) logs "Cannot load encoding from {}."
 		// when a non-default encoding was requested.
 		return false;
@@ -2194,7 +2194,7 @@ export function loadEncoding({ config = null, gamedata = null } = {}) {
 	const ini = parseIni(text);
 	enc.encoding = ini.getKeyAsString("encoding", "TLKEncoding", enc.encoding);
 	enc.zerospace = ini.getKeyAsBool("encoding", "NoSpaces", false);
-	// TODO upstream (:3063): lists are incomplete — kept verbatim
+	// TODO upstream (:1630): lists are incomplete — kept verbatim
 	const wideEncodings = ["GBK", "BIG5", "EUCKR", "SJIS"]; // Chinese, Korean, Japanese
 	for (const e of wideEncodings) {
 		if (enc.encoding === e) {
@@ -4461,7 +4461,7 @@ export function updateTimers(time = Date.now()) {
 }
 
 /**
- * One frame of Interface::Main (Interface.cpp:1029–1083). The host owns the
+ * One frame of Interface::Main's loop (Interface.cpp:1030–1079). The host owns the
  * `do { … } while (SwapBuffers) && !(QuitFlag & QF_KILL)` shell and calls this
  * each frame: timer sweep → drain HandleFlags while quitting is pending →
  * HandleEvents + HandleGUIBehaviour when a game control exists → tick-gated

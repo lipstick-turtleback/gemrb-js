@@ -25,14 +25,14 @@ import { IE_FONT_ALIGN_LEFT, PrintColors } from "./Font.js";
 
 const SHRT_MAX = 32767; // LayoutContentsFrom layoutFrame clamp (:533–541)
 
-/** LayoutRegion (TextContainer.h:22–28). */
+/** LayoutRegion (TextContainer.h:23–28). */
 class LayoutRegion {
 	constructor(region) {
 		this.region = region;
 	}
 }
 
-/** Content (TextContainer.cpp:14–17) and its LayoutForPointInRegion (TextContainer.cpp:19–22) — the
+/** Content (TextContainer.h:34–53) and its LayoutForPointInRegion (TextContainer.cpp:19–22) — the
  * default content is one region anchored at the point. */
 export class Content {
 	constructor(size) {
@@ -41,15 +41,15 @@ export class Content {
 		this.parent = null; // ContentContainer* (:38)
 	}
 
-	/** ContentFrame (TextContainer.h:41). */
+	/** ContentFrame (TextContainer.h:48). */
 	contentFrame() {
 		return new Size(this.frame.w, this.frame.h);
 	}
 
-	/** DrawContentsInRegions (TextContainer.h:44) — base draws nothing. */
+	/** DrawContentsInRegions (TextContainer.h:52) — base draws nothing. */
 	drawContentsInRegions(_regions, _offset, _video) {}
 
-	/** LayoutForPointInRegion (TextContainer.h:45 and TextContainer.cpp:19–22). */
+	/** LayoutForPointInRegion (TextContainer.h:53 and TextContainer.cpp:19–22). */
 	layoutForPointInRegion(p, rgn) {
 		return [new LayoutRegion(new Region(rgn.x + p.x, rgn.y + p.y, this.frame.w, this.frame.h))];
 	}
@@ -700,11 +700,11 @@ export class ContentContainer extends View {
 		this.layoutContentsFrom(0); // :640
 	}
 
-	/** ContentRemoved (TextContainer.h:190) — base does nothing. */
+	/** ContentRemoved (TextContainer.h:223) — base does nothing. */
 	contentRemoved(_content) {}
 }
 
-/** TextContainer (TextContainer.h:197–287, ctor at cpp:644–647). Plain text is a
+/** TextContainer (TextContainer.h:230–295, ctor at cpp:644–647). Plain text is a
  * TextSpan chain; the cursor laws mirror the upstream edit model. */
 export class TextContainer extends ContentContainer {
 	/** TextContainer ctor (TextContainer.cpp:644–647). */
@@ -721,7 +721,7 @@ export class TextContainer extends ContentContainer {
 		this.callback = null; // EditCallback → TextEdit::TextChanged (:273–274)
 	}
 
-	/** Editable (TextContainer.h:214). */
+	/** Editable (TextContainer.h:255). */
 	editable() {
 		return this.isReceivingEvents?.() ?? false;
 	}
@@ -733,12 +733,12 @@ export class TextContainer extends ContentContainer {
 			: null;
 	}
 
-	/** TextFont (TextContainer.h:222). */
+	/** TextFont (TextContainer.h:281). */
 	textFont() {
 		return this.font;
 	}
 
-	/** TextColors (TextContainer.h:220). */
+	/** TextColors (TextContainer.h:279). */
 	textColors() {
 		return this.colors;
 	}
@@ -749,12 +749,12 @@ export class TextContainer extends ContentContainer {
 		this.markDirty();
 	}
 
-	/** SetFont (TextContainer.h:221). */
+	/** SetFont (TextContainer.h:280). */
 	setFont(font) {
 		this.font = font;
 	}
 
-	/** SetAlignment (TextContainer.h:223). */
+	/** SetAlignment (TextContainer.h:282). */
 	setAlignment(align) {
 		this.alignment = align;
 	}

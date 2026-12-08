@@ -14,6 +14,11 @@
 // shipped), so a checkout without it is SKIPPED (exit 0) with a notice, not failed.
 //
 // Usage: node --max-old-space-size=1024 scripts/check-oracle-cites.mjs [--root <path>]
+//          [--list-names|--strict-names] [--suggest] [--only <path substring>]
+//
+//   --suggest  prints, under every drifted cite, the nearest lines that DO mention the name
+//              in that oracle file — the settling pass (found-issues GUI-5) turns a 1000-row
+//              backlog of hand greps into a review. Default output is unchanged.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
@@ -29,6 +34,15 @@ const SKIP_DIRS = new Set(["dist", "node_modules", "_archive_", "grb-tmp"]);
 const CITE = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids)):(\d+(?:[–-]\d+)?(?:,\d+(?:[–-]\d+)?)*)/g;
 
 const args = process.argv.slice(2);
+const onlyArg = args.indexOf("--only");
+const ONLY = onlyArg >= 0 ? args[onlyArg + 1] : null;
+if (onlyArg >= 0 && !ONLY) {
+	console.error("check-oracle-cites: --only needs a path substring");
+	process.exit(64);
+}
+const suggestArg = args.indexOf("--suggest");
+const SUGGEST = suggestArg >= 0;
+
 const rootArg = args.indexOf("--root");
 if (rootArg >= 0) {
 	const value = args[rootArg + 1];
@@ -97,15 +111,96 @@ function walk(dir, files = []) {
 }
 
 const oracle = indexOracle(oracleRoot, oracleRoot);
+
+/**
+ * The nearest lines that mention `ident` in each oracle candidate for a cite — the drift
+ * pointer `--suggest` prints. A drifted cite is usually a few dozen lines off (a stale
+ * snapshot's numbering), so the closest occurrences are the function the comment meant.
+ * Returns at most one entry per (file, line), nearest first.
+ */
+function nearestMentions(ident, candidates, start) {
+	const seen = new Set();
+	const hits = [];
+	for (const candidate of candidates) {
+		const rel = relative(oracleRoot, candidate.path).split("\\").join("/");
+		for (let i = 0; i < candidate.text.length; i++) {
+			if (!candidate.text[i].includes(ident)) continue;
+			const line = i + 1;
+			const key = `${rel}:${line}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			hits.push({ rel, line, text: candidate.text[i].trim(), distance: Math.abs(line - start) });
+		}
+	}
+	hits.sort((a, b) => a.distance - b.distance || a.rel.localeCompare(b.rel) || a.line - b.line);
+	return hits.slice(0, 3);
+}
+
+/** What the cite currently points at, so a drift row shows both ends (capped at two candidates). */
+function citedLines(candidates, line) {
+	const out = [];
+	const seen = new Set();
+	for (const candidate of candidates) {
+		if (line > candidate.lines) continue;
+		const rel = relative(oracleRoot, candidate.path).split("\\").join("/");
+		const text = (candidate.text[line - 1] ?? "").trim();
+		const key = `${rel}:${text}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push({ rel, text });
+		if (out.length === 2) break;
+	}
+	return out;
+}
+/**
+ * The line spans of `ident`'s own definition in each oracle candidate, so a cite that points
+ * at one branch INSIDE the named function is accepted (the stricter reading flagged every
+ * precise sub-line pointer: three `HandleFlags` branches at `Interface.cpp:832–836,845–851,889–893`
+ * are all inside `Interface::HandleFlags` at `:816–893`).
+ *
+ * A definition line is the first call-shaped token on its line — a return type may precede it
+ * (`static PyObject* GemRB_Foo(`, `bool Interface::LoadEncoding()`) — with no `;` anywhere on it,
+ * and it runs to the next `}` at column 0 (GemRB's function-body style). Macros are left out:
+ * their span is a `\` continuation chain, not a brace block.
+ */
+function definitionSpans(ident, candidates) {
+	const spans = [];
+	for (const candidate of candidates) {
+		for (let i = 0; i < candidate.text.length; i++) {
+			const line = candidate.text[i];
+			if (!line.includes(ident) || line.includes(";") || line.includes("**")) continue;
+			const head = line.slice(0, line.indexOf(`${ident}(`));
+			if (line.indexOf(`${ident}(`) < 0) continue;
+			if (head.includes("(")) continue; // an argument mentioning the name, not its signature
+			if (line.includes("}")) {
+				spans.push({ start: i + 1, end: i + 1 }); // an inline body, e.g. a header getter
+				continue;
+			}
+			let end = null;
+			for (let j = i + 1; j < candidate.text.length; j++) {
+				if (candidate.text[j] === "}") {
+					end = j + 1;
+					break;
+				}
+			}
+			if (end) spans.push({ start: i + 1, end });
+		}
+	}
+	return spans;
+}
+
 const problems = [];
 const nameDrift = [];
 let citeCount = 0;
 let namedCount = 0;
+let subLineCount = 0;
 // 3. A NAMED cite — `GetEffectOrder (EffectQueue.cpp:2229–2241)` — must land on lines that
-//    mention the name. Range-only checking let a cite drift onto a neighbouring function
-//    and still pass (wave-16 §11: six EffectQueue cites, four Table cites, three STO cites).
-//    Only the plain `Identifier (File:range)` shape is checked, and the window is the range
-//    plus two lines above it (a signature split over lines, a doc comment's own line).
+//    mention the name, OR on a range that lies INSIDE that name's own definition (a sub-line
+//    pointer to one branch of a ported function is the more precise citation, not drift).
+//    Range-only checking let a cite drift onto a neighbouring function and still pass
+//    (wave-16 §11: six EffectQueue cites, four Table cites, three STO cites). Only the plain
+//    `Identifier (File:range)` shape is checked, and the window is the range plus two lines
+//    above it (a signature split over lines, a doc comment's own line).
 const NAMED =
 	/\b([A-Z][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)?) \(([A-Za-z0-9_./-]+\.(?:cpp|h|py)):(\d+)(?:[–-](\d+))?[),;]/g;
 const STRICT_NAMES = process.argv.includes("--strict-names");
@@ -118,6 +213,7 @@ for (const scan of SCAN) {
 		continue; // the app tree may not exist in every checkout
 	}
 	for (const file of files) {
+		if (ONLY && !file.includes(ONLY)) continue;
 		const text = readFileSync(file, "utf8");
 		const lines = text.split("\n");
 		for (let i = 0; i < lines.length; i++) {
@@ -132,8 +228,26 @@ for (const scan of SCAN) {
 				const mentions = known.some((c) =>
 					c.text.slice(Math.max(0, start - 3), end).some((l) => l.includes(ident)),
 				);
-				if (!mentions)
-					nameDrift.push(`${file}:${i + 1} — ${fullName} not in ${name}:${start}–${end}`);
+				const inside = mentions
+					? false
+					: definitionSpans(ident, known).some((s) => start >= s.start && end <= s.end);
+				if (inside) subLineCount++;
+				if (!mentions && !inside) {
+					if (SUGGEST) {
+						const near = nearestMentions(ident, known, start);
+						const cited = citedLines(known, start)
+							.map((c) => `\n      · cited ${c.rel}:${start}  ${c.text.slice(0, 100)}`)
+							.join("");
+						const hints = near.length
+							? near.map((h) => `\n      → ${h.rel}:${h.line}  ${h.text.slice(0, 100)}`).join("")
+							: "\n      → the name appears nowhere in this file (wrong file or reworded)";
+						nameDrift.push(
+							`${file}:${i + 1} — ${fullName} not in ${name}:${start}–${end}${cited}${hints}`,
+						);
+					} else {
+						nameDrift.push(`${file}:${i + 1} — ${fullName} not in ${name}:${start}–${end}`);
+					}
+				}
 			}
 			for (const match of lines[i].matchAll(CITE)) {
 				citeCount++;
@@ -162,9 +276,12 @@ for (const scan of SCAN) {
 	}
 }
 
-console.log(`check-oracle-cites: ${citeCount} cite(s) in ${SCAN.join(" + ")}`);
 console.log(
-	`check-oracle-cites: ${namedCount} named cite(s), ${nameDrift.length} whose range never mentions the name` +
+	`check-oracle-cites: ${citeCount} cite(s) in ${SCAN.join(" + ")}${ONLY ? ` (only ${ONLY})` : ""}`,
+);
+console.log(
+	`check-oracle-cites: ${namedCount} named cite(s), ${nameDrift.length} off their definition` +
+		` (${subLineCount} more point at a branch inside it — accepted)` +
 		(STRICT_NAMES ? "" : " (report only; --strict-names fails on them)"),
 );
 if (nameDrift.length && (STRICT_NAMES || process.argv.includes("--list-names")))
