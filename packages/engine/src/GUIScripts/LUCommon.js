@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/LUCommon.py — shared level-up helpers.
 
-import { roll } from "../core/Interface.js";
+import { hpTableGain } from "../core/CharGen.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
@@ -312,17 +312,18 @@ export function setupHP(pc, svc, level = null, levelDiff = null) {
 
 	// loop through each class and update the hp
 	const oldHP = pc.getBase(IE.IE_MAXHITPOINTS);
-	let currentHP = 0;
 	let divisor = numClasses;
 	if (isIWD2(svc)) {
 		// hack around so we can reuse more of the main loop
 		numClasses = levels.length;
 		divisor = 1;
 	}
+	// Resolve the hpclass row of every contributing class (LUCommon.py:389–409) …
+	const hpClassTable = loadTable(svc, "hpclass", true);
+	const rows = [];
 	for (let i = 0; i < numClasses; i++) {
 		if (isIWD2(svc) && !classes[i]) continue;
 		// ees actually provide separate mc and kit tables; only kits need the extra check
-		const hpClassTable = loadTable(svc, "hpclass", true);
 		const kitRow = tables.KitList?.findTableValue("ROWNAME", kitName) ?? -1;
 		if (
 			isAnyEE(svc) &&
@@ -333,54 +334,22 @@ export function setupHP(pc, svc, level = null, levelDiff = null) {
 			className = kitName;
 		}
 		if (!className || numClasses > 1) className = getClassRowName(classes[i], "class", tables);
-		const hpTable = hpClassTable
-			? loadTable(svc, String(tableGetValue(hpClassTable, className, "TABLE")))
-			: null;
-		if (!hpTable) continue;
-
-		// make sure we are within table ranges
-		const maxLevel = hpTable.getRowCount() - 1;
-		let lowLevel = levels[i] - levelDiffs[i];
-		let hiLevel = levels[i];
-		if (lowLevel >= hiLevel) continue;
-		if (lowLevel < 0) lowLevel = 0;
-		else if (lowLevel > maxLevel) lowLevel = maxLevel;
-		if (hiLevel < 0) hiLevel = 0;
-		else if (hiLevel > maxLevel) hiLevel = maxLevel;
-
-		// add all the hp for the given level; we use ceil to ensure each class gets hp
-		for (let lvl = lowLevel; lvl < hiLevel; lvl++) {
-			const sides = tableGetValue(hpTable, lvl, 0);
-			const rolls = tableGetValue(hpTable, lvl, 1);
-			const bonus = tableGetValue(hpTable, lvl, 2);
-			let addedHP;
-			// roll only on core difficulty or higher without "Maximum HP", never at bg1 chargen;
-			// constitution then sets a minimum roll
-			if (rolls) {
-				if (
-					getVar("Difficulty Level") >= 3 &&
-					!getVar("Maximum HP") &&
-					!(isBG1(svc) && lowLevel === 0) &&
-					minRoll < sides
-				) {
-					if (minRoll > 1) {
-						let r = roll(rolls, sides, bonus);
-						if (r - bonus < minRoll) r = minRoll + bonus;
-						addedHP = Math.trunc(r / divisor + 0.5);
-					} else {
-						addedHP = Math.trunc(roll(rolls, sides, bonus) / divisor + 0.5);
-					}
-				} else {
-					addedHP = Math.trunc((rolls * sides + bonus) / divisor + 0.5);
-				}
-			} else {
-				addedHP = Math.trunc(bonus / divisor + 0.5);
-			}
-			// ensure atleast 1hp is given
-			if (addedHP === 0) addedHP = 1;
-			currentHP += addedHP;
-		}
+		rows.push({ row: className, level: levels[i], diff: levelDiffs[i] });
 	}
+	// … and let the single shared arithmetic add the dice up: `core/CharGen.js hpTableGain`
+	// owns the level range, the CON minimum roll, the dice and the division for BOTH this
+	// page path and the LevelUp facade (R21-HP-01 — the two copies are gone).
+	const currentHP = hpTableGain({
+		hpclass: hpClassTable,
+		rows,
+		loadHpTable: (name) => loadTable(svc, name),
+		minRoll,
+		difficulty: getVar("Difficulty Level"),
+		maximumHP: Boolean(getVar("Maximum HP")),
+		divisor,
+		isBG1: isBG1(svc),
+		owner: "LUCommon",
+	});
 	// update our hp values
 	setPlayerStat(svc, pc, IE.IE_MAXHITPOINTS, currentHP + oldHP);
 	setPlayerStat(svc, pc, IE.IE_HITPOINTS, currentHP + pc.getStat(IE.IE_HITPOINTS));

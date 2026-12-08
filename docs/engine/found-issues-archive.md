@@ -6,6 +6,40 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2215 — one arithmetic for SetupHP, and IWD2's divisor (R21-HP-01, R21-HP-02)
+
+`R21-HP-01` (open in the ledger since r2214) said the HP law had two implementations. It did — but the
+duplication was not where the row guessed. Upstream's `SetupHP` is two layers: _resolution_ (which
+class rows, which levels, which level diffs) and _arithmetic_ (the hpclass→hp table hop, the level-range
+clamp, the dice, the CON minimum roll, the multiclass division, at least 1 HP per level). The
+resolution cannot be one function in our layering — it needs `GUICommon.isMultiClassed` /
+`isDualClassedDetailed` / `getAllClasses`, which live in `GUIScripts/` that `core/` must not import
+(rule 14) — while the arithmetic needs nothing but tables. So the arithmetic became one function
+(`core/CharGen.js hpTableGain`, LUCommon.py:408–452) and both callers hand it their resolved rows.
+
+Two real defects fell out of the merge, both measured before and after:
+
+- **IWD2 divided multiclass HP by the class count.** Upstream sets `divisor = 1` for IWD2
+  (`LUCommon.py:390–394`) because its classes carry separate level stats; the `core/` copy divided by
+  `classes.length` unconditionally, so an IWD2 two-class character gained **half** the HP the pages
+  would have granted (10 vs 20 on the fixture). `R21-HP-02`.
+- **A caller that omitted `tables` threw.** `tables.className2ID[...]` was dereferenced unguarded
+  whenever `isAnyEE` was on (`Cannot read properties of null`), which is why the `R21-HP-01` row
+  recorded a throw. The class id now falls back to `classes.2da`'s own `CLASSID` column — the same
+  number `GUICommon.GetClassRowName` reads — so the EE kit arm survives without the precomputed map.
+
+The guard `r2214-hp-laws-agree.test.js` was widened from "both agree on the deterministic branch" to
+retail-data agreement on three things: the max-HP branch for single/multi, a **DWARVEN_DEFENDER** kit
+whose hpclass row is HPBARB (asserting the kit actually changes the die), and the **roll branch** with
+both runs seeded identically — which the two copies could not promise by construction. The new
+`r2215-hp-law-single-arithmetic.test.js` pins the shared arithmetic (clamps, minimum-1, CON floor,
+divisor 1 vs N, missing tables logged not thrown, divisor 0 reported) and the `tables: null` kit arm.
+
+| Id        | Severity | Port location                                                                          | Oracle                           | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Status                                                                                                                  |
+| --------- | -------- | -------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| R21-HP-01 | P2       | `GUIScripts/LUCommon.js` (`setupHP`); `core/CharGen.js` (`setupHP`); `core/LevelUp.js` | `GUIScripts/LUCommon.py:331–457` | The same upstream function had two implementations. Measured behaviour agreed on the deterministic max-HP branch (50/49/28 for fighter 5 / mage 9 / F-M 5), so it was never a live divergence on that branch — but the `core/` copy was a single-class-focus subset, it threw on a missing `tables` argument, and the roll branch could not be compared value-for-value because each copy rolled its own dice. The arithmetic now exists once (`hpTableGain`); the resolution stays with each upstream caller. | fixed r2215 — pins `r2214-hp-laws-agree.test.js` (now kit + seeded-roll), `r2215-hp-law-single-arithmetic.test.js`      |
+| R21-HP-02 | P2       | `core/CharGen.js` (`setupHP`)                                                          | `GUIScripts/LUCommon.py:390–394` | IWD2's HP is divided by **1**, not by the class count: upstream sets `divisor = 1` and reuses the main loop with `NumClasses = len(levels)` because IWD2 classes advance their own level stats. The `core/` copy divided by `classes.length` for every game, so a two-class IWD2 character gained half the HP the authored pages grant (10 vs 20 on the fixture).                                                                                                                                              | fixed r2215 — `isIWD2` divisor option; pin `r2215-hp-law-single-arithmetic.test.js` ("IWD2 keeps each class's own die") |
+
 ## 2026-12-08 · r2213 — the last two doc rows, one of which was itself wrong
 
 `R20-DOC-05/-06` were the review's remaining "the page contradicts the engine" rows. Six of their

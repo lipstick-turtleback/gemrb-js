@@ -11452,3 +11452,43 @@ Filed `R21-HP-01` (P2, open) with a guard: `r2214-hp-laws-agree.test.js` pins th
 for three actor shapes, so the moment either copy drifts the suite fails. The fix is rule 11's:
 delete the `core/` copy and inject `LUCommon.setupHP` through boot, moving the tests that pin the
 core signature to the GUI law. That is a dedicated round, not a tail-end change to this one.
+
+## 2026-12-08 — r2215: SetupHP's arithmetic gets one home — and IWD2's divisor was halving HP
+
+r2214 filed `R21-HP-01` with the fix sketched as "delete the `core/` copy and inject
+`LUCommon.setupHP` through boot". Reading upstream's `SetupHP` (LUCommon.py:331–457) again shows why
+that specific fix is wrong: the function is two layers. **Resolution** (which class rows, which
+levels, which level diffs) is built on `GUICommon.isMultiClassed` / `isDualClassedDetailed` /
+`getAllClasses`, and `core/` may not import `GUIScripts/` (rule 14). **Arithmetic** (the
+hpclass→hp-table hop, the level-range clamp, the dice, the CON minimum roll, the multiclass
+division, at least 1 HP per level) needs nothing but tables.
+
+So the arithmetic moved into one function, `core/CharGen.js hpTableGain` (LUCommon.py:408–452), and
+both callers hand it their resolved rows: the LevelUp facade (`core/CharGen.js setupHP`, which keeps
+its option-based signature and its five test files) and the authored pages (`GUIScripts/LUCommon.js
+setupHP`, which keeps every `GUICommon` helper call and its dual-class early return). Resolution
+stays duplicated where upstream itself has it in two places; the numbers — the part that could
+diverge silently — exist once.
+
+Merging the copies paid for itself immediately, with two defects the duplication had hidden:
+
+- **`R21-HP-02`: IWD2's divisor is 1.** `LUCommon.py:390–394` sets `divisor = 1` and reuses the main
+  loop with `NumClasses = len(levels)`, because IWD2 classes advance their own level stats. The
+  `core/` copy divided by `classes.length` for every game, so a two-class IWD2 character gained
+  **half** the HP the pages grant (10 vs 20 on the fixture). `setupHP` now takes `isIWD2` (the facade
+  already threads it from boot) and passes `divisor: 1`.
+- **The `tables: null` throw is gone.** `tables.className2ID[c.name]` was dereferenced unguarded
+  whenever `isAnyEE` was on. The class id now falls back to `classes.2da`'s `CLASSID` column — the
+  same number `GUICommon.GetClassRowName` reads — so the EE kit arm works without the precomputed map,
+  and the new pin drives exactly that path (`tables: null`, isAnyEE, DWARVEN_DEFENDER → d12).
+
+The guard was widened rather than replaced: `r2214-hp-laws-agree.test.js` now also checks a real
+**DWARVEN_DEFENDER** kit on retail data (asserting the kit changes the die — HPBARB, not HPFIGHTER)
+and the **roll branch** with both runs seeded identically. The last one is the property the two
+copies could not give: with one arithmetic the dice sequence cannot drift. A probe note for the next
+round: `createPartyMember` rolls starting gold, so an actor must be built **before** seeding the RNG
+or the second run starts one gold roll late — that was the only failure the new roll pin produced.
+
+Pins: `packages/engine/test/r2215-hp-law-single-arithmetic.test.js` (9) and the widened
+`r2214-hp-laws-agree.test.js`. Ledger: `R21-HP-01` and new `R21-HP-02` → both `fixed r2215`, rows
+moved to `found-issues-archive.md`.

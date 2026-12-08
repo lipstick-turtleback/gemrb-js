@@ -852,6 +852,94 @@ export function getKitRow(actor, gameData) {
 }
 
 /**
+ * The hpclass arithmetic of SetupHP (LUCommon.py:378–452) — ONE implementation, called by both
+ * `core/CharGen.js setupHP` (below — the path `core/LevelUp.js` and the host facade use) and
+ * `GUIScripts/LUCommon.js setupHP` (the authored chargen and level-up pages: CharGenEnd.js:78,
+ * iwd2/GUIREC.js:661, iwd2/CharGen9.js:253). R21-HP-01 recorded that these were two copies of
+ * the dice/clamp/minimum-roll/division code and could drift; the numbers now come from here.
+ *
+ * Each caller still resolves its own class rows, levels and level diffs the way its upstream
+ * function does (GUICommon helpers on the page side, the LevelUp checks on the core side) and
+ * hands the resolved rows over, so this function owns exactly what LUCommon.py:408–452 owns:
+ * the per-class level range, the hpclass→hp-table hop, the dice, the CON minimum roll, the
+ * multiclass division (half up, at least 1 HP per level) and IWD2's divisor of 1 (`:390–394`).
+ *
+ * @param {object} opts
+ * @param {object} opts.hpclass hpclass.2da (class row → TABLE), the caller's loaded copy
+ * @param {(name: string) => object|null} opts.loadHpTable hpclass.TABLE → the hp table
+ * @param {Array<{row: string, level: number, diff: number}>} opts.rows one per contributing
+ *   class: the hpclass row name (a kit's own row name on a single-class kit), the class's new
+ *   level and the number of levels gained
+ * @param {number} opts.minRoll hpconbon.2da GetValue(CON-1, 2) (`:378`)
+ * @param {number} opts.difficulty `GetVar("Difficulty Level")`
+ * @param {boolean} opts.maximumHP `GetVar("Maximum HP")`
+ * @param {number} [opts.divisor] upstream's `NumClasses` — 1 on IWD2, else the class count
+ * @param {boolean} [opts.isBG1] never roll at BG1 chargen (`:435–436`)
+ * @param {string} [opts.owner] log owner, so a refusal names the calling path
+ * @returns {number} the HP gained
+ */
+export function hpTableGain(opts = {}) {
+	const { hpclass, loadHpTable, rows, minRoll = 0 } = opts;
+	const owner = opts.owner ?? "CharGen";
+	const difficulty = opts.difficulty ?? 0;
+	const maximumHP = opts.maximumHP === true;
+	const isBG1 = opts.isBG1 === true;
+	// Rule 21: the divisor is a class count; a zero/NaN one could not produce a finite HP total,
+	// so it is reported and treated as one class instead of dividing by zero.
+	let divisor = opts.divisor ?? 1;
+	if (!Number.isFinite(divisor) || divisor < 1) {
+		Log(LogLevel.ERROR, owner, "SetupHP divisor {} is not a class count; using 1", divisor);
+		divisor = 1;
+	}
+	if (!hpclass || typeof hpclass.queryField !== "function") {
+		Log(LogLevel.ERROR, owner, "Cannot setup HP: hpclass is unavailable.");
+		return 0;
+	}
+	let currentHP = 0;
+	for (const c of rows ?? []) {
+		const hpName = hpclass.queryField(c.row, "TABLE");
+		const hpTable = hpName ? loadHpTable(hpName) : null;
+		if (!hpTable) {
+			Log(
+				LogLevel.ERROR,
+				owner,
+				"Cannot setup {} HP: table {} is unavailable.",
+				c.row,
+				hpName ?? "TABLE",
+			);
+			continue;
+		}
+		// LUCommon.py:410–425 — MaxLevel = rowCount-1; both level bounds clamp to it, and
+		// range(Low, Hi) is exclusive of Hi (so one row per gained level).
+		const maxLevel = hpTable.getRowCount() - 1;
+		const hi = Math.min(c.level, maxLevel);
+		const low = Math.max(0, Math.min(c.level - c.diff, maxLevel));
+		for (let level = low; level < hi; level++) {
+			const sides = hpTable.queryFieldSigned(level, 0);
+			const rolls = hpTable.queryFieldSigned(level, 1);
+			const bonus = hpTable.queryFieldSigned(level, 2);
+			let added;
+			if (rolls) {
+				// `:430–446` — roll only at core difficulty or higher without "Maximum HP",
+				// never at BG1 chargen; constitution then sets a minimum roll.
+				if (difficulty >= 3 && !maximumHP && !(isBG1 && low === 0) && minRoll < sides) {
+					let roll = rollDice(rolls, sides, bonus);
+					if (minRoll > 1 && roll - bonus < minRoll) roll = minRoll + bonus;
+					added = Math.trunc(roll / divisor + 0.5);
+				} else {
+					added = Math.trunc((rolls * sides + bonus) / divisor + 0.5);
+				}
+			} else {
+				added = Math.trunc(bonus / divisor + 0.5);
+			}
+			if (added === 0) added = 1; // `:449` — at least 1 hp per level
+			currentHP += added;
+		}
+	}
+	return currentHP;
+}
+
+/**
  * SetupHP (LUCommon.py:331–457) — hpclass → per-class HP table; each class contributes its gained levels
  * (`level - diff` .. `level`) divided by the number of classes (rounded half up, at least 1).
  *
@@ -866,7 +954,8 @@ export function getKitRow(actor, gameData) {
  * @param {object} gameData
  * @param {object} tables
  * @param {{getVar?: (name: string) => any, difficulty?: number, maximumHP?: boolean,
- *   classes?: Array<{name: string, level: number, diff: number}>}} [opts]
+ *   classes?: Array<{name: string, level: number, diff: number}>, isAnyEE?: boolean,
+ *   isBG1?: boolean, isIWD2?: boolean}} [opts]
  * @returns {number} the HP gained
  */
 export function setupHP(actor, gameData, tables, opts = {}) {
@@ -896,7 +985,9 @@ export function setupHP(actor, gameData, tables, opts = {}) {
 	// GameCheck.IsBG1 (GameCheck.py:30–31), injected like isAnyEE: bg1 chargen (LowLevel 0)
 	// never rolls (LUCommon.py:435–436; wave-16 W16-S3-04).
 	const isBG1 = opts.isBG1 === true;
-	const divisor = classes.length;
+	// IWD2 divides by 1, not by the class count (LUCommon.py:390–394); its per-class levels are
+	// separate level stats rather than one shared total (R21-HP-02).
+	const divisor = opts.isIWD2 === true ? 1 : classes.length;
 	// LUCommon.py:366–371 — the kit row name stands in for the class row when the
 	// kit is itself a classes.2da row (barbarian/sorcerer/monk kits); only for a
 	// single-classed, non-dualled character.
@@ -905,52 +996,42 @@ export function setupHP(actor, gameData, tables, opts = {}) {
 	let kitHpName = null;
 	if (kit && !dual && classes.length < 2 && (classTable?.getRowIndex(kit.name) ?? -1) >= 0)
 		kitHpName = kit.name;
-	let currentHP = 0;
+	// The class id of a class row: the precomputed map when the caller built one, else the
+	// row's own CLASSID column (GUICommon.GetClassRowName's source). R21-HP-01 recorded that
+	// this dereference threw for a caller that passed `tables: null`; the column fallback
+	// keeps the EE kit arm reachable without it.
+	const classIdOf = (name) => {
+		const mapped = tables?.className2ID?.[name];
+		if (mapped !== undefined) return mapped;
+		const row = classTable?.getRowIndex?.(name) ?? -1;
+		return row >= 0 ? classTable.queryFieldSigned(row, "CLASSID") : 0;
+	};
+	// Resolve each class's hpclass row (the loop head of LUCommon.py:389–404) …
+	const rows = [];
 	for (const c of classes) {
 		// LUCommon.py:389–404 — an EE kit whose kitlist.2da CLASS is this class
 		// supplies its own hpclass row (DWARVEN_DEFENDER→HPBARB, DRAGON_DISCIPLE→
 		// HPDD). r1648 W10-ITEM-1: without this a kit gained its base class's die
 		// on every level-up — a permanent max-HP divergence.
-		if (isAnyEE && kit && kit.classId === (tables.className2ID?.[c.name] ?? 0))
-			kitHpName = kit.name;
-		const className = !kitHpName || classes.length > 1 ? c.name : kitHpName;
-		const hpName = hpclass.queryField(className, "TABLE");
-		const hpTable = hpName ? gameData.loadTable(hpName, true) : null;
-		if (!hpTable) {
-			Log(
-				LogLevel.ERROR,
-				"CharGen",
-				"Cannot setup {} HP: table {} is unavailable.",
-				c.name,
-				hpName ?? "TABLE",
-			);
-			continue;
-		}
-		// LUCommon.py:410–425 — MaxLevel = rowCount-1; both level bounds clamp to it
-		// (HiLevel included, and range(Low, Hi) is exclusive of Hi)
-		const maxLevel = hpTable.getRowCount() - 1;
-		const hi = Math.min(c.level, maxLevel);
-		const low = Math.max(0, Math.min(c.level - c.diff, maxLevel));
-		for (let level = low; level < hi; level++) {
-			const sides = hpTable.queryFieldSigned(level, 0);
-			const rolls = hpTable.queryFieldSigned(level, 1);
-			const bonus = hpTable.queryFieldSigned(level, 2);
-			let added;
-			if (rolls) {
-				if (difficulty >= 3 && !maximumHP && !(isBG1 && low === 0) && minRoll < sides) {
-					let roll = rollDice(rolls, sides, bonus);
-					if (minRoll > 1 && roll - bonus < minRoll) roll = minRoll + bonus;
-					added = Math.trunc(roll / divisor + 0.5);
-				} else {
-					added = Math.trunc((rolls * sides + bonus) / divisor + 0.5);
-				}
-			} else {
-				added = Math.trunc(bonus / divisor + 0.5);
-			}
-			if (added === 0) added = 1; // ensure at least 1 hp per level
-			currentHP += added;
-		}
+		if (isAnyEE && kit && kit.classId === classIdOf(c.name)) kitHpName = kit.name;
+		rows.push({
+			row: !kitHpName || classes.length > 1 ? c.name : kitHpName,
+			level: c.level,
+			diff: c.diff,
+		});
 	}
+	// … and let the single shared arithmetic (hpTableGain, above) add the dice up.
+	const currentHP = hpTableGain({
+		hpclass,
+		rows,
+		loadHpTable: (name) => gameData.loadTable(name, true),
+		minRoll,
+		difficulty,
+		maximumHP,
+		divisor,
+		isBG1,
+		owner: "CharGen",
+	});
 	// LUCommon.py:455–456 — MAXHITPOINTS is base + CurrentHP (OldHP is a base read, :381), but
 	// the current-HP arm reads GetPlayerStat(pc, IE_HITPOINTS) with NO base flag, i.e. the
 	// modified total, and the SetPlayerStat write still lands on base (S3-03).

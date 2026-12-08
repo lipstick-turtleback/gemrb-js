@@ -9,6 +9,28 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-08T22:35Z · r2215 — the HP arithmetic exists once, and IWD2's divisor was halving HP
+
+`R21-HP-01` is closed by making the **arithmetic** one function (`core/CharGen.js hpTableGain`,
+LUCommon.py:408–452) that both `core/CharGen.js setupHP` and `GUIScripts/LUCommon.js setupHP` call with
+their own resolved class rows. The resolution stays split because it has to: it needs
+`GUICommon.isMultiClassed`/`isDualClassedDetailed`/`getAllClasses`, which `core/` may not import
+(rule 14). Merging the two exposed **`R21-HP-02`**: IWD2 divides HP by **1**, not by the class count
+(`LUCommon.py:390–394`), and the `core/` copy divided unconditionally — an IWD2 two-class character
+gained half the HP the pages grant (10 vs 20 on the fixture, before/after). The `tables: null` throw
+the r2214 row recorded is also gone: the class id falls back to `classes.2da`'s `CLASSID` column.
+
+Verified in this round, one line each:
+
+- `r2214-hp-laws-agree.test.js` (retail BG2:EE, `GRB_TEST_EE=1`): single, multi, a real
+  **DWARVEN_DEFENDER** kit (the kit changes the die — HPBARB, not HPFIGHTER) and the **seeded roll
+  branch** now agree between the two callers.
+- `r2215-hp-law-single-arithmetic.test.js`: 9 pins — max-HP branch, table-end clamp and a
+  non-advancing range (rule 21), minimum-1 HP, divisor N vs 1, divisor 0 reported and treated as 1,
+  missing `hpclass`/hp table logged not thrown, the CON floor over three levels, and the `tables: null`
+  kit arm.
+- Both rows' verbatim text moved to [the archive](found-issues-archive.md#2026-12-08--r2215--one-arithmetic-for-setuphp-and-iwd2s-divisor-r21-hp-01-r21-hp-02).
+
 ## 2026-12-08T20:01Z · r2209 — save-state breadth: verified clean, no new open rows
 
 Round 2209 widened `save-writing`'s round-trip matrix (`audit` follow-up, see `decisions.md` r2209).
@@ -53,9 +75,9 @@ Probed on the retail disc:
   argument (`Cannot read properties of null (reading 'id2ClassName')`) where the GUI law takes
   `svc`. The roll branch cannot be compared value-for-value at all, because both draw dice.
 
-| Id        | Severity | Port location                                                                          | Oracle                           | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                       | Status                                                                                                                                                                                                              |
-| --------- | -------- | -------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R21-HP-01 | P2       | `GUIScripts/LUCommon.js` (`setupHP`); `core/CharGen.js` (`setupHP`); `core/LevelUp.js` | `GUIScripts/LUCommon.py:331–457` | The same upstream function has two implementations. Measured behaviour agrees on the deterministic max-HP branch (50/49/28 for fighter 5 / mage 9 / F-M 5), so this is not a live divergence — but the `core/` copy is a single-class-focus subset, it throws on a missing `tables` argument, and the roll branch (`difficulty >= 3`, `Maximum HP` off) cannot be compared value-for-value because each copy rolls its own dice. Guard added. | open — pin `r2214-hp-laws-agree.test.js` fails the moment the two drift; the fix is to delete the `core/` copy and inject `LUCommon.setupHP` through boot (rule 11, one home), which needs its callers' tests moved |
+| Id                                                                                                                                                                                    | Severity | Port location | Oracle | Finding | Status |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------- | ------ | ------- | ------ |
+| _R21-HP-01 is fixed in r2215 — the row moved verbatim to [the archive](found-issues-archive.md#2026-12-08--r2215--one-arithmetic-for-setuphp-and-iwd2s-divisor-r21-hp-01-r21-hp-02)._ |
 
 ## 2026-12-08T21:40Z · review round 20 — what the behavioural pass left open: the record understates the engine (R20-TEST-03/-04 only; DOC-01 closed r2211, DOC-02…-06 in r2212–r2213, TEST-01/-02/-05 in r2210)
 
@@ -65,10 +87,10 @@ install, the real host in a browser, and seven slice audits. Its fixed rows are 
 What stays open is **documentation and pins**, not behaviour: the pages that describe the port are
 written against a tree that no longer exists, and several tests pin a shape rather than the law.
 
-| Id          | Severity | Port location                                       | Oracle                              | Finding                                                                                                                                                                                                                                                                                                                                                                                                                   | Status                                  |
-| ----------- | -------- | --------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| R20-TEST-03 | P3       | `test/gui-item-description.test.js:136`             | — (pin shape)                       | The item-description pin handed the production function a mock whose `getAbilityBonus` had the 3-arg shape the caller wished for, so it was green over `R20-MAGIC-01`. Corrected in r2208 along with the other fakes; recorded so the family (a fake that invents the shape the code expects) stays visible.                                                                                                              | open as a family; the instance is fixed |
-| R20-TEST-04 | P3       | `test/gui-chargen-*`, `apps/game/chargen-screen.js` | `GUICG.py`, `Interface.cpp:852–884` | The chargen chain **is** GUI-driven, but `runCharGenScreen` has no test and no single test spans chooser → `CharGenEnd` → `QF_ENTERGAME`; the four `Setup*` stat laws also exist twice (`core/CharGen.js` vs `GUIScripts/LUCommon.js`), the tests pin the core copy and the GUI runs the GUIScripts copy, which already differ in the dual-class class list. Latent today (35/35, 40/40, 50/50, 20/20 with gates pinned). | open                                    |
+| Id          | Severity | Port location                                       | Oracle                              | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Status                                  |
+| ----------- | -------- | --------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| R20-TEST-03 | P3       | `test/gui-item-description.test.js:136`             | — (pin shape)                       | The item-description pin handed the production function a mock whose `getAbilityBonus` had the 3-arg shape the caller wished for, so it was green over `R20-MAGIC-01`. Corrected in r2208 along with the other fakes; recorded so the family (a fake that invents the shape the code expects) stays visible.                                                                                                                                                                          | open as a family; the instance is fixed |
+| R20-TEST-04 | P3       | `test/gui-chargen-*`, `apps/game/chargen-screen.js` | `GUICG.py`, `Interface.cpp:852–884` | The chargen chain **is** GUI-driven, but `runCharGenScreen` has no test and no single test spans chooser → `CharGenEnd` → `QF_ENTERGAME`; the four `Setup*` stat laws also exist twice (`core/CharGen.js` vs `GUIScripts/LUCommon.js`) — the **HP** one is now single-home (r2215, `hpTableGain`) — the tests pin the core copy and the GUI runs the GUIScripts copy, which already differ in the dual-class class list. Latent today (35/35, 40/40, 50/50, 20/20 with gates pinned). | open                                    |
 
 ### Verified clean in this round (one line each, so a later round need not re-audit)
 
