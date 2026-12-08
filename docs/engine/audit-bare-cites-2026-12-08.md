@@ -50,6 +50,7 @@ work.
 | after the iwd2 spell pages          | 6 699 | **44** (8 overrun, 36 blank)                |
 | after the pst GUI pages             | 6 705 | **39** (7 overrun, 32 blank)                |
 | after the iwd2 chargen pages        | 6 707 | **34** (5 overrun, 29 blank)                |
+| after the CharGen9 page             | 6 707 | **33** (5 overrun, 28 blank)                |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -254,7 +255,20 @@ reader was being sent to a blank line in the wrong file): they now name `CharGen
   `:18, :23, :28`, the SaveDir line is `:125` (cited `:62`, which is the `if Portraits == 0:` test) and
   the `Slot` association is `:51` (cited `:68`, the `ShowModal` line).
 
-## The backlog (34 suspects, 24 files)
+## The twelfth round: `iwd2/CharGen9.js`, the one-row file that was wrong throughout
+
+One suspect, 89 spans, and a drift that grew from one line to five and back: the globals block was
+cited `15–19` for `16–20`, `OnLoad` `21–28` for `22–27`, `SetRaceAbilities` `30–42` for `29–43`,
+`RevertPress` `66–76` for `66–75`, `BioCancelPress` `78–82` for `77–81`, `BioDonePress` `84–88` for
+`83–87`, `SaveBio` `124–131` for `122–130` — and inside `BioPress` every control block was three early
+(revert `:97–99` for `94–96`, clear `:101–103` for `98–100`, done `:105–107` for `102–104`, cancel
+`:109–111` for `106–108`, `DeleteControl` `:113` for `110`, the edit control `:115` for `112`,
+`ShowModal` `:121` for `118`). `NextPress`'s starting-gold block was **five** early (`dice` `:190` for
+`185`, `size` `:191` for `186`, …, `Roll` `:200` for `195`) with the reputation block three early
+(`:181–184` for `180–182`) and the tail two early again. 65 spans corrected; the file now resolves
+completely.
+
+## The backlog (33 suspects, 23 files)
 
 `boot.js` (15), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
 `core/Scriptable/Actor.js` (6), `core/GUI/GameControl.js` (3), `core/BucketPriorityQueue.js` (3),
@@ -270,7 +284,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (34) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (33) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;

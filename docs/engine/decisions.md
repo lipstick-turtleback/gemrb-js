@@ -10290,3 +10290,15 @@ the whole control-wiring block, and its globals are `9–11` for a cited `10–1
 `SPPartyFormation.py` carried four stale pointers. The pass also found `CharGen9.js` and
 `CharOverview.js` drifting one to five lines across whole blocks; both are queued as their own rounds
 rather than half-fixed (DOC-20), and the ratchet drops 39 → 34.
+
+## 2026-12-08 — CharGen9: one flagged row, 65 wrong spans (r2174)
+
+The guard flagged a single blank landing in `iwd2/CharGen9.js` (`:190`). Re-reading the file against
+`CharGen9.py` (230 lines) found the drift throughout: the globals cited `15–19` for `16–20`, `OnLoad`
+`21–28` for `22–27`, `SetRaceAbilities` `30–42` for `29–43`, the four bio functions one early each,
+`BioPress`'s five control blocks three early and `NextPress`'s starting-gold block **five** early
+(`dice` `:190` for `185`, `Roll` `:200` for `195`), with the reputation block three early and the tail
+two. 65 spans were corrected and the file now resolves completely. The rule the sweep draws from this
+(and writes into the audit report): a clean guard row means only "nothing landed on a blank line" —
+it never means the numbers are right, and only a content re-read settles a file. Ratchet 34 → 33
+(DOC-21).

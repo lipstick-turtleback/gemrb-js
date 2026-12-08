@@ -31,13 +31,13 @@ import { learnSpellCopies } from "../Spellbook.js";
 import { getCharGenWindow, getPersistButtons, updateOverview } from "./CharOverview.js";
 import { addResistances, LEVELS, learnFeatInnates, setupSavingThrows } from "./IDLUCommon.js";
 
-// CharGen9.py:15–19 — the module state the Bio window owns.
+// CharGen9.py:16–20 — the module state the Bio window owns.
 let bioWindow = null;
 let bioData = "";
 let bioStrRef = 0;
 let editControl = null;
 
-/** The Bio window (CharGen9.py:15), for teardown and tests. */
+/** The Bio window (CharGen9.py:16), for teardown and tests. */
 export function getBioWindow() {
 	return bioWindow;
 }
@@ -45,21 +45,21 @@ export function getBioWindow() {
 export function getEditControl() {
 	return editControl;
 }
-/** The strref the bio started from (CharGen9.py:17) — SaveBio compares against it. */
+/** The strref the bio started from (CharGen9.py:18) — SaveBio compares against it. */
 export function getBioStrRef() {
 	return bioStrRef;
 }
 
-/** OnLoad (CharGen9.py:21–28) — the overview at step 9, Next unpressed, the default bio. */
+/** OnLoad (CharGen9.py:22–27) — the overview at step 9, Next unpressed, the default bio. */
 export function onLoad(svc) {
 	updateOverview(svc, 9); // :23
 	// :24–26 — the previous page left Next pressed; upstream clears it here
 	if (getCharGenWindow()) getPersistButtons().get("Next")?.setState?.(ButtonState.UNPRESSED);
-	revertPress(svc); // :27
+	revertPress(svc); // :26
 }
 
 /**
- * SetRaceAbilities (CharGen9.py:30–42) — the race's innate spells come from the table
+ * SetRaceAbilities (CharGen9.py:29–43) — the race's innate spells come from the table
  * the `racespab` row names; `*` means the race has none. Every entry is level 1 (:40).
  */
 export function setRaceAbilities(svc, myChar, racetitle) {
@@ -69,7 +69,7 @@ export function setRaceAbilities(svc, myChar, racetitle) {
 		return;
 	}
 	const resource = tableGetValue(racespab, racetitle, "SPECIAL_ABILITIES_FILE", GTV.STR);
-	if (resource === "*") return; // :33–34
+	if (resource === "*") return; // :32–33
 
 	const ability = svc.LoadTable?.(resource);
 	if (!ability) {
@@ -85,13 +85,13 @@ export function setRaceAbilities(svc, myChar, racetitle) {
 	for (let i = 0; i < rows; i++) {
 		const spell = ability.queryField(i, 0); // :38
 		const count = ability.queryField(i, 1); // :39
-		// :40–41 — "luckily they're all level 1": LearnSpell(..., IE_IWD2_SPELL_INNATE, 0, count)
+		// :40–42 — "luckily they're all level 1": LearnSpell(..., IE_IWD2_SPELL_INNATE, 0, count)
 		learnSpellCopies(actor, String(spell), IE_IWD2_SPELL_INNATE, 0, Number(count) || 0);
 	}
 }
 
 /**
- * SetRaceBonuses (CharGen9.py:44–56) — the `raceflag` row's STATE flag is OR-ed into the
+ * SetRaceBonuses (CharGen9.py:45–56) — the `raceflag` row's STATE flag is OR-ed into the
  * actor's state (infravision, nondetection) and its AC added to the base armour class.
  */
 export function setRaceBonuses(svc, myChar, racetitle) {
@@ -118,7 +118,7 @@ export function clearPress(svc) {
 	editControl?.focus?.();
 }
 
-/** RevertPress (CharGen9.py:66–76) — the class's stock biography from `bios.2da`. */
+/** RevertPress (CharGen9.py:66–75) — the class's stock biography from `bios.2da`. */
 export function revertPress(svc) {
 	const bioTable = svc.LoadTable("bios");
 	if (!bioTable) {
@@ -126,23 +126,23 @@ export function revertPress(svc) {
 		return;
 	}
 	const myChar = svc.GetVar("Slot");
-	// :71 — GUICommon.GetClassRowName(actor) reads IE_CLASS off the actor, so the slot is
+	// :70 — GUICommon.GetClassRowName(actor) reads IE_CLASS off the actor, so the slot is
 	// resolved here (the Python binding did the same through GetPlayerStat).
 	const className = getClassRowName(actorOf(svc, myChar), -1, getCommonTables());
-	bioStrRef = tableGetValue(bioTable, className, "BIO", GTV.INT) ?? 0; // :72
-	svc.SetToken("BIO", svc.GetString(bioStrRef) ?? ""); // :73
+	bioStrRef = tableGetValue(bioTable, className, "BIO", GTV.INT) ?? 0; // :71
+	svc.SetToken("BIO", svc.GetString(bioStrRef) ?? ""); // :72
 	// :74–75 — "just some int": the edit control only exists once the Bio window opened
 	if (editControl) editControl.setText(svc.GetToken("BIO") ?? "");
 }
 
-/** BioCancelPress (CharGen9.py:78–82) — throw the edit away, restore the token. */
+/** BioCancelPress (CharGen9.py:77–81) — throw the edit away, restore the token. */
 export function bioCancelPress(svc) {
 	svc.SetToken("BIO", bioData);
 	if (bioWindow) bioWindow.Close?.();
 	else Log(LogLevel.WARNING, "iwd2/CharGen9", "BioCancelPress: no bio window to close");
 }
 
-/** BioDonePress (CharGen9.py:84–88) — keep the edited text in the token. */
+/** BioDonePress (CharGen9.py:83–87) — keep the edited text in the token. */
 export function bioDonePress(svc) {
 	svc.SetToken("BIO", editControl?.queryText?.() ?? "");
 	if (bioWindow) bioWindow.Close?.();
@@ -150,47 +150,47 @@ export function bioDonePress(svc) {
 }
 
 /**
- * BioPress (CharGen9.py:90–120) — GUICG 51: Revert, Clear, Done, Cancel, one control
+ * BioPress (CharGen9.py:89–120) — GUICG 51: Revert, Clear, Done, Cancel, one control
  * deleted and the text editor in its place; modal gray, cursor in the editor.
  */
 export function bioPress(svc) {
-	bioData = svc.GetToken("BIO") ?? ""; // :94
-	const window = svc.loadWindow?.(51, "GUICG"); // :95
+	bioData = svc.GetToken("BIO") ?? ""; // :92
+	const window = svc.loadWindow?.(51, "GUICG"); // :93
 	if (!window) {
 		Log(LogLevel.ERROR, "iwd2/CharGen9", "BioPress: GUICG window 51 is unavailable");
 		return;
 	}
 	bioWindow = window;
 
-	const revert = window.getControl(5); // :97–99
+	const revert = window.getControl(5); // :94–96
 	revert?.setText?.(svc.getString?.(2240) ?? "");
 	revert?.setAction?.(ControlAction.Click, () => revertPress(svc));
 
-	const clear = window.getControl(6); // :101–103
+	const clear = window.getControl(6); // :98–100
 	clear?.setText?.(svc.getString?.(18622) ?? "");
 	clear?.setAction?.(ControlAction.Click, () => clearPress(svc));
 
-	const done = window.getControl(1); // :105–107
+	const done = window.getControl(1); // :102–104
 	done?.setText?.(svc.getString?.(11962) ?? "");
 	done?.setAction?.(ControlAction.Click, () => bioDonePress(svc));
 
-	const cancel = window.getControl(2); // :109–111
+	const cancel = window.getControl(2); // :106–108
 	cancel?.setText?.(svc.getString?.(36788) ?? "");
 	cancel?.setAction?.(ControlAction.Click, () => bioCancelPress(svc));
 
-	deleteControl(window, 3, "iwd2/CharGen9"); // :113
+	deleteControl(window, 3, "iwd2/CharGen9"); // :110
 
-	editControl = window.getControl(4); // :115
-	bioData = svc.GetToken("BIO") ?? ""; // :116
+	editControl = window.getControl(4); // :112
+	bioData = svc.GetToken("BIO") ?? ""; // :113
 	if (bioData === "")
-		revertPress(svc); // :117–118
-	else editControl?.setText?.(bioData); // :120
-	window.displayModal?.(ModalShadow.Gray); // :121 ShowModal(MODAL_SHADOW_GRAY)
-	editControl?.focus?.(); // :122
+		revertPress(svc); // :114–116
+	else editControl?.setText?.(bioData); // :117
+	window.displayModal?.(ModalShadow.Gray); // :118 ShowModal(MODAL_SHADOW_GRAY)
+	editControl?.focus?.(); // :119
 }
 
 /**
- * SaveBio (CharGen9.py:124–131) — the biography is stored as a strref: the stock one when
+ * SaveBio (CharGen9.py:122–130) — the biography is stored as a strref: the stock one when
  * the text is unchanged, otherwise a fresh `62015 + slot` string.
  */
 export function saveBio(svc) {
@@ -198,9 +198,9 @@ export function saveBio(svc) {
 	bioData = svc.GetToken("BIO") ?? "";
 	let newRef;
 	if (bioData === (svc.GetString(bioStrRef) ?? null))
-		newRef = bioStrRef; // :128–129
-	else newRef = svc.CreateString(62015 + myChar, bioData); // :131
-	svc.SetPlayerString(myChar, 63, newRef); // :132 — IWD2's bio slot
+		newRef = bioStrRef; // :127–128
+	else newRef = svc.CreateString(62015 + myChar, bioData); // :128
+	svc.SetPlayerString(myChar, 63, newRef); // :129 — IWD2's bio slot
 }
 
 /**
@@ -210,10 +210,10 @@ export function saveBio(svc) {
  * xp row, the reputation before the alignment-driven table).
  */
 export function nextPress(svc) {
-	const myChar = svc.GetVar("Slot"); // :136
+	const myChar = svc.GetVar("Slot"); // :133
 
 	if (svc.GetVar("ImportedChar")) {
-		// :138–147
+		// :135–145
 		saveBio(svc);
 		svc.SetPlayerName(myChar, svc.GetToken("CHARNAME"), 0);
 		const large = svc.GetToken("LargePortrait");
@@ -226,26 +226,26 @@ export function nextPress(svc) {
 	}
 
 	const tables = getCommonTables();
-	// :150–151 — base class
+	// :146–148 — base class
 	const cls = svc.GetVar("BaseClass");
 	const baseClassName = tables?.Classes?.getRowName(cls - 1) ?? "";
-	// :153–158 — the kit row; a zero CLASS column means the row *is* the base class
+	// :149–158 — the kit row; a zero CLASS column means the row *is* the base class
 	const kitRow = svc.GetVar("Class") - 1;
 	const kitName = tables?.Classes?.getRowName(kitRow) ?? "";
 	const isBaseClass = (tableGetValue(tables?.Classes, kitName, "CLASS", GTV.INT) ?? 0) === 0;
 	const clssname = isBaseClass ? baseClassName : (tables?.Classes?.getRowName(kitRow) ?? "");
-	addResistances(svc, myChar, clssname, "clssrsmd"); // :159
+	addResistances(svc, myChar, clssname, "clssrsmd"); // :158
 
-	const racename = getRaceRowName(actorOf(svc, myChar), -1, tables, true, svc); // :161
+	const racename = getRaceRowName(actorOf(svc, myChar), -1, tables, true, svc); // :160
 	if (!racename) Log(LogLevel.ERROR, "iwd2/CharGen9", "NextPress: no race row for {}", myChar);
-	addResistances(svc, myChar, racename, "racersmd"); // :162
-	setRaceBonuses(svc, myChar, racename); // :163
-	setRaceAbilities(svc, myChar, racename); // :164
+	addResistances(svc, myChar, racename, "racersmd"); // :161
+	setRaceBonuses(svc, myChar, racename); // :162
+	setRaceAbilities(svc, myChar, racename); // :163
 
-	// :166–167 — saving throws
+	// :165–166 — saving throws
 	setupSavingThrows(svc, myChar, cls, true);
 
-	// :169–173 — hit points start at the toughness feats only, then SetupHP layers on top
+	// :168–171 — hit points start at the toughness feats only, then SetupHP layers on top
 	const toughness = (svc.HasFeat(myChar, Feat.Toughness) ?? 0) * 3;
 	svc.SetPlayerStat(myChar, IE.IE_MAXHITPOINTS, toughness, 0);
 	svc.SetPlayerStat(myChar, IE.IE_HITPOINTS, toughness, 0);
@@ -253,56 +253,56 @@ export function nextPress(svc) {
 	if (actor) setupHP(actor, svc);
 	else Log(LogLevel.ERROR, "iwd2/CharGen9", "NextPress: SetupHP has no actor for {}", myChar);
 
-	// :175–179 — the starting staff in slot 10 ("see slottype.2da row 10"), then the quick
+	// :173–177 — the starting staff in slot 10 ("see slottype.2da row 10"), then the quick
 	// slot, which is what initialises the actor so the class pcfs run (SetStat checks
 	// IF_INITIALIZED)
 	svc.CreateItem(myChar, "00staf01", 10, 1, 0, 0);
 	svc.SetEquippedQuickSlot(myChar, 0);
 
-	// :181–184 — reputation from the alignment row (repstart is 0-based), times ten
+	// :180–182 — reputation from the alignment row (repstart is 0-based), times ten
 	const repstart = svc.LoadTable("repstart");
 	const reputation = (tableGetValue(repstart, svc.GetVar("Alignment") - 1, 0, GTV.INT) ?? 0) * 10;
 	svc.SetPlayerStat(myChar, IE.IE_REPUTATION, reputation);
 
-	// :186–195 — starting gold: Roll(dice, size, add) * multiplier + level-rate * (levels - 1)
+	// :184–196 — starting gold: Roll(dice, size, add) * multiplier + level-rate * (levels - 1)
 	const strtgold = svc.LoadTable("strtgold");
-	const dice = tableGetValue(strtgold, cls, 1, GTV.INT) ?? 0; // :190
-	const size = tableGetValue(strtgold, cls, 0, GTV.INT) ?? 0; // :191
-	const adjust = tableGetValue(strtgold, cls, 2, GTV.INT) ?? 0; // :192
-	const multiplier = tableGetValue(strtgold, cls, 3, GTV.INT) ?? 0; // :193
-	let rate = tableGetValue(strtgold, cls, 4, GTV.INT) ?? 0; // :194
-	const levels = svc.GetPlayerStat(myChar, IE.IE_CLASSLEVELSUM) ?? 0; // :195
-	rate = levels > 1 ? rate * (levels - 1) : 0; // :196–199
-	const gold = svc.Roll(dice, size, adjust) * multiplier + rate; // :200
+	const dice = tableGetValue(strtgold, cls, 1, GTV.INT) ?? 0; // :185
+	const size = tableGetValue(strtgold, cls, 0, GTV.INT) ?? 0; // :186
+	const adjust = tableGetValue(strtgold, cls, 2, GTV.INT) ?? 0; // :187
+	const multiplier = tableGetValue(strtgold, cls, 3, GTV.INT) ?? 0; // :188
+	let rate = tableGetValue(strtgold, cls, 4, GTV.INT) ?? 0; // :189
+	const levels = svc.GetPlayerStat(myChar, IE.IE_CLASSLEVELSUM) ?? 0; // :190
+	rate = levels > 1 ? rate * (levels - 1) : 0; // :191–194
+	const gold = svc.Roll(dice, size, adjust) * multiplier + rate; // :195
 	svc.SetPlayerStat(myChar, IE.IE_GOLD, gold);
-	// :201 — `GetVar("HatedRace") or 0`: an unset Python None is the 0 here
+	// :197 — `GetVar("HatedRace") or 0`: an unset Python None is the 0 here
 	svc.SetPlayerStat(myChar, IE.IE_HATEDRACE, svc.GetVar("HatedRace") || 0);
-	svc.SetPlayerStat(myChar, IE.IE_EA, 2); // :202
-	svc.SetPlayerName(myChar, svc.GetToken("CHARNAME"), 0); // :203
+	svc.SetPlayerStat(myChar, IE.IE_EA, 2); // :198
+	svc.SetPlayerName(myChar, svc.GetToken("CHARNAME"), 0); // :199
 
-	// :205–206 — "feats are set already in the Feats step, but not all their consequences,
+	// :201–202 — "feats are set already in the Feats step, but not all their consequences,
 	// since users could backpedal"
 	if (actor) learnFeatInnates(svc, myChar, myChar, true);
 	else Log(LogLevel.ERROR, "iwd2/CharGen9", "NextPress: LearnFeatInnates has no actor");
 
-	// :208–212 — portraits and the hand-off to the party formation page
+	// :205–208 — portraits and the hand-off to the party formation page
 	svc.FillPlayerInfo(myChar, svc.GetToken("LargePortrait"), svc.GetToken("SmallPortrait"), 1);
 	svc.SetNextScript("SPPartyFormation");
 
-	// :214–221 — reset the class level so the class pcfs apply their abilities (this is why
+	// :211–215 — reset the class level so the class pcfs apply their abilities (this is why
 	// GUICommon.ResolveClassAbilities needs no port: core does it): base to 0 first, then
 	// the derived value
 	svc.SetPlayerStat(myChar, LEVELS[cls - 1], 0, 0);
 	svc.SetPlayerStat(myChar, LEVELS[cls - 1], 1);
 
-	// :223–225 — starting xp, race dependent
+	// :217–220 — starting xp, race dependent
 	const strtxp = svc.LoadTable("strtxp");
 	const xp = tableGetValue(strtxp, racename, "VALUE", GTV.INT) ?? 0;
 	svc.SetPlayerStat(myChar, IE.IE_XP, xp);
 
-	saveBio(svc); // :227
-	svc.SetVar("ImportedChar", 0); // :228
+	saveBio(svc); // :222
+	svc.SetVar("ImportedChar", 0); // :223
 
-	// :230–231 — memorised spells are non-depleted, ready to use
+	// :225–226 — memorised spells are non-depleted, ready to use
 	svc.ChargeSpells(myChar);
 }
