@@ -9,6 +9,50 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T09:10Z · r2228 — 13 of MV-1's 17 pathfinder traces land, and the channel is pinned as gated
+
+`MV-1` recorded that `MoveTag(who)` — upstream's `[t=<ticks>] <script name>` prefix — was ported with only
+two of `Movable.cpp`'s nineteen `LogDebugPathfinder` sites (r1783, `:342–350`). Thirteen more are now in, each
+transcribed from the oracle's own format string:
+
+| oracle | port site                  | what it says                                                                     |
+| ------ | -------------------------- | -------------------------------------------------------------------------------- |
+| `:265` | `Movable.bumpAway`         | bumped away `from -> to` by whom, aside vs fallback, landing flags               |
+| `:301` | `Movable.bumpBack`         | BUMP-BACK ABANDON after N tries, dest/dist/cutoff, old-spot flags                |
+| `:370` | `Movable.doStep`           | already on node (step i/n), advancing                                            |
+| `:404` | `Movable.doStep`           | ZERO-DELTA ABANDON with remaining/fraction/walkScale/stepTime                    |
+| `:483` | `Movable.doStep`           | bumping X away from Y, my step i/n                                               |
+| `:609` | `#trimStaleLeadingSteps`   | dropping N stale leading nodes, first/now, my pos, requested source              |
+| `:694` | `Movable.scheduleFindPath` | filed request id/type/from/to/minDist/flags/canRepath                            |
+| `:701` | `Movable.onPathCalculated` | request came back with N nodes, first/last, my pos, source/dest                  |
+| `:796` | `Movable.walkTo`           | skipped, request N still in flight                                               |
+| `:816` | `Movable.walkTo`           | reporting an earlier search failure, filing nothing                              |
+| `:829` | `Movable.walkTo`           | refusing dest, minDist, path abandoned last step (+ upstream's plain DEBUG line) |
+| `:839` | `Movable.walkTo`           | SAME-CELL STOP, already on dest cell                                             |
+| `:952` | `Movable.clearPath`        | dropping movement (state, nodes left, request id, at, heading for)               |
+
+Two things this round had to get right, not just transcribe:
+
+1. **The gate.** `LogDebugPathfinder` is not a plain DEBUG line — it only speaks when
+   `InDebugMode(DebugMode::PATHFINDER)` (`PathFinder.h:33–39`). The pin asserts both directions: the exact
+   lines appear with the bit set, and **nothing** appears with it clear (`r2228-movable-pathfinder-traces`).
+   An ungated trace would have been the round's own bug.
+2. **`WalkTo`'s two refusals were merged.** The port read `if (pathAbandoned || SMPos == Des)` with a local
+   `abandoned` flag; upstream has two separate blocks (`:824–831`, `:834–841`) with different traces and
+   different tails (only the abandoned one logs the short name). Split to match — the visible behaviour is
+   unchanged (the old `if (!abandoned) SetStance(HEAD_TURN)` was exactly the same-cell path).
+
+Also fixed while pinning: `r1612-movable-bumpaway`'s fake area carried `getBlockedInRadius` but not
+`getBlocked`, i.e. the fake had exactly the methods the production code happened to call — the `R20-TEST-03`
+family. It now answers both reads (and the fake bumper has the `getScriptName` the trace prints).
+
+**Still open in `MV-1` — 4 sites**, and they need a structural round rather than a transcription:
+`:460` NEAR-GOAL HELD, `:466` NEAR-GOAL ABANDON, `:489` "backing off", `:511` WALL ABANDON. Their arguments
+(`nmptStep`, `nearGoalCutoff`, `collisionLookaheadRadius`, `wallProbe`, `GetBlockedInRadius(wallProbe, …)`)
+belong to upstream's near-goal/wall branches, which `Movable.doStep` collapses into
+`path.length === 1 && inRange && nearStep` plus a four-corner wall test. Logging them faithfully means first
+porting those branches' shape; inventing the values to fill a DEBUG line would be rule 11.
+
 ## 2026-12-09T08:05Z · r2227 — kitted characters level up identically through both `Setup*` families
 
 `r2217-levelup-facade-parity` only ever built **unkitted** actors (2 FIGHTER, 7 FIGHTER_MAGE, 9 FIGHTER_THIEF
@@ -2658,9 +2702,9 @@ Plan §4 item 1.13 (Container, Door, Highlightable, InfoPoint, Movable, Scriptab
 0 unresolved, flags 35 → 5 (four `OVERLOAD` merges and two faithful compactions), 45 cite
 lines corrected.
 
-| id   | severity | subsystem        | port location                | oracle cite                                    | finding                                                                                                                                                                                                                                                                                                                                                                                                               | status                                                                                                                                                                                                                       |
-| ---- | -------- | ---------------- | ---------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MV-1 | low      | scriptable/debug | `core/Scriptable/Movable.js` | `core/Scriptable/Movable.cpp:21–24` + 17 sites | `MoveTag(who)` — the `[t=<ticks>] <script name>` prefix — was not ported, and neither were the `LogDebugPathfinder` lines it prefixes, so the census lost the name entirely. The helper and the two scheduler traces (`:342–344`, `:348–350`) are ported; **17 sites remain**: `:265`, `:301`, `:370`, `:404`, `:460`, `:466`, `:483`, `:489`, `:511`, `:609`, `:694`, `:701`, `:796`, `:817`, `:829`, `:839`, `:952` | open — the helper + two traces land in r1783 (pin `r1783-movable-movetag-lasttrigger.test.js`); the remaining traces are DEBUG-only, so play is unaffected. Next round ports them in one pass with upstream's format strings |
+| id   | severity | subsystem        | port location                | oracle cite                                    | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | status                                                        |
+| ---- | -------- | ---------------- | ---------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| MV-1 | low      | scriptable/debug | `core/Scriptable/Movable.js` | `core/Scriptable/Movable.cpp:21–24` + 19 sites | `MoveTag(who)` — the `[t=<ticks>] <script name>` prefix — and the `LogDebugPathfinder` lines it prefixes. **13 of 17 remaining sites ported in r2228** (bumpAway :265, bumpBack :301, doStep :370/:404/:483, trimStale :609, scheduleFindPath :694, onPathCalculated :701, walkTo :796/:816/:829/:839, clearPath :952), pinned gated in `r2228-movable-pathfinder-traces` (silent with the bit clear, exactly like `PathFinder.h:33–39`), and the old `pathAbandoned \|\| SMPos == Des` merge split into upstream's two branches. **4 sites remain**: :460 NEAR-GOAL HELD, :466 NEAR-GOAL ABANDON, :489 "backing off", :511 WALL ABANDON — their arguments belong to upstream's near-goal/wall branches, which `Movable.doStep` collapses today; porting them needs that restructuring first, not invented values. | open — 4 DEBUG-only sites, blocked on the doStep branch shape |
 
 _`S-2` (fixed r1783) moved to [the archive](found-issues-archive.md#2026-12-09--r2219--the-last-fixed-rows-leave-the-open-ledger-rule-18) by the r2219 sweep; this section keeps its open `MV-1` row._
 

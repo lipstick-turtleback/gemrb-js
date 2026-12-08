@@ -11701,3 +11701,30 @@ not just the format of the code. HP, saves, THAC0 and lore included.
 
 The general point: "two copies agree" is only a law inside the population you built. A fixture family that
 never sets a kit cannot see a kit bug, however many classes it loops over.
+
+## 2026-12-09 — r2228: the pathfinder's diagnostics are complete where the port has the branches, and gated
+
+`Movable.cpp` carries nineteen `LogDebugPathfinder` calls; the port had two (r1783). Thirteen more are
+transcribed with upstream's own format strings and the `MoveTag` prefix, which turns a pathfinder hunt from
+"the actor stopped moving" into "request 42 came back with 1 node, first=(96,72), I'm at (88,66)".
+
+Two decisions inside that:
+
+- **`WalkTo`'s merged refusals became two branches.** The port read `if (pathAbandoned || SMPos == Des)`
+  and tracked a local `abandoned` flag; upstream has two blocks with different traces and different tails.
+  Splitting them keeps behaviour identical (the old `if (!abandoned) SetStance(HEAD_TURN)` was exactly the
+  same-cell case) and lets each refusal say what it is.
+- **The four `doStep` traces of the near-goal/wall family stayed out** (`:460`, `:466`, `:489`, `:511`).
+  Their arguments live in branches the port collapses; filling a DEBUG line with values reconstructed
+  for the occasion would be an invented mechanism (rule 11), so they wait for the round that ports those
+  branches' shape.
+
+The pin (`r2228-movable-pathfinder-traces`) asserts both directions of the gate: the lines appear with
+`DebugMode.PATHFINDER` set and **nothing** appears with it clear. That is the property `PathFinder.h:33–39`
+exists for — a plain debug build must not drown in per-request output — and it is the one a careless port
+loses first, because a bare `Log(DEBUG, …)` still reads correctly in review.
+
+Also fixed: `r1612`'s fake area had `getBlockedInRadius` but not `getBlocked` — a fake shaped by the
+production code's call list rather than the real `Area` (`R20-TEST-03`'s family). It showed up as a
+`TypeError` the moment a trace asked for the other read, which is the good outcome; a fake that answers
+whatever is asked would have hidden it.

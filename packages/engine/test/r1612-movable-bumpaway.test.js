@@ -24,15 +24,20 @@ const mk = (blocked = []) => {
 	mv.circleSize = 2; // clearance = max(1, 2-1) = 1
 	mv.bumped = false;
 	const calls = { clear: 0, adjust: [], block: 0, setPos: [] };
+	// the fake carries both reads the real Area answers: `getBlockedInRadius` for the spot
+	// search (Movable.cpp:253) and `getBlocked` for the BumpAway trace (`:266`). A fake that
+	// only has the one the production code happened to call is the R20-TEST-03 family.
+	const blockedAt = (point) =>
+		blocked.some(([bx, by]) => {
+			const c = cell(bx, by);
+			return c.x === point.x && c.y === point.y;
+		})
+			? 0
+			: PATH_MAP_FLAGS.PASSABLE;
 	mv.getCurrentArea = () => ({
 		clearSearchMapFor: () => calls.clear++,
-		getBlockedInRadius: (point) =>
-			blocked.some(([bx, by]) => {
-				const c = cell(bx, by);
-				return c.x === point.x && c.y === point.y;
-			})
-				? 0
-				: PATH_MAP_FLAGS.PASSABLE,
+		getBlockedInRadius: blockedAt,
+		getBlocked: blockedAt,
 		isWalkableTo: () => true,
 		adjustPosition: (tile, size) => calls.adjust.push([tile.x, tile.y, size.w, size.h]),
 		blockSearchMapFor: () => calls.block++,
@@ -48,6 +53,7 @@ const mkBumper = (destCell = [20, 20]) => ({
 	path: [],
 	currentStep: 0,
 	Destination: cell(...destCell),
+	getScriptName: () => "bumper",
 });
 
 test("r1612 BumpAway picks the lowest-scored free cell off the bumper's way (Movable.cpp:189–268)", () => {
