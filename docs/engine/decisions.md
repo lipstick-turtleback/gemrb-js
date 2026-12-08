@@ -8974,3 +8974,38 @@ the `PrintAction` static), and a bulk re-anchor must be driven by a span that wa
 `GUIScript.js` ended every range one line short of its `}` because the brace matcher returned a 0-based index as a
 1-based line, which is exactly the class of error that a second, independent check (does the range end on `}`?)
 catches in seconds.
+
+## 2026-12-08 · r2127 — GUI-5 in `boot.js`: a cite names a statement as often as a definition
+
+Continuing the row by file, `boot.js` was the largest block (43 rows → 9). Its seams are `core->`/`game->` wiring, so
+the citation almost never points at a C++ function body: it points at the **statement** the seam supplies, or at the
+**definition** whose value the seam exposes. Both shapes must be read before a number moves, and the difference decides
+the edit:
+
+- *statement pointers* stay one line: `core->Time.GetHour` is the DAYTIME targeting row at `EffectQueue.cpp:2405`, cited
+  as `2425` (twenty lines into the IWD2 stat rows); `game->GetGlobal("CHAPTER", 0)` is the CHAPTER_CHECK row at `:2451`,
+  cited `2444`; `EventMgr::MouseDown` is `GameControl.cpp:1289`, cited `1288`; `EF_TEXTSCREEN` is `Interface.cpp:805–806`,
+  cited `803` (the function's closing brace).
+- *definition pointers* take the whole span: `GlobalTimer::SetScreenShake` `:266–278` (cited 150–156 — a different
+  function's tail), `Interface::IsAvailable` `:1287–1290` (cited 543–546), `DisplayMarkupString`
+  `DisplayMessage.cpp:139–144` (cited 133–138), `GameControl::SetScreenFlags` `:2775–2781` (cited 315–320),
+  `DrawSelf` `:577–623` (cited 576), `CheckItemType` `:3019–3022` (cited 3011–3014), `LoadEncoding` `:1607–1662`
+  (cited 3045–3093), `LoadGemRBINI` `:1497–1604` (cited 1497–1591).
+- *numbers right, shape wrong* → reworded, never renumbered: `GameGetPartyGold`/`GameGetFormation`
+  `GUIScript.cpp:4877–4887,:4931–4953` was already correct (the check matched the second name against the first range);
+  the same for `Projectile.cpp:222` (`DisplayMessage` is the class of `displaymsg`) and `:1560,1491` (the `VVC`
+  pointers). `GameData::ModifyColor (:573)` + `GetColorName (:575)` replaces one drifted range that contained neither.
+- *wrong file, not drift*: `Interface::SetEventFlag` is a header inline (`Interface.h:715`, cited as
+  `Interface.cpp:617–620` — a different member) and `HandleFlags (GUIScript.cpp:355–358)` names a file that never
+  mentions it. Both stay **open** rather than being "fixed" to a plausible line: the next block has to find what the
+  seam really mirrors.
+
+One measurement kept a checker rule out. `GameScript.cpp:360` is `{ "objitemcounteq", GameScript::NumItems, 0 }` — the
+registration row a `StatTriggerLinks.js` cite means, and a shape no rule can match against the JS's uppercase keyword.
+Before teaching the checker a lowercase-quoted-string rule I counted the class: **25 of 806 rows**. Too few to justify
+weakening the check; they are settled by reading, like the rest.
+
+The tooling stayed throwaway (`grb-tmp/cite-fix.mjs`), and its second strategy was the round's first lesson: the
+`--suggest` output alone cannot tell a definition from a call, so the tool now prefers a definition-shaped mention and
+falls back to a call-shaped one, marking the latter with `*`. Every applied span was then verified against its body —
+four `boot.js` definitions re-read end to end, and the remaining spans all end on their `}`.
