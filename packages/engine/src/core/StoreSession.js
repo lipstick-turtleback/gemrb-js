@@ -60,7 +60,7 @@ export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) 
 		...d,
 		Price: d.price,
 		DrinkName: d.nameStrRef,
-		Strength: d.strength, // STODrink::Strength (Store.h:103) — GulpDrink law
+		Strength: d.strength, // STODrink::Strength (Store.h:105) — GulpDrink law
 	}));
 	s.cures = rec.cures.map((c) => ({ CureResRef: c.resref, Price: c.price }));
 	s.DrinksCount = s.drinks.length;

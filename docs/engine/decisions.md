@@ -9470,3 +9470,45 @@ copy-paste trio (`:1130,:1131,:1133`, one of them a `//bg2` alias). `ScriptTable
 Two-of-two on struct/class spans: `SpawnEntry` and `VariableSpec` were cited at the fields of
 the *enclosing* `SpawnHeader`-style struct rather than at their own declarations
 (`IniSpawn.h:91–97`, `104–111`).
+
+## 2026-12-07 · r2145 — GUI-5: fourteen core files (15 rows); a name can live in another file
+
+Fourteen more core modules are clean and the backlog is 257. This batch was mostly
+off-by-a-few-lines drift, but three rows were not drift at all and are worth naming.
+
+**A name can be in the wrong file entirely.** `FileCache.js` cited `ResolveCase
+(FileCache.cpp:24–25)`; `FileCache.cpp` never mentions it. The case-insensitive cache
+lookup is upstream's `FileExists (FileCache.cpp:25)` plus `ResolveCase
+(System/VFS.cpp:349)`, so the honest cite is two cites, one name each — the same
+"one name, one file, one range" rule that `A / B (x–y)` broke in r2144, now applied
+to a pairing that spans two files.
+
+**An enum is a header declaration, not a .cpp function.** `BundleDirectory` is
+`System/VFS.h:40–44`; `VFS.cpp:139–151` is only the Apple `switch` over it. Same
+family as r2144's `ClearDialogStart` header inline: the port mirrored a *use* of the
+declaration and cited the use as if it were the definition. The sibling `BundlePath`
+was two lines early (`133–165` for `135–165`).
+
+**Case is part of the name.** `PathFinder.js` wrote `StepRadius (PathFinder.cpp:613)`
+over its own `STEP_RADIUS`; upstream spells the constant in SCREAMING_SNAKE, so the
+cite could never resolve in the name slot. The upstream spelling is the citation.
+
+Two more shapes worth keeping:
+
+- A name in the slot that belongs to an enclosing construct: `Searchmap.js` had
+  `Region (Region.h:88–90)`, but that span is the `SEARCHMAP_TILE_*` block — the
+  class is at `:147`. `Table.js` cited `TableMgr::npos` at `:30`, inside the class's
+  own doc comment (the member is `:36`).
+- A range whose tail runs into the next function: `MBStringFromString
+  (StringConversion.cpp:138–148)` stops inside `TLKStringFromString`. The "too wide"
+  class from r1940 again, and this time the checker caught it because the name no
+  longer appeared anywhere in the window.
+
+`Sprite2D::GetPitch` was cited at 103 (`UnlockSprite`), `STODrink::Strength` at 103
+(`DrinkName`'s neighbour), `PosixFile::Length`'s range started after its own
+signature, and `VEFObject::CreateCell` cited the tail of the function above it
+(`AddCell`'s `entries.push_back` at 68).
+
+Method note: all fifteen replacements were applied by exact-substring assert-and-replace
+under `grb-tmp/`, one occurrence required per edit, so a prose drift aborts instead of
+silently mangling a line.

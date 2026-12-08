@@ -71,7 +71,7 @@ export class Sprite2D {
 		return c;
 	}
 
-	/** GetPitch (Sprite2D.h:103). */
+	/** GetPitch (Sprite2D.h:99). */
 	getPitch() {
 		return this.pitch;
 	}

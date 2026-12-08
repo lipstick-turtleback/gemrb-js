@@ -175,7 +175,7 @@ export class OpcodeRegistry {
 		return this.opcodes[opcode];
 	}
 
-	/** Opcodes[opcode].Flags (EffectQueue.cpp:1235) — 0 when unbound. */
+	/** Opcodes[opcode].Flags (EffectQueue.cpp:1236) — 0 when unbound. */
 	getOpcodeFlags(opcode) {
 		const d = this.getOpcodeDesc(opcode);
 		return d ? d.flags : 0;

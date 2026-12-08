@@ -140,7 +140,7 @@ export class KeyMap {
 		return true;
 	}
 
-	/** LookupFunction (KeyMap.cpp:122–125). */
+	/** LookupFunction (KeyMap.cpp:130–133). */
 	lookupFunction(name) {
 		return this.keymap.get(name);
 	}

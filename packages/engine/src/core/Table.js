@@ -18,7 +18,7 @@
 import { parse2da, Table2da } from "../plugins/2DAImporter/2DAImporter.js";
 import { strtosigned, strtounsigned } from "./globals.js";
 
-/** TableMgr::npos (TableMgr.h:30). */
+/** TableMgr::npos (TableMgr.h:36). */
 export const TABLE_NPOS = -1;
 
 /** Table — the faithful TableMgr interface over a core Table2da. */

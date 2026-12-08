@@ -91,7 +91,7 @@ export const IE_VVC_FACE = Object.freeze({
 	FIXED: 0x00000008,
 });
 
-// CycleType (ScriptedAnimation.cpp:11–20).
+// CycleType (ScriptedAnimation.cpp:22–32).
 const CycleType = Object.freeze({
 	Illegal: 0,
 	One: 1,

@@ -76,7 +76,7 @@ export class StringView {
 		this.erase(0);
 	}
 
-	/** MakeString (StringView.h:132–135) — an owned copy. */
+	/** MakeString (StringView.h:138–141) — an owned copy. */
 	makeString() {
 		return this.cStr();
 	}

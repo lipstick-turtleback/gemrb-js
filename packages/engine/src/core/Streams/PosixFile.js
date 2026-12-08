@@ -26,7 +26,7 @@ export class PosixFile {
 		this.out = null;
 	}
 
-	/** Length (PosixFile.cpp:38–45) — fseek to the end, ftell, then fseek back to **0**. */
+	/** Length (PosixFile.cpp:33–40) — fseek to the end, ftell, then fseek back to **0**. */
 	length() {
 		const size = this.#size();
 		this.pos = 0; // :43 fseek(file, 0, SEEK_SET)

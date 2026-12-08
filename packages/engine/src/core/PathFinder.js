@@ -139,7 +139,7 @@ const randomY = [
 ];
 export const GL = Object.freeze({ NORMAL: 0, PASS: 1, REBOUND: 2 }); // Map.h:111–114
 
-/** StepRadius (PathFinder.cpp:613) — navmap pixels along x, an eighth of a tile. */
+/** STEP_RADIUS (PathFinder.cpp:613) — navmap pixels along x, an eighth of a tile. */
 const STEP_RADIUS = 2.0;
 
 /**

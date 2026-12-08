@@ -318,10 +318,10 @@ export function binaryPath() {
 	return vfsConfig.AbsoluteGemRBPath;
 }
 
-/** BundleDirectory (VFS.cpp:139–151) — verified, unit-tested (batch49-vfs.test.js). */
+/** BundleDirectory (System/VFS.h:40–44) — verified, unit-tested (batch49-vfs.test.js). */
 export const BundleDirectory = Object.freeze({ BUNDLE: 0, RESOURCES: 1, PLUGINS: 2 });
 
-/** BundlePath (VFS.cpp:133–165) — verified, unit-tested (batch49-vfs.test.js). */
+/** BundlePath (VFS.cpp:135–165) — verified, unit-tested (batch49-vfs.test.js). */
 export function bundlePath(dir = BundleDirectory.BUNDLE) {
 	// Host seam: VFS.cpp:133–165 uses Apple CFBundle resource lookup.
 	const provider = platformFilesystem?.bundlePath;

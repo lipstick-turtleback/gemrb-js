@@ -87,7 +87,7 @@ function evictCacheBytes() {
 /** config.CachePath stand-in (Interface.cpp: CachePath defaults to "<home>/Cache"). */
 export const CachePath = "Cache";
 
-/** FileExists/ResolveCase (FileCache.cpp:24–25): a cache filename is case-insensitive. */
+/** A cache filename is case-insensitive: FileExists (FileCache.cpp:25) / ResolveCase (System/VFS.cpp:349). */
 function cacheKey(path) {
 	if (cacheDirectory.has(path)) return path;
 	const folded = path.toLowerCase();

@@ -115,7 +115,7 @@ export class VEFObject {
 		this.entries.push(entry);
 	}
 
-	/** CreateCell (VEFObject.cpp:60–67). */
+	/** CreateCell (VEFObject.cpp:71–78). */
 	createCell(res, start, end) {
 		const sca = this.gamedata?.getScriptedAnimation?.(res, false) ?? null;
 		if (sca && end !== 0xffffffff) {

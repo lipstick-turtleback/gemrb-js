@@ -103,7 +103,7 @@ export function stringFromTLK(bytes, tlkEncoding) {
 	return stringFromEncodedData(bytes, tlkEncoding.encoding);
 }
 
-/** MBStringFromString (StringConversion.cpp:138–148) — string → UTF-8 bytes,
+/** MBStringFromString (StringConversion.cpp:132–142) — string → UTF-8 bytes,
  * truncated at the first null. */
 export function mbStringFromString(str) {
 	const bytes = new TextEncoder().encode(str);
