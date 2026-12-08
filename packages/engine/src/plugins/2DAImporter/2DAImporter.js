@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/2DAImporter/2DAImporter.cpp plugins/2DAImporter/2DAImporter.h
 // Purpose: 2DAImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

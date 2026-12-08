@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 100% (ported) / 100% (verified)
+// Readiness: 100% (ported)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

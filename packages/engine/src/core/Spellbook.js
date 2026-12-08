@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spellbook.cpp core/Spellbook.h
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
-// Readiness: 99% (partial) / 85% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

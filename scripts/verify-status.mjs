@@ -14,6 +14,7 @@
 // Appends a "Verification status" section to docs/engine/port-status.md (the single source of truth).
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { disposition, LIVE, parseRows } from "./check-found-issues.mjs";
 import { loadManifest } from "./manifest-io.mjs";
 import { countMarkers } from "./verify-status-core.mjs";
 
@@ -64,6 +65,24 @@ const locPct = (n) => (mustPortLoc ? ((100 * n) / mustPortLoc).toFixed(1) : "0.0
 const structuralPct = locPct(realisticDoneLoc);
 const remainingPct = locPct(mustPortLoc - realisticDoneLoc);
 
+// The tiers count TESTS. They cannot see a divergence the audits found, so the
+// section has to carry the ledger's open rows itself (wave 17 filed 52 while this
+// table read "proven 100.0%").
+let openFindings = 0;
+let openP2 = 0;
+try {
+	const ledger = readFileSync(LIVE, "utf8");
+	const lines = ledger.split("\n");
+	for (const row of parseRows(ledger)) {
+		if (row.disposition !== "open") continue;
+		openFindings++;
+		const sev = (lines[row.line - 1] ?? "").split("|").map((c) => c.trim())[2] ?? "";
+		if (sev.startsWith("P2")) openP2++;
+	}
+} catch (error) {
+	console.error(`verify-status: cannot read ${LIVE}: ${error.message}`);
+}
+
 const total = unchecked + reviewed + verified;
 const pct = (n) => (total ? ((100 * n) / total).toFixed(1) : "0.0");
 const lines = [
@@ -96,7 +115,7 @@ const lines = [
 				"",
 			]
 		: []),
-	`**Realistic working parity — two separate gaps:**`,
+	`**Realistic working parity — ${openFindings ? "three" : "two"} separate gaps:**`,
 	`1. **Structural:** engine-wide faithful-port coverage is ~${structuralPct}% LOC; the "Remaining`,
 	`   (realistic)" line above is the ~${remainingPct}% LOC still un-transcribed (unported slices of the`,
 	`   partial files). Filling every \`not implemented:\` stub ≠ 100% structural coverage.`,
@@ -111,6 +130,14 @@ const lines = [
 		: []),
 	`   The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked`,
 	`   ports, wire their injected services, and pin the behavior with headless tests.`,
+	...(openFindings
+		? [
+				`   **Third gap — known divergences:** ${openFindings} open row(s) in [\`found-issues.md\`](found-issues.md)`,
+				`   (${openP2} of them P2) are proven differences against the oracle in code this table counts as`,
+				`   verified. A marker records that a test exists, never that the law is right, so the proven`,
+				`   figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".`,
+			]
+		: []),
 	"",
 	...(unpinned.length
 		? [

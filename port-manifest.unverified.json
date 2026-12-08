@@ -139,6 +139,21 @@
 			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js including the Reaction/Happiness/IDS family (r560) the item family NumItems/NumItemsParty/TotalItemCnt/Contains/StoreHasItem/HasItem/ItemIsIdentified/HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real/Acquired/PartyHasItem/Identified/InventoryFull (r561) and the spell/death/surge/damage family BreakingPoint/NumDead/SummoningLimit/HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell/DamageTaken/HPLost (r562) and the BitCheck/Global* variable-combination family (r563, VariableLinks.js) and the HPPercent/CheckSkill/RandomNum/OpenState/IsLocked/Level/NumTimesInteracted families (r564) and the state/actor-status family IsTeamBitOn/InPartySlot/IsAClown/IsGabber/IsActive/InTrap/School/ObjectActionListEmpty/ActionListEmpty/CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (r565) and the location/visibility family PersonalSpaceDistance/AtLocation/NearLocation/Trigger/CreatureHidden/BecameVisible/IsOverMe/InLine/NearSavedLocation (r566) and the party family PartyCount/Alive (+numinparty aliases)/LevelParty/PartyGold/CheckPartyLevel/CheckPartyAverageLevel/EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (r567) and the spell-effect counter family HasBounce/HasImmunity/NumMirrorImages/BouncingSpellLevel/NumBouncingSpellLevel/ImmuneToSpellLevel/NumImmuneToSpellLevel/TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (r568) and the marked-spell/object + proficiency + combat family SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMarkedObject/Proficiency/ExtraProficiency/ActuallyInCombat (r569, + Actor.getProficiency) and the weapon family OutOfAmmo/HaveUsableWeaponEquipped/HasWeaponEquipped (+typo/EE aliases)/IsWeaponRanged/InWeaponRange/ChargeCount/Sequence (r570)) + variable/dialog triggers. r847 +7 AnimState/AreaFlag/Frame/OnScreen/CalendarDay(+GT/LT) triggers in StatTriggerLinks.js (getStance, map.AreaFlags, getAnimation.frame range, viewport.pointInside, calendar.getCalendarDay(gameTime/day_size)). r848 +4 Summoned/Reset (matchTrigger summoned/reset globalID), InMyGroup (IE_SPECIFIC equality), Vacant (ST_AREA getActorCount/getActor, IF.USEEXIT + isInExtendedParty); added ST_AREA to the ScriptableType destructure. r849 +3 IsRotation (getOrientation==int0), ModalState (objectParameter retarget, Modal.State==int0), MovementRate (getBase IE_MOVEMENTRATE, immobile->0, ==int0). r850 +5 IsFacingObject (getOrient), IsExtendedNight (AREA_TYPE.EXTENDED_NIGHT), IsWeather (weatherBits&int0==int1), IsCreatureHiddenInShadows (Modal.Stealth), IsPathCriticalObject (IE_MC_FLAGS&0x2000); added AREA_TYPE/getOrient/Modal imports. r851 +9 verified triggers: IsFacingSavedRotation, OriginalClass, HasDLC, StoryModeOn, IsInGuardianMantle, AreaRestDisabled, FallenPaladin, FallenRanger and IsPlayerNumber (stat-trigger-links.test.js, through IDS dispatch). r852 +8 event predicates and 2 aliases: TargetUnreachable, TrapTriggered, TurnedBy, SpellCast/Priest/Innate/OnMe, SecretDoorDetected, TriggerClick and FailedToOpen (event-triggers.test.js). r853 +15 verified area/name/flag/modal/movement bindings and verified ModalState and MovementRate through IDS dispatch (area-xp-triggers.test.js, stat-trigger-links.test.js). r854 +8 predicates and 5 inventory aliases verified in stat-trigger-links.test.js. r855 +13 verified class-level, unselectable/combat-counter, enemy-visibility and CanTurn predicates (stat-trigger-links.test.js). r856 verified CurrentAmmo against the initialized slot table and inventory (stat-trigger-links.test.js). r857 +18 creature-count, spellbook and help bindings, verified in stat-trigger-links.test.js and event-triggers.test.js. r858 +13 dialogue and LOS bindings through DialogLinks.js and StatTriggerLinks.js (dialog-links.test.js). r859 finish-all-transcription: the trigger dispatch table is now fully covered (every triggernames entry; nexttriggerobject stays inline/NULL). Landed the pending misc batch (InCutSceneMode, CheckAreaDiffLevel, NightmareModeOn/IsHeartOfFuryModeOn, Delay, RandomStatCheck + Bones/Interface::Roll, Unusable, SystemVariable, UsedExit, IsTouchGUI, Assign/Eval TODO stubs, E/GT/LT, CutSceneBroken, WeaponEffectiveVs/WeaponCanDamage TODO stubs, INI, IsForcedRandomEncounterActive, StuffGlobalRandom, calanderday typo trio, reserved no-ops) plus OnIsland (GetPolygon2DA ISLANDxx.2da cache), IsSpellTargetValid (MSO flags) and PCInStore. Owner directive: mechanical-copy-only mode — new handlers are marked unverified, mechanically translated; verification/tests deferred. CENSUS r863: engine-complete. The name-absent residue is false positives — ordinal/GT-LT selectors are generated string keys and ID_*/*_Trigger handlers register under unprefixed keys; the full dispatch was verified complete in r859. r1263: the EE WeaponEffectiveVs/WeaponCanDamage TODO stubs and INI stream probe are pinned in stat-trigger-links-verify.test.js; StatTriggerLinks now has 0 unchecked markers.",
 			"portPercent": 100
 		},
+		"core/MoviePlayer.cpp": {
+			"loc": 144,
+			"functions": 10,
+			"kind": "port",
+			"wave": 8,
+			"status": "ported",
+			"target": "packages/engine/src/core/MoviePlayer.js",
+			"tests": [
+				"packages/engine/test/batch47-movieplayer.test.js",
+				"packages/engine/test/r1750-wave14-b3.test.js"
+			],
+			"round": 1750,
+			"notes": "state machine + subtitle toggle + frame timer (frameskip) + Play loop + MoviePlayerControls (installed as the window front subview and removed again, wave-14 S2-02) + SubtitleSet (RenderInBuffer); DecodeFrame codec / VideoBuffer rendering are the host video seam (clock/sleep/swapBuffers injected) wave 17 W17-S1-01: the web host installs a <video> shim and answers getMoviePlayer: () => null, so the ported MoviePlayer law is never exercised on the default backend.",
+			"portPercent": 100
+		},
 		"core/Scriptable/Container.cpp": {
 			"loc": 181,
 			"functions": 12,
@@ -155,6 +170,40 @@
 			],
 			"depthPercent": 48.6,
 			"methodsCensus": true,
+			"portPercent": 100
+		},
+		"core/Spell.cpp": {
+			"loc": 386,
+			"functions": 7,
+			"kind": "port",
+			"wave": 1,
+			"status": "ported",
+			"target": "packages/engine/src/core/Spell.js",
+			"tests": [
+				"packages/engine/test/spell.test.js",
+				"packages/engine/test/batch80-spellcast.test.js",
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
+			],
+			"round": 1264,
+			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept + clone() + spell-number resolution (moved from GSUtils) + dual-cased owner APIs + GetSpellDistance (moved from GSUtils) · r1264: GetSpellDistance releases every acquired spell reference before both return branches (GSUtils.cpp:2029), pinned with real RCCache counts in batch82-cast-end.test.js. wave 17 W17-S4-02: getEffectBlock's spellfocus/spldurat seams have no supplier and the cfb bag lacks pstflags, so PST's duration/onset override and IWD2's spell-school bonus are unreachable.",
+			"portPercent": 100
+		},
+		"core/Streams/FileCache.cpp": {
+			"loc": 46,
+			"functions": 0,
+			"kind": "port",
+			"wave": 0,
+			"status": "ported",
+			"round": 1262,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): CacheCompressedStream; CachePath is an in-memory map (deviation: no filesystem write seam) · r989: Retained ARE extraction checks the declared length before cache publication. · r1262: CacheFileStream now mirrors FileStream random-access writes, seek origins/EOF refusal and close-at-size; createCacheStream owns the engine cache write used by running-save ARE extraction. wave 17 W17-S1-03: the CachePath constant hard-codes \"Cache\" and ignores a host-supplied value (upstream default ./Cache2, InterfaceConfig.h:48).",
+			"target": "packages/engine/src/core/Streams/FileCache.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/sav.test.js",
+				"packages/engine/test/area-swapout.test.js",
+				"packages/engine/test/save-pipeline.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/TileMap.cpp": {
@@ -258,6 +307,26 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/engine/src/plugins/ACMReader/unpacker.js",
+			"portPercent": 100
+		},
+		"plugins/AREImporter/AREImporter.cpp": {
+			"loc": 2621,
+			"functions": 43,
+			"kind": "parser",
+			"wave": 1,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/AREImporter/AREFormat.js",
+			"round": 1458,
+			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from the archived @grb/core (absorbed into packages/engine) formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO the archived @grb/core (absorbed into packages/engine) imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept. · r943: container items go through core->ReadItem. · r946: map services copied by descriptor (live accessors). · r981: live PutArea (AREImporter.cpp:1686–2614) — exportArea builds the BG2 V1.0 record from the live map (actors with embedded PutActor CREs and GemRB stubs, regions, doors, containers + items after ConsolidateContainers, shared vertex pool in PutVertices order, spawns, entrances, locals, notes, animations, explored bitmap) for serializeAre; weather, songs, rest header and ambients come from the loaded record the Map keeps. Tiled objects are not written. Import keeps door OriginalName, actor stub ignored fields, entrance garbage and animation unknown48. r991: GetTrap/GetSortedTraps/PutTraps (AREImporter.cpp:1350–1403,2413–2483,2575–2586) write and restore dormant projectile traps; pinned by are-write.test.js and the synthetic ARE round trip. r1211: GetDoor preserves SearchmapPoint for open/closed impediment coordinates (:935–947), verified by door collision and the ARE round trip. r1306: empty area variable tables load scoped initial values via the boot-wired service; saved locals suppress the fallback (AREImporter.cpp:1581–1593). r1458: area-anim RandStart law applied at import — frame = RAND(0,startFrameRange-1) via the roll dep (AREImporter.cpp:1205–1209) and startFrameRange cleared; was deferred to an unused Math.random helper (areaAnimStartFrame, now mirroring the same law). boot passes roll: interfaceRoll. Pinned: r1458-rng-law-pins.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test) wave 17 W17-S2-01: the IWD2 info-point AlternatePoint is decoded and stored but the exporter never writes it (AREImporter.cpp:2150–2153) — every area change and save drops it.",
+			"tests": [
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/boot-scripts.test.js",
+				"packages/engine/test/terrain-tilemap.test.js",
+				"packages/engine/test/are-write.test.js",
+				"packages/engine/test/are-write-real.test.js",
+				"packages/engine/test/r1752-are-writer.test.js"
+			],
+			"purpose": "Decode area geometry, entities, encounters, and persistent exploration.",
 			"portPercent": 100
 		},
 		"plugins/AREImporter/AREImporter.h": {

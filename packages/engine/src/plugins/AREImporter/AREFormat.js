@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/AREImporter/AREImporter.cpp
 // Purpose: Decode area geometry, entities, encounters, and persistent exploration.
-// Readiness: 100% (verified)
+// Readiness: 100% (ported)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

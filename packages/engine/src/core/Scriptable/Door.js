@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Door.cpp core/Scriptable/Door.h
 // Purpose: Door implementation for world entities and their state.
-// Readiness: 99% (partial) / 75% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

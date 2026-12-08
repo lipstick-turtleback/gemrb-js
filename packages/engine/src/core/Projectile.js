@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 99% (partial) / 80% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Movable.cpp core/Scriptable/Movable.h
 // Purpose: Actor route requests, movement steps, collision, and orientation.
-// Readiness: 99% (partial) / 95% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 99% (partial) / 68% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5477,7 +5477,13 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CheckOnDeath (Actor.cpp:5788–5922) — verified, unit-tested (r1553-actor-checkondeath.test.js). */
+	/** CheckOnDeath (Actor.cpp:5788–5922) — known divergent, deliberately carries no
+	 * tier marker: wave 17 (W17-S3-01) found this body still builds `${scriptName}_DEAD`
+	 * without upstream's 32-char `ieVariable` guard and ERROR log (:5867–5876) — the
+	 * third site of the W16-S3-06 family, the same file and law as the two that were
+	 * fixed. The r1553 pin never covered that limb, so the method leaves the tier
+	 * population (and the proven figure) until the row is fixed and re-pinned; see
+	 * docs/engine/found-issues.md (W17-S3-01). */
 	checkOnDeath() {
 		if (this.InternalFlags & IF.CLEANUP) return true;
 		// drop loot ASAP, in case scripts will DestroySelf the actor before we can clean up

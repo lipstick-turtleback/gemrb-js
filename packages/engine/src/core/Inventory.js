@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Inventory.cpp core/Inventory.h
 // Purpose: Inventory implementation for core engine behavior.
-// Readiness: 99% (partial) / 57% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

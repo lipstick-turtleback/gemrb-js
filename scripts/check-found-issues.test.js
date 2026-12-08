@@ -132,3 +132,28 @@ test("disposition reads the ledger's real spellings", () => {
 	assert.equal(disposition("`documented r1959`"), "other");
 	assert.equal(disposition("`open` — 27/70 names fixed"), "open");
 });
+
+test("a wave row is a row: the audit id scheme is parsed and checked", () => {
+	// Waves 16 and 17 file one row per auditor finding under `W<wave>-S<slice>-<nn>`.
+	// Until wave 17's close the parser's id pattern was `^[A-Z]{2,4}-\d+$`, so all of
+	// them were skipped: 45 wave-16 rows and 36 wave-17 rows carried a status that no
+	// instrument read, and the ledger's row count did not move when they were filed.
+	const rows = parseRows(
+		`${HEAD}${row("W17-S6-01", "open")}\n${row("W16-S1-01", "fixed r1766")}\n`,
+	);
+	assert.deepEqual(
+		rows.map((r) => [r.id, r.disposition]),
+		[
+			["W17-S6-01", "open"],
+			["W16-S1-01", "fixed"],
+		],
+	);
+	const root = fixture([row("W17-S4-01", "open")], [row("W17-S4-01", "fixed r2200")]);
+	try {
+		const { problems } = scanLedger(root, { floors: NO_FLOORS });
+		assert.equal(problems.length, 1, "a wave row must be able to contradict itself");
+		assert.equal(problems[0].id, "W17-S4-01");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});

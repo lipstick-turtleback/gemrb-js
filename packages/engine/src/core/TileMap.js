@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/TileMap.cpp core/TileMap.h
 // Purpose: TileMap implementation for core engine behavior.
-// Readiness: 100% (ported) / 70% (partial)
+// Readiness: 100% (ported)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

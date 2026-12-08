@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.cpp core/Interface.h
 // Purpose: Interface implementation for core engine behavior.
-// Readiness: 99% (partial) / 44% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

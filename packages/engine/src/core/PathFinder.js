@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/PathFinder.cpp core/PathFinder.h
 // Purpose: PathFinder implementation for core engine behavior.
-// Readiness: 99% (partial) / 80% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

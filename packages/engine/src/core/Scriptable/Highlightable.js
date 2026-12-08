@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Highlightable.cpp core/Scriptable/Highlightable.h
 // Purpose: Highlightable implementation for world entities and their state.
-// Readiness: 99% (partial) / 90% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

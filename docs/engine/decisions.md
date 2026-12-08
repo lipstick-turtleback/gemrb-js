@@ -10355,3 +10355,46 @@ persistent-button table. That is the resolves-but-wrong class first recorded for
 and the second time it has hidden a whole block from the guard. The tail drifted the other way:
 `StartOver`'s buttons two late, `CancelPress`'s `CreatePlayer` `:265` for `266`, `import CharGen9`
 `:258` for `259`. Ratchet 33 → 32 (DOC-22).
+
+## 2026-12-08 — wave 17 closes: the readiness figures now carry the audit's debt
+
+Six auditors re-verified the tree against the oracle (report:
+`audit-parity-wave17-2026-12-08.md`, six slice files, 52 rows in `found-issues.md`). The verdict is
+the one wave 16 reached one layer out — the machinery is complete, the wiring and the record are not —
+so this entry records what that does to the **status numbers**, not the findings themselves.
+
+`port-status.md` had two overclaims, both now computed instead of asserted:
+
+- **`verified` was read as "faithful".** It means "a named test exists", and 13 open P2 divergences
+  live in code carrying the marker. The report now parses `found-issues.md` and prints the open rows
+  in _At a glance_ (`59 rows — 0 P0 · 0 P1 · 13 P2 · 42 P3`), a new _Open verification findings_
+  section right above _Where everything lives_, and a third gap in the verification paragraph that
+  says the proven figure is an upper bound. The generator imports the ledger parser from
+  `scripts/check-found-issues.mjs` rather than growing a second one.
+- **A `removed` entry was reported as a broken target.** `port-status` checked every path token in
+  every `entries` target, including the r1629 area-census row whose target cell is the prose that
+  explains the deletion — so the single source of truth carried a permanent "missing target" warning.
+  `removed` rows are now skipped (they exist to record a deletion).
+
+The ledger's own claim was corrected where a P2 disproved it: `core/MoviePlayer.cpp` (the host never
+runs the ported law, W17-S1-01), `core/Streams/FileCache.cpp` (W17-S1-03), `plugins/AREImporter/AREImporter.cpp`
+(the IWD2 alt-point write-back, W17-S2-01) and `core/Spell.cpp` (the spellfocus/spldurat seams,
+W17-S4-02) drop from `verified` back to `ported`, each with the row in its `notes`; `port:files`
+regenerates their "Readiness:" headers from that status. `plugins/GUIScript/GUIScript.cpp` keeps
+`done` on purpose — its kind is `replaced` (the Python GUI is replaced, not ported), so its status is
+a disposition, not a verification claim; the P2 in its JS counterpart rides the queue instead. The
+pending queue grows from 11 to **19** contracts: eight P2 items, one per fixable family
+(`wave17-default-ticks`, `-efftext-feedback`, `-effectref-names`, `-python-bridge-bags`,
+`-guiscript-stale-refusals`, `-spell-focus-duration`, `-iwd2-altpoint`, `-movie-host`). The structural
+coverage figure does **not** move (93.7%): the audit found no missing file, method or registry entry,
+so nothing became structurally unported — what changed is what may be called faithful.
+
+Two instruments changed with it. The ledger guard (`scripts/check-found-issues.mjs`) only recognised
+`^[A-Z]{2,4}-\d+$`, so all 45 wave-16 and 52 wave-17 rows were invisible to it — a row could carry
+any status, including a contradiction, and the count never moved; wave ids are parsed now and pinned
+by a test that builds a self-contradicting wave row. And `Actor.checkOnDeath`'s marker drops out of
+the tier population entirely (968 verified / 1 reviewed): its r1553 pin never covered the
+`${scriptName}_DEAD` limb upstream guards at `Actor.cpp:5867–5876` (W17-S3-01), and neither "verified"
+nor "reviewed against upstream" is true of a body an audit has just disproved. The ratchet baseline
+(`docs/engine/verification-baseline.json`) is lowered deliberately with it — the only sanctioned way
+to move it down — and `check-test-pins`/`verify-status --strict` stay green on the new numbers.

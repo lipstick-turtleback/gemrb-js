@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/TextEdit.cpp core/GUI/TextEdit.h
 // Purpose: TextEdit implementation for game controls and interface behavior.
-// Readiness: 100% (verified) / seam
+// Readiness: 100% (verified)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

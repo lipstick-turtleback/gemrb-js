@@ -1389,8 +1389,8 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-12-08",
-		"round": 1617,
-		"updated": "2026-11-29",
+		"round": 2177,
+		"updated": "2026-12-08",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
 			"date": "2026-11-16",
@@ -1599,6 +1599,112 @@
 			"title": "Re-pin e2e after core parity",
 			"detail": "Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.",
 			"source": "AGENTS.md rule 8"
+		},
+		{
+			"id": "wave17-default-ticks",
+			"priority": "P2",
+			"title": "defaultTicksPerSec: a number supplied to ten function calls",
+			"detail": "boot supplies ctx.defaultTicksPerSec as the number 15 (boot.js:2963, :3083, :5062; Core.js:230), but ten handler sites in plugins/PSTOpcodes/PSTOpcodes.js (:277, :316–317, :334, :511, :621) and plugins/IWDOpcodes/IWDOpcodes.js (:810–811, :1101, :2351) call it as a function — upstream reads core->Time.defaultTicksPerSec as a value everywhere (PSTOpcodes.cpp:738, IWDOpcodes.cpp:2447/2449/2409/1218). With the real builders Overlay and AreaEffect throw TypeError, convertTiming alone gates 13 PST call sites, and EffectQueue.js:1262 has no try/catch. The two unit pins that should have caught it supply `() => 15` (batch57-pstopcodes.test.js:342, batch58-iwdopcodes.test.js:775,791), so the fix must change the pins to boot's number at the same time.",
+			"cites": [
+				"PSTOpcodes.cpp:738",
+				"IWDOpcodes.cpp:2447",
+				"Core.cpp:230",
+				"found-issues.md W17-S4-05"
+			],
+			"source": "docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md §7"
+		},
+		{
+			"id": "wave17-efftext-feedback",
+			"priority": "P2",
+			"title": "Pass the vendored efftext table to OpcodeRegistry.init",
+			"detail": "Globals::Init's efftext half is ported exactly (OpcodeRegistry.init takes the table, lookupEffText scans it) but boot.js:5109 passes `{ hasFeature }` and nothing else, so every EffectDesc.strref stays INVALID (OpcodeRegistry.js:29) and applyEffect's displayStringName early-returns on INVALID (EffectQueue.js:1247; DisplayMessage.cpp:345). The five live BG2:EE rows (13 Death, 25 Poison, 39 Sleep, 68 Unsummon, 134 Petrification) and 30+ IWD2 rows never print. Wave 17 traced every hop end to end: cache.peekTable('efftext') already resolves override/bg2ee/efftext.2da, Table2da has the three methods lookupEffText uses, and displayStringName is fully implemented — the table is the only missing link, so this is a one-line wiring fix.",
+			"cites": [
+				"EffectQueue.cpp:83",
+				"EffectQueue.cpp:108–118",
+				"DisplayMessage.cpp:345",
+				"found-issues.md W17-S4-01"
+			],
+			"source": "docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md"
+		},
+		{
+			"id": "wave17-effectref-names",
+			"priority": "P2",
+			"title": "Four effect-reference names resolve to -2 (and a gate so the next one cannot)",
+			"detail": "ctx.resolveEffect is fed names no desc/ids row defines: PST fx_overlay passes 'ArmorClassModifier' where the oracle's ref is 'ACVsDamageTypeModifier' (PSTOpcodes.cpp:688) at five sites, so shield / black barbed shield / protection-from-evil / submerge-the-will lose the AC limb and each cast logs ERROR; IWD2 LichTouch (0xfb) passes 'HoldCreature' for 'State:Hold' (IWDOpcodes.cpp:299) so the hold half is dead; the simulacrum arm passes 'LevelDrain' for 'LevelDrainModifier' (FXOpcodes.cpp:826,6863); the DisplayString suppression guard asks for 'Protection:DisplayString' instead of 'Protection:String' (FXOpcodes.cpp:830,4552). Fix the four names and add scripts/check-effectrefs.mjs — a diff of every resolveEffect/createEffect string against the 513 registered EffectDesc names, with one allowlisted upstream quirk ('Charm', IWDOpcodes.cpp:284, a no-op on both sides).",
+			"cites": [
+				"PSTOpcodes.cpp:688",
+				"IWDOpcodes.cpp:299",
+				"FXOpcodes.cpp:826",
+				"FXOpcodes.cpp:830",
+				"found-issues.md W17-S4-06…-09"
+			],
+			"source": "docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md §7"
+		},
+		{
+			"id": "wave17-python-bridge-bags",
+			"priority": "P2",
+			"title": "The Python bindings sit on an object without the seams their bodies read",
+			"detail": "The 279-entry PyMethodDef surface is an exact set match again (0 missing, 0 invented, 64/64 aliases resolve), but guiScriptSvc() carries none of gameControl, itemTypes, generateAction, setCurrentContainer, getPlt, getPalette256, getTranslucentShadows — they live only on the separate guiScript bag (boot.js:6658–6800). Seven non-optional gs.<seam> reads therefore throw (W17-S5-01), reached from five UseItem sites: InventoryCommon.js:1009, :1060, pst/FloatMenuWindow.js:158, ActionsWindow.js:283, :1258 — the first real item use dies in gc.setupItemUse. Eleven more reads are ?.-guarded and silently dead (W17-S5-02), including all seven gs.log?.() refusals in spellCast/useItem, gs.setEventFlag?.(EF_SELECTION) and getCurrentContainer, so GetContainerItem/ChangeContainerItem always answer 'no container' (rule 12). This needs a decision — merge the two bags, or install the bindings on the bag the bodies were written against — not a patch.",
+			"cites": [
+				"GUIScript.cpp:11194–11279",
+				"GUIScript.cpp:11347–11427",
+				"GUIScript.cpp:11238–11245",
+				"found-issues.md W17-S5-01",
+				"found-issues.md W17-S5-02"
+			],
+			"source": "docs/engine/audit-parity-wave17-2026-12-08/05-gui-render-animation.md"
+		},
+		{
+			"id": "wave17-guiscript-stale-refusals",
+			"priority": "P2",
+			"title": "Five 'not ported yet' refusals of functions that are ported",
+			"detail": "iwd2/GUIREC.js:799 refuses the Enemy window although iwd2/Enemy.js is ported and wired from Abilities.js:20,375 (GUIREC.py:1424–1429) — three of every four IWD2 level-ups dead-end; pst/FloatMenuWindow.js:84 imports openRecordsWindow from pst/GUIREC.js and never calls it (:181–188), leaving 1 708 lines unreachable (FloatMenuWindow.py:83); LUCommon.js:136–139 refuses IDLUCommon.Levels although iwd2/IDLUCommon.js:219–231 has it (LUCommon.py:155–162); GUIPortraitCommon.js:141–143 refuses CharOverview.positionCharGenWin although iwd2/CharOverview.js:73 has it; ActionsWindow.js:1092–1100 refuses iwd2/GUISPL.openSpellBookSpellInfoWindow although iwd2/GUISPL.js:466 is a line-for-line port. The same sweep also found LUProfsSelection.js:138–151 gating upstream's IWD1/BG1-only clasweap arm on the table's existence, which loses the kit proficiency column on BG2/EE (W17-S6-13). Sweep every 'not ported' string in GUIScripts/** against the module tables in boot.js when these land.",
+			"cites": [
+				"GUIREC.py:1424–1429",
+				"FloatMenuWindow.py:83",
+				"LUCommon.py:155–162",
+				"LUProfsSelection.py:168–173",
+				"found-issues.md W17-S6-02…-13"
+			],
+			"source": "docs/engine/audit-parity-wave17-2026-12-08/06-script-layer-guiscripts.md §7"
+		},
+		{
+			"id": "wave17-spell-focus-duration",
+			"priority": "P2",
+			"title": "spellfocus / spldurat / pstflags have no supplier",
+			"detail": "Spell.getEffectBlock takes spellfocus and spldurat defaults, and none of its four call sites supplies them, so Spell.cpp:136–161 (PST's duration/onset override) and :45, :163–182 (IWD2 spell-school save bonus) never run. The same bag is missing pstflags, so pstFriendly is never computed on the cfb path (Spell.js:366 vs Spell.cpp:206) while the applySpell path does have the flag. Supply the three seams from the game tables boot already loads, and pin both game-type limbs.",
+			"cites": [
+				"Spell.cpp:45",
+				"Spell.cpp:136–182",
+				"Spell.cpp:206",
+				"found-issues.md W17-S4-02"
+			],
+			"source": "docs/engine/audit-parity-wave17-2026-12-08/04-rules-effects-items.md"
+		},
+		{
+			"id": "wave17-iwd2-altpoint",
+			"priority": "P2",
+			"title": "IWD2 info-point AlternatePoint is read but never written",
+			"detail": "AREFormat.js:421–424 decodes AlternatePoint and InfoPoint.js:115 stores it, but exportArea builds each info record without altPoint (AREImporter.js:746–770) and sets only hasInfopointDialogs (:934), so AREFormat.js:1025's hasIwd2Scriptname switch is false for every production call and :1233 writes 0,0 — upstream writes the field at AREImporter.cpp:2150–2153. Reachable through swapoutArea → putArea on every area change and every save. Archived IA-7 covers only the read half.",
+			"cites": [
+				"AREImporter.cpp:2150–2153",
+				"AREImporter.cpp:597–600",
+				"found-issues.md W17-S2-01"
+			],
+			"source": "docs/engine/audit-parity-wave17-2026-12-08/02-world-map-persistence.md"
+		},
+		{
+			"id": "wave17-movie-host",
+			"priority": "P2",
+			"title": "The web host denies its own movie player (rule 13)",
+			"detail": "apps/game/main.js:556–562 installs createWebMovieFactory() and :1235–1246 answers getMoviePlayer: () => null (comment 'movies are skipped (boot-plan)', stale since r1746). On the default web backend (videoBackend = 'sdl', main.js:237) Interface::PlayingMovie (Interface.cpp:4278–4282) is therefore permanently false and SDLVideo's BlocksEvents never takes the movie branch (SDLVideo.cpp:131–145), so the ported MoviePlayer/subtitle/frameskip/control law never runs while both implementations remain in place. Pick one: delete the shim and implement the host's MoviePlayer against the ported contract, or delete the ported law with a recorded deviation.",
+			"cites": [
+				"Interface.cpp:4278–4282",
+				"SDLVideo.cpp:131–145",
+				"MoviePlayer.cpp:41–94",
+				"found-issues.md W17-S1-01"
+			],
+			"source": "docs/engine/audit-parity-wave17-2026-12-08/01-spine-boot-io.md"
 		}
 	]
 }
