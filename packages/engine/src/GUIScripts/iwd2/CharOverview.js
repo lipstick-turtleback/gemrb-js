@@ -22,6 +22,7 @@ import { IE } from "../../includes/ie_stats.js";
 import { GTV } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { getClassRowName, getRaceRowName } from "../GUICommon.js";
+import { getKnownSpells } from "../Spellbook.js";
 // CharOverview.py:92 / :259 do `import CharGen9` inside the function; a static import here
 // is the same cycle the lazy one avoids, and is safe because both files only touch the
 // binding inside a function body.
@@ -242,7 +243,9 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 		[IE.IE_IWD2_SPELL_DOMAIN ?? 0, 0],
 	];
 	for (const [bookType, bookRef] of bookTypes) {
-		const known = svc.Spellbook_GetKnownSpells?.(myChar, bookType) ?? [];
+		// Spellbook.GetKnownSpells (Spellbook.py:75–91) — a module call, as
+		// CharOverview.py:235–240 imports the module; never an `svc` member.
+		const known = getKnownSpells(myChar, bookType, svc);
 		if (!known.length) continue;
 		let nameRef = bookRef;
 		if (nameRef === 0) nameRef = 39346 + clericKitOffset; // :244

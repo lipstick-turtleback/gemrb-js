@@ -455,8 +455,9 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	};
 	// The browser's load callback replaces the session at navigation. The
 	// GUILOAD confirmation must reach it while the old game loop is suspended.
-	const openLoadList = (options) =>
-		getLoadWindow() ?? openLoadWindow({ ...windowServices, loadReplacesSession: true }, options);
+	// GUILOAD derives "ingame" from GetView ("GC") itself (GUILOAD.py:133–137), so the
+	// host no longer supplies a loadReplacesSession boolean.
+	const openLoadList = (options) => getLoadWindow() ?? openLoadWindow(windowServices, options);
 	const hasTopWindow = () =>
 		Boolean(getTopWindow() || getSaveWindow() || getLoadWindow() || manager.modalWindow());
 	const getSingleSelection = () =>

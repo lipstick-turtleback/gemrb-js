@@ -46,6 +46,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2103 (35 slices landed)**                      | **8 names / 9 sites**      |
 | **remaining at r2104 (36 slices landed)**                      | **7 names / 8 sites**      |
 | **remaining at r2105 (37 slices landed)**                      | **5 names / 6 sites**      |
+| **remaining at r2106 (38 slices landed)**                      | **3 names / 4 sites**      |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -175,6 +176,19 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2106 — `openService`'s two neighbours: `Spellbook_GetKnownSpells` (1 site) and
+  `loadReplacesSession` (1 site).** Two more names that should never have been bag members.
+  `iwd2/CharOverview.py:235–240` does `import Spellbook` and calls `Spellbook.GetKnownSpells (MyChar, bt)`;
+  the port asked an invented `svc.Spellbook_GetKnownSpells`, so every IWD2 overview's spell-book block
+  (bard/cleric/druid/paladin/ranger/sorcerer/wizard/domain) rendered nothing. It calls the engine's own
+  `getKnownSpells` (`GUIScripts/Spellbook.js`, the `Spellbook.py:75–91` port) now. And GUILOAD's
+  "does a load replace the session?" is upstream's `GemRB.GetView ("GC")` probe (`GUILOAD.py:133–137`, the
+  same one `LoadGamePress` uses for its abandon confirmation); the port took a host boolean, so
+  `apps/game` passed `loadReplacesSession: true` unconditionally — including from the main menu, where no
+  `GC` exists. `openLoadWindow` derives it from `GetView("GC")` itself and the host member is gone.
+  Census **5 → 3 names / 6 → 4 sites**; FA-71, FA-72. Pins: `r1975-iwd2-charoverview.test.js`,
+  `r2003-iwd2-guiload.test.js`, `r2031-pst-guiload.test.js`, `gui-options.test.js`.
 
 - **r2105 — `getIniText` and `gamePath` (2 sites): two `core->` stands the facade never carried.**
   `GUIOPTExtra.PrepareINIKeyList` parses `GamePath + "/gem-" + iniFile` through Python's configparser

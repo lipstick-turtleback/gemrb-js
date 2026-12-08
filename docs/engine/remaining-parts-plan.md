@@ -2625,3 +2625,13 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     — the platform filesystem is already rooted at the install). The host member is deleted. Census
     **7 → 5 names / 8 → 6 sites**; FA-70. Pin: `r2066-svc-names.test.js`'s console/ini case on real BG2:EE
     data.
+
+53. **r2106 — `Spellbook_GetKnownSpells` / `loadReplacesSession`: two invented bag members, one screen each.**
+    `iwd2/CharOverview.py:235–240` imports the `Spellbook` module and calls `Spellbook.GetKnownSpells`; the
+    port asked `svc.Spellbook_GetKnownSpells`, so the IWD2 overview's eight spell-book blocks were always
+    empty. It calls the engine's `getKnownSpells` (`GUIScripts/Spellbook.js`, the `Spellbook.py:75–91` port)
+    now. GUILOAD's "load replaces the session" is upstream's `GemRB.GetView ("GC")` (`GUILOAD.py:133–137`);
+    the port took a host boolean that `apps/game` passed as `true` even from the main menu, so the pending
+    load state ran where no `GC` exists. `openLoadWindow` derives it from the view itself. Census
+    **5 → 3 names / 6 → 4 sites**; FA-71, FA-72. Pins: `r1975-iwd2-charoverview.test.js`,
+    `r2003-iwd2-guiload.test.js`, `r2031-pst-guiload.test.js`, `gui-options.test.js`.

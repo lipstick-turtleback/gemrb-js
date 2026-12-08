@@ -282,14 +282,17 @@ export function openLoadWindow(svc, { afterGameOver = false } = {}) {
 		Log(LogLevel.ERROR, "GUIScript", "OpenLoadWindow: the GUILOAD pack is unavailable");
 		return null;
 	}
+	// GUILOAD.py:133–137 — "are we ingame?" is `GemRB.GetView ("GC")`, the same probe
+	// LoadGamePress uses for its abandon confirmation; the host boolean that stood in
+	// for it is gone (rule 13).
+	const inGame = Boolean(svc.getView?.("GC"));
 	bindLoadWindow(window, {
 		saves: svc.getSaveGames?.() ?? [],
 		getString: svc.getString,
 		// LoadGamePress's abandon confirmation (GUILOAD.py:107–133): GUIOPT:4.
-		loadConfirmation:
-			!afterGameOver && svc.getView?.("GC") ? () => svc.loadWindow(4, "GUIOPT") : null,
+		loadConfirmation: !afterGameOver && inGame ? () => svc.loadWindow(4, "GUIOPT") : null,
 		onLoad: svc.loadGame,
-		loadReplacesSession: svc.loadReplacesSession,
+		loadReplacesSession: inGame,
 		// AbandonGame's GemRB.QuitGame (GUILOAD.py:113) — only reachable when ingame.
 		quitGame: svc.quitGame,
 		// DeleteGamePress/DeleteGameConfirm (GUILOAD.py:177–192,200–217): GemRB.DeleteSaveGame

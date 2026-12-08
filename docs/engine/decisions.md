@@ -8325,3 +8325,26 @@ to `dialog.tlk` and `chitin.key`.
 Census 7 → 5 names, 8 → 6 sites. FA-70. Pin: `r2066-svc-names.test.js` gains a case that boots real
 BG2:EE data and asserts `svc.gamePath` is the mount root and that `svc.getIniText` answers for a missing
 `gem-…` file without throwing.
+
+## 2026-12-08 · r2106 — the IWD2 spell list, and the load flag the host always set
+
+Two more bag members that should never have existed, each with a screen behind it.
+
+`iwd2/CharOverview.py:234–252` opens its spell-book section with `import Spellbook` and
+`KnownSpells = Spellbook.GetKnownSpells (MyChar, bt)` (`:235`, `:240`). The port had long since ported that
+function (`GUIScripts/Spellbook.js:getKnownSpells`, the `Spellbook.py:75–91` law) and even imported its
+sibling `getKnownSpellsDescription` elsewhere — but the overview asked `svc.Spellbook_GetKnownSpells`, a name
+with no upstream counterpart at all (no `METHOD` row in `GUIScript.cpp`), so every one of the eight books
+(bard, cleric, druid, paladin, ranger, sorcerer, wizard, domain) came back empty and the IWD2 overview
+printed no spells. It calls the module function now.
+
+`LoadGamePress` decides whether loading must first ask permission with `if GemRB.GetView ("GC")`
+(`GUILOAD.py:133–137`, complete with upstream's own "FIXME: is this the best way to know if we are ingame?").
+The port already used that probe for `loadConfirmation`, and then took a separate host boolean,
+`loadReplacesSession`, for the same question — which `apps/game` passed as `true` unconditionally, so the
+pending-load UI state (cancel disabled, `update()` in flight) also ran when the load list was opened from
+the main menu, where no `GC` exists. `openLoadWindow` computes `inGame` from `GetView ("GC")` once and uses
+it for both answers; the host member is gone.
+
+Census 5 → 3 names, 6 → 4 sites. FA-71, FA-72. Pins: `r1975-iwd2-charoverview.test.js` (the overview),
+`r2003-iwd2-guiload.test.js` and `r2031-pst-guiload.test.js` (the load panes), `gui-options.test.js`.
