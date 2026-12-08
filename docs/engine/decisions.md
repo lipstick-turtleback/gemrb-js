@@ -8089,3 +8089,22 @@ drifted call fails instead of passing on a name the test itself supplied; the ra
 `racetext` table with its `ID` column.
 
 Census 22 → 20 names, 28 → 26 sites. FA-60.
+## 2026-12-07 · r2096 — the journal edit whose binding landed on the other facade object
+
+The personal-note editor is a documented port extension (2026-12-06): selecting a saved note reopens the
+editor on it and Done rewrites the text, a flow upstream's own Python leaves as a TODO — "too annoying
+to implement" (`GUIJRNL.py:220–222`). The engine half was ported and pinned
+(`GUIScript.js`'s `updateJournalNote`, which writes the note's text through the TLK override table
+exactly as `SetJournalEntry` allocates one), and `boot.js` did expose it — on `guiScript`, the
+host-facing object, not on `guiScriptSvc()`, the bag the GUI scripts are bound with.
+
+So `svc.updateJournalNote` was `undefined`, and the Done handler's `!svc.updateJournalNote?.(…)` took
+its refusal branch: "Could not update journal note", the editor never closed, and the edit was lost.
+A fixture that supplied the member hid it, the FA-22 shape again. The binding now sits on the facade
+beside `createString`, with the same TLK seam.
+
+The pin drives the whole flow instead of the add path only: the editor seeds the saved text, Done writes
+the new text and the window closes with its alias cleared. Writing it also pinned the override-table
+contract the fake had wrong — the engine passes `INVALID` to mean "allocate a fresh ref" and an existing
+override ref to mean "update in place", so a note edit legitimately moves the journal entry's `strRef`.
+Census 20 → 19 names, 26 → 25 sites. FA-61.

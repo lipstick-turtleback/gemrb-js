@@ -36,6 +36,7 @@ So the public surface is the **upstream** name set; the camel names are internal
 | **remaining at r2093 (25 slices landed)**                      | **23 names / 30 sites**    |
 | **remaining at r2094 (26 slices landed)**                      | **22 names / 28 sites**    |
 | **remaining at r2095 (27 slices landed)**                      | **20 names / 26 sites**    |
+| **remaining at r2096 (28 slices landed)**                      | **19 names / 25 sites**    |
 
 > **Site-total recalibration (r2075).** The name totals above are exact; the site totals were carried
 > forward as successive decrements. A full recount at r2075 — the same script run against `HEAD`'s
@@ -165,6 +166,22 @@ casterID])` (`GUIScript.cpp:11282–11320`) and resolves both actors through GET
   call it in upstream order; the host's own `applySpell`/`getActorById` store-bag members are deleted.
   Census **31 → 30 names / 49 → 48 sites**. FA-51. Pin: `r2089-applyspell-binding.test.js`
   (APPLY-1..5), plus `r1918-store-heal.test.js` re-pinned on `casterID`.
+
+- **r2096 — `updateJournalNote` (1 site): a port extension whose binding landed on the other object.**
+  The journal editor's Done handler edits an existing personal note through a port-only law — the flow
+  upstream's own Python leaves open with a comment ("too annoying to implement", `GUIJRNL.py:220–222`),
+  recorded as a documented extension in `decisions.md` (2026-12-06). The engine half exists
+  (`GUIScript.js:2275`, writes the note's text through the TLK override table like `SetJournalEntry`)
+  and `boot.js` even exposed it — but on the host-facing `guiScript` object, **not** on the facade the
+  scripts read. So `svc.updateJournalNote` was `undefined`, the Done handler took its
+  `!undefined === true` refusal branch and returned: editing a note printed "Could not update journal
+  note", left the editor open forever, and lost the text. The binding is now on `guiScriptSvc()`
+  itself (same TLK seam), so Done writes and closes. Census **20 → 19 names / 26 → 25 sites**. FA-61.
+  Pin:
+  `gui-journal.test.js` drives the edit flow — the editor seeds the saved text, Done writes the new
+  text through the engine law (which allocates a fresh override ref, as `SetJournalEntry` does) and
+  closes; the same file's fakes keep the override-table contract (`strRef === INVALID` allocates,
+  an existing override ref updates in place).
 
 - **r2095 — `inCombat` (1 site) and `getRaceRowName` (1 site): two laws the port answered with a
   member no facade had.** `InventoryCommon.py:92` refuses an armour swap with

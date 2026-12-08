@@ -6279,6 +6279,15 @@ export async function bootEngine({
 			fillPlayerInfo: (pc, large, small, clear = 0) =>
 				guiFillPlayerInfo({ hasFeature: hf }, pc, large, small, clear),
 			createString: (ref, text) => guiCreateString(ref, text),
+			// Port-only journal-note edit (decisions 2026-12-06, wave 14): GUIJRNL's editor
+			// implements the flow upstream's own Python leaves as a TODO ("too annoying to
+			// implement", GUIJRNL.py:220-222). The helper lived only on the host-facing
+			// `guiScript` object, so the scripts' `svc.updateJournalNote` was undefined and
+			// Done never closed the editor (r2096). Same TLK override table as SetJournalEntry.
+			updateJournalNote: (ref, chapter, text) =>
+				updateJournalNote(gameRef.game, ref, chapter, text, (strRef, content) =>
+					tlkImporter.updateString(strRef, content),
+				),
 			saveCharacter: (pc, name) => writeCharacterExport(name, pc),
 			// GemRB.GameSetExpansion (GUIScript.cpp:3100–3112): only ever raises it.
 			gameSetExpansion: (value) => {

@@ -17,6 +17,7 @@ import { ieStrRef } from "../src/core/ie_types.js";
 import { Journal } from "../src/core/Journal.js";
 import { Region } from "../src/core/Region.js";
 import {
+	addUserEntry,
 	deleteEntry,
 	initJournalWindow,
 	nextChapterPress,
@@ -90,6 +91,19 @@ function makeSvc({ game, strings, font, loadWindow }) {
 				return ref;
 			});
 		},
+		// The port-only note edit (decisions 2026-12-06): the same engine law the facade's
+		// `updateJournalNote` binding runs, over this fixture's string table.
+		updateJournalNote: (ref, chapter, text) =>
+			updateJournalNote(game, ref, chapter, text, (strRef, content) => {
+				// A real override table updates the ref it owns and allocates for INVALID
+				// (GUIScript.cpp:5104–5108); the fake keeps the same contract.
+				const next =
+					strRef >>> 0 !== ieStrRef.INVALID && strRef >>> 0 >= ieStrRef.OVERRIDE_START
+						? strRef
+						: 500 + calls.length + 1;
+				strings.set(next, content);
+				return next;
+			}),
 		getFont: () => font,
 		loadWindow: (id) => loadWindow?.(id) ?? null,
 		getView: (group) => (group === "WIN_JRNL" ? svc.journalWindow : null),
@@ -326,6 +340,25 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 		"the list refreshed after saving",
 	);
 
+	// Re-selecting a saved note opens the editor on it (the port extension upstream's
+	// own Python leaves as a TODO, GUIJRNL.py:220–222) and Done writes the new text
+	// through updateJournalNote, then closes (r2096).
+	const note = game.journal.findJournalEntry(500);
+	// The editor takes GetJournalEntry's view of the note (GUIJRNL.py:201–204).
+	addUserEntry(svc, { Text: 500, Chapter: 2, GameTime: 0 });
+	// The replaced subview is the Text.Focus'ed area (GUIJRNL.py:150–154).
+	const editArea = editor.focusedView();
+	assert.equal(editArea.queryText(), "My note", "the editor seeds the saved text");
+	assert.equal(editor.getControl(3).isDisabled(), false, "revert is live while editing");
+	editArea.setText("My renamed note");
+	editor.getControl(1).performAction(ControlAction.Click);
+	assert.equal(editor.firstScriptingRef(), null, "Done closes the editor instead of refusing");
+	assert.equal(strings.get(note.strRef), "My renamed note");
+	assert.ok(
+		win.getControl(1).selectOptions.spans.some((span) => span.text().includes("My renamed note")),
+		"the list shows the edited note",
+	);
+
 	// DeleteEntry opens the authored draft-discard confirmation.
 	win.getControl(10).performAction(ControlAction.Click);
 	assert.ok(editor, "a fresh editor for the delete flow");
@@ -335,7 +368,13 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	assert.equal(confirmWin.getControl(1).text, "(13727)");
 	assert.equal(confirmWin.getControl(3).text, "(57669)");
 	confirmWin.getControl(0).performAction(ControlAction.Click);
-	assert.equal(game.journal.findJournalEntry(500), added, "discard leaves the saved note intact");
+	// The edit rewrote the note's text through a fresh override ref (SetJournalEntry's own
+	// allocation), so the discard check follows the ref the journal now carries.
+	assert.equal(
+		game.journal.findJournalEntry(note.strRef),
+		note,
+		"discard leaves the saved note intact",
+	);
 	win.clearScriptingRefs();
 });
 

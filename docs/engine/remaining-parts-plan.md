@@ -2520,3 +2520,12 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     call fails instead of passing on a name it authored itself.
     Census **22 → 20 names / 28 → 26 sites**; FA-60. Pins: `r1884-dragitem-laws.test.js`,
     `gui-inventory.test.js`, `r1889-amount-window.test.js`, `gui-common-windows.test.js`.
+
+43. **r2096 — `updateJournalNote`: the extension whose binding landed on the other facade object.**
+    The journal's note editing is a documented port extension (upstream's own Python leaves it as a
+    TODO, `GUIJRNL.py:220–222`). The engine half was ported and pinned, and `boot.js` exposed it — on
+    the host-facing `guiScript` object, not on `guiScriptSvc()` that the scripts read. So editing a note
+    hit the handler's `!undefined` refusal branch: an error line, the editor never closed, the edit
+    lost. The binding now sits on the facade with the same TLK override seam.
+    Census **20 → 19 names / 26 → 25 sites**; FA-61. Pin: `gui-journal.test.js` (the whole edit flow,
+    plus the override-table contract in its fakes).
