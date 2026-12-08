@@ -61,7 +61,7 @@ function featSpellName(i) {
 }
 
 /**
- * MakeSpellCount (IDLUCommon.py:170–176) — top the innate's count up to `count`, never
+ * MakeSpellCount (IDLUCommon.py:157–164) — top the innate's count up to `count`, never
  * down: the spell is learned in the innate book at level 0 with `LS_MEMO`.
  */
 export function makeSpellCount(svc, pc, spell, count) {
@@ -134,7 +134,7 @@ export function learnExtraFeats(svc, myChar) {
 }
 
 /**
- * SetSpellFocus (IDLUCommon.py:178–188) — the `splfocus` table maps a feat stat to the
+ * SetSpellFocus (IDLUCommon.py:165–188) — the `splfocus` table maps a feat stat to the
  * column holding its bonus; the effect is cumulative, so it is only re-applied when the
  * same row/bonus is not already on the actor, and an upgraded focus (greater spell focus)
  * replaces the weaker one first.

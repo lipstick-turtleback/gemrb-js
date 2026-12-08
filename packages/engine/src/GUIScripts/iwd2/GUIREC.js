@@ -1848,7 +1848,7 @@ export function initRecordsWindow(svc, window) {
 	svc.Control_SetAction?.(levelUp, () => openLevelUpWindow(svc));
 }
 
-/** The record window repaints for the single selected PC (GUIREC.py:911). */
+/** The record window repaints for the single selected PC — iwd2/GUIREC.py:909–913. */
 function selectedPC(svc) {
 	const pc = svc.GameGetSelectedPCSingle?.() ?? null;
 	if (!pc) Log(LogLevel.ERROR, "iwd2/GUIREC", "no single selected PC for the record window");

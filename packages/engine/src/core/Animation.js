@@ -219,7 +219,7 @@ export class Animation {
 		this.animArea.expandToRegion(slave.animArea);
 	}
 
-	/** GetFrameCount (Animation.h:64). */
+	/** GetFrameCount (Animation.h:66). */
 	getFrameCount() {
 		return this.frames.length;
 	}

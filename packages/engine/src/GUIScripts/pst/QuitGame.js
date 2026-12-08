@@ -25,7 +25,7 @@ function gameWindow(svc) {
 	return win;
 }
 
-/** PlayMovie (QuitGame.py:19,21,27): the index must exist, or upstream raises IndexError. */
+/** pst/QuitGame.py:19–28 — the PlayMovie index must exist, or upstream raises IndexError. */
 function playMovieAt(svc, which, source) {
 	if (!Number.isInteger(which) || which < 0 || which >= MOVIES.length) {
 		// Upstream indexes the list unchecked; the port names the refusal (rule 12).

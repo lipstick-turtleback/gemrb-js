@@ -9399,3 +9399,26 @@ handlers that share a head; split per name, all three land.
 `GemRB_Control_SetText` (`GUIScript.cpp:1332–1357`) is the one that resolves a StrRef, and the
 cited 1391–1397 was `GemRB_TextArea_Append`. Two files, one wrong name: when a name is wrong,
 grep the whole tree once and fix every file that copied it.
+
+## 2026-12-07 · r2142 — GUI-5: fourteen small files (17 rows); the body is not the signature
+
+Fourteen files are clean (`GUIRECCommon`, `GUIWORLD`, `LoadScreen`, `PaperDoll`, `Spellbook`,
+`iwd2/Abilities`, `iwd2/Enemy`, `iwd2/GUIINV`, `iwd2/GUIREC`, `iwd2/IDLUCommon`,
+`pst/QuitGame`, `core/Animation`, `core/AnimationFactory`, `core/Audio/Ambient`); the backlog
+is 308.
+
+`LoadScreen.js` repeated r2133's wrong address exactly — `SetLoadScreen (Game.cpp:869–872)`
+points at the `core->LoadProgress(100)` **error return**, while the two `RunFunction("LoadScreen",
+…)` calls are `:856–859`. Two files, two rounds, one address: the `LoadProgress` tail of
+`Game::LoadMap` is where a cite lands when the author searched for the function's name and took
+the first hit in its body.
+
+`iwd2/GUIINV.js` named a function that **does not exist in any variant** (`UpdateQuickSlots`);
+the iwd2 law is `GetEquippedQuickSlot` at `:148`. `iwd2/GUIREC.js`'s `PC` is a *parameter*
+that every record painter takes. And `Spellbook.js` cited `GetSpelldataIndex` at 8446–8460 —
+the **body** of the binding whose signature is at 8435; `core/AnimationFactory.js` did the same
+in miniature (the `GetFrame`/`GetFrameWithoutCycle` declarations one line above).
+
+`pst/QuitGame.js` wrote a three-number group `(QuitGame.py:19,21,27)` that matches neither the
+bg2 nor the pst variant; a plain qualified range (`pst/QuitGame.py:19–28`) is what the claim
+actually needs. Small files fail the same ways big ones do — they just fail one row at a time.

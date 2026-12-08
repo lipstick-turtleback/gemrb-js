@@ -69,7 +69,7 @@ export class Ambient {
 		return g & 0xffff; // :20 — ieWord return wraps unsigned (Ambient.cpp:13)
 	}
 
-	/** GetSound (Ambient.h:28–32) — out of range returns the empty resref. */
+	/** GetSound (Ambient.h:33–37) — out of range returns the empty resref. */
 	getSound(i) {
 		if (i < this.sounds.length) return this.sounds[i]; // :29
 		return ""; // :31

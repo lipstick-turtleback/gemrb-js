@@ -7,7 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 //
-// Game::LoadMap runs StartLoadScreen then SetLoadScreen (Game.cpp:869–872), and
+// Game::LoadMap runs StartLoadScreen then SetLoadScreen (Game.cpp:856–859), and
 // Interface::LoadProgress drives the LOAD_PROG bar (Interface.cpp:3116–3133); at
 // 100 the bar's EndReached closes the window. `svc` seams: loadWindow,
 // loadTable, getVar, getString, getGameString, getPicture, gamePause, gs.

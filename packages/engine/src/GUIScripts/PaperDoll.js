@@ -30,7 +30,7 @@ import { isAnyEE, isIWD1 } from "./GameCheck.js";
 import { getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
 import { getEquippedQuickSlot } from "./InventoryCommon.js";
 
-// ColorTable (PaperDoll.py:10) — the BG2/EE colour bands.
+// ColorTable (PaperDoll.py:16) — the BG2/EE colour bands.
 const colorTableOf = (svc) => svc.gs.gameData?.loadTable?.("clowncol", true) ?? null;
 
 const COLOR_STATS = [

@@ -131,7 +131,7 @@ export function calcLimits(svc, abidx) {
 	if (minimum < 1) minimum = 1; // :62–63
 }
 
-/** GetModColor (Abilities.py:66–72) — the bonus colour: red down, green up, white flat. */
+/** GetModColor (Abilities.py:63–70) — the bonus colour: red down, green up, white flat. */
 export function getModColor(mod) {
 	if (mod < 0) return COLOR_RED; // :67–68
 	if (mod > 0) return COLOR_GREEN; // :69–70
@@ -144,7 +144,7 @@ function signed(value) {
 }
 
 /**
- * RollPress (Abilities.py:74–93) — re-roll (or, in a level-up, *initialise*) the six scores.
+ * RollPress (Abilities.py:71–93) — re-roll (or, in a level-up, *initialise*) the six scores.
  *
  * The points-left label goes yellow; then each score is set to `10 + Add` in chargen and to its
  * current base value in a level-up (`:82–85`), written into the `Ability i` dictionary variable, and

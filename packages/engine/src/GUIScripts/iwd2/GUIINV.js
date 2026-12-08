@@ -92,7 +92,8 @@ export function changeWeaponPressed(svc) {
 }
 
 /**
- * UpdateQuickSlots (GUIINV.py:150–160): publish the actor's equipped quick slot into the
+ * the equipped quick slot, read back from GetEquippedQuickSlot (iwd2/GUIINV.py:148),
+ * published into the
  * `Equipped` variable, bind the four radio buttons (109–112) to it, and then paint exactly one of
  * them selected. The second loop exists upstream because `SetVarAssoc` alone does not settle the
  * radio state after the variable is rewritten — the port keeps both loops for the same reason.

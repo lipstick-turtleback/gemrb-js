@@ -701,7 +701,7 @@ export function getUsableMemorizedSpells(gs, actor, bookType) {
 				Log(LogLevel.WARNING, "Spellbook", "GetUsableMemorizedSpells: {} unavailable", resref);
 				continue; // :49–50
 			}
-			// :53 — GemRB.GetSpelldataIndex (GUIScript.cpp:8446–8460) = FindSpellInfo - 1
+			// :53 — GemRB.GetSpelldataIndex (GUIScript.cpp:8435–8448) = FindSpellInfo - 1
 			const index = book.findSpellInfoByName(resref, 1 << bookType).index - 1;
 			if (index === -1) {
 				Log(

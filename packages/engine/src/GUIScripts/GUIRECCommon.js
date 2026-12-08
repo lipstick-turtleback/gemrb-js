@@ -244,7 +244,7 @@ const SOUND_SEQUENCE2 = [
 ];
 let soundIndex = 0;
 
-/** NextSound (GUIRECCommon.py:214–218). */
+/** NextSound (GUIRECCommon.py:204–210). */
 function nextSound(sequence) {
 	soundIndex++;
 	if (soundIndex >= sequence.length) soundIndex = 0;

@@ -247,7 +247,7 @@ export function racePress(svc) {
 	svc.Button_SetState?.(doneButton, ButtonState.ENABLED); // :139
 }
 
-/** BackPress (Enemy.py:143–148) — chargen only: close, scrap the pick, go back a page. */
+/** BackPress (Enemy.py:140–146) — chargen only: close, scrap the pick, go back a page. */
 export function backPress(svc) {
 	if (raceWindow) raceWindow.close?.(); // :144–145
 	svc.SetVar("HatedRace", 0); // :146
