@@ -9446,3 +9446,27 @@ Four rows named something that is not a symbol at all:
 
 One real *file* error: `EnablePulsating` has no `.cpp` body — it is a header inline
 (`Button.h:130`), so a cite into `Button.cpp:151–158` could never resolve.
+
+## 2026-12-07 · r2144 — GUI-5: fourteen core files (19 rows); a header inline is not a .cpp body
+
+Fourteen core modules are clean; the backlog is 271. The instruction for the batch was also
+corrected: after two failed whole-line replacements, the edits were made on the **cite substring**
+only, which is unique per file and immune to the line's prose.
+
+Two rows were the same class the GUI-5 tracker exists to catch:
+
+- `ClearDialogStart (TextArea.cpp:604–607)` — `MarkDialogStart` is at 604; `ClearDialogStart`
+  **has no `.cpp` body at all**, it is `TextArea.h:167` (`{ dialogScrollTarget = -1; }`). A
+  two-name/one-range pair hid the fact that the second name lives in another file.
+- `HasFeature (Interface.cpp:1408)` — 1408 is inside the `GFFlags` **name table**
+  (`"LowerLabelText"`), where the method's own name cannot appear; the body is `:1397–1400`.
+
+`ScriptLinks.js` had the two trigger-table shapes again: `NextTriggerObjectID` cited the
+`{ "nexttriggerobject", NULL, 0 }` **dispatch row** (the inline handling is `:1592,1604`), and
+`EnemyOfType` cited a neighbouring row while the law is the `EighthNearestEnemyOfType`
+copy-paste trio (`:1130,:1131,:1133`, one of them a `//bg2` alias). `ScriptTables.js` cited
+`SetupSavedTriggers` at `LoadActionFlags`'s body (`1341–1370` → `1637–1664`).
+
+Two-of-two on struct/class spans: `SpawnEntry` and `VariableSpec` were cited at the fields of
+the *enclosing* `SpawnHeader`-style struct rather than at their own declarations
+(`IniSpawn.h:91–97`, `104–111`).

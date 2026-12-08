@@ -25,7 +25,7 @@ export class ViewScriptingRef extends ScriptingRef {
 		this.scope = view.manager ?? view.window?.manager;
 	}
 
-	/** ScriptingGroup (ScriptEngine.h:34) — the group this alias was registered under. */
+	/** ScriptingGroup (ScriptEngine.h:35) — the group this alias was registered under. */
 	scriptingGroup() {
 		return this._group;
 	}
@@ -59,7 +59,7 @@ export class ControlScriptingRef extends ViewScriptingRef {
 // a private Map until one is installed.
 let guiDictionary = new Map();
 
-// Port seam for core->HasFeature (Interface.cpp:1408, Label.cpp:39,61): the live feature
+// Port seam for core->HasFeature (Interface.cpp:1397–1400, Label.cpp:39,61): the live feature
 // table every control can reach, even before it is parented to a window. The host installs
 // it from the active WindowManager (Interface.setWindowManager), the same shape as the GUI
 // dictionary seam below.

@@ -379,7 +379,7 @@ export class TextArea extends Control {
 		this.textContainer?.setMargin(this.margins);
 	}
 
-	/** MarkDialogStart / ClearDialogStart (TextArea.cpp:604–607, TextArea.h:167) —
+	/** MarkDialogStart (TextArea.cpp:604–607) / ClearDialogStart (TextArea.h:167) —
 	 * the dialog scroll target is the text container's height. */
 	markDialogStart() {
 		this.dialogScrollTarget = this.textContainer ? this.textContainer.frame.h : 0;
@@ -775,7 +775,7 @@ export class TextArea extends Control {
 			return;
 		}
 		if (sb.textarea) sb.textarea.setScrollbar(null);
-		// Upstream (TextArea.cpp:652–678) treats the scrollbar frame as window-space
+		// upstream (TextArea.cpp:652–678) treats the scrollbar frame as window-space
 		// (a sibling of the area on the window); an attached bar converts through its
 		// superview chain, a detached one is already window-space.
 		let barOrigin = new Point(sb.frame.x, sb.frame.y);

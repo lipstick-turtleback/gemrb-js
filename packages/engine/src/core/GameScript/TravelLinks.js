@@ -67,7 +67,7 @@ function leaveAreaPanic(sender, action, runtime) {
 	else (runtime.log ?? defaultRuntimeLog)("warning", "LeaveAreaLUAPanic: missing actor or game");
 }
 
-/** MoveBetweenAreas / MoveBetweenAreasEffect (Actions.cpp:2671–2684). */
+/** MoveBetweenAreas (Actions.cpp:2671–2684) — the port's effect form. */
 function moveBetweenAreas(sender, action, runtime) {
 	const actor = asActor(sender);
 	const game = getGame(sender, runtime);

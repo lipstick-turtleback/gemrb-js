@@ -14,7 +14,7 @@ import { ColorBlack, ColorWhite } from "../../RGBAColor.js";
 import { BlitFlags, Sprite2D } from "../../Sprite2D.js";
 import { PixelFormat } from "../../Video/Pixels.js";
 
-/** FontStyle (Font.h:24–29). */
+/** FontStyle (Font.h:30–35). */
 export const FontStyle = Object.freeze({
 	NORMAL: 0x00,
 	BOLD: 0x01,
@@ -296,7 +296,7 @@ export class Font {
 		this.Baseline = baseline;
 		this.Atlas = []; // GlyphAtlasPage[]
 		this.CurrentAtlasPage = null;
-		/** AtlasIndex (Font.h:96) — dense by char code; a hole is `undefined`. */
+		/** AtlasIndex (Font.h:142) — dense by char code; a hole is `undefined`. */
 		this.AtlasIndex = [];
 		this.kerning = new Map(); // "prev,cur" -> offset
 	}

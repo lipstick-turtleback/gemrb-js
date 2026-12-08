@@ -30,7 +30,7 @@ import { StringMap } from "./Strings/StringMap.js";
 // MAX_CD (InterfaceConfig.h:24).
 export const MAX_CD = 6;
 
-/** CoreInitializationException (InterfaceConfig.h:13–16). */
+/** CoreInitializationException (InterfaceConfig.h:28–31). */
 export class CoreInitializationException extends Error {
 	constructor(message) {
 		super(message);

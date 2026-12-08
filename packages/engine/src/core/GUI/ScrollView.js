@@ -121,7 +121,7 @@ export class ScrollView extends View {
 		);
 		this.contentView.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
 		super.addSubviewInFrontOfView(this.contentView);
-		// Upstream always calls SetVScroll(nullptr) and fetches SBGLOB (ScrollView.cpp:99);
+		// Upstream always calls SetVScroll(nullptr) and fetches SBGLOB (ScrollView.cpp:115);
 		// with no template that fetch fails and logs (ScrollView.cpp:114–118).
 		// C++ virtual dispatch during a base ctor resolves to the base class, so a
 		// subclass (Window) must not run setVScroll here — its overrides touch

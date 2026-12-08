@@ -43,7 +43,7 @@ function destroyViewTree(view) {
 	for (const sub of view.subViews) destroyViewTree(sub);
 }
 
-/** WindowManager::CursorFeedback (WindowManager.h:42–47). */
+/** WindowManager::CursorFeedback (WindowManager.h:38–43). */
 export const CursorFeedback = Object.freeze({
 	MOUSE_ALL: 0,
 	MOUSE_NO_CURSOR: 1,

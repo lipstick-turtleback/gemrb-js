@@ -22,7 +22,7 @@ import {
 import { TextContainer } from "./TextSystem/TextContainer.js";
 
 /** TextEditBG (TextEdit.h:19–25) — background slots; only Normal is resolved by
- * GetTextEdit (CHUImporter.cpp:255–258). */
+ * GetTextEdit (CHUImporter.cpp:205–256). */
 export const TextEditBG = Object.freeze({ Normal: 0, Editing: 1, Over: 2 });
 
 /** TextEdit::TextEditFlags (TextEdit.h:61–65) — synchronous with GUIDefines.py. */

@@ -223,7 +223,7 @@ function applyOverrides(table, overrides, log) {
 	return nextTriggerObjectID;
 }
 
-/** LoadActionFlags / SetupSavedTriggers (GameScript.cpp:1341–1370,1637–1664). */
+/** LoadActionFlags (GameScript.cpp:1341–1370) / SetupSavedTriggers (:1637–1664). */
 function applyFlags(table, symbols, name, flag, log) {
 	for (const { value, symbol } of symbols.entries.toReversed()) {
 		const id = table.opcode(value);

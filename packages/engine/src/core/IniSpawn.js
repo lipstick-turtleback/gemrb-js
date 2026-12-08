@@ -66,7 +66,7 @@ export class CritterEntry {
 	}
 }
 
-/** SpawnEntry (IniSpawn.h:58–65). */
+/** SpawnEntry (IniSpawn.h:91–97). */
 export class SpawnEntry {
 	constructor() {
 		this.interval = 0;
@@ -76,7 +76,7 @@ export class SpawnEntry {
 	}
 }
 
-/** VariableSpec (IniSpawn.h:68–75). */
+/** VariableSpec (IniSpawn.h:104–111). */
 export class VariableSpec {
 	constructor(name = "", value = 0) {
 		this.Name = name;

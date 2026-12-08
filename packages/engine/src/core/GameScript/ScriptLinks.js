@@ -94,7 +94,7 @@ export const triggerLinks = [
 	["or", (_sender, trigger) => trigger.int0Parameter, 0], // Triggers.cpp:1689
 	["true", () => 1, 0], // Triggers.cpp:1341
 	// GemRB binds NextTriggerObject to NULL and handles it inline via
-	// NextTriggerObjectID (GameScript.cpp:305,1604); the entry exists so the IDS
+	// NextTriggerObjectID (GameScript.cpp:1592, 1604); the entry exists so the IDS
 	// row resolves without a "couldn't assign" warning.
 	["nexttriggerobject", null, 0],
 	// Bit-family triggers (Triggers.cpp:530–604; registered GameScript.cpp:80,
@@ -220,7 +220,7 @@ for (let i = 0; i < 10; i++) {
 		[`${ord}farthestenemyof`, (_s, t, f, m) => m.xthNearestEnemyOf(t, i, f, true)], // :805–853
 		[`${ord}nearestenemyoftype`, (s, t, f, m) => m.xthNearestEnemyOfType(s, t, i, f)], // :910–958
 		// upstream quirk kept: fourth/fifth/eighth "mygroupoftype" rows map to
-		// EnemyOfType (GameScript.cpp:1111,1121,1131 copy-paste); the rest use
+		// EighthNearestEnemyOfType (GameScript.cpp:1130,1131,1133 copy-paste); the rest use
 		// the real MyGroupOfType helper.
 		[
 			`${ord}nearestmygroupoftype`,

@@ -37,7 +37,7 @@ export class Targets {
 		return this.objects.length;
 	}
 
-	/** Pop (Targets.h:29) — drop the nearest target. */
+	/** Pop (Targets.h:30) — drop the nearest target. */
 	Pop() {
 		this.objects.shift();
 	}
