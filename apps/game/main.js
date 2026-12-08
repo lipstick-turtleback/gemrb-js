@@ -29,6 +29,7 @@ import {
 	getWindowPack,
 	getWorldMapNames,
 	HCStrings,
+	hasWideScreenMod,
 	IE,
 	isBG2OrEE,
 	LOG_LEVEL,
@@ -895,6 +896,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		height: canvas.height,
 		isAnyEE: eng.isEE,
 		hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
+		// GUICommon.py:44 — upstream asks GameCheck.HasWideScreenMod() itself; the engine
+		// facade answers it from weidu.log through boot's readTextFile seam (wave-17 S6-10),
+		// so the host computes no policy of its own.
+		hasWideScreenMod: hasWideScreenMod(eng.guiScriptSvc()),
 	});
 	eng.guiHooks.windowPack = () => hudPack; // GUICommon.py:21–71, MessageWindow.py:23
 

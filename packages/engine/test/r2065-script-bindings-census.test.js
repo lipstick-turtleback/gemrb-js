@@ -87,11 +87,13 @@ test("stock BG2:EE leaves exactly the four upstream-unbindable rows unbound", {
 	assert.ok(actions >= 395, `bound actions ${actions} (>= 395)`);
 	assert.ok(triggers >= 244, `bound triggers ${triggers} (>= 244)`);
 
+	// W17-S6-09: printFunction prints the symbol whole — fmt's width equals the paren index,
+	// so it never truncates and the parameter list stays (GameScript.cpp:1323–1331).
 	assert.deepEqual(unboundRows(lines), [
-		"action:37:followpath",
-		"override action:399:applyspellpointres",
-		"override action:399:applyspellpointres",
-		"override action:93:leaveareaname",
+		"action:37:followpath()",
+		"override action:399:applyspellpointres(p:target*,s:spellname*)",
+		"override action:399:applyspellpointres(p:target*,s:spellname*)",
+		"override action:93:leaveareaname(o:target*)",
 	]);
 });
 

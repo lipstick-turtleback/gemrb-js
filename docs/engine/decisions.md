@@ -10872,3 +10872,40 @@ disabling the button) and a new `W17-S6-03` arm in `r1979-iwd2-guirec-core.test.
 `*`-casting class is dropped before any `getPlayerStat`, the numeric cell is still read).
 
 Ledger 9 open rows; 8 wave-17 rows remain, all P3.
+
+## 2026-12-08 — wave 17, fourteenth fix round: the console's symbol format, and a seam no boot supplied
+
+- **`printFunction` (S6-09) — the port had the fmt semantics backwards.** `AppendFormat("{} {:*^{}}",
+value, str, len)` with `len = str.find_first_of('(')` centres a field _narrower_ than its text,
+  and a narrow fmt field does not truncate — it only pads a shorter string, which cannot happen here
+  because the `(` sits at `len`. So both branches print the symbol whole, and the port's
+  `slice(0, paren)` was inventing a truncation upstream never performs. The three call sites also
+  differ in which half they format: triggers print `poi->Name` (the registered link, :1404), actions
+  and objects print the new IDS name (:1464, :1521). And the `else if (InDebugMode(…))` synonym
+  limb — "{} is a synonym of {}" at DEBUG — was missing, so a second name resolving to an
+  already-registered id was silent. All three are now mirrored; the process-wide
+  `setDebugMode`/`inDebugMode` pair gates the debug line exactly as `DebugMode::ACTIONS`/`TRIGGERS`
+  does. Real-data consequences are visible: stock BG2:EE's four unbindable rows now print
+  `followpath()`, `leaveareaname(o:target*)`, `applyspellpointres(p:target*,s:spellname*)` — the
+  expectations in `r2065-script-bindings-census.test.js` and `ee-real-data.test.js` were updated to
+  that upstream text.
+- **The `readTextFile` seam (S6-10) — provided, not just documented.** `GameCheck.HasMod` reads
+  `weidu.log` through `svc.readTextFile`; nothing in a production boot supplied it, so mod
+  detection always answered "no" and `GetWindowPack`'s widescreen branch was unreachable. Python's
+  `open()` blocks, and the engine's JS shape of a blocking read is the platform filesystem's
+  synchronous pair — `openSync`/`readSync`, the same pair `game-sources.js` reads the resource index
+  with. Boot's GUI-script facade now wires `createLooseTextReader(filesystem)`: latin-1 decode
+  (the decoder the module's own doc names), `null` + a DEBUG line on a missing file, never a throw
+  into a GUI script. The helper avoids the substring `FileReader` because
+  `scripts/engine-purity.mjs` flags that browser API by name (the first name chosen tripped it —
+  a false positive worth knowing about, not worth loosening the gate for). `apps/game/main.js` now
+  passes `hasWideScreenMod: hasWideScreenMod(eng.guiScriptSvc())`, so the host asks the engine
+  instead of defaulting the answer to false (GUICommon.py:44).
+
+Pins: `script-tables.test.js` (whole-symbol `printFunction`, the trigger-vs-action collision halves,
+the debug synonym limb, with the two EE expectations updated) and `wave17-s6-gamecheck.test.js`
+(latin-1 read, missing file, a filesystem without `openSync`, a throwing `openSync`, `HasMod` /
+`HasWideScreenMod` / `HasTobEx` over a weidu.log with the `[Uninstalled]` marker, plus source
+assertions for the boot wiring and the host call).
+
+Ledger 14 open rows (7 of them wave-17), all P3.

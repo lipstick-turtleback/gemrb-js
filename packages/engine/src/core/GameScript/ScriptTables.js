@@ -9,6 +9,7 @@
 
 // GameScript.cpp:1284–1801. Resource loading is supplied by the caller.
 
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { GFFlags } from "../globals.js";
 import { error } from "../Logging/Logging.js";
 import { TABLE_NPOS } from "../Table.js";
@@ -52,14 +53,13 @@ function findLink(symbol, links) {
 }
 
 /** printFunction (GameScript.cpp:1323–1331) — the diagnostic symbol format:
- * `fmt::format("{} {:*^{}}", value, str, len)` with `len` = the index of `(`.
- * A center-aligned field narrower than its text *truncates*, so a symbol is
- * printed as `<value> <name up to the paren>`; names without a parameter list
- * print whole. Every setup diagnostic below formats through this helper so the
- * console line matches upstream (`Left space`/`truncate at paren` both matter). */
+ * `AppendFormat("{} {:*^{}}", value, str, len)` with `len = str.find_first_of('(')`, or
+ * `"{} {}"` when there is no paren. A fmt field narrower than its text does **not**
+ * truncate (it only pads a shorter one), and `str` always carries that `(` at `len`, so
+ * both branches print the symbol **whole** — `Left space(foo)`. The port used to slice at
+ * the paren, dropping every parameter list from the setup diagnostics (W17-S6-09). */
 export function printFunction(symbol, value) {
-	const paren = symbol.indexOf("(");
-	return `${value} ${paren < 0 ? symbol : symbol.slice(0, paren)}`;
+	return `${value} ${symbol}`;
 }
 
 // GameScript.cpp:588,663,849,949–952,974,1105–1108: these names
@@ -147,9 +147,17 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 					flags[id] = metadata(symbol, value, link[2] ?? 0);
 					log("message", `${symbol} supersedes RestParty at ${kind} ${id} (EE)`);
 				} else {
-					// GameScript.cpp:1402,1463,1518 — "{} is in collision with " + printFunction(poi->Name, i)
-					log("warning", `${symbol} is in collision with ${printFunction(link[0], id)}`);
+					// "{} is in collision with " + printFunction(…, i): the trigger block names the
+					// **existing** symbol (poi->Name, :1404), the action and object blocks name the
+					// new one (:1464, :1521) — the two spellings differ when their prototypes do.
+					log(
+						"warning",
+						`${symbol} is in collision with ${printFunction(isTrigger ? link[0] : symbol, id)}`,
+					);
 				}
+			} else if (inDebugMode(isTrigger ? DebugMode.TRIGGERS : DebugMode.ACTIONS)) {
+				// :1407–1411,:1467–1471,:1524–1528 — the synonym DEBUG line the port dropped
+				log("debug", `${symbol} is a synonym of ${printFunction(symbol, id)}`);
 			}
 		} else if (link) {
 			handlers[id] = link[1];

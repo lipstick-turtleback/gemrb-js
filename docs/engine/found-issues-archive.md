@@ -6,6 +6,29 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2192 — wave 17: the script diagnostics' symbol format, and the mod-detection seam
+
+Two rows whose common shape is a diagnostic that could not tell the truth. `printFunction` sliced
+every symbol at its `(`, so every setup line in the console dropped the parameter list — but
+`AppendFormat("{} {:*^{}}", value, str, len)` centres a field whose width _is_ the paren index, and
+a fmt field narrower than its content does not truncate (it only pads a shorter string). Upstream
+therefore prints the symbol whole; `Left space(foo)` is the upstream text, `Left space` was ours.
+The same call sites differ in _which_ half of the message they format: triggers print
+`poi->Name` (the registered link, `:1404`), actions and objects print the new IDS name
+(`:1464`, `:1521`). And the `else if (InDebugMode(…))` synonym limb was absent entirely, so a symbol
+that resolved to an already-registered id was silent unless its prototype clashed. All three are
+fixed, with the debug limb gated on `DebugMode.TRIGGERS`/`ACTIONS`.
+
+`HasMod` scanned `weidu.log` only if a `readTextFile` seam existed, and no production boot supplied
+one — mod detection answered "no" in every real game, and the widescreen branch of `GetWindowPack`
+(`GUICommon.py:44`) was unreachable. Boot now wires the seam from the platform filesystem's
+synchronous contract (`openSync`/`readSync`, the same pair ResourceManager reads through), latin-1
+decoded, answering null with a DEBUG line on a missing file instead of throwing into a GUI script;
+the web host asks the engine for the widescreen answer instead of defaulting it to false.
+
+| W17-S6-09 | P3 | `core/GameScript/ScriptTables.js:57–63`, `:149–155` | two divergences in the setup diagnostics' `printFunction` symbol padding/truncation (`GameScript.cpp:1323–1331,1402–1410,1461–1469,1519–1527`) | `fixed r2192`. `printFunction` now prints the symbol **whole** (the fmt width equals the paren index, so nothing truncates and nothing pads); the collision arm prints the registered link for triggers and the new IDS name for actions/objects; the dropped `"{} is a synonym of {}"` DEBUG limb is back behind `inDebugMode(DebugMode.TRIGGERS/ACTIONS)`. Pins: `script-tables.test.js` (whole-symbol format, the collision halves, the debug synonym line) with the stock-BG2:EE expectations in `r2065-script-bindings-census.test.js` and `ee-real-data.test.js` updated to the untruncated text. |
+| W17-S6-10 | P3 | `GUIScripts/GameCheck.js:181–190`; `GUIScripts/GUICommon.js:82,87–90` | `hasMod` needs `svc.readTextFile`, a platform seam **no production supplier provides** (only two test fixtures), so mod detection always answers "no" (`GameCheck.py:92–116`) | `fixed r2192`. Boot's GUI-script facade now supplies `readTextFile: createLooseTextReader(filesystem)` — the platform filesystem's synchronous `openSync`/`readSync` pair, latin-1 decoded, null + DEBUG on a missing file (rule 12) — and `apps/game/main.js` passes `hasWideScreenMod: hasWideScreenMod(eng.guiScriptSvc())` to `getWindowPack`, so the widescreen branch (`GUICommon.py:44`) is reachable and the host computes no policy. Pin: `wave17-s6-gamecheck.test.js` (the reader's latin-1/missing/broken cases, `HasMod`/`HasWideScreenMod`/`HasTobEx` over a weidu.log including the `[Uninstalled]` marker, and source assertions that boot wires the seam and the host asks the engine). |
+
 ## 2026-12-08 · r2191 — wave 17: the store pane's two indicators, the steal row quirk, and a dead `*` guard
 
 Four rows. Two are store-pane indicators that could not answer: the backpack icon tested the

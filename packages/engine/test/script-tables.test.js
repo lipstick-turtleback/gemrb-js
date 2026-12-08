@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DebugMode, setDebugMode } from "../src/core/Debug.js";
 import {
 	AF_CHASE,
 	AF_DLG_INSTANT,
@@ -14,6 +15,7 @@ import {
 	TF_SAVED,
 } from "../src/core/GameScript/ScriptFlags.js";
 import { printFunction } from "../src/core/GameScript/ScriptTables.js";
+import { BitOp } from "../src/core/globals.js";
 import {
 	GA,
 	GFFlags,
@@ -316,12 +318,13 @@ MAX_OBJECT_NESTING 5`);
 	assert.ok(runtime.matching.objects[tables.object.valueOf("Myself")]);
 });
 
-test("printFunction truncates a symbol at its parameter list (GameScript.cpp:1323–1331)", () => {
-	// `fmt::format("{} {:*^{}}", value, str, len)` with len = index of '(' is a
-	// centering field narrower than the text, i.e. truncation.
-	assert.equal(printFunction("True(O:Target*)", 16401), "16401 True");
+test("printFunction prints the symbol whole — the fmt field never truncates (GameScript.cpp:1323–1331)", () => {
+	// `AppendFormat("{} {:*^{}}", value, str, len)` with len = index of '(': a centering
+	// field narrower than its text only pads a shorter one, so the parameter list stays
+	// (W17-S6-09 — the port used to slice at the paren).
+	assert.equal(printFunction("True(O:Target*)", 16401), "16401 True(O:Target*)");
 	assert.equal(printFunction("Plain", 7), "7 Plain");
-	assert.equal(printFunction("(I:*)", 3), "3 ");
+	assert.equal(printFunction("(I:*)", 3), "3 (I:*)");
 });
 
 test("setup diagnostics print through printFunction (upstream console text)", () => {
@@ -347,16 +350,17 @@ test("setup diagnostics print through printFunction (upstream console text)", ()
 		},
 	);
 	const messages = logs.map(([, message]) => message);
+	// the action block names the NEW symbol (GameScript.cpp:1464), whole
 	assert.ok(
-		messages.some((m) => m === "beta(i:two*) is in collision with 7 beta"),
+		messages.some((m) => m === "beta(i:two*) is in collision with 7 beta(i:two*)"),
 		JSON.stringify(messages),
 	);
 	assert.ok(
-		messages.some((m) => m === "gamma(i:x*) is a synonym of 12 gamma"),
+		messages.some((m) => m === "gamma(i:x*) is a synonym of 12 gamma(i:x*)"),
 		JSON.stringify(messages),
 	);
 	assert.ok(
-		messages.some((m) => m === "Couldn't assign function to action: 20 nolink"),
+		messages.some((m) => m === "Couldn't assign function to action: 20 nolink(i:x*)"),
 		JSON.stringify(messages),
 	);
 });
@@ -372,7 +376,47 @@ test("an override with no link logs instead of vanishing (rule 12 port addition)
 		{ log: (...args) => logs.push(args) },
 	);
 	assert.ok(
-		logs.some(([, m]) => m === "Couldn't assign function to override action: 3 unlinked"),
+		logs.some(([, m]) => m === "Couldn't assign function to override action: 3 unlinked()"),
 		JSON.stringify(logs),
 	);
+});
+
+test("W17-S6-09: debug mode logs the synonym limb; a trigger collision names the OLD symbol", () => {
+	// GameScript.cpp:1407–1411 / :1467–1471 / :1524–1528 — an already-registered id whose
+	// same link arrives under a second name logs "{} is a synonym of {}" at DEBUG when the
+	// family's DebugMode bit is on. The port had no such limb.
+	const logs = [];
+	const wait = () => {};
+	const zzz = () => {};
+	const yes = () => {};
+	setDebugMode(DebugMode.ACTIONS | DebugMode.TRIGGERS);
+	try {
+		initialize(
+			{
+				// the same id and the same link twice → the synonym limb, not a collision
+				action: "IDS\n4 Wait(I:Time*)\n4 Wait(I:Time*)",
+				// two different links on one trigger id → the collision limb, which upstream
+				// prints with poi->Name (the registered link), not the new symbol
+				trigger: "IDS\n9 Zzz()\n9 True()",
+			},
+			{
+				links: {
+					actions: [["wait", wait]],
+					triggers: [
+						["zzz", zzz],
+						["true", yes],
+					],
+				},
+				log: (...args) => logs.push(args),
+			},
+		);
+	} finally {
+		setDebugMode(DebugMode.ACTIONS | DebugMode.TRIGGERS, BitOp.NAND);
+	}
+	const messages = logs.map(([, message]) => message);
+	assert.ok(
+		messages.includes("wait(i:time*) is a synonym of 4 wait(i:time*)"),
+		JSON.stringify(messages),
+	);
+	assert.ok(messages.includes("true() is in collision with 9 true"), JSON.stringify(messages));
 });

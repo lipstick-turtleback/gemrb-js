@@ -2453,6 +2453,29 @@ const LOG_PENDING_CAP = 1024 * 1024;
  * addGemRBLog tries CachePath. Chunks wait in `pending` until `flush` writes them at the file
  * position, exactly like a stdio FILE* (wave-14 S2-01).
  */
+/**
+ * GameCheck.HasMod's weidu.log read (GameCheck.py:92–116). Upstream is Python's blocking
+ * `open()`; the JS shape of a blocking read is the platform filesystem's synchronous
+ * contract — `openSync`/`readSync`, the one ResourceManager itself uses — and weidu.log is
+ * latin-1 text, the decoder the module's doc names. A missing file (or a filesystem without
+ * the sync pair) answers null, which is the caller's own "not present" path, and says so at
+ * DEBUG (rule 12) instead of throwing into a GUI script.
+ * @param {{openSync?: (path: string) => {size: number, readSync: (o: number, n: number) => Uint8Array}|null}} filesystem
+ * @returns {(path: string) => string|null}
+ */
+export function createLooseTextReader(filesystem) {
+	return (path) => {
+		try {
+			const file = filesystem?.openSync?.(path);
+			if (!file) return null;
+			return new TextDecoder("latin1").decode(file.readSync(0, file.size));
+		} catch (error) {
+			Log(LogLevel.DEBUG, "GUIScript", "readTextFile: {} ({})", path, error?.message ?? error);
+			return null;
+		}
+	};
+}
+
 export function openLogFileSink(path) {
 	// fopen "wb" decides whether the open succeeded (Logging.cpp:100–107). The adapter's
 	// `false` is a refused fopen, so a read-only host never yields a sink that appends nowhere.
@@ -6140,6 +6163,10 @@ export async function bootEngine({
 					getINIConfig,
 					touchInput: () => EventMgr.TouchInputEnabled,
 				}),
+			/** GameCheck.HasMod's weidu.log read (GameCheck.py:92–116) — the host filesystem's
+			 * synchronous read, latin-1, wired here so mod detection can answer in a real boot
+			 * instead of always falling back to "no" (wave-17 W17-S6-10). */
+			readTextFile: createLooseTextReader(filesystem),
 			bg2Demo,
 			loadMusicPL:
 				guiHooks.windowServices?.loadMusicPL ??
