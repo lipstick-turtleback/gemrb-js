@@ -6,6 +6,23 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2183 — wave 17: the IWD2 AlternatePoint goes back out
+
+`GetInfoPoint` reads the two `AlternatePoint` dwords only for games that set `IWD2_SCRIPTNAME`
+(AREImporter.cpp:592–600) and `PutInfoPoint` writes them back under the same check (:2150–2153 — two
+dwords and 28 reserved bytes, where every other game writes a 36-byte fill). The port had both halves
+of the _format_ and neither half of the _wire_: `exportArea`'s record dropped `ip.AltPoint` (the value
+the reader had stored on the InfoPoint) and nothing ever set the writer's `hasIwd2Scriptname`, so an
+IWD2 area change or save wrote 0,0 over every info point's alternate target.
+
+| Id        | Severity | Port location                                                                      | Finding                                                                                                                                                                                                                                                                 | Status                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------- | -------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W17-S2-01 | P2       | `plugins/AREImporter/AREImporter.js:746–770`, `:934`; `AREFormat.js:1025`, `:1233` | the IWD2 info-point `AlternatePoint` is decoded and stored but can never be written back — the export record omits it and the writer's switch is false for every production call, so `0,0` is written on every area change and every save (`AREImporter.cpp:2150–2153`) | `fixed r2183` (`wave17-iwd2-altpoint.test.js`: 3 cases — the two-dword round trip, the 36-byte fill on the other layout, and a source guard on the export record). `exportArea` now carries `altPoint: point(ip.AltPoint)` per info point and `hasIwd2Scriptname: hasFeature(GFFlags.IWD2_SCRIPTNAME)` at the top level, the same feature the reader already used to place the two dwords. |
+
+The pin drives the file format itself — one info point through `serializeAre` and `parseAre` — so it
+holds the writer's two branches, not just the record's shape: the IWD2 layout round-trips `{x:7,y:9}`
+and the other layout (36-byte fill) reads no alt point at all.
+
 ## 2026-12-08 · r2182 — wave 17: one bag for the scripts' `GemRB` and a binding's `gs`
 
 GUIScript.cpp installs its method table on the very object it hands the scripts, so upstream's `gs`

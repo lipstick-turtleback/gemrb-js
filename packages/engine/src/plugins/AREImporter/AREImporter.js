@@ -762,6 +762,11 @@ export function exportArea(map, services = {}) {
 		keyResRef: ip.KeyResRef ?? "",
 		script: scriptName(ip, 0),
 		usePoint: point(ip.UsePoint),
+		// PutInfoPoint's IWD2 tail (:2150–2153) — AlternatePoint travels only for the games that
+		// set IWD2_SCRIPTNAME, and only as two dwords before 28 reserved bytes. The record carried
+		// it from the reader into the InfoPoint but never back out, so every save wrote 0,0
+		// (wave-17 S2-01).
+		altPoint: point(ip.AltPoint),
 		// PutArea's INFOPOINT_DIALOGS tail (:2149–2160).
 		talkPos: point(ip.TalkPos),
 		dialogName: ip.DialogName >>> 0,
@@ -910,6 +915,10 @@ export function exportArea(map, services = {}) {
 		version: header.version ?? "AREAV1.0",
 		hasAutomapIni: hasFeature(GFFlags.AUTOMAP_INI),
 		hasInfopointDialogs: hasFeature(GFFlags.INFOPOINT_DIALOGS),
+		// PutInfoPoint's AlternatePoint half (:2150–2153) — the feature the *reader* already used
+		// to place the two dwords, so the writer needs the same flag or an IWD2 area round-trips
+		// its info points through 0,0 (wave-17 S2-01).
+		hasIwd2Scriptname: hasFeature(GFFlags.IWD2_SCRIPTNAME),
 		wedResRef: header.wedResRef ?? map.WEDResRef ?? "",
 		// AREImporter.cpp:1812 — UseAsLibrary keeps the area's own stamp; a game save
 		// stamps the current GameTime.

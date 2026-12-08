@@ -10564,3 +10564,24 @@ duplicate copies are deleted, so there is one canonical home per seam. The pin i
 Contract `wave17-python-bridge-bags` retired — queue 14 → 13 (1 P0 · 3 P1 · 4 P2 · 5 P3); ledger 44
 open rows, archive 352 (314 fixed). Remaining P2s: the movie host (rule-13 decision to delete the
 `<video>` stand-in) and IWD2's `AlternatePoint` write-back.
+
+## 2026-12-08 — wave 17, sixth fix round: the IWD2 `AlternatePoint` goes back out
+
+`GetInfoPoint` reads the IWD2 info-point tail's two `AlternatePoint` dwords only for games that set
+`IWD2_SCRIPTNAME` (AREImporter.cpp:592–600) and `PutInfoPoint` writes them under the same check
+(:2150–2153: two dwords and 28 reserved bytes, where every other game writes a 36-byte fill). The
+port had both halves of the _format_ — the reader decoded it into the record and `InfoPoint.fromARE`
+stored it on the actor — and neither half of the _wire_: `exportArea`'s record dropped `ip.AltPoint`,
+and nothing ever set the writer's `hasIwd2Scriptname`, so an IWD2 area change or save wrote `0,0` over
+every info point's alternate target. That is the same shape as the efftext row: the mechanism is
+faithful and the supplier is missing, so nothing fails loudly.
+
+Both halves are wired now — the record carries `altPoint: point(ip.AltPoint)` and the area carries
+`hasIwd2Scriptname: hasFeature(GFFlags.IWD2_SCRIPTNAME)`, the exact feature the reader already used to
+decide where the two dwords sit. The pin drives the file format rather than the record shape: one info
+point through `serializeAre` and `parseAre` round-trips `{x:7,y:9}` on the IWD2 layout, and the other
+layout's 36-byte fill reads no alt point at all.
+
+Contract `wave17-iwd2-altpoint` retired — queue 13 → 12 (1 P0 · 3 P1 · 3 P2 · 5 P3); ledger 43 open
+rows, archive 353 (315 fixed). The last open wave-17 P2 is the host movie leak (S1-01), which is a
+rule-13 decision plus host work rather than an engine seam.

@@ -1601,18 +1601,6 @@
 			"source": "AGENTS.md rule 8"
 		},
 		{
-			"id": "wave17-iwd2-altpoint",
-			"priority": "P2",
-			"title": "IWD2 info-point AlternatePoint is read but never written",
-			"detail": "AREFormat.js:421–424 decodes AlternatePoint and InfoPoint.js:115 stores it, but exportArea builds each info record without altPoint (AREImporter.js:746–770) and sets only hasInfopointDialogs (:934), so AREFormat.js:1025's hasIwd2Scriptname switch is false for every production call and :1233 writes 0,0 — upstream writes the field at AREImporter.cpp:2150–2153. Reachable through swapoutArea → putArea on every area change and every save. Archived IA-7 covers only the read half.",
-			"cites": [
-				"AREImporter.cpp:2150–2153",
-				"AREImporter.cpp:597–600",
-				"found-issues.md W17-S2-01"
-			],
-			"source": "docs/engine/audit-parity-wave17-2026-12-08/02-world-map-persistence.md"
-		},
-		{
 			"id": "wave17-movie-host",
 			"priority": "P2",
 			"title": "The web host denies its own movie player (rule 13)",

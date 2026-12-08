@@ -12,8 +12,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **93.7%** (133,737 / 142,756 must-port LOC).
 - **Remaining structural work:** **9,019 LOC** across 47 partial files.
-- **Pending work queue:** 13 items (1 P0 · 3 P1 · 4 P2 · 5 P3).
-- **Open verification findings:** **44 rows** (0 P0 · 0 P1 · 2 P2 · 38 P3) across 41 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Pending work queue:** 12 items (1 P0 · 3 P1 · 3 P2 · 5 P3).
+- **Open verification findings:** **43 rows** (0 P0 · 0 P1 · 1 P2 · 38 P3) across 40 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -144,8 +144,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 44 open row(s) in [`found-issues.md`](found-issues.md)
-   (2 of them P2) are proven differences against the oracle in code this table counts as
+   **Third gap — known divergences:** 43 open row(s) in [`found-issues.md`](found-issues.md)
+   (1 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
 
@@ -239,7 +239,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-13 current work contracts (1 P0 · 3 P1 · 4 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+12 current work contracts (1 P0 · 3 P1 · 3 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -305,20 +305,6 @@ GFFlags sweep (r1521): flag-level matrix across the tree shows 91 upstream flags
 
 **Source:** [gameplay-gap-review.md P2](./archive/gameplay-gap-review.md)
 
-
-### P2 · IWD2 info-point AlternatePoint is read but never written
-
-**Focus:** AREFormat.js:421–424 decodes AlternatePoint and InfoPoint.js:115 stores it, but exportArea builds each info record without altPoint (AREImporter.js:746–770) and sets only hasInfopointDialogs (:934), so AREFormat.js:1025's hasIwd2Scriptname…
-
-**Source:** [docs/engine/audit-parity-wave17-2026-12-08/02-world-map-persistence.md](./audit-parity-wave17-2026-12-08/02-world-map-persistence.md)
-
-<details><summary>Full detail and 3 oracle cites</summary>
-
-AREFormat.js:421–424 decodes AlternatePoint and InfoPoint.js:115 stores it, but exportArea builds each info record without altPoint (AREImporter.js:746–770) and sets only hasInfopointDialogs (:934), so AREFormat.js:1025's hasIwd2Scriptname switch is false for every production call and :1233 writes 0,0 — upstream writes the field at AREImporter.cpp:2150–2153. Reachable through swapoutArea → putArea on every area change and every save. Archived IA-7 covers only the read half.
-
-**Oracle cites:** `AREImporter.cpp:2150–2153`, `AREImporter.cpp:597–600`, `found-issues.md W17-S2-01`
-
-</details>
 
 ### P2 · IWD2-specific effect opcodes (~50)
 
@@ -430,7 +416,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ### Open verification findings
 
-**44 open rows** (0 P0 · 0 P1 · 2 P2 · 38 P3) across 41 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**43 open rows** (0 P0 · 0 P1 · 1 P2 · 38 P3) across 40 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 
