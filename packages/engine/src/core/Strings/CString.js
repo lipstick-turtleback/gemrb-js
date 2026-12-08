@@ -56,12 +56,12 @@ export function strncmp(a, b, n) {
 	return 0;
 }
 
-/** NoTransform (CString.h:11–14). */
+/** NoTransform (CString.h:33–36). */
 export function noTransform(c) {
 	return c;
 }
 
-/** CstrHash (CString.h:16–25) — nHash = (nHash << 5) ^ TRANS(c). */
+/** CstrHash (CString.h:38–54) — nHash = (nHash << 5) ^ TRANS(c). */
 export function cstrHash(str, transform = noTransform) {
 	let nHash = 0;
 	for (let i = 0; i < str.length; i++) {
@@ -70,12 +70,12 @@ export function cstrHash(str, transform = noTransform) {
 	return nHash;
 }
 
-/** CstrHashCI (CString.h:36). */
+/** CstrHashCI (CString.h:56). */
 export function cstrHashCI(str) {
 	return cstrHash(str, asciiToLower);
 }
 
-/** CstrLess (CString.h:38–50) — min-length compare, then length tiebreak. */
+/** CstrLess (CString.h:58–70) — min-length compare, then length tiebreak. */
 export function cstrLess(lhs, rhs, cmp = strncmp) {
 	const len = Math.min(lhs.length, rhs.length);
 	const ret = cmp(lhs, rhs, len);
@@ -83,18 +83,18 @@ export function cstrLess(lhs, rhs, cmp = strncmp) {
 	return ret < 0;
 }
 
-/** CstrLessCI (CString.h:52). */
+/** CstrLessCI (CString.h:72). */
 export function cstrLessCI(lhs, rhs) {
 	return cstrLess(lhs, rhs, strnicmp);
 }
 
-/** CstrEq (CString.h:54–62) — length match + compare == 0. */
+/** CstrEq (CString.h:74–82) — length match + compare == 0. */
 export function cstrEq(lhs, rhs, cmp = strncmp) {
 	if (lhs.length !== rhs.length) return false;
 	return cmp(lhs, rhs, lhs.length) === 0;
 }
 
-/** CstrEqCI (CString.h:64). */
+/** CstrEqCI (CString.h:84). */
 export function cstrEqCI(lhs, rhs) {
 	return cstrEq(lhs, rhs, strnicmp);
 }
@@ -112,7 +112,7 @@ export class FixedSizeString {
 		this.assign(value);
 	}
 
-	/** CopyFrom (CString.h:71–84) — copy min(srcLen, LEN), null-pad the rest. */
+	/** CopyFrom (CString.h:93–106) — copy min(srcLen, LEN), null-pad the rest. */
 	assign(value) {
 		const s = value == null ? "" : String(value);
 		const n = Math.min(s.length, this.size);

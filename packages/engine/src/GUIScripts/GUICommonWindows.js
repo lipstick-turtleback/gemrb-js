@@ -56,10 +56,10 @@ let selectionChangeHandler = null;
  * captured when a pausing top window opened (restored when it closes). */
 let pauseState = null;
 
-/** DragButton (GUICommonWindows.py:303) — the portrait press that began a drag. */
+/** DragButton (GUICommonWindows.py:305–305) — the portrait press that began a drag. */
 let dragButton = null;
 
-/** DiscWindow (GUICommonWindows.py:17) — the PST "insert disc" window. */
+/** DiscWindow (GUICommonWindows.py:19, opened at :365–386) — the PST "insert disc" window. */
 let discWindow = null;
 
 /** GetView (GUICommonWindows.py uses GemRB.GetView everywhere) — scripting
@@ -417,7 +417,7 @@ export function createTopWinLoader(
 	return ret;
 }
 
-/** SetTopWindow (GUICommonWindows.py:231–268) — make `window` the WIN_TOP,
+/** SetTopWindow (GUICommonWindows.py:224–252) — make `window` the WIN_TOP,
  * closing the previous one (which runs its TopWindowClosed), then alias, focus,
  * snap the portrait pane and install the selection handler.
  * — verified, unit-tested (r1879-topwindow-lifecycle.test.js): the same-window
@@ -451,7 +451,7 @@ export function setTopWindow(window, selectionHandler = null, svc) {
 	}
 }
 
-/** OpenWindowOnce (GUICommonWindows.py:270–277) — focus an already open window,
+/** OpenWindowOnce (GUICommonWindows.py:254–260) — focus an already open window,
  * otherwise load it. — verified, unit-tested (gui-common-windows.test.js). */
 export function openWindowOnce(id, pack, pos = WINDOW_CENTER, svc) {
 	const window = getView(pack, id, svc);
@@ -462,7 +462,7 @@ export function openWindowOnce(id, pack, pos = WINDOW_CENTER, svc) {
 	return svc.loadWindow?.(id, pack, pos) ?? null;
 }
 
-/** ToggleWindow (GUICommonWindows.py:279–291) — close the open window (refreshing
+/** ToggleWindow (GUICommonWindows.py:262–273) — close the open window (refreshing
  * the pause dial), otherwise load it; a store blocks toggling anything else.
  * — verified, unit-tested (gui-common-windows.test.js). */
 export function toggleWindow(id, pack, pos = WINDOW_CENTER, svc) {
@@ -509,13 +509,13 @@ export function openInventoryWindowClick(btn, svc) {
 	gui.runFunction("GUIINV", "OpenInventoryWindow");
 }
 
-/** ButtonDragSourceHandler (GUICommonWindows.py:312–314).
+/** ButtonDragSourceHandler (GUICommonWindows.py:295–297).
  * — verified, unit-tested (gui-common-windows.test.js). */
 export function buttonDragSourceHandler(btn) {
 	dragButton = btn;
 }
 
-/** ButtonDragDestHandler (GUICommonWindows.py:315–329) — portrait-to-portrait
+/** ButtonDragDestHandler (GUICommonWindows.py:299–313) — portrait-to-portrait
  * drops swap party order; a drag with no source dropped on a portrait hands the
  * dragged item to that PC. — verified, unit-tested (gui-common-windows.test.js). */
 export function buttonDragDestHandler(btn, svc) {
@@ -531,7 +531,7 @@ export function buttonDragDestHandler(btn, svc) {
 	dragButton = null;
 }
 
-/** PortraitButtonOnPress (GUICommonWindows.py:331–344) — with a target mode
+/** PortraitButtonOnPress (GUICommonWindows.py:315–329) — with a target mode
  * active the press acts on the PC; otherwise it selects (a top window's handler
  * narrows it to a single selection, and re-clicking centers the view).
  * — verified, unit-tested (gui-common-windows.test.js). */
@@ -556,7 +556,7 @@ export function portraitButtonOnPress(btn, svc) {
 	}
 }
 
-/** PortraitButtonOnShiftPress (GUICommonWindows.py:350–359) — shift-click
+/** PortraitButtonOnShiftPress (GUICommonWindows.py:331–341) — shift-click
  * toggles the PC in the selection (single selection while a top window runs).
  * — verified, unit-tested (gui-common-windows.test.js). */
 export function portraitButtonOnShiftPress(btn, svc) {
@@ -568,7 +568,7 @@ export function portraitButtonOnShiftPress(btn, svc) {
 	}
 }
 
-/** SelectionChanged (GUICommonWindows.py:361–379) — run by the Game class when
+/** SelectionChanged (GUICommonWindows.py:343–363) — run by the Game class when
  * the PC selection changes: reset the action bar, refresh the portraits, close
  * the container window, then the open top window's own handler and the menu.
  * — verified, unit-tested (gui-common-windows.test.js) for the branch split and

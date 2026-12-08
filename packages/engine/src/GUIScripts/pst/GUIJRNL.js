@@ -123,7 +123,7 @@ export function initJournalWindow(journalWindow, svc) {
 	}
 }
 
-/** ToggleJournalWindow / OpenJournalWindow (GUIJRNL.py:77–78) — top window 0. */
+/** ToggleJournalWindow / OpenJournalWindow (pst/GUIJRNL.py:71) — top window 0. */
 export function toggleJournalWindow(btn, svc) {
 	return createTopWinLoader(
 		svc,
@@ -146,7 +146,7 @@ export function openJournalWindow(btn, svc) {
 	)(btn);
 }
 
-/** CloseAll (GUIJRNL.py:80–82) — the sub-page closes and the top window goes with it. */
+/** CloseAll (pst/GUIJRNL.py:73–75) — the sub-page closes and the top window goes with it. */
 export function closeAll(win, svc) {
 	win?.close();
 	closeTopWindow(svc);
@@ -155,7 +155,7 @@ export function closeAll(win, svc) {
 /* ------------------------------------------------------------------ quests --- */
 
 /**
- * OpenQuestsWindow (GUIJRNL.py:86–139) — window 1 with the Assigned/Completed filter, the
+ * OpenQuestsWindow (pst/GUIJRNL.py:78–133) — window 1 with the Assigned/Completed filter, the
  * list and the description area.
  * @param {object} svc the GUI-script facade
  */
@@ -226,7 +226,7 @@ export function openQuestsWindow(svc) {
 	return win; // port: the caller (and the tests) can name the page
 }
 
-/** OnJournalQuestSelect (GUIJRNL.py:141–145) — print the selected quest's description. */
+/** OnJournalQuestSelect (pst/GUIJRNL.py:136–139) — print the selected quest's description. */
 export function onJournalQuestSelect(svc) {
 	const row = svc.getVar?.("SelectedQuest");
 	const quest = quests[selectedQuestClass]?.[row ?? -1];
@@ -238,7 +238,7 @@ export function onJournalQuestSelect(svc) {
 	setTextRef(questDesc, Number(quest[1]), svc); // :144 QuestDesc.SetText(int(q[1]))
 }
 
-/** PopulateQuestsList (GUIJRNL.py:147–154) — clear the selection, then list the titles. */
+/** PopulateQuestsList (pst/GUIJRNL.py:141–147) — clear the selection, then list the titles. */
 export function populateQuestsList(svc) {
 	svc.setVar?.("SelectedQuest", null); // :148
 	questDesc?.setText(""); // :149 QuestDesc.Clear()
@@ -253,7 +253,7 @@ export function populateQuestsList(svc) {
 }
 
 /**
- * EvaluateCondition (GUIJRNL.py:156–173) — the four comparisons `quests.ini` uses. Upstream
+ * EvaluateCondition (pst/GUIJRNL.py:149–162) — the four comparisons `quests.ini` uses. Upstream
  * prints an unknown condition and returns None (falsy); the port logs it (rule 12).
  * @returns {boolean|null}
  */
@@ -308,7 +308,7 @@ export function evaluateQuest(svc, index) {
 	return null;
 }
 
-/** EvaluateAllQuests (GUIJRNL.py:221–234) — rebuild both lists from `init/questcount`. */
+/** EvaluateAllQuests (pst/GUIJRNL.py:209–217) — rebuild both lists from `init/questcount`. */
 export function evaluateAllQuests(svc) {
 	quests[0].length = 0; // :222–223 del quests[0][:], del quests[1][:]
 	quests[1].length = 0;
@@ -323,7 +323,7 @@ export function evaluateAllQuests(svc) {
 /* ----------------------------------------------------------------- bestiary --- */
 
 /**
- * OpenBeastsWindow (GUIJRNL.py:238–277) — window 2 with the PC/NPC filter, the list, the
+ * OpenBeastsWindow (pst/GUIJRNL.py:222–262) — window 2 with the PC/NPC filter, the list, the
  * runtime beast picture and the description area.
  * @param {object} svc the GUI-script facade
  */
@@ -392,7 +392,7 @@ export function openBeastsWindow(svc) {
 	return win; // port: the caller (and the tests) can name the page
 }
 
-/** OnJournalBeastSelect (GUIJRNL.py:279–288) — the beast's description and picture. */
+/** OnJournalBeastSelect (pst/GUIJRNL.py:264–272) — the beast's description and picture. */
 export function onJournalBeastSelect(svc) {
 	const row = svc.getVar?.("SelectedBeast");
 	const beast = beasts[selectedBeastClass]?.[row ?? -1];
@@ -406,7 +406,7 @@ export function onJournalBeastSelect(svc) {
 	setBeastPicture(svc, image || null);
 }
 
-/** OnJournalPCPress / OnJournalNPCPress (GUIJRNL.py:290–299) — the class switch. */
+/** OnJournalNPCPress (pst/GUIJRNL.py:280–284), OnJournalPCPress (:274) — the class switch. */
 export function onJournalPCPress(svc) {
 	selectedBeastClass = 0;
 	populateBeastsList(svc);
@@ -429,7 +429,7 @@ function setBeastPicture(svc, ref) {
 	beastImage?.setPicture?.(sprite);
 }
 
-/** PopulateBeastsList (GUIJRNL.py:301–311) — clear the pane, then list the names. */
+/** PopulateBeastsList (pst/GUIJRNL.py:287–294) — clear the pane, then list the names. */
 export function populateBeastsList(svc) {
 	svc.setVar?.("SelectedBeast", null); // :302
 	beastDesc?.setText(""); // :303 BeastDesc.Clear()
@@ -443,7 +443,7 @@ export function populateBeastsList(svc) {
 	if (beastsList) textAreaSetOptions(svc.gs ?? svc, beastsList, options); // :309
 }
 
-/** EvaluateAllBeasts (GUIJRNL.py:313–325) — known beasts by class, then sorted. */
+/** EvaluateAllBeasts (pst/GUIJRNL.py:296–310) — known beasts by class, then sorted. */
 export function evaluateAllBeasts(svc) {
 	beasts[0].length = 0; // :314–315
 	beasts[1].length = 0;
@@ -462,7 +462,7 @@ export function evaluateAllBeasts(svc) {
 
 /* --------------------------------------------------------------------- log --- */
 
-/** OpenLogWindow (GUIJRNL.py:330–361) — the last 250 chapter-0 entries, day-numbered. */
+/** OpenLogWindow (pst/GUIJRNL.py:315–358) — the last 250 chapter-0 entries, day-numbered. */
 export function openLogWindow(svc) {
 	const win = svc.loadWindow?.(3, PACK); // :331
 	if (!win) {

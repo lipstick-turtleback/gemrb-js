@@ -121,7 +121,7 @@ export const SPARKLE_SHOWER = 3;
 const immediatePathFinder = new PathFinderScheduler();
 const WAITING_SPAWN = SPF.NOSPAWN | SPF.WAIT;
 const SPAWN_RANGE = 400; // Map.h:47
-// DebugFlags (Map.h:229–245)
+// the MAP_DEBUG_FLAGS bits (Map.h:228–245), read through GameControl::DebugFlags
 const DEBUG_SHOW_INFOPOINTS = 0x01;
 const DEBUG_SHOW_CONTAINERS = 0x02;
 const DEBUG_SHOW_DOORS = 0x04;
@@ -532,22 +532,22 @@ export class AreaMap extends Scriptable {
 		return null;
 	}
 
-	/** GetAllActors (Map.h:363) — the live actor vector, no filtering. */
+	/** GetAllActors (Map.h:446) — the live actor vector, no filtering. */
 	getAllActors() {
 		return this.actors;
 	}
 
-	/** GetAmbients (Map.h:392) — the live ambient list. */
+	/** GetAmbients (Map.h:561) — the live ambient list. */
 	getAmbients() {
 		return this.ambients;
 	}
 
-	/** GetAnimationCount (Map.h:417). */
+	/** GetAnimationCount (Map.h:412). */
 	getAnimationCount() {
 		return this.animations.length;
 	}
 
-	/** GetFirstAnimation (Map.h:425) — iterator cursor over animations; JS mirrors
+	/** GetFirstAnimation (Map.h:395) — iterator cursor over animations; JS mirrors
 	 * the C++ iterator with an index cursor object consumed by getNextAnimation. */
 	getFirstAnimation() {
 		return { i: 0 };
@@ -1482,7 +1482,7 @@ export class AreaMap extends Scriptable {
 		return w && h ? new Size(w + Number(this.largeFog), h + Number(this.largeFog)) : null;
 	}
 
-	/** IsVisible and IsExplored (Map.cpp:720–725,2711–2719). */
+	/** IsVisible and IsExplored (Map.cpp:2716–2719,2711–2719). */
 	isVisible(pos) {
 		return Boolean(
 			this.services.getDebugFlags?.() & DEBUG_SHOW_FOG_INVISIBLE ||
@@ -1771,7 +1771,7 @@ export class AreaMap extends Scriptable {
 		return 0;
 	}
 
-	/** SpawnsAlive and UpdateSpawns (Map.cpp:2210–2219,2915–2932). */
+	/** SpawnsAlive and UpdateSpawns (Map.cpp:2915–2932,2915–2932). */
 	updateSpawns(game = this.game) {
 		if (!game || !this.spawns.length) return;
 		const living = GA.NO_DEAD | GA.NO_UNSCHEDULED;
@@ -1936,7 +1936,7 @@ export class AreaMap extends Scriptable {
 	 * overloads construct a MapNote and delegate here.)
 	 */
 	addMapNote(point, noteOrColor, textOrStrref, readonly = false, unknowns = null) {
-		// Overloads (Map.cpp:2770–2785): (point, MapNote) | (point, color, strref|text, readonly[, unknowns]).
+		// the two AddMapNote overloads — Map.cpp:2770–2785: (point, MapNote) | (point, color, strref|text, readonly[, unknowns]).
 		// fx_set_map_note (FXOpcodes.cpp:7118) uses the (point, color, strref) form.
 		let note;
 		if (typeof noteOrColor === "object" && noteOrColor !== null) {
@@ -2055,7 +2055,7 @@ export class AreaMap extends Scriptable {
 		return itemcount;
 	}
 
-	// DeleteActor lives as the public method near HasActor (Map.cpp:1773–1795,
+	// DeleteActor lives as the public method near HasActor (Map.cpp:2578–2586,
 	// canonical r1182); the round-650 duplicate stub was removed (r659).
 
 	/** DisplayTrackString (Map.cpp:3406–3431) — the tracking skill check and its feedback. */
@@ -3205,7 +3205,7 @@ export class AreaMap extends Scriptable {
 		return true;
 	}
 
-	/** Dump (Map.cpp:2640–2669) — DEBUG one-shot area state: scripts list, global
+	/** the debug dump of area state — Map.cpp:2640–2669: scripts list, global
 	 * id, outdoor/daynight/extended-night/weather flags, city|forest|dungeon
 	 * subtype, rest availability, projectile count, and (when asked) live actors.
 	 * Point renders as x,y (fmt parity). — verified, unit-tested (map-verify.test.js). */

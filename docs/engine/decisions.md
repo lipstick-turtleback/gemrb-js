@@ -9140,3 +9140,36 @@ right and only the name was wrong: those sixteen lines are the `EF_*` defines.
 The remaining 604 are now a long tail distributed over `GUIScripts/pst/GUIJRNL.js` (13), `core/Map.js` (10),
 `GUICommonWindows.js` (10) and singles; every one of them names either a concept (reword), a table row (plain cite) or
 a symbol (fix the range), and the reader decides which.
+
+## 2026-12-08 · r2132 — GUI-5: four files, and the ambiguity that was not drift
+
+Forty-one rows in four files, and one of them was not a cite error at all.
+
+**`GUIScripts/pst/GUIJRNL.js` 13 → 0: the cite was ambiguous, not wrong.** Five GUIScripts variants ship a file called
+`GUIJRNL.py` (`bg1`, `bg2`, `iwd`, `iwd2`, `pst`). This module is the PST journal, so the oracle it mirrors is
+`pst/GUIJRNL.py` — but the cites said `GUIJRNL.py:NNN`, and a bare name resolves to whichever variant the checker
+indexed first. Every number was therefore being compared against *another game's* journal, and every row looked drifted.
+Qualifying the path (`pst/GUIJRNL.py:78–133`, `:222–262`, `:315–358`) made the numbers line up against the pst
+functions, and the spans were re-derived from the pst file's own `def` dedents. The general lesson belongs in
+`lessons-learned.md`: **a cite into a multi-variant tree must name the variant**; an unqualified name is not "shorter",
+it is a different file's line numbers, and the checker cannot tell the two apart.
+
+**`core/Map.js` 10 → 0.** The Map.h accessors are inline one-liners and had been cited 30–80 lines off
+(`GetAllActors` 363→446, `GetAmbients` 392→561, `GetAnimationCount` 417→412, `GetFirstAnimation` 425→395), plus
+`IsExplored` (720–725→2716–2719), `UpdateSpawns` (2210–2219→2915–2932) and `HasActor` (1773–1795→2578–2586) in the
+`.cpp`. Three rows named a concept (`DebugFlags`, `Overloads`, `Dump`) and became plain cites — `MAP_DEBUG_FLAGS` is
+Map.h:228–245 and `Map::Dump` does not exist in this checkout.
+
+**`core/Strings/CString.js` 8 → 0.** `NoTransform` 11–14→33–36, `CopyFrom` 71–84→93–106, and six rows the tool cannot
+reach by design: a cite may name a **type**, and `struct CstrHash {` has no call to match. Mapped by reading the header:
+CstrHash 38–54, CstrHashCI 56, CstrLess 58–70, CstrLessCI 72, CstrEq 74–82, CstrEqCI 84.
+
+**`GUIScripts/GUICommonWindows.js` 10 → 0.** Every function was about eighteen lines early (`SetTopWindow`
+231–268→224–252, `OpenWindowOnce` 270–277→254–260, `ToggleWindow` 279–291→262–273, `SelectionChanged`
+361–379→343–363); `DragButton` and `DiscWindow` are module globals, so they are pinned at their assignment
+(`:19` for `DiscWindow = None`) with the opener noted.
+
+The tool gained three corrections this round, all from cases it got wrong first: an inline member
+(`... Foo() const { return x; };`) is a definition whose span is its own line; a member's body closes at **its own
+indentation**, not at column 0 (without that, `CopyFrom` spanned to 311); and a single-line cite is written
+`File.h:363`, not `File.h:363–363`, so the rewrite has to try both forms.
