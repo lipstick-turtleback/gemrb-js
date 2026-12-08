@@ -10277,3 +10277,16 @@ inverse case: its body matched the oracle line for line and only the header had 
 `pst/FloatMenuWindow.js` gave the sweep its third face of the guard's blind spot: `16–21` resolves, is
 not blank, and describes the control ids while actually landing on the import list (`28–41`). Ratchet
 44 → 39 (DOC-19).
+
+## 2026-12-08 — five iwd2 chargen pages, and a pointer file whose pointer was unreadable (r2173)
+
+The sweep moved to IWD2's character generation. Two of the five files, `CharGen5.js` and `CharGen7.js`,
+are nothing but a line saying the next page consumes their GUI variable — and that line cited the page
+as a **bare** `CharGen9.NextPress :183` / `:201`, which the guard resolved against the 11-line
+`CharGen5.py` itself, so the span overran and the reader was sent to the wrong file. Both now name
+`CharGen9.py:181` and `CharGen9.py:197`. `CharGen3.py` (18 lines) had been given a phantom first line —
+cited `9–19` with every body cite one late. `Name.py` matches to `:16` and then falls one behind for
+the whole control-wiring block, and its globals are `9–11` for a cited `10–12` whose last line is blank.
+`SPPartyFormation.py` carried four stale pointers. The pass also found `CharGen9.js` and
+`CharOverview.js` drifting one to five lines across whole blocks; both are queued as their own rounds
+rather than half-fixed (DOC-20), and the ratchet drops 39 → 34.

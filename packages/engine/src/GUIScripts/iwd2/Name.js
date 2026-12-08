@@ -11,7 +11,7 @@ import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 
-/** Name.py:10–12 — the window, its text edit and the Done button. */
+/** Name.py:9–11 — the window, its text edit and the Done button. */
 let nameWindow = null;
 let nameField = null;
 let doneButton = null;
@@ -19,7 +19,7 @@ let doneButton = null;
 /** Name.py:16 — GUICG window 5. */
 const WINDOW_ID = 5;
 const WINDOW_PACK = "GUICG";
-/** Name.py:17–28 — the three authored controls. */
+/** Name.py:18–28 — the three authored controls. */
 const DONE_BUTTON = 0;
 const NAME_FIELD = 2;
 const BACK_BUTTON = 3;
@@ -40,7 +40,7 @@ export function backPress(svc) {
  */
 export function nextPress(svc) {
 	const name = nameField?.queryText?.() ?? "";
-	svc.SetToken?.("CHARNAME", name); // :49 — "seems like a good idea to store it here"
+	svc.SetToken?.("CHARNAME", name); // :48 — "seems like a good idea to store it here"
 	nameWindow?.close?.();
 	svc.setNextScript?.("CharGen9");
 }
@@ -67,25 +67,25 @@ export function onLoad(svc) {
 		return null;
 	}
 
-	const backButton = nameWindow.getControl(BACK_BUTTON); // :17–19
+	const backButton = nameWindow.getControl(BACK_BUTTON); // :18–20
 	backButton?.setText?.(svc.getString?.(15416) ?? "");
-	backButton?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // :19 MakeEscape
+	backButton?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // :20 MakeEscape
 
-	doneButton = nameWindow.getControl(DONE_BUTTON); // :21–24
+	doneButton = nameWindow.getControl(DONE_BUTTON); // :22–25
 	doneButton?.setText?.(svc.getString?.(11973) ?? "");
 	doneButton?.setHotKey?.(GEM_KEY.RETURN, 0, false); // MakeDefault (:24)
-	doneButton?.setState?.(ButtonState.DISABLED); // :24
+	doneButton?.setState?.(ButtonState.DISABLED); // :25
 
-	nameField = nameWindow.getControl(NAME_FIELD); // :26–28
+	nameField = nameWindow.getControl(NAME_FIELD); // :27–28
 	nameField?.setText?.(svc.GetToken?.("CHARNAME") ?? "");
-	editChange(); // :28 — the seeded name decides whether Done starts enabled
+	editChange(); // :29 — the seeded name decides whether Done starts enabled
 
-	doneButton?.setAction?.(ControlAction.Click, () => nextPress(svc)); // :30
-	backButton?.setAction?.(ControlAction.Click, () => backPress(svc)); // :31
-	nameField?.setAction?.(ControlAction.ValueChange, () => editChange()); // :32 OnChange
+	doneButton?.setAction?.(ControlAction.Click, () => nextPress(svc)); // :31
+	backButton?.setAction?.(ControlAction.Click, () => backPress(svc)); // :32
+	nameField?.setAction?.(ControlAction.ValueChange, () => editChange()); // :33 OnChange
 
-	nameWindow.focus?.(); // :33
-	nameField?.focus?.(); // :34 — the field takes the keyboard
+	nameWindow.focus?.(); // :34
+	nameField?.focus?.(); // :35 — the field takes the keyboard
 	return nameWindow;
 }
 

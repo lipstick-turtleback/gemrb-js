@@ -22,17 +22,17 @@ let partyFormationWindow = null;
 let exitWindow = null;
 let reviewWindow = null;
 
-/** SPPartyFormation.py:18 — the formation window is GUISP 0. */
+/** SPPartyFormation.py:17 — the formation window is GUISP 0. */
 const WINDOW_PACK = "GUISP";
 const FORMATION_WINDOW = 0;
-/** SPPartyFormation.py:37,41 — six slots: label `0x10000012+i`, portrait `i-12`, name `i`. */
+/** SPPartyFormation.py:35, :38, :53 — six slots: label `0x10000012+i`, portrait `i-12`, name `i`. */
 const SLOT_COUNT = 6;
 const FIRST_SLOT = 18;
-/** SPPartyFormation.py:20,26,30,35 — the three persistent buttons. */
+/** SPPartyFormation.py:18, :23, :28 — the three persistent buttons. */
 const EXIT_BUTTON = 30;
 const MODIFY_BUTTON = 43;
 const DONE_BUTTON = 28;
-/** SPPartyFormation.py:62 — always `mpsave` on IWD2. */
+/** SPPartyFormation.py:125 — always `mpsave` on IWD2. */
 const SAVE_DIR = "mpsave";
 
 /** A missing facade binding is a logged refusal (rule 12), as in CharGenEnd.js. */
@@ -85,7 +85,7 @@ export function onLoad(svc) {
 
 	let portraits = 0; // :32
 	for (let i = FIRST_SLOT; i < FIRST_SLOT + SLOT_COUNT; i++) {
-		const slot = i - FIRST_SLOT + 1; // :68 — `Slot` is 1-based
+		const slot = i - FIRST_SLOT + 1; // :51 — `Slot` is 1-based
 		// :35–37 — the authored label is in the way, so upstream shrinks it to nothing
 		const label = partyFormationWindow.getControl(0x10000012 + i);
 		if (label) setSize(label, 0, 0);

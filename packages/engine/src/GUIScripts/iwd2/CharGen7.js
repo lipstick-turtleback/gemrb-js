@@ -2,7 +2,7 @@
 // GemRB port: GUIScripts/iwd2/CharGen7.py — character generation, page 7 (enemy).
 //
 // The hated race stays in the `HatedRace` GUI variable; the last page writes it
-// (CharGen9.NextPress `:201`). This page is the overview only.
+// (`CharGen9.py:197`, NextPress). This page is the overview only.
 
 import { updateOverview } from "./CharOverview.js";
 

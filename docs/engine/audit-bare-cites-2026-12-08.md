@@ -49,6 +49,7 @@ work.
 | after boot.js names its sources     | 6 699 | **52** (8 overrun, 44 blank)                |
 | after the iwd2 spell pages          | 6 699 | **44** (8 overrun, 36 blank)                |
 | after the pst GUI pages             | 6 705 | **39** (7 overrun, 32 blank)                |
+| after the iwd2 chargen pages        | 6 707 | **34** (5 overrun, 29 blank)                |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -233,7 +234,27 @@ it and only the oracle could:
   including the whole `OpenFloatMenuWindow` block — matched the oracle line for line, which is how a
   two-row file can hide for eight rounds.
 
-## The backlog (39 suspects, 26 files)
+## The eleventh round: five iwd2 character-generation pages
+
+`iwd2/CharGen3.js`, `CharGen5.js`, `CharGen7.js`, `Name.js` and `SPPartyFormation.js`. Two are three-line
+files whose whole content is a pointer to another page, and both pointers were **bare spans** that the
+guard attributed to the tiny file itself (`CharGen5.py` has 11 lines, so `:183` was an overrun, and the
+reader was being sent to a blank line in the wrong file): they now name `CharGen9.py:181` and
+`CharGen9.py:197`.
+
+- `CharGen3.py` is 18 lines and the port cited `9–19`, with every body cite one line late
+  (`GetVar("Slot")` `:11` for `10`, `BaseRace` `:12` for `16`, `race & 255` `:16` for `20`,
+  `UpdateOverview(3)` `:17` for `21`) — the function had been given a phantom first line.
+- `Name.py`'s OnLoad is `13–36`; the port's numbers match from `:16` and then fall one behind from
+  `MakeEscape` on (`:20` for `19`), so the whole control wiring block was off by one — Done's
+  `SetState(DISABLED)` is `:25` (cited `24`), `EditChange()` `:29` (cited `28`), `OnPress(NextPress)`
+  `:31` (cited `30`), `NameField.Focus()` `:35` (cited `34`).
+- `SPPartyFormation.py`: the formation window is `:17` (cited `18` — the `ExitButton` line), the three
+  roaming constants were cited as `:37,41` and `:20,26,30,35` for the real `:35, :38, :53` and
+  `:18, :23, :28`, the SaveDir line is `:125` (cited `:62`, which is the `if Portraits == 0:` test) and
+  the `Slot` association is `:51` (cited `:68`, the `ShowModal` line).
+
+## The backlog (34 suspects, 24 files)
 
 `boot.js` (15), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
 `core/Scriptable/Actor.js` (6), `core/GUI/GameControl.js` (3), `core/BucketPriorityQueue.js` (3),
@@ -249,7 +270,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (39) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (34) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;
