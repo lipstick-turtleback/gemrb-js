@@ -9657,3 +9657,32 @@ The lesson refresh (rule 17) is in this commit: **Lesson 49** folds the five fam
 sweep has produced since r2143 — prose in the name slot, an identifier in another file, an
 identifier nowhere upstream, a grouped name/range pair that checks only its neighbour, and a
 span that starts above the symbol or ends in the next function.
+
+## 2026-12-07 · r2150 — GUI-5: twenty-six test files (27 rows); two relapses and a job they do not exist in
+
+169 → 142. Two of the fixes were relapses of r2149's own edits, and the checker caught them
+because it was re-run immediately after the batch instead of at commit time:
+
+- `CoreInitializationException is an Error (InterfaceConfig.h:28–31)` — the range moved but
+  the *slot* still held `Error`. Reordering it to
+  `CoreInitializationException (InterfaceConfig.h:28–31) is an Error` fixed the citation.
+- `SDLAudioBackend::LoadSound (SDLAudio.cpp:99–123)` — I had moved the neighbour
+  (`Mix_PlayChannel`) correctly but left `LoadSound` naming 99–123, which is not its body:
+  `LoadSound` is **371–402**. A name and a span must move together or the row just changes
+  which lie it tells.
+
+The lesson is procedural, and it is now how each batch runs: apply, re-run the checker, fix
+what it still reports, and only then gate.
+
+Two rows were names borrowed from a *display* string rather than the law. `Container.py` has
+no `INVALID_VALUE` anywhere — an empty ground slot is `LeftIndex is None`
+(`Container.py:264–266`), and the native `SetVarAssoc("LeftIndex", None)` at `:67,:70` is
+where it comes from. And `CS_HIDEGUI` is `Game.h:73`, not `Interface.h`: the control-status
+bits live with `Game`, while `Interface.h` merely forward-declares the windows the toggle
+hides.
+
+Everything else was the neighbouring-line family again — `CursorMouseUp` 516 → **518**,
+`Slider`'s `GetValue` 50 → **51**, `BlitFlags::NONE` 150 → **151**, `SetModState` 207 →
+**146**, `StringSizeWidth` 136 → **539**, `AddSlotItem` 6940 → **6977**, `SEPIA` 113 → **175**
+— plus three declaration-vs-body pairs (`ControllerButton` enum at **70**, `EnablePulsating`
+in the header at **130**, `ReplaceSubview` in `GUIClasses.py:145`).

@@ -195,7 +195,7 @@ test("DrawCursor: gamewin cursor trumps the hover window and the default pair (W
 	);
 });
 
-test("DrawCursor: a held button picks CursorMouseDown, released picks CursorMouseUp (WindowManager.cpp:516)", () => {
+test("DrawCursor: a held button picks CursorMouseDown, released picks CursorMouseUp (WindowManager.cpp:518)", () => {
 	const { manager, tooltip, video } = makeEnv();
 	tooltip.setText("");
 	manager.hoverWin = null;

@@ -352,7 +352,7 @@ for (const [edition, install, env] of [
 		assert.equal(tokens.get("BIO"), "A tale from Candlekeep");
 		assert.deepEqual(loaded.splice(0), ["GUICG:0"]);
 
-		// CharGenEnd (CharGenEnd.py:18–150): reputation, saves, THAC0, lore, HP,
+		// CharGenEnd.py:18–150: reputation, saves, THAC0, lore, HP,
 		// abilities, gold, EA, identity, then GemRB.EnterGame raises QF_ENTERGAME.
 		loaded.splice(0);
 		pc.setBase(IE.IE_ALIGNMENT, 0x11);

@@ -76,7 +76,7 @@ test("ConsolidateParty restores a song as the modal spell, else clears it (Game.
 	]);
 });
 
-test("InitActorPos reads START by play mode, STARTPOS by slot and STARTARE (Game.cpp:393–431)", async () => {
+test("InitActorPos (Game.cpp:393–431) reads START by play mode, STARTPOS by slot and STARTARE", async () => {
 	const { Table } = await import("../src/core/Table.js");
 	const { Point } = await import("../src/core/Region.js");
 	const tables = {

@@ -77,7 +77,7 @@ function backpackXY(i) {
  * backpack 10–13, type 50, done 51, inventory icon 54 and the gold label
  * 0x10000036. Control 62 (the clock) is deliberately absent, so
  * `createClockButton(window.getControl(62))` no-ops instead of reaching for a
- * CGEAR BAM (Clock.py:10–28).
+ * CGEAR BAM in CreateClockButton (Clock.py:10–28).
  * Every button is authored with `justification: 0`, i.e. no ButtonFlags —
  * the loot slots are plain push buttons, so `getDictOp()` stays `BitOp.SET`
  * (Button.h:83, Button.cpp:592–595).
@@ -591,7 +591,7 @@ test("clicking a full ground slot takes that pile slot into the backpack (Contai
 	session.close();
 });
 
-test("an empty ground slot keeps its click handler but moves nothing, because LeftIndex is INVALID_VALUE (Container.py:52–105)", () => {
+test("an empty ground slot keeps its click handler but moves nothing, because LeftIndex is None (Container.py:264–266)", () => {
 	const session = makeSession({ pileRefs: ["A", "B"] });
 	const empty = session.window.getControl(5);
 	// Container.py:96–98 binds the empty slot to INVALID_VALUE and leaves the

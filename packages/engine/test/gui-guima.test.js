@@ -1,5 +1,5 @@
 // Pins for the GUIMA/GUIMACommon/GUIClasses port: the GUIClass createView
-// factory and ReplaceSubview (GUIScript.cpp:1984–2116, GUIClasses.py:145–158),
+// factory (GUIScript.cpp:1984–2116) and ReplaceSubview (GUIClasses.py:145),
 // WorldMapControl.GetDestinationArea (GUIScript.cpp:2849–2929), the GUIMAP
 // window (GUIMA.py:19–252) and the GUIWMAP travel window + MoveToNewArea
 // (GUIMA.py:97–301, GUIMACommon.py:12–57).
@@ -1314,7 +1314,7 @@ test("BG2:EE GUIW10 opens the authored GUIWMAP and travels on a destination clic
 		loadWindow: (id, packName, pos) => manager.loadWindow(id, packName, pos),
 		gameControl: eng.control,
 		gamePause: () => 0,
-		// GemRB.GetWorldMap/CreateMovement/ExecuteString (GUIScript.cpp:2773–2789).
+		// GemRB.CreateMovement (GUIScript.cpp:2773) and ExecuteString (GUIScript.cpp:7880).
 		getWorldMap: (area) => eng.getWorldMap(area),
 		CreateMovement: (area, entrance, direction) =>
 			eng.guiScriptSvc().CreateMovement(area, entrance, direction),

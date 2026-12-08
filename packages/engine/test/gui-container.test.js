@@ -505,7 +505,7 @@ test("ChangeContainerItem resolves a nonzero PartyID against that actor's ground
 	assert.equal(world.inventory.getSlotItem(30).ItemResRef, "A");
 });
 
-test("ChangeContainerItem refuses a full backpack and restores an item rejected by AddSlotItem (GUIScript.cpp:6940–6972)", () => {
+test("ChangeContainerItem refuses a full backpack and restores an item rejected by AddSlotItem (GUIScript.cpp:6977)", () => {
 	const packed = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [30 + i, `B${i}`]));
 	const world = makeWorld({ items: { A: makeItem("A") }, pileRefs: ["A"], packed });
 	changeContainerItem(world.gs, 0, 0, 1);

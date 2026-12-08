@@ -269,7 +269,7 @@ test("RemoveExpiredEffects duration vs permanent + overflow (EffectQueue.cpp:162
 	assert.equal(q2.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED, "overflow → max time");
 });
 
-test("RemoveAllNonPermanentEffects + RemoveEquippingEffects (EffectQueue.cpp:1644,1396)", () => {
+test("RemoveAllNonPermanentEffects (EffectQueue.cpp:1644) + RemoveEquippingEffects (EffectQueue.cpp:1396)", () => {
 	const q = new EffectQueue();
 	q.addEffect(fx({ Opcode: 1, TimingMode: FX_DURATION.INSTANT_LIMITED })); // removable
 	q.addEffect(fx({ Opcode: 2, TimingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED })); // not removable
@@ -428,7 +428,7 @@ test("AffectAllInRange applies to in-range actors (EffectQueue.cpp:2200–2224)"
 
 // ── saved effects / effect order (round 500) ────────────────────────────────
 
-test("GetSavedEffectsCount / GetNextSavedEffect (EffectQueue.cpp:2226–2248)", () => {
+test("GetSavedEffectsCount (EffectQueue.cpp:2254) / GetNextSavedEffect (EffectQueue.cpp:2186)", () => {
 	const q = new EffectQueue({ getGameTime: () => 100, resolveEffect: () => -1 });
 	const saved = fx({ TimingMode: FX_DURATION.INSTANT_PERMANENT });
 	const unsaved = fx({ TimingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED });

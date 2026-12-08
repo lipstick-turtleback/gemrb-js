@@ -117,7 +117,7 @@ test("combat transitions and accumulated silent ticks drive song changes", () =>
 
 test("area eviction preserves the current map and keeps the forward-index pass after removal", () => {
 	const trace = [];
-	// the map's own INISpawn / CanFree / PurgeArea (Game.cpp:761–800)
+	// the map's own INISpawn / CanFree / PurgeArea (Game.cpp:801), inside DelMap (Game.cpp:747–810)
 	const traced = (name) => {
 		const map = new AreaMap(name);
 		map.INISpawn = { exitSpawn: () => trace.push(["exit", name]) };

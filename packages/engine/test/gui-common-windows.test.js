@@ -357,14 +357,14 @@ test("selection handler, portrait press/drag and SelectionChanged laws", () => {
 	assert.deepEqual(calls.shift(), ["act", "pc4"]);
 	svc.gameControlGetTargetMode = () => 0;
 
-	// ButtonDragSource/Dest (GUICommonWindows.py:312–329).
+	// ButtonDragDestHandler (GUICommonWindows.py:299–314).
 	buttonDragSourceHandler({ varName: "portrait", getValue: () => 1 });
 	buttonDragDestHandler({ varName: "portrait", getValue: () => 2 }, svc);
 	assert.deepEqual(calls.shift(), ["swap", 1, 2]);
 	buttonDragDestHandler({ varName: "portrait", getValue: () => 3 }, svc);
 	assert.deepEqual(calls.shift(), ["drop", 3]);
 
-	// SelectionChanged (GUICommonWindows.py:361–379).
+	// SelectionChanged (GUICommonWindows.py:343–364).
 	selectionChanged(svc);
 	assert.deepEqual(calls.splice(0, 2), [["portraits"], ["container"]]);
 	setSelectionChangeHandler(() => calls.push(["handler"]), svc);

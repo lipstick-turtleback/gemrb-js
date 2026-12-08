@@ -84,7 +84,7 @@ test("controller Y/X run the GUIINV/GUIMA toggles through the GUI script engine"
 	try {
 		const gc = Object.create(GameControl.prototype);
 		gc.services = {};
-		// ce.button is the numeric ControllerButton (EventMgr.h:73–89); the old pin used
+		// ce.button is the numeric ControllerButton (EventMgr.h:70–86); the old pin used
 		// the strings "Y"/"X", which the switch could never match (GameControl.cpp:2491–2504).
 		assert.equal(gc.onControllerButtonDown({ button: ControllerButton.Y }), true);
 		assert.equal(gc.onControllerButtonDown({ button: ControllerButton.X }), true);
