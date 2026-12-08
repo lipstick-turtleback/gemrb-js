@@ -99,7 +99,7 @@ export function cstrEqCI(lhs, rhs) {
 	return cstrEq(lhs, rhs, strnicmp);
 }
 
-/** FixedSizeString (CString.h:66–308) — a null-padded fixed-width string.
+/** FixedSizeString (CString.h:87–305) — a null-padded fixed-width string.
  * @param value initial string @param size LEN @param cmp compare function */
 export class FixedSizeString {
 	/** static constexpr size_type npos = size_type(-1) (CString.h:115). */
@@ -149,7 +149,7 @@ export class FixedSizeString {
 		this.clear();
 	}
 
-	/** erase (CString.h:142–148) — null-fill len chars from pos. */
+	/** erase (CString.h:147–153) — null-fill len chars from pos. */
 	erase(pos, len = this.size) {
 		const count = Math.min(len, this.size - pos);
 		this.buf = this.buf.slice(0, pos) + "\0".repeat(count) + this.buf.slice(pos + count);

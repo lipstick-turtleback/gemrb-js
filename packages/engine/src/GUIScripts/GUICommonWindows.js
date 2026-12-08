@@ -422,7 +422,7 @@ export function createTopWinLoader(
  * snap the portrait pane and install the selection handler.
  * — verified, unit-tested (r1879-topwindow-lifecycle.test.js): the same-window
  * no-op (:232–234), close-then-alias ordering, the first-selected single-select
- * from SetSelectionChangeHandler (:266) and the preserved selection last (:268). */
+ * from SetSelectionChangeHandler's body (:121–124) and the preserved selection last (:248–250). */
 export function setTopWindow(window, selectionHandler = null, svc) {
 	const topwin = getView("WIN_TOP", 0, svc);
 	if (topwin === window) return;

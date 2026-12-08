@@ -271,3 +271,33 @@ Probes parked under `grb-tmp/audit19/` (never committed, rule 16): `BRIEF.md`, `
 `vendored-census.mjs`, `method-census.mjs`, `fxctx-snapshot.mjs`, `bagcensus.mjs`, `bagkeys.mjs`,
 `readcensus.mjs`, `openrows.mjs`, plus each slice's own (`s4-fxctx*.mjs`, `s6-links.mjs`,
 `s6-guiconsts.mjs`, `s2-census.mjs`, `s5/`).
+
+## 8. Fix round (r2204) — 43 of 46 rows closed, three left open
+
+Three fixer subagents (S1/S2, S3/S4, S5/S6) worked the ledger in parallel, each row re-derived from
+the oracle rather than from this report, and the coordinator folded their work plus the facade,
+GameControl, CREImporter and instrument fixes. Every closed row carries a pin that fails when the
+patch is reverted; the rows moved verbatim to
+[`found-issues-archive.md`](found-issues-archive.md#2026-12-08--r2204--wave-19-fix-round-43-of-46-rows-13-p2-30-p3),
+newest first. What is still open:
+
+| Id          | Why it stayed open                                                                                                                                                                                                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `W19-S4-06` | `IWDOpcodes`' TurnUndead `<RESOURCE>` write still targets the GUI dictionary, and its pin (`r1590-iwdopcodes-turnundead.test.js:168`) asserts the wrong store — the row needs the _test_ rewritten first, which is its own round.                                                                             |
+| `W19-S4-07` | The four `StoreSession` `Store.addItem` sites pass no shopper bag, so a trigger-carrying store logs a spurious warning on deposit. A behaviour-neutral fix needs the store's deposit path to know the selected PC, which is the same seam `W18-S4-02` opened — deliberately not rushed inside a 43-row round. |
+| `CO-3`      | The range-cite backlog itself: 324 named cites whose start is off the declaration (238 early, 86 after). The gate now enforces the rule with those ceilings; driving the number down is reading work for later waves, not a sweep (r2199 grew the class by 637 when a sweep tried).                           |
+
+Three of this report's own numbers were corrected while fixing, and the corrections live in the
+archive rows: `W19-S1-07(a)` is **disproven** (`CSubbandDecoder::block_size` is `1 << lev_cnt`, not
+ACM's block size), `W19-S1-09`'s bare `ACMReader.cpp:104` points seven lines into
+`ReadSamplesIntoChannels` (the constant is at `:97`), and `W19-S4-07`'s warning census missed the four
+`StoreSession` deposit sites wave 18 counted. Four deviations are kept and recorded in
+[`decisions.md`](decisions.md): `saveConfig`'s `false`-on-failure, ACM `amplitude`'s domain refusal,
+`subtitleAtFrame`'s logged end-of-table branch, and `applyNamedEffect`'s missing timing parameter.
+
+Two engine additions came out of the gate itself, both logged and pinned: `Map`'s
+`updateTraversabilityCache` answers "not updated" for a map with no tile grid yet (the scheduler now
+walks every map, `PathFinderScheduler.cpp:477–481`), and `cheatEnabled` answers "off" when no boot
+config is injected (`Interface.h:710–713`). The verified tier moved 969 → 968 because
+`dumpMaxValues` sits inside `#if 0` upstream and can no longer claim a parity pin; the baseline was
+lowered with the reason recorded.

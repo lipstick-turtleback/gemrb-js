@@ -4008,6 +4008,14 @@ export async function bootEngine({
 	const displaymsg = new DisplayMessage({
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
 		getColor: (name) => gameData.getColor(name),
+		// core->GetDictionary().Get("EnableRollFeedback", …) — DisplayMessage.cpp:32–35.
+		// The value form (name, default), the same shape the GameControl bag uses; the bag
+		// carried no reader, so `EnableRollFeedback()` was a constant 0 and IWD2 Cleave's
+		// forced roll line could never print (wave 19 W19-S3-02).
+		// `getDictionary()` is Interface::GetDictionary (the same store boot's local
+		// `dictionary` binds at :4590), called directly so an early boot call cannot hit the
+		// binding's TDZ.
+		getDictionary: (name, def = 0) => getDictionary().get(name) ?? def,
 		// the message-window sinks (DisplayMessage.cpp:133–221). Without them every engine-side
 		// displaymsg call (roll strings, constant strings, rest messages) went nowhere.
 		getString: (strref, flags) => getString(strref, flags),
@@ -4490,6 +4498,12 @@ export async function bootEngine({
 				getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
 				displaymsg,
 				hasFeature: hf,
+				// CheckVariable (GSUtils.cpp:1803) — GameControl.cpp:2212 reads
+				// `CheckVariable(pc, "AR0500_Visited", "GLOBAL")`, the PST global-travel key.
+				// The control was built without it, so `undefined === 1` was false forever and
+				// ShouldTriggerWorldMap could never fire (wave 19 W19-S5-02).
+				checkVariable: (sender, name, context) =>
+					script?.runtime?.variables?.checkVariable(sender, name, context) ?? 0,
 				// GameControl.cpp:2176 hands GUICommon.OpenFloatMenuWindow the click point
 				// and returns; the port's facade replaces the `GemRB` global the body
 				// reaches (GUICommon.py:85–89), so the control gets it as a seam.
@@ -5131,7 +5145,6 @@ export async function bootEngine({
 	// variable "you hear a voice" effect logged and stayed silent (mrttaunt.src).
 	fxctx.getStringBlock = (strref) =>
 		tlkImporter?.getStringBlock(strref, STRING_FLAGS.RESOLVE_TAGS) ?? null;
-	registry.registerOpcodes(buildFxOpcodes(fxctx));
 	// GemRB runs EVERY effect plugin's initializer for every game: the descriptors
 	// land in the one sorted `effectnames` table and the names bind to opcode
 	// numbers only when the game's effects.ids carries them
@@ -5229,6 +5242,15 @@ export async function bootEngine({
 		}
 		audioPlaybackRef.playPreset(ref, AudioPreset.SCREEN_ACTION, SFXChannel.HITS);
 	};
+	// Globals::Init runs EVERY effect plugin's initializer once the whole context is ready
+	// (EffectQueue.cpp:34–48, Globals::Init :108–118) — and both builders *copy* the bag they
+	// are handed (`FXOpcodes/handlers.js:5837` `const c = { …stubs, ...ctx }`), so registering
+	// a plugin before a seam is filled leaves that plugin holding an object that never learns
+	// the name. r2201 filled `getGameControl`/`getListFrom2DA`/`getEffect` 15 lines *after*
+	// `buildFxOpcodes(fxctx)` had already snapshotted it, so opcode 0x133 Reveal:Tracks still
+	// never called SetTracker (wave 19 W19-S1-01). The FX plugin is therefore registered here,
+	// with the IWD/PST ones that were always built after the fill, not beside its own setup.
+	registry.registerOpcodes(buildFxOpcodes(fxctx));
 	registry.registerOpcodes(buildIwdOpcodes(fxctx));
 	registry.registerOpcodes(buildPstOpcodes(fxctx));
 	const effectsIds = cache.peekIds("effects");
@@ -6170,7 +6192,11 @@ export async function bootEngine({
 			setFullScreen: (on) => video.setFullscreenMode(on),
 			getOption: (name) => dictionary.get(name) ?? GUIOPTGui.gameplayOptionDefaults[name],
 			setOption: setGameplayOption,
-			saveConfig: guiHooks.windowServices?.saveConfig ?? (() => saveConfig({ config, dictionary })),
+			// `gamedata` is the `defaults` reader SaveConfig opens itself
+			// (Interface.cpp:2399–2401); without it the dump had nothing to write (wave 19 W19-S1-02).
+			saveConfig:
+				guiHooks.windowServices?.saveConfig ??
+				(() => saveConfig({ config, dictionary, gamedata: gameData })),
 			getToken: (name) => tokenDictionary.get(name) ?? null,
 			// GemRB.SetToken (GUIScript.cpp:3909–3922): a None value ERASES the token (:3915–3917).
 			setToken: setTokenSeam,
@@ -6264,6 +6290,14 @@ export async function bootEngine({
 			 * `GemRB.PlaySound(DEF_IDENTIFY)` (InventoryCommon.py:979,992;
 			 * GUISTORE.py:1132,1595,1834) resolved to nothing (r2073). */
 			playSound: (ref, channel = null, x = 0, y = 0, flags = 0) => {
+				// GUIScript.cpp:3773–3774 — `if (pyref == Py_None && (flags & GEM_SND_SPEECH))
+				// core->GetAudioPlayback().StopSpeech();`: a null ref with the speech flag stops the
+				// speaking channel instead of playing anything (GEM_SND_SPEECH = 4,
+				// Audio/Playback.h:16; TextScreen.py:191 stops a line this way).
+				if ((ref === null || ref === undefined) && flags & 4) {
+					getAudioPlayback()?.stopSpeech?.();
+					return undefined;
+				}
 				if (typeof ref === "number") {
 					const name = typeof channel === "string" ? channel : null;
 					return playDefaultSoundIdx(ref, name ? getChannelByName(name) : SFXChannel.GUI);
@@ -7371,6 +7405,11 @@ export async function bootEngine({
 		enhancedEdition: gamOptions.enhancedEdition,
 		time: timeStruct,
 		tokens: tokenDictionary,
+		// SaveGameIterator.cpp:267,323,553,674 — every slot path is
+		// `PathJoin(core->config.SavePath, SaveDir())`. The bag carried no root, so all four
+		// sites read `""` and saves landed in a bare relative `save/` regardless of the
+		// configured Save Path (wave 19 W19-S2-01).
+		savePath: config.SavePath ?? "",
 		getString,
 		getStringReference: (ref) => strRefs.get(ref),
 	});
@@ -8016,7 +8055,7 @@ export async function bootEngine({
 		createString: (ref, text) => guiCreateString(ref, text),
 		/** Interface::SaveConfig (Interface.cpp:2384–2425) — GUIOPTExtra's config
 		 * windows persist through it (GUIOPTExtra.py:71,88). */
-		saveConfig: () => saveConfig({ config, dictionary }),
+		saveConfig: () => saveConfig({ config, dictionary, gamedata: gameData }),
 		/** Interface::INIConfig (Interface.h:695) — the GUIScript SV_INICONF value. */
 		getINIConfig,
 		// PrepareINIKeyList (GUIOPTExtra.py:107–167) — the same module-level law the facade

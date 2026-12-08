@@ -17,7 +17,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Color } from "../core/RGBAColor.js";
 import { Modal } from "../core/Scriptable/Actor.js";
-import { ACT, GUIBT_COUNT } from "../core/Scriptable/PCStatStruct.js";
+import { ACT, GUIBT_COUNT, ModalFeat } from "../core/Scriptable/PCStatStruct.js";
 import { SPL_FLAGS } from "../core/Spell.js";
 import {
 	IE_IWD2_SPELL_CLERIC,
@@ -33,6 +33,7 @@ import {
 import { UAW } from "../includes/ie_action.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import {
+	applyNamedEffect,
 	consolidateLoot,
 	dragItem,
 	dropDraggedItem,
@@ -41,8 +42,10 @@ import {
 	getInventoryInfo,
 	getKnownSpellsCount,
 	getMemorizedSpellsCount,
+	getPlayerStat,
 	setActionIcon,
 	setBAM,
+	setCreatureStat,
 	setItemIcon,
 	setSpellIcon,
 	setSprites,
@@ -56,7 +59,7 @@ import {
 import { createClockButton } from "./Clock.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isIWD1, isIWD2 } from "./GameCheck.js";
-import { getClassRowName } from "./GUICommon.js";
+import { getClassRowName, setButtonAnchor } from "./GUICommon.js";
 import { openMageSpellInfoWindow } from "./GUIMG.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
 import { openSpellBookSpellInfoWindow } from "./iwd2/GUISPL.js";
@@ -386,6 +389,11 @@ export function bindActionsWindow(win, svc) {
 			refresh();
 		},
 		BardSongPressed: () => modal(Modal.BattleSong, "act_01"),
+		// ActionsWindow.py:768–780 — the song-row chooser (IWD2's configurable songs).
+		BardSongRightPressed: () => actionBardSongRightPressed(),
+		// ActionsWindow.py:742–746 — the shape row's entry point; :656–660's per-index
+		// right-press setters are generated below, as upstream's do.
+		ShapeChangePressed: () => actionShapeChangePressed(),
 		// ActionsWindow.py:726–740 — the two weapon-picking hotkeys.
 		MeleePressed: () => equipFromString("EquipMostDamagingMelee()"),
 		RangePressed: () => equipFromString("EquipRanged()"),
@@ -403,7 +411,20 @@ export function bindActionsWindow(win, svc) {
 			setActionLevel(UAW.STANDARD);
 			refresh();
 		},
+		// ActionsWindow.py:1013–1029 — the IWD2 skills row and its right-press.
+		SkillsPressed: () => actionSkillsPressed(),
+		SkillsRightPressed: () => actionSkillsRightPressed(),
 	};
+
+	// GenerateButtonActions (ActionsWindow.py:616–634) — upstream execs nine
+	// `ActionQShape1..9RightPressed` / `ActionQSong1..9RightPressed` defs that call the
+	// base setter with their own index; guibtact.2da names the buttons after those
+	// functions (`QSong1`..`QSong9`, ActionsWindow.py:56–58), and SetActionIcon
+	// resolves them by name, so a missing key is a dead button.
+	for (let i = 0; i < 9; i++) {
+		handlers[`QShape${i + 1}RightPressed`] = () => actionQShapeRightPressed(i);
+		handlers[`QSong${i + 1}RightPressed`] = () => actionQSongRightPressed(i);
+	}
 
 	/** SaveActionButton (ActionsWindow.py:376–382) — configure-bar mode: assign the
 	 * pressed action to the quick-slot button being set up, then leave the row. */
@@ -412,6 +433,119 @@ export function bindActionsWindow(win, svc) {
 		if (pc) setupQuickSlot(gs, pc, vars.get("QuickSlotButton") ?? 0, actionIdx);
 		setActionLevel(UAW.STANDARD);
 		refresh();
+	}
+
+	/** StartBarConfiguration (ActionsWindow.py:911–917) — every right-press that has
+	 * nothing of its own to configure falls through to here, and here refuses
+	 * everywhere but IWD2 (`if not GameCheck.IsIWD2(): return # oops`). */
+	function startBarConfiguration() {
+		if (!isIWD2(svc)) return false; // :912–913 — the "oops"
+		setActionLevel(UAW.CONFIGUREBAR);
+		refresh();
+		return true;
+	}
+
+	/** ActionQShapeRightPressed (ActionsWindow.py:656–660) — pick which shape goes in
+	 * the quickspell slot being configured. No ActionLevel guard upstream. */
+	function actionQShapeRightPressed(which) {
+		vars.set("QSpell", which);
+		setTopIndex(0);
+		setActionLevel(UAW.QSHAPES);
+		refresh();
+	}
+
+	/** ActionQSongRightPressed (ActionsWindow.py:666–675) — upstream re-picks a song
+	 * only from *inside* the song row; anywhere else the press starts the bar
+	 * configuration instead (so on BG2/BG1 this handler does nothing at all). */
+	function actionQSongRightPressed(which) {
+		if ((vars.get("ActionLevel") ?? UAW.STANDARD) !== UAW.QSONGS) return startBarConfiguration(); // :667–669
+		vars.set("QSpell", which);
+		setTopIndex(0);
+		setActionLevel(UAW.QSONGS);
+		refresh();
+		return true;
+	}
+
+	/** ActionShapeChangePressed (ActionsWindow.py:742–746) — the ShapeChange button
+	 * opens the shape row (`ActionQShapePressed` is `ActionQSpellPressed`). */
+	function actionShapeChangePressed() {
+		setActionLevel(UAW.QSHAPES);
+		setTopIndex(0);
+		refresh();
+	}
+
+	/** SelectBardSong (ActionsWindow.py:748–765) — `which` is the button's encoded
+	 * `SpellIndex` (`index + 1000 * (1 << BookType)`, Spellbook.py:56/88), so the
+	 * modulo takes the index back out; the two song book indices differ per game
+	 * (IWD2's own `IE_IWD2_SPELL_SONG` 9, IWD1's BG-style `IE_SPELL_TYPE_SONG` 3). */
+	function selectBardSong(which) {
+		const songType = isIWD1(svc) ? IE_SPELL_TYPE_SONG : IE_IWD2_SPELL_SONG; // :749–752
+		const idx = which % ((1 << songType) * 100); // :755
+		const pc = firstSelected();
+		if (!pc) {
+			Log(LogLevel.WARNING, "GUI", "SelectBardSong: no selected actor for {}", which);
+			return false;
+		}
+		if (vars.get("SettingButtons")) {
+			saveActionButton(ACT.IWDQSONG + idx); // :757
+			// :759 — `GemRB.SetupQuickSpell (pc, idx, idx, 1 << songType)`: also update
+			// PCStats->QuickSpells, which SaveActionButton alone does not.
+			setupQuickSpell(gs, pc, idx, idx, 1 << songType);
+			return true;
+		}
+		const songs = getKnownSpells(pc, songType, svc); // :762
+		const qsong = songs[idx]?.SpellResRef;
+		if (!qsong) {
+			Log(LogLevel.ERROR, "GUI", "SelectBardSong: song {} of {} not known", idx, songType);
+			return false;
+		}
+		// :766 — `GemRB.ApplyEffect (pc, 'ChangeBardSong', 0, idx, qsong, "", "", "", 1)`:
+		// FX_DURATION_INSTANT_PERMANENT (1) because "the effect needs to be set each tick"
+		// (:764–765 are that comment).
+		// applyNamedEffect is this port's ApplyEffect body (GUIScript.cpp:11790–11825) and
+		// does not take the timing word yet, so it applies the binding's own default (9,
+		// INSTANT_PERMANENT_AFTER_BONUSES, :11792); both are permanent and live, the
+		// difference is which pass reads the effect. Recorded as a deviation for the
+		// coordinator (GUIScript.js:328 needs the timing parameter).
+		applyNamedEffect(pc, "ChangeBardSong", 0, idx, qsong);
+		return true;
+	}
+
+	/** ActionBardSongRightPressed (ActionsWindow.py:768–780) — the row chooser: with
+	 * the bar in configuration mode and more than one song known, show the song row;
+	 * otherwise start the configuration. Python's `and` short-circuits, so the song
+	 * list is only built in configuration mode. */
+	function actionBardSongRightPressed() {
+		const pc = firstSelected();
+		if (!pc) {
+			Log(LogLevel.WARNING, "GUI", "ActionBardSongRightPressed: no selected actor");
+			return false;
+		}
+		if (vars.get("SettingButtons") && getKnownSpells(pc, IE_IWD2_SPELL_SONG, svc).length > 1) {
+			setActionLevel(UAW.QSONGS); // :773–776
+			setTopIndex(0);
+			refresh();
+			return true;
+		}
+		return startBarConfiguration(); // :778
+	}
+
+	/** ActionSkillsPressed (ActionsWindow.py:1013–1021) — the skills row; the
+	 * `SettingButtons` half is the shared SaveActionButton wrap (ACT_SKILLS). */
+	function actionSkillsPressed() {
+		setTopIndex(0); // :1018
+		setActionLevel(UAW.SKILLS);
+		refresh();
+	}
+
+	/** ActionSkillsRightPressed (ActionsWindow.py:1023–1029). */
+	function actionSkillsRightPressed() {
+		if (vars.get("SettingButtons")) {
+			setActionLevel(UAW.SKILLS); // :1025–1027
+			refresh();
+			return true;
+		}
+		return startBarConfiguration();
 	}
 
 	// ActionsWindow.py checks GetVar("SettingButtons") inside each configurable
@@ -430,6 +564,7 @@ export function bindActionsWindow(win, svc) {
 		QSpell1Pressed: ACT.QSPELL1,
 		QSpell2Pressed: ACT.QSPELL2,
 		QSpell3Pressed: ACT.QSPELL3,
+		SkillsPressed: ACT.SKILLS, // :1013–1016
 	};
 	for (const [key, action] of Object.entries(savedActionByHandler)) {
 		const orig = handlers[key];
@@ -672,11 +807,11 @@ export function bindActionsWindow(win, svc) {
 		return state;
 	}
 
-	/** SelectWeaponSet (ActionsWindow.py:300–302). */
+	/** SelectWeaponSet (ActionsWindow.py:299–301). */
 	function selectWeaponSet(setIdx) {
 		setActionLevel(UAW.STANDARD);
 		const pc = firstSelected();
-		if (pc) actionQWeaponPressed(svc, pc, setIdx, false); // :302 (reset = False)
+		if (pc) actionQWeaponPressed(svc, pc, setIdx, false); // :301 (reset = False)
 		refresh();
 	}
 
@@ -872,12 +1007,20 @@ export function bindActionsWindow(win, svc) {
 				ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
 				BitOp.SET,
 			);
+			// :433 — `GUICommon.SetButtonAnchor (Button)`: the ANCHOR flag plus the
+			// per-game inset (GUICommon.py:813–817). Every other icon row of the port's
+			// bar gets it; the feat buttons were the ones drawn without it (W19-S6-04).
+			setButtonAnchor(svc, btn);
 			// :435 — GetString(SpellName) + GetString(39831 + i)
 			const suffix = gs.getString?.(39831 + i) ?? "";
 			btn.setTooltip(`${gs.getString?.(spell.SpellName) ?? ""}${suffix}`);
 			btn.setAction(ControlAction.Click, () => selectModalFeat(featStat, i));
 			if (i > 0) btn.setText(String(i)); // :438
-			if (i > 0 && pc.getStat(featStat) === i) btn.setState(ButtonState.SELECTED);
+			// :439–441 — `GemRB.GetPlayerStat (actor, featStat)`: `featStat` is an
+			// EXTRASETTINGS id, which GetPlayerStat reads out of PCStats->ExtraSettings
+			// (GUIScript.cpp:201–221) — not out of the stat array.
+			if (i > 0 && getPlayerStat(pc, featStat, 0, svc.hasFeature ?? null) === i)
+				btn.setState(ButtonState.SELECTED);
 			else btn.setState(ButtonState.UNPRESSED);
 		}
 		return true;
@@ -891,10 +1034,71 @@ export function bindActionsWindow(win, svc) {
 			Log(LogLevel.WARNING, "GUI", "Action bar: SelectModalFeat with no selected actor");
 			return false;
 		}
-		svc.SetPlayerStat?.(pc, featStat, featLevel);
+		// :452 — `GemRB.SetPlayerStat (actor, featStat, featLevel)`: same EXTRASETTINGS
+		// arm (GUIScript.cpp:223–256), so the feat level lands in PCStats->ExtraSettings.
+		setCreatureStat(pc, featStat, featLevel, true, svc.hasFeature ?? null);
 		setActionLevel(UAW.STANDARD);
 		refresh();
 		return true;
+	}
+
+	/** HandleModalFeatButton (Spellbook.py:360–398) — the innates row's decoration for a
+	 * feat that is a level picker. It replaces the button's press handler and, for
+	 * Expertise/Power-Attack, publishes `ModalFeatStat` (the only writer of the variable
+	 * SetupModalFeats reads) and points the press at the level row. `encoded` is the
+	 * button's own `Spell` value — upstream's press handler is the module-level
+	 * `ActionsWindow.SpellPressed ()`, which reads that script variable. */
+	function handleModalFeatButton(btn, pc, modalFeat, spellRef, encoded) {
+		btn.setText(""); // :361
+		btn.setAction(ControlAction.RightClick, null); // :362 — OnRightPress (None)
+		btn.setAction(ControlAction.ShiftClick, null); // :363 — OnShiftPress (None)
+
+		const featStat = modalFeat | EXTRASETTINGS; // :365
+		const readFeat = () => getPlayerStat(pc, featStat, 0, svc.hasFeature ?? null);
+		// :366–374 — the toggle. A set feat goes back to 0; otherwise only the un-levelled
+		// feats (`featStat not in [IE_EXPERTISE, IE_POWERATTACK]`, ie_stats.py:367–368)
+		// switch on and cast themselves through SpellPressed — the other two are replaced
+		// by onPress2 below.
+		btn.setAction(ControlAction.Click, () => {
+			if (readFeat()) {
+				setCreatureStat(pc, featStat, 0, true, svc.hasFeature ?? null); // :367–368
+				return true;
+			}
+			if (
+				featStat === EXTRASETTINGS + ModalFeat.EXPERTISE ||
+				featStat === EXTRASETTINGS + ModalFeat.POWERATTACK
+			)
+				return false; // :369–371 — "the other two are handled below"
+			setCreatureStat(pc, featStat, 1, true, svc.hasFeature ?? null); // :370
+			return spellPressed(pc, encoded); // :373 ActionsWindow.SpellPressed ()
+		});
+
+		// :376–381 — a levelled feat shows as selected, plus its level as the text.
+		const featLevel = readFeat();
+		btn.setState(featLevel ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+		const spell = gs.gameData.getSpell(spellRef, true); // :382 — GemRB.GetSpell (spellRef, True)
+		if (featLevel > 1) {
+			btn.setText(String(featLevel));
+			btn.setTooltip(
+				`${gs.getString?.(spell?.SpellName) ?? ""}${gs.getString?.(39831 + featLevel) ?? ""}`,
+			);
+		} else {
+			btn.setTooltip(gs.getString?.(spell?.SpellName) ?? "");
+		}
+
+		// :389–397 — expertise and power attack have levels (0 to disable, 1–5 for the
+		// amount), so their press opens the picker instead of toggling the feat, and the
+		// picker learns which stat it is configuring from `ModalFeatStat`.
+		if (
+			featStat === EXTRASETTINGS + ModalFeat.EXPERTISE ||
+			featStat === EXTRASETTINGS + ModalFeat.POWERATTACK
+		) {
+			vars.set("ModalFeatStat", featStat);
+			btn.setAction(ControlAction.Click, () => {
+				setActionLevel(UAW.MODALFEATS); // :391–397 onPress2
+				refresh();
+			});
+		}
 	}
 
 	/** GroupControls (ActionsWindow.py:72–125) — talk/attack/stop + formations. */
@@ -1169,6 +1373,14 @@ export function bindActionsWindow(win, svc) {
 		// gaps cannot cast the wrong index (FM-1).
 		const type = Math.floor(encoded / 1000);
 		const index = encoded % 1000;
+		// ActionsWindow.py:1137–1140 — a song is not a spell: the song arm runs **before**
+		// any decoding and turns the button into SelectBardSong + the battlesong toggle.
+		// Without it an IWD1/IWD2 song button reached SpellCast(pc, 512, i).
+		if (type === 1 << IE_IWD2_SPELL_SONG || (type === 1 << IE_SPELL_TYPE_SONG && !isIWD2(svc))) {
+			selectBardSong(encoded);
+			handlers.BardSongPressed(); // ActionBardSongPressed ()
+			return true;
+		}
 		let target = null;
 		if (qSpellSlot !== null) {
 			// assigning a quick spell (SetupQuickSpell); self/none targets don't cast
@@ -1323,6 +1535,22 @@ export function bindActionsWindow(win, svc) {
 	 * shares with the spellbook windows. The IWD2 modal-feat decorations and the cleric/thief
 	 * extra turning button are still pending. */
 	function setupSpellIcons(pc, bookType, start) {
+		// :197–205 — "prepare for iwd2 modal feats like expertise": the mdfeats rows
+		// that name a spell, by upper-cased resref. Built only for the innate row of an
+		// IWD2 game, so the later `spellRef in modalFeats` test needs no game check.
+		let modalFeats = null;
+		if (isIWD2(svc) && (vars.get("ActionLevel") ?? UAW.STANDARD) === UAW.INNATES) {
+			const table = svc.LoadTable?.("mdfeats") ?? gs.gameData.loadTable("mdfeats", true);
+			if (!table) {
+				Log(LogLevel.ERROR, "GUI", "SetupSpellIcons: mdfeats is missing for the innates row");
+			} else {
+				modalFeats = new Map();
+				for (let idx = 0; idx < table.getRowCount(); idx++) {
+					const spellName = tableGetValue(table, table.getRowName(idx), "SPELL", GTV.STR);
+					if (spellName && spellName !== "*") modalFeats.set(String(spellName).toUpperCase(), idx);
+				}
+			}
+		}
 		let spells;
 		if (bookType === -1) {
 			// :221–223 — `BookType == -1` is Nahal's Reckless Dweomer: every **known** wizard
@@ -1413,12 +1641,22 @@ export function bindActionsWindow(win, svc) {
 				btn.setAction(ControlAction.RightClick, () => spellRightPressed(spell));
 				btn.setAction(ControlAction.ShiftClick, () => spellShiftPressed(pc, spell));
 			}
-			setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 3);
+			// Spellbook.py:331–332 — `if not GameCheck.IsIWD2 (): # who else doesn't need
+			// it?` guards the sprite set: on IWD2 the buttons keep the CHU's own frames.
+			// (The enclosing `if Spell['SpellResRef']:` is the row's own resref, which every
+			// entry of getUsableMemorizedSpells/getKnownSpells carries.)
+			if (!isIWD2(svc)) setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 3);
 			setSpellIcon(gs, btn, spell.resref, 1);
 			// Spellbook.py:332–336 keeps restricted spells disabled.
 			setViewFlags(btn, ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT);
 			setTooltip(btn, spell.name);
 			btn.setText(spell.memoCount > 0 ? String(spell.memoCount) : "");
+			// :343–346 — "handle iwd2 modal feats, presented as spells": the resref is
+			// compared upper-cased, and the decoration replaces the button's OnPress.
+			const spellRef = String(spell.resref ?? "").toUpperCase();
+			if ((vars.get("ActionLevel") ?? UAW.STANDARD) === UAW.INNATES && modalFeats?.has(spellRef)) {
+				handleModalFeatButton(btn, pc, modalFeats.get(spellRef), spellRef, spell.encoded);
+			}
 		}
 		if (more) {
 			const btn = buttons[buttonCount + 1];
@@ -1751,6 +1989,18 @@ export const actionInnatePressed = () => pressRow("InnatePressed"); // :989
 export const actionMeleePressed = () => pressRow("MeleePressed"); // :726
 export const actionRangePressed = () => pressRow("RangePressed"); // :734
 export const actionDancePressed = () => pressRow("DancePressed"); // :877
+// The four row setters W19-S6-01 found missing: without them nothing in the tree
+// could reach UAW_QSHAPES / UAW_QSONGS / UAW_SKILLS / UAW_MODALFEATS.
+export const actionShapeChangePressed = () => pressRow("ShapeChangePressed"); // :742
+export const actionBardSongRightPressed = () => pressRow("BardSongRightPressed"); // :768
+export const actionSkillsPressed = () => pressRow("SkillsPressed"); // :1013
+export const actionSkillsRightPressed = () => pressRow("SkillsRightPressed"); // :1023
+/** `ActionQShape1..9RightPressed` (ActionsWindow.py:616–634) — the generated per-index
+ * defs upstream execs; `which` is the 0-based index baked into the closure, and the
+ * base setter they call is ActionQShapeRightPressed (:656–660). */
+export const actionQShapeRightPressed = (which) => pressRow(`QShape${which + 1}RightPressed`);
+/** `ActionQSong1..9RightPressed` (:616–634) → ActionQSongRightPressed (:666–675). */
+export const actionQSongRightPressed = (which) => pressRow(`QSong${which + 1}RightPressed`);
 // The paged rows' arrows (ActionsWindow.py:681–724) — SetActionIcon binds
 // `Action%sPressed` with %s = Left/Right for every overflowing row.
 export const actionLeftPressed = () => pressRow("LeftPressed");

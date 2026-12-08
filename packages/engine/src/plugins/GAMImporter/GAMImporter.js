@@ -255,7 +255,7 @@ const INVALID_STRREF = 0xffffffff;
 
 /**
  * GetStoredFileSize + PutHeader/PutActor/PutVariables/PutJournals/PutFamiliars/
- * PutSavedLocations/PutPlaneLocations (GAMImporter.cpp:568–1249) for BG2 and ToB: the
+ * PutSavedLocations/PutPlaneLocations (GAMImporter.cpp:568–1249) for BG, BG2, ToB and PST: the
  * live game as the record serializeGam lays out. Embedded CREs come from the actor
  * manager, CREImporter::PutActor unless the caller injects another.
  * @param {import("../../core/Game.js").Game} game
@@ -337,6 +337,9 @@ export function exportGame(game, services) {
 	const locations = (entries) => entries.map(({ area, x, y }) => ({ area, pos: { x, y } }));
 	return {
 		version: signatureOf(game.version),
+		// The signature cannot tell BG from PST ("GAMEV1.1" is shared, :29–65), so the numeric
+		// version — what every GetStoredFileSize/PutGame branch switches on — travels with it.
+		gamVersion: game.version,
 		gameTimeSeconds: Math.trunc(game.gameTime / game.time.defaultTicksPerSec),
 		whichFormation: game.whichFormation,
 		formations: [...game.formations],
@@ -381,15 +384,18 @@ export function exportGame(game, services) {
 }
 
 /**
- * PutGame (GAMImporter.cpp:1186–1249). The BG2, ToB and PST layouts are ported; other game
- * families (GemRB's own extended layout, IWD, IWD2) are refused like a failed write. Their
- * *reading* side is ported (r1741: strides and the extended PCStats block, :32–60,347–425),
- * but the writer still emits only the three classic layouts.
+ * PutGame (GAMImporter.cpp:1186–1249). The BG, BG2, ToB and PST layouts are ported; the other
+ * game families — GemRB's own extended layout, IWD and IWD2 — are refused exactly where upstream's
+ * `GetStoredFileSize` answers `default: return -1` (:600), which `Interface::WriteGame` turns into
+ * "Internal error, game cannot be saved" before a file is created (Interface.cpp:3826–3841). Their
+ * *reading* side is ported (r1741: strides and the extended PCStats block, :32–60,347–425), but the
+ * writer still emits only the four classic layouts.
  * @returns {number} 0 on success, -1 on failure
  */
 export function putGame(stream, game, services) {
 	if (!stream || !game) return -1;
 	if (
+		game.version !== GAMVersion.BG &&
 		game.version !== GAMVersion.BG2 &&
 		game.version !== GAMVersion.TOB &&
 		game.version !== GAMVersion.PST
@@ -560,11 +566,28 @@ const WINDOWS_1252_EXTENDED = new TextDecoder("windows-1252").decode(
 );
 
 function checkVersion(version, name) {
-	if (version !== "GAMEV2.0" && version !== "GAMEV2.1") {
+	// The signatures this writer emits: GAMEV1.1 is the classic BG envelope (GAMEV1.0 also reads
+	// as BG, GAMImporter.cpp:33–54), GAMEV2.0 is BG2 and GAMEV2.1 is ToB. PST shares GAMEV1.1 and
+	// its own layout, which is chosen by the numeric version instead (:578–600).
+	if (version !== "GAMEV2.0" && version !== "GAMEV2.1" && version !== "GAMEV1.1") {
 		throw new UnsupportedFormatError(`Unsupported GAM version ${JSON.stringify(version)}`, {
 			file: name,
 		});
 	}
+}
+
+/**
+ * The numeric `Game::version` behind an envelope's signature, for callers that hand `serializeGam`
+ * only a signature. "GAMEV1.1" is shared by BG, PST and IWD (GAMImporter.cpp:29–65); the writer has
+ * always meant PST by it, so that stays the default and a BG envelope says so explicitly.
+ */
+function gamVersionOf(version) {
+	if (version === "GAMEV1.0") return GAMVersion.BG;
+	if (version === "GAMEV1.1") return GAMVersion.PST;
+	if (version === "GAMEV2.1") return GAMVersion.TOB;
+	if (version === "GAMEV2.2") return GAMVersion.IWD2;
+	if (version === "GAMEV0.0") return GAMVersion.GemRB;
+	return GAMVersion.BG2;
 }
 
 /**
@@ -1207,8 +1230,9 @@ function writeActors(w, actors, isParty, layout) {
 /**
  * GetStoredFileSize (GAMImporter.cpp:568–677): the byte count `PutGame` writes, or -1 where the
  * switch answers `default: return -1`. The port's envelope is built by `serializeGam`, so the
- * size is that envelope's length; the writer emits the three classic layouts, so a GemRB/IWD/IWD2
- * game is refused here rather than sized into a file `putGame` would then reject.
+ * size is that envelope's length; the writer emits the four classic layouts (BG, BG2, ToB, PST),
+ * so a GemRB/IWD/IWD2 game is refused here rather than sized into a file `putGame` would then
+ * reject.
  * @param {object} game the live Game
  * @param {object} [services] the writer services `exportGame`/`putGame` use
  * @returns {number} the serialized size, or -1 when the game cannot be sized
@@ -1216,6 +1240,7 @@ function writeActors(w, actors, isParty, layout) {
 export function gamStoredFileSize(game, services = {}) {
 	if (!game) return -1;
 	if (
+		game.version !== GAMVersion.BG &&
 		game.version !== GAMVersion.BG2 &&
 		game.version !== GAMVersion.TOB &&
 		game.version !== GAMVersion.PST
@@ -1236,8 +1261,8 @@ export function gamStoredFileSize(game, services = {}) {
 }
 
 /**
- * Write a BG2 GAM envelope from campaign fields and already-encoded CREs.
- * This layer neither resolves external CREs nor reads live simulation state.
+ * Write a classic GAM envelope (BG, BG2, ToB or PST) from campaign fields and already-encoded
+ * CREs. This layer neither resolves external CREs nor reads live simulation state.
  * Offsets follow GAMImporter.cpp:568–677/765–850/1186–1249.
  * @param {Partial<Omit<ReturnType<typeof parseGam>, "party" | "npcs">> &
  * { party?: GamActorInput[], npcs?: GamActorInput[] }} game
@@ -1245,6 +1270,7 @@ export function gamStoredFileSize(game, services = {}) {
 export function serializeGam(game) {
 	const {
 		version = "GAMEV2.0",
+		gamVersion,
 		party = [],
 		npcs = [],
 		globals = new Map(),
@@ -1256,9 +1282,15 @@ export function serializeGam(game) {
 		kaputz = new Map(),
 		maze = null,
 	} = game;
-	const pst = version === "GAMEV1.1";
+	// Every GetStoredFileSize/PutGame branch switches on the numeric `Game::version` (:578–600);
+	// the envelope carries it beside the signature `PutHeader` writes (:767–773).
+	const layoutVersion = gamVersion ?? gamVersionOf(version);
+	const pst = layoutVersion === GAMVersion.PST;
+	// GAMImporter.cpp:586–590 — BG shares BG2's header (0xb4) and 0x160 actor stride; what makes
+	// it its own layout is what it omits, below.
+	const bg = layoutVersion === GAMVersion.BG;
 	if (!pst) checkVersion(version);
-	const layout = pst ? actorLayout(GAMVersion.PST) : actorLayout();
+	const layout = actorLayout(layoutVersion);
 	// GetStoredFileSize (GAMImporter.cpp:568–664). The PST header is 0xb8 and a PST file carries the
 	// packed 1720-byte maze between the actor tables and the globals.
 	const headerSize = pst ? HEADER_SIZE_PST : HEADER_SIZE;
@@ -1274,18 +1306,22 @@ export function serializeGam(game) {
 	cursor += killVars.size * GLOBAL_SIZE;
 	const journalOffset = cursor;
 	cursor += journal.length * JOURNAL_SIZE;
-	const familiarOffset = cursor;
-	cursor += FAMILIAR_SIZE + (getBeastsIni() ? BESTIARY_SIZE : 0); // :1164–1182 beasts live inside the familiar block
-	// PST zeroes SavedLoc (:120–123). Every other version this writer accepts is BG2/TOB
-	// (checkVersion; putGame refuses BG/IWD/IWD2), where upstream always writes the cursor
-	// (:659–661, :820–824). When the writer grows: IWD2 stores HOFMode here (:655–658) and an
-	// empty BG/IWD save writes 0 (wave-16 W16-S2-02).
-	const savedOffset = pst ? 0 : cursor;
-	if (!pst) cursor += savedLocations.length * LOCATION_SIZE;
-	const planeOffset = planeLocations.length && !pst ? cursor : 0;
-	// PST cannot address its plane locations at all: upstream writes PPLocOffset = 0 (:654–662)
-	// while still appending the entries, so they are unreachable — reproduced, and logged by
-	// callers that would lose data.
+	// :645–646 — "if (game->version == GAMVersion::BG) FamiliarsOffset = 0;": a BG save carries no
+	// familiar block at all, so the journal table ends the file's addressable sections and
+	// PutGame's `if (FamiliarsOffset) PutFamiliars` (:1217) skips it.
+	const familiarOffset = bg ? 0 : cursor;
+	if (!bg) cursor += FAMILIAR_SIZE + (getBeastsIni() ? BESTIARY_SIZE : 0); // :1164–1182 beasts live inside the familiar block
+	// PST zeroes SavedLoc (:120–123); BG falls into the `else` limb at :653–656, which forces both
+	// FamiliarsOffset2 and SavedLocCount to 0, so it writes no saved-location table while BG2/TOB
+	// always address theirs (:659–661, :820–824). When the writer grows: IWD2 stores HOFMode here
+	// (:655–658) and IWD writes the cursor too.
+	const savedOffset = pst || bg ? 0 : cursor;
+	const savedLocCount = pst || bg ? 0 : savedLocations.length;
+	cursor += savedLocCount * LOCATION_SIZE;
+	// :654–662 — PPLocOffset is only non-zero for BG2/TOB; BG (like PST) still appends the entries
+	// and still counts them, so the size includes a table nothing addresses. Reproduced: the port's
+	// size is the envelope it writes, and callers that would lose data log it.
+	const planeOffset = planeLocations.length && !pst && !bg ? cursor : 0;
 
 	const w = new ByteWriter();
 	writeFixed(w, version, 8);
@@ -1319,7 +1355,9 @@ export function serializeGam(game) {
 	} else {
 		w.u32(game.reputation ?? 0).resRef(game.lastMasterArea ?? "");
 		w.u32(game.controlStatus ?? 0).u32(game.expansion ?? 0);
-		w.u32(familiarOffset).u32(savedOffset).u32(savedLocations.length);
+		// :824–830 — the header carries the offsets/count the size switch decided on, which is how
+		// a BG save says "no familiar block, no saved locations" to the reader.
+		w.u32(familiarOffset).u32(savedOffset).u32(savedLocCount);
 	}
 	w.u32(game.realTime ?? 0)
 		.u32(planeOffset)
@@ -1359,18 +1397,23 @@ export function serializeGam(game) {
 	}
 	// GAMImporter.cpp:1164–1182 — PST with BeastsINI writes the bestiary at the
 	// familiar offset and nothing else; otherwise 9 familiar resrefs +
-	// FamiliarsOffset2, then the bestiary, then fill to 324 bytes.
+	// FamiliarsOffset2, then the bestiary, then fill to 324 bytes. PutGame only calls this when
+	// FamiliarsOffset is set (:1217), i.e. never for BG.
 	const beastsLen = getBeastsIni() ? BESTIARY_SIZE : 0;
-	if (pst && beastsLen) {
+	if (familiarOffset && pst && beastsLen) {
 		w.bytes(beasts ?? new Array(BESTIARY_SIZE).fill(0));
-	} else {
+	} else if (familiarOffset) {
 		for (let i = 0; i < FAMILIAR_COUNT; i++) w.resRef(familiar?.resRefs[i] ?? "");
 		w.u32(pst ? 0 : savedOffset);
 		if (beastsLen) w.bytes(beasts ?? new Array(BESTIARY_SIZE).fill(0));
 		const rem = FAMILIAR_PADDING_SIZE - beastsLen;
 		writeOpaque(w, familiar?.padding?.slice(0, rem) ?? null, rem);
 	}
-	for (const location of savedLocations) writePoint(w.resRef(location.area), location.pos);
+	// PutSavedLocations (:1213) runs only when SavedLocOffset is set; BG's SavedLocCount is 0
+	// (:653–656), so it writes no table even when the live game has saved positions. The PST limb
+	// keeps this writer's existing shape (its header carries no saved-location fields at all).
+	for (const location of bg ? [] : savedLocations)
+		writePoint(w.resRef(location.area), location.pos);
 	for (const location of planeLocations) writePoint(w.resRef(location.area), location.pos);
 	return w.build();
 }

@@ -24,7 +24,7 @@ export class BufferCacheEntry {
 		this.length = length; // :16
 	}
 
-	/** evictionNotice (BufferCache.h:19) — `/* No need. *\/` upstream. */
+	/** evictionNotice (BufferCache.h:22) — `/* No need. *\/` upstream. */
 	evictionNotice() {}
 }
 
@@ -59,7 +59,7 @@ export class AudioBufferCache {
 		return this.cache.remove(resource);
 	}
 
-	/** SetAt (LRUCache.h:55–82) — evict once BEFORE the insert when full; a
+	/** SetAt (LRUCache.h:71–100) — evict once BEFORE the insert when full; a
 	 * duplicate key is a no-op that keeps the incumbent value and position. */
 	setAt(resource, handle, length) {
 		const existing = this.cache.lookup(resource);

@@ -37,14 +37,16 @@ import {
 	viewSetBackground,
 } from "../plugins/GUIScript/GUIScript.js";
 import { closeTopWindow } from "./GUICommonWindows.js";
+import { CHAN_GUI, playSound, SND_SPEECH } from "./GUIRECCommon.js";
 
 /** GUIDefines.py:71 ColorWhitish; :311–312 STR_TEXTSCREEN; :217 MODAL shadow. */
 const ColorWhitish = new Color(215, 215, 215, 255);
 const STR_TEXTSCREEN = 2;
 const RES_2DA = "2DA";
-/** ie_sounds.py:34/58/64 — CHAN_GUI, SND_SPEECH, GEM_SND_VOL_AMBIENTS. */
-const CHAN_GUI = "GUI";
-const SND_SPEECH = 4;
+/** ie_sounds.py:64 — GEM_SND_VOL_AMBIENTS, the updateVolume mask (:113). The
+ * PlaySound channel and speech flag this file used to copy live in their one
+ * home, GUIRECCommon (ie_sounds.py:34/58), because a private copy is how
+ * W19-S6-02's call sites lost `SND_SPEECH`. */
 const GEM_SND_VOL_AMBIENTS = 2;
 
 let textScreen = null;
@@ -285,7 +287,9 @@ export function endTextScreen(svc) {
 	if (textScreen) {
 		textScreen.close();
 		svc.hardEndPL?.();
-		svc.playSound?.(null, CHAN_GUI, 0, 0, SND_SPEECH);
+		// :175 — `GemRB.PlaySound(None, CHAN_GUI, 0, 0, SND_SPEECH)`, all five
+		// arguments through the one home (GUIRECCommon.playSound).
+		playSound(svc, null, CHAN_GUI, 0, 0, SND_SPEECH);
 	}
 	reactivateGame(svc);
 }
@@ -303,7 +307,8 @@ export function reactivateGame(svc) {
 /** ReplayTextScreen (TextScreen.py:188–209) — the chapter text as scrolling
  * TextArea content, optionally split into paragraphs. */
 export function replayTextScreen(svc) {
-	svc.playSound?.(null, CHAN_GUI, 0, 0, SND_SPEECH);
+	// :191 — the same five-argument stop-the-chapter-speech call.
+	playSound(svc, null, CHAN_GUI, 0, 0, SND_SPEECH);
 
 	const table = loadTable(svc, tableName);
 	if (!table) {

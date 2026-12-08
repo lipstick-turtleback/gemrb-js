@@ -383,7 +383,10 @@ test("SaveConfig writes gem-<INIConfig> to GamePath, falls back to SavePath and 
 			fileStream: FakeStream,
 		}),
 	);
-	assert.equal(noDefaults.result, true, "upstream still returns true after the ERROR");
+	// W19-S1-02: the refusal is a refusal — nothing is created, so a user's INI survives, and
+	// the caller learns that nothing persisted (upstream returns true after truncating, :2418–2421).
+	assert.equal(noDefaults.result, false, "no defaults means nothing was written");
+	assert.equal(opened.length, 0, "the target is never opened, so it is not truncated");
 	assert.ok(
 		noDefaults.lines.some((line) => line.includes("Unable to open GemRB defaults")),
 		"Interface.cpp:2419 ERROR ported (rule 12)",

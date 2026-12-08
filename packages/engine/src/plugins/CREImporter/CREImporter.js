@@ -25,12 +25,24 @@ import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.j
 import { GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
+import { isStar, resRefEquals } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
-import { CREKnownSpell, CREMemorizedSpell, IE_SPELL_TYPE_PRIEST } from "../../core/Spellbook.js";
+import {
+	CREKnownSpell,
+	CREMemorizedSpell,
+	IE_IWD2_SPELL_BARD,
+	IE_IWD2_SPELL_DOMAIN,
+	IE_IWD2_SPELL_INNATE,
+	IE_IWD2_SPELL_SHAPE,
+	IE_IWD2_SPELL_SONG,
+	IE_IWD2_SPELL_WIZARD,
+	IE_SPELL_TYPE_PRIEST,
+	setFindSpellTypeResolver,
+} from "../../core/Spellbook.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -121,6 +133,255 @@ function setupColor(stat, gameData) {
 	}
 	return grads[RAND(0, grads.length - 1)];
 }
+
+// ── The IWD2 spell-book resolver: the list statics (CREImporter.cpp:27–31), the
+// ── SpellEntry record (:35–99), the list helpers (:101–152, :342–436) and
+// ── CREImporter::FindSpellType (:166–208).
+//
+// `Spellbook::LearnSpell` fetches this from the CRE importer itself —
+// `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` (Spellbook.cpp:469–478, ActorMgr.h:19) — so the
+// plugin is the owner of the law and the book asks for it by class id. The port's PluginMgr
+// is not populated by boot, so this module registers `findSpellType` with
+// `setFindSpellTypeResolver` at load and Spellbook reads it back by that one name (wave 19,
+// W19-S3-01; the registry lives in Spellbook.js because importing this file from core would
+// close a TDZ cycle — see the comment there).
+//
+// Everything below is process-wide state upstream, cleared only by ReleaseMemoryCRE at
+// shutdown; `initSpellbook` fills it once and every reader runs off the same tables.
+
+/** SpellEntry (CREImporter.cpp:35–99) — one spell's resref and its level per kit/book column. */
+export class SpellEntry {
+	constructor() {
+		this.spell = "";
+		/** kit/column → 0-based level (`AddLevel` stores level - 1). */
+		this.kitAndLevel = new Map();
+	}
+
+	getSpell() {
+		return this.spell;
+	}
+
+	/** FindSpell(level, kit) (:52–63) — the resref only for that exact level, else "". */
+	findSpell(level, kit) {
+		if (!this.kitAndLevel.has(kit)) return "";
+		return this.kitAndLevel.get(kit) === level ? this.spell : "";
+	}
+
+	/** FindSpell(kit) (:66–73) — the 0-based level, or -1 when the kit has no entry. */
+	findSpellLevel(kit) {
+		return this.kitAndLevel.has(kit) ? this.kitAndLevel.get(kit) : -1;
+	}
+
+	/** Equals (:81–84). */
+	equals(spl) {
+		return resRefEquals(this.spell, spl);
+	}
+
+	setSpell(spl) {
+		this.spell = spl;
+	}
+
+	/** AddLevel (:91–99) — level 0 means "not for this kit"; the stored level is 0-based. */
+	addLevel(level, kit) {
+		if (!level) return;
+		this.kitAndLevel.set(kit, level - 1);
+	}
+}
+
+/** innlist/snglist/shplist (`GetSpellTable`) and splList/domList/magList (`GetKitSpell`). */
+let innlist = [];
+let snglist = [];
+let shplist = [];
+let splList = [];
+let domList = [];
+let magList = [];
+
+/** ReleaseMemoryCRE (CREImporter.cpp:331–340) — the statics' only reset, at shutdown. */
+export function releaseMemoryCRE() {
+	randColorsCache = null; // randcolors.clear()
+	splList = [];
+	domList = [];
+	magList = [];
+	innlist = [];
+	snglist = [];
+	shplist = [];
+}
+
+/** GetSpellTable (CREImporter.cpp:342–355) — the last column of a one-column resref list. */
+function getSpellTable(tableRef, services) {
+	const tab = services?.gameData?.loadTable?.(tableRef, true);
+	if (!tab) return [];
+	// `GetColumnCount() - 1` is uint32 and npos is 0xffffffff, so a table with no columns
+	// returns from the `== npos` check (:347–348).
+	const column = tab.getColumnCount() - 1;
+	if (column < 0) return [];
+	const count = tab.getRowCount();
+	const list = new Array(count);
+	for (let i = 0; i < count; i++) list[i] = tab.queryField(i, column);
+	return list;
+}
+
+/** FindSpell (CREImporter.cpp:74–84) — the LAST matching entry in splList, or -1. */
+function findSpellIndex(spellref) {
+	let i = splList.length;
+	while (i--) {
+		if (splList[i]?.equals(spellref)) return i;
+	}
+	return -1;
+}
+
+/** GetKitSpell (CREImporter.cpp:358–403) — the level columns plus the resref in the last one.
+ * `listspll` is indexed by its own row order; listmage/listdomn are aligned to `splList` by
+ * resref lookup, so those two lists are always as long as `splList` (`:371–375`). */
+function getKitSpell(tableRef, services) {
+	const tab = services?.gameData?.loadTable?.(tableRef, true);
+	if (!tab) return [];
+	const lastCol = tab.getColumnCount() - 1; // the last column is not numeric (:364)
+	// `lastCol < 1` covers the npos wrap too: `index_t` is uint32 and npos is 0xffffffff, so
+	// upstream's `lastCol < 1` does NOT catch a table with no columns — it then queries column
+	// 0xffffffff and gets the default (W19-S3-01 rule-21 guard: no unbounded column walk).
+	if (lastCol < 1) {
+		Log(LogLevel.ERROR, "CREImporter", "GetKitSpell: {} has no level columns — skipped", tableRef);
+		return [];
+	}
+	const count = tab.getRowCount();
+	const indexlist = tableRef === "listspll";
+	// "needs to be the same size for the simple index lookup we do!" (:374)
+	const list = new Array(indexlist ? count : splList.length).fill(null);
+	for (let i = 0; i < count; i++) {
+		const spellRef = tab.queryField(i, lastCol);
+		let index;
+		if (indexlist) {
+			index = i;
+		} else {
+			// the table has disabled spells in it, with the first two chars replaced by '*'
+			if (isStar(spellRef)) continue;
+			index = findSpellIndex(spellRef);
+			// upstream asserts here; -1 would write the array's last slot silently (rule 12)
+			if (index === -1) {
+				Log(
+					LogLevel.ERROR,
+					"CREImporter",
+					"GetKitSpell: {} lists '{}', which is not in listspll — skipped",
+					tableRef,
+					spellRef,
+				);
+				continue;
+			}
+		}
+		// IWD2's listdomn has SPWI903 twice (:390) — the first occurrence owns the entry
+		let listItem = list[index];
+		if (listItem === null || listItem === undefined) {
+			listItem = new SpellEntry();
+			listItem.setSpell(spellRef);
+			list[index] = listItem;
+		}
+		for (let col = 0; col < lastCol; col++) {
+			listItem.addLevel(tab.queryFieldSigned(i, col), col);
+		}
+	}
+	return list;
+}
+
+/** InitSpellbook (CREImporter.cpp:406–422) — IWD2 only (`HAS_SPELLLIST`), and once. */
+export function initSpellbook(services) {
+	if (splList.length) return;
+	if (!services?.hasFeature?.(GFFlags.HAS_SPELLLIST)) return;
+	innlist = getSpellTable("listinnt", services);
+	snglist = getSpellTable("listsong", services);
+	shplist = getSpellTable("listshap", services);
+	// listspll first: the other two are indexed by its rows (:417)
+	splList = getKitSpell("listspll", services);
+	magList = getKitSpell("listmage", services);
+	domList = getKitSpell("listdomn", services);
+}
+
+/** IsInnate/IsSong/IsShape (CREImporter.cpp:101–136) — the index in the list, or -1. */
+const listIndex = (list, name) => list.findIndex((ref) => resRefEquals(name, ref));
+
+/** IsDomain (CREImporter.cpp:142–152) — the strict check: the domain column must hold this
+ * exact level, or the spell is not a domain spell for that kit. */
+function isDomain(name, level, kit) {
+	for (let i = 0; i < splList.length; i++) {
+		const dom = domList[i];
+		if (dom?.equals(name)) {
+			const lev = dom.findSpellLevel(kit);
+			if (lev === -1 || lev !== level) return -1;
+			return i;
+		}
+	}
+	return -1;
+}
+
+/**
+ * CREImporter::FindSpellType (CREImporter.cpp:166–208) — which IWD2 book a spell belongs to.
+ *
+ * `level` is an out-parameter upstream (`unsigned short&`, ActorMgr.h:19): the resolver may
+ * overwrite it — with 0 while probing, with the table's level when it matches — and the
+ * caller writes the answer back (`Spellbook.cpp:476` reads `spl->Level` afterwards). JS has
+ * no references, so the pair travels as `{ type, level }`.
+ *
+ * @param {string} name the spell resref
+ * @param {number} level the caller's 0-based level
+ * @param {number} clsMask the book mask (one bit per book)
+ * @param {number} kit the IE_KIT stat
+ * @param {{gameData?: object, hasFeature?: (f: number) => boolean}} [services]
+ * @returns {{type: number, level: number}}
+ */
+export function findSpellType(name, level, clsMask, kit, services) {
+	initSpellbook(services);
+	if (listIndex(snglist, name) >= 0) return { type: IE_IWD2_SPELL_SONG, level };
+	if (listIndex(shplist, name) >= 0) return { type: IE_IWD2_SPELL_SHAPE, level };
+	if (listIndex(innlist, name) >= 0) return { type: IE_IWD2_SPELL_INNATE, level };
+	// no gui page for specialist spells, so they are skipped here (:172–177)
+	// strict domain check first, or the laxer check below misclassifies (:179–187)
+	// `std::log2(kit / 0x8000)`: an integer division, then the double log, then a cast to int.
+	// kit < 0x8000 (no kit) divides to 0 and log2(0) is -inf, whose cast is UB upstream; every
+	// sane result lands outside the table's columns, so no column matches — modelled as -1.
+	const column = Math.trunc(kit / 0x8000);
+	const kit2 = column > 0 ? Math.trunc(Math.log2(column)) : -1;
+	if (isDomain(name, level, kit2) >= 0) return { type: IE_IWD2_SPELL_DOMAIN, level };
+
+	// try harder for the rest (:190–206)
+	let outLevel = 0;
+	for (const spell of splList) {
+		if (!spell?.equals(name)) continue;
+		// iterate over table columns ("kits" — book types)
+		for (let type = IE_IWD2_SPELL_BARD; type < IE_IWD2_SPELL_DOMAIN; type++) {
+			if (!(clsMask & (1 << type))) continue;
+			let level2 = spell.findSpellLevel(type);
+			if (level2 === -1) {
+				Log(
+					LogLevel.ERROR,
+					"CREImporter",
+					"Spell ({} of type {}) found without a level set! Using 1!",
+					name,
+					type,
+				);
+				level2 = 0; // internal 0-indexed level
+			}
+			outLevel = level2 & 0xffff; // ieWord
+			// FIXME (upstream :204): returning the first will misplace spells for multiclasses
+			return { type, level: outLevel };
+		}
+	}
+
+	Log(
+		LogLevel.ERROR,
+		"CREImporter",
+		"Could not find spell ({}) booktype! {}, {}!",
+		name,
+		clsMask,
+		kit,
+	);
+	return { type: IE_IWD2_SPELL_WIZARD, level: outLevel }; // pseudorandom fallback (:207)
+}
+
+// The ActorMgr the engine fetches by class id (`GetImporter<ActorMgr>(IE_CRE_CLASS_ID)`,
+// Spellbook.cpp:470) is this module. Spellbook cannot import it (see the registry's comment
+// there), so the plugin registers its law when it loads — CREImporter::CREImporter's
+// InitSpellbook call (:424–426) has the same "the importer installs the resolver" shape.
+setFindSpellTypeResolver(findSpellType);
 
 const BG_CHR_HEADER_SIZE = 0x64;
 

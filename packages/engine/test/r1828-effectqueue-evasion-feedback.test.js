@@ -11,14 +11,18 @@ import test from "node:test";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { FX_DURATION } from "../src/core/Effect.js";
 import { EffectQueue, FX_RESULT } from "../src/core/EffectQueue.js";
+import { getDictionary, getTokenDictionary, resetDictionaries } from "../src/core/Interface.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 /**
  * A queue whose seams are explicit. `messages` records every DisplayConstantStringName call;
- * `dict` records RESOURCE token writes; `spell` is what GetSpell returns (undefined = missing).
+ * `spell` is what GetSpell returns (undefined = missing). The RESOURCE write is not a seam:
+ * upstream sets `core->GetTokenDictionary()["RESOURCE"]` (EffectQueue.cpp:1056), so these
+ * pins read the process-wide token dictionary (Interface.cpp:2016–2019) directly.
  */
 function queue({ spell = undefined, ...overrides } = {}) {
-	const seen = { messages: [], dict: {} };
+	resetDictionaries();
+	const seen = { messages: [] };
 	const q = new EffectQueue({
 		iwd2fx: true,
 		hasFeature: () => false,
@@ -30,9 +34,6 @@ function queue({ spell = undefined, ...overrides } = {}) {
 		displayConstantStringName: (str, color, actor) => seen.messages.push([str, color, actor]),
 		getSpell: () => spell,
 		getString: (ref) => `spell-${ref}`,
-		setDictionaryValue: (key, value) => {
-			seen.dict[key] = value;
-		},
 		...overrides,
 	});
 	return { q, seen };
@@ -71,7 +72,11 @@ test("evasion cancels a saved half-save hit and says Evaded2 without a spell sou
 	assert.equal(res, FX_RESULT.NOT_APPLIED, "an evaded effect is returned as not applied");
 	assert.equal(fx.Parameter1, 0, "evasion sets the damage to zero, not half of it");
 	assert.deepEqual(seen.messages, [[HCStrings.Evaded2, GUIColors.WHITE, actor]]);
-	assert.deepEqual(seen.dict, {}, "no RESOURCE token is written on the Evaded2 path");
+	assert.equal(
+		getTokenDictionary().has("RESOURCE"),
+		false,
+		"no RESOURCE token is written on the Evaded2 path",
+	);
 });
 
 test("a spell-sourced evaded hit names the spell through RESOURCE and says Evaded1 (EffectQueue.cpp:1051–1059)", () => {
@@ -81,7 +86,12 @@ test("a spell-sourced evaded hit names the spell through RESOURCE and says Evade
 	const res = q.checkSaves(actor, fx);
 	assert.equal(res, FX_RESULT.NOT_APPLIED);
 	assert.equal(fx.Parameter1, 0);
-	assert.equal(seen.dict.RESOURCE, "spell-42", "the token carries the spell's name string");
+	assert.equal(
+		getTokenDictionary().get("RESOURCE"),
+		"spell-42",
+		"the token dictionary carries the spell's name string",
+	);
+	assert.equal(getDictionary().has("RESOURCE"), false, "…and not the GUI dictionary");
 	assert.deepEqual(seen.messages, [[HCStrings.Evaded1, GUIColors.WHITE, actor]]);
 });
 
@@ -106,5 +116,5 @@ test("a missing source spell logs and stays silent instead of dropping the hit i
 	);
 	assert.equal(fx.Parameter1, 0);
 	assert.deepEqual(seen.messages, [], "no Evaded1 without a spell to name");
-	assert.deepEqual(seen.dict, {});
+	assert.equal(getTokenDictionary().has("RESOURCE"), false, "and no token to name");
 });

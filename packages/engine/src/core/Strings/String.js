@@ -29,7 +29,7 @@ export function findFirstOf(s, chars, pos = 0) {
 	return NPOS;
 }
 
-/** FindFirstNotOf (String.h:52–62). */
+/** FindFirstNotOf (String.h:62–70). */
 export function findFirstNotOf(s, chars, pos = 0) {
 	if (pos >= s.length || s.length === 0) return NPOS;
 	for (let i = pos; i < s.length; i++) {
@@ -121,7 +121,7 @@ export function stringToUpper(s) {
 	return s.replace(/[a-z]/g, (c) => c.toUpperCase());
 }
 
-/** Count (String.h:238–249) — count delimiter occurrences. */
+/** Count (String.h:237–246) — count delimiter occurrences. */
 export function count(str, delim = ",") {
 	let n = 0;
 	for (const c of str) {

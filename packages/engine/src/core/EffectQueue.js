@@ -38,6 +38,7 @@ import { setEffectQueueFactory } from "./EffectQueueFactory.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
 import { GFFlags } from "./globals.js";
+import { getTokenDictionary } from "./Interface.js"; // core->GetTokenDictionary (Interface.cpp:2016–2019)
 import { DiffMode, ieStrRef, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log, error as logError } from "./Logging/Logging.js";
@@ -1494,8 +1495,11 @@ export class EffectQueue {
 						);
 					} else {
 						const resourceName = s.getString?.(spell.SpellName) ?? "";
-						if (s.setDictionaryValue) s.setDictionaryValue("RESOURCE", resourceName);
-						else s.setDictionary?.({ RESOURCE: resourceName });
+						// EffectQueue.cpp:1056 — `core->GetTokenDictionary()["RESOURCE"] =
+						// core->GetString(spl->SpellName)`: the *token* dictionary, the one
+						// <TOKEN> tags resolve through, which is not `core->GetDictionary()`
+						// (the GetVar/SetVar store this used to write — W19-S4-03).
+						getTokenDictionary().set("RESOURCE", resourceName);
 						s.displayConstantStringName(HCStrings.Evaded1, GUIColors.WHITE, actor);
 					}
 				}

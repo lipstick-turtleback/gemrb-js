@@ -25,6 +25,7 @@
 
 import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
+import { AnimationFlags } from "./Animation.js";
 import { setupPaperdollColours } from "./CharAnimations.js";
 import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
 import { GUIColors } from "./DisplayMessage.js";
@@ -1242,12 +1243,12 @@ export class Projectile {
 					this.extensionDelay =
 						(this.travelData.anim[0].getFrameCount?.() ?? 0) * 2 +
 						(this.shadowAnim[0].getFrameCount?.() ?? 0);
-					this.travelData.anim[0].flags |= 1; // Animation::Flags::Once
-					this.shadowAnim[0].flags |= 1;
+					this.travelData.anim[0].flags |= AnimationFlags.Once; // Animation.h:31 — Once is 8, not 1
+					this.shadowAnim[0].flags |= AnimationFlags.Once;
 				}
 			} else if (this.travelData.anim[0]) {
 				this.extensionDelay = this.travelData.anim[0].getFrameCount?.() ?? 0;
-				this.travelData.anim[0].flags |= 1;
+				this.travelData.anim[0].flags |= AnimationFlags.Once;
 			}
 		}
 		if (this.travelData.flags & PTF.COLOUR) {
@@ -2330,7 +2331,7 @@ export class Projectile {
 		if (!(this.ExtFlags & PEF.CYCLE) || this.ExtFlags & PEF.RANDOM) pro.ExtFlags |= PEF.RANDOM;
 		pro.update?.();
 		if (pro.travelData.anim?.[0] && apFlags & APF.PLAYONCE) {
-			for (const anim of pro.travelData.anim) if (anim) anim.flags |= 1 /* AnimationFlags.Once */;
+			for (const anim of pro.travelData.anim) if (anim) anim.flags |= AnimationFlags.Once;
 		}
 		// register so UpdateChildren advances/expires it (no accumulation)
 		this.children.push(pro);

@@ -34,10 +34,29 @@ function fixture(oracleFiles, portFiles) {
 	}
 	return {
 		root,
-		run: () => spawnSync(process.execPath, [SCRIPT, "--root", root], { encoding: "utf8" }),
+		run: (extra = []) =>
+			spawnSync(process.execPath, [SCRIPT, "--root", root, ...extra], { encoding: "utf8" }),
 		cleanup: () => rmSync(root, { recursive: true, force: true }),
 	};
 }
+
+// Clone spans 3-29 and Close 31-34, so a cite starting at 3 is 28 lines early — past the 1-9
+// window the early category covers, which is the W19-S1-03 shape.
+const LONG = [
+	"// the top comment",
+	"",
+	"void FileStream::Clone()", // 3: definition
+	"{",
+	...Array.from({ length: 24 }, (_, i) => `\tstep(${i});`), // 4-27
+	"\treturn OpenFile(originalfile);", // 28
+	"}", // 29
+	"",
+	"void FileStream::Close()", // 31: definition
+	"{",
+	"\tstr = FileT();",
+	"}", // 34
+];
+const CLOSE_AT = LONG.indexOf("void FileStream::Close()") + 1;
 
 const FOO = [
 	"// the top comment",
@@ -50,7 +69,9 @@ const FOO = [
 	"void FileStream::Close()", // 8: definition
 	"{",
 	"\tstr = FileT();",
-	"}",
+	"}", // 11
+	"// Close is declared above", // 12
+	"", // 13
 ];
 
 test("a cite one line above the definition is reported as early", () => {
@@ -80,6 +101,137 @@ test("a capitalized word the oracle file does not define is not drift", () => {
 	const f = fixture({ "core/Foo.cpp": FOO }, { "A.js": ["// the SAV extractor (Foo.cpp:2)"] });
 	try {
 		const out = f.run();
+		assert.equal(out.status, 0, out.stderr);
+	} finally {
+		f.cleanup();
+	}
+});
+
+// W19-S1-03 — `mentions` used to accept a named cite whose range merely CONTAINED the name, so a
+// cite beginning in the previous symbol passed: nine `core/` sites were one symbol early and the
+// gate still printed "no stale cites". A named cite with a known declaration span must now START
+// on it; the range still has to cover the name, which is what makes these cases interesting.
+test("a right-range/wrong-start cite is rejected (W19-S1-03)", () => {
+	// The range covers Close but starts in Clone; the row names the delta and the declaration.
+	const f = fixture(
+		{ "core/Foo.cpp": LONG },
+		{
+			"A.js": [`// Close (Foo.cpp:3-${CLOSE_AT + 3}).`],
+		},
+	);
+	try {
+		const out = f.run(["--range-ceiling", "0"]);
+		assert.equal(out.status, 1, out.stderr);
+		assert.match(
+			out.stderr,
+			new RegExp(
+				`Close \\(Foo\\.cpp:3–${CLOSE_AT + 3}\\) starts ${CLOSE_AT - 3} line\\(s\\) before its declaration at ${CLOSE_AT}`,
+			),
+			"the row names the delta and the declaration line",
+		);
+		assert.match(out.stderr, /above the recorded ceiling 0/);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("the same range starting on the declaration passes", () => {
+	const f = fixture({ "core/Foo.cpp": FOO }, { "A.js": ["// Close (Foo.cpp:8-11)."] });
+	try {
+		const out = f.run(["--range-ceiling", "0"]);
+		assert.equal(out.status, 0, out.stderr);
+		assert.match(out.stdout, /0\/0 start off their declaration/);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("a sub-line pointer inside the declaration is exempt, and counted (wave-19 decision)", () => {
+	const f = fixture({ "core/Foo.cpp": FOO }, { "A.js": ["// Close (Foo.cpp:9-10)."] });
+	try {
+		const out = f.run(["--range-ceiling", "0"]);
+		assert.equal(out.status, 0, out.stderr);
+		assert.match(
+			out.stdout,
+			/0\/0 start off their declaration/,
+			"the sub-line pointer is not drift",
+		);
+		assert.match(
+			out.stdout,
+			/1 point inside one \(exempt sub-line pointers\)/,
+			"but it is counted",
+		);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("a cite that starts past its declaration is recorded as its own class", () => {
+	// line 12 mentions Close, so the range covers the name but begins four lines past the span (8-11)
+	const f = fixture({ "core/Foo.cpp": FOO }, { "A.js": ["// Close (Foo.cpp:12-14)."] });
+	try {
+		const out = f.run(["--range-ceiling", "0"]);
+		assert.equal(out.status, 1, out.stderr);
+		assert.match(
+			out.stderr,
+			/Close \(Foo\.cpp:12–14\) starts 4 line\(s\) after its declaration at 8/,
+		);
+		assert.match(out.stdout, /1\/0 start off their declaration \(0\/0 before it, 1 after it\)/);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("the backlog is recorded under the ceiling, not silently accepted", () => {
+	const f = fixture(
+		{ "core/Foo.cpp": LONG },
+		{
+			"A.js": [`// Close (Foo.cpp:3-${CLOSE_AT + 3}).`],
+		},
+	);
+	try {
+		const out = f.run();
+		assert.equal(out.status, 0, out.stderr);
+		assert.match(out.stdout, /1\/324 start off their declaration \(1\/238 before it, 0 after it\)/);
+		assert.match(
+			out.stderr,
+			new RegExp(`starts ${CLOSE_AT - 3} line\\(s\\) before its declaration at ${CLOSE_AT}`),
+			"and the row is named",
+		);
+	} finally {
+		f.cleanup();
+	}
+});
+
+// The two directions are counted against separate ceilings (wave-19 decision): the early class —
+// "starts in the symbol above" — has its own recorded 238, so the late class shrinking can never
+// buy it room. A fixture of 241 early cites is one past that ceiling and is still inside the 324
+// total, so only the early check can be the one that stops it.
+test("the early class carries its own ceiling, so the late class cannot buy it room", () => {
+	const cites = Array.from({ length: 241 }, () => `// Close (Foo.cpp:3-${CLOSE_AT + 3}).`);
+	const f = fixture({ "core/Foo.cpp": LONG }, { "A.js": cites });
+	try {
+		const out = f.run();
+		assert.equal(out.status, 1, out.stdout);
+		assert.match(
+			out.stdout,
+			/241\/324 start off their declaration \(241\/238 before it, 0 after it\)/,
+			"the measured numbers are printed before the failure",
+		);
+		assert.match(
+			out.stderr,
+			/241 named cite\(s\) start before their declaration span — above the recorded ceiling 238 \(the early class; 241\/324 off-start in total\)/,
+			"the early ceiling is the one named",
+		);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("a named cite whose name has no declaration span is still not judged", () => {
+	const f = fixture({ "core/Foo.cpp": FOO }, { "A.js": ["// PROSE (Foo.cpp:1-10)."] });
+	try {
+		const out = f.run(["--range-ceiling", "0"]);
 		assert.equal(out.status, 0, out.stderr);
 	} finally {
 		f.cleanup();

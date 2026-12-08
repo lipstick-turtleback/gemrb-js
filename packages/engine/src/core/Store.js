@@ -159,31 +159,25 @@ export class Store {
 
 	/**
 	 * IsItemAvailable (Store.cpp:50–63) — infinite/conditional stock: triggers
-	 * evaluate against the selected PC. Upstream: `game->GetSelectedPCSingle(false)`
-	 * (Store.cpp:59) — resolved through the engine Game (services.game). GUI callers
-	 * hand in the GemRB facade instead, so the port also accepts the binding
-	 * (`GameGetSelectedPCSingle`, GUIScript.cpp:1985–2000) — the camel pair below is
-	 * the pre-r2071 port spelling, kept for engine-side callers (marked port addition).
+	 * evaluate against the selected PC, `game->GetSelectedPCSingle(false)` (Store.cpp:59).
+	 * That is the whole supplier: a global `core->GetGame()`, with no fallback chain — so
+	 * the bag carries the engine Game and nothing else. W19-S4-05: the port used to try
+	 * `services.GameGetSelectedPCSingle`/`getSelectedPC`/`getPC` after it; no caller in the
+	 * tree ever passed any of them (the facade-aliased binding lives on the *host* object,
+	 * not on a store bag), so all three were dead arms.
 	 *
-	 * Every caller must hand in a bag: wave 18 W18-S4-02 found all twelve of them passing
+	 * Every caller must hand in that bag: wave 18 W18-S4-02 found all twelve of them passing
 	 * none, so `Evaluate(nullptr)` ran for every conditional item and a PST-style trigger
-	 * stock counted its item out of the pane. A bag with no provider at all is a wiring bug,
-	 * not a game state, so it logs (rule 12) instead of quietly evaluating against null.
+	 * stock counted its item out of the pane. A bag with no *resolved* Game is a wiring bug,
+	 * not a game state, so it logs (rule 12) instead of quietly evaluating against null — and
+	 * `{ game: null }`, the shape a facade without a Game produces, is a miss as well
+	 * (W19-S4-04: a key's presence is not a provider; the method has to exist).
 	 */
 	isItemAvailable(item, services = {}) {
 		if (item.triggers) {
-			const shopper =
-				services.game?.getSelectedPCSingle?.(false) ??
-				services.GameGetSelectedPCSingle?.() ??
-				services.getSelectedPC?.() ??
-				services.getPC?.() ??
-				null;
-			const anyProvider =
-				services.game !== undefined ||
-				services.GameGetSelectedPCSingle !== undefined ||
-				services.getSelectedPC !== undefined ||
-				services.getPC !== undefined;
-			if (!anyProvider) {
+			const game = services.game;
+			const shopper = game?.getSelectedPCSingle?.(false) ?? null;
+			if (typeof game?.getSelectedPCSingle !== "function") {
 				Log(
 					LogLevel.WARNING,
 					"Store",

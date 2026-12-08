@@ -11082,3 +11082,49 @@ with `--max-old-space-size=256` and with `--max-heap-size=400` were both measure
 spin still reached 1.5–1.8 GiB before the external guard killed it. A synchronous loop that allocates
 only ArrayBuffers therefore has exactly one defence: the external supervisor (rule 22's wrapper) plus
 rule 21's bounded loops. That is why the guard stays mandatory rather than optional.
+
+## 2026-12-08 — wave 19 fix round (r2204): 43 of 46 rows, four kept deviations, one baseline lowered
+
+Wave 19's audit (`audit-parity-wave19-2026-12-08.md`, r2203) filed 46 ledger rows. This round fixed
+43 of them and moved them verbatim to `found-issues-archive.md`; `W19-S4-06`, `W19-S4-07` and `CO-3`
+stay open (the store's `StoreSession` shopper-bag quartet, `IWDOpcodes`' TurnUndead token write, and
+the 324/238-cite range backlog). Every fix carries the oracle cite it was re-derived from and a pin
+under `packages/engine/test/wave19-*` (or `scripts/*.test.js` for the two instruments) that fails
+when the patch is reverted.
+
+**Order of construction, again (W19-S1-01 / W19-S4-01).** Wave 18's own FX-context fix was inert:
+`boot.js` built the opcode plugin from a _copy_ of `fxctx` taken before the fill-in loop added
+`getGameControl`/`getEffect`/`setDictionaryValue`/`useAsLibrary`. The plugin builder now runs after
+the loop, and the pin asserts the object the handlers receive, not the source one — the lesson the
+archive now states twice: **a facade filled after its consumer copied it is not filled.**
+
+Four deviations are kept deliberately, all logged (rule 12) and all on a failure branch:
+
+1. **`saveConfig` answers `false` where upstream answers `true`.** `Interface.cpp:2418–2421` truncates
+   the target, writes zero bytes and still reports success. The port resolves the `defaults` whitelist
+   (`:2399–2401`) _before_ opening the file and refuses, because two shipped callers read the answer
+   (the movie tail, `Interface.cpp:2244–2246`; `pst/GUIOPT.js:90`). Two silent-failure rows
+   (`W19-S1-02`, `W19-S1-10`) close on that ranking: a refusal that reports beats a success that lies.
+2. **ACM `amplitude` refuses out-of-domain quantizer indices** instead of reading the table out of
+   bounds; the row's sibling claim `W19-S1-07(a)` is **disproven** — `CSubbandDecoder::block_size` is
+   `1 << lev_cnt`, not ACM's block size, so no arithmetic port is owed.
+3. **`subtitleAtFrame`'s end-of-table branch logs and stops**; upstream dereferences past the table.
+4. **`applyNamedEffect` (`GUIScript.js:328`) takes no timing parameter**, so `selectBardSong` uses
+   timing 9 where `ActionsWindow.py:752` asks for 1. The facade's signature is the subject of a later
+   row, not of this round.
+
+**Instrument changes, and the one number that went down.** `check-oracle-cites.mjs` now enforces
+"a named cite's START is its declaration line" (`inside` exempt) with ceilings **324 total / 238
+early**, and `--range-ceiling` sets both; the backlog is `CO-3`, deliberately not a wave's blind
+sweep (r2199 grew the class by 637 cites). `report-unsupplied-services.mjs` strips comments and reads
+the widened supplier shapes (16 names, was silently short). `port-methods.mjs` prints its denominator
+beside the figure (`CO-2`). And `verify-status`'s verified tier moved **969 → 968**: `dumpMaxValues`
+sits inside an `#if 0` block upstream (`Actor.cpp:4990–5003`), so it cannot honestly claim a parity
+pin; the pin now covers the port's own diagnostic, and `docs/engine/verification-baseline.json` was
+lowered on purpose with this entry as the reason (S3-03/S3-05).
+
+Two fixtures forced port additions rather than engine shortcuts: `Map.updateTraversabilityCache`
+answers "not updated" for a map whose `tileProps` are still null (upstream's `Map` is only
+constructed with its TileProps; `PathFinderScheduler.cpp:477–481` now walks every map), and
+`cheatEnabled` answers "off" with a DEBUG line when no boot config is injected
+(`Interface.h:710–713`). Both log, both are pinned, and neither adds a host stand-in.

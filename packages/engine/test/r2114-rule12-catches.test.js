@@ -35,8 +35,9 @@ const REPORTS =
  * to re-read it).
  */
 const ALLOWED = new Map([
-	// `failed(error)` logs an ERROR with the movie ref and finishes the modal (Interface.js:4013).
-	["packages/engine/src/core/Interface.js#3", "forwards to failed(), which logs"],
+	// `failed(error)` logs an ERROR with the movie ref and finishes the modal (:4122). The ordinal moved
+	// 3 → 4 in wave 19 because the saveConfig rewrite added a logged catch above it (W19-S1-02).
+	["packages/engine/src/core/Interface.js#4", "forwards to failed(), which logs"],
 	// The formatter cannot log through itself — the logger formats through this very function.
 	["packages/engine/src/core/Strings/Format.js#0", "the logger would recurse into this formatter"],
 	// Documented at length: an unknown decoder label keeps its spelling and the *caller* reports it once.

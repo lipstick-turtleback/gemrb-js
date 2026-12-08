@@ -63,6 +63,7 @@ import {
 } from "../../core/GameScript/GSUtils.js";
 import { DSF } from "../../core/GameScript/ScriptFlags.js";
 import { GFFlags, setBits } from "../../core/globals.js";
+import { getTokenDictionary } from "../../core/Interface.js"; // Interface.cpp:2016–2019
 import {
 	ASI,
 	IE_INV_ITEM,
@@ -4086,8 +4087,10 @@ function fxResistSpellAndMessage(owner, target, fx, ctx) {
 			sourceNameRef = gd.getSpell(tmp, true)?.SpellName ?? 0xffffffff;
 	}
 	if (sourceNameRef !== 0xffffffff) {
-		const name = ctx.getString?.(sourceNameRef) ?? "";
-		if (name) ctx.setDictionaryValue?.("RESOURCE", name);
+		// FXOpcodes.cpp:8253 — `core->GetTokenDictionary()["RESOURCE"] = core->GetString(
+		// sourceNameRef, STRING_FLAGS::NONE)`: the token dictionary, not the GetVar/SetVar
+		// one this used to write (W19-S4-03).
+		getTokenDictionary().set("RESOURCE", ctx.getString?.(sourceNameRef) ?? "");
 		ctx.displayConstantStringName?.(HCStrings.ResResisted, GUIColors.WHITE, target);
 	}
 	// this has effect only on first apply; it stops applying the spell

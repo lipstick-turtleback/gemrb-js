@@ -10859,13 +10859,23 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** dumpMaxValues (Actor.cpp:4991–5000, #if 0'd upstream) — logs via Log, not console.
-	 * — verified, unit-tested (r1856-actor-unmentioned.test.js). */
+	/**
+	 * dumpMaxValues — a debug helper whose upstream body is **inside `#if 0`**
+	 * (Actor.cpp:4990–5003): it is never compiled, and nothing in the oracle calls it
+	 * (`dumpMaxValues` has exactly that one hit, the dead definition). So there is no
+	 * upstream behaviour to be faithful to here — the port keeps the function as a
+	 * diagnostic of its own, and the only law it can be pinned against is the one it
+	 * reads: `maximumValues`, the array `MAXIMUM_VALUES` fills in the constructor and
+	 * `getStat` clamps against. (`maximum_values` — the `#if 0` body's spelling — is a
+	 * member that exists only in that dead block; W19-S3-03/S3-05.)
+	 * — port addition, pinned for what it reads (wave19-s3-actordump.test.js), no
+	 * parity claim.
+	 */
 	dumpMaxValues() {
 		const sym = this.services.loadSymbol?.("stats");
 		if (sym != null && sym !== -1) {
 			for (let i = 0; i < MAX_STATS; i++) {
-				Log(LogLevel.DEBUG, "Actor", "{}({}) {}", i, sym.getValue?.(i), this.maximum_values?.[i]);
+				Log(LogLevel.DEBUG, "Actor", "{}({}) {}", i, sym.getValue?.(i), this.maximumValues?.[i]);
 			}
 		}
 	}

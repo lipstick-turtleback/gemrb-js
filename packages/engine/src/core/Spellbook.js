@@ -156,6 +156,29 @@ export class SpellExtHeader {
 	}
 }
 
+/**
+ * The `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` seam (Spellbook.cpp:470).
+ *
+ * Upstream fetches the CRE importer from PluginMgr by class id and asks it for the IWD2 book
+ * type. The port cannot import `plugins/CREImporter/CREImporter.js` from here: that module
+ * imports `Scriptable/Actor.js`, which builds its `booksiwd2` table out of this file's
+ * `IE_IWD2_SPELL_*` constants at module scope, so the edge closes a cycle that leaves those
+ * constants in their TDZ. Same shape as EffectQueueFactory.js ("one leaf module both sides can
+ * import", r1686 W10-FXA-10): the importer registers its resolver here when it loads, and this
+ * file reads the registered one — W19-S3-01.
+ */
+let findSpellTypeResolver = null;
+
+/** Register the ActorMgr spell-book resolver (called by CREImporter.js at load). */
+export function setFindSpellTypeResolver(fn) {
+	findSpellTypeResolver = fn;
+}
+
+/** The registered resolver, or null when the CRE importer has not been loaded. */
+export function getFindSpellTypeResolver() {
+	return findSpellTypeResolver;
+}
+
 export class Spellbook {
 	/** @param {{hasFeature?: (f:number)=>boolean, innate?: number, getSpell?: Function}} [services] */
 	constructor(services = {}) {
@@ -635,8 +658,17 @@ export class Spellbook {
 		return false;
 	}
 
-	/** LearnSpell (Spellbook.cpp:459–501). The IWD2 FindSpellType lookup is
-	 * injected; the non-IWD2 spelltypes mapping is ported. */
+	/**
+	 * LearnSpell (Spellbook.cpp:459–501). The IWD2 book type comes from the CRE importer's
+	 * `FindSpellType` — `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` (:470), which the port asks
+	 * for through the resolver the CRE importer registers (PluginMgr itself is not populated
+	 * by boot; see the registry above). A services `findSpellType` still wins, so a host/test
+	 * can inject the resolver.
+	 *
+	 * W19-S3-01: the miss used to be `?? 0`, and 0 is `IE_IWD2_SPELL_BARD` — a *valid*
+	 * answer, so every multi-bit learn landed on the bard page with nothing reported. Now a
+	 * resolver that cannot answer logs and the book keeps a class-derived type instead.
+	 */
 	learnSpell(spell, memo = 0, clsmsk = 0, kit = 0, level = -1) {
 		const spl = new CREKnownSpell(spell.Name, 0, 0);
 		if (IWD2Style) {
@@ -647,7 +679,36 @@ export class Spellbook {
 			if (clsmsk !== 0 && (clsmsk & (clsmsk - 1)) === 0) {
 				spl.Type = Math.log2(clsmsk);
 			} else {
-				spl.Type = this.services.findSpellType?.(spell.Name, spl.Level, clsmsk, kit) ?? 0;
+				// ActorMgr.h:19 — `FindSpellType(name, level, clsMask, kit)`, with `level` an
+				// out-parameter (Spellbook.cpp:476 passes `spl->Level` by reference and reads it
+				// back), so the answer travels as { type, level }.
+				const finder =
+					typeof this.services.findSpellType === "function"
+						? this.services.findSpellType
+						: getFindSpellTypeResolver();
+				let resolved = null;
+				if (typeof finder === "function") {
+					const answer = finder(spell.Name, spl.Level, clsmsk, kit, this.services);
+					// the injected form answers the type alone, the registered ActorMgr the pair
+					resolved = typeof answer === "number" ? { type: answer, level: spl.Level } : answer;
+				}
+				if (resolved && Number.isInteger(resolved.type) && resolved.type >= 0) {
+					spl.Type = resolved.type;
+					spl.Level = resolved.level;
+				} else {
+					// The lowest set book bit is the caster's first book in mask order — derived
+					// from the class, not from the bard page's default (rule 12: say it out loud).
+					spl.Type = clsmsk ? Math.log2(clsmsk & -clsmsk) : spl.Type;
+					Log(
+						LogLevel.ERROR,
+						"Spellbook",
+						"LearnSpell: no FindSpellType resolver for {} (mask {}, kit {}) — keeping book type {}",
+						spell.Name,
+						clsmsk,
+						kit,
+						spl.Type,
+					);
+				}
 			}
 			// idempotent: only memo if already known at this level/type.
 			if (this.knowSpell(spl.SpellResRef, spl.Type, lvl)) {

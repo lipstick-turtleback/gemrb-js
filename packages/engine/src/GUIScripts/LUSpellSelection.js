@@ -417,7 +417,7 @@ export function openSpellsWindow(
 			spells: [],
 			bonus: 0,
 		};
-		// :333 — the page keeps the full level-1 list; the picks you just made stay in
+		// :335 — the page keeps the full level-1 list; the picks you just made stay in
 		// `SpellBook` and only feed the MemoBook values (`MemoBook[i] = HasSpell(...) + 1`,
 		// :412), so a spell that was not learned simply memorises nothing (:253–256).
 		// :331–336 — ShowKnownSpells refetches the list, and it passes the same `Class` the

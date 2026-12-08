@@ -28,6 +28,7 @@ import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
+import { SpecialSpell } from "../GameData.js";
 import { moveBetweenAreasCore } from "../GameScript/GSUtils.js";
 import { angleFromPoints, left, plotEllipse, rotatePoint } from "../Geometry.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
@@ -36,12 +37,14 @@ import {
 	EventFlags,
 	getConfig,
 	getDictionary,
+	getDisplayMessage,
 	getFogRenderer,
 	getGuiScriptEngine,
 	getMessageTextArea,
 	getScrollCursorSprite,
 	getTextFont,
 	getWindowManager,
+	inCutSceneMode,
 	getString as interfaceGetString,
 } from "../Interface.js";
 import { CoreSettings } from "../InterfaceConfig.js";
@@ -296,7 +299,13 @@ export class GameControl extends View {
 		this.DialogueFlags = DF.FREEZE_SCRIPTS;
 		this.DisplayText = "";
 		this.DisplayTextTime = 0;
-		this.AlwaysRun = false;
+		// GameControl.cpp:103 — `AlwaysRun = core->GetDictionary().Get("Always Run", 0)`.
+		// The ctor hard-coded false, so GUIOPT's checkbox wrote a variable the control never
+		// read (wave 19 W19-S5-04).
+		this.AlwaysRun = Boolean(getDictionary().get("Always Run", 0));
+		// GameControl.cpp:108–110 — `int lookup = core->GetDictionary().Get("Center", 0);
+		// if (lookup) screenFlags.Set(ScreenFlags::AlwaysCenter);`
+		if (getDictionary().get("Center", 0)) this.screenFlags |= 1 << ScreenFlags.AlwaysCenter;
 		this.user = null;
 		this.zoomLevel = 16; // 100%
 		// DebugPropVal (GameControl.h) — the property the map debug overlay shows;
@@ -461,7 +470,10 @@ export class GameControl extends View {
 	/** ToggleAlwaysRun (GameControl.cpp:2887–2891). */
 	toggleAlwaysRun() {
 		this.AlwaysRun = !this.AlwaysRun;
-		this.services.setDictionary?.("Always Run", this.AlwaysRun);
+		// `core->GetDictionary().Set("Always Run", AlwaysRun)` (GameControl.cpp:2890) — the same
+		// Interface dictionary the ctor reads; the unsupplied `setDictionary` seam meant the
+		// write went nowhere (wave 19 W19-S5-04).
+		getDictionary().set("Always Run", this.AlwaysRun);
 	}
 
 	/** SetCutSceneMode (GameControl.cpp:2695–2708): the cursor feedback is taken
@@ -496,10 +508,9 @@ export class GameControl extends View {
 		return actor ? actor.overHead.getHeightOffset() : 0;
 	}
 
-	/** IsDisabled (View.cpp): the View flag, plus the host's legacy state seam. */
-	isDisabled() {
-		return super.isDisabled() || (this.services.isDisabled?.() ?? false);
-	}
+	// IsDisabled is View::IsDisabled (View.cpp:150–152) — the control's own Disabled flag.
+	// A host-era `services.isDisabled` OR-arm lived here; nothing ever supplied it, so the
+	// read was a constant false and the stand-in is gone (rule 13, wave 19 W19-S5-05).
 
 	/** IsAnimated (GameControl.h:152) — always redraw unless disabled. */
 	isAnimated() {
@@ -576,7 +587,10 @@ export class GameControl extends View {
 			// disable so drawing/events don't happen while there is no area
 			this.setDisabled?.(true);
 			this.clearMouseState();
-			this.services.endDialog?.();
+			// GameControl.cpp:2736 — `dialoghandler->EndDialog()`, the handler the control owns.
+			// The unsupplied `endDialog` seam left an area change inside a live dialog
+			// (wave 19 W19-S5-03).
+			this.services.dialogHandler?.endDialog?.();
 			this.overMe = null;
 			// this is loadmap, because we need the index, not the pointer
 			if (pc) {
@@ -586,7 +600,10 @@ export class GameControl extends View {
 				game?.getMap(game.currentArea, true);
 				game.lastMasterArea = oldMaster;
 			}
-			if (!this.services.inCutSceneMode?.()) {
+			// GameControl.cpp:2747 — `if (!core->InCutSceneMode())`: Interface.cpp:2452 evaluated
+			// over *this* control. Reading an unsupplied seam made `!undefined` true, so every map
+			// change recentred the viewport over a scripted pan (wave 19 W19-S5-03).
+			if (!inCutSceneMode(() => this)) {
 				// don't interfere with any scripted moves of the viewport
 				this.screenFlags |= 1 << ScreenFlags.CenterOnActor;
 			}
@@ -750,8 +767,11 @@ export class GameControl extends View {
 	displayString(target) {
 		if (!target || target.overHead?.empty?.() || target.overHead?.isDisplaying?.()) return;
 		// add as a "subtitle" to the main message window
-		const lookup = this.services.getDictionary?.("Duplicate Floating Text", 0) ?? 0;
-		if (lookup) this.services.displayString?.(target.overHead.getText?.());
+		// GameControl.cpp:2717–2721 — `core->GetDictionary().Get("Duplicate Floating Text", 0)`
+		// then `displaymsg->DisplayString(...)`; both reads went to unsupplied seams, so the
+		// duplicate never reached the message window (wave 19 W19-S5-05).
+		const lookup = getDictionary().get("Duplicate Floating Text", 0);
+		if (lookup) getDisplayMessage()?.displayString?.(target.overHead.getText?.());
 		target.overHead.display?.(true, 0);
 	}
 
@@ -1829,15 +1849,18 @@ export class GameControl extends View {
 
 	/** OnKeyRelease (GameControl.cpp:1153–1189). */
 	onKeyRelease(key, mod) {
-		if (key.keycode === GEM_KEY.TAB) {
-			// GameControl.cpp:1161–1164 removes overhead names/HP. Clear the port's
-			// held reveal even if a modifier was pressed or the focus moved meanwhile.
-			this.services.displayHeadHPNames?.(false, this.viewport);
-			this.tabReveal = false;
-			return true;
-		}
+		// GameControl.cpp:1155–1157 — the modifier is tested *before* the key switch, so
+		// CTRL+TAB belongs to the cheat machine. The port tested TAB first and returned, so
+		// CTRL+TAB hid the overhead text it should have left alone (wave 19 W19-S5-07).
 		if (mod & GEM_MOD.CTRL) return this.onCheatKeyRelease(key, mod);
 		switch (key.keycode) {
+			case GEM_KEY.TAB: {
+				// GameControl.cpp:1161–1163 — `DisplayHeadHPNames(false, viewport)`. The port's
+				// held-reveal mirror is cleared here too, on the plain release only.
+				this.services.displayHeadHPNames?.(false, this.viewport);
+				this.tabReveal = false;
+				break;
+			}
 			case GEM_KEY.UP:
 			case GEM_KEY.DOWN:
 			case GEM_KEY.LEFT:
@@ -2385,7 +2408,11 @@ export class GameControl extends View {
 		// add a check if you don't want some random monster handle doors and such
 		if (
 			this.targetMode === TargetMode.Cast &&
-			!((this.services.getSpecialSpell?.(this.spellName) & 1) /* SpecialSpell::AreaTarget */)
+			// GameControl.cpp:2368 — `gamedata->GetSpecialSpell(spellName) & SpecialSpell::AreaTarget`.
+			// AreaTarget is 32 (GameData.h:59), not 1: the literal 1 is SpecialSpell::Identify, so
+			// knock-class spells took the ground-cast limb and Identify-flagged ones did not
+			// (wave 19 W19-S5-01).
+			(this.services.getSpecialSpell?.(this.spellName) & SpecialSpell.AreaTarget) === 0
 		) {
 			// the player is using an item or spell on the ground
 			this.targetTypes |= GA.POINT;
@@ -2852,7 +2879,9 @@ export class GameControl extends View {
 				area.getBlocked(gameMousePos) &
 					(PATH_MAP_FLAGS.PASSABLE | PATH_MAP_FLAGS.TRAVEL | PATH_MAP_FLAGS.ACTOR),
 			);
-			const ignoreSM = Boolean(this.services.getSpecialSpell?.(this.spellName) & 1); // AreaTarget
+			// GameControl.cpp:1470 — the same AreaTarget (32) mask, not 1 (wave 19 W19-S5-01).
+			const ignoreSM =
+				(this.services.getSpecialSpell?.(this.spellName) & SpecialSpell.AreaTarget) !== 0;
 			if (!ignoreSM && (!blocked || (!(this.targetTypes & GA.POINT) && !lastActor))) {
 				nextCursor |= IE_CURSOR.IE_CURSOR_GRAY;
 			}
@@ -2925,7 +2954,10 @@ export class GameControl extends View {
 				);
 				this.numScrollCursor = (this.numScrollCursor + 1) % 15;
 			}
-		} else if (!this.isDisabled()) {
+		} else if (!this.window?.isDisabled()) {
+			// GameControl.cpp:443 — `} else if (!window->IsDisabled()) {`: the *window's* state,
+			// never the control's own. With a top window open the port cleared the game window's
+			// scroll cursor while upstream leaves it (wave 19 W19-S5-06).
 			this.services.setScrollCursor?.(null);
 		}
 		const area = this.currentArea();

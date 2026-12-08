@@ -83,7 +83,7 @@ export function openCustomizeWindow(actor, services) {
 	window.getControl(5)?.setText(getString(11327));
 	const close = () => window.close();
 	const done = bindButton(window, 7, getString(11973), close);
-	done?.setState(ButtonState.UNPRESSED); // SetState(IE_GUI_BUTTON_ENABLED) (:102)
+	done?.setState(ButtonState.UNPRESSED); // SetState(IE_GUI_BUTTON_ENABLED) (:101)
 	const cancel = bindButton(window, 8, getString(13727), close);
 	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // MakeEscape (:105)
 	window.displayModal(ModalShadow.Gray);
@@ -250,6 +250,32 @@ function nextSound(sequence) {
 	if (soundIndex >= sequence.length) soundIndex = 0;
 }
 
+/** ie_sounds.py:34/58 — `CHAN_GUI = "GUI"` (the sndchann.2da row
+ * `AudioSettings::GetChannelByName` resolves, AudioSettings.cpp:39–47) and
+ * `SND_SPEECH = 4` (Audio/Playback.h:16 `GEM_SND_SPEECH`). One home for both:
+ * the two GUIScript call sites that need them — the voice preview below and
+ * TextScreen's stop-the-chapter-speech calls — import from here, so neither can
+ * grow a private copy of the flag and drop it again (W19-S6-02). */
+export const CHAN_GUI = "GUI";
+export const SND_SPEECH = 4;
+
+/** GemRB.PlaySound (GUIScript.cpp:3738–3778) — the five arguments, always all
+ * five. The port's facade is `playSound(ref, channel = null, x = 0, y = 0,
+ * flags = 0)` (boot.js:6266), so a call site that stops after the channel
+ * silently passes `flags = 0`; upstream's binding tests
+ * `pyref == Py_None && (flags & GEM_SND_SPEECH)` (:3773) before
+ * `StopSpeech()`, which is the entire point of the 4 the two callers pass.
+ * @returns {boolean} whether the seam existed
+ */
+export function playSound(svc, ref, channel = null, x = 0, y = 0, flags = 0) {
+	if (!svc?.playSound) {
+		Log(LogLevel.WARNING, "GUIRECCommon", "PlaySound is unavailable for {}", ref ?? "(stop)");
+		return false;
+	}
+	svc.playSound(ref, channel, x, y, flags);
+	return true;
+}
+
 /** OpenSoundWindow (GUIRECCommon.py:120–156): GUIREC window 20, the voice list,
  * the preselected current set, play/done/cancel. */
 export function openSoundWindow(svc) {
@@ -310,8 +336,11 @@ export function openSoundWindow(svc) {
 			const ref = voiceSet + seqUsed[soundIndex];
 			nextSound(seqUsed);
 			if (svc.hasResource?.(ref, SClassID.IE_WAV_CLASS_ID)) {
-				if (svc.playSound) svc.playSound(ref, `CHARACT${pc.InParty - 1}`);
-				else Log(LogLevel.WARNING, "GUIRECCommon", "Voice playback is unavailable for {}", ref);
+				// :201 — `GemRB.PlaySound (VoiceSet + SoundSeq[SoundIndex],
+				// "CHARACT" + str(pc - 1), 0, 0, SND_SPEECH)`: the speech flag is
+				// part of the call, and `pc.InParty - 1` is upstream's `pc - 1`
+				// (Actor.js:1621 keeps the 1-based party slot).
+				playSound(svc, ref, `CHARACT${pc.InParty - 1}`, 0, 0, SND_SPEECH);
 				return;
 			}
 		}

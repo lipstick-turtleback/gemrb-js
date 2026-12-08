@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GUIColors } from "../src/core/DisplayMessage.js";
+import { getDictionary, getTokenDictionary, resetDictionaries } from "../src/core/Interface.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	Actor,
@@ -219,8 +220,8 @@ test("CheckSaves: save → NOT_APPLIED, save-for-half → half damage (EffectQue
 
 test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (EffectQueue.cpp:1044–1059)", () => {
 	const messages = [];
-	const dictionaries = [];
 	const spellCalls = [];
+	resetDictionaries(); // the token dictionary is process-wide (Interface.h)
 	const saver = mkActor({ rand: (lo) => lo, getThiefLevel: () => 2 }, { [IE.IE_SAVEVSSPELL]: 0 });
 	saver.lastSave.savingThrow = [20, 20, 20, 20, 20];
 	const q = new EffectQueue({
@@ -235,7 +236,6 @@ test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (Eff
 			assert.equal(strref, 1234);
 			return "Named Spell";
 		},
-		setDictionaryValue: (key, value) => dictionaries.push([key, value]),
 	});
 	const sourced = fx({
 		Opcode: 12,
@@ -248,7 +248,10 @@ test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (Eff
 	assert.equal(q.checkSaves(saver, sourced), FX_RESULT.NOT_APPLIED);
 	assert.equal(sourced.Parameter1, 0);
 	assert.deepEqual(messages, [[HCStrings.Evaded1, GUIColors.WHITE, saver]]);
-	assert.deepEqual(dictionaries, [["RESOURCE", "Named Spell"]]);
+	// EffectQueue.cpp:1056 writes `core->GetTokenDictionary()` (Interface.cpp:2016–2019), not
+	// the GetVar/SetVar dictionary a script reads (W19-S4-03).
+	assert.equal(getTokenDictionary().get("RESOURCE"), "Named Spell", "the RESOURCE token");
+	assert.equal(getDictionary().has("RESOURCE"), false, "…and not the GUI dictionary");
 	assert.deepEqual(spellCalls, [["SPWI999", true]]);
 
 	const noSource = fx({

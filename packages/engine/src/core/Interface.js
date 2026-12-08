@@ -1710,11 +1710,56 @@ export function writeGame(folder, game, services) {
 	return 0;
 }
 
-/** SaveConfig (Interface.cpp:2384–2425) — verified, unit-tested (interface-small-laws.test.js). */
+/**
+ * The `defaults` INI holder SaveConfig iterates: `gamedata->GetResourceStream("defaults",
+ * IE_INI_CLASS_ID)` + `defaultsINI->Open(...)` (Interface.cpp:2399–2401). Returns null for
+ * upstream's `!INIStream || !defaultsINI->Open(...)` branch.
+ * @param {{ getResourceStream?: (ref: string, type: number, silent?: boolean) => any } | null} gamedata
+ */
+function openDefaultsINI(gamedata) {
+	const stream = gamedata?.getResourceStream?.("defaults", SClassID.IE_INI_CLASS_ID, true) ?? null;
+	if (!stream) return null;
+	try {
+		return parseIni(typeof stream === "string" ? stream : streamText(stream));
+	} catch (error) {
+		// marked port addition (rule 12): upstream's Open() reports the failure by returning false
+		Log(
+			LogLevel.ERROR,
+			"Core",
+			`SaveConfig: defaults INI could not be opened: ${error?.message ?? error}`,
+		);
+		return null;
+	}
+}
+
+/**
+ * SaveConfig (Interface.cpp:2384–2425) — verified, unit-tested (interface-small-laws.test.js,
+ * wave19-s1-saveconfig-defaults.test.js). Dump the game's own `defaults` INI (which upstream
+ * opens here, :2399–2401) with the live values of the variable dictionary; a pre-prefixed
+ * INIConfig leaves the file name empty (:2388–2391).
+ *
+ * W19-S1-02: the whitelist used to arrive as a `defaults` parameter **no caller supplied**, so
+ * every call logged "Unable to open GemRB defaults", wrote 0 bytes — after `FileStream::Create`
+ * had already truncated `gem-<INIConfig>.ini` — and still answered `true`. The list is now
+ * resolved the way upstream resolves it (through the gamedata seam, still overridable for a
+ * caller that holds an opened holder, as `initializeVarsWithINI`'s `defaultsText` is), and it is
+ * resolved *before* `Create()` so a failed lookup cannot destroy a user's INI.
+ *
+ * Marked deviations (rule 12), all on the failure branch: upstream truncates the target first,
+ * writes nothing and returns `true` (:2418–2421); the port refuses before touching the target
+ * and returns `false`, because two shipped callers report the answer — the movie tail
+ * (`Interface.cpp:2244–2246`) and `pst/GUIOPT.js:90`'s `saveConfig() === false`. A short write
+ * is likewise an error instead of being ignored, and a whitelist that yields no bytes is a
+ * failure, not a success.
+ * @param {{ config: { GamePath: string, SavePath: string },
+ *   dictionary?: Map<string, number>, defaults?: { tags: Iterable<object> } | null,
+ *   gamedata?: { getResourceStream?: Function } | null, fileStream?: typeof FileStream }} opts
+ */
 export function saveConfig({
 	config,
 	dictionary = getGuiDictionary(),
 	defaults = null,
+	gamedata = null,
 	fileStream = FileStream,
 } = {}) {
 	if (!config?.GamePath || !config?.SavePath || typeof dictionary?.get !== "function") {
@@ -1724,6 +1769,48 @@ export function saveConfig({
 	// Preserve the upstream branch exactly: a pre-prefixed INIConfig leaves gemrbINI empty.
 	const gemrbINI = iniConfig.startsWith("gem-") ? "" : `gem-${iniConfig}`;
 	let iniPath = pathJoin(config.GamePath, gemrbINI);
+	// The whitelist, resolved before the target is opened (:2399–2401).
+	const whitelist = defaults ?? openDefaultsINI(gamedata);
+	if (!whitelist) {
+		Log(
+			LogLevel.ERROR,
+			"Core",
+			"Unable to open GemRB defaults. Cannot determine what values to write to {}.",
+			iniPath,
+		);
+		Log(LogLevel.WARNING, "Interface", "SaveConfig wrote nothing; {} is left untouched", iniPath);
+		return false;
+	}
+	// The dump is assembled first (:2405–2415): a whitelist that yields no key must not truncate
+	// the file it cannot fill.
+	let contents = "";
+	for (const group of whitelist.tags ?? []) {
+		contents += `[${group.getName()}]\n`;
+		for (const key of group.kvMap.keys()) {
+			if (!dictionary.has?.(key)) {
+				Log(LogLevel.ERROR, "Interface", "SaveConfig: variable {} missing", key);
+				continue;
+			}
+			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
+			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
+			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
+			// already do (boot.js:6175/6957 `Number(value) | 0`): a string value stores 0, a float
+			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
+			// (W19-S1-10).
+			const stored = Number(dictionary.get(key)) | 0;
+			contents += `${key} = ${stored}\n`;
+		}
+	}
+	if (!contents.length) {
+		Log(
+			LogLevel.ERROR,
+			"Interface",
+			"SaveConfig: defaults hold no variable; {} is left untouched",
+			iniPath,
+		);
+		return false;
+	}
+	const bytes = mbStringFromString(contents);
 	const stream = new fileStream();
 	if (!stream.create(iniPath)) {
 		iniPath = pathJoin(config.SavePath, gemrbINI);
@@ -1734,24 +1821,16 @@ export function saveConfig({
 		}
 	}
 	try {
-		if (defaults?.tags) {
-			let contents = "";
-			for (const group of defaults.tags) {
-				contents += `[${group.getName()}]\n`;
-				for (const key of group.kvMap.keys()) {
-					if (!dictionary.has?.(key)) {
-						Log(LogLevel.ERROR, "Interface", "SaveConfig: variable {} missing", key);
-						continue;
-					}
-					contents += `${key} = ${dictionary.get(key)}\n`;
-				}
-			}
-			const bytes = mbStringFromString(contents);
-			if (stream.write(bytes) !== bytes.length) {
-				Log(LogLevel.ERROR, "Interface", "SaveConfig: failed writing {}", iniPath);
-			}
-		} else {
-			Log(LogLevel.ERROR, "Interface", "Unable to open GemRB defaults for {}", iniPath);
+		const count = stream.write(bytes); // fs->Write( contents.c_str(), contents.size() ) (:2418)
+		if (count !== bytes.length) {
+			Log(
+				LogLevel.ERROR,
+				"Interface",
+				"SaveConfig: failed writing {} ({} bytes expected)",
+				iniPath,
+				bytes.length,
+			);
+			return false;
 		}
 	} finally {
 		stream.close();
@@ -1822,7 +1901,14 @@ export function enableCheatKeys(config, flag) {
 	config.CheatFlag = flag > 0;
 }
 
+/** Port addition: upstream's `core->config` always exists, while the port injects it through the DI seam
+ * (`getConfig()`, Interface.h:710–713 reads `config.CheatFlag`). A headless/hand-built game has no boot
+ * config, so the query must answer "off" and say why instead of dereferencing null (rule 12). */
 export function cheatEnabled(config) {
+	if (!config) {
+		Log(LogLevel.DEBUG, "Interface", "CheatEnabled: no boot config injected; cheat keys are off");
+		return false;
+	}
 	return !!config.CheatFlag;
 }
 
@@ -2315,7 +2401,7 @@ export function detachGameControl() {
 	} else {
 		win.removeSubview(gc); // :832 — RemoveSubview(gamectrl)
 	}
-	gc?.clearScriptingRefs?.(); // ~View → ClearScriptingRefs (View.cpp:37)
+	gc?.clearScriptingRefs?.(); // ~View → ClearScriptingRefs (View.cpp:920–930) — the destructor calls it at :37; the cite names the declaration (W19-S1-03)
 	gameControlInstance = null; // :833 — gamectrl = nullptr
 	win?.setVisible(false); // :835 — gamewin->SetVisible(false)
 }
@@ -4025,8 +4111,13 @@ export function playMovie(movieRef, seams = {}) {
 		seams.ambientManager?.activate?.();
 		if (played === false) return -1;
 		dictionary.set(ref, 1); // Interface.cpp:2244–2246
-		if (seams.saveConfig) seams.saveConfig();
-		else saveConfig({ config, dictionary });
+		if (seams.saveConfig) {
+			seams.saveConfig();
+		} else {
+			// Interface.cpp:2245 — the defaults INI comes from the same gamedata::GetResourceStream
+			// the movie's subtitle table used (:2194); without the seam SaveConfig refuses (W19-S1-02).
+			saveConfig({ config, dictionary, gamedata: seams.gamedata });
+		}
 		return 0;
 	};
 	const failed = (error) => {
@@ -4055,9 +4146,15 @@ export function playMovie(movieRef, seams = {}) {
 	}
 }
 
-/** Interface::IESubtitles (Interface.cpp:2159–2200): the movie's `.mov`-table
+/**
+ * Interface::IESubtitles (Interface.cpp:2159–2200): the movie's `.mov`-table
  * subtitle frames, keyed by frame number; the palette rows (non-digit names) are
- * skipped (:2164). Forward-only — upstream's FIXME (:2179). */
+ * skipped (:2164). Forward-only — upstream's FIXME (:2179).
+ *
+ * `subs` is a `std::map<size_t, ieStrRef>` upstream, so it iterates in **key** order;
+ * W19-S1-06: a JS `Map` iterates in insertion (2DA row) order, which is why `frameKeys`
+ * carries the map's order explicitly.
+ */
 class IESubtitles extends SubtitleSet {
 	constructor(font, sttable, col = new Color(0xe9, 0xe2, 0xca, 0xff)) {
 		super(font, col); // default colour from BGEE.lua (:2158–2159)
@@ -4071,6 +4168,8 @@ class IESubtitles extends SubtitleSet {
 			const strField = Number(sttable.queryFieldAsStrRef?.(i, 1) ?? -1); // :2167
 			this.subs.set(frameField, strField);
 		}
+		// the std::map order `upper_bound` searches (:2181); the map is immutable afterwards
+		this.frameKeys = [...this.subs.keys()].sort((a, b) => a - b);
 	}
 
 	nextSubtitleFrame() {
@@ -4079,19 +4178,43 @@ class IESubtitles extends SubtitleSet {
 
 	subtitleAtFrame(frameNum) {
 		if (frameNum >= this.nextSubtitleFrame()) {
-			// upper_bound over the frame map (:2180–2187)
-			let it = null;
-			for (const key of this.subs.keys()) {
-				if (key > frameNum) {
-					it = key;
-					break;
-				}
+			const keys = this.frameKeys;
+			if (!keys.length) {
+				// marked port addition (rule 12): an empty map makes every upstream step UB
+				Log(
+					LogLevel.WARNING,
+					"Interface",
+					`SubtitleAtFrame(${frameNum}): the subtitle table is empty`,
+				);
+				return this.cachedSub;
 			}
-			this.nextSubFrame = it ?? Math.max(...this.subs.keys());
-			const keys = [...this.subs.keys()];
-			const idx = keys.indexOf(this.nextSubFrame);
-			const useKey = idx > 0 ? keys[idx - 1] : (keys[0] ?? -1); // --it unless begin (:2184–2186)
-			this.cachedSub = getString(this.subs.get(useKey) ?? -1) ?? ""; // :2187
+			// subs.upper_bound(frameNum) (:2181) — the first key strictly greater, in KEY order.
+			let lo = 0;
+			let hi = keys.length;
+			while (lo < hi) {
+				const mid = (lo + hi) >> 1;
+				if (keys[mid] <= frameNum) lo = mid + 1;
+				else hi = mid;
+			}
+			const last = keys[keys.length - 1];
+			if (lo === keys.length) {
+				// `it == subs.end()`: upstream reads `it->first` on end() (:2183) — undefined
+				// behaviour. Marked deviation (rule 12): the port keeps the last frame as the
+				// next-frame marker and logs; the `--it` below still lands on the last row,
+				// which is where a decremented end() lands on a real std::map.
+				Log(
+					LogLevel.WARNING,
+					"Interface",
+					`SubtitleAtFrame(${frameNum}): no frame above the table's last key ${last}`,
+				);
+				this.nextSubFrame = last;
+				this.cachedSub = getString(this.subs.get(last) ?? -1) ?? ""; // :2187
+				return this.cachedSub;
+			}
+			this.nextSubFrame = keys[lo]; // :2182
+			// if (it != subs.begin()) --it; (:2184–2186) — no decrement at begin()
+			const at = lo > 0 ? lo - 1 : lo;
+			this.cachedSub = getString(this.subs.get(keys[at]) ?? -1) ?? ""; // :2187
 		}
 		return this.cachedSub; // :2190
 	}

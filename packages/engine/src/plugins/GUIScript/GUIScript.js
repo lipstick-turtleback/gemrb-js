@@ -4078,8 +4078,12 @@ export const PY_BINDINGS = Object.freeze({
 		if (!actor) return scriptError("IsValidStoreItem", "Actor not found", String(globalID));
 		let si = null;
 		if (type) {
-			if (type !== 2) si = store.getItem(slot, true);
-			else if (rhStore) si = rhStore.getItem(slot, true);
+			// Store.cpp:162–180's trigger walk needs game->GetSelectedPCSingle (:59) — the
+			// same bag every other store read here hands in (W19-S4-04: these two were the
+			// only ones still passing nothing, so a conditional stock entry was skipped on
+			// every pane refresh and the action bitfield described the wrong item).
+			if (type !== 2) si = store.getItem(slot, true, storeServices(gs));
+			else if (rhStore) si = rhStore.getItem(slot, true, storeServices(gs));
 		} else {
 			si = actor.inventory.getSlotItem(game.slotTable.querySlot(slot));
 		}

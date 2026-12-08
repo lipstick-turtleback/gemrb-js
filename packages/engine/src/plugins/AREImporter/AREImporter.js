@@ -259,8 +259,16 @@ export function importArea(record, deps = {}) {
 	if (reverbID === 0) reverbID = EFX_PROFILE_REVERB_INVALID;
 	map.setAmbients?.(map.ambients, reverbID);
 
-	// (Object order follows GemRB GetMap: script, regions, containers, doors, actors, animations,
-	// entrances, variables, notes, door state — AREImporter.cpp:1505–1636.)
+	// The object order is GemRB's GetMap order (AREImporter.cpp:1529–1636): infoPoints (:1531),
+	// containers (:1536), doors (:1541), spawnpoints (:1546), actors (:1555), animations (:1562),
+	// entrances (:1569), variables (:1586), ambients (:1598), automap notes (:1604), traps (:1609),
+	// tiles (:1616), the explored bitmap (:1621), wallgroups (:1627) and the authored door state
+	// (:1629) last, "so actors can be bumped if needed". Three families are folded into the Map
+	// constructor instead of a mount call here, because they arrive on the loaded record:
+	// spawnpoints (Map.js:381), the explored bitmap (Map.js:394–399) and the ambients
+	// (`services.ambients`, set at :262 above); wallgroups come from the WED through
+	// Map.setWallGeometry (Map.js:2026). Tiles stay where upstream mounts them (:1616, after the
+	// traps), not first: the order is the law even where the lists are disjoint.
 	// AREImporter.cpp:1499–1505 — an IWD2 area with an empty Script field gets its own resource
 	// name as the script name ("this works only in the iwd branch of the games"), unless the area
 	// is being loaded as a library. Then the script runs from the last slot (:1507–1512).
@@ -277,11 +285,6 @@ export function importArea(record, deps = {}) {
 	// AREImporter.cpp:615–699: regions are live scriptables, not just host
 	// polygons. Mount before doors so Door::UpdateDoor can link its region.
 	for (const e of entities.infoPoints ?? []) tileMap?.addInfoPoint(e, map);
-
-	// AREImporter.cpp:1616–1619/1427 — tiled objects (AddTile with null tile indices)
-	for (const t of entities.tiles ?? []) {
-		tileMap?.addTile(t.tileset, t.name, t.flags, null, 0, null, 0);
-	}
 
 	// AREImporter.cpp:703–800: containers are scriptables with their own
 	// inventory. The host projects this same inventory for its temporary loot UI.
@@ -581,6 +584,12 @@ export function importArea(record, deps = {}) {
 		if (useAsLibrary) projectile.setState(ProjectileState.AWAITING_TRIGGER);
 		const pos = new Point(trap.pos.x, trap.pos.y);
 		map.addProjectile(projectile, pos, pos);
+	}
+
+	// AREImporter.cpp:1616–1619/1427 — tiled objects (AddTile with null tile indices), mounted
+	// twelfth as upstream does, after the traps and before the explored bitmap (:1621).
+	for (const t of entities.tiles ?? []) {
+		tileMap?.addTile(t.tileset, t.name, t.flags, null, 0, null, 0);
 	}
 
 	// AREImporter.cpp:1632–1636: apply the authored door state only after every actor exists

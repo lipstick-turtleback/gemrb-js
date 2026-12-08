@@ -310,6 +310,20 @@ export class MapNote {
 	}
 }
 
+/** Reported once per map object: a map whose tile grid has not been mounted yet (port addition,
+ * `Map.cpp:691–694` — upstream's Map never exists without its TileProps). */
+const noTileGridWarned = new WeakSet();
+
+function warnNoTileGrid(map) {
+	if (noTileGridWarned.has(map)) return;
+	noTileGridWarned.add(map);
+	log(
+		LogLevel.WARNING,
+		"Map",
+		`UpdateTraversabilityCache: area ${map.getScriptRef?.() ?? ""} has no tile properties; the cache reports "not updated"`,
+	);
+}
+
 export class AreaMap extends Scriptable {
 	constructor(name, tileMap, services = {}) {
 		super(ScriptableType.ST_AREA, services);
@@ -3443,8 +3457,19 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** UpdateTraversabilityCache (Map.cpp:691–694) — verified, unit-tested (batch68-traversability.test.js). */
+	/** UpdateTraversabilityCache (Map.cpp:691–694) — verified, unit-tested (batch68-traversability.test.js).
+	 * Port addition: upstream's Map is only constructed together with its TileProps, while our Map exists
+	 * from `new AreaMap(area, new TileMap(), …)` before any WED is loaded (`tileProps` null until
+	 * `setTileMap`). The scheduler now walks *every* map on the frame a request arrives
+	 * (PathFinderScheduler.cpp:477–481), so an authored map with no tile grid must log and report "not
+	 * updated" instead of dereferencing the missing grid (rule 12). */
 	updateTraversabilityCache() {
+		if (!this.tileProps) {
+			// module-level (not `#noTileProps`) so the guard also answers for the delegation the
+			// `batch68-traversability` pin drives through `AreaMap.prototype … .call(map)`.
+			warnNoTileGrid(this);
+			return false;
+		}
 		return this.traversabilityCache.update();
 	}
 

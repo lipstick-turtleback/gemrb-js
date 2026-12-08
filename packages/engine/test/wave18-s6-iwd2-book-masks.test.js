@@ -99,6 +99,20 @@ async function bootIwd2ActionBar() {
 /** Register one memorized spell in an IWD2 book (book index, not the mask — the CRE layout). */
 function memorizeInBook(pc, bookIndex, resref, level = 0) {
 	const book = pc.spellbook.spells[bookIndex];
+	// Fill the pages below `level`: a direct `book[level] = …` write into an empty page array
+	// leaves index 0 a hole, and `generateSpellInfo`'s `for…of` walk throws on one (upstream's
+	// `spells[type]` is a vector, so a hole cannot exist there). Wave 19 W19-S3-01 changed which
+	// books boot populates, which is what exposed the sparse write.
+	for (let i = book.length; i < level; i++) {
+		book[i] = {
+			Type: bookIndex,
+			Level: i,
+			SlotCount: 0,
+			SlotCountWithBonus: 0,
+			knownSpells: [],
+			memorizedSpells: [],
+		};
+	}
 	book[level] = {
 		Type: bookIndex,
 		Level: level,

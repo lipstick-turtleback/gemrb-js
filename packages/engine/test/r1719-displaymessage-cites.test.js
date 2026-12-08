@@ -45,6 +45,12 @@ const CITED = [
 	[391, /DisplayMessage::DisplayMsgCentered/],
 ];
 
+/** Exact interior lines the port quotes verbatim — the statement itself, not just a start line.
+ * Verify the text as well, so an exact-line cite is checked harder than a range cite. */
+const CITED_EXACT = [
+	[108, /return ieStrRef\(int\(table\[idx\]\) \+ pcOffset\);/], // StrRefs::Get's int wrap (W19-S3-04)
+];
+
 test("every DisplayMessage cite points at the function it names", {
 	skip: existsSync(SRC) ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
 }, () => {
@@ -55,15 +61,26 @@ test("every DisplayMessage cite points at the function it names", {
 	}
 });
 
+test("every exact interior cite points at the statement it quotes", {
+	skip: existsSync(SRC) ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
+}, () => {
+	const lines = readFileSync(SRC, "utf8").split("\n");
+	for (const [line, symbol] of CITED_EXACT) {
+		assert.match(lines[line - 1] ?? "", symbol, `DisplayMessage.cpp:${line} exact line`);
+	}
+});
+
 test("the port's own cites use only the verified start lines", {
 	skip: existsSync(SRC) ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
 }, () => {
 	const port = readFileSync(new URL("../src/core/DisplayMessage.js", import.meta.url), "utf8");
 	const starts = new Set(CITED.map(([line]) => line));
+	const exact = new Set(CITED_EXACT.map(([line]) => line));
 	for (const match of port.matchAll(/DisplayMessage\.cpp:(\d+)/g)) {
 		const line = Number(match[1]);
-		// a cite may name a start line from the table, or an interior line of a cited range
+		// a cite may name a start line from the table, an interior line of a cited range, or one
+		// of the exact statements verified above (CITED_EXACT)
 		const near = [...starts].some((s) => line >= s && line <= s + 10);
-		assert.ok(near, `DisplayMessage.cpp:${line} is not a verified cite`);
+		assert.ok(near || exact.has(line), `DisplayMessage.cpp:${line} is not a verified cite`);
 	}
 });

@@ -46,10 +46,14 @@ test("r1350: IsItemAvailable passes game->GetSelectedPCSingle(false) to the trig
 	assert.equal(s.findItem("B", true, services), -1, "FindItem(usetrigger) skips B");
 });
 
-test("r1350: GUIScript-side getPC fallback still works for GUI callers", () => {
+test("r1350: only the Game supplies the shopper — facade names are not a provider (Store.cpp:59)", () => {
+	// W19-S4-05 removed the three facade fallbacks this case used to pin: no caller in the
+	// tree ever handed `Store` a `GameGetSelectedPCSingle`/`getSelectedPC`/`getPC` bag (the
+	// facade binding is an alias on the host object, GUIScript.cpp:1985-2000, and every
+	// engine caller wraps `{ game }`). Upstream reads `core->GetGame()` and nothing else, so
+	// a facade-shaped bag leaves the trigger with upstream's own null shopper.
 	const s = new Store();
-	const shopper = { name: "PC2" };
-	let seen = null;
+	let seen = "unset";
 	const trig = {
 		evaluate: (who) => {
 			seen = who;
@@ -58,7 +62,6 @@ test("r1350: GUIScript-side getPC fallback still works for GUI callers", () => {
 	};
 	s.items = [sto({ ItemResRef: "A", triggers: trig })];
 	s.HasTriggers = true;
-	const services = { GameGetSelectedPCSingle: () => shopper };
-	assert.equal(s.isItemAvailable(s.items[0], services), true);
-	assert.equal(seen, shopper);
+	assert.equal(s.isItemAvailable(s.items[0], { GameGetSelectedPCSingle: () => ({}) }), true);
+	assert.equal(seen, null, "the dead facade arm no longer answers");
 });

@@ -24,7 +24,7 @@
 // (true). GemRBPath (GemDataPath()) is host-resolved.
 
 import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { flushLogs, log as Log } from "./Logging/Logging.js";
 import { StringMap } from "./Strings/StringMap.js";
 
 // MAX_CD (InterfaceConfig.h:24).
@@ -61,7 +61,7 @@ export const VERSION_GEMRB = "0.9.5-git";
  */
 export const GEMRB_VERSION = `GemRB v${VERSION_GEMRB}`;
 
-/** CoreSettings (InterfaceConfig.h:26–104). */
+/** CoreSettings (InterfaceConfig.h:37–117) — the struct opens after `variables_t` (:35) and closes at :117; the old `26–104` began at `namespace GemRB {` and stopped inside the field list (W19-S1-03). */
 export class CoreSettings {
 	constructor() {
 		this.GamePath = ".";
@@ -140,15 +140,31 @@ export class CoreSettings {
 	}
 }
 
-/** LoadFromDictionary (InterfaceConfig.cpp:154–360) — map config keys onto
+/**
+ * LoadFromDictionary (InterfaceConfig.cpp:154–360) — map config keys onto
  * CoreSettings. The filesystem helpers (fileExists/pathJoin/resolveFilePath/
- * detectPathfinderThreadsCount) and the path-list separator are injected. */
+ * detectPathfinderThreadsCount) and the path-list separator are injected.
+ * `hardwareConcurrency` is `std::thread::hardware_concurrency()`: it lives on the host
+ * (rule 14), answers 0 when the count is unknown exactly like the C++ call, and is what
+ * DetectPathfinderThreadsCount (:28–36) derives its worker count from (W19-S1-05).
+ */
 export function loadFromDictionary(cfg, services = {}) {
 	const config = new CoreSettings();
 	const fileExists = services.fileExists ?? (() => false);
 	const pathJoin = services.pathJoin ?? ((...p) => p.join("/"));
 	const resolveFilePath = services.resolveFilePath ?? ((p) => p);
-	const detectThreads = services.detectPathfinderThreadsCount ?? (() => 1);
+	const hardwareConcurrency = services.hardwareConcurrency ?? (() => 0);
+	const detectThreads =
+		services.detectPathfinderThreadsCount ??
+		(() => {
+			// DetectPathfinderThreadsCount (:28–36): one worker fewer than the hardware threads so
+			// the main thread keeps a core, then Clamp(workerThreads, 2, 8) — the floor of 2 is
+			// upstream's own ("a single worker can fall behind in NPC-heavy scenes", :24), and the
+			// ceiling of 8 covers a full party plus nearby NPCs.
+			const hardware = hardwareConcurrency();
+			const workers = hardware > 0 ? hardware - 1 : 0;
+			return Math.min(8, Math.max(2, workers));
+		});
 	const pathListSeparator = services.pathListSeparator ?? ":";
 
 	const configInt = (key, field) => {
@@ -268,8 +284,28 @@ export function loadFromDictionary(cfg, services = {}) {
 	configString("ScaleQuality", "ScaleQuality");
 
 	configInt("PathfinderThreadsCount", "PathfinderThreadsCount");
-	if (config.PathfinderThreadsCount < 0) config.PathfinderThreadsCount = detectThreads();
-	if (config.PathfinderThreadsCount > 65535) config.PathfinderThreadsCount = 65535;
+	// any negative value asks us to pick (:305–311)
+	if (config.PathfinderThreadsCount < 0) {
+		config.PathfinderThreadsCount = detectThreads();
+		Log(
+			LogLevel.MESSAGE,
+			"Config",
+			"Detected {} hardware thread(s), using {} pathfinder worker threads.",
+			hardwareConcurrency(),
+			config.PathfinderThreadsCount,
+		); // :309–310
+	}
+	const maxPathfinderThreadsCount = 65535; // std::numeric_limits<uint16_t>::max()
+	if (config.PathfinderThreadsCount > maxPathfinderThreadsCount) {
+		Log(
+			LogLevel.WARNING,
+			"Config",
+			"PathfinderThreadsCount={} is above the maximum of {}, clamping it down.",
+			config.PathfinderThreadsCount,
+			maxPathfinderThreadsCount,
+		); // :314–316
+		config.PathfinderThreadsCount = maxPathfinderThreadsCount;
+	}
 	configString("PathfinderMainThreadMode", "PathfinderMainThreadMode");
 	if (
 		config.PathfinderMainThreadMode !== "immediate" &&
@@ -298,24 +334,44 @@ export function loadFromDictionary(cfg, services = {}) {
 	return config;
 }
 
-/** LoadFromStream (InterfaceConfig.cpp:42–73) — parse "key = value" CFG lines,
- * skipping blanks and # comments. */
+/**
+ * LoadFromStream (InterfaceConfig.cpp:42–73) — parse "key = value" CFG lines, skipping blanks
+ * and # comments. A line without `=` is upstream's `parts.size() < 2` branch: it is dropped with
+ * a WARNING that names the line (and its number), not silently (W19-S1-04, :58–62).
+ */
 export function loadFromStream(text) {
 	const settings = new StringMap();
+	let lineno = 0;
 	for (const line of text.split(/\r?\n/)) {
+		lineno++;
 		const pos = line.search(/\S/);
 		if (pos === -1 || line[pos] === "#") continue;
 		const eq = line.indexOf("=");
-		if (eq === -1) continue; // invalid line (< 2 parts)
+		if (eq === -1) {
+			Log(LogLevel.WARNING, "Config", "Invalid line {}: {}", lineno, line); // :60–61
+			continue;
+		}
 		settings.set(line.slice(0, eq).trim(), line.slice(eq + 1).trim());
 	}
 	return settings;
 }
 
-/** LoadFromCFG (InterfaceConfig.cpp:406–414) — read a CFG file (injected). */
+/**
+ * LoadFromCFG (InterfaceConfig.cpp:406–414) — read a CFG file. Upstream opens a FileStream and
+ * throws CIE("File not found: " + file) when Open fails, after `FlushLogs()` (:409–411); the port
+ * injects the reader, so a *missing seam* and a *missing file* are different failures and now say
+ * so (W19-S1-04): the seam gap is a wiring defect (rule 12), the empty read is upstream's throw.
+ * @param {string} file
+ * @param {{ readFile?: (file: string) => string|null, flushLogs?: () => void }} services
+ */
 export function loadFromCFG(file, services = {}) {
-	const text = services.readFile?.(file);
+	if (typeof services.readFile !== "function") {
+		Log(LogLevel.ERROR, "Config", "LoadFromCFG: no readFile seam is wired; cannot read {}", file);
+		throw new CoreInitializationException(`LoadFromCFG: no readFile seam for ${file}`);
+	}
+	const text = services.readFile(file);
 	if (text == null) {
+		(services.flushLogs ?? flushLogs)(); // :409 — before the throw
 		throw new CoreInitializationException(`File not found: ${file}`);
 	}
 	return loadFromStream(text);

@@ -1155,9 +1155,10 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
+			"status": "ported",
 			"target": "packages/engine/src/core/GUI/GUIFactory.js",
-			"portPercent": 0
+			"notes": "core/GUI/GUIFactory.js exists (Control/Parser; the GUI controls are built by CHUImporter + the WindowManager seam); the header is folded into that module. Wave 19 CO-1 corrected the status.",
+			"portPercent": 100
 		},
 		"core/GUI/GUIScriptInterface.cpp": {
 			"loc": 90,
@@ -1346,9 +1347,10 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
+			"status": "ported",
 			"target": "packages/engine/src/core/GUI/Slider.js",
-			"portPercent": 0
+			"notes": "packages/engine/src/core/GUI/Slider.js implements Slider.cpp 9/9 (DrawSelf/GetPosition/OnMouseDown/OnMouseDrag/OnMouseUp/SetImage/SetPosition/UpdateState + setState/setPositionFromPoint/onMouseCancel) and is instantiated by CHUImporter.js:30,458 (CHUImporter.cpp GetSlider). The header is folded into that module — wave 19 CO-1 corrected the status this row claimed (\"not started\" for an imported, used control).",
+			"portPercent": 100
 		},
 		"core/GUI/TextArea.cpp": {
 			"loc": 754,
@@ -1461,9 +1463,10 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
+			"status": "ported",
 			"target": "packages/engine/src/core/GUI/TextSystem/GemMarkup.js",
-			"portPercent": 0
+			"notes": "core/GUI/TextSystem/GemMarkup.js ports GemMarkupParser (ParseColor :14–87, the ParseMarkupStringIntoContainer state machine :115–249) and is imported by TextArea.js:20; upstream also declares it in GemMarkup.h, which is folded into that module — r1423 verified the body (see the GemMarkup.cpp row). Wave 19 CO-1 corrected the status.",
+			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.cpp": {
 			"loc": 1011,
@@ -1561,9 +1564,10 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
+			"status": "ported",
 			"target": "packages/engine/src/core/GUI/ViewInterfaces.js",
-			"portPercent": 0
+			"notes": "core/GUI/ViewInterfaces.js exists (the JS interface shims for View/Control; JS has no virtual base classes, so the header is a fold). Wave 19 CO-1 corrected the status.",
+			"portPercent": 100
 		},
 		"core/GUI/Window.cpp": {
 			"loc": 738,
@@ -5088,22 +5092,22 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
-			"status": "not-started",
-			"notes": "TTF font rendering is native in the browser; host font seam",
+			"status": "ported",
+			"notes": "TTF font rendering is native in the browser; host font seam · core/plugins/TTFImporter/TTFFont.js exists (4 127 B) on top of the host font seam — a documented deviation (decisions.md: TTF rasterization is native, rule 13 seam), not an unstarted port. Wave 19 CO-1 corrected the status.",
 			"round": 482,
 			"target": "packages/engine/src/plugins/TTFImporter/TTFFont.js",
-			"portPercent": 0
+			"portPercent": 100
 		},
 		"plugins/TTFImporter/TTFFontManager.h": {
 			"loc": 33,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
-			"status": "not-started",
-			"notes": "TTF font management is native in the browser; host font seam",
+			"status": "ported",
+			"notes": "TTF font management is native in the browser; host font seam · plugins/TTFImporter/TTFFontManager.js exists (6 839 B) on top of the host font seam — same documented deviation. Wave 19 CO-1 corrected the status.",
 			"round": 482,
 			"target": "packages/engine/src/plugins/TTFImporter/TTFFontManager.js",
-			"portPercent": 0
+			"portPercent": 100
 		},
 		"plugins/WAVReader/WAVReader.cpp": {
 			"loc": 185,

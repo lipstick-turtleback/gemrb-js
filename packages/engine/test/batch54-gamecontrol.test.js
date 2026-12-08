@@ -5,7 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { ViewFlags } from "../src/core/GUI/View.js";
+import { getDictionary, resetDictionaries } from "../src/core/Interface.js";
 import { BitOp, DF, GameControl, Region, ScreenFlags, SK, TargetMode } from "../src/index.js";
 
 test("GameControlDefs constants (GameControlDefs.h:7–44)", () => {
@@ -91,11 +92,18 @@ test("GameMousePos / Viewport / ConvertPointFromScreen (GameControl.cpp:1662–1
 });
 
 test("ToggleAlwaysRun / SetCutSceneMode (GameControl.cpp:2695–2891)", () => {
-	let dict = null;
-	const gc = new GameControl(new Region(), { setDictionary: (k, v) => (dict = [k, v]) });
+	// GameControl.cpp:2890 — `core->GetDictionary().Set("Always Run", AlwaysRun)`; the
+	// `setDictionary` host seam it used to call was never supplied by anything (wave 19
+	// W19-S5-04), so the pin now reads the store upstream writes.
+	resetDictionaries();
+	const gc = new GameControl(new Region(), {});
 	gc.toggleAlwaysRun();
 	assert.equal(gc.AlwaysRun, true);
-	assert.deepEqual(dict, ["Always Run", true]);
+	assert.equal(getDictionary().get("Always Run"), true);
+	gc.toggleAlwaysRun();
+	assert.equal(gc.AlwaysRun, false);
+	assert.equal(getDictionary().get("Always Run"), false);
+	resetDictionaries();
 	gc.setCutSceneMode(true);
 	assert.ok(gc.getScreenFlags() & (1 << ScreenFlags.Cutscene));
 	gc.setCutSceneMode(false);
@@ -120,7 +128,10 @@ test("GetLastActor / GetOverheadOffset (GameControl.cpp:2798–2900)", () => {
 test("IsAnimated reflects disabled state (GameControl.h:150)", () => {
 	const gc = new GameControl();
 	assert.equal(gc.isAnimated(), true);
-	const gc2 = new GameControl(new Region(), { isDisabled: () => true });
+	// IsDisabled is View::IsDisabled (View.cpp:150–152), i.e. the control's own flag; the
+	// `isDisabled` service OR-arm was dead (nothing supplied it) and is gone (wave 19 W19-S5-05).
+	const gc2 = new GameControl(new Region(), {});
+	gc2.flags |= ViewFlags.Disabled;
 	assert.equal(gc2.isAnimated(), false);
 });
 
@@ -157,6 +168,9 @@ test("GetHoverObject / IsOverLastActor (GameControl.cpp:2828–2838)", () => {
 });
 
 test("DisplayText / AlwaysRun / scale (GameControl.cpp:2876–2913)", () => {
+	// the ctor reads "Always Run" from the shared Interface dictionary (GameControl.cpp:103),
+	// so a sibling test's toggle must not leak in here.
+	resetDictionaries();
 	const gc = new GameControl();
 	gc.setDisplayText("hello", 30);
 	assert.equal(gc.DisplayText, "hello");

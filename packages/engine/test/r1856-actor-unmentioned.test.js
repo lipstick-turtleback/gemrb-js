@@ -227,16 +227,20 @@ test("setFeat writes the Feat bitfield over IE_FEATS1, honouring Feat.count and 
 });
 
 test("dumpMaxValues logs every stat through the injected symbol table (Actor.cpp:4991–5000, #if 0)", () => {
+	// The field is `maximumValues` (MAXIMUM_VALUES, Actor.js:958) — `maximum_values` is the
+	// spelling of the dead `#if 0` body and exists nowhere in the port (W19-S3-03).
 	const a = new Actor({
 		loadSymbol: (table) => (table === "stats" ? { getValue: (i) => `stat${i}` } : null),
 	});
-	a.maximum_values = new Array(4).fill(0);
+	a.maximumValues = new Array(4).fill(7);
 	const { lines } = captureLogs(() => a.dumpMaxValues());
 	assert.ok(lines.length >= 4, `expected a line per stat, got ${JSON.stringify(lines)}`);
-	assert.ok(lines.some((l) => l.includes("0(stat0)")));
+	assert.ok(
+		lines.some((l) => l.includes("0(stat0) 7")),
+		`got ${JSON.stringify(lines)}`,
+	);
 	// No symbol table → nothing to name the stats, nothing logged.
 	const silent = new Actor({ loadSymbol: () => null });
-	silent.maximum_values = [];
 	const second = captureLogs(() => silent.dumpMaxValues());
 	assert.deepEqual(second.lines, []);
 });

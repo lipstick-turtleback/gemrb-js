@@ -57,7 +57,7 @@ export class StreamLogWriter extends LogWriter {
 	}
 }
 
-/** createStreamLogWriter (Stdio.cpp:126–133). */
+/** createStreamLogWriter (Stdio.cpp:115–121). */
 export function createStreamLogWriter(sink, color = ANSIColor.None) {
 	return sink ? new StreamLogWriter(LogLevel.DEBUG, sink, color) : null;
 }

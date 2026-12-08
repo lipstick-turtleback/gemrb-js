@@ -104,10 +104,16 @@ test("EE reveal inputs preserve the underlying GemRB door flags", () => {
 	try {
 		gc.dispatchEvent({ keycode: GEM_KEY.TAB });
 		gc.toggleRevealDetails();
-		gc.onKeyRelease({ keycode: GEM_KEY.TAB }, GEM_MOD.CTRL);
+		// GameControl.cpp:1155–1157 tests the modifier *before* the key switch, so a CTRL+TAB
+		// release is the cheat machine's and never reaches `DisplayHeadHPNames(false)`: the held
+		// Tab reveal therefore stays up until a plain Tab release (upstream's own quirk, W19-S5-07).
+		assert.equal(gc.onKeyRelease({ keycode: GEM_KEY.TAB }, GEM_MOD.CTRL), false);
+		assert.equal(gc.tabReveal, true, "the cheat release leaves the held reveal alone");
 		assert.equal(gc.mapDebugFlags(), CONTAINERS | DOORS);
+		assert.equal(gc.onKeyRelease({ keycode: GEM_KEY.TAB }), true);
+		assert.equal(gc.tabReveal, false);
 		gc.toggleRevealDetails();
-		assert.equal(gc.mapDebugFlags(), DOORS);
+		assert.equal(gc.mapDebugFlags(), DOORS, "the authored DebugFlags survive both reveals");
 	} finally {
 		GameControl.DebugFlags = 0;
 	}

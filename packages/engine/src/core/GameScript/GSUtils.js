@@ -154,6 +154,18 @@ export function moveActorWithTravelEffect(
 
 /** MoveBetweenAreasCore (GSUtils.cpp:1382–1417). A failed load keeps the source intact. */
 export function moveBetweenAreasCore(game, actor, area, position, face, adjust) {
+	// GSUtils.cpp:1384–1386 — the unconditional entry log, before the map switch (and before
+	// any of the failure paths below, which upstream also traverses after logging).
+	Log(
+		LogLevel.MESSAGE,
+		"GameScript",
+		"MoveBetweenAreas: {} to {} [{}.{}] face: {}",
+		actor.getShortName?.() ?? actor.getScriptName?.(),
+		area,
+		position.x,
+		position.y,
+		face,
+	);
 	const source = actor.getCurrentArea();
 	const destination = area.slice(0, RESREF_SIZE).toLowerCase();
 	if (destination && destination !== source?.getScriptRef().toLowerCase()) {

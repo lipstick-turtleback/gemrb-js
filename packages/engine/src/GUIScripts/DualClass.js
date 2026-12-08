@@ -406,7 +406,7 @@ function dcClassBackPress() {
  *
  * `DCMainSkillsPress` has already turned the main skills button off and set `DCMainStep = 3`,
  * so a missing window still leaves the chain on step 3 (upstream's order). The window itself:
- * `NewClassId` is re-read from `clastext` by `ClassName` (`:461`) rather than trusted from the
+ * `NewClassId` is re-read from `clastext` by `ClassName` (`:464`) rather than trusted from the
  * caller; the selection grid comes from `SetupProfsWindow` with the dual-class type and the
  * default level vectors; Done (76) starts `DISABLED` on 11973 with the Return default, Cancel
  * (77) is on with 13727/Escape; then the window takes the gray modal shadow and `DCProfsRedraw`
@@ -421,7 +421,7 @@ export function dcOpenProfsWindowIn(state, { setup = setupProfsWindow } = {}) {
 		return;
 	}
 	state.profsWindow = window;
-	// :461 — the class id is looked up again here, not carried over from DCClassDonePress.
+	// :464 — the class id is looked up again here, not carried over from DCClassDonePress.
 	const classText = state.svc?.gameData?.loadTable("clastext", true);
 	const classId = classText?.queryFieldSigned(state.className, "CLASSID");
 	if (classId !== undefined) state.newClassId = classId;

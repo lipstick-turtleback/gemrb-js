@@ -142,7 +142,10 @@ export class StrRefs {
 			if (specific >= 2 && specific <= 9) pcOffset = spec2offset[specific - 2];
 			else if (this.flags[idx] === 2) pcOffset = spec2offset.length;
 			else pcOffset = 6; // Ignus fallback
-			return this.table[idx] + pcOffset;
+			// DisplayMessage.cpp:108 — `return ieStrRef(int(table[idx]) + pcOffset);`: the int
+			// conversion then the ieStrRef (uint32) wrap, so an INVALID row (-1) lands on a
+			// small strref instead of a JS double (W19-S3-04).
+			return ((this.table[idx] | 0) + pcOffset) >>> 0;
 		}
 		return STRREF_INVALID;
 	}
@@ -150,6 +153,9 @@ export class StrRefs {
 
 /** DisplayMessage (DisplayMessage.h:50–142). */
 export class DisplayMessage {
+	/** The missing-`getDictionary` report fires once per instance, not once per roll. */
+	#noDictionarySeam = false;
+
 	constructor(services = {}) {
 		this.services = services;
 		this.SRefs = new StrRefs();
@@ -398,9 +404,30 @@ export class DisplayMessage {
 		}
 	}
 
-	/** EnableRollFeedback (DisplayMessage.cpp:32–35). */
+	/**
+	 * EnableRollFeedback (DisplayMessage.cpp:32–35) — `core->GetDictionary().Get(
+	 * "EnableRollFeedback", 0)`: the process-wide GUI dictionary (Interface.cpp:2012–2015),
+	 * the same object IWDOpcodes sets to 1 around its forced DisplayRollStringName
+	 * (IWDOpcodes.cpp:2954–2957) and the one the `EnableRollFeedback` ini setting fills
+	 * (unhardcoded/shared/defaults.ini:10). It arrives on this bag as the value-form getter
+	 * `getDictionary(name, def)` — W19-S3-02. A bag *without* it used to answer a silent 0
+	 * through `?.` + `??`, which reads as "the setting is off" and silences every roll
+	 * readout, so the miss is reported once per instance (rule 12) instead.
+	 */
 	enableRollFeedback() {
-		return this.services.getDictionary?.("EnableRollFeedback", 0) ?? 0;
+		const read = this.services.getDictionary;
+		if (typeof read !== "function") {
+			if (!this.#noDictionarySeam) {
+				this.#noDictionarySeam = true;
+				Log(
+					LogLevel.WARNING,
+					"DisplayMessage",
+					"EnableRollFeedback: no getDictionary(name, def) seam on the services bag — every roll readout is silenced (DisplayMessage.cpp:34 reads core->GetDictionary)",
+				);
+			}
+			return 0;
+		}
+		return read("EnableRollFeedback", 0) ?? 0;
 	}
 
 	/** DisplayMsgAtLocation (DisplayMessage.cpp:374–389). */

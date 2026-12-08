@@ -44,6 +44,35 @@ if (onlyArg >= 0 && !ONLY) {
 }
 const suggestArg = args.indexOf("--suggest");
 const SUGGEST = suggestArg >= 0;
+// W19-S1-03, coordinator decision (wave 19): a cite whose START lies strictly inside a declaration
+// span is a sub-line pointer and is exempt (counted in the summary); the off-start family — a cite
+// that starts before the declaration it names, or past it — is RECORDED against this ceiling so it
+// cannot grow silently, and fails only above it. The 326 measured at this HEAD are to be driven
+// down in *reading* batches: wave 18's 637-cite mechanical re-anchoring (r2199) produced the
+// wrong-spans family this very wave filed as W19-S1-03, so a sweep is the wrong tool.
+//
+// The early direction carries its OWN, tighter ceiling (240 of the 326): the wave's fixable family
+// is "starts in the symbol above", and a single total would let that class grow while the late
+// class shrank and still pass. Both are named in every summary so neither number is quoted alone.
+// The 86 late ones are a different shape — cites whose name sits on a later overload/table row than
+// the span model picks — and are tracked under the total, not under the early ceiling.
+// `--range-ceiling 0` holds the tree to the strict rule; lower a constant as a family is fixed.
+const RANGE_CEILING_DEFAULT = 324;
+const RANGE_BEFORE_CEILING_DEFAULT = 238;
+const RANGE_LIST_LIMIT = 20;
+const rangeCeilingArg = args.indexOf("--range-ceiling");
+let RANGE_CEILING = RANGE_CEILING_DEFAULT;
+let RANGE_BEFORE_CEILING = RANGE_BEFORE_CEILING_DEFAULT;
+if (rangeCeilingArg >= 0) {
+	const value = Number(args[rangeCeilingArg + 1]);
+	if (!Number.isInteger(value) || value < 0) {
+		console.error("check-oracle-cites: --range-ceiling needs a non-negative integer");
+		process.exit(64);
+	}
+	// One switch for both directions: `--range-ceiling 0` is the strict rule for the whole family.
+	RANGE_CEILING = value;
+	RANGE_BEFORE_CEILING = value;
+}
 
 const rootArg = args.indexOf("--root");
 if (rootArg >= 0) {
@@ -246,16 +275,22 @@ function definitionSpans(ident, candidates) {
 const problems = [];
 const nameDrift = [];
 const earlyDrift = [];
+const rangeDrift = [];
 let citeCount = 0;
 let namedCount = 0;
 let subLineCount = 0;
-// 3. A NAMED cite — `GetEffectOrder (EffectQueue.cpp:2229–2241)` — must land on lines that
-//    mention the name, OR on a range that lies INSIDE that name's own definition (a sub-line
-//    pointer to one branch of a ported function is the more precise citation, not drift).
-//    Range-only checking let a cite drift onto a neighbouring function and still pass
-//    (wave-16 §11: six EffectQueue cites, four Table cites, three STO cites). Only the plain
-//    `Identifier (File:range)` shape is checked, and the window is the range plus two lines
-//    above it (a signature split over lines, a doc comment's own line).
+// 3. A NAMED cite — `GetEffectOrder (EffectQueue.cpp:2229–2241)` — must START on the line its
+//    name is defined on. W19-S1-03 tightened this: the old rule accepted any range that merely
+//    CONTAINED the name (`mentions`) or lay inside the definition (`inside`, "a sub-line pointer
+//    to one branch is more precise, not drift"), so nine `core/` cites that began in the previous
+//    symbol passed the gate for four waves — `SetAt (LRUCache.h:55–82)` for a `void SetAt` at 71.
+//    `mentions` now only CLASSIFIES a miss (it separates "starts in the previous symbol" from
+//    "the name is nowhere near"); it never accepts one. A start strictly INSIDE a declaration span
+//    is a sub-line pointer and stays legitimate — exempt, but counted in the summary so the
+//    exemption cannot hide a family. A name the oracle file does not define has no span and is
+//    still not judged. Range-only checking was wave-16 §11's blind spot (six EffectQueue cites,
+//    four Table cites, three STO cites), which is why the plain `Identifier (File:range)` shape is
+//    checked too.
 const NAMED =
 	/\b([A-Z][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)?) \(([A-Za-z0-9_./-]+\.(?:cpp|h|py)):(\d+)(?:[–-](\d+))?[),;]/g;
 
@@ -303,25 +338,47 @@ for (const scan of SCAN) {
 				const mentions = known.some((c) =>
 					c.text.slice(Math.max(0, start - 3), end).some((l) => l.includes(ident)),
 				);
-				const inside = mentions
-					? false
-					: definitionSpans(ident, known).some((s) => start >= s.start && end <= s.end);
-				if (inside) subLineCount++;
-				if (!mentions && !inside) {
-					if (SUGGEST) {
-						const near = nearestMentions(ident, known, start);
-						const cited = citedLines(known, start)
-							.map((c) => `\n      · cited ${c.rel}:${start}  ${c.text.slice(0, 100)}`)
-							.join("");
-						const hints = near.length
-							? near.map((h) => `\n      → ${h.rel}:${h.line}  ${h.text.slice(0, 100)}`).join("")
-							: "\n      → the name appears nowhere in this file (wrong file or reworded)";
-						nameDrift.push(
-							`${file}:${i + 1} — ${fullName} not in ${name}:${start}–${end}${cited}${hints}`,
-						);
-					} else {
-						nameDrift.push(`${file}:${i + 1} — ${fullName} not in ${name}:${start}–${end}`);
+				// W19-S1-03, coordinator policy (wave 19): two shapes are told apart.
+				//   · a cite that STARTS strictly inside a declaration span is a sub-line pointer to
+				//     one branch of the ported function (`GetEffectOrder (EffectQueue.cpp:2235–2240)`)
+				//     — deliberate, and more precise than the whole function: exempt, but counted so
+				//     the exemption cannot hide a different family;
+				//   · a cite that starts BEFORE its declaration and merely contains the name is the
+				//     drift this row filed (`SetAt (LRUCache.h:55–82)` for a `void SetAt` at 71): it
+				//     is recorded against RANGE_CEILING and reported, never silently accepted.
+				// A name with no definition span is not judged (`if (!spans.length) continue` above).
+				const insideSpan = onDefinition
+					? undefined
+					: spans.find((s) => start > s.start && start <= s.end);
+				if (insideSpan) subLineCount++;
+				if (!onDefinition && !insideSpan) {
+					if (!mentions) {
+						// the name is nowhere in the cited lines: the message below can carry --suggest hints
+						if (SUGGEST) {
+							const near = nearestMentions(ident, known, start);
+							const cited = citedLines(known, start)
+								.map((c) => `\n      · cited ${c.rel}:${start}  ${c.text.slice(0, 100)}`)
+								.join("");
+							const hints = near.length
+								? near.map((h) => `\n      → ${h.rel}:${h.line}  ${h.text.slice(0, 100)}`).join("")
+								: "\n      → the name appears nowhere in this file (wrong file or reworded)";
+							nameDrift.push(
+								`${file}:${i + 1} — ${fullName} not in ${name}:${start}–${end}${cited}${hints}`,
+							);
+						} else {
+							nameDrift.push(`${file}:${i + 1} — ${fullName} not in ${name}:${start}–${end}`);
+						}
+						continue;
 					}
+					const span = spans.reduce((a, b) => (b.start < a.start ? b : a));
+					rangeDrift.push({
+						at: `${file}:${i + 1}`,
+						name: fullName,
+						cite: `${name}:${start}–${end}`,
+						kind: start < span.start ? "before" : "after",
+						declared: span.start,
+						delta: start - span.start,
+					});
 				}
 			}
 			for (const match of lines[i].matchAll(CITE)) {
@@ -354,11 +411,28 @@ for (const scan of SCAN) {
 console.log(
 	`check-oracle-cites: ${citeCount} cite(s) in ${SCAN.join(" + ")}${ONLY ? ` (only ${ONLY})` : ""}`,
 );
+const rangeBefore = rangeDrift.filter((r) => r.kind === "before").length;
+const rangeAfter = rangeDrift.length - rangeBefore;
+// Both sides are named, and both numbers: measured / recorded ceiling (W19-S1-03 decision, wave 19).
+// The early class prints against its own ceiling, so quoting one figure never hides the other.
 console.log(
-	`check-oracle-cites: ${namedCount} named cite(s), ${nameDrift.length} off their definition` +
-		` (${subLineCount} more point at a branch inside it — accepted)`,
+	`check-oracle-cites: ${namedCount} named cite(s), ${nameDrift.length} off their definition, ` +
+		`${rangeDrift.length}/${RANGE_CEILING} start off their declaration ` +
+		`(${rangeBefore}/${RANGE_BEFORE_CEILING} before it, ${rangeAfter} after it), ` +
+		`${subLineCount} point inside one (exempt sub-line pointers)`,
 );
 if (nameDrift.length) for (const drift of nameDrift) console.error(`  ${drift}`);
+if (rangeDrift.length) {
+	for (const drift of rangeDrift.slice(0, RANGE_LIST_LIMIT))
+		console.error(
+			`  ${drift.at} — ${drift.name} (${drift.cite}) starts ${Math.abs(drift.delta)} line(s) ` +
+				`${drift.kind} its declaration at ${drift.declared}`,
+		);
+	if (rangeDrift.length > RANGE_LIST_LIMIT)
+		console.error(
+			`  … ${rangeDrift.length - RANGE_LIST_LIMIT} more not listed (limit ${RANGE_LIST_LIMIT})`,
+		);
+}
 if (earlyDrift.length) {
 	for (const drift of earlyDrift) console.error(`  ${drift}`);
 	console.error(
@@ -370,6 +444,20 @@ if (earlyDrift.length) {
 // backlog (`--list-names` still just lists; `--strict-names` is kept as the old spelling).
 if (nameDrift.length) {
 	console.error(`check-oracle-cites: ${nameDrift.length} named cite(s) off their function`);
+	process.exit(1);
+}
+if (rangeDrift.length > RANGE_CEILING || rangeBefore > RANGE_BEFORE_CEILING) {
+	const which =
+		rangeBefore > RANGE_BEFORE_CEILING
+			? `${rangeBefore} named cite(s) start before their declaration span — above the ` +
+				`recorded ceiling ${RANGE_BEFORE_CEILING} (the early class; ` +
+				`${rangeDrift.length}/${RANGE_CEILING} off-start in total)`
+			: `${rangeDrift.length} named cite(s) start off their declaration span — above the ` +
+				`recorded ceiling ${RANGE_CEILING} (${rangeBefore} before it)`;
+	console.error(
+		`check-oracle-cites: ${which} (W19-S1-03). Re-anchor the cite, or raise the ceiling ` +
+			"deliberately in the same commit and record why.",
+	);
 	process.exit(1);
 }
 if (problems.length) {

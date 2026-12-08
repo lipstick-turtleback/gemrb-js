@@ -191,13 +191,106 @@ export function censusMethods({ only = null } = {}) {
 	return results;
 }
 
+/**
+ * Oracle translation units that declare at least one `Class::method(` definition — the
+ * population a class-method census *could* cover. CO-2: the quoted ratio has to carry this
+ * number, because the census measures the ledger's opted-in records only.
+ * @returns {number|null} null when the oracle checkout is absent (rule 2: local-only sources)
+ */
+export function oracleTusWithClassMethods() {
+	if (!existsSync(ORACLE)) return null;
+	const walk = (dir, out = []) => {
+		if (!existsSync(dir)) return out;
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const path = join(dir, entry.name);
+			if (entry.isDirectory()) walk(path, out);
+			else if (entry.name.endsWith(".cpp")) out.push(path);
+		}
+		return out;
+	};
+	let tus = 0;
+	for (const cpp of [...walk(join(ORACLE, "core")), ...walk(join(ORACLE, "plugins"))]) {
+		if (/\b([A-Z][\w]*)::(~?[A-Za-z_][\w]*)\s*\(/.test(readFileSync(cpp, "utf8"))) tus++;
+	}
+	return tus;
+}
+
+/**
+ * What the census measures and what it does not (CO-2). `censusMethods()` scans the ledger
+ * records that opt in with `methodsCensus: true` **and** carry `kind: "port"`, which is how
+ * "1 259/1 259 methods, 0 missing" came to be quoted without its denominator: 472 of the 492
+ * ledger records, and 157 of the 177 oracle TUs that declare class methods, sit outside it.
+ * A record that opts in but is skipped here is a defect in the ledger and is listed.
+ * @param {object[]} [rows] the census rows (`censusMethods()`'s result)
+ * @returns {{ records: number, optedIn: number, measured: number, skipped: object[],
+ *   outsideByKind: Record<string, number>, oracleTus: number|null, methods: number, missing: number }}
+ */
+export function censusCoverage(rows = censusMethods()) {
+	const measured = new Set(rows.map((r) => r.rel));
+	const skipped = [];
+	const outsideByKind = {};
+	let records = 0;
+	let optedIn = 0;
+	for (const [rel, rec] of Object.entries(manifest.files)) {
+		records++;
+		if (rec.methodsCensus !== true) {
+			outsideByKind[rec.kind] = (outsideByKind[rec.kind] ?? 0) + 1;
+			continue;
+		}
+		optedIn++;
+		if (measured.has(rel)) continue;
+		const reason =
+			rec.kind !== "port"
+				? `kind "${rec.kind}"`
+				: !rec.target
+					? "no target file"
+					: "unsupported file shape (no Class::method definitions)";
+		skipped.push({ rel, kind: rec.kind, reason });
+	}
+	return {
+		records,
+		optedIn,
+		measured: rows.length,
+		skipped,
+		outsideByKind,
+		oracleTus: oracleTusWithClassMethods(),
+		methods: rows.reduce((sum, r) => sum + r.total, 0),
+		missing: rows.reduce((sum, r) => sum + r.missing, 0),
+	};
+}
+
+/**
+ * The counted line the ratio must be quoted with (CO-2).
+ * @param {ReturnType<typeof censusCoverage>} coverage
+ */
+export function formatCoverage(coverage) {
+	const outside = Object.entries(coverage.outsideByKind)
+		.sort((a, b) => b[1] - a[1])
+		.map(([kind, count]) => `${kind} ${count}`)
+		.join(", ");
+	const tus =
+		coverage.oracleTus === null
+			? "oracle not available, TU denominator unknown"
+			: `${coverage.measured} of ${coverage.oracleTus} oracle TUs that declare class methods are measured`;
+	return (
+		`CENSUS: ${coverage.methods - coverage.missing}/${coverage.methods} method names, ${coverage.missing} missing ` +
+		`across ${coverage.measured} ledger files — the census covers ${coverage.optedIn} of ${coverage.records} ` +
+		`ledger records (outside: ${outside}); ${tus}. ` +
+		`Skipped opted-in records: ${coverage.skipped.length}`
+	);
+}
+
 function main() {
 	const args = process.argv.slice(2);
 	const asJson = args.includes("--json");
 	const only = args.find((a) => !a.startsWith("--")) ?? null;
 	const audit = args.includes("--audit");
 	const results = censusMethods({ only });
+	const coverage = censusCoverage(results);
 
+	// CO-2: the ratio is quoted as "1 259/1 259, 0 missing", which is only true of the measured
+	// population. The counted line travels with the human output; `--json` keeps its array shape
+	// for the callers that already parse it.
 	if (asJson) {
 		console.log(JSON.stringify(results, null, 2));
 	} else {
@@ -240,6 +333,10 @@ function main() {
 		console.log(
 			`\nTOTAL: ${totMethods - totMissing}/${totMethods} methods present, ${totMissing} missing across ${results.length} class-based partial files`,
 		);
+		// CO-2 — never quote the TOTAL without this line.
+		console.log(formatCoverage(coverage));
+		for (const skip of coverage.skipped)
+			console.log(`  SKIPPED     ${skip.rel} (${skip.reason}) — it opts in with methodsCensus`);
 	}
 }
 

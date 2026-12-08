@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getDictionary, getTokenDictionary, resetDictionaries } from "../src/core/Interface.js";
 import {
 	Actor,
 	BNC,
@@ -86,12 +87,11 @@ test("op 324 converts itself to Protection:Spell2 and stops when SourceRef diffe
 });
 
 test("op 324 shows the resisted message with the item/spell name and aborts (FXOpcodes.cpp:8231–8260)", () => {
-	const dictionary = {};
+	// FXOpcodes.cpp:8253 writes `core->GetTokenDictionary()` (Interface.cpp:2016–2019) — the
+	// dictionary <TOKEN> tags resolve through, not the GetVar/SetVar one (W19-S4-03).
+	resetDictionaries();
 	const shown = [];
 	const reg = setup({
-		setDictionaryValue: (k, v) => {
-			dictionary[k] = v;
-		},
 		displayConstantStringName: (...args) => shown.push(args),
 		getString: (ref) => (ref === 321 ? "Hammer of Doom" : ""),
 		gameData: {
@@ -107,10 +107,11 @@ test("op 324 shows the resisted message with the item/spell name and aborts (FXO
 		"the last return is FX_ABORT so the resisted spell stops applying (:8259)",
 	);
 	assert.equal(
-		dictionary.RESOURCE,
+		getTokenDictionary().get("RESOURCE"),
 		"Hammer of Doom",
 		"the RESOURCE token carries the source's name (:8255)",
 	);
+	assert.equal(getDictionary().has("RESOURCE"), false, "and not the GUI dictionary");
 	assert.equal(shown.length, 1);
 	assert.equal(shown[0][0], HCStrings.ResResisted, "ResResisted is the string shown");
 	assert.equal(shown[0][1], GUIColors.WHITE);
@@ -120,7 +121,6 @@ test("op 324 falls back to a spell, then to the one-char-shorter resref, before 
 	const made = [];
 	const makeReg = (present) =>
 		setup({
-			setDictionaryValue: (k, v) => made.push([k, v]),
 			displayConstantStringName: () => made.push(["shown"]),
 			getString: () => "Sunfire",
 			gameData: {
@@ -130,6 +130,7 @@ test("op 324 falls back to a spell, then to the one-char-shorter resref, before 
 			},
 		});
 	// spell present under the full resref
+	resetDictionaries();
 	makeReg(["SPWI999/1006"])
 		.getOpcodeDesc(324)
 		.fn(
@@ -137,14 +138,16 @@ test("op 324 falls back to a spell, then to the one-char-shorter resref, before 
 			targetingTarget(true),
 			fx({ Opcode: 324, Resource: "SPWI999", SourceRef: "SPWI999" }),
 		);
-	assert.deepEqual(
-		made.shift(),
-		["RESOURCE", "Sunfire"],
+	assert.equal(
+		getTokenDictionary().get("RESOURCE"),
+		"Sunfire",
 		"the spell's SpellName reaches the token (:8245)",
 	);
+	assert.deepEqual(made, [["shown"]], "and the message follows it");
 
 	made.length = 0;
 	// only the 7-character form exists (the EEs' sunfire-child case)
+	resetDictionaries();
 	makeReg(["SPWI999/1006"])
 		.getOpcodeDesc(324)
 		.fn(
@@ -152,20 +155,21 @@ test("op 324 falls back to a spell, then to the one-char-shorter resref, before 
 			targetingTarget(true),
 			fx({ Opcode: 324, Resource: "SPWI999A", SourceRef: "SPWI999A" }),
 		);
-	const truncated = made.shift();
-	assert.deepEqual(
-		truncated,
-		["RESOURCE", "Sunfire"],
+	assert.equal(
+		getTokenDictionary().get("RESOURCE"),
+		"Sunfire",
 		"the 7-char truncation finds the parent spell (:8247–8252)",
 	);
 
 	// nothing exists: still FX_ABORT, but no message and no token
 	made.length = 0;
+	resetDictionaries();
 	const ret = makeReg([])
 		.getOpcodeDesc(324)
 		.fn(null, targetingTarget(true), fx({ Opcode: 324, Resource: "NONE", SourceRef: "NONE" }));
 	assert.equal(ret, FX_RESULT.ABORT);
-	assert.deepEqual(made, [], "no RESOURCE token and no message when nothing resolves (:8254)");
+	assert.deepEqual(made, [], "no message when nothing resolves (:8254)");
+	assert.equal(getTokenDictionary().has("RESOURCE"), false, "and no RESOURCE token either");
 });
 
 test("op 197 Bounce:Projectile sets the projectile bounce bit through the PCF path (FXOpcodes.cpp:5800–5804)", () => {

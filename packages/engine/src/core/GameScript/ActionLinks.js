@@ -4093,7 +4093,7 @@ export const actionLinksBatch = [
 				return;
 			}
 			const point = action.pointParameter.x === -1 ? sender.Pos : action.pointParameter;
-			// Distance(point, Sender) (:4524): centre to point, not the personal distance
+			// Distance(point, Sender) (:4525): centre to point, not the personal distance
 			if (distance(point, sender) > 10) {
 				moveNearerToPoint(sender, point, 10, 0 /* MNT.None */, runtime);
 				return;
@@ -5655,7 +5655,7 @@ export const actionLinksBatch = [
 				let ok = true;
 				if (!(flags & MSO_IGNORE_HAVE) && !me.spellbook.haveSpellById(splnum, 0)) ok = false;
 				if (ok) {
-					const range = flags & MSO_IGNORE_RANGE || !actor ? 0 : distance(me, actor); // Distance(me, actor) (:5653)
+					const range = flags & MSO_IGNORE_RANGE || !actor ? 0 : distance(me, actor); // :5659–5665 — the MSO range arm
 					if (!(flags & MSO_IGNORE_INVALID) && actor && actor.invalidSpellTarget(splnum, me, range))
 						ok = false;
 				}

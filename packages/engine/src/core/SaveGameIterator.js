@@ -184,15 +184,46 @@ export function canSave({ gameControl, game, currentStore, displayMessage, actio
 }
 
 export class SaveGameIterator {
+	#savePathWarned = false;
+
 	constructor(services) {
 		this.services = services;
 		this.saveSlots = [];
 	}
 
+	/**
+	 * The save root every slot path hangs from (SaveGameIterator.cpp:267, 323, 345, 553, 674):
+	 * `PathJoin(core->config.SavePath, SaveDir())`. `SavePath` is a config path, computed by
+	 * `CONFIG_PATH("SavePath", config.SavePath, config.GamePath)` (InterfaceConfig.cpp:297 /
+	 * InterfaceConfig.js:262), and it reaches this class on the `savePath` service key — one
+	 * seam, four callers, so the join cannot drift between them again (w19 S2-01).
+	 *
+	 * Rule 12: a bag without `savePath` used to fall through `?? ""` and write every slot under
+	 * the host's root, which is only the right directory when `SavePath == GamePath` (the
+	 * default). That is a silently ignored `Save Path=` setting, so the miss is logged — once per
+	 * iterator, not once per slot, because a boot rescan would otherwise repeat it per save.
+	 */
+	#saveRoot() {
+		const dir = saveDir(this.services.tokens);
+		const { savePath } = this.services;
+		if (savePath === undefined || savePath === null || savePath === "") {
+			if (!this.#savePathWarned) {
+				this.#savePathWarned = true;
+				Log(
+					LogLevel.WARNING,
+					"SaveGameIterator",
+					"No config SavePath supplied (services.savePath) — resolving save slots under the host root instead of the configured Save Path= (SaveGameIterator.cpp:267)",
+				);
+			}
+			return pathJoin("", dir);
+		}
+		return pathJoin(savePath, dir);
+	}
+
 	/** RescanSaveGames (SaveGameIterator.cpp:262–299) — verified, unit-tested (save-writing.test.js). */
 	#rescanSaveGames() {
 		this.saveSlots = [];
-		const root = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
+		const root = this.#saveRoot(); // SaveGameIterator.cpp:267
 		if (!dirExists(root) && !makeDirectories(root)) {
 			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", root);
 			return false;
@@ -299,7 +330,7 @@ export class SaveGameIterator {
 		const oldest = history.at(-1).getSaveID();
 		if (oldest >= 0x7fffffff) return false;
 
-		const root = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
+		const root = this.#saveRoot(); // SaveGameIterator.cpp:345 (FormatQuickSavePath)
 		const slotPath = (age) => pathJoin(root, slotDirName(age, slotname));
 		const hole = getHole(oldest);
 		const pruned = hole < history.length ? history.splice(hole, 1)[0] : null;
@@ -386,7 +417,7 @@ export class SaveGameIterator {
 				if (save2.getSaveID() >= index) index = save2.getSaveID() + 1;
 			}
 			// normal and expansion saves could share a name; skip taken folders
-			const basePath = pathJoin(services.savePath ?? "", saveDir(services.tokens));
+			const basePath = this.#saveRoot(); // SaveGameIterator.cpp:674
 			let path = basePath;
 			if (!makeDirectory(basePath)) {
 				Log(
@@ -450,7 +481,7 @@ export class SaveGameIterator {
 
 	/** CreateSavePath (SaveGameIterator.cpp:551–570) — a fresh, empty slot folder. */
 	createSavePath(index, slotname) {
-		let path = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
+		let path = this.#saveRoot(); // SaveGameIterator.cpp:553
 		if (!makeDirectory(path)) {
 			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", path); // SaveGameIterator.cpp:557
 			return null;

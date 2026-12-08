@@ -45,7 +45,7 @@ export class LRUCache {
 		this.predicate = predicate;
 	}
 
-	/** SetAt (LRUCache.h:55–82). */
+	/** SetAt (LRUCache.h:71–100). */
 	setAt(key, value) {
 		if (this.map.size === this.cacheSize) this.evict(); // :57
 		if (this.map.has(key)) return; // emplace fails on an existing key
@@ -89,7 +89,7 @@ export class LRUCache {
 		return false;
 	}
 
-	/** evict (LRUCache.h:137–152). */
+	/** evict (LRUCache.h:140–157). */
 	evict() {
 		let next = this.front;
 		while (next !== null) {
@@ -105,7 +105,7 @@ export class LRUCache {
 		}
 	}
 
-	/** moveToBack (LRUCache.h:154–162). */
+	/** moveToBack (LRUCache.h:159–167). */
 	moveToBack(item) {
 		this.unlink(item);
 		item.prev = this.back;
@@ -113,7 +113,7 @@ export class LRUCache {
 		this.back = item;
 	}
 
-	/** unlink (LRUCache.h:164–180). */
+	/** unlink (LRUCache.h:169–185). */
 	unlink(item) {
 		if (item.prev !== null) item.prev.next = item.next;
 		else this.front = item.next;

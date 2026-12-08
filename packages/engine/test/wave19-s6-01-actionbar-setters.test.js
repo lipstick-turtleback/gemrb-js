@@ -1,0 +1,337 @@
+// Wave 19 W19-S6-01 (with W19-S6-04/-05) — the action bar's four row families needed a
+// setter, a song arm and a writer for `ModalFeatStat`.
+//
+// r2202 implemented the rows themselves (`UpdateActionsWindow`'s UAW_QSHAPES / UAW_QSONGS /
+// UAW_SKILLS / UAW_MODALFEATS branches, ActionsWindow.py:458–547) but not one function that
+// could reach them, so all four were dead on every game:
+//
+//	ActionQShapeRightPressed (which)   # :656–660   GemRB.SetVar ("QSpell", which); SetActionLevel (UAW_QSHAPES)
+//	ActionQSongRightPressed (which)    # :666–675   only from inside UAW_QSONGS, else StartBarConfiguration
+//	ActionShapeChangePressed ()        # :742–746   SetActionLevel (UAW_QSHAPES); TopIndex = 0
+//	ActionBardSongRightPressed ()      # :767–777   SettingButtons and >1 song → UAW_QSONGS
+//	ActionSkillsPressed ()             # :1013–1021
+//	ActionSkillsRightPressed ()        # :1023–1029
+//	StartBarConfiguration ()           # :910–916   IWD2 only ("if not GameCheck.IsIWD2 (): return # oops")
+//
+// and `SpellPressed` lost its opening arm (:1137–1140), so a song press fell through to
+// `SpellCast (pc, 512, i)`. `setActionIcon` resolves handlers by *name*, so a missing key is a
+// dead button, not a fallback.
+//
+// W19-S6-04 (-05) ride along: the modal-feat picker now anchors its buttons like every other
+// icon row (Spellbook.py:433), and the spell row skips `SetSprites` on IWD2 (:331–332).
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { Region } from "../src/core/Region.js";
+import { ACT } from "../src/core/Scriptable/PCStatStruct.js";
+// Table before the GUI modules: core/Table.js pulls 2DAImporter and the Scriptable tree,
+// and that cycle only initializes in this order.
+import { Table } from "../src/core/Table.js";
+import {
+	actionBardSongRightPressed,
+	actionQShapeRightPressed,
+	actionQSongRightPressed,
+	actionShapeChangePressed,
+	actionSkillsPressed,
+	actionSkillsRightPressed,
+	bindActionsWindow,
+} from "../src/GUIScripts/ActionsWindow.js";
+import { UAW } from "../src/includes/ie_action.js";
+
+/** GemRB's unhardcoded iwd2/mdfeats.2da, verbatim: row 3 is Expertise, row 4 Power Attack. */
+const MDFEATS = `2DA V1.0
+*
+		SPELL
+ES_0      *
+ES_1      *
+ES_2      *
+EXPERTISE SPIN276
+POWERATK  SPIN275
+ARTERIAL  SPIN277
+HAMSTRING SPIN278
+RAPIDSHOT SPIN279
+`;
+
+const SPELLS = {
+	spin276: { SpellName: 39800, SpellbookIcon: "spwi101c", SpellResRef: "SPIN276" },
+	spin275: { SpellName: 39801, SpellbookIcon: "spwi101c", SpellResRef: "SPIN275" },
+	spin277: { SpellName: 39802, SpellbookIcon: "spwi101c", SpellResRef: "SPIN277" },
+	spin101: { SpellName: 40000, SpellbookIcon: "spwi101c", SpellResRef: "SPIN101" },
+};
+
+/**
+ * The smallest bar that can be drawn: a window with GUIBT_COUNT buttons, one selected PC whose
+ * spellbook holds what the row under test needs, and a data source whose 2DAs are real `Table`s.
+ * `sprites()` records every `SetSprites`/BAM lookup so the IWD2 guard is observable.
+ */
+function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
+	const manager = new WindowManager();
+	const win = manager.createWindow(3, new Region(0, 0, 640, 160));
+	for (let i = 0; i < 12; i++) {
+		const button = new Button(new Region(i * 20, 0, 18, 18));
+		button.controlId = i;
+		win.addSubview(button);
+	}
+	const vars = new Map();
+	const bams = [];
+	const casts = [];
+	const effects = [];
+	const tables = { MDFEATS: new Table(MDFEATS, "mdfeats") };
+	const gameData = {
+		loadTable: (name) => tables[String(name).toUpperCase()] ?? null,
+		getSpell: (ref) => SPELLS[String(ref).toLowerCase()] ?? null,
+		getFactoryResource: (ref) => {
+			bams.push(String(ref).toUpperCase());
+			return null;
+		},
+		getBAMSprite: () => null,
+		checkSpecialSpell: () => 0,
+	};
+	// A real enough spellbook: memorized copies under the book the row asks for, and the
+	// one spellinfo row GetUsableMemorizedSpells needs (Spellbook.py:32–73).
+	const spells = Array.from({ length: 16 }, () =>
+		Array.from({ length: 20 }, () => ({ memorizedSpells: [] })),
+	);
+	const books = {};
+	for (const [book, resref] of Object.entries(known)) {
+		spells[Number(book)][0].memorizedSpells.push({ Flags: 1, SpellResRef: resref });
+		books[Number(book)] = resref;
+	}
+	const spellbook = {
+		spells,
+		findSpellInfoByName: () => ({ index: 1 }),
+		getSpellInfo: (type, index) => ({ spellName: "SPIN276", Target: 0 }),
+		getSpellInfoSize: () => 1,
+		getKnownSpellsCount: (type, lvl) => (lvl === 0 && books[type] ? 1 : 0),
+		getKnownSpell: (type, lvl) => (lvl === 0 && books[type] ? { SpellResRef: books[type] } : null),
+		getMemorizableSpellsCount: () => 0,
+	};
+	const pc = {
+		Modal: { State: 0 },
+		InParty: 1,
+		spellbook,
+		inventory: {
+			isSlotEmpty: () => true,
+			getEquippedSlot: () => 0,
+			getEquipmentInfo: () => 0,
+			getSlotItem: () => null,
+			getEquipped: () => 0,
+			getMagicSlot: () => 0,
+			cacheAllWeaponInfo: () => {},
+		},
+		PCStats: {
+			QuickSpellBookType: new Array(9).fill(0),
+			QuickSpells: new Array(9).fill(""),
+			ExtraSettings: new Array(16).fill(0),
+		},
+		setModal: (state) => {
+			pc.Modal.State = state;
+		},
+		applyExtraSettings: () => {},
+		getStat: () => 0,
+		getBase: () => 0,
+		getClassLevel: (which) => (which === 4 ? 1 : 0), // a bard
+		getName: () => "BARD",
+		getActionButtonRow: (row) => row.fill(ACT.NONE),
+		fxqueue: {
+			// ApplyEffect creates the effect, fills its resrefs, then hands it to
+			// core->ApplyEffect (GUIScript.cpp:11811–11825) — recorded there.
+			createEffect: (ref, p1, p2, timing) => ({
+				name: ref.name,
+				Parameter1: p1,
+				Parameter2: p2,
+				TimingMode: timing,
+			}),
+		},
+		services: {},
+	};
+	pc.services.applyEffect = (fx) => effects.push(fx);
+	const game = { selected: [pc], getFirstSelectedPC: () => pc };
+	const gs = {
+		gameData,
+		// GemRB.GetCombatDetails (GUIScript.cpp:12089–12179): the picker's level cap.
+		GetCombatDetails: () => ({ ToHitStats: { Base: 5 } }),
+		getString: (ref) => `[${ref}]`,
+		getVar: (name) => vars.get(name),
+		setVar: (name, value) => vars.set(name, value),
+		spellCast: (...args) => casts.push(args),
+	};
+	const svc = {
+		gs,
+		game,
+		vars,
+		// GameCheck.py:24–28 — IsIWD1/IsIWD2 are `gameType` comparisons, not booleans.
+		gameType: isIWD2 ? "iwd2" : isIWD1 ? "iwd" : "bg2",
+		isIWD1,
+		isIWD2,
+		isEE: false,
+		getFont: () => null,
+		gc: { getTargetMode: () => 0, setTargetMode: () => {}, targetTypes: 0 },
+		spellCast: (...args) => casts.push(args),
+		getSpell: (ref) => gameData.getSpell(ref),
+		UseItem: () => {},
+		playSound: () => {},
+		getString: (ref) => `[${ref}]`,
+	};
+	const binding = bindActionsWindow(win, svc);
+	binding.refresh(); // the selection-change reset runs once, before any handler
+	return { win, vars, binding, bams, casts, effects, pc };
+}
+
+const level = (vars) => vars.get("ActionLevel");
+
+test("ShapeChange opens the shape row and its right-press setters publish QSpell (ActionsWindow.py:742–746,656–660)", () => {
+	const bar = makeBar({ isIWD2: true, known: { 10: "spin101" } });
+	actionShapeChangePressed();
+	assert.equal(level(bar.vars), UAW.QSHAPES, "SetActionLevel (UAW_QSHAPES)");
+	assert.equal(bar.vars.get("TopIndex"), 0, "TopIndex = 0");
+	actionQShapeRightPressed(2);
+	assert.equal(bar.vars.get("QSpell"), 2, "QSpell = which");
+	assert.equal(bar.vars.get("TopIndex"), 0);
+	assert.equal(level(bar.vars), UAW.QSHAPES);
+});
+
+test("Skills enters the skills row, and its right-press only re-opens it in configuration mode (ActionsWindow.py:1013–1029)", () => {
+	const bar = makeBar({ isIWD2: true });
+	actionSkillsPressed();
+	assert.equal(level(bar.vars), UAW.SKILLS);
+	assert.equal(bar.vars.get("TopIndex"), 0);
+	assert.equal(actionSkillsRightPressed(), true, "StartBarConfiguration configures on IWD2");
+	assert.equal(level(bar.vars), UAW.CONFIGUREBAR, ":1028 — `else StartBarConfiguration ()`");
+	// and on every other game StartBarConfiguration refuses (:911–912), so nothing moves
+	const bg2 = makeBar({ isIWD2: false });
+	actionSkillsPressed();
+	assert.equal(actionSkillsRightPressed(), false);
+	assert.equal(level(bg2.vars), UAW.SKILLS, "not in configuration mode, and no bar to configure");
+});
+
+test("the song row's right-press needs the song row; elsewhere it starts the configuration (ActionsWindow.py:666–675)", () => {
+	const bar = makeBar({ isIWD2: true, known: { 9: "spin101" } });
+	// not in UAW_QSONGS: StartBarConfiguration → UAW_CONFIGUREBAR on IWD2, nothing elsewhere
+	actionQSongRightPressed(4);
+	assert.equal(level(bar.vars), UAW.CONFIGUREBAR);
+	assert.equal(bar.vars.get("QSpell"), undefined, "the guard returns before QSpell is written");
+	// in UAW_QSONGS the same press publishes the slot
+	bar.vars.set("ActionLevel", UAW.QSONGS);
+	actionQSongRightPressed(4);
+	assert.equal(bar.vars.get("QSpell"), 4);
+	assert.equal(level(bar.vars), UAW.QSONGS);
+});
+
+test("BardSongRightPressed shows the song row only in configuration mode with two songs (ActionsWindow.py:767–777)", () => {
+	const oneSong = makeBar({ isIWD2: true, known: { 9: "spin101" } });
+	oneSong.vars.set("SettingButtons", 1);
+	actionBardSongRightPressed();
+	assert.equal(level(oneSong.vars), UAW.CONFIGUREBAR, "one song: configure the bar instead");
+
+	// a second copy of the same song is a second *known* resref row only once; GetKnownSpells
+	// dedupes, so the count comes from the memorized list's distinct resrefs
+	const twoSongs = makeBar({ isIWD2: true, known: { 9: "spin101" } });
+	twoSongs.pc.spellbook.getKnownSpellsCount = (type, lvl) => (type === 9 && lvl === 0 ? 2 : 0);
+	twoSongs.pc.spellbook.getKnownSpell = (type, lvl, i) =>
+		type === 9 && lvl === 0 ? { SpellResRef: i === 0 ? "spin101" : "spin276" } : null;
+	twoSongs.vars.set("SettingButtons", 1);
+	actionBardSongRightPressed();
+	assert.equal(level(twoSongs.vars), UAW.QSONGS);
+	assert.equal(twoSongs.vars.get("TopIndex"), 0);
+});
+
+test("the spell row skips SetSprites on IWD2 and sets it elsewhere (Spellbook.py:330–334)", () => {
+	// IWD2's innate book is index 8 (IE_IWD2_SPELL_INNATE), BG2's is 2 (IE_SPELL_TYPE_INNATE)
+	const iwd2 = makeBar({ isIWD2: true, known: { 8: "spin101" } });
+	iwd2.bams.length = 0; // the standard row's own sprites are not this pin's subject
+	iwd2.vars.set("ActionLevel", UAW.INNATES);
+	iwd2.binding.refresh();
+	assert.equal(
+		iwd2.win.getControl(0).supportsAction(ControlAction.Click),
+		true,
+		"the innate row drew (otherwise this case proves nothing)",
+	);
+	assert.equal(iwd2.bams.includes("GUIBTBUT"), false, "IWD2 keeps the CHU's own button frames");
+
+	const bg2 = makeBar({ isIWD2: false, known: { 2: "spin101" } });
+	bg2.bams.length = 0;
+	bg2.vars.set("ActionLevel", UAW.INNATES);
+	bg2.binding.refresh();
+	assert.equal(bg2.bams.includes("GUIBTBUT"), true, "every other game sets the sprites");
+});
+
+test("the modal-feat picker anchors its buttons like every other icon row (Spellbook.py:433)", () => {
+	const bar = makeBar({ isIWD2: true });
+	// the only writer of ModalFeatStat is HandleModalFeatButton; with it the picker
+	// resolves row 3 of mdfeats (EXPERTISE) instead of a negative one
+	bar.vars.set("ModalFeatStat", 0x1000 + 3);
+	bar.vars.set("ActionLevel", UAW.MODALFEATS);
+	bar.binding.refresh();
+	for (let i = 0; i <= 5; i++) {
+		const button = bar.win.getControl(i);
+		assert.equal((button.flags & ButtonFlags.ANCHOR) !== 0, true, `button ${i}: ALIGN_ANCHOR`);
+		assert.deepEqual(button.anchor, { x: 4, y: 4 }, `button ${i}: the bottom-right inset`);
+	}
+	assert.equal(
+		bar.win.getControl(3).supportsAction(ControlAction.Click),
+		true,
+		"a level button is pressable",
+	);
+	assert.equal(bar.win.getControl(6).state, ButtonState.DISABLED, "past the cap");
+});
+
+test("a song press never reaches SpellCast; it selects the song and toggles the battle song (ActionsWindow.py:1137–1140)", () => {
+	const bar = makeBar({ isIWD2: true, known: { 9: "spin101" } });
+	bar.vars.set("ActionLevel", UAW.QSONGS);
+	bar.vars.set("Type", 1 << 9);
+	bar.binding.refresh();
+	// the song row's single button carries SpellIndex = index + 1000 * (1 << 9)
+	const button = bar.win.getControl(0);
+	button.performAction(ControlAction.Click);
+	assert.deepEqual(
+		bar.casts.filter(([, type]) => type === 1 << 9),
+		[],
+		"SpellCast (pc, 512, i) is what the missing song arm produced",
+	);
+	const applied = bar.effects.filter((fx) => fx.name === "ChangeBardSong");
+	assert.equal(applied.length, 1, "SelectBardSong applies ChangeBardSong");
+	assert.equal(applied[0].Parameter2, 0, "idx = which % ((1 << songType) * 100)");
+	assert.equal(applied[0].Resource, "spin101", "the known song's resref");
+});
+
+test("the innates row writes ModalFeatStat — the picker's only writer (Spellbook.py:365,396–398)", () => {
+	const bar = makeBar({ isIWD2: true, known: { 8: "spin276" } }); // SPIN276 = mdfeats EXPERTISE
+	assert.equal(
+		bar.vars.get("ModalFeatStat"),
+		undefined,
+		"nothing writes it before the row is drawn",
+	);
+	bar.vars.set("ActionLevel", UAW.INNATES);
+	bar.binding.refresh();
+	assert.equal(bar.vars.get("ModalFeatStat"), 0x1000 + 3, "modalFeat | EXTRASETTINGS");
+	// the feat button is an ordinary spell button until the decoration takes it over
+	const button = bar.win.getControl(0);
+	assert.equal(button.supportsAction(ControlAction.Click), true);
+	assert.equal(button.supportsAction(ControlAction.RightClick), false, ":362 OnRightPress (None)");
+	button.performAction(ControlAction.Click); // onPress2 (:396–398)
+	assert.equal(level(bar.vars), UAW.MODALFEATS, "SetActionLevel (UAW_MODALFEATS)");
+	// and the picker it opens resolves that same stat: mdfeats row 3 → SPIN276
+	const pickerButton = bar.win.getControl(0);
+	assert.equal((pickerButton.flags & ButtonFlags.ANCHOR) !== 0, true, "the feat row drew");
+	assert.equal(pickerButton.tooltip.startsWith("[39800]"), true, "SPIN276's SpellName StrRef");
+});
+
+test("an unlevelled feat still toggles itself and casts, and writes no ModalFeatStat (Spellbook.py:366–374)", () => {
+	const bar = makeBar({ isIWD2: true, known: { 8: "spin277" } }); // ARTERIAL, row 5
+	bar.vars.set("ActionLevel", UAW.INNATES);
+	bar.binding.refresh();
+	assert.equal(bar.vars.get("ModalFeatStat"), undefined, "only Expertise/Power Attack publish it");
+	assert.equal(bar.win.getControl(0).supportsAction(ControlAction.Click), true, "the feat drew");
+	bar.win.getControl(0).performAction(ControlAction.Click);
+	assert.equal(bar.pc.PCStats.ExtraSettings[5], 1, "SetPlayerStat (actor, featStat, 1)");
+	assert.equal(
+		bar.casts.some(([, type, index]) => type === 1 << 8 && index === 0),
+		true,
+		"ActionsWindow.SpellPressed () casts the feat as the innate it is",
+	);
+	assert.equal(level(bar.vars), UAW.STANDARD, "SpellPressed leaves the row at standard");
+});

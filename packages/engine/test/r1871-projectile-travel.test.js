@@ -15,6 +15,7 @@ import {
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
 import {
+	AnimationFlags,
 	Color,
 	Orient,
 	PAF,
@@ -185,7 +186,8 @@ test("Setup: NO_TRAVEL puts the projectile on the target; no POP uses the frame 
 	p.setup();
 	assert.ok(p.Pos.equals(p.Destination), "no travel → sits at the destination");
 	assert.equal(p.extensionDelay, 5, "the travel frames linger");
-	assert.equal(p.travelData.anim[0].flags & 1, 1, "Animation::Flags::Once");
+	// Animation::Flags::Once is 8 (Animation.h:31) — the port wrote `1` until W19-S4-02
+	assert.equal(p.travelData.anim[0].flags, AnimationFlags.Once);
 });
 
 test("Setup: NO_TRAVEL with POP counts travel twice plus the shadow and freezes both (:296–303)", () => {
@@ -201,8 +203,8 @@ test("Setup: NO_TRAVEL with POP counts travel twice plus the shadow and freezes 
 	p.travelData.flags |= PTF.SHADOW;
 	p.setup();
 	assert.equal(p.extensionDelay, 13, "5 * 2 + 3");
-	assert.equal(p.travelData.anim[0].flags & 1, 1);
-	assert.equal(shadow.flags & 1, 1, "the shadow is frozen too");
+	assert.equal(p.travelData.anim[0].flags, AnimationFlags.Once);
+	assert.equal(shadow.flags, AnimationFlags.Once, "the shadow is frozen too");
 });
 
 test("Setup: PTF_COLOUR runs SetupPalette, otherwise the named palette is loaded (:312–318)", () => {

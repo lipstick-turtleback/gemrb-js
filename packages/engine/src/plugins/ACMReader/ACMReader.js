@@ -137,6 +137,17 @@ function unpackBand(bits, block, bands, rows, band, mode, amplitude, name) {
  * Inverse subband passes (decoder.cpp:23–175). Each column advances
  * through pairs of rows and keeps its last two inputs across blocks.
  * The first pass's history wraps at 16 bits and adds one to column zero.
+ *
+ * Geometry (W19-S1-07 — recorded because a wave-19 probe mis-read it): CSubbandDecoder's
+ * `block_size` is `1 << lev_cnt` (decoder.h:19–20), NOT the ACM block size
+ * `(1 << levels) * subblocks` that ACMReader::Import computes (ACMReader.cpp:49). So
+ * `decode_data`'s first pass is `block_size >> 1 == bands >> 1` columns × `blocks << 1 ==
+ * 2 * subblocks` rows (:21–31) and every later pass halves the columns and doubles the rows —
+ * exactly this ladder, for every `subblocks` value. The first pass's memory is a `short[2]` per
+ * column (`(short*) mem_ptr`, :46) and later passes an `int[2]` (:49–137), which is why the
+ * `history` arrays below are Int16 for the first stride and Int32 after it. The ladder's
+ * arithmetic is bit-identical to `sub_4d3fcc`/`sub_4d420c`; `wave19-s1-acm-synthesize.test.js`
+ * pins it against a transcription of both for `subblocks` 1 and 2.
  */
 function synthesize(block, bands, rows, history) {
 	let first = true;
@@ -200,7 +211,7 @@ export function isAcmSound(bytes) {
  */
 export class AcmReader {
 	/**
-	 * Import (ACMReader.cpp:13–60). Throws BinaryFormatError where upstream's Import returns
+	 * Import (ACMReader.cpp:11–63). Throws BinaryFormatError where upstream's Import returns
 	 * false, because a caller that gets a reader expects a usable one.
 	 * @param {{ name?: string, bytes: Uint8Array }} resource
 	 */
@@ -346,6 +357,11 @@ export class AcmReader {
 		const bound = 1 << bits.read(4);
 		const step = bits.read(16);
 		const amplitude = (value) => {
+			// `buff_middle[value]` after the quantizer fill of unpacker.cpp:113–123: the table is
+			// written over `[0, count-1]` and `[-count, -1]` (count = 1 << pwr), i.e. exactly
+			// `[-bound, bound-1]` — the domain upstream's unchecked index reads. Marked deviation
+			// (rule 12): outside it upstream reads stale heap, the port refuses the block; a legal
+			// stream never reaches the branch.
 			if (value < -bound || value >= bound) {
 				throw new BinaryFormatError("ACM value outside the block quantizer", { file: name });
 			}
@@ -366,7 +382,7 @@ export class AcmReader {
 	}
 }
 
-/** ACMReader.cpp:104 — the channel-split scratch size (frames per read). */
+/** ACMReader.cpp:97 — `static constexpr size_t CHANNEL_SPLIT_SAMPLE_SIZE = 2048;` (frames per read). */
 export const CHANNEL_SPLIT_SAMPLE_SIZE = 2048;
 
 /**

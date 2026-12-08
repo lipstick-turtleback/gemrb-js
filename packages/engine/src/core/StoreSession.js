@@ -167,6 +167,14 @@ export class StoreSession {
 		return { game: this.game };
 	}
 
+	/** The bag a bag-deposit refusal reads. `Store::GetBagDepositRefusal` checks the stock
+	 * size (Store.cpp:65–77 ⇒ :59's shopper, so it needs the Game) and hands the same bag to
+	 * `AcceptableItemType` for `hasFeature` (:84–142) — both, hence the merge. W19-S4-04:
+	 * `this.sv` alone carries no `game`, the same defect wave 18 fixed on the stock paths. */
+	get depositServices() {
+		return { ...this.stockServices, hasFeature: this.sv.hasFeature };
+	}
+
 	get store() {
 		// GameData::SaveStore evicts its object. Reopen the cached copy after a save.
 		return this.sv.getStore?.(this.initialStore.Name) ?? this.initialStore;
@@ -230,7 +238,7 @@ export class StoreSession {
 		}
 		const F = StoreActionFlags;
 		if (this.store.isBag()) {
-			return this.store.getBagDepositRefusal(creItem, it.ItemType, pc, this.sv)
+			return this.store.getBagDepositRefusal(creItem, it.ItemType, pc, this.depositServices)
 				? StoreActionFlags.None
 				: F.Sell;
 		}
@@ -590,7 +598,7 @@ export class StoreSession {
 		if (!item) return { ok: false, reason: "missing" };
 		if (this.store.isBag()) {
 			const type = this.sv.getItem(item.ItemResRef)?.ItemType ?? -1;
-			const reason = this.store.getBagDepositRefusal(item, type, pc, this.sv);
+			const reason = this.store.getBagDepositRefusal(item, type, pc, this.depositServices);
 			if (reason) return { ok: false, reason };
 			const taken = pc.inventory.removeItem(slotIndex);
 			if (!taken) return { ok: false, reason: "missing" };

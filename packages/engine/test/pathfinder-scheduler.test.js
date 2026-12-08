@@ -130,8 +130,13 @@ test("same-instigator orders supersede pending requests, and area deletion purge
 	assert.equal(scheduler.isRequestLive(first), false);
 	scheduler.sync(game.maps);
 	const third = order();
-	assert.equal(scheduler.isRequestLive(second), false);
+	// PathFinderScheduler.cpp:82–89 — `RequestPath` only *queues* the cancel of a request
+	// already in `scheduledQueue` (`cancelledQueue.push_back`); the entry leaves the queues
+	// in `Sync` (:520–547, steps 1.3/1.4). So the request is still live here and stops being
+	// live at the next Sync. The port applied it eagerly (wave 19 W19-S2-05).
+	assert.equal(scheduler.isRequestLive(second), true);
 	scheduler.sync(game.maps);
+	assert.equal(scheduler.isRequestLive(second), false);
 	scheduler.sync(game.maps);
 	assert.ok(scheduler.isRequestLive(third));
 	const fourth = order();
