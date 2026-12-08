@@ -564,9 +564,9 @@ export function spellCast(gs, actor, type, spell, resRef = "") {
 		spelldata = actor.spellbook.getSpellInfo(type, spell);
 	}
 	if (!spelldata) return false;
-	gs.log?.(`Cast spell: ${spelldata.spellName} (target ${spelldata.Target})`);
+	gs.log(`Cast spell: ${spelldata.spellName} (target ${spelldata.Target})`);
 	if (type > 0 && !((1 << spelldata.type) & type)) {
-		gs.log?.("Wrong type of spell!");
+		gs.log("Wrong type of spell!");
 		return false;
 	}
 	const setup = (targetTypes) =>
@@ -598,7 +598,7 @@ export function spellCast(gs, actor, type, spell, resRef = "") {
 			setup(0);
 			break;
 		default:
-			gs.log?.(`Unhandled target type: ${spelldata.Target}`);
+			gs.log(`Unhandled target type: ${spelldata.Target}`);
 			return false;
 	}
 	return true;
@@ -627,7 +627,7 @@ export function useItem(gs, actor, slot, header, forcetarget = -1) {
 			// quickslot
 			actor.getItemSlotInfo(itemdata, header, -1);
 			if (!itemdata.Charges) {
-				gs.log?.("QuickItem has no charges.");
+				gs.log("QuickItem has no charges.");
 				return false;
 			}
 			break;
@@ -641,10 +641,10 @@ export function useItem(gs, actor, slot, header, forcetarget = -1) {
 	if (target === -1) target = itemdata.Target;
 	// is there any better check for a non existent item?
 	if (!itemdata.itemName) {
-		gs.log?.("Empty slot used?");
+		gs.log("Empty slot used?");
 		return false;
 	}
-	gs.log?.(`Use item: ${itemdata.itemName} header ${itemdata.headerindex} (target ${target})`);
+	gs.log(`Use item: ${itemdata.itemName} header ${itemdata.headerindex} (target ${target})`);
 	let count = 1;
 	switch (target) {
 		case TARGET.SELF:
@@ -672,7 +672,7 @@ export function useItem(gs, actor, slot, header, forcetarget = -1) {
 			gc.setupItemUse(itemdata.slot, itemdata.headerindex, 0, itemdata.TargetNumber);
 			break;
 		default:
-			gs.log?.("Unhandled target type!");
+			gs.log("Unhandled target type!");
 			return false;
 	}
 	return true;
@@ -918,7 +918,7 @@ export function dragItem(gs, actor, slot, count = 0, type = 0) {
 		si = tryToUnequip(gs, actor, slots.querySlot(slot), count);
 		actor.refreshEffects();
 		actor.reinitQuickSlots();
-		gs.setEventFlag?.(EF_SELECTION);
+		gs.setEventFlag(EF_SELECTION);
 	}
 	if (!si) {
 		Log(LogLevel.DEBUG, "GUIScript", "DragItem: nothing could be lifted from slot {}", slot);
@@ -1081,7 +1081,7 @@ export function dropDraggedItem(gs, actor, slot) {
 			res = ASI.SWAPPED;
 			actor.refreshEffects();
 			actor.reinitQuickSlots();
-			gs.setEventFlag?.(EF_SELECTION);
+			gs.setEventFlag(EF_SELECTION);
 		} else {
 			res = ASI.FAILED;
 		}
@@ -1168,7 +1168,7 @@ export function getContainer(gs, actor = null, autoselect = 0) {
 		if (!map) return scriptError("GetContainer", "No current area!", pc.getScriptName());
 		container = map.getPile(pc.Pos);
 	} else {
-		container = gs.getCurrentContainer?.() ?? null;
+		container = gs.getCurrentContainer() ?? null;
 	}
 	if (!container) return scriptError("GetContainer", "No current container!");
 	return { Type: container.containerType, ItemCount: container.inventory.getSlotCount() };
@@ -1183,7 +1183,7 @@ export function getContainerItem(gs, actor, index) {
 		if (!map) return scriptError("GetContainerItem", "No current area!", actor.getScriptName());
 		container = map.getPile(actor.Pos);
 	} else {
-		container = gs.getCurrentContainer?.() ?? null;
+		container = gs.getCurrentContainer() ?? null;
 	}
 	if (!container) return scriptError("GetContainerItem", "No current container!");
 	if (index < 0 || index >= container.inventory.getSlotCount()) return null;
@@ -1267,7 +1267,7 @@ export function changeContainerItem(gs, globalId, slot, action) {
 		container = map.getPile(actor.Pos);
 	} else {
 		actor = game.getFirstSelectedPC(false);
-		container = gs.getCurrentContainer?.() ?? null;
+		container = gs.getCurrentContainer() ?? null;
 	}
 	if (!actor) return scriptError("ChangeContainerItem", "Actor not found!");
 	if (!container) return scriptError("ChangeContainerItem", "No current container!");

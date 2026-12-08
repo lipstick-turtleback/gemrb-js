@@ -60,7 +60,12 @@ function setup() {
 		},
 	});
 	const applied = [];
-	const gs = { gameControl: gc, applySpell: (...args) => applied.push(args) };
+	// `gs.log` is the facade's GUIScript trace line (GUIScript.cpp:11238-11245), now unguarded.
+	const gs = {
+		gameControl: gc,
+		applySpell: (...args) => applied.push(args),
+		log: () => {},
+	};
 	return { gc, gs, generated, applied };
 }
 

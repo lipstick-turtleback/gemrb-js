@@ -6,6 +6,10 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2198 — wave 17: the GUI-script facade grows the three seams the module already read
+
+| W17-S5-02 | P3 | `plugins/GUIScript/GUIScript.js:567,569,601,630,644,647,675` + 19 seam reads | eleven `?.`-guarded reads of those missing names are silently dead, incl. all seven `gs.log?.(...)` refusals in `spellCast`/`useItem`, `gs.setEventFlag?.(EF_SELECTION)` and `getCurrentContainer` (so `GetContainerItem`/`ChangeContainerItem` always answer "no container") — rule 12 (`GUIScript.cpp:11238–11245`) | `fixed r2198`. `boot.js` `scriptCoreSeams` now exposes `getCurrentContainer` (`core->GetCurrentContainer`, `GUIScript.cpp:11530` region), `log` (`GUIScript.cpp:11238–11245`) and `setEventFlag`; the eleven guarded reads in the module are plain calls, so the seven refusal traces print and the two container bindings answer real data. Pin: `packages/engine/test/wave17-s5-seams.test.js`. |
+
 ## 2026-12-08 · r2197 — wave 17: the effect sounds land where the audio layer listens
 
 Seven of the ten `playSound` call sites in the FX/PST/IWD opcode handlers passed the **Actor** where

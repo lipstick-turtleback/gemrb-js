@@ -10981,3 +10981,20 @@ pass `target?.Pos` with `"spatial"` and the upstream channel word (`hits`, `acti
 `monster`). The three sites that already had the right shape (`:2882`, `:2921`, `:5295`) are untouched.
 
 Ledger 9 open rows (2 of them wave-17), all P3.
+
+## 2026-12-08 — wave 17, twentieth fix round: the GUI-script facade's three missing seams
+
+The ported `GUIScript.js` reads three names off its `gs` facade that `boot.js`'s `scriptCoreSeams`
+never supplied: `getCurrentContainer` (`core->GetCurrentContainer`, `GUIScript.cpp` container
+bindings), `log` (`Log(INFO, "GUIScript", …)`, `GUIScript.cpp:11238–11245`) and `setEventFlag`
+(`GemRB.SetEventFlag`). Eleven call sites had been written `gs.log?.(…)`, `gs.setEventFlag?.(…)` and
+`gs.getCurrentContainer?.()`, so a missing name failed silently exactly per rule 13's "guarded read"
+trap: the seven refusal traces never printed, the selection repaint never fired, and
+`GetContainerItem`/`ChangeContainerItem` always answered "no container".
+
+The seam now supplies all three (`interfaceGetCurrentContainer()` and the module-level
+`setEventFlag`, both already imported in `boot.js`) and the guards are deleted — a missing name now
+throws instead of hiding. The `guiscript-spellcast` fixture gained a `log: () => {}` for the same
+reason.
+
+Ledger 8 open rows (1 of them wave-17 — the 83-cite record sweep), all P3.

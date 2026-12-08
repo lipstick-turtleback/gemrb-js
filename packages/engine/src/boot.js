@@ -6044,6 +6044,15 @@ export async function bootEngine({
 		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
 		// SetCurrentContainer (GUIScript.cpp) — the container the actor is looking into.
 		setCurrentContainer: (actor, container) => setCurrentContainer(actor, container),
+		/** core->GetCurrentContainer — what `GetContainerItem`/`ChangeContainerItem` read; without
+		 * this name the module's guarded read fell back to null and both bindings always answered
+		 * "no container" (wave-17 W17-S5-02). */
+		getCurrentContainer: () => interfaceGetCurrentContainer(),
+		/** `Log(INFO, "GUIScript", …)` (GUIScript.cpp:11238–11245) — the script-level trace line the
+		 * spell/item paths print through; the facade had no such name, so all seven fell silent. */
+		log: (message) => Log(LogLevel.INFO, "GUIScript", "{}", message),
+		/** GemRB.SetEventFlag (GUIScript.cpp) — the selection-change repaint seam. */
+		setEventFlag: (flag) => setEventFlag(flag),
 		getPlt: cache.peekPlt,
 		getPalette256: palettes256At,
 		getTranslucentShadows: () => dictionary.get("Translucent Shadows") ?? 0,
