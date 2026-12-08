@@ -10971,3 +10971,13 @@ must sit inside the branch where a launcher exists, since the port's rule-12 pat
 missing-launcher case.
 
 Ledger 10 open rows (3 of them wave-17), all P3.
+
+## 2026-12-08 — wave 17, nineteenth fix round: the effect sounds' argument slots
+
+Seven `playSound` sites in the opcode handlers passed the **Actor** where the services seam takes a
+`Point` (`ctx.playSound(ref, pos, preset, channel)`), so the audio layer received an object with no
+`x`/`y`; the same sites also dropped the preset and channel upstream states at every call. They now
+pass `target?.Pos` with `"spatial"` and the upstream channel word (`hits`, `actions`, `magic`,
+`monster`). The three sites that already had the right shape (`:2882`, `:2921`, `:5295`) are untouched.
+
+Ledger 9 open rows (2 of them wave-17), all P3.

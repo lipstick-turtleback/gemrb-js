@@ -1675,7 +1675,7 @@ function fxDeath(_o, target, fx, ctx) {
 			break;
 		case 8: // CheckOnDeath handles the actual chunking
 			damagetype = DAMAGE.DAMAGE_CRUSHING | DAMAGE.DAMAGE_CHUNKING;
-			ctx.playSound?.("GORE", target);
+			ctx.playSound?.("GORE", target?.Pos, "spatial", "hits");
 			break;
 		case 16:
 			target.baseStateSet(IE.STATE_PETRIFIED);
@@ -1688,12 +1688,12 @@ function fxDeath(_o, target, fx, ctx) {
 		case 64:
 			if (!target.getStat(IE.IE_DISABLECHUNKING)) target.baseStateSet(IE.STATE_PETRIFIED);
 			damagetype = DAMAGE.DAMAGE_CRUSHING | DAMAGE.DAMAGE_CHUNKING;
-			ctx.playSound?.("GORE2", target);
+			ctx.playSound?.("GORE2", target?.Pos, "spatial", "hits");
 			break;
 		case 128:
 			if (!target.getStat(IE.IE_DISABLECHUNKING)) target.baseStateSet(IE.STATE_FROZEN);
 			damagetype = DAMAGE.DAMAGE_COLD | DAMAGE.DAMAGE_CHUNKING;
-			ctx.playSound?.("GORE2", target);
+			ctx.playSound?.("GORE2", target?.Pos, "spatial", "hits");
 			break;
 		case 256:
 			damagetype = DAMAGE.DAMAGE_ELECTRICITY;
@@ -3181,7 +3181,7 @@ function fxDisableOverlay(_o, target, fx) {
 // fx.Resource or the opcode's default (EFF_E02 for the spell-level ones).
 function playRemoveEffect(target, fx, ctx, defsound = "") {
 	const sound = fx.Resource || defsound;
-	if (sound) ctx.playSound?.(sound, target);
+	if (sound) ctx.playSound?.(sound, target?.Pos, "spatial", "actions");
 }
 
 // EAM_* allegiance modes (Interface.h:197–202).
@@ -4293,7 +4293,7 @@ function fxCastingGlow(owner, target, fx, ctx) {
 	}
 	// Resource holds the termination sound when used from GameScript::SpellCastEffect
 	if (fx.Duration - coreGameTime(ctx) === 1 && fx.Resource) {
-		ctx.playSound?.(fx.Resource, target);
+		ctx.playSound?.(fx.Resource, target?.Pos, "spatial", "actions");
 	}
 	return FX_RESULT.NOT_APPLIED;
 }

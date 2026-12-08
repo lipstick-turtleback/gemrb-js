@@ -713,7 +713,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				// (unhardcoded in sshadow.spl with 10s as the flat bonus instead of rolling)
 				break;
 			case 6: // duplication
-				ctx.playSound?.("magic02", target);
+				ctx.playSound?.("magic02", target?.Pos, "spatial", "magic");
 				break;
 			case 7: {
 				// armor

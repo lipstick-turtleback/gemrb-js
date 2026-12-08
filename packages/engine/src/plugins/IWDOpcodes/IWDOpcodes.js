@@ -2153,7 +2153,7 @@ function fx_harpy_wail(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
 		return FX_RESULT.NOT_APPLIED;
 	// GetAudioPlayback().Play(Resource2, AudioPreset::Spatial, SFXChannel::Monster, Pos)
-	ctx.playSound(fx.Resource2, target.Pos);
+	ctx.playSound(fx.Resource2, target.Pos, "spatial", "monster");
 	const area = target.getCurrentArea();
 	if (!area) return FX_RESULT.NOT_APPLIED;
 	let i = area.getActorCount(true);

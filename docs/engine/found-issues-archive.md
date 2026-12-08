@@ -6,6 +6,18 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2197 — wave 17: the effect sounds land where the audio layer listens
+
+Seven of the ten `playSound` call sites in the FX/PST/IWD opcode handlers passed the **Actor** where
+the services seam takes a `Point`, so the position reached the audio layer as an object with no
+`x`/`y` and the sound played (or was dropped) from the wrong place; the same sites dropped the
+preset and channel that upstream states explicitly (`AudioPreset::Spatial`,
+`SFXChannel::Hits/Actions/Magic/Monster`, FXOpcodes.cpp:1453,1467,1472,934–939,4602). Each now
+passes `target?.Pos` with its preset and channel: the two GORE variants (`:1678,1691,1696`), the two
+remove-effect sounds (`:3184`, `:4296`), PST's `magic02` and IWD's `Resource2`.
+
+| W17-S4-10 | P3 | `plugins/FXOpcodes/handlers.js:1678`, `:1691`, `:1696`, `:3185`, `:4296`, `:2882`, `:2921`, `:5291`; `PSTOpcodes.js:716`; `IWDOpcodes.js:663`, `:2158` | ten `playSound` call sites: six pass the _Actor_ in the `Point` slot, and preset/channel are dropped or passed as lowercase names (`FXOpcodes.cpp:1453,1467,1472,934–939,4602,5305,5307`) — the sound either never plays or plays from the wrong place | `fixed r2197` (seven of the ten; the other three already passed `(ref, pos, preset, channel)`). The actor-in-the-Point sites now pass `target?.Pos`, and each call names its upstream preset/channel (`spatial` + `hits`/`actions`/`magic`/`monster`). Pin: `wave17-s4-sounds.test.js` (each fixed call passes `target?.Pos` with its preset and channel, and no call hands the Actor to the position slot). |
+
 ## 2026-12-08 · r2196 — wave 17: the last seven direct `GetItem` reads get their release
 
 `W17-S4-04` closed the `#getItemPointer` family and filed this follow-up rather than folding seven
